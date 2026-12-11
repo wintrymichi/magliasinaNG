@@ -989,6 +989,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Found 2026-12-11 by reading the live site's response headers and the NS records (DoH from the browser; the container
   cannot resolve the domain). pages.yml now uploads web/ over FTPS with FTP_* secrets (or one FTP_LOGIN secret of KEY=value lines, as michi set it); the site folder on the FTP is wintrymichi.ch. The first upload failed: "certificate common name doesn't match requested host name" (the shared host's FTP certificate is for the server's name); the workflow now reads the CN from the verified certificate and connects to that name. Moving the DNS to GitHub would
   also move the mail: do not.
+- Files keep their names between versions, so browsers and the host's LiteSpeed cache can keep serving the old ones: michi saw the old map.svg after the v3.1.1 upload (2026-12-11). index.html now asks for map.svg, style.css and consent.js with ?v=<version>; bump it with every release.
 - pages.yml copies only the files it names into the site: a new page or asset (privacy.html, consent.js, ads.txt, fonts/)
   missing from that cp line is a 404 on the live site. Check the cp line whenever a file is added to web/.
 - The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
