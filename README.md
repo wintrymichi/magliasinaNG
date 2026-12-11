@@ -24,7 +24,21 @@ The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano
 
 Nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Google Street View panoramas are used only as a **visual reference** (poses, measurements, comparisons). No Street View image is in the repository or in the map: everything you see in the photos (façades, shutters, signs, guardrails, walls) is redrawn with original textures. Since v3.0.40 open street-level photos (Mapillary, Panoramax, KartaView) also tell hedges from walls and show the village fountains; only positions and votes taken from them are kept, no photo.
 
-**Contents:** [Quick start](#quick-start) · [Where to drive](#where-to-drive) · [Troubleshooting](#troubleshooting) · [At a glance](#at-a-glance) · [Gallery](#gallery) · [How the map is made](#how-the-map-is-made) · [Quality and verification](#quality-and-verification) · [Known limitations](#known-limitations) · [Repository layout](#repository-layout) · [Where to read more](#where-to-read-more) · [The panorama dataset](#the-panorama-dataset) · [Licence](#licence) · [Sources and licences](#sources-and-licences)
+## Community showcase
+
+<div align="center">
+
+<a href="https://www.youtube.com/watch?v=QTmGnOD0CQQ"><img src="https://img.youtube.com/vi/QTmGnOD0CQQ/maxresdefault.jpg" alt="Malcantone in BeamNG.drive: showcase video by passengerpigeon20 on YouTube" width="720"></a>
+
+**▶ [Watch the showcase by passengerpigeon20 on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)**
+
+</div>
+
+A big **thank you to [passengerpigeon20](https://www.youtube.com/watch?v=QTmGnOD0CQQ)**, who took the map for a drive and made this showcase on their own. Seeing the Malcantone through someone else's eyes, on roads built one wall and one kerb at a time, is the best reward this project could get. Grazie mille! 🙏
+
+Made your own video, screenshots or a cruise on the map? Open an [issue](https://github.com/wintrymichi/magliasinaNG/issues) or write to [info@wintrymichi.ch](mailto:info@wintrymichi.ch) and it may end up here too.
+
+**Contents:** [Community showcase](#community-showcase) · [Quick start](#quick-start) · [Where to drive](#where-to-drive) · [Troubleshooting](#troubleshooting) · [At a glance](#at-a-glance) · [Gallery](#gallery) · [How the map is made](#how-the-map-is-made) · [Quality and verification](#quality-and-verification) · [Known limitations](#known-limitations) · [Repository layout](#repository-layout) · [Where to read more](#where-to-read-more) · [The panorama dataset](#the-panorama-dataset) · [Licence](#licence) · [Sources and licences](#sources-and-licences)
 
 ## Quick start
 
@@ -832,6 +846,7 @@ The views are named `NNNN_<panoId>_<direction>_p<pitch>.jpg`: the direction is r
 - [**wintrymichi**](https://github.com/wintrymichi): creator and maintainer of the map.
 - [**LoJaeggli09**](https://github.com/LoJaeggli09) (Elia Jaeggli): the v2.8 additions (street lamps, catenary, piers and boats, house details, roadside furniture, the release workflow).
 - [**ginobaby**](https://github.com/ginobaby) (popular cat): the first v3 build (smooth curved roads and walls, the v3 polish).
+- **passengerpigeon20**: a showcase video of the map, made on their own ([watch it on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)).
 
 ## Licence
 
