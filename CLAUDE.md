@@ -983,8 +983,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 
 ## Website (web/, wintrymichi.ch)
 
-- pages.yml had failed on every run since 2026-10-11 (last 2026-11-07) at configure-pages: the repository's Pages source
-  is not "GitHub Actions". Only michi can change it (Settings -> Pages); until then nothing in web/ reaches the live site.
+- wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
+  info@wintrymichi.ch) and v3.0 had been uploaded there by hand (Last-Modified 2026-10-17). pages.yml failed for two
+  months on a Pages setup that could never serve the domain, and notes said "only michi can set the Pages source".
+  Found 2026-12-11 by reading the live site's response headers and the NS records (DoH from the browser; the container
+  cannot resolve the domain). pages.yml now uploads web/ over FTPS with FTP_* secrets. Moving the DNS to GitHub would
+  also move the mail: do not.
 - pages.yml copies only the files it names into the site: a new page or asset (privacy.html, consent.js, ads.txt, fonts/)
   missing from that cp line is a 404 on the live site. Check the cp line whenever a file is added to web/.
 - The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
