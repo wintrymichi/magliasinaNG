@@ -31,7 +31,7 @@ jobs:
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/index.html web/style.css web/map.svg web/CNAME web/img _site/
+          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/CNAME web/img web/fonts _site/
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

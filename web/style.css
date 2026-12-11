@@ -176,6 +176,42 @@ figcaption, .map-fig figcaption { font: 12px/1.5 var(--mono); color: var(--muted
 .foot { padding-top: 40px; padding-bottom: 56px; font-size: 0.85rem; color: var(--muted); }
 .foot p { max-width: 90ch; }
 
+/* community showcase */
+.showcase .intro-big { margin: 0; font-size: 1.15rem; line-height: 1.5; }
+.showcase .small { color: var(--muted); font-size: 0.95rem; margin: 18px 0 0; }
+
+.foot .legal { margin-top: 18px; }
+
+/* cookie banner (consent.js) */
+.consent {
+  position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 50;
+  max-width: 640px; margin: 0 auto;
+  background: var(--paper); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 3px;
+  padding: 18px 20px; box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  font-size: 0.92rem; line-height: 1.5;
+}
+.consent h2 { font-size: 1.2rem; font-variation-settings: "wdth" 85; margin: 0 0 6px; letter-spacing: 0; }
+.consent p { margin: 0 0 14px; }
+.consent .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.consent button {
+  font: 600 0.9rem var(--sans); cursor: pointer;
+  padding: 8px 14px; border: 2px solid var(--ink); border-radius: 3px; background: var(--paper); color: var(--ink);
+}
+.consent button:hover { background: var(--ink); color: var(--paper); }
+.consent button.yes { background: var(--blue); border-color: var(--blue); color: #fff; }
+.consent button.yes:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+
+/* privacy page */
+.doc { padding-top: 56px; max-width: 760px; }
+.doc h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800; font-variation-settings: "wdth" 75; margin-bottom: 8px; }
+.doc h2 { font-size: 1.5rem; margin: 40px 0 10px; font-variation-settings: "wdth" 85; }
+.doc p, .doc li { max-width: 68ch; }
+.doc table { border-collapse: collapse; width: 100%; font-size: 0.92rem; border-top: 2px solid var(--ink); }
+.doc td, .doc th { text-align: left; vertical-align: top; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule); }
+.doc th { font-weight: 600; }
+.doc .updated { color: var(--muted); font: 13px var(--mono); }
+
 /* picture viewer */
 dialog { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; }
 dialog::backdrop { background: rgba(20, 20, 18, 0.92); }

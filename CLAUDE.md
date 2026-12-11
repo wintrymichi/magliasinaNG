@@ -981,6 +981,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   `beamng/nightly/stamp.txt`), never the latest release; michi tests them on the main PC.
 - Document every error and failed attempt in this file, under its topic (michi, 2026-10-20: "sempre").
 
+## Website (web/, wintrymichi.ch)
+
+- pages.yml had failed on every run since 2026-10-11 (last 2026-11-07) at configure-pages: the repository's Pages source
+  is not "GitHub Actions". Only michi can change it (Settings -> Pages); until then nothing in web/ reaches the live site.
+- pages.yml copies only the files it names into the site: a new page or asset (privacy.html, consent.js, ads.txt, fonts/)
+  missing from that cp line is a 404 on the live site. Check the cp line whenever a file is added to web/.
+- The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
+  the showcase uses a plain link instead of the video's thumbnail, and the consent banner was tested only by checking
+  that no Google request is made before consent and that both scripts are requested after "Accept all".
+- Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
+  his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
+  michi reactivated it himself.
+
 ## main is the Malcantone only (2026-11-07)
 
 - PR #113 (switzerland-builder, which carries the whole `ticino` branch) was merged into main by mistake: 324 files,
