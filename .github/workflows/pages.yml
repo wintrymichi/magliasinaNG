@@ -85,3 +85,4 @@ jobs:
           curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
           curl -fsS https://wintrymichi.ch/ads.txt
           curl -fsS -o /dev/null -w "privacy.html %{http_code}\n" https://wintrymichi.ch/privacy.html
+          curl -fsS "https://wintrymichi.ch/map.svg?check=$GITHUB_RUN_ID" | grep -q "Caslano" && echo "map.svg is the current one (has Caslano)"
