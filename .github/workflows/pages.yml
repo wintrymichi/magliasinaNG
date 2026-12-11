@@ -3,7 +3,8 @@ name: Website
 # Publishes web/ (the project website) to https://wintrymichi.ch.
 # The domain is NOT on GitHub Pages: its DNS (ns1/ns2.orcwebhosting.ch) points to a cPanel / LiteSpeed host at
 # orcwebhosting.ch, which also serves the domain's mail. This workflow uploads the site there over FTPS.
-# Repository secrets (Settings -> Secrets and variables -> Actions):
+# Repository secrets (Settings -> Secrets and variables -> Actions), either one each or all of them as KEY=value lines
+# in a single secret FTP_LOGIN:
 #   FTP_SERVER    the FTP host, e.g. wintrymichi.ch (or the server name the host gives, if the certificate is for it)
 #   FTP_USERNAME  the cPanel account or an FTP account made in cPanel -> FTP Accounts
 #   FTP_PASSWORD  its password
@@ -35,25 +36,34 @@ jobs:
         run: |
           mkdir _site
           cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/img web/fonts _site/
-      - name: Check the secrets
-        env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        run: |
-          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
-            echo "::error::Set the FTP_SERVER, FTP_USERNAME and FTP_PASSWORD secrets (see the top of this file)."
-            exit 1
-          fi
       - name: Install lftp
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
       - name: Upload over FTPS
         env:
+          FTP_LOGIN: ${{ secrets.FTP_LOGIN }}
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_DIR: ${{ secrets.FTP_DIR }}
         run: |
+          # FTP_LOGIN may hold the settings as KEY=value lines (FTP_SERVER=..., FTP_USERNAME=..., FTP_PASSWORD=...).
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            case "$line" in
+              *=*) key="$(echo "${line%%=*}" | tr -d '[:space:]')"; val="${line#*=}"
+                   val="${val#"${val%%[![:space:]]*}"}"; val="${val%"${val##*[![:space:]]}"}"
+                   val="${val#\"}"; val="${val%\"}"; val="${val#\'}"; val="${val%\'}"
+                   case "$key" in
+                     FTP_SERVER|FTP_USERNAME|FTP_PASSWORD|FTP_DIR)
+                       [ -n "$val" ] && echo "::add-mask::$val" && printf -v "$key" '%s' "$val" ;;
+                   esac ;;
+            esac
+          done <<< "$FTP_LOGIN"
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Set FTP_SERVER, FTP_USERNAME and FTP_PASSWORD (as secrets, or as KEY=value lines in FTP_LOGIN)."
+            exit 1
+          fi
+          export LFTP_PASSWORD="$FTP_PASSWORD"
           lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
             mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; bye" \
             --env-password -u "$FTP_USERNAME" "$FTP_SERVER"
