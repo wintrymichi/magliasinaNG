@@ -333,6 +333,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   scree = the earth a little greyer, a forest-earth texture. Rerunning steep_skin on a released level for a preview
   loses most rock faces (the terrain under them was already lowered and smoothed by the first run): compare against
   main's steep_skin rerun on the same copy, not against the release, for the rock.
+  michi's answer to those renders: "le macchie non sono per niente naturali in gioco". The skin is a mesh with textures
+  of its own (t_steep_bank/rock), the ground beside it is the terrain with the game's detail textures (Bank:
+  t_forest_ground_02, ForestRock: t_dirt_rocky, 3-4 m): whatever its colour, a bank reads as a patch of another
+  material. render3d cannot draw the game's textures (not in the cloud), so this can only be judged in the game: the
+  test is a terrain_skin.materials.json pointing the skin at the terrain's own game textures (scarpate_morbide/test_gioco).
 - render3d views of cuts were covered by big flat grey planes: the coarse far terrain (one vertex every 12 squares
   at far=2500, lowered only 1 m) spans the cut and stands over the skin inside the near region. It is not in the
   game; for views of cut slopes lower the coarse terrain (scratch monkeypatch of Renderer._terrain, cast=False).
