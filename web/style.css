@@ -178,6 +178,10 @@ figcaption, .map-fig figcaption { font: 12px/1.5 var(--mono); color: var(--muted
 
 /* community showcase */
 .showcase .intro-big { margin: 0; font-size: 1.15rem; line-height: 1.5; }
+.showcase .trailer { margin: 0 0 36px; }
+.showcase .trailer video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; border: 2px solid var(--ink); border-radius: 3px; }
+.showcase .trailer figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+.showcase h3 { margin: 0 0 14px; }
 .showcase .small { color: var(--muted); font-size: 0.95rem; margin: 18px 0 0; }
 
 .foot .legal { margin-top: 18px; }
