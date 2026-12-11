@@ -1,9 +1,16 @@
 name: Website
 
-# Publishes web/ (the project website) on GitHub Pages, at https://wintrymichi.ch (web/CNAME).
-# One-time setup in Settings -> Pages: Build and deployment -> Source: GitHub Actions; Custom domain:
-# wintrymichi.ch, then Enforce HTTPS. A site deployed by Actions takes its domain from that setting, not
-# from the CNAME file (copied anyway, so the artifact says which domain it is for). DNS: web/README.md.
+# Publishes web/ (the project website) to https://wintrymichi.ch.
+# The domain is NOT on GitHub Pages: its DNS (ns1/ns2.orcwebhosting.ch) points to a cPanel / LiteSpeed host at
+# orcwebhosting.ch, which also serves the domain's mail. This workflow uploads the site there over FTPS.
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   FTP_SERVER    the FTP host, e.g. wintrymichi.ch (or the server name the host gives, if the certificate is for it)
+#   FTP_USERNAME  the cPanel account or an FTP account made in cPanel -> FTP Accounts
+#   FTP_PASSWORD  its password
+#   FTP_DIR       optional: the site folder as that account sees it (default public_html; "." for an FTP account
+#                 whose home is already the site folder)
+# Files are uploaded and overwritten, never deleted on the server. If the upload fails on the TLS certificate, set
+# FTP_SERVER to the host name the certificate is made for (cPanel -> FTP Accounts -> Configure FTP Client).
 
 on:
   push:
@@ -13,29 +20,45 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: website
   cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/CNAME web/img web/fonts _site/
-          touch _site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/img web/fonts _site/
+      - name: Check the secrets
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Set the FTP_SERVER, FTP_USERNAME and FTP_PASSWORD secrets (see the top of this file)."
+            exit 1
+          fi
+      - name: Install lftp
+        run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+      - name: Upload over FTPS
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
+            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-public_html}'; bye" \
+            --env-password -u "$FTP_USERNAME" "$FTP_SERVER"
+      - name: Check the live site
+        run: |
+          sleep 5
+          curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
+          curl -fsS https://wintrymichi.ch/ads.txt
+          curl -fsS -o /dev/null -w "privacy.html %{http_code}\n" https://wintrymichi.ch/privacy.html
