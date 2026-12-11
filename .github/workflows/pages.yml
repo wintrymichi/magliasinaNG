@@ -63,18 +63,22 @@ jobs:
             echo "::error::Set FTP_SERVER, FTP_USERNAME and FTP_PASSWORD (as secrets, or as KEY=value lines in FTP_LOGIN)."
             exit 1
           fi
-          # A shared cPanel host's FTP certificate is made for the server's own name, not for the domain: if the
-          # certificate (checked against the system's CAs) names another host, connect to that name instead.
-          cert="$(openssl s_client -connect "$FTP_SERVER:21" -starttls ftp -servername "$FTP_SERVER" -verify_return_error </dev/null 2>/dev/null \
-                  | openssl x509 -noout -subject -nameopt multiline 2>/dev/null | sed -n 's/^ *commonName *= *//p')"
-          if [ -n "$cert" ] && [ "$cert" != "$FTP_SERVER" ] && [ "${cert#\*.}" = "$cert" ]; then
-            echo "The FTP certificate is made for $cert: connecting to that name."
-            FTP_SERVER="$cert"
+          # A shared cPanel host's FTP certificate is made for the server's names, not for the domain. Try the domain,
+          # then every name of the certificate, and use the first that answers on FTP with a certificate valid for it.
+          tls_ok() { openssl s_client -connect "$1:21" -starttls ftp -servername "$1" -verify_hostname "$1" \
+                       -verify_return_error </dev/null >/dev/null 2>&1; }
+          if ! tls_ok "$FTP_SERVER"; then
+            names="$(openssl s_client -connect "$FTP_SERVER:21" -starttls ftp </dev/null 2>/dev/null \
+                     | openssl x509 -noout -ext subjectAltName 2>/dev/null | grep -o 'DNS:[^,]*' | cut -c5- | grep -v '^\*' || true)"
+            echo "Names of the FTP certificate:" $names
+            for n in $names; do
+              if tls_ok "$n"; then echo "Connecting to $n"; FTP_SERVER="$n"; break; fi
+            done
           fi
           export LFTP_PASSWORD="$FTP_PASSWORD"
           lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
             mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; bye" \
-            --env-password -u "$FTP_USERNAME" "$FTP_SERVER"
+            --env-password -u "$FTP_USERNAME" "$FTP_SERVER" 2>&1 || { echo "::error::lftp failed (exit $?)"; exit 1; }
       - name: Check the live site
         run: |
           sleep 5
