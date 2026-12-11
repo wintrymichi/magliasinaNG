@@ -320,6 +320,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   bands that nest (one alpha texture, alphaRef per band: border), the rock's moss calmer away from the line. A
   built level gets it from the finish step skin_blend (6 min, no-op after a build; the steep yards keep the old
   texture as t_hard_bank_*). +9 % skin triangles (the fringe), FPS not measured in game.
+- "Light patches and teeth" at the foot of cuts (michi, 2026-12-11, a G1 render pair of the v3.1.1 nightly, point 0277 at
+  2290,5649): the green moss blobs of that render were already gone in the released v3.1.1 (skin_blend), so render the
+  RELEASED zip at the pose before changing anything. What was left: (1) a row of teeth over the asphalt edge: no skin
+  POINT stood over the road (all 6 cm under), but triangles with one corner under the road and two up the bank rose out
+  of the asphalt at once, up to 22 cm over the lane, one lattice step apart along a road at an angle to the grid. A
+  vertex check cannot see it: rasterise the skin and the road top faces (5 cm) and compare. steep_skin.clip_road cuts
+  the skin along the true road edge (bisection on the road surface along each cut edge) and drops what lay under the
+  road (-8 % triangles there). (2) The bank lighter and yellower than the ground (EARTH_LIFT 0.08, EARTH_MIX 0.25), a
+  light grey SCREE strip (0.6 of a near-white colour) along every foot, and a sandy texture with light stones that the
+  neutral mean turned blue. v3.1.4: lift 0.02, mix 0.15, the terrain colour at the skin's outer edge (EARTH_EDGE),
+  scree = the earth a little greyer, a forest-earth texture. Rerunning steep_skin on a released level for a preview
+  loses most rock faces (the terrain under them was already lowered and smoothed by the first run): compare against
+  main's steep_skin rerun on the same copy, not against the release, for the rock.
 - render3d views of cuts were covered by big flat grey planes: the coarse far terrain (one vertex every 12 squares
   at far=2500, lowered only 1 m) spans the cut and stands over the skin inside the near region. It is not in the
   game; for views of cut slopes lower the coarse terrain (scratch monkeypatch of Renderer._terrain, cast=False).
