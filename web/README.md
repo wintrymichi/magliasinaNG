@@ -1,6 +1,6 @@
 # Website
 
-The project website, at **https://wintrymichi.ch**. The domain is hosted at orcwebhosting.ch (cPanel, LiteSpeed; its DNS servers are ns1/ns2.orcwebhosting.ch and the same server handles the domain's mail), not on GitHub Pages. [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) uploads `web/` there over FTPS on every push to `main` that touches `web/`, with the secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (and optionally `FTP_DIR`). All links are relative.
+The project website, at **https://wintrymichi.ch**. The domain is hosted at orcwebhosting.ch (cPanel, LiteSpeed; its DNS servers are ns1/ns2.orcwebhosting.ch and the same server handles the domain's mail), not on GitHub Pages. [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) uploads `web/` there over FTPS on every push to `main` that touches `web/`, with the secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD` (and optionally `FTP_DIR`; the site folder on the FTP is `wintrymichi.ch`, not `public_html` or `www`). All links are relative.
 
 | File | What it is |
 |---|---|
