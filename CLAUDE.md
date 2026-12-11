@@ -1000,6 +1000,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
   the showcase uses a plain link instead of the video's thumbnail, and the consent banner was tested only by checking
   that no Google request is made before consent and that both scripts are requested after "Accept all".
+- The hand-made banner (Accept all / Statistics only / Reject all) was replaced the same day: in the EEA, UK and CH
+  Google serves ads (even limited, non-personalised ones without cookies) only with a Google-certified IAB TCF CMP, so
+  visitors who refused, or used a home-made banner, got no ads at all. Now Google's own banner (AdSense Privacy &
+  messaging, GDPR message created by michi) asks; the head loads gtag.js and AdSense for everyone with consent mode
+  denied by default in those regions. Deploy such a change only after the GDPR message is PUBLISHED in AdSense, or
+  the site has no banner in the meantime.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
