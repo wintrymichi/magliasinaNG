@@ -1052,6 +1052,14 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   optimize_level.parse and never ended (40 min): parse takes the parts of EVERY geometry of a DAE with the vertices of
   the first, and after lod the road shapes have far levels, so it made triangles of hundreds of metres. Read one
   geometry with lod.parse_geom(s, "g") in anything that runs after the lod step.
+- In-game test of verge_grass (2026-12-12/13, DESKTOP-OUPOLOA): the RC session first started an OLD BeamNG 0.37.6 in
+  D:\steamm (michi never installed it knowingly): it showed NO TEXTURE everywhere, crashed on the level and rewrote
+  settings.json (restored from the backup). The right game is G:\SteamLibrary\steamapps\common\BeamNG.drive\Bin64\
+  BeamNG.drive.x64.exe (0.40.6): check the version in the window title / log before any test. A "zz_" override zip in
+  mods does NOT win over another zip of the same level: extract it to mods\unpacked (then point its db.json entry back
+  at the zip when removing the folder). Hide the game UI (ui_visibility.set(false)) before screenshots.
+  Result: no tufts on asphalt, short grass only 3-5 m from the edge (sparse), the 2-3 m next to it stays texture;
+  -1 to -5 fps at Magliaso / Tresa / upper meadow vs B.
 
 ## Website (web/, wintrymichi.ch)
 
