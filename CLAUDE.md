@@ -1032,6 +1032,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (a mean can sink under the terrain carved 10 cm under the road). Merged tiles with detail size 2 written by the late
   finishing steps are mostly single small objects, culled early anyway (size in px compares to their own radius).
 
+- In-game test of the patched v3.1.2 nightly (road_wear + season + lod, 2026-12-12, DESKTOP-OUPOLOA, D3D12): skin
+  Collision Mesh works (10 raycasts on the Colmesh within 1 cm, terrain 0.06-0.77 m under), static collision 55.8 -> 49.8 M
+  triangles, physics load 76 -> 43 s, FPS +9-12 over the live summer test at the same 6 spots; cold-cache load 581 s
+  (objects 504 s) vs 488 s of the summer test. After a cleared cache 1.5 min after the load is not enough for the
+  textures (first pass 6 fps, NO TEXTURE): run the camera tour twice and keep the second. ai.setMode('span') from the
+  Magliaso spawn (747,-1094) turns into the alley at (684,-1021) and rolls over. t_island_bollard_b.color.png (16x448) is
+  refused by the game (not a power of 2). The minimap was empty during the test (cause not looked at). The game moved
+  itself to DISPLAY5 at 60 Hz with the main monitor off: restore settings.json after such a test. The test thread's
+  folder tools were gone again after stop_remote_control: the screenshots stayed on the PC.
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
