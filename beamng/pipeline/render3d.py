@@ -81,7 +81,8 @@ POST_HEIGHT = {"italy_light_single": 8.75, "electric_pole_wood_old_01": 10.05}
 LAYER_COLORS = {"Grass": (0.40, 0.50, 0.27), "GardenGrass": (0.37, 0.49, 0.26), "ForestFloor": (0.33, 0.29, 0.21),
                 "ForestFloor2": (0.36, 0.32, 0.23), "Asphalt": (0.36, 0.36, 0.37), "Concrete": (0.55, 0.55, 0.53),
                 "Gravel": (0.58, 0.55, 0.48), "Rock": (0.50, 0.48, 0.45), "Mud": (0.36, 0.31, 0.25),
-                "Moss": (0.35, 0.42, 0.25), "GrassVerge": (0.40, 0.50, 0.27), "GardenGrassVerge": (0.37, 0.49, 0.26)}
+                "Moss": (0.35, 0.42, 0.25), "GrassVerge": (0.40, 0.50, 0.27), "GardenGrassVerge": (0.37, 0.49, 0.26),
+                "GrassEdge": (0.40, 0.50, 0.27), "GardenGrassEdge": (0.37, 0.49, 0.26)}
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c"></canvas>

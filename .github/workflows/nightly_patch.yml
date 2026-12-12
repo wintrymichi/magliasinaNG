@@ -37,9 +37,12 @@ jobs:
       MAGLIASO_BEAMNG_GAME: /nonexistent
       ZIP_NAME: magliaso_pura_v3.1.2_nightly
       # finishing steps run in this order, each "<name in build_level.FINISH>:<module>:<function>"; MOD.FN(level root, report=...)
-      STEPS: road_wear:road_wear:road_wear_step season:season:season_step lod:lod:lod_step
-      STEP: road_wear, season, lod
-      WHAT: summer meadows and sky, asphalt blotches/repairs/more cracks, far LODs + cull distances + skin collision mesh
+      STEPS: season:season:season_step verge_grass:verge_grass:verge_grass_step
+      STEP: season, verge_grass
+      WHAT: calmer grass texture, short grass on the road verges clear of the asphalt
+      # TEST_ZIP set: the files the steps wrote go into a small zip of their own on the release (a test mod for the
+      # game), the nightly zip and its notes stay as they are
+      TEST_ZIP: magliaso_verge_test
       PATCH_WORKERS: "3"
 
     steps:
@@ -90,7 +93,15 @@ jobs:
           python -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip() or 'zip ok', len(z.namelist()), 'entries')" "$RUNNER_TEMP/z/$ZIP_NAME.zip"
           md5sum "$RUNNER_TEMP/z/$ZIP_NAME.zip"
 
+      - name: Upload the test zip
+        if: env.TEST_ZIP != ''
+        run: |
+          (cd "$RUNNER_TEMP/level" && zip -q -9 "$RUNNER_TEMP/$TEST_ZIP.zip" -@ < "$RUNNER_TEMP/changed.txt")
+          ls -l "$RUNNER_TEMP/$TEST_ZIP.zip"; md5sum "$RUNNER_TEMP/$TEST_ZIP.zip"
+          gh release upload nightly "$RUNNER_TEMP/$TEST_ZIP.zip" --clobber
+
       - name: Upload it again
+        if: env.TEST_ZIP == ''
         run: |
           gh release upload nightly "$RUNNER_TEMP/z/$ZIP_NAME.zip" --clobber
           gh release view nightly --json body -q .body > "$RUNNER_TEMP/notes.md"

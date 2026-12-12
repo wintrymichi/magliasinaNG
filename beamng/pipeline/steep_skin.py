@@ -181,7 +181,7 @@ YARD_MIN_M2 = 6.0             # m2: smaller pieces of steep faces stay as they a
 # skin on meadow ground (MEADOW_LAYERS; the Bank layer of the steep vertices under it takes the layer of the nearest other
 # vertex) goes, and the terrain there is the meadow again, Bank -> that meadow layer, with its grass. Rock stays (outcrops).
 # Finishing step skin_grass, after steep_skin, on the skin meshes as they are (so it also runs on a built level).
-MEADOW_LAYERS = ("Grass", "GardenGrass", "GrassVerge", "GardenGrassVerge")
+MEADOW_LAYERS = ("Grass", "GardenGrass", "GrassVerge", "GardenGrassVerge", "GrassEdge", "GardenGrassEdge")
 NEAREST_OF = ("Bank",)        # layers that take the layer of the nearest other vertex (with PAVED_LAYERS)
 GRASS_BLUR = 1.5              # terrain squares, blur of the meadow mask: the skin ends along a round line
 

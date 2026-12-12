@@ -22,7 +22,7 @@ import groundcover
 # v3.2 (michi 2026-12-12, "non mi piacciono le texture dell'erba vicino alla strada"): the grass layers' detail texture
 # was drawn 4 m wide at full contrast, big painted strokes on the bare verge. Tested live in the game (mngerba, variant
 # B): finer and calmer, same FPS. season_step writes the same values into a built level.
-CALM_GRASS_LAYERS = ("Grass", "GrassVerge", "GardenGrass", "GardenGrassVerge")
+CALM_GRASS_LAYERS = ("Grass", "GrassVerge", "GardenGrass", "GardenGrassVerge", "GrassEdge", "GardenGrassEdge")
 CALM_GRASS = {
     "baseColorDetailTexSize": 2.5, "normalDetailTexSize": 2.5, "roughnessDetailTexSize": 2.5,
     "aoDetailTexSize": 2.5, "heightDetailTexSize": 2.5,

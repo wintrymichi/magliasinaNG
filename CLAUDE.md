@@ -1042,6 +1042,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   itself to DISPLAY5 at 60 Hz with the main monitor off: restore settings.json after such a test. The test thread's
   folder tools were gone again after stop_remote_control: the screenshots stayed on the PC.
 
+- Grass at the road edge (michi 2026-12-12, "non mi piacciono le texture dell'erba vicino alla strada"): the verge layers
+  (GrassVerge/GardenGrassVerge, no GroundCover since v2.4) showed the bare terrain texture t_grass_01 at 4 m and full
+  contrast, big painted strokes. Tested live (mngerba.lua, TerrainMaterial.findOrCreate + setField, then
+  tb:updateMaterial(i, tb:getMaterialName(i)) refreshes the terrain at once): a finer, calmer detail (season.CALM_GRASS)
+  looked better at the same FPS. A GroundCover on the verge layers put tufts 0.5-1 m into the lane: the verge vertices
+  run under the road. Finish step verge_grass moves only verge vertices whose four squares are clear of every paved top
+  face (+0.4 m) to the twins GrassEdge/GardenGrassEdge with short grass. Its first run rasterised with
+  optimize_level.parse and never ended (40 min): parse takes the parts of EVERY geometry of a DAE with the vertices of
+  the first, and after lod the road shapes have far levels, so it made triangles of hundreds of metres. Read one
+  geometry with lod.parse_geom(s, "g") in anything that runs after the lod step.
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for

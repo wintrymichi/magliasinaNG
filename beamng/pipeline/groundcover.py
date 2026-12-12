@@ -339,6 +339,27 @@ def meadow_object():
     return o
 
 
+# v3.2 verge_grass: short grass on the verge vertices clear of the paved meshes (GrassEdge / GardenGrassEdge)
+EDGE_COVER_NAME = "grass_edge"
+EDGE_COVER = ("mp_gc_grass_short", 50.0, 30.0, 8, 160000, 21, [
+    _t("GrassEdge", SHORT_TOP, 1.0, 0.15, 0.32, 3, 7, 0.7),
+    _t("GrassEdge", SHORT_BOTTOM, 0.7, 0.15, 0.32, 2, 5, 0.5),
+    _t("GrassEdge", SHORT_HALF_R, 0.4, 0.22, 0.40, 2, 4, 0.4, 0.2),
+    _t("GardenGrassEdge", SHORT_TOP, 0.8, 0.10, 0.18, 3, 6, 0.5),
+    _t("GardenGrassEdge", SHORT_BOTTOM, 0.5, 0.10, 0.18, 2, 4, 0.4),
+])
+
+
+def edge_cover():
+    mat, radius, dissolve, grid, max_el, seed, types = EDGE_COVER
+    o = {"name": EDGE_COVER_NAME, "class": "GroundCover", "persistentId": bng.pid(), "position": [0, 0, 0],
+         "material": mat, "radius": radius, "dissolveRadius": dissolve, "gridSize": grid, "zOffset": 0,
+         "seed": seed, "maxElements": max_el, "maxBillboardTiltAngle": 40, "shapeCullRadius": radius * 0.9,
+         "shapesCastShadows": False, "Types": types}
+    o.update(WIND)
+    return o
+
+
 def materials():
     out = []
     for name, (color, maps, alpha_ref, *factor) in MATERIALS.items():

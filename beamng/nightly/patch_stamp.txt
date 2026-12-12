@@ -22,3 +22,4 @@ triangles, nothing deleted, a no-op on a level that has the fringe.
 2026-12-12 19:30 UTC: v3.1.2 nightly patched with road_wear (blotches, repairs, cracks every 90 m), season (summer
 meadows and sky) and lod (far levels, cull distances, skin collision mesh), thread "Aumentare molto il dettaglio del
 Malcantone", michi's ok on the card. Tried in the cloud on the unpacked nightly first: road_wear 266 s, lod 242 s.
+2026-12-12 22:30 UTC: TEST zip (not the nightly): season (calmer grass texture) + verge_grass on the v3.2-patched nightly, uploaded as magliaso_verge_test.zip for the in-game test.
