@@ -35,7 +35,7 @@ jobs:
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/img web/fonts _site/
+          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/map.svg web/img web/fonts _site/
       - name: Install lftp
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
       - name: Upload over FTPS
@@ -77,12 +77,13 @@ jobs:
           fi
           export LFTP_PASSWORD="$FTP_PASSWORD"
           lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
-            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; bye" \
+            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; \
+            rm -f '${FTP_DIR:-wintrymichi.ch}/ads.txt'; bye" \
             --env-password -u "$FTP_USERNAME" "$FTP_SERVER" 2>&1 || { echo "::error::lftp failed (exit $?)"; exit 1; }
       - name: Check the live site
         run: |
           sleep 5
           curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
-          curl -fsS https://wintrymichi.ch/ads.txt
+          curl -fsS https://wintrymichi.ch/ | grep -q "googlesyndication" && { echo "::error::AdSense still on the page"; exit 1; } || echo "no AdSense on the page"
           curl -fsS -o /dev/null -w "privacy.html %{http_code}\n" https://wintrymichi.ch/privacy.html
           curl -fsS "https://wintrymichi.ch/map.svg?check=$GITHUB_RUN_ID" | grep -q "Caslano" && echo "map.svg is the current one (has Caslano)"
