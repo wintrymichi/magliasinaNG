@@ -1019,6 +1019,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   GroundCover radius 34-58 m with an in-game draw-distance setting, terrain textures base 4096 / detail 240 m / height
   blending. Ours (v3.1.2): base 1024, detail 160 m, no height blending, one LOD, collision = visible mesh.
 
+- v3.2 finish steps season / road_wear (blotches, repairs) / lod, tried on a cp -al copy of the v3.1.2 nightly
+  (2026-12-12): road_wear reran in 4.5 min, lod in 4 min (PATCH_WORKERS=3). groundcover.grass_step drops EVERY
+  GroundCover of the vegetation group, the undergrowth and wood grass too: never patch a built level with it; the
+  season step replaces only the meadow covers by name (groundcover.MEADOW_COVER_NAMES).
+- lod.py first skipped every far level: `s.count('"<base>_a')` was meant to count the LOD nodes, but the name is also
+  the instance_geometry's and the geometry's name (3-4 hits for one level). Count `<node id="<base>_a`.
+- Keeping the mesh's border corners in vertex clustering kept most of a road tile: every outer edge of a carriageway is
+  a border (52k of 77k triangles left). Keep only the corners on the 128 m tile lines (where the next tile joins). The
+  skin's collision mesh keeps its borders (its outline on the terrain, the fringe pieces) and the triangles near paved
+  ground: only -19 % collision triangles (25.9 -> 21.0 M). Clustered road far levels take the HIGHEST z of a cluster
+  (a mean can sink under the terrain carved 10 cm under the road). Merged tiles with detail size 2 written by the late
+  finishing steps are mostly single small objects, culled early anyway (size in px compares to their own radius).
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
