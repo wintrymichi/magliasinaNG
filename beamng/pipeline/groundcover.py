@@ -341,12 +341,13 @@ def meadow_object():
 
 # v3.2 verge_grass: short grass on the verge vertices clear of the paved meshes (GrassEdge / GardenGrassEdge)
 EDGE_COVER_NAME = "grass_edge"
-EDGE_COVER = ("mp_gc_grass_short", 50.0, 30.0, 8, 160000, 21, [
-    _t("GrassEdge", SHORT_TOP, 1.0, 0.15, 0.32, 3, 7, 0.7),
-    _t("GrassEdge", SHORT_BOTTOM, 0.7, 0.15, 0.32, 2, 5, 0.5),
-    _t("GrassEdge", SHORT_HALF_R, 0.4, 0.22, 0.40, 2, 4, 0.4, 0.2),
-    _t("GardenGrassEdge", SHORT_TOP, 0.8, 0.10, 0.18, 3, 6, 0.5),
-    _t("GardenGrassEdge", SHORT_BOTTOM, 0.5, 0.10, 0.18, 2, 4, 0.4),
+EDGE_COVER = ("mp_gc_grass_short", 50.0, 30.0, 8, 260000, 21, [
+    # michi 2026-12-13 "ancora più erba": twice the first test's density
+    _t("GrassEdge", SHORT_TOP, 2.0, 0.15, 0.32, 4, 8, 0.6),
+    _t("GrassEdge", SHORT_BOTTOM, 1.4, 0.15, 0.32, 3, 6, 0.5),
+    _t("GrassEdge", SHORT_HALF_R, 0.8, 0.22, 0.40, 2, 4, 0.4, 0.2),
+    _t("GardenGrassEdge", SHORT_TOP, 1.6, 0.10, 0.18, 4, 7, 0.5),
+    _t("GardenGrassEdge", SHORT_BOTTOM, 1.0, 0.10, 0.18, 3, 5, 0.4),
 ])
 
 

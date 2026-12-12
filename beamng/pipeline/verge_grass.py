@@ -11,6 +11,12 @@ every RES m and grown by CLEAR m) to new twins GrassEdge / GardenGrassEdge (the 
 (never at a wall: walls.wall_fill keeps the grass off the wall tops) and gives those a GroundCover of short grass with a few small flowers (groundcover.EDGE_COVER). Whichever vertex the
 game takes for a point (nearest or lower-left), a tuft can only stand where no paved face is within CLEAR m.
 Idempotent: a second run finds no clear verge vertex left. Heights stay as they are.
+
+michi 2026-12-13 after the in-game test: "voglio ancora più erba, deve fermarsi proprio da parte all'asfalto". A
+GroundCover goes by terrain vertex (1.5 m), so it can never stop at the asphalt edge. tufts() lays grass tufts as forest
+items (a small crossed-blade shape in the short grass texture, art/shapes/groundcover/edge_tuft_*.dae) in rows along
+every outer edge of the paved top faces, the first row touching the edge, on meadow ground only, none whose footprint
+reaches a paved face. Forest items are instanced and the shape drops out under TUFT_PX pixels (about 70 m).
 """
 import json, os, re, time
 import numpy as np
@@ -26,6 +32,16 @@ RES = TER_SQUARE / SUB
 CLEAR = 0.4                               # m kept free of tufts round a paved face
 STEP = 0.3                                # m between the points sampled on a paved face (CLEAR grows the gaps shut)
 PAVED = re.compile(r"art/shapes/roads/(road_m3_|road_[-+]|sidewalks|roundabouts|islands)")
+MEADOW = ("Grass", "GrassVerge", "GrassEdge", "GardenGrass", "GardenGrassVerge", "GardenGrassEdge")
+TUFT_TYPES = ("edge_tuft_a", "edge_tuft_b", "edge_tuft_c")
+TUFT_R = 0.40                             # m, footprint radius of a tuft (a patch of blades) at scale 1
+TUFT_H = 0.30                             # m, blade height at scale 1
+TUFT_STEP = 0.55                          # m between tufts along a row
+TUFT_ROWS = (0.0, 0.7)                    # m from the edge to a tuft's footprint (row 0 touches it); the GroundCover
+                                          # (GrassEdge) starts 1-3 m out. 7 rows of 0.22 m tufts were 4.85 M items
+BLADES = 9                                # quads per patch
+TUFT_PX = 12                              # pixel size under which the shape is not drawn
+TUFT_SLOPE = 40.0                         # deg: steeper ground has no tufts (banks, the skin)
 EDGE = {"GrassVerge": ("GrassEdge", "Grass"), "GardenGrassVerge": ("GardenGrassEdge", "GardenGrass")}
 
 
@@ -69,6 +85,113 @@ def paved_samples(zi, lv, n):
     return R
 
 
+def paved_tops(zi, lv):
+    """(k, 3, 3) world top faces of every paved shape under roads/ (full detail only)."""
+    out = []
+    files = [f for f in zi.namelist()
+             if f.startswith(f"{lv}/main/MissionGroup/roads/") and f.endswith("items.level.json")]
+    for f in files:
+        for l in zi.read(f).decode("utf-8").splitlines():
+            if not l.strip():
+                continue
+            o = json.loads(l)
+            sn = o.get("shapeName", "").lstrip("/")
+            if o.get("class") != "TSStatic" or not PAVED.search(sn) or sn not in zi.NameToInfo:
+                continue
+            for _, P, *_ in lod.parse_geom(zi.read(sn).decode("utf-8"), "g"):
+                t = P + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+                nz = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                out.append(t[nz[:, 2] > 0.3 * np.linalg.norm(nz, axis=1)])
+    return np.concatenate(out) if out else np.zeros((0, 3, 3))
+
+
+def tuft_dae(path, seed):
+    """A patch of grass: BLADES quads of the short grass billboard (groundcover.SHORT_TOP), 0.18-0.28 m wide,
+    scattered with random turns over a disc of radius TUFT_R."""
+    rng = np.random.default_rng(seed)
+    u0, v0, w, h = groundcover.SHORT_TOP
+    mb = bng.MeshBuilder()
+    for i in range(BLADES):
+        a = rng.uniform(0, np.pi)
+        hw = rng.uniform(0.09, 0.14)
+        d = np.array([np.cos(a), np.sin(a), 0.0]) * hw
+        rr = (TUFT_R - hw) * np.sqrt(rng.uniform(0, 1))
+        b = rng.uniform(0, 2 * np.pi)
+        o = np.array([rr * np.cos(b), rr * np.sin(b), -0.03])
+        hh = TUFT_H * rng.uniform(0.7, 1.15)
+        lean = np.array([-d[1], d[0], 0.0]) / hw * rng.uniform(-0.05, 0.05)
+        V = np.array([o - d, o + d, o + d + lean + [0, 0, hh], o - d + lean + [0, 0, hh]])
+        # COLLADA v runs up: the billboard's top (v0) is the blade tips; each blade a slice of the billboard
+        s0 = rng.uniform(0, 1 - 2 * hw / 1.0 * 0.8)
+        s1 = s0 + 2 * hw * 0.8
+        UV = np.array([[u0 + w * s0, 1 - (v0 + h)], [u0 + w * s1, 1 - (v0 + h)], [u0 + w * s1, 1 - v0], [u0 + w * s0, 1 - v0]])
+        N = np.tile([0.0, 0.0, 1.0], (4, 1))                     # lit like the ground, as the GroundCover blades
+        mb.add("mp_gc_grass_short", V, UV, N, tris=[[0, 1, 2], [0, 2, 3]])
+    mb.write_dae(path, name=os.path.basename(path)[:-4].replace("_", ""), detail=TUFT_PX, weld=False)
+
+
+def tufts(zi, lv, n, q, Z0, MAXH, lay, names, bad_sq, stats):
+    """Forest items [(type, x, y, z, yaw, scale)] along the outer edges of the paved tops on meadow ground."""
+    import road_wear
+    from road_mesh import TriSurface
+    A = paved_tops(zi, lv)
+    S = TriSurface(A)
+    E = road_wear.outer_edges(A, S, S, TriSurface(np.zeros((0, 3, 3))))
+    a, b = E[:, 0, :2], E[:, 1, :2]
+    d = b - a
+    L = np.linalg.norm(d, axis=1)
+    keep = L > 0.02
+    a, d, L = a[keep], d[keep], L[keep]
+    u = d / L[:, None]
+    nout = np.column_stack([u[:, 1], -u[:, 0]])                     # asphalt on the left: right is outside
+    stats["edge_km"] = round(float(L.sum()) / 1000, 1)
+    rng = np.random.default_rng(13)
+    meadow = np.isin(lay, [names.index(m) for m in MEADOW if m in names])
+    # the square at the edge has the road's own vertices (Asphalt) in it: only meadow and those (first try: all
+    # four corners meadow took 4 % of the first row)
+    grassy = meadow | (lay == names.index("Asphalt"))
+    Ht = Z0 + q.astype(np.float64) / 65535.0 * MAXH
+    gy, gx = np.gradient(Ht, TER_SQUARE)
+    steep = np.degrees(np.arctan(np.hypot(gx, gy))) > TUFT_SLOPE
+    out = []
+    # points along each edge every TUFT_STEP, jittered; one set per row
+    cnt = np.maximum(np.round(L / TUFT_STEP).astype(np.int64), 1)
+    ei = np.repeat(np.arange(len(L)), cnt)
+    off = np.concatenate([np.arange(c) for c in cnt]).astype(np.float64)
+    for row, dist in enumerate(TUFT_ROWS):
+        t = (off + rng.uniform(0.0, 1.0, len(ei))) / cnt[ei]
+        sc = rng.uniform(0.8, 1.2, len(ei))
+        r = TUFT_R * sc
+        dd = dist + r + rng.uniform(0.0, 0.08, len(ei)) + (0.0 if row else 0.01)
+        P = a[ei] + d[ei] * t[:, None] + nout[ei] * dd[:, None]
+        ok = np.ones(len(P), bool)
+        for ang in (None, 0, 1, 2, 3, 4, 5):                       # the middle and six points of the footprint
+            Q = P if ang is None else P + r[:, None] * np.column_stack([np.cos(ang * np.pi / 3), np.sin(ang * np.pi / 3)])
+            ok &= ~np.isfinite(S.height(Q[:, 0], Q[:, 1], "high"))
+        fc = (P[:, 0] - TER_X0) / TER_SQUARE
+        fr = (P[:, 1] - TER_Y0) / TER_SQUARE
+        c0 = np.clip(np.floor(fc).astype(np.int64), 0, n - 2)
+        r0 = np.clip(np.floor(fr).astype(np.int64), 0, n - 2)
+        anym = np.zeros(len(P), bool)
+        for dr, dc in ((0, 0), (0, 1), (1, 0), (1, 1)):             # meadow, or the road's Asphalt under the edge
+            ok &= grassy[r0 + dr, c0 + dc] & ~steep[r0 + dr, c0 + dc]
+            anym |= meadow[r0 + dr, c0 + dc]
+        ok &= anym
+        ok &= ~bad_sq[r0, c0]
+        fx, fy = fc - c0, fr - r0
+        z = (Ht[r0, c0] * (1 - fx) * (1 - fy) + Ht[r0, c0 + 1] * fx * (1 - fy) + Ht[r0 + 1, c0] * (1 - fx) * fy
+             + Ht[r0 + 1, c0 + 1] * fx * fy)
+        # the farther rows thin out into the GroundCover
+        ok &= rng.random(len(P)) < (1.0 if row == 0 else 0.85)
+        typ = rng.integers(0, len(TUFT_TYPES), len(P))
+        yaw = rng.uniform(0, 2 * np.pi, len(P))
+        for i in np.flatnonzero(ok):
+            out.append((TUFT_TYPES[typ[i]], float(P[i, 0]), float(P[i, 1]), float(z[i]), float(yaw[i]), float(sc[i])))
+        stats.setdefault("tufts_rows", []).append(int(ok.sum()))
+    stats["tufts"] = len(out)
+    return out
+
+
 def clear_vertices(R, n):
     """(n, n) bool: vertices whose four squares hold no paved sample within CLEAR m."""
     it = int(np.ceil(CLEAR / RES))
@@ -91,6 +214,7 @@ def verge_grass_step(root, report=None):
     ok = clear_vertices(R, n)
     del R
     wf = f"{lv}/main/MissionGroup/walls/items.level.json"     # walls.wall_fill made verges where grass tops a wall
+    wsq = np.zeros((n - 1, n - 1), bool)
     if wf in zi.NameToInfo:
         wsq = ndi.binary_dilation(np.isfinite(pw.wall_cells(zi, pw.read_items(zi, wf), n)), iterations=1)
         ok &= ~pw.corners_of(wsq)
@@ -131,11 +255,37 @@ def verge_grass_step(root, report=None):
     o["__parent"] = parent
     objs.append(o)
     new[veg_name] = ("\n".join(json.dumps(x, separators=(",", ":")) for x in objs) + "\n").encode("utf-8")
+    # the tufts right at the edge (forest items)
+    blk = next(o for o in pw.read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
+               if o.get("class") == "TerrainBlock")
+    _, q, _, _ = pw.read_ter(data)
+    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), new_lay, names2, wsq, stats)
+    print("verge_grass: tufts %d (%.0f s)" % (len(items), time.time() - t0), flush=True)
+    import tempfile
+    with tempfile.TemporaryDirectory() as td:
+        for k, t in enumerate(TUFT_TYPES):
+            f = os.path.join(td, t + ".dae")
+            tuft_dae(f, 31 + k)
+            new[f"{lv}/art/shapes/groundcover/{t}.dae"] = open(f, "rb").read()
+    for t in TUFT_TYPES:
+        new[f"{lv}/forest/{t}.forest4.json"] = "".join(
+            json.dumps({"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(z, 3)], "rotationMatrix": bng.rot_local_x_to(yaw),
+                        "scale": round(sc, 3), "type": t}, separators=(",", ":")) + "\n"
+            for (tt, x, y, z, yaw, sc) in items if tt == t).encode("utf-8")
+    mdn = f"{lv}/art/forest/managedItemData.json"
+    managed = json.loads(zi.read(mdn)) if mdn in zi.NameToInfo else {}
+    for t in TUFT_TYPES:
+        old = managed.get(t, {})
+        managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData",
+                      "persistentId": old.get("persistentId") or bng.pid(), "radius": 0.3,
+                      "shapeFile": f"/levels/{LEVEL_NAME}/art/shapes/groundcover/{t}.dae"}
+    new[mdn] = json.dumps(managed, indent=1).encode("utf-8")
     changed = []
     for name, d in new.items():                     # os.replace keeps hard-linked copies intact
         if name in zi.NameToInfo and zi.read(name) == d:
             continue
         p = zi.path(name)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p + ".tmp", "wb") as f:
             f.write(d)
         os.replace(p + ".tmp", p)
