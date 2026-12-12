@@ -999,6 +999,35 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   `beamng/nightly/stamp.txt`), never the latest release; michi tests them on the main PC.
 - Document every error and failed attempt in this file, under its topic (michi, 2026-10-20: "sempre").
 
+## Website (web/, wintrymichi.ch)
+
+- wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
+  info@wintrymichi.ch) and v3.0 had been uploaded there by hand (Last-Modified 2026-10-17). pages.yml failed for two
+  months on a Pages setup that could never serve the domain, and notes said "only michi can set the Pages source".
+  Found 2026-12-11 by reading the live site's response headers and the NS records (DoH from the browser; the container
+  cannot resolve the domain). pages.yml now uploads web/ over FTPS with FTP_* secrets (or one FTP_LOGIN secret of KEY=value lines, as michi set it); the site folder on the FTP is wintrymichi.ch. The first upload failed: "certificate common name doesn't match requested host name" (the shared host's FTP certificate is for the server's name); the workflow now reads the CN from the verified certificate and connects to that name. Moving the DNS to GitHub would
+  also move the mail: do not.
+- Files keep their names between versions, so browsers and the host's LiteSpeed cache can keep serving the old ones: michi saw the old map.svg after the v3.1.1 upload (2026-12-11). index.html now asks for map.svg, style.css and consent.js with ?v=<version>; bump it with every release. Bump it also when one of those files changes between releases (style.css?v=3.1.1-2 for the trailer).
+- The site's trailer (#showcase) is streamed from raw.githubusercontent.com (trailer/Malcantone_trailer.mp4, remuxed with
+  -movflags +faststart so it starts before the whole file is down). raw serves it as application/octet-stream with
+  nosniff and Range (206): fine for <video> in Chrome and Firefox; Playwright's Chromium has no H.264, so playback
+  itself could not be tested in the cloud, only that nothing is requested before play. jsDelivr's GitHub CDN would
+  serve video/mp4 but refuses files over 20 MB (and is blocked here).
+- pages.yml copies only the files it names into the site: a new page or asset (privacy.html, consent.js, ads.txt, fonts/)
+  missing from that cp line is a 404 on the live site. Check the cp line whenever a file is added to web/.
+- The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
+  the showcase uses a plain link instead of the video's thumbnail, and the consent banner was tested only by checking
+  that no Google request is made before consent and that both scripts are requested after "Accept all".
+- The hand-made banner (Accept all / Statistics only / Reject all) was replaced the same day: in the EEA, UK and CH
+  Google serves ads (even limited, non-personalised ones without cookies) only with a Google-certified IAB TCF CMP, so
+  visitors who refused, or used a home-made banner, got no ads at all. Now Google's own banner (AdSense Privacy &
+  messaging, GDPR message created by michi) asks; the head loads gtag.js and AdSense for everyone with consent mode
+  denied by default in those regions. Deploy such a change only after the GDPR message is PUBLISHED in AdSense, or
+  the site has no banner in the meantime.
+- Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
+  his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
+  michi reactivated it himself.
+
 ## main is the Malcantone only (2026-11-07)
 
 - PR #113 (switzerland-builder, which carries the whole `ticino` branch) was merged into main by mistake: 324 files,

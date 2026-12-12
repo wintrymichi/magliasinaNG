@@ -1,9 +1,18 @@
 name: Website
 
-# Publishes web/ (the project website) on GitHub Pages, at https://wintrymichi.ch (web/CNAME).
-# One-time setup in Settings -> Pages: Build and deployment -> Source: GitHub Actions; Custom domain:
-# wintrymichi.ch, then Enforce HTTPS. A site deployed by Actions takes its domain from that setting, not
-# from the CNAME file (copied anyway, so the artifact says which domain it is for). DNS: web/README.md.
+# Publishes web/ (the project website) to https://wintrymichi.ch.
+# The domain is NOT on GitHub Pages: its DNS (ns1/ns2.orcwebhosting.ch) points to a cPanel / LiteSpeed host at
+# orcwebhosting.ch, which also serves the domain's mail. This workflow uploads the site there over FTPS.
+# Repository secrets (Settings -> Secrets and variables -> Actions), either one each or all of them as KEY=value lines
+# in a single secret FTP_LOGIN:
+#   FTP_SERVER    the FTP host, e.g. wintrymichi.ch (or the server name the host gives, if the certificate is for it)
+#   FTP_USERNAME  the cPanel account or an FTP account made in cPanel -> FTP Accounts
+#   FTP_PASSWORD  its password
+#   FTP_DIR       optional: the site folder as that account sees it (default wintrymichi.ch, the domain's folder
+#                 on this host; "." for an FTP account
+#                 whose home is already the site folder)
+# Files are uploaded and overwritten, never deleted on the server. If the upload fails on the TLS certificate, set
+# FTP_SERVER to the host name the certificate is made for (cPanel -> FTP Accounts -> Configure FTP Client).
 
 on:
   push:
@@ -13,29 +22,67 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: website
   cancel-in-progress: true
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/index.html web/style.css web/map.svg web/CNAME web/img _site/
-          touch _site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/ads.txt web/map.svg web/img web/fonts _site/
+      - name: Install lftp
+        run: sudo apt-get update -q && sudo apt-get install -y -q lftp
+      - name: Upload over FTPS
+        env:
+          FTP_LOGIN: ${{ secrets.FTP_LOGIN }}
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_DIR: ${{ secrets.FTP_DIR }}
+        run: |
+          # FTP_LOGIN may hold the settings as KEY=value lines (FTP_SERVER=..., FTP_USERNAME=..., FTP_PASSWORD=...).
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            case "$line" in
+              *=*) key="$(echo "${line%%=*}" | tr -d '[:space:]')"; val="${line#*=}"
+                   val="${val#"${val%%[![:space:]]*}"}"; val="${val%"${val##*[![:space:]]}"}"
+                   val="${val#\"}"; val="${val%\"}"; val="${val#\'}"; val="${val%\'}"
+                   case "$key" in
+                     FTP_SERVER|FTP_USERNAME|FTP_PASSWORD|FTP_DIR)
+                       [ -n "$val" ] && echo "::add-mask::$val" && printf -v "$key" '%s' "$val" ;;
+                   esac ;;
+            esac
+          done <<< "$FTP_LOGIN"
+          if [ -z "$FTP_SERVER" ] || [ -z "$FTP_USERNAME" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::error::Set FTP_SERVER, FTP_USERNAME and FTP_PASSWORD (as secrets, or as KEY=value lines in FTP_LOGIN)."
+            exit 1
+          fi
+          # A shared cPanel host's FTP certificate is made for the server's names, not for the domain. Try the domain,
+          # then every name of the certificate, and use the first that answers on FTP with a certificate valid for it.
+          tls_ok() { openssl s_client -connect "$1:21" -starttls ftp -servername "$1" -verify_hostname "$1" \
+                       -verify_return_error </dev/null >/dev/null 2>&1; }
+          if ! tls_ok "$FTP_SERVER"; then
+            names="$(openssl s_client -connect "$FTP_SERVER:21" -starttls ftp </dev/null 2>/dev/null \
+                     | openssl x509 -noout -ext subjectAltName 2>/dev/null | grep -o 'DNS:[^,]*' | cut -c5- | grep -v '^\*' || true)"
+            echo "Names of the FTP certificate:" $names
+            for n in $names; do
+              if tls_ok "$n"; then echo "Connecting to $n"; FTP_SERVER="$n"; break; fi
+            done
+          fi
+          export LFTP_PASSWORD="$FTP_PASSWORD"
+          lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
+            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; bye" \
+            --env-password -u "$FTP_USERNAME" "$FTP_SERVER" 2>&1 || { echo "::error::lftp failed (exit $?)"; exit 1; }
+      - name: Check the live site
+        run: |
+          sleep 5
+          curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
+          curl -fsS https://wintrymichi.ch/ads.txt
+          curl -fsS -o /dev/null -w "privacy.html %{http_code}\n" https://wintrymichi.ch/privacy.html
+          curl -fsS "https://wintrymichi.ch/map.svg?check=$GITHUB_RUN_ID" | grep -q "Caslano" && echo "map.svg is the current one (has Caslano)"
