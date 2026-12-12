@@ -109,11 +109,14 @@ MOSS_DEG = 63.0               # degrees: rock gentler than this (ledges) may tak
 ROCK_TONE = (0.98, 0.96, 0.92)          # colour multiplier of the rock texture (gneiss grey-brown)
 MOSS = (0.70, 0.84, 0.50)               # ... where moss grows on it
 EARTH = (1.00, 0.93, 0.84)              # the earth texture's own colour, mixed into the terrain colour by EARTH_MIX
-EARTH_MIX = 0.25              # v3.1.1: 0.45 up to v3.1 (with the brightness of EARTH: pale, grey-beige banks)
-EARTH_LIFT = 0.08             # v3.1.1: luminance added to the terrain's for the earth of a bank (bare earth is a little
+EARTH_MIX = 0.15              # v3.1.4 (0.25 in v3.1.1-v3.1.3: banks lighter and yellower than the ground round them); 0.45 up to v3.1 (with the brightness of EARTH: pale, grey-beige banks)
+EARTH_LIFT = 0.02             # v3.1.4 (0.08 in v3.1.1-v3.1.3, pale banks): luminance added to the terrain's for the earth of a bank (bare earth is a little
                               # lighter than the leaf litter, and the terrain's detail textures are lighter up close)
 PAVED_LAYERS = ("Asphalt", "Concrete", "Gravel")   # v3.1.1: terrain layers of roads and yards, never the skin's colour
-SCREE = (0.95, 0.93, 0.90)
+SCREE = (0.95, 0.93, 0.90)                # up to v3.1.3 (a light grey strip along the foot of every cut)
+SCREE_GREY = 0.35             # v3.1.4: the scree at the foot is the earth a little greyer (its luminance) ...
+SCREE_MIX = 0.3               # ... by this much at the foot (v3.1.3: 0.6 of SCREE)
+EARTH_EDGE = 0.3              # v3.1.4: wv over EDGE_ISO over which the earth's hue and lift come in from the terrain's own colour
 ROADS = ("roads",)
 SOLID = ("roads", "walls", "buildings", "railway")
 HARD = ("walls", "buildings", "railway")   # v3.1: the skin never on these; it goes on down to a road (FOOT)
@@ -186,43 +189,48 @@ GRASS_BLUR = 1.5              # terrain squares, blur of the meadow mask: the sk
 # ------------------------------------------------------------------------------------------------ texture
 
 def bank_texture(n=TEX_N, seed=47):
-    """(colour, normal) uint8 images of the bank: bare earth, grains, gravel and stones, tileable, its mean TEX_MEAN
-    (neutral: the vertex colours tint it). v3.1.3: 2048 px over 6 m (3 mm a pixel; v3.1: 512 px over 3 m) and no green
-    moss patches nor root lines: bright blobs of a fixed shape every 3 m read as a pattern on every bank (michi's
-    screenshot 2026-10-25); the colour of the place comes from the vertex colours only."""
+    """(colour, normal) uint8 images of the bank, tileable, its mean TEX_MEAN (the vertex colours tint it). v3.1.4:
+    forest earth, not sandy gravel: dark humus in soft patches, leaf litter and a few root threads, small stones of
+    the earth's own brown-grey half sunk in it, and a low contrast (v3.1.3: pale sand with 1,060 light grey stones
+    up to 12 cm that the neutral mean turned blue, and a light grain: a light, spotty bank beside the darker terrain,
+    michi's screenshot 2026-12-11). No green and no moss blobs (v3.1.2: bright blobs every 3 m read as a pattern)."""
     from bld_textures import noise, normal_map, to8
     from surface_textures import _domes
     rng = np.random.default_rng(seed)
     mm = TILE_M * 1000 / n
     fine, grain, mid, patch = noise(n, n, 0.7, rng), noise(n, n, 2.5, rng), noise(n, n, 14, rng), noise(n, n, 70, rng)
     hgt = 0.8 * fine + 1.5 * grain + 3.0 * mid + 3.0 * patch
-    lum = 1 + 0.07 * fine + 0.07 * grain + 0.07 * mid + 0.05 * patch
-    warm = np.clip(noise(n, n, 40, rng) * 0.5, -1, 1)           # drier (lighter, yellower) and damper (browner) earth
-    col = np.array([0.50, 0.44, 0.36], np.float32) * lum[..., None]
-    col = col * (1 + 0.03 * warm[..., None] * np.array([1.0, 0.6, -0.6], np.float32))
-    # gravel 5-15 mm and stones 2-8 cm, grey gneiss and brown, sunk in the earth more where the patch noise is low
-    for count, (r0, r1), embed, kk in ((14000, (3.0, 8.0), 0.40, 0.7), (900, (8, 22), 0.35, 0.9), (160, (25, 60), 0.35, 1.0)):
+    lum = 1 + 0.045 * fine + 0.05 * grain + 0.05 * mid + 0.05 * patch
+    humus = np.clip(noise(n, n, 22, rng) * 0.45 + 0.25 * noise(n, n, 6, rng), 0, 1)      # darker, damper earth
+    earth = np.array([0.46, 0.39, 0.30], np.float32)
+    col = earth * lum[..., None] * (1 - 0.14 * humus[..., None])
+    col = col * (1 + 0.04 * humus[..., None] * np.array([-0.4, 0.0, 0.3], np.float32))  # humus a little less red
+    # small stones 4-12 mm and a few pebbles 1.5-4 cm, in the earth's own colours, more sunk where the humus is
+    for count, (r0, r1), embed, kk in ((9000, (2.0, 6.0), 0.40, 0.8), (260, (7, 20), 0.40, 0.9)):
         h, sid = _domes(n, rng, count, (r0 / mm, r1 / mm), aspect=(1.0, 1.8), embed=embed)
         on = sid >= 0
-        tone = np.array([[0.50, 0.48, 0.45], [0.40, 0.39, 0.37], [0.47, 0.41, 0.34], [0.34, 0.31, 0.27]],
-                        np.float32)[rng.integers(0, 4, count)] * rng.uniform(0.9, 1.1, count)[:, None]
-        sc = tone[np.maximum(sid, 0)] * (0.80 + 0.35 * h[..., None]) * (1 + 0.05 * fine[..., None])
-        a = (on * np.clip(h * 4, 0, 1) * kk)[..., None]           # soft edges: earth on the stones' feet
+        tone = earth * np.array([[1.12, 1.12, 1.14], [0.92, 0.94, 0.97], [1.04, 1.02, 1.00], [0.80, 0.80, 0.82]],
+                                np.float32)[rng.integers(0, 4, count)] * rng.uniform(0.92, 1.06, count)[:, None]
+        sc = tone[np.maximum(sid, 0)] * (0.80 + 0.35 * h[..., None])
+        a = (on * np.clip(h * 3, 0, 1) * kk * (1 - 0.6 * humus))[..., None]
         col = col * (1 - a) + sc * a
-        hgt = np.where(on, hgt + 10.0 * kk * h, hgt)
-    # dark crumbs and shadowed pores, a few dry grass stalks (small, pale, not green)
-    dark = np.clip((noise(n, n, 1.2, rng) - 2.0) * 0.6, 0, 1)
-    col = col * (1 - 0.35 * dark[..., None])
+        hgt = np.where(on, hgt + 8.0 * kk * h, hgt)
+    # leaf litter: small dark-brown flakes 1-3 cm, and a few thin roots
+    lit_ = np.clip((noise(n, n, 2.2, rng) - 1.2) * 1.5, 0, 1) * np.clip(0.4 + humus, 0, 1)
+    col = col * (1 - 0.45 * lit_[..., None]) + 0.45 * lit_[..., None] * np.array([0.30, 0.22, 0.15], np.float32)
+    hgt = hgt + 1.0 * lit_
+    dark = np.clip((noise(n, n, 1.2, rng) - 2.0) * 0.6, 0, 1)                       # pores and crumbs
+    col = col * (1 - 0.30 * dark[..., None])
     hgt = hgt - 2.0 * dark
-    for _ in range(260):
+    for _ in range(70):
         p0 = rng.random(2) * n
         ang = rng.uniform(0, np.pi)
-        ln = rng.uniform(4, 12) / mm
+        ln = rng.uniform(15, 45) / mm
         t = np.linspace(0, 1, int(ln) + 1)
-        P = (p0[None] + np.outer(t, [np.cos(ang), np.sin(ang)]) * ln).astype(int) % n
-        col[P[:, 1], P[:, 0]] = col[P[:, 1], P[:, 0]] * 0.4 + 0.6 * np.array([0.62, 0.57, 0.42], np.float32)
-        hgt[P[:, 1], P[:, 0]] += 1.5
-    # its mean nearly grey (v3.1.3: 225 212 167 up to v3.1.2, which turned every bank ochre over the terrain's colour)
+        bend = np.sin(t * np.pi * rng.uniform(1, 3)) * rng.uniform(5, 15)
+        P = (p0[None] + np.outer(t, [np.cos(ang), np.sin(ang)]) * ln + np.outer(bend, [-np.sin(ang), np.cos(ang)])).astype(int) % n
+        col[P[:, 1], P[:, 0]] = col[P[:, 1], P[:, 0]] * 0.6 + 0.4 * np.array([0.30, 0.23, 0.17], np.float32)
+        hgt[P[:, 1], P[:, 0]] += 1.0
     col = np.clip(col * (np.array(TEX_TINT) * TEX_MEAN / 255.0 / col.reshape(-1, 3).mean(0)), 0, 1)
     return to8(col), normal_map(hgt, 1.0 / mm)
 
@@ -704,6 +712,71 @@ def clip(P, N, col, T, f):
     return np.array(P), np.array(N), np.array(col), np.concatenate(out)
 
 
+def clip_road(P, N, col, T, RS, iters=8):
+    """v3.1.4: the triangles T cut along the true edge of the road surfaces RS (a point is on the road where a road
+    face lies under it, less than ROAD_LIFT_MAX m under it: not a road far below); only the parts beside the road kept,
+    the new points on its edge put ROAD_DIVE under it (never higher than the line between the corners), where the
+    road's edge skirt hides the seam. What was under the road (FOOT, v3.1) is dropped: it was never seen, and with the
+    cut it is not needed to close the foot (fewer triangles than v3.1.3). Up to v3.1.3 a triangle
+    with one corner under the road and two up the bank beside it rose out of the asphalt at once: along a road at an
+    angle to the terrain grid the skin stood up to 22 cm over the lane's edge in a row of teeth one lattice step apart
+    (michi's screenshot 2026-12-11). The edge is found along every cut edge by bisection on RS, not by a distance
+    raster (a raster's own steps would come back)."""
+    if not len(T):
+        return P, N, col, T
+
+    def on_road(X):
+        hr = RS.height(X[:, 0], X[:, 1], "near", X[:, 2])
+        return np.isfinite(hr) & (X[:, 2] < hr + ROAD_LIFT_MAX), hr
+    on, _ = on_road(P)
+    s = on[T]
+    mixed = s.any(1) & ~s.all(1)
+    if not s.any():
+        return P, N, col, T
+    Tm = T[mixed]
+    E = np.concatenate([Tm[:, [0, 1]], Tm[:, [1, 2]], Tm[:, [2, 0]]])
+    E = E[on[E[:, 0]] != on[E[:, 1]]]
+    E = np.unique(np.sort(E, axis=1), axis=0)
+    a = np.where(on[E[:, 0]], E[:, 0], E[:, 1])                   # the end on the road
+    b = np.where(on[E[:, 0]], E[:, 1], E[:, 0])
+    lo, hi = np.zeros(len(E)), np.ones(len(E))
+    hlo = np.full(len(E), np.nan)
+    for _ in range(iters):
+        t = 0.5 * (lo + hi)
+        X = P[a] + t[:, None] * (P[b] - P[a])
+        o, hr = on_road(X)
+        lo, hi = np.where(o, t, lo), np.where(o, hi, t)
+        hlo = np.where(o, hr, hlo)
+    t = lo                                                        # the last point found on the road
+    X = P[a] + t[:, None] * (P[b] - P[a])
+    _, hr = on_road(X)
+    hr = np.where(np.isfinite(hr), hr, hlo)
+    X[:, 2] = np.where(np.isfinite(hr), np.minimum(X[:, 2], hr - ROAD_DIVE), X[:, 2])
+    n0 = len(P)
+    Nn = N[a] + t[:, None] * (N[b] - N[a])
+    Nn /= np.maximum(np.linalg.norm(Nn, axis=1, keepdims=True), 1e-9)
+    P = np.concatenate([P, X])
+    N = np.concatenate([N, Nn])
+    col = np.concatenate([col, col[a] + t[:, None] * (col[b] - col[a])])
+    lut = {(int(i), int(j)): n0 + k for k, (i, j) in enumerate(E)}
+    new = []
+    for tri in Tm:
+        for side in (False,):
+            poly = []
+            for e in range(3):
+                i, j = int(tri[e]), int(tri[(e + 1) % 3])
+                if on[i] == side:
+                    poly.append(i)
+                if on[i] != on[j]:
+                    poly.append(lut[(min(i, j), max(i, j))])
+            for e in range(1, len(poly) - 1):
+                new.append((poly[0], poly[e], poly[e + 1]))
+    keep = ~s.any(1)                                              # wholly beside the road
+    T = np.concatenate([T[keep], np.array(new, np.int64).reshape(-1, 3)])
+    used, inv = np.unique(T, return_inverse=True)
+    return P[used], N[used], col[used], inv.reshape(-1, 3)
+
+
 def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=None, RS=None):
     """Triangles of the skin squares into mb, one add per projection axis; lods: [(k, lift, MeshBuilder)] the
     far detail levels (coarse_mesh), filled from the same lattice. (triangle count, info): v3.1 the lattice points
@@ -731,9 +804,13 @@ def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=N
     T = np.array(tris, np.int64)
     # v3.1: rock on the steep faces (moved out by its relief), the earth less green, scree at the foot
     Pm, rw, rc, hab, deg, ribs = rock(keys, P, N, z, wv, droad)
-    earth = earth_colour(colour)
-    scree = np.clip(1 - hab / TOE_SCREE, 0, 1)[:, None] * 0.6
-    earth = earth * (1 - scree) + np.array(SCREE) * scree
+    # v3.1.4: at the skin's outer edge the terrain's own colour, the earth's hue and lift coming in over EARTH_EDGE; at
+    # the foot a greyer earth, not the light SCREE (a pale strip along every road)
+    edge = np.ones(len(z)) if wv is None else np.clip((wv - EDGE_ISO) / EARTH_EDGE, 0, 1)
+    earth = colour + edge[:, None] * (earth_colour(colour) - colour)
+    lum = (earth @ np.array([0.2126, 0.7152, 0.0722]))[:, None]
+    scree = np.clip(1 - hab / TOE_SCREE, 0, 1)[:, None] * SCREE_MIX
+    earth = earth * (1 - scree) + (earth * (1 - SCREE_GREY) + lum * SCREE_GREY) * scree
     colour = earth * (1 - rw[:, None]) + rc * rw[:, None]
     col = np.column_stack([colour, np.ones(len(z))])
     for k, lift, mbk in lods:
@@ -744,6 +821,8 @@ def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=N
     col = np.column_stack([col, rws])                  # the rock weight carried through the cut as a fifth column
     if wvs is not None:
         P, N, col, T = clip(P, N, col, T, wvs - EDGE_ISO)
+    if RS is not None:                                 # v3.1.4: the skin comes out of the road along its edge
+        P, N, col, T = clip_road(P, N, col, T, RS)
     # rock and earth cut apart along the line where the rock weight is 1/2 (not along the triangles: teeth)
     n_tri = len(T)
     info = {"P": Pm, "rw": rw, "deg": deg, "hab": hab, "ribs": ribs, "over_road": 0, "over_road_max": -9.0}

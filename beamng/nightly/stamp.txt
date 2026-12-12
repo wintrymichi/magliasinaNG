@@ -1,6 +1,4 @@
 Nightly build (writing this file starts .github/workflows/nightly_build.yml on the integration branch)
 
-2026-10-25 07:30 UTC (08:30 CET): v3.1.1 nightly, the fixes of the v3.1 visual check merged from main:
-#90 bus stop paint, #91 straight wall tops, #92 AI lanes round the islands + island materials, #93 props off the
-roads, #94 bare concrete + yard wear + the Tresa channel, #95 skin on the cuts beside the roads, #96 no teeth at the
-foot of the cuts, #97 ground materials + steep_yards, #98 road ends and bridge decks on the ground.
+2026-12-12 02:15 UTC: v3.1.2 nightly from claude/project-thread-64y8jq: main (v3.1.1) + softer cut slopes (steep_skin cut along the
+road edge, darker earth blended into the ground, no light scree strip, forest-earth texture). michi ok 2026-12-12.
