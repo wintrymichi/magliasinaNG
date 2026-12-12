@@ -648,6 +648,7 @@ def stage_props(scene, ctx):
 
 
 def stage_sky(scene, ctx):
+    import season                       # v3.2: summer by default (season.SKY), October as a preset
     g = "MissionGroup/level_objects/sky_and_sun"
     scene.add(g, {"name": "sunsky", "class": "ScatterSky", "persistentId": bng.pid(),
                   "position": [0, 0, 400], "ambientScale": [1, 0.894, 0.78, 1],
@@ -661,18 +662,20 @@ def stage_sky(scene, ctx):
                   "nightFogGradientFile": "art/sky_gradients/default/gradient_fog.png",
                   "shadowDistance": 800, "skyBrightness": 40,
                   "sunScale": [0.996, 0.831, 0.729, 1],
-                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png"})
+                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png",
+                  **season.sky("sunsky")})
     # Street View capture: October 2022, late morning
     scene.add(g, {"name": "tod", "class": "TimeOfDay", "persistentId": bng.pid(), "position": [0, 0, 400],
                   "axisTilt": 23.44, "day": 280, "dstRule": "eu", "latitude": 45.9917, "longitude": 8.8690,
-                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2})
+                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2,
+                  **season.sky("tod")})
     # v2.4: a little more haze, kept lower over the lake valley (density 1.1e-4 -> 1.3e-4, height
     # 1200 -> 1000 m, a touch bluer): the slopes across the lake fade with the distance as on hazy days
     scene.add(g, {"name": "theLevelInfo", "class": "LevelInfo", "persistentId": bng.pid(),
                   "canvasClearColor": [1, 1, 1, 255], "enabled": "1", "fogAtmosphereHeight": 1000,
                   "fogColor": [0.76, 0.80, 0.86, 1], "fogDensity": 1.3e-04,
                   "globalEnviromentMap": "BNG_Sky_02_cubemap", "gravity": -9.81, "visibleDistance": 12000,
-                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12]})
+                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12], **season.sky("theLevelInfo")})
     scene.add(g, {"name": "clouds", "class": "CloudLayer", "persistentId": bng.pid(), "position": [0, 0, 0],
                   "Textures": [{"texDirection": None, "texScale": None, "texSpeed": 0.002},
                                {"texDirection": [0.8, 0.2], "texScale": 2, "texSpeed": 0.025},
@@ -680,7 +683,8 @@ def stage_sky(scene, ctx):
                   # hazy, mostly overcast sky of the capture day (exposure 0 renders no clouds;
                   # vanilla Utah/Italy use 1.4-1.5 with coverage 1.23)
                   "baseColor": [0.93, 0.93, 0.94, 0.996], "coverage": 1.1, "exposure": 1.4, "height": 7,
-                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03})
+                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03,
+                  **season.sky("clouds")})
 
 
 def stage_water(scene, ctx):
@@ -970,6 +974,7 @@ FINISH = [
     ("skin_blend", "steep_skin", "skin_blend_step", {"report": True}),   # v3.1.3: one look for the banks (a no-op after a build)
     ("forest_mosaic", "forest_mosaic", "forest_mosaic_step", {"report": True}),   # v3.1: the forest floor as a mosaic
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
+    ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
     ("vineyards_ground", "vineyards", "ground_step", {"report": True}),   # v3.0: vine rows on the final terrain
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads

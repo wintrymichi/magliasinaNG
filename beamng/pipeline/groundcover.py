@@ -31,6 +31,13 @@ MATERIALS = {
     # (the sedges and wood-rushes of a chestnut wood): the same maps, a colour factor (linear)
     "mp_gc_grass_wood": (f"{F}/grass/t_grass_green_long_03/t_grass_green_long_03",
                          f"{F}/grass/t_grass_green_long_01/t_grass_green_long_01", 25, [0.80, 0.82, 0.62, 1.0]),
+    # v3.2 summer: the game's tall seeded grass (greener than its dry yellow-green) and East Coast's spring flowers
+    "mp_gc_seeded_01": (f"{F}/grass/t_seeded_grass_01/t_seeded_grass_01", f"{F}/grass/t_seeded_grass_01/t_seeded_grass_01",
+                        50, [0.72, 0.95, 0.60, 1.0]),
+    "mp_gc_seeded_03": (f"{F}/grass/t_seeded_grass_03/t_seeded_grass_03", f"{F}/grass/t_seeded_grass_03/t_seeded_grass_03",
+                        90, [0.72, 0.95, 0.60, 1.0]),
+    "mp_gc_spring": (f"{F}/groundcover/t_forest_vegetation/t_undergrowth_01",
+                     f"{F}/groundcover/t_forest_vegetation/t_undergrowth_01", 80),
 }
 SHORT_TOP, SHORT_BOTTOM = [0, 0.0078125, 1, 0.464844], [0, 0.505125, 1, 0.472656]
 SHORT_HALF_L, SHORT_HALF_R = [0, 0.515625, 0.5, 0.476563], [0.496094, 0.515625, 0.503906, 0.484375]
@@ -52,7 +59,7 @@ def _t(layer, uvs, p, smin, smax, cmin, cmax, crad, wind=0.1):
 
 
 # name: (material, radius, dissolve radius, grid size, max elements, seed, types)
-COVERS = {
+AUTUMN_COVERS = {
     "grass_close": ("mp_gc_grass_short", 50.0, 30.0, 8, 160000, 4, [
         _t("Grass", SHORT_TOP, 0.7, 0.15, 0.30, 1, 6, 1.0),
         _t("Grass", SHORT_BOTTOM, 0.4, 0.15, 0.30, 2, 4, 0.3),
@@ -75,6 +82,56 @@ COVERS = {
     "flowers": ("mp_gc_flowers", 50.0, 30.0, 3, 30000, 10,
                 [_t("Grass", uv, p, 0.15, 0.25, 2, 4, 0.25, 0.2) for uv, p in zip(FLOWERS, FLOWER_P)]),
 }
+
+# v3.2 (thread "Aumentare molto il dettaglio", michi 2026-12-12: summer by default, the October look as a preset):
+# meadows of early summer, tested live in the game first (beamng/verifica/dettaglio/mngestate.lua, 6 spots, 1-4 fps).
+# Short grass taller and denser (0.22-0.5 m: the terrain's detail texture showed as a mottled carpet in the sun),
+# the game's tall "seeded" grass in clumps (0.5-1.0 m) up to 120 m, the long grass to 0.9 m, East Coast's spring
+# flowers (buttercups, daisies, purple flowers) and Italy's flower atlas at its full share. The seeded grass of the
+# game is a dry yellow-green: a colour factor (linear) makes it a fresh green (in the first test it read as hay).
+FULL = [0, 0, 1, 1]
+BUTTER_A, BUTTER_B = [0.808594, 0.398437, 0.191406, 0.226561], [0.644531, 0.402345, 0.203124, 0.218749]
+DAISY_A, DAISY_B = [0, 0.359375, 0.199218, 0.222655], [0.199219, 0.359376, 0.140625, 0.128906]
+PURPLE_A, PURPLE_B = [0.5, 0, 0.132811, 0.128905], [0.359375, 0, 0.140626, 0.136718]
+WEED = [0.359375, 0.128906, 0.269531, 0.242187]
+SUMMER_FLOWER_P = [1.0, 1.0, 0.6, 0.6, 1.0, 0.08, 0.08, 0.12]   # Italy's shares, a little more
+SUMMER_COVERS = {
+    "grass_close": ("mp_gc_grass_short", 50.0, 30.0, 8, 260000, 4, [
+        _t("Grass", SHORT_TOP, 1.0, 0.22, 0.40, 2, 6, 1.0),
+        _t("Grass", SHORT_BOTTOM, 0.6, 0.22, 0.40, 2, 5, 0.4),
+        _t("Grass", SHORT_HALF_L, 0.4, 0.30, 0.50, 3, 5, 0.4, 0.2),
+        _t("Grass", SHORT_HALF_R, 0.5, 0.30, 0.50, 3, 6, 0.5, 0.2),
+        _t("GardenGrass", SHORT_TOP, 0.8, 0.10, 0.18, 2, 6, 0.6),
+        _t("GardenGrass", SHORT_BOTTOM, 0.5, 0.10, 0.18, 2, 4, 0.4),
+        _t("GardenGrass", SHORT_HALF_R, 0.3, 0.14, 0.22, 2, 4, 0.3),
+    ]),
+    "grass_tall_close": ("mp_gc_seeded_03", 50.0, 30.0, 8, 120000, 6, [
+        _t("Grass", FULL, 1.0, 0.60, 1.00, 4, 8, 1.2, 0.2),
+    ]),
+    "grass_tall_mid": ("mp_gc_seeded_01", 120.0, 80.0, 8, 150000, 9, [
+        _t("Grass", FULL, 0.8, 0.50, 0.80, 6, 10, 3.0, 0.2),
+    ]),
+    "grass_far": ("mp_gc_grass_long", 120.0, 80.0, 8, 180000, 5, [
+        _t("Grass", LONG_TOP, 1.0, 0.45, 0.80, 2, 4, 2.0),
+        _t("Grass", LONG_BOTTOM, 0.6, 0.45, 0.80, 2, 4, 2.0),
+        _t("Grass", LONG_HALF, 0.4, 0.60, 0.90, 2, 3, 2.0),
+    ]),
+    "flowers_spring": ("mp_gc_spring", 60.0, 40.0, 4, 120000, 12, [
+        _t("Grass", BUTTER_A, 1.0, 0.35, 0.50, 2, 5, 0.5, 0.2),
+        _t("Grass", BUTTER_B, 0.8, 0.35, 0.50, 2, 5, 0.5, 0.2),
+        _t("Grass", DAISY_A, 1.0, 0.40, 0.60, 2, 6, 0.5),
+        _t("Grass", DAISY_B, 1.0, 0.25, 0.40, 2, 5, 0.5),
+        _t("Grass", PURPLE_A, 0.7, 0.30, 0.50, 2, 4, 0.5),
+        _t("Grass", PURPLE_B, 0.7, 0.25, 0.45, 2, 4, 0.5),
+        _t("Grass", WEED, 0.4, 0.50, 0.70, 2, 4, 0.2),
+        _t("GardenGrass", DAISY_B, 0.4, 0.10, 0.16, 2, 5, 0.4),
+    ]),
+    "flowers": ("mp_gc_flowers", 50.0, 30.0, 3, 90000, 10,
+                [_t("Grass", uv, p, 0.15, 0.28, 2, 4, 0.25, 0.2) for uv, p in zip(FLOWERS, SUMMER_FLOWER_P)]),
+}
+SEASON = os.environ.get("MAGLIASO_SEASON", "summer")       # "autumn": the October meadows of v2.6-v3.1.2
+COVERS = AUTUMN_COVERS if SEASON == "autumn" else SUMMER_COVERS
+MEADOW_COVER_NAMES = set(AUTUMN_COVERS) | set(SUMMER_COVERS)   # what season.season_step replaces
 
 
 # v2.8 (understory.understory_step): the undergrowth of the woods, the game's own models on the forest floor layers,
@@ -290,7 +347,7 @@ def materials():
                                 "normalMap": f"{maps}_nm.normal.png", "roughnessMap": f"{maps}_r.data.png",
                                 "ambientOcclusionMap": f"{maps}_ao.data.png"}, {}, {}, {}],
                     "alphaTest": True, "alphaRef": alpha_ref, "doubleSided": True, "dynamicCubemap": True,
-                    "subSurface": True, "subSurfaceIntensity": 1, "invertBackFaceNormals": name == "mp_gc_flowers"})
+                    "subSurface": True, "subSurfaceIntensity": 1, "invertBackFaceNormals": name in ("mp_gc_flowers", "mp_gc_seeded_01", "mp_gc_seeded_03", "mp_gc_spring")})
         if factor:
             out[-1]["Stages"][0]["baseColorFactor"] = list(factor[0])
     return out
