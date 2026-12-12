@@ -1006,6 +1006,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   messaging, GDPR message created by michi) asks; the head loads gtag.js and AdSense for everyone with consent mode
   denied by default in those regions. Deploy such a change only after the GDPR message is PUBLISHED in AdSense, or
   the site has no banner in the meantime.
+- Google's banner never showed in the day it was live: Privacy & messaging messages are served only to sites AdSense
+  has approved ("Ready"), and wintrymichi.ch was still in review (fundingchoices loaded, no message). On 2026-12-12
+  michi asked to switch the ads off: AdSense script, meta tag and ads.txt removed, the own banner is back for
+  Analytics alone (Accept / Reject, gtag.js only after Accept). pages.yml never deletes files on the server, so it
+  removes ads.txt with an explicit `rm -f`; delete any other file dropped from web/ the same way.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
