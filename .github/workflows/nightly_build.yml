@@ -8,14 +8,14 @@
 #
 # It runs when beamng/nightly/stamp.txt changes on the integration branch (write the date and what is in it there to
 # start a build), or on demand. v3.1.1 (the fixes of the v3.1 visual check, PRs #90-#98): integration branch
-# claude/project-thread-l0wmg8. The release "nightly" was turned into v3.1 on 2026-10-23 and only its git tag was left:
+# claude/project-thread-l0wmg8. v3.1.2 (softer cut slopes, 2026-12-12): claude/project-thread-64y8jq. The release "nightly" was turned into v3.1 on 2026-10-23 and only its git tag was left:
 # the tag is deleted before the pre-release is made again, or the release would point at the old commit.
 name: nightly build
 
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-l0wmg8]
+    branches: [claude/project-thread-l0wmg8, claude/project-thread-64y8jq]
     paths: [beamng/nightly/stamp.txt]
 
 concurrency:
@@ -45,8 +45,8 @@ jobs:
       PYTHONHASHSEED: "0"
       PATCH_WORKERS: "2"
       PYTHONUNBUFFERED: "1"
-      ZIP_NAME: magliaso_pura_v3.1.1_nightly
-      VERSION: v3.1.1
+      ZIP_NAME: magliaso_pura_v3.1.2_nightly
+      VERSION: v3.1.2
     steps:
       - name: Disk space
         run: |

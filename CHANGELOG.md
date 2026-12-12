@@ -2,6 +2,12 @@
 
 What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.1.2 (nightly, December 2026)
+
+For BeamNG.drive 0.40. Not tested in the game yet: checked on cloud renders of the released v3.1.1 level only.
+
+- **Cut slopes without teeth and pale patches** (`steep_skin.py`): along roads at an angle to the terrain grid the skin of the cuts rose out of the asphalt in a row of teeth up to 22 cm over the edge of the lane; it is now cut along the true edge of the road and ends there, under the road's edge (fewer skin triangles). The earth of the banks is darker and takes the ground's own colour at its edges (no lift, less beige), the light grey strip along the foot of every cut is gone, and the earth texture is forest soil with small stones of its own colour instead of pale sand with blue-grey pebbles.
+
 ## v3.1.1 (25 October 2026)
 
 Released after its game test (BeamNG.drive 0.40.3, Windows 11, RTX 4070): loads in 152 s, 20.0 GB of RAM and 6.5 GB of video memory at the peak, 61-89 fps. The zip is the last nightly (sha256 945d4ab5...a942ff9). AI traffic still broken (#83).
