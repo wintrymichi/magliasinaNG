@@ -981,6 +981,26 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   `beamng/nightly/stamp.txt`), never the latest release; michi tests them on the main PC.
 - Document every error and failed attempt in this file, under its topic (michi, 2026-10-20: "sempre").
 
+## More detail, summer meadows (thread "Aumentare molto il dettaglio del Malcantone", 2026-12-12)
+
+- An RC session rewrote BeamNG's settings\settings.json from PowerShell with a UTF-8 BOM: the game could not read it,
+  took it for a game update, moved the user folder's lua\ge\extensions\mngestate.lua into a
+  `<date>__update_to_v0.40.6.0` backup folder, cleared temp\levels\magliaso_pura (9 min reconversion at the next load)
+  and left the mods off. Never write the game's json with Set-Content / ConvertTo-Json -Encoding utf8: use
+  [IO.File]::WriteAllText(path, text, (New-Object Text.UTF8Encoding $false)), or change settings from GE Lua
+  (settings.setValue).
+- After stop_remote_control the folder tools (device_stage_files, device_bash...) were again missing from the thread's
+  tools although get_device_info still listed the connected folders (same as 2026-10-21): copy the results you need
+  (screenshots) while the route is open, or have the RC session pack them for michi.
+- Live tests of GroundCover and sky need no build: Sim.deserializeObjectsFromText("[<json>]", true, true) creates the
+  objects from items.level.json-style JSON (with __parent), loadJsonMaterialsFile() loads new materials, obj:serialize
+  keeps the old ones to put back (beamng/verifica/dettaglio/mngestate.lua). ECA's tall "seeded grass" and spring flower
+  atlases live in /assets/materials/foliage (global), so the level can use them with its own material definitions.
+- Beamtal (SkyFall, 218 km2) as a performance reference: terrain 16384 @0.9 m driven on directly (roads = DecalRoads),
+  buildings with 3 LODs + a separate simple collision mesh, 4k TSStatic mostly without collision, 337k Forest items,
+  GroundCover radius 34-58 m with an in-game draw-distance setting, terrain textures base 4096 / detail 240 m / height
+  blending. Ours (v3.1.2): base 1024, detail 160 m, no height blending, one LOD, collision = visible mesh.
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
