@@ -11,7 +11,7 @@ name: nightly patch
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-l0wmg8]
+    branches: [claude/project-thread-l0wmg8, claude/project-thread-xg1fkv]
     paths: [beamng/nightly/patch_stamp.txt]
 
 concurrency:
@@ -35,11 +35,13 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      ZIP_NAME: magliaso_pura_v3.1.1_nightly
-      STEP: skin_blend            # the name in build_level.FINISH; MOD.FN(level root, report=...) runs it
-      MOD: steep_skin
-      FN: skin_blend_step
-      WHAT: one look for the cut slopes (2048 px textures, earth and rock at one brightness, smoothed projection axes, ragged earth fringe over the rock)
+      ZIP_NAME: magliaso_pura_v3.1.2_nightly
+      # finishing steps run in this order, each "<name in build_level.FINISH>:<module>:<function>"; MOD.FN(level root, report=...)
+      STEPS: road_wear:road_wear:road_wear_step season:season:season_step lod:lod:lod_step
+      STEP: road_wear, season, lod
+      WHAT: summer meadows and sky, asphalt blotches/repairs/more cracks, far LODs + cull distances + skin collision mesh
+      PATCH_WORKERS: "3"
+
     steps:
       - name: Disk space
         run: |
@@ -70,9 +72,14 @@ jobs:
           unzip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -d "$L"
           touch "$RUNNER_TEMP/marker"
           sleep 2
-          python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
-            "$MOD" "$FN" "$L" "$RUNNER_TEMP/$STEP.json" | tee "$RUNNER_TEMP/patch.log"
-          cat "$RUNNER_TEMP/$STEP.json"
+          for S in $STEPS; do
+            IFS=: read -r NAME MOD FN <<< "$S"
+            echo "== $NAME ($MOD.$FN)"
+            python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
+              "$MOD" "$FN" "$L" "$RUNNER_TEMP/$NAME.json" | tee -a "$RUNNER_TEMP/patch.log"
+            test "${PIPESTATUS[0]}" = 0
+            cat "$RUNNER_TEMP/$NAME.json"
+          done
           (cd "$L" && find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' | tee "$RUNNER_TEMP/changed.txt" | zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -@)
           echo "$(wc -l < "$RUNNER_TEMP/changed.txt") files put back"
           # files the step deleted leave the zip too (skin_grass removes whole skin tiles)
