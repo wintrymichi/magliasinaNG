@@ -19,6 +19,17 @@ import json, os, re
 import bng
 import groundcover
 
+# v3.2 (michi 2026-12-12, "non mi piacciono le texture dell'erba vicino alla strada"): the grass layers' detail texture
+# was drawn 4 m wide at full contrast, big painted strokes on the bare verge. Tested live in the game (mngerba, variant
+# B): finer and calmer, same FPS. season_step writes the same values into a built level.
+CALM_GRASS_LAYERS = ("Grass", "GrassVerge", "GardenGrass", "GardenGrassVerge")
+CALM_GRASS = {
+    "baseColorDetailTexSize": 2.5, "normalDetailTexSize": 2.5, "roughnessDetailTexSize": 2.5,
+    "aoDetailTexSize": 2.5, "heightDetailTexSize": 2.5,
+    "baseColorDetailStrength": [0.22, 0.1], "normalDetailStrength": [0.55, 0.25], "aoDetailStrength": [0.45, 0.15],
+    "baseColorMacroStrength": [0.4, 0.25], "normalMacroStrength": [0.3, 0.2],
+}
+
 SEASON = groundcover.SEASON
 # object name -> {field: value}
 SKY = {
@@ -55,6 +66,13 @@ def season_step(root, report=None):
                     if m["name"] not in mats or mats[m["name"]] != m:
                         rep["materials_added"].append(m["name"])
                     mats[m["name"]] = m
+                data = json.dumps(mats, indent=1).encode("utf-8")
+            elif n.endswith("/art/terrains/main.materials.json"):
+                mats = json.loads(data.decode("utf-8"))
+                for m in mats.values():
+                    if isinstance(m, dict) and m.get("internalName") in CALM_GRASS_LAYERS:
+                        m.update(CALM_GRASS)
+                        rep["terrain_calm"] = rep.get("terrain_calm", 0) + 1
                 data = json.dumps(mats, indent=1).encode("utf-8")
             elif n.endswith("level_objects/vegetation/items.level.json"):
                 objs = [json.loads(l) for l in data.decode("utf-8").splitlines() if l.strip()]
