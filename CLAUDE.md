@@ -1011,6 +1011,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   michi asked to switch the ads off: AdSense script, meta tag and ads.txt removed, the own banner is back for
   Analytics alone (Accept / Reject, gtag.js only after Accept). pages.yml never deletes files on the server, so it
   removes ads.txt with an explicit `rm -f`; delete any other file dropped from web/ the same way.
+  Twenty minutes later michi asked to put AdSense back ("rimetti adsense"): the ads-off merge was reverted, so the
+  site is again on Google's CMP (no banner at all until AdSense approves the site). Ask before removing a paid/ads
+  feature whether it is for good.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
