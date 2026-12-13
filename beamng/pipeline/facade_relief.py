@@ -134,10 +134,11 @@ class Out:
         self.tiles.setdefault(k, {}).setdefault(mat, []).append((tri, np.asarray(uv, float)))
 
 
-def box_faces(P0, ex, ey, n, d0, d1, uvf):
+def box_faces(P0, ex, ey, n, d0, d1, uvf, keep="tblr"):
     """The faces of a box standing out of a wall: P0 its bottom-left corner on the wall plane, ex, ey the module's
     axes (3D vectors of its width and height), n out of the wall; from d0 to d1 along n. uvf(s, t): the atlas uv of the
-    point s, t in [0, 1] of its front. Front, top, bottom, two sides; no back. Triangles turned out."""
+    point s, t in [0, 1] of its front. Front, and of top, bottom, left, right those in `keep`; no back. Triangles turned
+    out."""
     F = [P0 + n * d1, P0 + ex + n * d1, P0 + ex + ey + n * d1, P0 + ey + n * d1]
     B = [P0 + n * d0, P0 + ex + n * d0, P0 + ex + ey + n * d0, P0 + ey + n * d0]
     st = [(0, 0), (1, 0), (1, 1), (0, 1)]
@@ -145,10 +146,14 @@ def box_faces(P0, ex, ey, n, d0, d1, uvf):
     # top (y = 1), bottom (y = 0), left (x = 0), right (x = 1): the front's edge pixels stretched over the depth
     ey_u = ey / max(np.linalg.norm(ey), 1e-9)
     ex_u = ex / max(np.linalg.norm(ex), 1e-9)
-    faces.append(((B[3], F[3], F[2], B[2]), [(0, 1), (0, 0.97), (1, 0.97), (1, 1)], ey_u))
-    faces.append(((B[0], B[1], F[1], F[0]), [(0, 0), (1, 0), (1, 0.03), (0, 0.03)], -ey_u))
-    faces.append(((B[0], F[0], F[3], B[3]), [(0, 0), (0.03, 0), (0.03, 1), (0, 1)], -ex_u))
-    faces.append(((F[1], B[1], B[2], F[2]), [(0.97, 0), (1, 0), (1, 1), (0.97, 1)], ex_u))
+    if "t" in keep:
+        faces.append(((B[3], F[3], F[2], B[2]), [(0, 1), (0, 0.97), (1, 0.97), (1, 1)], ey_u))
+    if "b" in keep:
+        faces.append(((B[0], B[1], F[1], F[0]), [(0, 0), (1, 0), (1, 0.03), (0, 0.03)], -ey_u))
+    if "l" in keep:
+        faces.append(((B[0], F[0], F[3], B[3]), [(0, 0), (0.03, 0), (0.03, 1), (0, 1)], -ex_u))
+    if "r" in keep:
+        faces.append(((F[1], B[1], B[2], F[2]), [(0.97, 0), (1, 0), (1, 1), (0.97, 1)], ex_u))
     tris, uvs = [], []
     for q, s, want in faces:
         for i, j, k in ((0, 1, 2), (0, 2, 3)):
@@ -178,11 +183,20 @@ def opening_relief(out, q, quv, name, spec, rect, n, aw, ah, shift):
         ex, ey = eu * (x1 - x0), ev * (y1 - y0)
         uvf = lambda s, t, x0=x0, y0=y0, x1=x1, y1=y1: (shift[0] + u0 + (x0 + s * (x1 - x0)) * du_m,
                                                       shift[1] + v0 + (y0 + t * (y1 - y0)) * dv_m)
+        keep = "tblr"
         if kind == "leaf":
             d0, d1 = wall + SHUTTER_OFF, wall + SHUTTER_OFF + dep
+            keep = "lr"                     # 3.5 cm thick: the long edges catch the light, the ends are not seen
         else:
             d0, d1 = wall, wall + dep
-        tris, uvs = box_faces(P0, ex, ey, n, d0, d1, uvf)
+        if kind == "sill":                  # its ends are 4-6 cm squares
+            keep = "tb"
+        if kind == "band":                  # a jamb shows its reveal into the opening, a lintel its underside
+            if (x1 - x0) < (y1 - y0):
+                keep = "r" if (x0 + x1) < mw else "l"
+            else:
+                keep = "b" if (y0 + y1) > mh else "t"
+        tris, uvs = box_faces(P0, ex, ey, n, d0, d1, uvf, keep)
         for t, uv in zip(tris, uvs):
             out.add("bld_openings", t, uv)
     return len(parts)
@@ -403,6 +417,40 @@ def textures(dst):
     bt.save(os.path.join(dst, "t_wood_b.color.png"), bt.to8(np.stack([wv, wv * 0.78, wv * 0.58], -1)))
 
 
+FLAT_OLD = 0.81          # mean of bld_textures.roof_flat: the built roofs' vertex colours are 0.62 / this
+FLAT_MEAN = 0.56         # new mean: the roofs come out about 0.42 (they read near white at 0.62 in the sun)
+
+
+def flat_roof_texture(dst, n=1024, tile_m=4.0):
+    """v3.2: the flat roofs were one light, even gravel (michi's screenshots: white slabs from above). Now darker,
+    as weathered ballast and membrane: 1 m bitumen sheets with lapped seams across the tile, gravel ballast in
+    drifts over them, dark water marks where puddles dry, a little moss. Same file names, so a built level takes
+    it as it is; the buildings' vertex colours stay (the mean drops from FLAT_OLD to FLAT_MEAN)."""
+    rng = np.random.default_rng(3121)
+    px = n / tile_m
+    X = np.arange(n)[None, :] / px * np.ones((n, 1))
+    sheet = (X % 1.0)
+    seam = np.exp(-((sheet - 0.02) / 0.012) ** 2)            # the lap of each sheet over the next
+    sh_id = np.floor(X).astype(int) % 4
+    memb = 0.46 + 0.03 * (sh_id - 1.5) / 1.5 + 0.03 * bt.noise(n, n, 0.3 * px, rng)
+    memb = memb * (1 - 0.25 * seam)
+    peb = bt.noise(n, n, 1.2, rng)
+    grav = 0.55 * (1 + 0.08 * peb + 0.06 * bt.noise(n, n, 6, rng))
+    drift = bt.noise(n, n, 0.35 * px, rng) + 0.5 * bt.noise(n, n, 0.08 * px, rng)
+    w = np.clip((drift + 0.2) / 1.2, 0, 1)                    # ballast over about two thirds
+    v = memb * (1 - w) + grav * w
+    stain = np.clip(bt.noise(n, n, 0.25 * px, rng) - 0.9, 0, 1.2)
+    v = v * (1 - 0.22 * stain)
+    moss = np.clip(bt.noise(n, n, 0.05 * px, rng) - 2.0, 0, 1) * (w > 0.5)
+    col = np.stack([v * 1.0, v * 0.985, v * 0.95], -1)
+    col = col * (1 - 0.6 * moss[..., None]) + np.array([0.30, 0.34, 0.20]) * 0.6 * moss[..., None]
+    col = col * (FLAT_MEAN / float(col.mean()))
+    bt.save(os.path.join(dst, "t_roof_flat_b.color.png"), bt.to8(col))
+    hgt = peb * w * 1.5 + seam * 2.0
+    bt.save(os.path.join(dst, "t_roof_flat_nm.normal.png"), bt.normal_map(hgt, 0.8))
+    bt.save(os.path.join(dst, "t_roof_flat_r.data.png"), bt.to8(0.88 + 0.06 * w - 0.1 * stain))
+
+
 def materials():
     t = f"/levels/{LEVEL_NAME}/{D}"
     return [bng.material("mp_coping", f"{t}/t_coping_b.color.png", roughness=0.45, metallic=0.6),
@@ -575,6 +623,9 @@ def facade_relief_step(root, report=None, only=None):
         textures(tmp)
         for name in ("t_coping_b.color.png", "t_hvac_b.color.png", "t_skylight_b.color.png", "t_wood_b.color.png"):
             new_files[f"{lv}/{D}/{name}"] = open(os.path.join(tmp, name), "rb").read()
+        flat_roof_texture(tmp)
+        for name in ("t_roof_flat_b.color.png", "t_roof_flat_nm.normal.png", "t_roof_flat_r.data.png"):
+            new_files[f"{lv}/art/shapes/buildings/{name}"] = open(os.path.join(tmp, name), "rb").read()
         mf = os.path.join(tmp, "m.json")
         bng.write_materials(mf, materials())
         new_files[f"{lv}/{D}/relief.materials.json"] = open(mf, "rb").read()
