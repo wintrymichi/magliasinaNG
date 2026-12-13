@@ -418,7 +418,7 @@ def textures(dst):
 
 
 FLAT_OLD = 0.81          # mean of bld_textures.roof_flat: the built roofs' vertex colours are 0.62 / this
-FLAT_MEAN = 0.56         # new mean: the roofs come out about 0.42 (they read near white at 0.62 in the sun)
+FLAT_MEAN = 0.60         # new mean: the roofs come out about 0.42 (they read near white at 0.62 in the sun)
 
 
 def flat_roof_texture(dst, n=1024, tile_m=4.0):
