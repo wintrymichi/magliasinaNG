@@ -1028,3 +1028,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main: check a PR's base before merging.
 - Git now counts those commits as merged into main. If they ever must go into main for real, revert the REVERT commit
   first; a plain merge of switzerland-builder would bring in only its newer commits.
+
+## Instagram reel "Sunset Drive" (beamng/reel, 2026-12-13)
+
+- The level's clock in 0.40 is not the one of the v3 trailer notes: on DESKTOP-OUPOLOA (0.40.6, nightly v3.1.2)
+  tod 0.24 ("golden" in beamng/trailer) was already full night with the lamps on, 0.252-0.29 black. The whole first
+  scout of the golden/sunset shots was wasted: run a clock test (one still at several tods) before choosing times.
+- magliaso_reel (the trailer extension) calls shutdown(0) at the end and the game stays "Not responding": kill it by
+  PID after _done.txt appears.
+- Files sent from a Remote Control session with SendUserFile never reached the thread's cloud session: hand files
+  over through a DRAFT release (michi's ok first, delete it at the end) and download the assets with the REST API.
+- PowerShell 5.1 `gh api ... > file` writes UTF-16 and breaks Lua files: download with bash/curl or raw bytes.
+- The Mapillary pose of luoghi/ref (point of punti.json minus dist along the bearing) was off by up to 10 m on
+  magliaso_mly_0 (the camera stood on a yard beside the road, a house wall filling the right side): check every
+  comparison still against its photo after the scout and move it (reel_shots.FIX).
+- Google Street View frames are not used in a promo: Mapillary (CC BY-SA) and Wikimedia Commons photos instead,
+  credited in the video.
