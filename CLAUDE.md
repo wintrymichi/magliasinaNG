@@ -1078,6 +1078,14 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   re-enabled after the tests) and the nightly zip were BOTH active: the old zip's files covered the new ones. Telling michi
   "put it in mods in place of v311" was wrong, v311 lives in mods/repo: say "disable v311 in the Mod Manager" and check
   mods/db.json for two active magliaso zips first when a screenshot shows missing materials.
+- Same test: a 5 m band of bare lawn along a pavement was the survey's GardenGrass, which had only a 10-22 cm lawn in
+  grass_close (no tall grass, flowers or long grass): summer gardens now take the meadow's covers. Road textures
+  flickered up close: road_wear's v3.2 blotch layer (3 mm) lay 1 mm under the age layers (4 mm) and the repairs (5 mm)
+  1 mm over them over the whole width: wide overlay layers now 2 mm apart, all under the paint (20 mm).
+- optimize_level.parse read the vertices of the first geometry but the triangles of all of them: road_wear rerun on a
+  level after lod took 20 min (1204 s for the edges alone, "11,445 km of edges") instead of 4.5 min. Fixed by the
+  buildings thread (iw0ihf 3a079f9, first geometry only). verge_grass is not idempotent: a second run on its own output
+  finds more meadow corners (its paved_to_verge vertices) and lays 2.89 M tufts instead of 1.91 M.
 
 ## Website (web/, wintrymichi.ch)
 
