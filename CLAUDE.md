@@ -1073,6 +1073,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   before the second round (or measure the first spot again at the end) and check every photo for a missing GroundCover.
   The edge band (scattered tufts over painted ground) still reads sparser/lower than the dense meadow GroundCover behind it.
 
+- Nightly with verge_grass v3 on michi's PC (2026-12-13): roads all orange "NO MATERIAL" and no edge tufts ("ForestItemData
+  named 'edge_lawn_a' was not found", log cut at 15000 lines). Cause: the released v3.1.1 (mods/repo/magliaso_pura_v311.zip,
+  re-enabled after the tests) and the nightly zip were BOTH active: the old zip's files covered the new ones. Telling michi
+  "put it in mods in place of v311" was wrong, v311 lives in mods/repo: say "disable v311 in the Mod Manager" and check
+  mods/db.json for two active magliaso zips first when a screenshot shows missing materials.
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
