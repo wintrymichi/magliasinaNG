@@ -57,19 +57,30 @@ def placeholder(name, t):
     return im
 
 
-def stillimg(path, size=(1600, 900)):
+def stillimg(path, size=(1600, 900), box=None):
     if os.path.exists(path):
         im = Image.open(path).convert("RGB")
     else:
         im = Image.new("RGB", (1600, 900), (70, 70, 80))
         ImageDraw.Draw(im).text((40, 40), os.path.basename(path), font=font("b", 50), fill="white")
-    # 16:9 centre crop
+    # crop to the card's aspect around box (fractions x0, y0, x1, y1 of the image; default all of it)
     w, h = im.size
-    if w / h > 16 / 9:
-        nw = int(h * 16 / 9); im = im.crop(((w - nw) // 2, 0, (w - nw) // 2 + nw, h))
+    bx = box or (0, 0, 1, 1)
+    x0, y0, x1, y1 = bx[0] * w, bx[1] * h, bx[2] * w, bx[3] * h
+    a = size[0] / size[1]
+    if (x1 - x0) / (y1 - y0) > a:
+        nh = (x1 - x0) / a; cy = (y0 + y1) / 2; y0, y1 = cy - nh / 2, cy + nh / 2
     else:
-        nh = int(w * 9 / 16); im = im.crop((0, (h - nh) // 2, w, (h - nh) // 2 + nh))
+        nw = (y1 - y0) * a; cx = (x0 + x1) / 2; x0, x1 = cx - nw / 2, cx + nw / 2
+    dx = -min(0, x0) - max(0, x1 - w); dy = -min(0, y0) - max(0, y1 - h)
+    im = im.crop((int(x0 + dx), int(y0 + dy), int(x1 + dx), int(y1 + dy)))
     return im.resize(size, Image.LANCZOS)
+
+
+# card aspect and crop boxes (photo, game) per comparison; None = centre
+CARDS = {"c01_magliaso": (16 / 9, None, None), "c02_pura_muro": (16 / 9, None, None),
+         "c03_agno_case": (16 / 9, None, None), "c05_drone_caslano": (16 / 9, None, None),
+         "c04_lema": (2.4, (0.10, 0.0, 0.70, 1.0), None)}
 
 
 # ------------------------------------------------------------------ text helpers
@@ -180,8 +191,10 @@ class Reel:
         self.src = src
         self.cl = lambda n: Clip(os.path.join(src, n + ".mp4"))
         self.card = {}
-        for n in ("c01_magliaso", "c02_pura_muro", "c03_agno_case", "c04_lema"):
-            self.card[n] = (stillimg(os.path.join(src, "photo_" + n + ".jpg")), stillimg(os.path.join(src, n + ".jpg")))
+        for n, (a, bp, bg) in CARDS.items():
+            size = (1600, int(1600 / a))
+            self.card[n] = (stillimg(os.path.join(src, "photo_" + n + ".jpg"), size, bp),
+                            stillimg(os.path.join(src, n + ".jpg"), size, bg))
         self.bgcache = {}
 
     def blurred(self, key, img):
@@ -202,7 +215,7 @@ class Reel:
         u = (t - t0) / dur
         z = zoom[0] + (zoom[1] - zoom[0]) * u
         cw = 1000
-        ch = int(cw * 9 / 16)
+        ch = int(cw * photo.height / photo.width)
         k = ease((t - wipe_at) / wipe_len)
         bg = Image.blend(self.blurred(name + "p", photo), self.blurred(name + "g", game), k)
         im = bg.copy()
@@ -217,7 +230,7 @@ class Reel:
         comp = p.copy()
         if xs > 0:
             comp.paste(g.crop((0, 0, xs, ch)), (0, 0))
-        y0 = 640
+        y0 = 921 - ch // 2
         mask = Image.new("L", (cw, ch), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, cw - 1, ch - 1), 28, fill=255)
         im.paste(comp, ((W - cw) // 2, y0), mask)
@@ -278,7 +291,11 @@ class Reel:
                      "d05_paese_road", "d06_cantonale_chase", "d07_caslano_orbit", "d08_novaggio_lema"]
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
-            im = self.full(names[i], t, t0)
+            if i == 7:   # the drone photo flips into the game on the last half bar
+                im = self.card_frame("c05_drone_caslano", t, t0, wipe_at=t0 + 0.4, wipe_len=0.3, dur=1.2,
+                                     zoom=(1.0, 1.04), place="Caslano e Magliaso dal drone")
+            else:
+                im = self.full(names[i], t, t0)
             # a small punch-in on each cut
             p = 1 - ease((t - t0) / 0.25)
             if p > 0:
@@ -332,8 +349,10 @@ class Reel:
                     d.text((W / 2, 1040), txt, font=f, fill=(20, 20, 20, int(255 * a3)), anchor="mm")
                     shadow_text(im, (W / 2, 1150), "wintrymichi.ch", font("m", 40), alpha=a3)
                 a4 = ease((t - 40.2) / 0.5)
-                shadow_text(im, (W / 2, 1830), "Musica: Sunset Drive – Future Joust · Foto: Mapillary, Wikimedia Commons",
-                            font("m", 22), alpha=a4 * 0.85, shadow=3)
+                shadow_text(im, (W / 2, 1800), "Musica: Sunset Drive – Future Joust", font("m", 24), alpha=a4 * 0.85,
+                            shadow=3)
+                shadow_text(im, (W / 2, 1838), "Foto: kaitu / Mapillary (CC BY-SA 4.0) · Dominik Ulmer (CC BY 3.0) · "
+                            "Beat Ruest (CC BY 4.0), Wikimedia Commons", font("m", 19), alpha=a4 * 0.85, shadow=3)
         else:
             im = Image.new("RGB", (W, H))
         draw_subs(im, t)
