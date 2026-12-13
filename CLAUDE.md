@@ -1165,3 +1165,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   verge_grass.lawn_summer_step only retypes the edge_lawn_* items of a level verge_grass already ran on (same 1,907,674
   items, 11 s); a full build runs verge_grass itself. Check every step in a nightly_patch STEPS line for idempotence
   against what the zip already has, not only the new ones.
+- The patched v3.1.2 nightly zip grew over 2 GiB (facade_relief and the other building steps, 2026-12-13, run
+  49125960164): GitHub refused the upload ("size must be less than 2147483648") and `gh release upload --clobber` had
+  already DELETED the old asset, so the pre-release was left with no map and the next patch run had no input. The
+  cloud cannot upload assets: the input had to come back from michi's PC or a full build. nightly_patch.yml and
+  nightly_build.yml now split a zip over 2.0 GB (terrain_skin -> `<zip>_skin.zip`, a second mod) and check both parts
+  are under 2 GiB before the upload. Check the size of a patched zip against the limit before anything deletes an asset.

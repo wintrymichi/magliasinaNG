@@ -133,7 +133,15 @@ jobs:
           # cloud sessions, release assets can
           (cd "$O" && zip -qr "$GITHUB_WORKSPACE/zip/nightly_reports.zip" .)
           ls -la "$O" "$GITHUB_WORKSPACE/zip"
-          md5sum "$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip"
+          # GitHub takes release assets under 2 GiB only: over 2.0 GB the terrain skin goes into a second zip (a mod
+          # of its own, both go into mods; nightly_patch.yml joins them again)
+          Z="$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip"
+          if [ "$(stat -c %s "$Z")" -gt 2000000000 ]; then
+            zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$GITHUB_WORKSPACE/zip/${ZIP_NAME}_skin.zip"
+            zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
+          fi
+          ls -l "$GITHUB_WORKSPACE/zip"
+          md5sum "$GITHUB_WORKSPACE/zip/"*.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -156,6 +164,6 @@ jobs:
           } > "$N"
           gh release delete nightly --yes --cleanup-tag || true
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/nightly" || true
-          gh release create nightly "$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip" "$GITHUB_WORKSPACE/zip/nightly_reports.zip" \
+          gh release create nightly "$GITHUB_WORKSPACE/zip/"*.zip \
             --prerelease --latest=false \
             --target "$GITHUB_SHA" --title "Nightly builds: $VERSION ($(date -u '+%Y-%m-%d'))" --notes-file "$N"

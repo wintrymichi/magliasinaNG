@@ -44,6 +44,7 @@ jobs:
       # game), the nightly zip and its notes stay as they are
       TEST_ZIP: ''
       PATCH_WORKERS: "3"
+      SPLIT_AT: "2000000000"
 
     steps:
       - name: Disk space
@@ -64,6 +65,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/z"
           gh release download nightly --pattern "$ZIP_NAME.zip" --dir "$RUNNER_TEMP/z"
+          # a zip over 2 GB is split (GitHub takes release assets under 2 GiB): the terrain skin is a mod of its own
+          if gh release download nightly --pattern "${ZIP_NAME}_skin.zip" --dir "$RUNNER_TEMP/z"; then
+            mkdir -p "$RUNNER_TEMP/sk" && unzip -q "$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip" -d "$RUNNER_TEMP/sk"
+            (cd "$RUNNER_TEMP/sk" && zip -qr "$RUNNER_TEMP/z/$ZIP_NAME.zip" .)
+            rm -rf "$RUNNER_TEMP/sk" "$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip"
+          fi
           ls -l "$RUNNER_TEMP/z"
           md5sum "$RUNNER_TEMP/z/$ZIP_NAME.zip"
 
@@ -103,7 +110,21 @@ jobs:
       - name: Upload it again
         if: env.TEST_ZIP == ''
         run: |
-          gh release upload nightly "$RUNNER_TEMP/z/$ZIP_NAME.zip" --clobber
+          # GitHub refuses release assets of 2 GiB or more, and --clobber deletes the old asset BEFORE the upload
+          # (run 49125960164 left the nightly without its zip): over SPLIT_AT the terrain skin goes into a second zip
+          Z="$RUNNER_TEMP/z/$ZIP_NAME.zip"
+          SK="$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip"
+          if [ "$(stat -c %s "$Z")" -gt "$SPLIT_AT" ]; then
+            zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$SK"
+            zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
+          fi
+          ls -l "$RUNNER_TEMP/z"
+          for F in "$Z" "$SK"; do
+            if [ -f "$F" ] && [ "$(stat -c %s "$F")" -ge 2147483648 ]; then echo "$F still over 2 GiB"; exit 1; fi
+          done
+          gh release upload nightly "$Z" --clobber
+          if [ -f "$SK" ]; then gh release upload nightly "$SK" --clobber
+          else gh release delete-asset nightly "${ZIP_NAME}_skin.zip" -y || true; fi
           gh release view nightly --json body -q .body > "$RUNNER_TEMP/notes.md"
           {
             echo
