@@ -9,8 +9,11 @@ point) and are shown 16:9 in a card.
 """
 import json, math, sys
 
-# the 0.40 clock on magliaso_pura (scout 2026-12-13): 0.24 is already full night
-GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON, DAWN, MORNING = 0.205, 0.218, 0.228, 0.236, 0.12, 0.795, 0.92
+# the 0.40 clock on magliaso_pura (clock test of scout 2, 2026-12-13): 0.18-0.19 golden hour, 0.20 sun on the
+# mountains, 0.21 first lamps, 0.23 night; 0.81 violet dawn, 0.83 the valley sunlit
+GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON, DAWN, MORNING = 0.185, 0.197, 0.207, 0.213, 0.12, 0.82, 0.92
+# core_camera.setFOV is the VERTICAL field of view (scout 2: fov 70 showed about 1.9x the width of a 66 deg phone
+# photo; the Lema ridge spanned 53 deg at fov 100): vfov = 2 atan(tan(hfov / 2) * 9 / 16) for a 16:9 frame
 CONV = 1.04        # grid convergence at Magliaso (deg): compass heading -> level grid heading
 
 
@@ -48,7 +51,9 @@ def photo_pose(name):
     return [round(x, 2), round(y, 2)], round(yaw, 2), eye
 
 
-def still(name, photo, tod, fov=70.0, pitch=-1.0):
+def still(name, photo, tod, fov=40.0, pitch=-1.0, fix=None):
+    if fix is not None:
+        FIX[photo] = fix
     cam, yaw, eye = photo_pose(photo)
     return dict(name=name, kind="still", cam=cam, yaw_deg=yaw, eye=eye, pitch=pitch, fov=fov, secs=0.1,
                 handle=0.0, tod=tod, photo=photo)
@@ -69,15 +74,15 @@ BEDEA = lv(46.00875278, 8.86314722)        # Monte Lema Panorama (Commons, Domin
 DRONE = lv(45.969692, 8.885114)            # Caslano - Magliaso - Agno (2) (Commons, Beat Ruest), drone
 LEMA = lv(46.0408, 8.8361)
 YAW_LEMA = round(math.degrees(math.atan2(LEMA[0] - BEDEA[0], LEMA[1] - BEDEA[1])) % 360, 1)
-FOLLOW_FOV = 88    # portrait crop of a 16:9 frame: hfov 88 leaves ~33 deg across and ~60 deg up the 9:16 frame
+FOLLOW_FOV = 74    # vertical fov: the 9:16 crop keeps all of it in height and ~45 deg across
 SHOTS = [
     # --- intro: the photo card and the world opening from it
     still("c01_magliaso", "magliaso_mly_0", AFTERNOON),
     dict(rise("b01_magliaso_sale", "magliaso_mly_0", AFTERNOON), fov=85),
     # --- the landscape card: Monte Lema from Bedea at dawn (the photo's alpenglow), and the drone card
-    dict(name="c04_lema", kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=3.0, fov=100, secs=0.1,
+    dict(name="c04_lema", kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=7.0, fov=37, secs=0.1,
          handle=0.0, tod=DAWN),
-    dict(name="c05_drone_caslano", kind="still", cam=DRONE, yaw_deg=22, eye=70, pitch=-24, fov=80, secs=0.1,
+    dict(name="c05_drone_caslano", kind="still", cam=DRONE, yaw_deg=45, eye=75, pitch=-17, fov=52, secs=0.1,
          handle=0.0, tod=MORNING),
     # --- build: cockpit into the low sun (westbound through Magliaso)
     dict(name="k01_cockpit_sole", kind="cockpit", car="etk800", route=[[1450, -897], [1250, -930], [1000, -965]],
@@ -87,7 +92,7 @@ SHOTS = [
          route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d02_muro_chase", kind="follow", rig="chase_low", car="etk800",
          route=[[545, -968], [428, -951], [300, -900]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
-    dict(name="d03_ponte_side", kind="follow", rig="side", car="etk800",
+    dict(name="d03_ponte_side", kind="follow", rig="side_high", car="etk800",
          route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d04_magliaso_front34", kind="follow", rig="front34", car="etk800",
          route=[[1450, -897], [1250, -930], [1000, -965]], speed=11, secs=3, tod=GOLDEN, fov=75),
@@ -101,7 +106,7 @@ SHOTS = [
          el=[14, 12], look_dz=200, fov=80, secs=3, tod=GOLDEN),
     # --- "Strade. Case. Ponti." comparisons
     still("c02_pura_muro", "bus_pura_ronchetti_mly_1", AFTERNOON),
-    still("c03_agno_case", "agno_mly_0", AFTERNOON, fov=62),
+    still("c03_agno_case", "agno_mly_0", AFTERNOON),
     # --- "Tutto da guidare": cockpit with the lamps on
     dict(name="k02_cockpit_lampioni", kind="cockpit", car="etk800", route=[[1000, -965], [1250, -930], [1450, -897]],
          speed=11, secs=4, tod=LAMPS, fov=80),
@@ -111,13 +116,22 @@ SHOTS = [
     dict(name="e02_magliaso_sera", kind="orbit", centre=[1100, -1000], dist=[320, 460], az=[200, 190], el=[14, 26],
          fov=80, secs=6, tod=DUSK),
 ]
-# the clock test of scout 2: one still over the lake looking west, and the Lema still at dawn times
-TODTEST = [dict(name="t_ovest_%03d" % round(t * 1000), kind="still", cam=[1000, -1300], yaw_deg=250, eye=40,
-                pitch=-6, fov=80, secs=0.1, handle=0.0, tod=t) for t in (0.16, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23)] + \
-    [dict(name="t_lema_%03d" % round(t * 1000), kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=3.0,
-          fov=100, secs=0.1, handle=0.0, tod=t) for t in (0.76, 0.775, 0.79, 0.81, 0.83)] + \
-    [dict(name="t_drone_%d_%d" % (e, y), kind="still", cam=DRONE, yaw_deg=y, eye=e, pitch=-24, fov=80, secs=0.1,
-          handle=0.0, tod=MORNING) for e, y in ((50, 22), (90, 22), (70, 12), (70, 32))]
+# scout 3: the comparison stills with the vertical fov, the Lema at alpenglow, the drone pose
+def _v(name, photo, fov, fix):
+    FIX0 = dict(FIX)
+    d = still(name, photo, AFTERNOON, fov=fov, fix=fix)
+    FIX.clear(); FIX.update(FIX0)
+    return d
+
+
+TODTEST = [_v("t_c01_%d_%d_%d" % (f, a, b), "magliaso_mly_0", f, (a, b)) for f, a, b in
+           ((40, 0, 0), (40, 3, 3), (40, 8, 6), (55, 0, 0))] + \
+    [_v("t_c02_%d" % f, "bus_pura_ronchetti_mly_1", f, (0, 0)) for f in (40, 55, 70)] + \
+    [_v("t_c03_%d" % f, "agno_mly_0", f, (0, 4)) for f in (36, 50)] + \
+    [dict(name="t_lema_%03d" % round(t * 1000), kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=7.0,
+          fov=37, secs=0.1, handle=0.0, tod=t) for t in (0.812, 0.817, 0.822, 0.827)] + \
+    [dict(name="t_drone_%d_%d" % (e, y), kind="still", cam=DRONE, yaw_deg=y, eye=e, pitch=-17, fov=52, secs=0.1,
+          handle=0.0, tod=MORNING) for e, y in ((75, 45), (60, 40), (90, 40), (75, 52))]
 for s in SHOTS:
     s.setdefault("handle", 0.5)
 

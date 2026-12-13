@@ -1,0 +1,356 @@
+{
+ "scout": true,
+ "fps": 30,
+ "ss": 1,
+ "jpg": true,
+ "video": [
+  2048,
+  1152
+ ],
+ "preroll": 6,
+ "timescale": 0.25,
+ "shots": [
+  {
+   "name": "t_c01_40_0_0",
+   "kind": "still",
+   "cam": [
+    755.19,
+    -1094.22
+   ],
+   "yaw_deg": 294.45,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 40,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "magliaso_mly_0"
+  },
+  {
+   "name": "t_c01_40_3_3",
+   "kind": "still",
+   "cam": [
+    751.22,
+    -1095.71
+   ],
+   "yaw_deg": 294.45,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 40,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "magliaso_mly_0"
+  },
+  {
+   "name": "t_c01_40_8_6",
+   "kind": "still",
+   "cam": [
+    745.42,
+    -1096.37
+   ],
+   "yaw_deg": 294.45,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 40,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "magliaso_mly_0"
+  },
+  {
+   "name": "t_c01_55_0_0",
+   "kind": "still",
+   "cam": [
+    755.19,
+    -1094.22
+   ],
+   "yaw_deg": 294.45,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 55,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "magliaso_mly_0"
+  },
+  {
+   "name": "t_c02_40",
+   "kind": "still",
+   "cam": [
+    421.2,
+    -934.98
+   ],
+   "yaw_deg": 137.31,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 40,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "bus_pura_ronchetti_mly_1"
+  },
+  {
+   "name": "t_c02_55",
+   "kind": "still",
+   "cam": [
+    421.2,
+    -934.98
+   ],
+   "yaw_deg": 137.31,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 55,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "bus_pura_ronchetti_mly_1"
+  },
+  {
+   "name": "t_c02_70",
+   "kind": "still",
+   "cam": [
+    421.2,
+    -934.98
+   ],
+   "yaw_deg": 137.31,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 70,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "bus_pura_ronchetti_mly_1"
+  },
+  {
+   "name": "t_c03_36",
+   "kind": "still",
+   "cam": [
+    2370.99,
+    654.61
+   ],
+   "yaw_deg": 50.11,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 36,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "agno_mly_0"
+  },
+  {
+   "name": "t_c03_50",
+   "kind": "still",
+   "cam": [
+    2370.99,
+    654.61
+   ],
+   "yaw_deg": 50.11,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 50,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "agno_mly_0"
+  },
+  {
+   "name": "t_lema_812",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 7.0,
+   "fov": 37,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.812
+  },
+  {
+   "name": "t_lema_817",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 7.0,
+   "fov": 37,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.817
+  },
+  {
+   "name": "t_lema_822",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 7.0,
+   "fov": 37,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.822
+  },
+  {
+   "name": "t_lema_827",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 7.0,
+   "fov": 37,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.827
+  },
+  {
+   "name": "t_drone_75_45",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 45,
+   "eye": 75,
+   "pitch": -17,
+   "fov": 52,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_60_40",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 40,
+   "eye": 60,
+   "pitch": -17,
+   "fov": 52,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_90_40",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 40,
+   "eye": 90,
+   "pitch": -17,
+   "fov": 52,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_75_52",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 52,
+   "eye": 75,
+   "pitch": -17,
+   "fov": 52,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "k01_cockpit_sole",
+   "kind": "cockpit",
+   "car": "etk800",
+   "route": [
+    [
+     1450,
+     -897
+    ],
+    [
+     1250,
+     -930
+    ],
+    [
+     1000,
+     -965
+    ]
+   ],
+   "speed": 12,
+   "secs": 5.5,
+   "tod": 0.197,
+   "fov": 80,
+   "handle": 0.5
+  },
+  {
+   "name": "d01_tornanti_heli",
+   "kind": "follow",
+   "rig": "heli_close",
+   "car": "etk800",
+   "route": [
+    [
+     700,
+     -1040
+    ],
+    [
+     645,
+     -1005
+    ],
+    [
+     545,
+     -968
+    ],
+    [
+     428,
+     -951
+    ]
+   ],
+   "speed": 11,
+   "secs": 3,
+   "tod": 0.185,
+   "fov": 74,
+   "handle": 0.5
+  },
+  {
+   "name": "d03_ponte_side",
+   "kind": "follow",
+   "rig": "side_high",
+   "car": "etk800",
+   "route": [
+    [
+     690,
+     -1080
+    ],
+    [
+     767,
+     -1118
+    ],
+    [
+     860,
+     -1100
+    ]
+   ],
+   "speed": 10,
+   "secs": 3,
+   "tod": 0.185,
+   "fov": 74,
+   "handle": 0.5
+  }
+ ]
+}

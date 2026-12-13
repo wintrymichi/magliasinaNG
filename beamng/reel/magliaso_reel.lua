@@ -234,6 +234,7 @@ local RIG = {
   front34 = function(p, f, r) return p + f * 7 + r * 3 + vec3(0, 0, 0.8), p + vec3(0, 0, 0.7) end,
   side = function(p, f, r) return p + r * 6 + f * 0.5 + vec3(0, 0, 1.1), p + f * 1.0 + vec3(0, 0, 0.7) end,
   heli = function(p, f, r) return p - f * 28 + r * 12 + vec3(0, 0, 18), p + f * 8 end,
+  side_high = function(p, f, r) return p + r * 7 + f * 1.0 + vec3(0, 0, 3.2), p + f * 1.5 + vec3(0, 0, 0.6) end,
   heli_close = function(p, f, r) return p - f * 13 + r * 5 + vec3(0, 0, 9), p + f * 4 end,
 }
 
