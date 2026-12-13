@@ -24,3 +24,4 @@ meadows and sky) and lod (far levels, cull distances, skin collision mesh), thre
 Malcantone", michi's ok on the card. Tried in the cloud on the unpacked nightly first: road_wear 266 s, lod 242 s.
 2026-12-12 22:30 UTC: TEST zip (not the nightly): season (calmer grass texture) + verge_grass on the v3.2-patched nightly, uploaded as magliaso_verge_test.zip for the in-game test.
 2026-12-13 00:00 UTC: TEST zip 2: season + verge_grass with the edge tufts (forest items along the asphalt edge) and the denser edge GroundCover, uploaded as magliaso_verge_test2.zip (michi: grass right up to the asphalt).
+2026-12-13 11:xx UTC: TEST zip 3: verge_grass v3 (meadow layer to the edge, no gravel strip, tufts of the meadow's own grass), as magliaso_verge_test3.zip.

@@ -42,7 +42,7 @@ jobs:
       WHAT: calmer grass texture, short grass on the road verges clear of the asphalt
       # TEST_ZIP set: the files the steps wrote go into a small zip of their own on the release (a test mod for the
       # game), the nightly zip and its notes stay as they are
-      TEST_ZIP: magliaso_verge_test2
+      TEST_ZIP: magliaso_verge_test3
       PATCH_WORKERS: "3"
 
     steps:
