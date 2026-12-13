@@ -1,0 +1,28 @@
+MagliasinaNG verge_grass v3 test 2026-12-13 13:18:19  game 0.40.6.0.312033
+level: /levels/magliaso_pura/main.level.json
+grass_edge cover: false
+base fov: 65.000066239405
+fps 1_prato_ovest 3.7
+fps 8_bordo_prato_ovest 59.5
+fps 3_prato_sudovest 62.3
+fps 4_magliaso 63.2
+fps 6_piana_tresa 76.9
+fps 7_bordo_magliaso 65.6
+fps 5_prato_alto 74.7
+forest items: 2738539, tufts: 1907674
+tuft/edge item types: cypress_hedge_3m=1281, edge_lawn_a=455983, edge_lawn_b=455238, edge_tall_a=150298, edge_tall_b=149661, edge_tall_c=150537, edge_tuft_a=217024, edge_tuft_b=196713, edge_tuft_c=132220
+tufts 8_bordo_prato_ovest r=40m: 870, on a mesh (asphalt/kerb) 75, floating >8cm 0, sunk >8cm 49, dz min -2.62 med 0.01 max 0.04; asphalt within 0.25m 127, 0.5m 297, 1m 140, 2m 305, 4m 1, farther 0
+  8_bordo_prato_ovest lawn: asphalt within 0.25m 1, 0.5m 2, 1m 4, 2m 3, 4m 0, farther 0
+  8_bordo_prato_ovest tuft: asphalt within 0.25m 44, 0.5m 253, 1m 88, 2m 80, 4m 0, farther 0
+  8_bordo_prato_ovest tall: asphalt within 0.25m 82, 0.5m 42, 1m 48, 2m 222, 4m 1, farther 0
+tufts 4_magliaso r=40m: 1593, on a mesh (asphalt/kerb) 74, floating >8cm 0, sunk >8cm 37, dz min -2.96 med 0.00 max 0.04; asphalt within 0.25m 184, 0.5m 593, 1m 272, 2m 544, 4m 0, farther 0
+  4_magliaso lawn: asphalt within 0.25m 0, 0.5m 12, 1m 2, 2m 28, 4m 0, farther 0
+  4_magliaso tuft: asphalt within 0.25m 77, 0.5m 517, 1m 161, 2m 124, 4m 0, farther 0
+  4_magliaso tall: asphalt within 0.25m 107, 0.5m 64, 1m 109, 2m 392, 4m 0, farther 0
+tufts 7_bordo_magliaso r=40m: 1593, on a mesh (asphalt/kerb) 74, floating >8cm 0, sunk >8cm 37, dz min -2.96 med 0.00 max 0.04; asphalt within 0.25m 184, 0.5m 593, 1m 272, 2m 544, 4m 0, farther 0
+  7_bordo_magliaso lawn: asphalt within 0.25m 0, 0.5m 12, 1m 2, 2m 28, 4m 0, farther 0
+  7_bordo_magliaso tuft: asphalt within 0.25m 77, 0.5m 517, 1m 161, 2m 124, 4m 0, farther 0
+  7_bordo_magliaso tall: asphalt within 0.25m 107, 0.5m 64, 1m 109, 2m 392, 4m 0, farther 0
+close 8_bordo_prato_ovest: tuft edge_tuft_b at -1423.9 560.7 576.50 (1.5 m from the aim point)
+close 7_bordo_magliaso: tuft edge_tuft_b at 1178.4 -719.9 315.05 (1.9 m from the aim point)
+done
