@@ -20,7 +20,7 @@ cover the square whole; a vertex with a skin vertex within one square does not m
 its edge); none more than MAX_DROP down. The trees and plants that stood on lowered ground go down with it (forest).
 On the v3.1.2 nightly (2026-12-13, 3.5 min): 220,728 vertices lowered (median 0.26 m), foot samples with terrain more
 than 0.5 m over the foot 263,752 -> 63,550, more than 1 m 79,914 -> 14,840 (the rest held by roads and houses).
-It is idempotent (a second run finds nothing to lower).
+Not idempotent: lowering the ground behind a face makes more faces "exposed" for a second run. Run it once on a zip.
 """
 import json, os, re, time, zipfile
 import numpy as np

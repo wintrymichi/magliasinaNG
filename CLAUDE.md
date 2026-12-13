@@ -1100,7 +1100,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the lowest point of the meshes in it, and not at all when their up faces cover it whole. The first version of that
   kept per-shape np.unique lists and folded them every 200 shapes: 25 min and still going (sorting the whole set again
   and again); dense n*n arrays (min z float32, coverage bits uint64 with bitwise_or.at) take 3 min. Collecting every
-  sample first was OOM-killed at 15 GB.
+  sample first was OOM-killed at 15 GB. Not idempotent: on its own output it would lower 138k vertices more (the
+  ones held by meshes, and faces that count as exposed once the ground behind them is lower): run it once on a zip.
 - The pale rock patches on wooded banks (same screenshots): the rock's vertex colours were ~0.65 against ~0.40 of the
   earth round it (ROCK_TONE x OLD_ROCK_TEX_MEAN / ROCK_TEX_MEAN, textures of the same mean): 1.6 times brighter. Finish
   step skin_rock (after skin_blend; on a nightly after lod) takes the colour of the bank earth within 8 m (not the
