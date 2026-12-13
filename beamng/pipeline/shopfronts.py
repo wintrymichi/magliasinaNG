@@ -1886,12 +1886,56 @@ def hotel_front(place, f, ctx, uc, zg, z_top):
     return p, soft, zc
 
 
+LINE_NEAR = 0.35          # m: the faces of a facade line that are on it
+
+
+def wall_run(f, u, zg=None, step=0.25, gap=0.6):
+    """(ua, ub): the stretch of the facade line f round u where the wall is really there. A facade is a LINE through
+    every wall on it (Facade.key): two houses in a row with an alley between them are one facade, and the big
+    store's sign band and cornice ran from u0 to u1 across the alley, a black beam in the air between the houses
+    (michi's v3.1.2 screenshot at Pura, the Malcantòn shop, 2026-12-13). Gaps under `gap` m (a downpipe) are wall.
+    zg: the wall must also stand on the ground floor (zg + 1.2 m) there. And the faces of a facade are gathered from
+    the walls turned the same way within metres of its line (staggered houses: up to 5 m in front of and behind it
+    at Pura): only those within LINE_NEAR m of the line count here."""
+    T = np.asarray(f.tris)
+    near = np.abs(T[:, :, :2] @ f.e - f.d).max(1) < LINE_NEAR      # the faces ON the line (walls set back are not)
+    F = fc.facade_polygon(T[near], np.r_[f.t, 0.0]) if near.any() else None
+    if F is None:
+        return u, u
+    us = np.arange(f.u0, f.u1 + step / 2, step)
+    ok = np.isfinite(fc.top_profile(F, us))
+    if zg is not None:
+        # and down to the ground floor: a passage cut under the building (buildings_mesh.passages) leaves the wall
+        # over it, and the band ran across the passage's mouth as a beam (the Pura one is such a portico)
+        import shapely
+        ok &= shapely.contains_xy(F.buffer(0.05), us, np.full(len(us), zg + 1.2))
+    if not ok.any():
+        return f.u0, f.u1
+    k = int(np.argmin(np.where(ok, np.abs(us - u), np.inf)))
+    a = b = k
+    miss = 0
+    while a > 0 and miss * step < gap:
+        a -= 1
+        miss = 0 if ok[a] else miss + 1
+    while a < k and not ok[a]:
+        a += 1
+    miss = 0
+    while b < len(us) - 1 and miss * step < gap:
+        b += 1
+        miss = 0 if ok[b] else miss + 1
+    while b > k and not ok[b]:
+        b -= 1
+    return float(max(us[a] - step / 2, f.u0)), float(min(us[b] + step / 2, f.u1))
+
+
 def big_store(place, f, ctx, zg, rng):
     """The relief of a big store's façade (the façade's frame): the signage band of the brand's colour and the light
     box on it, entrance canopy and glazed doors, pilasters, a cornice along a level top. Returns (piece, the light
     box's span or None, the entrance u)."""
     tex, site = ctx.tex, ctx.site
-    u0, u1 = f.u0, f.u1
+    u0, u1 = wall_run(f, float(place.p @ f.t), zg)
+    if u1 - u0 < 8.0:
+        return None, None, None
     ztop = f.top(u0 + 0.3, u1 - 0.3)
     Hw = ztop - zg
     if Hw < 3.4:
@@ -1915,7 +1959,7 @@ def big_store(place, f, ctx, zg, rng):
     if zb0 >= zg + 2.9 and not ctx.layout.taken.get(f.key):
         p.box((u0 + 0.5, 0.0, zb0), (u1 - 0.5, 0.12, zb1), tex.col(band_col))
         lmin, lmax = KINDS[place.kind][1]
-        L = float(np.clip(0.4 * f.length, lmin, lmax))
+        L = float(np.clip(0.4 * (u1 - u0), lmin, lmax))
         hs = min(hb + 0.35, 1.7)
         ua = float(np.clip(ue - L / 2, u0 + 0.6, u1 - 0.6 - L))
         rect, asp = sign_texture(place, ctx, L, hs, True, big=True)
@@ -1927,7 +1971,7 @@ def big_store(place, f, ctx, zg, rng):
     else:
         zb0 = ztop - 0.25
     # entrance: a canopy (on posts where it is deep), glazed sliding doors under it
-    Wc = min(float(np.clip(0.3 * f.length, 6.0, 12.0)), f.length - 1.0)
+    Wc = min(float(np.clip(0.3 * (u1 - u0), 6.0, 12.0)), (u1 - u0) - 1.0)
     zc = float(min(zg + 3.2, zb0 - 0.25))
     us = np.linspace(ue - Wc / 2 + 0.2, ue + Wc / 2 - 0.2, 6)
     Dc = clear_depth(ctx, f, us, rng.uniform(*CANOPY_D), lift=0.2, start=0.8)

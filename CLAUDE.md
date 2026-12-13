@@ -1126,3 +1126,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main: check a PR's base before merging.
 - Git now counts those commits as merged into main. If they ever must go into main for real, revert the REVERT commit
   first; a plain merge of switzerland-builder would bring in only its newer commits.
+
+## More building detail (thread "Edifici più dettagliati", 2026-12-13)
+
+- The black "footbridge" between two houses at Pura (Malcantòn shop, michi's v3.1.2 nightly screenshot) was the sign band
+  of shopfronts.big_store: one box from u0 to u1 of a 53 m facade line whose faces were gathered from walls staggered up to
+  5 m off that line, so the band flew across the street gap between the houses. big_store now measures the continuous wall
+  run round the shop (shopfronts.wall_run: faces within LINE_NEAR 0.35 m of the line, wall at ground floor + 1.2 m) and
+  skips runs under 8 m. Other shop_front tiles had props0 triangles of 54-92 m before the fix: check all after a rerun.
+- After the `lod` step a building DAE holds two geometries (near "g" and far "gf"): optimize_level.parse read the vertices
+  of the first and the triangles of ALL, garbage triangles across the map for every reader that runs after lod. parse now
+  takes the triangles of the first geometry only.
+- facade_relief (finish step after roof_posts): the openings are flat atlas quads 3 cm in front of the wall; their relief
+  (jambs, lintels, sills, open shutters) is fitted per quad from the atlas uv -> 3D affine map. One side in 15 had no wall
+  within 0.12 m to tell outside from inside: fall back to the roof surface (house_extras.outward). A parapet laid on every
+  flat roof also ringed low slabs in the street: skip flat roofs less than 2.4 m over the lowest wall foot near them.
