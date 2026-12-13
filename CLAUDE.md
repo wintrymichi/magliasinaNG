@@ -1134,3 +1134,29 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main: check a PR's base before merging.
 - Git now counts those commits as merged into main. If they ever must go into main for real, revert the REVERT commit
   first; a plain merge of switzerland-builder would bring in only its newer commits.
+
+## More building detail (thread "Edifici più dettagliati", 2026-12-13)
+
+- The black "footbridge" between two houses at Pura (Malcantòn shop, michi's v3.1.2 nightly screenshot) was the sign band
+  of shopfronts.big_store: one box from u0 to u1 of a 53 m facade line whose faces were gathered from walls staggered up to
+  5 m off that line, so the band flew across the street gap between the houses. big_store now measures the continuous wall
+  run round the shop (shopfronts.wall_run: faces within LINE_NEAR 0.35 m of the line, wall at ground floor + 1.2 m) and
+  skips runs under 8 m. Other shop_front tiles had props0 triangles of 54-92 m before the fix: check all after a rerun.
+- After the `lod` step a building DAE holds two geometries (near "g" and far "gf"): optimize_level.parse read the vertices
+  of the first and the triangles of ALL, garbage triangles across the map for every reader that runs after lod. parse now
+  takes the triangles of the first geometry only.
+- facade_relief (finish step after roof_posts): the openings are flat atlas quads 3 cm in front of the wall; their relief
+  (jambs, lintels, sills, open shutters) is fitted per quad from the atlas uv -> 3D affine map. One side in 15 had no wall
+  within 0.12 m to tell outside from inside: fall back to the roof surface (house_extras.outward). A parapet laid on every
+  flat roof also ringed low slabs in the street: skip flat roofs less than 2.4 m over the lowest wall foot near them.
+- The pale grey-white patches on the lawns round houses (michi's screenshot by the water) are the terrain layer Asphalt
+  (survey yards, altro_rivestimento_duro) where no mesh stands: its base colour (166 sRGB) is the lightest of the level.
+  136 ha of bare Asphalt in v3.1.2, mostly the far towns the level does not build (Agno lake front, the airport, Italy),
+  where it is meant as a grey town plan. Finish step bare_paved (after bare_concrete) turns only blobs (an opening of
+  5x5 vertices, so terrain-only lanes stay) and short leftovers within 40 m of a building mesh into the nearest
+  unpaved layer: 16.6 ha. render3d draws the terrain in layer colours, so a top view shows these patches as they are.
+- facade_relief on the whole map first made 6.5 M triangles (579 MB of DAE): every relief part was a full box. Only the
+  faces that can be seen now (jamb: its reveal; lintel: its underside; sill: top and underside; shutter leaf: front and
+  long edges): 3.6 M, 7 min. Terrace fronts (walls 2.3-4.5 m high standing on a flat roof, no opening within 1.2 m) get
+  glass or roller-shutter doors from the openings atlas: 1,420 on the map. The flat roof texture is darker (mean 0.81 ->
+  0.60) with the same file names, so the built roofs' vertex colours (0.62 / old mean) stay valid.
