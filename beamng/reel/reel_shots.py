@@ -1,7 +1,7 @@
 """Shot list of the Instagram reel "Sunset Drive" (2026-12), for magliaso_reel.lua.
 
 Same kinds as beamng/trailer/shots.py (path, orbit, road, still, follow) plus `cockpit` (an AI-driven ETK 800 seen
-from the game's driver camera). Frames are 2560 x 1440 (x `ss` supersampling) and are cropped to 9:16 in the edit
+from the game's driver camera). Frames are 2048 x 1152 (the PC's only screen) (x `ss` supersampling) and are cropped to 9:16 in the edit
 (edit_reel.py), so keep the subject in the middle third. Comparison stills sit at the pose of a Mapillary photo of
 beamng/verifica/luoghi/ref (point of punti.json minus dist along the bearing; the bearing is from the photo to the
 point) and are shown 16:9 in a card.
@@ -108,7 +108,7 @@ def main(args):
                 for f in (55.0, 85.0):
                     extra.append(dict(s, name="%s_fov%d" % (s["name"], f), fov=f))
         shots += extra
-    json.dump({"scout": scout, "fps": 30, "ss": 1 if scout else 2, "jpg": True, "video": [2560, 1440],
+    json.dump({"scout": scout, "fps": 30, "ss": 1 if scout else 2, "jpg": True, "video": [2048, 1152],
                "preroll": 6, "timescale": 0.25 if scout else 0.02, "shots": shots}, sys.stdout, indent=1)
 
 

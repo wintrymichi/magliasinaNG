@@ -1,0 +1,402 @@
+{
+ "scout": false,
+ "fps": 30,
+ "ss": 2,
+ "jpg": true,
+ "video": [
+  2048,
+  1152
+ ],
+ "preroll": 6,
+ "timescale": 0.02,
+ "shots": [
+  {
+   "name": "c01_magliaso",
+   "kind": "still",
+   "cam": [
+    755.19,
+    -1094.22
+   ],
+   "yaw_deg": 294.45,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 70.0,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "magliaso_mly_0"
+  },
+  {
+   "name": "b01_magliaso_sale",
+   "kind": "path",
+   "fov": 70,
+   "secs": 6.0,
+   "tod": 0.12,
+   "keys": [
+    {
+     "pos": [
+      755.2,
+      -1094.2,
+      1.6
+     ],
+     "look": [
+      718.8,
+      -1077.7,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      732.4,
+      -1083.9,
+      18
+     ],
+     "look": [
+      609.5,
+      -1028.0,
+      0
+     ]
+    },
+    {
+     "pos": [
+      700.6,
+      -1069.4,
+      55
+     ],
+     "look": [
+      372.9,
+      -920.4,
+      0
+     ]
+    }
+   ],
+   "handle": 0.5
+  },
+  {
+   "name": "k01_cockpit_sole",
+   "kind": "cockpit",
+   "car": "etk800",
+   "route": [
+    [
+     1450,
+     -897
+    ],
+    [
+     1250,
+     -930
+    ],
+    [
+     1000,
+     -965
+    ]
+   ],
+   "speed": 12,
+   "secs": 5.5,
+   "tod": 0.252,
+   "fov": 65,
+   "handle": 0.5
+  },
+  {
+   "name": "d01_tornanti_heli",
+   "kind": "follow",
+   "rig": "heli",
+   "car": "etk800",
+   "route": [
+    [
+     700,
+     -1040
+    ],
+    [
+     645,
+     -1005
+    ],
+    [
+     545,
+     -968
+    ],
+    [
+     428,
+     -951
+    ]
+   ],
+   "speed": 11,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 60,
+   "handle": 0.5
+  },
+  {
+   "name": "d02_muro_chase",
+   "kind": "follow",
+   "rig": "chase_low",
+   "car": "etk800",
+   "route": [
+    [
+     545,
+     -968
+    ],
+    [
+     428,
+     -951
+    ],
+    [
+     300,
+     -900
+    ]
+   ],
+   "speed": 11,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 60,
+   "handle": 0.5
+  },
+  {
+   "name": "d03_ponte_side",
+   "kind": "follow",
+   "rig": "side",
+   "car": "etk800",
+   "route": [
+    [
+     690,
+     -1080
+    ],
+    [
+     767,
+     -1118
+    ],
+    [
+     860,
+     -1100
+    ]
+   ],
+   "speed": 10,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 60,
+   "handle": 0.5
+  },
+  {
+   "name": "d04_magliaso_front34",
+   "kind": "follow",
+   "rig": "front34",
+   "car": "etk800",
+   "route": [
+    [
+     1450,
+     -897
+    ],
+    [
+     1250,
+     -930
+    ],
+    [
+     1000,
+     -965
+    ]
+   ],
+   "speed": 11,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 50,
+   "handle": 0.5
+  },
+  {
+   "name": "d05_paese_road",
+   "kind": "road",
+   "start": [
+    1560,
+    -880
+   ],
+   "end": [
+    1700,
+    -620
+   ],
+   "dist": 6,
+   "skip": 0,
+   "side": 3.0,
+   "ahead": 25,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 65,
+   "handle": 0.5
+  },
+  {
+   "name": "d06_cantonale_chase",
+   "kind": "follow",
+   "rig": "chase_low",
+   "car": "etk800",
+   "route": [
+    [
+     -180,
+     -150
+    ],
+    [
+     -240,
+     50
+    ],
+    [
+     -300,
+     250
+    ]
+   ],
+   "speed": 12,
+   "secs": 3,
+   "tod": 0.24,
+   "fov": 60,
+   "handle": 0.5
+  },
+  {
+   "name": "d07_caslano_orbit",
+   "kind": "orbit",
+   "centre": [
+    419.7,
+    -2779.8
+   ],
+   "dist": [
+    620,
+    560
+   ],
+   "az": [
+    255,
+    245
+   ],
+   "el": [
+    22,
+    20
+   ],
+   "fov": 55,
+   "secs": 3,
+   "tod": 0.252,
+   "handle": 0.5
+  },
+  {
+   "name": "d08_novaggio_lema",
+   "kind": "orbit",
+   "centre": [
+    -1000,
+    2000
+   ],
+   "dist": [
+    520,
+    460
+   ],
+   "az": [
+    150,
+    140
+   ],
+   "el": [
+    14,
+    12
+   ],
+   "look_dz": 200,
+   "fov": 55,
+   "secs": 3,
+   "tod": 0.24,
+   "handle": 0.5
+  },
+  {
+   "name": "c02_pura_muro",
+   "kind": "still",
+   "cam": [
+    421.2,
+    -934.98
+   ],
+   "yaw_deg": 137.31,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 70.0,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "bus_pura_ronchetti_mly_1"
+  },
+  {
+   "name": "c03_agno_case",
+   "kind": "still",
+   "cam": [
+    2373.56,
+    651.54
+   ],
+   "yaw_deg": 50.11,
+   "eye": 1.6,
+   "pitch": -1.0,
+   "fov": 70.0,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.12,
+   "photo": "agno_mly_0"
+  },
+  {
+   "name": "k02_cockpit_lampioni",
+   "kind": "cockpit",
+   "car": "etk800",
+   "route": [
+    [
+     1000,
+     -965
+    ],
+    [
+     1250,
+     -930
+    ],
+    [
+     1450,
+     -897
+    ]
+   ],
+   "speed": 11,
+   "secs": 4,
+   "tod": 0.29,
+   "fov": 65,
+   "handle": 0.5
+  },
+  {
+   "name": "e01_tramonto_lago",
+   "kind": "orbit",
+   "centre": [
+    900,
+    -1250
+   ],
+   "dist": [
+    1100,
+    960
+   ],
+   "az": [
+    105,
+    98
+   ],
+   "el": [
+    9,
+    11
+   ],
+   "fov": 55,
+   "secs": 5,
+   "tod": 0.252,
+   "handle": 0.5
+  },
+  {
+   "name": "e02_magliaso_sera",
+   "kind": "orbit",
+   "centre": [
+    1100,
+    -1000
+   ],
+   "dist": [
+    320,
+    460
+   ],
+   "az": [
+    200,
+    190
+   ],
+   "el": [
+    14,
+    26
+   ],
+   "fov": 55,
+   "secs": 6,
+   "tod": 0.29,
+   "handle": 0.5
+  }
+ ]
+}
