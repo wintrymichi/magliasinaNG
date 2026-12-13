@@ -1196,3 +1196,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   cloud cannot upload assets: the input had to come back from michi's PC or a full build. nightly_patch.yml and
   nightly_build.yml now split a zip over 2.0 GB (terrain_skin -> `<zip>_skin.zip`, a second mod) and check both parts
   are under 2 GiB before the upload. Check the size of a patched zip against the limit before anything deletes an asset.
+- michi wants ONE zip ("fai tutto in una zip", 2026-12-13): the split is only a fallback now. package.py deflates at
+  level 9 (was 6) and nightly_patch.yml re-deflates the whole unpacked level at -9 when the zip is over SPLIT_AT
+  (2.14 GB): measured -1.7 % on skin/road/building DAEs, enough for the 2.16 GB of v3.1.2 with little margin. The
+  next real saving is one index per corner in the DAE <p> arrays (-42 % of a skin file, needs a game test first).
+  A patch run with STEPS "" must not pipe an empty list into `zip -@` (exit 12 "Nothing to do" under pipefail).

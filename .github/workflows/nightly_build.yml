@@ -133,10 +133,10 @@ jobs:
           # cloud sessions, release assets can
           (cd "$O" && zip -qr "$GITHUB_WORKSPACE/zip/nightly_reports.zip" .)
           ls -la "$O" "$GITHUB_WORKSPACE/zip"
-          # GitHub takes release assets under 2 GiB only: over 2.0 GB the terrain skin goes into a second zip (a mod
+          # GitHub takes release assets under 2 GiB only: over 2.14 GB (zip -9 not enough) the terrain skin goes into a second zip (a mod
           # of its own, both go into mods; nightly_patch.yml joins them again)
           Z="$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip"
-          if [ "$(stat -c %s "$Z")" -gt 2000000000 ]; then
+          if [ "$(stat -c %s "$Z")" -gt 2140000000 ]; then
             zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$GITHUB_WORKSPACE/zip/${ZIP_NAME}_skin.zip"
             zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
           fi

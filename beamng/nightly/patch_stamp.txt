@@ -29,3 +29,4 @@ Malcantone", michi's ok on the card. Tried in the cloud on the unpacked nightly 
 2026-12-13 14:56 UTC: NIGHTLY patch (michi's ok): road_wear (layers 2 mm apart) + yard_wear + season (gardens = meadow grass) + verge_grass + lod, parse first geometry only.
 2026-12-13 15:10 UTC: road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod (michi's ok in the thread, buildings included)
 2026-12-13 16:45 UTC: rerun on the re-uploaded zip (d6009cbb) with the 2 GB split, + wall_teeth
+2026-12-13 17:17 UTC: join map + skin into one zip, deflate -9 (michi: fai tutto in una zip)

@@ -37,14 +37,14 @@ jobs:
       MAGLIASO_BEAMNG_GAME: /nonexistent
       ZIP_NAME: magliaso_pura_v3.1.2_nightly
       # finishing steps run in this order, each "<name in build_level.FINISH>:<module>:<function>"; MOD.FN(level root, report=...)
-      STEPS: road_wear:road_wear:road_wear_step yard_wear:yard_wear:yard_wear_step season:season:season_step verge_lawn:verge_grass:lawn_summer_step shopfronts:shopfronts:shopfronts_step facade_relief:facade_relief:facade_relief_step bare_paved:bare_paved:bare_paved_step lod:lod:lod_step wall_teeth:wall_teeth:wall_teeth_step
-      STEP: road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod, wall_teeth
-      WHAT: road overlays without flicker, meadow grass in gardens, more building detail (facade relief, shop signs), no pale paved patches on lawns, no terrain saw at wall feet
+      STEPS: ""
+      STEP: none (recompress)
+      WHAT: the map and the skin zip joined again into one zip, deflated at level 9 to stay under the 2 GiB asset limit
       # TEST_ZIP set: the files the steps wrote go into a small zip of their own on the release (a test mod for the
       # game), the nightly zip and its notes stay as they are
       TEST_ZIP: ''
       PATCH_WORKERS: "3"
-      SPLIT_AT: "2000000000"
+      SPLIT_AT: "2140000000"
 
     steps:
       - name: Disk space
@@ -90,7 +90,8 @@ jobs:
             test "${PIPESTATUS[0]}" = 0
             cat "$RUNNER_TEMP/$NAME.json"
           done
-          (cd "$L" && find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' | tee "$RUNNER_TEMP/changed.txt" | zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -@)
+          (cd "$L" && find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' > "$RUNNER_TEMP/changed.txt")
+          if [ -s "$RUNNER_TEMP/changed.txt" ]; then (cd "$L" && zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -@ < "$RUNNER_TEMP/changed.txt"); fi
           echo "$(wc -l < "$RUNNER_TEMP/changed.txt") files put back"
           # files the step deleted leave the zip too (skin_grass removes whole skin tiles)
           python -c "import zipfile,os,sys; z=zipfile.ZipFile(sys.argv[1]); print('\n'.join(n for n in z.namelist() if not n.endswith('/') and not os.path.exists(os.path.join(sys.argv[2], n))))" \
@@ -114,6 +115,14 @@ jobs:
           # (run 49125960164 left the nightly without its zip): over SPLIT_AT the terrain skin goes into a second zip
           Z="$RUNNER_TEMP/z/$ZIP_NAME.zip"
           SK="$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip"
+          # first deflate everything again at -9 from the unpacked level (about 2 % smaller, one zip as michi wants);
+          # only if that is still too big does the skin go into a zip of its own
+          if [ "$(stat -c %s "$Z")" -gt "$SPLIT_AT" ]; then
+            rm -f "$RUNNER_TEMP/z9.zip"
+            (cd "$RUNNER_TEMP/level" && zip -q -r -9 -n .jpg:.png:.dds "$RUNNER_TEMP/z9.zip" .)
+            ls -l "$Z" "$RUNNER_TEMP/z9.zip"
+            mv "$RUNNER_TEMP/z9.zip" "$Z"
+          fi
           if [ "$(stat -c %s "$Z")" -gt "$SPLIT_AT" ]; then
             zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$SK"
             zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
