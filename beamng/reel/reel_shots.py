@@ -11,7 +11,7 @@ import json, math, sys
 
 # the 0.40 clock on magliaso_pura (clock test of scout 2, 2026-12-13): 0.18-0.19 golden hour, 0.20 sun on the
 # mountains, 0.21 first lamps, 0.23 night; 0.81 violet dawn, 0.83 the valley sunlit
-GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON, DAWN, MORNING = 0.185, 0.197, 0.207, 0.213, 0.12, 0.82, 0.92
+GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON, DAWN, MORNING = 0.178, 0.197, 0.207, 0.213, 0.12, 0.817, 0.92
 # core_camera.setFOV is the VERTICAL field of view (scout 2: fov 70 showed about 1.9x the width of a 66 deg phone
 # photo; the Lema ridge spanned 53 deg at fov 100): vfov = 2 atan(tan(hfov / 2) * 9 / 16) for a 16:9 frame
 CONV = 1.04        # grid convergence at Magliaso (deg): compass heading -> level grid heading
@@ -37,7 +37,7 @@ PHOTOS = {  # name: (point, dist_m, bearing, compass, eye)
 }
 
 
-FIX = {"magliaso_mly_0": (8.0, 6.0), "agno_mly_0": (0.0, 4.0)}   # (forward, left) m, from the scout
+FIX = {"agno_mly_0": (0.0, 4.0)}   # (forward, left) m, from the scouts (the 8 m of scout 2 made up for a wide fov)
 
 
 def photo_pose(name):
@@ -77,12 +77,12 @@ YAW_LEMA = round(math.degrees(math.atan2(LEMA[0] - BEDEA[0], LEMA[1] - BEDEA[1])
 FOLLOW_FOV = 74    # vertical fov: the 9:16 crop keeps all of it in height and ~45 deg across
 SHOTS = [
     # --- intro: the photo card and the world opening from it
-    still("c01_magliaso", "magliaso_mly_0", AFTERNOON),
+    still("c01_magliaso", "magliaso_mly_0", AFTERNOON, fov=55, pitch=-2.0),
     dict(rise("b01_magliaso_sale", "magliaso_mly_0", AFTERNOON), fov=85),
     # --- the landscape card: Monte Lema from Bedea at dawn (the photo's alpenglow), and the drone card
-    dict(name="c04_lema", kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=7.0, fov=37, secs=0.1,
+    dict(name="c04_lema", kind="still", cam=BEDEA, yaw_deg=YAW_LEMA - 2, eye=2.5, pitch=7.0, fov=40, secs=0.1,
          handle=0.0, tod=DAWN),
-    dict(name="c05_drone_caslano", kind="still", cam=DRONE, yaw_deg=45, eye=75, pitch=-17, fov=52, secs=0.1,
+    dict(name="c05_drone_caslano", kind="still", cam=[1359.7, -2309.1], yaw_deg=36, eye=75, pitch=-17, fov=52, secs=0.1,
          handle=0.0, tod=MORNING),
     # --- build: cockpit into the low sun (westbound through Magliaso)
     dict(name="k01_cockpit_sole", kind="cockpit", car="etk800", route=[[1450, -897], [1250, -930], [1000, -965]],
@@ -105,8 +105,8 @@ SHOTS = [
     dict(name="d08_novaggio_lema", kind="orbit", centre=[-1000, 2000], dist=[520, 460], az=[150, 140],
          el=[14, 12], look_dz=200, fov=80, secs=3, tod=GOLDEN),
     # --- "Strade. Case. Ponti." comparisons
-    still("c02_pura_muro", "bus_pura_ronchetti_mly_1", AFTERNOON),
-    still("c03_agno_case", "agno_mly_0", AFTERNOON),
+    still("c02_pura_muro", "bus_pura_ronchetti_mly_1", AFTERNOON, fov=70),
+    still("c03_agno_case", "agno_mly_0", AFTERNOON, fov=50),
     # --- "Tutto da guidare": cockpit with the lamps on
     dict(name="k02_cockpit_lampioni", kind="cockpit", car="etk800", route=[[1000, -965], [1250, -930], [1450, -897]],
          speed=11, secs=4, tod=LAMPS, fov=80),
