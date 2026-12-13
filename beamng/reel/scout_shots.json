@@ -11,11 +11,251 @@
  "timescale": 0.25,
  "shots": [
   {
+   "name": "t_ovest_160",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.16
+  },
+  {
+   "name": "t_ovest_180",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.18
+  },
+  {
+   "name": "t_ovest_190",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.19
+  },
+  {
+   "name": "t_ovest_200",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.2
+  },
+  {
+   "name": "t_ovest_210",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.21
+  },
+  {
+   "name": "t_ovest_220",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.22
+  },
+  {
+   "name": "t_ovest_230",
+   "kind": "still",
+   "cam": [
+    1000,
+    -1300
+   ],
+   "yaw_deg": 250,
+   "eye": 40,
+   "pitch": -6,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.23
+  },
+  {
+   "name": "t_lema_760",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.76
+  },
+  {
+   "name": "t_lema_775",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.775
+  },
+  {
+   "name": "t_lema_790",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.79
+  },
+  {
+   "name": "t_lema_810",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.81
+  },
+  {
+   "name": "t_lema_830",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.83
+  },
+  {
+   "name": "t_drone_50_22",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 22,
+   "eye": 50,
+   "pitch": -24,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_90_22",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 22,
+   "eye": 90,
+   "pitch": -24,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_70_12",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 12,
+   "eye": 70,
+   "pitch": -24,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
+   "name": "t_drone_70_32",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 32,
+   "eye": 70,
+   "pitch": -24,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
+  },
+  {
    "name": "c01_magliaso",
    "kind": "still",
    "cam": [
-    755.19,
-    -1094.22
+    745.42,
+    -1096.37
    ],
    "yaw_deg": 294.45,
    "eye": 1.6,
@@ -29,48 +269,78 @@
   {
    "name": "b01_magliaso_sale",
    "kind": "path",
-   "fov": 70,
+   "fov": 85,
    "secs": 6.0,
    "tod": 0.12,
    "keys": [
     {
      "pos": [
-      755.2,
-      -1094.2,
+      745.4,
+      -1096.4,
       1.6
      ],
      "look": [
-      718.8,
-      -1077.7,
+      709.0,
+      -1079.8,
       1.6
      ]
     },
     {
      "pos": [
-      732.4,
-      -1083.9,
+      722.7,
+      -1086.0,
       18
      ],
      "look": [
-      609.5,
-      -1028.0,
+      599.8,
+      -1030.1,
       0
      ]
     },
     {
      "pos": [
-      700.6,
-      -1069.4,
+      690.8,
+      -1071.5,
       55
      ],
      "look": [
-      372.9,
-      -920.4,
+      363.1,
+      -922.5,
       0
      ]
     }
    ],
    "handle": 0.5
+  },
+  {
+   "name": "c04_lema",
+   "kind": "still",
+   "cam": [
+    -491.6,
+    1885.3
+   ],
+   "yaw_deg": 332.5,
+   "eye": 2.5,
+   "pitch": 3.0,
+   "fov": 100,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.795
+  },
+  {
+   "name": "c05_drone_caslano",
+   "kind": "still",
+   "cam": [
+    1289.5,
+    -2424.5
+   ],
+   "yaw_deg": 22,
+   "eye": 70,
+   "pitch": -24,
+   "fov": 80,
+   "secs": 0.1,
+   "handle": 0.0,
+   "tod": 0.92
   },
   {
    "name": "k01_cockpit_sole",
@@ -92,14 +362,14 @@
    ],
    "speed": 12,
    "secs": 5.5,
-   "tod": 0.252,
-   "fov": 65,
+   "tod": 0.218,
+   "fov": 80,
    "handle": 0.5
   },
   {
    "name": "d01_tornanti_heli",
    "kind": "follow",
-   "rig": "heli",
+   "rig": "heli_close",
    "car": "etk800",
    "route": [
     [
@@ -121,8 +391,8 @@
    ],
    "speed": 11,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 60,
+   "tod": 0.205,
+   "fov": 88,
    "handle": 0.5
   },
   {
@@ -146,8 +416,8 @@
    ],
    "speed": 11,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 60,
+   "tod": 0.205,
+   "fov": 88,
    "handle": 0.5
   },
   {
@@ -171,8 +441,8 @@
    ],
    "speed": 10,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 60,
+   "tod": 0.205,
+   "fov": 88,
    "handle": 0.5
   },
   {
@@ -196,8 +466,8 @@
    ],
    "speed": 11,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 50,
+   "tod": 0.205,
+   "fov": 75,
    "handle": 0.5
   },
   {
@@ -216,8 +486,8 @@
    "side": 3.0,
    "ahead": 25,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 65,
+   "tod": 0.205,
+   "fov": 88,
    "handle": 0.5
   },
   {
@@ -241,8 +511,8 @@
    ],
    "speed": 12,
    "secs": 3,
-   "tod": 0.24,
-   "fov": 60,
+   "tod": 0.205,
+   "fov": 88,
    "handle": 0.5
   },
   {
@@ -264,9 +534,9 @@
     22,
     20
    ],
-   "fov": 55,
+   "fov": 80,
    "secs": 3,
-   "tod": 0.252,
+   "tod": 0.218,
    "handle": 0.5
   },
   {
@@ -289,9 +559,9 @@
     12
    ],
    "look_dz": 200,
-   "fov": 55,
+   "fov": 80,
    "secs": 3,
-   "tod": 0.24,
+   "tod": 0.205,
    "handle": 0.5
   },
   {
@@ -314,13 +584,13 @@
    "name": "c03_agno_case",
    "kind": "still",
    "cam": [
-    2373.56,
-    651.54
+    2370.99,
+    654.61
    ],
    "yaw_deg": 50.11,
    "eye": 1.6,
    "pitch": -1.0,
-   "fov": 70.0,
+   "fov": 62,
    "secs": 0.1,
    "handle": 0.0,
    "tod": 0.12,
@@ -346,8 +616,8 @@
    ],
    "speed": 11,
    "secs": 4,
-   "tod": 0.29,
-   "fov": 65,
+   "tod": 0.236,
+   "fov": 80,
    "handle": 0.5
   },
   {
@@ -369,9 +639,9 @@
     9,
     11
    ],
-   "fov": 55,
+   "fov": 80,
    "secs": 5,
-   "tod": 0.252,
+   "tod": 0.218,
    "handle": 0.5
   },
   {
@@ -393,106 +663,10 @@
     14,
     26
    ],
-   "fov": 55,
+   "fov": 80,
    "secs": 6,
-   "tod": 0.29,
+   "tod": 0.228,
    "handle": 0.5
-  },
-  {
-   "name": "c01_magliaso_fov55",
-   "kind": "still",
-   "cam": [
-    755.19,
-    -1094.22
-   ],
-   "yaw_deg": 294.45,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 55.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "magliaso_mly_0"
-  },
-  {
-   "name": "c01_magliaso_fov85",
-   "kind": "still",
-   "cam": [
-    755.19,
-    -1094.22
-   ],
-   "yaw_deg": 294.45,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 85.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "magliaso_mly_0"
-  },
-  {
-   "name": "c02_pura_muro_fov55",
-   "kind": "still",
-   "cam": [
-    421.2,
-    -934.98
-   ],
-   "yaw_deg": 137.31,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 55.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "bus_pura_ronchetti_mly_1"
-  },
-  {
-   "name": "c02_pura_muro_fov85",
-   "kind": "still",
-   "cam": [
-    421.2,
-    -934.98
-   ],
-   "yaw_deg": 137.31,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 85.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "bus_pura_ronchetti_mly_1"
-  },
-  {
-   "name": "c03_agno_case_fov55",
-   "kind": "still",
-   "cam": [
-    2373.56,
-    651.54
-   ],
-   "yaw_deg": 50.11,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 55.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "agno_mly_0"
-  },
-  {
-   "name": "c03_agno_case_fov85",
-   "kind": "still",
-   "cam": [
-    2373.56,
-    651.54
-   ],
-   "yaw_deg": 50.11,
-   "eye": 1.6,
-   "pitch": -1.0,
-   "fov": 85.0,
-   "secs": 0.1,
-   "handle": 0.0,
-   "tod": 0.12,
-   "photo": "agno_mly_0"
   }
  ]
 }

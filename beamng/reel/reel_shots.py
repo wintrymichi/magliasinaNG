@@ -9,7 +9,8 @@ point) and are shown 16:9 in a card.
 """
 import json, math, sys
 
-GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON = 0.24, 0.252, 0.265, 0.29, 0.12
+# the 0.40 clock on magliaso_pura (scout 2026-12-13): 0.24 is already full night
+GOLDEN, SUNSET, DUSK, LAMPS, AFTERNOON, DAWN, MORNING = 0.205, 0.218, 0.228, 0.236, 0.12, 0.795, 0.92
 CONV = 1.04        # grid convergence at Magliaso (deg): compass heading -> level grid heading
 
 
@@ -33,11 +34,18 @@ PHOTOS = {  # name: (point, dist_m, bearing, compass, eye)
 }
 
 
+FIX = {"magliaso_mly_0": (8.0, 6.0), "agno_mly_0": (0.0, 4.0)}   # (forward, left) m, from the scout
+
+
 def photo_pose(name):
     pt, d, b, comp, eye = PHOTOS[name]
     x, y = PUNTI[pt]
     r = math.radians(b)
-    return [round(x - d * math.sin(r), 2), round(y - d * math.cos(r), 2)], round((comp + CONV) % 360, 2), eye
+    yaw = (comp + CONV) % 360
+    fw, lf = FIX.get(name, (0.0, 0.0))
+    h = math.radians(yaw)
+    x, y = x - d * math.sin(r) + fw * math.sin(h) - lf * math.cos(h), y - d * math.cos(r) + fw * math.cos(h) + lf * math.sin(h)
+    return [round(x, 2), round(y, 2)], round(yaw, 2), eye
 
 
 def still(name, photo, tod, fov=70.0, pitch=-1.0):
@@ -57,42 +65,59 @@ def rise(name, photo, tod, secs=6.0):
 
 
 CASLANO = lv(45.96664, 8.87381)
+BEDEA = lv(46.00875278, 8.86314722)        # Monte Lema Panorama (Commons, Dominik Ulmer), above Novaggio
+DRONE = lv(45.969692, 8.885114)            # Caslano - Magliaso - Agno (2) (Commons, Beat Ruest), drone
+LEMA = lv(46.0408, 8.8361)
+YAW_LEMA = round(math.degrees(math.atan2(LEMA[0] - BEDEA[0], LEMA[1] - BEDEA[1])) % 360, 1)
+FOLLOW_FOV = 88    # portrait crop of a 16:9 frame: hfov 88 leaves ~33 deg across and ~60 deg up the 9:16 frame
 SHOTS = [
     # --- intro: the photo card and the world opening from it
     still("c01_magliaso", "magliaso_mly_0", AFTERNOON),
-    rise("b01_magliaso_sale", "magliaso_mly_0", AFTERNOON),
+    dict(rise("b01_magliaso_sale", "magliaso_mly_0", AFTERNOON), fov=85),
+    # --- the landscape card: Monte Lema from Bedea at dawn (the photo's alpenglow), and the drone card
+    dict(name="c04_lema", kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=3.0, fov=100, secs=0.1,
+         handle=0.0, tod=DAWN),
+    dict(name="c05_drone_caslano", kind="still", cam=DRONE, yaw_deg=22, eye=70, pitch=-24, fov=80, secs=0.1,
+         handle=0.0, tod=MORNING),
     # --- build: cockpit into the low sun (westbound through Magliaso)
     dict(name="k01_cockpit_sole", kind="cockpit", car="etk800", route=[[1450, -897], [1250, -930], [1000, -965]],
-         speed=12, secs=5.5, tod=SUNSET, fov=65),
-    # --- drop: half-bar cuts (1.2 s each, rendered 2.4 s)
-    dict(name="d01_tornanti_heli", kind="follow", rig="heli", car="etk800",
-         route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=60),
+         speed=12, secs=5.5, tod=SUNSET, fov=80),
+    # --- drop: half-bar cuts (1.2 s each, rendered 3 s)
+    dict(name="d01_tornanti_heli", kind="follow", rig="heli_close", car="etk800",
+         route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d02_muro_chase", kind="follow", rig="chase_low", car="etk800",
-         route=[[545, -968], [428, -951], [300, -900]], speed=11, secs=3, tod=GOLDEN, fov=60),
+         route=[[545, -968], [428, -951], [300, -900]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d03_ponte_side", kind="follow", rig="side", car="etk800",
-         route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=60),
+         route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d04_magliaso_front34", kind="follow", rig="front34", car="etk800",
-         route=[[1450, -897], [1250, -930], [1000, -965]], speed=11, secs=3, tod=GOLDEN, fov=50),
+         route=[[1450, -897], [1250, -930], [1000, -965]], speed=11, secs=3, tod=GOLDEN, fov=75),
     dict(name="d05_paese_road", kind="road", start=[1560, -880], end=[1700, -620], dist=6, skip=0, side=3.0,
-         ahead=25, secs=3, tod=GOLDEN, fov=65),
+         ahead=25, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d06_cantonale_chase", kind="follow", rig="chase_low", car="etk800",
-         route=[[-180, -150], [-240, 50], [-300, 250]], speed=12, secs=3, tod=GOLDEN, fov=60),
+         route=[[-180, -150], [-240, 50], [-300, 250]], speed=12, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
     dict(name="d07_caslano_orbit", kind="orbit", centre=CASLANO, dist=[620, 560], az=[255, 245], el=[22, 20],
-         fov=55, secs=3, tod=SUNSET),
+         fov=80, secs=3, tod=SUNSET),
     dict(name="d08_novaggio_lema", kind="orbit", centre=[-1000, 2000], dist=[520, 460], az=[150, 140],
-         el=[14, 12], look_dz=200, fov=55, secs=3, tod=GOLDEN),
+         el=[14, 12], look_dz=200, fov=80, secs=3, tod=GOLDEN),
     # --- "Strade. Case. Ponti." comparisons
     still("c02_pura_muro", "bus_pura_ronchetti_mly_1", AFTERNOON),
-    still("c03_agno_case", "agno_mly_0", AFTERNOON),
+    still("c03_agno_case", "agno_mly_0", AFTERNOON, fov=62),
     # --- "Tutto da guidare": cockpit with the lamps on
     dict(name="k02_cockpit_lampioni", kind="cockpit", car="etk800", route=[[1000, -965], [1250, -930], [1450, -897]],
-         speed=11, secs=4, tod=LAMPS, fov=65),
+         speed=11, secs=4, tod=LAMPS, fov=80),
     # --- sunset and evening
     dict(name="e01_tramonto_lago", kind="orbit", centre=[900, -1250], dist=[1100, 960], az=[105, 98], el=[9, 11],
-         fov=55, secs=5, tod=SUNSET),
+         fov=80, secs=5, tod=SUNSET),
     dict(name="e02_magliaso_sera", kind="orbit", centre=[1100, -1000], dist=[320, 460], az=[200, 190], el=[14, 26],
-         fov=55, secs=6, tod=LAMPS),
+         fov=80, secs=6, tod=DUSK),
 ]
+# the clock test of scout 2: one still over the lake looking west, and the Lema still at dawn times
+TODTEST = [dict(name="t_ovest_%03d" % round(t * 1000), kind="still", cam=[1000, -1300], yaw_deg=250, eye=40,
+                pitch=-6, fov=80, secs=0.1, handle=0.0, tod=t) for t in (0.16, 0.18, 0.19, 0.20, 0.21, 0.22, 0.23)] + \
+    [dict(name="t_lema_%03d" % round(t * 1000), kind="still", cam=BEDEA, yaw_deg=YAW_LEMA + 4, eye=2.5, pitch=3.0,
+          fov=100, secs=0.1, handle=0.0, tod=t) for t in (0.76, 0.775, 0.79, 0.81, 0.83)] + \
+    [dict(name="t_drone_%d_%d" % (e, y), kind="still", cam=DRONE, yaw_deg=y, eye=e, pitch=-24, fov=80, secs=0.1,
+          handle=0.0, tod=MORNING) for e, y in ((50, 22), (90, 22), (70, 12), (70, 32))]
 for s in SHOTS:
     s.setdefault("handle", 0.5)
 
@@ -101,13 +126,8 @@ def main(args):
     scout = "--scout" in args
     names = [a for a in args if not a.startswith("--")]
     shots = [s for s in SHOTS if not names or s["name"] in names]
-    if scout:   # the comparison stills at three fields of view, to measure the game's FOV against the photo
-        extra = []
-        for s in shots:
-            if s["kind"] == "still":
-                for f in (55.0, 85.0):
-                    extra.append(dict(s, name="%s_fov%d" % (s["name"], f), fov=f))
-        shots += extra
+    if scout:
+        shots = TODTEST + shots
     json.dump({"scout": scout, "fps": 30, "ss": 1 if scout else 2, "jpg": True, "video": [2048, 1152],
                "preroll": 6, "timescale": 0.25 if scout else 0.02, "shots": shots}, sys.stdout, indent=1)
 
