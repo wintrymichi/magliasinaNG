@@ -37,9 +37,9 @@ jobs:
       MAGLIASO_BEAMNG_GAME: /nonexistent
       ZIP_NAME: magliaso_pura_v3.1.2_nightly
       # finishing steps run in this order, each "<name in build_level.FINISH>:<module>:<function>"; MOD.FN(level root, report=...)
-      STEPS: road_wear:road_wear:road_wear_step yard_wear:yard_wear:yard_wear_step season:season:season_step verge_grass:verge_grass:verge_grass_step lod:lod:lod_step
-      STEP: season, verge_grass
-      WHAT: calmer grass texture, short grass on the road verges clear of the asphalt
+      STEPS: road_wear:road_wear:road_wear_step yard_wear:yard_wear:yard_wear_step season:season:season_step verge_lawn:verge_grass:lawn_summer_step shopfronts:shopfronts:shopfronts_step facade_relief:facade_relief:facade_relief_step bare_paved:bare_paved:bare_paved_step lod:lod:lod_step
+      STEP: road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod
+      WHAT: road overlays without flicker, meadow grass in gardens, more building detail (facade relief, shop signs), no pale paved patches on lawns
       # TEST_ZIP set: the files the steps wrote go into a small zip of their own on the release (a test mod for the
       # game), the nightly zip and its notes stay as they are
       TEST_ZIP: ''

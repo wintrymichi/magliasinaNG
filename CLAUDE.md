@@ -1160,3 +1160,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   long edges): 3.6 M, 7 min. Terrace fronts (walls 2.3-4.5 m high standing on a flat roof, no opening within 1.2 m) get
   glass or roller-shutter doors from the openings atlas: 1,420 on the map. The flat roof texture is darker (mean 0.81 ->
   0.60) with the same file names, so the built roofs' vertex colours (0.62 / old mean) stay valid.
+- Patching the nightly a second time with verge_grass (2026-12-13, garden tufts as meadow kinds): the STEPS line first
+  had verge_grass again, which on its own output lays 2.89 M tufts instead of 1.91 M (not idempotent, see above).
+  verge_grass.lawn_summer_step only retypes the edge_lawn_* items of a level verge_grass already ran on (same 1,907,674
+  items, 11 s); a full build runs verge_grass itself. Check every step in a nightly_patch STEPS line for idempotence
+  against what the zip already has, not only the new ones.

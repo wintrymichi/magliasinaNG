@@ -346,3 +346,50 @@ def verge_grass_step(root, report=None):
     if report:
         json.dump(stats, open(report, "w"), indent=1)
     return stats
+
+
+def lawn_summer_step(root, report=None):
+    """Patch for a level whose verge_grass already ran: give the garden tufts (edge_lawn_*) the meadow's kinds in
+    summer, as verge_grass now does by itself. verge_grass cannot simply run again on its own output: its first run
+    turns the paved vertices under the mesh edges into verge twins, and a second run takes them for meadow and lays
+    about 50 % more tufts (2.89 M instead of 1.91 M on the v3.1.2 nightly). Rows are not stored with the items: a
+    lawn tuft takes a kind of the first two rows (deterministic by its position)."""
+    t0 = time.time()
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{LEVEL_NAME}"
+    stats = {"retyped": 0, "changed": []}
+    if groundcover.SEASON == "autumn":
+        print("verge_grass.lawn_summer: autumn, nothing to do", flush=True)
+        return stats
+    kinds = tuple(dict.fromkeys(ROW_KINDS[0] + ROW_KINDS[1]))
+    files = {t: f"{lv}/forest/{t}.forest4.json" for t in TUFT_TYPES}
+    lines = {t: (zi.read(f).decode("utf-8").splitlines() if f in zi.NameToInfo else []) for t, f in files.items()}
+    add = {t: [] for t in kinds}
+    for lt in LAWN_KINDS:
+        for l in lines.get(lt, []):
+            if not l.strip():
+                continue
+            o = json.loads(l)
+            x, y = o["pos"][:2]
+            h = (int(round(x * 100)) * 73856093 ^ int(round(y * 100)) * 19349663) & 0x7FFFFFFF
+            o["type"] = kinds[h % len(kinds)]
+            add[o["type"]].append(json.dumps(o, separators=(",", ":")))
+            stats["retyped"] += 1
+        lines[lt] = []
+    for t in kinds:
+        lines[t] = [l for l in lines[t] if l.strip()] + add[t]
+    for t in LAWN_KINDS + kinds:
+        name = files[t]
+        d = "".join(l + "\n" for l in lines[t]).encode("utf-8")
+        if name in zi.NameToInfo and zi.read(name) == d:
+            continue
+        p = zi.path(name)
+        with open(p + ".tmp", "wb") as f:
+            f.write(d)
+        os.replace(p + ".tmp", p)
+        stats["changed"].append(name)
+    stats["seconds"] = round(time.time() - t0)
+    print("verge_grass.lawn_summer:", json.dumps(stats), flush=True)
+    if report:
+        json.dump(stats, open(report, "w"), indent=1)
+    return stats
