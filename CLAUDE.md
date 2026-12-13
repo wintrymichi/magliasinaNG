@@ -1067,6 +1067,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   take the one with the largest working set. Results: 1.36 M tufts, cold load 593 s (= nightly), FPS within +-2 of D,
   process private memory peak 28.9 GB on a 31 GB PC (watch it), VRAM 7.8 GB; tufts reach the asphalt (half within 0.5 m),
   none on the carriageway or floating, but the pale gravel terrain strip still shows under them.
+- In-game test of verge_grass v3 (2026-12-13, beamng/verifica/dettaglio/verge3): gravel strip gone, 1.91 M edge items, cold load
+  596 s, private bytes unchanged (28.8 GB peak) but working set +1.5-3 GB in game, FPS -1..-4. The first spot of the second
+  round was measured during a stall (3.7 fps) with the meadow GroundCover not yet drawn: with a cold cache, wait longer
+  before the second round (or measure the first spot again at the end) and check every photo for a missing GroundCover.
+  The edge band (scattered tufts over painted ground) still reads sparser/lower than the dense meadow GroundCover behind it.
 
 ## Website (web/, wintrymichi.ch)
 
