@@ -1141,3 +1141,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (jambs, lintels, sills, open shutters) is fitted per quad from the atlas uv -> 3D affine map. One side in 15 had no wall
   within 0.12 m to tell outside from inside: fall back to the roof surface (house_extras.outward). A parapet laid on every
   flat roof also ringed low slabs in the street: skip flat roofs less than 2.4 m over the lowest wall foot near them.
+- The pale grey-white patches on the lawns round houses (michi's screenshot by the water) are the terrain layer Asphalt
+  (survey yards, altro_rivestimento_duro) where no mesh stands: its base colour (166 sRGB) is the lightest of the level.
+  136 ha of bare Asphalt in v3.1.2, mostly the far towns the level does not build (Agno lake front, the airport, Italy),
+  where it is meant as a grey town plan. Finish step bare_paved (after bare_concrete) turns only blobs (an opening of
+  5x5 vertices, so terrain-only lanes stay) and short leftovers within 40 m of a building mesh into the nearest
+  unpaved layer: 16.6 ha. render3d draws the terrain in layer colours, so a top view shows these patches as they are.

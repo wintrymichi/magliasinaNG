@@ -934,6 +934,7 @@ STAGES = ["roads", "walls", "water", "terrain", "railway", "sky", "backdrop", "b
 FINISH = [
     ("optimize", "optimize_level", "level_step", {}),            # v2.5: fewer, lighter shapes
     ("bare_concrete", "bare_concrete", "bare_concrete_step", {"report": True}),   # v3.1 review: no bare Concrete layer
+    ("bare_paved", "bare_paved", "bare_paved_step", {"report": True}),   # v3.2: no bare Asphalt blobs by the houses
     ("grass", "groundcover", "grass_step", {}),                  # v2.6: the game's grass
     ("unpaved", "network_mesh", "unpaved_step", {}),             # v2.7: tracks flush with the ground
     ("markings", "markings_rules", "markings_rules_step", {"report": True}),   # v3.0: the road paint by the Swiss rules
