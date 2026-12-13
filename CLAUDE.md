@@ -1044,3 +1044,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   comparison still against its photo after the scout and move it (reel_shots.FIX).
 - Google Street View frames are not used in a promo: Mapillary (CC BY-SA) and Wikimedia Commons photos instead,
   credited in the video.
+- core_camera.setFOV takes the VERTICAL field of view (reel scout 2): fov 70 showed about 1.9x the width of a 66 deg
+  phone photo, and the Mapillary pose was "fixed" 8 m forward to make up for it. Convert a photo's horizontal fov with
+  vfov = 2 atan(tan(hfov/2) * 9/16) before moving a camera to match a photo.
+- reel clock (0.40.6, magliaso_pura): 0.18-0.19 golden hour, 0.20 sun on the mountains, 0.21 first lamps, 0.23 night;
+  morning 0.81 violet, 0.83 valley sunlit.
