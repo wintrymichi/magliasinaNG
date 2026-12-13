@@ -1060,6 +1060,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   at the zip when removing the folder). Hide the game UI (ui_visibility.set(false)) before screenshots.
   Result: no tufts on asphalt, short grass only 3-5 m from the edge (sparse), the 2-3 m next to it stays texture;
   -1 to -5 fps at Magliaso / Tresa / upper meadow vs B.
+- In-game test of verge_grass v2 (edge tufts as forest items, 2026-12-13, DESKTOP-OUPOLOA, 0.40.6): an unattended run
+  works with `Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json -onLevelLoad_ext <ext>` (ext in the user
+  folder's lua\ge\extensions, start the tour from onWorldReadyState(2) + 25 s; beamng/verifica/dettaglio/verge2/mngverge2.lua).
+  The game runs several processes named BeamNG.drive.x64 (CEF): a RAM sampler that takes the first one reads ~90 MB;
+  take the one with the largest working set. Results: 1.36 M tufts, cold load 593 s (= nightly), FPS within +-2 of D,
+  process private memory peak 28.9 GB on a 31 GB PC (watch it), VRAM 7.8 GB; tufts reach the asphalt (half within 0.5 m),
+  none on the carriageway or floating, but the pale gravel terrain strip still shows under them.
 
 ## Website (web/, wintrymichi.ch)
 
