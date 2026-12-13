@@ -1147,3 +1147,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   where it is meant as a grey town plan. Finish step bare_paved (after bare_concrete) turns only blobs (an opening of
   5x5 vertices, so terrain-only lanes stay) and short leftovers within 40 m of a building mesh into the nearest
   unpaved layer: 16.6 ha. render3d draws the terrain in layer colours, so a top view shows these patches as they are.
+- facade_relief on the whole map first made 6.5 M triangles (579 MB of DAE): every relief part was a full box. Only the
+  faces that can be seen now (jamb: its reveal; lintel: its underside; sill: top and underside; shutter leaf: front and
+  long edges): 3.6 M, 7 min. Terrace fronts (walls 2.3-4.5 m high standing on a flat roof, no opening within 1.2 m) get
+  glass or roller-shutter doors from the openings atlas: 1,420 on the map. The flat roof texture is darker (mean 0.81 ->
+  0.60) with the same file names, so the built roofs' vertex colours (0.62 / old mean) stay valid.
