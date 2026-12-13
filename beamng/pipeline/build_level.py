@@ -948,6 +948,7 @@ FINISH = [
     ("wall_doubles", "walls", "double_faces_step", {"report": True}),    # no wall face drawn twice
     ("wall_feet", "walls", "wall_feet_step", {"report": True}),          # v3.0: no wall foot over the ground
     ("wall_gaps", "walls", "wall_gaps_step", {"report": True}),          # v3.0.40: no groove between two walls
+    ("wall_teeth", "wall_teeth", "wall_teeth_step", {"report": True}),   # v3.2: no terrain teeth in front of the walls
     ("understory", "understory", "understory_step", {"report": True}),
     ("lamps", "lamps", "lamps_step", {"report": True}),           # then what stands on it
     ("roadside", "poles", "roadside_step", {"report": True}),
@@ -974,6 +975,7 @@ FINISH = [
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
     ("skin_blend", "steep_skin", "skin_blend_step", {"report": True}),   # v3.1.3: one look for the banks (a no-op after a build)
+    ("skin_rock", "skin_rock", "skin_rock_step", {"report": True}),   # v3.2: the rock in the ground's colour, broken up
     ("forest_mosaic", "forest_mosaic", "forest_mosaic_step", {"report": True}),   # v3.1: the forest floor as a mosaic
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
     ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
