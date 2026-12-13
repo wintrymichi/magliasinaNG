@@ -103,8 +103,11 @@ FLOAT_MAX = 0.10             # m: a triangle of a band this high over the road s
                              # (the band would hang over the lower side like a sheet): left out
 SHAPE = re.compile(r"art/shapes/roads/road_wear_[-+]\d+_[-+]\d+\.dae$")
 # material: (lift m over the road, m of road per repeat of the texture for a band 1 m wide)
-LAYER = {"mp_wear_variation": (0.006, 112.0 / 6.0), "mp_wear_cracks": (0.008, 16.0 / 4.0),
-         "mp_wear_track": (0.010, 4.0), "mp_wear_edge": (0.012, None)}
+# v3.2 (michi 2026-12-13: road textures flickered up close): the blotches at 3 mm lay 1 mm under the age layers (4 mm)
+# and the repairs (5 mm) 1 mm over them, over the whole width: layers 1 mm apart fought for the depth test. The wide
+# layers are now 2 mm apart, all under the paint (markings_net.LIFT 0.02, which keeps its height).
+LAYER = {"mp_wear_variation": (0.0095, 112.0 / 6.0), "mp_wear_cracks": (0.0115, 16.0 / 4.0),
+         "mp_wear_track": (0.0135, 4.0), "mp_wear_edge": (0.0170, None)}
 LAYER.update({m: (road_age.LIFT[m], road_age.PER_M.get(m)) for m in road_age.LIFT})   # v3.1: road_age.py
 # v3.2 (michi 2026-12-12: "più differenze nell'asfalto, più irregolarità"): in game the carriageways still read as one
 # even grey between the tracks (the overlays of v3.0-v3.1 are bands a few metres long or faint). Two more layers:

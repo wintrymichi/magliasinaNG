@@ -232,7 +232,9 @@ def tufts(zi, lv, n, q, Z0, MAXH, lay, names, bad_sq, stats):
         lawn = garden[np.clip(np.rint(fr).astype(np.int64), 0, n - 1), np.clip(np.rint(fc).astype(np.int64), 0, n - 1)]
         yaw = rng.uniform(0, 2 * np.pi, len(P))
         for i in np.flatnonzero(ok):
-            t = LAWN_KINDS[typ[i] % len(LAWN_KINDS)] if lawn[i] else kinds[typ[i] % len(kinds)]
+            # summer: a garden beside the road is the meadow's grass too (groundcover.SUMMER_COVERS, michi 2026-12-13)
+            t = (LAWN_KINDS[typ[i] % len(LAWN_KINDS)] if lawn[i] and groundcover.SEASON == "autumn"
+                 else kinds[typ[i] % len(kinds)])
             out.append((t, float(P[i, 0]), float(P[i, 1]), float(z[i]), float(yaw[i]), float(sc[i])))
         stats.setdefault("tufts_rows", []).append(int(ok.sum()))
     stats["tufts"] = len(out)
