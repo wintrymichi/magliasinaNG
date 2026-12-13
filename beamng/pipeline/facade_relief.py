@@ -467,6 +467,103 @@ def materials():
 
 
 # ------------------------------------------------------------------ the step
+TERRACE_MODULES = (("modern_tall", "modern_tall", "bal_roller_white"), ("bal_roller_grey", "modern_tall"),
+                   ("modern_tall",), ("bal_roller_white", "modern_tall", "modern_tall"))
+TERRACE_H = (2.3, 4.5)   # m: the height of a wall standing on a flat roof that gets doors (one storey)
+TERRACE_STEP = 2.8       # m between the doors along it
+TERRACE_END = 0.6        # m kept free at each end of a wall run
+TERRACE_MIN = 4.0        # m: shorter walls on a roof (a stair head, a chimney block) get none
+
+
+def terrace_fronts(out, W_walls, F_flat, open_c, key, specs, rects, AW, AH, rep):
+    """Glass doors and roller-shutter doors on the walls that stand on a flat roof (the fronts of stepped terrace
+    houses, a storey set back over a flat roof) and have no opening: buildings_mesh put openings only on the
+    facades that stand on the ground, and michi's screenshot showed a stepped house of five blank white fronts.
+    W_walls (k, 3, 3) wall triangles, F_flat (m, 3, 3) the flat roof triangles, open_c (j, 3) the middles of the
+    shape's openings."""
+    if not len(W_walls) or not len(F_flat):
+        return
+    flat = road_mesh.TriSurface(F_flat)
+    otree = cKDTree(open_c) if len(open_c) else None
+    T = W_walls
+    nz = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    ln = np.linalg.norm(nz, axis=1)
+    vert = np.abs(nz[:, 2]) < 0.05 * np.maximum(ln, 1e-12)
+    runs = {}
+    for t in T[vert]:
+        zs = np.sort(t[:, 2])
+        lo = t[np.abs(t[:, 2] - zs[0]) < 0.05]
+        if len(lo) != 2:
+            continue
+        a, b = lo[0], lo[1]
+        d = b[:2] - a[:2]
+        L = float(np.linalg.norm(d))
+        if L < 0.3:
+            continue
+        u = d / L
+        nrm = np.array([-u[1], u[0]])
+        if u[0] < 0 or (abs(u[0]) < 1e-6 and u[1] < 0):     # one direction per line, so the pieces of a run join
+            u, nrm = -u, -nrm
+        off = float(nrm @ a[:2])
+        k = (round(u[0], 2), round(u[1], 2), round(off * 4) / 4, round(float(zs[0]) * 4) / 4)
+        r = runs.setdefault(k, [u, nrm, off, float(zs[0]), []])
+        r[4].append((float(u @ a[:2]), float(u @ b[:2]), float(zs[2])))
+    sets = TERRACE_MODULES[int(hashlib.md5(key.encode()).hexdigest(), 16) % len(TERRACE_MODULES)]
+    for u, nrm, off, z0, pieces in runs.values():
+        pieces = sorted((min(p, q), max(p, q), top) for p, q, top in pieces)
+        merged = []
+        for s0, s1, top in pieces:
+            if merged and s0 <= merged[-1][1] + 0.05:
+                merged[-1][1] = max(merged[-1][1], s1)
+                merged[-1][2] = min(merged[-1][2], top)
+            else:
+                merged.append([s0, s1, top])
+        for s0, s1, top in merged:
+            h = top - z0
+            L = s1 - s0
+            if not (TERRACE_H[0] <= h <= TERRACE_H[1]) or L < TERRACE_MIN:
+                continue
+            mid = u * (s0 + s1) / 2 + nrm * off
+            side = 0
+            for sg in (1, -1):              # the roof the wall stands on lies in front of it, at its foot
+                p = mid + nrm * sg * 0.8
+                zr = flat.height([p[0]], [p[1]], "near", zhint=[z0])[0]
+                if np.isfinite(zr) and abs(zr - z0) < 0.3:
+                    side = sg if side == 0 else 2
+            if side not in (1, -1):
+                continue
+            n3 = np.r_[nrm * side, 0.0]
+            cnt = max(1, int((L - 2 * TERRACE_END) // TERRACE_STEP))
+            for i in range(cnt):
+                name = sets[i % len(sets)]
+                if name not in specs or name not in rects:
+                    continue
+                mw, mh, _ = specs[name]
+                c = s0 + TERRACE_END + (L - 2 * TERRACE_END) * (i + 0.5) / cnt
+                base = u * c + nrm * off
+                if otree is not None and otree.query_ball_point([base[0], base[1], z0 + mh / 2], 1.2):
+                    continue
+                if mh > h - 0.15:
+                    continue
+                e = np.r_[u, 0.0]
+                if np.dot(np.cross(e, [0, 0, 1.0]), n3) < 0:       # left to right seen from outside
+                    e = -e
+                P = np.r_[base, z0 + 0.02] - e * mw / 2 + n3 * OFFSET
+                q = np.array([P, P + e * mw, P + e * mw + [0, 0, mh], P + [0, 0, mh]])
+                x, y, w, hh = rects[name]
+                quv = np.array([[x / AW, 1 - (y + hh) / AH], [(x + w) / AW, 1 - (y + hh) / AH],
+                                [(x + w) / AW, 1 - y / AH], [x / AW, 1 - y / AH]])
+                for tri, uv in (((q[0], q[1], q[2]), (quv[0], quv[1], quv[2])),
+                                ((q[0], q[2], q[3]), (quv[0], quv[2], quv[3]))):
+                    t3, w3 = np.array(tri), np.array(uv)
+                    if np.dot(np.cross(t3[1] - t3[0], t3[2] - t3[0]), n3) < 0:
+                        t3, w3 = t3[::-1], w3[::-1]
+                    out.add("bld_openings", t3, w3)
+                rep["terrace_doors"] += 1
+                rep["parts"] += opening_relief(out, q, quv, name, specs[name], rects[name], n3, AW, AH,
+                                               np.zeros(2))
+
+
 def wall_sign(walls_tree, wall_tris, c, n):
     """+1 if the wall the opening at c lies on is behind it along n (n points out), -1 if in front, 0 unknown."""
     if walls_tree is None:
@@ -499,7 +596,8 @@ def facade_relief_step(root, report=None, only=None):
     R = np.array([[rects[k][0] / AW, 1 - (rects[k][1] + rects[k][3]) / AH, (rects[k][0] + rects[k][2]) / AW,
                    1 - rects[k][1] / AH] for k in names])
     rep = {"shapes": 0, "openings": 0, "openings_relief": 0, "parts": 0, "unknown_side": 0, "flat_roofs": 0,
-           "parapet_m": 0.0, "roof_things": 0, "flat_low": 0, "posts": 0, "beams": 0}
+           "parapet_m": 0.0, "roof_things": 0, "flat_low": 0, "posts": 0, "beams": 0,
+           "terrace_doors": 0}
     out = Out()
     from roof_posts import post_color
     pc = post_color(zi, lv)
@@ -522,6 +620,7 @@ def facade_relief_step(root, report=None, only=None):
         wtree = cKDTree(wall_tris.mean(1)) if len(wall_tris) else None
         roofs = [W[pm[m][:, 0]].reshape(-1, 3, 3) for m in pm if m.startswith("bld_roof")]
         roof = road_mesh.TriSurface(np.concatenate(roofs)) if roofs else None
+        ocs = []
         for m in ("bld_openings", "bld_openings_lit"):
             if m not in pm:
                 continue
@@ -539,6 +638,7 @@ def facade_relief_step(root, report=None, only=None):
                 if q[:, 2].max() - q[:, 2].min() < 0.3:
                     continue
                 rep["openings"] += 1
+                ocs.append(q.mean(0))
                 shift = np.floor(quv.mean(0))
                 fr = quv - shift
                 uc = fr.mean(0)
@@ -589,6 +689,7 @@ def facade_relief_step(root, report=None, only=None):
                     k = feet.query_ball_point([x, y], 20.0)
                     return float(wz[k].min()) if k else -1e9
                 flat_roof_parts(out, F[flat], sn, rep, ground)
+                terrace_fronts(out, wall_tris, F[flat], np.array(ocs).reshape(-1, 3), sn, specs, rects, AW, AH, rep)
         if rep["shapes"] % 50 == 0:
             print("facade relief: %d shapes, %.0f s" % (rep["shapes"], time.time() - t0), flush=True)
     rep["parapet_m"] = round(rep["parapet_m"])

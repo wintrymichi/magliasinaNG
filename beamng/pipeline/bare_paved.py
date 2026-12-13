@@ -45,7 +45,8 @@ def relabel(lay, names, covered, near):
         if max(sl[0].stop - sl[0].start, sl[1].stop - sl[1].start) < SHORT:
             blob[sl] |= lab[sl] == i + 1
     out = np.array(lay)
-    paved = np.isin(lay, [names.index(m) for m in PAVED if m in names])
+    # the verge twins (no grass, beside the roads) are no source either: a lawn takes a lawn's layer
+    paved = np.isin(lay, [i for i, m in enumerate(names) if m in PAVED or m.endswith(("Verge", "Edge"))])
     if blob.any():
         lab, _ = ndi.label(blob, np.ones((3, 3), bool))
         for sl in ndi.find_objects(lab):
