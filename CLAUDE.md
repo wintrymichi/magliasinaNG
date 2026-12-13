@@ -1087,6 +1087,30 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   buildings thread (iw0ihf 3a079f9, first geometry only). verge_grass is not idempotent: a second run on its own output
   finds more meadow corners (its paved_to_verge vertices) and lays 2.89 M tufts instead of 1.91 M.
 
+## Wall-foot teeth and pale rock on the banks (thread "Correggere muri a secco e roccia delle scarpate", 2026-12-13)
+
+- The green/grey saw at the foot of the dry stone walls on the meadows (michi, nightly v3.1.2) is the terrain grid, not
+  the wall mesh: squares of 1.5 m with corners on both sides of a wall rise from the foot to the ground behind within
+  one square (walls.carve_terrain), and along a wall diagonal to the grid the part in front of the face is a row of
+  pyramids. Measured on the nightly: 22 % of the exposed wall-foot samples had terrain > 0.5 m over the foot 0.05-0.4 m
+  in front. Finish step wall_teeth (after wall_gaps) lowers the vertices behind the face until the terrain in front
+  stays at the foot (+8 cm), on the game's split of each square (rivers.terrain_at: even squares 00-11, odd 10-01).
+- First keep-out (no vertex of a square touched by any road/building face) blocked 75 % of the fixes: walls hold up
+  yards and roads, and roads/surfaces also has the vertical mp_road_wall faces. Now a square only limits the drop to
+  the lowest point of the meshes in it, and not at all when their up faces cover it whole. The first version of that
+  kept per-shape np.unique lists and folded them every 200 shapes: 25 min and still going (sorting the whole set again
+  and again); dense n*n arrays (min z float32, coverage bits uint64 with bitwise_or.at) take 3 min. Collecting every
+  sample first was OOM-killed at 15 GB.
+- The pale rock patches on wooded banks (same screenshots): the rock's vertex colours were ~0.65 against ~0.40 of the
+  earth round it (ROCK_TONE x OLD_ROCK_TEX_MEAN / ROCK_TEX_MEAN, textures of the same mean): 1.6 times brighter. Finish
+  step skin_rock (after skin_blend; on a nightly after lod) takes the colour of the bank earth within 8 m (not the
+  fringe: its colours are lighter and pulled the reference to 0.54), and pushes rock points OUT (never in: the terrain
+  is only a few cm under the skin) by a ridged noise, away from the rock border, the fringe and the roads. Not
+  idempotent (the push adds up): run it once on a zip. steep_skin.read_skin_dae fails on a level after lod (the
+  Colmesh geometry has no colour array): read the geometries by id.
+- render3d views of a whole cliff (skin_1024_5632, the lake shore) said nothing about the patches: pick small rock
+  patches in wooded tiles (dark bank colour) and put the camera 25-30 m out along their mean normal.
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
