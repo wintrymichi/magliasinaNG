@@ -1049,3 +1049,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   vfov = 2 atan(tan(hfov/2) * 9/16) before moving a camera to match a photo.
 - reel clock (0.40.6, magliaso_pura): 0.18-0.19 golden hour, 0.20 sun on the mountains, 0.21 first lamps, 0.23 night;
   morning 0.81 violet, 0.83 valley sunlit.
+- Full reel render (ss=2, 2026-12-14): the game refused every other createScreenshot2 ("refusing supersampled capture,
+  estimated vram exceeds gpu budget ... size=3620x2036 ss=2 availableMB=~1737"; the frame is 1810x1018 on DISPLAY5,
+  not the 2048x1152 of the json): only the even frames were saved (15 fps), and each refusal cost the 8 s file wait
+  (3 h 45 min for 970 frames). Check the log for "refusing" after the first seconds of a capture; with ss=2 wait for
+  the previous file before the next capture and retry a refused one instead of moving on.
