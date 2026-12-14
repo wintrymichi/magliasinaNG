@@ -172,6 +172,9 @@ figcaption, .map-fig figcaption { font: 12px/1.5 var(--mono); color: var(--muted
 .req h3 { margin: 10px 0 12px; }
 .req p { color: #c9c6bc; margin: 0 0 1em; }
 .req .btn { margin-top: 8px; }
+.support { margin-top: 36px; padding-top: 28px; border-top: 1px solid #3c3d38; }
+.install .btn.donate { flex-wrap: wrap; row-gap: 2px; border-color: var(--paper); color: var(--paper); }
+.install .btn.donate:hover { background: var(--paper); color: var(--ink); }
 
 .foot { padding-top: 40px; padding-bottom: 56px; font-size: 0.85rem; color: var(--muted); }
 .foot p { max-width: 90ch; }
