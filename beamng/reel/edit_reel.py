@@ -276,7 +276,7 @@ class Reel:
                                  place="Malcantone · verso il Monte Lema")
         # ---- 14.4-19.2 cockpit into the sun, flash on the last beat
         elif t < 19.2:
-            im = self.full("k01_cockpit_sole", t, 14.4)
+            im = self.full("r03_magliaso_sole", t, 14.4)
             if 15.0 <= t < 18.4:
                 a = ease((t - 15.0) / 0.4) * (1 - ease((t - 18.0) / 0.4))
                 shadow_text(im, (W / 2, 520), "MALCANTONE", font("x", 84), spacing=8, alpha=a)
@@ -288,19 +288,13 @@ class Reel:
         # ---- 19.2-28.8 the drop: a cut every half bar
         elif t < 28.8:
             # road level only (michi 2026-12-14: no flights over the low-detail plain and villages)
-            # d10 stood inside a wall; d01 is used only for its first 0.6 s (then a roof), at half speed
-            names = ["d12_tornanti_heli_alto", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
-                     "d05_paese_road", "d06_cantonale_chase", "d09_cantonale_side", "d11_ponte_front"]
-            skips = {"d04_magliaso_front34": 2.3, "d03_ponte_side": 1.0, "d01_tornanti_heli": 0.0,
-                     "d09_cantonale_side": 1.2, "d11_ponte_front": 1.6}
-            speeds = {}
+            # michi 2026-12-14: no car in any shot, free-camera drives and cinematics only
+            cuts = [("r07_tornanti_drone", 0.5), ("r01_tornanti_veloce", 0.5), ("r05_ponte", 0.5),
+                    ("d05_paese_road", 0.5), ("r02_cantonale_pura", 0.5), ("r09_caslano_cantonale", 0.5),
+                    ("r01_tornanti_veloce", 2.6), ("r07_tornanti_drone", 2.6)]
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
-            if names[i] is None:   # the drone photo flips into the game on the last half bar
-                im = self.card_frame("c05_drone_caslano", t, t0, wipe_at=t0 + 0.4, wipe_len=0.3, dur=1.2,
-                                     zoom=(1.0, 1.04), place="Caslano e Magliaso dal drone")
-            else:
-                im = self.full(names[i], t, t0, speed=speeds.get(names[i], 1.0), skip=skips.get(names[i], 0.5))
+            im = self.full(cuts[i][0], t, t0, skip=cuts[i][1])
             # a small punch-in on each cut
             p = 1 - ease((t - t0) / 0.25)
             if p > 0:
@@ -324,17 +318,17 @@ class Reel:
             im = self.card_frame("c03_agno_case", t, 29.9, wipe_at=30.2, wipe_len=0.25, dur=0.75, zoom=(1.0, 1.03),
                                  place="Agno")
         elif t < 31.4:
-            im = self.full("d03_ponte_side", t, 30.65, skip=1.7)
+            im = self.full("r05_ponte", t, 30.65, skip=1.8)
             shadow_text(im, (W / 2, 1180), "Ponte sulla Magliasina", font("m", 36), shadow=4)
         elif t < 33.6:
-            im = self.full("k02_cockpit_lampioni", t, 31.4, skip=2.4)
+            im = self.full("r04_sera_lampioni", t, 31.4, skip=0.5)
         # ---- 33.6-38.4 sunset, then the evening
         elif t < 36.0:
-            im = self.full("e03_tramonto_strada", t, 33.6)
+            im = self.full("r10_lago_tramonto", t, 33.6)
             if t >= 35.7:
-                im = Image.blend(im, self.full("e04_sera_lampioni", t, 36.0, skip=0.2), ease((t - 35.7) / 0.3))
+                im = Image.blend(im, self.full("r04_sera_lampioni", t, 36.0, skip=2.6), ease((t - 35.7) / 0.3))
         elif t < LENGTH:
-            im = self.full("e04_sera_lampioni", t, 36.0, skip=0.2)
+            im = self.full("r04_sera_lampioni", t, 36.0, skip=2.6)
             if t >= 38.0:   # the end card
                 k = ease((t - 38.0) / 0.6)
                 bl = im.resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(6)).resize((W, H))
