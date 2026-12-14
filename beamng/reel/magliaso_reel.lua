@@ -32,6 +32,15 @@ local function ground(x, y)
   return core_terrain.getTerrainHeight(vec3(x, y, 0)) or 0
 end
 
+-- the road under a point: a ray from a few metres over the last height (or the terrain), so crowns and roofs
+-- over the road are not taken for the ground (a ray from 3000 m hits them)
+local function roadGround(x, y, near)
+  local from = (near or core_terrain.getTerrainHeight(vec3(x, y, 0)) or 0) + 4
+  local ok, h = pcall(function() return be:getSurfaceHeightBelow(vec3(x, y, from)) end)
+  if ok and h and h > -1000 then return h end
+  return ground(x, y)
+end
+
 local function look(cam, tgt, fov, roll)
   local dx, dy, dz = tgt.x - cam.x, tgt.y - cam.y, tgt.z - cam.z
   local yaw = math.deg(math.atan2(dx, dy)) % 360
@@ -95,8 +104,8 @@ end
 
 local function walkPose(s, u)
   local p = s._a + (s._b - s._a) * smooth(u)
-  local g = ground(p.x, p.y)
-  s._gs = s._gs and (s._gs + (g - s._gs) * 0.08) or g      -- eye height over a smoothed ground (kerbs)
+  local g = roadGround(p.x, p.y, s._gs)
+  s._gs = s._gs and (s._gs + (g - s._gs) * 0.25) or g      -- eye height over a smoothed ground (kerbs)
   local cam = vec3(p.x, p.y, s._gs + s.eye)
   local fwd = (s._b - s._a):normalized()
   return cam, cam + fwd * 40 + vec3(0, 0, -1.2)
@@ -150,15 +159,15 @@ end
 
 local function roadPose(s, u)
   local R = s._road
-  local d = R.s0 + (R.s1 - R.s0) * smooth(u)
+  local d = R.s0 + (R.s1 - R.s0) * (s.linear and u or smooth(u))   -- linear: a steady drive
   local a, b = polyAt(R, d - 6), polyAt(R, d + 6)
   local dir = vec3(b.x - a.x, b.y - a.y, 0):normalized()
   local p = polyAt(R, d) + vec3(dir.y, -dir.x, 0) * (s.side or 0)
-  local g = ground(p.x, p.y)
-  s._gs = s._gs and (s._gs + (g - s._gs) * 0.08) or g
+  local g = roadGround(p.x, p.y, s._gs)
+  s._gs = s._gs and (s._gs + (g - s._gs) * 0.25) or g
   local cam = vec3(p.x, p.y, s._gs + (s.eye or 1.7))
   local ahead = polyAt(R, d + (s.ahead or 25)) + vec3(dir.y, -dir.x, 0) * (s.side or 0) * 0.5
-  local tgt = vec3(ahead.x, ahead.y, ground(ahead.x, ahead.y) + (s.eye or 1.7) - 0.3 + (s.look_dz or 0))
+  local tgt = vec3(ahead.x, ahead.y, roadGround(ahead.x, ahead.y, s._gs) + (s.eye or 1.7) - 0.3 + (s.look_dz or 0))
   return cam, tgt
 end
 

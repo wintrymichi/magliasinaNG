@@ -1,0 +1,198 @@
+{
+ "scout": false,
+ "fps": 30,
+ "ss": 2,
+ "jpg": true,
+ "video": [
+  2048,
+  1152
+ ],
+ "preroll": 6,
+ "timescale": 0.02,
+ "shots": [
+  {
+   "name": "r01_tornanti_veloce",
+   "kind": "road",
+   "start": [
+    700,
+    -1040
+   ],
+   "end": [
+    300,
+    -900
+   ],
+   "skip": 0,
+   "dist": 110,
+   "secs": 4,
+   "tod": 0.178,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r02_cantonale_pura",
+   "kind": "road",
+   "start": [
+    -180,
+    -150
+   ],
+   "end": [
+    -300,
+    250
+   ],
+   "skip": 0,
+   "dist": 100,
+   "secs": 3.5,
+   "tod": 0.178,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r03_magliaso_sole",
+   "kind": "road",
+   "start": [
+    1450,
+    -897
+   ],
+   "end": [
+    1000,
+    -965
+   ],
+   "skip": 0,
+   "dist": 150,
+   "secs": 5.5,
+   "tod": 0.197,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r04_sera_lampioni",
+   "kind": "road",
+   "start": [
+    1000,
+    -965
+   ],
+   "end": [
+    1450,
+    -897
+   ],
+   "skip": 0,
+   "dist": 140,
+   "secs": 9,
+   "tod": 0.215,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r05_ponte",
+   "kind": "road",
+   "start": [
+    690,
+    -1080
+   ],
+   "end": [
+    860,
+    -1100
+   ],
+   "skip": 0,
+   "dist": 90,
+   "secs": 3,
+   "tod": 0.178,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r07_tornanti_drone",
+   "kind": "road",
+   "start": [
+    700,
+    -1040
+   ],
+   "end": [
+    300,
+    -900
+   ],
+   "skip": 0,
+   "dist": 120,
+   "secs": 4,
+   "tod": 0.178,
+   "eye": 14,
+   "side": 0,
+   "ahead": 45,
+   "fov": 70,
+   "look_dz": -6,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r09_caslano_cantonale",
+   "kind": "road",
+   "start": [
+    419.7,
+    -2779.8
+   ],
+   "end": [
+    767,
+    -1118
+   ],
+   "skip": 0,
+   "dist": 130,
+   "secs": 3.5,
+   "tod": 0.178,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  },
+  {
+   "name": "r10_lago_tramonto",
+   "kind": "road",
+   "start": [
+    767,
+    -1118
+   ],
+   "end": [
+    419.7,
+    -2779.8
+   ],
+   "skip": 0,
+   "dist": 150,
+   "secs": 5,
+   "tod": 0.197,
+   "eye": 1.25,
+   "side": 1.7,
+   "ahead": 22,
+   "fov": 74,
+   "look_dz": 0,
+   "linear": true,
+   "handle": 0.5
+  }
+ ]
+}

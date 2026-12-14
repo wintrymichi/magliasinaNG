@@ -128,6 +128,24 @@ SHOTS = [
          route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=70),
     dict(name="d12_tornanti_heli_alto", kind="follow", rig="heli", car="etk800",
          route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
+    # --- 2026-12-14 michi: no car in any shot; free camera only, "simulated" drives in first person (fast on the
+    # Cantonale) and cinematics. road kind = the camera at driver's eye height along the AI road, right lane.
+    dict(name="r01_tornanti_veloce", kind="road", start=[700, -1040], end=[300, -900], skip=0, dist=110, secs=4, tod=GOLDEN, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r02_cantonale_pura", kind="road", start=[-180, -150], end=[-300, 250], skip=0, dist=100, secs=3.5, tod=GOLDEN, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r03_magliaso_sole", kind="road", start=[1450, -897], end=[1000, -965], skip=0, dist=150, secs=5.5, tod=SUNSET, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r04_sera_lampioni", kind="road", start=[1000, -965], end=[1450, -897], skip=0, dist=140, secs=9, tod=0.215, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r05_ponte", kind="road", start=[690, -1080], end=[860, -1100], skip=0, dist=90, secs=3, tod=GOLDEN, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r07_tornanti_drone", kind="road", start=[700, -1040], end=[300, -900], skip=0, dist=120, secs=4, tod=GOLDEN, eye=14, side=0,
+         ahead=45, fov=70, look_dz=-6, linear=True),
+    dict(name="r09_caslano_cantonale", kind="road", start=CASLANO, end=[767, -1118], skip=0, dist=130, secs=3.5, tod=GOLDEN, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
+    dict(name="r10_lago_tramonto", kind="road", start=[767, -1118], end=CASLANO, skip=0, dist=150, secs=5, tod=SUNSET, eye=1.25, side=1.7,
+         ahead=22, fov=74, look_dz=0, linear=True),
 ]
 # scout 3: the comparison stills with the vertical fov, the Lema at alpenglow, the drone pose
 def _v(name, photo, fov, fix):
