@@ -112,6 +112,11 @@ def bollard_png():
     for k in range(BANDS):
         col = (18, 18, 18) if k % 2 == 0 else (238, 190, 22)
         img.paste(col, (0, h - (k + 1) * 64, 16, h - k * 64))
+    # the game refuses a texture whose sides are not powers of two (16 x 448 in v3.1.2, seen in the 2026-12-12 log):
+    # the same bands stretched to the next power of two (v runs 0..1 over the whole height either way)
+    p2 = 1 << (h - 1).bit_length()
+    if p2 != h:
+        img = img.resize((16, p2), Image.NEAREST)
     b = io.BytesIO()
     img.save(b, "PNG")
     return b.getvalue()
@@ -641,3 +646,19 @@ def islands_step(root, report=None):
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump(rep, open(report, "w"), indent=1)
     return rep
+
+
+def bollard_texture_step(root, report=None):
+    """Only the sleeve's texture written again (a level built before it was a power of two; v3.2). Idempotent."""
+    lv = os.path.join(os.path.abspath(root), "levels", LEVEL_NAME)
+    p = os.path.join(lv, "art", "shapes", "roads", BOLLARD_TEX)
+    data = bollard_png()
+    if os.path.exists(p) and open(p, "rb").read() == data:
+        print("islands: bollard texture already a power of two", flush=True)
+        return {"written": 0}
+    if os.path.exists(p):
+        os.remove(p)                                  # a new file: the level may be a hard-linked copy
+    with open(p, "wb") as f:
+        f.write(data)
+    print("islands: bollard texture written (16 x 512)", flush=True)
+    return {"written": 1}

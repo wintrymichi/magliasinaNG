@@ -1238,3 +1238,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   roads, walls, wear, relief, skin; the collision triangles match the gc geometry within 1e-5 m. Every reader of the
   level's meshes reads Collada only (check_level, render3d, all finishing steps): the step runs only with
   MAGLIASO_CDAE=1, after check_level and before package.py. Not yet loaded in the game (0.40.6).
+- Optimisation 8 (DDS) was cut down: the level's textures are 539 PNG, 250 Mpx (~0.3 GB of VRAM), and the only
+  converter here (Pillow 13) writes BC1/BC3 without mipmaps and no BC5/BC7: hand-built mip chains in a coarser encoder
+  than the game's, and the right format per map kind (normal, roughness, sRGB colour) unverified in game, for a few
+  seconds of load. Not done; only the one texture the game refused (16 x 448 bollard sleeve, the only non-power-of-two
+  PNG of the zip) is now 16 x 512 (islands.bollard_png; islands.bollard_texture_step for a built level). Measure the
+  texture conversion in beamng.log of a cold load before taking DDS up again.
