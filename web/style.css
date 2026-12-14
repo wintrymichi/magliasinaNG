@@ -155,6 +155,15 @@ figcaption, .map-fig figcaption { font: 12px/1.5 var(--mono); color: var(--muted
 .steps p { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .steps p:first-child { border-top: 2px solid var(--ink); }
 
+/* roadmap */
+.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; border-top: 2px solid var(--ink); }
+.road li { padding-top: 18px; }
+.road .tag { display: inline-block; font: 500 0.85rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--rule); padding: 3px 9px; }
+.road .now .tag { background: var(--edge); border-color: var(--edge); color: #fff; }
+.road h3 { font-size: 1.45rem; margin: 14px 0 8px; }
+.road p { margin: 0 0 10px; line-height: 1.5; }
+.road .ref { font: 500 0.9rem var(--mono); }
+
 /* limits */
 .limits table { width: 100%; border-collapse: collapse; border-top: 2px solid var(--ink); }
 .limits td { padding: 12px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
@@ -237,6 +246,7 @@ dialog .close {
 }
 
 @media (max-width: 900px) {
+  .road { grid-template-columns: 1fr; gap: 8px; }
   .bar nav a:not(.get) { display: none; }
   .map-sec, .cols { grid-template-columns: 1fr; gap: 32px; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
