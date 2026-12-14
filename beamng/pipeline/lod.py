@@ -56,6 +56,9 @@ COL_SKIP = r"mp_steep_fringe_"
 GRID = 2.0                   # m, cells of the paved raster
 PAVED_SHAPES = (r"roads/road_m3_", r"roads/sidewalks", r"roads/roundabouts", r"roads/islands")
 COL_NODE = "Colmesh-1"
+# shapes no car can reach: drawn, but not given to physics (optimisation 2). The flat roofs' parapets, copings,
+# skylights and HVAC boxes of facade_relief stand 2.4 m or more over the ground (0.84 M collision triangles in v3.1.2).
+NO_COLLISION = (r"buildings/relief/relief_r_",)
 
 
 def _geom_block(s, gid):
@@ -334,8 +337,10 @@ def lod_step(root, report=None, workers=None):
                 a["tri"] += st.get("tri", 0)
                 a["far"] += st.get("far", 0)
                 a["col"] += st.get("col", 0)
-    # the skin's TSStatics collide with their collision mesh
+    # the skin's TSStatics collide with their collision mesh; the unreachable shapes do not collide
     skin_items = {index[n][0] for n in new if re.search(SKIN, n) and n in index}
+    nocol = {f for f, _ in index.values()}
+    ncol_off = 0
     with zi.writer() as zo:
         for i in zi.infolist():
             n = i.filename
@@ -343,13 +348,20 @@ def lod_step(root, report=None, workers=None):
                 zo.writestr(i, new[n], compress_type=i.compress_type)
                 continue
             data = zi.read(i)
-            if n in skin_items:
+            if n in skin_items or (n in nocol and any(r.split("/")[-1] in data.decode("utf-8") for r in NO_COLLISION)):
                 objs = [json.loads(l) for l in data.decode("utf-8").splitlines() if l.strip()]
                 for o in objs:
-                    if o.get("class") == "TSStatic" and re.search(SKIN, o.get("shapeName", "")):
+                    if o.get("class") != "TSStatic":
+                        continue
+                    sh = o.get("shapeName", "")
+                    if n in skin_items and re.search(SKIN, sh):
                         o["collisionType"] = "Collision Mesh"
+                    elif any(re.search(r, sh) for r in NO_COLLISION) and o.get("collisionType") != "None":
+                        o["collisionType"] = "None"
+                        ncol_off += 1
                 data = ("\n".join(json.dumps(o, separators=(",", ":")) for o in objs) + "\n").encode("utf-8")
             zo.writestr(i, data, compress_type=i.compress_type)
+    stats["collision_off"] = ncol_off
     stats["seconds"] = round(time.time() - t0)
     print("lod:", stats, flush=True)
     if report:

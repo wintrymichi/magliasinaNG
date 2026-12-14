@@ -716,9 +716,9 @@ def facade_relief_step(root, report=None, only=None):
             f = os.path.join(tmp, os.path.basename(rel))
             mb.write_dae(f, name="relief", origin=origin, detail=detail)
             new_files[f"{lv}/{rel}"] = open(f, "rb").read()
-            ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=(kind == "roof"))
-            if kind != "roof":
-                ob["collisionType"] = "None"
+            # no collision: the facade relief lies on the walls, the roof relief 2.4 m or more over the ground (lod.py
+            # NO_COLLISION does the same on a level built before)
+            ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False)
             ob["__parent"] = "relief"
             items.append(ob)
         textures(tmp)
