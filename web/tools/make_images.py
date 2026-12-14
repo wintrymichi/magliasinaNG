@@ -9,7 +9,10 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "beamng", "verifica", "screenshots")
 OUT = os.path.join(ROOT, "web", "img")
-FILES = ["v3.1.1/v311-" + f + ".jpg" for f in [
+FILES = ["v3.1.2/v312-" + f + ".jpg" for f in [
+    "magliaso-aerial", "driver-meadow-magliaso", "verge-flowers", "driver-meadow-high", "driver-verge-magliaso",
+    "driver-tresa-plain", "driver-meadow-west", "driver-meadow-southwest", "pura-aerial",
+]] + ["v3.1.1/v311-" + f + ".jpg" for f in [
     "caslano-aerial", "driver-cantonale-agno", "driver-hairpin-step-fixed", "driver-cut-slope", "forest-grass",
     "hairpins-from-above", "driver-magliaso", "driver-caslano-lakefront", "ponte-tresa-bridge", "via-golf-underpass",
     "driver-breno", "driver-pura", "agno-aerial", "lake-ponte-tresa-aerial", "magliaso-aerial",

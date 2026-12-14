@@ -1014,6 +1014,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Twenty minutes later michi asked to put AdSense back ("rimetti adsense"): the ads-off merge was reverted, so the
   site is again on Google's CMP (no banner at all until AdSense approves the site). Ask before removing a paid/ads
   feature whether it is for good.
+- v3.1.2 (2026-12-14): auto mode blocked the merge of the site/notes PR #128 into main twice, also with michi's
+  request ("aggiorna il sito") relayed by the coordinator: the site deploys only from main, so ask michi for the merge on
+  a card at once. The release itself went through a branch workflow (release_v3.1.2.yml, stamp beamng/release/v3.1.2.txt);
+  its notes link images on main, which show only after the merge.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
