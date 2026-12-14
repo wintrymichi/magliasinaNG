@@ -141,5 +141,20 @@
  "install.13": "Wesprzyj przez PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Dane:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); urzędowy pomiar kantonu Ticino; Federalny rejestr budynków i mieszkań; © współtwórcy OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
  "footer.2": "Projekt fanowski <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, niezwiązany z BeamNG GmbH. Darmowy do użytku niekomercyjnego (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); w sprawie użytku komercyjnego napisz na <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Wersja 3.1.2, wydana 14 grudnia 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Lista zmian</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Wesprzyj przez PayPal</a>",
- "footer.3": "<a href=\"privacy.html\">Polityka prywatności</a> · <a href=\"#\" data-cookie-settings>Ustawienia cookies</a>"
+ "footer.3": "<a href=\"privacy.html\">Polityka prywatności</a> · <a href=\"#\" data-cookie-settings>Ustawienia cookies</a>",
+ "roadmap.1": "Plan prac",
+ "roadmap.2": "Nad czym trwa praca teraz i co będzie dalej. Bez dat: krok wychodzi, gdy zostanie zmierzony w grze.",
+ "roadmap.3": "W toku",
+ "roadmap.4": "Wydajność",
+ "roadmap.5": "Cel: stabilne 60 fps na średnich ustawieniach grafiki na komputerze ze średniej półki i mniej RAM, bez widocznej utraty szczegółów.",
+ "roadmap.7": "Następnie",
+ "roadmap.8": "Ruch AI",
+ "roadmap.9": "Samochody ruchu, które nie stają wokół auta gracza i poprawnie ustępują pierwszeństwa na skrzyżowaniach i wysepkach.",
+ "roadmap.11": "Później",
+ "roadmap.12": "Reszta listy",
+ "roadmap.13": "Drogi i budynki po stronie włoskiej, tunele i drobne usterki wciąż otwarte pod mostem kolejowym przy Via Golf i wzdłuż Cantonale.",
+ "roadmap.6": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/31\">#31</a>",
+ "roadmap.10": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/83\">#83</a>",
+ "roadmap.14": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/18\">#18</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/19\">#19</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/85\">#85</a>",
+ "header.8": "Plan prac"
 }

@@ -141,5 +141,20 @@
  "install.13": "Doar com PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Dados:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); medição oficial do cantão do Ticino; Registro federal de edifícios e habitações; © colaboradores do OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
  "footer.2": "Um projeto de fã de <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sem ligação com a BeamNG GmbH. Livre para uso não comercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); para uso comercial escreva para <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Versão 3.1.2, lançada em 14 de dezembro de 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Doar com PayPal</a>",
- "footer.3": "<a href=\"privacy.html\">Política de privacidade</a> · <a href=\"#\" data-cookie-settings>Configurações de cookies</a>"
+ "footer.3": "<a href=\"privacy.html\">Política de privacidade</a> · <a href=\"#\" data-cookie-settings>Configurações de cookies</a>",
+ "roadmap.1": "Roteiro",
+ "roadmap.2": "No que se trabalha agora e o que vem depois. Sem datas: um passo sai quando foi medido no jogo.",
+ "roadmap.3": "Em curso",
+ "roadmap.4": "Desempenho",
+ "roadmap.5": "O objetivo: 60 fps estáveis com gráficos em Médio num PC de gama média, e menos RAM, sem perda de detalhe visível.",
+ "roadmap.7": "A seguir",
+ "roadmap.8": "Tráfego IA",
+ "roadmap.9": "Carros de tráfego que continuam a andar à volta do carro do jogador e dão prioridade como deve ser em cruzamentos e ilhas.",
+ "roadmap.11": "Mais tarde",
+ "roadmap.12": "O resto da lista",
+ "roadmap.13": "Estradas e edifícios do lado italiano, túneis e as pequenas falhas ainda abertas sob a ponte ferroviária da Via Golf e ao longo da Cantonale.",
+ "roadmap.6": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/31\">#31</a>",
+ "roadmap.10": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/83\">#83</a>",
+ "roadmap.14": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/18\">#18</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/19\">#19</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/85\">#85</a>",
+ "header.8": "Roteiro"
 }
