@@ -120,6 +120,10 @@ jobs:
           cp ../verifica/drive_test.json "$O/drive_test.json"
           git checkout -- ../verifica/check_level.json ../verifica/drive_test.json
 
+      - name: Compiled shapes (.cdae, after the checks, which read Collada)
+        working-directory: beamng/pipeline
+        run: MAGLIASO_CDAE=1 python build_level.py --finish compile_shapes | tee -a "$MAGLIASO_ROOT/build_level.log"
+
       - name: Package
         working-directory: beamng/pipeline
         run: |

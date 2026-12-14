@@ -987,6 +987,7 @@ FINISH = [
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
+    ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
 ]
 
 

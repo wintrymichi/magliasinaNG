@@ -1230,3 +1230,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   catenary wires at 400 m (radius * PIX_K / detail size of the top node). Read the cull distance of a shape before
   planning one. Only the roof relief (to ~900 m) was left: 600 m now. A far level for the wear overlays would z-fight
   with the clustered road far level, and the rails' bed (1.5 km) is seen from the air: both left as they are.
+- Compiled shapes (compile_shapes, optimisation 7): dae2cdae/cdae from the `ticino` branch, now also in the pipeline.
+  dae2cdae writes one object per shape and refuses the skin (its Colmesh-1 node is a second object): a skin tile becomes
+  x.cdae (drawn levels, TSStatic collision None) + x_col.cdae (cdae.encode collision_only, the format the Ticino
+  collision cells were tested with in game) under a second TSStatic, "Collision Mesh". On the local v3.1.2 extract
+  (lod already run): 3,313 shapes, 8.45 GB of Collada -> 4.28 GB, 136 s with 3 workers; test_dae2cdae round trip ok on
+  roads, walls, wear, relief, skin; the collision triangles match the gc geometry within 1e-5 m. Every reader of the
+  level's meshes reads Collada only (check_level, render3d, all finishing steps): the step runs only with
+  MAGLIASO_CDAE=1, after check_level and before package.py. Not yet loaded in the game (0.40.6).
