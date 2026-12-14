@@ -289,9 +289,9 @@ class Reel:
         elif t < 28.8:
             # road level only (michi 2026-12-14: no flights over the low-detail plain and villages)
             # michi 2026-12-14: no car in any shot, free-camera drives and cinematics only
-            cuts = [("r07_tornanti_drone", 0.5), ("r01_tornanti_veloce", 0.5), ("r05_ponte", 0.5),
+            cuts = [("r07_tornanti_drone", 0.5), ("r01_tornanti_veloce", 1.7), ("r05_ponte", 0.5),
                     ("d05_paese_road", 0.5), ("r02_cantonale_pura", 0.5), ("r09_caslano_cantonale", 0.5),
-                    ("r01_tornanti_veloce", 2.6), ("r07_tornanti_drone", 2.6)]
+                    ("r01_tornanti_veloce", 3.4), ("r07_tornanti_drone", 2.6)]
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
             im = self.full(cuts[i][0], t, t0, skip=cuts[i][1])
