@@ -95,8 +95,11 @@ DAISY_A, DAISY_B = [0, 0.359375, 0.199218, 0.222655], [0.199219, 0.359376, 0.140
 PURPLE_A, PURPLE_B = [0.5, 0, 0.132811, 0.128905], [0.359375, 0, 0.140626, 0.136718]
 WEED = [0.359375, 0.128906, 0.269531, 0.242187]
 SUMMER_FLOWER_P = [1.0, 1.0, 0.6, 0.6, 1.0, 0.08, 0.08, 0.12]   # Italy's shares, a little more
+# Optimisation 4 (2026-12-14): the summer meadows of v3.1.2 drew up to ~1.05 M clumps (3-10 billboards each) round the
+# camera, Beamtal 9-31k per GroundCover. grass_close 320k -> 220k; the two far covers 120 m -> 85 m at the same density
+# per m2 (170k -> 85k, 200k -> 100k): the tall clumps (6-10 billboards) between 85 and 120 m were most of the blades.
 SUMMER_COVERS = {
-    "grass_close": ("mp_gc_grass_short", 50.0, 30.0, 8, 320000, 4, [
+    "grass_close": ("mp_gc_grass_short", 50.0, 30.0, 8, 220000, 4, [
         _t("Grass", SHORT_TOP, 1.0, 0.22, 0.40, 2, 6, 1.0),
         _t("Grass", SHORT_BOTTOM, 0.6, 0.22, 0.40, 2, 5, 0.4),
         _t("Grass", SHORT_HALF_L, 0.4, 0.30, 0.50, 3, 5, 0.4, 0.2),
@@ -111,11 +114,11 @@ SUMMER_COVERS = {
         _t("Grass", FULL, 1.0, 0.60, 1.00, 4, 8, 1.2, 0.2),
         _t("GardenGrass", FULL, 0.8, 0.60, 1.00, 4, 8, 1.2, 0.2),
     ]),
-    "grass_tall_mid": ("mp_gc_seeded_01", 120.0, 80.0, 8, 170000, 9, [
+    "grass_tall_mid": ("mp_gc_seeded_01", 85.0, 60.0, 8, 85000, 9, [
         _t("Grass", FULL, 0.8, 0.50, 0.80, 6, 10, 3.0, 0.2),
         _t("GardenGrass", FULL, 0.6, 0.50, 0.80, 6, 10, 3.0, 0.2),
     ]),
-    "grass_far": ("mp_gc_grass_long", 120.0, 80.0, 8, 200000, 5, [
+    "grass_far": ("mp_gc_grass_long", 85.0, 60.0, 8, 100000, 5, [
         _t("Grass", LONG_TOP, 1.0, 0.45, 0.80, 2, 4, 2.0),
         _t("Grass", LONG_BOTTOM, 0.6, 0.45, 0.80, 2, 4, 2.0),
         _t("Grass", LONG_HALF, 0.4, 0.60, 0.90, 2, 3, 2.0),
