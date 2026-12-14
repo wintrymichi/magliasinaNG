@@ -1212,4 +1212,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (1.5 m), so 1 m cells merge almost nothing, and the fringe bands (5 overlay materials over the rock) and every border
   corner of them were kept too. 2 m cells without the fringe: -70 % on a lake-shore cliff tile, collision within
   p99 0.34 m of the drawn rock beyond ROAD_KEEP (3 m: -81 %, p99 0.57 m, 5 % over 0.5 m: too rough).
+- Verge tufts in clumps (verge_grass, optimisation 3): v3.1.2 sampled every outer edge on its own with
+  max(round(L / 0.55), 1) points, and most edges are under a metre, so the real spacing was wider than TUFT_STEP: an even
+  0.55 m along the chained edges laid 38 % more tufts. Keep the per-edge counts when resampling along chains. A "bend"
+  limit of 6 cm let only a third of the runs through: the rows' own jitter across the edge is up to ~0.24 m, so test
+  the clump's own tufts against the paved faces instead (as tufts() tests single ones). On the v3.1.2 zip
+  (verge_grass.tufts_step, clumps the tufts already laid): 1,907,674 tufts -> 888,634 forest items (339,680 clumps of 4).
 
