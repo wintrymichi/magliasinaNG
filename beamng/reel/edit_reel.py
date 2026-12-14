@@ -80,7 +80,7 @@ def stillimg(path, size=(1600, 900), box=None):
 # card aspect and crop boxes (photo, game) per comparison; None = centre
 CARDS = {"c01_magliaso": (16 / 9, None, None), "c02_pura_muro": (16 / 9, None, None),
          "c03_agno_case": (16 / 9, None, None), "c05_drone_caslano": (16 / 9, None, None),
-         "c04_lema": (2.4, (0.10, 0.0, 0.70, 1.0), None)}
+         "c04_lema": (2.4, (0.10, 0.0, 0.70, 1.0), (0.14, 0.05, 0.86, 0.75))}
 
 
 # ------------------------------------------------------------------ text helpers
@@ -287,15 +287,17 @@ class Reel:
                     Image.blend(Image.new("RGB", (W, H), (255, 245, 230)), Image.new("RGB", (W, H), 0), min(1, (k - 0.5) * 3))
         # ---- 19.2-28.8 the drop: a cut every half bar
         elif t < 28.8:
-            names = ["d01_tornanti_heli", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
-                     "d05_paese_road", "d06_cantonale_chase", "d07_caslano_orbit", "d08_novaggio_lema"]
+            # d01 (heli) ran into a roof after 0.6 s in the render: the Novaggio orbit opens the drop instead
+            names = ["d08_novaggio_lema", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
+                     "d05_paese_road", "d06_cantonale_chase", "d07_caslano_orbit", None]
+            skips = {"d04_magliaso_front34": 2.3, "d03_ponte_side": 1.0}
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
             if i == 7:   # the drone photo flips into the game on the last half bar
                 im = self.card_frame("c05_drone_caslano", t, t0, wipe_at=t0 + 0.4, wipe_len=0.3, dur=1.2,
                                      zoom=(1.0, 1.04), place="Caslano e Magliaso dal drone")
             else:
-                im = self.full(names[i], t, t0)
+                im = self.full(names[i], t, t0, skip=skips.get(names[i], 0.5))
             # a small punch-in on each cut
             p = 1 - ease((t - t0) / 0.25)
             if p > 0:
@@ -322,7 +324,7 @@ class Reel:
             im = self.full("d03_ponte_side", t, 30.65, skip=1.7)
             shadow_text(im, (W / 2, 1180), "Ponte sulla Magliasina", font("m", 36), shadow=4)
         elif t < 33.6:
-            im = self.full("k02_cockpit_lampioni", t, 31.4)
+            im = self.full("k02_cockpit_lampioni", t, 31.4, skip=2.4)
         # ---- 33.6-38.4 sunset, then the evening
         elif t < 36.0:
             im = self.full("e01_tramonto_lago", t, 33.6)
@@ -373,10 +375,11 @@ def render(src, out, draft=False):
             print("frame", i, "/", n, flush=True)
     p.stdin.close(); p.wait()
     mix(src, tmp, out)
+    mix(src, tmp, out.replace(".mp4", "_senza_musica.mp4"), music=False)
     os.remove(tmp)
 
 
-def mix(src, video, out):
+def mix(src, video, out, music=True):
     """Music from SONG0, ducked under the voice lines; voice placed by VOICE; -14 LUFS."""
     voce, brano = os.path.join(src, "voce.mp3"), os.path.join(src, "brano.mp3")
     parts, labels = [], []
@@ -390,6 +393,8 @@ def mix(src, video, out):
         SONG0, SONG0 + LENGTH, LENGTH - 2.4)
     fc += "[voice]asplit[vsc][vmix];[mus][vsc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=350[duck];"
     fc += "[duck][vmix]amix=inputs=2:normalize=0,loudnorm=I=-14:TP=-1.0:LRA=9[a]"
+    if not music:   # voice only, for the song from Instagram's own library (start it at SONG0)
+        fc = fc.split("[0:a]")[0] + "[voice]apad,loudnorm=I=-16:TP=-1.0[a]"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", brano, "-i", voce, "-i", video, "-filter_complex", fc,
                     "-map", "2:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
                     "-t", str(LENGTH), "-movflags", "+faststart", out], check=True)
