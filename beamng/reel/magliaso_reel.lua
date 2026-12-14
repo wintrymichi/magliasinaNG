@@ -167,6 +167,9 @@ local function roadPose(s, u)
   local dir = vec3(b.x - a.x, b.y - a.y, 0):normalized()
   local p = polyAt(R, d) + vec3(dir.y, -dir.x, 0) * (s.side or 0)
   local g = roadGround(p.x, p.y, s._gs)
+  -- the warm-up passes jump along the whole road: a smoothed height from far away (20-40 m on the hairpins) left
+  -- the first frames under the ground (scout 2026-12-14, the picture upside down); start over on a jump
+  if s._gs and math.abs(g - s._gs) > 3 then s._gs = nil; g = roadGround(p.x, p.y, nil) end
   s._gs = s._gs and (s._gs + (g - s._gs) * 0.25) or g
   local cam = vec3(p.x, p.y, s._gs + (s.eye or 1.7))
   local ahead = polyAt(R, d + (s.ahead or 25)) + vec3(dir.y, -dir.x, 0) * (s.side or 0) * 0.5
