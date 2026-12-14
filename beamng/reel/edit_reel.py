@@ -288,16 +288,19 @@ class Reel:
         # ---- 19.2-28.8 the drop: a cut every half bar
         elif t < 28.8:
             # road level only (michi 2026-12-14: no flights over the low-detail plain and villages)
-            names = ["d10_tornanti_front", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
+            # d10 stood inside a wall; d01 is used only for its first 0.6 s (then a roof), at half speed
+            names = ["d01_tornanti_heli", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
                      "d05_paese_road", "d06_cantonale_chase", "d09_cantonale_side", "d11_ponte_front"]
-            skips = {"d04_magliaso_front34": 2.3, "d03_ponte_side": 1.0}
+            skips = {"d04_magliaso_front34": 2.3, "d03_ponte_side": 1.0, "d01_tornanti_heli": 0.0,
+                     "d09_cantonale_side": 1.2, "d11_ponte_front": 1.6}
+            speeds = {"d01_tornanti_heli": 0.5}
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
             if names[i] is None:   # the drone photo flips into the game on the last half bar
                 im = self.card_frame("c05_drone_caslano", t, t0, wipe_at=t0 + 0.4, wipe_len=0.3, dur=1.2,
                                      zoom=(1.0, 1.04), place="Caslano e Magliaso dal drone")
             else:
-                im = self.full(names[i], t, t0, skip=skips.get(names[i], 0.5))
+                im = self.full(names[i], t, t0, speed=speeds.get(names[i], 1.0), skip=skips.get(names[i], 0.5))
             # a small punch-in on each cut
             p = 1 - ease((t - t0) / 0.25)
             if p > 0:
