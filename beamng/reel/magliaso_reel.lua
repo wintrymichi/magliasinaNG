@@ -34,11 +34,14 @@ end
 
 -- the road under a point: a ray from a few metres over the last height (or the terrain), so crowns and roofs
 -- over the road are not taken for the ground (a ray from 3000 m hits them)
+-- and never under the terrain (the scout of 2026-12-14 put half the road cameras under the ground: the AI road
+-- path is smoothed, a ray can miss the road mesh and fall through to something lower)
 local function roadGround(x, y, near)
-  local from = (near or core_terrain.getTerrainHeight(vec3(x, y, 0)) or 0) + 4
+  local ter = core_terrain.getTerrainHeight(vec3(x, y, 0)) or -1e9
+  local from = math.max(near or ter, ter) + 4
   local ok, h = pcall(function() return be:getSurfaceHeightBelow(vec3(x, y, from)) end)
-  if ok and h and h > -1000 then return h end
-  return ground(x, y)
+  if not (ok and h and h > -1000) then h = ter end
+  return math.max(h, ter)
 end
 
 local function look(cam, tgt, fov, roll)
