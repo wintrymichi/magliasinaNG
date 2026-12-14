@@ -21,7 +21,10 @@ This step, on the built level (a zip can be patched; it changes nothing of a lev
   `switch` m;
 - COLLISION: the terrain skin gets a collision mesh of its own (Colmesh-1 + collision-1, the TSStatic's collision type
   "Collision Mesh"): its triangles as they are within ROAD_KEEP m of anything paved (where a car can be), clustered on
-  COL_CELL m elsewhere, every material kept (the ground type of rock and earth).
+  COL_CELL m elsewhere, every material kept (the ground type of rock and earth) but the fringe bands (an overlay a
+  few cm over the rock). Optimisation 1 (2026-12-14): cells of 2 m instead of 1 m and no fringe; the 1 m cells cut only
+  19 % (25.9 -> 21.0 M), the skin's lattice is about a terrain square. On a level with the old collision mesh the step
+  writes the new one (a comment `<!-- col <cell> -->` after the geometry tells which cell made it).
 The drawn mesh of every shape stays the same. Shapes with more than one geometry (they have their own levels: the
 skin's three, the vineyards, the far trees, imposters) are only given the collision mesh (the skin) or left alone.
 
@@ -46,8 +49,10 @@ CULL = [(r"buildings/extras/", 350.0), (r"buildings/details/house_details", 500.
 FAR = [(r"roads/road_m3_", 700.0, 1.5, True), (r"walls/walls_m3_", 450.0, 1.0, False),
        (r"walls/walls_[-+]", 450.0, 1.0, False), (r"buildings/bld_", 600.0, 1.5, False)]
 SKIN = r"terrain_skin/skin_"
-COL_CELL = 1.0               # m, collision cells of the skin away from paved ground
+COL_CELL = 2.0               # m, collision cells of the skin away from paved ground (v3.1.2: 1.0; 2 m: p99 0.34 m off the drawn rock)
 ROAD_KEEP = 6.0              # m from paved ground: the skin's collision exact
+# the fringe bands lie a few cm over the rock they fringe (a cut-out overlay): no collision of their own (optimisation 1)
+COL_SKIP = r"mp_steep_fringe_"
 GRID = 2.0                   # m, cells of the paved raster
 PAVED_SHAPES = (r"roads/road_m3_", r"roads/sidewalks", r"roads/roundabouts", r"roads/islands")
 COL_NODE = "Colmesh-1"
@@ -186,6 +191,13 @@ def _node(name, gid, binds):
             f'<bind_material><technique_common>{binds}</technique_common></bind_material></instance_geometry></node>')
 
 
+def _strip_collision(s):
+    """The shape without its collision mesh (geometry gc, its node and the empty collision-1 node)."""
+    s = re.sub(r'<geometry id="gc".*?</geometry>(<!-- col [0-9.]+ -->)?', "", s, count=1, flags=re.S)
+    s = re.sub(r'<node id="%s" name="%s" type="NODE">.*?</node>' % (COL_NODE, COL_NODE), "", s, count=1, flags=re.S)
+    return s.replace('<node id="collision-1" name="collision-1" type="NODE"></node>', "", 1)
+
+
 def process(args):
     """One shape: (zip name, text, world offset (3,) of its origin, paved raster or None). Returns (name, new text or
     None, stats)."""
@@ -197,17 +209,23 @@ def process(args):
     st = {}
     if re.match(SKIN, rel):
         if COL_NODE in s:
-            return name, None, None
+            if f'<!-- col {COL_CELL:g} -->' in s:
+                return name, None, None
+            s = _strip_collision(s)
         parts = parse_geom(s, "g")
-        P = np.concatenate([p[1] for p in parts]).reshape(-1, 3)
+        solid = [p for p in parts if not re.match(COL_SKIP, p[0])]
+        if not solid:
+            solid = parts
+        P = np.concatenate([p[1] for p in solid]).reshape(-1, 3)
         W = P + pos
         ix = np.clip(((W[:, 0] - TER_X0) / GRID).astype(np.int64), 0, PAVED.shape[1] - 1)
         iy = np.clip(((W[:, 1] - TER_Y0) / GRID).astype(np.int64), 0, PAVED.shape[0] - 1)
-        keep = PAVED[iy, ix] | border_corners(parts)
-        col = cluster(parts, COL_CELL, keep)
+        keep = PAVED[iy, ix] | border_corners(solid)
+        col = cluster(solid, COL_CELL, keep)
         mb = builder(col, normals=False)
         geom, binds = mb._geometry("gc", COL_NODE, np.zeros(3))
-        s = _insert(s, geom, _node(COL_NODE, "gc", binds), '<node id="collision-1" name="collision-1" type="NODE"></node>')
+        s = _insert(s, geom + f'<!-- col {COL_CELL:g} -->', _node(COL_NODE, "gc", binds),
+                    '<node id="collision-1" name="collision-1" type="NODE"></node>')
         return name, s, {"kind": "skin", "tri": ntri(parts), "col": ntri(col), "kept": float(keep.mean())}
     if ngeo != 1:
         return name, None, None

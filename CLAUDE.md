@@ -1201,3 +1201,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (2.14 GB): measured -1.7 % on skin/road/building DAEs, enough for the 2.16 GB of v3.1.2 with little margin. The
   next real saving is one index per corner in the DAE <p> arrays (-42 % of a skin file, needs a game test first).
   A patch run with STEPS "" must not pipe an empty list into `zip -@` (exit 12 "Nothing to do" under pipefail).
+
+## Performance optimisation (branch `optimization`, thread "Ottimizzare le prestazioni del Malcantone", 2026-12-14)
+
+- The weight is not in the textures (539 PNG, 250 Mpx, ~0.3 GB of VRAM compressed): it is collision (40.7 M triangles
+  in v3.1.2, half of them the terrain skin), 10.85 GB of DAE text converted at every start, 2.74 M forest items (1.91 M
+  verge tufts) and 21,016 TSStatic (12,597 Italy clutter objects one by one). Count a zip before guessing: a per-file
+  scan of `<triangles count>` per node (top level, Colmesh) and the TSStatic collisionType of items.level.json.
+- lod.py's skin collision with 1 m cells cut only 19 % (25.9 -> 21.0 M): the skin lattice is about one terrain square
+  (1.5 m), so 1 m cells merge almost nothing, and the fringe bands (5 overlay materials over the rock) and every border
+  corner of them were kept too. 2 m cells without the fringe: -70 % on a lake-shore cliff tile, collision within
+  p99 0.34 m of the drawn rock beyond ROAD_KEEP (3 m: -81 %, p99 0.57 m, 5 % over 0.5 m: too rough).
+
