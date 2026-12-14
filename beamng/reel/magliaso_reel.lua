@@ -242,9 +242,16 @@ local RIG = {
 local function saveFrame(job, dir, i, t, csv)
   local name = string.format('%s/%05d', dir, i)
   local ext = CFG.jpg and '.jpg' or '.png'
-  createScreenshot2({filename = name, writeJPG = CFG.jpg and true or false, superSampling = CFG.ss or 1})
-  local waited = 0
-  repeat job.sleep(0.02); waited = waited + 0.02 until FS:fileExists(name .. ext) or waited > 8
+  -- with ss=2 the game refuses a capture while the previous one still holds video memory ("refusing supersampled
+  -- capture, estimated vram exceeds gpu budget"): wait and ask again, up to 4 times
+  for try = 1, 4 do
+    createScreenshot2({filename = name, writeJPG = CFG.jpg and true or false, superSampling = CFG.ss or 1})
+    local waited = 0
+    repeat job.sleep(0.02); waited = waited + 0.02 until FS:fileExists(name .. ext) or waited > 3
+    if FS:fileExists(name .. ext) then break end
+    log('W', 'magliaso_reel', 'frame ' .. name .. ' missing, retry ' .. try)
+    job.sleep(1.0)
+  end
   table.insert(csv, string.format('%05d%s,%.5f', i, ext, t))
 end
 

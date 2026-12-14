@@ -115,6 +115,17 @@ SHOTS = [
          fov=80, secs=5, tod=SUNSET),
     dict(name="e02_magliaso_sera", kind="orbit", centre=[1100, -1000], dist=[320, 460], az=[200, 190], el=[14, 26],
          fov=80, secs=6, tod=DUSK),
+    # --- 2026-12-14 michi: no flights over the plain/villages drawn in low detail: road-level shots instead
+    dict(name="e03_tramonto_strada", kind="follow", rig="chase_low", car="etk800",
+         route=[[1450, -897], [1250, -930], [1000, -965]], speed=11, secs=5, tod=SUNSET, fov=FOLLOW_FOV),
+    dict(name="e04_sera_lampioni", kind="follow", rig="front34", car="etk800",
+         route=[[1000, -965], [1250, -930], [1450, -897]], speed=10, secs=6, tod=0.215, fov=70),
+    dict(name="d09_cantonale_side", kind="follow", rig="side_high", car="etk800",
+         route=[[-180, -150], [-240, 50], [-300, 250]], speed=12, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
+    dict(name="d10_tornanti_front", kind="follow", rig="front34", car="etk800",
+         route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=70),
+    dict(name="d11_ponte_front", kind="follow", rig="front34", car="etk800",
+         route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=70),
 ]
 # scout 3: the comparison stills with the vertical fov, the Lema at alpenglow, the drone pose
 def _v(name, photo, fov, fix):
