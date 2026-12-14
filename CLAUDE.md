@@ -1054,3 +1054,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   not the 2048x1152 of the json): only the even frames were saved (15 fps), and each refusal cost the 8 s file wait
   (3 h 45 min for 970 frames). Check the log for "refusing" after the first seconds of a capture; with ss=2 wait for
   the previous file before the next capture and retry a refused one instead of moving on.
+- michi (2026-12-14) does not want the AI car in promo shots ("non mi piacciono le visuali con l'auto"): free camera
+  only, first-person "simulated drives" along the AI road (kind road, linear, eye 1.25 m, side 1.7 m) and
+  cinematics. Also no flights over the plain or villages drawn in low detail (flat grey patches, box houses): keep
+  aerial views inside the built villages. The reel's road camera read its ground with a ray from 3000 m, which hits
+  tree crowns over woodland roads: reel.lua roadGround casts from 4 m over the last height.
