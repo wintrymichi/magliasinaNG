@@ -1021,6 +1021,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The v3.1.2 site update (PR #128) changed the version everywhere but the footer line ("Version 3.1.1, released 25
   October 2026"), found while adding the PayPal donation block (2026-12-14). On a release, grep web/ for the old version
   number, not only the sections you edit.
+- Languages (2026-12-14): index.html stays English; i18n.js swaps the text of every `data-i18n` element from
+  web/i18n/<lang>.json (it, de, fr, es, pt, pl, ru, uk), picked by ?lang=, then the picker's choice (localStorage), then the browser
+  languages. A new or changed English text needs its key in every language file: run web/tools/check_i18n.py (it also
+  checks that every link survives in each translation). The keys were added by a one-off script; a new element gets a
+  key by hand. fetch() of the json does not work from file://: preview the site with `python3 -m http.server`.
+  Long German words overflowed the mono column of the map facts on phones (fixed with a shorter text + overflow-wrap):
+  check a new translation at 390 px too.
+  The self-hosted fonts were Latin only: Russian/Ukrainian fell back to system fonts. IBM Plex Mono's Cyrillic subset came
+  from the npm package @fontsource/ibm-plex-mono (Google Fonts is not reachable from the cloud); Archivo has no Cyrillic,
+  so the ru/uk headings use the system sans. A language in another script needs its font subset checked the same way.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
