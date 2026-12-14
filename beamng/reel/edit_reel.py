@@ -287,13 +287,13 @@ class Reel:
                     Image.blend(Image.new("RGB", (W, H), (255, 245, 230)), Image.new("RGB", (W, H), 0), min(1, (k - 0.5) * 3))
         # ---- 19.2-28.8 the drop: a cut every half bar
         elif t < 28.8:
-            # d01 (heli) ran into a roof after 0.6 s in the render: the Novaggio orbit opens the drop instead
-            names = ["d08_novaggio_lema", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
-                     "d05_paese_road", "d06_cantonale_chase", "d07_caslano_orbit", None]
+            # road level only (michi 2026-12-14: no flights over the low-detail plain and villages)
+            names = ["d10_tornanti_front", "d02_muro_chase", "d03_ponte_side", "d04_magliaso_front34",
+                     "d05_paese_road", "d06_cantonale_chase", "d09_cantonale_side", "d11_ponte_front"]
             skips = {"d04_magliaso_front34": 2.3, "d03_ponte_side": 1.0}
             i = min(7, int((t - 19.2) / 1.2))
             t0 = 19.2 + i * 1.2
-            if i == 7:   # the drone photo flips into the game on the last half bar
+            if names[i] is None:   # the drone photo flips into the game on the last half bar
                 im = self.card_frame("c05_drone_caslano", t, t0, wipe_at=t0 + 0.4, wipe_len=0.3, dur=1.2,
                                      zoom=(1.0, 1.04), place="Caslano e Magliaso dal drone")
             else:
@@ -327,11 +327,11 @@ class Reel:
             im = self.full("k02_cockpit_lampioni", t, 31.4, skip=2.4)
         # ---- 33.6-38.4 sunset, then the evening
         elif t < 36.0:
-            im = self.full("e01_tramonto_lago", t, 33.6)
+            im = self.full("e03_tramonto_strada", t, 33.6)
             if t >= 35.7:
-                im = Image.blend(im, self.full("e02_magliaso_sera", t, 36.0, skip=0.2), ease((t - 35.7) / 0.3))
+                im = Image.blend(im, self.full("e04_sera_lampioni", t, 36.0, skip=0.2), ease((t - 35.7) / 0.3))
         elif t < LENGTH:
-            im = self.full("e02_magliaso_sera", t, 36.0, skip=0.2)
+            im = self.full("e04_sera_lampioni", t, 36.0, skip=0.2)
             if t >= 38.0:   # the end card
                 k = ease((t - 38.0) / 0.6)
                 bl = im.resize((W // 4, H // 4)).filter(ImageFilter.GaussianBlur(6)).resize((W, H))
@@ -353,8 +353,8 @@ class Reel:
                 a4 = ease((t - 40.2) / 0.5)
                 shadow_text(im, (W / 2, 1800), "Musica: Sunset Drive – Future Joust", font("m", 24), alpha=a4 * 0.85,
                             shadow=3)
-                shadow_text(im, (W / 2, 1838), "Foto: kaitu / Mapillary (CC BY-SA 4.0) · Dominik Ulmer (CC BY 3.0) · "
-                            "Beat Ruest (CC BY 4.0), Wikimedia Commons", font("m", 19), alpha=a4 * 0.85, shadow=3)
+                shadow_text(im, (W / 2, 1838), "Foto: kaitu / Mapillary (CC BY-SA 4.0) · "
+                            "Dominik Ulmer (CC BY 3.0), Wikimedia Commons", font("m", 19), alpha=a4 * 0.85, shadow=3)
         else:
             im = Image.new("RGB", (W, H))
         draw_subs(im, t)
