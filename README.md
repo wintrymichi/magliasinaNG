@@ -5,14 +5,14 @@
 **The Malcantone (Canton Ticino, Switzerland) rebuilt at 1:1 scale for BeamNG.drive: 58.6 km² of villages, roads, trails, woods and lake between Ponte Tresa, Caslano, Agno, Bioggio, Gravesano, Arosio and Novaggio.**
 
 ![BeamNG.drive 0.40](https://img.shields.io/badge/BeamNG.drive-0.40-orange)
-![Version](https://img.shields.io/badge/release-3.1.1-blue)
+![Version](https://img.shields.io/badge/release-3.1.2-blue)
 ![Scale](https://img.shields.io/badge/scale-1%3A1-brightgreen)
 ![Area](https://img.shields.io/badge/area-58.6%20km%C2%B2-informational)
 ![Data](https://img.shields.io/badge/data-swisstopo%20%C2%B7%20MU%20TI%20%C2%B7%20OSM-lightgrey)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download v3.1.1](https://github.com/wintrymichi/magliasinaNG/releases/latest)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download v3.1.2](https://github.com/wintrymichi/magliasinaNG/releases/latest)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -42,13 +42,13 @@ Made your own video, screenshots or a cruise on the map? Open an [issue](https:/
 
 ## Quick start
 
-1. **Download** `magliaso_pura_v3.1.1.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest).
+1. **Download** `magliaso_pura_v3.1.2.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest).
 2. **Install it:** copy the zip, without unpacking it, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
 3. **Remove older versions** of the map from the same folder (any other `magliaso_pura_v*.zip`, also `magliaso_pura_v3.0.zip`). Every version uses the same level name, `magliaso_pura`, so two zips in the folder conflict.
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game (0.39 → 0.40) BeamNG.drive switches every mod off.
 5. **Play:** in the game choose *Freeroam* → *Malcantone - Magliaso, Pura and around*. You start at the Magliaso junction, at the foot of the cantonal road to Pura.
 
-**What you need:** BeamNG.drive 0.40 and 16 GB of RAM (32 GB is comfortable). v3.1.1, measured in its in-game test (BeamNG.drive 0.40.3, Windows 11, Direct3D 12, RTX 4070, 2560x1440 Ultra, 25 October 2026): loads in about 152 s, 20.0 GB of RAM and 6.5 GB of video memory at its peak (about 13.4 GB of RAM once loaded), 61-89 fps; it is 8.0 GB unpacked. v3.1, measured in its in-game test (BeamNG.drive 0.40.3, Windows, Direct3D 12, RTX 4070): loads in about 229 s, 16.8 GB of RAM and 7.2 GB of video memory at its peak (about 12.5 GB of RAM once loaded); it is 7.9 GB unpacked, 1.3 GB more than v3.0.40. v3.0.40 is made for 0.40: the game moved its own textures that the map uses, and v3.0 shows missing textures there (on 0.39 keep v3.0). v3.0.40, measured in its in-game test (BeamNG.drive 0.40.1, Windows, Direct3D 12, RTX 4070): loads in about 230 s (0.40 empties its cache at every start, so every load is a first load), 6.7 GB of RAM and 5.8 GB of video memory at its peak, 8.8 GB of RAM with the traffic and parked cars on. v3.0, measured in its in-game test (native Linux build, RTX 4070, 14 GB RAM): loads in about 80 s with a warm cache, 10.3 GB of memory at its peak (the first v3.0 test build: 11.1 GB). v2.8 was tested on BeamNG.drive 0.39 (native Linux build) with an RTX 4070: the game used 6.4 GB of memory at its peak. Under Windows with DirectX 12 it needs much more (v2.7 measured about 12 GB): if the game stalls, start it with DirectX 11 (`-gfx dx11`).
+**What you need:** BeamNG.drive 0.40 and 32 GB of RAM (16 GB with a large page file). v3.1.2, measured on the test zips of this version (BeamNG.drive 0.40.6, Windows 11, Direct3D 12, RTX 4070, 12-13 December 2026): the first load takes about 10 minutes (596 s with an empty cache), later ones about 2 minutes (123 s); working set 18.7 GB at the peak (the game commits up to 28.8 GB), 7.7 GB of video memory, 59-77 fps; it is 11.7 GB unpacked, the zip 2.1 GB. v3.1.1, measured in its in-game test (BeamNG.drive 0.40.3, Windows 11, Direct3D 12, RTX 4070, 2560x1440 Ultra, 25 October 2026): loads in about 152 s, 20.0 GB of RAM and 6.5 GB of video memory at its peak (about 13.4 GB of RAM once loaded), 61-89 fps; it is 8.0 GB unpacked. v3.1, measured in its in-game test (BeamNG.drive 0.40.3, Windows, Direct3D 12, RTX 4070): loads in about 229 s, 16.8 GB of RAM and 7.2 GB of video memory at its peak (about 12.5 GB of RAM once loaded); it is 7.9 GB unpacked, 1.3 GB more than v3.0.40. v3.0.40 is made for 0.40: the game moved its own textures that the map uses, and v3.0 shows missing textures there (on 0.39 keep v3.0). v3.0.40, measured in its in-game test (BeamNG.drive 0.40.1, Windows, Direct3D 12, RTX 4070): loads in about 230 s (0.40 empties its cache at every start, so every load is a first load), 6.7 GB of RAM and 5.8 GB of video memory at its peak, 8.8 GB of RAM with the traffic and parked cars on. v3.0, measured in its in-game test (native Linux build, RTX 4070, 14 GB RAM): loads in about 80 s with a warm cache, 10.3 GB of memory at its peak (the first v3.0 test build: 11.1 GB). v2.8 was tested on BeamNG.drive 0.39 (native Linux build) with an RTX 4070: the game used 6.4 GB of memory at its peak. Under Windows with DirectX 12 it needs much more (v2.7 measured about 12 GB): if the game stalls, start it with DirectX 11 (`-gfx dx11`).
 
 **Loading time:** v2.8 loaded in about 130 s in the test. The first time is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
@@ -114,6 +114,19 @@ Found something wrong on the map? Open an [issue](https://github.com/wintrymichi
 | **Spawn points** | 30, one in every village |
 
 ## Gallery
+
+### v3.1.2: summer meadows, grass up to the road, more detailed buildings
+
+> **Released on 14 December 2026.** Measured in the game on the test zips of this version (BeamNG.drive 0.40.6, RTX 4070): first load 596 s with an empty cache, 123 s with a warm one, 18.7 GB of RAM (working set) and 7.7 GB of video memory at the peak, 59-77 fps at six places. The final zip, with the building details, was not loaded in the game as a whole; the buildings below are cloud renders. **The AI traffic is still broken** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`beamng/RELEASE_v3.1.2.md`](beamng/RELEASE_v3.1.2.md).
+
+Summer by default (green flowering meadows, a sunny sky), grass of the meadow up to the edge of the asphalt instead of a light gravel strip, lawns in the gardens, worn and patched asphalt without flicker, far levels for every mesh (+9-12 fps), 3D frames, sills and shutters and flat roofs with parapets on the buildings, no terrain teeth at the wall feet.
+
+| | |
+|---|---|
+| ![Over Magliaso](beamng/verifica/screenshots/v3.1.2/v312-magliaso-aerial.jpg)<br>*The Malcantone from the air over Magliaso* | ![Grass up to the road](beamng/verifica/screenshots/v3.1.2/v312-driver-meadow-magliaso.jpg)<br>*Grass up to the road near Magliaso* |
+| ![Flowers at the road edge](beamng/verifica/screenshots/v3.1.2/v312-verge-flowers.jpg)<br>*Flowers at the road edge* | ![A high meadow](beamng/verifica/screenshots/v3.1.2/v312-driver-meadow-high.jpg)<br>*A road through a high meadow* |
+| ![The Tresa plain](beamng/verifica/screenshots/v3.1.2/v312-driver-tresa-plain.jpg)<br>*The Tresa plain* | ![Over Pura](beamng/verifica/screenshots/v3.1.2/v312-pura-aerial.jpg)<br>*The Malcantone from the air over Pura* |
+| ![Frames and sills](beamng/verifica/v3.1.2/render/cornici_davanzali_prima_dopo.jpg)<br>*Frames, sills and shutters (cloud render, before above, after below)* | ![Flat roofs](beamng/verifica/v3.1.2/render/tetti_piani_parapetti_prima_dopo.jpg)<br>*Flat roofs with parapets (cloud render)* |
 
 ### v3.1.1: the fixes of the visual check, tested in the game
 

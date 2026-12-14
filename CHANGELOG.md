@@ -2,6 +2,19 @@
 
 What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.1.2 (14 December 2026)
+
+For BeamNG.drive 0.40. The zip is the last nightly (sha256 5b1bb742...f69004bd2): built from `02d6f2d`, then patched with the finishing steps of `claude/project-thread-xg1fkv` up to `e5df656` (`road_wear, season, lod`; `season, verge_grass`; `road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod, wall_teeth`; then deflated at level 9 to stay under GitHub's 2 GiB asset limit). Measured in the game on the test zips of this version (BeamNG.drive 0.40.6, RTX 4070): first load 596 s with an empty cache, 123 s with a warm one, working set 18.7 GB and 7.7 GB of video memory at the peak, 59-77 fps; the final zip with the building details was not loaded in the game as a whole. AI traffic still broken (#83).
+
+- **Cut slopes without teeth and pale patches** (`steep_skin.py`): along roads at an angle to the terrain grid the skin of the cuts rose out of the asphalt in a row of teeth up to 22 cm over the edge of the lane; it is now cut along the true edge of the road and ends there, under the road's edge (fewer skin triangles). The earth of the banks is darker and takes the ground's own colour at its edges (no lift, less beige), the light grey strip along the foot of every cut is gone, and the earth texture is forest soil with small stones of its own colour instead of pale sand with blue-grey pebbles.
+- **Summer** (finishing step `season`): green flowering meadows, a summer sky and light by default; `MAGLIASO_SEASON=autumn` keeps the October look. A finer, calmer grass texture near the roads (`CALM_GRASS`).
+- **Grass up to the asphalt** (`verge_grass`): the verges clear of the paved faces go back to the meadow layer, the paved layers under the edges of the meshes become verge twins (no light gravel strip), and 1.9 M tufts of the meadow's own billboards in three rows reach the edge of the carriageway.
+- **Gardens and lawns** (`verge_lawn`, `bare_paved`): meadow grass in the gardens; the bare Asphalt terrain layer on lawns (16.6 ha of pale patches) takes the layer round it.
+- **Asphalt** (`road_wear`, `yard_wear`): blotches, repairs and cracks every 90 m; the overlay layers no longer flicker.
+- **Far levels** (`lod`): far levels by vertex clustering and cull distances for the merged meshes, and a collision mesh of its own for the terrain skin (static collision 55.8 -> 49.8 M triangles, physics load 76 -> 43 s, +9-12 fps at six places).
+- **Building relief** (`facade_relief`, `shopfronts`): 3D frames, sills and shutters, flat-roof parapets and roof units, terrace doors, clad posts and beams (about 3.8 M triangles map-wide); the shop sign band no longer runs across staggered facades (the black "footbridge" at Pura).
+- **Wall feet** (`wall_teeth`): no saw of terrain teeth along the feet of the walls.
+
 ## v3.1.1 (25 October 2026)
 
 Released after its game test (BeamNG.drive 0.40.3, Windows 11, RTX 4070): loads in 152 s, 20.0 GB of RAM and 6.5 GB of video memory at the peak, 61-89 fps. The zip is the last nightly (sha256 945d4ab5...a942ff9). AI traffic still broken (#83).
