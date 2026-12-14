@@ -126,6 +126,8 @@ SHOTS = [
          route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=70),
     dict(name="d11_ponte_front", kind="follow", rig="front34", car="etk800",
          route=[[690, -1080], [767, -1118], [860, -1100]], speed=10, secs=3, tod=GOLDEN, fov=70),
+    dict(name="d12_tornanti_heli_alto", kind="follow", rig="heli", car="etk800",
+         route=[[700, -1040], [645, -1005], [545, -968], [428, -951]], speed=11, secs=3, tod=GOLDEN, fov=FOLLOW_FOV),
 ]
 # scout 3: the comparison stills with the vertical fov, the Lema at alpenglow, the drone pose
 def _v(name, photo, fov, fix):
