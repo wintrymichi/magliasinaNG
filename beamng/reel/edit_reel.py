@@ -319,12 +319,12 @@ class Reel:
                                  place="Agno")
         elif t < 31.4:
             im = self.full("r05_ponte", t, 30.65, skip=1.8)
-            shadow_text(im, (W / 2, 1180), "Ponte sulla Magliasina", font("m", 36), shadow=4)
+            shadow_text(im, (W / 2, 1180), "Magliaso", font("m", 36), shadow=4)
         elif t < 33.6:
             im = self.full("r04_sera_lampioni", t, 31.4, skip=0.5)
         # ---- 33.6-38.4 sunset, then the evening
         elif t < 36.0:
-            im = self.full("r10_lago_tramonto", t, 33.6)
+            im = self.full("r10_lago_tramonto", t, 33.6, skip=0.6)
             if t >= 35.7:
                 im = Image.blend(im, self.full("r04_sera_lampioni", t, 36.0, skip=2.6), ease((t - 35.7) / 0.3))
         elif t < LENGTH:
