@@ -498,7 +498,7 @@ def far_trees_step(root, trees_f=None, report=None):
     have = []
     for n in zi.namelist():
         if n.startswith(f"{lv}/forest/") and n.endswith(".forest4.json") and not FAR_FILE.search(n) \
-                and not os.path.basename(n).startswith("italy_guardrails"):        # v2.8: the guard rails
+                and not os.path.basename(n).startswith(("italy_guardrails", "prop_")):   # guard rails, street objects
             have += [o["pos"][:2] for o in read_items(zi, n)]
     d_have = cKDTree(np.array(have)).query(xy)[0] if have else np.full(len(xy), 1e9)
     cand = ~kept & (d_have > MATCH)

@@ -1219,3 +1219,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the clump's own tufts against the paved faces instead (as tufts() tests single ones). On the v3.1.2 zip
   (verge_grass.tufts_step, clumps the tufts already laid): 1,907,674 tufts -> 888,634 forest items (339,680 clumps of 4).
 
+- Street objects as forest items (forest_props, optimisation 5): on v3.1.2 14,756 of the game's models (pallets, bins,
+  lamps' bodies, wooden poles, benches, bus shelters) move from TSStatic to forest types `prop_<model>`; the rubbish
+  bags and umbrellas (placed without collision: a forest item would collide) and the 70 lamps stretched in height (a
+  forest item has one scale) stay TSStatic. Every forest reader that looks for PLANTS must skip `prop_` files (canopy,
+  check_level, far_trees, understory, ambient_sounds, patch_release; render3d draws them as the model proxies), as the
+  guard rails (`italy_guardrails*`). Readers that look for obstacles (lamps, fuel_stations) keep them on purpose.

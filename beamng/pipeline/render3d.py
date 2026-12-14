@@ -505,6 +505,12 @@ class Level:
         rows = []
         for f in glob.glob(os.path.join(self.lv, "forest", "*.forest4.json")):
             name = os.path.basename(f)[:-len(".forest4.json")]
+            if name.startswith("prop_"):                     # v3.2: the game's street objects (forest_props)
+                m = name[len("prop_"):].lower()
+                for o in self._read(f):
+                    models.setdefault(m if render3d_models.has(m) else "_post", []).append(
+                        (np.array(o["pos"], float), _frame(o)))
+                continue
             if render3d_models.has(name.lower()):
                 for o in self._read(f):
                     models.setdefault(name.lower(), []).append((np.array(o["pos"], float), _frame(o)))

@@ -449,6 +449,8 @@ def veg(lv, pieces, ter):
     import glob
     for f in sorted(glob.glob(os.path.join(lv, "forest", "*.forest4.json"))):
         name = os.path.basename(f).replace(".forest4.json", "")
+        if name.startswith("prop_"):   # v3.2: street objects (forest_props), not plants
+            continue
         objs = items(f)
         P = np.array([o["pos"] for o in objs], np.float64)
         kind, h0, wx, wy = VEG.get(name, ("tree", 0, 0, 0))

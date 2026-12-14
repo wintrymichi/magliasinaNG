@@ -206,7 +206,8 @@ def lake_places(q, wl, roads, stride=8):
 def wood_places(zi, lv, roads):
     xy = []
     for n in zi.namelist():
-        if n.startswith(f"{lv}/forest/") and n.endswith(".forest4.json") and "guardrail" not in n:
+        if n.startswith(f"{lv}/forest/") and n.endswith(".forest4.json") and "guardrail" not in n \
+                and not os.path.basename(n).startswith("prop_"):
             for o in read_items(zi, n):
                 if "pos" in o:
                     xy.append(o["pos"][:2])

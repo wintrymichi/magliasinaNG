@@ -983,6 +983,7 @@ FINISH = [
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
+    ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
