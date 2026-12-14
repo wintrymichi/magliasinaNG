@@ -1225,3 +1225,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   forest item has one scale) stay TSStatic. Every forest reader that looks for PLANTS must skip `prop_` files (canopy,
   check_level, far_trees, understory, ambient_sounds, patch_release; render3d draws them as the model proxies), as the
   guard rails (`italy_guardrails*`). Readers that look for obstacles (lamps, fuel_stations) keep them on purpose.
+- Optimisation 6 was planned as "far levels for the facade relief and the road wear" from a triangle count that ignored
+  the detail sizes: facade_relief already culls its tiles at about 380 m, road_wear at 600 m, yard_wear at 450 m, the
+  catenary wires at 400 m (radius * PIX_K / detail size of the top node). Read the cull distance of a shape before
+  planning one. Only the roof relief (to ~900 m) was left: 600 m now. A far level for the wear overlays would z-fight
+  with the clustered road far level, and the rails' bed (1.5 km) is seen from the air: both left as they are.

@@ -42,7 +42,11 @@ PIX_K = optimize_level.PIX_K
 CULL = [(r"buildings/extras/", 350.0), (r"buildings/details/house_details", 500.0), (r"buildings/details/house_pv", 900.0),
         (r"props/shopfronts/", 300.0), (r"props/street_life", 400.0), (r"roads/yard_wear", 450.0),
         (r"roads/road_wear", 600.0), (r"roads/parking_paint", 300.0), (r"roads/islands", 700.0),
-        (r"roads/sidewalks", 1200.0), (r"roads/stop_paint", 400.0)]
+        (r"roads/sidewalks", 1200.0), (r"roads/stop_paint", 400.0),
+        # optimisation 6 (2026-12-14): the roof relief (parapets, copings, skylights, HVAC: 0.84 M triangles in v3.1.2)
+        # was drawn to about 900 m. The facade relief (2.74 M) is already culled at about 380 m by facade_relief, the road
+        # and yard wear at 600 / 450 m (a rule never draws a shape farther than it was): the rule only makes it sure.
+        (r"buildings/relief/relief_f_", 400.0), (r"buildings/relief/relief_r_", 600.0)]
 # regex -> (distance (m) of the switch to the far level, cluster cell (m))
 # (the switch is measured to the middle of a 384 m tile: its near edge is about 270 m closer). The carriageways keep the
 # HIGHEST corner of a cluster (zmax): they lie 10 cm over the carved terrain, a mean would let the terrain through.
