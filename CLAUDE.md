@@ -1018,6 +1018,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   request ("aggiorna il sito") relayed by the coordinator: the site deploys only from main, so ask michi for the merge on
   a card at once. The release itself went through a branch workflow (release_v3.1.2.yml, stamp beamng/release/v3.1.2.txt);
   its notes link images on main, which show only after the merge.
+- The v3.1.2 site update (PR #128) changed the version everywhere but the footer line ("Version 3.1.1, released 25
+  October 2026"), found while adding the PayPal donation block (2026-12-14). On a release, grep web/ for the old version
+  number, not only the sections you edit.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
