@@ -763,6 +763,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - `osm_area.json.gz` is Overpass `out geom`: a way's points are in its own `geometry`, the `node` elements are only
   tagged nodes, and the `bbox` is the nodes' bbox. Looking ways up through node elements found none near a Caslano
   slipway and the integrator wrongly reported Caslano missing from the extract (2026-10-20).
+- Image sites are blocked from the cloud too (2026-12-15, reel "Magliasina a fuoco"): commons.wikimedia.org, Unsplash,
+  Pexels, Pixabay, Flickr and Openverse answer proxy 403. Download stock photos on the PC (curl.exe) or ask michi.
+- ffmpeg: `apad` with no length inside a filter graph (amix ... ,apad,atrim) ran forever at 100 % CPU in the reel voice
+  mix. Give the pad a length (`apad=whole_dur=<s>`) and amix `duration=longest`, and wrap ffmpeg in `timeout`.
 - Overpass answered 502/504 from GitHub runners to every query on 2026-10-20, even 1 km boxes, for hours: read OSM
   from the Geofabrik extract with osmium instead (download_osm.py --add).
 
