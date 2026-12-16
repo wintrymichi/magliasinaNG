@@ -4,7 +4,7 @@
    language file stays in English. Loaded in the head without defer, so the html class is set before the first paint. */
 (function () {
   var LANGS = { en: 'English', it: 'Italiano', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português', pl: 'Polski', ru: 'Русский', uk: 'Українська' };
-  var VERSION = '3.1.2-5';
+  var VERSION = '3.1.2-6';
   var KEY = 'mng-lang';
   var root = document.documentElement;
 
