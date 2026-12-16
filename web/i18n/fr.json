@@ -140,7 +140,7 @@
  "install.12": "La carte est gratuite et faite sur le temps libre. Si vous aimez y rouler, un petit don aide à sortir de nouvelles versions.",
  "install.13": "Faire un don avec PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Données :</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D) ; mensuration officielle du canton du Tessin ; Registre fédéral des bâtiments et des logements ; © contributeurs d'OpenStreetMap (ODbL) ; Copernicus DEM GLO-30.",
- "footer.2": "Un projet de fan par <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sans lien avec BeamNG GmbH. Libre pour un usage non commercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>) ; pour un usage commercial, écrivez à <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Version 3.1.2, sortie le 14 décembre 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Faire un don avec PayPal</a>",
+ "footer.2": "Un projet de fan par <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sans lien avec BeamNG GmbH. Libre pour un usage non commercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>) ; pour un usage commercial, écrivez à <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Version 3.1.2, sortie le 14 décembre 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Faire un don avec PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Politique de confidentialité</a> · <a href=\"#\" data-cookie-settings>Paramètres des cookies</a>",
  "roadmap.1": "Feuille de route",
  "roadmap.2": "Ce qui est en cours et ce qui vient ensuite. Pas de dates : une étape sort quand elle a été mesurée dans le jeu.",
@@ -156,5 +156,8 @@
  "roadmap.6": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/31\">#31</a>",
  "roadmap.10": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/83\">#83</a>",
  "roadmap.14": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/18\">#18</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/19\">#19</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/85\">#85</a>",
- "header.8": "Feuille de route"
+ "header.8": "Feuille de route",
+ "hero.insta": "Suivre sur Instagram",
+ "install.14": "Les nouvelles du développement en direct, les nouveaux lieux et les versions de test sont publiés sur Instagram.",
+ "install.15": "Suivre sur Instagram <small>@beamng.ticino</small>"
 }

@@ -140,7 +140,7 @@
  "install.12": "Mapa jest darmowa i powstaje w wolnym czasie. Jeśli lubisz po niej jeździć, mała darowizna pomaga w wydawaniu nowych wersji.",
  "install.13": "Wesprzyj przez PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Dane:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); urzędowy pomiar kantonu Ticino; Federalny rejestr budynków i mieszkań; © współtwórcy OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
- "footer.2": "Projekt fanowski <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, niezwiązany z BeamNG GmbH. Darmowy do użytku niekomercyjnego (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); w sprawie użytku komercyjnego napisz na <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Wersja 3.1.2, wydana 14 grudnia 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Lista zmian</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Wesprzyj przez PayPal</a>",
+ "footer.2": "Projekt fanowski <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, niezwiązany z BeamNG GmbH. Darmowy do użytku niekomercyjnego (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); w sprawie użytku komercyjnego napisz na <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Wersja 3.1.2, wydana 14 grudnia 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Lista zmian</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Wesprzyj przez PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Polityka prywatności</a> · <a href=\"#\" data-cookie-settings>Ustawienia cookies</a>",
  "roadmap.1": "Plan prac",
  "roadmap.2": "Nad czym trwa praca teraz i co będzie dalej. Bez dat: krok wychodzi, gdy zostanie zmierzony w grze.",
@@ -156,5 +156,8 @@
  "roadmap.6": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/31\">#31</a>",
  "roadmap.10": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/83\">#83</a>",
  "roadmap.14": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/18\">#18</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/19\">#19</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/85\">#85</a>",
- "header.8": "Plan prac"
+ "header.8": "Plan prac",
+ "hero.insta": "Obserwuj na Instagramie",
+ "install.14": "Bieżące informacje o rozwoju, nowe miejsca i wersje testowe publikujemy na Instagramie.",
+ "install.15": "Obserwuj na Instagramie <small>@beamng.ticino</small>"
 }

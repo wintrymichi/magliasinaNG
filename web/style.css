@@ -247,7 +247,7 @@ dialog .close {
 
 @media (max-width: 900px) {
   .road { grid-template-columns: 1fr; gap: 8px; }
-  .bar nav a:not(.get) { display: none; }
+  .bar nav a:not(.get):not(.ig) { display: none; }
   .map-sec, .cols { grid-template-columns: 1fr; gap: 32px; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
   .routes li { grid-template-columns: 1fr; gap: 12px; }
@@ -274,4 +274,22 @@ dialog .close {
 .bar select.lang {
   font: 500 0.8rem var(--mono); color: var(--ink); background: var(--paper);
   border: 1px solid var(--rule); border-radius: 3px; padding: 4px 6px; cursor: pointer;
+}
+
+/* brand icons (simple-icons, CC0) drawn as masks in the text colour, outside the translated text */
+.ico-paypal::before, .ico-instagram::before, .bar nav a.ig::before {
+  content: ""; flex: none; align-self: center; width: 1.05em; height: 1.05em; background: currentColor;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+}
+.ico-paypal { --ico: url(img/icons/paypal.svg); }
+.ico-instagram, .bar nav a.ig { --ico: url(img/icons/instagram.svg); }
+.bar nav a.ig { display: inline-flex; padding: 2px; }
+.bar nav a.ig::before { width: 20px; height: 20px; }
+.bar nav a.ig:hover { color: var(--blue); }
+.support .btn + p { margin-top: 28px; }
+@media (max-width: 900px) { .bar nav { gap: 14px; } }
+@media (max-width: 480px) {
+  .bar { padding: 10px 14px; gap: 10px; }
+  .bar nav { gap: 10px; }
+  .bar select.lang { max-width: 72px; }
 }
