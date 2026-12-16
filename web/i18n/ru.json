@@ -163,5 +163,22 @@
  "header.8": "Планы",
  "hero.insta": "Я в Instagram",
  "install.14": "Новости разработки в реальном времени, новые места и тестовые сборки публикуются в Instagram.",
- "install.15": "Подписаться в Instagram <small>@beamng.ticino</small>"
+ "install.15": "Подписаться в Instagram <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Трейлер и видео сообщества · Malcantone для BeamNG.drive",
+ "meta.showcase.description": "Смотрите трейлер Malcantone и видео сообщества о бесплатной карте кантона Тичино для BeamNG.drive.",
+ "meta.map.title": "Карта и где ездить · Malcantone для BeamNG.drive",
+ "meta.map.description": "Игровая зона карты Malcantone: 58,6 км², 228 км дорог, 337 км троп, 30 деревень и шесть маршрутов для начала.",
+ "meta.gallery.title": "Скриншоты из игры · Malcantone для BeamNG.drive",
+ "meta.gallery.description": "35 скриншотов карты Malcantone из BeamNG.drive: вид водителя, деревни, мосты, леса и озеро с высоты.",
+ "meta.making.title": "Как она сделана · Malcantone для BeamNG.drive",
+ "meta.making.description": "Как карта Malcantone строится из швейцарских геодезических данных конвейером на Python и чего в ней пока нет.",
+ "meta.install.title": "Скачать и установить v3.1.2 · Malcantone для BeamNG.drive",
+ "meta.install.description": "Скачайте бесплатную карту Malcantone v3.1.2 для BeamNG.drive 0.40 (zip, 2,1 ГБ), установите её в четыре шага и узнайте, что нужно вашему ПК.",
+ "next.1": "Смотрите также",
+ "next.home": "Что нового в последней версии и план развития.",
+ "next.showcase": "Трейлер и видео от сообщества.",
+ "next.map": "Игровая зона в цифрах и шесть маршрутов для начала.",
+ "next.gallery": "35 скриншотов из игры. Никаких рендеров.",
+ "next.making": "От швейцарских геодезических данных до уровня, и чего ещё нет.",
+ "next.install": "Установка, что нужно вашему ПК и как поддержать карту."
 }

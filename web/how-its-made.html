@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en" data-page="making">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it's made · Malcantone for BeamNG.drive</title>
+<meta name="description" content="How the Malcantone map is built from Swiss survey data by a Python pipeline, and what the map does not have yet.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Malcantone for BeamNG.drive">
+<meta property="og:title" content="How it's made · Malcantone for BeamNG.drive">
+<meta property="og:description" content="How the Malcantone map is built from Swiss survey data by a Python pipeline, and what the map does not have yet.">
+<meta property="og:image" content="https://wintrymichi.ch/img/v311-hairpins-from-above.jpg">
+<meta property="og:url" content="https://wintrymichi.ch/how-its-made.html">
+<link rel="canonical" href="https://wintrymichi.ch/how-its-made.html">
+<link rel="alternate" hreflang="en" href="https://wintrymichi.ch/how-its-made.html">
+<link rel="alternate" hreflang="it" href="https://wintrymichi.ch/how-its-made.html?lang=it">
+<link rel="alternate" hreflang="de" href="https://wintrymichi.ch/how-its-made.html?lang=de">
+<link rel="alternate" hreflang="fr" href="https://wintrymichi.ch/how-its-made.html?lang=fr">
+<link rel="alternate" hreflang="es" href="https://wintrymichi.ch/how-its-made.html?lang=es">
+<link rel="alternate" hreflang="pt" href="https://wintrymichi.ch/how-its-made.html?lang=pt">
+<link rel="alternate" hreflang="pl" href="https://wintrymichi.ch/how-its-made.html?lang=pl">
+<link rel="alternate" hreflang="ru" href="https://wintrymichi.ch/how-its-made.html?lang=ru">
+<link rel="alternate" hreflang="uk" href="https://wintrymichi.ch/how-its-made.html?lang=uk">
+<link rel="alternate" hreflang="x-default" href="https://wintrymichi.ch/how-its-made.html">
+<link rel="stylesheet" href="fonts/fonts.css?v=3.1.2-3">
+<meta name="google-adsense-account" content="ca-pub-6167680812534151">
+<script>
+  /* Google tag (gtag.js) GA4 G-9TX18W9YN3 and Google AdSense. Consent is asked by Google's own certified banner
+     (AdSense "Privacy & messaging", IAB TCF), shown to visitors from the EEA, the UK and Switzerland; it sets the
+     consent mode signals below. There everything is denied until the visitor chooses: Analytics then sends only
+     cookieless pings and AdSense shows limited, non-personalised ads without cookies. */
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('consent', 'default', {analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500,
+    region: ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH']});
+  gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted'});
+  gtag('js', new Date());
+  gtag('config', 'G-9TX18W9YN3');
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-9TX18W9YN3"></script>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
+<script src="consent.js?v=3.1.2" defer></script>
+<script src="i18n.js?v=3.1.2-7"></script>
+<link rel="stylesheet" href="style.css?v=3.1.2-7">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%2300549b'/%3E%3Cpath d='M9 24V8l7 9 7-9v16' fill='none' stroke='white' stroke-width='3.2'/%3E%3C/svg%3E">
+</head>
+<body>
+
+<header class="bar">
+  <a class="mark" href="./">Malcantone <span>for BeamNG.drive</span></a>
+  <nav class="pages" aria-label="Pages">
+    <a data-i18n="header.1" href="./#new">New in v3.1.2</a>
+    <a data-i18n="header.8" href="./#roadmap">Roadmap</a>
+    <a data-i18n="header.2" href="showcase.html">Showcase</a>
+    <a data-i18n="header.3" href="map.html">Map</a>
+    <a data-i18n="header.4" href="map.html#drives">Drives</a>
+    <a data-i18n="header.5" href="gallery.html">Pictures</a>
+    <a data-i18n="header.6" href="how-its-made.html" aria-current="page">How it's made</a>
+  </nav>
+  <div class="tools">
+    <a data-i18n="header.7" class="get" href="download.html">Download</a>
+    <a class="ig" href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener" aria-label="Instagram @beamng.ticino" title="Instagram @beamng.ticino"></a>
+    <select class="lang" id="lang" aria-label="Language"></select>
+  </div>
+</header>
+
+<main id="top" class="page">
+
+<section id="making" class="making wrap">
+  <h1 class="title" data-i18n="making.1">How it's made</h1>
+  <div class="cols">
+    <div class="intro">
+      <p data-i18n="making.2">There is no hand-edited level file. A Python pipeline rebuilds the whole map from open data every time, and if its checks fail, no release goes out.</p>
+      <p data-i18n="making.3" class="note">Google Street View panoramas were used as a reference only: to measure a façade colour, see whether a guardrail is there, or tell what a wall is made of. No Street View image is in the map or the repository.</p>
+    </div>
+    <div class="steps">
+      <p data-i18n="making.4"><strong>Terrain</strong> comes from swisstopo's LiDAR model at 1.5 m. Roads are carved 10 cm into it, so the ground never pokes through the asphalt.</p>
+      <p data-i18n="making.5"><strong>Roads</strong> are re-centred on the surveyed carriageway, and one least-squares fit gives the whole network a smooth height profile. Junctions meet, and gradients are the real ones.</p>
+      <p data-i18n="making.6"><strong>Buildings</strong> are swissBUILDINGS3D and the cadastral survey, dressed with drawn façades, shutters, doors and shop windows. The building register sets their age and number of floors.</p>
+      <p data-i18n="making.7"><strong>Trees</strong> are measured one by one in the surface model, and kept out of the road clearance.</p>
+      <p data-i18n="making.8"><strong>Markings</strong> are detected in the 10 cm aerial photo and redrawn to the Swiss standard. <strong>Signs</strong> follow what OpenStreetMap maps and the rules it records.</p>
+      <p data-i18n="making.9"><strong>Checks</strong> run over the whole map: a simulated car drives every road in both directions and every trail, 670 km in all, and reports every step, lift-off and hard hit.</p>
+    </div>
+  </div>
+</section>
+
+<section class="limits wrap">
+  <h2 data-i18n="limits.1">What isn't there yet</h2>
+  <p data-i18n="limits.2" class="lede">Each limit has an open issue with the places and the possible fix.</p>
+  <table>
+    <tbody>
+      <tr><td data-i18n="limits.3">The AI traffic is still broken: the traffic cars stall around the player's car and run into each other at give-way junctions and islands. Drive without traffic for now.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/83">#83</a></td></tr>
+      <tr><td data-i18n="limits.4">v3.1.2 needs a lot of memory: up to 18.7 GB of RAM in the test, and the first load takes about 10 minutes. With 16 GB, close other programs and keep a large page file; 32 GB is comfortable.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/31">#31</a></td></tr>
+      <tr><td data-i18n="limits.5">On the Italian side there is only terrain: no roads or buildings past the Ponte Tresa bridge.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/18">#18</a></td></tr>
+      <tr><td data-i18n="limits.6">Tunnels are not built. Roads and the railway stop at the portals.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/19">#19</a></td></tr>
+      <tr><td data-i18n="limits.7">Windows, balconies and doors are plausible, not copied house by house.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/11">#11</a></td></tr>
+      <tr><td data-i18n="limits.8">Under the Via Golf rail deck the footways stand above the road, and some light grey wall ends stand at the foot of the cuts on the Magliaso to Pura Cantonale.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/85">#85</a></td></tr>
+      <tr><td data-i18n="limits.9">Within about 12 m the far trees look almost black. No road comes that close.</td><td><a href="https://github.com/wintrymichi/magliasinaNG/issues/30">#30</a></td></tr>
+    </tbody>
+  </table>
+  <p data-i18n="limits.10" class="more"><a href="https://github.com/wintrymichi/magliasinaNG#known-limitations">The full list</a> · <a href="https://github.com/wintrymichi/magliasinaNG/issues">Report something wrong</a></p>
+</section>
+
+</main>
+
+<nav class="next wrap" aria-labelledby="next-h">
+  <h2 data-i18n="next.1" id="next-h">Keep exploring</h2>
+  <ul>
+    <li><a href="./"><span data-i18n="header.1">New in v3.1.2</span></a><p data-i18n="next.home">What changed in the latest version, and the roadmap.</p></li>
+    <li><a href="showcase.html"><span data-i18n="header.2">Showcase</span></a><p data-i18n="next.showcase">The trailer and a video made by the community.</p></li>
+    <li><a href="map.html"><span data-i18n="header.3">Map</span></a><p data-i18n="next.map">The playable area in numbers, and six drives to start with.</p></li>
+    <li><a href="gallery.html"><span data-i18n="header.5">Pictures</span></a><p data-i18n="next.gallery">35 screenshots taken in the game. No renders.</p></li>
+    <li><a href="download.html"><span data-i18n="header.7">Download</span></a><p data-i18n="next.install">Install steps, what your PC needs and how to support the map.</p></li>
+  </ul>
+</nav>
+
+<footer class="wrap foot">
+  <p class="sitenav"><a data-i18n="header.1" href="./">New in v3.1.2</a> · <a data-i18n="header.2" href="showcase.html">Showcase</a> · <a data-i18n="header.3" href="map.html">Map</a> · <a data-i18n="header.5" href="gallery.html">Pictures</a> · <a data-i18n="header.6" href="how-its-made.html">How it's made</a> · <a data-i18n="header.7" href="download.html">Download</a></p>
+  <p data-i18n="footer.1"><strong>Data:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); official survey of Canton Ticino; Federal Register of Buildings and Dwellings; © OpenStreetMap contributors (ODbL); Copernicus DEM GLO-30.</p>
+  <p data-i18n="footer.2">A fan project by <a href="https://github.com/wintrymichi">wintrymichi</a>, not affiliated with BeamNG GmbH. Free for non-commercial use (<a href="https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE">CC BY-NC 4.0</a>); for commercial use write to <a href="mailto:info@wintrymichi.ch">info@wintrymichi.ch</a>. Version 3.1.2, released 14 December 2026. <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://paypal.me/wintrymichii" target="_blank" rel="noopener">Donate with PayPal</a> · <a href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener">Instagram</a></p>
+  <p data-i18n="footer.3" class="legal"><a href="privacy.html">Privacy policy</a> · <a href="#" data-cookie-settings>Cookie settings</a></p>
+</footer>
+</body>
+</html>

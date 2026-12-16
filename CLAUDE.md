@@ -1039,6 +1039,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Instagram icons (web/img/icons, simple-icons CC0) are CSS masks on `::before` (classes ico-paypal / ico-instagram),
   so no translation has to carry them. The extra Instagram icon in the header pushed the Ukrainian bar 8-60 px past a
   360-390 px phone (2026-12-16): check document scrollWidth in every language at 360 px after adding anything to the bar.
+- Multi-page site (2026-12-16): index.html was split into showcase/map/gallery/how-its-made/download.html by a one-off
+  script that read the sections from index.html; run a second time it read the already split index and lost every
+  section (restore index.html from git before rerunning such a split). The header is now `nav.pages` (scrolls as a
+  second row under 900 px) + `.tools` (Download, Instagram, language): with the tools in their own flex box the
+  Ukrainian Download button pushed them onto a third row at 360 px until the button was made smaller there. Check the
+  bar height in all 9 languages at 360 px, not only scrollWidth. The hero must not get the first-section padding of
+  the other pages (`.page > section:first-child:not(.hero)`): it left a paper band over the photo.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
