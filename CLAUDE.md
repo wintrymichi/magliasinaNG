@@ -1035,6 +1035,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   The self-hosted fonts were Latin only: Russian/Ukrainian fell back to system fonts. IBM Plex Mono's Cyrillic subset came
   from the npm package @fontsource/ibm-plex-mono (Google Fonts is not reachable from the cloud); Archivo has no Cyrillic,
   so the ru/uk headings use the system sans. A language in another script needs its font subset checked the same way.
+- Icons inside a translated element are lost: i18n.js replaces the innerHTML of every `data-i18n` element. The PayPal and
+  Instagram icons (web/img/icons, simple-icons CC0) are CSS masks on `::before` (classes ico-paypal / ico-instagram),
+  so no translation has to carry them. The extra Instagram icon in the header pushed the Ukrainian bar 8-60 px past a
+  360-390 px phone (2026-12-16): check document scrollWidth in every language at 360 px after adding anything to the bar.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.

@@ -144,7 +144,7 @@
  "install.12": "Карта бесплатная и делается в свободное время. Если вам нравится по ней ездить, небольшое пожертвование помогает выпускать новые версии.",
  "install.13": "Поддержать через PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Данные:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); официальный кадастр кантона Тичино; Федеральный реестр зданий и жилья; © участники OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
- "footer.2": "Фанатский проект <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, не связан с BeamNG GmbH. Бесплатно для некоммерческого использования (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); по вопросам коммерческого использования пишите на <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Версия 3.1.2, выпущена 14 декабря 2026 года. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Список изменений</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Поддержать через PayPal</a>",
+ "footer.2": "Фанатский проект <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, не связан с BeamNG GmbH. Бесплатно для некоммерческого использования (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); по вопросам коммерческого использования пишите на <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Версия 3.1.2, выпущена 14 декабря 2026 года. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Список изменений</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Поддержать через PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Политика конфиденциальности</a> · <a href=\"#\" data-cookie-settings>Настройки cookie</a>",
  "roadmap.1": "Дорожная карта",
  "roadmap.2": "Над чем идёт работа сейчас и что будет дальше. Без дат: шаг выходит, когда он измерен в игре.",
@@ -160,5 +160,8 @@
  "roadmap.6": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/31\">#31</a>",
  "roadmap.10": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/83\">#83</a>",
  "roadmap.14": "<a href=\"https://github.com/wintrymichi/magliasinaNG/issues/18\">#18</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/19\">#19</a> · <a href=\"https://github.com/wintrymichi/magliasinaNG/issues/85\">#85</a>",
- "header.8": "Планы"
+ "header.8": "Планы",
+ "hero.insta": "Я в Instagram",
+ "install.14": "Новости разработки в реальном времени, новые места и тестовые сборки публикуются в Instagram.",
+ "install.15": "Подписаться в Instagram <small>@beamng.ticino</small>"
 }
