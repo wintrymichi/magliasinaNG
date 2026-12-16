@@ -1,12 +1,15 @@
-/* Page language for wintrymichi.ch. index.html is written in English; every element with a data-i18n key gets its
+/* Page language for wintrymichi.ch. Every page is written in English; every element with a data-i18n key gets its
    text from i18n/<lang>.json. The language is, in this order: ?lang=xx in the address, the visitor's earlier choice
    in the picker (localStorage), the browser's languages (the system language), English. A key missing from a
-   language file stays in English. Loaded in the head without defer, so the html class is set before the first paint. */
+   language file stays in English. A page's title and description come from meta.<page>.title / .description, <page>
+   being the html element's data-page (meta.title / meta.description on the home page). With ?lang=xx in the address
+   the canonical link names that address, as the page's hreflang links list it. Loaded in the head without defer, so the html class is set before the first paint. */
 (function () {
   var LANGS = { en: 'English', it: 'Italiano', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português', pl: 'Polski', ru: 'Русский', uk: 'Українська' };
-  var VERSION = '3.1.2-6';
+  var VERSION = '3.1.2-7';
   var KEY = 'mng-lang';
   var root = document.documentElement;
+  var fromQuery = false;
 
   function stored() {
     try { return localStorage.getItem(KEY); } catch (e) { return null; }
@@ -16,7 +19,7 @@
   }
   function pick() {
     var q = /[?&]lang=([a-z]{2})/i.exec(location.search);
-    if (q && LANGS[q[1].toLowerCase()]) { store(q[1].toLowerCase()); return q[1].toLowerCase(); }
+    if (q && LANGS[q[1].toLowerCase()]) { fromQuery = true; store(q[1].toLowerCase()); return q[1].toLowerCase(); }
     var s = stored();
     if (s && LANGS[s]) return s;
     var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
@@ -40,9 +43,13 @@
       var v = dict[els[i].getAttribute('data-i18n')];
       if (v != null) els[i].innerHTML = v;
     }
-    if (dict['meta.title']) document.title = dict['meta.title'];
+    var page = root.getAttribute('data-page');
+    var pre = page && page !== 'home' ? 'meta.' + page + '.' : 'meta.';
+    if (dict[pre + 'title']) document.title = dict[pre + 'title'];
     var d = document.querySelector('meta[name="description"]');
-    if (d && dict['meta.description']) d.setAttribute('content', dict['meta.description']);
+    if (d && dict[pre + 'description']) d.setAttribute('content', dict[pre + 'description']);
+    var c = document.querySelector('link[rel="canonical"]');
+    if (c && fromQuery && document.querySelector('link[hreflang="' + lang + '"]')) c.href = c.href.split('?')[0] + '?lang=' + lang;
     var h = document.querySelector('.hero > img');
     if (h && dict['hero.alt']) h.alt = dict['hero.alt'];
     reveal();

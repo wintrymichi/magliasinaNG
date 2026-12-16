@@ -159,5 +159,22 @@
  "header.8": "Roadmap",
  "hero.insta": "Seguimi su Instagram",
  "install.14": "Aggiornamenti in tempo reale sullo sviluppo, nuovi luoghi e build di prova escono su Instagram.",
- "install.15": "Seguimi su Instagram <small>@beamng.ticino</small>"
+ "install.15": "Seguimi su Instagram <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Trailer e video della community · Malcantone per BeamNG.drive",
+ "meta.showcase.description": "Guarda il trailer del Malcantone e un video della community sulla mappa gratuita del Canton Ticino per BeamNG.drive.",
+ "meta.map.title": "La mappa e dove guidare · Malcantone per BeamNG.drive",
+ "meta.map.description": "L'area giocabile della mappa del Malcantone: 58,6 km², 228 km di strade, 337 km di sentieri, 30 paesi e sei percorsi per iniziare.",
+ "meta.gallery.title": "Screenshot in gioco · Malcantone per BeamNG.drive",
+ "meta.gallery.description": "35 screenshot della mappa del Malcantone presi in BeamNG.drive: vista dal posto di guida, paesi, ponti, boschi e il lago dall'alto.",
+ "meta.making.title": "Come è fatta · Malcantone per BeamNG.drive",
+ "meta.making.description": "Come la mappa del Malcantone viene costruita dai dati della misurazione svizzera con una pipeline Python, e cosa non c'è ancora.",
+ "meta.install.title": "Scarica e installa la v3.1.2 · Malcantone per BeamNG.drive",
+ "meta.install.description": "Scarica gratis la mappa del Malcantone v3.1.2 per BeamNG.drive 0.40 (zip, 2,1 GB), installala in quattro passi e scopri cosa serve al tuo PC.",
+ "next.1": "Continua a esplorare",
+ "next.home": "Le novità dell'ultima versione e la roadmap.",
+ "next.showcase": "Il trailer e un video fatto dalla community.",
+ "next.map": "L'area giocabile in numeri e sei percorsi per iniziare.",
+ "next.gallery": "35 screenshot presi in gioco. Nessun render.",
+ "next.making": "Dai dati della misurazione svizzera al livello, e cosa manca ancora.",
+ "next.install": "Come installarla, cosa serve al PC e come sostenere la mappa."
 }

@@ -159,5 +159,22 @@
  "header.8": "Hoja de ruta",
  "hero.insta": "Sígueme en Instagram",
  "install.14": "Las novedades del desarrollo en directo, los nuevos lugares y las versiones de prueba se publican en Instagram.",
- "install.15": "Sígueme en Instagram <small>@beamng.ticino</small>"
+ "install.15": "Sígueme en Instagram <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Tráiler y vídeo de la comunidad · Malcantone para BeamNG.drive",
+ "meta.showcase.description": "Mira el tráiler del Malcantone y un vídeo de la comunidad sobre el mapa gratuito del Tesino para BeamNG.drive.",
+ "meta.map.title": "El mapa y dónde conducir · Malcantone para BeamNG.drive",
+ "meta.map.description": "La zona jugable del mapa del Malcantone: 58,6 km², 228 km de carreteras, 337 km de caminos, 30 pueblos y seis rutas para empezar.",
+ "meta.gallery.title": "Capturas en el juego · Malcantone para BeamNG.drive",
+ "meta.gallery.description": "35 capturas del mapa del Malcantone tomadas en BeamNG.drive: vista del conductor, pueblos, puentes, bosques y el lago desde el aire.",
+ "meta.making.title": "Cómo está hecho · Malcantone para BeamNG.drive",
+ "meta.making.description": "Cómo se construye el mapa del Malcantone a partir de los datos de la medición suiza con un pipeline de Python, y lo que aún le falta.",
+ "meta.install.title": "Descargar e instalar la v3.1.2 · Malcantone para BeamNG.drive",
+ "meta.install.description": "Descarga gratis el mapa del Malcantone v3.1.2 para BeamNG.drive 0.40 (zip, 2,1 GB), instálalo en cuatro pasos y mira lo que necesita tu PC.",
+ "next.1": "Sigue explorando",
+ "next.home": "Lo nuevo de la última versión y la hoja de ruta.",
+ "next.showcase": "El tráiler y un vídeo hecho por la comunidad.",
+ "next.map": "La zona jugable en cifras y seis rutas para empezar.",
+ "next.gallery": "35 capturas tomadas en el juego. Ningún render.",
+ "next.making": "De los datos de la medición suiza al nivel, y lo que aún falta.",
+ "next.install": "Cómo instalarlo, lo que necesita tu PC y cómo apoyar el mapa."
 }

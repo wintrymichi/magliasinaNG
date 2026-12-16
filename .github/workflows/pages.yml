@@ -35,7 +35,7 @@ jobs:
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/index.html web/privacy.html web/style.css web/consent.js web/i18n.js web/i18n web/ads.txt web/map.svg web/img web/fonts _site/
+          cp -r web/index.html web/showcase.html web/map.html web/gallery.html web/how-its-made.html web/download.html web/privacy.html web/sitemap.xml web/robots.txt web/style.css web/consent.js web/i18n.js web/i18n web/ads.txt web/map.svg web/img web/fonts _site/
       - name: Install lftp
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
       - name: Upload over FTPS
@@ -84,5 +84,7 @@ jobs:
           sleep 5
           curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
           curl -fsS https://wintrymichi.ch/ads.txt
-          curl -fsS -o /dev/null -w "privacy.html %{http_code}\n" https://wintrymichi.ch/privacy.html
+          for p in showcase.html map.html gallery.html how-its-made.html download.html privacy.html sitemap.xml robots.txt; do
+            curl -fsS -o /dev/null -w "$p %{http_code}\n" "https://wintrymichi.ch/$p"
+          done
           curl -fsS "https://wintrymichi.ch/map.svg?check=$GITHUB_RUN_ID" | grep -q "Caslano" && echo "map.svg is the current one (has Caslano)"

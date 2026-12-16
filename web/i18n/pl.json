@@ -159,5 +159,22 @@
  "header.8": "Plan prac",
  "hero.insta": "Obserwuj na Instagramie",
  "install.14": "Bieżące informacje o rozwoju, nowe miejsca i wersje testowe publikujemy na Instagramie.",
- "install.15": "Obserwuj na Instagramie <small>@beamng.ticino</small>"
+ "install.15": "Obserwuj na Instagramie <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Zwiastun i film społeczności · Malcantone dla BeamNG.drive",
+ "meta.showcase.description": "Obejrzyj zwiastun Malcantone i film społeczności o darmowej mapie kantonu Ticino do BeamNG.drive.",
+ "meta.map.title": "Mapa i gdzie jeździć · Malcantone dla BeamNG.drive",
+ "meta.map.description": "Grywalny obszar mapy Malcantone: 58,6 km², 228 km dróg, 337 km szlaków, 30 wiosek i sześć tras na początek.",
+ "meta.gallery.title": "Zrzuty ekranu z gry · Malcantone dla BeamNG.drive",
+ "meta.gallery.description": "35 zrzutów ekranu mapy Malcantone z BeamNG.drive: widok kierowcy, wioski, mosty, lasy i jezioro z lotu ptaka.",
+ "meta.making.title": "Jak powstaje · Malcantone dla BeamNG.drive",
+ "meta.making.description": "Jak mapa Malcantone powstaje ze szwajcarskich danych pomiarowych dzięki potokowi w Pythonie i czego jeszcze w niej brakuje.",
+ "meta.install.title": "Pobierz i zainstaluj v3.1.2 · Malcantone dla BeamNG.drive",
+ "meta.install.description": "Pobierz darmową mapę Malcantone v3.1.2 do BeamNG.drive 0.40 (zip, 2,1 GB), zainstaluj ją w czterech krokach i sprawdź, czego potrzebuje twój PC.",
+ "next.1": "Odkrywaj dalej",
+ "next.home": "Co nowego w najnowszej wersji i plan rozwoju.",
+ "next.showcase": "Zwiastun i film zrobiony przez społeczność.",
+ "next.map": "Grywalny obszar w liczbach i sześć tras na początek.",
+ "next.gallery": "35 zrzutów ekranu z gry. Żadnych renderów.",
+ "next.making": "Od szwajcarskich danych pomiarowych do poziomu i czego jeszcze brakuje.",
+ "next.install": "Instalacja, czego potrzebuje twój PC i jak wesprzeć mapę."
 }

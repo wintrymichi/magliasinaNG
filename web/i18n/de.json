@@ -159,5 +159,22 @@
  "header.8": "Roadmap",
  "hero.insta": "Auf Instagram folgen",
  "install.14": "Live-Updates zur Entwicklung, neue Orte und Testversionen gibt es auf Instagram.",
- "install.15": "Auf Instagram folgen <small>@beamng.ticino</small>"
+ "install.15": "Auf Instagram folgen <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Trailer und Community-Video · Malcantone für BeamNG.drive",
+ "meta.showcase.description": "Sieh dir den Malcantone-Trailer und ein Community-Video der kostenlosen BeamNG.drive-Karte des Kantons Tessin an.",
+ "meta.map.title": "Die Karte und wo man fährt · Malcantone für BeamNG.drive",
+ "meta.map.description": "Das befahrbare Gebiet der Malcantone-Karte: 58,6 km², 228 km Strassen, 337 km Wege, 30 Dörfer und sechs Fahrten für den Anfang.",
+ "meta.gallery.title": "Screenshots aus dem Spiel · Malcantone für BeamNG.drive",
+ "meta.gallery.description": "35 Screenshots der Malcantone-Karte aus BeamNG.drive: Fahrersicht, Dörfer, Brücken, Wälder und der See von oben.",
+ "meta.making.title": "So entsteht sie · Malcantone für BeamNG.drive",
+ "meta.making.description": "Wie die Malcantone-Karte mit einer Python-Pipeline aus Schweizer Vermessungsdaten gebaut wird, und was ihr noch fehlt.",
+ "meta.install.title": "v3.1.2 herunterladen und installieren · Malcantone für BeamNG.drive",
+ "meta.install.description": "Lade die kostenlose Malcantone-Karte v3.1.2 für BeamNG.drive 0.40 herunter (zip, 2,1 GB), installiere sie in vier Schritten und sieh, was dein PC braucht.",
+ "next.1": "Weiter entdecken",
+ "next.home": "Was sich in der neuesten Version geändert hat, und die Roadmap.",
+ "next.showcase": "Der Trailer und ein Video aus der Community.",
+ "next.map": "Das befahrbare Gebiet in Zahlen und sechs Fahrten für den Anfang.",
+ "next.gallery": "35 Screenshots aus dem Spiel. Keine Renderings.",
+ "next.making": "Von Schweizer Vermessungsdaten zum Level, und was noch fehlt.",
+ "next.install": "Installation, was dein PC braucht und wie du die Karte unterstützen kannst."
 }

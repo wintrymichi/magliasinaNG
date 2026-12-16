@@ -159,5 +159,22 @@
  "header.8": "Feuille de route",
  "hero.insta": "Suivre sur Instagram",
  "install.14": "Les nouvelles du développement en direct, les nouveaux lieux et les versions de test sont publiés sur Instagram.",
- "install.15": "Suivre sur Instagram <small>@beamng.ticino</small>"
+ "install.15": "Suivre sur Instagram <small>@beamng.ticino</small>",
+ "meta.showcase.title": "Bande-annonce et vidéo de la communauté · Malcantone pour BeamNG.drive",
+ "meta.showcase.description": "Regardez la bande-annonce du Malcantone et une vidéo de la communauté sur la carte gratuite du Tessin pour BeamNG.drive.",
+ "meta.map.title": "La carte et où conduire · Malcantone pour BeamNG.drive",
+ "meta.map.description": "La zone jouable de la carte du Malcantone : 58,6 km², 228 km de routes, 337 km de chemins, 30 villages et six parcours pour commencer.",
+ "meta.gallery.title": "Captures en jeu · Malcantone pour BeamNG.drive",
+ "meta.gallery.description": "35 captures de la carte du Malcantone prises dans BeamNG.drive : vue conducteur, villages, ponts, forêts et le lac vu du ciel.",
+ "meta.making.title": "Comment elle est faite · Malcantone pour BeamNG.drive",
+ "meta.making.description": "Comment la carte du Malcantone est construite à partir des données de la mensuration suisse par un pipeline Python, et ce qui manque encore.",
+ "meta.install.title": "Télécharger et installer la v3.1.2 · Malcantone pour BeamNG.drive",
+ "meta.install.description": "Téléchargez la carte gratuite du Malcantone v3.1.2 pour BeamNG.drive 0.40 (zip, 2,1 Go), installez-la en quatre étapes et voyez ce qu'il faut à votre PC.",
+ "next.1": "Continuer la visite",
+ "next.home": "Les nouveautés de la dernière version et la feuille de route.",
+ "next.showcase": "La bande-annonce et une vidéo faite par la communauté.",
+ "next.map": "La zone jouable en chiffres et six parcours pour commencer.",
+ "next.gallery": "35 captures prises dans le jeu. Aucun rendu.",
+ "next.making": "Des données de la mensuration suisse au niveau, et ce qui manque encore.",
+ "next.install": "L'installation, ce qu'il faut à votre PC et comment soutenir la carte."
 }

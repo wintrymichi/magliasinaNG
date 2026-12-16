@@ -31,7 +31,7 @@ a:hover { color: var(--blue-dark); }
 code { font: 500 0.86em var(--mono); background: var(--paper-2); padding: 0.1em 0.35em; border-radius: 2px; }
 
 h1, h2, h3 { font-family: var(--sans); line-height: 1.05; margin: 0; }
-h2 {
+h2, h1.title {
   font-size: clamp(2rem, 4.2vw, 3.2rem);
   font-weight: 800;
   font-variation-settings: "wdth" 75;
@@ -57,13 +57,15 @@ section { padding: 96px 0 0; }
   color: var(--ink); text-decoration: none; white-space: nowrap;
 }
 .mark span { font-weight: 400; color: var(--muted); }
-.bar nav { display: flex; align-items: center; gap: 22px; font-size: 0.95rem; }
-.bar nav a { color: var(--ink); text-decoration: none; }
+.bar nav, .bar .tools { display: flex; align-items: center; gap: 22px; font-size: 0.95rem; }
+.bar nav { margin-left: auto; }
+.bar nav a, .bar .tools a { color: var(--ink); text-decoration: none; }
 .bar nav a:hover { text-decoration: underline; }
-.bar nav a.get {
+.bar nav a[aria-current="page"] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.bar .tools a.get {
   background: var(--blue); color: #fff; padding: 6px 12px; border-radius: 3px; font-weight: 600;
 }
-.bar nav a.get:hover { background: var(--blue-dark); text-decoration: none; }
+.bar .tools a.get:hover { background: var(--blue-dark); text-decoration: none; }
 
 /* hero: the photo carries it, the text sits on a paper panel at the bottom left */
 .hero { position: relative; padding: 0; }
@@ -247,7 +249,13 @@ dialog .close {
 
 @media (max-width: 900px) {
   .road { grid-template-columns: 1fr; gap: 8px; }
-  .bar nav a:not(.get):not(.ig) { display: none; }
+  .bar { flex-wrap: wrap; row-gap: 4px; }
+  .bar nav.pages {
+    order: 3; flex: 1 0 100%; margin: 0 -24px; padding: 4px 24px 2px; gap: 18px;
+    overflow-x: auto; white-space: nowrap; scrollbar-width: none; font-size: 0.9rem;
+  }
+  .bar nav.pages::-webkit-scrollbar { display: none; }
+  html { scroll-padding-top: 100px; }
   .map-sec, .cols { grid-template-columns: 1fr; gap: 32px; }
   .gallery { grid-template-columns: repeat(2, 1fr); }
   .routes li { grid-template-columns: 1fr; gap: 12px; }
@@ -277,19 +285,32 @@ dialog .close {
 }
 
 /* brand icons (simple-icons, CC0) drawn as masks in the text colour, outside the translated text */
-.ico-paypal::before, .ico-instagram::before, .bar nav a.ig::before {
+.ico-paypal::before, .ico-instagram::before, .bar .tools a.ig::before {
   content: ""; flex: none; align-self: center; width: 1.05em; height: 1.05em; background: currentColor;
   -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
 }
 .ico-paypal { --ico: url(img/icons/paypal.svg); }
-.ico-instagram, .bar nav a.ig { --ico: url(img/icons/instagram.svg); }
-.bar nav a.ig { display: inline-flex; padding: 2px; }
-.bar nav a.ig::before { width: 20px; height: 20px; }
-.bar nav a.ig:hover { color: var(--blue); }
+.ico-instagram, .bar .tools a.ig { --ico: url(img/icons/instagram.svg); }
+.bar .tools a.ig { display: inline-flex; padding: 2px; }
+.bar .tools a.ig::before { width: 20px; height: 20px; }
+.bar .tools a.ig:hover { color: var(--blue); }
 .support .btn + p { margin-top: 28px; }
-@media (max-width: 900px) { .bar nav { gap: 14px; } }
+@media (max-width: 900px) { .bar .tools { gap: 14px; } }
 @media (max-width: 480px) {
   .bar { padding: 10px 14px; gap: 10px; }
-  .bar nav { gap: 10px; }
-  .bar select.lang { max-width: 72px; }
+  .bar .tools { gap: 10px; margin-left: auto; }
+  .bar .tools a.get { padding: 5px 8px; font-size: 0.85rem; }
+  .bar nav.pages { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+  .bar select.lang { max-width: 64px; }
 }
+
+/* multi-page site: the first section of a page sits closer to the bar; links to the other pages at the end */
+.page > section:first-child:not(.hero) { padding-top: 56px; }
+.page > .install:first-child { margin-top: 0; }
+.next { padding-top: 96px; }
+.next ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; border-top: 2px solid var(--ink); }
+.next li { padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.next li a { font-weight: 700; font-size: 1.15rem; }
+.next li p { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
+.foot .sitenav { font-size: 0.9rem; }
+@media (max-width: 900px) { .next ul { grid-template-columns: 1fr; } .next { padding-top: 72px; } }
