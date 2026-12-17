@@ -1283,3 +1283,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - foto_ponte.yml first failed at the release step: `gh release` run after `cd $RUNNER_TEMP` is outside the checkout
   ("not a git repository"): set GH_REPO. `gh api releases/tags/<tag>` gives 404 for a DRAFT release: list the
   releases and pick by tag_name.
+- michi's review of the first renders and of the in-game shots (opt_A, without the step): (1) CUT_NEAR 2.5 m left
+  stubs of the old parapets standing alone (they reach 3.8 m out): 4.5 m. (2) Between the two decks the survey walls of
+  the banks were U and S shaped stubs in the river bed, and the survey paving down the banks (mp_sidewalk 296-298.7 m)
+  showed as white teeth over the water: the step now clears walls_m3 in the gap and paving/skirts under LOW_Z under
+  the decks, and builds the channel (granite slab bed under the water, upright stone banks at both ends of the gap,
+  paved landings at road level with railings). Render the in-game shot's pose before saying a step "covers" it: the
+  first renders were all from outside the gap and never showed the U walls. (3) Signs: 3 poles of props_poles stood
+  on the asphalt of the roundabout entry, one inside the AI lane: poles on mp_road_asphalt (no island or pavement over
+  it) nearer than SIGN_CLEAR to an AI road's edge go, within SIGN_R of the bridges. A grey round sign in a shot can be
+  the BACK of a sign (the _back materials are plain grey): check which way it faces before calling it a texture bug.

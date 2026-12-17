@@ -1,17 +1,213 @@
 {
  "note": "The two bridges over the Magliasina at the Magliaso roundabout, beside Ristorante Da Renato, as the open street photos (Mapillary 2012-2021) and swisstopo (SWISSIMAGE 2024, swissSURFACE3D) show them (ponte_magliaso.py, v3.2). Level coordinates. cantonale: the Via Cantonale deck (ponti.json segs 39, 238): concrete edge beams with galvanised railings of vertical bars on both edges, a raised pavement on the west edge (towards the old bridge) and a narrower one on the east edge. lattice: the old riveted iron lattice bridge upstream (seg 2014), its two trusses 6.5 m apart (LiDAR), granite pillars at the four corners.",
  "cantonale": {
-  "west": [[777.37, -1092.30], [786.97, -1080.63], [793.42, -1073.41]],
-  "east": [[803.37, -1083.07], [789.32, -1104.92]],
-  "inside": [791.0, -1089.0],
+  "west": [
+   [
+    777.37,
+    -1092.3
+   ],
+   [
+    786.97,
+    -1080.63
+   ],
+   [
+    793.42,
+    -1073.41
+   ]
+  ],
+  "east": [
+   [
+    803.37,
+    -1083.07
+   ],
+   [
+    789.32,
+    -1104.92
+   ]
+  ],
+  "inside": [
+   791.0,
+   -1089.0
+  ],
   "west_walk": 1.8,
   "east_walk": 1.1,
-  "outline": [[777.37, -1092.3], [786.97, -1080.63], [793.42, -1073.41], [795.82, -1071.6], [804.41, -1084.25], [798.26, -1094.1], [790.47, -1106.03], [784.68, -1100.42]]
+  "outline": [
+   [
+    777.37,
+    -1092.3
+   ],
+   [
+    786.97,
+    -1080.63
+   ],
+   [
+    793.42,
+    -1073.41
+   ],
+   [
+    795.82,
+    -1071.6
+   ],
+   [
+    804.41,
+    -1084.25
+   ],
+   [
+    798.26,
+    -1094.1
+   ],
+   [
+    790.47,
+    -1106.03
+   ],
+   [
+    784.68,
+    -1100.42
+   ]
+  ]
  },
  "lattice": {
-  "sw": [[767.66, -1075.43], [771.58, -1080.77]],
-  "ne": [[785.49, -1062.35], [789.38, -1067.69]],
+  "sw": [
+   [
+    767.66,
+    -1075.43
+   ],
+   [
+    771.58,
+    -1080.77
+   ]
+  ],
+  "ne": [
+   [
+    785.49,
+    -1062.35
+   ],
+   [
+    789.38,
+    -1067.69
+   ]
+  ],
   "truss_w": 3.25,
-  "outline": [[767.66, -1075.43], [785.49, -1062.35], [789.38, -1067.69], [771.58, -1080.77]]
+  "outline": [
+   [
+    767.66,
+    -1075.43
+   ],
+   [
+    785.49,
+    -1062.35
+   ],
+   [
+    789.38,
+    -1067.69
+   ],
+   [
+    771.58,
+    -1080.77
+   ]
+  ]
+ },
+ "channel": {
+  "note": "The river between the two decks (u = 0..23 m along the lattice bridge from its SW end): the photos and SWISSIMAGE show a bed of granite slabs and upright banks; at both ends a paved landing at road level (survey walls there were U and S shaped stubs in the bed).",
+  "gap": [
+   [
+    771.58,
+    -1080.77
+   ],
+   [
+    789.38,
+    -1067.69
+   ],
+   [
+    793.42,
+    -1073.41
+   ],
+   [
+    786.97,
+    -1080.63
+   ],
+   [
+    777.37,
+    -1092.3
+   ]
+  ],
+  "landing_sw": [
+   [
+    766.34,
+    -1084.62
+   ],
+   [
+    771.58,
+    -1080.77
+   ],
+   [
+    778.79,
+    -1090.58
+   ],
+   [
+    774.53,
+    -1095.76
+   ]
+  ],
+  "landing_ne": [
+   [
+    790.11,
+    -1067.15
+   ],
+   [
+    794.95,
+    -1063.6
+   ],
+   [
+    798.22,
+    -1068.04
+   ],
+   [
+    794.13,
+    -1072.62
+   ]
+  ],
+  "bank_sw": [
+   [
+    771.94,
+    -1081.25
+   ],
+   [
+    778.43,
+    -1090.1
+   ]
+  ],
+  "bank_ne": [
+   [
+    790.47,
+    -1067.63
+   ],
+   [
+    793.77,
+    -1072.14
+   ]
+  ],
+  "inside": [
+   783.0,
+   -1079.0
+  ],
+  "bed": [
+   [
+    768.03,
+    -1075.94
+   ],
+   [
+    782.34,
+    -1095.41
+   ],
+   [
+    797.68,
+    -1077.45
+   ],
+   [
+    786.56,
+    -1062.32
+   ]
+  ]
  }
 }
