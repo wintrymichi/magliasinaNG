@@ -1,0 +1,200 @@
+# MagliasinaNG launcher (beamng/launcher): builds MagliasinaNG.exe (WPF, .NET Framework 4.8: one small exe), takes
+# pictures of its window with the real releases of GitHub, installs the real nightly into a made-up BeamNG user folder
+# (stopped once halfway and resumed, an old zip and mods\db.json to clean up) and tries the self-update.
+# A branch puts the exe on the DRAFT release "launcher-test"; main publishes it on the release "launcher" (never
+# "latest": the map's newest release stays the latest), where the launchers on the players' PCs look for updates.
+name: launcher
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-q96ov2]
+    paths:
+      - beamng/launcher/**
+      - .github/workflows/launcher.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  launcher:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: |
+          dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem out | Format-Table Name, Length
+          if (-not (Test-Path out/MagliasinaNG.exe)) { throw 'no exe' }
+
+      # Three PCs made up on the runner: nothing installed; the stable version installed (zips of the right size in
+      # mods); an older version installed. The game folder is a folder with an empty BeamNG.drive.x64.exe.
+      - name: Screenshots
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive'
+          New-Item -ItemType Directory -Force -Path (Join-Path $game 'Bin64') | Out-Null
+          Set-Content (Join-Path $game 'Bin64/BeamNG.drive.x64.exe') 'x'
+          $rels = gh api "repos/$env:GH_REPO/releases?per_page=40" | ConvertFrom-Json
+          $stable = $rels | Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object name -like 'magliaso_pura*.zip') } |
+            Sort-Object published_at -Descending | Select-Object -First 1
+          Write-Host "stable release: $($stable.tag_name)"
+          function Shoot([string]$Case, [string]$List, $Extra) {
+            $dir = Join-Path $env:RUNNER_TEMP "app_$Case"
+            $usr = Join-Path $env:RUNNER_TEMP "user_$Case"
+            New-Item -ItemType Directory -Force -Path $dir, (Join-Path $usr 'mods') | Out-Null
+            $cfg = [ordered]@{ GameFolder = $game; UserFolder = $usr; Channel = 'stable'; InstalledFiles = @() }
+            if ($Extra) { & $Extra $cfg $usr }
+            $cfg | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+            $env:MAGLIASINA_LAUNCHER_DIR = $dir
+            $out = Join-Path $PWD "shots/$Case"
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--screenshots', $out, '--shots', $List) -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); Write-Host 'timeout' }
+            Get-Content (Join-Path $dir 'launcher.log')
+            if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
+            Get-ChildItem $out | Format-Table Name, Length
+          }
+          Shoot 'new' 'stable,nightly,progress,settings,en' $null
+          Shoot 'installed' 'stable,playing,nightly' {
+            param($cfg, $usr)
+            $zips = @($stable.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
+            foreach ($a in $zips) { fsutil file createnew (Join-Path $usr "mods/$($a.name)") $a.size | Out-Null }
+            $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
+            $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
+          }
+          Shoot 'old' 'stable' {
+            param($cfg, $usr)
+            fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null
+            $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
+            $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
+          }
+
+      # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
+      # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is
+      # stopped after 20 s: the second must go on from the .part, not start again.
+      - name: Install test (real nightly)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_install'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_install'
+          $mods = Join-Path $usr 'mods'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, (Join-Path $usr 'temp/levels/magliaso_pura/art') | Out-Null
+          fsutil file createnew (Join-Path $mods 'magliaso_pura_v3.1.1.zip') 4096 | Out-Null
+          Set-Content (Join-Path $mods 'othermod.zip') 'x'
+          $db = '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1.1":{"active":true,"filename":"magliaso_pura_v3.1.1.zip","fullpath":"/mods/magliaso_pura_v3.1.1.zip","modname":"magliaso_pura_v3.1.1","stat":{"filesize":4096}},"magliaso_pura_v3.2_nightly":{"active":false,"filename":"magliaso_pura_v3.2_nightly.zip","fullpath":"/mods/magliaso_pura_v3.2_nightly.zip","modname":"magliaso_pura_v3.2_nightly"},"othermod":{"active":false,"filename":"othermod.zip","fullpath":"/mods/othermod.zip","modname":"othermod","dateAdded":1765900000.5}}}'
+          [IO.File]::WriteAllText((Join-Path $mods 'db.json'), $db)
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'nightly') -PassThru
+          Start-Sleep -Seconds 20
+          if (-not $p.HasExited) { $p.Kill(); Start-Sleep -Seconds 2 }
+          $parts = @(Get-ChildItem $mods -Filter '*.part')
+          $parts | Format-Table Name, Length
+          if (-not $parts -or ($parts | Measure-Object Length -Sum).Sum -le 0) { Write-Host 'WARN: nothing downloaded in 20 s (or already done)' }
+          $resumeFrom = ($parts | Measure-Object Length -Sum).Sum
+
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'nightly') -PassThru -Wait
+          $log = Get-Content (Join-Path $dir 'launcher.log')
+          $log
+          $bad = @()
+          if ($p.ExitCode -ne 0) { $bad += "exit code $($p.ExitCode)" }
+          $rel = gh api "repos/$env:GH_REPO/releases/tags/nightly" | ConvertFrom-Json
+          $want = @($rel.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
+          foreach ($a in $want) {
+            $f = Get-Item (Join-Path $mods $a.name) -ErrorAction SilentlyContinue
+            if (-not $f -or $f.Length -ne $a.size) { $bad += "$($a.name) missing or wrong size" }
+          }
+          if (Test-Path (Join-Path $mods 'magliaso_pura_v3.1.1.zip')) { $bad += 'the old zip was not removed' }
+          if (-not (Test-Path (Join-Path $mods 'othermod.zip'))) { $bad += 'another mod was removed' }
+          if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over' }
+          if (Test-Path (Join-Path $usr 'temp/levels/magliaso_pura')) { $bad += 'level cache not cleared' }
+          $j = Get-Content (Join-Path $mods 'db.json') -Raw | ConvertFrom-Json
+          if ($j.mods.PSObject.Properties['magliaso_pura_v3.1.1']) { $bad += 'db.json: old entry kept' }
+          if ($j.mods.'magliaso_pura_v3.2_nightly'.active -ne $true) { $bad += 'db.json: nightly not turned on' }
+          if ($j.mods.othermod.active -ne $false -or $j.mods.othermod.dateAdded -ne 1765900000.5) { $bad += 'db.json: another mod changed' }
+          $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
+          if ($cfg.InstalledTag -ne 'nightly' -or $cfg.InstalledChannel -ne 'nightly') { $bad += "launcher.json: $($cfg.InstalledTag) $($cfg.InstalledChannel)" }
+          if ($resumeFrom -gt 0 -and -not ($log -match 'going on from')) { $bad += 'the second run did not go on from the .part' }
+          Get-Content (Join-Path $mods 'db.json')
+
+          # once more: nothing to download
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'nightly') -PassThru -Wait
+          $log2 = Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 4
+          $log2
+          if ($p.ExitCode -ne 0 -or -not ($log2 -match 'already installed')) { $bad += 'second run did not see the map installed' }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'install test: ok'
+          Remove-Item -Recurse -Force $usr
+
+      - name: Pack
+        shell: bash
+        run: |
+          set -e
+          V=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' beamng/launcher/MagliasinaLauncher.csproj | head -1)
+          echo "$V" > launcher_version.txt
+          cp out/MagliasinaNG.exe MagliasinaNG.exe
+          (cd shots && 7z a -tzip ../launcher_shots.zip . > /dev/null)
+          ls -l MagliasinaNG.exe launcher_version.txt launcher_shots.zip
+          sha256sum MagliasinaNG.exe
+
+      - name: Upload
+        shell: bash
+        run: |
+          set -e
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            TAG=launcher
+            gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --latest=false \
+              --title "MagliasinaNG Launcher" --notes-file beamng/launcher/RELEASE.md
+            gh release edit "$TAG" --notes-file beamng/launcher/RELEASE.md --latest=false
+            gh release upload "$TAG" MagliasinaNG.exe launcher_version.txt --clobber
+          else
+            TAG=launcher-test
+            gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+              --title "Launcher test builds (draft, not public)" --notes "Test builds of beamng/launcher from the thread branch."
+            gh release upload "$TAG" MagliasinaNG.exe launcher_version.txt launcher_shots.zip --clobber
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      # The self-update as on a player's PC: a copy that takes itself for version 0.0.1 finds the exe just uploaded,
+      # downloads it, swaps itself and starts the new one (which closes at once here).
+      - name: Self-update test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $su = Join-Path $env:RUNNER_TEMP 'selfupdate'
+          New-Item -ItemType Directory -Force -Path $su | Out-Null
+          Copy-Item out/MagliasinaNG.exe (Join-Path $su 'MagliasinaNG.exe')
+          Set-Content (Join-Path $su 'MagliasinaNG.exe.old') 'left by an earlier update'
+          $env:MAGLIASINA_LAUNCHER_DIR = Join-Path $su 'appdir'
+          $env:MAGLIASINA_LAUNCHER_TAG = $env:TAG
+          $env:MAGLIASINA_PRETEND_VERSION = '0.0.1'
+          $env:MAGLIASINA_EXIT_AFTER_UPDATE = '1'
+          $p = Start-Process -FilePath (Join-Path $su 'MagliasinaNG.exe') -ArgumentList '--update-only' -PassThru -Wait
+          Start-Sleep -Seconds 8
+          $log = Get-Content (Join-Path $env:MAGLIASINA_LAUNCHER_DIR 'launcher.log')
+          $log
+          Get-ChildItem $su | Format-Table Name, Length
+          $bad = @()
+          if ($p.ExitCode -ne 0) { $bad += "exit code $($p.ExitCode)" }
+          if (-not ($log -match 'updated to ')) { $bad += 'the new exe did not start' }
+          if (Test-Path (Join-Path $su 'MagliasinaNG.exe.old')) { $bad += 'the old exe was not deleted' }
+          $a = (Get-FileHash (Join-Path $su 'MagliasinaNG.exe')).Hash
+          $b = (Get-FileHash out/MagliasinaNG.exe).Hash
+          if ($a -ne $b) { $bad += 'the exe in place is not the uploaded one' }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'self-update test: ok'

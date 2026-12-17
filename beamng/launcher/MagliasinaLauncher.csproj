@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- MagliasinaNG Launcher: installs, updates and starts the Malcantone map for BeamNG.drive (README.md).
+       WPF on .NET Framework 4.8, which every Windows 10 and 11 PC already has: one small exe, nothing to install.
+       Built by .github/workflows/launcher.yml (a windows runner); no NuGet package, so no dll beside the exe. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>MagliasinaNG</AssemblyName>
+    <RootNamespace>MagliasinaLauncher</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
+    <Version>1.0.0</Version>
+    <Product>MagliasinaNG Launcher</Product>
+    <Company>MagliasinaNG</Company>
+    <Copyright>CC BY-NC 4.0</Copyright>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\hero.jpg" />
+    <Resource Include="Assets\Archivo-Bold.ttf" />
+  </ItemGroup>
+
+</Project>
