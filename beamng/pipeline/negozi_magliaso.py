@@ -816,6 +816,7 @@ def negozi_magliaso_step(root, report=None):
         print("negozi_magliaso: the level has the shops already, nothing done", flush=True)
         return 0
     new_files, stats = {}, {"removed": {}}
+    gone, drop = set(), {}
     centre = O + 55 * T
     for f in zi.namelist():
         if not f.endswith("items.level.json") or not any(f"/MissionGroup/{g}/" in f for g in CUT_GROUPS):
@@ -837,9 +838,18 @@ def negozi_magliaso_step(root, report=None):
             rule = cut_shopfront if "/props/shopfronts/" in f else cut_rule
             s2, nrem, _ = dr.rewrite_dae(s, pos, rule)
             if nrem:
-                new_files[sn] = s2.encode("utf-8")
                 stats["removed"][sn.rsplit("/", 1)[1]] = nrem
-    print("negozi_magliaso: old pieces removed %s" % stats["removed"], flush=True)
+                if "<triangles" in s2:
+                    new_files[sn] = s2.encode("utf-8")
+                else:                            # nothing left (edifici_veri's sign of the shop): drop the object
+                    gone.add(sn)
+                    drop.setdefault(f, set()).add(o.get("persistentId"))
+    for f, ids in drop.items():
+        keep = [l for l in zi.read(f).decode("utf-8").splitlines() if l.strip() and json.loads(l).get("persistentId") not in ids]
+        new_files[f] = ("\n".join(keep) + "\n").encode("utf-8")
+    stats["objects_dropped"] = sorted(g.rsplit("/", 1)[1] for g in gone)
+    print("negozi_magliaso: old pieces removed %s, emptied shapes dropped %s" % (stats["removed"], stats["objects_dropped"]),
+          flush=True)
     files, A, means = textures()
     site = Site(Ground(root, lv), A, means)
     stats["ground"] = {"mcdonalds": round(site.mcdonalds(), 2), "denner": round(site.denner(), 2),
@@ -877,6 +887,8 @@ def negozi_magliaso_step(root, report=None):
         ("\n".join(json.dumps(o, separators=(",", ":")) for o in items) + "\n").encode("utf-8")
     with zi.writer() as zo:
         for inf in zi.infolist():
+            if inf.filename in gone:
+                continue
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
