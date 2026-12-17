@@ -1045,3 +1045,23 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main: check a PR's base before merging.
 - Git now counts those commits as merged into main. If they ever must go into main for real, revert the REVERT commit
   first; a plain merge of switzerland-builder would bring in only its newer commits.
+
+## Launcher (beamng/launcher, 2026-12-17)
+
+- WPF on .NET Framework 4.8 (380 KB exe, nothing to install) instead of a self-contained .NET 10 exe like Ticino
+  Server (55 MB). Built only on the windows runner (launcher.yml): the cloud cannot get a .NET SDK (dot.net and
+  builds.dotnet.microsoft.com answer proxy 403).
+- JavaScriptSerializer (System.Web.Extensions) needs a reference to System.Web too, or the XAML compiler stops with
+  MC1000 "Could not find assembly 'System.Web'" (first build).
+- An implicit `TextBlock` style with a Foreground in App.xaml also styles the text a Button's ContentPresenter makes:
+  the white label of the big blue button came out dark. Set Foreground/FontFamily on the Window (they inherit).
+- Screenshots drawn through a VisualBrush of the window content were stretched to the content's bounds (the photo
+  overflows its clip): the right edge of the window was cut. Render the content itself (RenderTargetBitmap.Render).
+- The release "nightly" keeps its published_at (12 Dec) while its zips are replaced: the date of a version is the
+  newest updated_at of its map zips.
+- The launcher's release "launcher" is a normal release created with `--latest=false`: the map's newest release must
+  stay "latest". The launcher picks the stable map as the newest non-prerelease release that has a magliaso_pura zip,
+  so a release without a map never counts.
+- The 0.41 user folder could not be checked on the PC (shared, off): the launcher reads startup.ini UserPath, then
+  %LOCALAPPDATA%\BeamNG\BeamNG.drive\current (the default since 0.37), then the older numbered folders; Settings can
+  set it by hand. Check it on the first PC test.
