@@ -56,14 +56,14 @@ namespace MagliasinaLauncher
             var root = (FrameworkElement)w.Content;
             double scale = 2;
             var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-            // the window's background is not part of its content: draw it first
+            // the window's background is not part of its content: draw it first. The content itself is rendered as
+            // it is: through a VisualBrush it was stretched to its bounds (the photo overflows its clip) and the right
+            // edge of the window came out cut (first screenshots).
             var dv = new DrawingVisual();
             using (var dc = dv.RenderOpen())
-            {
                 dc.DrawRectangle(w.Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-                dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-            }
             bmp.Render(dv);
+            bmp.Render(root);
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using (var f = File.Create(path)) enc.Save(f);

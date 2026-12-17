@@ -152,6 +152,9 @@ namespace MagliasinaLauncher
             GameLabel.Text = hasGame ? T.Get("game.found") : T.Get("game.missing");
             GamePath.Text = game ?? "";
             ModsPath.Text = inst.Mods;
+            bool hasMods = Directory.Exists(inst.Mods);
+            ModsMark.Text = hasMods ? "\uE73E" : "\uE7BA";
+            ModsMark.Foreground = hasMods ? B("Green") : B("Grey");
             GameBox.Text = s.GameFolder ?? (game != null ? game + "   (" + T.Get("settings.auto") + ")" : T.Get("game.missing"));
             UserBox.Text = s.UserFolder ?? user + "   (" + T.Get("settings.auto") + ")";
             GameReset.Visibility = s.GameFolder != null ? Visibility.Visible : Visibility.Collapsed;
@@ -209,7 +212,7 @@ namespace MagliasinaLauncher
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
             string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
-            DetailText.Text = T.F("released", T.Date(r.Published)) + "  ·  " + T.F("download.size", T.Size(r.MapSize)) + files;
+            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + T.F("download.size", T.Size(r.MapSize)) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
 

@@ -41,6 +41,11 @@ namespace MagliasinaLauncher.Core
 
         public long MapSize => MapZips.Sum(a => a.Size);
 
+        /// <summary>When the map zips were last put there: the nightly keeps its release (published once) and gets new
+        /// zips under the same names.</summary>
+        public DateTime Date => MapZips.Select(a => a.Updated).DefaultIfEmpty(Published).Max() > Published
+            ? MapZips.Max(a => a.Updated) : Published;
+
         /// <summary>"v3.1.2" or "Nightly v3.2": the release title without "BeamNG.drive map Malcantone" around it.</summary>
         public string ShortName
         {

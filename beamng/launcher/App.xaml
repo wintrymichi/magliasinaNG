@@ -18,9 +18,9 @@
     <SolidColorBrush x:Key="Red" Color="#B3261E"/>
     <FontFamily x:Key="Heading">pack://application:,,,/Assets/#Archivo</FontFamily>
 
+    <!-- no Foreground or FontFamily here: an implicit TextBlock style also reaches the text inside buttons, and it
+         painted the white label of the big button dark (first screenshots). The window sets both; they inherit. -->
     <Style TargetType="TextBlock">
-      <Setter Property="FontFamily" Value="Segoe UI"/>
-      <Setter Property="Foreground" Value="{StaticResource Ink}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
 

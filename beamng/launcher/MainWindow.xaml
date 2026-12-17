@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="MagliasinaNG" Width="1000" Height="660" MinWidth="880" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Paper}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI"
         Icon="pack://application:,,,/Assets/app.ico" UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display">
   <Grid>
@@ -130,7 +131,7 @@
               <Run x:Name="GameMark" FontFamily="Segoe MDL2 Assets"/><Run Text=" "/><Run x:Name="GameLabel" Foreground="{StaticResource Muted}"/><Run Text="   "/><Run x:Name="GamePath" Foreground="{StaticResource Grey}"/>
             </TextBlock>
             <TextBlock FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
-              <Run FontFamily="Segoe MDL2 Assets" Text="&#xE8B7;" Foreground="{StaticResource Muted}"/><Run Text=" "/><Run x:Name="ModsLabel" Foreground="{StaticResource Muted}"/><Run Text="   "/><Run x:Name="ModsPath" Foreground="{StaticResource Grey}"/>
+              <Run x:Name="ModsMark" FontFamily="Segoe MDL2 Assets"/><Run Text=" "/><Run x:Name="ModsLabel" Foreground="{StaticResource Muted}"/><Run Text="   "/><Run x:Name="ModsPath" Foreground="{StaticResource Grey}"/>
             </TextBlock>
           </StackPanel>
         </DockPanel>
