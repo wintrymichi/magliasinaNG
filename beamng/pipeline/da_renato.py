@@ -40,6 +40,7 @@ CUT_Z = 305.5                            # the wing's old pieces under this
 WING = (0.6, 24.3)                       # u of the wing
 HOUSE = (26.6, 35.5)                     # u of the house's front
 ZS = 304.35                              # the wing's soffit
+ROOF_TILE = 4.0                         # m per repeat of t_renato_roof
 ZR = 304.80                              # the wing's roof top
 EAVE = 307.65                            # the house's wall top under the eaves
 GROUND = [(0, 301.55), (4, 301.49), (8, 301.39), (12, 301.31), (16, 301.22), (20, 301.13), (24, 301.05),
@@ -240,6 +241,40 @@ def _feld(d, x, y, s):
     d.line([(x - 46 * s, y + 2 * s), (x + 46 * s, y + 2 * s)], fill=g, width=max(1, int(s)))
 
 
+def gravel_roof(m=1024, seed=21):
+    """Dark roof gravel, 4 m a tile (ROOF_TILE): stones of 1-3 cm in greys and browns over a dark bed, with
+    metre-scale stains. The first version (mean 108, 1-pixel speckle over 3 m) read in the game as a light, flat
+    slab from above: the speckle averages out in the mip levels and the light grey caught the sky."""
+    r = np.random.default_rng(seed)
+
+    def blur_noise(scale, amp, sd):
+        g = np.random.default_rng(sd).standard_normal((m // scale + 3, m // scale + 3))
+        g = np.concatenate([g[:-3, :-3]] * 2, 0)
+        g = np.concatenate([g] * 2, 1)[: m // scale + 1, : m // scale + 1]
+        g[-1], g[:, -1] = g[0], g[:, 0]                       # wrap so the tile repeats without a seam
+        im = Image.fromarray(((g - g.min()) / np.ptp(g) * 255).astype(np.uint8)).resize((m, m), Image.BICUBIC)
+        return (np.asarray(im, np.float32) / 255 - 0.5) * 2 * amp
+
+    img = np.zeros((m, m, 3), np.float32) + [58, 57, 55]
+    canvas = Image.fromarray(img.astype(np.uint8))
+    d = ImageDraw.Draw(canvas)
+    for _ in range(26000):
+        cx, cy = r.random(2) * m
+        rad = r.uniform(1.8, 4.5)
+        t = r.normal(92, 22)
+        warm = r.uniform(-6, 8)
+        col = tuple(int(np.clip(v, 30, 170)) for v in (t + warm, t + warm * 0.4, t - warm * 0.6))
+        for ox in (-m, 0, m):
+            for oy in (-m, 0, m):
+                if -6 < cx + ox < m + 6 and -6 < cy + oy < m + 6:
+                    e = rad * r.uniform(0.7, 1.0)
+                    d.ellipse([cx + ox - rad, cy + oy - e, cx + ox + rad, cy + oy + e], fill=col)
+    a = np.asarray(canvas.filter(ImageFilter.GaussianBlur(0.7)), np.float32)
+    a *= (1 + blur_noise(8, 0.16, seed + 1) + blur_noise(64, 0.06, seed + 2))[..., None]
+    a += r.normal(0, 4, (m, m, 1))
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def textures():
     """{file: PIL image} and the atlas cells."""
     rng = np.random.default_rng(66)
@@ -339,12 +374,7 @@ def textures():
         wd[..., k] = c + tone + grain
     wd[(y % 77) < 3] *= 0.6
     files["t_renato_wood.png"] = Image.fromarray(np.clip(wd, 0, 255).astype(np.uint8))
-    rf = 108 + noise(24, 8, 9) + rng.normal(0, 14, (n, n))
-    pebble = rng.random((n, n))
-    rf[pebble < 0.04] += 45
-    rf[pebble > 0.97] -= 35
-    rfc = np.stack([rf, rf * 0.99, rf * 0.96], -1)
-    files["t_renato_roof.png"] = Image.fromarray(np.clip(rfc, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.5))
+    files["t_renato_roof.png"] = gravel_roof()
     files["t_renato_white.png"] = Image.new("RGB", (8, 8), (255, 255, 255))
     gl = np.zeros((64, 64, 3), np.float32) + [40, 46, 50]
     gl += np.linspace(14, -6, 64)[:, None, None]
@@ -380,7 +410,7 @@ def build(A):
     # a gravel roof inside a raised metal coping (the first version was the plaster texture tinted grey: from
     # above it read as a bare concrete slab), two vent units and a flue
     for poly in roof:
-        m.poly_flat("mp_renato_roof", poly, ZR, True, (255, 255, 255), tile=3.0)
+        m.poly_flat("mp_renato_roof", poly, ZR, True, (255, 255, 255), tile=ROOF_TILE)
     cop = (176, 178, 178)
     m.box("mp_renato_metal", u0 - 0.01, u1 + 0.31, 0.70, 0.97, ZR, ZR + 0.16, cop, skip=("-z",))
     m.box("mp_renato_metal", u0 - 0.01, u0 + 0.24, -5.3, 0.70, ZR, ZR + 0.16, cop, skip=("-z", "+v"))
