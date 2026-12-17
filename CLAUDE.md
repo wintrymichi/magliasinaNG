@@ -1309,3 +1309,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   and that light went off on time. So the imgui window itself was never seen; the dt clamp was not the (only) cause.
   Next: explicit window size, no NoBringToFrontOnFocus, a "flash drawn" log line per flash. Do not change a visual
   effect twice without a log line that tells "not drawn" from "drawn but not seen".
+  Run 10 (b33ba5c, load 116 s): the log line came for every trigger ("flash drawn: alpha 0.35, 2560x1369, begin
+  true", 20 ms before the pop-up), stall 0.1-0.2 s, but again no white in the recording, day or night (brightness only
+  falls a little as the dark pop-up comes in). In the first two frames of the pop-up the CEF UI is still hidden and
+  the pop-up shows empty and light blue. So a full-screen imgui window with a pushed WindowBg colour is drawn but
+  never reaches the screen in BeamNG 0.41; the pop-up (default colours, StyleVar_Alpha) does. Not solved after three
+  tries: the box's SpotLight is the flash that shows (at night).
