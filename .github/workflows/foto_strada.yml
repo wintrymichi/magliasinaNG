@@ -1,0 +1,38 @@
+# A sample of the open street photos (Mapillary, CC BY-SA 4.0) along the roads for the visual review of v3.2
+# ("dettagli dalle foto"): street_sample.py downloads them and the zip goes to the DRAFT release "foto-strada" (not
+# public, never in git). Started by a change of beamng/verifica/foto_strada/stamp.txt.
+name: foto strada (review sample)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/foto_strada/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          python street_sample.py "$RUNNER_TEMP/foto" "$(sed -n 2p ../verifica/foto_strada/stamp.txt || true)" 450
+          cd "$RUNNER_TEMP" && zip -qr foto_strada.zip foto && ls -la foto_strada.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-strada >/dev/null 2>&1 || gh release create foto-strada --draft --target "$GITHUB_SHA" \
+            --title "foto-strada (review only, not public)" --notes "Mapillary photos, CC BY-SA 4.0, for the review."
+          gh release upload foto-strada "$RUNNER_TEMP/foto_strada.zip" --clobber
