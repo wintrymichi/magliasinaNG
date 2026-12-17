@@ -29,6 +29,8 @@
   <ItemGroup>
     <Reference Include="System.Net.Http" />
     <Reference Include="System.Web.Extensions" />
+    <!-- the XAML compiler loads what System.Web.Extensions references (MC1000 without it) -->
+    <Reference Include="System.Web" />
   </ItemGroup>
 
   <ItemGroup>
