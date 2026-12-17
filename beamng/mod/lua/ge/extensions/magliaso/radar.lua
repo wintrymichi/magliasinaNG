@@ -159,6 +159,7 @@ end
 -- capture the imgui overlay, so neither the flash nor the pop-up is in the photo.
 local PHOTO_FOV = 28
 local SHOT_STEP = 4          -- frames after the switch: the UI (CEF) takes 1-2 frames to hide
+local SHOT_WAIT = 120        -- at most this many frames from the request to the picture on disk
 local cam = nil              -- {step, site, veh, name, prevName, prevPos, prevRot, prevFov}
 
 local function lensPos(site)
@@ -180,10 +181,21 @@ local function aimAtCar(c)
   core_camera.setPosRot(0, p.x, p.y, p.z, q.x, q.y, q.z, q.w)
 end
 
+local cam_ui_hidden = false
 local function hideUi(on)
   pcall(function()
     if not ui_visibility then extensions.load("ui_visibility") end
-    if ui_visibility then ui_visibility.set(not on) end
+    if not ui_visibility then return end
+    if on then
+      -- set() sends the CEF event only when its stored state changes: if something showed the UI again behind
+      -- its back the stored state is still false and set(false) does nothing, so flip it through true first
+      if ui_visibility.getCef and ui_visibility.getCef() == false and not cam_ui_hidden then ui_visibility.setCef(true) end
+      ui_visibility.set(false)
+      cam_ui_hidden = true
+    else
+      cam_ui_hidden = false
+      ui_visibility.set(true)
+    end
   end)
 end
 
@@ -201,6 +213,7 @@ local function startPhoto(site, veh)
     core_camera.setFOV(0, PHOTO_FOV)
     cam.uiWas = not (ui_visibility and ui_visibility.get and ui_visibility.get() == false)
     hideUi(true)
+    cam.hidden = true
     aimAtCar(cam)
   end)
   if not ok then warnOnce("cam", "could not move the camera to the radar: photo from the player's view") end
@@ -212,13 +225,21 @@ local function stepPhoto()
   if not c then return end
   c.step = c.step + 1
   if c.step <= 5 then pcall(aimAtCar, c) end
+  -- keep the UI hidden until the picture is on disk: the tracked screenshot is written some frames after the
+  -- request, and in game test 4 every shot but the first still had the UI (restored 3 frames after the request)
+  if c.step <= SHOT_STEP and c.hidden then hideUi(true) end
+  if c.step > SHOT_STEP and not c.saved then
+    c.saved = FS:fileExists(c.name .. ".jpg") or FS:fileExists(c.name .. ".png")
+    if c.saved then c.savedAt = c.step end
+  end
   if c.step == SHOT_STEP then
     local ok = pcall(function()
       if not FS:directoryExists(PHOTO_DIR) then FS:directoryCreate(PHOTO_DIR, true) end
       require("screenshot").createScreenshotTracked({filename = c.name, writeJPG = true, superSampling = 1})
     end)
     if not ok then warnOnce("shot", "screenshot failed") end
-  elseif c.step >= SHOT_STEP + 3 then
+  elseif (c.saved and c.step >= c.savedAt + 2) or c.step >= SHOT_STEP + SHOT_WAIT then
+    if not c.saved then warnOnce("shotwait", "radar photo not on disk after " .. SHOT_WAIT .. " frames") end
     cam = nil
     if c.uiWas ~= false then hideUi(false) end
     pcall(function() if c.prevFov then core_camera.setFOV(0, c.prevFov) end end)
@@ -420,7 +441,7 @@ end
 -- ------------------------------------------------------------------ hooks and console
 M.onUpdate = onUpdate
 M.onClientPostStartMission = function(path) onLevel(path) end
-M.onClientEndMission = function() active, cfg, popup, cam = false, nil, nil, nil end
+M.onClientEndMission = function() active, cfg, popup, cam, cam_ui_hidden = false, nil, nil, nil, false end
 M.onExtensionLoaded = function()
   if getMissionFilename then onLevel(getMissionFilename()) end
 end

@@ -1278,3 +1278,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   takes effect 1-2 frames later, so the shot is taken on the 4th frame (SHOT_STEP). The GE vehicle object still has
   applyClusterVelocityScaleAdd(getRefNodeId(), ...): that push worked; the AI at 100 km/h in the village rolled the car. Also seen: thousands of ForestData::_readV4IntoBuffer
   warnings 20 s after the start fill beamng.log over its 15,000 line limit, which cuts the loading log (map issue, not radar).
+  Run 4: only the FIRST radar photo was free of the UI. ui_visibility (lua/ge/extensions/ui/visibility.lua, 0.41) sends the
+  CEF event only when its stored state changes and set() also disables imgui; the tracked screenshot is written frames
+  after the request, and the UI came back 3 frames after it. radar.lua now keeps the camera and the hidden UI until the
+  picture file exists (SHOT_WAIT 120 frames at most) and flips the CEF state through true when it is stale. Read a game
+  extension's source (loose in <install>/lua/ge/extensions) before guessing how it behaves.
