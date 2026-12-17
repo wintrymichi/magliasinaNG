@@ -1304,3 +1304,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   entries for zips in mods (magliaso_pura_opt_a/opt_b/opt_b_skin) and made them ACTIVE although the capitalised entries
   were off: a test with other zips lying in mods may run with them loaded; check db.json after the game started too.
   The RC permission check refused rewriting db.json at the end; restoring it byte for byte from the backup was allowed.
+  Run 9 (6a0bcd1, optimization variant B, load 123 s while recording): stall 0.2-0.3 s, but still no white on the
+  screen (mean brightness +4 at most, day and night) although the flash code ran: it is what turns the box light off,
+  and that light went off on time. So the imgui window itself was never seen; the dt clamp was not the (only) cause.
+  Next: explicit window size, no NoBringToFrontOnFocus, a "flash drawn" log line per flash. Do not change a visual
+  effect twice without a log line that tells "not drawn" from "drawn but not seen".
