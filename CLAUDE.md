@@ -1373,3 +1373,29 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   never reaches the screen in BeamNG 0.41; the pop-up (default colours, StyleVar_Alpha) does. Not solved after three
   tries: the box's SpotLight is the flash that shows (at night). michi chose to keep only that light: the screen
   white was removed from radar.lua (2026-12-17).
+## Magliaso bridges from the photos (thread "Rifare il ponte di Magliaso dalle foto", 2026-12-17)
+
+- The two Magliasina bridges by Da Renato had 1 m concrete parapets on both decks: the real Cantonale deck has concrete
+  edge beams with galvanised vertical-bar railings and a raised pavement (1.8 m west, 1.1 m east), and the old bridge
+  (TLM seg 2014) is a riveted iron lattice truss (two trusses 6.5 m apart, 1.6 m high) on granite corner pillars.
+  Finish step ponte_magliaso (data dati/ponte_magliaso.json, hand-measured on ortho 2024 + LiDAR + Mapillary photos)
+  removes the mp_bridge_parapet faces within 2.5 m of the decks and builds railings, pavements, truss and pillars. The
+  asphalt tops were kept: against LiDAR the deck is within -0.16..+0.23 m (p5..p95), no step. Not idempotent (refuses
+  a second run). Not done yet: the granite-paved river bed and banks under the bridges.
+- foto_ponte.yml first failed at the release step: `gh release` run after `cd $RUNNER_TEMP` is outside the checkout
+  ("not a git repository"): set GH_REPO. `gh api releases/tags/<tag>` gives 404 for a DRAFT release: list the
+  releases and pick by tag_name.
+- michi's review of the first renders and of the in-game shots (opt_A, without the step): (1) CUT_NEAR 2.5 m left
+  stubs of the old parapets standing alone (they reach 3.8 m out): 4.5 m. (2) Between the two decks the survey walls of
+  the banks were U and S shaped stubs in the river bed, and the survey paving down the banks (mp_sidewalk 296-298.7 m)
+  showed as white teeth over the water: the step now clears walls_m3 in the gap and paving/skirts under LOW_Z under
+  the decks, and builds the channel (granite slab bed under the water, upright stone banks at both ends of the gap,
+  paved landings at road level with railings). Render the in-game shot's pose before saying a step "covers" it: the
+  first renders were all from outside the gap and never showed the U walls.
+- In-game test on B (2026-12-17): the overlay reached the PC through the branch (gh api contents with Accept raw, md5
+  checked); after stop_remote_control the folder tools were denied again (third time), so the shots stayed on michi's
+  Desktop (ponte_test_B.zip). Next time have the RC session itself commit the shots (small JPGs) to the thread branch
+  through gh api, or ask michi for his yes to that before the test, so they reach the cloud without him. (3) Signs: 3 poles of props_poles stood
+  on the asphalt of the roundabout entry, one inside the AI lane: poles on mp_road_asphalt (no island or pavement over
+  it) nearer than SIGN_CLEAR to an AI road's edge go, within SIGN_R of the bridges. A grey round sign in a shot can be
+  the BACK of a sign (the _back materials are plain grey): check which way it faces before calling it a texture bug.
