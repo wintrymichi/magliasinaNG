@@ -517,7 +517,9 @@ class Level:
                 continue
             if name.startswith("italy_guardrails"):          # v2.8: the guard rails, not plants
                 continue
-            h, r = size.get(name, (10.0, 3.0))
+            if name.startswith("edge_"):                     # v3.2: verge grass tufts (verge_grass), not trees: drawn
+                continue                                     # as 10 m trees they made walls of trunks along the roads
+            h, r = size.get(name, size.get(name[len("skin_"):] if name.startswith("skin_") else name, (10.0, 3.0)))
             kind = 2 if ("bush" in name or "hedge" in name) else (1 if any(c in name for c in CONIFER) else 0)
             for o in self._read(f):
                 s = float(o.get("scale", 1.0))

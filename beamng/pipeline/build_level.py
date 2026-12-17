@@ -982,6 +982,9 @@ FINISH = [
     ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
     ("vineyards_ground", "vineyards", "ground_step", {"report": True}),   # v3.0: vine rows on the final terrain
     ("ponte_magliaso", "ponte_magliaso", "ponte_magliaso_step", {"report": True}),   # v3.2: Magliasina bridges from the photos (railings, lattice truss)
+    ("photo_details", "photo_details", "photo_details_step", {"report": True}),   # v3.2: hiking signposts, main road lamps, less clutter (street photos)
+    ("da_renato", "da_renato", "da_renato_step", {"report": True}),   # v3.2: Ristorante Da Renato from michi's photos
+    ("negozi_magliaso", "negozi_magliaso", "negozi_magliaso_step", {"report": True}),   # v3.2: McDonald's, Denner, Coop Pronto by hand
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

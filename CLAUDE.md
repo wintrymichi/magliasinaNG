@@ -1399,3 +1399,55 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   on the asphalt of the roundabout entry, one inside the AI lane: poles on mp_road_asphalt (no island or pavement over
   it) nearer than SIGN_CLEAR to an AI road's edge go, within SIGN_R of the bridges. A grey round sign in a shot can be
   the BACK of a sign (the _back materials are plain grey): check which way it faces before calling it a texture bug.
+## Details from the street photos (thread "Aggiungere dettagli realistici dalle foto stradali", 2026-12-17)
+
+- Google Street View bulk download declined again (ToS), YouTube road-trip videos too (copyright): 346 Mapillary photos,
+  one every 80 m (street_sample.py, foto_strada.yml -> DRAFT release foto-strada, CC BY-SA, never in git).
+- render3d drew the verge tufts (forest `edge_*`, 0.9 M clumps) as 10 m trees: every road view had a wall of trunks
+  along both edges and looked like a level bug. render3d now skips `edge_*` and sizes `skin_*` bushes by their model.
+- The cantonale Ponte Tresa - Caslano - Magliaso - Agno had no lamp within 45 m over long stretches although the photos
+  show one every 30-35 m: lamps.py lights only "villages" (6 buildings within 45 m), and the cantonale through Caslano
+  has 2-3 there (houses set back), plus it skips the panorama route expecting measured lamps. photo_details lights main
+  roads (drivability 1, 6 m+) where 8 buildings stand within 80 m: 77 lamps. 178 tries found no free spot (walls,
+  rail, fences right at the edge): check the rest in game.
+- 124 of the 277 OSM guideposts lie more than 1 km from any AI road (beyond the level's area); a first test "60 m from
+  a road or on a road mesh" also threw out 71 real ones on forest paths.
+- Running photo_details while two render3d processes ran: the OOM killer took a render's Chrome. Stop (SIGSTOP) the
+  renders while a step loads all the road/building faces (~4 GB).
+- The first in-game overlay (the files a step changed on a cp -al copy, `find -links 1 | tee list | head`) held only 59 of
+  99 files: `head` closed the pipe and `tee` stopped writing the list, so the guideposts' items and materials and the
+  lamps were missing. Never cut a pipe that also writes a file; count the list before zipping it.
+
+- In-game test of photo_details (2026-12-17, 0.41.0, opt_A + overlay): every guidepost plate read MIRRORED, and render3d
+  showed it too at the game's pose: the before/after renders had been taken from the side where it happened to look
+  right. The face seen from +nrm must take u running against s. Check text on a mesh from BOTH sides before handing it.
+- Two sessions used the game at once: the radar thread started BeamNG with its own runner while the RC session of this
+  thread had set db.json (opt_A + overlay), and the radar test ran with opt_A, opt_B and opt_B_skin all active (the game
+  had added three lower-case duplicates to db.json) plus the overlay. Before touching db.json or starting the game, check
+  no BeamNG is running and ask the coordinator whether another thread is about to start it.
+- The game shot of guidepost 085 showed a yellow bus-stop sign on the same spot; no object of opt_A stands within 6 m
+  (props, forest items, every merged shape checked): it came from another mod active during the test. Check db.json
+  before blaming a placement.
+- Ristorante Da Renato (da_renato.py, michi's 3 photos): the OSM name is "Da Renata" ON PURPOSE in the level (shopfronts
+  parody_name turns one vowel of every independent name); michi asked for the real name here. The step cuts the old
+  pieces out of the merged building DAEs by triangle centroid (every geometry, also lod's far one) and adds a hand-made
+  shape. First run put the whole mesh 300 m off: MeshBuilder.write_dae subtracts the origin itself (again, see Landmarks).
+  The old sloping canopy over the wing reached 306.4 m: a cut "under 305.5" left its upper strip floating over the new
+  flat roof (and retagged to tiles); cut everything in front of the house's wall line up to the eaves.
+- The Da Renato wing's flat roof was first the plaster texture tinted grey, with no edge: from above (michi: "il tetto è
+  un po' una merda") it read as a bare concrete slab. A flat roof needs a roofing texture (gravel/membrane), a raised
+  coping round the edge and a few roof units. Overlays for an in-game test built on a cp -al chain (A -> P2 -> R2): the
+  files a step changed are those whose inode differs from the base level's, not `-links 1` (the earlier step's files
+  are shared by two copies and have 2 links).
+
+## McDonald's, Denner, Coop Pronto at Magliaso (negozi_magliaso.py, thread "Modellare Denner, Coop e McDonald's", 2026-12-17)
+
+- Photos: site_photos.py run by foto_negozi.yml (push on beamng/verifica/negozi/stamp.txt) -> DRAFT release foto-negozi
+  (34 Mapillary photos 2016-2021 + SWISSIMAGE crop; Panoramax had none here). Never in git (CC BY-SA).
+- The step reuses da_renato's Mesh/Atlas/rewrite_dae in its own frame (O 1600,-760, azimuth 35.2 deg). da_renato.Mesh.face
+  and poly_flat use da_renato's module globals W/T/N: a new frame must override both in a subclass, or every face lands at
+  Da Renato. The frame is left-handed (u along T, v along N): a sign's "right" vector per facing is in RIGHT; checked
+  from both sides in the renders (flags, pylon, box signs, roof letters all read right).
+- Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
+- render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
+  in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
