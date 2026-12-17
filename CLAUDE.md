@@ -1244,3 +1244,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   seconds of load. Not done; only the one texture the game refused (16 x 448 bollard sleeve, the only non-power-of-two
   PNG of the zip) is now 16 x 512 (islands.bollard_png; islands.bollard_texture_step for a built level). Measure the
   texture conversion in beamng.log of a cold load before taking DDS up again.
+
+## Speed cameras (radars.py + beamng/mod, thread "Aggiungere i radar con multe svizzere", 2026-12-17)
+
+- The police do not publish where Ticino's radars stand, and the OSM extract's 9 `highway=speed_camera` nodes are all
+  in Italy (Lavena Ponte Tresa, SS344) but one on the A2 outside the level: the sites are villages where the Polizia
+  cantonale lists checks most weeks (dati/radars.json), placed by rule on a straight of the main road.
+- First placement put boxes on yards and verges: at Caslano (and Agno) the box stood in a GAP of a roadside wall on the
+  grass, i.e. in a drive. parking.Ground reads roads/surfaces only; since v3.1 the raised pavements are in
+  roads/sidewalks, so "is it on a pavement" needs those faces. Now three passes: pavement, other paved ground, verge
+  (verge: VERGE_CLEAR 3 m from any wall or building). Check placements in render3d, not only by counts.
+- The game's Lua for a mod: `scripts/<name>/modScript.lua` (load + setExtensionUnloadMode) beside levels/, extension in
+  lua/ge/extensions/magliaso/radar.lua (name magliaso_radar). package.py now zips lua/ge/extensions/magliaso/ and
+  scripts/magliaso_*/ only, so test scripts left in a user folder never get in. NOT yet run in the game: the APIs
+  (Engine.Audio.playOnce with a file path, createScreenshotTracked's file name, imguiUtils.texObj on a screenshot,
+  im.PushStyleColor2/PushStyleVar1/2, SpotLight setLightEnabled) are from the repo's own test scripts and forum posts;
+  every call is in a pcall and logs once ("magliaso_radar" in beamng.log) when it fails.
+- The sanction logic (M.sanction) was checked in the cloud with lupa (Lua in Python) on 15 cases of the law tables.
