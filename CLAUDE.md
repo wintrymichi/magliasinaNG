@@ -1087,3 +1087,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   channel): it tries the other channel too. Downloads, cancels and failures were not logged at all (michi's own try
   left only two log lines and a half download): logged now. The v3.2 stable zips are the nightly's bytes under other
   names and the switch downloaded 2.3 GB again: an installed zip with the same sha256 is hard-linked into the .part.
+- Launcher statistics (GA4 Measurement Protocol, PR #140): the api secret comes only from the repo secret
+  LAUNCHER_GA_SECRET, written into StatsSecret.cs by launcher.yml at build time (never in git, never in chat). The first
+  `--stats-check` failed: Google wants client_id as `<number>.<number>` ("ci-check" was refused); the build now checks
+  every event against /debug/mp/collect. A new branch building the launcher must be added to launcher.yml's push
+  branches, or nothing runs.
