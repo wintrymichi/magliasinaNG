@@ -1295,6 +1295,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - A zip put in mods\ without an entry in mods/db.json is activated by the game at the next start: add test zips to
   db.json with active false. A db.json edited by a regex got a stray "}" (caught before the start): parse every json
   you write by hand before launching the game.
+- Merging the v3.2 thread branches into optimization for the nightly (2026-12-17) brought their stamp files onto the
+  branch, and the push started foto_ponte.yml, foto_strada.yml and foto_negozi.yml (push triggers on those stamps):
+  cancelled at once. Before pushing a merge of other threads, list the workflows whose push paths the merge touches.
+  photo_details failed in a local trial on a partial extract (no building shapes): a step trial needs the whole level.
 - Optimisation 8 (DDS) was cut down: the level's textures are 539 PNG, 250 Mpx (~0.3 GB of VRAM), and the only
   converter here (Pillow 13) writes BC1/BC3 without mipmaps and no BC5/BC7: hand-built mip chains in a coarser encoder
   than the game's, and the right format per map kind (normal, roughness, sRGB colour) unverified in game, for a few
