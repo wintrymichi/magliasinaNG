@@ -24,6 +24,13 @@ namespace MagliasinaLauncher.Core
         static bool Enabled(Settings s) =>
             !Off && s.Stats && StatsSecret.Value.Length > 0 && Environment.GetEnvironmentVariable("MAGLIASINA_NO_STATS") != "1";
 
+        /// <summary>A random id in the form gtag.js uses (random number "." first-seen time), as GA4 expects.</summary>
+        static string NewId()
+        {
+            var b = Guid.NewGuid().ToByteArray();
+            return (BitConverter.ToUInt32(b, 0) & 0x7FFFFFFF) + "." + DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        }
+
         /// <summary>The build's check (--stats-check): the same event body to Google's validation endpoint, which
         /// records nothing. True when Google finds nothing wrong with it.</summary>
         public static async Task<bool> Check(Settings s)
@@ -31,7 +38,7 @@ namespace MagliasinaLauncher.Core
             if (StatsSecret.Value.Length == 0) { Log.Write("stats check: no secret in this build"); return false; }
             var body = new Dictionary<string, object>
             {
-                ["client_id"] = "ci-check",
+                ["client_id"] = NewId(),
                 ["validation_behavior"] = "ENFORCE_RECOMMENDATIONS",
                 ["events"] = new[] { new Dictionary<string, object> { ["name"] = "launcher_open", ["params"] = new Dictionary<string, object>
                     { ["launcher_version"] = SelfUpdate.Current.ToString(3), ["channel"] = s.Channel, ["language"] = T.Lang,
@@ -50,7 +57,7 @@ namespace MagliasinaLauncher.Core
         public static void Send(Settings s, string name, IDictionary<string, object> extra = null)
         {
             if (!Enabled(s)) return;
-            if (string.IsNullOrEmpty(s.StatsId)) { s.StatsId = Guid.NewGuid().ToString("N"); s.Save(); }
+            if (string.IsNullOrEmpty(s.StatsId)) { s.StatsId = NewId(); s.Save(); }
             var p = new Dictionary<string, object>
             {
                 ["launcher_version"] = SelfUpdate.Current.ToString(3),
