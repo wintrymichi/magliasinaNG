@@ -1,0 +1,40 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) and the swisstopo / cadastral window of the Magliasina
+# bridges at the Magliaso roundabout (v3.2, thread "Rifare il ponte di Magliaso dalle foto"): site_photos.py and
+# verifica/ponte_magliaso/rif_fetch.py, one zip on the DRAFT release "foto-ponte" (not public, never in git).
+# Started by a change of beamng/verifica/ponte_magliaso/foto_stamp.txt (line 2: X Y RADIUS).
+name: foto ponte (bridge photos + swisstopo window)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/ponte_magliaso/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy shapely rasterio pyproj pillow requests "laspy[lazrs]" pyogrio
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: python site_photos.py "$RUNNER_TEMP/ponte/foto" $(sed -n 2p ../verifica/ponte_magliaso/foto_stamp.txt)
+      - name: swisstopo window
+        run: python beamng/verifica/ponte_magliaso/rif_fetch.py "$RUNNER_TEMP/dl" "$RUNNER_TEMP/ponte/rif"
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP" && zip -qr foto_ponte.zip ponte && ls -la foto_ponte.zip
+          gh release view foto-ponte >/dev/null 2>&1 || gh release create foto-ponte --draft --target "$GITHUB_SHA" \
+            --title "foto-ponte (modelling only, not public)" --notes "Mapillary/Panoramax photos (CC BY-SA 4.0) and swisstopo open data."
+          gh release upload foto-ponte "$RUNNER_TEMP/foto_ponte.zip" --clobber
