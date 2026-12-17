@@ -47,6 +47,10 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   v3.1 was published this way (2026-10-23 23:16Z): the nightly release is gone (only its git tag is left), so the next
   nightly workflow has to create the release again.
 - pip can hang with no output in the cloud: run it with `timeout` and `--progress-bar off`, kill and retry.
+- Cloud sessions cannot delete branches (2026-12-17, branch cleanup): `gh api -X DELETE .../git/refs/heads/<b>` gets proxy 403
+  "Write access to this GitHub API path is not permitted", and auto mode blocked `git push --delete` even after michi's yes
+  on a card. Delete branches from michi's PC (gh logged in): list + SHAs + script in project files branch_pulizia/.
+  A shallow clone makes `git rev-list`/`git cherry` against main count already merged commits as unique: unshallow first.
 - `git commit` during an unfinished rebase folds the new commit into the one being picked: run
   `git rebase --continue` (check `git status`) before committing anything else.
 
