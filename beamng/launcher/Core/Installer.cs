@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -149,16 +150,43 @@ namespace MagliasinaLauncher.Core
             settings.InstalledFiles = r.MapZips.Select(a => new InstalledFile { Name = a.Name, Sha256 = a.Sha256, Size = a.Size }).ToList();
         }
 
-        /// <summary>Bytes still to download for the release (parts already there count as done).</summary>
+        /// <summary>Bytes still to download for the release (parts already there and installed zips with the same
+        /// content count as done).</summary>
         public long Remaining(Release r)
         {
             long left = 0;
             foreach (var a in r.MapZips)
             {
+                if (Reusable(a) != null) continue;
                 var part = new FileInfo(PartPath(a));
                 left += a.Size - (part.Exists && SameAsset(a) ? Math.Min(part.Length, a.Size) : 0);
             }
             return left;
+        }
+
+        /// <summary>An installed zip with the very bytes of this asset under another name (v3.2 stable = the v3.2
+        /// nightly renamed): it is linked instead of downloaded again. Known by the sha256 recorded at its install.</summary>
+        string Reusable(Asset a)
+        {
+            if (a.Sha256 == null || !HasInstalled()) return null;
+            var f = settings.InstalledFiles.FirstOrDefault(x => x.Sha256 == a.Sha256 && x.Size == a.Size);
+            if (f == null) return null;
+            string path = Path.Combine(Mods, f.Name);
+            return File.Exists(path) && new FileInfo(path).Length == a.Size ? path : null;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool CreateHardLink(string newFile, string existing, IntPtr security);
+
+        /// <summary>Puts the content of an installed zip into the asset's .part: a hard link (instant, no space),
+        /// else a copy.</summary>
+        void TakeFrom(string src, Asset a)
+        {
+            string part = PartPath(a);
+            TryDelete(part);
+            if (!CreateHardLink(part, src, IntPtr.Zero)) File.Copy(src, part);
+            File.WriteAllText(PartInfoPath(a), Key(a));
+            Log.Write($"{a.Name}: same content as {Path.GetFileName(src)} already in mods, taken from it");
         }
 
         string PartPath(Asset a) => Path.Combine(Mods, a.Name + ".part");
@@ -185,14 +213,32 @@ namespace MagliasinaLauncher.Core
 
             var gh = new GitHub(settings.Repo);
             var p = new Progress { Phase = "download", Total = zips.Sum(a => a.Size), Files = zips.Count };
+            Log.Write($"install of {r.Tag} into {Mods}: {zips.Count} zips, {Remaining(r)} bytes to download");
             long before = 0;
-            for (int i = 0; i < zips.Count; i++)
+            try
             {
-                var a = zips[i];
-                p.File = i + 1;
-                p.FileName = a.Name;
-                await DownloadOne(gh, a, p, before, report, ct);
-                before += a.Size;
+                for (int i = 0; i < zips.Count; i++)
+                {
+                    var a = zips[i];
+                    p.File = i + 1;
+                    p.FileName = a.Name;
+                    if (Reusable(a) is string src && !(SameAsset(a) && File.Exists(PartPath(a)) && new FileInfo(PartPath(a)).Length == a.Size))
+                        TakeFrom(src, a);
+                    var t0 = DateTime.UtcNow;
+                    await DownloadOne(gh, a, p, before, report, ct);
+                    Log.Write($"{a.Name}: complete and checked ({(DateTime.UtcNow - t0).TotalSeconds:0} s)");
+                    before += a.Size;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                Log.Write($"install of {r.Tag} stopped at {p.Done} of {p.Total} bytes: the parts stay for next time");
+                throw;
+            }
+            catch (Exception e)
+            {
+                Log.Write($"install of {r.Tag} failed: {e.Message}");
+                throw;
             }
 
             p.Phase = "finish";
@@ -232,6 +278,12 @@ namespace MagliasinaLauncher.Core
             {
                 var buf = new byte[1 << 20];
                 // the part already there goes into the hash first
+                if (have > 0)
+                {
+                    p.Done = before + have;
+                    p.Phase = have == a.Size ? "verify" : "download";
+                    report(p);
+                }
                 if (have > 0)
                     using (var f = new FileStream(part, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
                     {

@@ -121,16 +121,23 @@ namespace MagliasinaLauncher
         /// <summary>The zips of the shown version are in mods already (installed by hand): check them once.</summary>
         async Task TryAdopt()
         {
-            var r = Selected;
-            if (r == null || download != null || adopting != null || inst.HasInstalled()) return;
-            var names = r.MapZips.Select(a => a.Name).ToList();
-            if (!names.All(n => File.Exists(Path.Combine(inst.Mods, n)))) return;
-            adopting = new CancellationTokenSource();
-            Render();
-            try { await inst.Adopt(r, Chan, adopting.Token); }
-            catch (Exception e) { Log.Write("adopt: " + e.Message); }
-            finally { adopting = null; }
-            Render();
+            if (releases == null || download != null || adopting != null || inst.HasInstalled()) return;
+            // the shown channel first, then the other one: a nightly put in by hand is "installed" on Stable too
+            var other = s.Channel == "nightly" ? "stable" : "nightly";
+            foreach (var ch in new[] { s.Channel, other })
+            {
+                var r = GitHub.Pick(releases, ch);
+                if (r == null || r.MapZips.Count == 0) continue;
+                if (!r.MapZips.All(a => File.Exists(Path.Combine(inst.Mods, a.Name)))) continue;
+                adopting = new CancellationTokenSource();
+                Render();
+                bool ok = false;
+                try { ok = await inst.Adopt(r, ch == "nightly" ? Channel.Nightly : Channel.Stable, adopting.Token); }
+                catch (Exception e) { Log.Write("adopt: " + e.Message); }
+                finally { adopting = null; }
+                Render();
+                if (ok) return;
+            }
         }
 
         void SetState(string text, string colour)
@@ -212,7 +219,8 @@ namespace MagliasinaLauncher
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
             string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
-            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + T.F("download.size", T.Size(r.MapSize)) + files;
+            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (left < r.MapSize && !inst.Matches(r)
+                ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
 
@@ -329,7 +337,12 @@ namespace MagliasinaLauncher
             ProgressFile.Text = p.Files > 0 ? T.F("dl.file", p.File, p.Files, p.FileName) : "";
         }
 
-        void Cancel_Click(object sender, RoutedEventArgs e) => download?.Cancel();
+        void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (download == null) return;
+            Log.Write("download cancelled by the player");
+            download.Cancel();
+        }
 
         async void Channel_Checked(object sender, RoutedEventArgs e)
         {

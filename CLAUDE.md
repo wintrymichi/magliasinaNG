@@ -1065,3 +1065,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The 0.41 user folder could not be checked on the PC (shared, off): the launcher reads startup.ini UserPath, then
   %LOCALAPPDATA%\BeamNG\BeamNG.drive\current (the default since 0.37), then the older numbered folders; Settings can
   set it by hand. Check it on the first PC test.
+- First PC test (DESKTOP-OUPOLOA, 0.41.0, 2026-12-17): user folder %LOCALAPPDATA%\BeamNG\BeamNG.drive\current confirmed
+  (startup.ini UserPath empty); Play loaded the map in 85 s. Found: `--update-only` restarted the new exe with its
+  WINDOW (the workflow test hid it with MAGLIASINA_EXIT_AFTER_UPDATE): now `--after-update --exit`, and the test checks
+  no launcher is left open. A fresh config showed "Not installed" with a nightly in mods (adoption tried only the shown
+  channel): it tries the other channel too. Downloads, cancels and failures were not logged at all (michi's own try
+  left only two log lines and a half download): logged now. The v3.2 stable zips are the nightly's bytes under other
+  names and the switch downloaded 2.3 GB again: an installed zip with the same sha256 is hard-linked into the .part.

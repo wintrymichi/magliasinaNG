@@ -68,6 +68,7 @@ namespace MagliasinaLauncher.Core
             ["state.verifying"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
             ["released"] = new[] { "Uscita il {0}", "Released {0}" },
             ["download.size"] = new[] { "Download: {0}", "Download: {0}" },
+            ["download.left"] = new[] { "Download: ancora {0} di {1} (riprende da dove si era fermato)", "Download: {0} of {1} left (goes on where it stopped)" },
             ["zips"] = new[] { "{0} file", "{0} files" },
 
             ["btn.install"] = new[] { "Installa", "Install" },

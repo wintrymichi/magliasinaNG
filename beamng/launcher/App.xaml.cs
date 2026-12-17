@@ -37,7 +37,7 @@ namespace MagliasinaLauncher
             {
                 SelfUpdate.CleanUp();
                 Log.Write($"updated to {Version}");
-                if (Environment.GetEnvironmentVariable("MAGLIASINA_EXIT_AFTER_UPDATE") == "1") { Shutdown(0); return; }
+                if (args.Contains("--exit") || Environment.GetEnvironmentVariable("MAGLIASINA_EXIT_AFTER_UPDATE") == "1") { Shutdown(0); return; }
             }
             else SelfUpdate.CleanUp();
 
@@ -154,7 +154,7 @@ namespace MagliasinaLauncher
             {
                 var upd = await SelfUpdate.Check(s, CancellationToken.None);
                 if (upd == null) { Log.Write("no newer launcher"); code = 3; }
-                else if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None)) code = 0;
+                else if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None, "--after-update --exit")) code = 0;
             }
             catch (Exception e) { Log.Write("headless update failed: " + e); }
             Application.Current.Shutdown(code);

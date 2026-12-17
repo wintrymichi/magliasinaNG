@@ -28,7 +28,7 @@ namespace MagliasinaLauncher.Core
                 if (vf == null || exe == null) return null;
                 string text = (await new GitHub(s.Repo).Text(vf, ct)).Trim();
                 if (!Version.TryParse(text, out var v)) return null;
-                Log.Write($"launcher on GitHub: {v}, this one: {App.Version}");
+                Log.Write($"launcher on GitHub: {v}, this one: {Current}");
                 return Three(v) > Current ? Tuple.Create(Three(v), exe) : null;
             }
             catch (Exception e) { Log.Write("launcher update check: " + e.Message); return null; }
@@ -43,8 +43,9 @@ namespace MagliasinaLauncher.Core
 
         static Version Three(Version v) => new Version(v.Major, v.Minor, Math.Max(0, v.Build));
 
-        /// <summary>Downloads and puts the new exe in place, then starts it. True: this process must close now.</summary>
-        public static async Task<bool> Apply(Settings s, Asset exe, CancellationToken ct)
+        /// <summary>Downloads and puts the new exe in place, then starts it. True: this process must close now.
+        /// <paramref name="args"/>: what the new one is started with ("--after-update --exit" closes it at once: headless).</summary>
+        public static async Task<bool> Apply(Settings s, Asset exe, CancellationToken ct, string args = "--after-update")
         {
             string me = Process.GetCurrentProcess().MainModule.FileName;
             string dir = Path.GetDirectoryName(me);
@@ -74,7 +75,7 @@ namespace MagliasinaLauncher.Core
                 File.Move(old, me);      // put the running one back
                 throw;
             }
-            var psi = new ProcessStartInfo(me, "--after-update") { UseShellExecute = false, WorkingDirectory = dir };
+            var psi = new ProcessStartInfo(me, args) { UseShellExecute = false, WorkingDirectory = dir };
             psi.EnvironmentVariables.Remove("MAGLIASINA_PRETEND_VERSION");
             Process.Start(psi);
             Log.Write("launcher updated: the new one starts");
