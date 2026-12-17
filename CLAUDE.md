@@ -1297,3 +1297,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   on the asphalt of the roundabout entry, one inside the AI lane: poles on mp_road_asphalt (no island or pavement over
   it) nearer than SIGN_CLEAR to an AI road's edge go, within SIGN_R of the bridges. A grey round sign in a shot can be
   the BACK of a sign (the _back materials are plain grey): check which way it faces before calling it a texture bug.
+- The "gravel patches" on the asphalt by the NE pillar of the in-game test were stone tops of survey walls (walls_m3)
+  coming up through the asphalt just outside the gap polygon: the wall cut now also takes wall triangles within
+  CUT_NEAR whose middle lies on mp_road_asphalt and stand less than 0.6 m over it (+71 triangles).
