@@ -1127,6 +1127,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   joint was computed as a fraction x 2 of the block and the course wave was 2.5 cm): read the texture at 1:1 before
   rendering. With stones at 0.5 sRGB the render read darker than the photos: STONE_GAIN 1.14 (mean 126 sRGB).
   Only textures and materials change: the step is idempotent and patches any built zip (A or B, .dae or .cdae).
+- In-game test on variant B (2026-12-17, 0.41.0, kit beamng/verifica/muri/test_gioco): an overlay of the PNGs + the two
+  materials.json in mods/unpacked wins over opt_B's files, no errors, load 111 -> 112 s. Seen in game: joints near black
+  and too marked (looks drawn), the grey a little blue, light blocks repeating on long walls. The render pose
+  magliaso_ponte (798.7,-1106.6) puts the game camera inside a bush: render3d draws no shrubs there.
+- PowerShell `Start-Process gh -ArgumentList @(..., 'Accept: application/vnd.github.raw', ...)` splits the header at the
+  space ("accepts 1 arg(s), received 2") and writes empty files: pass the header quoted from bash, or call gh directly.
 
 ## Website (web/, wintrymichi.ch)
 
