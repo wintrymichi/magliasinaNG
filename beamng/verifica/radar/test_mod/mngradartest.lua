@@ -161,7 +161,7 @@ local function build()
   q(0.5, function() shot("magliaso_after_drive") end)
   -- again from the game camera: the radar must give it back after its photo
   q(4, function() placeCar(site("magliaso"), 250); pcall(commands.setGameCamera) end)
-  q(2, function() add("camera before: " .. tostring(core_camera.getActiveCamName(0))); aiDrive(site("magliaso"), 100) end)
+  q(2, function() add("camera before: " .. tostring(core_camera.getActiveCamName(0))); aiDrive(site("magliaso"), 78) end)
   for i = 1, 30 do q(1, function() if i % 5 == 0 then add(string.format("pass 2 t+%ds speed %.1f km/h", i, speed())) end end) end
   q(0.5, function() add("camera after: " .. tostring(core_camera.getActiveCamName(0))); shot("magliaso_gamecam_after") end)
   q(1, function() local v = vehicle(); if v then v:queueLuaCommand("ai.setMode('disabled')") end; watchCam(site("magliaso")) end)
