@@ -1,0 +1,535 @@
+"""The two bridges over the Magliasina at the Magliaso roundabout, beside Ristorante Da Renato, as the open street
+photos show them (v3.2, thread "Rifare il ponte di Magliaso dalle foto", michi 2026-12-17: "non mi convince mai, e'
+sempre tutto storto e sbagliato").
+
+Up to v3.2 both decks (bridges.survey_geometry, v3.1) carried the same 1 m concrete parapets, and nothing else:
+- the Via Cantonale bridge (ponti.json segs 39 and 238) has, in the photos of 2012-2021, a concrete edge beam on each
+  side with a galvanised railing of vertical bars on it, a raised pavement along the west edge (towards the old
+  bridge) and a narrower one along the east edge;
+- the old bridge upstream (seg 2014), from the car park of Da Renato to the car park by the roundabout, is a riveted
+  iron lattice girder bridge painted rust red: two trusses 6.5 m apart (swissSURFACE3D) about 1.6 m high, a dense
+  lattice of crossing flat bars between a top and a bottom chord, verticals, and a granite pillar with a cap at each
+  of its four corners.
+
+This step takes the old parapets out of the road shapes (the mp_bridge_parapet triangles over the two decks) and adds
+one shape with the new pieces, on the drivable deck tops the build made (read from the road meshes: they agree with
+the LiDAR within +-15 cm). The deck tops, the AI roads and the river stay as they are. The lines come from the
+cadastral survey (SOSF/SOLI ponte_passerella) and the LiDAR, in dati/ponte_magliaso.json.
+
+A finishing step (after vineyards_ground, before lod); alone: python build_level.py --finish ponte_magliaso.
+Not idempotent: it refuses a level that has the shape already.
+"""
+import json, math, os, re, time, zipfile
+import numpy as np
+import shapely
+from PIL import Image
+import bng
+import optimize_level
+from config import LEVEL_NAME, PROJECT
+
+DATA = os.path.join(PROJECT, "dati", "ponte_magliaso.json")
+GROUP = "ponte_magliaso"
+CUT_MATS = ("mp_bridge_parapet",)        # the old parapets of the two decks
+CUT_NEAR = 2.5                           # m round the deck outlines (the parapets run on PARAPET_RUN beyond)
+TOP_MATS = ("mp_road_asphalt", "mp_sidewalk", "mp_hard_asphalt")
+
+# the Cantonale deck (photos): edge beam, railing, pavements
+BEAM_W = 0.30            # m, the concrete edge beam
+BEAM_UP = 0.15           # m over the pavement
+FASCIA = 0.95            # m of the beam's outer face under the road top (hides the old slab side)
+KERB = 0.12              # m, the pavements over the road
+RAMP = 1.5               # m along the line at each end where a pavement comes down to the road
+RAIL_H = 1.05            # m over the beam top, the handrail
+POST_STEP = 2.0
+BAR_STEP = 0.125
+# the old lattice bridge
+TRUSS_H = 1.62           # top chord's top over the deck (LiDAR 303.1 over 301.48)
+CHORD_LOW = 0.45         # the bottom chord reaches this far under the deck
+PANEL = 2.2              # m between verticals
+LATTICE = 0.55           # m between the crossing bars along the truss
+PILLAR = 0.85            # m, the granite pillars (square)
+PILLAR_UP = 1.35         # m over the deck to the cap
+# colours (sRGB) from the photos
+GALV = (176, 180, 178)
+RUST = (138, 66, 40)
+GRANITE = (196, 192, 184)
+CONCRETE = (190, 188, 182)
+
+
+def load():
+    return json.load(open(DATA, encoding="utf-8"))
+
+
+# ------------------------------------------------------------------ the deck tops of the built level
+class Tops:
+    """The highest road top face at (x, y), on a 0.25 m grid over a window (read from the road shapes)."""
+
+    def __init__(self, tris, box, cell=0.25):
+        self.x0, self.y0, x1, y1 = box
+        self.c = cell
+        nx, ny = int((x1 - self.x0) / cell) + 1, int((y1 - self.y0) / cell) + 1
+        Z = np.full((ny, nx), np.nan)
+        gx = self.x0 + np.arange(nx) * cell
+        gy = self.y0 + np.arange(ny) * cell
+        for a, b, c in tris:
+            xs, ys = (a[0], b[0], c[0]), (a[1], b[1], c[1])
+            j0, j1 = np.searchsorted(gx, min(xs)), np.searchsorted(gx, max(xs), "right")
+            i0, i1 = np.searchsorted(gy, min(ys)), np.searchsorted(gy, max(ys), "right")
+            if j1 <= j0 or i1 <= i0:
+                continue
+            X, Y = np.meshgrid(gx[j0:j1], gy[i0:i1])
+            v0, v1 = b - a, c - a
+            d = v0[0] * v1[1] - v0[1] * v1[0]
+            if abs(d) < 1e-9:
+                continue
+            px, py = X - a[0], Y - a[1]
+            u = (px * v1[1] - py * v1[0]) / d
+            w = (v0[0] * py - v0[1] * px) / d
+            ins = (u >= -1e-6) & (w >= -1e-6) & (u + w <= 1 + 1e-6)
+            z = a[2] + u * v0[2] + w * v1[2]
+            sub = Z[i0:i1, j0:j1]
+            sub[ins] = np.fmax(sub[ins], z[ins])
+        self.Z = Z
+
+    def at(self, x, y, r=0.6):
+        """The top at (x, y): the grid cell, or the nearest filled cell within r m."""
+        x, y = np.atleast_1d(np.asarray(x, float)), np.atleast_1d(np.asarray(y, float))
+        out = np.full(x.shape, np.nan)
+        k = int(math.ceil(r / self.c))
+        for n in range(len(x)):
+            j, i = int(round((x[n] - self.x0) / self.c)), int(round((y[n] - self.y0) / self.c))
+            for rad in range(k + 1):
+                sub = self.Z[max(i - rad, 0):i + rad + 1, max(j - rad, 0):j + rad + 1]
+                if np.isfinite(sub).any():
+                    out[n] = np.nanmax(sub) if rad else np.nanmax(sub)
+                    break
+        return out
+
+
+def top_triangles(zi, box):
+    """The up faces of the road top materials in box, level coordinates (k, 3, 3)."""
+    x0, y0, x1, y1 = box
+    T = []
+    for f in zi.namelist():
+        if not f.endswith("items.level.json") or "/MissionGroup/roads/" not in f:
+            continue
+        for l in zi.read(f).decode("utf-8").splitlines():
+            if not l.strip():
+                continue
+            o = json.loads(l)
+            sn = o.get("shapeName", "").lstrip("/")
+            if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
+                continue
+            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+            if abs(pos[0] - (x0 + x1) / 2) > 700 or abs(pos[1] - (y0 + y1) / 2) > 700:
+                continue
+            for mat, t in _parts(zi.read(sn).decode("utf-8")):
+                if mat not in TOP_MATS:
+                    continue
+                t = t + pos
+                c = t.mean(1)
+                k = (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
+                t = t[k]
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                T.append(t[n[:, 2] > 0.5 * np.linalg.norm(n, axis=1)])
+    return np.concatenate(T) if T else np.zeros((0, 3, 3))
+
+
+def _parts(s):
+    """[(material, triangles (k, 3, 3))] of the FIRST geometry of a DAE (after lod a shape has far levels too)."""
+    g = re.search(r'<geometry id="([^"]+)".*?</geometry>', s, re.S)
+    if not g:
+        return []
+    G, gid = g.group(0), g.group(1)
+    pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
+    V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3)
+    out = []
+    for b in re.finditer(r'<triangles material="([^"]+)-mat" count="\d+">(.*?)<p>([^<]*)</p>', G, re.S):
+        stride = len(re.findall(r'<input ', b.group(2)))
+        idx = np.array(b.group(3).split(), np.int64).reshape(-1, 3, stride)
+        out.append((b.group(1), V[idx[:, :, 0]]))
+    return out
+
+
+# ------------------------------------------------------------------ mesh helpers
+class Mesh:
+    def __init__(self):
+        self.parts = {}
+
+    def tri(self, mat, P, col, uv=None):
+        P = np.asarray(P, float)
+        n = np.cross(P[1] - P[0], P[2] - P[0])
+        if uv is None:
+            ax = np.argmax(np.abs(n))
+            ij = [(1, 2), (0, 2), (0, 1)][ax]
+            uv = P[:, ij] / 2.0
+        d = self.parts.setdefault(mat, ([], [], [], []))
+        d[0].append(P)
+        d[1].append(np.repeat((n / max(np.linalg.norm(n), 1e-12))[None], 3, 0))
+        d[2].append(np.asarray(uv, float))
+        d[3].append(np.repeat(np.asarray([*col, 255], float)[None] / 255.0, 3, 0))
+
+    def quad(self, mat, a, b, c, d, col):
+        """a-b-c-d counter-clockwise seen from the side it faces."""
+        self.tri(mat, [a, b, c], col)
+        self.tri(mat, [a, c, d], col)
+
+    def prism(self, mat, base, z0, z1, col, top=True, bottom=False):
+        """A vertical prism over a convex polygon (counter-clockwise (n, 2)), z0/z1 scalars or per corner."""
+        base = np.asarray(base, float)
+        n = len(base)
+        z0 = np.broadcast_to(np.asarray(z0, float), (n,))
+        z1 = np.broadcast_to(np.asarray(z1, float), (n,))
+        lo = np.c_[base, z0]
+        hi = np.c_[base, z1]
+        for i in range(n):
+            j = (i + 1) % n
+            self.quad(mat, lo[i], lo[j], hi[j], hi[i], col)
+        if top:
+            for i in range(1, n - 1):
+                self.tri(mat, [hi[0], hi[i], hi[i + 1]], col)
+        if bottom:
+            for i in range(1, n - 1):
+                self.tri(mat, [lo[0], lo[i + 1], lo[i]], col)
+
+    def bar(self, mat, a, b, w, h, col, up=(0, 0, 1.0)):
+        """A bar of section w (across, horizontal) x h (along `up`) from point a to point b (centre line)."""
+        a, b = np.asarray(a, float), np.asarray(b, float)
+        d = b - a
+        L = np.linalg.norm(d)
+        if L < 1e-6:
+            return
+        d /= L
+        up = np.asarray(up, float)
+        e1 = np.cross(up, d)
+        if np.linalg.norm(e1) < 1e-6:
+            e1 = np.cross([1.0, 0, 0], d)
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        c = [e1 * w / 2 + e2 * h / 2, -e1 * w / 2 + e2 * h / 2, -e1 * w / 2 - e2 * h / 2, e1 * w / 2 - e2 * h / 2]
+        for i in range(4):
+            j = (i + 1) % 4
+            self.quad(mat, a + c[i], a + c[j], b + c[j], b + c[i], col)
+        self.quad(mat, b + c[0], b + c[1], b + c[2], b + c[3], col)
+        self.quad(mat, a + c[3], a + c[2], a + c[1], a + c[0], col)
+
+    def builder(self):
+        mb = bng.MeshBuilder()
+        for mat, (P, Nn, UV, C) in self.parts.items():
+            mb.add(mat, np.concatenate(P).reshape(-1, 3), uvs=np.concatenate(UV).reshape(-1, 2),
+                   normals=np.concatenate(Nn).reshape(-1, 3), colors=np.concatenate(C).reshape(-1, 4))
+        return mb
+
+
+def _quad_out(m, mat, a, b, c, d, col, out):
+    """A quad facing `out` whatever the corner order."""
+    n = np.cross(np.asarray(b) - a, np.asarray(c) - a)
+    if np.dot(n, out) < 0:
+        a, b, c, d = a, d, c, b
+    m.quad(mat, a, b, c, d, col)
+
+
+# ------------------------------------------------------------------ the Cantonale deck
+def _line(P, step):
+    """Points every <= step m along a polyline, their tangents and the distance from the start."""
+    ls = shapely.LineString(P)
+    s = np.linspace(0, ls.length, max(int(math.ceil(ls.length / step)), 1) + 1)
+    Q = np.array([ls.interpolate(v).coords[0] for v in s])
+    T = np.gradient(Q, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    return Q, T, s, ls.length
+
+
+def cantonale_edge(m, tops, P, inside, walk, stats, name):
+    """Edge beam, railing and pavement along one edge line P of the Cantonale deck."""
+    Q, Tn, s, L = _line(np.asarray(P, float), 0.5)
+    N = np.c_[-Tn[:, 1], Tn[:, 0]]
+    if np.dot(np.asarray(inside) - Q.mean(0), N.mean(0)) < 0:
+        N = -N                                                   # N points into the deck
+    zr = tops.at(*(Q + N * (BEAM_W + walk + 0.4)).T)            # the carriageway beside the pavement
+    zr = np.where(np.isfinite(zr), zr, np.nanmedian(zr))
+    zr = np.convolve(np.pad(zr, 2, mode="edge"), np.ones(5) / 5, "valid")   # no steps from the grid
+    ramp = np.clip(np.minimum(s, L - s) / RAMP, 0, 1)
+    zw = zr + KERB * ramp                                        # pavement top
+    zb = zr + KERB + BEAM_UP                                     # beam top (does not ramp: it is the parapet)
+    o = Q                                                        # outer edge
+    i1 = Q + N * BEAM_W                                          # beam inner face
+    i2 = Q + N * (BEAM_W + walk)                                 # kerb line
+    up = np.array([0, 0, 1.0])
+    for k in range(len(Q) - 1):
+        a, b = k, k + 1
+        out = np.r_[-N[k], 0.0]
+        # beam: outer fascia down under the deck, top, inner face down to the pavement
+        _quad_out(m, "mp_bridge_parapet", np.r_[o[a], zr[a] - FASCIA], np.r_[o[b], zr[b] - FASCIA], np.r_[o[b], zb[b]],
+                  np.r_[o[a], zb[a]], CONCRETE, out)
+        _quad_out(m, "mp_bridge_parapet", np.r_[o[a], zb[a]], np.r_[o[b], zb[b]], np.r_[i1[b], zb[b]], np.r_[i1[a], zb[a]],
+                  CONCRETE, up)
+        _quad_out(m, "mp_bridge_parapet", np.r_[i1[a], zw[a] - 0.02], np.r_[i1[b], zw[b] - 0.02], np.r_[i1[b], zb[b]],
+                  np.r_[i1[a], zb[a]], CONCRETE, -out)
+        _quad_out(m, "mp_bridge_parapet", np.r_[o[a], zr[a] - FASCIA], np.r_[o[b], zr[b] - FASCIA],
+                  np.r_[i1[b], zr[b] - FASCIA], np.r_[i1[a], zr[a] - FASCIA], CONCRETE, -up)
+        # pavement top and kerb face
+        _quad_out(m, "mp_sidewalk", np.r_[i1[a], zw[a]], np.r_[i1[b], zw[b]], np.r_[i2[b], zw[b]], np.r_[i2[a], zw[a]],
+                  (255, 255, 255), up)
+        _quad_out(m, "mp_sidewalk_kerb", np.r_[i2[a], zr[a] - 0.03], np.r_[i2[b], zr[b] - 0.03], np.r_[i2[b], zw[b]],
+                  np.r_[i2[a], zw[a]], (255, 255, 255), -out)
+    for k, sgn in ((0, -1.0), (len(Q) - 1, 1.0)):              # beam ends
+        e = np.r_[Tn[k] * sgn, 0.0]
+        _quad_out(m, "mp_bridge_parapet", np.r_[o[k], zr[k] - FASCIA], np.r_[i1[k], zr[k] - FASCIA], np.r_[i1[k], zb[k]],
+                  np.r_[o[k], zb[k]], CONCRETE, e)
+    # railing on the beam, 0.12 m in from the outer edge
+    c = Q + N * 0.12
+    zt = zb + RAIL_H
+    rail = lambda h: np.c_[c, zb + h]
+    for zz, w, hh in ((RAIL_H, 0.06, 0.05), (0.10, 0.05, 0.04), (RAIL_H - 0.10, 0.04, 0.04)):
+        R = rail(zz)
+        for k in range(len(R) - 1):
+            m.bar("mp_ponte_galv", R[k], R[k + 1], w, hh, GALV)
+    posts = np.arange(0.15, L - 0.1, POST_STEP).tolist() + [L - 0.15]
+    for sp in posts:
+        p = np.array([np.interp(sp, s, c[:, 0]), np.interp(sp, s, c[:, 1])])
+        z0 = np.interp(sp, s, zb)
+        m.bar("mp_ponte_galv", np.r_[p, z0], np.r_[p, z0 + RAIL_H + 0.03], 0.06, 0.06, GALV, up=np.r_[Tn[0], 0.0])
+    nb = 0
+    for sp in np.arange(0.15 + BAR_STEP / 2, L - 0.15, BAR_STEP):
+        if min(abs(sp - q) for q in posts) < 0.06:
+            continue
+        p = np.array([np.interp(sp, s, c[:, 0]), np.interp(sp, s, c[:, 1])])
+        z0 = np.interp(sp, s, zb)
+        m.bar("mp_ponte_galv", np.r_[p, z0 + 0.10], np.r_[p, z0 + RAIL_H - 0.10], 0.018, 0.018, GALV,
+              up=np.r_[Tn[0], 0.0])
+        nb += 1
+    stats[name] = {"length_m": round(L, 1), "posts": len(posts), "bars": nb, "pavement_m": walk,
+                   "road_z": [round(float(zr.min()), 2), round(float(zr.max()), 2)]}
+
+
+# ------------------------------------------------------------------ the old lattice bridge
+def lattice(m, tops, spec, stats):
+    sw, ne = np.asarray(spec["sw"], float), np.asarray(spec["ne"], float)
+    a0, a1 = sw.mean(0), ne.mean(0)
+    L = float(np.linalg.norm(a1 - a0))
+    t = (a1 - a0) / L
+    n = np.array([-t[1], t[0]])
+    hw = spec["truss_w"]
+    W = lambda u, v, z: np.array([*(a0 + u * t + v * n), z])
+    us = np.linspace(0, L, 45)
+    zd = tops.at(*np.array([a0 + u * t for u in us]).T)
+    zd = np.where(np.isfinite(zd), zd, np.nanmedian(zd))
+    zf = lambda u: float(np.interp(u, us, zd))
+    up = np.array([0, 0, 1.0])
+    u0, u1 = PILLAR + 0.1, L - PILLAR - 0.1                     # the truss between the pillars
+    for side in (-1.0, 1.0):
+        v = side * hw
+        across = np.r_[n * side, 0.0]
+        # bottom chord: a plate girder from under the deck to just over it; top chord: an angle
+        for ua, ub in zip(np.linspace(u0, u1, 9)[:-1], np.linspace(u0, u1, 9)[1:]):
+            m.bar("mp_ponte_rust", W(ua, v, zf(ua) - CHORD_LOW / 2 + 0.06), W(ub, v, zf(ub) - CHORD_LOW / 2 + 0.06),
+                  0.22, CHORD_LOW + 0.12, RUST, up=across)
+            m.bar("mp_ponte_rust", W(ua, v, zf(ua) + TRUSS_H - 0.08), W(ub, v, zf(ub) + TRUSS_H - 0.08), 0.24, 0.16,
+                  RUST, up=across)
+        zlo, zhi = 0.18, TRUSS_H - 0.16                          # the lattice between the chords
+        # verticals
+        nv = int(round((u1 - u0) / PANEL))
+        for u in np.linspace(u0, u1, nv + 1):
+            m.bar("mp_ponte_rust", W(u, v, zf(u) + zlo - 0.05), W(u, v, zf(u) + zhi + 0.05), 0.04, 0.16, RUST,
+                  up=np.r_[t, 0.0])
+        # crossing flat bars, both ways (a run of about 0.8 of the height)
+        run = (zhi - zlo) * 0.8
+        nd = 0
+        for u in np.arange(u0 - run, u1, LATTICE):
+            for sgn in (1, -1):
+                ua, ub = (u, u + run) if sgn > 0 else (u + run, u)
+                ca, cb = np.clip(ua, u0, u1), np.clip(ub, u0, u1)
+                if abs(cb - ca) < 0.05:
+                    continue
+                # clip the bar's height to the part between u0 and u1
+                fa, fb = (ca - ua) / (ub - ua), (cb - ua) / (ub - ua)
+                za, zb = zlo + fa * (zhi - zlo), zlo + fb * (zhi - zlo)
+                off = 0.035 * sgn                                # the two families lie on either side of the web
+                m.bar("mp_ponte_rust", W(ca, v + off * side, zf(ca) + za), W(cb, v + off * side, zf(cb) + zb), 0.012,
+                      0.075, RUST, up=across)
+                nd += 1
+        # the rivet heads along the top of the bottom girder: a narrow strip of plates (a darker band)
+        for ua, ub in zip(np.linspace(u0, u1, 9)[:-1], np.linspace(u0, u1, 9)[1:]):
+            m.bar("mp_ponte_rust", W(ua, v - side * 0.13, zf(ua) + 0.13), W(ub, v - side * 0.13, zf(ub) + 0.13), 0.04,
+                  0.06, tuple(int(c * 0.8) for c in RUST), up=across)
+        stats.setdefault("lattice_bars", 0)
+        stats["lattice_bars"] += nd
+    # granite pillars: plinth, shaft, cap
+    for u in (PILLAR / 2, L - PILLAR / 2):
+        for side in (-1.0, 1.0):
+            v = side * hw
+            z = zf(u)
+            for (h0, h1, half) in ((-2.0, 0.25, PILLAR / 2 + 0.08), (0.25, PILLAR_UP - 0.2, PILLAR / 2),
+                                   (PILLAR_UP - 0.2, PILLAR_UP, PILLAR / 2 + 0.07)):
+                base = [a0 + (u + du) * t + (v + dv) * n for du, dv in ((-half, -half), (half, -half), (half, half),
+                                                                         (-half, half))]
+                if np.cross(np.r_[base[1] - base[0], 0], np.r_[base[2] - base[1], 0])[2] < 0:
+                    base = base[::-1]
+                m.prism("mp_ponte_granite", base, z + h0, z + h1, GRANITE)
+    stats["lattice"] = {"length_m": round(L, 1), "trusses_m_apart": 2 * hw, "deck_z": [round(float(zd.min()), 2),
+                                                                                      round(float(zd.max()), 2)]}
+
+
+# ------------------------------------------------------------------ textures and materials
+def textures():
+    rng = np.random.default_rng(7)
+    out = {}
+    # galvanised steel: light grey with faint streaks
+    a = 228 + rng.normal(0, 4, (256, 256))
+    a += np.repeat(rng.normal(0, 5, (1, 256)), 256, 0)
+    out["t_ponte_galv.png"] = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGB")
+    # rust paint: blotches of darker and lighter rust (the vertex colour gives the hue)
+    from PIL import ImageFilter
+    b = Image.fromarray(np.clip(200 + rng.normal(0, 30, (128, 128)), 0, 255).astype(np.uint8)).resize((512, 512))
+    b = np.asarray(b.filter(ImageFilter.GaussianBlur(6)), float)
+    b += rng.normal(0, 10, b.shape)
+    rgb = np.stack([b * 1.0, b * 0.93, b * 0.88], -1)
+    out["t_ponte_rust.png"] = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+    # granite: fine grey speckle with dark and white grains
+    g = 205 + rng.normal(0, 10, (512, 512))
+    k = rng.random((512, 512))
+    g[k < 0.06] -= 70
+    g[k > 0.97] += 35
+    g = np.asarray(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6)), float)
+    out["t_ponte_granite.png"] = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).convert("RGB")
+    return out
+
+
+def materials(tex_dir):
+    L = f"/levels/{LEVEL_NAME}/{tex_dir}"
+    return [
+        bng.material("mp_ponte_galv", color_map=f"{L}/t_ponte_galv.png", roughness=0.45, metallic=0.7, vert_color=True,
+                     ground_type="METAL"),
+        bng.material("mp_ponte_rust", color_map=f"{L}/t_ponte_rust.png", roughness=0.85, metallic=0.2, vert_color=True,
+                     ground_type="METAL"),
+        bng.material("mp_ponte_granite", color_map=f"{L}/t_ponte_granite.png", roughness=0.8, vert_color=True,
+                     ground_type="ROCK"),
+    ]
+
+
+# ------------------------------------------------------------------ removing the old parapets
+def rewrite_dae(s, pos, cut):
+    """The DAE text with the triangles of CUT_MATS whose centroid cut() takes removed (every geometry)."""
+    removed = 0
+    out, last = [], 0
+    for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
+        gid, G = gm.group(1), gm.group(0)
+        pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
+        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        Gs, lastg = [], 0
+        for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
+            if b.group(1)[:-4] not in CUT_MATS:
+                continue
+            stride = len(re.findall(r'<input ', b.group(3)))
+            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            kill = cut(V[idx[:, :, 0]].mean(1))
+            if not kill.any():
+                continue
+            removed += int(kill.sum())
+            keep = idx[~kill]
+            Gs.append(G[lastg:b.start()])
+            if len(keep):
+                Gs.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
+                          % (b.group(1), len(keep), b.group(3), " ".join(map(str, keep.ravel()))))
+            lastg = b.end()
+        Gs.append(G[lastg:])
+        out.append(s[last:gm.start()])
+        out.append("".join(Gs))
+        last = gm.end()
+    out.append(s[last:])
+    return "".join(out), removed
+
+
+def ponte_magliaso_step(root, report=None):
+    t0 = time.time()
+    spec = load()
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{LEVEL_NAME}"
+    rel_dir = f"art/shapes/{GROUP}"
+    shape = f"{lv}/{rel_dir}/{GROUP}.dae"
+    if shape in zi.NameToInfo:
+        print("ponte_magliaso: the level has the bridges already, nothing done", flush=True)
+        return 0
+    zone = shapely.union(shapely.Polygon(spec["cantonale"]["outline"]), shapely.Polygon(spec["lattice"]["outline"]))
+    near = zone.buffer(CUT_NEAR)
+    x0, y0, x1, y1 = near.bounds
+    box = (x0 - 3, y0 - 3, x1 + 3, y1 + 3)
+    stats = {"removed": {}}
+
+    def cut(C):
+        k = (C[:, 0] > x0) & (C[:, 0] < x1) & (C[:, 1] > y0) & (C[:, 1] < y1)
+        if k.any():
+            k[k] = shapely.contains_xy(near, C[k, 0], C[k, 1])
+        return k
+    new_files = {}
+    for f in zi.namelist():
+        if not f.endswith("items.level.json") or "/MissionGroup/roads/" not in f:
+            continue
+        for l in zi.read(f).decode("utf-8").splitlines():
+            if not l.strip():
+                continue
+            o = json.loads(l)
+            sn = o.get("shapeName", "").lstrip("/")
+            if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
+                continue
+            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+            s = zi.read(sn).decode("utf-8")
+            if "mp_bridge_parapet" not in s:
+                continue
+            s2, nrem = rewrite_dae(s, pos, cut)
+            if nrem:
+                new_files[sn] = s2.encode("utf-8")
+                stats["removed"][sn.rsplit("/", 1)[1]] = nrem
+    print("ponte_magliaso: old parapet triangles removed %s" % stats["removed"], flush=True)
+    tops = Tops(top_triangles(zi, box), box)
+    m = Mesh()
+    c = spec["cantonale"]
+    cantonale_edge(m, tops, c["west"], c["inside"], c["west_walk"], stats, "cantonale_west")
+    cantonale_edge(m, tops, c["east"], c["inside"], c["east_walk"], stats, "cantonale_east")
+    lattice(m, tops, spec["lattice"], stats)
+    origin = np.array([(x0 + x1) / 2, (y0 + y1) / 2, 300.0])
+    mb = m.builder()
+    stats["triangles"] = mb.triangle_count()
+    import tempfile, shutil
+    tmpd = tempfile.mkdtemp(prefix="ponte_")
+    for fn, im in textures().items():
+        p = os.path.join(tmpd, fn)
+        im.save(p)
+        new_files[f"{lv}/{rel_dir}/{fn}"] = open(p, "rb").read()
+    p = os.path.join(tmpd, f"{GROUP}.dae")
+    mb.write_dae(p, name=GROUP, origin=origin, detail=2, orient=False)
+    new_files[shape] = open(p, "rb").read()
+    p = os.path.join(tmpd, "m.json")
+    bng.write_materials(p, materials(rel_dir))
+    new_files[f"{lv}/{rel_dir}/{GROUP}.materials.json"] = open(p, "rb").read()
+    shutil.rmtree(tmpd, ignore_errors=True)
+    o = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel_dir}/{GROUP}.dae", origin, collision=True)
+    o["__parent"] = GROUP
+    props_items = f"{lv}/main/MissionGroup/props/items.level.json"
+    groups = [json.loads(l) for l in zi.read(props_items).decode("utf-8").splitlines() if l.strip()]
+    if GROUP not in {g.get("name") for g in groups}:
+        groups.append({"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"})
+    new_files[props_items] = ("\n".join(json.dumps(g, separators=(",", ":")) for g in groups) + "\n").encode("utf-8")
+    new_files[f"{lv}/main/MissionGroup/props/{GROUP}/items.level.json"] = \
+        (json.dumps(o, separators=(",", ":")) + "\n").encode("utf-8")
+    with zi.writer() as zo:
+        for inf in zi.infolist():
+            if inf.filename in new_files:
+                zo.writestr(inf, new_files.pop(inf.filename))
+            else:
+                zo.writestr(inf, zi.read(inf))
+        now = time.localtime()[:6]
+        for name, data in sorted(new_files.items()):
+            zo.writestr(zipfile.ZipInfo(name, now), data)
+    print("ponte_magliaso: %d triangles, %s, written in %.0f s" % (stats["triangles"], stats, time.time() - t0),
+          flush=True)
+    if report:
+        os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
+        json.dump(stats, open(report, "w"), indent=1)
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.exit(ponte_magliaso_step(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None))

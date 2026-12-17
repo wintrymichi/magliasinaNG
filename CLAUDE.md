@@ -1270,3 +1270,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   seconds of load. Not done; only the one texture the game refused (16 x 448 bollard sleeve, the only non-power-of-two
   PNG of the zip) is now 16 x 512 (islands.bollard_png; islands.bollard_texture_step for a built level). Measure the
   texture conversion in beamng.log of a cold load before taking DDS up again.
+
+## Magliaso bridges from the photos (thread "Rifare il ponte di Magliaso dalle foto", 2026-12-17)
+
+- The two Magliasina bridges by Da Renato had 1 m concrete parapets on both decks: the real Cantonale deck has concrete
+  edge beams with galvanised vertical-bar railings and a raised pavement (1.8 m west, 1.1 m east), and the old bridge
+  (TLM seg 2014) is a riveted iron lattice truss (two trusses 6.5 m apart, 1.6 m high) on granite corner pillars.
+  Finish step ponte_magliaso (data dati/ponte_magliaso.json, hand-measured on ortho 2024 + LiDAR + Mapillary photos)
+  removes the mp_bridge_parapet faces within 2.5 m of the decks and builds railings, pavements, truss and pillars. The
+  asphalt tops were kept: against LiDAR the deck is within -0.16..+0.23 m (p5..p95), no step. Not idempotent (refuses
+  a second run). Not done yet: the granite-paved river bed and banks under the bridges.
+- foto_ponte.yml first failed at the release step: `gh release` run after `cd $RUNNER_TEMP` is outside the checkout
+  ("not a git repository"): set GH_REPO. `gh api releases/tags/<tag>` gives 404 for a DRAFT release: list the
+  releases and pick by tag_name.

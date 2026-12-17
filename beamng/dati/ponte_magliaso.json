@@ -1,0 +1,17 @@
+{
+ "note": "The two bridges over the Magliasina at the Magliaso roundabout, beside Ristorante Da Renato, as the open street photos (Mapillary 2012-2021) and swisstopo (SWISSIMAGE 2024, swissSURFACE3D) show them (ponte_magliaso.py, v3.2). Level coordinates. cantonale: the Via Cantonale deck (ponti.json segs 39, 238): concrete edge beams with galvanised railings of vertical bars on both edges, a raised pavement on the west edge (towards the old bridge) and a narrower one on the east edge. lattice: the old riveted iron lattice bridge upstream (seg 2014), its two trusses 6.5 m apart (LiDAR), granite pillars at the four corners.",
+ "cantonale": {
+  "west": [[777.37, -1092.30], [786.97, -1080.63], [793.42, -1073.41]],
+  "east": [[803.37, -1083.07], [789.32, -1104.92]],
+  "inside": [791.0, -1089.0],
+  "west_walk": 1.8,
+  "east_walk": 1.1,
+  "outline": [[777.37, -1092.3], [786.97, -1080.63], [793.42, -1073.41], [795.82, -1071.6], [804.41, -1084.25], [798.26, -1094.1], [790.47, -1106.03], [784.68, -1100.42]]
+ },
+ "lattice": {
+  "sw": [[767.66, -1075.43], [771.58, -1080.77]],
+  "ne": [[785.49, -1062.35], [789.38, -1067.69]],
+  "truss_w": 3.25,
+  "outline": [[767.66, -1075.43], [785.49, -1062.35], [789.38, -1067.69], [771.58, -1080.77]]
+ }
+}
