@@ -1285,3 +1285,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   coping round the edge and a few roof units. Overlays for an in-game test built on a cp -al chain (A -> P2 -> R2): the
   files a step changed are those whose inode differs from the base level's, not `-links 1` (the earlier step's files
   are shared by two copies and have 2 links).
+
+## McDonald's, Denner, Coop Pronto at Magliaso (negozi_magliaso.py, thread "Modellare Denner, Coop e McDonald's", 2026-12-17)
+
+- Photos: site_photos.py run by foto_negozi.yml (push on beamng/verifica/negozi/stamp.txt) -> DRAFT release foto-negozi
+  (34 Mapillary photos 2016-2021 + SWISSIMAGE crop; Panoramax had none here). Never in git (CC BY-SA).
+- The step reuses da_renato's Mesh/Atlas/rewrite_dae in its own frame (O 1600,-760, azimuth 35.2 deg). da_renato.Mesh.face
+  and poly_flat use da_renato's module globals W/T/N: a new frame must override both in a subclass, or every face lands at
+  Da Renato. The frame is left-handed (u along T, v along N): a sign's "right" vector per facing is in RIGHT; checked
+  from both sides in the renders (flags, pylon, box signs, roof letters all read right).
+- Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
+- render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
+  in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
