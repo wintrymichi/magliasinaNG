@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using MagliasinaLauncher.Core;
+
+namespace MagliasinaLauncher
+{
+    /// <summary>`MagliasinaNG.exe --screenshots folder [--shots stable,nightly,...]`: the window in several states as PNG
+    /// (twice the pixels, for a sharp look), then exit. The build workflow runs it with the real releases of GitHub.</summary>
+    static class Screenshots
+    {
+        static Task Idle() => Application.Current.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;
+
+        public static async Task Run(MainWindow w, string folder, string list)
+        {
+            int code = 0;
+            try
+            {
+                Directory.CreateDirectory(folder);
+                w.WindowStartupLocation = WindowStartupLocation.Manual;
+                w.Left = 0;
+                w.Top = 0;
+                w.Show();
+                await Idle();
+                await w.Refresh();
+                var shots = (list ?? "stable,nightly,progress,settings,en").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0);
+                foreach (var shot in shots)
+                {
+                    w.SetLanguage(shot == "en" ? "en" : "it");
+                    w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
+                    w.ShowSettings(shot == "settings");
+                    w.FakeDownload(shot == "progress");
+                    if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
+                    await Task.Delay(400);
+                    await Idle();
+                    Save(w, Path.Combine(folder, shot + ".png"));
+                    w.ShotMessage(null);
+                    w.FakeDownload(false);
+                }
+            }
+            catch (Exception e)
+            {
+                File.WriteAllText(Path.Combine(folder, "error.txt"), e.ToString());
+                code = 1;
+            }
+            Application.Current.Shutdown(code);
+        }
+
+        static void Save(Window w, string path)
+        {
+            var root = (FrameworkElement)w.Content;
+            double scale = 2;
+            var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            // the window's background is not part of its content: draw it first. The content itself is rendered as
+            // it is: through a VisualBrush it was stretched to its bounds (the photo overflows its clip) and the right
+            // edge of the window came out cut (first screenshots).
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+                dc.DrawRectangle(w.Background, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            bmp.Render(dv);
+            bmp.Render(root);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using (var f = File.Create(path)) enc.Save(f);
+            Log.Write("screenshot " + path);
+        }
+    }
+}

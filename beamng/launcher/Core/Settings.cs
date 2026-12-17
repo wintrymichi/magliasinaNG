@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+
+namespace MagliasinaLauncher.Core
+{
+    /// <summary>One map zip as the launcher installed it.</summary>
+    public sealed class InstalledFile
+    {
+        public string Name { get; set; }
+        public string Sha256 { get; set; }
+        public long Size { get; set; }
+    }
+
+    /// <summary>The launcher's settings and what it installed: %LOCALAPPDATA%\MagliasinaNG\launcher.json
+    /// (MAGLIASINA_LAUNCHER_DIR moves it, for the tests of the build workflow).</summary>
+    public sealed class Settings
+    {
+        public string Repo { get; set; } = "wintrymichi/magliasinaNG";
+        public string Channel { get; set; } = "stable";       // stable | nightly
+        public string Language { get; set; } = "auto";        // auto | it | en
+        public string GameFolder { get; set; }                // null: found on Steam
+        public string UserFolder { get; set; }                // null: found by itself
+        public bool OpenMap { get; set; } = true;
+        public bool AutoUpdate { get; set; } = false;
+
+        // what is installed in mods (the files the launcher put there)
+        public string InstalledTag { get; set; }
+        public string InstalledName { get; set; }
+        public string InstalledChannel { get; set; }
+        public DateTime? InstalledPublished { get; set; }
+        public List<InstalledFile> InstalledFiles { get; set; } = new List<InstalledFile>();
+
+        public static string Dir =>
+            Environment.GetEnvironmentVariable("MAGLIASINA_LAUNCHER_DIR") is string d && d.Length > 0
+                ? d
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MagliasinaNG");
+
+        static string FilePath => Path.Combine(Dir, "launcher.json");
+
+        public static Settings Load()
+        {
+            try
+            {
+                if (File.Exists(FilePath))
+                {
+                    var s = Json.Deserialize<Settings>(File.ReadAllText(FilePath, Encoding.UTF8));
+                    if (s != null)
+                    {
+                        if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
+                        if (s.Channel != "nightly") s.Channel = "stable";
+                        return s;
+                    }
+                }
+            }
+            catch (Exception e) { Log.Write("settings not read: " + e.Message); }
+            return new Settings();
+        }
+
+        public void Save()
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                string tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, Json.Serialize(this), new UTF8Encoding(false));
+                if (File.Exists(FilePath)) File.Delete(FilePath);
+                File.Move(tmp, FilePath);
+            }
+            catch (Exception e) { Log.Write("settings not saved: " + e.Message); }
+        }
+
+        public static readonly JavaScriptSerializer Json = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 200 };
+    }
+
+    public static class Log
+    {
+        static readonly object Lock = new object();
+
+        public static string FilePath => Path.Combine(Settings.Dir, "launcher.log");
+
+        public static void Write(string line)
+        {
+            lock (Lock)
+            {
+                try
+                {
+                    Directory.CreateDirectory(Settings.Dir);
+                    var fi = new FileInfo(FilePath);
+                    if (fi.Exists && fi.Length > 2_000_000) fi.Delete();
+                    File.AppendAllText(FilePath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine);
+                }
+                catch { /* no log */ }
+            }
+        }
+    }
+}
