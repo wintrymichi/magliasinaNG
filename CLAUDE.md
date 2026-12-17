@@ -1273,5 +1273,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   first "radar photo" was a screenshot of the player's own view (no car in it): the extension now moves the camera to
   the lens for 5 frames, shoots, and gives the camera back. The lens at box + 0.3 m, 1.95 m up stood inside the box
   (half the photo was the box wall and its black inside) and the game UI was in the photo: now 0.6 m in front, 2.15 m
-  up, UI hidden for those frames, and with no car within 80 m it looks along the lane. Also seen: thousands of ForestData::_readV4IntoBuffer
+  up, UI hidden for those frames, and with no car within 80 m it looks along the lane. Run 3: five real triggers, photos
+  of the car from the box (sharp, at night lit by the flash), but the UI was still in them: ui_visibility.set(false)
+  takes effect 1-2 frames later, so the shot is taken on the 4th frame (SHOT_STEP). The GE vehicle object still has
+  applyClusterVelocityScaleAdd(getRefNodeId(), ...): that push worked; the AI at 100 km/h in the village rolled the car. Also seen: thousands of ForestData::_readV4IntoBuffer
   warnings 20 s after the start fill beamng.log over its 15,000 line limit, which cuts the loading log (map issue, not radar).

@@ -158,6 +158,7 @@ end
 -- white flash on the screen hides the switch), then the player's camera comes back. createScreenshot does not
 -- capture the imgui overlay, so neither the flash nor the pop-up is in the photo.
 local PHOTO_FOV = 28
+local SHOT_STEP = 4          -- frames after the switch: the UI (CEF) takes 1-2 frames to hide
 local cam = nil              -- {step, site, veh, name, prevName, prevPos, prevRot, prevFov}
 
 local function lensPos(site)
@@ -210,14 +211,14 @@ local function stepPhoto()
   local c = cam
   if not c then return end
   c.step = c.step + 1
-  if c.step <= 3 then pcall(aimAtCar, c) end
-  if c.step == 2 then
+  if c.step <= 5 then pcall(aimAtCar, c) end
+  if c.step == SHOT_STEP then
     local ok = pcall(function()
       if not FS:directoryExists(PHOTO_DIR) then FS:directoryCreate(PHOTO_DIR, true) end
       require("screenshot").createScreenshotTracked({filename = c.name, writeJPG = true, superSampling = 1})
     end)
     if not ok then warnOnce("shot", "screenshot failed") end
-  elseif c.step >= 5 then
+  elseif c.step >= SHOT_STEP + 3 then
     cam = nil
     if c.uiWas ~= false then hideUi(false) end
     pcall(function() if c.prevFov then core_camera.setFOV(0, c.prevFov) end end)
