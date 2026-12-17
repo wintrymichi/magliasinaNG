@@ -372,10 +372,12 @@ end
 local function drawFlash(dt)
   if flashWait then
     flashWait = flashWait + dt
-    if photoDone or flashWait > FLASH_WAIT then flashWait, flashT = nil, 0 else return end
+    if photoDone or flashWait > FLASH_WAIT then flashWait, flashT = nil, -math.min(dt, 1 / 30) else return end
   end
   if not flashT then return end
-  flashT = flashT + dt
+  -- The first frame after the photo carries the whole render stall in dt (0.4-0.9 s): unclamped, the white was over
+  -- before it was ever drawn (run 8). Count at most one 30 fps frame per frame.
+  flashT = flashT + math.min(dt, 1 / 30)
   if light and flashT > FLASH_S then
     pcall(function() light:setLightEnabled(false) end)
     pcall(function() light:setField("isEnabled", 0, "0") end)

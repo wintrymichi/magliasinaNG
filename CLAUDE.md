@@ -1297,3 +1297,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   stall. Now 1280x720 without downscale, and the screen flash waits for the photo's callback (FLASH_WAIT 1.5 s).
   An RC session started run 7 on its own from michi's message while the PC was assigned to another thread, which had
   set up db.json and its own unpacked mod: check with the coordinator before every game start, never only with michi.
+  Run 8 (9c5958d): stall down to 0.44-0.46 s at 1280x720, accents fine, photos clean, but the screen flash still never
+  showed: the first frame after the callback carries the whole stall in dt, so flashT jumped past the 0.3 s fade before
+  anything was drawn. Clamp dt in any effect that starts right after a stall. The CEF UI (minimap, speedo) vanishes for
+  the ~0.45 s of the save: render_renderViews hides CEF and imgui itself. On start the game ADDED lowercase db.json
+  entries for zips in mods (magliaso_pura_opt_a/opt_b/opt_b_skin) and made them ACTIVE although the capitalised entries
+  were off: a test with other zips lying in mods may run with them loaded; check db.json after the game started too.
+  The RC permission check refused rewriting db.json at the end; restoring it byte for byte from the backup was allowed.
