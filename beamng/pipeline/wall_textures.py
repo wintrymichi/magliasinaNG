@@ -39,14 +39,15 @@ STONE_PALETTE = np.array([
     [0.50, 0.50, 0.48],   # grey gneiss
     [0.45, 0.45, 0.44],   # darker grey
     [0.55, 0.54, 0.51],   # light grey
-    [0.44, 0.45, 0.46],   # blue-grey
+    [0.46, 0.46, 0.45],   # cool grey (bluer read blue in the game's light, 2026-12-17)
     [0.51, 0.48, 0.44],   # brownish
     [0.49, 0.45, 0.40],   # rusty
-    [0.60, 0.59, 0.56],   # pale
+    [0.56, 0.55, 0.52],   # pale
     [0.38, 0.38, 0.37],   # dark
 ])
-STONE_P = [0.29, 0.18, 0.15, 0.11, 0.09, 0.03, 0.07, 0.08]
-MORTAR = np.array([0.40, 0.39, 0.37])     # recessed mortar, shade in the joints
+STONE_P = [0.32, 0.20, 0.14, 0.08, 0.11, 0.04, 0.03, 0.08]   # few pale stones: they repeat visibly
+MORTAR = np.array([0.46, 0.45, 0.42])     # recessed mortar, shade in the joints (0.40 read near black in game)
+STONE_WARM = np.array([1.02, 1.0, 0.965])  # the game's sky light cools the grey: a touch warmer
 STONE_GAIN = 1.14                         # the photos' walls are mid-light grey: the renders of 1.0 read too dark
 
 
@@ -125,8 +126,8 @@ def stone(n=N_STONE, tile_m=STONE_TILE, seed=SEED):
     ids, dist, joint, px = _courses(n, rng, tile_m, (0.18, 0.45), (0.35, 1.0))
     k = ids.max() + 2
     pick = rng.choice(len(STONE_PALETTE), k, p=STONE_P)
-    tone = rng.uniform(0.90, 1.08, k)
-    base = STONE_PALETTE[pick] * tone[:, None] * STONE_GAIN
+    tone = rng.uniform(0.93, 1.05, k)
+    base = STONE_PALETTE[pick] * tone[:, None] * STONE_GAIN * STONE_WARM
     col = base[ids]
     # gneiss: thin bands along the bed (anisotropic noise), each stone's bands at its own small tilt
     band = aniso_noise(n, n, 1.5, 20, rng)
@@ -144,22 +145,22 @@ def stone(n=N_STONE, tile_m=STONE_TILE, seed=SEED):
     bev = np.clip(dist / (0.03 * px), 0, 1)
     face = 0.6 * noise(n, n, 10, rng) + 0.35 * noise(n, n, 2.5, rng) + 0.5 * noise(n, n, 40, rng)
     hgt = 3.0 * bev ** 0.5 + face
-    hgt[joint] = -1.5 + 0.4 * g2[joint]
+    hgt[joint] = -0.9 + 0.3 * g2[joint]
     hb = gaussian_filter(hgt, 1.0, mode="wrap")
     # the face lit by the relief a little (the normal map does the rest in the game), darker at the broken edges
-    edge = 0.80 + 0.20 * bev
+    edge = 0.88 + 0.12 * bev
     col = col * (lum * edge)[..., None]
     col[glint] = np.minimum(col[glint] * 1.35, 1)
     # lichen: a few pale grey-green specks, and dark moss in the joints (grey, not green: the photos are winter)
     lichen = (noise(n, n, 3, rng) > 2.0) & (noise(n, n, 50, rng) > 0.4) & ~joint
     col[lichen] = col[lichen] * 0.5 + np.array([0.62, 0.63, 0.57]) * 0.5
     mort = MORTAR * (0.85 + 0.2 * np.clip(g2, -1.5, 1.5))[..., None]
-    shade = np.clip(1 - distance_transform_edt(joint) / (0.02 * px), 0.75, 1)   # deeper in the joint = darker
+    shade = np.clip(1 - distance_transform_edt(joint) / (0.02 * px), 0.88, 1)   # deeper in the joint = darker
     col = np.where(joint[..., None], mort * shade[..., None], col)
     moss = np.clip(noise(n, n, 25, rng) - 1.0, 0, 1) * joint
     col = col * (1 - 0.4 * moss[..., None]) + 0.4 * moss[..., None] * np.array([0.22, 0.25, 0.17])
     rough = np.where(joint, 0.97, 0.86 + 0.04 * g2 - 0.08 * glint)
-    return (to8(np.clip(col, 0, 1)), normal_map(hb, 0.9), to8(np.clip(rough, 0, 1)), ao_map(hb, 6, 0.10))
+    return (to8(np.clip(col, 0, 1)), normal_map(hb, 0.7), to8(np.clip(rough, 0, 1)), ao_map(hb, 6, 0.06))
 
 
 def cap(n=1024, tile_m=CAP_TILE, seed=SEED + 1):
