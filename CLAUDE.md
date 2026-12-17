@@ -1238,6 +1238,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   roads, walls, wear, relief, skin; the collision triangles match the gc geometry within 1e-5 m. Every reader of the
   level's meshes reads Collada only (check_level, render3d, all finishing steps): the step runs only with
   MAGLIASO_CDAE=1, after check_level and before package.py. Not yet loaded in the game (0.40.6).
+- In-game test of v3.1.2 / opt_A / opt_B (2026-12-17, DESKTOP-OUPOLOA; the game there is now 0.41.0, not 0.40.6; Normal,
+  1080p, cold cache, one run each): load 611 / 559 / 128 s, fps mean 9 spots 109.5 / 119.1 / 107.3 (spot 01 of v3.1.2 was a
+  texture stall: compare 02-09, 114.8 / 120.0 / 107.3), private RAM peak 31.1 / 26.4 / 26.2 GB, VRAM 8.3 / 7.7 / 7.5 GB.
+  A has no visible difference. B (.cdae) loads 4-5x faster but draws ~7 % slower with worse 1 % lows, shows a raised road
+  slab with vertically stretched texture at spot 01 (Magliaso village) and lighter, less detailed asphalt at 02 and 07:
+  dae2cdae output is not equal to the game's own conversion for the road/overlay shapes yet. Do not ship B before that is found.
+- forest_props wrote "annotation": "PROP" on its TSForestItemData: the game knows no such annotation (22 errors
+  "Requested annotation not found: 'PROP'" at load). Use only annotations the game knows (BUILDINGS, GUARD_RAIL are in
+  use) or none; now none.
+- A zip put in mods\ without an entry in mods/db.json is activated by the game at the next start: add test zips to
+  db.json with active false. A db.json edited by a regex got a stray "}" (caught before the start): parse every json
+  you write by hand before launching the game.
 - Optimisation 8 (DDS) was cut down: the level's textures are 539 PNG, 250 Mpx (~0.3 GB of VRAM), and the only
   converter here (Pillow 13) writes BC1/BC3 without mipmaps and no BC5/BC7: hand-built mip chains in a coarser encoder
   than the game's, and the right format per map kind (normal, roughness, sRGB colour) unverified in game, for a few

@@ -114,7 +114,7 @@ def forest_props_step(root, report=None):
         for t, shape in shapes.items():
             old = managed.get(t, {})
             managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData",
-                          "persistentId": old.get("persistentId") or bng.pid(), "annotation": "PROP",
+                          "persistentId": old.get("persistentId") or bng.pid(),
                           "radius": RADIUS.get(t[len(PREFIX):], 0.6), "shapeFile": shape}
         new[mdn] = json.dumps(managed, indent=1).encode("utf-8")
         import zipfile
