@@ -1264,9 +1264,14 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - First in-game test (2026-12-17, BeamNG 0.41.0, v3.1.2 + an unpacked test mod, beamng/verifica/radar/test_mod): the boxes,
   lights, radars.json, the extension and the console test worked, no NO-MATERIAL. Three lessons: (1) in 0.41 the vehicle
   Lua has no `obj:getRefNodeId()` ("attempt to call method 'getRefNodeId'"): push a car with
-  `obj:applyClusterVelocityScaleAdd(v.data.refNodes[0].ref, 0, vx, vy, vz)`, or the test car never moves. (2)
+  `obj:applyClusterVelocityScaleAdd(...)` either (second run: "attempt to call method 'applyClusterVelocityScaleAdd'"):
+  the runner now tries the GE object's method and else lets the AI drive the car through the gate
+  (ai.driveUsingPath with map.findClosestRoad nodes, routeSpeedMode 'set'). (2)
   createScreenshotTracked does NOT capture the imgui overlay: the pop-up and the screen flash are in no game screenshot;
-  check imgui with a log line from the draw code or a capture of the game window (ffmpeg gdigrab title=...). (3) The
+  check imgui with a log line from the draw code ("pop-up drawn, photo shown" came in run 2). ffmpeg gdigrab of the
+  game window under Direct3D12 records black + the taskbar (GDI cannot read a D3D12 window): no frames. (3) The
   first "radar photo" was a screenshot of the player's own view (no car in it): the extension now moves the camera to
-  the lens for 5 frames, shoots, and gives the camera back. Also seen: thousands of ForestData::_readV4IntoBuffer
+  the lens for 5 frames, shoots, and gives the camera back. The lens at box + 0.3 m, 1.95 m up stood inside the box
+  (half the photo was the box wall and its black inside) and the game UI was in the photo: now 0.6 m in front, 2.15 m
+  up, UI hidden for those frames, and with no car within 80 m it looks along the lane. Also seen: thousands of ForestData::_readV4IntoBuffer
   warnings 20 s after the start fill beamng.log over its 15,000 line limit, which cuts the loading log (map issue, not radar).

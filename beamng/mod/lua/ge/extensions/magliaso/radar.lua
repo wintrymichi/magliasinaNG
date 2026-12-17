@@ -161,20 +161,29 @@ local PHOTO_FOV = 28
 local cam = nil              -- {step, site, veh, name, prevName, prevPos, prevRot, prevFov}
 
 local function lensPos(site)
+  -- 0.6 m in front of the box face and over its lid, so the near plane never cuts the box
   local b, f = site.box, site.facing
-  return vec3(b[1] + f[1] * 0.30, b[2] + f[2] * 0.30, b[3] + 1.95)
+  return vec3(b[1] + f[1] * 0.60, b[2] + f[2] * 0.60, b[3] + 2.15)
 end
 
 local function aimAtCar(c)
   local p = lensPos(c.site)
   local t = nil
   pcall(function() t = c.veh:getPosition() + vec3(0, 0, 0.7) end)
-  if not t then
-    local g = c.site.gate
-    t = vec3(g[1], g[2], g[3] + 0.7)
+  if not t or (t - p):length() > 80 then
+    -- no car near (console test): look where the radar looks, along the lane towards the traffic
+    local f = c.site.facing
+    t = p + vec3(f[1], f[2], 0) * 25 + vec3(0, 0, -1.5)
   end
   local q = quatFromDir((t - p):normalized(), vec3(0, 0, 1))
   core_camera.setPosRot(0, p.x, p.y, p.z, q.x, q.y, q.z, q.w)
+end
+
+local function hideUi(on)
+  pcall(function()
+    if not ui_visibility then extensions.load("ui_visibility") end
+    if ui_visibility then ui_visibility.set(not on) end
+  end)
 end
 
 local function startPhoto(site, veh)
@@ -189,6 +198,8 @@ local function startPhoto(site, veh)
     cam.prevFov = core_camera.getFovDeg()
     commands.setFreeCamera()
     core_camera.setFOV(0, PHOTO_FOV)
+    cam.uiWas = not (ui_visibility and ui_visibility.get and ui_visibility.get() == false)
+    hideUi(true)
     aimAtCar(cam)
   end)
   if not ok then warnOnce("cam", "could not move the camera to the radar: photo from the player's view") end
@@ -208,6 +219,7 @@ local function stepPhoto()
     if not ok then warnOnce("shot", "screenshot failed") end
   elseif c.step >= 5 then
     cam = nil
+    if c.uiWas ~= false then hideUi(false) end
     pcall(function() if c.prevFov then core_camera.setFOV(0, c.prevFov) end end)
     local ok = pcall(function()
       if c.prevName == "free" then
