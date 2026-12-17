@@ -1260,4 +1260,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   a road or on a road mesh" also threw out 71 real ones on forest paths.
 - Running photo_details while two render3d processes ran: the OOM killer took a render's Chrome. Stop (SIGSTOP) the
   renders while a step loads all the road/building faces (~4 GB).
+- The first in-game overlay (the files a step changed on a cp -al copy, `find -links 1 | tee list | head`) held only 59 of
+  99 files: `head` closed the pipe and `tee` stopped writing the list, so the guideposts' items and materials and the
+  lamps were missing. Never cut a pipe that also writes a file; count the list before zipping it.
 
