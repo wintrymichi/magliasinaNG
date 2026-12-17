@@ -1,0 +1,10 @@
+mngmuri prima 2026-12-17 15:29:07 game 0.41.0.0.332972
+shot magliaso_cantonale_est
+shot magliaso_cantonale
+shot magliaso_rotonda
+shot magliaso_ponte
+shot pura_muro_a_corsi
+shot pura_curva
+shot tornante
+shot sopra_magliaso
+done
