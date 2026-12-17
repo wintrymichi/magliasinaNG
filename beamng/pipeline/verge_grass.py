@@ -84,6 +84,10 @@ CLUMP_BEND = 0.25                         # m: a run of tufts farther than this 
 CLUMP_DZ = 0.06                           # m: ground farther than this from the clump's tilted line: single tufts
 CLUMP_SINK = 0.06                         # m: a clump's tufts stand this much deeper than a single tuft (uneven ground)
 TUFT_SLOPE = 40.0                         # deg: steeper ground has no tufts (banks, the skin)
+WALL_CLEAR = 0.15                         # m from a tuft's footprint to the nearest wall mesh. v3.1.2 left out every tuft in
+                                          # a terrain square touched by a wall or next to one (3 m): in the villages the
+                                          # survey's low garden walls and kerbs run along most road edges, and the
+                                          # Cantonale through Magliaso had no grass at its edge (michi 2026-12-17)
 MEADOW = ("Grass", "GrassVerge", "GrassEdge", "GardenGrass", "GardenGrassVerge", "GardenGrassEdge")
 GARDEN = ("GardenGrass", "GardenGrassVerge", "GardenGrassEdge")
 # v2 (2026-12-13): the clear verge vertices go back to the meadow layer itself (its own GroundCover, its own look); the
@@ -283,13 +287,52 @@ def edge_network(zi, lv):
     return dict(S=S, a=a, d=d, L=L, u=u, nout=nout, chains=chains, seg_chain=seg_chain, seg_s0=seg_s0, Lc=Lc)
 
 
-def tufts(zi, lv, n, q, Z0, MAXH, lay, names, bad_sq, stats, net=None):
+def wall_points(zi, lv):
+    """(k, 2) points every walls.SAMPLE m along the edges of the wall meshes' triangles, and their centres (as
+    walls.wall_cells samples them): what a tuft's footprint must keep WALL_CLEAR m from."""
+    import optimize_level
+    wf = f"{lv}/main/MissionGroup/walls/items.level.json"
+    if wf not in zi.NameToInfo:
+        return np.zeros((0, 2))
+    out = []
+    for o in pw.read_items(zi, wf):
+        sn = o.get("shapeName", "")
+        if o.get("class") != "TSStatic" or "/art/shapes/walls/" not in sn or "backfill" in sn:
+            continue
+        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn.lstrip("/")).decode("utf-8"))
+        W = V[:, :2] + np.asarray(o.get("position", [0, 0, 0]), np.float64)[:2]
+        for _, idx in parts:
+            t = W[idx[:, 0]].reshape(-1, 3, 2)
+            out.append(t.mean(1))
+            for a, b in ((0, 1), (1, 2), (2, 0)):
+                L = np.linalg.norm(t[:, b] - t[:, a], axis=1)
+                k = np.maximum(np.ceil(L / pw.SAMPLE).astype(np.int64), 1)
+                rep = np.repeat(np.arange(len(t)), k + 1)
+                start = np.repeat(np.cumsum(k + 1) - (k + 1), k + 1)
+                f = (np.arange(len(rep)) - start) / k[rep]
+                out.append(t[rep, a] + f[:, None] * (t[rep, b] - t[rep, a]))
+    P = np.concatenate(out) if out else np.zeros((0, 2))
+    return np.unique(np.round(P / 0.05).astype(np.int64), axis=0) * 0.05
+
+
+def tufts(zi, lv, n, q, Z0, MAXH, lay, names, wall_xy, stats, net=None):
     """Forest items [(type, x, y, z, yaw or clump direction, scale)] along the outer edges of the paved tops on meadow
     ground."""
     net = net or edge_network(zi, lv)
     S, a, d, L, u, nout, chains, Lc = (net[k] for k in ("S", "a", "d", "L", "u", "nout", "chains", "Lc"))
     stats["edge_km"] = round(float(L.sum()) / 1000, 1)
     rng = np.random.default_rng(13)
+    meadow = np.isin(lay, [names.index(m) for m in MEADOW if m in names])
+    # the square at the edge has the road's own vertices (Asphalt) in it: only meadow and those (first try: all
+    # four corners meadow took 4 % of the first row)
+    grassy = meadow | (lay == names.index("Asphalt"))
+    garden = np.isin(lay, [names.index(m) for m in GARDEN if m in names])
+    Ht = Z0 + q.astype(np.float64) / 65535.0 * MAXH
+    gy, gx = np.gradient(Ht, TER_SQUARE)
+    steep = np.degrees(np.arctan(np.hypot(gx, gy))) > TUFT_SLOPE
+    out, meta = [], []
+    from scipy.spatial import cKDTree
+    wtree = cKDTree(wall_xy) if len(wall_xy) else None
     # points every TUFT_STEP (jittered) along the CHAINS of edges (optimisation 3: so that consecutive tufts of a row can
     # become one clump; v3.1.2 sampled every edge on its own), one set per row
     seg = np.concatenate(chains) if chains else np.zeros(0, np.int64)
@@ -326,7 +369,8 @@ def tufts(zi, lv, n, q, Z0, MAXH, lay, names, bad_sq, stats, net=None):
             ok &= grassy[r0 + dr, c0 + dc] & ~steep[r0 + dr, c0 + dc]
             anym |= meadow[r0 + dr, c0 + dc]
         ok &= anym
-        ok &= ~bad_sq[r0, c0]
+        if len(wall_xy):                                            # footprint WALL_CLEAR m off the wall meshes
+            ok &= wtree.query(P, distance_upper_bound=float(r.max()) + WALL_CLEAR)[0] > r + WALL_CLEAR
         fx, fy = fc - c0, fr - r0
         z = (Ht[r0, c0] * (1 - fx) * (1 - fy) + Ht[r0, c0 + 1] * fx * (1 - fy) + Ht[r0 + 1, c0] * (1 - fx) * fy
              + Ht[r0 + 1, c0 + 1] * fx * fy)
@@ -525,7 +569,7 @@ def verge_grass_step(root, report=None):
     blk = next(o for o in pw.read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
                if o.get("class") == "TerrainBlock")
     _, q, _, _ = pw.read_ter(data)
-    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), new_lay, names2, wsq, stats)
+    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), new_lay, names2, wall_points(zi, lv), stats)
     print("verge_grass: tufts %d (%.0f s)" % (len(items), time.time() - t0), flush=True)
     write_tufts(zi, lv, items, new)
     changed = []
@@ -545,47 +589,28 @@ def verge_grass_step(root, report=None):
     return stats
 
 
-def existing_meta(items, net):
-    """meta (k, 6) of make_clumps for tufts already laid (a level of v3.1.2): the nearest edge segment of each (points
-    every 0.25 m along the segments), its chain, the arc length there, the row from the distance to the edge."""
-    from scipy.spatial import cKDTree
-    a, d, L, u = net["a"], net["d"], net["L"], net["u"]
-    k = np.maximum(np.ceil(L / 0.25).astype(np.int64), 1) + 1
-    sid = np.repeat(np.arange(len(L)), k)
-    f = np.concatenate([np.linspace(0, 1, m) for m in k])
-    pts = a[sid] + d[sid] * f[:, None]
-    XY = np.array([it[1:3] for it in items], np.float64)
-    dist, j = cKDTree(pts).query(XY)
-    e = sid[j]
-    along = np.clip(((XY - a[e]) * u[e]).sum(1), 0, L[e])
-    row = np.where(dist < 0.85, 0, np.where(dist < 1.55, 1, 2))      # rows at 0.33-0.57, 1.02-1.26, 1.72-1.96 m
-    lawn = np.array([it[0].startswith("edge_lawn") for it in items])
-    return np.column_stack([row, net["seg_chain"][e], net["seg_s0"][e] + along, u[e], lawn])
-
-
 def tufts_step(root, report=None):
-    """Optimisation 3 on a level verge_grass already ran on (the v3.1.2 zip): the tufts it laid, clumped where they
-    run along an edge. verge_grass cannot run twice (its first run makes verge twins that a second run takes for
-    meadow: 2.89 M tufts instead of 1.91 M), so the tufts stay where they are and only their runs become clumps."""
+    """The tufts laid again on a level verge_grass already ran on (the v3.1.2 zip): every edge_* forest item is
+    replaced by what tufts() lays on the level's layers as they are now (verge_grass's own layer changes included), in
+    clumps (optimisation 3). verge_grass itself cannot run twice (its first run makes verge twins that a second run
+    takes for meadow: 2.89 M tufts instead of 1.91 M); this step only reads the layers, so it can (same output).
+    First version (5b62280) clumped the v3.1.2 tufts where they stood, which kept v3.1.2's gaps (no tuft in any
+    terrain square at a wall): the Cantonale through Magliaso had bare verges (michi 2026-12-17)."""
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
-    items = []
-    for t in TUFT_TYPES:
+    data = zi.read(f"{lv}/theTerrain.ter")
+    n, q, lay, names = pw.read_ter(data)
+    blk = next(o for o in pw.read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
+               if o.get("class") == "TerrainBlock")
+    old = 0
+    for t in TUFT_TYPES + clump_types():
         f = f"{lv}/forest/{t}.forest4.json"
-        if f not in zi.NameToInfo:
-            continue
-        for l in zi.read(f).decode("utf-8").splitlines():
-            if l.strip():
-                o = json.loads(l)
-                R = o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1])
-                items.append((o["type"], *map(float, o["pos"]), float(np.arctan2(R[1], R[0])), float(o.get("scale", 1.0))))
-    stats = {"tufts": len(items)}
-    if not items:
-        print("verge_grass.tufts: no tufts in the level", flush=True)
-        return stats
-    net = edge_network(zi, lv)
-    items = make_clumps(items, existing_meta(items, net), stats, net["S"])
+        if f in zi.NameToInfo:
+            old += sum(1 for l in zi.read(f).decode("utf-8").splitlines() if l.strip())
+    stats = {"old_forest_items": old}
+    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), lay, names, wall_points(zi, lv),
+                  stats)
     stats["forest_items"] = len(items)
     new = {}
     write_tufts(zi, lv, items, new)

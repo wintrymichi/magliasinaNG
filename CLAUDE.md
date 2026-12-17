@@ -1219,6 +1219,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the clump's own tufts against the paved faces instead (as tufts() tests single ones). On the v3.1.2 zip
   (verge_grass.tufts_step, clumps the tufts already laid): 1,907,674 tufts -> 888,634 forest items (339,680 clumps of 4).
 
+- Bare verges on the Cantonale through Magliaso (michi 2026-12-17, by Da Renato): the tufts of v3.1.2 skipped every
+  terrain square touched by a wall mesh and its neighbours (bad_sq = wall_cells dilated by 1, 3 m wide): in the
+  villages the survey's low garden walls and kerbs run along most road edges, so only 36 % of the meadow edges there had
+  a tuft within 1 m. Now a tuft's footprint keeps WALL_CLEAR 0.15 m off the wall meshes (verge_grass.wall_points): 75 %,
+  94 % within 1.5 m. On the whole map 1.91 M tufts -> 3.32 M (0.89 M -> 1.51 M forest items with the clumps).
+  The optimisation 3 commit (5b62280) had also DELETED the lines of tufts() that define meadow/grassy/garden/steep/Ht:
+  a full build would have died at verge_grass with a NameError, and no test saw it because the zip patch only ran
+  tufts_step. Run every function a commit touches, not only the step the test workflow calls. tufts_step now lays the
+  tufts again from the level's layers (idempotent) instead of clumping the old ones where they stood.
 - Street objects as forest items (forest_props, optimisation 5): on v3.1.2 14,756 of the game's models (pallets, bins,
   lamps' bodies, wooden poles, benches, bus shelters) move from TSStatic to forest types `prop_<model>`; the rubbish
   bags and umbrellas (placed without collision: a forest item would collide) and the 70 lamps stretched in height (a
