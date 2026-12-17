@@ -33,7 +33,7 @@ Idempotent: the gating is chosen again from scratch (roads closed to general tra
 gated), a second run finds nothing to split, kink or snap, and the spawns already off the lanes.
 Checked offline with the game's own map.lua (navsim harness in the thread's project folder, not in the repo).
 """
-import json, os, sys, time, collections
+import json, os, re, sys, time, collections
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
@@ -45,16 +45,26 @@ JOIN, JOIN_DZ = 0.05, 0.5        # m: nodes of two roads this close (plan, heigh
 KINK = 60.0                      # deg: an interior node turning more than this is a kink...
 KINK_BACK = 110.0                # ...and always one turning more than this (the road turns back)
 KINK_SEG = 4.0                   # m: a kink under KINK_BACK goes only when one of its segments is shorter
+KINK_SPIKE = 150.0               # deg: a node turning back this much next to a segment under 2 KINK_SEG is a spike
+KINK_DEV = 0.5                   # m: a zigzag node goes only if the line moves less than this (or a quarter width)
+FLIP_MAX = 30.0                  # m: a one-way piece at most this long may be turned round (see one_way_joints)
+RING_ARM = 3.0                   # m: an arm's nodes closer than this outside a ring's circle go (see ring_snap)
+JOINT_R = 10.0                   # m: a one-way-only source and sink this close are one island joint
+RING_RAD = (5.0, 25.0)           # m: radius of a roundabout ring (one-way blocks of 40 x 40 m passed with 45 m)
+RING_RMS = 0.08                  # share of the radius (fit on the ring's own nodes, not the arms' junctions)
 RING_MAX, RING_OFF = 400.0, 0.6  # m: a roundabout ring at most this long; junction nodes further off its circle move
 NARROW = 3.5                     # m: median width under which a road is no traffic road
 STEEP = 0.18                     # rise over 10 m above which a road is no traffic road
 STUB_TREE = 300.0                # m: dead-end branches shorter than this in all are no traffic roads
 KEEP = ("strada_cantonale",)     # never gated
+HARD_COST = 4.0                  # a narrow or steep road counts this many times its length when joining back
 RECONNECT = 0.3                  # km: a piece of traffic roads cut off by the gating at least this long is joined back
-SPAWN_R = 120.0                  # m: a parking spot this close to a spawn takes it
+SPAWN_R = 60.0                   # m: a spawn moves at most this far (a village spawn must stay in its village)
+SPAWN_DZ = 5.0                   # m: and at most this far up or down
 SPAWN_CLEAR = 1.0                # m: the spot's middle at least half the road width + this from a traffic lane
 LANE_CLEAR = 4.0                 # m: a spawn on a quiet (gated) lane this far from the traffic roads' edges
-LANE_ROAD = 3.0                  # m: the narrowest quiet lane a spawn may stand on
+LANE_ROAD = 3.0                  # m: the narrowest quiet lane a spawn may stand on (two-way, never a KEEP road)
+LANE_GRADE = 0.10                # rise over 2 m of a quiet lane a spawn may stand on
 
 
 def read_items(path):
@@ -144,6 +154,139 @@ def coincident(roads, rep):
     rep["coincident_twins_merged"] = rep.get("coincident_twins_merged", 0) + merged
     rep["coincident_dropped"] = rep.get("coincident_dropped", 0) + len(drop)
 
+def _flow(roads):
+    """Points where roads end or join (Nodes groups and lone road ends): per point the one-way roads leaving and
+    arriving there and the two-way roads at it. Returns {key: [xyz, out, in, two, members]}."""
+    nodes = Nodes(roads)
+    pts = {}
+    grouped = {k: g[0] for g in nodes.groups for k in g}
+    for r, o in enumerate(roads):
+        n = len(o["nodes"])
+        for i in (0, n - 1):
+            k = int(nodes.base[r] + i)
+            key = grouped.get(k, k)
+            e = pts.setdefault(key, [np.asarray(o["nodes"][i][:3], float), 0, 0, 0, []])
+            e[4].append((r, i))
+            if not o.get("oneWay"):
+                e[3] += 1
+            elif (i == 0) != bool(o.get("flipDirection")):
+                e[1] += 1
+            else:
+                e[2] += 1
+        for i in range(1, n - 1):                     # an interior junction node: the road passes both ways
+            k = int(nodes.base[r] + i)
+            if k in grouped:
+                e = pts.setdefault(grouped[k], [np.asarray(o["nodes"][i][:3], float), 0, 0, 0, []])
+                e[4].append((r, i))
+                if o.get("oneWay"):
+                    e[1] += 1
+                    e[2] += 1
+                else:
+                    e[3] += 1
+    return pts
+
+
+def _rejoin(roads, outs, ins, mid):
+    """Join the one-way roads leaving a source point (outs) to those arriving at a sink point (ins): each arriving
+    road to the leaving one whose first node beyond the point is nearest its own last one, at the midpoint of those
+    two nodes (the island cuts drew both lanes of one side as one pair). Otherwise all at the midpoint."""
+    def nb(r, i):
+        N = roads[r]["nodes"]
+        return np.asarray(N[1 if i == 0 else -2][:3], float)
+    ok = len(outs) == len(ins) and all(len(roads[r]["nodes"]) >= 3 for r, _ in outs + ins)
+    if ok:
+        left = list(outs)
+        pairs = []
+        for y in sorted(ins, key=lambda y: min(np.hypot(*(nb(*y) - nb(*x))[:2]) for x in outs)):
+            x = min(left, key=lambda x: np.hypot(*(nb(*y) - nb(*x))[:2]))
+            left.remove(x)
+            pairs.append((y, x))
+        for (ry, iy), (rx, ix) in pairs:
+            P = [float(v) for v in (nb(ry, iy) + nb(rx, ix)) / 2]
+            for r, i in ((ry, iy), (rx, ix)):
+                N = roads[r]["nodes"]
+                w = N[i][3]
+                if i == 0:
+                    roads[r]["nodes"] = [P + [w]] + N[2:]
+                else:
+                    roads[r]["nodes"] = N[:-2] + [P + [w]]
+                roads[r]["position"] = roads[r]["nodes"][0][:3]
+        return
+    for r, i in outs + ins:
+        v = roads[r]["nodes"][i]
+        v[0], v[1], v[2] = float(mid[0]), float(mid[1]), float(mid[2])
+        roads[r]["position"] = roads[r]["nodes"][0][:3]
+
+
+def one_way_joints(roads, rep):
+    """A point where one-way roads only leave (or only arrive), and nothing else, is a fault of the island cuts:
+    at the Magliaso roundabout entry (752,-1100) island_lanes joined the open ends of two neighbouring islands
+    i to i and j to j, so the Cantonale's lanes there could be driven in but not out. Such a source is joined
+    with the nearest such sink within JOINT_R m (both moved to their midpoint), which is what the cut meant."""
+    pts = _flow(roads)
+    src = [k for k, e in pts.items() if e[1] and not e[2] and not e[3] and len(e[4]) > 1]
+    snk = [k for k, e in pts.items() if e[2] and not e[1] and not e[3] and len(e[4]) > 1]
+    joined = 0
+    if src and snk:
+        T = cKDTree(np.array([pts[k][0][:2] for k in snk]))
+        free = set(snk)
+        for k in src:
+            dd, jj = T.query(pts[k][0][:2], k=4, distance_upper_bound=JOINT_R)
+            for d, j in zip(np.atleast_1d(dd), np.atleast_1d(jj)):
+                if not np.isfinite(d) or snk[j] not in free:
+                    continue
+                b = snk[j]
+                if abs(pts[b][0][2] - pts[k][0][2]) > JOIN_DZ * 2:
+                    continue
+                _rejoin(roads, pts[k][4], pts[b][4], (pts[k][0] + pts[b][0]) / 2)
+                free.discard(b)
+                joined += 1
+                break
+    rep["one_way_joints_joined"] = joined
+    # a short one-way piece drawn the wrong way round (Agno, tlm_277 between tlm_184 and tlm_183): turned round
+    # when that makes its point a through point and leaves its other end one too
+    def bad(e):
+        return len(e[4]) > 1 and not e[3] and bool(e[1]) != bool(e[2])
+    turned = 0
+    for _ in range(3):
+        pts = _flow(roads)
+        at = {}
+        for k, e in pts.items():
+            for r, i in e[4]:
+                at[(r, i)] = k
+        done = False
+        for k, e in pts.items():
+            if not bad(e):
+                continue
+            for r, i in e[4]:
+                o = roads[r]
+                n = len(o["nodes"])
+                if not o.get("oneWay") or i not in (0, n - 1) or \
+                        shapely.LineString(np.asarray(o["nodes"])[:, :2]).length > FLIP_MAX:
+                    continue
+                other = pts.get(at.get((r, n - 1 - i)))
+                if other is None:
+                    continue
+                d = 1 if (i == 0) != bool(o.get("flipDirection")) else -1      # +1: leaves k
+                e2 = [e[0], e[1] - (d > 0) + (d < 0), e[2] - (d < 0) + (d > 0), e[3], e[4]]
+                o2 = [other[0], other[1] - (d < 0) + (d > 0), other[2] - (d > 0) + (d < 0), other[3], other[4]]
+                if bad(e2) or bad(o2) or not (e2[1] and e2[2]):
+                    continue
+                o["nodes"] = o["nodes"][::-1]
+                o["position"] = o["nodes"][0][:3]
+                turned += 1
+                done = True
+                break
+            if done:
+                break
+        if not done:
+            break
+    rep["one_way_turned"] = turned
+    pts = _flow(roads)
+    rep["one_way_only_points_left"] = [pts[k][0][:2].round(1).tolist() for k, e in pts.items()
+                                       if len(e[4]) > 1 and not e[3] and (bool(e[1]) != bool(e[2]))]
+
+
 def _turn(a, b, c):
     u, v = b - a, c - b
     lu, lv = np.hypot(*u), np.hypot(*v)
@@ -152,9 +295,22 @@ def _turn(a, b, c):
     return float(np.degrees(np.arccos(np.clip(u @ v / lu / lv, -1, 1)))), lu, lv
 
 
+def _off_chord(a, b, c):
+    """Distance of b from the chord a-c (how far the line moves when b goes)."""
+    d = c - a
+    L = np.hypot(*d)
+    if L < 1e-9:
+        return float(np.hypot(*(b - a)))
+    t = np.clip((b - a) @ d / L / L, 0, 1)
+    return float(np.hypot(*(a + t * d - b)))
+
+
 def unkink(roads, rep):
-    """Drop the interior nodes (never a junction or an end) that turn the road back (> KINK_BACK) or zigzag
-    (> KINK with a segment under KINK_SEG m), and nodes repeating the previous one."""
+    """Drop the interior nodes (never a junction or an end) that make a spike (turn back over KINK_SPIKE next to a
+    short segment) or a zigzag that moves the line little (over KINK with the node under KINK_DEV m or a quarter
+    of the width from the chord), and nodes repeating the previous one. A real hairpin turns over several nodes
+    and moves the line far: it stays (the first version took any turn over 110 degrees and straightened a 35 m
+    switchback, review 2026-12-18)."""
     nodes = Nodes(roads)
     n = 0
     for r, o in enumerate(roads):
@@ -168,8 +324,12 @@ def unkink(roads, rep):
                 k = keep[j]
                 if k in fixed:
                     continue
-                ang, lu, lv = _turn(N[keep[j - 1]][:2], N[k][:2], N[keep[j + 1]][:2])
-                if min(lu, lv) < 0.05 or ang > KINK_BACK or (ang > KINK and min(lu, lv) < KINK_SEG):
+                a_, b_, c_ = N[keep[j - 1]][:2], N[k][:2], N[keep[j + 1]][:2]
+                ang, lu, lv = _turn(a_, b_, c_)
+                dev = _off_chord(a_, b_, c_)
+                spike = ang > KINK_SPIKE and min(lu, lv) < KINK_SEG * 2
+                zig = ang > KINK and dev < max(KINK_DEV, N[k][3] / 4) and (ang > KINK_BACK or min(lu, lv) < KINK_SEG)
+                if min(lu, lv) < 0.05 or spike or zig:
                     del keep[j]
                     n += 1
                     changed = True
@@ -203,7 +363,7 @@ def _ring_circle(roads, ring, nodes):
 
 def rings(roads):
     """The roundabout rings: smallest directed cycles of one-way roads, at most RING_MAX m long and round
-    (circle fit rms under 15 % of the radius, radius 5-45 m). Lists of road indices."""
+    (circle fit rms under RING_RMS of the radius, radius in RING_RAD). Lists of road indices."""
     nodes = Nodes(roads)
     key = {}
     for g in nodes.groups:
@@ -238,7 +398,7 @@ def rings(roads):
         if best is None:
             continue
         c, rad, rms = _ring_circle(roads, best[0], nodes)
-        if 5.0 <= rad <= 45.0 and rms < 0.15 * rad and best[1] > 4.0 * rad:
+        if RING_RAD[0] <= rad <= RING_RAD[1] and rms < RING_RMS * rad and best[1] > 4.0 * rad:
             ring = tuple(sorted(best[0]))
             if ring not in {tuple(sorted(f[0])) for f in found}:
                 found.append((list(ring), c, rad))
@@ -247,8 +407,8 @@ def rings(roads):
 
 
 def ring_snap(roads, rep):
-    """The nodes of each ring (junction nodes with every road that shares them) moved radially onto the ring's
-    circle when they lie more than RING_OFF m off it."""
+    """The nodes of each ring (junction nodes with every road that shares them, the arms' ends 5 m inside the ring
+    in swissTLM3D) moved radially onto the ring's circle when they lie more than RING_OFF m off it."""
     rs = rings(roads)
     nodes = Nodes(roads)
     grp = {}
@@ -269,6 +429,18 @@ def ring_snap(roads, rep):
                     q = roads[nodes.own[kk]]["nodes"][nodes.idx[kk]]
                     q[0], q[1] = float(x), float(y)
                 moved += 1
+        # the arms: their nodes inside the ring or along its lane (they ran to the junction 5 m inside it) go, or
+        # the arm turns back on itself at the ring (a spike into the middle) or runs beside it (map.lua joins it)
+        ring_set = set(ring)
+        for r, o in enumerate(roads):
+            if r in ring_set:
+                continue
+            N = o["nodes"]
+            d = [np.hypot(v[0] - c[0], v[1] - c[1]) for v in N]
+            drop = [i for i in range(1, len(N) - 1) if d[i] < rad + RING_ARM and not nodes.is_shared(r, i)]
+            if drop and (d[0] <= rad + RING_OFF or d[-1] <= rad + RING_OFF):
+                o["nodes"] = [v for i, v in enumerate(N) if i not in drop]
+                moved += len(drop)
     for o in roads:
         o["position"] = o["nodes"][0][:3]
     rep["rings"] = max(rep.get("rings", 0), len(rs))
@@ -328,20 +500,41 @@ def _grade(o):
     return float(np.abs(z[10:] - z[:-10]).max() / 10.0)
 
 
+def _family(name):
+    """The road a piece was split from: tlm_<id> or a named road, its island/give-way parts (_g9, _i1, _j1, _i1_0)
+    kept, the split pieces' _<k> (k >= 1) dropped."""
+    m = re.match(r"^(tlm_\d+|[a-z]+(?:_[a-z]+)*)(.*)$", name)
+    if not m:
+        return name
+    return m.group(1) + re.sub(r"(_[1-9]\d*)+$", "", m.group(2))
+
+
 def traffic_roads(roads, rep):
     """gatedRoad on the roads no car of the traffic should take: narrow, steep, short dead-end branches."""
     def kept(o):
         return o["name"].startswith(KEEP)
     why = collections.Counter()
     km = collections.Counter()
+    hard = set()
     L = np.array([shapely.LineString(np.asarray(o["nodes"])[:, :2]).length for o in roads])
+    # the width of a road is read on the interior nodes of all its pieces (the ends at junctions took the widest
+    # road's width, and a 2-node piece of a lane would pass as wide)
+    fam = collections.defaultdict(list)
+    for o in roads:
+        W = [v[3] for v in o["nodes"][1:-1]]
+        fam[_family(o["name"])].append(W if W else [-min(o["nodes"][0][3], o["nodes"][-1][3])])
+    fw = {}
+    for k, ws in fam.items():
+        inner = [w for W in ws for w in W if w >= 0]
+        fw[k] = float(np.median(inner)) if inner else -max(w for W in ws for w in W)
     for r, o in enumerate(roads):
         if o.get("gatedRoad") or kept(o):
             continue
-        w = float(np.median(np.asarray(o["nodes"], float)[:, 3]))
+        w = fw[_family(o["name"])]
         reason = "narrow" if w < NARROW else ("steep" if _grade(o) > STEEP else None)
         if reason:
             o["gatedRoad"] = True
+            hard.add(r)
             why[reason] += 1
             km[reason] += L[r] / 1000
     # dead-end branches: prune the traffic network's leaves; a pruned tree under STUB_TREE m is gated
@@ -398,6 +591,7 @@ def traffic_roads(roads, rep):
                 km["stub"] += L[r] / 1000
     rep["gated"] = dict(why)
     rep["gated_km"] = {k: round(v, 1) for k, v in km.items()}
+    return hard
 
 
 def _road_graph(roads):
@@ -437,7 +631,7 @@ def _pieces(E, ok, L):
     return piece, km
 
 
-def reconnect(roads, rep):
+def reconnect(roads, rep, hard=()):
     """The gating must not cut the traffic network (a village whose only way in is narrow, or Agno's one-way
     system whose only way in was a short branch gated as a stub). On the DIRECTED graph of the traffic roads (one-way
     roads one way only), every strongly connected piece of RECONNECT km or more that the traffic cannot both enter
@@ -485,7 +679,7 @@ def reconnect(roads, rep):
         for r in E:
             if roads[r]["drivability"] < 0.25:
                 continue
-            w = 1e-3 if traffic(r) else max(L[r], 1e-2)
+            w = 1e-3 if traffic(r) else max(L[r], 1e-2) * (HARD_COST if r in hard else 1.0)
             for u, v in arcs(r):
                 if (u, v) not in best or w < best[(u, v)][0]:
                     best[(u, v)] = (w, r)
@@ -517,6 +711,9 @@ def reconnect(roads, rep):
         main = max(km, key=km.get)
         for r in E:
             if traffic(r) and not (lab[ix[E[r][0]]] == main and lab[ix[E[r][1]]] == main):
+                if roads[r]["name"].startswith(KEEP):  # never: a fault to look at (one_way_joints)
+                    rep.setdefault("keep_roads_cut_off", []).append(roads[r]["name"])
+                    continue
                 roads[r]["gatedRoad"] = True
                 closed += 1
     rep["reconnected_roads"] = opened
@@ -563,12 +760,15 @@ def spawns_off_lanes(lv, roads, rep):
         cand.append((sp["pos"][0], sp["pos"][1], sp["pos"][2], _yaw_of_quat(sp["rot"]), k))
     for o in roads:
         Q = np.asarray(o["nodes"], float)
-        if not o.get("gatedRoad") or o["drivability"] < 0.5 or np.median(Q[:, 3]) < LANE_ROAD or _grade(o) > STEEP / 2:
+        if not o.get("gatedRoad") or o.get("oneWay") or o["name"].startswith(KEEP) or o["drivability"] < 0.5 \
+                or np.median(Q[:, 3]) < LANE_ROAD:
             continue
         ln = shapely.LineString(Q[:, :3])
         for d in np.arange(2.0, ln.length - 2.0, 2.0):
             a, b = ln.interpolate(d - 1.0), ln.interpolate(d + 1.0)
             c = ln.interpolate(d)
+            if abs(b.z - a.z) / 2.0 > LANE_GRADE:
+                continue
             cand.append((c.x, c.y, c.z, float(np.arctan2(b.y - a.y, b.x - a.x)), -1))
     CP = np.array([c[:2] for c in cand]) if cand else np.zeros((0, 2))
     st = cKDTree(CP) if len(CP) else None
@@ -583,7 +783,8 @@ def spawns_off_lanes(lv, roads, rep):
         near = sorted(st.query_ball_point(p, SPAWN_R), key=lambda k: np.hypot(*(CP[k] - p))) if st else []
         pick = None
         for k in near:
-            if cand[k][4] in used or k in used or clear(CP[k]) < (SPAWN_CLEAR if cand[k][4] >= 0 else LANE_CLEAR):
+            if cand[k][4] in used or k in used or abs(cand[k][2] - s["position"][2]) > SPAWN_DZ \
+                    or clear(CP[k]) < (SPAWN_CLEAR if cand[k][4] >= 0 else LANE_CLEAR):
                 continue
             pick = k
             break
@@ -620,6 +821,7 @@ def spawns_off_lanes(lv, roads, rep):
 def ai_graph(roads, rep):
     """The roads (AIRoads items, replaced in place) made explicit for map.lua, and the traffic roads chosen."""
     coincident(roads, rep)
+    one_way_joints(roads, rep)
     for _ in range(4):                                 # a ring is found once its kinks are gone, and the
         if not (ring_snap(roads, rep) + unkink(roads, rep)):   # snap can leave a kink
             break
@@ -629,8 +831,8 @@ def ai_graph(roads, rep):
     for o in roads:                                    # the gating is chosen again from scratch (a second run
         if o.get("gatedRoad") and o["drivability"] > ai_roads.BANNED:   # changes nothing); roads closed to
             o.pop("gatedRoad")                         # general traffic (swissTLM3D) stay gated
-    traffic_roads(roads, rep)
-    reconnect(roads, rep)
+    hard = traffic_roads(roads, rep)
+    reconnect(roads, rep, hard)
     for o in roads:
         o["autoJunction"] = False
     import ai_roads

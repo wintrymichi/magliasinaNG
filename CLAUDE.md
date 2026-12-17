@@ -928,6 +928,37 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
     (the way on), "<name>_j<n>" (the other direction, not chained) and "<name>_i<n>_0" (after it); the regex
     now takes _i too. A new piece naming must be checked against every reader of the AI road names.
 
+- AI network as map.lua builds it (thread "Sistemare a fondo il traffico AI", 2026-12-17/18, finish step ai_graph):
+  the cause of "cars into alleys" and "against the arrows at the islands" was map.lua itself. With autoJunction on
+  (the default; v3.2 never set it) mergeOverlappingNodes joins ANY two nodes of different roads closer in plan than
+  the larger half width, with no height test, then T/X junction passes snap more: the island twins (_i/_j) were
+  fused again, rings cut across, the alley tlm_1052 (1.8 m under the Cantonale above Magliaso, where the v3.2 AI car
+  rolled over) joined to it, overpasses joined (dz up to 2.5 m). Found by running the game's own map.lua offline:
+  navsim harness in /mnt/project-files/traffico_ai/navsim (game code, never into the repo). Measured on v3.2: 136
+  phantom and 136 missing junctions; after ai_graph 16/26, all benign (junctions 2-4 m apart that map.lua's later
+  passes still join: end nodes merge within the node radius even with autoJunction false, and optimizeNodes clears
+  noMerge on the edges it simplifies).
+  - map.lua's first pass joins end nodes at one point only when their widths differ by < 0.1 m; otherwise
+    optimizeNodes removes the through road's node first and the side road hangs (first prototype: new dead ends).
+    ai_graph gives all ends at a junction one width.
+  - Two roads along the same two nodes are ONE link in map.lua: island_lanes made 6 pairs of opposite one-way twins
+    on one line (short islands, eased offsets pinned at both ends) and one direction was lost: Agno's centre (7 km)
+    could be entered but not left. Check the DIRECTED strongly connected pieces of the traffic, not only pieces.
+  - island_lanes also paired the open joints of two neighbouring islands i to i (Magliaso roundabout entry, 752,-1100:
+    a point where one-way roads only leave, another where they only arrive); one TLM one-way stub was drawn backwards
+    (tlm_277, Agno). ai_graph.one_way_joints repairs both and reports one_way_only_points_left.
+  - The first unkink dropped every node turning > 110 degrees and straightened a 35 m switchback (review subagent):
+    drop only spikes and zigzags that move the line little. After snapping a ring, the arms' nodes inside it made
+    spikes into the middle and dead ends in map.lua: they go (RING_ARM).
+  - Gating (gatedRoad = map.lua type private) narrow / steep / stub roads cut pieces off, also directed ones (a stub
+    was Agno's only way in): reconnect works on the directed graph. Narrow must be read on the interior nodes of the
+    original road (_family), the junction ends were widened. The gating is recomputed from scratch (only
+    drivability BANNED roads stay gated) so the step is idempotent.
+  - The harness's edgeCompare patch: the unpatched game errors in linkMap (nil lanes) on the ORIGINAL v3.2 roads in
+    3-4 places (review); on ai_graph's output the case never occurs. Unverified engine defaults the harness assumes:
+    DecalRoad useSubdivisions false and startTangent/endTangent false (control points, not edges).
+  - Not known from the cloud (no traffic.lua): whether the traffic's random routes and spawns avoid private roads.
+    The in-game test must look at it.
 - Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;
   michi stopped it. In a combined round, build only once, when every thread is ready (traffic_build.yml is manual).
 - Merging the whole scalini branch into the traffic branch pulled 490 fix_review dumps (~850k lines). Base a
