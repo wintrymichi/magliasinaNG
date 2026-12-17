@@ -1244,6 +1244,14 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   A has no visible difference. B (.cdae) loads 4-5x faster but draws ~7 % slower with worse 1 % lows, shows a raised road
   slab with vertically stretched texture at spot 01 (Magliaso village) and lighter, less detailed asphalt at 02 and 07:
   dae2cdae output is not equal to the game's own conversion for the road/overlay shapes yet. Do not ship B before that is found.
+- Cause of B's raised slab with vertically stretched texture: dae2cdae wrote every detail level as ONE mesh, and 66 of
+  the level's shapes (roads, skin, buildings, walls) have levels over 65,535 vertices (road_m3_+03_-02 at spot 01: 73,124);
+  the game draws a mesh through 16-bit indices, so the indices above wrap round to other vertices. The game's own
+  conversion of the same .dae draws them right. cdae.encode_details now cuts such a level into objects of at most
+  MAX_MESH_VERTS vertices (null meshes where a level has fewer parts; tangents of the whole mesh, no seam), and writes each
+  material's own reflectanceMap index (encode_details wrote 0 for all, encode the index as the engine). The Ticino shapes
+  were all under 65k, which is why its tests never saw it. Check a new shape writer against the vertex count of the
+  BIGGEST shape of the level, not a fixture.
 - forest_props wrote "annotation": "PROP" on its TSForestItemData: the game knows no such annotation (22 errors
   "Requested annotation not found: 'PROP'" at load). Use only annotations the game knows (BUILDINGS, GUARD_RAIL are in
   use) or none; now none.
