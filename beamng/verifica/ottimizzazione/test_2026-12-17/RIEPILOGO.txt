@@ -1,0 +1,30 @@
+MagliasinaNG - test in-game ottimizzazione, 2026-12-17, DESKTOP-OUPOLOA (RTX 4070 12 GB), game 0.41.0.0.332972, D3D12
+Settings uguali per tutti: preset Normal (Lighting risulta High), 1920x1080 finestra, vsync off, fps limit off, audio master 0, AA 4.
+Ogni run a freddo (temp\levels\magliaso_pura cancellata), un solo set Magliaso nella cartella mods.
+RAM/VRAM: processo BeamNG.drive.x64 con working set maggiore, campionato ogni 5 s; VRAM = nvidia-smi memory.used (tutta la GPU).
+
+                         v3.1.2        opt A         opt B (+B_skin)
+load (report, ext->ready)  611 s         559 s         128 s
+load (wall, start->ready)  ~633 s        ~593 s        ~163 s
+COLLADA importati          5501          5525          40
+TSStatic                   21027         6271          7608
+forest items               2738539       1734255       1734255
+fps media 9 punti          109.5         119.1         107.3
+fps media punti 02-09      114.8         120.0         107.3
+RAM picco WS / private     22155/31057MB 20048/26417MB 19584/26156MB
+RAM fine WS / private      16114/25535MB 15966/23140MB 15746/22686MB
+VRAM picco                 8338 MB       7704 MB       7463 MB
+log: Failed to load        0             0             0
+log: NO-MATERIAL           0             0             0
+log: .cdae / prop_ / FID   0             0             0
+log: annotation 'PROP'     0             22 (E)        22 (E)
+log: altri E               Steam + 1 texture non pot2 (t_island_bollard_b 16x448)   Steam   Steam
+
+Nota run1 punto 01: primo punto misurato, stallo da streaming (67 fps, 1% low 5, frame max 321 ms) -> confronto piu' giusto sui punti 02-09.
+
+Problemi visivi:
+- opt B punto 01_magliaso_paese: lastra/striscia di strada "sollevata" davanti alla camera con texture stirata verticalmente
+  (sembra un tile della skin strada a quota sbagliata o con vertici rotti). Non presente in v3.1.2 ne' in A.
+- opt B punti 02 e 07: asfalto piu' chiaro/grigio, meno dettaglio rispetto a v3.1.2 e A.
+- opt A: nessuna differenza visibile rispetto a v3.1.2 nei 9 punti. Nessun NO MATERIAL arancione, erba presente in tutti i run.
+Le immagini compare\cmp_*.jpg mostrano v3.1.2 | A | B affiancati.
