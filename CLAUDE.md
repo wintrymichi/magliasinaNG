@@ -1285,3 +1285,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   coping round the edge and a few roof units. Overlays for an in-game test built on a cp -al chain (A -> P2 -> R2): the
   files a step changed are those whose inode differs from the base level's, not `-links 1` (the earlier step's files
   are shared by two copies and have 2 links).
+- In-game shots of Da Renato (2026-12-17, RC, opt_A + overlay): cameras at "terrain + 1.7 m" ended in the Magliasina
+  under the bridge (terrain ~294, car park mesh ~300): near bridges and car parks take z from the meshes or fix it by hand.
+  The gravel roof (t_renato_roof, tile 3 m) read from above as a flat light grey slab: too light and too fine to show at
+  distance. A first cold load of a level overlay took ~9 min, later loads ~2 min. gh api PUT from bash failed with
+  "Problems parsing JSON" when the sha of a file that does not exist yet was empty: upload with a script that omits sha.
