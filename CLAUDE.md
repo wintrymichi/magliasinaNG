@@ -1280,3 +1280,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   shape. First run put the whole mesh 300 m off: MeshBuilder.write_dae subtracts the origin itself (again, see Landmarks).
   The old sloping canopy over the wing reached 306.4 m: a cut "under 305.5" left its upper strip floating over the new
   flat roof (and retagged to tiles); cut everything in front of the house's wall line up to the eaves.
+- The Da Renato wing's flat roof was first the plaster texture tinted grey, with no edge: from above (michi: "il tetto è
+  un po' una merda") it read as a bare concrete slab. A flat roof needs a roofing texture (gravel/membrane), a raised
+  coping round the edge and a few roof units. Overlays for an in-game test built on a cp -al chain (A -> P2 -> R2): the
+  files a step changed are those whose inode differs from the base level's, not `-links 1` (the earlier step's files
+  are shared by two copies and have 2 links).
