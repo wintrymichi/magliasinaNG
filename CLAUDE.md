@@ -1288,3 +1288,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   creator: own camera matrix, fov, resolution, saveToDisk in a job): only the 3D scene, and the player's camera never
   moves. createScreenshot2 (C++) grabs the main frame with whatever UI is on it, and the game's doScreenshot drops a
   request while captureInProgress.
+  Run 6 (render view): all 5 photos free of UI (960x540 png), no errors. Recording the pop-up: ffmpeg ddagrab works with
+  D3D12 (gdigrab does not), but a Windows notification ("Notification Suggestions", NVIDIA app) sat over the game in the
+  first frame and the recording was deleted twice: ask michi to close notifications before a screen recording.
