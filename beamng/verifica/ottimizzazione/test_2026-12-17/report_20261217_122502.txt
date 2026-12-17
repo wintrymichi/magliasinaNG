@@ -1,0 +1,25 @@
+MagliasinaNG benchmark 2026-12-17 12:25:02  game 0.41.0.0.332972
+level: /levels/magliaso_pura/main.level.json
+load: extension loaded -> world ready 128 s
+objects: TSStatic 7608, GroundCover 27, SpotLight 2106, DecalRoad 3451, SFXEmitter 174
+forest items: 1734255
+setting GraphicDisplayResolutions = 1920 1080
+setting GraphicDisplayModes = Window
+setting GraphicMeshQuality = Normal
+setting GraphicTextureQuality = Normal
+setting GraphicShadowsQuality = Normal
+setting GraphicGrassDensity = 1
+setting GraphicLightingQuality = High
+setting vsync = false
+setting GraphicAntialias = 4
+fps 01_magliaso_paese      media  107.4   1% low   75.3   frame max    13 ms   (1074 frames)
+fps 02_rotonda_magliaso    media  119.8   1% low   70.6   frame max    14 ms   (1198 frames)
+fps 03_prato_ovest         media  100.7   1% low   73.2   frame max    14 ms   (1007 frames)
+fps 04_prato_sudovest      media  102.0   1% low   73.0   frame max    14 ms   (1020 frames)
+fps 05_piana_tresa         media  113.5   1% low   72.6   frame max    14 ms   (1135 frames)
+fps 06_prato_alto          media   96.2   1% low   83.9   frame max    12 ms   (963 frames)
+fps 07_tornante_pura       media  100.5   1% low   77.5   frame max    13 ms   (1005 frames)
+fps 08_pura                media  113.3   1% low   61.3   frame max    16 ms   (1134 frames)
+fps 09_aereo_magliaso      media  112.6   1% low   63.4   frame max    16 ms   (1126 frames)
+MEDIA DEI PUNTI: 107.3 fps
+done
