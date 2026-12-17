@@ -199,9 +199,41 @@ local function hideUi(on)
   end)
 end
 
+-- First choice: the game's own off-screen render view (render/renderViews.lua, what the vehicle thumbnails use).
+-- It draws only the 3D scene from the lens, so no UI can get into the photo and the player's camera never moves.
+-- The camera switch below stays as the fallback: in game tests 4 and 5 it kept the UI in 3 photos of 5.
+local RENDER_RES = {1920, 1080}  -- rendered, then halved: a sharp 960x540 photo
+local function renderPhoto(site, veh, name)
+  if not render_renderViews then pcall(extensions.load, "render_renderViews") end
+  if not (render_renderViews and render_renderViews.takeScreenshot) then return false end
+  local p = lensPos(site)
+  local t = nil
+  pcall(function() t = veh:getPosition() + vec3(0, 0, 0.7) end)
+  if not t or (t - p):length() > 80 then
+    local f = site.facing
+    t = p + vec3(f[1], f[2], 0) * 25 + vec3(0, 0, -1.5)
+  end
+  local q = quatFromDir((t - p):normalized(), vec3(0, 0, 1))
+  if not FS:directoryExists(PHOTO_DIR) then FS:directoryCreate(PHOTO_DIR, true) end
+  local ok, err = pcall(render_renderViews.takeScreenshot, {
+    renderViewName = "magliaso_radar_photo",
+    resolution = vec3(RENDER_RES[1], RENDER_RES[2], 0),
+    downscaleFactor = 2,
+    copyMainViewExposure = true,
+    pos = p, rot = q, fov = PHOTO_FOV, nearPlane = 0.1, farClip = 1500,
+    filename = "/" .. name .. ".png",
+    screenshotDelay = 0.05,
+  }, function(success)
+    if not success then warnOnce("render", "render view photo failed") end
+  end)
+  if not ok then warnOnce("renderview", "render view: " .. tostring(err)) end
+  return ok
+end
+
 local function startPhoto(site, veh)
   shots = shots + 1
   local name = PHOTO_DIR .. "foto_" .. os.date("%Y%m%d_%H%M%S") .. "_" .. shots
+  if renderPhoto(site, veh, name) then return name end
   if cam then return nil end
   cam = {step = 0, site = site, veh = veh, name = name}
   local ok = pcall(function()

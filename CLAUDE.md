@@ -1283,3 +1283,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   after the request, and the UI came back 3 frames after it. radar.lua now keeps the camera and the hidden UI until the
   picture file exists (SHOT_WAIT 120 frames at most) and flips the CEF state through true when it is stale. Read a game
   extension's source (loose in <install>/lua/ge/extensions) before guessing how it behaves.
+  Run 5: still the UI in 3 photos of 5 (the two clean ones had nothing in common the code could see). The camera switch
+  was dropped for the game's own off-screen render view (render_renderViews.takeScreenshot, used by the thumbnail
+  creator: own camera matrix, fov, resolution, saveToDisk in a job): only the 3D scene, and the player's camera never
+  moves. createScreenshot2 (C++) grabs the main frame with whatever UI is on it, and the game's doScreenshot drops a
+  request while captureInProgress.
