@@ -26,6 +26,8 @@ local cfg, active, enabled = nil, false, true
 local prev = {}              -- site id -> signed distance of the car to the gate last frame
 local last = {}              -- site id -> time of the last photo
 local popup, flashT, light = nil, nil, nil
+local flashWait, photoDone = nil, false
+local FLASH_WAIT = 1.5     -- s the screen flash waits at most for the photo
 local clock, shots, totalChf = 0, 0, 0
 local warned = {}
 
@@ -202,7 +204,7 @@ end
 -- First choice: the game's own off-screen render view (render/renderViews.lua, what the vehicle thumbnails use).
 -- It draws only the 3D scene from the lens, so no UI can get into the photo and the player's camera never moves.
 -- The camera switch below stays as the fallback: in game tests 4 and 5 it kept the UI in 3 photos of 5.
-local RENDER_RES = {1920, 1080}  -- rendered, then halved: a sharp 960x540 photo
+local RENDER_RES = {1280, 720}   -- no downscale: in game test 7 a 1920x1080 render halved froze the game 0.4-0.9 s
 local function renderPhoto(site, veh, name)
   if not render_renderViews then pcall(extensions.load, "render_renderViews") end
   if not (render_renderViews and render_renderViews.takeScreenshot) then return false end
@@ -218,12 +220,12 @@ local function renderPhoto(site, veh, name)
   local ok, err = pcall(render_renderViews.takeScreenshot, {
     renderViewName = "magliaso_radar_photo",
     resolution = vec3(RENDER_RES[1], RENDER_RES[2], 0),
-    downscaleFactor = 2,
     copyMainViewExposure = true,
     pos = p, rot = q, fov = PHOTO_FOV, nearPlane = 0.1, farClip = 1500,
     filename = "/" .. name .. ".png",
     screenshotDelay = 0.05,
   }, function(success)
+    photoDone = true
     if not success then warnOnce("render", "render view photo failed") end
   end)
   if not ok then warnOnce("renderview", "render view: " .. tostring(err)) end
@@ -234,6 +236,7 @@ local function startPhoto(site, veh)
   shots = shots + 1
   local name = PHOTO_DIR .. "foto_" .. os.date("%Y%m%d_%H%M%S") .. "_" .. shots
   if renderPhoto(site, veh, name) then return name end
+  photoDone = true
   if cam then return nil end
   cam = {step = 0, site = site, veh = veh, name = name}
   local ok = pcall(function()
@@ -314,7 +317,10 @@ local function trigger(site, veh, speedKmh, photo)
   totalChf = totalChf + pay
   playShutter()
   setLight(site, true)
-  flashT = 0
+  -- the render view stalls the game while it saves the photo (0.4-0.9 s in game test 7) and a flash drawn at once
+  -- fell inside the stall: nobody saw it. The screen flash waits for the photo (or FLASH_WAIT); the box light stays
+  -- on through the render, so the night photo is lit, and goes off FLASH_S after the screen flash starts.
+  flashT, flashWait, photoDone = nil, 0, photo == false
   local zoneKey = (site.limit <= 30) and "zona30" or site.zone
   local zl = (cfg.law.zones[zoneKey] or {}).label or zoneKey
   popup = {t = 0, site = site, measured = measured, tol = tol, det = det, excess = excess, lines = lines,
@@ -364,6 +370,10 @@ local function flags(...)
 end
 
 local function drawFlash(dt)
+  if flashWait then
+    flashWait = flashWait + dt
+    if photoDone or flashWait > FLASH_WAIT then flashWait, flashT = nil, 0 else return end
+  end
   if not flashT then return end
   flashT = flashT + dt
   if light and flashT > FLASH_S then
@@ -418,7 +428,7 @@ local function drawPopup(dt)
   im.PushStyleVar1(im.StyleVar_WindowRounding, 6)
   im.Begin("##magliaso_radar_popup", nil, flags("NoDecoration", "NoInputs", "NoNav", "NoFocusOnAppearing",
                                                  "NoSavedSettings", "NoMove", "AlwaysAutoResize"))
-  im.TextColored(im.ImVec4(1, 0.82, 0.2, 1), "RADAR  -  CONTROLLO DELLA VELOCITA")
+  im.TextColored(im.ImVec4(1, 0.82, 0.2, 1), "RADAR  -  CONTROLLO DELLA VELOCITA'")
   im.TextColored(im.ImVec4(0.68, 0.68, 0.7, 1), "Cantone Ticino (simulazione)")
   im.Separator()
   local tex = photoTex(p, dt)
@@ -438,9 +448,9 @@ local function drawPopup(dt)
   im.TextColored(im.ImVec4(1, 1, 1, 1), string.format("%s  -  %s", p.site.village or p.site.id, p.when))
   im.TextColored(im.ImVec4(0.92, 0.92, 0.92, 1), p.vehicle)
   im.Separator()
-  im.Text(string.format("Velocita misurata:        %d km/h", p.measured))
+  im.Text(string.format("Velocita' misurata:       %d km/h", p.measured))
   im.Text(string.format("Margine di sicurezza:     -%d km/h", p.tol))
-  im.Text(string.format("Velocita determinante:    %d km/h", p.det))
+  im.Text(string.format("Velocita' determinante:   %d km/h", p.det))
   im.Text(string.format("Limite (%s):  %d km/h", p.zoneLabel, p.site.limit))
   im.TextColored(im.ImVec4(1, 0.42, 0.38, 1), string.format("Eccesso:                  +%d km/h", p.excess))
   im.Separator()

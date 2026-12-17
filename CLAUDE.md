@@ -1291,3 +1291,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Run 6 (render view): all 5 photos free of UI (960x540 png), no errors. Recording the pop-up: ffmpeg ddagrab works with
   D3D12 (gdigrab does not), but a Windows notification ("Notification Suggestions", NVIDIA app) sat over the game in the
   first frame and the recording was deleted twice: ask michi to close notifications before a screen recording.
+  Run 7 (recording of the top 2560x1120 of the window, clear of the notification): the pop-up shows the photo, day and
+  night, readable; imgui's font has no accented letters ("VELOCITA"): write a' etc. The white screen flash was never
+  seen: the render view stalls the game 0.4-0.9 s while it saves (1920x1080 halved) and the 0.3 s flash fell inside the
+  stall. Now 1280x720 without downscale, and the screen flash waits for the photo's callback (FLASH_WAIT 1.5 s).
+  An RC session started run 7 on its own from michi's message while the PC was assigned to another thread, which had
+  set up db.json and its own unpacked mod: check with the coordinator before every game start, never only with michi.
