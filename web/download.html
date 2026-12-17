@@ -41,7 +41,7 @@
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
 <script src="consent.js?v=3.2" defer></script>
 <script src="i18n.js?v=3.2"></script>
-<link rel="stylesheet" href="style.css?v=3.2">
+<link rel="stylesheet" href="style.css?v=3.2-2">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%2300549b'/%3E%3Cpath d='M9 24V8l7 9 7-9v16' fill='none' stroke='white' stroke-width='3.2'/%3E%3C/svg%3E">
 </head>
 <body>
@@ -70,6 +70,13 @@
   <div class="wrap cols">
     <div>
       <h1 class="title" data-i18n="install.1">Install</h1>
+      <h3 data-i18n="install.l1">With the launcher (Windows)</h3>
+      <ol>
+        <li data-i18n="install.l2">Download <a href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">MagliasinaNG.exe</a> and open it. Nothing to install; if Windows warns about an unknown app, choose <em>More info</em>, then <em>Run anyway</em>.</li>
+        <li data-i18n="install.l3">Choose <em>Stable</em> or the more experimental <em>Nightly</em> and press <em>Install</em>. It finds BeamNG.drive, puts the map in the mods folder and removes older versions.</li>
+        <li data-i18n="install.l4">Press <em>Play</em>: the game starts straight on the map. Open the launcher again later to update the map; the launcher updates itself.</li>
+      </ol>
+      <h3 id="manual" data-i18n="install.m1">Manual install</h3>
       <ol>
         <li data-i18n="install.2">Download <strong>both</strong> <code>magliaso_pura_v3.2.zip</code> and <code>magliaso_pura_v3.2_skin.zip</code> from the <a href="https://github.com/wintrymichi/magliasinaNG/releases/latest">latest release</a>.</li>
         <li data-i18n="install.3">Copy both zips, still zipped, to <code>Documents/BeamNG.drive/current/mods/</code>.</li>
@@ -82,7 +89,10 @@
       <h3 data-i18n="install.7">What you need</h3>
       <p data-i18n="install.8">BeamNG.drive 0.41 and 32 GB of RAM, or 16 GB with a large page file. On an RTX 4070 (BeamNG.drive 0.41.0, Normal, 1080p) v3.2 loads in about 2 minutes (135 s the first time), uses up to 20.7 GB of RAM (27.8 GB committed) and 7.2 GB of video memory, and runs at 109 to 130 fps.</p>
       <p data-i18n="install.9">Coming from an older version? Delete <code>temp/levels/magliaso_pura/</code> in the game's user folder, or the game may keep showing shapes it converted for the old zip. For the parked cars, turn on parked vehicles in the game's traffic settings.</p>
-      <a data-i18n="install.10" class="btn primary" href="https://github.com/wintrymichi/magliasinaNG/releases/latest">Download v3.2 <small>2 zips, 2.5 GB</small></a>
+      <div class="actions">
+        <a data-i18n="install.10" class="btn primary" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>MagliasinaNG.exe, Windows</small></a>
+        <a data-i18n="install.m2" class="btn light" href="https://github.com/wintrymichi/magliasinaNG/releases/latest">Manual download <small>2 zips, 2.5 GB</small></a>
+      </div>
       <div class="support" id="support">
         <h3 data-i18n="install.11">Support the map</h3>
         <p data-i18n="install.12">The map is free and made in spare time. If you enjoy driving it, a small donation helps keep new versions coming.</p>

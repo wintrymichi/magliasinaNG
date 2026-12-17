@@ -100,6 +100,13 @@ section { padding: 96px 0 0; }
 .btn:hover { background: var(--ink); color: var(--paper); }
 .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
 .btn.primary:hover { background: var(--blue-dark); border-color: var(--blue-dark); }
+.hero-text .more { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 18px 0 0; font-size: 0.95rem; }
+.hero-text .more a { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; }
+.hero-text .more a:hover { color: var(--blue); }
+.install h3 + ol { margin-bottom: 28px; }
+@media (max-width: 600px) { .btn { flex-wrap: wrap; row-gap: 2px; } .btn small { flex-basis: 100%; } }
+.install .btn.light { border-color: var(--paper); color: var(--paper); }
+.install .btn.light:hover { background: var(--paper); color: var(--ink); }
 
 /* map + spec sheet */
 .map-sec { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: start; }

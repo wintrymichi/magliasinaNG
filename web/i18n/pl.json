@@ -11,7 +11,7 @@
  "header.7": "Pobierz",
  "hero.1": "Każda droga Malcantone w skali 1:1.",
  "hero.2": "Darmowa mapa do BeamNG.drive: 58,6 km² kantonu Ticino między jeziorem Lugano a granicą włoską. Zbudowana z danych szwajcarskich pomiarów, a nie modelowana ręcznie.",
- "hero.3": "Pobierz v3.2 <small>2 pliki zip, 2,5 GB</small>",
+ "hero.3": "Pobierz launcher <small>Windows · instaluje i aktualizuje mapę</small>",
  "hero.4": "Kod źródłowy na GitHubie",
  "hero.donate": "Wesprzyj przez PayPal",
  "hero.5": "Novaggio, Miglieglia i Alto Malcantone. Zrzut ekranu z gry, v3.0, BeamNG.drive 0.39.4.",
@@ -135,7 +135,7 @@
  "install.7": "Czego potrzebujesz",
  "install.8": "BeamNG.drive 0.41 i 32 GB RAM albo 16 GB z dużym plikiem stronicowania. Na RTX 4070 (BeamNG.drive 0.41.0, Normal, 1080p) v3.2 wczytuje się w około 2 minuty (135 s za pierwszym razem), zużywa do 20,7 GB RAM (27,8 GB zarezerwowane) i 7,2 GB pamięci wideo, i działa w 109–130 fps.",
  "install.9": "Przechodzisz ze starszej wersji? Usuń <code>temp/levels/magliaso_pura/</code> w folderze użytkownika gry, bo inaczej gra może dalej pokazywać modele przekonwertowane dla starego zipa. Aby były zaparkowane samochody, włącz zaparkowane pojazdy w ustawieniach ruchu gry.",
- "install.10": "Pobierz v3.2 <small>2 pliki zip, 2,5 GB</small>",
+ "install.10": "Pobierz launcher <small>MagliasinaNG.exe, Windows</small>",
  "install.11": "Wesprzyj mapę",
  "install.12": "Mapa jest darmowa i powstaje w wolnym czasie. Jeśli lubisz po niej jeździć, mała darowizna pomaga w wydawaniu nowych wersji.",
  "install.13": "Wesprzyj przez PayPal <small>paypal.me/wintrymichii</small>",
@@ -182,5 +182,12 @@
  "gallery.v32.3": "Sklepy w Magliaso",
  "gallery.v32.4": "Trawa do asfaltu na Cantonale",
  "gallery.v32.5": "Mur z szarego gnejsu poniżej Pury",
- "gallery.v32.6": "Żółty drogowskaz szlaku"
+ "gallery.v32.6": "Żółty drogowskaz szlaku",
+ "hero.manual": "Instalacja ręczna <small>2 pliki zip, 2,5 GB</small>",
+ "install.l1": "Z launcherem (Windows)",
+ "install.l2": "Pobierz <a href=\"https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe\">MagliasinaNG.exe</a> i otwórz go. Nie trzeba go instalować; jeśli Windows ostrzeże przed nieznaną aplikacją, wybierz <em>Więcej informacji</em>, a potem <em>Uruchom mimo to</em>.",
+ "install.l3": "Wybierz <em>Stable</em> albo bardziej eksperymentalną <em>Nightly</em> i naciśnij <em>Zainstaluj</em>. Launcher znajdzie BeamNG.drive, umieści mapę w folderze mods i usunie starsze wersje.",
+ "install.l4": "Naciśnij <em>Graj</em>: gra uruchomi się od razu na mapie. Otwórz launcher później, aby zaktualizować mapę; launcher aktualizuje się sam.",
+ "install.m1": "Instalacja ręczna",
+ "install.m2": "Pobieranie ręczne <small>2 pliki zip, 2,5 GB</small>"
 }
