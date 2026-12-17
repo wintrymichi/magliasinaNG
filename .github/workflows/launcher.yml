@@ -50,6 +50,19 @@ jobs:
 
       # Three PCs made up on the runner: nothing installed; the stable version installed (zips of the right size in
       # mods); an older version installed. The game folder is a folder with an empty BeamNG.drive.x64.exe.
+      - name: Statistics check
+        shell: pwsh
+        env:
+          GA_SECRET: ${{ secrets.LAUNCHER_GA_SECRET }}
+        run: |
+          if (-not $env:GA_SECRET) { Write-Host 'no secret: skipped'; exit 0 }
+          $env:GA_SECRET = ''
+          $env:MAGLIASINA_LAUNCHER_DIR = Join-Path $env:RUNNER_TEMP 'stats_check'
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--stats-check' -PassThru -Wait
+          Get-Content (Join-Path $env:MAGLIASINA_LAUNCHER_DIR 'launcher.log')
+          if ($p.ExitCode -ne 0) { throw "Google did not accept the statistics event (exit $($p.ExitCode))" }
+          Write-Host 'statistics check: ok'
+
       - name: Screenshots
         shell: pwsh
         run: |

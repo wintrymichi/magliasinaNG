@@ -24,6 +24,28 @@ namespace MagliasinaLauncher.Core
         static bool Enabled(Settings s) =>
             !Off && s.Stats && StatsSecret.Value.Length > 0 && Environment.GetEnvironmentVariable("MAGLIASINA_NO_STATS") != "1";
 
+        /// <summary>The build's check (--stats-check): the same event body to Google's validation endpoint, which
+        /// records nothing. True when Google finds nothing wrong with it.</summary>
+        public static async Task<bool> Check(Settings s)
+        {
+            if (StatsSecret.Value.Length == 0) { Log.Write("stats check: no secret in this build"); return false; }
+            var body = new Dictionary<string, object>
+            {
+                ["client_id"] = "ci-check",
+                ["validation_behavior"] = "ENFORCE_RECOMMENDATIONS",
+                ["events"] = new[] { new Dictionary<string, object> { ["name"] = "launcher_open", ["params"] = new Dictionary<string, object>
+                    { ["launcher_version"] = SelfUpdate.Current.ToString(3), ["channel"] = s.Channel, ["language"] = T.Lang,
+                      ["map_version"] = "none", ["session_id"] = SessionId, ["engagement_time_msec"] = 1 } } },
+            };
+            string url = $"https://www.google-analytics.com/debug/mp/collect?measurement_id={MeasurementId}&api_secret={Uri.EscapeDataString(StatsSecret.Value)}";
+            using (var r = await Http.PostAsync(url, new StringContent(Settings.Json.Serialize(body), Encoding.UTF8, "application/json")))
+            {
+                string text = await r.Content.ReadAsStringAsync();
+                Log.Write($"stats check: {(int)r.StatusCode} {text.Replace("\n", " ").Trim()}");
+                return r.IsSuccessStatusCode && text.Contains("\"validationMessages\"") && !text.Contains("\"fieldPath\"") && !text.Contains("\"description\"");
+            }
+        }
+
         /// <summary>Sends one event in the background; a failure (offline, blocked) is only logged.</summary>
         public static void Send(Settings s, string name, IDictionary<string, object> extra = null)
         {
