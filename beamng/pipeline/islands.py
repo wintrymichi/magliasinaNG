@@ -354,8 +354,13 @@ def island_lanes(roads, islands, carr, rep):
                     off = _ease(b - a + 1, {i - a: side[i, 0] for i in ok}, p0, p1)
                     wd = S[a:b + 1, 3] + _ease(b - a + 1, {i - a: min(side[i, 1], 4.0) - S[i, 3] for i in ok}, p0, p1)
                     pc.append((off, wd, rev))
-                cuts.append((a, b, pc))
-                continue
+                if min(np.abs(off).max() for off, _, _ in pc) < LANE_BAND:
+                    # the eased offsets stay on the line (a short run pinned at both ends): two one-way roads
+                    # on one line are one link in map.lua and one direction is lost (Agno, tlm_116, v3.2)
+                    st["ai_flat"] = st.get("ai_flat", 0) + 1       # then it moves aside as below, if it can
+                else:
+                    cuts.append((a, b, pc))
+                    continue
             # room on one side only: the road moves over there, its ends held
             best = {}
             for i in idx:
