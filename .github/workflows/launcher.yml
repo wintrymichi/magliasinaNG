@@ -149,7 +149,9 @@ jobs:
             $t0 = Get-Date
             $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'stable') -PassThru -Wait
             Write-Host "switch to stable: $([int]((Get-Date) - $t0).TotalSeconds) s"
-            $log3 = Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 12
+            $all = @(Get-Content (Join-Path $dir 'launcher.log'))
+            $from = ($all | Select-String -SimpleMatch '(--install stable)' | Select-Object -Last 1).LineNumber
+            $log3 = $all | Select-Object -Skip ([int]$from - 1)
             $log3
             if ($p.ExitCode -ne 0) { $bad += "stable install exit code $($p.ExitCode)" }
             if (@($log3 -match 'taken from it').Count -ne $shared.Count) { $bad += 'zips equal to the nightly ones were not taken from it' }
