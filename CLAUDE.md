@@ -1299,6 +1299,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   branch, and the push started foto_ponte.yml, foto_strada.yml and foto_negozi.yml (push triggers on those stamps):
   cancelled at once. Before pushing a merge of other threads, list the workflows whose push paths the merge touches.
   photo_details failed in a local trial on a partial extract (no building shapes): a step trial needs the whole level.
+- Release test of the nightly v3.2 (2026-12-17, 0.41.0): the first launch measured about 4 fps because the game window
+  sat behind michi's windows, even with fpsLimitBackground off; bring the window to the front and keep it there
+  (SetWindowPos topmost + SetForegroundWindow) before measuring, or the 5-minute test takes 13. Result: load 135 s
+  (v3.1.2 611 s), 118.6 fps at 4 spots, private 27.8 GB / working set 20.7 GB (2.35 M forest items with the new verge
+  tufts, opt_B 1.73 M: +1.6 GB), VRAM 7.2 GB, 0 level errors. The release reused the day's in-game shots of the threads.
 - Optimisation 8 (DDS) was cut down: the level's textures are 539 PNG, 250 Mpx (~0.3 GB of VRAM), and the only
   converter here (Pillow 13) writes BC1/BC3 without mipmaps and no BC5/BC7: hand-built mip chains in a coarser encoder
   than the game's, and the right format per map kind (normal, roughness, sRGB colour) unverified in game, for a few
