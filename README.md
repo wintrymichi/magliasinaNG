@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download v3.2](https://github.com/wintrymichi/magliasinaNG/releases/latest)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.2](https://github.com/wintrymichi/magliasinaNG/releases/latest)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -41,6 +41,16 @@ Made your own video, screenshots or a cruise on the map? Open an [issue](https:/
 **Contents:** [Community showcase](#community-showcase) · [Quick start](#quick-start) · [Where to drive](#where-to-drive) · [Troubleshooting](#troubleshooting) · [At a glance](#at-a-glance) · [Gallery](#gallery) · [How the map is made](#how-the-map-is-made) · [Quality and verification](#quality-and-verification) · [Known limitations](#known-limitations) · [Repository layout](#repository-layout) · [Where to read more](#where-to-read-more) · [The panorama dataset](#the-panorama-dataset) · [Licence](#licence) · [Sources and licences](#sources-and-licences)
 
 ## Quick start
+
+### With the launcher (Windows, recommended)
+
+1. **Download [MagliasinaNG.exe](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe)** (0.4 MB) and open it. Nothing to install; if Windows warns about an unknown app, choose *More info*, then *Run anyway*.
+2. **Choose *Stable* or the more experimental *Nightly*** and press *Install*. The launcher finds BeamNG.drive by itself, downloads the map from GitHub into the game's `mods` folder (a stopped download goes on where it stopped), removes older versions of the map and switches the new one on.
+3. **Press *Play*:** the game starts straight on the map. Open the launcher again later to update the map; it shows what is new in each version and updates itself.
+
+The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are in the [launcher release](https://github.com/wintrymichi/magliasinaNG/releases/tag/launcher).
+
+### Manual install
 
 1. **Download both zips** `magliaso_pura_v3.2.zip` (the map) and `magliaso_pura_v3.2_skin.zip` (the cut slopes) from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.2 the map comes in two zips because GitHub takes at most 2 GB per file: both are needed.
 2. **Install them:** copy both zips, without unpacking them, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
