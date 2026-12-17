@@ -949,6 +949,7 @@ FINISH = [
     ("wall_feet", "walls", "wall_feet_step", {"report": True}),          # v3.0: no wall foot over the ground
     ("wall_gaps", "walls", "wall_gaps_step", {"report": True}),          # v3.0.40: no groove between two walls
     ("wall_teeth", "wall_teeth", "wall_teeth_step", {"report": True}),   # v3.2: no terrain teeth in front of the walls
+    ("wall_textures", "wall_textures", "wall_textures_step", {"report": True}),   # v3.2: grey gneiss walls from the photos
     ("understory", "understory", "understory_step", {"report": True}),
     ("lamps", "lamps", "lamps_step", {"report": True}),           # then what stands on it
     ("roadside", "poles", "roadside_step", {"report": True}),

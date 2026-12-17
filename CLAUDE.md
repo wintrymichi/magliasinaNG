@@ -1112,6 +1112,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - render3d views of a whole cliff (skin_1024_5632, the lake shore) said nothing about the patches: pick small rock
   patches in wooded tiles (dark bank colour) and put the camera 25-30 m out along their mean normal.
 
+## Wall textures from the photos (thread "Rifare la texture dei muri dalle foto", 2026-12-17)
+
+- The "white" walls in the game (michi: Magliasina entrance, all walls) are Italy's medieval_stone_wall, a baked prop
+  texture of pale limestone, on mp_wall_stone (survey AND roadside walls: 1.94 M of 1.94 M wall side triangles are
+  stone, concrete only 4,200) and mp_road_wall; the caps and concrete walls took Italy's light t_concrete_damaged.
+  render3d's stand-in for the Italy texture (render3d_textures.stone_wall) is darker than the game draws it: a cloud
+  "before" render does not show the white look, the v3.1.1 in-game screenshots do (v311-driver-hairpin-step-fixed).
+- The Mapillary dashcam photos (foto_strada.zip on the draft release foto-strada) have a strong blue cast from the
+  windscreen: read the wall colours from the panoramas / phone photos (dati/wall_materials.json: stone median
+  0.61/0.58/0.53), not from the dashcam frames.
+- wall_textures.py (finish step wall_textures, after wall_teeth): coursed grey gneiss at the meshes' own uv tiles
+  (3 m walls, 1.6 m road faces), grey cap, mid-grey board-formed concrete. First draft: joints far too wide (the half
+  joint was computed as a fraction x 2 of the block and the course wave was 2.5 cm): read the texture at 1:1 before
+  rendering. With stones at 0.5 sRGB the render read darker than the photos: STONE_GAIN 1.14 (mean 126 sRGB).
+  Only textures and materials change: the step is idempotent and patches any built zip (A or B, .dae or .cdae).
+
 ## Website (web/, wintrymichi.ch)
 
 - wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
