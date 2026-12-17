@@ -1,0 +1,14 @@
+{"name":"furniture","class":"SimGroup","persistentId":"2aad70bd-1b38-4414-8ece-42c87d519a27","__parent":"props"}
+{"name":"street_lights","class":"SimGroup","persistentId":"458b8ab5-86bb-4107-a71c-ce70d8ea351d","__parent":"props"}
+{"name":"utility_poles","class":"SimGroup","persistentId":"97a37131-e161-4217-9628-d98aba3211cc","__parent":"props"}
+{"name":"osm","class":"SimGroup","persistentId":"7019bc85-7a8e-4fff-b66b-a2d73db47c49","__parent":"props"}
+{"class":"TSStatic","persistentId":"52f9d018-4c5d-4c07-a598-fe110adbc82a","position":[0.0,0.0,0.0],"shapeName":"/levels/magliaso_pura/art/shapes/props/props_poles.dae","useInstanceRenderData":true,"collisionType":"Visible Mesh Final","decalType":"None","__parent":"props"}
+{"name":"delineators","class":"SimGroup","persistentId":"581032d0-06b4-4022-9ea8-7b4319b936a5","__parent":"props"}
+{"name":"country_poles","class":"SimGroup","persistentId":"3f96d516-9826-4646-9cbb-e3a43d1f4dc9","__parent":"props"}
+{"name":"direction_signs","class":"SimGroup","persistentId":"854cf13d-69d4-486d-82cd-a06e2da688cb","__parent":"props"}
+{"name":"lake","class":"SimGroup","persistentId":"8a104df8-f444-4786-8b30-f57ecc2133d4","__parent":"props"}
+{"name":"fuel","class":"SimGroup","persistentId":"1fd329b4-6989-490d-8dd8-172d444e238f","__parent":"props"}
+{"name":"street_life","class":"SimGroup","persistentId":"b4890df9-5b9a-4aac-9d4d-44a8f1ce00df","__parent":"props"}
+{"name":"bus_shelters","class":"SimGroup","persistentId":"fa99c9bc-111d-40d4-86f1-16ae92e3f7a3","__parent":"props"}
+{"name":"shopfronts","class":"SimGroup","persistentId":"518a5bfb-4788-4bcb-98b2-42b56c221a5c","__parent":"props"}
+{"name":"radars","class":"SimGroup","persistentId":"9e727f46-91a9-40bd-a20d-c999c6d1f9fc","__parent":"props"}
