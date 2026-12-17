@@ -339,6 +339,12 @@ def textures():
         wd[..., k] = c + tone + grain
     wd[(y % 77) < 3] *= 0.6
     files["t_renato_wood.png"] = Image.fromarray(np.clip(wd, 0, 255).astype(np.uint8))
+    rf = 108 + noise(24, 8, 9) + rng.normal(0, 14, (n, n))
+    pebble = rng.random((n, n))
+    rf[pebble < 0.04] += 45
+    rf[pebble > 0.97] -= 35
+    rfc = np.stack([rf, rf * 0.99, rf * 0.96], -1)
+    files["t_renato_roof.png"] = Image.fromarray(np.clip(rfc, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.5))
     files["t_renato_white.png"] = Image.new("RGB", (8, 8), (255, 255, 255))
     gl = np.zeros((64, 64, 3), np.float32) + [40, 46, 50]
     gl += np.linspace(14, -6, 64)[:, None, None]
@@ -371,8 +377,20 @@ def build(A):
     # flat roof over the whole wing and its overhang, the fascia, the soffit under the overhang
     roof = [[(u0, 0.95), (3.72, 0.95), (3.72, -5.3), (u0, -5.3)],
             [(3.72, 0.95), (u1 + 0.3, 0.95), (u1 + 0.3, _back(u1 + 0.3)), (3.72, -6.19)]]
+    # a gravel roof inside a raised metal coping (the first version was the plaster texture tinted grey: from
+    # above it read as a bare concrete slab), two vent units and a flue
     for poly in roof:
-        m.poly_flat("mp_renato_plaster", poly, ZR, True, P(ROOF), tile=2.0)
+        m.poly_flat("mp_renato_roof", poly, ZR, True, (255, 255, 255), tile=3.0)
+    cop = (176, 178, 178)
+    m.box("mp_renato_metal", u0 - 0.01, u1 + 0.31, 0.70, 0.97, ZR, ZR + 0.16, cop, skip=("-z",))
+    m.box("mp_renato_metal", u0 - 0.01, u0 + 0.24, -5.3, 0.70, ZR, ZR + 0.16, cop, skip=("-z", "+v"))
+    m.box("mp_renato_metal", u1 + 0.06, u1 + 0.31, _back(u1 + 0.3), 0.70, ZR, ZR + 0.16, cop, skip=("-z", "+v"))
+    for uc, vc, w, d, h in ((7.0, -2.6, 1.1, 0.8, 0.7), (16.5, -4.2, 0.9, 0.9, 0.55)):
+        m.box("mp_renato_metal", uc - w / 2, uc + w / 2, vc - d / 2, vc + d / 2, ZR, ZR + h, (150, 152, 150), skip=("-z",))
+        m.box("mp_renato_metal", uc - w / 2 - 0.04, uc + w / 2 + 0.04, vc - d / 2 - 0.04, vc + d / 2 + 0.04, ZR + h,
+              ZR + h + 0.05, (120, 122, 122), skip=())
+    m.tube("mp_renato_metal", [W(12.6, -3.5, ZR), W(12.6, -3.5, ZR + 1.1)], 0.09, (200, 202, 204), k=10)
+    m.box("mp_renato_metal", 12.48, 12.72, -3.62, -3.38, ZR + 1.1, ZR + 1.3, (60, 60, 60))
     m.box("mp_renato_plaster", u0, u1 + 0.3, VB, 0.95, ZS, ZR, P(FASCIA), skip=("-v", "+z"),
           cols={"-z": P(SOFFIT)})
     m.box("mp_renato_metal", u0 - 0.01, u1 + 0.31, 0.92, 0.97, ZR - 0.04, ZR + 0.06, ALU, skip=("-z",))
@@ -618,6 +636,7 @@ def materials(tex_dir):
                      ground_type="ASPHALT"),
         bng.material("mp_renato_granite", color_map=f"{L}/t_renato_granite.png", roughness=0.6, vert_color=True,
                      ground_type="ROCK"),
+        bng.material("mp_renato_roof", color_map=f"{L}/t_renato_roof.png", roughness=0.95, ground_type="GRAVEL"),
         bng.material("mp_renato_wood", color_map=f"{L}/t_renato_wood.png", roughness=0.8, vert_color=True,
                      ground_type="WOOD"),
         bng.material("mp_renato_metal", color_map=f"{L}/t_renato_white.png", roughness=0.4, metallic=0.5,
