@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2]
+    branches: [main, claude/project-thread-q96ov2, claude/launcher-stats]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
