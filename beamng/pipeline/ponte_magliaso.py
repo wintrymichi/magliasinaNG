@@ -43,12 +43,14 @@ SIGN_SHAPES = ("art/shapes/props/props_signs.dae", "art/shapes/props/props_signs
 POLE_MATS = ("mp_ch_pole", "mp_pole_steel", "mp_dir_pole", "mp_pole")
 SIGN_R = 45.0            # m round the bridges
 SIGN_CLEAR = 1.5         # m: a pole on asphalt closer than this to an AI road's edge goes
+WALL_IN_ROAD_R = 0.25    # a survey wall triangle whose middle lies on the asphalt (within this) by a deck
+WALL_IN_ROAD_UP = 0.6    # and stands no higher than this over it is a stub in the road: it goes
 SIGN_KEEP = 1.6          # m round a removed pole: its plates (nearer to it than to any kept pole)
 
 # the Cantonale deck (photos): edge beam, railing, pavements
 BEAM_W = 0.30            # m, the concrete edge beam
 BEAM_UP = 0.15           # m over the pavement
-FASCIA = 0.95            # m of the beam's outer face under the road top (hides the old slab side)
+FASCIA = 1.35            # m of the beam's outer face under the road top (hides the deck skirt, mp_road_wall, down to its foot)
 KERB = 0.12              # m, the pavements over the road
 RAMP = 1.5               # m along the line at each end where a pavement comes down to the road
 RAIL_H = 1.05            # m over the beam top, the handrail
@@ -659,7 +661,13 @@ def ponte_magliaso_step(root, report=None):
         return np.zeros(len(T), bool)
 
     def cut_walls(mat, T):                                       # the survey walls of the banks (the U and S walls)
-        return _in(gap, T.mean(1))
+        C = T.mean(1)
+        k = _in(gap, C)
+        m = ~k & _in(near, C)                                    # wall tops coming up through the asphalt by the
+        if m.any():                                              # deck ends (stone patches and a step in the road)
+            z = asphalt.at(C[m, 0], C[m, 1], r=WALL_IN_ROAD_R)
+            m[m] = np.isfinite(z) & (T[m][:, :, 2].max(1) < z + WALL_IN_ROAD_UP)
+        return k | m
 
     new_files = {}
     seen = set()
