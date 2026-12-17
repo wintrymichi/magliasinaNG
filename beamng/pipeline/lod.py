@@ -42,7 +42,7 @@ PIX_K = optimize_level.PIX_K
 CULL = [(r"buildings/extras/", 350.0), (r"buildings/details/house_details", 500.0), (r"buildings/details/house_pv", 900.0),
         (r"props/shopfronts/", 300.0), (r"props/street_life", 400.0), (r"roads/yard_wear", 450.0),
         (r"roads/road_wear", 600.0), (r"roads/parking_paint", 300.0), (r"roads/islands", 700.0),
-        (r"roads/sidewalks", 1200.0), (r"roads/stop_paint", 400.0),
+        (r"roads/sidewalks", 1200.0), (r"roads/stop_paint", 400.0), (r"props/radars/", 450.0),
         # optimisation 6 (2026-12-14): the roof relief (parapets, copings, skylights, HVAC: 0.84 M triangles in v3.1.2)
         # was drawn to about 900 m. The facade relief (2.74 M) is already culled at about 380 m by facade_relief, the road
         # and yard wear at 600 / 450 m (a rule never draws a shape farther than it was): the rule only makes it sure.

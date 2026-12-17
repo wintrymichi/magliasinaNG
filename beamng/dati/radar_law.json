@@ -1,0 +1,367 @@
+{
+ "_about": "Swiss speeding sanctions as the radars of the level simulate them (radars.py copies this into the level, the game's Lua reads it). Sources, read 2026-12-17: ordinance on disciplinary fines (OMD/OBV, annex 1, no. 303.1-303.3, fines after the tolerance); ASTRA instructions on police speed checks (tolerances of a stationary radar); LCR/SVG art. 16a-16c (licence: first offence, ch.ch table), art. 90 cpv. 1-4 (fine, gross violation, 'pirati della strada' / Raser) as revised 1.10.2023 (first offenders without a record in the last 10 years: the judge may go under 1 year of prison and the licence withdrawal may go down to 12 months); recommendations of the Swiss prosecutors' conference (KSBS, 31.1.2013) for the ordinary procedure. A simulation for a game, not legal advice: real amounts depend on the canton, the driver's income and record.",
+ "tolerance": [
+  [
+   100,
+   5
+  ],
+  [
+   150,
+   6
+  ],
+  [
+   10000,
+   7
+  ]
+ ],
+ "zones": {
+  "zona30": {
+   "label": "zona 30",
+   "omd": [
+    [
+     5,
+     40
+    ],
+    [
+     10,
+     120
+    ],
+    [
+     15,
+     250
+    ]
+   ],
+   "fine": [
+    [
+     17,
+     400
+    ],
+    [
+     19,
+     600
+    ]
+   ],
+   "days": [
+    [
+     24,
+     30
+    ],
+    [
+     29,
+     50
+    ],
+    [
+     34,
+     90
+    ],
+    [
+     39,
+     120
+    ]
+   ],
+   "licence": [
+    [
+     20,
+     0
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     1000,
+     3
+    ]
+   ],
+   "licence_kind": [
+    [
+     15,
+     "none"
+    ],
+    [
+     20,
+     "ammonimento"
+    ],
+    [
+     1000,
+     "revoca"
+    ]
+   ]
+  },
+  "localita": {
+   "label": "in localita",
+   "omd": [
+    [
+     5,
+     40
+    ],
+    [
+     10,
+     120
+    ],
+    [
+     15,
+     250
+    ]
+   ],
+   "fine": [
+    [
+     20,
+     400
+    ],
+    [
+     24,
+     600
+    ]
+   ],
+   "days": [
+    [
+     29,
+     20
+    ],
+    [
+     34,
+     50
+    ],
+    [
+     39,
+     70
+    ],
+    [
+     49,
+     120
+    ]
+   ],
+   "licence": [
+    [
+     20,
+     0
+    ],
+    [
+     24,
+     1
+    ],
+    [
+     1000,
+     3
+    ]
+   ],
+   "licence_kind": [
+    [
+     15,
+     "none"
+    ],
+    [
+     20,
+     "ammonimento"
+    ],
+    [
+     1000,
+     "revoca"
+    ]
+   ]
+  },
+  "fuori": {
+   "label": "fuori localita",
+   "omd": [
+    [
+     5,
+     40
+    ],
+    [
+     10,
+     100
+    ],
+    [
+     15,
+     160
+    ],
+    [
+     20,
+     240
+    ]
+   ],
+   "fine": [
+    [
+     25,
+     400
+    ],
+    [
+     29,
+     600
+    ]
+   ],
+   "days": [
+    [
+     34,
+     20
+    ],
+    [
+     39,
+     30
+    ],
+    [
+     44,
+     60
+    ],
+    [
+     49,
+     90
+    ],
+    [
+     59,
+     120
+    ]
+   ],
+   "licence": [
+    [
+     25,
+     0
+    ],
+    [
+     29,
+     1
+    ],
+    [
+     1000,
+     3
+    ]
+   ],
+   "licence_kind": [
+    [
+     20,
+     "none"
+    ],
+    [
+     25,
+     "ammonimento"
+    ],
+    [
+     1000,
+     "revoca"
+    ]
+   ]
+  },
+  "autostrada": {
+   "label": "autostrada",
+   "omd": [
+    [
+     5,
+     20
+    ],
+    [
+     10,
+     60
+    ],
+    [
+     15,
+     120
+    ],
+    [
+     20,
+     180
+    ],
+    [
+     25,
+     260
+    ]
+   ],
+   "fine": [
+    [
+     30,
+     400
+    ],
+    [
+     34,
+     600
+    ]
+   ],
+   "days": [
+    [
+     39,
+     20
+    ],
+    [
+     44,
+     30
+    ],
+    [
+     49,
+     50
+    ],
+    [
+     54,
+     60
+    ],
+    [
+     59,
+     70
+    ],
+    [
+     64,
+     90
+    ],
+    [
+     79,
+     120
+    ]
+   ],
+   "licence": [
+    [
+     30,
+     0
+    ],
+    [
+     34,
+     1
+    ],
+    [
+     1000,
+     3
+    ]
+   ],
+   "licence_kind": [
+    [
+     25,
+     "none"
+    ],
+    [
+     30,
+     "ammonimento"
+    ],
+    [
+     1000,
+     "revoca"
+    ]
+   ]
+  }
+ },
+ "raser": [
+  [
+   30,
+   40
+  ],
+  [
+   50,
+   50
+  ],
+  [
+   80,
+   60
+  ],
+  [
+   1000,
+   80
+  ]
+ ],
+ "day_rate_chf": 100,
+ "connected_fine_share": 0.2,
+ "connected_fine_min_chf": 300,
+ "procedure_costs_chf": 350,
+ "raser_prison_months": [
+  12,
+  48
+ ],
+ "raser_licence_months": 24,
+ "raser_licence_months_first": 12
+}
