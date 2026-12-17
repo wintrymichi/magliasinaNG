@@ -154,15 +154,73 @@ local function setLight(site, on)
   light = on and o or nil
 end
 
-local function takePhoto()
+-- The photo is taken from the radar: for a few frames the camera stands at the lens and looks at the car (the
+-- white flash on the screen hides the switch), then the player's camera comes back. createScreenshot does not
+-- capture the imgui overlay, so neither the flash nor the pop-up is in the photo.
+local PHOTO_FOV = 28
+local cam = nil              -- {step, site, veh, name, prevName, prevPos, prevRot, prevFov}
+
+local function lensPos(site)
+  local b, f = site.box, site.facing
+  return vec3(b[1] + f[1] * 0.30, b[2] + f[2] * 0.30, b[3] + 1.95)
+end
+
+local function aimAtCar(c)
+  local p = lensPos(c.site)
+  local t = nil
+  pcall(function() t = c.veh:getPosition() + vec3(0, 0, 0.7) end)
+  if not t then
+    local g = c.site.gate
+    t = vec3(g[1], g[2], g[3] + 0.7)
+  end
+  local q = quatFromDir((t - p):normalized(), vec3(0, 0, 1))
+  core_camera.setPosRot(0, p.x, p.y, p.z, q.x, q.y, q.z, q.w)
+end
+
+local function startPhoto(site, veh)
   shots = shots + 1
   local name = PHOTO_DIR .. "foto_" .. os.date("%Y%m%d_%H%M%S") .. "_" .. shots
+  if cam then return nil end
+  cam = {step = 0, site = site, veh = veh, name = name}
   local ok = pcall(function()
-    if not FS:directoryExists(PHOTO_DIR) then FS:directoryCreate(PHOTO_DIR, true) end
-    require("screenshot").createScreenshotTracked({filename = name, writeJPG = true, superSampling = 1})
+    cam.prevName = core_camera.getActiveCamName(0)
+    cam.prevPos = core_camera.getPosition()
+    cam.prevRot = core_camera.getQuat()
+    cam.prevFov = core_camera.getFovDeg()
+    commands.setFreeCamera()
+    core_camera.setFOV(0, PHOTO_FOV)
+    aimAtCar(cam)
   end)
-  if not ok then warnOnce("shot", "screenshot failed") end
+  if not ok then warnOnce("cam", "could not move the camera to the radar: photo from the player's view") end
   return name
+end
+
+local function stepPhoto()
+  local c = cam
+  if not c then return end
+  c.step = c.step + 1
+  if c.step <= 3 then pcall(aimAtCar, c) end
+  if c.step == 2 then
+    local ok = pcall(function()
+      if not FS:directoryExists(PHOTO_DIR) then FS:directoryCreate(PHOTO_DIR, true) end
+      require("screenshot").createScreenshotTracked({filename = c.name, writeJPG = true, superSampling = 1})
+    end)
+    if not ok then warnOnce("shot", "screenshot failed") end
+  elseif c.step >= 5 then
+    cam = nil
+    pcall(function() if c.prevFov then core_camera.setFOV(0, c.prevFov) end end)
+    local ok = pcall(function()
+      if c.prevName == "free" then
+        core_camera.setPosRot(0, c.prevPos.x, c.prevPos.y, c.prevPos.z, c.prevRot.x, c.prevRot.y, c.prevRot.z, c.prevRot.w)
+      elseif c.prevName then
+        commands.setGameCamera()
+        core_camera.setByName(0, c.prevName)
+      else
+        commands.setGameCamera()
+      end
+    end)
+    if not ok then warnOnce("camback", "could not give the camera back"); pcall(commands.setGameCamera) end
+  end
 end
 
 local function vehicleText(veh)
@@ -195,7 +253,7 @@ local function trigger(site, veh, speedKmh, photo)
   local zl = (cfg.law.zones[zoneKey] or {}).label or zoneKey
   popup = {t = 0, site = site, measured = measured, tol = tol, det = det, excess = excess, lines = lines,
            kind = kind, pay = pay, when = os.date("%d.%m.%Y  %H:%M:%S"), vehicle = veh and vehicleText(veh) or "veicolo",
-           zoneLabel = zl, photo = photo ~= false and takePhoto() or nil, tex = nil, waited = 0}
+           zoneLabel = zl, photo = photo ~= false and startPhoto(site, veh) or nil, tex = nil, waited = 0, logged = false}
   log("I", "magliaso_radar", string.format("%s: %d km/h (det. %d, limite %d) -> %s", site.id, measured, det, site.limit, kind))
   return true
 end
@@ -298,6 +356,10 @@ local function drawPopup(dt)
   im.TextColored(im.ImVec4(0.68, 0.68, 0.7, 1), "Cantone Ticino (simulazione)")
   im.Separator()
   local tex = photoTex(p, dt)
+  if not p.logged and (tex or not p.photo) then
+    p.logged = true
+    log("I", "magliaso_radar", "pop-up drawn, photo " .. (tex and "shown" or "missing"))
+  end
   local pw, ph = W - 16, math.floor((W - 16) * 9 / 16)
   if tex then
     -- the middle of the frame, a little zoomed, as a radar photo
@@ -332,7 +394,9 @@ local function onUpdate(dtReal, dtSim)
   if not active then return end
   local dt = dtReal or 0
   clock = clock + dt
-  local ok, err = pcall(check, dtSim or dt)
+  local ok, err = pcall(stepPhoto)
+  if not ok then warnOnce("photo", "photo: " .. tostring(err)); cam = nil end
+  ok, err = pcall(check, dtSim or dt)
   if not ok then warnOnce("check", "check: " .. tostring(err)) end
   ok, err = pcall(drawFlash, dt)
   if not ok then warnOnce("flash", "flash: " .. tostring(err)); flashT = nil end
@@ -343,7 +407,7 @@ end
 -- ------------------------------------------------------------------ hooks and console
 M.onUpdate = onUpdate
 M.onClientPostStartMission = function(path) onLevel(path) end
-M.onClientEndMission = function() active, cfg, popup = false, nil, nil end
+M.onClientEndMission = function() active, cfg, popup, cam = false, nil, nil, nil end
 M.onExtensionLoaded = function()
   if getMissionFilename then onLevel(getMissionFilename()) end
 end

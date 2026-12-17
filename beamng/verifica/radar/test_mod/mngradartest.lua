@@ -65,7 +65,9 @@ end
 local function push(s, kmh)
   local v = vehicle(); if not v then return end
   local d = vec3(s.dir[1], s.dir[2], 0):normalized() * (kmh / 3.6)
-  v:queueLuaCommand(string.format("obj:applyClusterVelocityScaleAdd(obj:getRefNodeId(), 0, %f, %f, 0)", d.x, d.y))
+  -- 0.41: obj:getRefNodeId() is gone; the reference node is v.data.refNodes[0].ref in the vehicle's Lua
+  v:queueLuaCommand(string.format("obj:applyClusterVelocityScaleAdd(v.data.refNodes[0].ref, 0, %f, %f, 0)", d.x, d.y))
+  add(string.format("push %s %d km/h at %s", s.id, kmh, os.date("%H:%M:%S")))
 end
 
 -- a free camera 14 m past the gate on the other side of the road, looking back at the box and the lane
@@ -113,9 +115,16 @@ local function build()
   q(3, function() watchCam(site("magliaso")) end)
   q(4, function() shot("magliaso_before") end)
   q(1, function() push(site("magliaso"), 79) end)
-  q(1.9, function() shot("magliaso_t1_9") end)
+  q(0.5, function() local v = vehicle(); add("speed after push: " .. string.format("%.1f km/h", v and v:getVelocity():length() * 3.6 or -1)) end)
+  q(1.4, function() shot("magliaso_t1_9") end)
   q(2.0, function() shot("magliaso_t3_9_popup") end)
   q(2.0, function() shot("magliaso_t5_9_popup") end)
+  -- again with the game camera: the radar must give it back after its photo
+  q(10, function() placeCar(site("magliaso")) end)
+  q(3, function() pcall(commands.setGameCamera); add("camera before: " .. tostring(core_camera.getActiveCamName(0))) end)
+  q(2, function() push(site("magliaso"), 95) end)
+  q(4, function() add("camera after: " .. tostring(core_camera.getActiveCamName(0))); shot("magliaso_gamecam_after") end)
+  q(1, function() watchCam(site("magliaso")) end)
   -- the console test with the Raser case, and a light test at night
   q(9, function() local ok, r = pcall(function() return magliaso_radar.test("caslano", 146) end); add("test caslano 146: " .. tostring(ok) .. " " .. tostring(r)) end)
   q(3, function() shot("test_caslano_146") end)
