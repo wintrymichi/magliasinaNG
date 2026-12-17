@@ -1289,7 +1289,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   showed as white teeth over the water: the step now clears walls_m3 in the gap and paving/skirts under LOW_Z under
   the decks, and builds the channel (granite slab bed under the water, upright stone banks at both ends of the gap,
   paved landings at road level with railings). Render the in-game shot's pose before saying a step "covers" it: the
-  first renders were all from outside the gap and never showed the U walls. (3) Signs: 3 poles of props_poles stood
+  first renders were all from outside the gap and never showed the U walls.
+- In-game test on B (2026-12-17): the overlay reached the PC through the branch (gh api contents with Accept raw, md5
+  checked); after stop_remote_control the folder tools were denied again (third time), so the shots stayed on michi's
+  Desktop (ponte_test_B.zip). Next time have the RC session itself commit the shots (small JPGs) to the thread branch
+  through gh api, or ask michi for his yes to that before the test, so they reach the cloud without him. (3) Signs: 3 poles of props_poles stood
   on the asphalt of the roundabout entry, one inside the AI lane: poles on mp_road_asphalt (no island or pavement over
   it) nearer than SIGN_CLEAR to an AI road's edge go, within SIGN_R of the bridges. A grey round sign in a shot can be
   the BACK of a sign (the _back materials are plain grey): check which way it faces before calling it a texture bug.
