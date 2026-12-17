@@ -15,7 +15,6 @@ local PHOTO_DIR = "screenshots/magliaso_radar/"
 local SHOW_S = 14.0          -- s the pop-up stays
 local FADE_S = 1.0
 local FLASH_S = 0.14         -- s the light is on
-local SCREEN_FLASH = 0.35    -- peak opacity of the white on the screen
 local COOLDOWN_S = 6.0       -- s before the same radar takes the car again
 local NEAR_M = 60.0          -- only the radars this close are tested every frame
 local PHOTO_WAIT_S = 4.0     -- s to wait for the photo file
@@ -26,7 +25,7 @@ local cfg, active, enabled = nil, false, true
 local prev = {}              -- site id -> signed distance of the car to the gate last frame
 local last = {}              -- site id -> time of the last photo
 local popup, flashT, light = nil, nil, nil
-local flashWait, photoDone, flashLogged = nil, false, true
+local flashWait, photoDone = nil, false
 local FLASH_WAIT = 1.5     -- s the screen flash waits at most for the photo
 local clock, shots, totalChf = 0, 0, 0
 local warned = {}
@@ -372,7 +371,7 @@ end
 local function drawFlash(dt)
   if flashWait then
     flashWait = flashWait + dt
-    if photoDone or flashWait > FLASH_WAIT then flashWait, flashT, flashLogged = nil, -math.min(dt, 1 / 30), false else return end
+    if photoDone or flashWait > FLASH_WAIT then flashWait, flashT = nil, -math.min(dt, 1 / 30) else return end
   end
   if not flashT then return end
   -- The first frame after the photo carries the whole render stall in dt (0.4-0.9 s): unclamped, the white was over
@@ -383,28 +382,9 @@ local function drawFlash(dt)
     pcall(function() light:setField("isEnabled", 0, "0") end)
     light = nil
   end
-  local a = SCREEN_FLASH * math.max(0, 1 - flashT / 0.30)
-  if a <= 0.002 then flashT = (light and flashT) or nil; return end
-  local io = im.GetIO()
-  local w, h = io.DisplaySize.x, io.DisplaySize.y
-  -- Game tests 8 and 9: the flash code ran (it is what turns the box light off) but no white ever reached the screen.
-  -- Explicit size, no NoBringToFrontOnFocus (the window may have stayed behind the others), and a log line per flash
-  -- so the next test can tell "not drawn" from "drawn but not seen".
-  im.SetNextWindowPos(im.ImVec2(0, 0))
-  im.SetNextWindowSize(im.ImVec2(w, h))
-  im.SetNextWindowBgAlpha(a)
-  im.PushStyleColor2(im.Col_WindowBg, im.ImVec4(1, 0.98, 0.95, 1))
-  im.PushStyleVar2(im.StyleVar_WindowPadding, im.ImVec2(0, 0))
-  im.PushStyleVar1(im.StyleVar_WindowBorderSize, 0)
-  local shown = im.Begin("##magliaso_radar_flash", nil, flags("NoDecoration", "NoInputs", "NoNav",
-                                                             "NoFocusOnAppearing", "NoSavedSettings", "NoMove"))
-  im.End()
-  if flashLogged ~= true then
-    flashLogged = true
-    log("I", "magliaso_radar", string.format("flash drawn: alpha %.2f, %dx%d, begin %s", a, w, h, tostring(shown)))
-  end
-  im.PopStyleVar(2)
-  im.PopStyleColor(1)
+  -- No white on the screen: in game tests 7-10 a full-screen imgui window was drawn (log) but never reached the
+  -- screen in BeamNG 0.41. michi chose the box's own light as the flash (2026-12-17); it lights the scene at night.
+  if not light then flashT = nil end
 end
 
 local function photoTex(p, dt)

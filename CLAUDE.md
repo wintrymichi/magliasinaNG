@@ -1314,4 +1314,5 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   falls a little as the dark pop-up comes in). In the first two frames of the pop-up the CEF UI is still hidden and
   the pop-up shows empty and light blue. So a full-screen imgui window with a pushed WindowBg colour is drawn but
   never reaches the screen in BeamNG 0.41; the pop-up (default colours, StyleVar_Alpha) does. Not solved after three
-  tries: the box's SpotLight is the flash that shows (at night).
+  tries: the box's SpotLight is the flash that shows (at night). michi chose to keep only that light: the screen
+  white was removed from radar.lua (2026-12-17).
