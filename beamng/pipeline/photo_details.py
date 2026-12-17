@@ -169,8 +169,9 @@ def plate_tris(p0, d, z, L, tip, H, T, uv, uv_edge, flip_text):
             if front != (side > 0):
                 b, c = c, b
             tri = [P(a[0], a[1], side), P(b[0], b[1], side), P(c[0], c[1], side)]
-            # the face seen from +nrm (side 1) reads from the pole to the tip; the back reads the other way
-            ft = front if not flip_text else not front
+            # the face seen from +nrm (side 1) reads from the pole to the tip; the back reads the other way. The texture's u
+            # runs against s on the front: the first version (u along s) read mirrored in the game and in render3d
+            ft = (not front) if not flip_text else front    # (v3.2 game test: the first rule read mirrored)
             uvs.append([[U(q[0], ft), v0 + (v1 - v0) * q[1] / H] for q in (a, b, c)])
             tris.append(tri)
     ring = outline + [outline[0]]

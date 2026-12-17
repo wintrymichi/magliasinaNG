@@ -1264,3 +1264,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   99 files: `head` closed the pipe and `tee` stopped writing the list, so the guideposts' items and materials and the
   lamps were missing. Never cut a pipe that also writes a file; count the list before zipping it.
 
+- In-game test of photo_details (2026-12-17, 0.41.0, opt_A + overlay): every guidepost plate read MIRRORED, and render3d
+  showed it too at the game's pose: the before/after renders had been taken from the side where it happened to look
+  right. The face seen from +nrm must take u running against s. Check text on a mesh from BOTH sides before handing it.
+- Two sessions used the game at once: the radar thread started BeamNG with its own runner while the RC session of this
+  thread had set db.json (opt_A + overlay), and the radar test ran with opt_A, opt_B and opt_B_skin all active (the game
+  had added three lower-case duplicates to db.json) plus the overlay. Before touching db.json or starting the game, check
+  no BeamNG is running and ask the coordinator whether another thread is about to start it.
+- The game shot of guidepost 085 showed a yellow bus-stop sign on the same spot; no object of opt_A stands within 6 m
+  (props, forest items, every merged shape checked): it came from another mod active during the test. Check db.json
+  before blaming a placement.
+- Ristorante Da Renato (da_renato.py, michi's 3 photos): the OSM name is "Da Renata" ON PURPOSE in the level (shopfronts
+  parody_name turns one vowel of every independent name); michi asked for the real name here. The step cuts the old
+  pieces out of the merged building DAEs by triangle centroid (every geometry, also lod's far one) and adds a hand-made
+  shape. First run put the whole mesh 300 m off: MeshBuilder.write_dae subtracts the origin itself (again, see Landmarks).
+  The old sloping canopy over the wing reached 306.4 m: a cut "under 305.5" left its upper strip floating over the new
+  flat roof (and retagged to tiles); cut everything in front of the house's wall line up to the eaves.

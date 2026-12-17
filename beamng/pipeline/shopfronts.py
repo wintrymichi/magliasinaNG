@@ -279,6 +279,9 @@ def _pick(seq, key, salt):
 
 
 # ------------------------------------------------------------------ the places
+HANDMADE = {"n4269527202"}     # places a step of their own builds (da_renato.py: Ristorante Da Renato)
+
+
 def swiss_area():
     import signs_net
     comm = signs_net.communes()
@@ -385,7 +388,11 @@ def load_places(swiss):
         if swiss is None or not swiss.contains(shapely.Point(float(x), float(y))):
             why["Italy"] = why.get("Italy", 0) + 1
             continue
-        out.append(Place(f"{e['type'][0]}{e['id']}", float(x), float(y), k, t))
+        oid = f"{e['type'][0]}{e['id']}"
+        if oid in HANDMADE:
+            why["made by hand"] = why.get("made by hand", 0) + 1
+            continue
+        out.append(Place(oid, float(x), float(y), k, t))
     return sorted(out, key=lambda p: p.id), why
 
 
