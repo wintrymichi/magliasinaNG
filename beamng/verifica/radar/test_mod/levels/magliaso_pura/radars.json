@@ -1,0 +1,703 @@
+{
+ "version": 1,
+ "level": "magliaso_pura",
+ "sound": "levels/magliaso_pura/art/sound/radar_shutter.wav",
+ "gate_back_m": 12.0,
+ "sites": [
+  {
+   "id": "magliaso",
+   "village": "Magliaso",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_253",
+   "box": [
+    1594.899,
+    -800.274,
+    280.172
+   ],
+   "facing": [
+    0.7249,
+    0.6889
+   ],
+   "dir": [
+    -0.5658,
+    -0.8245
+   ],
+   "gate": [
+    1605.642,
+    -793.079,
+    280.021
+   ],
+   "axis": [
+    1598.75,
+    -802.917,
+    280.244
+   ],
+   "lane": [
+    -0.5,
+    4.8
+   ],
+   "half_width": 3.8,
+   "edge_m": 4.0,
+   "flash": [
+    1595.116,
+    -800.067,
+    282.222
+   ]
+  },
+  {
+   "id": "caslano",
+   "village": "Caslano",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_1180",
+   "box": [
+    1311.463,
+    -2272.475,
+    272.202
+   ],
+   "facing": [
+    -0.937,
+    -0.3494
+   ],
+   "dir": [
+    0.8439,
+    0.5366
+   ],
+   "gate": [
+    1299.503,
+    -2276.106,
+    272.239
+   ],
+   "axis": [
+    1309.627,
+    -2269.589,
+    272.22
+   ],
+   "lane": [
+    -0.5,
+    3.7
+   ],
+   "half_width": 2.7,
+   "edge_m": 2.75,
+   "flash": [
+    1311.182,
+    -2272.58,
+    274.252
+   ]
+  },
+  {
+   "id": "agno",
+   "village": "Agno",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_150",
+   "box": [
+    2300.689,
+    468.699,
+    275.139
+   ],
+   "facing": [
+    0.6299,
+    0.7767
+   ],
+   "dir": [
+    -0.4547,
+    -0.8907
+   ],
+   "gate": [
+    2309.763,
+    477.546,
+    275.424
+   ],
+   "axis": [
+    2304.403,
+    466.803,
+    275.125
+   ],
+   "lane": [
+    -0.5,
+    4.47
+   ],
+   "half_width": 3.47,
+   "edge_m": 3.5,
+   "flash": [
+    2300.878,
+    468.932,
+    277.189
+   ]
+  },
+  {
+   "id": "ponte_tresa",
+   "village": "Ponte Tresa",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_141",
+   "box": [
+    -623.187,
+    -2551.088,
+    273.026
+   ],
+   "facing": [
+    -0.297,
+    -0.9549
+   ],
+   "dir": [
+    0.0919,
+    0.9958
+   ],
+   "gate": [
+    -631.319,
+    -2562.418,
+    273.016
+   ],
+   "axis": [
+    -630.326,
+    -2550.429,
+    273.047
+   ],
+   "lane": [
+    -0.5,
+    7.0
+   ],
+   "half_width": 6.0,
+   "edge_m": 6.5,
+   "flash": [
+    -623.276,
+    -2551.374,
+    275.076
+   ]
+  },
+  {
+   "id": "bioggio",
+   "village": "Bioggio",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_25",
+   "box": [
+    3047.861,
+    2620.799,
+    307.821
+   ],
+   "facing": [
+    0.808,
+    0.5892
+   ],
+   "dir": [
+    -0.6678,
+    -0.7443
+   ],
+   "gate": [
+    3059.05,
+    2626.937,
+    306.929
+   ],
+   "axis": [
+    3051.151,
+    2617.847,
+    307.776
+   ],
+   "lane": [
+    -0.5,
+    4.55
+   ],
+   "half_width": 3.55,
+   "edge_m": 3.75,
+   "flash": [
+    3048.103,
+    2620.976,
+    309.871
+   ]
+  },
+  {
+   "id": "molinazzo",
+   "village": "Molinazzo di Monteggio",
+   "limit": 50,
+   "zone": "localita",
+   "road": "tlm_18",
+   "box": [
+    -3806.78,
+    -292.337,
+    257.993
+   ],
+   "facing": [
+    -0.6479,
+    0.7617
+   ],
+   "dir": [
+    0.7921,
+    -0.6103
+   ],
+   "gate": [
+    -3813.687,
+    -281.621,
+    257.959
+   ],
+   "axis": [
+    -3804.235,
+    -289.033,
+    258.004
+   ],
+   "lane": [
+    -0.5,
+    4.31
+   ],
+   "half_width": 3.31,
+   "edge_m": 3.5,
+   "flash": [
+    -3806.974,
+    -292.108,
+    260.043
+   ]
+  },
+  {
+   "id": "tresa_80",
+   "village": "Ponte Tresa",
+   "limit": 80,
+   "zone": "fuori",
+   "road": "tlm_68_1",
+   "box": [
+    -948.631,
+    -2519.11,
+    272.967
+   ],
+   "facing": [
+    0.4639,
+    -0.8859
+   ],
+   "dir": [
+    -0.6379,
+    0.7701
+   ],
+   "gate": [
+    -944.136,
+    -2530.995,
+    273.1
+   ],
+   "axis": [
+    -951.842,
+    -2521.77,
+    273.049
+   ],
+   "lane": [
+    -0.5,
+    4.5
+   ],
+   "half_width": 3.5,
+   "edge_m": 3.5,
+   "flash": [
+    -948.492,
+    -2519.376,
+    275.017
+   ]
+  },
+  {
+   "id": "agno_80",
+   "village": "Cassina d'Agno",
+   "limit": 80,
+   "zone": "fuori",
+   "road": "tlm_237",
+   "box": [
+    2061.974,
+    -43.599,
+    283.789
+   ],
+   "facing": [
+    -0.6526,
+    -0.7577
+   ],
+   "dir": [
+    0.4809,
+    0.8768
+   ],
+   "gate": [
+    2052.087,
+    -51.88,
+    283.818
+   ],
+   "axis": [
+    2057.879,
+    -41.353,
+    284.028
+   ],
+   "lane": [
+    -0.5,
+    4.85
+   ],
+   "half_width": 3.85,
+   "edge_m": 4.0,
+   "flash": [
+    2061.778,
+    -43.826,
+    285.839
+   ]
+  }
+ ],
+ "law": {
+  "_about": "Swiss speeding sanctions as the radars of the level simulate them (radars.py copies this into the level, the game's Lua reads it). Sources, read 2026-12-17: ordinance on disciplinary fines (OMD/OBV, annex 1, no. 303.1-303.3, fines after the tolerance); ASTRA instructions on police speed checks (tolerances of a stationary radar); LCR/SVG art. 16a-16c (licence: first offence, ch.ch table), art. 90 cpv. 1-4 (fine, gross violation, 'pirati della strada' / Raser) as revised 1.10.2023 (first offenders without a record in the last 10 years: the judge may go under 1 year of prison and the licence withdrawal may go down to 12 months); recommendations of the Swiss prosecutors' conference (KSBS, 31.1.2013) for the ordinary procedure. A simulation for a game, not legal advice: real amounts depend on the canton, the driver's income and record.",
+  "tolerance": [
+   [
+    100,
+    5
+   ],
+   [
+    150,
+    6
+   ],
+   [
+    10000,
+    7
+   ]
+  ],
+  "zones": {
+   "zona30": {
+    "label": "zona 30",
+    "omd": [
+     [
+      5,
+      40
+     ],
+     [
+      10,
+      120
+     ],
+     [
+      15,
+      250
+     ]
+    ],
+    "fine": [
+     [
+      17,
+      400
+     ],
+     [
+      19,
+      600
+     ]
+    ],
+    "days": [
+     [
+      24,
+      30
+     ],
+     [
+      29,
+      50
+     ],
+     [
+      34,
+      90
+     ],
+     [
+      39,
+      120
+     ]
+    ],
+    "licence": [
+     [
+      20,
+      0
+     ],
+     [
+      24,
+      1
+     ],
+     [
+      1000,
+      3
+     ]
+    ],
+    "licence_kind": [
+     [
+      15,
+      "none"
+     ],
+     [
+      20,
+      "ammonimento"
+     ],
+     [
+      1000,
+      "revoca"
+     ]
+    ]
+   },
+   "localita": {
+    "label": "in localita'",
+    "omd": [
+     [
+      5,
+      40
+     ],
+     [
+      10,
+      120
+     ],
+     [
+      15,
+      250
+     ]
+    ],
+    "fine": [
+     [
+      20,
+      400
+     ],
+     [
+      24,
+      600
+     ]
+    ],
+    "days": [
+     [
+      29,
+      20
+     ],
+     [
+      34,
+      50
+     ],
+     [
+      39,
+      70
+     ],
+     [
+      49,
+      120
+     ]
+    ],
+    "licence": [
+     [
+      20,
+      0
+     ],
+     [
+      24,
+      1
+     ],
+     [
+      1000,
+      3
+     ]
+    ],
+    "licence_kind": [
+     [
+      15,
+      "none"
+     ],
+     [
+      20,
+      "ammonimento"
+     ],
+     [
+      1000,
+      "revoca"
+     ]
+    ]
+   },
+   "fuori": {
+    "label": "fuori localita'",
+    "omd": [
+     [
+      5,
+      40
+     ],
+     [
+      10,
+      100
+     ],
+     [
+      15,
+      160
+     ],
+     [
+      20,
+      240
+     ]
+    ],
+    "fine": [
+     [
+      25,
+      400
+     ],
+     [
+      29,
+      600
+     ]
+    ],
+    "days": [
+     [
+      34,
+      20
+     ],
+     [
+      39,
+      30
+     ],
+     [
+      44,
+      60
+     ],
+     [
+      49,
+      90
+     ],
+     [
+      59,
+      120
+     ]
+    ],
+    "licence": [
+     [
+      25,
+      0
+     ],
+     [
+      29,
+      1
+     ],
+     [
+      1000,
+      3
+     ]
+    ],
+    "licence_kind": [
+     [
+      20,
+      "none"
+     ],
+     [
+      25,
+      "ammonimento"
+     ],
+     [
+      1000,
+      "revoca"
+     ]
+    ]
+   },
+   "autostrada": {
+    "label": "autostrada",
+    "omd": [
+     [
+      5,
+      20
+     ],
+     [
+      10,
+      60
+     ],
+     [
+      15,
+      120
+     ],
+     [
+      20,
+      180
+     ],
+     [
+      25,
+      260
+     ]
+    ],
+    "fine": [
+     [
+      30,
+      400
+     ],
+     [
+      34,
+      600
+     ]
+    ],
+    "days": [
+     [
+      39,
+      20
+     ],
+     [
+      44,
+      30
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      54,
+      60
+     ],
+     [
+      59,
+      70
+     ],
+     [
+      64,
+      90
+     ],
+     [
+      79,
+      120
+     ]
+    ],
+    "licence": [
+     [
+      30,
+      0
+     ],
+     [
+      34,
+      1
+     ],
+     [
+      1000,
+      3
+     ]
+    ],
+    "licence_kind": [
+     [
+      25,
+      "none"
+     ],
+     [
+      30,
+      "ammonimento"
+     ],
+     [
+      1000,
+      "revoca"
+     ]
+    ]
+   }
+  },
+  "raser": [
+   [
+    30,
+    40
+   ],
+   [
+    50,
+    50
+   ],
+   [
+    80,
+    60
+   ],
+   [
+    1000,
+    80
+   ]
+  ],
+  "day_rate_chf": 100,
+  "connected_fine_share": 0.2,
+  "connected_fine_min_chf": 300,
+  "procedure_costs_chf": 350,
+  "raser_prison_months": [
+   12,
+   48
+  ],
+  "raser_licence_months": 24,
+  "raser_licence_months_first": 12
+ }
+}

@@ -1279,3 +1279,75 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   seconds of load. Not done; only the one texture the game refused (16 x 448 bollard sleeve, the only non-power-of-two
   PNG of the zip) is now 16 x 512 (islands.bollard_png; islands.bollard_texture_step for a built level). Measure the
   texture conversion in beamng.log of a cold load before taking DDS up again.
+
+## Speed cameras (radars.py + beamng/mod, thread "Aggiungere i radar con multe svizzere", 2026-12-17)
+
+- The police do not publish where Ticino's radars stand, and the OSM extract's 9 `highway=speed_camera` nodes are all
+  in Italy (Lavena Ponte Tresa, SS344) but one on the A2 outside the level: the sites are villages where the Polizia
+  cantonale lists checks most weeks (dati/radars.json), placed by rule on a straight of the main road.
+- First placement put boxes on yards and verges: at Caslano (and Agno) the box stood in a GAP of a roadside wall on the
+  grass, i.e. in a drive. parking.Ground reads roads/surfaces only; since v3.1 the raised pavements are in
+  roads/sidewalks, so "is it on a pavement" needs those faces. Now three passes: pavement, other paved ground, verge
+  (verge: VERGE_CLEAR 3 m from any wall or building). Check placements in render3d, not only by counts.
+- The game's Lua for a mod: `scripts/<name>/modScript.lua` (load + setExtensionUnloadMode) beside levels/, extension in
+  lua/ge/extensions/magliaso/radar.lua (name magliaso_radar). package.py now zips lua/ge/extensions/magliaso/ and
+  scripts/magliaso_*/ only, so test scripts left in a user folder never get in. NOT yet run in the game: the APIs
+  (Engine.Audio.playOnce with a file path, createScreenshotTracked's file name, imguiUtils.texObj on a screenshot,
+  im.PushStyleColor2/PushStyleVar1/2, SpotLight setLightEnabled) are from the repo's own test scripts and forum posts;
+  every call is in a pcall and logs once ("magliaso_radar" in beamng.log) when it fails.
+- The sanction logic (M.sanction) was checked in the cloud with lupa (Lua in Python) on 15 cases of the law tables.
+- First in-game test (2026-12-17, BeamNG 0.41.0, v3.1.2 + an unpacked test mod, beamng/verifica/radar/test_mod): the boxes,
+  lights, radars.json, the extension and the console test worked, no NO-MATERIAL. Three lessons: (1) in 0.41 the vehicle
+  Lua has no `obj:getRefNodeId()` ("attempt to call method 'getRefNodeId'"): push a car with
+  `obj:applyClusterVelocityScaleAdd(...)` either (second run: "attempt to call method 'applyClusterVelocityScaleAdd'"):
+  the runner now tries the GE object's method and else lets the AI drive the car through the gate
+  (ai.driveUsingPath with map.findClosestRoad nodes, routeSpeedMode 'set'). (2)
+  createScreenshotTracked does NOT capture the imgui overlay: the pop-up and the screen flash are in no game screenshot;
+  check imgui with a log line from the draw code ("pop-up drawn, photo shown" came in run 2). ffmpeg gdigrab of the
+  game window under Direct3D12 records black + the taskbar (GDI cannot read a D3D12 window): no frames. (3) The
+  first "radar photo" was a screenshot of the player's own view (no car in it): the extension now moves the camera to
+  the lens for 5 frames, shoots, and gives the camera back. The lens at box + 0.3 m, 1.95 m up stood inside the box
+  (half the photo was the box wall and its black inside) and the game UI was in the photo: now 0.6 m in front, 2.15 m
+  up, UI hidden for those frames, and with no car within 80 m it looks along the lane. Run 3: five real triggers, photos
+  of the car from the box (sharp, at night lit by the flash), but the UI was still in them: ui_visibility.set(false)
+  takes effect 1-2 frames later, so the shot is taken on the 4th frame (SHOT_STEP). The GE vehicle object still has
+  applyClusterVelocityScaleAdd(getRefNodeId(), ...): that push worked; the AI at 100 km/h in the village rolled the car. Also seen: thousands of ForestData::_readV4IntoBuffer
+  warnings 20 s after the start fill beamng.log over its 15,000 line limit, which cuts the loading log (map issue, not radar).
+  Run 4: only the FIRST radar photo was free of the UI. ui_visibility (lua/ge/extensions/ui/visibility.lua, 0.41) sends the
+  CEF event only when its stored state changes and set() also disables imgui; the tracked screenshot is written frames
+  after the request, and the UI came back 3 frames after it. radar.lua now keeps the camera and the hidden UI until the
+  picture file exists (SHOT_WAIT 120 frames at most) and flips the CEF state through true when it is stale. Read a game
+  extension's source (loose in <install>/lua/ge/extensions) before guessing how it behaves.
+  Run 5: still the UI in 3 photos of 5 (the two clean ones had nothing in common the code could see). The camera switch
+  was dropped for the game's own off-screen render view (render_renderViews.takeScreenshot, used by the thumbnail
+  creator: own camera matrix, fov, resolution, saveToDisk in a job): only the 3D scene, and the player's camera never
+  moves. createScreenshot2 (C++) grabs the main frame with whatever UI is on it, and the game's doScreenshot drops a
+  request while captureInProgress.
+  Run 6 (render view): all 5 photos free of UI (960x540 png), no errors. Recording the pop-up: ffmpeg ddagrab works with
+  D3D12 (gdigrab does not), but a Windows notification ("Notification Suggestions", NVIDIA app) sat over the game in the
+  first frame and the recording was deleted twice: ask michi to close notifications before a screen recording.
+  Run 7 (recording of the top 2560x1120 of the window, clear of the notification): the pop-up shows the photo, day and
+  night, readable; imgui's font has no accented letters ("VELOCITA"): write a' etc. The white screen flash was never
+  seen: the render view stalls the game 0.4-0.9 s while it saves (1920x1080 halved) and the 0.3 s flash fell inside the
+  stall. Now 1280x720 without downscale, and the screen flash waits for the photo's callback (FLASH_WAIT 1.5 s).
+  An RC session started run 7 on its own from michi's message while the PC was assigned to another thread, which had
+  set up db.json and its own unpacked mod: check with the coordinator before every game start, never only with michi.
+  Run 8 (9c5958d): stall down to 0.44-0.46 s at 1280x720, accents fine, photos clean, but the screen flash still never
+  showed: the first frame after the callback carries the whole stall in dt, so flashT jumped past the 0.3 s fade before
+  anything was drawn. Clamp dt in any effect that starts right after a stall. The CEF UI (minimap, speedo) vanishes for
+  the ~0.45 s of the save: render_renderViews hides CEF and imgui itself. On start the game ADDED lowercase db.json
+  entries for zips in mods (magliaso_pura_opt_a/opt_b/opt_b_skin) and made them ACTIVE although the capitalised entries
+  were off: a test with other zips lying in mods may run with them loaded; check db.json after the game started too.
+  The RC permission check refused rewriting db.json at the end; restoring it byte for byte from the backup was allowed.
+  Run 9 (6a0bcd1, optimization variant B, load 123 s while recording): stall 0.2-0.3 s, but still no white on the
+  screen (mean brightness +4 at most, day and night) although the flash code ran: it is what turns the box light off,
+  and that light went off on time. So the imgui window itself was never seen; the dt clamp was not the (only) cause.
+  Next: explicit window size, no NoBringToFrontOnFocus, a "flash drawn" log line per flash. Do not change a visual
+  effect twice without a log line that tells "not drawn" from "drawn but not seen".
+  Run 10 (b33ba5c, load 116 s): the log line came for every trigger ("flash drawn: alpha 0.35, 2560x1369, begin
+  true", 20 ms before the pop-up), stall 0.1-0.2 s, but again no white in the recording, day or night (brightness only
+  falls a little as the dark pop-up comes in). In the first two frames of the pop-up the CEF UI is still hidden and
+  the pop-up shows empty and light blue. So a full-screen imgui window with a pushed WindowBg colour is drawn but
+  never reaches the screen in BeamNG 0.41; the pop-up (default colours, StyleVar_Alpha) does. Not solved after three
+  tries: the box's SpotLight is the flash that shows (at night). michi chose to keep only that light: the screen
+  white was removed from radar.lua (2026-12-17).
