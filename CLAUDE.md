@@ -1244,3 +1244,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   seconds of load. Not done; only the one texture the game refused (16 x 448 bollard sleeve, the only non-power-of-two
   PNG of the zip) is now 16 x 512 (islands.bollard_png; islands.bollard_texture_step for a built level). Measure the
   texture conversion in beamng.log of a cold load before taking DDS up again.
+
+## Details from the street photos (thread "Aggiungere dettagli realistici dalle foto stradali", 2026-12-17)
+
+- Google Street View bulk download declined again (ToS), YouTube road-trip videos too (copyright): 346 Mapillary photos,
+  one every 80 m (street_sample.py, foto_strada.yml -> DRAFT release foto-strada, CC BY-SA, never in git).
+- render3d drew the verge tufts (forest `edge_*`, 0.9 M clumps) as 10 m trees: every road view had a wall of trunks
+  along both edges and looked like a level bug. render3d now skips `edge_*` and sizes `skin_*` bushes by their model.
+- The cantonale Ponte Tresa - Caslano - Magliaso - Agno had no lamp within 45 m over long stretches although the photos
+  show one every 30-35 m: lamps.py lights only "villages" (6 buildings within 45 m), and the cantonale through Caslano
+  has 2-3 there (houses set back), plus it skips the panorama route expecting measured lamps. photo_details lights main
+  roads (drivability 1, 6 m+) where 8 buildings stand within 80 m: 77 lamps. 178 tries found no free spot (walls,
+  rail, fences right at the edge): check the rest in game.
+- 124 of the 277 OSM guideposts lie more than 1 km from any AI road (beyond the level's area); a first test "60 m from
+  a road or on a road mesh" also threw out 71 real ones on forest paths.
+- Running photo_details while two render3d processes ran: the OOM killer took a render's Chrome. Stop (SIGSTOP) the
+  renders while a step loads all the road/building faces (~4 GB).
+

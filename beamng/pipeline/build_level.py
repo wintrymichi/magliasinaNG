@@ -980,6 +980,7 @@ FINISH = [
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
     ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
     ("vineyards_ground", "vineyards", "ground_step", {"report": True}),   # v3.0: vine rows on the final terrain
+    ("photo_details", "photo_details", "photo_details_step", {"report": True}),   # v3.2: hiking signposts, main road lamps, less clutter (street photos)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
