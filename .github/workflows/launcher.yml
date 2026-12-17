@@ -33,7 +33,16 @@ jobs:
 
       - name: Build
         shell: pwsh
+        env:
+          GA_SECRET: ${{ secrets.LAUNCHER_GA_SECRET }}
         run: |
+          # the GA4 Measurement Protocol secret goes into the exe only (never into git); none: no statistics
+          if ($env:GA_SECRET) {
+            $v = $env:GA_SECRET.Trim() -replace '[^A-Za-z0-9_\-]', ''
+            (Get-Content beamng/launcher/Core/StatsSecret.cs -Raw) -replace 'Value = ""', ('Value = "' + $v + '"') |
+              Set-Content beamng/launcher/Core/StatsSecret.cs -Encoding UTF8
+            Write-Host "statistics secret: set ($($v.Length) characters)"
+          } else { Write-Host 'statistics secret: not set, the launcher sends no statistics' }
           dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem out | Format-Table Name, Length
@@ -67,7 +76,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,stats,en' $null
           Shoot 'installed' 'stable,playing,nightly' {
             param($cfg, $usr)
             $zips = @($stable.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })

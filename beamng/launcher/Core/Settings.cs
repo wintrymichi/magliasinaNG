@@ -25,6 +25,9 @@ namespace MagliasinaLauncher.Core
         public string UserFolder { get; set; }                // null: found by itself
         public bool OpenMap { get; set; } = true;
         public bool AutoUpdate { get; set; } = false;
+        public bool Stats { get; set; } = true;               // anonymous usage counts (Core/Stats.cs), off in Settings
+        public string StatsId { get; set; }                   // random, made at the first event
+        public bool StatsNoticeSeen { get; set; }             // the notice of the first start was closed
 
         // what is installed in mods (the files the launcher put there)
         public string InstalledTag { get; set; }

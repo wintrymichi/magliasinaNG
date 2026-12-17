@@ -41,6 +41,9 @@ namespace MagliasinaLauncher
             }
             else SelfUpdate.CleanUp();
 
+            // the build's tests and screenshot runs count nothing
+            if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null) Stats.Off = true;
+
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
@@ -91,6 +94,8 @@ namespace MagliasinaLauncher
                 }
                 w.ShowSelfUpdate(null);
             }
+            Stats.Send(s, "launcher_open");
+            if (s.Stats && !s.StatsNoticeSeen) w.ShowStatsNotice(true);
             await w.Refresh(afterStart: true);
         }
 

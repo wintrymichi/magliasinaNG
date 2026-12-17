@@ -66,6 +66,10 @@ namespace MagliasinaLauncher
             UserReset.Content = T.Get("settings.reset");
             OpenMapBox.Content = T.Get("settings.openmap");
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
+            StatsBox.Content = T.Get("settings.stats");
+            StatsText.Text = T.Get("stats.notice");
+            StatsOk.Content = T.Get("stats.ok");
+            StatsOff.Content = T.Get("stats.off");
             OpenModsButton.Content = T.Get("settings.openmods");
             RemoveButton.Content = T.Get("settings.remove");
 
@@ -77,6 +81,7 @@ namespace MagliasinaLauncher
             LangBox.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
+            StatsBox.IsChecked = s.Stats;
             settingUp = false;
         }
 
@@ -283,6 +288,7 @@ namespace MagliasinaLauncher
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
                 inst.FixDb();
                 BeamNG.Start(s, game);
+                Stats.Send(s, "game_start");
                 Message(T.Get("game.starting"));
             }
             catch (Exception x)
@@ -305,6 +311,7 @@ namespace MagliasinaLauncher
             try
             {
                 await inst.Install(r, Chan, p => Dispatcher.BeginInvoke(new Action(() => ShowProgress(p))), download.Token);
+                Stats.Send(s, "map_install", new Dictionary<string, object> { ["minutes"] = Math.Round((DateTime.UtcNow - started).TotalMinutes, 1) });
                 Message(T.Get("dl.done"));
             }
             catch (OperationCanceledException) { Message(T.Get("dl.cancelled")); }
@@ -381,6 +388,8 @@ namespace MagliasinaLauncher
             if (settingUp) return;
             s.OpenMap = OpenMapBox.IsChecked == true;
             s.AutoUpdate = AutoUpdateBox.IsChecked == true;
+            if (s.Stats != (StatsBox.IsChecked == true)) Log.Write("statistics " + (StatsBox.IsChecked == true ? "on" : "off"));
+            s.Stats = StatsBox.IsChecked == true;
             s.Save();
         }
 
@@ -523,5 +532,27 @@ namespace MagliasinaLauncher
         }
 
         public void ShotMessage(string text) => Message(text);
+
+        /// <summary>The notice about the statistics, once, at the first start.</summary>
+        public void ShowStatsNotice(bool show) => StatsNotice.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+        void StatsOk_Click(object sender, RoutedEventArgs e)
+        {
+            s.StatsNoticeSeen = true;
+            s.Save();
+            ShowStatsNotice(false);
+        }
+
+        void StatsOff_Click(object sender, RoutedEventArgs e)
+        {
+            s.StatsNoticeSeen = true;
+            s.Stats = false;
+            s.Save();
+            Log.Write("statistics off (first-start notice)");
+            settingUp = true;
+            StatsBox.IsChecked = false;
+            settingUp = false;
+            ShowStatsNotice(false);
+        }
     }
 }
