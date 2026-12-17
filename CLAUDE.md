@@ -1252,6 +1252,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   material's own reflectanceMap index (encode_details wrote 0 for all, encode the index as the engine). The Ticino shapes
   were all under 65k, which is why its tests never saw it. Check a new shape writer against the vertex count of the
   BIGGEST shape of the level, not a fixture.
+- Second in-game test after the 65k split (2026-12-17, same setup): A / B load 555 / 129 s, fps mean 118.5 / 117.1
+  (02-09: 119.3 / 117.9; v3.1.2 114.8), private RAM peak 27.8 / 26.2 GB, VRAM 7.7 / 7.4 GB, 0 errors of the level; slab gone,
+  asphalt brightness at 02 / 07 equal to v3.1.2 (43.8, 78.7; the broken B had 56.6, 97.9). B's 7 % fps loss was the broken
+  meshes. Test db.json entries need the "stat" field (a hand-written entry without it logs a job error in
+  core/modmanager.lua), and the game adds its own lower-case keys (magliaso_pura_opt_b) active at every start while a
+  zip is in mods: check db.json again after each start.
 - forest_props wrote "annotation": "PROP" on its TSForestItemData: the game knows no such annotation (22 errors
   "Requested annotation not found: 'PROP'" at load). Use only annotations the game knows (BUILDINGS, GUARD_RAIL are in
   use) or none; now none.
