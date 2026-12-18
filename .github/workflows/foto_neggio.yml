@@ -81,7 +81,7 @@ jobs:
           out = sys.argv[1]; os.makedirs(out, exist_ok=True)
           lon, lat = sp.wgs(float(sys.argv[2]), float(sys.argv[3]))
           s = requests.Session(); s.headers.update(sp.UA)
-          r = s.get("https://api.openstreetcam.org/2.0/photo/", params={"lat": lat, "lng": lon, "radius": 250, "itemsPerPage": 200}, timeout=60)
+          r = s.get("https://api.kartaview.org/2.0/photo/", params={"lat": lat, "lng": lon, "radius": 250, "itemsPerPage": 200}, timeout=60)
           print("kartaview", r.status_code)
           meta = []
           for d in (r.json().get("result", {}).get("data", []) if r.status_code == 200 else []):
