@@ -1468,3 +1468,24 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Hotel Villa del Sole, Ponte Tresa (hotel_sole.py, thread "Modellare l'Hotel Villa del Sole", 2026-12-18)
+
+- No open street photo of Via Purasca in front of the hotel: Mapillary 0 within 250 m (29 within 400 m, none facing it),
+  Panoramax only one far shot from Italy, KartaView failed on GitHub (SSL hostname mismatch on api.openstreetcam.org),
+  Commons gave 5 low-res swisstopo aerials. The step is laid out from the 2024 orthophoto and the survey alone.
+- Solar panels from the orthophoto: a dark-pixel test caught the roof's shadows, not the modules. A colour test works
+  (blue over red: wing b-r >= 16, tiled roof b-(r+g)/2 >= 8 and lum < 170, on the eroded roof outline, then close/open).
+- A new terrace over the slope: the terrain skin's rock (skin_1536_4096) under it stood up through the pool as grey fins:
+  cut the skin under any new deck (rewrite_dae over level_objects/terrain_skin, every geometry).
+- Terrain under a basin: every vertex within a square DIAGONAL (2.12 m, used 2.3) of the basin must go under its floor,
+  also those under the next building; with 1.6 m the squares from the wing's ground came through the side wall.
+- Ground against a retaining wall on a slope (1 m per square): whatever height the inside vertices take, the squares
+  across the face show a row of teeth (inside at the deck: green teeth up the wall; inside at the ground 2.3 m out: the
+  same, inverted). Setting one square out and one in to one height along the wall (median of the outside vertices over
+  4.5 m) made the foot line straight.
+- render3d's coarse far terrain (lowered only 1 m) draws grey triangles inside a basin dug under the ground: not in the
+  game. Lower it more for such views (monkeypatch _terrain's `lower`, rend/views2.py of the thread).
+- Lounger heights: the helper took absolute z and the caller subtracted z again (loungers 328 m under the deck).
+- Render cameras with z from the terrain on Via Purasca ended inside the road's stone wall and in a bank: the road runs
+  in a cut; give road cameras a hand-set height over the wall.
