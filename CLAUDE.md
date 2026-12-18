@@ -1481,3 +1481,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   ANFRO totem's lower half showed the AVYA box from the next cell. The step packs tallest first and raises when full.
 - rend.py-style scratch renders take the LEVEL folder (.../levels/magliaso_pura), not the extracted zip root
   (IndexError on the TerrainBlock).
+## The houses round Da Renato (fila_renato.py, thread "Modellare la fila di case di Da Renato", 2026-12-18)
+
+- render3d cannot read the v3.2 release level: it ships .cdae (binary) and only 50 .dae, and render3d failed with a
+  UnicodeDecodeError. Render on optimization variant A (opt_A.zip, Collada) instead; an in-game overlay on B must ship
+  the .cdae of every cut building shape.
+- A finishing step takes the folder that CONTAINS `levels/` as root, not the level folder (KeyError otherwise).
+- The terrain block is in main/MissionGroup/level_objects/terrain/items.level.json, and theTerrain.terrain.json has no
+  "size": take sqrt(heightMapSize).
+- Mapillary 2012 photos here have poses and headings off by metres and tens of degrees: tell which house a photo shows
+  from the 2019 sequences first.
+- Text on a facade read mirrored again in the first renders (every wall of these outlines runs so that u goes right to
+  left seen from the street): Frame.mirror flips the atlas uvs. Check signs in a render before handing them over.
+- Eave fascias that rose 12 cm over the wall top poked out of the survey roofs at the hips as brown slanted lines:
+  keep soffit and fascia under the eaves.
+- michi 2026-12-18: EVERY company name in the level must be a parody, never the real one (also the hand-made steps):
+  Da Renato is now "DA RENATA" again (da_renato.py, the real name of 2026-12-17 is withdrawn), the Focacceria
+  "Focaccerio Siciliana" with a made-up phone number, the beer and lottery boards FELDSCHLÖSSCHIN / SWISSLAS.
+  Use shopfronts.parody_name for a new sign and check every text of an atlas for real brands and phone numbers.
