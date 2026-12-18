@@ -112,6 +112,27 @@ def commons(s, cx, cy, radius):
     return out
 
 
+def commons_search(s, terms):
+    """Commons files found by text (pictures of the site without a geotag): no position, kept whole."""
+    out, seen = [], set()
+    for q in terms:
+        r = s.get("https://commons.wikimedia.org/w/api.php", params={
+            "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrsearch": q,
+            "gsrlimit": 40, "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1600}, timeout=60)
+        for pg in (r.json().get("query", {}).get("pages", {}) or {}).values():
+            ii = (pg.get("imageinfo") or [{}])[0]
+            if not ii.get("thumburl") or pg["pageid"] in seen or not pg.get("title", "").lower().endswith((".jpg", ".jpeg", ".png")):
+                continue
+            seen.add(pg["pageid"])
+            md = ii.get("extmetadata", {})
+            out.append({"src": "commons", "id": "s%d" % pg["pageid"], "lon": None, "lat": None, "angle": 0.0,
+                        "pano": False, "url": ii["thumburl"], "title": pg.get("title"), "query": q,
+                        "creator": (md.get("Artist", {}).get("value") or "")[:200],
+                        "licence": md.get("LicenseShortName", {}).get("value"),
+                        "date": (md.get("DateTimeOriginal", {}).get("value") or "")[:40]})
+    return out
+
+
 def fetch(p, out, s, cx, cy, token):
     dst = os.path.join(out, "%s_%s.jpg" % (p["src"][:3], p["id"]))
     for k in range(4):
@@ -201,11 +222,22 @@ def main():
             continue                       # a narrow photo looking away from the site
         p["dist"], p["off"] = round(d, 1), round(off, 1)
         keep.append(p)
+    terms = [t.strip() for t in (sys.argv[5] if len(sys.argv) > 5 else "").split("|") if t.strip()]
+    if terms:
+        try:
+            found = commons_search(s, terms)
+            for p in found:
+                p["x"] = p["y"] = None
+                p["dist"], p["off"] = None, None
+            keep += found
+            print(len(found), "Commons files by text")
+        except Exception as e:
+            print("commons search failed", e)
     print(len(cand), "found,", len(keep), "near and looking at the site")
     with ThreadPoolExecutor(6) as ex:
         res = list(ex.map(lambda p: fetch(p, out, s, cx, cy, token), keep))
     meta = [{k: p.get(k) for k in ("src", "id", "file", "x", "y", "angle", "view_bearing", "pano", "date", "creator",
-                                    "seq", "dist", "off", "title", "licence")} for p, r in zip(keep, res) if r]
+                                    "seq", "dist", "off", "title", "licence", "query")} for p, r in zip(keep, res) if r]
     json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed); Commons files as listed", "site": [cx, cy],
                "photos": meta}, open(os.path.join(out, "index.json"), "w"), indent=0)
     print(len(meta), "photos saved")
