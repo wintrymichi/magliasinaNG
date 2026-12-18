@@ -1490,3 +1490,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Items files differ only by fresh persistentIds. Name the overlay zz_* so it mounts after magliaso_pura_v3.2*.zip.
 - OSM (the level's extract) has no leisure=pitch near Banco and nominatim is blocked from the cloud: the Banco
   football ground was found on the terrain as the one flat (<1.7 %) grass patch of about 92 x 61 m, at (-2077, 1925).
+  In the game it is a plain meadow (no lines, no goals).
+- mngfoto916.lua was made by string-splicing the negozi tour and kept a stray `}` after VIEWS (a Lua syntax error: the
+  extension would not have loaded; the RC session caught it). Check a generated Lua with `luac -p` (or lupa) before it
+  goes to the PC. The tour (30 views, warm + shot) took 12 min after a 119 s load; createScreenshotTracked with
+  superSampling 2 gave 3620x1936 on that PC, cropped to 9:16 there with System.Drawing (1080x1920).

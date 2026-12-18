@@ -36,7 +36,6 @@ local VIEWS = {  -- name, camera x, y, z, target x, y, z, fov
   {"aranno_c_f60", 50.00, 2600.00, 900.00, 50.00, 2930.00, 720.00, 60},
   {"aranno_c_f80", 50.00, 2600.00, 900.00, 50.00, 2930.00, 720.00, 80}
 }
-}
 local SETTLE_WARM, SETTLE = 10.0, 6.0
 local report = {}
 local function add(s) report[#report + 1] = s; log("I", "mngfoto916", s) end
