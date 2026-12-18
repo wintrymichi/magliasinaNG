@@ -1118,3 +1118,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - UE 5.9 Interchange refuses BC1 DDS ("DXGIFormat not supported: 71"): the far tree textures (*_o.data.dds) were not
   imported. InterchangeMaterialImportOption has no DO_NOT_CREATE_MATERIAL and combine_static_meshes is deprecated
   (CombineStaticMeshesBehavior). Phase 1 import of the Magliaso km2: 18 min (meshes 554 s, placing 495 s).
+- The phase 1 map was saved EMPTY (2026-12-18): in a World Partition map every actor is its own package under
+  Content/__ExternalActors__/<map path>; save_all_dirty_levels + save_directory(/Game/Malcantone) saved neither, and the
+  actors were lost when the editor quit (no error in the log). Save with
+  `EditorLoadingAndSavingUtils.save_dirty_packages(True, True)` and count the actor files on disk (gtt/world.py does now).
+  An editor opening such a map shows "no loaded regions": load a region in Window > World Partition, and check the
+  Outliner lists the actors (unloaded ones too) before blaming the regions.
+- After stop_remote_control the folder tools did not come back again (get_device_info shows no connected folders):
+  the phase 1 screenshots stayed on the PC Desktop (GTT_shots) for michi to drag into the thread.
