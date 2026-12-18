@@ -1468,3 +1468,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Agno FLP station (agno_flp.py, thread "Modellare la stazione FLP di Agno", 2026-12-18)
+
+- site_photos.py (Mapillary, 250 m) found only 16 dashcam frames of Via Lugano, none of the station: the station is seen
+  from the platforms and the forecourt, where no dashcam drives. commons_photos.py (Commons categories + search, run by
+  foto_agno_flp.yml into the DRAFT release foto-agno-flp) gave 15 good photos (Chris j wood, Moliva, SBB Historic).
+  Try Commons first for stations and public buildings.
+- dr.tint(rgb, mean) caps at 255: a colour lighter than the texture's mean (cream pilasters on a plaster of mean 200)
+  comes out grey. Make the texture's mean at least as light as the lightest tone it carries (plaster now ~236).
+- A noise helper with a fixed 512 size broadcast-failed on a 1024 texture: pass the size.
+- Openings placed on an even grid overlapped the pilaster strips added later: put them at the bay centres.
+- Not modelled: the FLP depot east of the tracks; the station is not an OSM shopfront place, so shopfronts.HANDMADE is
+  untouched (the step cuts props/shopfronts in its box instead).
