@@ -1381,7 +1381,7 @@
   },
   {
    "id": "h28s",
-   "name": "Osteria Milo (yellow, white shutters, arched windows)",
+   "name": "Osteria Milo, sign as the parody Osteria MILA (yellow, white shutters, arched windows)",
    "photos": [
     32,
     39,
@@ -1514,7 +1514,7 @@
        "z": 2.05,
        "w": 0.8,
        "h": 1.0,
-       "text": "OSTERIA\nMILO\nristorante\npizzeria",
+       "text": "OSTERIA\nMILA\nristorante\npizzeria",
        "bg": [
         244,
         244,
@@ -1582,7 +1582,7 @@
        "w": 1.15,
        "h": 0.8,
        "off": 0.12,
-       "text": "Osteria\nMILO",
+       "text": "Osteria\nMILA",
        "bg": [
         24,
         24,

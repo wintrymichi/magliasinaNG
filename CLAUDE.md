@@ -1507,3 +1507,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   had doubled shutters). The annex zone also reached 5 cm onto the orange wall line and painted a grey patch on it: keep
   a zone edge 0.5 m inside the part, not on the shared wall line. Render a house from two clear poses (no tree in
   front) before sending it: the sheet's photo pose hid the corner behind a tree.
+- michi 2026-12-18: every business name on a sign must be a parody, never the real name. Osteria Milo's signs read
+  MILA (shopfronts.parody_name gives the same). Generic words (Latte, BIRRA, LA GRIGLIERIA, POLLO AL CESTELLO, the
+  game billboard's slogan) stay. Check every text item of a new hand-made house against this before rendering.
