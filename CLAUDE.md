@@ -1801,3 +1801,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Every business name is a parody (michi 2026-12-18, also hotels and restaurants): Pizzeria della Posto, Belcantoni.
 - Renders at a Mapillary panorama's pose: site_photos crops at hfov 100, pitch 8, 1600x1000: three.js fov is the
   vertical one, 73.4 deg at that aspect.
+## Ospedale Malcantonese at Castelrotto (ospedale_malcantonese.py, thread "Modellare l'Ospedale Malcantonese", 2026-12-18)
+
+- No open photos of it: site_photos found 0 Mapillary/Panoramax images within 220 m (foto-strada none within 400 m), and a
+  Commons search (commons_photos.py, foto_ospedale.yml) returned only milestones, maps and old aerials. michi chose to use the
+  hospital's own site photos by eye only (never downloaded or committed). The site is www.oscam.ch/ospedalemalcantonese
+  (Fondazione Giuseppe Rossi, not EOC); ospedalemalcantonese.ch does not load.
+- The released v3.2 is variant B (.cdae): render3d failed with UnicodeDecodeError on its shapes. Render from the opt_A zip
+  (pre-release optimization-test, Collada).
+- The hand-drawn outline runs along the facades, so half of the facade triangles' centroids lay just outside it and the
+  first run left the whole car-park facade pink with shutters: pad the cut polygon (HOSP_PAD 0.8 m).
+- Telling the 1928 villa by "sloped roofs" took every sloped survey roof of the complex (730 m2 instead of 350) and gave the
+  villa texture to a modern wing: the villa is a hand polygon round its orange roof, sloped roofs inside it only.
+- The sign text at 150 px ran off both ends of its atlas cell ("SPEDALE MALCANTONES"): fit the font to the cell.
+- The south facade of the stepped wing is 3-5 m pieces: a 6 m minimum gave balconies to 5 places only (now 3 m: 107).
+- michi 2026-12-18: every company or institution name on a hand-modelled building is a parody, never the real one (the
+  first renders said "OSPEDALE MALCANTONESE"): use shopfronts.parody_name -> "OSPEDALE MALCANTONESI".
