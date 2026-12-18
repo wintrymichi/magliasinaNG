@@ -1727,3 +1727,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   as stazione_ponte_tresa; place names stay real). The first renders showed the real "FLP": check every sign text
   against that rule before rendering. The Paese totem's pictures were first on its narrow ends (a box 0.84 x 0.34 m):
   put a sign's pictures on the faces as wide as the picture.
+## Golf Club Lugano club house (golf_club.py, thread "Modellare la club house del Golf Club Lugano", 2026-12-18)
+
+- No open photo shows the club house: site_photos.py (foto_golf.yml -> DRAFT release foto-golf, 137 Mapillary photos)
+  found only the Via Cantonale 80+ m away behind houses, and Commons has none. golflugano.ch is blocked from the cloud
+  (proxy 403); its pictures were looked at only as a guide (michi's choice) in the built-in browser on the PC. Shapes
+  come from the level's own survey walls/roof heights and the orthophoto; nothing of the club's pictures is in the level.
+- First renders showed the entrance lettering mirrored: an atlas quad on a wall must run left to right for a viewer
+  facing -out. golf_club.Mesh.fsign now swaps the ends itself, so no caller has to know which way a wall faces.
+- The rubble wall texture had a black full-height band at every tile seam: a course starting at a negative x drew its
+  joint at column 0 of every course. Draw a joint only where a stone really starts (x > 0).
+- Letters on a stepped (curved stair) wall placed at one height stood over the wall's top where it steps down: put each
+  letter at the height of its own segment.
+- michi (2026-12-18): every company name in the level is a parody, never the real one. The club's lettering and flag
+  first read the real name: now "GOLF CLUB LUGANA" (shopfronts.parody_name's rule, last vowel of the longest word)
+  and a made-up green shield with a golf flag. Use the parody rule for any name on a hand-modelled building.
