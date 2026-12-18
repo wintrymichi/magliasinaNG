@@ -1468,3 +1468,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Buildings round the McDonald's (edifici_mcd.py, thread "Modellare gli edifici mancanti vicino al McDonald's", 2026-12-18)
+
+- The v3.2 release ships .cdae only: render3d (Collada only) died on it with a UnicodeDecodeError. For cloud renders,
+  rebuild a .dae base: the v3.1.2 zip + the steps of nightly_v32's STEPS_A up to the one you need (lod, ponte_magliaso,
+  photo_details, da_renato, negozi_magliaso: about 6 min), then cp -al that folder for the "after".
+- Mapillary GPS poses are metres off: cameras put at a photo's x, y stood inside the roadside trees, or past the house
+  they show. Shift them onto the carriageway (across the road direction) before rendering a comparison.
+- The rustico (annex at 1610,-794): the survey drew it as a hipped slab roof across the house's axis; the first
+  version of the step put the ridge along the long axis and the photo did not match (the wall seen in the photo was
+  the road side, its top rising only by perspective). Read which face a photo shows from the frame: work out the
+  camera's u, v in the building's frame and the road's bearing against T and N before choosing ridge directions.
+- A new finish step can use the level's own building materials (bld_roof_coppi takes vertex colours as multipliers of
+  its texture mean, 156/147/139) so a hand-made roof looks like the map's roofs.
+- Buildings hidden from the Cantonale (the grey shed behind McDonald's at 1578,-764, the blocks behind the Coop) have
+  no street photo in foto-negozi / foto-edifici-mc: only the orthophoto.
