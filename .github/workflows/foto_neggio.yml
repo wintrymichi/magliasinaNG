@@ -46,8 +46,18 @@ jobs:
           r2 = get({"action": "query", "list": "search", "srsearch": "Neggio municipio OR Neggio", "srnamespace": 6,
                                   "srlimit": 50, "format": "json"})
           titles += [g["title"] for g in r2.get("query", {}).get("search", []) if g["title"] not in titles]
+          for cat in ("Category:Neggio", "Category:Buildings in Neggio", "Category:Municipio (Neggio)"):
+              r3 = get({"action": "query", "list": "categorymembers", "cmtitle": cat, "cmtype": "file|subcat", "cmlimit": 200, "format": "json"})
+              for g in r3.get("query", {}).get("categorymembers", []):
+                  if g["title"].startswith("Category:"):
+                      r4 = get({"action": "query", "list": "categorymembers", "cmtitle": g["title"], "cmtype": "file", "cmlimit": 200, "format": "json"})
+                      titles += [h["title"] for h in r4.get("query", {}).get("categorymembers", []) if h["title"] not in titles]
+                  elif g["title"] not in titles:
+                      titles.append(g["title"])
+          print("commons titles", len(titles))
+          titles = [t for t in titles if not t.lower().endswith(".pdf") and "Karte" not in t]
           meta = []
-          for t in titles[:80]:
+          for t in titles[:200]:
               q = get({"action": "query", "titles": t, "prop": "imageinfo", "iiprop": "url|extmetadata",
                                      "iiurlwidth": 1600, "format": "json"})
               for pg in q.get("query", {}).get("pages", {}).values():
@@ -65,6 +75,27 @@ jobs:
                                "artist": em.get("Artist", {}).get("value"), "license": em.get("LicenseShortName", {}).get("value")})
           json.dump(meta, open(os.path.join(out, "commons.json"), "w"), indent=1)
           print("commons", len(meta))
+          PY
+          python - "$RUNNER_TEMP/neggio/kartaview" $(sed -n 2p ../verifica/neggio/stamp.txt) <<'PY' || true
+          import os, sys, json, requests, site_photos as sp
+          out = sys.argv[1]; os.makedirs(out, exist_ok=True)
+          lon, lat = sp.wgs(float(sys.argv[2]), float(sys.argv[3]))
+          s = requests.Session(); s.headers.update(sp.UA)
+          r = s.get("https://api.openstreetcam.org/2.0/photo/", params={"lat": lat, "lng": lon, "radius": 250, "itemsPerPage": 200}, timeout=60)
+          print("kartaview", r.status_code)
+          meta = []
+          for d in (r.json().get("result", {}).get("data", []) if r.status_code == 200 else []):
+              u = d.get("fileurlProc") or d.get("fileurl") or d.get("imageProcUrl")
+              if not u: continue
+              fn = "%03d.jpg" % len(meta)
+              try:
+                  open(os.path.join(out, fn), "wb").write(s.get(u, timeout=60).content)
+              except Exception as e:
+                  print(e); continue
+              x, y = sp.local(float(d["lng"]), float(d["lat"]))
+              meta.append({"file": fn, "id": d.get("id"), "x": x, "y": y, "heading": d.get("heading"), "date": d.get("shotDate")})
+          json.dump(meta, open(os.path.join(out, "kartaview.json"), "w"), indent=1)
+          print("kartaview photos", len(meta))
           PY
           cd "$RUNNER_TEMP" && zip -qr foto_neggio.zip neggio && ls -la foto_neggio.zip
       - name: Draft release
