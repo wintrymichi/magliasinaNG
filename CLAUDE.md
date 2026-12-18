@@ -1468,3 +1468,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Municipio and Piazza Lago of Caslano (municipio_caslano.py, thread "Modellare il municipio e la piazza di Caslano", 2026-12-18)
+
+- Mapillary and Panoramax had 0 photos within 250 m of Caslano's core (other Caslano threads too): site_photos.py now
+  also searches Wikimedia Commons (geosearch + title words from COMMONS_SEARCH). It found the lake square from the air
+  ("Aerial view of Caslano (3).jpg", CC BY 4.0) and the church, nothing of the Municipio: its facades are a reconstruction.
+- The Municipio is at Via Chiesa 1 (GWR 11137352, beside San Cristoforo), not on the lake: Piazza Lago is a separate place.
+- The v3.2 release zip holds only .cdae: develop and render a step on the v3.1.2 zip (.dae), the base nightly_v32 patches.
+- Mesh.prism first wound its rings the wrong way (`if area > 0` reversed a CCW ring): every wall faced inward and the
+  front facade was invisible. A vertex colour is a MULTIPLIER of the texture: a hedge given its real colour (70,96,52)
+  on a green texture came out black. Render a new step from outside AND check the colours before handing it over.
+- The step runs on the folder ABOVE `levels/` (root), not on levels/magliaso_pura (KeyError on items.level.json).
