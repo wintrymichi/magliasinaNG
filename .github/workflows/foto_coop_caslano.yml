@@ -28,6 +28,7 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/coop_caslano" $(sed -n 2p ../verifica/coop_caslano/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/coop_caslano" $(sed -n 3p ../verifica/coop_caslano/stamp.txt) || true
           cd "$RUNNER_TEMP" && zip -qr foto_coop_caslano.zip coop_caslano && ls -la foto_coop_caslano.zip
       - name: Draft release
         env:
