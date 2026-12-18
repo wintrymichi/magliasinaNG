@@ -984,6 +984,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   more than 1 m over the terrain). ai_graph now writes useSubdivisions false: map.lua takes the control points and
   their widths, which is also what the navsim harness had assumed all along. Check a navgraph assumption against
   a node height read in the game before trusting the offline simulator on it.
+  The fix alone did NOT work (in-game test 2, 2026-12-18 nightly 13:08Z, beamng/verifica/traffico_ai/test_gioco_v2):
+  with useSubdivisions false the zip has the bridge nodes at z 300.5, yet in the game tlm_39/tlm_238 nodes and the
+  navgraph are again at 293.6-296.6, because the engine drops a DecalRoad's CONTROL POINTS onto the terrain too unless
+  the road has overObjects true. Setting overObjects at runtime (setField+postApply) changes nothing; overObjects true
+  in the level file keeps the nodes at 300.6 and the navgraph follows (tested with a mods/unpacked override of 4
+  roads). ai_graph must write "overObjects": true on traffic roads that run over bridges/meshes. Always read the
+  node z in the game (getNodePosition or map.getMap().nodes) after a change to AI road heights, not just the JSON.
+  Test 2 also found: cars stall in a queue behind one wreck in the switchbacks (crash at 8-10 m/s against
+  guardrail/oak at -174,-124 and -206,-223, 5 intact cars stuck behind) and in Agno behind car 35061 at
+  (2382.6,663.1), 6 intact cars queued on tlm_601..2311; the car placed at the alley/Cantonale fork (682,-1018)
+  hits something at (682.6,-1013.4) at 2 m/s in both tests.
 - ai_graph.lane_clear (2026-12-18) moves or narrows a traffic road's line where something with collision stands in
   a lane (the Agno porch at 1.75 m, the Pura lamp), from the level's own shapes, game models and forest items, and
   gates the road (reconnect weighs it BLOCKED_COST) where there is no room. Failed tries on the way:
