@@ -1829,3 +1829,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Survey/OSM ids skipped by shopfronts.HANDMADE: w366205255 (Crai), n310017133 (shop node), w366205183 (municipio).
   The step also cuts edifici_veri's veri_e09 (the Crai) and drops the emptied shape. Sign: parody "KRAI" (michi
   2026-12-18: every company name a parody; the municipio's "CASA COMUNALE" stays).
+## Wayside cross at Bedigliora (croce_bedigliora.py, thread "Mettere una croce all'incrocio sotto la scuola media", 2026-12-18)
+
+- Mapillary and Panoramax have NO photo within 140 m of the junction below the scuola media (site_photos, foto-croce):
+  only the orthophoto. The GWR names the school (gbez "SCUOLA MEDIA BEDIGLIORA", -1684,1539); OSM has no maxspeed there,
+  so the zone 30 start was read from the paint on the ortho.
+- A step that reads the road faces of a .cdae level (variant B, the releases since v3.2) finds them wound the other way:
+  "up" by n_z > 0 found none; take |n_z|. optimize_level.parse returns the triangle indices as one row per corner
+  ([vertex, normal, uv, colour]): take column 0, a plain reshape(-1, 3) mixes the inputs.
