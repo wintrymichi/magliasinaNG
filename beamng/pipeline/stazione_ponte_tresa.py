@@ -21,7 +21,8 @@ Built here, in a frame along the tracks (u towards the buffers, azimuth 247.6 de
 - the deck slab over the whole survey outline (and over the bands behind the walls), soffit, fascia, asphalt top
   draped on the old ground (the deck's access road stays 6 cm over it), yellow stalls, a hedge planter and railings;
 - the station building along the lane (ribbon windows, roller blind boxes, glazed door, posters, cornice) and the
-  stair tower at the lane corner with the FLP sign.
+  stair tower at the lane corner with the railway's sign (the look-alike name FLAP, as every
+  company name of the map).
 Removed: the skin, walls, road edge faces, wear, rails, catenary masts and forest items inside (taken by triangle
 centroid on every geometry of a DAE, as negozi_magliaso). The level's rail materials are reused; the rest has its own.
 
@@ -82,6 +83,7 @@ YELLOW = (238, 190, 30)
 RED = (190, 30, 28)
 SBB_BLUE = (20, 62, 128)
 HEDGE = (70, 96, 48)
+RAIL_CO = "FLAP"      # the railway's look-alike name (michi 2026-12-18: every company name a parody)
 INTER_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 
 
@@ -323,7 +325,7 @@ def textures():
     A.put("board", board)
     flp = Image.new("RGB", (512, 256), RED)
     fd = ImageDraw.Draw(flp)
-    dr._ctext(fd, (0, 0, 512, 256), "FLP", dr._font(INTER_B, 170), (250, 250, 250))
+    dr._ctext(fd, (0, 0, 512, 256), RAIL_CO, dr._font(INTER_B, 150), (250, 250, 250))
     A.put("flp", flp)
     tt = Image.new("RGB", (360, 512), (250, 220, 40))
     td = ImageDraw.Draw(tt)
