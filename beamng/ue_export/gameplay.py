@@ -145,6 +145,38 @@ def build_graph(roads):
     return np.asarray(J), edges
 
 
+BANNED_DRV = 0.1     # pipeline/ai_roads.BANNED: roads closed to general traffic
+
+
+def main_piece(J, edges):
+    """True for the junctions of the largest connected piece of the welded graph."""
+    par = list(range(len(J)))
+
+    def find(x):
+        while par[x] != x:
+            par[x] = par[par[x]]
+            x = par[x]
+        return x
+
+    for e in edges:
+        par[find(e["a"])] = find(e["b"])
+    root = [find(i) for i in range(len(J))]
+    size = {}
+    for r in root:
+        size[r] = size.get(r, 0) + 1
+    big = max(size, key=size.get) if size else -1
+    return [r == big for r in root]
+
+
+def private(road, in_main):
+    """A private road for the traffic: closed to traffic (drivability of BANNED), or cut off from the network.
+    The level's own gatedRoad flag is not enough: ai_roads.gate_cut_off sets it on every piece that is not joined
+    to the main one by exact node, and 1,492 of 3,462 roads of v3.2 carry it, the Ponte Tresa bridge and its
+    approach included; the welded graph here joins most of them again."""
+    closed = bool(road.get("gatedRoad")) and float(road.get("drivability", 1.0)) <= BANNED_DRV + 1e-6
+    return closed or not in_main
+
+
 def export_road_graph(level, out_dir, log=print):
     roads = []
     for o in level.of_class("DecalRoad"):
@@ -152,6 +184,7 @@ def export_road_graph(level, out_dir, log=print):
         if len(nodes) >= 2:
             roads.append(o)
     J, edges = build_graph(roads)
+    main = main_piece(J, edges)
     out_e = []
     for e in edges:
         r = roads[e["road"]]
@@ -162,7 +195,7 @@ def export_road_graph(level, out_dir, log=print):
             "speed": round(float(r.get("speedLimit") or 0.0), 3),
             "drv": round(float(r.get("drivability", 1.0)), 3),
             "fwd": f, "bwd": b, "shared": sh,
-            "gated": bool(r.get("gatedRoad", False)),
+            "gated": private(r, main[e["a"]]),
         })
     deg = np.zeros(len(J), int)
     for e in edges:
@@ -172,7 +205,8 @@ def export_road_graph(level, out_dir, log=print):
             "nodes": [p_ue(p) for p in J], "edges": out_e}
     _write(out_dir, "road_graph.json", data, log)
     log(f"road graph: {len(J)} junctions ({int((deg >= 3).sum())} with 3+ roads, {int((deg == 1).sum())} dead ends), "
-        f"{len(out_e)} edges, {sum(len(e['pts']) for e in out_e)} points")
+        f"{len(out_e)} edges, {sum(len(e['pts']) for e in out_e)} points, "
+        f"{sum(1 for e in out_e if e['gated'])} private (level: {sum(1 for r in roads if r.get('gatedRoad'))} gatedRoad)")
     return J, edges, roads
 
 
