@@ -1635,3 +1635,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Lounger heights: the helper took absolute z and the caller subtracted z again (loungers 328 m under the deck).
 - Render cameras with z from the terrain on Via Purasca ended inside the road's stone wall and in a bank: the road runs
   in a cut; give road cameras a hand-set height over the wall.
+## Caslano FLP stop, Migros and Posta (caslano_flp.py, thread "Modellare la fermata FLP di Caslano", 2026-12-18)
+
+- Open photos are sparse here: Mapillary has only 14 photos of 2016 along Via Cantonale (the Migros not in view),
+  Panoramax none, Commons geosearch only milestones. site_photos.py now also searches Commons by text (argv[5],
+  terms split by "|": found the FLP train and old station photos, nothing of the shop) and tries KartaView
+  (api.openstreetcam.org has a certificate for another name, api.kartaview.org answered 0 photos). The model was made
+  from the orthophoto and the survey roofs (bld_m3_+01_-05: main roof 294 m, canopy strip 292, annex 293); ask michi
+  for phone photos early when a site has none.
+- caslano_flp.Mesh subclasses da_renato.Mesh like negozi_magliaso, and must override every helper that uses
+  da_renato's frame globals: prism() was missing at first (AttributeError) and would otherwise land at Da Renato.
+- Clear glass with translucentBlendOp PreMulAlpha drew too dark: LerpAlpha.
+- michi (2026-12-18): EVERY company name in the level is a parody, never the real one (the bar "Amore di" became
+  "Caffè Amare"; FLP is "FLAP" wherever a railway name is written). OSM has two post offices in Caslano 470 m apart
+  (n5686249443 "La Posta" by the Migros, with opening hours; n3928701143 "Posta" by the Raiffeisen, coop_caslano.py):
+  each thread models its own, and only one of them is likely still open.

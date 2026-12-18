@@ -993,6 +993,7 @@ FINISH = [
     ("tresa_bay", "tresa_bay", "tresa_bay_step", {"report": True}),   # v3.3: Tresa Bay Hotel at Ponte Tresa by hand
     ("lungolago_ponte_tresa", "lungolago_ponte_tresa", "lungolago_step", {"report": True}),   # v3.2: Ponte Tresa lakefront facades by hand
     ("hotel_sole", "hotel_sole", "hotel_sole_step", {"report": True}),   # v3.3: Hotel Villa del Sole (Ponte Tresa) by hand
+    ("caslano_flp", "caslano_flp", "caslano_flp_step", {"report": True}),   # v3.3: Caslano FLP stop, Migros, Posta by hand
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

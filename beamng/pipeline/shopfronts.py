@@ -289,6 +289,8 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n10811060134", "n10274827259", "n8792403074", "n11245600220", "n8792403072",
             "n5972124933"}   # lungolago_ponte_tresa.py: the Ponte Tresa lakefront, UBS to the customs)
             "n829908710"}   # hotel_sole.py: Hotel Villa del Sole, Ponte Tresa
+            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
+            "n5686249444", "n5686249443", "n13195231780"}   # caslano_flp.py: Migros, La Posta, bar at Caslano)
 
 
 def swiss_area():
