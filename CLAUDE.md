@@ -1499,3 +1499,24 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Da Renato is now "DA RENATA" again (da_renato.py, the real name of 2026-12-17 is withdrawn), the Focacceria
   "Focaccerio Siciliana" with a made-up phone number, the beer and lottery boards FELDSCHLÖSSCHIN / SWISSLAS.
   Use shopfronts.parody_name for a new sign and check every text of an atlas for real brands and phone numbers.
+## Buildings round the McDonald's (edifici_mcd.py, thread "Modellare gli edifici mancanti vicino al McDonald's", 2026-12-18)
+
+- The v3.2 release ships .cdae only: render3d (Collada only) died on it with a UnicodeDecodeError. For cloud renders,
+  rebuild a .dae base: the v3.1.2 zip + the steps of nightly_v32's STEPS_A up to the one you need (lod, ponte_magliaso,
+  photo_details, da_renato, negozi_magliaso: about 6 min), then cp -al that folder for the "after".
+- Mapillary GPS poses are metres off: cameras put at a photo's x, y stood inside the roadside trees, or past the house
+  they show. Shift them onto the carriageway (across the road direction) before rendering a comparison.
+- The rustico (annex at 1610,-794): the survey drew it as a hipped slab roof across the house's axis; the first
+  version of the step put the ridge along the long axis and the photo did not match (the wall seen in the photo was
+  the road side, its top rising only by perspective). Read which face a photo shows from the frame: work out the
+  camera's u, v in the building's frame and the road's bearing against T and N before choosing ridge directions.
+- A new finish step can use the level's own building materials (bld_roof_coppi takes vertex colours as multipliers of
+  its texture mean, 156/147/139) so a hand-made roof looks like the map's roofs.
+- Buildings hidden from the Cantonale (the grey shed behind McDonald's at 1578,-764, the blocks behind the Coop) have
+  no street photo in foto-negozi / foto-edifici-mc: only the orthophoto.
+  michi chose to model them from the orthophoto anyway (shed: one corrugated roof, garage doors on the forecourt; the
+  three blocks: survey outlines and roof heights, white render, window rhythm, glass balconies on the garden sides).
+- The blocks' drum (a circle from shapely buffer) has 128 facets of 0.34 m: a window "on every third facet" still
+  overlapped into a continuous glass band. Space openings on a round wall by distance (every 2.4 m), not by facet.
+- A cut buffer of 0.8 m round a block left the old balconies and their flower boxes (house_extras) standing 1-1.5 m
+  out from the walls: 1.8 m for blocks with balconies.

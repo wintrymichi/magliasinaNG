@@ -987,6 +987,7 @@ FINISH = [
     ("negozi_magliaso", "negozi_magliaso", "negozi_magliaso_step", {"report": True}),   # v3.2: McDonald's, Denner, Coop Pronto by hand
     ("distributori_magliaso", "distributori_magliaso", "distributori_magliaso_step", {"report": True}),   # v3.2: AVIA, Eni, ANFRA/Planet Gomme by hand
     ("fila_renato", "fila_renato", "fila_renato_step", {"report": True}),   # v3.3: the houses round Da Renato by hand
+    ("edifici_mcd", "edifici_mcd", "edifici_mcd_step", {"report": True}),   # v3.2: the buildings round the McDonald's by hand (Coop, ...)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
