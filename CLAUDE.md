@@ -1468,3 +1468,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Raiffeisen on the Agno square (raiffeisen_agno.py, thread "Modellare la Raiffeisen di Agno", 2026-12-18)
+
+- The Municipio di Agno (2337,682) has no open photo (Mapillary, Panoramax, Commons geosearch and Category:Agno checked):
+  it hides behind cedars and a fence. michi chose to leave it as it is and model only the Raiffeisen.
+- Photos from foto_agno.yml (own DRAFT release foto-agno, so parallel threads do not overwrite foto-negozi).
+- The v3.2 release zips hold .cdae shapes (only ~50 .dae): render3d and step trials need the v3.1.2 zip (.dae).
+- A first massing read the photo wrong (recess only in the ground floor at one corner): the bank's whole ground floor
+  is set back under the upper floors, with a middle-floor block projecting at the south corner. Render the photo's
+  pose (f16) before adding detail. A flat metal lid over the whole roof at coping height hid the gravel roof (white
+  roof in every render): the coping is a ring strip. Random blind heights looked like a skyline: keep them uniform.
+- Mapillary camera poses were off by metres: two of the seven photo poses ended inside buildings; drop such poses.
