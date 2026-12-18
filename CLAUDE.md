@@ -959,6 +959,24 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
     DecalRoad useSubdivisions false and startTangent/endTangent false (control points, not edges).
   - Not known from the cloud (no traffic.lua): whether the traffic's random routes and spawns avoid private roads.
     The in-game test must look at it.
+- In-game test of the v3.2 nightly ai_graph (2026-12-18, 0.41, 12 cars, 4 spots x 4 min,
+  beamng/verifica/traffico_ai/test_gioco/report.md): traffic still stalls after 90-150 s at the Magliaso roundabout,
+  the Cantonale and the switchbacks, now because of CRASHES (wrecks left on the carriageway), not queues behind the
+  player. Found:
+  - the AI graph nodes tlm_2382, tlm_391, tlm_392 lie ~6 m under the bridge deck north of the roundabout (~790,-1090;
+    nodes z 293.6-294.7, cars at 300): cars circle there, reverse and pile up (12 car-car crashes). Compare car z with
+    the link z (dz.py) after any change to AI node heights on bridges.
+  - a traffic car drove 25 s along the private alley tlm_1052x from (684,-1021): private does not stop a car that is
+    snapped onto the alley where it runs 3-4 m beside the Cantonale (680-686, -1037..-1010).
+  - switchbacks strada_cantonale_11..136: cars hit the guardrails (italy_guardrails_basic within 1.5-3 m of the crash).
+  - Agno tlm_15762-15763 (2290.5,632.6): 7 crashes of 5 cars on the centreline, no forest/items object within 6 m
+    (probably a building or wall mesh across the road).
+  Test harness pitfalls (0.41): an extension name with "_" is read as a folder path (traffico_test ->
+  traffico/test.lua, "extension unavailable"): name it without underscores. map.getMap().nodes keeps each link on
+  ONE of its two nodes only: look up nodes[a].links[b] or nodes[b].links[a], or one-way/drivability checks and
+  link enumeration silently miss half the links. findClosestRoad near a roundabout returns the exit leg for cars on
+  the ring, so "wrong way" flags there need the trace checked. Cars are not repaired between spots: reset them, or
+  wrecks from one spot spoil the next one nearby.
 - Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;
   michi stopped it. In a combined round, build only once, when every thread is ready (traffic_build.yml is manual).
 - Merging the whole scalini branch into the traffic branch pulled 490 fix_review dumps (~850k lines). Base a
