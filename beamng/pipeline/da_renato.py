@@ -237,7 +237,7 @@ def _feld(d, x, y, s):
     d.rectangle([x - 10 * s, y - 34 * s, x - 4 * s, y - 16 * s], fill=g)
     d.rectangle([x + 4 * s, y - 34 * s, x + 10 * s, y - 16 * s], fill=g)
     d.polygon([(x - 12 * s, y - 16 * s), (x + 12 * s, y - 16 * s), (x, y - 26 * s)], fill=g)
-    d.text((x, y - 6 * s), "FELDSCHLÖSSCHEN", font=_font(INTER_B, int(11 * s)), fill=g, anchor="mm")
+    d.text((x, y - 6 * s), "FELDSCHLÖSSCHIN", font=_font(INTER_B, int(11 * s)), fill=g, anchor="mm")
     d.line([(x - 46 * s, y + 2 * s), (x + 46 * s, y + 2 * s)], fill=g, width=max(1, int(s)))
 
 
@@ -284,7 +284,7 @@ def textures():
     im = Image.new("RGBA", (sw, sh), (246, 246, 242, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, sw - 1, sh - 1], outline=(208, 208, 204), width=6)
-    _ctext(d, (0, 30, sw, 230), _lambda("DA RENATO"), _font(INTER_B, 205), (62, 60, 58), spacing=12)
+    _ctext(d, (0, 30, sw, 230), _lambda("DA RENATA"), _font(INTER_B, 205), (62, 60, 58), spacing=12)
     _ctext(d, (0, 250, sw, 350), _lambda("RISTORANTE - PIZZERIA - BAR"), _font(INTER_L, 92), (62, 60, 58), spacing=4)
     _feld(d, 130, 330, 1.6)
     _feld(d, sw - 130, 330, 1.6)
@@ -292,7 +292,7 @@ def textures():
     # the take-away poster on a pillar (0.62 x 0.95 m)
     im = Image.new("RGBA", (310, 476), (238, 206, 194, 255))
     d = ImageDraw.Draw(im)
-    _ctext(d, (0, 20, 310, 60), _lambda("DA RENATO"), _font(INTER_B, 34), (70, 60, 58))
+    _ctext(d, (0, 20, 310, 60), _lambda("DA RENATA"), _font(INTER_B, 34), (70, 60, 58))
     _ctext(d, (0, 58, 310, 78), "RISTORANTE · PIZZERIA · BAR", _font(INTER_L, 13), (70, 60, 58))
     for i, s in enumerate(["TAKE AWAY", "CONSEGNA", "A DOMICILIO"]):
         _ctext(d, (0, 120 + 58 * i, 310, 170 + 58 * i), s, _font(INTER, 40), (60, 52, 50))
@@ -304,7 +304,7 @@ def textures():
     d = ImageDraw.Draw(im)
     d.rectangle([12, 12, 168, 408], fill=(250, 250, 248), outline=(150, 150, 150), width=2)
     d.rectangle([30, 26, 150, 52], fill=(60, 60, 60))
-    _ctext(d, (30, 26, 150, 52), _lambda("DA RENATO"), _font(INTER_B, 18), (250, 250, 250))
+    _ctext(d, (30, 26, 150, 52), _lambda("DA RENATA"), _font(INTER_B, 18), (250, 250, 250))
     for i in range(30):
         w = int(rng.integers(50, 110))
         d.line([(30, 70 + 11 * i), (30 + w, 70 + 11 * i)], fill=(110, 110, 110), width=2)
@@ -313,7 +313,7 @@ def textures():
     # the vertical letters on the house (read from the top, letters turned) on alpha
     im = Image.new("RGBA", (1100, 160), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    _ctext(d, (0, 0, 1100, 160), _lambda("DA RENATO"), _font(INTER, 150), (66, 68, 70, 255), spacing=16)
+    _ctext(d, (0, 0, 1100, 160), _lambda("DA RENATA"), _font(INTER, 150), (66, 68, 70, 255), spacing=16)
     A.put("letters", im.rotate(-90, expand=True))
     # the Swisslos board
     im = Image.new("RGBA", (200, 420), (214, 30, 36, 255))
@@ -323,7 +323,7 @@ def textures():
     _ctext(d, (20, 14, 180, 44), "Jackpots", _font(INTER_B, 22), (200, 20, 20))
     for i in range(3):
         d.rectangle([24, 56 + 30 * i, 176, 80 + 30 * i], fill=(250, 250, 250))
-    _ctext(d, (14, 160, 186, 196), "SWISSLOS", _font(INTER_B, 28), (250, 250, 250))
+    _ctext(d, (14, 160, 186, 196), "SWISSLAS", _font(INTER_B, 28), (250, 250, 250))
     d.rectangle([20, 204, 180, 400], fill=(245, 200, 60))
     _ctext(d, (20, 210, 180, 250), "7x 1 milione", _font(INTER_B, 22), (150, 20, 20))
     d.rectangle([40, 260, 160, 380], fill=(90, 150, 80))
@@ -337,7 +337,7 @@ def textures():
         d.rectangle([x - 4, 220, x + 44, 232], fill=(196, 190, 176))
     d.rectangle([0, 0, 511, 60], fill=(70, 72, 72))
     d.ellipse([60, 90, 120, 150], outline=(240, 240, 240), width=4)
-    _ctext(d, (140, 160, 380, 200), _lambda("DA RENATO   DA RENATO"), _font(INTER, 22), (230, 230, 230))
+    _ctext(d, (140, 160, 380, 200), _lambda("DA RENATA   DA RENATA"), _font(INTER, 22), (230, 230, 230))
     im = im.filter(ImageFilter.GaussianBlur(1.2))
     A.put("shop_inside", im)
     # the red entrance door's inside (dark glass with a red frame painted in the texture)

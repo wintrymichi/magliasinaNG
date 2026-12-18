@@ -1483,3 +1483,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   left seen from the street): Frame.mirror flips the atlas uvs. Check signs in a render before handing them over.
 - Eave fascias that rose 12 cm over the wall top poked out of the survey roofs at the hips as brown slanted lines:
   keep soffit and fascia under the eaves.
+- michi 2026-12-18: EVERY company name in the level must be a parody, never the real one (also the hand-made steps):
+  Da Renato is now "DA RENATA" again (da_renato.py, the real name of 2026-12-17 is withdrawn), the Focacceria
+  "Focaccerio Siciliana" with a made-up phone number, the beer and lottery boards FELDSCHLÖSSCHIN / SWISSLAS.
+  Use shopfronts.parody_name for a new sign and check every text of an atlas for real brands and phone numbers.

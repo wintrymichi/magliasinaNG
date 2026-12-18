@@ -581,14 +581,15 @@ def _noise(n, scale, amp, seed):
 
 def signs():
     A = ATLAS
-    # Focacceria Siciliana: white board, red script, the phone number in a red band
+    # Focacceria Siciliana as the level names every independent shop (shopfronts.parody_name, michi 2026-12-18:
+    # every company name a parody), with a made-up number: white board, red script, the phone number in a red band
     im = Image.new("RGBA", (1400, 300), (250, 250, 248, 255))
     d = ImageDraw.Draw(im)
-    d.text((700, 105), "Focacceria Siciliana", font=_font(SCRIPT, 120), fill=(196, 30, 36), anchor="mm")
+    d.text((700, 105), "Focaccerio Siciliana", font=_font(SCRIPT, 120), fill=(196, 30, 36), anchor="mm")
     d.text((700, 192), "Pizzeria al trancio e da asporto · Rosticceria e Focacceria", font=_font(INTER, 38),
            fill=(120, 30, 30), anchor="mm")
     d.rectangle([420, 222, 980, 288], fill=(200, 32, 38))
-    d.text((700, 255), "091 606 27 93", font=_font(INTER_B, 52), fill=(255, 255, 255), anchor="mm")
+    d.text((700, 255), "091 555 27 39", font=_font(INTER_B, 52), fill=(255, 255, 255), anchor="mm")
     A.put("focacceria", im)
     # ergoterapia (blue plate on a post)
     im = Image.new("RGBA", (600, 160), (30, 72, 150, 255))
