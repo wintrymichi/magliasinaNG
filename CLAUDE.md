@@ -1753,3 +1753,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   pose (f16) before adding detail. A flat metal lid over the whole roof at coping height hid the gravel roof (white
   roof in every render): the coping is a ring strip. Random blind heights looked like a skyline: keep them uniform.
 - Mapillary camera poses were off by metres: two of the seven photo poses ended inside buildings; drop such poses.
+## Agno FLP station (agno_flp.py, thread "Modellare la stazione FLP di Agno", 2026-12-18)
+
+- site_photos.py (Mapillary, 250 m) found only 16 dashcam frames of Via Lugano, none of the station: the station is seen
+  from the platforms and the forecourt, where no dashcam drives. commons_photos.py (Commons categories + search, run by
+  foto_agno_flp.yml into the DRAFT release foto-agno-flp) gave 15 good photos (Chris j wood, Moliva, SBB Historic).
+  Try Commons first for stations and public buildings.
+- dr.tint(rgb, mean) caps at 255: a colour lighter than the texture's mean (cream pilasters on a plaster of mean 200)
+  comes out grey. Make the texture's mean at least as light as the lightest tone it carries (plaster now ~236).
+- A noise helper with a fixed 512 size broadcast-failed on a 1024 texture: pass the size.
+- Openings placed on an even grid overlapped the pilaster strips added later: put them at the bay centres.
+- michi 2026-12-18: every company name is a parody, the railway too: FLP is "FLAP" (as at Ponte Tresa), agno_flp.OPERATOR.
+  Four letters overflowed the 1990s name board box at the FLP font size: check the atlas cell after a name change.
+- Not modelled: the FLP depot east of the tracks; the station is not an OSM shopfront place, so shopfronts.HANDMADE is
+  untouched (the step cuts props/shopfronts in its box instead).
