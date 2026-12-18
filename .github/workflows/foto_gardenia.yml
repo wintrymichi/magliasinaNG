@@ -28,6 +28,8 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/gardenia" $(sed -n 2p ../verifica/gardenia/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/gardenia/commons" $(sed -n 3p ../verifica/gardenia/stamp.txt)
+          python site_photos.py "$RUNNER_TEMP/gardenia/wide" $(sed -n 4p ../verifica/gardenia/stamp.txt) || true
           cd "$RUNNER_TEMP" && zip -qr foto_gardenia.zip gardenia && ls -la foto_gardenia.zip
       - name: Draft release
         env:
