@@ -23,7 +23,7 @@ stands 7 degrees off that line: it has its own frame (OE).
 - the terrace building (u 43-51, v -20 to -50): one storey, its roof a terrace at the restaurant's upper floor
   with a glass railing, parasols and a bar, the north half under white awnings on a pergola;
 - the hut by the terrace (stone walls, red tile roof) and the curved stair down to the course round the putting
-  green: a gneiss wall outside, steps inside, "GOLF CLUB LUGANO" in bronze letters on the wall;
+  green: a gneiss wall outside, steps inside, the club's parody name in bronze letters on the wall;
 - three flags at the entrance.
 
 The old pieces are cut out of the merged shapes (buildings and their details/relief/extras, shopfronts) by triangle
@@ -71,6 +71,9 @@ ROOF_RED = (168, 82, 56)
 BRONZE = (120, 84, 46)
 INTER_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 INTER = "/usr/share/fonts/opentype/inter/Inter-Medium.otf"
+# Every company name in the level is a parody (michi, 2026-12-18): the club as shopfronts.parody_name turns it.
+NAME = "GOLF CLUB LUGANA"
+GREEN = (40, 110, 70)
 
 
 class Frame:
@@ -227,19 +230,20 @@ def textures():
     # the club's name over the entrance (dark letters on the plaster: alpha)
     im = Image.new("RGBA", (1600, 180), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 1600, 180), "GOLF CLUB LUGANO", _font(INTER_B, 118), (54, 62, 86, 255), spacing=14)
+    dr._ctext(d, (0, 0, 1600, 180), NAME, _font(INTER_B, 118), (54, 62, 86, 255), spacing=14)
     A.put("name", im)
     # the bronze letters on the curved wall (alpha)
     im = Image.new("RGBA", (1600, 180), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 1600, 180), "GOLF CLUB LUGANO", _font(INTER_B, 118), BRONZE + (255,), spacing=14)
+    dr._ctext(d, (0, 0, 1600, 180), NAME, _font(INTER_B, 118), BRONZE + (255,), spacing=14)
     A.put("bronze", im)
     # a shield (blue, white cross) for the entrance and the club's flag
     im = Image.new("RGBA", (256, 300), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.polygon([(8, 8), (248, 8), (248, 160), (128, 292), (8, 160)], fill=(54, 86, 150, 255), outline=(220, 220, 220, 255))
-    d.rectangle([108, 36, 148, 196], fill=(250, 250, 250, 255))
-    d.rectangle([60, 96, 196, 136], fill=(250, 250, 250, 255))
+    d.polygon([(8, 8), (248, 8), (248, 160), (128, 292), (8, 160)], fill=GREEN + (255,), outline=(220, 220, 220, 255))
+    d.rectangle([110, 40, 122, 220], fill=(250, 250, 250, 255))                      # the pin
+    d.polygon([(122, 40), (196, 70), (122, 100)], fill=(250, 250, 250, 255))         # its flag
+    d.ellipse([84, 212, 150, 236], fill=(250, 250, 250, 255))                        # the hole
     A.put("shield", im)
     for name, bg, draw in (("flag_ch", (214, 30, 36), "ch"), ("flag_ti", None, "ti"), ("flag_club", (250, 250, 250), "club")):
         im = Image.new("RGBA", (256, 384), (255, 255, 255, 255))
@@ -254,11 +258,11 @@ def textures():
         else:
             d.rectangle([0, 0, 255, 383], fill=bg)
             sh = A.im.crop((0, 0, 1, 1))
-            d.polygon([(68, 90), (188, 90), (188, 170), (128, 236), (68, 170)], fill=(54, 86, 150))
-            d.rectangle([118, 104, 138, 184], fill=(250, 250, 250))
-            d.rectangle([92, 134, 164, 154], fill=(250, 250, 250))
-            dr._ctext(d, (0, 260, 256, 320), "GOLF CLUB", _font(INTER_B, 30), (54, 86, 150))
-            dr._ctext(d, (0, 300, 256, 350), "LUGANO", _font(INTER_B, 30), (54, 86, 150))
+            d.polygon([(68, 90), (188, 90), (188, 170), (128, 236), (68, 170)], fill=GREEN)
+            d.rectangle([122, 104, 130, 200], fill=(250, 250, 250))
+            d.polygon([(130, 104), (166, 120), (130, 136)], fill=(250, 250, 250))
+            dr._ctext(d, (0, 260, 256, 320), "GOLF CLUB", _font(INTER_B, 30), GREEN)
+            dr._ctext(d, (0, 300, 256, 350), NAME.split()[-1], _font(INTER_B, 30), GREEN)
         A.put(name, im)
     # solar panel: dark blue cells, silver frame (one panel 1.0 x 1.7 m)
     im = Image.new("RGBA", (120, 204), (200, 204, 208, 255))
@@ -793,7 +797,7 @@ class Site:
                                  (q[0], q[1], ztop)], (math.cos(a1 + math.pi / 2), math.sin(a1 + math.pi / 2), 0), S)
         # the letters on the inner wall's green side, in its middle stretch (bronze, standing out 2 cm)
         am = (ARC_A0 + ARC_A1) / 2 + math.radians(6)
-        letters = "GOLF CLUB LUGANO"
+        letters = NAME
         span = math.radians(34)
         rr = ARC_R0 - 0.38
         for j, ch in enumerate(letters):

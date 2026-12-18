@@ -1481,3 +1481,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   joint at column 0 of every course. Draw a joint only where a stone really starts (x > 0).
 - Letters on a stepped (curved stair) wall placed at one height stood over the wall's top where it steps down: put each
   letter at the height of its own segment.
+- michi (2026-12-18): every company name in the level is a parody, never the real one. The club's lettering and flag
+  first read the real name: now "GOLF CLUB LUGANA" (shopfronts.parody_name's rule, last vowel of the longest word)
+  and a made-up green shield with a golf flag. Use the parody rule for any name on a hand-modelled building.
