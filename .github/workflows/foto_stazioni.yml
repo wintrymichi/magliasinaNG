@@ -29,6 +29,20 @@ jobs:
         run: |
           python site_photos.py "$RUNNER_TEMP/stazioni/magliaso" $(sed -n 2p ../verifica/stazioni/stamp.txt)
           python site_photos.py "$RUNNER_TEMP/stazioni/paese" $(sed -n 3p ../verifica/stazioni/stamp.txt)
+          mkdir -p "$RUNNER_TEMP/stazioni/commons" && cd "$RUNNER_TEMP/stazioni/commons"
+          UA="MagliasinaNG map pipeline (github.com/wintrymichi/magliasinaNG)"
+          for f in "c/c8/Magliaso_Paese_railway_station.jpg" \
+                   "c/c4/FLP_Be_6_8_52_Lugano_stazione_Magliaso_20230710.jpg" \
+                   "a/ac/FLP_Be_6_8_56_Sassalto_stazione_Magliaso_20230710.jpg" \
+                   "a/a4/SBB_Historic_-_F_122_00642_003_-_Magliaso_FLP_Stationsgebaeude_Bahnseite.jpg" \
+                   "d/d9/SBB_Historic_-_F_122_00642_001_-_Magliaso_FLP_Stationsgebaeude_Bahnseite.jpg" \
+                   "1/13/SBB_Historic_-_F_122_00642_002_-_Magliaso_FLP_Stationsgebaeude_Bahnseite.jpg" \
+                   "a/a7/FLP_4_12_22_Malcatone_23_Vedeggio_stazione_Magliaso_20170817.jpg" \
+                   "b/b3/Magliaso_300507.jpg" "2/2e/Magliaso_300507_1.jpg"; do
+            curl -sSL -A "$UA" -o "$(basename "$f")" "https://upload.wikimedia.org/wikipedia/commons/$f" || true
+            sleep 2
+          done
+          ls -la
           cd "$RUNNER_TEMP" && zip -qr foto_stazioni.zip stazioni && ls -la foto_stazioni.zip
       - name: Draft release
         env:
