@@ -1,2 +1,2 @@
-2026-12-18 Ponte Tresa Hotel Villa del Sole (2: radius 250)
--1030 -2283 250
+2026-12-18 Ponte Tresa Hotel Villa del Sole (3: + KartaView, 400 m)
+-1030 -2283 400

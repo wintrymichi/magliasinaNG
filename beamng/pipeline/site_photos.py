@@ -90,6 +90,25 @@ def panoramax(s, bbox):
     return out
 
 
+def kartaview(s, lon, lat, radius):
+    """KartaView (ex OpenStreetCam, CC BY-SA 4.0) photos within radius m."""
+    out = []
+    r = s.get("https://api.openstreetcam.org/2.0/photo/", params={"lat": lat, "lng": lon, "radius": int(radius),
+                                                                  "itemsPerPage": 500, "join": "user"}, timeout=120)
+    if r.status_code != 200:
+        print("kartaview", r.status_code)
+        return out
+    for d in (r.json().get("result") or {}).get("data", []):
+        url = d.get("fileurlProc") or d.get("fileurlLTh") or d.get("fileurl")
+        if not url or d.get("heading") is None:
+            continue
+        out.append({"src": "kartaview", "id": str(d["id"]), "lon": float(d["lng"]), "lat": float(d["lat"]),
+                    "angle": float(d["heading"]), "pano": False, "date": (d.get("shotDate") or "")[:10], "url": url,
+                    "creator": (d.get("user") or {}).get("username") if isinstance(d.get("user"), dict) else None,
+                    "seq": d.get("sequenceId")})
+    return out
+
+
 def fetch(p, out, s, cx, cy, token):
     dst = os.path.join(out, "%s_%s.jpg" % (p["src"][:3], p["id"]))
     for k in range(4):
@@ -165,6 +184,12 @@ def main():
             cand += m
         except Exception as e:
             print("mapillary failed", e)
+    try:
+        k = kartaview(s, *wgs(cx, cy), radius)
+        print("kartaview", len(k))
+        cand += k
+    except Exception as e:
+        print("kartaview failed", e)
     try:
         cand += panoramax(s, bbox)
     except Exception as e:
