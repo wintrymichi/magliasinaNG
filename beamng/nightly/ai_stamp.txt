@@ -1,1 +1,1 @@
-2026-12-18: ai_graph v2 (lane_clear, useSubdivisions false) on the v3.2 nightly map zip
+2026-12-18: ai_graph v3 (overObjects on bridge roads) on the v3.2 nightly map zip

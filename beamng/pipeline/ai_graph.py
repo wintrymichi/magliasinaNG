@@ -66,6 +66,7 @@ STUB_TREE = 300.0                # m: dead-end branches shorter than this in all
 KEEP = ("strada_cantonale",)     # never gated
 KINK_NEW = 40.0                 # lane_clear: a move that turns the line more than this at a node (and 15 more than
                                 # it was) is no way round, the road is blocked
+OVER_DZ = 1.0                   # a node this far over the terrain: the road runs over a mesh (over_objects)
 BLOCKED_COST = 50.0              # a road with something in its lane counts this many times its length when joining back
 HARD_COST = 4.0                  # a narrow or steep road counts this many times its length when joining back
 RECONNECT = 0.3                  # km: a piece of traffic roads cut off by the gating at least this long is joined back
@@ -1128,6 +1129,25 @@ def ai_graph(roads, rep, obstacles=None):
     return roads
 
 
+def over_objects(roads, lv, rep):
+    """overObjects true on every road with a node more than OVER_DZ over the terrain (bridges, viaducts, decks).
+    The game puts a DecalRoad's points on the terrain under them, also its control points with useSubdivisions
+    off (in-game test 2, 2026-12-18: tlm_2382 at 293.6 under the 300.6 m deck north of the Magliaso roundabout);
+    with overObjects written in the level file (not set at run time) they stay on the deck. Only those roads: a
+    road under a bridge must not climb onto it."""
+    import bng, roundabouts
+    zfn = roundabouts.terrain_fn(bng.LevelFiles(os.path.dirname(os.path.dirname(lv))), "levels/" + LEVEL_NAME)
+    n = 0
+    for o in roads:
+        A = np.asarray(o["nodes"], float)
+        if (A[:, 2] - zfn(A[:, 0], A[:, 1])).max() > OVER_DZ:
+            o["overObjects"] = True
+            n += 1
+        else:
+            o.pop("overObjects", None)
+    rep["over_objects_roads"] = n
+
+
 def _round(roads):
     """One rounding for every road and one key order, so a second run reads and writes the same bytes."""
     for o in roads:
@@ -1148,6 +1168,7 @@ def ai_graph_step(root, report=None):
     P = obstacle_points(lv, roads)
     rep["obstacle_points"] = int(len(P))
     ai_graph(roads, rep, P)
+    over_objects(roads, lv, rep)
     _round(roads)
     rep["written"] = write_items(f, roads)
     spawns_off_lanes(lv, roads, rep)
