@@ -39,6 +39,8 @@ from config import LEVEL_NAME
 
 GROUP = "hotel_sole"
 OSM_ID = "n829908710"                               # tourism=hotel "Villa del Sole" (osm_pois)
+SIGN_NAME = "Villa del Soli"                        # the level's parody of the name (shopfronts.parody_name; michi: every
+                                                    # company name a parody, 2026-12-18)
 O = np.array([-1041.72, -2296.65])                  # the pool's middle (level coordinates)
 AZ = math.radians(131.6)
 T = np.array([math.sin(AZ), math.cos(AZ)])          # along the pool, towards the main house (south-east)
@@ -257,7 +259,7 @@ def textures():
                    (cx + (r + 12) * math.cos(a + 0.12), cy + (r + 12) * math.sin(a + 0.12))], fill=(244, 178, 30))
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(250, 196, 40))
     dr._ctext(d, (300, 60, 930, 140), "HOTEL", dr._font(INTER_M, 70), (120, 96, 40), spacing=14)
-    dr._ctext(d, (300, 150, 930, 290), "Villa del Sole", dr._font(INTER_B, 104), (60, 56, 50))
+    dr._ctext(d, (300, 150, 930, 290), SIGN_NAME, dr._font(INTER_B, 104), (60, 56, 50))
     dr._ctext(d, (300, 300, 930, 360), "garni", dr._font(INTER_M, 54), (120, 96, 40))
     d.line([(40, 400), (sw - 40, 400)], fill=(200, 170, 80), width=4)
     dr._ctext(d, (0, 410, sw, 470), "Via Purasca 15  \u00b7  piscina  \u00b7  parcheggio", dr._font(INTER_M, 34), (90, 86, 80))
