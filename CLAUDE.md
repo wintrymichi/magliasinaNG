@@ -1483,3 +1483,5 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   villa texture to a modern wing: the villa is a hand polygon round its orange roof, sloped roofs inside it only.
 - The sign text at 150 px ran off both ends of its atlas cell ("SPEDALE MALCANTONES"): fit the font to the cell.
 - The south facade of the stepped wing is 3-5 m pieces: a 6 m minimum gave balconies to 5 places only (now 3 m: 107).
+- michi 2026-12-18: every company or institution name on a hand-modelled building is a parody, never the real one (the
+  first renders said "OSPEDALE MALCANTONESE"): use shopfronts.parody_name -> "OSPEDALE MALCANTONESI".

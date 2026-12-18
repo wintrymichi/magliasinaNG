@@ -67,6 +67,8 @@ BLUE = (16, 82, 160)
 NAVY = (26, 52, 92)
 TILES = (188, 104, 70)          # the villa's orange tiles (orthophoto)
 INTER_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
+# michi 2026-12-18: every company or institution name in the level is a parody, never the real one
+NAME = "OSPEDALE MALCANTONESI"   # = shopfronts.parody_name("OSPEDALE MALCANTONESE")
 
 
 def _noise(n, scale, amp, seed):
@@ -148,10 +150,10 @@ def textures():
     px = 150
     while px > 40:                      # fit the line in the cell (150 px ran off both ends: "SPEDALE MALCANTONES")
         f = dr._font(INTER_B, px)
-        if sum(d.textlength(c, font=f) for c in "OSPEDALE MALCANTONESE") + 6 * 20 < 1960:
+        if sum(d.textlength(c, font=f) for c in NAME) + 6 * 20 < 1960:
             break
         px -= 4
-    dr._ctext(d, (0, 0, 2040, 200), "OSPEDALE MALCANTONESE", f, NAVY + (255,), spacing=6)
+    dr._ctext(d, (0, 0, 2040, 200), NAME, f, NAVY + (255,), spacing=6)
     A.put("name", im)
     im = Image.new("RGBA", (512, 512), BLUE + (255,))
     d = ImageDraw.Draw(im)
