@@ -1,3 +1,4 @@
-2026-12-18 Magliaso fuel stations AVIA Pit Stop + Eni Via Cantonale 23
+2026-12-18 Magliaso fuel stations AVIA Pit Stop + Eni Via Cantonale 23 + ANFRA (Planet Gomme)
 1340 -925 110
 1578 -872 110
+1712 -628 120
