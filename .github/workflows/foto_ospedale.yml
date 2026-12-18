@@ -28,11 +28,13 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/ospedale" $(sed -n 2p ../verifica/ospedale/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/ospedale" $(sed -n 2p ../verifica/ospedale/stamp.txt | cut -d' ' -f1-2) 700 \
+            "Ospedale Malcantonese" "Castelrotto (Croglio)" "Castelrotto" "Croglio" || echo "commons failed"
           cd "$RUNNER_TEMP" && zip -qr foto_ospedale.zip ospedale && ls -la foto_ospedale.zip
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view foto-ospedale >/dev/null 2>&1 || gh release create foto-ospedale --draft --target "$GITHUB_SHA" \
-            --title "foto-ospedale (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+            --title "foto-ospedale (modelling only, not public)" --notes "Mapillary/Panoramax photos (CC BY-SA 4.0) and Wikimedia Commons files (licences in commons.json)."
           gh release upload foto-ospedale "$RUNNER_TEMP/foto_ospedale.zip" --clobber
