@@ -1,0 +1,4 @@
+2026-12-18 Ponte Tresa lakefront (Via Lugano, Baia/UBS to the customs): sites X Y RADIUS, one per line
+-600 -2455 90
+-655 -2530 90
+-680 -2650 100

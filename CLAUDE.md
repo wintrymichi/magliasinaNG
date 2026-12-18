@@ -1590,3 +1590,28 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   parodie". The step now takes shopfronts.parody_name of the OSM names (TRESO BAY HOTEL, BAIO); the Cerutti coffee brand
   on the pylon is replaced by "CAFFÈ · BAR". Every hand-made building step must use parody names for companies.
   shopfronts.HANDMADE skips n302383759, n5686249422.
+## Ponte Tresa lakefront by hand (lungolago_ponte_tresa.py, thread "Modellare il lungolago di Ponte Tresa", 2026-12-18)
+
+- Ponte Tresa centre IS in the level: area.polygon() takes Via Lugano from the FLP station to the customs and the whole
+  Swiss old town (a project note said "outside the level area"; it was wrong for the lakefront). Check area.py first.
+- Photos: foto_lungolago.yml (push on beamng/verifica/lungolago/stamp.txt, one "X Y R" site per line) -> DRAFT release
+  foto-lungolago (64 Mapillary photos 2016-2017 + ortho crops). The v3.2 release is variant B (.cdae only): a DAE step
+  is tried on opt_A (optimization-test pre-release), never on the release zip.
+- Render cameras at Mapillary PANORAMA poses in the narrow lanes ended inside buildings (pano GPS off by metres); the
+  2016 dashcam frames on Via Lugano are on the road. For a facade check, frontal views from the measured wall plane
+  (camera on the wall's normal, 10-25 m out) show far more than the photo poses.
+- Wall planes found by clustering every wall triangle of the block merged distant faces: measure each facade locally
+  (triangles within 1.2 m of a hand-given line, normal within 14 deg, area-weighted median offset).
+- The ground in front of a facade from the paved faces only: where the front is a lawn no face was found and the
+  wall foot (z0, often 3 m under the street, the buildings sit in the ground) was taken as ground: a whole ground
+  floor under the street. Search 1.5 / 3 / 5 / 8 m out before falling back.
+- Window rows placed by fixed storey heights stood over the eaves on lower houses (rows floating over the roof):
+  every module now checks it fits under the measured wall top and inside the wall's ends.
+- A sign board with z1 < z0 (a low shop whose top is under the planned sign) draws its texture upside down.
+- The step's sign atlas (2048 px) overflowed with a 760 px poster and screen: cells past the bottom wrap to the top of
+  the texture and show other signs ("Bar Sa", "U", "Ce" on the screen). textures() asserts the atlas is not full.
+- Openings drawn 1 cm in front of the skin were hidden by the rusticated ground floor standing 12 cm out of it: put
+  them on the face they are seen on (arched/arch take base = SKIN + RUSTIC).
+- michi 2026-12-18: EVERY business name is a parody, also generic ones: shopfronts.parody_name leaves common words
+  ("Centro") as they are, so the step turns those itself (turned()). The Segafreddo umbrellas of street_life (Italy's
+  model, real brand) are still in the level here and elsewhere.
