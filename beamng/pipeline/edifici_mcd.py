@@ -300,6 +300,20 @@ def textures():
         d.rectangle([10, y, 189, y + 22], fill=(92, 68, 46))
     d.rectangle([0, 0, 199, 419], outline=(150, 140, 120), width=10)
     A.put("planks", im)
+    # a wooden up-and-over garage door (2.6 x 2.2 m), boards running up, a steel frame
+    im = Image.new("RGBA", (520, 440), (118, 84, 54, 255))
+    d = ImageDraw.Draw(im)
+    for x in range(0, 520, 26):
+        d.line([(x, 0), (x, 439)], fill=(84, 58, 38), width=4)
+    d.rectangle([0, 0, 519, 439], outline=(90, 92, 94), width=12)
+    d.rectangle([240, 300, 280, 312], fill=(60, 60, 60))
+    A.put("garage", im)
+    # a small window of a shed (0.9 x 0.6 m): a white frame, dusty glass
+    im = Image.new("RGBA", (180, 120), (214, 212, 204, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle([10, 10, 169, 109], fill=(70, 74, 76))
+    d.line([(90, 10), (90, 109)], fill=(214, 212, 204), width=6)
+    A.put("swin", im)
     # a small vent in the gable (0.5 x 0.35 m)
     im = Image.new("RGBA", (100, 70), (120, 112, 98, 255))
     ImageDraw.Draw(im).rectangle([8, 8, 91, 61], fill=(30, 28, 26))
@@ -310,6 +324,12 @@ def textures():
     o = OLD_MEAN + _noise(n2, 96, 16, 11) + _noise(n2, 20, 7, 12) + rng.normal(0, 5, (n2, n2))
     streak = np.repeat(_noise(n2, 6, 9, 13)[:1], n2, 0) * np.linspace(1, 0.2, n2)[:, None]
     o = o + streak
+    # corrugated fibre-cement sheets (2 m a tile): 11 waves across, the sheets' laps every metre down the slope
+    x = np.arange(n2)
+    wave = 18 * np.sin(2 * np.pi * x * 11 / n2)
+    cs = 150 + wave[None, :] + _noise(n2, 64, 10, 14) + rng.normal(0, 3, (n2, n2))
+    cs[(np.arange(n2) % 256) < 5] -= 26
+    files["t_edmc_corr.png"] = Image.fromarray(np.clip(np.repeat(cs[..., None], 3, -1), 0, 255).astype(np.uint8))
     files["t_edmc_old.png"] = Image.fromarray(np.clip(np.stack([o * 1.02, o, o * 0.93], -1), 0, 255).astype(np.uint8))
     n = 512
     pl = 230 + _noise(n, 64, 5, 1) + _noise(n, 8, 3, 2) + rng.normal(0, 3, (n, n))
@@ -335,6 +355,8 @@ def materials(rel):
         bng.material("mp_edmc_cut", color_map=f"{L}/t_edmc_atlas.png", roughness=0.4, alpha_test=60,
                      ground_type="METAL"),
         bng.material("mp_edmc_old", color_map=f"{L}/t_edmc_old.png", roughness=0.95, vert_color=True,
+                     ground_type="ASPHALT"),
+        bng.material("mp_edmc_corr", color_map=f"{L}/t_edmc_corr.png", roughness=0.85, vert_color=True,
                      ground_type="ASPHALT"),
         bng.material("mp_edmc_leaf", color_map=f"{L}/t_edmc_leaf.png", roughness=0.9, vert_color=True,
                      ground_type="GRASS"),
@@ -544,7 +566,79 @@ class Rustico:
         return annex | stub
 
 
-BUILDINGS = (Coop, Rustico)
+# ------------------------------------------------------------------ 3. the grey shed behind the McDonald's
+class Rimessa:
+    """The low garage shed between the McDonald's car park and the houses to the west (no street photo shows it: the
+    hedge and the firs hide it from the Cantonale). From the orthophoto: a near square of 11.2 x 12.2 m under one
+    grey roof of corrugated sheets falling gently to the car park, a concrete forecourt in front of its south-west side
+    (so the garage doors are there), a garden to the south-east. Grey render, small high windows to the car park.
+    Frame: u along the south-west front (north-west to south-east), v into the shed (north-east)."""
+    F = Frame((1569.69, -765.01), (1577.65, -772.88))
+    U1, V1 = 11.2, 12.2
+    FOOT = 279.2
+    ZH, ZL = 284.0, 283.1            # the roof at the front and at the back (the survey's roof)
+    OV = 0.35
+
+    def __init__(self, A):
+        self.A = A
+        self.m = Mesh(self.F)
+        self.d = Mesh(self.F)
+
+    def centre(self):
+        return self.F.W(5.6, 6.1, 0)[:2]
+
+    def build(self):
+        m, d, A, F = self.m, self.d, self.A, self.F
+        U1, V1, ZH, ZL, OV = self.U1, self.V1, self.ZH, self.ZL, self.OV
+        zr = lambda v: ZH + (ZL - ZH) * v / V1
+        GREY = tint((176, 174, 168))
+        # ---- the walls up to the roof line (the end walls follow the slope)
+        m.wall("mp_edmc_plaster", (U1, 0.0), (0.0, 0.0), self.FOOT, ZH, (0, -1), GREY, tile=2.0)
+        m.wall("mp_edmc_plaster", (0.0, V1), (U1, V1), self.FOOT, ZL, (0, 1), GREY, tile=2.0)
+        for u, o in ((0.0, -1), (U1, 1)):
+            a, b = (u, V1), (u, 0.0)
+            if o > 0:
+                a, b = b, a
+            m.face("mp_edmc_plaster", (a[0], a[1], self.FOOT), (b[0], b[1], self.FOOT), (b[0], b[1], zr(b[1])),
+                   (a[0], a[1], zr(a[1])), (o, 0, 0), GREY, tile=2.0)
+        # a darker plinth
+        PL = tint((128, 126, 120))
+        for a, b, o in (((U1, -0.01), (0.0, -0.01), (0, -1)), ((0.0, V1 + 0.01), (U1, V1 + 0.01), (0, 1))):
+            d.wall("mp_edmc_plaster", a, b, 279.3, 280.15 if o[1] > 0 else 280.7, o, PL, tile=2.0)
+        # ---- the roof: one plane of corrugated sheets with a thin edge and a metal fascia all round
+        ROOF = tuple(int(min(255, c * 255 / 150)) for c in (124, 126, 128))
+        za, zb = zr(-OV) + 0.12, zr(V1 + OV) + 0.12
+        top = [(-OV, -OV, za), (U1 + OV, -OV, za), (U1 + OV, V1 + OV, zb), (-OV, V1 + OV, zb)]
+        m.plane("mp_edmc_corr", top, ROOF, up=True, tile=2.0)
+        m.plane("mp_edmc_plaster", [(p[0], p[1], p[2] - 0.15) for p in top], tint((150, 148, 142)), up=False, tile=2.0)
+        FAS = (150, 152, 152)
+        for i in range(4):
+            a, b = top[i], top[(i + 1) % 4]
+            e = np.array(b[:2]) - np.array(a[:2])
+            o = (e[1], -e[0], 0) if i in (0, 2) else (e[1], -e[0], 0)
+            m.face("mp_edmc_metal", (a[0], a[1], a[2] - 0.17), (b[0], b[1], b[2] - 0.17), (b[0], b[1], b[2] + 0.02),
+                   (a[0], a[1], a[2] + 0.02), (o[0], o[1], 0), FAS)
+        # a gutter and a downpipe at the low edge
+        d.tube("mp_edmc_metal", [F.W(-OV, V1 + OV + 0.06, zb - 0.12), F.W(U1 + OV, V1 + OV + 0.06, zb - 0.12)], 0.06,
+               FAS, k=6)
+        d.tube("mp_edmc_metal", [F.W(U1 - 0.3, V1 + OV + 0.06, zb - 0.15), F.W(U1 - 0.3, V1 + 0.1, zb - 0.5),
+                                 F.W(U1 - 0.3, V1 + 0.1, 279.8)], 0.04, FAS, k=6)
+        # ---- the openings: two garage doors and a side door on the forecourt, windows to the car park and garden
+        for u, g in ((4.4, 280.75), (7.5, 280.45)):   # the terrain rises into a bank at the north-west end
+            d.picture("mp_edmc_atlas", u, 0.0, g, 2.6, 2.2, "-v", A, "garage")
+            m.box("mp_edmc_plaster", u - 1.45, u + 1.45, -0.12, 0.0, g + 2.2, g + 2.32, GREY, skip=("+v",))   # lintel
+        d.picture("mp_edmc_atlas", 10.2, 0.0, 280.4, 1.0, 2.1, "-v", A, "door")
+        for u in (2.5, 5.6, 8.7):
+            d.picture("mp_edmc_atlas", u, V1, 281.6, 0.9, 0.6, "+v", A, "swin")
+        d.picture("mp_edmc_atlas", U1, 6.0, 281.3, 0.9, 0.6, "+u", A, "swin")
+
+    def cut(self, c):
+        u, v = self.F.uv(c)
+        z = c[..., 2]
+        return (u > -0.6) & (u < self.U1 + 0.6) & (v > -0.6) & (v < self.V1 + 0.6) & (z > self.FOOT - 1) & (z < 285.0)
+
+
+BUILDINGS = (Coop, Rustico, Rimessa)
 
 
 # ------------------------------------------------------------------ the step
