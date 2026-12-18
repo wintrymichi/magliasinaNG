@@ -1711,3 +1711,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - A palm frond on an alpha-tested atlas cell drawn on a transparent BLACK background rendered as black flecks: the
   thin leaves blend with the clear pixels when the atlas is scaled down. Give clear pixels the leaf colour.
 
+## FLP stations of Magliaso (stazioni_flp.py, thread "Modellare le stazioni FLP di Magliaso", 2026-12-18)
+
+- Neither stop had platforms (the tracks ran through grass and the forecourt), shelters or signs; the station was two survey
+  boxes. The step builds the platforms between the OSM platform outline (outer edge) and the level's own rails (edge
+  1.45 m from the axis measured on the mp_rail_head vertices, top = rail top + 0.55 / 0.35): read the track from the
+  rails at build time, never from OSM alone (the OSM edges were 0.1-0.4 m off the mesh axis and the track curves).
+- Wikimedia Commons: the search API answered "cirrussearch-too-busy"; list a category with list=categorymembers instead.
+  The cloud cannot reach upload.wikimedia.org: the files are fetched by foto_stazioni.yml onto the DRAFT release
+  foto-stazioni (with the Mapillary photos). device_bash needs a connected folder: it was no way round the proxy.
+- Magliaso Paese had only 2 useless Mapillary photos: the one Commons photo (G. Gmuer 2018, CC0) is the whole reference.
+- The step cut 953 wall triangles of walls_m3 under platform 2 (survey edge walls along the road): the platform's own
+  side face down to the ground replaces them. Check the road side in game.
+- michi 2026-12-18: every company name in the level is a parody, the railway too: FLP is "FLAP" on every sign (the same
+  as stazione_ponte_tresa; place names stay real). The first renders showed the real "FLP": check every sign text
+  against that rule before rendering. The Paese totem's pictures were first on its narrow ends (a box 0.84 x 0.34 m):
+  put a sign's pictures on the faces as wide as the picture.
