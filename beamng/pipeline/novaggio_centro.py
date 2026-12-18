@@ -64,6 +64,10 @@ def _half(lo, hi):
 BELC_SPLIT = 11.0                   # m along the axis from the south-west corner
 BELC_WHITE = list(BELC.intersection(_half(-_FAR, BELC_SPLIT)).exterior.coords)[:-1]
 BELC_OLIVE = list(BELC.intersection(_half(BELC_SPLIT, _FAR)).exterior.coords)[:-1]
+HOTEL = [(-1101.8, 2018.4), (-1085.1, 2025.6), (-1079.5, 2012.8), (-1096.1, 2005.6)]   # Hotel Novaggio (survey block)
+MUNI = [(-1049.4, 1963.9), (-1058.8, 1952.2), (-1069.9, 1961.1), (-1060.5, 1972.8)]    # the municipio (cross plan)
+HOTEL_NAME = "Novaggia"              # parody (michi 2026-12-18: every business name)
+FLAG_AT = (-1051.5, 1957.0)          # the municipio's flag pole, on the lawn towards the road
 SITES = {
     "berna": {"poly": BERNA, "wall": (244, 243, 238), "shutter": (92, 150, 96), "frame": (238, 238, 232),
               "floor": 3.0, "bay": 3.0, "door_floor": False},
@@ -71,6 +75,10 @@ SITES = {
                    "floor": 3.0, "bay": 2.9, "lesene": True, "shutter": None, "arch_top": True},
     "belc_olive": {"poly": BELC_OLIVE, "wall": (176, 166, 120), "shutter": (110, 74, 52), "frame": (226, 222, 210),
                    "floor": 2.9, "bay": 2.9},
+    "hotel": {"poly": HOTEL, "wall": (236, 216, 168), "shutter": (74, 112, 84), "frame": (238, 236, 228),
+              "floor": 2.9, "bay": 2.8},
+    "municipio": {"poly": MUNI, "wall": (234, 228, 216), "shutter": (128, 134, 138), "frame": (214, 208, 196),
+                  "floor": 3.2, "bay": 3.0},
 }
 PORCH_CUT, PORCH_ZTOP = 0.9, 639.2   # the old porch's leftovers: within 0.9 m of it and under 639.2 m
 PLANE_DEG, PLANE_D = 4.0, 0.35   # faces of one wall plane
@@ -208,12 +216,27 @@ def textures():
     A.put("belc_h", h)
     # parasol cloth: orange and yellow gores; beige; white table cloth
     for name, cols in (("par_oy", [(240, 120, 30), (252, 204, 40)]), ("par_beige", [(232, 222, 200), (222, 212, 190)]),
-                       ("par_red", [(200, 40, 36), (226, 222, 214)])):
+                       ("par_red", [(200, 40, 36), (226, 222, 214)]),
+                       ("par_blue", [(40, 92, 170), (40, 92, 170)])):
         p = Image.new("RGB", (256, 256), cols[0])
         pd = ImageDraw.Draw(p)
         for k in range(0, 256, 32):
             pd.rectangle([k, 0, k + 15, 255], fill=cols[1])
         A.put(name, p)
+    h = Image.new("RGB", (1000, 170), (40, 72, 56))
+    hd = ImageDraw.Draw(h)
+    hd.rectangle([5, 5, 994, 164], outline=(214, 190, 120), width=8)
+    dr._ctext(hd, (0, 14, 1000, 156), "ALBERGO " + HOTEL_NAME.upper(), dr._font(SERIF, 86), (240, 226, 180))
+    A.put("hotel", h)
+    mu = Image.new("RGB", (700, 130), (236, 232, 222))
+    md = ImageDraw.Draw(mu)
+    dr._ctext(md, (0, 10, 700, 120), "MUNICIPIO", dr._font(SERIF, 84), (60, 60, 62), spacing=6)
+    A.put("muni", mu)
+    fl = Image.new("RGB", (200, 200), (218, 30, 36))
+    fd = ImageDraw.Draw(fl)
+    fd.rectangle([82, 38, 118, 162], fill=(255, 255, 255))
+    fd.rectangle([38, 82, 162, 118], fill=(255, 255, 255))
+    A.put("flag_ch", fl)
     files["t_nov_atlas.png"] = A.im.convert("RGB")
     return files, A
 
@@ -647,6 +670,16 @@ class Pieces:
         pl2 = (o, -s, -n)
         self.sign(pl2, 0.0, z + 2.12, 1.6, 0.85, "posta", 0.045)
 
+    def flag(self, x, y, cell, h=8.0):
+        m = self.m
+        z = self.gz(x, y)
+        m.tube("mp_nov_white", [(x, y, z - 0.3), (x, y, z + h)], 0.045, (226, 226, 222), k=8)
+        m.wbox("mp_nov_white", self.plane((x, y), (x + 1, y))[0], -0.25, 0.25, z - 0.2, z + 0.08, -0.25, 0.25, GRANITE)
+        pl = (np.array([x, y, 0.0]) + [0.06, 0, 0], np.array([1.0, 0, 0]), np.array([0, -1.0, 0]))
+        self.sign(pl, 0.75, z + h - 1.55, 1.5, 1.5, cell, 0.0)
+        pl2 = (np.array([x, y, 0.0]) + [0.06, 0, 0], np.array([-1.0, 0, 0]), np.array([0, 1.0, 0]))
+        self.sign(pl2, -0.75, z + h - 1.55, 1.5, 1.5, cell, 0.0)
+
     def table(self, x, y, z, r=0.45, cloth=True):
         m = self.m
         m.tube("mp_nov_white", [(x, y, z), (x, y, z + 0.72)], 0.03, (80, 80, 80), k=6)
@@ -828,6 +861,14 @@ def novaggio_centro_step(root, report=None):
         P.table(-1025.5, 2063.5, bz)
         P.table(-1023.0, 2066.0, bz)
     _belc_signs(P, sites["belc_olive"][1])
+    # Hotel Novaggio: its name over the street side, tables and the blue parasol in the garden south of it
+    _wall_sign(P, sites["hotel"][1], lambda n: n[0] - n[1], "hotel", 4.6, 0.8, 0.6)
+    for (x, y) in ((-1088.5, 2005.0), (-1086.0, 2006.5)):
+        P.table(x, y, gz(x, y))
+    P.parasol(-1088.5, 2005.0, gz(-1088.5, 2005.0), 1.5, "par_blue", h=2.5, square=True)
+    # the municipio: lettering on the long side over the car park (its entrance side), the Swiss flag on the lawn
+    _wall_sign(P, sites["municipio"][1], lambda n: n[0] + n[1], "muni", 3.4, 0.62, 0.9)
+    P.flag(*FLAG_AT, "flag_ch")
 
     tmpd = os.path.join(os.environ.get("TEMP", "/tmp"), f"nov_{os.getpid()}")
     os.makedirs(tmpd, exist_ok=True)
@@ -969,3 +1010,25 @@ def _belc_signs(P, planes):
     for side, sgn in ((pl2, 1), ((o + s * a + n * 0.02, -n, s), -1)):
         P.sign(side, sgn * 0.45, z0 + 4.0, 0.62, 3.1, "belc_v", 0.03)
     P.m.wbox("mp_nov_white", (o + s * a, n, -s), 0.12, 0.78, z0 + 3.95, z0 + 7.15, -0.03, 0.03, (120, 40, 40))
+
+
+def _wall_sign(P, planes, score, cell, w, h, over_door):
+    """A sign on the widest wall facing where score(normal) is highest (the street), over the ground floor."""
+    best = None
+    for (o, s, n), U, _ in planes:
+        if U.area < 8.0:
+            continue
+        k = score(n) * U.area
+        if best is None or k > best[0]:
+            best = (k, (o, s, n), U)
+    if best is None:
+        return
+    _, pl, U = best
+    s0, z0, s1, z1 = U.bounds
+    c, w = (s0 + s1) / 2, min(w, s1 - s0 - 1.0)
+    o, sv, _ = pl
+    q = o + sv * c
+    zs = max(z0, P.gz(q[0], q[1])) + 2.3 + over_door      # over the ground there (the foot runs down the slope)
+    P.sign(pl, c, zs, w, h, cell, 0.05)
+    P.m.wbox("mp_nov_white", pl, c - w / 2 - 0.05, c + w / 2 + 0.05, zs - 0.05, zs + h + 0.05, 0.0, 0.045, (90, 90, 88))
+

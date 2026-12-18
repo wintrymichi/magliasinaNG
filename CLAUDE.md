@@ -1489,3 +1489,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Every business name is a parody (michi 2026-12-18, also hotels and restaurants): Pizzeria della Posto, Belcantoni.
 - Renders at a Mapillary panorama's pose: site_photos crops at hfov 100, pitch 8, 1600x1000: three.js fov is the
   vertical one, 73.4 deg at that aspect.
+- da_renato.Atlas(2048) does not check the bottom: adding the hotel/municipio signs pushed the parasol cells to
+  negative v (the blue parasol came out orange). Check min(v0) of every cell after adding to an atlas.
+- A wall sign placed at the plane's lowest foot (z0) sat on the ground where the foot runs down a slope: take the
+  ground under the sign. With no open photos (Hotel Novaggio, municipio) the outlines come from the survey blocks.
