@@ -1869,3 +1869,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud cannot write to a Remote Control session another turn started (send_message is refused): stop it and start
   a new one with the instructions. Shots reach the cloud when the RC session commits small JPGs to the branch
   (beamng/verifica/case_mano/shots).
+- Second joint test (2026-12-18 17:30 local, same kit, new overlay): load 2 min 17 s, no Failed to load / NO-MATERIAL /
+  Lua / "identical name", all 22 groups loaded (the cross has its TSStatic). The small dark block in the sky over the
+  Migrus (caslano_flp_strada1) is still there and only seen from the road: no piece of caslano_flp floats (connected
+  components of both shapes checked); most likely a lamp head behind the shop with its pole hidden by the shop. Views
+  from the AI-road nodes (mngcase.lua) sometimes face a wall or stand in grass: pick the node by the free line of sight.
+- The nightly with the houses was made by merging the tested overlay into the current nightly map zip
+  (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
+  the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
