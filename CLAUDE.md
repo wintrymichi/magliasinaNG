@@ -1092,3 +1092,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   `--stats-check` failed: Google wants client_id as `<number>.<number>` ("ci-check" was refused); the build now checks
   every event against /debug/mp/collect. A new branch building the launcher must be added to launcher.yml's push
   branches, or nothing runs.
+
+## Unreal port (beamng/ue_export, Grand-Theft-Ticino repo, 2026-12-18)
+
+- The v3.2 release ships compiled shapes only (`.cdae`, 4242 files; 50 `.dae` left in groundcover): an exporter that
+  parses Collada finds nothing in it. ue_export/cdae_read.py (the reader half of the optimization branch's cdae.py)
+  reads them; triangles are clockwise from outside and v is flipped there (shapes.read_cdae undoes both).
+- The engine on DESKTOP-OUPOLOA is UE 5.9.0 in C:\Users\michi\Epic Games\UE_5.9 (not Program Files, no launcher .dat),
+  the project G:\Grand Theft Ticino\Grand_Theft_Ticino (Vehicle C++ template). Only VS Build Tools 2022, no Blender.
+  C: has about 25 GB free: keep exports and caches on G: or D:.
+- UE 5.9 has Epic's own MCP server (plugins ModelContextProtocol + AllToolsets + ToolsetRegistry, Experimental,
+  http://127.0.0.1:8000/mcp): it has no general Python tool, so the import stays in Content/Python scripts.
+- Tiling uvs of the pipeline reach +-3000: Unreal keeps uvs as 16-bit floats (2-tile steps at 2048) unless full
+  precision is set. gltf.recentre_uvs shifts each welded piece by whole tiles.
