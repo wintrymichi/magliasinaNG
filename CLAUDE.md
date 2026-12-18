@@ -1650,3 +1650,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   "Caffè Amare"; FLP is "FLAP" wherever a railway name is written). OSM has two post offices in Caslano 470 m apart
   (n5686249443 "La Posta" by the Migros, with opening hours; n3928701143 "Posta" by the Raiffeisen, coop_caslano.py):
   each thread models its own, and only one of them is likely still open.
+## Coop, Raiffeisen and post office of Caslano (coop_caslano.py, thread "Modellare Coop e Raiffeisen di Caslano", 2026-12-18)
+
+- No open street photo of Caslano centre: Mapillary/Panoramax had 0 photos looking at the site within 400 m, Commons
+  only lake/church views, KartaView's api.openstreetcam.org failed with an SSL host name mismatch
+  (commons_photos.py, foto_coop_caslano.yml). Modelled from the level's roofs + orthophoto + GWR + OSM.
+- site_photos.ortho's SWISSIMAGE crop of this site sat about 27 m east / 1 m south of the level coordinates (matched on
+  the zebra crossings and the dark bank roof): check the offset before reading positions off an ortho crop.
+- The building walls are single triangles from the foot to the eaves (274.98-296.63 m on the Coop block): a
+  ground-floor cut by centroid cannot work. coop_caslano.rewrite_dae gives the cut rule all three corners and the
+  material: shop fronts cut only openings/plinth/relief under the ground-floor height, the new fronts stand in front.
+- The long slanting bar over the Coop (store roof up to the 5-storey roof) and slanted copings over the bank were
+  facade_relief parapet triangles (relief_r_*, >6 m long, >1.2 m rise): cut there; other sites may have them too.
+- bng.LevelWriter REMOVES every file the step does not write: a step must writestr every file it keeps (a first
+  draft wrote only the changed ones). shapely.box takes xmin ymin xmax ymax (a probe with another order drew garbage).
+- michi 2026-12-18: every company name in the level is a parody, also small print (cash machine "Bankomatt").
