@@ -1,4 +1,4 @@
-"""Osteria del Battello and the lake front row of Caslano (Piazza Lago), modelled by hand (v3.2, 2026-12-18).
+"""Osteria del Battello, the lake front row of Caslano (Piazza Lago) and the Osteria Debarcadero, modelled by hand (v3.2, 2026-12-18).
 
 The level had the row as generic swissBUILDINGS3D houses with the facade module windows of buildings_mesh and
 shopfronts' boards. The open photos of the place (Wikimedia Commons, "Caslano Centro Panorama", Francesco Piraneo G.,
@@ -66,6 +66,44 @@ PLANTER = (226, 224, 218)
 PALM = (70, 104, 52)
 TILE = (176, 96, 64)
 LETTER = (74, 56, 44)
+
+
+# the Osteria Debarcadero (Piazza Lago 13), 55 m north at the corner of Contrada al Lago: a four-storey house whose
+# south-east face (white, arched windows) looks over the restaurant's covered terrace, whose north-east face (sage
+# green, white window surrounds) runs along Contrada al Lago, and the low wedge pavilion of the restaurant in front of
+# it on the square (white walls, glazed, a long beige awning). Measured on the level's walls and the orthophoto; the
+# look from "Aerial view of Caslano (3)" (Wikimedia Commons, Beat Ruest, CC BY 4.0).
+DEB_SE = (np.array([1149.1, -2376.2]), np.array([1163.4, -2366.1]))     # the white face, its frame (v out, south-east)
+DEB_NE = (np.array([1163.4, -2366.1]), np.array([1157.4, -2356.8]))     # the green face (v out, east)
+DEB_PAV = [np.array([1157.3, -2377.4]), np.array([1163.0, -2384.2]), np.array([1165.1, -2374.6])]   # anticlockwise: v out
+DEB_GROUND = 272.55
+DEB_EAVES = 282.7
+PAV_EAVES = 275.45
+SAGE = (184, 192, 158)
+DEB_GREY = (150, 156, 160)
+
+
+def _frame(a, b, ground, roof0, roof1):
+    t = (b - a) / np.linalg.norm(b - a)
+    return dict(O=a, T=t, N=np.array([t[1], -t[0]]), LEN=float(np.linalg.norm(b - a)), GROUND=ground,
+                ROOF0=roof0, ROOF1=roof1)
+
+
+FRAMES = {"battello": _frame(A0, A1, GROUND, ROOF0, ROOF1)}
+
+
+def set_frame(name):
+    """Make the site frame `name` the one W(), frame(), gz() and top() work in."""
+    global O, T, N, LEN, GROUND, ROOF0, ROOF1
+    f = FRAMES[name]
+    O, T, N, LEN, GROUND, ROOF0, ROOF1 = f["O"], f["T"], f["N"], f["LEN"], f["GROUND"], f["ROOF0"], f["ROOF1"]
+
+
+for _k, (_a, _b) in (("deb_se", DEB_SE), ("deb_ne", DEB_NE)):
+    FRAMES[_k] = _frame(_a, _b, [(-50, DEB_GROUND), (50, DEB_GROUND)], DEB_EAVES, DEB_EAVES)
+for _i in range(3):
+    FRAMES["pav%d" % _i] = _frame(DEB_PAV[_i], DEB_PAV[(_i + 1) % 3], [(-50, DEB_GROUND - 0.08), (50, DEB_GROUND - 0.08)],
+                                  PAV_EAVES, PAV_EAVES)
 
 
 def gz(u):
@@ -540,6 +578,115 @@ class Site:
                 m.face("mp_batt_granite", (q[0][0], q[0][1], za), (q[1][0], q[1][1], zb), (q[1][0], q[1][1], zb + 0.18),
                        (q[0][0], q[0][1], za + 0.18), (out[0], out[1], 0), self.G)
 
+    # -- the Osteria Debarcadero (each piece in its own frame: set_frame before it)
+    def surround(self, uc, z0, w, h, col=WHITE_H, b=0.14):
+        """A white painted band round an opening, 3 cm proud of the wall."""
+        m, S = self.m, self.P(col)
+        m.box("mp_batt_plaster", uc - w / 2 - b, uc - w / 2, 0.0, 0.03, z0 - 0.08, z0 + h + b, S, skip=("-v",))
+        m.box("mp_batt_plaster", uc + w / 2, uc + w / 2 + b, 0.0, 0.03, z0 - 0.08, z0 + h + b, S, skip=("-v",))
+        m.box("mp_batt_plaster", uc - w / 2, uc + w / 2, 0.0, 0.03, z0 + h, z0 + h + b, S, skip=("-v",))
+
+    def arch_head(self, uc, z1, w, col=WHITE_H):
+        """A round painted arch over an opening (its head a half circle of 7 pieces from z1 - w / 2)."""
+        r, S = w / 2 + 0.14, self.P(col)
+        zc = z1 + 0.14 - r * 0.35
+        for k in range(7):
+            t0, t1 = math.pi * k / 7, math.pi * (k + 1) / 7
+            a, b = uc - r * math.cos(t0), uc - r * math.cos(t1)
+            za, zb = zc + r * math.sin(t0), zc + r * math.sin(t1)
+            self.m.face("mp_batt_plaster", (a, 0.035, za), (b, 0.035, zb), (b, 0.035, zb + 0.16), (a, 0.035, za + 0.16),
+                        (0, 1, 0), S, 3.0)
+
+    def band(self, u0, u1, z0, z1, col, holes):
+        """A painted band of the front (ground floor render) between the holes."""
+        cuts = sorted({u0, u1, *[min(max(h[0], u0), u1) for h in holes], *[min(max(h[1], u0), u1) for h in holes]})
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            mid = (a + b) / 2
+            hs = sorted([(max(h[2], z0), min(h[3], z1)) for h in holes if h[0] <= mid <= h[1] and h[3] > z0 and h[2] < z1])
+            zs = [z0]
+            for lo, hi in hs:
+                zs += [lo, hi]
+            zs.append(z1)
+            for i in range(0, len(zs) - 1, 2):
+                if zs[i + 1] - zs[i] > 1e-3:
+                    self.m.box("mp_batt_plaster", a, b, 0.0, 0.025, zs[i], zs[i + 1], self.P(col), skip=("-v",))
+
+    def deb_green(self):
+        """The north-east face on Contrada al Lago: sage green, white surrounds, a grey ground floor."""
+        set_frame("deb_ne")
+        g = DEB_GROUND
+        bays = [1.4, 4.1, 6.8, 9.5]
+        rows = [(g + 3.6, 1.45), (g + 6.3, 1.45), (g + 8.85, 1.05)]
+        gw = [(1.0, 2.6, g + 0.9, g + 2.4), (3.4, 5.0, g + 0.9, g + 2.4), (8.6, 10.2, g + 0.9, g + 2.4)]
+        door = (6.25, 7.35, g - 0.05, g + 2.45)
+        holes = [(c - 0.45, c + 0.45, z, z + h) for c in bays for z, h in rows] + gw + [door]
+        self.wall(0.0, LEN, SAGE, holes=holes)
+        for c in bays:
+            for z, h in rows:
+                self.window(c, z, 0.9, h, None, col=SAGE)
+                self.surround(c, z, 0.9, h)
+        for a, b, z0, z1 in gw:
+            self.window((a + b) / 2, z0, b - a, z1 - z0, None, col=DEB_GREY)
+        self.window(sum(door[:2]) / 2, door[2], door[1] - door[0], door[3] - door[2], None, mat="mp_batt_shop",
+                    depth=0.25, sill=False, col=DEB_GREY)
+        self.band(0.0, LEN, g + 0.4, g + 3.0, DEB_GREY, holes)
+        self.m.box("mp_batt_plaster", 0.0, LEN, 0.0, 0.05, g + 3.0, g + 3.14, self.P(WHITE_H), skip=("-v",))
+        self.m.box("mp_batt_plaster", 0.0, 0.3, 0.0, 0.04, g + 3.14, DEB_EAVES - 0.05, self.P(WHITE_H), skip=("-v",))
+
+    def deb_white(self):
+        """The south-east face over the terrace: white, arched windows on the second floor, glazed ground floor."""
+        set_frame("deb_se")
+        g = DEB_GROUND
+        bays = [2.0, 4.6, 7.2, 9.8, 12.4, 15.0]
+        shop = [(3.0, 6.6), (7.4, 11.0), (11.8, 15.4)]
+        door = (16.0, 17.1)
+        holes = [(c - 0.45, c + 0.45, g + 3.9, g + 5.35) for c in bays]
+        holes += [(c - 0.5, c + 0.5, g + 6.4, g + 8.0) for c in bays]
+        holes += [(c - 0.4, c + 0.4, g + 8.95, g + 9.8) for c in bays]
+        holes += [(a, b, g + 0.35, g + 2.75) for a, b in shop] + [(door[0], door[1], g - 0.05, g + 2.6)]
+        self.wall(0.0, LEN, WHITE_H, holes=holes)
+        for c in bays:
+            self.window(c, g + 3.9, 0.9, 1.45, None, col=WHITE_H)
+            self.window(c, g + 6.4, 1.0, 1.6, None, col=WHITE_H)
+            self.arch_head(c, g + 8.0, 1.0, (226, 220, 206))
+            self.window(c, g + 8.95, 0.8, 0.85, None, col=WHITE_H)
+        for a, b in shop:
+            self.window((a + b) / 2, g + 0.35, b - a, 2.4, None, mat="mp_batt_shop", depth=0.12, col=WHITE_H)
+        self.window(sum(door) / 2, g - 0.05, door[1] - door[0], 2.65, None, mat="mp_batt_shop", depth=0.25,
+                    sill=False, col=WHITE_H)
+        self.m.box("mp_batt_plaster", 0.0, LEN, 0.0, 0.05, g + 6.0, g + 6.14, self.P((226, 220, 206)), skip=("-v",))
+
+    def pavilion(self):
+        """The restaurant's one-storey wedge on the square: white, glazed towards the square and the terrace, a long
+        beige awning over both."""
+        g = DEB_GROUND - 0.08
+        spec = {0: [(3.0, 4.1, g - 0.05, g + 2.3), (5.2, 6.2, g + 1.0, g + 2.1)],          # south-west, the lane
+                1: [(0.8, 3.6, g + 0.3, g + 2.45), (4.2, 7.0, g + 0.3, g + 2.45), (7.6, 9.0, g - 0.05, g + 2.45)],
+                2: [(0.7, 4.1, g + 0.3, g + 2.45), (4.7, 7.7, g + 0.3, g + 2.45)]}              # the square, the terrace
+        for i in range(3):
+            set_frame("pav%d" % i)
+            holes = spec[i]
+            self.wall(0.0, LEN, WHITE_H, ztop=PAV_EAVES, holes=holes)
+            for a, b, z0, z1 in holes:
+                door = z0 < g
+                mat = "mp_batt_shop" if (i > 0 or door) else "mp_batt_window"
+                self.window((a + b) / 2, z0, b - a, z1 - z0, None, mat=mat, depth=0.14, sill=not door, col=WHITE_H)
+            if i > 0:                                           # the awning: sloping cloth, valance, underside
+                m, d, zt = self.m, 2.2, g + 2.85
+                C = dr.tint(AWNING, 205)
+                a, b = 0.05, LEN - 0.05
+                if i == 1:
+                    b = LEN + d                                 # over the corner, joining the terrace side's awning
+                m.face("mp_batt_awning", (a, 0.0, zt), (b, 0.0, zt), (b, d, zt - 0.45), (a, d, zt - 0.45),
+                       (0, 0.2, 0.98), C, 1.0)
+                m.face("mp_batt_awning", (a, d, zt - 0.45), (b, d, zt - 0.45), (b, 0.0, zt), (a, 0.0, zt),
+                       (0, -0.2, -0.98), C, 1.0)
+                m.front("mp_batt_awning", a, b, zt - 0.7, zt - 0.45, d, C, 1.0)
+                m.box("mp_batt_iron", a, b, -0.02, 0.06, zt - 0.05, zt + 0.08, (60, 60, 60))
+                for uu in np.linspace(a + 0.2, b - 0.2, max(2, int((b - a) / 2.5) + 1)):
+                    arm = [W(uu, 0.05, zt - 0.6), W(uu, d - 0.05, zt - 0.47)]
+                    m.tube("mp_batt_iron", arm, 0.02, (40, 40, 40), k=4)
+
     def _open(self, p, e, out, x0, x1, z0, z1, mat, P, depth=0.16):
         m = self.m
         a, b = p(x0, -depth), p(x1, -depth)
@@ -560,6 +707,7 @@ ROOF_MATS = re.compile(r"roof|coping|chimney|ridge|gutter_top")
 def cut_rule(c):
     """True for the triangles (centroids, level coordinates) to remove: the slab of the front from the annex to the
     north end, and the corner house's lake front."""
+    set_frame("battello")
     u, v = frame(c)
     z = c[..., 2]
     row = (u > ANNEX[0] + 0.02) & (u < LEN - 0.02) & (v > -0.9) & (v < 3.0) & (z > 271.0) & \
@@ -571,10 +719,28 @@ def cut_rule(c):
     s = (c[..., :2] - ca) @ e
     k = (c[..., :2] - ca) @ nn
     corner = (s > 0.02) & (s < np.linalg.norm(cb - ca) - 0.02) & (np.abs(k) < 1.2) & (z > 271.0) & (z < CORNER_TOP - 0.08)
-    return row | corner
+    return row | corner | cut_debarcadero(c)
+
+
+def cut_debarcadero(c):
+    """The Debarcadero's two faces (slabs in front of and behind them) and the pavilion's walls under its eaves."""
+    z = c[..., 2]
+    kill = np.zeros(z.shape, bool)
+    for name, vmax in (("deb_ne", 1.2), ("deb_se", 1.0)):
+        set_frame(name)
+        u, v = frame(c)
+        kill |= (u > 0.02) & (u < LEN - 0.02) & (v > -0.9) & (v < vmax) & (z > 270.5) & (z < DEB_EAVES - 0.08)
+    inside = np.ones(z.shape, bool)
+    for i in range(3):
+        set_frame("pav%d" % i)
+        inside &= frame(c)[1] < 0.5
+    kill |= inside & (z > 270.5) & (z < PAV_EAVES - 0.12)
+    set_frame("battello")
+    return kill
 
 
 def cut_shopfront(c):
+    set_frame("battello")
     u, v = frame(c)
     return (u > -12) & (u < LEN + 2) & (v > -1) & (v < 5)
 
@@ -644,7 +810,8 @@ def battello_step(root, report=None):
                 continue
             s = zi.read(sn).decode("utf-8")
             V = optimize_level.parse(s)[0] + pos
-            if not (np.hypot(V[:, 0] - centre[0], V[:, 1] - centre[1]) < 60).any():
+            if not ((np.hypot(V[:, 0] - centre[0], V[:, 1] - centre[1]) < 60).any()
+                    or (np.hypot(V[:, 0] - 1160.0, V[:, 1] + 2370.0) < 40).any()):
                 continue
             if "/props/shopfronts/" in f:
                 s2, nrem, _ = rewrite_dae(s, pos, cut_shopfront)
@@ -664,11 +831,16 @@ def battello_step(root, report=None):
     print("battello: old pieces removed %s, emptied shapes dropped %s" % (stats["removed"], stats["objects_dropped"]),
           flush=True)
     files, A, means = textures()
+    set_frame("battello")
     site = Site(A, means)
     site.battello()
     site.north_house()
     site.annex()
     site.corner_house()
+    site.deb_green()
+    site.deb_white()
+    site.pavilion()
+    set_frame("battello")
     tmpd = os.path.join(os.environ.get("TEMP", "/tmp"), f"batt_{os.getpid()}")
     os.makedirs(tmpd, exist_ok=True)
     for fn, im in files.items():

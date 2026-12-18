@@ -1481,3 +1481,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Sign text in an atlas cell: DejaVuSerif-Bold 92 px was wider than the 1000 px cell and clipped, and the letter quad
   reached over the shutters beside it. Measure the text width (font.getbbox) against the cell and keep the quad
   between the windows it sits between.
+- The Osteria Debarcadero (Piazza Lago 13) is in no OSM tag and no Mapillary photo: its place came from the address
+  (a restaurant listing) and a drone photo on Commons ("Aerial view of Caslano (3)", Beat Ruest, CC BY 4.0), found only
+  by the Commons text search "Caslano" (60 files; "Caslano lago" had found nothing, "too busy" twice).
+- A second site in one step: battello.set_frame() switches the frame W()/frame()/gz()/top() work in; every reader of
+  the frame (cut rules too) must set its own frame first. The pavilion's corners were first listed clockwise: with
+  v = right of the edge its walls faced INTO the pavilion (invisible from outside) and the "inside" cut removed nothing,
+  so the old yellow walls stayed. List a polygon's corners anticlockwise (level x east, y north) for outward v.
+
