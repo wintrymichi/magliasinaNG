@@ -28,6 +28,7 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/agno_flp" $(sed -n 2p ../verifica/agno_flp/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/agno_flp/commons" "$(sed -n 3p ../verifica/agno_flp/stamp.txt)" "$(sed -n 4p ../verifica/agno_flp/stamp.txt)" 80 || true
           cd "$RUNNER_TEMP" && zip -qr foto_agno_flp.zip agno_flp && ls -la foto_agno_flp.zip
       - name: Draft release
         env:
