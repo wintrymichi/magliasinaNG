@@ -1,0 +1,37 @@
+# SWISSIMAGE crops of every car park of OSM on the map, on the level's grid (parking_ref.py), for parking.py measure
+# (v3.2, "i parcheggi ... sono tutti sbagliati"). Zip on the DRAFT release "parcheggi-ref" (never in git).
+# Started by a change of beamng/verifica/parcheggi/stamp.txt.
+name: parking ref (car park orthophotos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/parcheggi/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  crops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj shapely
+      - name: Crops
+        working-directory: beamng/pipeline
+        run: |
+          python parking_ref.py "$RUNNER_TEMP/parcheggi"
+          cd "$RUNNER_TEMP" && zip -qr parcheggi_ref.zip parcheggi && ls -la parcheggi_ref.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view parcheggi-ref >/dev/null 2>&1 || gh release create parcheggi-ref --draft --target "$GITHUB_SHA" \
+            --title "parcheggi-ref (car park orthophotos, not public)" --notes "SWISSIMAGE (c) swisstopo, crops round the OSM car parks."
+          gh release upload parcheggi-ref "$RUNNER_TEMP/parcheggi_ref.zip" --clobber

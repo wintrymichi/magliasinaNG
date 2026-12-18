@@ -1468,3 +1468,35 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Car parks from the orthophoto (parking.py, thread "Sistemare i parcheggi sbagliati", 2026-12-18)
+
+- michi: "i parcheggi davanti alla Coop di Magliaso sono tutti sbagliati". Two causes: (1) every OSM car park got a
+  made-up grid (rows across the long axis of its minimum rectangle, with aisles), which matches no real lot; (2) OSM
+  `amenity=parking_space` polygons with capacity 6/7/14 (the three rows of the Coop, 960823328-30) became ONE spot each
+  along the strip, and the car park round them got its own grid on top of them.
+- Now parking_ref.yml (push on beamng/verifica/parcheggi/stamp.txt) cuts a 0.1 m SWISSIMAGE crop of every OSM car park
+  onto the level grid (draft release parcheggi-ref; the cloud cannot reach swisstopo), `parking.py measure CROPS`
+  finds the white bay lines and writes dati/parking_bays.json.gz, and parking_step lays the measured bays (spots and
+  paint without the back line, which the measure does not see), splits a parking_space by its capacity, and puts the
+  spots of an unmeasured car park only along its long edges (no paint). On a level with raised pavements
+  (roads/sidewalks) no spot may touch them.
+- Failed tries at the line detector: HoughLinesP and a top-hat were too noisy (cars, kerbs, shade edges), and the
+  Coop's faded lines were too faint for them. A comb of 4 lines scored by its weakest line was too weak; folding a
+  whole row into one phase mixed rows. What works: thin-line response (brighter than both sides 2-3 cells out, grey
+  only), crop turned so the lines stand upright, a 4 m vertical box blur, a comb of 6 lines at 2.1-3.3 m (mean of the
+  lines minus mean of the middles, 4 of 6 lines over their middles), a threshold per car park from the same search
+  turned 45 degrees (its own clutter), rows regularised to one spacing and phase. Angle candidates from a cheap count
+  (every 3 degrees); a second angle must not be near the first or at right angles to it (the rows' end lines). Bays
+  end to end (parallel) only on strips under 4.5 m or street_side/lane/layby and only when no perpendicular row was
+  found: elsewhere they were false rows along every aisle. Misses: small car parks of 2-3 bays and the Italian crops
+  (coarser imagery); those keep edge spots.
+- The full measure found bays in 437 of 499 car parks, many false: rows on tree crowns, lawn and in a wood's shadow, and
+  rows 4.6 m apart overlapping (the overlap test shrank bays to 0.9 of their 5 m). clean_bays drops bays over 20 %
+  green or half in deep shade and car parks left with fewer than 3; overlap at 0.95: 394 car parks, 8,652 bays. Still
+  missed: angled (45-60 degree) bays, faded lines, bays under cars. A measured car park also takes edge spots clear of
+  its measured bays (BAY_CLEAR), or the rows the measure missed would stay empty.
+- Ground.terrain cast the whole 8192 x 8192 .ter grid to float64 on every call (512 MB copy per spot): parking_step on
+  v3.1.2 ran over 20 min before it was killed; with the four corners cast it takes 2 min.
+- The release v3.2 zip is variant B (.cdae only): parking_step reads Collada, so it was tested on the v3.1.2 zip
+  (cp -al copy): 10,868 spots before, 9,585 after (5,841 measured, 3,742 edge, 2 split parking_spaces).
