@@ -1,0 +1,64 @@
+MagliasinaNG foto 9:16 2026-12-18 15:07:35  game 0.41.0.0.332972
+level: /levels/magliaso_pura/main.level.json
+distributori TSStatic: 6 /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_avia.cdae, /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_avia_decor.cdae, /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_eni.cdae, /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_eni_decor.cdae, /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_anfra.cdae, /levels/magliaso_pura/art/shapes/distributori_magliaso/distributore_anfra_decor.cdae
+avia_a_f55 fov now 55
+shot avia_a_f55
+avia_a_f75 fov now 75
+shot avia_a_f75
+avia_a_f95 fov now 95
+shot avia_a_f95
+avia_b_f55 fov now 55
+shot avia_b_f55
+avia_b_f75 fov now 75
+shot avia_b_f75
+avia_b_f95 fov now 95
+shot avia_b_f95
+eni_a_f55 fov now 55
+shot eni_a_f55
+eni_a_f75 fov now 75
+shot eni_a_f75
+eni_a_f95 fov now 95
+shot eni_a_f95
+eni_b_f55 fov now 55
+shot eni_b_f55
+eni_b_f75 fov now 75
+shot eni_b_f75
+eni_b_f95 fov now 95
+shot eni_b_f95
+anfra_a_f55 fov now 55
+shot anfra_a_f55
+anfra_a_f75 fov now 75
+shot anfra_a_f75
+anfra_a_f95 fov now 95
+shot anfra_a_f95
+anfra_b_f55 fov now 55
+shot anfra_b_f55
+anfra_b_f75 fov now 75
+shot anfra_b_f75
+anfra_b_f95 fov now 95
+shot anfra_b_f95
+banco_a_f60 fov now 60
+shot banco_a_f60
+banco_a_f80 fov now 80
+shot banco_a_f80
+banco_b_f60 fov now 60
+shot banco_b_f60
+banco_b_f80 fov now 80
+shot banco_b_f80
+banco_c_f60 fov now 60
+shot banco_c_f60
+banco_c_f80 fov now 80
+shot banco_c_f80
+aranno_a_f60 fov now 60
+shot aranno_a_f60
+aranno_a_f80 fov now 80
+shot aranno_a_f80
+aranno_b_f60 fov now 60
+shot aranno_b_f60
+aranno_b_f80 fov now 80
+shot aranno_b_f80
+aranno_c_f60 fov now 60
+shot aranno_c_f60
+aranno_c_f80 fov now 80
+shot aranno_c_f80
+done
