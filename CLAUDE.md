@@ -1105,3 +1105,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   http://127.0.0.1:8000/mcp): it has no general Python tool, so the import stays in Content/Python scripts.
 - Tiling uvs of the pipeline reach +-3000: Unreal keeps uvs as 16-bit floats (2-tile steps at 2048) unless full
   precision is set. gltf.recentre_uvs shifts each welded piece by whole tiles.
+- First runs on the PC (2026-12-18): `UnrealEditor-Cmd -run=pythonscript` imports assets but cannot spawn actors
+  (spawn_actor_from_object returns None): place things in the full editor, `UnrealEditor.exe -ExecutePythonScript=...
+  -RenderOffscreen -unattended`. That editor quits as soon as the script returns (CloseEditor), so a slate tick callback
+  (screenshots that wait for shaders and streaming) never runs: take screenshots synchronously or through the MCP in a
+  running editor. -ExecutePythonScript splits arguments on spaces: pass paths with spaces through GTT_EXPORT.
+- les.new_level on an existing asset fails and leaves the previous map open: the axis test then spawned into and saved
+  the template's VehicleBasic (restored from git). gtt/world.open_map loads an existing map and refuses to go on unless
+  the requested map is the open one.
+- glTF axes `glTF = (x, z, -y)` checked in UE 5.9: the asymmetric box came in at X 0..400, Y -200..0 cm and the turned
+  placement's corner landed to 0.01 cm.
+- UE 5.9 Interchange refuses BC1 DDS ("DXGIFormat not supported: 71"): the far tree textures (*_o.data.dds) were not
+  imported. InterchangeMaterialImportOption has no DO_NOT_CREATE_MATERIAL and combine_static_meshes is deprecated
+  (CombineStaticMeshesBehavior). Phase 1 import of the Magliaso km2: 18 min (meshes 554 s, placing 495 s).
