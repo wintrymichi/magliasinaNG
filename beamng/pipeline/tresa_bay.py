@@ -8,7 +8,7 @@ SWISSIMAGE for the roof and the terrace) show:
 
 - a long four-storey block in salmon-rose plaster along the road, a grey plinth, rows of small white-framed windows,
   a dark brown hipped tile roof with a cream fascia and a brown gutter;
-- on the south-west end the tall silver letters "TRESA BAY HOTEL" running up the wall with a light blue wave beside
+- on the south-west end the tall silver letters hotel name (parody "TRESO BAY HOTEL") running up the wall with a light blue wave beside
   them, no windows;
 - on the lake front three floors of balconies along the whole block, grey metal railings, white slab edges, white
   dividers between the rooms, blue awnings over the doors; at the south-west corner the balconies run round the
@@ -19,8 +19,8 @@ SWISSIMAGE for the roof and the terrace) show:
 - on the road the entrance canopy with the hotel's name on its fascia and the "HÔTEL" plate on top, the restaurant's
   sign pylon and its banner at the south-west corner, a hedge along the corner.
 
-The hotel and its restaurant keep their real names, as Da Renato does (michi's choice for the hand-made places);
-the coffee brand of the restaurant's pylon is left out ("CAFFÈ").
+Every company name is a parody, as in the rest of the level (michi, 2026-12-18): the hotel and the restaurant take
+shopfronts.parody_name of their OSM names (Treso Bay Hotel, Baio); the coffee brand of the pylon is left out.
 
 Placed by hand in a frame along the road front: u along Via Lugano towards Lugano (azimuth 53.8 deg) from the
 road-front corner O, v across it towards the lake, z up. The old pieces are cut out of the merged shapes (buildings
@@ -39,6 +39,7 @@ from PIL import Image, ImageDraw, ImageFilter
 import bng
 import optimize_level
 import da_renato as dr
+import shopfronts
 from config import LEVEL_NAME
 
 GROUP = "tresa_bay"
@@ -46,6 +47,8 @@ O = np.array([-574.47, -2441.12])                     # the south-west corner of
 T = np.array([0.80727733, 0.59017227])                # along the road, towards Lugano
 N = np.array([T[1], -T[0]])                           # across it, towards the lake
 OSM_IDS = ("n302383759", "n5686249422")               # the hotel, the restaurant Baia
+HOTEL = shopfronts.parody_name("Tresa Bay Hotel", OSM_IDS[0]).upper()     # TRESO BAY HOTEL
+REST = shopfronts.parody_name("Baia", OSM_IDS[1]).upper()                 # BAIO
 
 # the survey outline (level coordinates; edifici_veri e08)
 OUTLINE = [(-580.14, -2456.63), (-580.49, -2456.58), (-584.08, -2451.36), (-584.12, -2451.1), (-574.47, -2441.12),
@@ -304,7 +307,7 @@ def textures():
     A.put("glazing", im)
     # the letters on the south-west end (silver, reading upwards) and the blue wave beside them
     f = dr._font(FONT_SERIF, 200)
-    A.put("letters", _letters_up("TRESA BAY HOTEL", 260, f, (206, 208, 212, 255), (110, 104, 104, 255), 10))
+    A.put("letters", _letters_up(HOTEL, 260, f, (206, 208, 212, 255), (110, 104, 104, 255), 10))
     wave = Image.new("RGBA", (90, 1720), (0, 0, 0, 0))
     d = ImageDraw.Draw(wave)
     pts = [(45 + 26 * math.sin(y / 1720 * 2.6 * math.pi + 0.6), y) for y in range(10, 1710, 6)]
@@ -314,7 +317,7 @@ def textures():
     im = Image.new("RGBA", (1280, 180), (244, 244, 240, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 150, 1279, 179], fill=(120, 170, 214))
-    dr._ctext(d, (0, 0, 1280, 150), "TRESA BAY HOTEL", dr._font(FONT_SERIF, 104), (40, 64, 120), spacing=8)
+    dr._ctext(d, (0, 0, 1280, 150), HOTEL, dr._font(FONT_SERIF, 104), (40, 64, 120), spacing=8)
     A.put("canopy", im)
     im = Image.new("RGBA", (720, 170), (246, 246, 244, 255))
     d = ImageDraw.Draw(im)
@@ -326,7 +329,7 @@ def textures():
     im = Image.new("RGBA", (480, 680), (248, 248, 246, 255))
     d = ImageDraw.Draw(im)
     d.pieslice([10, 10, 470, 250], 180, 360, fill=(248, 248, 246), outline=(200, 200, 200), width=4)
-    dr._ctext(d, (0, 60, 480, 190), "BAIA", dr._font(FONT_BL, 120), (40, 96, 150), spacing=6)
+    dr._ctext(d, (0, 60, 480, 190), REST, dr._font(FONT_BL, 120), (40, 96, 150), spacing=6)
     d.arc([150, 150, 330, 210], 20, 160, fill=(90, 180, 210), width=8)
     dr._ctext(d, (0, 205, 480, 245), "RISTORANTE PANORAMICO", dr._font(FONT_M, 28), (60, 70, 80))
     d.rectangle([0, 262, 479, 352], fill=(196, 30, 36))

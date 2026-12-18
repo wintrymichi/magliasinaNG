@@ -1481,5 +1481,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   letters) ran off the canvas, and every cell placed after it got uvs outside 0..1 (railings drawn as white slabs,
   "EL" and window pieces in the letters). Size the atlas for the tallest cell (dr.Atlas(4096)) and look at the atlas
   PNG itself after any change to its cells.
-- Real names on purpose (as Da Renato): "Tresa Bay Hotel" and "Ristorante Baia" instead of shopfronts' parody names;
-  the Cerutti coffee brand on the pylon is replaced by "CAFFÈ · BAR". shopfronts.HANDMADE skips n302383759, n5686249422.
+- The first version wore the real names (as Da Renato): michi, 2026-12-18: "tutti i nomi delle aziende devono essere
+  parodie". The step now takes shopfronts.parody_name of the OSM names (TRESO BAY HOTEL, BAIO); the Cerutti coffee brand
+  on the pylon is replaced by "CAFFÈ · BAR". Every hand-made building step must use parody names for companies.
+  shopfronts.HANDMADE skips n302383759, n5686249422.
