@@ -1,0 +1,39 @@
+# Every open street photo (Mapillary, Panoramax; CC BY-SA 4.0) and a SWISSIMAGE crop round one site, for modelling its
+# buildings by hand (v3.2, centro di Novaggio): site_photos.py, zip on the DRAFT release
+# "foto-novaggio" (not public, never in git). Started by a change of beamng/verifica/novaggio/stamp.txt (line 2: X Y RADIUS).
+name: foto novaggio (site photos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/novaggio/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          python site_photos.py "$RUNNER_TEMP/novaggio" $(sed -n 2p ../verifica/novaggio/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/novaggio/commons" $(sed -n 2p ../verifica/novaggio/stamp.txt | awk '{print $1, $2, 450}') || true
+          cd "$RUNNER_TEMP" && zip -qr foto_novaggio.zip novaggio && ls -la foto_novaggio.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-novaggio >/dev/null 2>&1 || gh release create foto-novaggio --draft --target "$GITHUB_SHA" \
+            --title "foto-novaggio (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-novaggio "$RUNNER_TEMP/foto_novaggio.zip" --clobber
