@@ -1468,3 +1468,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Municipio di Neggio (neggio_municipio.py, thread "Modellare il municipio di Neggio", 2026-12-18)
+
+- No open photo of the facade exists: Mapillary had 16 images in the bbox but none within 300 m and looking at the site
+  (also with SITE_ALL=1, the env switch added to site_photos.py that keeps photos regardless of view direction),
+  Panoramax none, KartaView 0 (its old host api.openstreetcam.org fails SSL: use api.kartaview.org), Wikimedia only the
+  flag and the coat of arms (public domain, in dati/). The Commons API answered non-JSON on the first run (no UA): send
+  a descriptive User-Agent and print the status before json(). The model is from the SWISSIMAGE ortho + LiDAR heights;
+  the facade design is a Ticino town-hall guess until michi sends photos.
+- The site frame here is RIGHT-handed (N = T turned +90 deg), unlike negozi_magliaso's: the RIGHT vectors per facing
+  differ; check text from both sides in the renders. da_renato.Mesh has no wall(): the subclass adds it.
+- house_details shapes have their position at the tile corner (e.g. -6400,-256): a cut by "shapes within R of the site"
+  misses them; cut by triangle centroid on every shape of the group.
+- Downpipes dropped straight from the gutter 0.6 m off the wall read as free poles in the renders: run them along the
+  wall with an elbow out to the gutter.
