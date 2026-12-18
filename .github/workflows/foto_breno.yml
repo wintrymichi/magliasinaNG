@@ -1,0 +1,38 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) + SWISSIMAGE crop round the municipio of Alto Malcantone and the Crai at
+# Breno (v3.2, thread "Modellare il municipio di Breno"): site_photos.py, zip on the DRAFT release
+# "foto-breno" (never public, never in git). Started by a change of beamng/verifica/breno/stamp.txt (line 2: X Y RADIUS).
+name: foto municipio Breno (site photos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/breno/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          python site_photos.py "$RUNNER_TEMP/breno" $(sed -n 2p ../verifica/breno/stamp.txt)
+          cd "$RUNNER_TEMP" && zip -qr foto_breno.zip breno && ls -la foto_breno.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-breno >/dev/null 2>&1 || gh release create foto-breno --draft --target "$GITHUB_SHA" \
+            --title "foto-breno (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-breno "$RUNNER_TEMP/foto_breno.zip" --clobber

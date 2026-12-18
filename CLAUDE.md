@@ -1817,3 +1817,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The south facade of the stepped wing is 3-5 m pieces: a 6 m minimum gave balconies to 5 places only (now 3 m: 107).
 - michi 2026-12-18: every company or institution name on a hand-modelled building is a parody, never the real one (the
   first renders said "OSPEDALE MALCANTONESE"): use shopfronts.parody_name -> "OSPEDALE MALCANTONESI".
+## Municipio and Crai of Breno (breno.py, thread "Modellare il municipio di Breno", 2026-12-18)
+
+- breno.Frame first put v to the LEFT of u (out of the front) while the RIGHT table copied from negozi_magliaso is written
+  for a frame with v to the RIGHT of u: the Crai came out on the wrong side of its wall line (built over the car park,
+  the old building left standing) and every picture of a left frame would read mirrored. Frame(..., right=True) and
+  Mesh.picture flips RIGHT by the frame's hand. Draw the new mesh's vertices over the old ones on a top view
+  (old shapes red, new blue) after the first run: the side renders did not show it at once.
+- A planar solar panel quad taken from the orthophoto outline sank into a hipped roof (only a strip along the ridge
+  showed): keep it inside one slope's plane (between the hips, beyond the ridge).
+- Survey/OSM ids skipped by shopfronts.HANDMADE: w366205255 (Crai), n310017133 (shop node), w366205183 (municipio).
+  The step also cuts edifici_veri's veri_e09 (the Crai) and drops the emptied shape. Sign: parody "KRAI" (michi
+  2026-12-18: every company name a parody; the municipio's "CASA COMUNALE" stays).

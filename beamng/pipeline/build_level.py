@@ -1005,6 +1005,7 @@ FINISH = [
     ("neggio_municipio", "neggio_municipio", "neggio_municipio_step", {"report": True}),   # v3.3: Neggio town hall by hand
     ("novaggio_centro", "novaggio_centro", "novaggio_centro_step", {"report": True}),   # v3.3: Novaggio centre by hand
     ("ospedale_malcantonese", "ospedale_malcantonese", "ospedale_malcantonese_step", {"report": True}),   # v3.2: Ospedale Malcantonese (Castelrotto) restyled by hand
+    ("breno", "breno", "breno_step", {"report": True}),   # v3.2: municipio + Crai of Breno by hand
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
