@@ -314,6 +314,22 @@ def textures():
     d.rectangle([10, 10, 169, 109], fill=(70, 74, 76))
     d.line([(90, 10), (90, 109)], fill=(214, 212, 204), width=6)
     A.put("swin", im)
+    # the blocks' window (1.6 x 1.5 m): an anthracite frame, two leaves, sky in the glass, the blind's box over it
+    im = Image.new("RGBA", (320, 300), (64, 66, 68, 255))
+    d = ImageDraw.Draw(im)
+    for x0, x1 in ((12, 154), (166, 308)):
+        g = np.zeros((262, x1 - x0, 3), np.float32) + [58, 66, 74]
+        g += np.linspace(40, -6, 262)[:, None, None]
+        im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), (x0, 26))
+    d.rectangle([0, 0, 319, 22], fill=(196, 196, 192))
+    A.put("cwin", im)
+    # the blocks' French window onto a balcony (1.1 x 2.3 m)
+    im = Image.new("RGBA", (220, 460), (64, 66, 68, 255))
+    g = np.zeros((420, 196, 3), np.float32) + [56, 64, 72]
+    g += np.linspace(38, -10, 420)[:, None, None]
+    im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)), (12, 28))
+    ImageDraw.Draw(im).rectangle([0, 0, 219, 24], fill=(196, 196, 192))
+    A.put("cdoor", im)
     # a small vent in the gable (0.5 x 0.35 m)
     im = Image.new("RGBA", (100, 70), (120, 112, 98, 255))
     ImageDraw.Draw(im).rectangle([8, 8, 91, 61], fill=(30, 28, 26))
@@ -638,7 +654,158 @@ class Rimessa:
         return (u > -0.6) & (u < self.U1 + 0.6) & (v > -0.6) & (v < self.V1 + 0.6) & (z > self.FOOT - 1) & (z < 285.0)
 
 
-BUILDINGS = (Coop, Rustico, Rimessa)
+# ------------------------------------------------------------------ 4. the blocks of flats behind the Coop
+class Condominio:
+    """One of the three blocks of flats of about 2010 between the Coop and the railway (no street photo comes closer
+    than the far end of the Cantonale; the 2021 photos show them white with dark window bands). The outlines and the
+    roof heights are the survey's (the level had them right, as generic boxes with village windows); the rest from the
+    orthophoto: flat gravel roofs behind a light metal coping, white render, a regular rhythm of large anthracite
+    windows and French windows onto glass balconies on the garden sides (south-east and south-west), a dark plinth.
+    The north block has a round drum at its north end, a storey lower."""
+    OUTLINE = ()                      # level x, y, any winding
+    ZR = 286.0                        # the flat roof
+    GF = 277.3                        # the ground floor (the gardens and the drives round the block)
+    DRUM = None                       # (centre x, centre y, radius, roof)
+    STOREY = 2.9
+
+    def __init__(self, A):
+        self.A = A
+        import shapely
+        P = np.asarray(self.OUTLINE, float)
+        self.F = Frame(P.mean(0), P.mean(0) + (1.0, 0.0))     # u = x, v = y, round the block's middle
+        self.pg = shapely.Polygon(P - P.mean(0)).buffer(0)
+        if self.DRUM:
+            cx, cy, r, _ = self.DRUM
+            self.dc = np.array([cx, cy]) - P.mean(0)
+            self.drum = shapely.Point(self.dc).buffer(r, 32)
+            self.pg = self.pg.difference(self.drum.buffer(-0.02)).buffer(0)
+            if self.pg.geom_type != "Polygon":
+                self.pg = max(self.pg.geoms, key=lambda g: g.area)
+        self.m = Mesh(self.F)
+        self.d = Mesh(self.F)
+
+    def centre(self):
+        return np.asarray(self.OUTLINE, float).mean(0)
+
+    def _opening(self, a, n, s, e, z0, w, h, cell):
+        """An atlas picture on the wall at a + s e (frame u, v), facing n (never mirrored)."""
+        F, A = self.F, self.A
+        r = np.array([-n[1], n[0]])                          # the right hand of one looking at the wall
+        c = a + s * e + 0.02 * n
+        p0, p1 = c - r * w / 2, c + r * w / 2
+        Pw = [F.W(p0[0], p0[1], z0), F.W(p1[0], p1[1], z0), F.W(p1[0], p1[1], z0 + h), F.W(p0[0], p0[1], z0 + h)]
+        self.d.quad("mp_edmc_atlas", Pw, np.array([n[0], n[1], 0.0]), A.uv(cell), (255, 255, 255))
+
+    def _facade(self, poly, z_top, storeys, skip=None, inner_z=None, roundw=False):
+        m, d = self.m, self.d
+        WHITE = tint((236, 234, 228))
+        P = np.asarray(poly.exterior.coords)[:-1]
+        area = 0.5 * np.sum(P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1])
+        h = (z_top - self.GF - 0.5) / storeys
+        for i in range(len(P)):
+            a, b = P[i], P[(i + 1) % len(P)]
+            e = b - a
+            L = np.linalg.norm(e)
+            if L < 1e-3:
+                continue
+            e = e / L
+            n = np.array([e[1], -e[0]]) if area > 0 else np.array([-e[1], e[0]])
+            mid = (a + b) / 2
+            inner = skip is not None and skip.distance(__import__("shapely").Point(mid + 0.3 * n)) < 1e-6
+            if inner and inner_z is None:
+                continue                                      # hidden inside the taller block
+            z0 = inner_z if inner else self.GF - 1.2
+            m.wall("mp_edmc_plaster", a, b, z0, z_top, n, WHITE, tile=2.0)
+            if inner:
+                continue
+            d.wall("mp_edmc_plaster", a + 0.01 * n, b + 0.01 * n, self.GF - 0.4, self.GF + 0.35, n, tint((96, 98, 100)),
+                   tile=2.0)
+            k = int((L - 1.0) // 3.0)
+            if roundw:                                        # the drum: a tall window every 2.4 m round it
+                if i % max(1, int(round(2.4 / L))) == 0:
+                    for f in range(storeys):
+                        self._opening(a, n, L / 2, e, self.GF + 0.15 + f * h + 0.5, 1.0, 1.9, "cdoor")
+                continue
+            if k < 1:
+                continue
+            garden = n[1] < 0.3                               # south-east and south-west faces take the balconies
+            for j in range(k):
+                sj = (L - (k - 1) * 3.0) / 2 + 3.0 * j
+                for f in range(storeys):
+                    zf = self.GF + 0.15 + f * h
+                    if garden and f > 0 and j % 2 == 0:
+                        self._opening(a, n, sj, e, zf, 1.1, 2.3, "cdoor")
+                        q0, q1 = a + (sj - 0.75) * e, a + (sj + 0.75) * e
+                        Pw = lambda p, z: self.F.W(p[0], p[1], z)
+                        o0, o1 = q0 + 1.2 * n, q1 + 1.2 * n
+                        m.quad("mp_edmc_metal", [Pw(q0, zf - 0.02), Pw(q1, zf - 0.02), Pw(o1, zf - 0.02), Pw(o0, zf - 0.02)],
+                               np.array([0, 0, 1.0]), [(0, 0), (1, 0), (1, 1), (0, 1)], (206, 206, 202))
+                        m.quad("mp_edmc_metal", [Pw(q0, zf - 0.24), Pw(o0, zf - 0.24), Pw(o1, zf - 0.24), Pw(q1, zf - 0.24)],
+                               np.array([0, 0, -1.0]), [(0, 0), (1, 0), (1, 1), (0, 1)], (206, 206, 202))
+                        m.quad("mp_edmc_metal", [Pw(o0, zf - 0.24), Pw(o1, zf - 0.24), Pw(o1, zf - 0.02), Pw(o0, zf - 0.02)],
+                               np.array([n[0], n[1], 0.0]), [(0, 0), (1, 0), (1, 1), (0, 1)], (206, 206, 202))
+                        # the glass balustrade (seen from outside and inside) and its rail
+                        for nn in (n, -n):
+                            d.quad("mp_edmc_metal", [Pw(o0, zf), Pw(o1, zf), Pw(o1, zf + 1.0), Pw(o0, zf + 1.0)],
+                                   np.array([nn[0], nn[1], 0.0]), [(0, 0), (1, 0), (1, 1), (0, 1)], (118, 138, 146))
+                        d.tube("mp_edmc_metal", [Pw(o0, zf + 1.02), Pw(o1, zf + 1.02)], 0.03, (180, 182, 184), k=4)
+                    else:
+                        self._opening(a, n, sj, e, zf + 0.85, 1.6, 1.5, "cwin")
+
+    def _roof(self, poly, z):
+        m = self.m
+        m.coping("mp_edmc_metal", np.asarray(poly.exterior.coords)[:-1], z - 0.05, z + 0.35, 0.25, COPING)
+        m.lid("mp_edmc_roof", poly.buffer(-0.25, join_style=2), z + 0.04, (255, 255, 255), tile=4.0)
+
+    def build(self):
+        n = max(1, int((self.ZR - self.GF - 0.3) // 2.75))
+        self._facade(self.pg, self.ZR, n, skip=self.drum if self.DRUM else None,
+                     inner_z=self.DRUM[3] if self.DRUM else None)
+        self._roof(self.pg, self.ZR)
+        c = self.pg.representative_point()
+        self.m.box("mp_edmc_metal", c.x - 1.4, c.x + 1.4, c.y - 1.4, c.y + 1.4, self.ZR, self.ZR + 1.3, (210, 210, 206),
+                   skip=("-z",))                              # the lift's housing
+        if self.DRUM:
+            import shapely
+            zr = self.DRUM[3]
+            nd = max(1, int((zr - self.GF - 0.3) // 2.75))
+            drum = shapely.Polygon(np.asarray(self.drum.exterior.coords)[::-1])
+            self._facade(drum, zr, nd, skip=self.pg, roundw=True)
+            self._roof(drum, zr)
+
+    def cut(self, c):
+        import shapely
+        from shapely import contains_xy
+        u, v = self.F.uv(c)
+        pg = self.pg.union(self.drum) if self.DRUM else self.pg
+        # 1.8 m: the old balconies and their flower boxes stand out from the walls
+        return contains_xy(pg.buffer(1.8, join_style=2), u, v) & (c[..., 2] < self.ZR + 3) & (c[..., 2] > 270.0)
+
+
+class CondominioSud(Condominio):
+    OUTLINE = ((1691.2, -763.86), (1698.55, -753.25), (1710.36, -761.74), (1712.28, -759.01), (1716.43, -761.87),
+               (1714.5, -764.73), (1726.5, -772.55), (1719.16, -783.16))
+    ZR = 286.05
+    GF = 277.3
+
+
+class CondominioMezzo(Condominio):
+    OUTLINE = ((1708.53, -739.08), (1715.86, -728.74), (1721.8, -733.22), (1723.69, -730.59), (1727.85, -733.52),
+               (1726.06, -736.09), (1732.61, -740.45), (1725.22, -750.88))
+    ZR = 285.8
+    GF = 277.3
+
+
+class CondominioNord(Condominio):
+    OUTLINE = ((1722.39, -712.57), (1729.83, -701.85), (1736.09, -706.35), (1737.83, -703.83), (1739.59, -700.72),
+               (1736.9, -698.73), (1742.2, -687.3), (1748.8, -692.3), (1749.0, -695.7), (1748.47, -697.36),
+               (1740.41, -709.34), (1744.73, -712.18), (1740.79, -725.32))
+    ZR = 286.2
+    GF = 277.2
+    DRUM = (1742.24, -694.39, 6.9, 284.9)     # a circle fitted to the survey's roof edge
+
+
+BUILDINGS = (Coop, Rustico, Rimessa, CondominioSud, CondominioMezzo, CondominioNord)
 
 
 # ------------------------------------------------------------------ the step

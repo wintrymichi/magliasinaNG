@@ -1484,3 +1484,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   its texture mean, 156/147/139) so a hand-made roof looks like the map's roofs.
 - Buildings hidden from the Cantonale (the grey shed behind McDonald's at 1578,-764, the blocks behind the Coop) have
   no street photo in foto-negozi / foto-edifici-mc: only the orthophoto.
+  michi chose to model them from the orthophoto anyway (shed: one corrugated roof, garage doors on the forecourt; the
+  three blocks: survey outlines and roof heights, white render, window rhythm, glass balconies on the garden sides).
+- The blocks' drum (a circle from shapely buffer) has 128 facets of 0.34 m: a window "on every third facet" still
+  overlapped into a continuous glass band. Space openings on a round wall by distance (every 2.4 m), not by facet.
+- A cut buffer of 0.8 m round a block left the old balconies and their flower boxes (house_extras) standing 1-1.5 m
+  out from the walls: 1.8 m for blocks with balconies.
