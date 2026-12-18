@@ -1481,3 +1481,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   ANFRO totem's lower half showed the AVYA box from the next cell. The step packs tallest first and raises when full.
 - rend.py-style scratch renders take the LEVEL folder (.../levels/magliaso_pura), not the extracted zip root
   (IndexError on the TerrainBlock).
+
+## In-game overlays on the released .cdae level (thread "Fare screenshot 9:16", 2026-12-18)
+
+- A finishing step that cuts merged shapes (bld_*, relief_*...) needs their .dae, but v3.2 ships .cdae. Recipe that
+  worked: distributori_overlay.yml rebuilds v3.2 the way nightly_v32.yml does (v3.1.2 zip + the v3.2 steps, the new
+  step in its place), compiles, and zips only the files whose CRC differs from the v3.2 release zips (66 files, 33 MB).
+  Items files differ only by fresh persistentIds. Name the overlay zz_* so it mounts after magliaso_pura_v3.2*.zip.
+- OSM (the level's extract) has no leisure=pitch near Banco and nominatim is blocked from the cloud: the Banco
+  football ground was found on the terrain as the one flat (<1.7 %) grass patch of about 92 x 61 m, at (-2077, 1925).
