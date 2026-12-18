@@ -15,20 +15,23 @@ permissions:
 jobs:
   photos:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - run: pip install numpy scipy shapely rasterio pyproj pillow requests "laspy[lazrs]" pyogrio
       - name: Photos
         working-directory: beamng/pipeline
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/stazione_tresa" $(sed -n 2p ../verifica/stazione_tresa/stamp.txt)
-          cd "$RUNNER_TEMP" && zip -qr foto_stazione_tresa.zip stazione_tresa && ls -la foto_stazione_tresa.zip
+      - name: swisstopo window
+        run: python beamng/verifica/stazione_tresa/rif_fetch.py "$RUNNER_TEMP/dl" "$RUNNER_TEMP/stazione_tresa/rif"
+      - name: Zip
+        run: cd "$RUNNER_TEMP" && zip -qr foto_stazione_tresa.zip stazione_tresa && ls -la foto_stazione_tresa.zip
       - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
