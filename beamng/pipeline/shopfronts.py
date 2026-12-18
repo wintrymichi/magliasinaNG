@@ -288,6 +288,7 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n2462551024", "n12298725350", "n12301249214", "n12301249215", "n5686246620", "n8742015818",
             "n10811060134", "n10274827259", "n8792403074", "n11245600220", "n8792403072",
             "n5972124933"}   # lungolago_ponte_tresa.py: the Ponte Tresa lakefront, UBS to the customs)
+            "n829908710"}   # hotel_sole.py: Hotel Villa del Sole, Ponte Tresa
 
 
 def swiss_area():
