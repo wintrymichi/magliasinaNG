@@ -187,6 +187,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   into the island at the roundabout exit (783, -1143), 8 of 12 damaged within 2 minutes. The island part is fixed in
   islands.island_lanes (2026-10-25, see Traffic and AI), not tested in game.
 
+- Found by the UE port (2026-12-18, ue_export/gameplay.py on the v3.2 level): 1,492 of the 3,462 AI roads carry
+  `gatedRoad` (private: BeamNG's traffic neither spawns nor routes there), 53 of them at drivability 1.0, among them the
+  Cantonale into Ponte Tresa and the border bridge. Only 43 are closed roads (drivability 0.1); the rest are pieces that
+  ai_roads.gate_cut_off found apart from the main one (shared point within 5 cm), but joined within 1.5 m they are
+  one network with 118 pieces cut off. A likely part of the broken traffic (#83), not checked in BeamNG yet. Check
+  which step leaves the ends apart (island_lanes, weld) before changing gate_cut_off.
+
 ## Props and buildings placed wrong (v3.1 visual check, group 8, 2026-10-25)
 
 - street_life kept its props off the carriageway MESH only: 432 props (156 pallets, benches, drums, skips, bags) stood
