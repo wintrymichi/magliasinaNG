@@ -38,6 +38,7 @@ import da_renato as dr
 from config import LEVEL_NAME
 
 GROUP = "agno_flp"
+OPERATOR = "FLAP"   # michi 2026-12-18: every company name is a parody; FLAP as at Ponte Tresa station; place names stay
 O = np.array([2439.31, 487.17])
 AZ = math.radians(32.9)
 T = np.array([math.sin(AZ), math.cos(AZ)])          # along the station, towards Lugano (north-east)
@@ -308,7 +309,7 @@ def textures():
     # the operator's letters "FLP" (red) and the name "AGNO" (grey, spaced) on alpha
     im = Image.new("RGBA", (300, 110), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 300, 110), "FLP", _font(INTER_B, 96), (204, 40, 36, 255), spacing=26)
+    dr._ctext(d, (0, 0, 300, 110), OPERATOR, _font(INTER_B, 96), (204, 40, 36, 255), spacing=26)
     A.put("flp", im)
     im = Image.new("RGBA", (640, 110), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -320,7 +321,7 @@ def textures():
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, w - 1, h - 1], outline=(240, 240, 240), width=6)
     d.rectangle([14, 26, 110, 90], fill=(240, 240, 240))
-    dr._ctext(d, (14, 26, 110, 90), "FLP", _font(INTER_B, 40), (204, 40, 36))
+    dr._ctext(d, (14, 26, 110, 90), OPERATOR, _font(INTER_B, 32), (204, 40, 36))
     dr._ctext(d, (110, 0, w, h), "Agno", _font(INTER_B, 74), (250, 250, 250))
     A.put("board", im)
     # the post office's sign (look-alike name, shopfronts.BRANDS) 1.6 x 0.42 m

@@ -1479,5 +1479,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   comes out grey. Make the texture's mean at least as light as the lightest tone it carries (plaster now ~236).
 - A noise helper with a fixed 512 size broadcast-failed on a 1024 texture: pass the size.
 - Openings placed on an even grid overlapped the pilaster strips added later: put them at the bay centres.
+- michi 2026-12-18: every company name is a parody, the railway too: FLP is "FLAP" (as at Ponte Tresa), agno_flp.OPERATOR.
+  Four letters overflowed the 1990s name board box at the FLP font size: check the atlas cell after a name change.
 - Not modelled: the FLP depot east of the tracks; the station is not an OSM shopfront place, so shopfronts.HANDMADE is
   untouched (the step cuts props/shopfronts in its box instead).
