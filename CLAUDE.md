@@ -1520,3 +1520,44 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   overlapped into a continuous glass band. Space openings on a round wall by distance (every 2.4 m), not by facet.
 - A cut buffer of 0.8 m round a block left the old balconies and their flower boxes (house_extras) standing 1-1.5 m
   out from the walls: 1.8 m for blocks with balconies.
+## Houses along the Cantonale in Pura (pura_cantonale.py, thread "Modellare le case lungo la strada a Pura", 2026-12-18)
+
+- The v3.2 release zips hold .cdae only: renders of a level need the .dae of optimization variant A
+  (magliaso_pura_opt_A.zip on the pre-release optimization-test).
+- The Mapillary photos of Pura stand about 8 m north of where they were taken and their compass is off by 10-20 deg:
+  cameras at the photo pose saw the wrong houses. Place render cameras by hand on the road (z from the road line).
+- The dressing of the other shapes (house_details, relief) is cut under the house's lowest roof: the building shapes
+  must be read first, or the roof heights are unknown and the roof dressing goes too.
+- Region polygons of neighbouring houses must be valid (no crossing edges): an invalid one stopped the step in
+  shapely.unary_union ("side location conflict"). Check shapely.Polygon(region).is_valid before a run.
+- A tall text banner (0.55 x 3.4 m) became a 600 x 3,709 px atlas cell: the shelf packer started the next row below
+  the 4096 px atlas and every later cell (the black "Osteria MILO" board) showed pieces of windows. Tall panels are now
+  capped at 900 px and textures() refuses an atlas that runs over.
+- The white house with painted quoins south of Osteria Milo (2019 photos) is in neither swissBUILDINGS3D nor the 2024
+  orthophoto (a car park there now): not built.
+- The garage block in front of the tan house (h28n) stood in the level as roadside walls (rwalls_) and a survey wall:
+  the new solid box covers them; the stone base under the billboard is the rwall's north end.
+
+- The outward side of a facade comes from the region's centroid: for a thin region (only the front walls of a big
+  block, the white house h10) the centroid lies on the wall line, the dressing went on the inside and the front came out
+  bare. Such a facade gives "out" in the spec. Check every facade in a render from the street, not only the first one.
+- A house of several parts (grey block annex + orange house, stone barn + white house) takes "zones" (tone or stone by
+  the wall triangle's centroid). Shared walls of two parts lie on the same line and cannot be told apart by centroid:
+  draw the zone edge just inside the part whose walls must keep their colour.
+- Facades that are not one plane (two wall pieces 0.2-0.4 m apart along one line, h4s/h4n at the north junction): the
+  snap took the area-weighted mean of the pieces, the line ended 0.1-0.2 m inside the outer piece and every window there
+  vanished into the plaster (only the sills showed). Items now stand on the outermost wall piece at their own u
+  (Facade.wall). A garage block built in front of a wall with the "box" item must use "flat": true on that facade, or
+  the box follows the pieces and covers the doors on its front.
+- The level's yellow house over the stone wall at the north junction (h9b) was drawn as a stone facade (facades.py
+  stone look); the photos show yellow plaster.
+- The old dressing (relief_f shutters, house_extras balconies) was cut only up to the LOWEST roof of a house region:
+  the orange house with a low annex (h17n) kept the old louvred shutters, a door frame and a balcony slab of its upper
+  floors over the annex roof, overlapping the new ones (michi: "è orribile"). Now each triangle is cut up to the highest
+  roof surface within ROOF_NEAR 1.5 m above it (roof_raster); 300 more triangles went on the other houses too (k4s
+  had doubled shutters). The annex zone also reached 5 cm onto the orange wall line and painted a grey patch on it: keep
+  a zone edge 0.5 m inside the part, not on the shared wall line. Render a house from two clear poses (no tree in
+  front) before sending it: the sheet's photo pose hid the corner behind a tree.
+- michi 2026-12-18: every business name on a sign must be a parody, never the real name. Osteria Milo's signs read
+  MILA (shopfronts.parody_name gives the same). Generic words (Latte, BIRRA, LA GRIGLIERIA, POLLO AL CESTELLO, the
+  game billboard's slogan) stay. Check every text item of a new hand-made house against this before rendering.
