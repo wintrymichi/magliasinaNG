@@ -46,6 +46,9 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   With michi's "sì" in the thread it ran; gh is now logged in on DESKTOP-OUPOLOA (%LOCALAPPDATA%\Programs\GitHubCLI).
   v3.1 was published this way (2026-10-23 23:16Z): the nightly release is gone (only its git tag is left), so the next
   nightly workflow has to create the release again.
+- A release needs two branches: one with the code + release workflow (the tag points there) and one from main with the
+  README/site for the PR. v3.3 (2026-12-18) used one branch for both; auto mode then refused the force-push that would
+  have reset it to main, and the docs went out on a second branch. Plan both branches before the first push.
 - pip can hang with no output in the cloud: run it with `timeout` and `--progress-bar off`, kill and retry.
 - `git commit` during an unfinished rebase folds the new commit into the one being picked: run
   `git rebase --continue` (check `git status`) before committing anything else.
