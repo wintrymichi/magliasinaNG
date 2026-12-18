@@ -122,8 +122,10 @@ def commons_search(s, text, limit=120):
         "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrsearch": text,
         "gsrlimit": min(limit, 500), "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1600}, timeout=120)
     r.raise_for_status()
+    j = r.json()
+    print("commons search:", len((j.get("query") or {}).get("pages", {})), "pages", j.get("error") or "")
     out = []
-    for pg in (r.json().get("query") or {}).get("pages", {}).values():
+    for pg in (j.get("query") or {}).get("pages", {}).values():
         ii = (pg.get("imageinfo") or [{}])[0]
         url = ii.get("thumburl") or ii.get("url")
         if not url or not url.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png")):
