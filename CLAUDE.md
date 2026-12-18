@@ -1837,3 +1837,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - A step that reads the road faces of a .cdae level (variant B, the releases since v3.2) finds them wound the other way:
   "up" by n_z > 0 found none; take |n_z|. optimize_level.parse returns the triangle indices as one row per corner
   ([vertex, normal, uv, colour]): take column 0, a plain reshape(-1, 3) mixes the inputs.
+
+## Joining the hand-made houses into one test (thread "Unire tutte le case a mano in una prova", 2026-12-18)
+
+- 22 thread branches (one per building) each added a line after negozi_magliaso in build_level.FINISH and a set into
+  shopfronts.HANDMADE: merged one by one on optimization with `git merge-file --union` for those files and CLAUDE.md.
+  The union of HANDMADE is NOT valid Python (every branch closes the set with `}` on its own last line): rewrite the
+  set by hand and check every branch's ids are still in it.
+- The photo workflows foto_*.yml have `push: paths:` on a stamp and NO branch filter: a branch that brings them all in
+  could start 22 photo downloads at its first push. They are left out of the integration branch (the photos are on the
+  draft releases already); site_photos.py / commons_photos.py differ in every branch and keep one version there.
+- One overlay for all the steps: case_mano_overlay.yml (the distributori_overlay.yml recipe: v3.1.2 + v3.2 steps + the
+  house steps in FINISH order, compile, files that differ from the v3.2 zips). All steps run on one level, so its
+  props/items.level.json holds every group: never stack the per-thread overlays, the last one's items file wins.
