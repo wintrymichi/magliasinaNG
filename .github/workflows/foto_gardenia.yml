@@ -1,0 +1,40 @@
+# Every open street photo (Mapillary, Panoramax; CC BY-SA 4.0) and a SWISSIMAGE crop round one site, for modelling its
+# buildings by hand (v3.2, Albergo Gardenia, Caslano): site_photos.py, zip on the DRAFT release
+# "foto-gardenia" (not public, never in git). Started by a change of beamng/verifica/gardenia/stamp.txt (line 2: X Y RADIUS).
+name: foto gardenia (site photos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/gardenia/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          python site_photos.py "$RUNNER_TEMP/gardenia" $(sed -n 2p ../verifica/gardenia/stamp.txt)
+          python commons_photos.py "$RUNNER_TEMP/gardenia/commons" $(sed -n 3p ../verifica/gardenia/stamp.txt)
+          python site_photos.py "$RUNNER_TEMP/gardenia/wide" $(sed -n 4p ../verifica/gardenia/stamp.txt) || true
+          cd "$RUNNER_TEMP" && zip -qr foto_gardenia.zip gardenia && ls -la foto_gardenia.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-gardenia >/dev/null 2>&1 || gh release create foto-gardenia --draft --target "$GITHUB_SHA" \
+            --title "foto-gardenia (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-gardenia "$RUNNER_TEMP/foto_gardenia.zip" --clobber

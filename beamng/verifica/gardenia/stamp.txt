@@ -1,0 +1,4 @@
+2026-12-18 Caslano Albergo Gardenia (run 2: Commons + Mapillary 400 m)
+808 -2368 130
+45.970280 8.878913 600 Caslano
+808 -2368 400
