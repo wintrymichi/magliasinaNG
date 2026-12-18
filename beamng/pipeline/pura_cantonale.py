@@ -44,12 +44,15 @@ import shapely
 from PIL import Image, ImageDraw, ImageFilter
 import bng
 import optimize_level
+from scipy.ndimage import maximum_filter
 import da_renato as dr
 from config import LEVEL_NAME, PROJECT
 
 GROUP = "pura_cantonale"
 SPEC = os.path.join(PROJECT, "dati", "pura_cantonale.json")
 CUT_GROUPS = ("buildings", "props/shopfronts")
+ROOF_NEAR = 1.5          # m: old dressing goes up to the highest roof surface this near (the eaves above a wall)
+ROOF_CELL = 0.25
 ROOF_MATS = ("bld_roof_",)
 INTER_B = "/usr/share/fonts/opentype/inter/Inter-Bold.otf"
 INTER_SB = "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf"
@@ -344,6 +347,40 @@ def awning_cell(c1, c2):
 
 
 # ------------------------------------------------------------------ geometry
+def roof_raster(T, bounds):
+    """The highest roof surface over each ROOF_CELL cell (roof triangles T (n, 3, 3)), as a lookup of xy points
+    that takes the highest within ROOF_NEAR (dressing stands under the eaves or a little out from them)."""
+    x0, y0, x1, y1 = bounds[0] - 5, bounds[1] - 5, bounds[2] + 5, bounds[3] + 5
+    nx, ny = int((x1 - x0) / ROOF_CELL) + 1, int((y1 - y0) / ROOF_CELL) + 1
+    Z = np.full((ny, nx), -1e9)
+    for t in T:
+        a, b, c = t
+        d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(d) < 1e-9:
+            continue
+        i0, i1 = int((t[:, 0].min() - x0) / ROOF_CELL), int((t[:, 0].max() - x0) / ROOF_CELL) + 1
+        j0, j1 = int((t[:, 1].min() - y0) / ROOF_CELL), int((t[:, 1].max() - y0) / ROOF_CELL) + 1
+        i0, j0, i1, j1 = max(i0, 0), max(j0, 0), min(i1, nx - 1), min(j1, ny - 1)
+        if i1 < i0 or j1 < j0:
+            continue
+        X, Y = np.meshgrid(x0 + (np.arange(i0, i1 + 1) + 0.5) * ROOF_CELL, y0 + (np.arange(j0, j1 + 1) + 0.5) * ROOF_CELL)
+        l1 = ((b[1] - c[1]) * (X - c[0]) + (c[0] - b[0]) * (Y - c[1])) / d
+        l2 = ((c[1] - a[1]) * (X - c[0]) + (a[0] - c[0]) * (Y - c[1])) / d
+        l3 = 1 - l1 - l2
+        m = (l1 >= -0.02) & (l2 >= -0.02) & (l3 >= -0.02)
+        z = l1 * a[2] + l2 * b[2] + l3 * c[2]
+        sub = Z[j0:j1 + 1, i0:i1 + 1]
+        sub[m] = np.maximum(sub[m], z[m])
+    k = int(round(ROOF_NEAR / ROOF_CELL))
+    Z = maximum_filter(Z, size=2 * k + 1)
+
+    def at(P):
+        i = np.clip(((P[:, 0] - x0) / ROOF_CELL).astype(int), 0, nx - 1)
+        j = np.clip(((P[:, 1] - y0) / ROOF_CELL).astype(int), 0, ny - 1)
+        return Z[j, i]
+    return at
+
+
 class Mesh(dr.Mesh):
     """da_renato's mesh, in level coordinates."""
 
@@ -806,6 +843,7 @@ def pura_cantonale_step(root, report=None, only=None):
     new_files, stats = {}, {"removed": {}, "houses": {}}
     walls = {h["id"]: ([], []) for h in houses}
     gone, drop = set(), {}
+    roofpts, rtree = [], [None]
     cx, cy = allr.centroid.x, allr.centroid.y
     R = max(math.hypot(x - cx, y - cy) for x, y in allr.convex_hull.exterior.coords) + 5
     # pass 1: the building shapes (walls out, kept for the new shape; roofs retagged)
@@ -864,6 +902,7 @@ def pura_cantonale_step(root, report=None, only=None):
                         sel = which == k
                         if sel.any():
                             roofz[h["id"]] = min(roofz[h["id"]], float(Vg[idx[sel][:, :, 0]][..., 2].min()))
+                            roofpts.append(Vg[idx[sel][:, :, 0]])
                         if dst and dst != mat and sel.any():
                             extra.setdefault(dst + "-mat", []).append(idx[sel])
                             keep &= ~sel
@@ -877,8 +916,14 @@ def pura_cantonale_step(root, report=None, only=None):
                             walls[houses[which[k]]["id"]][1].append(mat)
                 else:
                     # facade dressing of the other steps: everything in the region under the roofs
+                    # under the roof right above it, not the house's lowest roof: a house with a low annex kept
+                    # the old shutters and balcony of its upper floors over the annex roof (h17n)
                     zc = C[:, 2]
                     lim = np.array([roofz.get(houses[w]["id"], 1e9) if w >= 0 else -1e9 for w in which])
+                    if rtree[0] is None and roofpts:
+                        rtree[0] = roof_raster(np.concatenate(roofpts), allr.bounds)
+                    if rtree[0] is not None and inside.any():
+                        lim[inside] = np.maximum(lim[inside], rtree[0](C[inside, :2]))
                     kill = inside & (zc < lim - 0.05)
                 removed += int(kill.sum())
                 newblocks[b] = idx[~kill]

@@ -1500,3 +1500,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the box follows the pieces and covers the doors on its front.
 - The level's yellow house over the stone wall at the north junction (h9b) was drawn as a stone facade (facades.py
   stone look); the photos show yellow plaster.
+- The old dressing (relief_f shutters, house_extras balconies) was cut only up to the LOWEST roof of a house region:
+  the orange house with a low annex (h17n) kept the old louvred shutters, a door frame and a balcony slab of its upper
+  floors over the annex roof, overlapping the new ones (michi: "è orribile"). Now each triangle is cut up to the highest
+  roof surface within ROOF_NEAR 1.5 m above it (roof_raster); 300 more triangles went on the other houses too (k4s
+  had doubled shutters). The annex zone also reached 5 cm onto the orange wall line and painted a grey patch on it: keep
+  a zone edge 0.5 m inside the part, not on the shared wall line. Render a house from two clear poses (no tree in
+  front) before sending it: the sheet's photo pose hid the corner behind a tree.
