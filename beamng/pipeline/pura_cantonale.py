@@ -27,6 +27,7 @@ Each house is written in dati/pura_cantonale.json:
     band     a plastered band (string course, eaves band) from u0 to u1 at z, h high
     quoins   painted corner stones at u from z0 to z1
     pipe     a downpipe at u
+    arch     an arched opening (a door, a loggia): "fill" dark / lattice / glass, a frame, an iron gate
 - "extras": free-standing pieces (a billboard on posts, a pole sign).
 
 The houses are dressed one by one (michi asked for one house at a time); each has the photos it was modelled from
@@ -179,6 +180,16 @@ def _net(w=256, h=128):
     return im
 
 
+def _lattice(w=256, h=256):
+    """A wooden lattice (a grille of crossed laths) over a dark opening, for arches and porch screens."""
+    im = Image.new("RGBA", (w, h), (34, 28, 24, 255))
+    d = ImageDraw.Draw(im)
+    for k in range(-h, w + h, 22):
+        d.line([(k, 0), (k + h, h)], fill=(132, 92, 58, 255), width=6)
+        d.line([(k, h), (k + h, 0)], fill=(118, 82, 52, 255), width=6)
+    return im
+
+
 def _text_panel(text, wpx, hpx, bg, fg, font=INTER_B, sub=None, border=None):
     im = Image.new("RGBA", (wpx, hpx), (tuple(bg) + (255,)) if bg else (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
@@ -212,6 +223,7 @@ def textures(spec):
     for k in range(3):
         A.put(f"shop{k}", _shop(seed=k))
     A.put("net", _net())
+    A.put("lattice", _lattice())
     awn, signs = set(), {}
     for h in spec["houses"]:
         for f in h.get("facades", []):
@@ -228,11 +240,15 @@ def textures(spec):
     for k, it in sorted(signs.items()):
         w, hh = it["w"], it["h"]
         px = 900 if w / hh > 2 else 600
+        if px * hh / w > 900:            # a tall banner: keep the cell in the atlas (a 3,700 px row ran off it)
+            px = int(900 * w / hh)
         A.put(k, _text_panel(it["text"], px, max(60, int(px * hh / w)), col(it.get("bg")) if it.get("bg") else None,
                              col(it.get("fg", "black")), INTER_BL if it.get("bold") else INTER_B, it.get("sub"),
                              col(it.get("border")) if it.get("border") else None))
     # pictures of the spec ("cells": name -> drawn here)
     _pictures(A, rng)
+    if A.y + A.row > A.S:
+        raise RuntimeError("pura_cantonale: the atlas is full (%d px of %d)" % (A.y + A.row, A.S))
     files = {"t_pura_atlas.png": A.im}
     n = 512
 
@@ -591,6 +607,51 @@ class House:
         self.d.box3("mp_pura_plaster", F.P(u0, z, 0), F.ex(u1 - u0), F.ey(it.get("d", 0.05)), [0, 0, h],
                     dr.tint(c, PLASTER_MEAN), skip=("-y",))
 
+    def i_arch(self, F, it):
+        """An arched opening (door, loggia, window) u-w/2..u+w/2 from z, h high to the crown (a half round top):
+        "fill" dark (a recess), "lattice" (a wooden grille), "glass" (a window); a frame round it ("frame")."""
+        u, z, w, h = it["u"], it.get("z", 0.0), it["w"], it["h"]
+        r = w / 2
+        zs = z + h - r                      # where the round starts
+        k = 10
+        top = [(u + r * math.cos(math.pi * i / k), zs + r * math.sin(math.pi * i / k)) for i in range(k + 1)]
+        outline = [(u - r, z), (u + r, z)] + top        # anticlockwise seen from outside
+        fill = it.get("fill", "dark")
+        cell = {"lattice": "lattice", "glass": "window_plain"}.get(fill)
+        c = col(it.get("col", (255, 255, 255) if cell else (36, 32, 30)))
+        cu = (u, z + (h - r) / 2)
+        mesh = self.d
+        if cell:
+            uv0 = self.A.uv(cell)
+            (ua, va), (ub, vb) = uv0[0], uv0[2]
+        for (p, q) in zip(outline, outline[1:] + outline[:1]):
+            P = [F.P(cu[0], cu[1], 0.015), F.P(p[0], p[1], 0.015), F.P(q[0], q[1], 0.015)]
+            if cell:
+                uv = [(ua + (ub - ua) * ((x - (u - r)) / w), va + (vb - va) * ((zz - z) / h)) for x, zz in (cu, p, q)]
+            else:
+                uv = [(0, 0), (1, 0), (1, 1)]
+            mesh.tri("mp_pura_atlas" if cell else "mp_pura_metal", P, F.N3(), uv, c)
+        fr = col(it.get("frame"))
+        if fr:
+            e = it.get("fw", 0.14)
+            pts = [(u + r, z), ] + top + [(u - r, z)]
+            for (p, q) in zip(pts, pts[1:]):
+                dx, dz = q[0] - p[0], q[1] - p[1]
+                L = math.hypot(dx, dz)
+                nx, nz = dz / L, -dx / L         # away from the opening (right of the run, which goes anticlockwise)
+                a0, a1 = (p[0], p[1]), (q[0], q[1])
+                b0, b1 = (p[0] + nx * e, p[1] + nz * e), (q[0] + nx * e, q[1] + nz * e)
+                Q = [F.P(a0[0], a0[1], 0.04), F.P(a1[0], a1[1], 0.04), F.P(b1[0], b1[1], 0.04), F.P(b0[0], b0[1], 0.04)]
+                self.d.wq("mp_pura_metal", Q, F.N3(), [(0, 0), (1, 0), (1, 1), (0, 1)], fr)
+        if it.get("gate"):                  # a wrought iron gate in the lower part
+            gz = z + min(h - r, it["gate"])
+            n_ = int(w / 0.12)
+            for i in range(n_ + 1):
+                uu = u - r + w * i / n_
+                self.d.box3("mp_pura_metal", F.P(uu - 0.01, z, 0.05), F.ex(0.02), F.ey(0.02), [0, 0, gz - z],
+                            col("black"), skip=("-z", "+z"))
+            self.d.box3("mp_pura_metal", F.P(u - r, gz - 0.04, 0.05), F.ex(w), F.ey(0.03), [0, 0, 0.04], col("black"))
+
     def i_quoins(self, F, it):
         u, z0, z1 = it["u"], it.get("z0", 0.3), it["z1"]
         c = dr.tint(col(it.get("col", "white")), PLASTER_MEAN)
@@ -626,6 +687,10 @@ class House:
                 self.i_sign(F, {"u": F.L / 2, "z": it.get("dz", 0.0), "w": F.L, "h": it["h"], "text": it["text"],
                                 "bg": it.get("bg"), "fg": it.get("fg"), "cell": it.get("cell"), "th": 0.06,
                                 "edge": it.get("edge", "dkgrey"), "off": 0.0})
+                if it.get("back"):          # the back of the board (seen by the traffic the other way)
+                    o = F.P(0.0, it.get("dz", 0.0), -0.005)
+                    q = [o, o + F.ex(F.L), o + F.ex(F.L) + [0, 0, it["h"]], o + [0, 0, it["h"]]]
+                    self.d.wq("mp_pura_metal", q[::-1], -F.N3(), [(0, 0), (1, 0), (1, 1), (0, 1)], col("dkgrey"))
 
 
 # ------------------------------------------------------------------ the level

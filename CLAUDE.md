@@ -1468,3 +1468,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Houses along the Cantonale in Pura (pura_cantonale.py, thread "Modellare le case lungo la strada a Pura", 2026-12-18)
+
+- The v3.2 release zips hold .cdae only: renders of a level need the .dae of optimization variant A
+  (magliaso_pura_opt_A.zip on the pre-release optimization-test).
+- The Mapillary photos of Pura stand about 8 m north of where they were taken and their compass is off by 10-20 deg:
+  cameras at the photo pose saw the wrong houses. Place render cameras by hand on the road (z from the road line).
+- The dressing of the other shapes (house_details, relief) is cut under the house's lowest roof: the building shapes
+  must be read first, or the roof heights are unknown and the roof dressing goes too.
+- Region polygons of neighbouring houses must be valid (no crossing edges): an invalid one stopped the step in
+  shapely.unary_union ("side location conflict"). Check shapely.Polygon(region).is_valid before a run.
+- A tall text banner (0.55 x 3.4 m) became a 600 x 3,709 px atlas cell: the shelf packer started the next row below
+  the 4096 px atlas and every later cell (the black "Osteria MILO" board) showed pieces of windows. Tall panels are now
+  capped at 900 px and textures() refuses an atlas that runs over.
+- The white house with painted quoins south of Osteria Milo (2019 photos) is in neither swissBUILDINGS3D nor the 2024
+  orthophoto (a car park there now): not built.
+- The garage block in front of the tan house (h28n) stood in the level as roadside walls (rwalls_) and a survey wall:
+  the new solid box covers them; the stone base under the billboard is the rwall's north end.
+
