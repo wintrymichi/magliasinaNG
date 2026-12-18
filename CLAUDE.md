@@ -1468,3 +1468,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Tresa Bay Hotel at Ponte Tresa (tresa_bay.py, thread "Modellare il Tresa Bay Hotel", 2026-12-18)
+
+- Photos: foto_tresa_bay.yml (push on beamng/verifica/tresa_bay/stamp.txt) -> DRAFT release foto-tresa-bay (25 Mapillary
+  photos + ortho crop). Its Commons search first crashed the run: the API answered something that was not JSON
+  (JSONDecodeError); read Commons answers through a tolerant helper and never let them stop the job. The 6 Commons files
+  near the site were all unrelated.
+- The v3.2 release zip holds .cdae shapes (4,242 .cdae, 50 .dae): a step trial or a render3d view needs Collada, so
+  trials of a finish step run on the extracted v3.1.2 zip (.dae).
+- da_renato.Atlas is 2048 px by default and put() never checks the bottom: a 2,600 px tall cell (the hotel's vertical
+  letters) ran off the canvas, and every cell placed after it got uvs outside 0..1 (railings drawn as white slabs,
+  "EL" and window pieces in the letters). Size the atlas for the tallest cell (dr.Atlas(4096)) and look at the atlas
+  PNG itself after any change to its cells.
+- Real names on purpose (as Da Renato): "Tresa Bay Hotel" and "Ristorante Baia" instead of shopfronts' parody names;
+  the Cerutti coffee brand on the pylon is replaced by "CAFFÈ · BAR". shopfronts.HANDMADE skips n302383759, n5686249422.

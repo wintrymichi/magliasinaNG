@@ -365,6 +365,14 @@ def textures():
     for x in range(6, 256, 13):
         d.rectangle([x, 0, x + 3, 121], fill=g)
     A.put("railing", im)
+    # the stair tower's glass blocks beside the entrance (a grid of light green-grey squares, 20 cm)
+    im = Image.new("RGBA", (128, 1024), (150, 156, 154, 255))
+    d = ImageDraw.Draw(im)
+    for y in range(0, 1024, 16):
+        for x in range(0, 128, 16):
+            c = 196 + int(rng.integers(-14, 15))
+            d.rectangle([x + 2, y + 2, x + 13, y + 13], fill=(c - 12, c, c - 4, 255))
+    A.put("glassblock", im)
     files = {"t_tresa_atlas.png": A.im}
     n = 512
     pl = 230 + _noise(n, 64, 6, 1) + _noise(n, 8, 3, 2) + rng.normal(0, 3, (n, n))
@@ -804,6 +812,9 @@ class Site:
                   (255, 255, 255), off=0.0)
         m.on_edge("mp_tresa_atlas", (uc - 1, vf + 0.66), (uc + 1, vf + 0.66), (0, 1), 1.0, 2.2, zt, 0.52, A.uv("plate"),
                   (255, 255, 255), off=0.0)
+        # the stair tower's glass-block strip above the canopy's north-east end (photo map_846139379311852)
+        m.on_edge("mp_tresa_atlas", (u1 - 1.6, vw), (u1 - 0.2, vw), (0, -1), 0.7, 1.0, zt + 0.3, EAVE - 0.8 - zt - 0.3,
+                  A.uv("glassblock"), (255, 255, 255), off=0.05)
         for u in (u0 + 0.4, u1 - 0.4):
             v = float(np.interp(u, [p[0] for p in front], [p[1] for p in front])) + 0.35
             m.box("mp_tresa_metal", u - 0.07, u + 0.07, v - 0.07, v + 0.07, g(u, v) - 0.2, zt - 0.5, (200, 202, 204))
