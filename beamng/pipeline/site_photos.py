@@ -90,6 +90,27 @@ def panoramax(s, bbox):
     return out
 
 
+def kartaview(s, cx, cy, radius):
+    """KartaView (CC BY-SA 4.0): the nearby-photos call (as street_catalog.py)."""
+    import re
+    lon, lat = wgs(cx, cy)
+    r = s.post("https://api.openstreetcam.org/1.0/list/nearby-photos/",
+               data={"coordinate": "%.6f,%.6f" % (lat, lon), "radius": int(radius)}, timeout=120)
+    out = []
+    for o in (r.json().get("currentPageItems") or []):
+        try:
+            la, lo = float(o["lat"]), float(o["lng"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        url = re.sub(r"^(storage[0-9]+)/", r"https://\1.openstreetcam.org/", o.get("name") or "")
+        if not url or o.get("heading") in (None, ""):
+            continue
+        out.append({"src": "kartaview", "id": str(o.get("id")), "lon": lo, "lat": la, "angle": float(o["heading"]),
+                    "pano": False, "date": time.strftime("%Y-%m-%d", time.gmtime(int(o.get("timestamp") or 0))),
+                    "url": url, "creator": o.get("username"), "seq": o.get("sequence_id")})
+    return out
+
+
 def commons(s, cx, cy, radius):
     """Wikimedia Commons files geotagged within radius (licences vary, CC BY-SA mostly: reference only)."""
     lon, lat = wgs(cx, cy)
@@ -207,6 +228,12 @@ def main():
         cand += panoramax(s, bbox)
     except Exception as e:
         print("panoramax failed", e)
+    try:
+        k = kartaview(s, cx, cy, radius)
+        print(len(k), "KartaView photos")
+        cand += k
+    except Exception as e:
+        print("kartaview failed", e)
     try:
         cand += commons(s, cx, cy, radius)
     except Exception as e:

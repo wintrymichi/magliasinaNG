@@ -1,3 +1,3 @@
-2026-12-18 Caslano FLP stop, Migros, Posta (2: + Commons text search)
+2026-12-18 Caslano FLP stop, Migros, Posta (3: + KartaView)
 606 -1596 220
-Caslano stazione|Caslano station|Caslano FLP|Caslano Migros|Caslano posta|Ferrovia Lugano-Ponte Tresa Caslano|Caslano
+Caslano stazione|Caslano station|Caslano FLP|Migros Caslano|Posta Caslano|Caslano Via Stazione|Caslano Cantonale
