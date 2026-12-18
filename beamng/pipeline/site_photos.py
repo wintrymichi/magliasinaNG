@@ -90,6 +90,28 @@ def panoramax(s, bbox):
     return out
 
 
+def commons(s, cx, cy, radius):
+    """Wikimedia Commons files geotagged within radius (licences vary, CC BY-SA mostly: reference only)."""
+    lon, lat = wgs(cx, cy)
+    r = s.get("https://commons.wikimedia.org/w/api.php", params={
+        "action": "query", "format": "json", "generator": "geosearch", "ggsnamespace": 6,
+        "ggscoord": "%.6f|%.6f" % (lat, lon), "ggsradius": int(min(radius, 10000)), "ggslimit": 100,
+        "prop": "imageinfo|coordinates", "iiprop": "url|extmetadata", "iiurlwidth": 1600}, timeout=60)
+    out = []
+    for pg in (r.json().get("query", {}).get("pages", {}) or {}).values():
+        ii = (pg.get("imageinfo") or [{}])[0]
+        c = (pg.get("coordinates") or [{}])[0]
+        if not ii.get("thumburl") or "lon" not in c:
+            continue
+        md = ii.get("extmetadata", {})
+        out.append({"src": "commons", "id": str(pg["pageid"]), "lon": c["lon"], "lat": c["lat"], "angle": 0.0,
+                    "pano": False, "url": ii["thumburl"], "title": pg.get("title"),
+                    "creator": (md.get("Artist", {}).get("value") or "")[:200],
+                    "licence": md.get("LicenseShortName", {}).get("value"),
+                    "date": (md.get("DateTimeOriginal", {}).get("value") or "")[:40], "commons": True})
+    return out
+
+
 def fetch(p, out, s, cx, cy, token):
     dst = os.path.join(out, "%s_%s.jpg" % (p["src"][:3], p["id"]))
     for k in range(4):
@@ -164,6 +186,10 @@ def main():
         cand += panoramax(s, bbox)
     except Exception as e:
         print("panoramax failed", e)
+    try:
+        cand += commons(s, cx, cy, radius)
+    except Exception as e:
+        print("commons failed", e)
     keep = []
     for p in cand:
         p["x"], p["y"] = local(p["lon"], p["lat"])
@@ -171,7 +197,7 @@ def main():
         if d > radius:
             continue
         off = abs((bearing(p["x"], p["y"], cx, cy) - p["angle"] + 540) % 360 - 180)
-        if not p["pano"] and d > 25 and off > 75:
+        if not p["pano"] and p["src"] != "commons" and d > 25 and off > 75:
             continue                       # a narrow photo looking away from the site
         p["dist"], p["off"] = round(d, 1), round(off, 1)
         keep.append(p)
@@ -179,8 +205,8 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         res = list(ex.map(lambda p: fetch(p, out, s, cx, cy, token), keep))
     meta = [{k: p.get(k) for k in ("src", "id", "file", "x", "y", "angle", "view_bearing", "pano", "date", "creator",
-                                    "seq", "dist", "off")} for p, r in zip(keep, res) if r]
-    json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed)", "site": [cx, cy],
+                                    "seq", "dist", "off", "title", "licence")} for p, r in zip(keep, res) if r]
+    json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed); Commons files as listed", "site": [cx, cy],
                "photos": meta}, open(os.path.join(out, "index.json"), "w"), indent=0)
     print(len(meta), "photos saved")
 
