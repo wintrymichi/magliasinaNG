@@ -28,6 +28,8 @@ namespace MagliasinaLauncher.Core
         public bool Stats { get; set; } = true;               // anonymous usage counts (Core/Stats.cs), off in Settings
         public string StatsId { get; set; }                   // random, made at the first event
         public bool StatsNoticeSeen { get; set; }             // the notice of the first start was closed
+        public DateTime? GameStartedAt { get; set; }          // the launcher started the game (UTC): a crash is looked for
+        public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 
         // what is installed in mods (the files the launcher put there)
         public string InstalledTag { get; set; }
