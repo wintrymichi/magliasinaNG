@@ -1861,3 +1861,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   in the game: two yellow humps (= the arches), a white X on red (the bank), a lone orange M: now three round hills,
   one gable over a bar, "Mg". A name check on the atlas PNGs alone missed them: check the logos too.
 - In PowerShell, gh --jq filters with double quotes break: parse the JSON with ConvertFrom-Json instead.
+- The "stone roof crossing a slate roof" south of the Ponte Tresa FLP station (-655,-2483, joint test) was no geometry
+  fault and is in v3.2 too: one T-shaped grey stone roof in the orthophoto, whose survey parts got two roof kinds
+  (bld_roof_metal and bld_roof_piode), so the two textures met along the hips and read as two roofs through each other.
+  lungolago_step now moves its metal faces to piode (retag_dae, every geometry that has both lists). Read the roof
+  materials and the orthophoto before calling crossed roofs a geometry bug.
+- The cloud cannot write to a Remote Control session another turn started (send_message is refused): stop it and start
+  a new one with the instructions. Shots reach the cloud when the RC session commits small JPGs to the branch
+  (beamng/verifica/case_mano/shots).

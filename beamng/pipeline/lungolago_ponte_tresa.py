@@ -960,6 +960,66 @@ def rewrite_dae(s, pos, rule, keep_walls):
     return "".join(out), removed
 
 
+# The T-shaped roof south of the FLP station (-655,-2483): one grey stone roof in the orthophoto, but the survey's
+# roof parts came out half bld_roof_metal and half bld_roof_piode, and the two textures met along its hips and
+# ridges (the joint test in the game read it as one roof crossing another). Its metal faces become stone.
+PIODE_ROOF = [(-672.0, -2486.0), (-662.0, -2468.5), (-647.0, -2467.0), (-638.0, -2475.0), (-655.5, -2501.5),
+              (-666.0, -2495.0)]
+PIODE_Z = (278.0, 287.0)                       # the flat annex roof to the south (277.2 m) stays metal
+
+
+def piode_rule(c):
+    x, y, z = c[..., 0], c[..., 1], c[..., 2]
+    P = np.asarray(PIODE_ROOF)
+    inside = np.zeros(x.shape, bool)
+    j = len(P) - 1
+    for i in range(len(P)):
+        (xi, yi), (xj, yj) = P[i], P[j]
+        cross = ((yi > y) != (yj > y)) & (x < (xj - xi) * (y - yi) / np.where(yj == yi, 1e-9, yj - yi) + xi)
+        inside ^= cross
+        j = i
+    return inside & (z > PIODE_Z[0]) & (z < PIODE_Z[1])
+
+
+def retag_dae(s, pos, src, dst, rule):
+    """The DAE text with the src triangles the rule takes moved to dst, in every geometry that has both lists
+    (a far level without a dst list keeps them as they are). Returns (text, moved)."""
+    moved = 0
+    out, last = [], 0
+    pat = r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>'
+    for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
+        gid, G = gm.group(1), gm.group(0)
+        blocks = {b.group(1): b for b in re.finditer(pat, G, re.S)}
+        if src + "-mat" not in blocks or dst + "-mat" not in blocks:
+            continue
+        pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
+        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        bs, bd = blocks[src + "-mat"], blocks[dst + "-mat"]
+        if len(re.findall(r'<input ', bs.group(3))) != len(re.findall(r'<input ', bd.group(3))):
+            continue
+        k = len(re.findall(r'<input ', bs.group(3)))
+        Is = np.array(bs.group(4).split(), np.int64).reshape(-1, 3, k)
+        Id = np.array(bd.group(4).split(), np.int64).reshape(-1, 3, k)
+        mv = rule(V[Is[:, :, 0]].mean(1))
+        if not mv.any():
+            continue
+        moved += int(mv.sum())
+        new = {bs: Is[~mv], bd: np.concatenate([Id, Is[mv]])}
+        Gs, lastg = [], 0
+        for b in sorted(new, key=lambda b: b.start()):
+            Gs.append(G[lastg:b.start()])
+            if len(new[b]):
+                Gs.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
+                          % (b.group(1), len(new[b]), b.group(3), " ".join(map(str, new[b].ravel()))))
+            lastg = b.end()
+        Gs.append(G[lastg:])
+        out.append(s[last:gm.start()])
+        out.append("".join(Gs))
+        last = gm.end()
+    out.append(s[last:])
+    return "".join(out), moved
+
+
 # ------------------------------------------------------------------ the step
 def lungolago_step(root, report=None):
     t0 = time.time()
@@ -1022,10 +1082,17 @@ def lungolago_step(root, report=None):
     for sn, pos, is_b in near["cut"]:
         s = zi.read(sn).decode("utf-8")
         s2, nrem = rewrite_dae(s, pos, rule, keep_walls=sn.rsplit("/", 1)[1].startswith("bld_"))
-        if nrem:
+        nmov = 0
+        if sn.rsplit("/", 1)[1].startswith("bld_"):
+            s2, nmov = retag_dae(s2, pos, "bld_roof_metal", "bld_roof_piode", piode_rule)
+        if nrem or nmov:
             new_files[sn] = s2.encode("utf-8")
+        if nrem:
             stats["removed"][sn.rsplit("/", 1)[1]] = nrem
-    print("lungolago: old pieces removed %s" % stats["removed"], flush=True)
+        if nmov:
+            stats.setdefault("roof_to_piode", {})[sn.rsplit("/", 1)[1]] = nmov
+    print("lungolago: old pieces removed %s, roof faces to stone %s" % (stats["removed"], stats.get("roof_to_piode")),
+          flush=True)
     P = places()
     A = textures(P)
     solid, decor = build(fronts, P, A)
