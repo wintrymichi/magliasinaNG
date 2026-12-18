@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2]
+    branches: [main, claude/project-thread-q96ov2, claude/launcher-stats]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -33,7 +33,16 @@ jobs:
 
       - name: Build
         shell: pwsh
+        env:
+          GA_SECRET: ${{ secrets.LAUNCHER_GA_SECRET }}
         run: |
+          # the GA4 Measurement Protocol secret goes into the exe only (never into git); none: no statistics
+          if ($env:GA_SECRET) {
+            $v = $env:GA_SECRET.Trim() -replace '[^A-Za-z0-9_\-]', ''
+            (Get-Content beamng/launcher/Core/StatsSecret.cs -Raw) -replace 'Value = ""', ('Value = "' + $v + '"') |
+              Set-Content beamng/launcher/Core/StatsSecret.cs -Encoding UTF8
+            Write-Host "statistics secret: set ($($v.Length) characters)"
+          } else { Write-Host 'statistics secret: not set, the launcher sends no statistics' }
           dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem out | Format-Table Name, Length
@@ -41,6 +50,19 @@ jobs:
 
       # Three PCs made up on the runner: nothing installed; the stable version installed (zips of the right size in
       # mods); an older version installed. The game folder is a folder with an empty BeamNG.drive.x64.exe.
+      - name: Statistics check
+        shell: pwsh
+        env:
+          GA_SECRET: ${{ secrets.LAUNCHER_GA_SECRET }}
+        run: |
+          if (-not $env:GA_SECRET) { Write-Host 'no secret: skipped'; exit 0 }
+          $env:GA_SECRET = ''
+          $env:MAGLIASINA_LAUNCHER_DIR = Join-Path $env:RUNNER_TEMP 'stats_check'
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--stats-check' -PassThru -Wait
+          Get-Content (Join-Path $env:MAGLIASINA_LAUNCHER_DIR 'launcher.log')
+          if ($p.ExitCode -ne 0) { throw "Google did not accept the statistics event (exit $($p.ExitCode))" }
+          Write-Host 'statistics check: ok'
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -67,7 +89,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,stats,en' $null
           Shoot 'installed' 'stable,playing,nightly' {
             param($cfg, $usr)
             $zips = @($stable.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })

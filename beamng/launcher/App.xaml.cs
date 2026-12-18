@@ -14,6 +14,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --screenshots D [--shots a,b]   pictures of the window, then exit (launcher.yml)
     /// MagliasinaNG.exe --install stable|nightly        installs without a window, exit code 0 = done (launcher.yml)
     /// MagliasinaNG.exe --update-only                   the self-update without a window (launcher.yml)
+    /// MagliasinaNG.exe --stats-check                   the statistics event against Google's validation endpoint
     /// </summary>
     public partial class App : Application
     {
@@ -40,6 +41,20 @@ namespace MagliasinaLauncher
                 if (args.Contains("--exit") || Environment.GetEnvironmentVariable("MAGLIASINA_EXIT_AFTER_UPDATE") == "1") { Shutdown(0); return; }
             }
             else SelfUpdate.CleanUp();
+
+            // the build's tests and screenshot runs count nothing
+            if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null) Stats.Off = true;
+
+            if (args.Contains("--stats-check"))
+            {
+                _ = Task.Run(async () =>
+                {
+                    bool ok = false;
+                    try { ok = await Stats.Check(settings); } catch (Exception x) { Log.Write("stats check failed: " + x.Message); }
+                    Dispatcher.Invoke(() => Shutdown(ok ? 0 : 1));
+                });
+                return;
+            }
 
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
@@ -91,6 +106,8 @@ namespace MagliasinaLauncher
                 }
                 w.ShowSelfUpdate(null);
             }
+            Stats.Send(s, "launcher_open");
+            if (s.Stats && !s.StatsNoticeSeen) w.ShowStatsNotice(true);
             await w.Refresh(afterStart: true);
         }
 
