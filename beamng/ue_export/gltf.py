@@ -22,19 +22,37 @@ def recentre_uvs(part):
     The pipeline's tiling uvs run to +-3000 (world metres / tile size); Unreal stores uvs as 16-bit floats
     unless 'full precision uvs' is set, which at 2048 means steps of 2 tiles. Shifting each welded piece by
     an integer keeps every texture where it was."""
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
     n = len(part.V)
     if n == 0 or np.abs(part.UV).max() < 8:
         return part.UV
-    T = part.T
-    rows = np.concatenate([T[:, 0], T[:, 1]])
-    cols = np.concatenate([T[:, 1], T[:, 2]])
-    g = coo_matrix((np.ones(len(rows), np.int8), (rows, cols)), shape=(n, n))
-    k, lab = connected_components(g, directed=False)
+    lab = components(n, part.T)
+    k = int(lab.max()) + 1
     lo = np.full((k, 2), np.inf)
     np.minimum.at(lo, lab, part.UV)
     return (part.UV - np.floor(lo)[lab]).astype(np.float32)
+
+
+def components(n, T):
+    """Connected-component label (0..k-1) of every vertex of a triangle list (numpy only: hooking + pointer
+    jumping, about log n rounds)."""
+    T = np.asarray(T, np.int64)
+    a = np.concatenate([T[:, 0], T[:, 1]])
+    b = np.concatenate([T[:, 1], T[:, 2]])
+    p = np.arange(n, dtype=np.int64)
+    while True:
+        pa, pb = p[a], p[b]
+        lo, hi = np.minimum(pa, pb), np.maximum(pa, pb)
+        d = lo != hi
+        if not d.any():
+            break
+        np.minimum.at(p, hi[d], lo[d])
+        while True:                                   # pointer jumping until every vertex points at a root
+            q = p[p]
+            if np.array_equal(q, p):
+                break
+            p = q
+    _, lab = np.unique(p, return_inverse=True)
+    return lab
 
 
 class _Buf:
