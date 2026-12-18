@@ -13,7 +13,7 @@ Each house is written in dati/pura_cantonale.json:
   own plaster (or stone) colour, the plinth in its own colour, no window modules; the roof stays, or takes "roof"
   (tegole, coppi, piode); the facade dressing of earlier steps (relief, details, extras, edifici_veri, shopfronts)
   under the eaves in it goes;
-- "facades": a base line a -> b on a wall (snapped onto the wall's plane), the street level z0 at a (absolute, or
+- "facades": ("out": the outward direction, where the region is too thin to tell it) a base line a -> b on a wall (snapped onto the wall's plane), the street level z0 at a (absolute, or
   read from the terrain), and the items along it: u (m from a) and z (m over z0):
     win      a window: frame, glass, sill, shutters open against the wall ("sh": colour, "state": open/closed/
              half/none), or a roller blind ("kind": "roll", "down": 0..1)
@@ -28,6 +28,8 @@ Each house is written in dati/pura_cantonale.json:
     quoins   painted corner stones at u from z0 to z1
     pipe     a downpipe at u
     arch     an arched opening (a door, a loggia): "fill" dark / lattice / glass, a frame, an iron gate
+- "zones": parts of the footprint (polygons) whose walls take another "tone" or stone ("stone": true), told by the
+  centroid of each wall triangle (an annex of grey blocks, a stone barn joined to a plastered house);
 - "extras": free-standing pieces (a billboard on posts, a pole sign).
 
 The houses are dressed one by one (michi asked for one house at a time); each has the photos it was modelled from
@@ -322,6 +324,14 @@ def _pictures(A, rng):
     d.polygon([(210, 6), (414, 374), (6, 374)], fill=(40, 110, 200), outline=(245, 245, 245))
     d.text((210, 280), "Latte", font=dr._font(INTER_BL, 92), fill=(250, 250, 250), anchor="mm")
     A.put("latte", im)
+    # a carved stone crest over a door (a shield in a frame)
+    im = Image.new("RGBA", (300, 360), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([4, 4, 296, 356], 30, fill=(196, 190, 178, 255), outline=(150, 144, 134, 255), width=10)
+    d.polygon([(70, 60), (230, 60), (230, 200), (150, 310), (70, 200)], fill=(170, 164, 152), outline=(120, 114, 104))
+    d.line([(150, 70), (150, 290)], fill=(130, 124, 114), width=10)
+    d.line([(80, 140), (220, 140)], fill=(130, 124, 114), width=10)
+    A.put("crest", im)
 
 
 def sign_key(it):
@@ -399,7 +409,12 @@ class House:
         plinth = s.get("plinth", {})
         pc = col(plinth.get("col", "concrete"))
         stone_to = s.get("stone_to")             # stone ground floor: walls under this z are stone
+        zones = [(shapely.Polygon(z["poly"]), z) for z in s.get("zones", [])]   # parts of another colour or stone
         for T, m in zip(tris, mats):
+            zone = None
+            if zones:
+                cx, cy = T[:, 0].mean(), T[:, 1].mean()
+                zone = next((z for P, z in zones if P.contains(shapely.Point(cx, cy))), None)
             n = np.cross(T[1] - T[0], T[2] - T[0])
             ln = np.linalg.norm(n)
             if ln < 1e-9:
@@ -412,7 +427,9 @@ class House:
                 h /= max(1e-9, np.linalg.norm(h))
                 uv = [((p[0] * h[0] + p[1] * h[1]) / 2, p[2] / 2) for p in T]
             zc = T[:, 2].mean()
-            if stone or (stone_to is not None and zc < stone_to):
+            if zone is not None and not zone.get("stone"):
+                self.m.tri("mp_pura_plaster", T, n, uv, dr.tint(col(zone["tone"]), PLASTER_MEAN))
+            elif stone or (zone is not None) or (stone_to is not None and zc < stone_to):
                 uv = [(a * 2 / 3, b * 2 / 3) for a, b in uv]
                 self.m.tri("mp_pura_stone", T, n, uv, (255, 255, 255))
             elif "plinth" in m and not plinth.get("plaster"):
@@ -895,7 +912,7 @@ def pura_cantonale_step(root, report=None, only=None):
         for f in h.get("facades", []):
             a = np.asarray(f["a"], float)
             mid = (a + np.asarray(f["b"], float)) / 2
-            a, b, n = snap_facade(f, T, mid - c)
+            a, b, n = snap_facade(f, T, np.asarray(f["out"], float) if "out" in f else mid - c)
             z0 = f.get("z0")
             if z0 is None:
                 z0 = ground(*a)

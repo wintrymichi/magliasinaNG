@@ -1487,3 +1487,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The garage block in front of the tan house (h28n) stood in the level as roadside walls (rwalls_) and a survey wall:
   the new solid box covers them; the stone base under the billboard is the rwall's north end.
 
+- The outward side of a facade comes from the region's centroid: for a thin region (only the front walls of a big
+  block, the white house h10) the centroid lies on the wall line, the dressing went on the inside and the front came out
+  bare. Such a facade gives "out" in the spec. Check every facade in a render from the street, not only the first one.
+- A house of several parts (grey block annex + orange house, stone barn + white house) takes "zones" (tone or stone by
+  the wall triangle's centroid). Shared walls of two parts lie on the same line and cannot be told apart by centroid:
+  draw the zone edge just inside the part whose walls must keep their colour.
