@@ -21,8 +21,9 @@ SWISSIMAGE orthophoto (2024) and the survey, the look the usual one of a small M
   letters at both ends of the platform and on the shelter, the timetable case, the ticket machine, the waste bins,
   and the white safety line along the platform edge.
 
-Signs use the level's look-alike names (shopfronts.BRANDS: "MIGRUS", "LA PASTA"; the bar's own name turned like any
-independent name); the stop's name board says Caslano, as every place name of the map.
+Signs use the level's look-alike names (shopfronts.BRANDS: "MIGRUS", "LA PASTA"; the bar "Amore di" turned like any
+independent name: "Caffè Amare"); no railway logo anywhere; the stop's name board says Caslano, as every place
+name of the map.
 
 A frame along the shop: u along its long side towards the north-east (azimuth 49.6 deg) from its west corner O, v
 across it towards the south-east (the frame of negozi_magliaso: left-handed, signs' right vectors as there), z up.
@@ -309,7 +310,7 @@ def textures():
     # ---- the bar
     im = Image.new("RGBA", (900, 220), (44, 40, 38, 255))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 10, 900, 150), "Caffè Amore", F(INTER_B, 120), (246, 230, 200))
+    dr._ctext(d, (0, 10, 900, 150), "Caffè Amare", F(INTER_B, 120), (246, 230, 200))
     dr._ctext(d, (0, 150, 900, 210), "bar  ·  gelateria", F(INTER_SB, 46), (210, 170, 110))
     A.put("bar_sign", im)
     im = Image.new("RGBA", (512, 320), (120, 90, 64, 255))
