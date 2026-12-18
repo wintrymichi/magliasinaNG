@@ -1493,3 +1493,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - A house of several parts (grey block annex + orange house, stone barn + white house) takes "zones" (tone or stone by
   the wall triangle's centroid). Shared walls of two parts lie on the same line and cannot be told apart by centroid:
   draw the zone edge just inside the part whose walls must keep their colour.
+- Facades that are not one plane (two wall pieces 0.2-0.4 m apart along one line, h4s/h4n at the north junction): the
+  snap took the area-weighted mean of the pieces, the line ended 0.1-0.2 m inside the outer piece and every window there
+  vanished into the plaster (only the sills showed). Items now stand on the outermost wall piece at their own u
+  (Facade.wall). A garage block built in front of a wall with the "box" item must use "flat": true on that facade, or
+  the box follows the pieces and covers the doors on its front.
+- The level's yellow house over the stone wall at the north junction (h9b) was drawn as a stone facade (facades.py
+  stone look); the photos show yellow plaster.

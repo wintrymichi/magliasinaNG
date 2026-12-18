@@ -13,7 +13,8 @@ Each house is written in dati/pura_cantonale.json:
   own plaster (or stone) colour, the plinth in its own colour, no window modules; the roof stays, or takes "roof"
   (tegole, coppi, piode); the facade dressing of earlier steps (relief, details, extras, edifici_veri, shopfronts)
   under the eaves in it goes;
-- "facades": ("out": the outward direction, where the region is too thin to tell it) a base line a -> b on a wall (snapped onto the wall's plane), the street level z0 at a (absolute, or
+- "facades": ("out": the outward direction, where the region is too thin to tell it; "flat": items on the base line
+  itself, not on the outermost wall piece at each u) a base line a -> b on a wall (snapped onto the wall's plane), the street level z0 at a (absolute, or
   read from the terrain), and the items along it: u (m from a) and z (m over z0):
     win      a window: frame, glass, sill, shutters open against the wall ("sh": colour, "state": open/closed/
              half/none), or a roller blind ("kind": "roll", "down": 0..1)
@@ -371,15 +372,21 @@ class Mesh(dr.Mesh):
 class Facade:
     """A base line on a wall: P(u, z, off) in level coordinates; out is the outward normal."""
 
-    def __init__(self, a, b, z0, out):
+    def __init__(self, a, b, z0, out, prof=()):
         self.a, self.b = np.asarray(a, float), np.asarray(b, float)
         self.L = float(np.linalg.norm(self.b - self.a))
         self.t = (self.b - self.a) / self.L
         self.n = np.asarray(out, float)
         self.z0 = z0
+        self.prof = prof            # (u0, u1, offset) of the wall pieces along the line (a staggered wall)
+
+    def wall(self, u):
+        """How far the wall stands out of the base line at u: the outermost piece there."""
+        d = [o for u0, u1, o in self.prof if u0 - 0.05 <= u <= u1 + 0.05]
+        return float(np.clip(max(d), -0.6, 0.6)) if d else 0.0
 
     def P(self, u, z, off=0.0):
-        xy = self.a + self.t * u + self.n * off
+        xy = self.a + self.t * u + self.n * (off + self.wall(u))
         return np.array([xy[0], xy[1], self.z0 + z])
 
     def ex(self, w):
@@ -751,7 +758,7 @@ def snap_facade(f, walls, out_hint):
     n = np.array([-t[1], t[0]])
     if np.dot(n, out_hint) < 0:
         n = -n
-    best = []
+    best, prof = [], []
     for T in walls:
         nn = np.cross(T[1] - T[0], T[2] - T[0])
         ln = np.linalg.norm(nn)
@@ -767,11 +774,15 @@ def snap_facade(f, walls, out_hint):
         dist = np.dot(c - a, n)
         if abs(dist) < 0.8:
             best.append((dist, ln))
+            if ln > 1.0:            # (twice the area) the pieces big enough to tell where the wall stands
+                us = (T[:, :2] - a) @ t
+                prof.append((float(us.min()), float(us.max()), float(dist)))
+    shift = 0.0
     if best:
         dd = np.array(best)
         shift = float(np.average(dd[:, 0], weights=dd[:, 1]))
         a, b = a + n * shift, b + n * shift
-    return a, b, n
+    return a, b, n, [(u0, u1, d - shift) for u0, u1, d in prof]
 
 
 def pura_cantonale_step(root, report=None, only=None):
@@ -815,6 +826,9 @@ def pura_cantonale_step(root, report=None, only=None):
                 continue
             jobs.append((f, o, sn, pos))
     jobs.sort(key=lambda j: not os.path.basename(j[2]).startswith("bld_"))     # the roofs' heights first
+    # the far level of a building shape (lod) has big merged triangles whose middles can fall outside a thin region:
+    # left there, an old wall stood a few cm in front of the new one (h4s, a front strip of a big block)
+    regions_far = [r.buffer(1.0) for r in regions]
     for f, o, sn, pos in jobs:
         s = zi.read(sn).decode("utf-8")
         V = optimize_level.parse(s)[0] + pos
@@ -835,7 +849,7 @@ def pura_cantonale_step(root, report=None, only=None):
                 C = Vg[idx[:, :, 0]].mean(1)
                 inside = np.zeros(len(C), bool)
                 which = np.full(len(C), -1)
-                for k, r in enumerate(regions):
+                for k, r in enumerate(regions if first or not bld else regions_far):
                     hit = shapely.contains_xy(r, C[:, 0], C[:, 1]) & ~inside
                     which[hit] = k
                     inside |= hit
@@ -912,11 +926,11 @@ def pura_cantonale_step(root, report=None, only=None):
         for f in h.get("facades", []):
             a = np.asarray(f["a"], float)
             mid = (a + np.asarray(f["b"], float)) / 2
-            a, b, n = snap_facade(f, T, np.asarray(f["out"], float) if "out" in f else mid - c)
+            a, b, n, prof = snap_facade(f, T, np.asarray(f["out"], float) if "out" in f else mid - c)
             z0 = f.get("z0")
             if z0 is None:
                 z0 = ground(*a)
-            F = Facade(a, b, z0, n)
+            F = Facade(a, b, z0, n, () if f.get("flat") else prof)
             H.facade(f, F)
         H.extras()
         stats["houses"][h["id"]] = {"walls_retinted": len(T)}
