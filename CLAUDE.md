@@ -1102,7 +1102,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the project G:\Grand Theft Ticino\Grand_Theft_Ticino (Vehicle C++ template). Only VS Build Tools 2022, no Blender.
   C: has about 25 GB free: keep exports and caches on G: or D:.
 - UE 5.9 has Epic's own MCP server (plugins ModelContextProtocol + AllToolsets + ToolsetRegistry, Experimental,
-  http://127.0.0.1:8000/mcp): it has no general Python tool, so the import stays in Content/Python scripts.
+  http://127.0.0.1:8000/mcp). Its list_toolsets has `editor_toolset.toolsets.python_scripting.PythonScriptingTools`
+  (execute_python: async scripts with top-level await, imports only at the top, no time.sleep; call read_me first):
+  a running editor can run the gtt scripts through it. Calls of 6+ minutes return fine; keep big jobs in chunks.
 - Tiling uvs of the pipeline reach +-3000: Unreal keeps uvs as 16-bit floats (2-tile steps at 2048) unless full
   precision is set. gltf.recentre_uvs shifts each welded piece by whole tiles.
 - First runs on the PC (2026-12-18): `UnrealEditor-Cmd -run=pythonscript` imports assets but cannot spawn actors
@@ -1135,3 +1137,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - take_high_res_screenshot wrote no file with the editor in the background: gtt/shot.py renders through SceneCapture2D.
 - set_collision_enabled without a profile is undone when the map loads: the 24 km backdrop got its convex collision
   back and held the PIE car at 0 km/h at full throttle. Give no-collision shapes the NoCollision profile.
+- PIE in a minimized editor runs at 3 fps (2026-12-18): the editor throttles when all its windows are hidden, even
+  with "Use Less CPU when in Background" off. Restore the window without focus (ShowWindow SW_SHOWNOACTIVATE) and
+  turn that setting off (ConfigSettingsToolset, Editor/General/EditorPerformanceSettings); measure with game time
+  (GameplayStatics.get_time_seconds), physics clamps long frames.
+- SceneCapture2D shots (gtt/shot.py) have no Lumen GI: shadowed walls come out black. gtt/vpshot.py captures the level
+  viewport through SceneCaptureToolset.CaptureEditorViewport; set_level_viewport_fov needs the viewport config key.
+  The editor's Python has no PIL.
+- BeamNG's camera FOV is vertical: FOV 70 at 16:9 = 102.5 deg horizontal in Unreal (checked on the same pose).
+  createScreenshot2 dropped 3 of 5 stills in one run: retry until the file exists. One BeamNG 0.41 launch closed itself
+  after 12 s ("Window closed" in the log, no error); the relaunch worked.
+- Materials without textures but with a base colour (35: road paint, poles, rails) got the 0.3 grey stand-in, so the
+  yellow crossings were white: surfaces.plain_colour / retint.
+- Importing the whole 8161 landscape in one landscape ran the editor out of memory at the first weightmap (58 GB
+  committed, 31 GB RAM, editor crashed). ue_export/tiles.py cuts 4 x 4 tiles of 2041 (shared borders); the 16 tiles
+  imported in 286 s, editor at 17.6 GB.
+- Map data, not the port: at (689.3, -1045.9) the narrow road tlm_1052 runs 3 m from the Cantonale's centre line and
+  1.1 m lower, inside its 8 m width: a step in the right lane (same in BeamNG, probed in game) that beaches a car.
+
