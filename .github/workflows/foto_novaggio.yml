@@ -1,6 +1,6 @@
 # Every open street photo (Mapillary, Panoramax; CC BY-SA 4.0) and a SWISSIMAGE crop round one site, for modelling its
 # buildings by hand (v3.2, centro di Novaggio): site_photos.py, zip on the DRAFT release
-# "foto-novaggio" (not public, never in git). Started by a change of beamng/verifica/novaggio/stamp.txt (line 2: X Y RADIUS).
+# "foto-novaggio" (not public, never in git). Started by a change of beamng/verifica/novaggio/stamp.txt (lines 2..: X Y RADIUS NAME, one site each).
 name: foto novaggio (site photos)
 
 on:
@@ -27,7 +27,9 @@ jobs:
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
-          python site_photos.py "$RUNNER_TEMP/novaggio" $(sed -n 2p ../verifica/novaggio/stamp.txt)
+          tail -n +2 ../verifica/novaggio/stamp.txt | while read X Y R NAME; do
+            python site_photos.py "$RUNNER_TEMP/novaggio/$NAME" $X $Y $R
+          done
           python commons_photos.py "$RUNNER_TEMP/novaggio/commons" $(sed -n 2p ../verifica/novaggio/stamp.txt | awk '{print $1, $2, 450}') || true
           cd "$RUNNER_TEMP" && zip -qr foto_novaggio.zip novaggio && ls -la foto_novaggio.zip
       - name: Draft release
