@@ -1468,3 +1468,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Ospedale Malcantonese at Castelrotto (ospedale_malcantonese.py, thread "Modellare l'Ospedale Malcantonese", 2026-12-18)
+
+- No open photos of it: site_photos found 0 Mapillary/Panoramax images within 220 m (foto-strada none within 400 m), and a
+  Commons search (commons_photos.py, foto_ospedale.yml) returned only milestones, maps and old aerials. michi chose to use the
+  hospital's own site photos by eye only (never downloaded or committed). The site is www.oscam.ch/ospedalemalcantonese
+  (Fondazione Giuseppe Rossi, not EOC); ospedalemalcantonese.ch does not load.
+- The released v3.2 is variant B (.cdae): render3d failed with UnicodeDecodeError on its shapes. Render from the opt_A zip
+  (pre-release optimization-test, Collada).
+- The hand-drawn outline runs along the facades, so half of the facade triangles' centroids lay just outside it and the
+  first run left the whole car-park facade pink with shutters: pad the cut polygon (HOSP_PAD 0.8 m).
+- Telling the 1928 villa by "sloped roofs" took every sloped survey roof of the complex (730 m2 instead of 350) and gave the
+  villa texture to a modern wing: the villa is a hand polygon round its orange roof, sloped roofs inside it only.
+- The sign text at 150 px ran off both ends of its atlas cell ("SPEDALE MALCANTONES"): fit the font to the cell.
+- The south facade of the stepped wing is 3-5 m pieces: a 6 m minimum gave balconies to 5 places only (now 3 m: 107).
