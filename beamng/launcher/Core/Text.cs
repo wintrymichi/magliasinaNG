@@ -119,6 +119,8 @@ namespace MagliasinaLauncher.Core
                                        "The launcher anonymously counts openings, installs and game starts with Google Analytics, to know how many people use it. No personal data. You can turn it off in Settings." },
             ["stats.ok"] = new[] { "Ok", "OK" },
             ["stats.off"] = new[] { "Spegni", "Turn off" },
+            ["author"] = new[] { "Creato da wintrymichi (Michele Beccarini)", "Made by wintrymichi (Michele Beccarini)" },
+            ["author.tip"] = new[] { "@beamng.ticino su Instagram", "@beamng.ticino on Instagram" },
             ["crash.title"] = new[] { "BeamNG.drive si è chiuso all'improvviso", "BeamNG.drive closed unexpectedly" },
             ["crash.text"] = new[] { "Succede spesso quando la scheda video non ha abbastanza memoria. Prova con la grafica al minimo: puoi tornare a quella di prima dalle Impostazioni.",
                                      "This often happens when the graphics card runs out of memory. Try the lowest graphics: you can go back to your settings in Settings." },
