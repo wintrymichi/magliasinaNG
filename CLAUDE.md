@@ -1561,3 +1561,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - michi 2026-12-18: every business name on a sign must be a parody, never the real name. Osteria Milo's signs read
   MILA (shopfronts.parody_name gives the same). Generic words (Latte, BIRRA, LA GRIGLIERIA, POLLO AL CESTELLO, the
   game billboard's slogan) stay. Check every text item of a new hand-made house against this before rendering.
+## FLP station of Ponte Tresa by hand (stazione_ponte_tresa.py, thread "Modellare a mano altre case", 2026-12-18)
+
+- The station was missing: the survey's deck (SOSF riparo) over the four tracks is solid in the DTM (LiDAR ground
+  under a roof is its top), so the level had a 5.6 m block of terrain dressed in steep skin and the rails ended 45 m
+  before their buffers. Any roofed structure over a road or track (decks, car parks over tracks) is a block in the
+  DTM: look for SOSF 'riparo' over TLM lines before trusting the terrain there.
+- Carving a pit next to ground that stays high leaves the terrain squares across the edge as sloped wedges up to the
+  full height. Carve the vertices up to 2.2 m (one square's diagonal) BEHIND the wall face too, and lay the slab 4.5 m
+  over the band behind: every sloped triangle then lies behind the wall and under the slab.
+- da_renato.Mesh-style frames: in a right-handed frame (N = T turned +90 deg) a sign facing `out` has its right edge at
+  out turned +90 deg (the first version had -90 and the FLP sign read mirrored). Check text from the facing side.
+- The photo poses at the square ended inside a survey building in the level (the poses are metres off): render the
+  station from the lane and from the tracks instead.
