@@ -1574,3 +1574,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   out turned +90 deg (the first version had -90 and the FLP sign read mirrored). Check text from the facing side.
 - The photo poses at the square ended inside a survey building in the level (the poses are metres off): render the
   station from the lane and from the tracks instead.
+## Tresa Bay Hotel at Ponte Tresa (tresa_bay.py, thread "Modellare il Tresa Bay Hotel", 2026-12-18)
+
+- Photos: foto_tresa_bay.yml (push on beamng/verifica/tresa_bay/stamp.txt) -> DRAFT release foto-tresa-bay (25 Mapillary
+  photos + ortho crop). Its Commons search first crashed the run: the API answered something that was not JSON
+  (JSONDecodeError); read Commons answers through a tolerant helper and never let them stop the job. The 6 Commons files
+  near the site were all unrelated.
+- The v3.2 release zip holds .cdae shapes (4,242 .cdae, 50 .dae): a step trial or a render3d view needs Collada, so
+  trials of a finish step run on the extracted v3.1.2 zip (.dae).
+- da_renato.Atlas is 2048 px by default and put() never checks the bottom: a 2,600 px tall cell (the hotel's vertical
+  letters) ran off the canvas, and every cell placed after it got uvs outside 0..1 (railings drawn as white slabs,
+  "EL" and window pieces in the letters). Size the atlas for the tallest cell (dr.Atlas(4096)) and look at the atlas
+  PNG itself after any change to its cells.
+- The first version wore the real names (as Da Renato): michi, 2026-12-18: "tutti i nomi delle aziende devono essere
+  parodie". The step now takes shopfronts.parody_name of the OSM names (TRESO BAY HOTEL, BAIO); the Cerutti coffee brand
+  on the pylon is replaced by "CAFFÈ · BAR". Every hand-made building step must use parody names for companies.
+  shopfronts.HANDMADE skips n302383759, n5686249422.
