@@ -1,0 +1,3 @@
+
+<!-- ai_graph -->
+**AI traffic fix (test, 2026-12-18, issue #83):** the finishing step `ai_graph` has been run on this zip (map zip only, the skin zip is unchanged). The AI road network is now built exactly as meant: the lanes round the splitter islands are no longer fused together (the cause of cars driving against the arrows), alleys and roads above or below the main road are no longer joined to it, the roundabout rings are clean, and narrow (under 3.5 m), steep and dead-end roads are kept out of the traffic. All the traffic roads form one network the cars can always get back from. The player spawn points have been moved off the lanes, onto a parking spot or a quiet lane, so the traffic no longer queues behind the player's car. Report: `ai_graph_report.json`.

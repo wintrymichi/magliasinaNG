@@ -1,0 +1,30 @@
+  0.29399|E|OnlineServiceProvider| Could not initialize online service provider: Steam - Error code 1
+134.20119|I|GELua.trafficotest3.trafficotest3| world ready, attendo 25 s
+160.33369|I|GELua.trafficotest3.trafficotest3| settings set: master 0, fps 30 (orig {
+162.90966|I|GELua.trafficotest3.trafficotest3| spawn_agno 2472.6,728.1,276.0 -> node tlm_2043 2479.2,732.6
+162.92494|I|GELua.trafficotest3.trafficotest3| check {
+162.92535|I|GELua.trafficotest3.trafficotest3| setupTraffic 12
+184.05771|I|GELua.gameplay_traffic.traffic| Traffic system started with 12 active / 12 total vehicles
+184.39531|I|GELua.trafficotest3.trafficotest3| traffic state on after 7 s, ai 12
+187.54425|I|GELua.trafficotest3.trafficotest3| punto A_rotonda_magliaso
+189.19480|I|GELua.trafficotest3.trafficotest3| placed 12 cars near 772,-1125 (93 candidate links)
+207.98974|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=10 moving 11/12
+243.17349|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=40 moving 10/12
+276.33079|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=70 moving 9/12
+307.70798|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=100 moving 5/12
+338.30834|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=130 moving 2/12
+368.74669|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=160 moving 1/12
+399.24759|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=190 moving 1/12
+429.65260|I|GELua.trafficotest3.trafficotest3| A_rotonda_magliaso t=220 moving 0/12
+449.99429|I|GELua.trafficotest3.trafficotest3| punto B_cantonale_vicolo
+451.53005|I|GELua.trafficotest3.trafficotest3| placed 12 cars near 684,-1021 (135 candidate links)
+466.68938|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=10 moving 10/12
+497.22396|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=40 moving 8/12
+527.75763|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=70 moving 7/12
+558.35885|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=100 moving 7/12
+588.79560|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=130 moving 7/12
+619.30119|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=160 moving 6/12
+649.95976|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=190 moving 5/12
+680.59836|I|GELua.trafficotest3.trafficotest3| B_cantonale_vicolo t=220 moving 5/12
+700.97816|I|GELua.trafficotest3.trafficotest3| fine tour, ripristino impostazioni
+703.98718|I|GELua.trafficotest3.trafficotest3| DONE

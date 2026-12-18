@@ -928,6 +928,104 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
     (the way on), "<name>_j<n>" (the other direction, not chained) and "<name>_i<n>_0" (after it); the regex
     now takes _i too. A new piece naming must be checked against every reader of the AI road names.
 
+- AI network as map.lua builds it (thread "Sistemare a fondo il traffico AI", 2026-12-17/18, finish step ai_graph):
+  the cause of "cars into alleys" and "against the arrows at the islands" was map.lua itself. With autoJunction on
+  (the default; v3.2 never set it) mergeOverlappingNodes joins ANY two nodes of different roads closer in plan than
+  the larger half width, with no height test, then T/X junction passes snap more: the island twins (_i/_j) were
+  fused again, rings cut across, the alley tlm_1052 (1.8 m under the Cantonale above Magliaso, where the v3.2 AI car
+  rolled over) joined to it, overpasses joined (dz up to 2.5 m). Found by running the game's own map.lua offline:
+  navsim harness in /mnt/project-files/traffico_ai/navsim (game code, never into the repo). Measured on v3.2: 136
+  phantom and 136 missing junctions; after ai_graph 16/26, all benign (junctions 2-4 m apart that map.lua's later
+  passes still join: end nodes merge within the node radius even with autoJunction false, and optimizeNodes clears
+  noMerge on the edges it simplifies).
+  - map.lua's first pass joins end nodes at one point only when their widths differ by < 0.1 m; otherwise
+    optimizeNodes removes the through road's node first and the side road hangs (first prototype: new dead ends).
+    ai_graph gives all ends at a junction one width.
+  - Two roads along the same two nodes are ONE link in map.lua: island_lanes made 6 pairs of opposite one-way twins
+    on one line (short islands, eased offsets pinned at both ends) and one direction was lost: Agno's centre (7 km)
+    could be entered but not left. Check the DIRECTED strongly connected pieces of the traffic, not only pieces.
+  - island_lanes also paired the open joints of two neighbouring islands i to i (Magliaso roundabout entry, 752,-1100:
+    a point where one-way roads only leave, another where they only arrive); one TLM one-way stub was drawn backwards
+    (tlm_277, Agno). ai_graph.one_way_joints repairs both and reports one_way_only_points_left.
+  - The first unkink dropped every node turning > 110 degrees and straightened a 35 m switchback (review subagent):
+    drop only spikes and zigzags that move the line little. After snapping a ring, the arms' nodes inside it made
+    spikes into the middle and dead ends in map.lua: they go (RING_ARM).
+  - Gating (gatedRoad = map.lua type private) narrow / steep / stub roads cut pieces off, also directed ones (a stub
+    was Agno's only way in): reconnect works on the directed graph. Narrow must be read on the interior nodes of the
+    original road (_family), the junction ends were widened. The gating is recomputed from scratch (only
+    drivability BANNED roads stay gated) so the step is idempotent.
+  - The harness's edgeCompare patch: the unpatched game errors in linkMap (nil lanes) on the ORIGINAL v3.2 roads in
+    3-4 places (review); on ai_graph's output the case never occurs. Unverified engine defaults the harness assumes:
+    DecalRoad useSubdivisions false and startTangent/endTangent false (control points, not edges).
+  - Not known from the cloud (no traffic.lua): whether the traffic's random routes and spawns avoid private roads.
+    The in-game test must look at it.
+- In-game test of the v3.2 nightly ai_graph (2026-12-18, 0.41, 12 cars, 4 spots x 4 min,
+  beamng/verifica/traffico_ai/test_gioco/report.md): traffic still stalls after 90-150 s at the Magliaso roundabout,
+  the Cantonale and the switchbacks, now because of CRASHES (wrecks left on the carriageway), not queues behind the
+  player. Found:
+  - the AI graph nodes tlm_2382, tlm_391, tlm_392 lie ~6 m under the bridge deck north of the roundabout (~790,-1090;
+    nodes z 293.6-294.7, cars at 300): cars circle there, reverse and pile up (12 car-car crashes). Compare car z with
+    the link z (dz.py) after any change to AI node heights on bridges.
+  - a traffic car drove 25 s along the private alley tlm_1052x from (684,-1021): private does not stop a car that is
+    snapped onto the alley where it runs 3-4 m beside the Cantonale (680-686, -1037..-1010).
+  - switchbacks strada_cantonale_11..136: cars hit the guardrails (italy_guardrails_basic within 1.5-3 m of the crash).
+  - Agno tlm_15762-15763 (2290.5,632.6): 7 crashes of 5 cars on the centreline, no forest/items object within 6 m
+    (probably a building or wall mesh across the road).
+  Test harness pitfalls (0.41): an extension name with "_" is read as a folder path (traffico_test ->
+  traffico/test.lua, "extension unavailable"): name it without underscores. map.getMap().nodes keeps each link on
+  ONE of its two nodes only: look up nodes[a].links[b] or nodes[b].links[a], or one-way/drivability checks and
+  link enumeration silently miss half the links. findClosestRoad near a roundabout returns the exit leg for cars on
+  the ring, so "wrong way" flags there need the trace checked. Cars are not repaired between spots: reset them, or
+  wrecks from one spot spoil the next one nearby.
+- Why the AI nodes lay 6 m under the bridge north of the Magliaso roundabout (fix of 2026-12-18): map.lua builds the
+  graph from the DecalRoad's EDGES (getMiddleEdgePosition, RDP-simplified) whenever useSubdivisions is on, and the
+  engine default is ON (our JSON never set it); those edges are projected onto the TERRAIN, so on every bridge and
+  viaduct the AI path ran on the ground under it (game node z = .ter height to the cm; 102 traffic roads have nodes
+  more than 1 m over the terrain). ai_graph now writes useSubdivisions false: map.lua takes the control points and
+  their widths, which is also what the navsim harness had assumed all along. Check a navgraph assumption against
+  a node height read in the game before trusting the offline simulator on it.
+  The fix alone did NOT work (in-game test 2, 2026-12-18 nightly 13:08Z, beamng/verifica/traffico_ai/test_gioco_v2):
+  with useSubdivisions false the zip has the bridge nodes at z 300.5, yet in the game tlm_39/tlm_238 nodes and the
+  navgraph are again at 293.6-296.6, because the engine drops a DecalRoad's CONTROL POINTS onto the terrain too unless
+  the road has overObjects true. Setting overObjects at runtime (setField+postApply) changes nothing; overObjects true
+  in the level file keeps the nodes at 300.6 and the navgraph follows (tested with a mods/unpacked override of 4
+  roads). ai_graph.over_objects now writes "overObjects": true on every road with a node more than 1 m over the
+  terrain (highest of the 4 vertices round it; 61 roads), and only there: a road under a bridge must not climb onto
+  the deck. Not yet read back in the game. Always read the
+  node z in the game (getNodePosition or map.getMap().nodes) after a change to AI road heights, not just the JSON.
+  Test 2 also found: cars stall in a queue behind one wreck in the switchbacks (crash at 8-10 m/s against
+  guardrail/oak at -174,-124 and -206,-223, 5 intact cars stuck behind) and in Agno behind car 35061 at
+  (2382.6,663.1), 6 intact cars queued on tlm_601..2311; the car placed at the alley/Cantonale fork (682,-1018)
+  hits something at (682.6,-1013.4) at 2 m/s in both tests.
+  Test 3 (nightly 13:46Z, overObjects true on the 61 roads with a node >1 m over the terrain, test_gioco_v3):
+  bridge nodes read 300.5-300.6 in the game, roads passing under tlm_133 (tlm_410, tlm_2713) and the alley stay on
+  the terrain, no link with car-graph dz >2 m; at the bridge no more crashes/circling. Still stalling: cars hit the
+  street lamps italy_light_single at (459.1,-963.7) and (287.2,-892.3) beside the Cantonale (6 hits over tests 2-3,
+  7.6-11.5 m/s), the alley/Cantonale fork (683,-1013) in all three tests, and queues on the roundabout's south side.
+- ai_graph.lane_clear (2026-12-18) moves or narrows a traffic road's line where something with collision stands in
+  a lane (the Agno porch at 1.75 m, the Pura lamp), from the level's own shapes, game models and forest items, and
+  gates the road (reconnect weighs it BLOCKED_COST) where there is no room. Failed tries on the way:
+  - measuring the distance to segments but moving one node at a time never converged (moves added up): push a
+    segment's interior nodes together, and turn an end segment about its end node;
+  - narrow two-way roads with autoLanes off were taken as one lane: only one-way one-lane roads are;
+  - the road surfaces (road_m3, sidewalks, markings) counted as obstacles: the AI line runs under the crown and the
+    crests, so the Cantonale was "blocked" by its own asphalt (OB_SKIP);
+  - CAR_GAP 0.15 / NARROW_TWO 2.2 blocked 504 roads; 0.05 / 2.0: 442;
+  - accumulated moves took a 3-node road's middle node 13 m off: the cumulative move from the original line is
+    capped (SHIFT_MAX 2.5), and a move that folds the line (> KINK_NEW 40 degrees, 15 more than before) blocks
+    the road instead (moves beside an end made 60-80 degree kinks on 15 traffic roads);
+  - a second run of the step changed 2 to 467 roads in turn, from five separate causes: ring_snap and lane_clear
+    pulled a roundabout node back and forth (ring roads are skipped); a blocked road went back to the line of the
+    current pass, not of the first; obstacle points were read only within 7 m of the CURRENT lines (now 11.5 m);
+    the search is sensitive to the 5th decimal (input rounded to the 4 written decimals first, push targets half
+    the test's tolerance so the rounded line still passes); and gatedRoad's key order. Compare the written files
+    byte for byte (cmp), not road counts. Result on the v3.2 nightly: traffic 155.3 km (was 170.7), one strongly
+    connected piece, 47 blocked roads reopened for connectivity (listed in the report), 34 s.
+  - The Cantonale above Magliaso (strada_cantonale_i3_0, 26.7,-678.3): the AI line runs 2-3 m off the carriageway
+    with a wall across it. KEEP roads are never gated: reported (blocked_kept_roads), not fixed.
+- Hairpins strada_cantonale_1 (crashes into the guard rails in the 2026-12-18 test): the AI line is centred on the
+  asphalt within 0.5 m and the rails stand 0.3-0.5 m beyond the AI road's edge: geometry is not the cause; look at
+  speed and car dynamics in the next test.
 - Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;
   michi stopped it. In a combined round, build only once, when every thread is ready (traffic_build.yml is manual).
 - Merging the whole scalini branch into the traffic branch pulled 490 fix_review dumps (~850k lines). Base a
