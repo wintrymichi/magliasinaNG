@@ -997,6 +997,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   guardrail/oak at -174,-124 and -206,-223, 5 intact cars stuck behind) and in Agno behind car 35061 at
   (2382.6,663.1), 6 intact cars queued on tlm_601..2311; the car placed at the alley/Cantonale fork (682,-1018)
   hits something at (682.6,-1013.4) at 2 m/s in both tests.
+  Test 3 (nightly 13:46Z, overObjects true on the 61 roads with a node >1 m over the terrain, test_gioco_v3):
+  bridge nodes read 300.5-300.6 in the game, roads passing under tlm_133 (tlm_410, tlm_2713) and the alley stay on
+  the terrain, no link with car-graph dz >2 m; at the bridge no more crashes/circling. Still stalling: cars hit the
+  street lamps italy_light_single at (459.1,-963.7) and (287.2,-892.3) beside the Cantonale (6 hits over tests 2-3,
+  7.6-11.5 m/s), the alley/Cantonale fork (683,-1013) in all three tests, and queues on the roundabout's south side.
 - ai_graph.lane_clear (2026-12-18) moves or narrows a traffic road's line where something with collision stands in
   a lane (the Agno porch at 1.75 m, the Pura lamp), from the level's own shapes, game models and forest items, and
   gates the road (reconnect weighs it BLOCKED_COST) where there is no room. Failed tries on the way:
