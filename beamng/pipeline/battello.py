@@ -6,9 +6,10 @@ CC BY 3.0; Mapillary and Panoramax have nothing in the old core of Caslano) and 
 
 - the Osteria del Battello con alloggio (u 0-13.4): a three-storey cream house with dark brown shutters, a long
   wrought iron balcony on the first floor, a small one on the second, small attic windows under the eaves, the
-  painted letters "OSTERIA DEL BATTELLO / CON ALLOGGIO" on the second floor, a glazed ground floor with a folded
+  painted letters on the second floor (the sign says "OSTERIA DEL BATTELLA": every business name in the level is a
+  parody, shopfronts.parody_name, michi 2026-12-18), a glazed ground floor with a folded
   awning, palms in square planters on the pavement;
-- the house north of it (u 13.4-23.4, the Gelateria San Domenico on the ground floor): white, shutters, small
+- the house north of it (u 13.4-23.4, the Gelateria San Domenico on the ground floor, board "SAN DOMENICA"): white, shutters, small
   balconies on the first floor;
 - the one-storey annex south of it (u -3.4-0) with its red tile eave, and the corner house beyond it (green
   shutters, two arched doorways), whose lake front is the face from (1159.0, -2440.2) to (1161.5, -2437.9).
@@ -240,14 +241,14 @@ def textures():
     A = dr.Atlas(1024)
     im = Image.new("RGBA", (1000, 230), (0, 0, 0, 0))     # 5.4 x 1.25 m on the wall
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 1000, 130), "OSTERIA DEL BATTELLO", dr._font(SERIF, 70), LETTER + (240,))
+    dr._ctext(d, (0, 0, 1000, 130), "OSTERIA DEL BATTELLA", dr._font(SERIF, 70), LETTER + (240,))
     dr._ctext(d, (0, 140, 1000, 215), "CON ALLOGGIO", dr._font(SERIF, 44), LETTER + (240,), spacing=6)
     A.put("letters", im)
     im = Image.new("RGBA", (600, 120), (246, 242, 230, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 599, 119], outline=(120, 150, 110), width=8)
     dr._ctext(d, (0, 4, 600, 70), "GELATERIA", dr._font(SANS_B, 50), (70, 110, 70))
-    dr._ctext(d, (0, 70, 600, 114), "SAN DOMENICO", dr._font(SERIF, 32), (90, 80, 70), spacing=4)
+    dr._ctext(d, (0, 70, 600, 114), "SAN DOMENICA", dr._font(SERIF, 32), (90, 80, 70), spacing=4)
     A.put("gelateria", im)
     im = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)

@@ -1488,4 +1488,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the frame (cut rules too) must set its own frame first. The pavilion's corners were first listed clockwise: with
   v = right of the edge its walls faced INTO the pavilion (invisible from outside) and the "inside" cut removed nothing,
   so the old yellow walls stayed. List a polygon's corners anticlockwise (level x east, y north) for outward v.
+- michi 2026-12-18: EVERY business name on a hand-made sign is a parody, never the real one (the first battello renders said
+  "OSTERIA DEL BATTELLO" and "SAN DOMENICO"). Pass hand-written sign text through shopfronts.parody_name (Battella, Domenica).
 
