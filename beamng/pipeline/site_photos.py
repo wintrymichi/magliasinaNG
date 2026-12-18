@@ -115,6 +115,28 @@ def commons(s, cx, cy, radius):
     return out
 
 
+def commons_search(s, text, limit=120):
+    """Wikimedia Commons files whose title or description holds text (no position needed): kept with no camera
+    position (x, y = the site), for photos of the site that carry no coordinates."""
+    r = s.get("https://commons.wikimedia.org/w/api.php", params={
+        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6, "gsrsearch": text,
+        "gsrlimit": min(limit, 500), "prop": "imageinfo", "iiprop": "url|extmetadata", "iiurlwidth": 1600}, timeout=120)
+    r.raise_for_status()
+    out = []
+    for pg in (r.json().get("query") or {}).get("pages", {}).values():
+        ii = (pg.get("imageinfo") or [{}])[0]
+        url = ii.get("thumburl") or ii.get("url")
+        if not url or not url.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png")):
+            continue
+        md = ii.get("extmetadata") or {}
+        val = lambda k: (md.get(k) or {}).get("value", "")
+        out.append({"src": "commons", "id": str(pg["pageid"]), "lon": None, "lat": None, "angle": 0.0, "nohead": True,
+                    "pano": False, "date": val("DateTimeOriginal")[:10], "url": url, "title": pg.get("title"),
+                    "creator": re.sub("<[^>]+>", "", val("Artist"))[:120], "licence": val("LicenseShortName"),
+                    "seq": None, "search": True})
+    return out
+
+
 def fetch(p, out, s, cx, cy, token):
     dst = os.path.join(out, "%s_%s.jpg" % (p["src"][:3], p["id"]))
     for k in range(4):
@@ -194,8 +216,18 @@ def main():
             cand += commons(s, cx, cy, radius)
         except Exception as e:
             print("commons failed", e)
+    if os.environ.get("SITE_COMMONS_SEARCH"):
+        try:
+            got = {p["id"] for p in cand if p["src"] == "commons"}
+            cand += [p for p in commons_search(s, os.environ["SITE_COMMONS_SEARCH"]) if p["id"] not in got]
+        except Exception as e:
+            print("commons search failed", e)
     keep = []
     for p in cand:
+        if p.get("search"):
+            p["x"], p["y"], p["dist"], p["off"] = cx, cy, 0.0, 0.0
+            keep.append(p)
+            continue
         p["x"], p["y"] = local(p["lon"], p["lat"])
         d = math.hypot(p["x"] - cx, p["y"] - cy)
         if d > radius:
