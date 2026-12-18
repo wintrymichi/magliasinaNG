@@ -53,6 +53,8 @@ namespace MagliasinaLauncher
             NewsNote.Text = T.Get("news.english");
             CancelButton.Content = T.Get("btn.cancel");
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
+            AuthorText.Text = T.Get("author");
+            AuthorLink.ToolTip = T.Get("author.tip");
             ModsLabel.Text = T.Get("mods.folder");
 
             SettingsTitle.Text = T.Get("settings");
@@ -546,6 +548,14 @@ namespace MagliasinaLauncher
         public void ShotMessage(string text) => Message(text);
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
+        public const string Instagram = "https://www.instagram.com/beamng.ticino/";
+
+        void Author_Click(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo(Instagram) { UseShellExecute = true }); }
+            catch (Exception x) { Log.Write("instagram link: " + x.Message); }
+        }
+
         // ------------------------------------------------------------------------------------------------ crashes
 
         /// <summary>The game this launcher started: an exit code other than 0 after more than a few seconds is a crash.</summary>
