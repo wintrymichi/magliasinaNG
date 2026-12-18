@@ -1468,3 +1468,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Wayside cross at Bedigliora (croce_bedigliora.py, thread "Mettere una croce all'incrocio sotto la scuola media", 2026-12-18)
+
+- Mapillary and Panoramax have NO photo within 140 m of the junction below the scuola media (site_photos, foto-croce):
+  only the orthophoto. The GWR names the school (gbez "SCUOLA MEDIA BEDIGLIORA", -1684,1539); OSM has no maxspeed there,
+  so the zone 30 start was read from the paint on the ortho.
+- A step that reads the road faces of a .cdae level (variant B, the releases since v3.2) finds them wound the other way:
+  "up" by n_z > 0 found none; take |n_z|. optimize_level.parse returns the triangle indices as one row per corner
+  ([vertex, normal, uv, colour]): take column 0, a plain reshape(-1, 3) mixes the inputs.
