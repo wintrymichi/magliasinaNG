@@ -131,19 +131,20 @@ namespace MagliasinaLauncher.Core
 
         /// <summary>Starts the game: straight into the map (the game's exe with -level, as the in-game tests do), or
         /// through Steam when the game folder is not known.</summary>
-        public static void Start(Settings s, string game)
+        public static Process Start(Settings s, string game)
         {
             string exe = GameExe(game);
             if (exe == null)
             {
                 Process.Start(new ProcessStartInfo("steam://rungameid/" + SteamAppId) { UseShellExecute = true });
                 Log.Write("game started through Steam (game folder not known)");
-                return;
+                return null;
             }
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = game, UseShellExecute = false };
             if (s.OpenMap) psi.Arguments = "-level " + Level + "/main.level.json";
-            Process.Start(psi);
+            var p = Process.Start(psi);
             Log.Write($"game started: {exe} {psi.Arguments}");
+            return p;
         }
     }
 }

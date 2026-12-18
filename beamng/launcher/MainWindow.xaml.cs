@@ -70,6 +70,14 @@ namespace MagliasinaLauncher
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
+            CrashTitle.Text = T.Get("crash.title");
+            CrashText.Text = T.Get("crash.text");
+            CrashLowest.Content = T.Get("crash.lowest");
+            CrashClose.Content = T.Get("crash.close");
+            GfxLabel.Text = T.Get("gfx.label");
+            GfxHint.Text = T.Get("gfx.hint");
+            GfxLowestButton.Content = T.Get("gfx.lowest");
+            GfxRestoreButton.Content = T.Get("gfx.restore");
             OpenModsButton.Content = T.Get("settings.openmods");
             RemoveButton.Content = T.Get("settings.remove");
 
@@ -287,7 +295,10 @@ namespace MagliasinaLauncher
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
                 inst.FixDb();
-                BeamNG.Start(s, game);
+                var p = BeamNG.Start(s, game);
+                s.GameStartedAt = DateTime.UtcNow;
+                s.Save();
+                Watch(p);
                 Stats.Send(s, "game_start");
                 Message(T.Get("game.starting"));
             }
@@ -369,6 +380,7 @@ namespace MagliasinaLauncher
         {
             SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             SettingsMessage.Text = "";
+            RenderGfx();
             Render();
         }
 
@@ -534,6 +546,91 @@ namespace MagliasinaLauncher
         public void ShotMessage(string text) => Message(text);
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
+        // ------------------------------------------------------------------------------------------------ crashes
+
+        /// <summary>The game this launcher started: an exit code other than 0 after more than a few seconds is a crash.</summary>
+        void Watch(Process p)
+        {
+            if (p == null) return;
+            var started = DateTime.UtcNow;
+            try
+            {
+                p.EnableRaisingEvents = true;
+                p.Exited += (o, e) =>
+                {
+                    int code;
+                    try { code = p.ExitCode; } catch { code = 0; }
+                    var ran = DateTime.UtcNow - started;
+                    Log.Write($"game ended after {ran.TotalMinutes:0.0} min, exit code {code}");
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        string report = Crash.Since(user, game, started);
+                        if (report != null) Log.Write("crash report: " + report);
+                        CrashSeen(code != 0 && ran.TotalSeconds > 5 || report != null);
+                    }));
+                };
+            }
+            catch (Exception e) { Log.Write("game not watched: " + e.Message); }
+        }
+
+        /// <summary>At the start of the launcher: a crash report written since the game was last started by the launcher
+        /// (or since the last check), with the game no longer running.</summary>
+        public void CheckCrashAtStart()
+        {
+            if (BeamNG.Running()) return;
+            var since = s.GameStartedAt ?? s.CrashCheckedAt ?? DateTime.UtcNow.AddDays(-1);
+            string r = Crash.Since(user, game, since);
+            if (r != null) Log.Write("crash since " + since.ToString("u") + ": " + r);
+            CrashSeen(r != null);
+        }
+
+        void CrashSeen(bool crashed)
+        {
+            s.GameStartedAt = null;
+            s.CrashCheckedAt = DateTime.UtcNow;
+            s.Save();
+            if (crashed) ShowCrashNotice(true);
+        }
+
+        public void ShowCrashNotice(bool show) => CrashNotice.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+
+        void CrashClose_Click(object sender, RoutedEventArgs e) => ShowCrashNotice(false);
+
+        void CrashLowest_Click(object sender, RoutedEventArgs e)
+        {
+            if (SetLowest(m => Message(m, true))) { ShowCrashNotice(false); Message(T.Get("gfx.done")); }
+        }
+
+        void GfxLowest_Click(object sender, RoutedEventArgs e)
+        {
+            if (SetLowest(m => SettingsMessage.Text = m)) SettingsMessage.Text = T.Get("gfx.done");
+            RenderGfx();
+        }
+
+        void GfxRestore_Click(object sender, RoutedEventArgs e)
+        {
+            try { Graphics.Restore(user); SettingsMessage.Text = T.Get("gfx.restored"); }
+            catch (Exception x)
+            {
+                Log.Write("graphics restore: " + x.Message);
+                SettingsMessage.Text = x is InvalidOperationException ? x.Message : T.F("gfx.failed", x.Message);
+            }
+            RenderGfx();
+        }
+
+        bool SetLowest(Action<string> error)
+        {
+            try { Graphics.SetLowest(user); Stats.Send(s, "graphics_lowest"); return true; }
+            catch (Exception x)
+            {
+                Log.Write("graphics lowest: " + x.Message);
+                error(x is InvalidOperationException ? x.Message : T.F("gfx.failed", x.Message));
+                return false;
+            }
+        }
+
+        void RenderGfx() => GfxRestoreButton.Visibility = Graphics.HasBackup ? Visibility.Visible : Visibility.Collapsed;
+
         public void ShowStatsNotice(bool show) => StatsNotice.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 
         void StatsOk_Click(object sender, RoutedEventArgs e)

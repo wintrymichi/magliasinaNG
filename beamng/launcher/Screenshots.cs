@@ -36,6 +36,7 @@ namespace MagliasinaLauncher
                     w.ShowSettings(shot == "settings");
                     w.FakeDownload(shot == "progress");
                     w.ShowStatsNotice(shot == "stats");
+                    w.ShowCrashNotice(shot == "crash");
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
@@ -43,6 +44,7 @@ namespace MagliasinaLauncher
                     w.ShotMessage(null);
                     w.FakeDownload(false);
                     w.ShowStatsNotice(false);
+                    w.ShowCrashNotice(false);
                 }
             }
             catch (Exception e)

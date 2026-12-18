@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/launcher-stats]
+    branches: [main, claude/project-thread-q96ov2]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -63,6 +63,40 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Google did not accept the statistics event (exit $($p.ExitCode))" }
           Write-Host 'statistics check: ok'
 
+      # A user folder with a settings.json like a player's (Ultra), set to the lowest and back.
+      - name: Graphics test (lowest and back)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_gfx'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_gfx'
+          New-Item -ItemType Directory -Force -Path $dir, (Join-Path $usr 'settings') | Out-Null
+          $orig = '{"GraphicAnisotropic":16,"GraphicAntialias":4,"GraphicClouds":"High","GraphicClusteredQuality":"Ultra","GraphicDynMirrors":"High","GraphicDynReflection":"High","GraphicGrassDensity":1,"GraphicLightingQuality":"Ultra","GraphicMaxDecalCount":8000,"GraphicMeshQuality":"Ultra","GraphicOverallQuality":"Ultra","GraphicShadowsQuality":"High","GraphicTerrainQuality":"High","GraphicTextureQuality":"Normal","GraphicDisplayModes":"Borderless","AudioMasterVol":0.8,"fpsLimitEnabled":false}'
+          $file = Join-Path $usr 'settings/settings.json'
+          [IO.File]::WriteAllText($file, $orig)
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'lowest') -PassThru -Wait
+          Get-Content (Join-Path $dir 'launcher.log')
+          Get-Content $file
+          if ($p.ExitCode -ne 0) { throw "lowest: exit $($p.ExitCode)" }
+          $j = Get-Content $file -Raw | ConvertFrom-Json
+          $want = @{ GraphicOverallQuality = 'Lowest'; GraphicMeshQuality = 'Lowest'; GraphicTextureQuality = 'Lowest'
+                     GraphicLightingQuality = 'Lowest'; GraphicShadowsQuality = 'Lowest'; GraphicGrassDensity = 0
+                     GraphicTerrainQuality = 'Lowest'; GraphicClusteredQuality = 'Lowest'; GraphicAnisotropic = 0
+                     GraphicMaxDecalCount = 2000; GraphicDynMirrors = 'Disabled'; GraphicDynReflection = 'Disabled'
+                     GraphicClouds = 'Disabled'; GraphicAntialias = 4; GraphicDisplayModes = 'Borderless'; AudioMasterVol = 0.8
+                     fpsLimitEnabled = $false }
+          $bad = @($want.Keys | Where-Object { "$($j.$_)" -ne "$($want[$_])" } | ForEach-Object { "$_ = $($j.$_), wanted $($want[$_])" })
+          if ($bad) { throw ("lowest: " + ($bad -join '; ')) }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'restore') -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "restore: exit $($p.ExitCode)" }
+          $a = $orig | ConvertFrom-Json; $b = Get-Content $file -Raw | ConvertFrom-Json
+          $diff = @($a.PSObject.Properties.Name | Where-Object { "$($a.$_)" -ne "$($b.$_)" })
+          if ($diff) { throw ("restore differs: " + ($diff -join ', ')) }
+          if (Test-Path (Join-Path $dir 'game_settings_before_lowest.json')) { throw 'backup left after restore' }
+          Write-Host 'graphics test: ok'
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -89,7 +123,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,stats,en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,stats,crash,en' $null
           Shoot 'installed' 'stable,playing,nightly' {
             param($cfg, $usr)
             $zips = @($stable.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })

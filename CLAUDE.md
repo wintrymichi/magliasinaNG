@@ -1095,3 +1095,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   `--stats-check` failed: Google wants client_id as `<number>.<number>` ("ci-check" was refused); the build now checks
   every event against /debug/mp/collect. A new branch building the launcher must be added to launcher.yml's push
   branches, or nothing runs.
+- Launcher 1.0.0 does not update itself without a click (or AutoUpdate on): on 2026-12-18 a 1.0.0 only logged
+  "launcher on GitHub: 1.1.0, this one: 1.0.0.0" and sent no statistics. Do not tell michi that installed launchers
+  update by themselves.
+- Lowest graphics after a crash (launcher 1.2.0): facts read on DESKTOP-OUPOLOA (0.41, lua/ge/extensions/core/settings):
+  Texture has only Lowest/Low/Normal, Lighting has no Normal, Shadows also Disabled, GraphicPostfxQuality is deprecated,
+  the game's Lowest preset does not touch the AA. The player's settings are <user>\settings\settings.json (only the keys
+  the player changed). Crash dumps are Windows' %LOCALAPPDATA%\CrashDumps\BeamNG.drive.x64.exe.*.dmp, not in the user or
+  game folder (temp\crashReports\Logs was empty); a normal exit ends beamng.log with "engine::MainLoop::shutdown".
+  Keys whose exact names were not read from the code (Terrain/Clustered/DynReflection/...) are set only when the
+  player's file already has them.
+- The launcher read one page of 40 releases: with the build's token the many draft "foto-*" reference releases count
+  too and pushed the nightly to place 44 (install test "no release for nightly", 2026-12-18). Players (no token) do not
+  see drafts, but now the page is 100 and the nightly is read by its tag when the page misses it.
