@@ -1,7 +1,7 @@
 # Nightly with the AI traffic network fix (thread "Sistemare a fondo il traffico AI", 2026-12-17/18, issue #83): the
 # finishing step ai_graph run on the map zip of the pre-release "nightly" (v3.2). It only rewrites three small files
-# (AIRoads, PlayerDropPoints, city.sites.json): they are taken out, the step runs on them, and they go back into the
-# zip. The skin zip is not touched. The new zip is uploaded under a temporary name first and renamed after the old
+# (AIRoads, PlayerDropPoints, city.sites.json), but reads the whole level (lane_clear: shapes, items, forest): the zip
+# is unpacked without its textures, the step runs, the three files go back into the zip. The skin zip is not touched. The new zip is uploaded under a temporary name first and renamed after the old
 # one is deleted (gh release upload --clobber deletes the old asset BEFORE the upload). Runs when
 # beamng/nightly/ai_stamp.txt changes on the thread's branch.
 name: nightly ai traffic
@@ -62,11 +62,15 @@ jobs:
           L="$RUNNER_TEMP/level"
           F="$LV/main/MissionGroup/AIRoads/items.level.json $LV/main/MissionGroup/PlayerDropPoints/items.level.json $LV/city.sites.json"
           mkdir -p "$L"
-          (cd "$L" && unzip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" $F)
+          # the whole map: lane_clear reads the level's shapes, items and forest (what stands beside the roads)
+          (cd "$L" && unzip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -x "*.png" "*.dds" "*.jpg")
+          df -h "$RUNNER_TEMP" | tail -1
           python -c "import ai_graph, sys; ai_graph.ai_graph_step(sys.argv[1], report=sys.argv[2])" "$L" "$RUNNER_TEMP/ai_graph.json"
           for f in $F; do python -c "import json, sys; t = open(sys.argv[1], encoding='utf-8').read(); [json.loads(l) for l in t.splitlines() if l.strip()] if sys.argv[1].endswith('items.level.json') else json.loads(t)" "$L/$f"; done
           # a second run must change nothing (the step is idempotent)
+          (cd "$L" && md5sum $F) > "$RUNNER_TEMP/first.md5"
           python -c "import ai_graph, sys, json; r = ai_graph.ai_graph_step(sys.argv[1]); assert not r['spawns_moved'], r" "$L"
+          (cd "$L" && md5sum -c "$RUNNER_TEMP/first.md5")
           (cd "$L" && zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" $F)
           python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); print(z.testzip() or 'zip ok', len(z.namelist()), 'entries')" "$RUNNER_TEMP/z/$ZIP_NAME.zip"
           ls -l "$RUNNER_TEMP/z"; md5sum "$RUNNER_TEMP/z/$ZIP_NAME.zip"
