@@ -1,0 +1,41 @@
+# Bedigliora (2026-12-18, thread "Mettere una croce all'incrocio sotto la scuola media"): photos of the junction below
+# the scuola media where the 30 zone starts, DRAFT release "foto-croce" (stamp beamng/verifica/croce/stamp.txt).
+# Every open street photo (Mapillary, Panoramax; CC BY-SA 4.0) and a SWISSIMAGE crop round one site, for modelling its
+# buildings by hand (v3.2, Denner / Coop / McDonald's at Magliaso): site_photos.py, zip on the DRAFT release
+# "foto-croce" (not public, never in git). Started by a change of beamng/verifica/croce/stamp.txt (line 2: X Y RADIUS).
+name: foto croce (site photos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/croce/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+        run: |
+          python site_photos.py "$RUNNER_TEMP/croce" $(sed -n 2p ../verifica/croce/stamp.txt)
+          cd "$RUNNER_TEMP" && zip -qr foto_croce.zip croce && ls -la foto_croce.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-croce >/dev/null 2>&1 || gh release create foto-croce --draft --target "$GITHUB_SHA" \
+            --title "foto-croce (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-croce "$RUNNER_TEMP/foto_croce.zip" --clobber
