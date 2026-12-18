@@ -1003,6 +1003,7 @@ FINISH = [
     ("raiffeisen_agno", "raiffeisen_agno", "raiffeisen_agno_step", {"report": True}),   # v3.2: Raiffeisen bank on the Agno square by hand
     ("agno_flp", "agno_flp", "agno_flp_step", {"report": True}),   # v3.3: Agno FLP station by hand from Commons photos
     ("neggio_municipio", "neggio_municipio", "neggio_municipio_step", {"report": True}),   # v3.3: Neggio town hall by hand
+    ("novaggio_centro", "novaggio_centro", "novaggio_centro_step", {"report": True}),   # v3.3: Novaggio centre by hand
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

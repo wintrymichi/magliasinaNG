@@ -1781,3 +1781,23 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   misses them; cut by triangle centroid on every shape of the group.
 - Downpipes dropped straight from the gutter 0.6 m off the wall read as free poles in the renders: run them along the
   wall with an elbow out to the gutter.
+## Novaggio centre by hand (novaggio_centro.py, thread "Modellare il centro di Novaggio", 2026-12-18)
+
+- The v3.2 release and opt_B zips hold only .cdae (no .dae): a finishing step and render3d need the Collada, so work
+  on opt_A (magliaso_pura_opt_A.zip of the optimization-test pre-release) and ship .cdae only for an in-game overlay on B.
+- site_photos.py reprojects every panorama towards ONE centre point: a run for four buildings aimed them all at the
+  municipio. Run it once per building (foto_novaggio.yml reads "x y r name" lines from the stamp file).
+- Whole village blocks are ONE swissBUILDINGS3D object, and a facade's plaster triangles span several real houses:
+  cutting by triangle centroid in a site polygon left half-faces (triangles) of the old colour and windowless
+  fragments. novaggio_centro.plaster_of clips each vertical triangle to the sites along its foot line and draws the
+  rest again in its old vertex colour. Clipped pieces come out of the triangulation with any winding: wind each
+  one to the face's normal (_facing), or half the wall faces turn inside out (a probe read the south facade as north).
+- shapely.ops.triangulate is a Delaunay of the points, not of the outline: a concave wall (arcade) lost faces;
+  use shapely.constrained_delaunay_triangles (shapely >= 2.1). A front.difference(arches) whose arches rise over the
+  wall top is a MultiPolygon of pillars: size the arches (more, narrower) so their crowns stay under the cornice.
+- Grouping wall faces by rounded (angle, offset) keys split one wall at every bucket edge: join them by single link.
+- "Blind if another building is in front" must compare heights: a garage terrace in front of the hotel blanked the
+  whole facade above it. Columns that hit a neighbour's eaves move a little, the same on every floor.
+- Every business name is a parody (michi 2026-12-18, also hotels and restaurants): Pizzeria della Posto, Belcantoni.
+- Renders at a Mapillary panorama's pose: site_photos crops at hfov 100, pitch 8, 1600x1000: three.js fov is the
+  vertical one, 73.4 deg at that aspect.
