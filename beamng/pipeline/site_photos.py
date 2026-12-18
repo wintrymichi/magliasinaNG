@@ -159,7 +159,12 @@ def main():
     token = os.environ.get("MAPILLARY_TOKEN", "").strip()
     cand = []
     if token:
-        cand += mapillary(s, bbox, token)
+        try:
+            m = mapillary(s, bbox, token)
+            print("mapillary", len(m))
+            cand += m
+        except Exception as e:
+            print("mapillary failed", e)
     try:
         cand += panoramax(s, bbox)
     except Exception as e:
