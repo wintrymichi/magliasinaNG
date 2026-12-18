@@ -28,7 +28,7 @@ above. `testshape.py` writes an asymmetric box to check that on the engine befor
 | file | what |
 |---|---|
 | `manifest.json` | what was exported, the landscape transform, counts |
-| `terrain/heightmap.png` (+ `.r16`) | 16-bit landscape heightmap, row 0 = north, an Unreal size (8129 for the whole map) |
+| `terrain/heightmap.png` (+ `.r16`) | 16-bit landscape heightmap, row 0 = north, an Unreal size (8161 for the whole map) |
 | `terrain/weights/<layer>.png` | one 8-bit weightmap per terrain layer of the level |
 | `terrain/landscape.json` | location, scale (x/y 150 cm, z = MAXH * 100 / 512) and the window cut from the 8192 grid |
 | `meshes/**.glb` | one glTF per shape file (tile/chunk as in the pipeline), most detailed level only, vertex colours kept |
@@ -40,7 +40,7 @@ above. `testshape.py` writes an asymmetric box to check that on the engine befor
 | `materials.json`, `textures/` | the materials the exported meshes use, with the level's own textures copied |
 | `game_assets.json`, `GAME_ASSETS.md` | everything that points to BeamNG's own files and must be replaced |
 
-The terrain is not resampled: 8129 x 8129 vertices of the original 1.5 m grid are cut out (63 vertices less per side
+The terrain is not resampled: 8161 x 8161 vertices of the original 1.5 m grid are cut out (31 vertices less per side
 than the level, from the bare hills at the edge), centred on the AI roads. With `--bbox` the smallest Unreal size
 that covers the box is cut out around its middle.
 
