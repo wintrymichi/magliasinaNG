@@ -248,7 +248,8 @@ def textures():
     A.put("migrus_letters", im)
     im = Image.new("RGBA", (600, 600), ORANGE + (255,))
     d = ImageDraw.Draw(im)
-    _letter_m(d, (110, 130, 490, 470), (255, 255, 255))
+    # "Mg", not the single M: the box with the M alone read as the real mark in the game (joint test 2026-12-18)
+    dr._ctext(d, (20, 100, 580, 500), "Mg", F(INTER_BL, 290), (255, 255, 255, 255))
     A.put("m_box", im)
     # posters on the blind part of the front: offers (orange header, fruit and prices)
     for k, (title, col) in enumerate((("Offerte", (60, 150, 50)), ("Frutta e verdura", (230, 120, 20)),

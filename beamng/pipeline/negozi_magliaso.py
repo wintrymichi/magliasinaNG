@@ -180,15 +180,16 @@ class Ground:
 
 # ------------------------------------------------------------------ textures
 def _humps(w, h, col=YELLOW):
-    """Two rounded humps (the look-alike mark of shopfronts' 'humps'), on alpha."""
+    """Three low rounded humps (the look-alike mark of shopfronts' 'humps'), on alpha. Two tall humps read as the
+    real arches in the game (joint test 2026-12-18): three, lower and wider apart."""
     im = Image.new("RGBA", (w * 2, h * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     W2, H2 = w * 2, h * 2
-    t = int(W2 * 0.11)
-    for k in range(2):
-        x0 = int(W2 * (0.04 + 0.46 * k))
-        x1 = int(x0 + W2 * 0.46)
-        d.ellipse([x0, int(H2 * 0.04), x1, int(H2 * 1.6)], outline=col + (255,), width=t)
+    t = int(W2 * 0.07)
+    r = W2 * 0.15                                   # round half circles (hills), not tall arches
+    for k in range(3):
+        cx = W2 * (0.18 + 0.32 * k)
+        d.ellipse([int(cx - r), int(H2 * 0.95 - r), int(cx + r), int(H2 * 0.95 + r)], outline=col + (255,), width=t)
     d.rectangle([0, int(H2 * 0.98), W2, H2], fill=(0, 0, 0, 0))
     return im.resize((w, h), Image.LANCZOS)
 

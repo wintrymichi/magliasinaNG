@@ -897,7 +897,7 @@ def icon(sk, name, box, fg, bg):
         sk.rect(*U(0.1, 0.1), *U(0.9, 0.9), fill=fg)
         sk.text("B", (*U(0.1, 0.12), *U(0.9, 0.88)), "serif", bg)
     elif name == "M":
-        sk.text("M", (*U(0.0, 0.05), *U(1.0, 0.95)), "sans", fg)
+        sk.text("Mg", (*U(0.0, 0.05), *U(1.0, 0.95)), "sans", fg)     # not the single M of the real mark
     elif name == "keys":
         for a in (0.0, 2.094, 4.189):
             ca, sa = math.cos(a - 1.5708), math.sin(a - 1.5708)
@@ -906,10 +906,8 @@ def icon(sk, name, box, fg, bg):
             sk.ellipse(*U(u - 0.09, v - 0.09), *U(u + 0.09, v + 0.09), outline=fg, width=w)
     elif name == "gable":
         sk.rect(*U(0.06, 0.06), *U(0.94, 0.94), fill=fg)
-        sk.line([U(0.22, 0.85), U(0.78, 0.25)], bg, w * 1.4)
-        sk.line([U(0.78, 0.85), U(0.22, 0.25)], bg, w * 1.4)
-        sk.poly([U(0.78, 0.25), U(0.86, 0.14), U(0.7, 0.18)], bg)
-        sk.poly([U(0.22, 0.25), U(0.14, 0.14), U(0.3, 0.18)], bg)
+        sk.line([U(0.18, 0.58), U(0.5, 0.24), U(0.82, 0.58)], bg, w * 1.4)   # one gable, not the crossed boards
+        sk.rect(*U(0.3, 0.7), *U(0.7, 0.8), fill=bg)
     elif name == "tree":
         sk.ellipse(*U(0.04, 0.04), *U(0.96, 0.96), fill=bg, outline=(225, 30, 40), width=w)
         sk.poly([U(0.5, 0.14), U(0.78, 0.74), U(0.22, 0.74)], fg)

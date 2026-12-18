@@ -261,7 +261,7 @@ def croce_bedigliora_step(root, report=None):
     bng.write_materials(q, materials())
     new[f"{lv}/{REL}/{GROUP}.materials.json"] = open(q, "rb").read()
     shutil.rmtree(tmpd, ignore_errors=True)
-    o = bng.tsstatic(f"/{lv}/{REL}/croce.dae", origin, collision=True, name="croce_bedigliora")
+    o = bng.tsstatic(f"/{lv}/{REL}/croce.dae", origin, collision=True, name="croce_bedigliora_croce")   # a TSStatic named like its SimGroup is dropped by the game
     o["__parent"] = GROUP
     props_items = f"{lv}/main/MissionGroup/props/items.level.json"
     groups = [json.loads(l) for l in zi.read(props_items).decode("utf-8").splitlines() if l.strip()]

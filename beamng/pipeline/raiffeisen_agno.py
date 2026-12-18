@@ -156,12 +156,14 @@ class Ground:
 
 # ------------------------------------------------------------------ textures
 def _logo(px, col=RED):
-    """The look-alike mark: two crossed gable boards in a square (not the trademarked horse heads)."""
+    """The look-alike mark: one white roof gable over a short bar in a red square. The crossed gable boards of the first
+    version read as the real mark in the game (joint test 2026-12-18)."""
     im = Image.new("RGBA", (px, px), col + (255,))
     d = ImageDraw.Draw(im)
-    w = max(2, px // 7)
-    d.line([(px * 0.2, px * 0.82), (px * 0.62, px * 0.2)], fill=(255, 255, 255), width=w)
-    d.line([(px * 0.8, px * 0.82), (px * 0.38, px * 0.2)], fill=(255, 255, 255), width=w)
+    w = max(2, px // 9)
+    d.line([(px * 0.18, px * 0.58), (px * 0.5, px * 0.24), (px * 0.82, px * 0.58)], fill=(255, 255, 255), width=w,
+           joint="curve")
+    d.rectangle([px * 0.3, px * 0.7, px * 0.7, px * 0.7 + w], fill=(255, 255, 255))
     return im
 
 

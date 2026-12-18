@@ -220,11 +220,10 @@ def _gable(d, box, red=RRED, white=(255, 255, 255)):
     cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
     U = lambda u, v: (cx + (u - 0.5) * s, cy + (v - 0.5) * s)
     d.rectangle([*U(0.0, 0.0), *U(1.0, 1.0)], fill=red)
-    w = int(s * 0.1)
-    d.line([U(0.22, 0.85), U(0.78, 0.25)], fill=white, width=w)
-    d.line([U(0.78, 0.85), U(0.22, 0.25)], fill=white, width=w)
-    d.polygon([U(0.78, 0.25), U(0.86, 0.14), U(0.7, 0.18)], fill=white)
-    d.polygon([U(0.22, 0.25), U(0.14, 0.14), U(0.3, 0.18)], fill=white)
+    w = int(s * 0.11)
+    # one roof gable over a bar (the crossed boards read as the real mark in the game, joint test 2026-12-18)
+    d.line([U(0.18, 0.58), U(0.5, 0.24), U(0.82, 0.58)], fill=white, width=w, joint="curve")
+    d.rectangle([*U(0.3, 0.7), *U(0.7, 0.7 + 0.11)], fill=white)
 
 
 def _fork(d, box, red=(220, 0, 20), white=(255, 255, 255)):

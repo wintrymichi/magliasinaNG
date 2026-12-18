@@ -1854,3 +1854,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   negative v (the blue parasol came out orange). Check min(v0) of every cell after adding to an atlas.
 - A wall sign placed at the plane's lowest foot (z0) sat on the ground where the foot runs down a slope: take the
   ground under the sign. With no open photos (Hotel Novaggio, municipio) the outlines come from the survey blocks.
+- Joint in-game test (2026-12-18, DESKTOP-OUPOLOA, nightly v3.2 + zz_mng_case_mano, load 2 min 14 s, no NO-MATERIAL):
+  21 of 22 groups loaded. The cross of Bedigliora was missing: its TSStatic had "name": "croce_bedigliora", the name
+  of its own SimGroup, and the game drops an object whose name another object already has ("identical name ...
+  expected classname TSStatic"). Never name a TSStatic like its group. Look-alike marks still read as the real ones
+  in the game: two yellow humps (= the arches), a white X on red (the bank), a lone orange M: now three round hills,
+  one gable over a bar, "Mg". A name check on the atlas PNGs alone missed them: check the logos too.
+- In PowerShell, gh --jq filters with double quotes break: parse the JSON with ConvertFrom-Json instead.
