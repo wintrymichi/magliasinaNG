@@ -1468,3 +1468,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Albergo Gardenia, Caslano (gardenia_caslano.py, thread "Modellare l'Albergo Gardenia di Caslano", 2026-12-18)
+
+- No open photo shows the hotel: Mapillary and Panoramax had 0 photos within 400 m of (808,-2368) and Wikimedia Commons
+  only far lake views (foto_gardenia.yml, commons_photos.py -> DRAFT release foto-gardenia). The hotel's own site is
+  blocked from the cloud (proxy 403): michi's rule is to look at such site photos only as a guide, in the device's
+  built-in browser, never downloaded or put into textures or files.
+- Company names are parodies (michi 2026-12-18): the hotel reads NAME = shopfronts.parody_name("Gardenia") = Gardenio.
+- The step's frame (u along the front, v towards the road) is left-handed in world terms: an outward normal taken as
+  (e[1], -e[0]) of each outline edge pointed INTO the villa and the first render showed the walls from inside (a
+  see-through facade). Tell the outside by the outline's signed area (_sides). A Mesh subclass in a new frame must
+  override poly_flat as well as face (see the shops note above), or the flat faces land at Da Renato.
+- A palm frond on an alpha-tested atlas cell drawn on a transparent BLACK background rendered as black flecks: the
+  thin leaves blend with the clear pixels when the atlas is scaled down. Give clear pixels the leaf colour.
+
