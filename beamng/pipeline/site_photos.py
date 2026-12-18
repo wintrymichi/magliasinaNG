@@ -94,10 +94,25 @@ def kartaview(s, cx, cy, radius):
     """KartaView (CC BY-SA 4.0): the nearby-photos call (as street_catalog.py)."""
     import re
     lon, lat = wgs(cx, cy)
-    r = s.post("https://api.openstreetcam.org/1.0/list/nearby-photos/",
-               data={"coordinate": "%.6f,%.6f" % (lat, lon), "radius": int(radius)}, timeout=120)
+    items = []
+    for url in ("https://api.openstreetcam.org/1.0/list/nearby-photos/", "https://kartaview.org/1.0/list/nearby-photos/",
+                "https://api.kartaview.org/1.0/list/nearby-photos/"):
+        try:
+            r = s.post(url, data={"coordinate": "%.6f,%.6f" % (lat, lon), "radius": int(radius)}, timeout=120)
+            items = r.json().get("currentPageItems") or []
+            print("kartaview", url, r.status_code, len(items))
+            break
+        except Exception as e:
+            print("kartaview", url, e)
+    if not items:
+        try:
+            r = s.get("https://api.openstreetcam.org/2.0/photo/", params={"lat": lat, "lng": lon, "radius": int(radius)},
+                      timeout=120, verify=False)
+            print("kartaview v2", r.status_code, r.text[:300])
+        except Exception as e:
+            print("kartaview v2", e)
     out = []
-    for o in (r.json().get("currentPageItems") or []):
+    for o in items:
         try:
             la, lo = float(o["lat"]), float(o["lng"])
         except (KeyError, TypeError, ValueError):
