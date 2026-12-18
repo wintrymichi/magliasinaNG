@@ -32,19 +32,24 @@ jobs:
           import os, sys, json, requests, site_photos as sp
           out = sys.argv[1]; os.makedirs(out, exist_ok=True)
           lon, lat = sp.wgs(float(sys.argv[2]), float(sys.argv[3]))
-          s = requests.Session(); s.headers.update(sp.UA)
+          s = requests.Session(); s.headers.update({"User-Agent": "MagliasinaNG-photo-ref/1.0 (https://github.com/wintrymichi/magliasinaNG) python-requests"})
+          def get(params):
+              r = s.get(api, params=params, timeout=60)
+              if r.status_code != 200 or not r.text.startswith("{"):
+                  print("commons", r.status_code, r.text[:200]); return {}
+              return r.json()
           api = "https://commons.wikimedia.org/w/api.php"
-          r = s.get(api, params={"action": "query", "list": "geosearch", "gscoord": "%f|%f" % (lat, lon), "gsradius": 400,
-                                 "gsnamespace": 6, "gslimit": 50, "format": "json"}, timeout=60).json()
+          r = get({"action": "query", "list": "geosearch", "gscoord": "%f|%f" % (lat, lon), "gsradius": 400,
+                                 "gsnamespace": 6, "gslimit": 50, "format": "json"})
           titles = [g["title"] for g in r.get("query", {}).get("geosearch", [])]
-          r2 = s.get(api, params={"action": "query", "list": "search", "srsearch": "Neggio municipio OR Neggio", "srnamespace": 6,
-                                  "srlimit": 50, "format": "json"}, timeout=60).json()
+          r2 = get({"action": "query", "list": "search", "srsearch": "Neggio municipio OR Neggio", "srnamespace": 6,
+                                  "srlimit": 50, "format": "json"})
           titles += [g["title"] for g in r2.get("query", {}).get("search", []) if g["title"] not in titles]
           meta = []
           for t in titles[:80]:
-              q = s.get(api, params={"action": "query", "titles": t, "prop": "imageinfo", "iiprop": "url|extmetadata",
-                                     "iiurlwidth": 1600, "format": "json"}, timeout=60).json()
-              for pg in q["query"]["pages"].values():
+              q = get({"action": "query", "titles": t, "prop": "imageinfo", "iiprop": "url|extmetadata",
+                                     "iiurlwidth": 1600, "format": "json"})
+              for pg in q.get("query", {}).get("pages", {}).values():
                   ii = (pg.get("imageinfo") or [{}])[0]
                   u = ii.get("thumburl")
                   if not u:
