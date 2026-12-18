@@ -1,2 +1,2 @@
-2026-12-18 Caslano Osteria Battello (5: Commons search retry)
-1163 -2400 260
+2026-12-18 Caslano Osteria Debarcadero (6: Commons search "Caslano")
+1164 -2371 300
