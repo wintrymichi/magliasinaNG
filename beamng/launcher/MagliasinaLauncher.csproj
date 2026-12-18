@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.2.1</Version>
+    <Version>1.2.2</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -36,6 +36,7 @@
   <ItemGroup>
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\logo.png" />
+    <Resource Include="Assets\logo_sign.png" />
     <Resource Include="Assets\hero.jpg" />
     <Resource Include="Assets\Archivo-Bold.ttf" />
   </ItemGroup>
