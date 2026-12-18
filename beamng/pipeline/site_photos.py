@@ -3,7 +3,8 @@ Magliaso"): all Mapillary images and Panoramax pictures within RADIUS m of the s
 copy of each (of a 360 degree panorama the 100 degree view towards the site), and a SWISSIMAGE orthophoto crop of
 the site. Run on GitHub (the cloud session cannot reach Mapillary, Panoramax or swisstopo): the zip goes to a DRAFT
 release and never into git (the photos are CC BY-SA 4.0: kept for the modelling only).
-    python site_photos.py OUT_DIR X Y [RADIUS]        (X, Y level coordinates of the site's middle)
+    python site_photos.py OUT_DIR X Y [RADIUS [ORTHO_HALF]]   (X, Y level coordinates of the site's middle)
+With SITE_PANO_ALL=1 every panorama gives four views (north, east, south, west) instead of one towards the middle.
 """
 import io, json, math, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -103,6 +104,14 @@ def fetch(p, out, s, cx, cy, token):
             if r.status_code != 200:
                 time.sleep(3 * (k + 1)); continue
             im = Image.open(io.BytesIO(r.content))
+            if p["pano"] and os.environ.get("SITE_PANO_ALL"):
+                # a long row of houses (Pura): four views round the panorama, not only the one towards the middle
+                for k4, b in enumerate((0, 90, 180, 270)):
+                    yaw = (b - p["angle"] + 540) % 360 - 180
+                    view(im, yaw).convert("RGB").save(dst.replace(".jpg", "_b%03d.jpg" % b), quality=88)
+                p["views"] = [0, 90, 180, 270]
+                p["file"] = os.path.basename(dst).replace(".jpg", "_b{bearing:03d}.jpg")
+                return True
             if p["pano"]:
                 yaw = (bearing(p["x"], p["y"], cx, cy) - p["angle"] + 540) % 360 - 180
                 im = view(im, yaw)
@@ -148,9 +157,10 @@ def ortho(out, cx, cy, half=110.0, z=20):
 def main():
     out, cx, cy = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
     radius = float(sys.argv[4]) if len(sys.argv) > 4 else 130.0
+    half = float(sys.argv[5]) if len(sys.argv) > 5 else 110.0
     os.makedirs(out, exist_ok=True)
     try:
-        ortho(out, cx, cy)
+        ortho(out, cx, cy, half)
     except Exception as e:
         print("ortho failed", e)
     lo = [wgs(cx - radius, cy - radius), wgs(cx + radius, cy + radius)]
@@ -179,7 +189,7 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         res = list(ex.map(lambda p: fetch(p, out, s, cx, cy, token), keep))
     meta = [{k: p.get(k) for k in ("src", "id", "file", "x", "y", "angle", "view_bearing", "pano", "date", "creator",
-                                    "seq", "dist", "off")} for p, r in zip(keep, res) if r]
+                                    "seq", "dist", "off", "views")} for p, r in zip(keep, res) if r]
     json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed)", "site": [cx, cy],
                "photos": meta}, open(os.path.join(out, "index.json"), "w"), indent=0)
     print(len(meta), "photos saved")
