@@ -1,0 +1,45 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) and SWISSIMAGE crops round the two fuel stations of Magliaso
+# on the Via Cantonale (AVIA Pit Stop, Eni), for modelling them by hand (v3.2, thread "Modellare i distributori di
+# Magliaso"): site_photos.py once per site (lines 2.. of the stamp: X Y RADIUS), one zip on the DRAFT release
+# "foto-distributori" (not public, never in git). Started by a change of beamng/verifica/distributori/stamp.txt.
+name: foto distributori (site photos)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - beamng/verifica/distributori/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          i=0
+          tail -n +2 ../verifica/distributori/stamp.txt | while read x y r; do
+            [ -z "$x" ] && continue
+            i=$((i+1))
+            python site_photos.py "$RUNNER_TEMP/distributori/site$i" $x $y $r
+          done
+          cd "$RUNNER_TEMP" && zip -qr foto_distributori.zip distributori && ls -la foto_distributori.zip
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view foto-distributori >/dev/null 2>&1 || gh release create foto-distributori --draft --target "$GITHUB_SHA" \
+            --title "foto-distributori (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-distributori "$RUNNER_TEMP/foto_distributori.zip" --clobber
