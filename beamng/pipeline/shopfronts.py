@@ -281,26 +281,19 @@ def _pick(seq, key, salt):
 # ------------------------------------------------------------------ the places
 HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py: Ristorante Da Renato;
             "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop)
-            "n4630004214"}   # fila_renato.py: Focacceria Siciliana
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop
-            "n302383759", "n5686249422"}   # tresa_bay.py: Tresa Bay Hotel, Ristorante Baia)
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
+            "n4630004214",   # fila_renato.py: Focacceria Siciliana
+            "n302383759", "n5686249422",   # tresa_bay.py: Tresa Bay Hotel, Ristorante Baia
             "n2462551024", "n12298725350", "n12301249214", "n12301249215", "n5686246620", "n8742015818",
             "n10811060134", "n10274827259", "n8792403074", "n11245600220", "n8792403072",
-            "n5972124933"}   # lungolago_ponte_tresa.py: the Ponte Tresa lakefront, UBS to the customs)
-            "n829908710"}   # hotel_sole.py: Hotel Villa del Sole, Ponte Tresa
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
-            "n5686249444", "n5686249443", "n13195231780"}   # caslano_flp.py: Migros, La Posta, bar at Caslano)
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop
-            "n742375127", "n3928701137", "n3928701143"}   # coop_caslano.py: Coop, Raiffeisen, Posta of Caslano)
-            "n2978017045", "n3968605730", "n8637302364"}   # battello.py: Osteria Battello (+ its hotel), Gelateria
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
-            "n661105441"}   # gardenia_caslano.py: Albergo Gardenia)
-            "n9105793496"}  # raiffeisen_agno.py: the Raiffeisen bank on the Agno square
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop
-            "n1979288886", "n1979289465"}   # novaggio_centro.py: Berna - Posta, Belcantone)
-            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop
-            "w366205255", "n310017133", "w366205183"}   # breno.py: the Crai and the municipio of Breno)
+            "n5972124933",   # lungolago_ponte_tresa.py: the Ponte Tresa lakefront, UBS to the customs
+            "n829908710",   # hotel_sole.py: Hotel Villa del Sole, Ponte Tresa
+            "n5686249444", "n5686249443", "n13195231780",   # caslano_flp.py: Migros, La Posta, bar at Caslano
+            "n742375127", "n3928701137", "n3928701143",   # coop_caslano.py: Coop, Raiffeisen, Posta of Caslano
+            "n2978017045", "n3968605730", "n8637302364",   # battello.py: Osteria Battello (+ its hotel), Gelateria
+            "n661105441",   # gardenia_caslano.py: Albergo Gardenia
+            "n9105793496",  # raiffeisen_agno.py: the Raiffeisen bank on the Agno square
+            "n1979288886", "n1979289465",   # novaggio_centro.py: Berna - Posta, Belcantone
+            "w366205255", "n310017133", "w366205183"}   # breno.py: the Crai and the municipio of Breno
 
 
 def swiss_area():
