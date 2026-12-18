@@ -1126,3 +1126,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Outliner lists the actors (unloaded ones too) before blaming the regions.
 - After stop_remote_control the folder tools did not come back again (get_device_info shows no connected folders):
   the phase 1 screenshots stayed on the PC Desktop (GTT_shots) for michi to drag into the thread.
+- Every mesh came out as the grey checkerboard (phase 1 shots): the slot names matched, but the 3 master materials did not
+  compile ("Sampler type is Linear Color, should be Color for /Engine/EngineResources/WhiteSquareTexture"), so every
+  instance fell back to the default material. Roughness/opacity samplers are Masks with a linear white default
+  (T_GTT_WhiteMask). Check a master material compiles before blaming the slot assignment.
+- Actor property changes made from Python were not saved: without actor.modify() the package is not dirty. Call
+  modify() first and check the change survives a map reload.
+- take_high_res_screenshot wrote no file with the editor in the background: gtt/shot.py renders through SceneCapture2D.
+- set_collision_enabled without a profile is undone when the map loads: the 24 km backdrop got its convex collision
+  back and held the PIE car at 0 km/h at full throttle. Give no-collision shapes the NoCollision profile.
