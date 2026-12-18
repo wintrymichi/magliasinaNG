@@ -1105,3 +1105,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   game folder (temp\crashReports\Logs was empty); a normal exit ends beamng.log with "engine::MainLoop::shutdown".
   Keys whose exact names were not read from the code (Terrain/Clustered/DynReflection/...) are set only when the
   player's file already has them.
+- The launcher read one page of 40 releases: with the build's token the many draft "foto-*" reference releases count
+  too and pushed the nightly to place 44 (install test "no release for nightly", 2026-12-18). Players (no token) do not
+  see drafts, but now the page is 100 and the nightly is read by its tag when the page misses it.

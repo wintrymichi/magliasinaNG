@@ -148,13 +148,18 @@ namespace MagliasinaLauncher.Core
                 System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
                 ? t : DateTime.MinValue;
 
-        /// <summary>The newest releases (one page is enough: the map releases are among the last 30).</summary>
+        /// <summary>The newest releases (one page of 100), and the nightly by its tag when that page does not hold it:
+        /// with a token (the build's tests) the draft releases of the reference photos count too, and on 2026-12-18
+        /// they pushed the nightly to place 44 of a page of 40 ("no release for nightly").</summary>
         public async Task<List<Release>> Releases(CancellationToken ct)
         {
             var list = new List<Release>();
-            if (await GetJson($"repos/{repo}/releases?per_page=40", ct) is IEnumerable arr)
+            if (await GetJson($"repos/{repo}/releases?per_page=100", ct) is IEnumerable arr)
                 foreach (var o in arr)
                     if (o is IDictionary<string, object> d) list.Add(ToRelease(d));
+            if (!list.Any(r => r.Tag == NightlyTag)
+                && await GetJson($"repos/{repo}/releases/tags/{NightlyTag}", ct) is IDictionary<string, object> n)
+                list.Add(ToRelease(n));
             return list;
         }
 
