@@ -996,6 +996,7 @@ FINISH = [
     ("caslano_flp", "caslano_flp", "caslano_flp_step", {"report": True}),   # v3.3: Caslano FLP stop, Migros, Posta by hand
     ("coop_caslano", "coop_caslano", "coop_caslano_step", {"report": True}),   # v3.3: Coop, Raiffeisen, Posta of Caslano by hand
     ("municipio_caslano", "municipio_caslano", "municipio_caslano_step", {"report": True}),   # v3.2: Municipio of Caslano, its square and Piazza Lago
+    ("battello", "battello", "battello_step", {"report": True}),   # v3.2: Osteria del Battello and the lake front row at Caslano
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
