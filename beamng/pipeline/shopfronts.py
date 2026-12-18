@@ -280,7 +280,8 @@ def _pick(seq, key, salt):
 
 # ------------------------------------------------------------------ the places
 HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py: Ristorante Da Renato;
-            "n368593532", "n7090622976", "n7945556110", "w706650863"}   # negozi_magliaso.py: McD, Denner, Coop)
+            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
+            "n5686249444", "n5686249443", "n13195231780"}   # caslano_flp.py: Migros, La Posta, bar at Caslano)
 
 
 def swiss_area():

@@ -1468,3 +1468,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Caslano FLP stop, Migros and Posta (caslano_flp.py, thread "Modellare la fermata FLP di Caslano", 2026-12-18)
+
+- Open photos are sparse here: Mapillary has only 14 photos of 2016 along Via Cantonale (the Migros not in view),
+  Panoramax none, Commons geosearch only milestones. site_photos.py now also searches Commons by text (argv[5],
+  terms split by "|": found the FLP train and old station photos, nothing of the shop) and tries KartaView
+  (api.openstreetcam.org has a certificate for another name, api.kartaview.org answered 0 photos). The model was made
+  from the orthophoto and the survey roofs (bld_m3_+01_-05: main roof 294 m, canopy strip 292, annex 293); ask michi
+  for phone photos early when a site has none.
+- caslano_flp.Mesh subclasses da_renato.Mesh like negozi_magliaso, and must override every helper that uses
+  da_renato's frame globals: prism() was missing at first (AttributeError) and would otherwise land at Da Renato.
+- Clear glass with translucentBlendOp PreMulAlpha drew too dark: LerpAlpha.
