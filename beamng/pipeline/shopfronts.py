@@ -296,6 +296,7 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n2978017045", "n3968605730", "n8637302364"}   # battello.py: Osteria Battello (+ its hotel), Gelateria
             "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop;
             "n661105441"}   # gardenia_caslano.py: Albergo Gardenia)
+            "n9105793496"}  # raiffeisen_agno.py: the Raiffeisen bank on the Agno square
 
 
 def swiss_area():
