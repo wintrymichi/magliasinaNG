@@ -133,6 +133,25 @@ class Mesh(dr.Mesh):
         self.ring(mat, np.array(inner.exterior.coords)[:-1], z0 + 0.2, z1, tuple(int(c * 0.9) for c in col), inward=True)
         self.lid(mat, P.difference(inner), z1, col)
 
+    def plane(self, mat, pts, col, up=True, tile=4.0):
+        """A flat quad or triangle of frame (u, v, z) points in any plane; uvs: along its level line and down its fall
+        line (as the level's roof textures), its normal up (or down)."""
+        F = self.F
+        Pw = np.array([F.W(*p) for p in pts])
+        n = np.cross(Pw[1] - Pw[0], Pw[2] - Pw[0])
+        n = n / np.linalg.norm(n)
+        if (n[2] < 0) == up:
+            n = -n
+        dn = np.array([n[0], n[1]])
+        dn = dn / np.linalg.norm(dn) if np.linalg.norm(dn) > 0.05 else np.array([0.0, 1.0])
+        al = np.array([-dn[1], dn[0]])
+        sl = max(abs(n[2]), 0.3)
+        uvs = [((q[:2] @ al) / tile, (q[:2] @ dn) / sl / tile) for q in Pw]
+        if len(pts) == 3:
+            self.tri(mat, Pw, n, uvs, col)
+        else:
+            self.quad(mat, Pw, n, uvs, col)
+
 
 # ------------------------------------------------------------------ the ground
 class Ground:
@@ -169,6 +188,8 @@ def _noise(n, scale, amp, seed):
 
 
 PLASTER_MEAN = 230.0
+OLD_MEAN = 196.0
+COPPI_MEAN = (156.5, 146.6, 138.6)   # the level's t_roof_coppi_b (bld_roof_coppi takes vertex colours as multipliers)
 
 
 def tint(rgb, mean=PLASTER_MEAN):
@@ -257,7 +278,39 @@ def textures():
     d.line([(16, 100), (184, 100)], fill=(130, 130, 128), width=4)
     d.line([(100, 16), (100, 184)], fill=(130, 130, 128), width=4)
     A.put("fan", im)
+    # the rustico's barred window (1.0 x 1.3 m): a dark opening behind an iron grille with a scrolled crest
+    im = Image.new("RGBA", (200, 260), (34, 30, 26, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle([14, 40, 185, 245], fill=(22, 20, 18))
+    IRON = (70, 46, 30)
+    for x in range(22, 186, 20):
+        d.line([(x, 30), (x, 250)], fill=IRON, width=5)
+    for y in (40, 110, 180, 245):
+        d.line([(10, y), (190, y)], fill=IRON, width=5)
+    for x in range(22, 186, 40):                            # the scrolls of the crest
+        d.arc([x - 2, 6, x + 38, 46], 180, 360, fill=IRON, width=4)
+    d.rectangle([0, 0, 199, 259], outline=(118, 108, 92), width=8)
+    A.put("grate", im)
+    # an old plank door (1.0 x 2.1 m)
+    im = Image.new("RGBA", (200, 420), (104, 78, 54, 255))
+    d = ImageDraw.Draw(im)
+    for x in range(0, 200, 25):
+        d.line([(x, 0), (x, 419)], fill=(70, 50, 34), width=3)
+    for y in (60, 360):
+        d.rectangle([10, y, 189, y + 22], fill=(92, 68, 46))
+    d.rectangle([0, 0, 199, 419], outline=(150, 140, 120), width=10)
+    A.put("planks", im)
+    # a small vent in the gable (0.5 x 0.35 m)
+    im = Image.new("RGBA", (100, 70), (120, 112, 98, 255))
+    ImageDraw.Draw(im).rectangle([8, 8, 91, 61], fill=(30, 28, 26))
+    A.put("gvent", im)
     files = {"t_edmc_atlas.png": A.im}
+    # the rustico's old lime render (2 m a tile): big damp stains, streaks from the eaves, a darker foot
+    n2 = 512
+    o = OLD_MEAN + _noise(n2, 96, 16, 11) + _noise(n2, 20, 7, 12) + rng.normal(0, 5, (n2, n2))
+    streak = np.repeat(_noise(n2, 6, 9, 13)[:1], n2, 0) * np.linspace(1, 0.2, n2)[:, None]
+    o = o + streak
+    files["t_edmc_old.png"] = Image.fromarray(np.clip(np.stack([o * 1.02, o, o * 0.93], -1), 0, 255).astype(np.uint8))
     n = 512
     pl = 230 + _noise(n, 64, 5, 1) + _noise(n, 8, 3, 2) + rng.normal(0, 3, (n, n))
     files["t_edmc_plaster.png"] = Image.fromarray(np.clip(np.repeat(pl[..., None], 3, -1), 0, 255).astype(np.uint8))
@@ -281,6 +334,8 @@ def materials(rel):
         bng.material("mp_edmc_atlas", color_map=f"{L}/t_edmc_atlas.png", roughness=0.5, ground_type="METAL"),
         bng.material("mp_edmc_cut", color_map=f"{L}/t_edmc_atlas.png", roughness=0.4, alpha_test=60,
                      ground_type="METAL"),
+        bng.material("mp_edmc_old", color_map=f"{L}/t_edmc_old.png", roughness=0.95, vert_color=True,
+                     ground_type="ASPHALT"),
         bng.material("mp_edmc_leaf", color_map=f"{L}/t_edmc_leaf.png", roughness=0.9, vert_color=True,
                      ground_type="GRASS"),
     ]
@@ -383,6 +438,9 @@ class Coop:
                 d.quad("mp_edmc_atlas", [F.W(u - 0.5, vv - 0.5, z), F.W(u + 0.5, vv - 0.5, z), F.W(u + 0.5, vv + 0.5, z),
                                          F.W(u - 0.5, vv + 0.5, z)], np.array([0, 0, 1.0]), uv, (255, 255, 255))
 
+    def centre(self):
+        return self.F.W(37, -11, 0)[:2]
+
     def cut(self, c):
         """Triangles (centroids, level coordinates) of the old building, its relief and the shop signs on it."""
         import shapely
@@ -392,7 +450,101 @@ class Coop:
         return contains_xy(pg, u, v) & (c[..., 2] < self.ZT + 2.5) & (c[..., 2] > self.FOOT - 2)
 
 
-BUILDINGS = (Coop,)
+# ------------------------------------------------------------------ 2. the rustico by the meadow
+class Rustico:
+    """The old one-storey annex at the road end of the house on the meadow north of the McDonald's (Via Cantonale, east
+    side; swissBUILDINGS3D gave it a hipped slab roof, plaster and shutters like the house behind it). The photos
+    (2019, 2021): grey-ochre lime render, worn and stained, one window high in the side wall behind an iron grille, a
+    blank gable towards the road, a canal-tile roof with a brown gutter; in front by the pavement a stone pillar with an
+    iron railing on the low garden wall. The two-storey house behind stays as it is.
+    Frame: u from the road side along the house (away from the road), v along the road from its south-west end. The
+    annex's ridge runs along the road (the photos: a level eave over the road side, gables to the south-west and
+    north-east)."""
+    F = Frame((1610.26, -794.48), (1625.44, -806.56))
+    U1 = 6.07                       # the house behind starts here
+    V1 = 7.6
+    FOOT = 279.3
+    GF = 280.0
+    ZE = 282.8                      # eaves (the survey's roof)
+    ZR = 284.6                      # ridge
+    OV = 0.45                       # overhang at the eaves
+    OB = 0.3                        # at the gables
+
+    def __init__(self, A):
+        self.A = A
+        self.m = Mesh(self.F)
+        self.d = Mesh(self.F)
+
+    def centre(self):
+        return self.F.W(3.0, 3.8, 0)[:2]
+
+    def build(self):
+        m, d, A, F = self.m, self.d, self.A, self.F
+        U1, V1, ZE, ZR, OV, OB = self.U1, self.V1, self.ZE, self.ZR, self.OV, self.OB
+        P = lambda c: tuple(int(min(255, c[i] * 255 / (OLD_MEAN * (1.02, 1.0, 0.93)[i]))) for i in range(3))
+        WALL = P((184, 170, 140))
+        um = U1 / 2
+        # ---- the walls: the road side and the gables (the back is the house's wall); the ridge runs along the road
+        m.wall("mp_edmc_old", (0.0, 0.0), (0.0, V1), self.FOOT, ZE, (-1, 0), WALL, tile=2.0)
+        for v, o in ((0.0, -1), (V1, 1)):
+            m.wall("mp_edmc_old", (U1, v), (0.0, v), self.FOOT, ZE, (0, o), WALL, tile=2.0)
+            m.tri("mp_edmc_old", [F.W(0.0, v, ZE), F.W(U1, v, ZE), F.W(um, v, ZR)], np.array([*(o * F.N), 0.0]),
+                  [(0.0, ZE / 2), (U1 / 2, ZE / 2), (um / 2, ZR / 2)], WALL)
+        # a darker damp foot (splashes), 0.45 m, a hair proud of the render
+        FOOTC = P((132, 122, 102))
+        for a, b, o in (((U1, -0.01), (0.0, -0.01), (0, -1)), ((0.0, V1 + 0.01), (U1, V1 + 0.01), (0, 1)),
+                        ((-0.01, 0.0), (-0.01, V1), (-1, 0))):
+            d.wall("mp_edmc_old", a, b, self.GF - 0.4, self.GF + 0.45, o, FOOTC, tile=2.0)
+        # ---- the roof: two canal-tile slopes over the eaves and the gables, their undersides, the edges
+        t = (ZR - ZE) / um
+        za = ZE - OV * t
+        ROOF = tuple(int(min(255, c * 255 / k)) for c, k in zip((112, 86, 72), COPPI_MEAN))
+        WOOD = (96, 64, 44)
+        for u0 in (-OV, U1):
+            zu = za if u0 < 0 else ZE
+            sl = [(u0, -OB, zu), (u0, V1 + OB, zu), (um, V1 + OB, ZR), (um, -OB, ZR)]
+            m.plane("bld_roof_coppi", sl, ROOF, up=True)
+            m.plane("mp_edmc_old", [(p[0], p[1], p[2] - 0.12) for p in sl], P((150, 140, 118)), up=False, tile=2.0)
+            for v in (-OB, V1 + OB):                          # the barge boards
+                o = -1 if v < 0 else 1
+                m.face("mp_edmc_metal", (u0, v, zu - 0.12), (um, v, ZR - 0.12), (um, v, ZR), (u0, v, zu), (0, o, 0), WOOD)
+        m.face("mp_edmc_metal", (-OV, -OB, za - 0.12), (-OV, V1 + OB, za - 0.12), (-OV, V1 + OB, za), (-OV, -OB, za),
+               (-1, 0, 0), WOOD)                              # the eave board on the road side
+        # the ridge of curved caps
+        m.tube("bld_roof_coppi", [F.W(um, -OB, ZR + 0.02), F.W(um, V1 + OB, ZR + 0.02)], 0.13, ROOF, k=6)
+        # the brown gutter along the road eave and a downpipe at its south-west corner
+        BR = (110, 66, 40)
+        d.tube("mp_edmc_metal", [F.W(-OV - 0.05, -OB, za - 0.1), F.W(-OV - 0.05, V1 + OB, za - 0.1)], 0.07, BR, k=6)
+        d.tube("mp_edmc_metal", [F.W(-OV - 0.05, 0.25, za - 0.12), F.W(-0.12, 0.25, za - 0.5), F.W(-0.12, 0.25, self.GF)],
+               0.045, BR, k=6)
+        # ---- the window high in the road side, behind its grille, with a stone sill; a vent in the south-west gable
+        d.picture("mp_edmc_atlas", 0.0, 4.4, self.GF + 1.35, 1.0, 1.3, "-u", A, "grate")
+        m.box("mp_edmc_metal", -0.12, 0.0, 3.8, 5.0, self.GF + 1.27, self.GF + 1.35, (170, 166, 156), skip=("+u",))
+        d.picture("mp_edmc_atlas", um, 0.0, ZE + 0.7, 0.5, 0.35, "-v", A, "gvent")
+        # a plank door on the meadow side
+        d.picture("mp_edmc_atlas", 3.0, V1, self.GF, 1.0, 2.1, "+v", A, "planks")
+        # ---- the stone pillar of the garden gate by the pavement, and the iron railing on the low wall
+        g = 280.3
+        m.box("mp_wall_stone", 0.75, 1.4, -1.3, -0.65, self.GF - 0.3, g + 2.15, (255, 255, 255), tile=1.5)
+        m.box("mp_edmc_metal", 0.68, 1.47, -1.37, -0.58, g + 2.15, g + 2.27, (176, 172, 164))
+        IRON = (36, 34, 32)
+        for v in np.arange(-1.5, -12.3, -0.14):
+            zt = 280.24 + (280.39 - 280.24) * min(1, max(0, (-v - 3.2) / 9.2))
+            d.box("mp_edmc_metal", 1.17, 1.21, v - 0.02, v + 0.02, zt, zt + 1.15, IRON, skip=("-z", "+z"))
+        for zz in (0.12, 1.05):
+            d.tube("mp_edmc_metal", [F.W(1.19, -1.32, 280.24 + zz), F.W(1.19, -3.2, 280.24 + zz),
+                                     F.W(1.19, -12.4, 280.39 + zz)], 0.025, IRON, k=4)
+
+    def cut(self, c):
+        u, v = self.F.uv(c)
+        z = c[..., 2]
+        annex = (u > -1.0) & (u < self.U1 - 0.15) & (v > -1.0) & (v < self.V1 + 1.2) & (z < self.ZR + 1.0) & \
+            (z > self.FOOT - 2)
+        stub = (u > 0.4) & (u < 1.6) & (v > -1.4) & (v < 0.0) & (z > 280.0) & (z < 281.0)   # an old pillar stub
+        return annex | stub
+
+
+BUILDINGS = (Coop, Rustico)
 
 
 # ------------------------------------------------------------------ the step
@@ -416,7 +568,7 @@ def edifici_mcd_step(root, report=None):
             r |= b.cut(c)
         return r
 
-    centres = [b.F.W(37, -11, 0)[:2] for b in blds]
+    centres = [b.centre() for b in blds]
     for f in zi.namelist():
         if not f.endswith("items.level.json") or not any(f"/MissionGroup/{g}/" in f for g in CUT_GROUPS):
             continue
