@@ -18,10 +18,10 @@ if __package__ in (None, ""):                       # python beamng/ue_export
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     __package__ = "ue_export"
 
-from ue_export import coords, materials, scene, terrain           # noqa: E402
+from ue_export import coords, gameplay, materials, scene, terrain           # noqa: E402
 from ue_export.level import Level                                 # noqa: E402
 
-PARTS = ("terrain", "statics", "forest", "roads", "lights", "environment", "materials")
+PARTS = ("terrain", "statics", "forest", "roads", "lights", "environment", "materials", "gameplay")
 FORMAT_VERSION = 1
 
 
@@ -78,6 +78,9 @@ def main(argv=None):
     if "environment" in only:
         scene.export_misc(lvl, a.out, box, log=log)
         manifest["files"]["environment"] = "environment.json"
+    if "gameplay" in only:
+        gameplay.export_gameplay(lvl, a.out, log=log)
+        manifest["files"]["gameplay"] = "gameplay/"
     if "materials" in only:
         used = set()
         for e in cache.info.values():
