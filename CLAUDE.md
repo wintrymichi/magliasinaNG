@@ -1468,3 +1468,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## The houses round Da Renato (fila_renato.py, thread "Modellare la fila di case di Da Renato", 2026-12-18)
+
+- render3d cannot read the v3.2 release level: it ships .cdae (binary) and only 50 .dae, and render3d failed with a
+  UnicodeDecodeError. Render on optimization variant A (opt_A.zip, Collada) instead; an in-game overlay on B must ship
+  the .cdae of every cut building shape.
+- A finishing step takes the folder that CONTAINS `levels/` as root, not the level folder (KeyError otherwise).
+- The terrain block is in main/MissionGroup/level_objects/terrain/items.level.json, and theTerrain.terrain.json has no
+  "size": take sqrt(heightMapSize).
+- Mapillary 2012 photos here have poses and headings off by metres and tens of degrees: tell which house a photo shows
+  from the 2019 sequences first.
+- Text on a facade read mirrored again in the first renders (every wall of these outlines runs so that u goes right to
+  left seen from the street): Frame.mirror flips the atlas uvs. Check signs in a render before handing them over.
+- Eave fascias that rose 12 cm over the wall top poked out of the survey roofs at the hips as brown slanted lines:
+  keep soffit and fascia under the eaves.
