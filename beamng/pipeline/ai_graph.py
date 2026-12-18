@@ -15,6 +15,13 @@ This step makes the network explicit, so the game builds exactly the graph the r
   (map.lua joins end nodes in its first pass only when their half widths differ by less than 0.1 m; otherwise
   optimizeNodes removes the through road's node before the join and the side road is left hanging);
 - every road has autoJunction false: only end nodes join (map.lua noMerge);
+- every road has useSubdivisions false: map.lua then takes the road's own control points (position, width). With
+  the engine's default (true) it takes the DecalRoad's generated edges, which the engine lays ON THE TERRAIN: on
+  every bridge and viaduct the traffic's path ran on the ground under the deck (v3.2 test: the Magliasina bridge
+  north of the Magliaso roundabout 6 m under the deck, cars circling and piling up there; 102 traffic roads have
+  nodes more than 1 m over the terrain);
+- nothing standing in a lane (lane_clear): the line moves away from walls, corners of houses, poles, island signs
+  that stand where the cars drive, a two-lane road narrows, and what still has no room is no traffic road;
 - kinks: nodes that turn the road back on itself or zigzag (left by welds and island cuts) go, junctions stay;
 - roundabout rings: the junction nodes of a ring onto the ring's circle (a ring with notches at its arms makes the
   traffic swerve);
@@ -57,6 +64,9 @@ NARROW = 3.5                     # m: median width under which a road is no traf
 STEEP = 0.18                     # rise over 10 m above which a road is no traffic road
 STUB_TREE = 300.0                # m: dead-end branches shorter than this in all are no traffic roads
 KEEP = ("strada_cantonale",)     # never gated
+KINK_NEW = 40.0                 # lane_clear: a move that turns the line more than this at a node (and 15 more than
+                                # it was) is no way round, the road is blocked
+BLOCKED_COST = 50.0              # a road with something in its lane counts this many times its length when joining back
 HARD_COST = 4.0                  # a narrow or steep road counts this many times its length when joining back
 RECONNECT = 0.3                  # km: a piece of traffic roads cut off by the gating at least this long is joined back
 SPAWN_R = 60.0                   # m: a spawn moves at most this far (a village spawn must stay in its village)
@@ -65,6 +75,18 @@ SPAWN_CLEAR = 1.0                # m: the spot's middle at least half the road w
 LANE_CLEAR = 4.0                 # m: a spawn on a quiet (gated) lane this far from the traffic roads' edges
 LANE_ROAD = 3.0                  # m: the narrowest quiet lane a spawn may stand on (two-way, never a KEEP road)
 LANE_GRADE = 0.10                # rise over 2 m of a quiet lane a spawn may stand on
+CAR = 1.0                        # m: half the width of a traffic car (with its mirrors)
+CAR_GAP = 0.05                   # m: clear of a car's side to anything standing in or beside the lane
+OB_DZ = (0.25, 2.4)              # m over the road: what a car hits (kerbs and 12 cm islands are driven over)
+SHIFT_MAX = 2.5                  # m: the furthest a road's line moves away from something standing in its lane (the
+#                                  Cantonale above Magliaso, 27,-678: the line 2.3 m off its carriageway, beside a wall)
+AMBIG = 0.6                      # m: a point this close to the line may be on either side of the road (see _push)
+LANE_TOL = 0.05                  # m: a lane short of room by less than this is left as it is
+NARROW_TWO = 2.0                 # m: the half width two lanes keep at the least (cars passing 0.2 m apart)
+OB_SKIP = ("terrain_skin", "/roads/road_", "/roads/markings", "/roads/sidewalks", "yard_wear", "parking_paint")
+# the road surfaces themselves are no obstacle: between two AI nodes the line runs under the crown, over a crest or
+# beside a steeper lane, and the surface vertices stood 0.25-2 m over it (the Cantonale "blocked" by its own asphalt)
+OB_FOREST_SKIP = ("edge_", "far_")
 
 
 def read_items(path):
@@ -631,7 +653,7 @@ def _pieces(E, ok, L):
     return piece, km
 
 
-def reconnect(roads, rep, hard=()):
+def reconnect(roads, rep, hard=(), blocked=()):
     """The gating must not cut the traffic network (a village whose only way in is narrow, or Agno's one-way
     system whose only way in was a short branch gated as a stub). On the DIRECTED graph of the traffic roads (one-way
     roads one way only), every strongly connected piece of RECONNECT km or more that the traffic cannot both enter
@@ -679,7 +701,8 @@ def reconnect(roads, rep, hard=()):
         for r in E:
             if roads[r]["drivability"] < 0.25:
                 continue
-            w = 1e-3 if traffic(r) else max(L[r], 1e-2) * (HARD_COST if r in hard else 1.0)
+            w = 1e-3 if traffic(r) else max(L[r], 1e-2) * (BLOCKED_COST if r in blocked else
+                                                           HARD_COST if r in hard else 1.0)
             for u, v in arcs(r):
                 if (u, v) not in best or w < best[(u, v)][0]:
                     best[(u, v)] = (w, r)
@@ -818,8 +841,252 @@ def spawns_off_lanes(lv, roads, rep):
 
 
 # --------------------------------------------------------------------------------------------- the step
-def ai_graph(roads, rep):
-    """The roads (AIRoads items, replaced in place) made explicit for map.lua, and the traffic roads chosen."""
+def _shape_points(path):
+    """Vertices of the first object of a level shape, .cdae (compiled) or .dae (first geometry)."""
+    if path.endswith(".cdae"):
+        import cdae
+        d = cdae.read(path)
+        for m in d["meshes"]:
+            if m.get("type") == 0:
+                return np.array(cdae.mesh_arrays(m)["verts"], np.float64)
+        return np.zeros((0, 3))
+    s = open(path, encoding="utf-8", errors="replace").read()
+    m = re.search(r'<float_array id="[^"]*-(?:pa|positions?|position-array)"[^>]*>([^<]*)</float_array>', s)
+    if not m:
+        return np.zeros((0, 3))
+    return np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+
+
+def obstacle_points(lv, roads, labels=None):
+    """Points of what stands beside or in the AI roads and has collision: the vertices of the level's own
+    shapes (walls, buildings, islands, parapets, signs...), and the position of every forest item (trees, the
+    street objects of forest_props, guard rails) and of every game model, lifted 0.5 m (their feet are on the
+    road). Only points within 6 m of a drivable AI road are kept. (n, 3)."""
+    S = []
+    for o in roads:
+        if o.get("drivability", 0) <= 0:
+            continue
+        a = np.asarray(o["nodes"], float)
+        for p, q in zip(a[:-1], a[1:]):
+            k = max(int(np.hypot(*(q[:2] - p[:2])) // 2) + 1, 1)
+            S.append(p[None, :2] + (q[:2] - p[:2])[None, :] * (np.arange(k) / k)[:, None])
+        S.append(a[-1:, :2])
+    T = cKDTree(np.concatenate(S))
+    near = 7.0 + SHIFT_MAX + 2.0                       # lane_clear's reach on a 12 m road, its moves and the 2 m
+                                                       # sample spacing: a second run (moved roads) reads the same points
+    out = []
+    root = os.path.dirname(os.path.dirname(lv))        # .../levels/<level> -> the folder over levels
+
+    def keep(P, what):
+        if len(P):
+            d, _ = T.query(P[:, :2], distance_upper_bound=near)
+            k = np.isfinite(d)
+            out.append(P[k])
+            if labels is not None:
+                labels.extend([what] * int(k.sum()))
+    for dp, _, fs in os.walk(os.path.join(lv, "main")):
+        if "items.level.json" not in fs:
+            continue
+        for o in read_items(os.path.join(dp, "items.level.json")):
+            sn = o.get("shapeName")
+            if o.get("class") != "TSStatic" or not sn or o.get("collisionType") == "None":
+                continue
+            if any(k in sn for k in OB_SKIP):
+                continue
+            pos = np.array(o.get("position", [0, 0, 0]), float)
+            f = os.path.join(root, sn.lstrip("/").replace("/", os.sep))
+            if not os.path.exists(f) and f.endswith(".dae") and os.path.exists(f[:-4] + ".cdae"):
+                f = f[:-4] + ".cdae"
+            if not os.path.exists(f):                  # a model of the game: its position
+                keep((pos + (0, 0, 0.5))[None, :], os.path.basename(sn))
+                continue
+            try:
+                V = _shape_points(f)
+            except Exception as e:                     # a shape the reader does not know: say so, go on
+                print("ai_graph: cannot read", sn, e, flush=True)
+                continue
+            sc = o.get("scale", [1, 1, 1])
+            V = V * np.asarray(sc if isinstance(sc, list) else [sc] * 3, float)
+            if "rotationMatrix" in o:
+                V = V @ np.asarray(o["rotationMatrix"], float).reshape(3, 3)
+            keep(V + pos, os.path.basename(sn))
+    fd = os.path.join(lv, "forest")
+    if os.path.isdir(fd):
+        for fn in sorted(os.listdir(fd)):
+            if not fn.endswith(".forest4.json") or fn.startswith(OB_FOREST_SKIP):
+                continue
+            P = np.array([json.loads(l)["pos"] for l in open(os.path.join(fd, fn)) if l.strip()], float)
+            if len(P):
+                keep(P + (0, 0, 0.5), fn.split(".")[0])
+    return np.concatenate(out) if out else np.zeros((0, 3))
+
+
+def _one_lane(o):
+    """True when the traffic drives this road in one line in its middle: a one-way road of one lane. A two-way
+    road always has a lane each way in map.lua (getEdgeLaneConfig: at least "-+", each half the width)."""
+    if not o.get("oneWay"):
+        return False
+    if o.get("autoLanes") is False and "lanesLeft" in o:
+        return int(o.get("lanesLeft", 0)) + int(o.get("lanesRight", 0)) < 2
+    w = float(np.median(np.asarray(o["nodes"], float)[:, 3]))
+    return np.floor(w / 3.61 + 0.5) < 2                # map.lua numOfLanesFromRadius
+
+
+def _seg_obstacles(A, i, T, P, reach):
+    """Points standing OB_DZ over segment i (nodes i, i+1) within reach of its line: (lateral offset, + = left;
+    share of the segment where it stands), two arrays."""
+    p, q = A[i], A[i + 1]
+    d = q[:2] - p[:2]
+    L = float(np.hypot(*d))
+    if L < 1e-6:
+        return np.zeros(0), np.zeros(0)
+    u = d / L
+    idx = T.query_ball_point((p[:2] + q[:2]) / 2, L / 2 + reach)
+    if not idx:
+        return np.zeros(0), np.zeros(0)
+    Q = P[idx]
+    rel = Q[:, :2] - p[:2]
+    t = rel @ u
+    lat = rel @ np.array([-u[1], u[0]])
+    z = p[2] + (q[2] - p[2]) * np.clip(t / L, 0, 1)
+    k = (t > -1.0) & (t < L + 1.0) & (Q[:, 2] - z > OB_DZ[0]) & (Q[:, 2] - z < OB_DZ[1]) & (np.abs(lat) < reach)
+    return lat[k], np.clip(t[k] / L, 0, 1)
+
+
+def _push(lat, t, need, tol=0.0):
+    """The smallest sideways move (+ = left) after which every point is at least need from the line, the points
+    within AMBIG of the line counted with the side they are pushed to (a wall ending on the line, or crossing it):
+    (move, share of the segment of the point that sets it), or None."""
+    best = None
+    for sgn in (1, -1):                               # +1: the line moves left, away from the points on the right
+        own = sgn * lat < AMBIG                       # the points the line leaves behind it (and those on it)
+        if not own.any():
+            continue
+        j = np.argmax(sgn * lat * own - 1e9 * ~own)   # the furthest one on the far side of the move
+        m = need + tol + sgn * lat[j]                 # move so that it is need (+ tol) behind the line
+        if m <= 0:
+            continue
+        other = ~own
+        if other.any() and (sgn * lat[other]).min() - m < need - tol:
+            continue
+        if best is None or m < abs(best[0]):
+            best = (sgn * m, float(t[j]))
+    return best
+
+
+def _turns(A):
+    """Turn in degrees at every interior node of a line (n, >=2)."""
+    u = np.diff(A[:, :2], axis=0)
+    u = u / np.maximum(np.hypot(u[:, 0], u[:, 1]), 1e-9)[:, None]
+    return np.degrees(np.arccos(np.clip((u[:-1] * u[1:]).sum(1), -1, 1)))
+
+
+def lane_clear(roads, P, rep, keep=(), orig=None):
+    """Keep what stands in the traffic's lanes out of the cars' way (v3.2 test: 7 crashes of 5 cars on one point of
+    a 4.4 m lane in Agno, a house's porch 1.75 m from the line, inside the lane's car). For every segment, the
+    nearest point standing OB_DZ over the road on each side of the line against where the cars drive: the middle
+    +- (CAR + CAR_GAP) on a one-lane one-way road, the two lane middles (a quarter width out) +- that on a two-way
+    road (map.lua gives a two-way road a lane each way, whatever its width). Where it is short: a two-way road
+    narrows (not under NARROW_TWO half width) where both sides are short, and the segment moves away from the point
+    (its interior nodes, up to SHIFT_MAX; a segment at a road's end turns about the end node, which stays on its
+    junction). What has no room is returned: the caller gates those roads (never KEEP roads; reported). Run until
+    nothing moves, so a second run of the step changes nothing."""
+    E1 = CAR + CAR_GAP
+    T = cKDTree(P[:, :2]) if len(P) else None
+    moved = narrowed = 0
+    blocked = {}
+    import ai_roads
+    for r, o in enumerate(roads):
+        if T is None or o.get("drivability", 0) < 0.25 or len(o["nodes"]) < 2:
+            continue
+        if o.get("gatedRoad") and o["drivability"] <= ai_roads.BANNED or r in keep:
+            continue
+        A = np.asarray(o["nodes"], float)
+        if orig is not None and len(orig[r]) == len(A):  # every pass searches from the same line: a second run
+            A = np.asarray(orig[r], float)             # (which reads the moved line) ends where the first did
+        A0 = A.copy()
+        n = len(A)
+        one = _one_lane(o)
+        for it in range(8):
+            reach = max(A[:, 3].max() / 2, E1) + 1.0
+            want = collections.defaultdict(list)       # node -> lateral moves asked (+ = left)
+            short = None
+            for i in range(n - 1):
+                lat, tt = _seg_obstacles(A, i, T, P, reach)
+                cl = lat[lat >= 0].min() if (lat >= 0).any() else np.inf
+                cr = -lat[lat < 0].max() if (lat < 0).any() else np.inf
+                hw = min(A[i, 3], A[i + 1, 3]) / 2
+                need = E1 if one else hw / 2 + E1
+                if cl >= need - LANE_TOL and cr >= need - LANE_TOL:
+                    continue
+                if not one and cl + cr < 2 * need:       # both sides short: two lanes come closer together
+                    hw2 = (cl + cr) - 2 * E1
+                    if hw2 >= NARROW_TWO:
+                        for j in (i, i + 1):
+                            if 0 < j < n - 1 and A[j, 3] > 2 * hw2 + 1e-3:
+                                A[j, 3] = round(2 * hw2, 3)
+                                narrowed += 1
+                        need = hw2 / 2 + E1
+                go = _push(lat, tt, need, LANE_TOL / 2)   # half the test's tolerance: rounding stays clear
+                if go is None or abs(go[0]) > SHIFT_MAX:
+                    short = short or (i, min(cl, cr))
+                    continue
+                s, t = go
+                ins = [j for j in (i, i + 1) if 0 < j < n - 1]
+                if not ins:
+                    short = short or (i, min(cl, cr))
+                    continue
+                if len(ins) == 2:
+                    for j in ins:
+                        want[j].append(s)
+                else:                                   # turn about the end node
+                    w = t if ins[0] == i + 1 else 1 - t
+                    want[ins[0]].append(s / max(w, 0.3))
+            if short is not None:
+                i, c = short
+                blocked[r] = (round(A[i, 0], 1), round(A[i, 1], 1), round(c, 2))
+                break
+            step = 0
+            for j, ss in want.items():
+                if min(ss) < 0 < max(ss):
+                    blocked[r] = (round(A[j, 0], 1), round(A[j, 1], 1), 0.0)
+                    break
+                sj = max(ss, key=abs)
+                if abs(sj) > SHIFT_MAX:
+                    blocked[r] = (round(A[j, 0], 1), round(A[j, 1], 1), round(abs(sj), 2))
+                    break
+                d = A[j + 1, :2] - A[j - 1, :2]
+                u = d / max(np.hypot(*d), 1e-9)
+                A[j, :2] += sj * np.array([-u[1], u[0]])
+                if np.hypot(*(A[j, :2] - A0[j, :2])) > SHIFT_MAX:   # all the moves together, not each
+                    blocked[r] = (round(A0[j, 0], 1), round(A0[j, 1], 1), round(abs(sj), 2))
+                    break
+                step += 1
+            moved += step
+            if r in blocked or not step:
+                break
+            if it == 7:                                # still moving: no stable line found
+                blocked[r] = (round(A[0, 0], 1), round(A[0, 1], 1), -1.0)
+        if r not in blocked and n > 2 and np.abs(A - A0).max() > 1e-6:
+            ta, t0 = _turns(A), _turns(A0)                 # a move must not fold the line (a node 2.5 m off beside an
+            k = np.flatnonzero((ta > KINK_NEW) & (ta > t0 + 15.0))   # end made 60-80 degree kinks)
+            if len(k):
+                j = k[0] + 1
+                blocked[r] = (round(A0[j, 0], 1), round(A0[j, 1], 1), -2.0)
+        if r in blocked:                               # a blocked road keeps its line from before the first pass
+            if np.abs(np.asarray(o["nodes"], float) - A0).max() > 1e-6:   # (it leaves the traffic)
+                o["nodes"] = [[float(round(v, 4)) for v in row] for row in A0]
+            continue
+        if np.abs(A - A0).max() > 1e-6:
+            o["nodes"] = [[float(round(v, 4)) for v in row] for row in A]
+    rep["lane_clear"] = {"nodes_moved": moved, "nodes_narrowed": narrowed, "roads_blocked": len(blocked),
+                         "blocked": {roads[r]["name"]: v for r, v in sorted(blocked.items())}}
+    return set(blocked)
+
+
+def ai_graph(roads, rep, obstacles=None):
+    """The roads (AIRoads items, replaced in place) made explicit for map.lua, and the traffic roads chosen.
+    obstacles: points of what stands beside the roads (obstacle_points), for lane_clear; None skips it."""
     coincident(roads, rep)
     one_way_joints(roads, rep)
     for _ in range(4):                                 # a ring is found once its kinks are gone, and the
@@ -827,18 +1094,47 @@ def ai_graph(roads, rep):
             break
     split_at_junctions(roads, rep)
     coincident(roads, rep)                             # pieces of two roads between the same two junctions
+    blocked = set()
+    if obstacles is not None:
+        ring_roads = {r for ring, _, _ in rings(roads) for r in ring}   # snapped to their circle: left alone
+        orig = [[list(v) for v in o["nodes"]] for o in roads]
+        for _ in range(4):                             # a moved node can make a kink; a dropped kink moves the line
+            blocked = lane_clear(roads, obstacles, rep, ring_roads, orig)
+            if not unkink(roads, {}):
+                break
     import ai_roads
     for o in roads:                                    # the gating is chosen again from scratch (a second run
         if o.get("gatedRoad") and o["drivability"] > ai_roads.BANNED:   # changes nothing); roads closed to
             o.pop("gatedRoad")                         # general traffic (swissTLM3D) stay gated
     hard = traffic_roads(roads, rep)
-    reconnect(roads, rep, hard)
+    kept_blocked = []
+    for r in sorted(blocked):                          # something stands in the lane: no traffic there
+        o = roads[r]
+        if o["name"].startswith(KEEP):
+            kept_blocked.append(o["name"])
+        elif not o.get("gatedRoad"):
+            o["gatedRoad"] = True
+            hard.add(r)
+    rep["blocked_kept_roads"] = kept_blocked
+    reconnect(roads, rep, hard, blocked)
+    rep["blocked_reopened"] = sorted(roads[r]["name"] for r in blocked if not roads[r].get("gatedRoad")
+                                     and not roads[r]["name"].startswith(KEEP))
     for o in roads:
         o["autoJunction"] = False
+        o["useSubdivisions"] = False                   # see the module notes: map.lua takes the control points
     import ai_roads
     rep["cut_off_gated"] = ai_roads.gate_cut_off(roads)
     rep["after"] = ai_roads.graph_report(roads)
     return roads
+
+
+def _round(roads):
+    """One rounding for every road and one key order, so a second run reads and writes the same bytes."""
+    for o in roads:
+        if "gatedRoad" in o:
+            o["gatedRoad"] = o.pop("gatedRoad")
+        o["nodes"] = [[float(round(v, 4)) for v in row] for row in o["nodes"]]
+        o["position"] = o["nodes"][0][:3]
 
 
 def ai_graph_step(root, report=None):
@@ -846,9 +1142,13 @@ def ai_graph_step(root, report=None):
     lv = os.path.join(os.path.abspath(root), "levels", LEVEL_NAME)
     f = os.path.join(lv, *AI_ITEMS.split("/"))
     roads = read_items(f)
-    import ai_roads
+    _round(roads)                                      # the numbers a second run reads (lane_clear's search is
+    import ai_roads                                    # sensitive to the 5th decimal)
     rep = {"before": ai_roads.graph_report(roads)}
-    ai_graph(roads, rep)
+    P = obstacle_points(lv, roads)
+    rep["obstacle_points"] = int(len(P))
+    ai_graph(roads, rep, P)
+    _round(roads)
     rep["written"] = write_items(f, roads)
     spawns_off_lanes(lv, roads, rep)
     rep["seconds"] = round(time.time() - t0)

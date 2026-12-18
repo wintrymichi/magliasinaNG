@@ -977,6 +977,37 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   link enumeration silently miss half the links. findClosestRoad near a roundabout returns the exit leg for cars on
   the ring, so "wrong way" flags there need the trace checked. Cars are not repaired between spots: reset them, or
   wrecks from one spot spoil the next one nearby.
+- Why the AI nodes lay 6 m under the bridge north of the Magliaso roundabout (fix of 2026-12-18): map.lua builds the
+  graph from the DecalRoad's EDGES (getMiddleEdgePosition, RDP-simplified) whenever useSubdivisions is on, and the
+  engine default is ON (our JSON never set it); those edges are projected onto the TERRAIN, so on every bridge and
+  viaduct the AI path ran on the ground under it (game node z = .ter height to the cm; 102 traffic roads have nodes
+  more than 1 m over the terrain). ai_graph now writes useSubdivisions false: map.lua takes the control points and
+  their widths, which is also what the navsim harness had assumed all along. Check a navgraph assumption against
+  a node height read in the game before trusting the offline simulator on it.
+- ai_graph.lane_clear (2026-12-18) moves or narrows a traffic road's line where something with collision stands in
+  a lane (the Agno porch at 1.75 m, the Pura lamp), from the level's own shapes, game models and forest items, and
+  gates the road (reconnect weighs it BLOCKED_COST) where there is no room. Failed tries on the way:
+  - measuring the distance to segments but moving one node at a time never converged (moves added up): push a
+    segment's interior nodes together, and turn an end segment about its end node;
+  - narrow two-way roads with autoLanes off were taken as one lane: only one-way one-lane roads are;
+  - the road surfaces (road_m3, sidewalks, markings) counted as obstacles: the AI line runs under the crown and the
+    crests, so the Cantonale was "blocked" by its own asphalt (OB_SKIP);
+  - CAR_GAP 0.15 / NARROW_TWO 2.2 blocked 504 roads; 0.05 / 2.0: 442;
+  - accumulated moves took a 3-node road's middle node 13 m off: the cumulative move from the original line is
+    capped (SHIFT_MAX 2.5), and a move that folds the line (> KINK_NEW 40 degrees, 15 more than before) blocks
+    the road instead (moves beside an end made 60-80 degree kinks on 15 traffic roads);
+  - a second run of the step changed 2 to 467 roads in turn, from five separate causes: ring_snap and lane_clear
+    pulled a roundabout node back and forth (ring roads are skipped); a blocked road went back to the line of the
+    current pass, not of the first; obstacle points were read only within 7 m of the CURRENT lines (now 11.5 m);
+    the search is sensitive to the 5th decimal (input rounded to the 4 written decimals first, push targets half
+    the test's tolerance so the rounded line still passes); and gatedRoad's key order. Compare the written files
+    byte for byte (cmp), not road counts. Result on the v3.2 nightly: traffic 155.3 km (was 170.7), one strongly
+    connected piece, 47 blocked roads reopened for connectivity (listed in the report), 34 s.
+  - The Cantonale above Magliaso (strada_cantonale_i3_0, 26.7,-678.3): the AI line runs 2-3 m off the carriageway
+    with a wall across it. KEEP roads are never gated: reported (blocked_kept_roads), not fixed.
+- Hairpins strada_cantonale_1 (crashes into the guard rails in the 2026-12-18 test): the AI line is centred on the
+  asphalt within 0.5 m and the rails stand 0.3-0.5 m beyond the AI road's edge: geometry is not the cause; look at
+  speed and car dynamics in the next test.
 - Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;
   michi stopped it. In a combined round, build only once, when every thread is ready (traffic_build.yml is manual).
 - Merging the whole scalini branch into the traffic branch pulled 490 fix_review dumps (~850k lines). Base a
