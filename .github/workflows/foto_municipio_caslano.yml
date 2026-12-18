@@ -26,6 +26,7 @@ jobs:
         working-directory: beamng/pipeline
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          COMMONS_SEARCH: "Caslano municipio;Caslano piazza;Caslano chiesa;Caslano"
         run: |
           python site_photos.py "$RUNNER_TEMP/municipio" $(sed -n 2p ../verifica/municipio_caslano/stamp.txt)
           cd "$RUNNER_TEMP" && zip -qr foto_municipio_caslano.zip municipio && ls -la foto_municipio_caslano.zip

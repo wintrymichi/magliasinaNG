@@ -5,7 +5,7 @@ the site. Run on GitHub (the cloud session cannot reach Mapillary, Panoramax or 
 release and never into git (the photos are CC BY-SA 4.0: kept for the modelling only).
     python site_photos.py OUT_DIR X Y [RADIUS]        (X, Y level coordinates of the site's middle)
 """
-import io, json, math, os, sys, time
+import io, json, math, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import requests
@@ -13,7 +13,7 @@ from PIL import Image
 from pyproj import Transformer
 
 E0, N0, K = 2710830.0, 1094360.0, 1.0001374973449562      # config.py (not imported: no pipeline deps here)
-UA = {"User-Agent": "MagliasinaNG map pipeline (github.com/wintrymichi/magliasinaNG)"}
+UA = {"User-Agent": "MagliasinaNG map pipeline (github.com/wintrymichi/magliasinaNG; reference photos for modelling)"}
 to_wgs = Transformer.from_crs("EPSG:2056", "EPSG:4326", always_xy=True)
 to_lv = Transformer.from_crs("EPSG:4326", "EPSG:2056", always_xy=True)
 to_merc = Transformer.from_crs("EPSG:2056", "EPSG:3857", always_xy=True)
@@ -87,6 +87,40 @@ def panoramax(s, bbox):
                     "pano": fov == 360, "date": (p.get("datetime") or "")[:10], "url": href,
                     "creator": ",".join(pr.get("name", "") for pr in p.get("providers", [])),
                     "seq": f.get("collection")})
+    return out
+
+
+def commons(s, cx, cy, radius, words=()):
+    """Wikimedia Commons files taken within radius of the site (geosearch), plus files whose title holds every word
+    of a search (no position: kept whatever their place). Their own licence is kept in index.json."""
+    lon, lat = wgs(cx, cy)
+    api = "https://commons.wikimedia.org/w/api.php"
+    titles = {}
+    r = s.get(api, params={"action": "query", "list": "geosearch", "gscoord": "%.6f|%.6f" % (lat, lon),
+                           "gsradius": int(min(radius, 10000)), "gsnamespace": 6, "gslimit": 500, "format": "json"},
+              timeout=60)
+    for g in r.json().get("query", {}).get("geosearch", []):
+        titles[g["title"]] = (g["lon"], g["lat"])
+    for w in words:
+        r = s.get(api, params={"action": "query", "list": "search", "srsearch": w, "srnamespace": 6, "srlimit": 200,
+                               "format": "json"}, timeout=60)
+        for g in r.json().get("query", {}).get("search", []):
+            titles.setdefault(g["title"], None)
+    out, tl = [], list(titles)
+    for i in range(0, len(tl), 40):
+        r = s.get(api, params={"action": "query", "titles": "|".join(tl[i:i + 40]), "prop": "imageinfo",
+                               "iiprop": "url|extmetadata|mime", "iiurlwidth": 1600, "format": "json"}, timeout=60)
+        for pg in r.json().get("query", {}).get("pages", {}).values():
+            ii = (pg.get("imageinfo") or [{}])[0]
+            if not ii.get("mime", "").startswith("image/jpeg"):
+                continue
+            md = ii.get("extmetadata", {})
+            ll = titles.get(pg["title"])
+            v = lambda k: re.sub("<[^>]+>", "", (md.get(k) or {}).get("value", ""))[:120]
+            out.append({"src": "commons", "id": str(pg.get("pageid")), "title": pg["title"],
+                        "lon": ll[0] if ll else None, "lat": ll[1] if ll else None, "angle": 0.0, "pano": False,
+                        "date": v("DateTimeOriginal")[:10], "url": ii.get("thumburl") or ii.get("url"),
+                        "creator": v("Artist"), "licence": v("LicenseShortName"), "seq": None})
     return out
 
 
@@ -164,23 +198,33 @@ def main():
         cand += panoramax(s, bbox)
     except Exception as e:
         print("panoramax failed", e)
+    words = [w for w in os.environ.get("COMMONS_SEARCH", "").split(";") if w.strip()]
+    try:
+        cand += commons(s, cx, cy, radius, words)
+    except Exception as e:
+        print("commons failed", e)
     keep = []
     for p in cand:
+        if p["src"] == "commons" and p["lon"] is None:
+            p["x"] = p["y"] = None
+            p["dist"] = p["off"] = None
+            keep.append(p)              # found by name: no position
+            continue
         p["x"], p["y"] = local(p["lon"], p["lat"])
         d = math.hypot(p["x"] - cx, p["y"] - cy)
         if d > radius:
             continue
         off = abs((bearing(p["x"], p["y"], cx, cy) - p["angle"] + 540) % 360 - 180)
-        if not p["pano"] and d > 25 and off > 75:
+        if not p["pano"] and d > 25 and off > 75 and p["src"] != "commons":
             continue                       # a narrow photo looking away from the site
         p["dist"], p["off"] = round(d, 1), round(off, 1)
         keep.append(p)
     print(len(cand), "found,", len(keep), "near and looking at the site")
     with ThreadPoolExecutor(6) as ex:
         res = list(ex.map(lambda p: fetch(p, out, s, cx, cy, token), keep))
-    meta = [{k: p.get(k) for k in ("src", "id", "file", "x", "y", "angle", "view_bearing", "pano", "date", "creator",
+    meta = [{k: p.get(k) for k in ("src", "id", "title", "licence", "file", "x", "y", "angle", "view_bearing", "pano", "date", "creator",
                                     "seq", "dist", "off")} for p, r in zip(keep, res) if r]
-    json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed)", "site": [cx, cy],
+    json.dump({"licence": "CC BY-SA 4.0 (Mapillary contributors; Panoramax providers as listed); Commons: per file", "site": [cx, cy],
                "photos": meta}, open(os.path.join(out, "index.json"), "w"), indent=0)
     print(len(meta), "photos saved")
 
