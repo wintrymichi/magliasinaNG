@@ -47,6 +47,8 @@ import da_renato as dr
 from config import LEVEL_NAME
 
 GROUP = "stazioni_flp"
+# michi 2026-12-18: every company name in the level is a parody, the railway too (the village names stay real)
+BRAND, BRAND_LONG = "FLAP", "FERROVIE LACUSTRI A PONTE"   # FLAP as at Ponte Tresa (stazione_ponte_tresa)
 EDGE = 1.45            # m from the track axis to the platform edge (metre gauge, FLP)
 INTER_B, INTER_BL = "/usr/share/fonts/opentype/inter/Inter-Bold.otf", "/usr/share/fonts/opentype/inter/Inter-Black.otf"
 INTER_M = "/usr/share/fonts/opentype/inter/Inter-Medium.otf"
@@ -308,13 +310,13 @@ def textures():
     im = Image.new("RGBA", (1600, 300), (250, 250, 250, 255))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, 420, 299], fill=(252, 252, 252))
-    dr._ctext(d, (0, 0, 420, 300), "FLP", F(INTER_BL, 170), FLP_RED)
+    dr._ctext(d, (0, 0, 420, 300), BRAND, F(INTER_BL, 140), FLP_RED)
     d.rectangle([420, 0, 1599, 299], fill=(34, 36, 70))
     dr._ctext(d, (420, 0, 1600, 300), "Magliaso", F(INTER_B, 170), (250, 250, 250))
     A.put("name_magliaso", im)
     im = Image.new("RGBA", (1600, 300), (250, 250, 250, 255))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 420, 300), "FLP", F(INTER_BL, 170), FLP_RED)
+    dr._ctext(d, (0, 0, 420, 300), BRAND, F(INTER_BL, 140), FLP_RED)
     d.rectangle([420, 0, 1599, 299], fill=(34, 36, 70))
     dr._ctext(d, (420, 0, 1600, 300), "Magliaso Paese", F(INTER_B, 128), (250, 250, 250))
     A.put("name_paese", im)
@@ -381,9 +383,9 @@ def textures():
     # FLP totem of Magliaso Paese (orange, 0.8 x 1.9 m)
     im = Image.new("RGBA", (420, 1000), FLP_ORANGE + (255,))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 40, 420, 150), "FLP", F(INTER_BL, 110), (255, 255, 255))
+    dr._ctext(d, (0, 40, 420, 150), BRAND, F(INTER_BL, 110), (255, 255, 255))
     d.line([60, 160, 360, 160], fill=(255, 255, 255), width=6)
-    dr._ctext(d, (0, 170, 420, 210), "FERROVIE LUGANESI SA", F(INTER_B, 28), (255, 255, 255))
+    dr._ctext(d, (0, 170, 420, 210), BRAND_LONG, F(INTER_B, 22), (255, 255, 255))
     d.text((60, 330), "Stazione", font=F(INTER_M, 44), fill=(255, 255, 255))
     d.text((60, 390), "Magliaso", font=F(INTER_B, 62), fill=(255, 255, 255))
     d.text((60, 460), "Paese", font=F(INTER_B, 62), fill=(255, 255, 255))
@@ -427,7 +429,7 @@ def textures():
     # FLP logo panel for the shelter at Paese
     im = Image.new("RGBA", (600, 200), (250, 250, 250, 255))
     d = ImageDraw.Draw(im)
-    dr._ctext(d, (0, 0, 220, 200), "FLP", F(INTER_BL, 110), FLP_RED)
+    dr._ctext(d, (0, 0, 220, 200), BRAND, F(INTER_BL, 74), FLP_RED)
     d.rectangle([220, 0, 599, 199], fill=(34, 36, 70))
     dr._ctext(d, (220, 0, 600, 200), "Paese", F(INTER_B, 90), (250, 250, 250))
     A.put("logo_paese", im)
@@ -915,8 +917,8 @@ def paese(zi, lv, files, A, terrain, stats):
     tu, tv = -16.3, 3.9
     gt = terrain(*fr.W(tu, tv, 0)[:2])
     m.box("mp_flp_metal", tu - 0.42, tu + 0.42, tv - 0.17, tv + 0.17, gt - 0.2, gt + 1.95, FLP_ORANGE)
-    d.picture("mp_flp_atlas", (tu - 0.43, tv), (-1, 0), 0.82, 1.9, gt + 0.03, A.uv("totem"))
-    d.picture("mp_flp_atlas", (tu + 0.43, tv), (1, 0), 0.82, 1.9, gt + 0.03, A.uv("totem"))
+    d.picture("mp_flp_atlas", (tu, tv - 0.18), (0, -1), 0.82, 1.9, gt + 0.03, A.uv("totem"))
+    d.picture("mp_flp_atlas", (tu, tv + 0.18), (0, 1), 0.82, 1.9, gt + 0.03, A.uv("totem"))
     uu = -12.0
     vv = t.v(uu) + EDGE + 0.85
     pole_sign(m, d, A, (uu, vv), zp(uu, vv), (0, -1), "board", 1.1, 0.37, 2.55)
