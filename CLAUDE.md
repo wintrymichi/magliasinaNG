@@ -1468,3 +1468,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Municipio and Crai of Breno (breno.py, thread "Modellare il municipio di Breno", 2026-12-18)
+
+- breno.Frame first put v to the LEFT of u (out of the front) while the RIGHT table copied from negozi_magliaso is written
+  for a frame with v to the RIGHT of u: the Crai came out on the wrong side of its wall line (built over the car park,
+  the old building left standing) and every picture of a left frame would read mirrored. Frame(..., right=True) and
+  Mesh.picture flips RIGHT by the frame's hand. Draw the new mesh's vertices over the old ones on a top view
+  (old shapes red, new blue) after the first run: the side renders did not show it at once.
+- A planar solar panel quad taken from the orthophoto outline sank into a hipped roof (only a strip along the ridge
+  showed): keep it inside one slope's plane (between the hips, beyond the ridge).
+- Survey/OSM ids skipped by shopfronts.HANDMADE: w366205255 (Crai), n310017133 (shop node), w366205183 (municipio).
+  The step also cuts edifici_veri's veri_e09 (the Crai) and drops the emptied shape. Sign: parody "KRAI" (michi
+  2026-12-18: every company name a parody; the municipio's "CASA COMUNALE" stays).
