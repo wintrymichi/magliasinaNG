@@ -28,24 +28,26 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
           python site_photos.py "$RUNNER_TEMP/tresa_bay" $(sed -n 2p ../verifica/tresa_bay/stamp.txt)
-          python - "$RUNNER_TEMP/tresa_bay/commons" <<'PY'
+          python - "$RUNNER_TEMP/tresa_bay/commons" <<'PY' || true
           import json, os, sys, requests
           out = sys.argv[1]; os.makedirs(out, exist_ok=True)
           s = requests.Session(); s.headers["User-Agent"] = "MagliasinaNG map pipeline (github.com/wintrymichi/magliasinaNG)"
           A = "https://commons.wikimedia.org/w/api.php"
+          def J(**kw):
+              r = s.get(A, params=dict(kw, format="json"), timeout=60)
+              if r.status_code != 200 or not r.text.startswith("{"):
+                  print("commons", r.status_code, r.text[:200]); return {}
+              return r.json()
           titles = set()
-          r = s.get(A, params={"action": "query", "list": "geosearch", "gscoord": "45.96989|8.86130", "gsradius": 400,
-                               "gsnamespace": 6, "gslimit": 100, "format": "json"}, timeout=60).json()
+          r = J(action="query", list="geosearch", gscoord="45.96989|8.86130", gsradius=400, gsnamespace=6, gslimit=100)
           titles |= {g["title"] for g in r.get("query", {}).get("geosearch", [])}
           for q in ("Tresa Bay Hotel", "Ponte Tresa lungolago", "Ponte Tresa Via Lugano", "Ponte Tresa Hotel"):
-              r = s.get(A, params={"action": "query", "list": "search", "srsearch": q, "srnamespace": 6, "srlimit": 30,
-                                   "format": "json"}, timeout=60).json()
+              r = J(action="query", list="search", srsearch=q, srnamespace=6, srlimit=30)
               titles |= {g["title"] for g in r.get("query", {}).get("search", [])}
           meta = []
           for t in sorted(titles):
-              j = s.get(A, params={"action": "query", "titles": t, "prop": "imageinfo", "iiprop": "url|extmetadata|size",
-                                   "iiurlwidth": 1600, "format": "json"}, timeout=60).json()
-              for pg in j["query"]["pages"].values():
+              j = J(action="query", titles=t, prop="imageinfo", iiprop="url|extmetadata|size", iiurlwidth=1600)
+              for pg in j.get("query", {}).get("pages", {}).values():
                   ii = (pg.get("imageinfo") or [{}])[0]
                   u = ii.get("thumburl") or ii.get("url")
                   if not u or not u.lower().split("?")[0].endswith((".jpg", ".jpeg", ".png")):
