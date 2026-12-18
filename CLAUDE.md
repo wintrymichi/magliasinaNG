@@ -1468,3 +1468,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Fuel stations at Magliaso (distributori_magliaso.py, thread "Modellare i distributori di Magliaso", 2026-12-18)
+
+- The AVIA (Pit Stop bar), the Eni (Via Cantonale 23) and the ANFRA with the tyre shop Planet Gomme were never fuel
+  stations in the level: none of them is amenity=fuel in OSM (the Eni has only its charging point), and fuel_stations.py
+  builds from that tag alone. Their canopies were the survey's bare slabs on roof_posts' posts. Before calling a
+  station "missing a detail", check whether the level knows it is a station at all (props/fuel, facilities.json).
+- Photos: own workflow foto_distributori.yml -> DRAFT release foto-distributori (one zip per workflow: foto_negozi.yml
+  would have overwritten the shops' zip).
+- da_renato.Atlas packs in the order the cells are drawn: with big totem faces a 4096 atlas ran out of rows and the
+  ANFRO totem's lower half showed the AVYA box from the next cell. The step packs tallest first and raises when full.
+- rend.py-style scratch renders take the LEVEL folder (.../levels/magliaso_pura), not the extracted zip root
+  (IndexError on the TerrainBlock).
