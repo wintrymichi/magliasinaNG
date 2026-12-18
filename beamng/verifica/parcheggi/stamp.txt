@@ -1,0 +1,1 @@
+parking_ref.yml: SWISSIMAGE crops of every OSM car park (2026-12-18, run 1)
