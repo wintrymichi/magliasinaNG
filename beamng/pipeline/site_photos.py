@@ -211,7 +211,7 @@ def main():
         if d > radius:
             continue
         off = abs((bearing(p["x"], p["y"], cx, cy) - p["angle"] + 540) % 360 - 180)
-        if not p["pano"] and d > 25 and off > 75:
+        if not p["pano"] and d > 25 and off > 75 and not os.environ.get("SITE_ALL"):
             continue                       # a narrow photo looking away from the site
         p["dist"], p["off"] = round(d, 1), round(off, 1)
         keep.append(p)
