@@ -1468,3 +1468,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Flag text drawn at the panel's full font size ran off the banner ("McDonne"): long words need a smaller font.
 - render3d reads only Collada, so renders of the shops are on variant A even though michi wants B as the test base: for an
   in-game overlay on B the cut building shapes (bld_+06_-03, relief_*, shop_*) need their .cdae, or B's old .cdae wins.
+
+## Osteria del Battello, Caslano lake front (battello.py, thread "Modellare l'Osteria Battello di Caslano", 2026-12-18)
+
+- Mapillary and Panoramax have NO photo of Caslano's lake front core (0 within 260 m of 1163,-2400): site_photos.py now
+  also reads Wikimedia Commons (SITE_COMMONS=1 geosearch, SITE_COMMONS_SEARCH=<text> full-text search). The text search
+  answered `cirrussearch-too-busy-error` once and returned nothing silently: it now prints the count and the error.
+  The only useful photo was a 2009 panorama (com_5954071, F. Piraneo G., CC BY 3.0); the rest are lake views.
+  The Caslano municipio thread added its own Commons reader to site_photos.py on another branch: keep only one at merge.
+- The released v3.2 holds only .cdae (no Collada): render3d and the finish steps need the v3.1.2 zip as the base for
+  cloud renders. An in-game overlay on B must ship .cdae for the building shapes the step cuts.
+- Sign text in an atlas cell: DejaVuSerif-Bold 92 px was wider than the 1000 px cell and clipped, and the letter quad
+  reached over the shutters beside it. Measure the text width (font.getbbox) against the cell and keep the quad
+  between the windows it sits between.
