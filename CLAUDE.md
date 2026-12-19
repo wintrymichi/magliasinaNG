@@ -654,6 +654,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   under the roof at first, which turned a roof 12 m over a railway yard into a box across the tracks: walls only up
   to eaves SHED_EAVE m high (buildings_mesh.close_roofs). A pack made without missing_buildings.py counts 912
   instead of 620, because the survey's buildings it adds stand under 292 of these roofs: test against the built level.
+- Roofs see-through from below (michi 2026-12-19, v3.3, free camera under an eave: only the roof_details rim boards
+  against the sky, "certi anche da sopra"): every roof material was one-sided, and buildings_mesh.soffits closes only
+  the roof plan outside the survey's FLOOR, which on many houses reaches out to the eaves of the long sides (soffits on
+  the gable ends only). Measured on the v3.3 zip at the highest detail (roof plan over no down-facing face, outside the
+  rings of walls): ~2,800 spots, ~45,000 m2. Roofs facing down: only ~130 m2 not paired with an up face, so the
+  "from above" report is not flipped roofs in the building tiles. Fix: finish step roofs_two_sided (last in FINISH,
+  materials only, idempotent: doubleSided + invertBackFaceNormals on bld_roof_* and the hand-made sites' roof/tile
+  materials, mp_roofbox excluded) and soffits() cuts the floor to the hull of the walls (next full build only, the cloud
+  has no buildings.pkl). Analysis pitfalls: cv2.fillPoly with a LIST of polygons fills them as one even-odd shape, so
+  overlapping LODs or faces cancel (the first count said 0.5 %): fill triangle by triangle (fillConvexPoly). A .cdae
+  holds every detail level of every object: take mesh startMeshIndex + level from the objects vector, not all meshes.
+  render3d reads only .dae; for a v3.3 (.cdae) view, read the triangles with cdae.read/mesh_arrays (winding reversed).
 - An attempt to add posts under roofs that overhang their walls by more than 1.8 m (issue #13) found 1260 roofs,
   mostly garage decks at ground level and canopies merged into a house's roof: not done, #13 stays open.
 - render3d.Renderer resolves the shapes by the level folder's name: a test copy of a level must be called
