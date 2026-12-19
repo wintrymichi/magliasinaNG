@@ -19,7 +19,7 @@ import breno as br
 from breno import Frame, Ground, tint, PLASTER, ROOF, PLASTER_MEAN, TEGOLE_MEAN, ROOF_TILE
 from config import LEVEL_NAME
 
-CUT_GROUPS = ("buildings", "props/shopfronts")
+CUT_GROUPS = ("buildings", "props/shopfronts", "props/fuel")
 INTER_B = br.INTER_B
 INTER_BL = br.INTER_BL
 SERIF = br.SERIF
@@ -237,7 +237,7 @@ def _rename(mesh, group):
     return out
 
 
-def run_step(group, buildings, textures, root, report=None, origin_z=None, near=60.0):
+def run_step(group, buildings, textures, root, report=None, origin_z=None, near=60.0, mats=None):
     """Cut the old pieces under `buildings` and write the group's shapes, textures, materials and items.
     textures(): (files {key: PIL image}, Atlas); the files become t_<group>_<key>.png."""
     t0 = time.time()
@@ -325,7 +325,7 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
         o["__parent"] = group
         items.append(o)
     p = os.path.join(tmpd, "m.json")
-    bng.write_materials(p, materials(group, rel))
+    bng.write_materials(p, (mats or materials)(group, rel))
     new_files[f"{lv}/{rel}/{group}.materials.json"] = open(p, "rb").read()
     shutil.rmtree(tmpd, ignore_errors=True)
     props_items = f"{lv}/main/MissionGroup/props/items.level.json"

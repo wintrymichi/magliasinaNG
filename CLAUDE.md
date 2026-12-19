@@ -1975,3 +1975,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Second round, group 3: Bioggio strip, Kurhaus Cademario + Hotel Cacciatori, municipio of Aranno (2026-12-19)
+
+- Steps aranno.py, cademario.py, bioggio.py on a shared kit (case_kit.py: breno's Frame/Mesh + flat roofs of any
+  outline, curtain walls, ribbon windows, solar rows, letters, one run_step that cuts the old pieces and writes the
+  solid + decor shapes). run_step takes `mats=` for a group's extra materials (bioggio's cassette cladding).
+- The v3.3 release zips hold .cdae only: develop and render a hand-made step on the extracted v3.1.2 zip (.dae).
+- The SWISSIMAGE crops of foto-giro2 lean tall buildings' roofs metres off their footprint: take positions from the
+  level's swissBUILDINGS3D meshes (a 0.5 m height probe of the shapes), not from the ortho.
+- The probe's min-area rectangle is not the building: the Aldi block is an L (a notch in the south-west) and its
+  rectangle's corner stood 4 m off the real one. Draw the probed height map and read the corners off it.
+- The Bioggio Migros of the level is the old complex: the GWR has the new 4-storey block of 2025 (egid 191798600).
+  Check the GWR's build year against the level's shapes before copying the old outline.
+- Fuel stations the level does not know as amenity=fuel (SOCAR Bioggio) have no props/fuel objects: their old
+  canopy is a survey building, cut with the buildings group.
+- cademario.py: the old shapes reached 4-6 m beyond the probed walls (balconies, roof eaves of the survey): the first
+  cut outline left tan wall pieces in front of the new balconies. Pad the cut outline to the old eaves.
+- aranno.py: a balcony slab over the portal hid the MUNICIPIO letters from the street: check a sign from eye height.
+- Mapillary at Bioggio sees the strip only from the roundabouts (50-150 m): the facades are a reconstruction.
