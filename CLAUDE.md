@@ -1989,3 +1989,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The hairpin's guard-rail box also takes the INNER rail (633,-944): pick the outer rail by distance from the hairpin
   centre (> 11 m) before laying banners along it.
 - Decor-only parts (railing, hedge, banners, sign) are classes with a tiny outline and ZLO = ZHI = 0, so run_step cuts nothing.
+## Lamps and poles on the carriageway (props_off_road.py, 2026-12-19)
+
+- michi's screenshot "poco prima di Pura c'è un palo in mezzo": the lamp at (287.2, -892.3) stood inside the right edge
+  line of the Cantonale (the same lamp the AI traffic hit in the 2026-12-18 tests). The panorama-measured lamps
+  (dati/lamps.json) keep the foot the photos gave and lamps.py never tested them against the carriageway mesh, which on
+  the Cantonale is wider than the old survey line: on v3.1.2 27 lamps/poles stood within 0.35 m of mp_road_* faces at
+  their own height, plus one hydrant with its foot on the asphalt.
+- A first pass that tested every game model with the 0.35 m ring flagged 71 and dropped 16 hydrants/bins/benches:
+  those stand 0.35-0.4 m beyond the edge on purpose (see Props). Poles (light|lamp|pole|sign|post) take the ring, the
+  rest only the foot.
+- Finish step props_off_road (after radars, before ai_graph/forest_props, needs Collada roads): moves a pole out across
+  the nearest AI road to edge + 0.6 m, else to the other side of the road turned half round (light moved with the arm),
+  else drops it with its SpotLight. v3.1.2: 14 moved (3 to the other side), 14 dropped (narrow Cantonale between walls).
+  Idempotent (second run: 0 on the road). (459, -964), hit in the AI test, is not on the mesh: not touched.
