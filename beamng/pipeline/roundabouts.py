@@ -302,7 +302,12 @@ def roundabouts_step(root, report=None):
                 cxy = F.mean(1)[:, :2]
                 kill = np.zeros(len(F), bool)
                 for mid, r in near:
-                    kill |= np.hypot(cxy[:, 0] - mid[0], cxy[:, 1] - mid[1]) < r
+                    if extra < 0:
+                        # v3.4: a road face goes only when all its corners lie inside: one removed for its middle
+                        # left a triangular notch of terrain beyond the setts (the green "teeth" round the rings)
+                        kill |= (np.hypot(F[:, :, 0] - mid[0], F[:, :, 1] - mid[1]) < r).all(1)
+                    else:
+                        kill |= np.hypot(cxy[:, 0] - mid[0], cxy[:, 1] - mid[1]) < r
                 gone += int(kill.sum())
                 keep = np.repeat(~kill, 3)
                 if keep.any():

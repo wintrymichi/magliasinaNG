@@ -545,6 +545,30 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   by check_level counts: network_holes rose 418 -> 1417 and the cells showed two causes, the intended banks and
   network.LakeCut removing the paved yards on the Tresa valley floor (at lake level, 2026-10-21).
 
+## Terrain spikes and roundabout notches (terrain_spikes.py, thread "Togliere le piramidi di terreno verso Curio", 2026-12-19)
+
+- The grey "pyramids" in the meadows beside the road up to Curio (michi, v3.3) are single terrain vertices 1-3 m over
+  all 8 neighbours, mostly at road edges: the steep skin covers them and copies the spike, and skin_grass keeps only its
+  ROCK faces on a meadow, so a grey rock cone stands in the grass. 5,378 vertices over 0.5 m (177 over 2 m) on v3.3;
+  238 of the 261 over 1 m were in v3.1.1 already, 173 in v3.0.40: they come from the build's terrain stage (root
+  cause not traced). Finish step terrain_spikes (after skin_rock) lowers them (4 passes: spires of 3+ vertices leave a
+  new spike after one pass), never under the lowest point of a mesh in a square not covered by up faces, moves the
+  skin's vertices by the same drop (and caps the skin 15 cm over the new terrain where it dropped > 0.2 m: the skin's
+  bump is wider and rounder than the terrain spike, subtracting the drop alone left two peaks) and the forest items.
+- A spike test by a 3x3 grey opening alone took 202,085 vertices (ridges, wall tops): also over the SECOND highest
+  neighbour. Terrain poking through road faces by a few cm (paved_edges lays ground 0-5 cm under) is everywhere: count
+  only > 1 cm over a face, or every road sample is a "violation".
+- The green teeth round the setts ring of the roundabouts (michi's screenshot, Magliaso): roundabouts.py removed the
+  road faces under the middle by CENTROID, so faces straddling the radius went and left triangular notches past the
+  ring, where the terrain (2 cm under) showed. Now a road face goes only with all three corners inside. On a built
+  level the step lays a flat asphalt ring (art/shapes/roads/roundabout_fill.dae, per-5-degree road height - 1.5 cm)
+  over the notches and keeps the terrain 6 cm under it (a fill only 2 cm over the terrain still showed the teeth in the
+  render). 9 of the 10 roundabouts were notched (1.5-11 m2).
+- render3d._pack asserted "header grew" with many arrays: the header pad is now 4096 + 16 bytes per array.
+- render3d reads Collada only; for the .cdae of v3.3 a scratch monkeypatch (cdae.decode into its mesh lists) worked.
+- Runtime: 4 min on the .cdae v3.3 level, 10.5 min on the .dae v3.1.2 level (rewriting ~1,000 skin DAEs); a
+  `timeout 590` foreground run on the .dae level killed it in the skin phase: run it with nohup and a wait loop.
+
 ## Pavements and kerbs (sidewalks.py, v3.1)
 
 - Up to the v3.1 test zip every pavement (mp_sidewalk) was meshed flush with the road (dz 0 on the shared edges): no
