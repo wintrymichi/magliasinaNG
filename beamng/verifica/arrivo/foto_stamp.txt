@@ -1,0 +1,4 @@
+NAME X Y RADIUS ORTHO_HALF
+pura_lateria 110 -850 140 160
+prestino 55 -760 90 90
+biogno -2120 590 130 140
