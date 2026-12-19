@@ -7,7 +7,7 @@ name: foto ponte (bridge photos + swisstopo window)
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop, claude/project-thread-puj1yz, claude/project-thread-cl3aqj, claude/project-thread-w9fu6w, claude/project-thread-kw68bl]
+    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop, claude/project-thread-puj1yz, claude/project-thread-cl3aqj, claude/project-thread-w9fu6w, claude/project-thread-kw68bl, claude/project-thread-nhmswo]
     paths:
       - beamng/verifica/ponte_magliaso/foto_stamp.txt
 

@@ -1015,6 +1015,7 @@ FINISH = [
     ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
     ("magliasina_caslano", "magliasina_caslano", "magliasina_caslano_step", {"report": True}),   # v3.4: Magliasina bridge rails + signs, pastry shop, pink house, rustico, site fence, bus stop (michi's moto photos 1-3)
     ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
+    ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

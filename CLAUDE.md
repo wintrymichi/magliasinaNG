@@ -2103,3 +2103,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the nearest AI road to edge + 0.6 m, else to the other side of the road turned half round (light moved with the arm),
   else drops it with its SpotLight. v3.1.2: 14 moved (3 to the other side), 14 dropped (narrow Cantonale between walls).
   Idempotent (second run: 0 on the road). (459, -964), hit in the AI test, is not on the mesh: not touched.
+
+## Climb through the wood, Magliaso -> Pura (salita_bosco.py, thread "Modellare la salita nel bosco dalle foto", 2026-12-19)
+
+- michi's motorbike photos 7-9: the orange house over the Cantonale (level building at 549,-979 / 561,-985), the
+  "Residenza ai Ronchetti" wall at the Via Pianca junction (460-505,-963..-979) with its log fence and the wire net
+  over the north guard rail, and the fern bank in the wood (x 285-445). Parody on the plaque: RONCHITTI.
+- case_kit.run_step crashed (IndexError) on a piece with an empty outline (shapely.Polygon()): give pieces that cut
+  nothing (stairs, fences, ferns) a tiny box outline with ZLO = ZHI = 0.
+- The kit's mp_kit_concrete has strong dark streaks: on a 30 m wall it read as a black slab. A vertex colour is a
+  multiplier of the texture: 150 on a texture of mean 150 came out near black; use ~230 and a softer texture.
+- render3d views of this climb showed big grey slabs over the road (the coarse far terrain): lower it ~30 m in the
+  scratch renderer (Renderer._terrain monkeypatch) before reading anything from a view.
+- Ferns: a first pass (1 m grid, rise < 1.6 m + 0.9 per m, slope < 50 deg) gave 1,134 clumps, mostly far up the bank;
+  0.6 m grid, rise < 2.2 + 1.3 per m and slope < 62 deg: 2,733 clumps right to the road edge (+218k decor triangles).
+- michi's review: the concrete stairs by the orange house were not wanted (removed), and the Ronchetti wall face is
+  dark rock, not the streaky "concrete" that read as wood planks. Vertical streak textures read as wood.
