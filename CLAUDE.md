@@ -1975,3 +1975,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Magliasina bridge to the road up to Pura from michi's moto photos (magliasina_caslano.py, thread "Modellare il tratto Magliasina-Caslano dalle foto", 2026-12-19)
+
+- Photos 1-3 of michi's 12 moto screenshots (ride Magliaso - Beride): the Cantonale deck NE end (guard rails, delineators,
+  granite bollard, 50/Caslano sign post), the junction with the pastry shop (parody SOLARO), pink house, rustico with the
+  asbestos board, and the builder's fence (parody EVC) + bus stop on the road to Pura. One step on case_kit.py (copied
+  from the round-2 G3 branch puj1yz: merging both branches gives the same file twice, keep one).
+- case_kit.run_step reads ZLO/ZHI in the cut rule BEFORE build(): setting them inside build() failed with
+  AttributeError. Give them as class attributes. A "street" item group with no cut uses ZLO > ZHI.
+- breno.Ground is the terrain only: on the decks and the junction the props need the road tops. magliasina_caslano.Tops
+  rasterises the up faces of roads/ and props/ponte_magliaso (0.25 m) and falls back to the terrain.
+- A camera at the photo's apparent spot can stand on the pavement before the crossing: photo 3 was taken past it, in the
+  lane (pose from the Pura road axis, s 12 m, 1.6 m to the right). The level's round forest bushes stood on the fence
+  line at 5.3 m from the axis and hid it: the fence is at 4.5 m (on the verge, as in the photo).
+- No in-game test yet; not in any overlay/nightly STEPS.
