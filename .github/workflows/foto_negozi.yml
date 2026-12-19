@@ -6,7 +6,7 @@ name: foto negozi (site photos)
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop, claude/project-thread-puj1yz, claude/project-thread-cl3aqj, claude/project-thread-w9fu6w, claude/project-thread-kw68bl, claude/project-thread-nhmswo, claude/project-thread-bnplfe, claude/project-thread-k7h0qz, claude/project-thread-y8dx4l]
+    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop, claude/project-thread-puj1yz, claude/project-thread-cl3aqj, claude/project-thread-w9fu6w, claude/project-thread-kw68bl, claude/project-thread-nhmswo, claude/project-thread-bnplfe, claude/project-thread-k7h0qz, claude/project-thread-y8dx4l, claude/project-thread-y4i5hd]
     paths:
       - beamng/verifica/negozi/stamp.txt
 
