@@ -1017,6 +1017,8 @@ FINISH = [
     ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
     ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
     ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
+    ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
+    ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

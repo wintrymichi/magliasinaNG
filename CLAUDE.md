@@ -679,6 +679,26 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   dati/far_imposters is the first folder in dati: prepare_work.py shutil.copy'd every entry of dati and a fresh build
   failed at its first step (IsADirectoryError, found by "Tetti fluttuanti"). It now skips folders; far_trees reads
   them from dati itself. A new folder in dati needs the same: check that prepare_work and package skip or read it.
+- Black squares instead of palm leaves (michi's v3.3 screenshot, 2026-12-19): BeamNG's 1.5 materials take an
+  alpha-tested material's opacity from `opacityMap` ONLY; the alpha of `baseColorMap` is ignored (the game kept it:
+  the cached palm_leaf_b.color.dds was BC7 with the right alpha, and the material had alphaTest/alphaRef). palms.py
+  (v2.4) and every hand-made building step of v3.2/v3.3 (atlases with letters, rails, fronds, leaves), house_extras'
+  flower boxes (mp_plants) and shopfronts' plants put the alpha in the colour PNG only: 27 materials, whole quads drawn
+  (palm fans black, Gardenia fronds as green discs). Found by listing every alphaTest material of the zip with and
+  without opacityMap: all the ones known to work had one. render3d drew the colour alpha, so no cloud render ever
+  showed it; it now draws a level colour map without opacityMap opaque, as the game (render3d.GAME_ALPHA), and
+  forest items are proxies there anyway (the palm itself is not drawn: render its DAE on its own). Finish step
+  opacity_maps (before ambient_sounds) writes `<tex>_o.data.png` from the alpha and bleeds the colour into the clear
+  pixels of maps only cut-outs use; idempotent, patches any zip. A new cut-out material must name an opacityMap.
+  michi then asked for BeamNG's own palms instead of ours ("usa quelle di BeamNG"): v2.4 said "the vanilla tree models
+  have none", which was wrong: Italy has fanpalm_short/slim/tall and italy_palm_1(_short) (10-19 m, with LODs, trunk
+  collision and shipped imposters), WCUSA and Jungle Rock Island have more. List the game's level zips (`unzip -l
+  content/levels/*.zip | grep -i <name>`) before drawing a model of our own. palms.py now places Italy's fan palms (at
+  least SCALE_MIN 0.42: the measured palms are 3-9 m); finish step vanilla_palms converts a built level (the 506 drawn
+  palms, and the Albergo Gardenia's 6 mesh palms, whose .cdae triangles stay but whose two materials get a clear
+  opacity map). Importing gardenia_caslano pulls cv2 and rasterio (shopfronts -> lamps -> geo).
+  Also seen: `mp_flp_cut` is defined by both agno_flp and stazioni_flp with different atlases (names are global:
+  one station draws the other's atlas). Not fixed here.
 - Translucent overlay materials need `"translucentZWrite": true` (as Italy has them): without it the game draws
   them in a pass that takes no shadows, and they glow under cars and trees (road wear, 2026-10-18). DecalRoads
   draw on the road meshes only with `overObjects` set, and they do not fix that by themselves.
