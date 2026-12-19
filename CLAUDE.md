@@ -1975,3 +1975,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+
+## RAM on 16 GB PCs (2026-12-19, thread "Far girare il Malcantone con 16 GB di RAM")
+
+- The first plan guessed "level 1" (collision trims, tufts to GroundCover) would take the peak from 28 to 15-18 GB.
+  Counted in the v3.3 zips it is smaller: 85 M drawn vertices / 85 M triangles over all detail levels (skin 32 M,
+  roads 15 M, walls 4.6 M, buildings 4.4 M, road_wear 4.7 M, relief 3.6 M, vines 2.7 M) and 31.5 M collision
+  triangles (roads 11.6 M, skin 12.5 M, walls 2.9 M, buildings 3 M). The meshes are already welded (unique
+  pos+normal+uv+colour = 0.90-1.00 of the vertices): no lossless saving there.
+- 60 % of the road collision triangles are the vertical skirts (0.5 m high, top 5-10 cm over the terrain), not the
+  surface; 21 % of the skin's collision lies within 5 cm of the terrain under it.
+- pyfqmr's `lossless=True` removes nothing on these meshes (any threshold); its normal mode at 50 % leaves 0.2-0.47 m
+  deviations on roads and skin: no generic decimation of collision that a car would not feel.
+- Measure before cutting: beamng/verifica/ram16/make_overlays.py writes four json-only overlay mods (no collision,
+  no skin, no decor, no vegetation); load v3.3 alone and with each one, same spawn, and compare RAM.
