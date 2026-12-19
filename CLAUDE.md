@@ -1988,3 +1988,5 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   scratch renderer (Renderer._terrain monkeypatch) before reading anything from a view.
 - Ferns: a first pass (1 m grid, rise < 1.6 m + 0.9 per m, slope < 50 deg) gave 1,134 clumps, mostly far up the bank;
   0.6 m grid, rise < 2.2 + 1.3 per m and slope < 62 deg: 2,733 clumps right to the road edge (+218k decor triangles).
+- michi's review: the concrete stairs by the orange house were not wanted (removed), and the Ronchetti wall face is
+  dark rock, not the streaky "concrete" that read as wood planks. Vertical streak textures read as wood.

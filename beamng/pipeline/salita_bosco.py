@@ -246,16 +246,17 @@ def textures():
         d.line([(0, y), (239, y)], fill=(118, 118, 114, 255), width=3)
     A.put("garage", im)
     files = kit.base_files(rng)
-    # weathered concrete: grey with dark streaks running down from the top
+    # the face of the Ronchetti wall: dark rough rock (michi: "solo roccia scura, non legno"), irregular blocks
     n = 512
-    c = np.clip(150 + rng.normal(0, 9, (n, n)), 0, 255)
-    for _ in range(70):
-        x = int(rng.integers(0, n))
-        w = int(rng.integers(3, 14))
-        L = int(rng.integers(n // 5, n))
-        c[:L, x:x + w] *= 0.86 + 0.1 * rng.random()
-    c = np.asarray(Image.fromarray(c.astype(np.uint8)).filter(ImageFilter.GaussianBlur(2.5)), np.float32)
-    files["concrete"] = Image.fromarray(np.repeat(c[..., None], 3, -1).astype(np.uint8))
+    c = np.clip(92 + rng.normal(0, 10, (n, n)), 0, 255)
+    yy, xx = np.mgrid[0:n, 0:n]
+    for _ in range(320):
+        cx, cy = rng.integers(0, n, 2)
+        rx, ry = rng.integers(10, 45, 2)
+        d2 = (((xx - cx + n // 2) % n - n // 2) / rx) ** 2 + (((yy - cy + n // 2) % n - n // 2) / ry) ** 2
+        c[d2 < 1] += rng.normal(0, 16)
+    c = np.asarray(Image.fromarray(np.clip(c, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0)), np.float32)
+    files["concrete"] = Image.fromarray(np.stack([c * 1.02, c, c * 0.95], -1).clip(0, 255).astype(np.uint8))
     return files, A
 
 
@@ -449,7 +450,7 @@ class Ronchetti:
                 pass
             P = [(*pa, zl - 0.3), (*pb, zl - 0.3), (*pb, zb), (*pa, za)]
             m.quad(f"mp_{GROUP}_concrete", P, n, [(s0 / 3, (zl - 0.3) / 3), ((s0 + L) / 3, (zl - 0.3) / 3),
-                                               ((s0 + L) / 3, zb / 3), (s0 / 3, za / 3)], (228, 222, 206))
+                                               ((s0 + L) / 3, zb / 3), (s0 / 3, za / 3)], (255, 255, 255))
             ba, bb = pa - out * 0.12, pb - out * 0.12
             m.quad(f"mp_{GROUP}_concrete", [(*pa, za), (*pb, zb), (*bb, zb), (*ba, za)], (0, 0, 1),
                    [(0, 0), (L / 3, 0), (L / 3, 0.04), (0, 0.04)], (170, 166, 156))
@@ -599,7 +600,7 @@ class Felci:
                 d.quad("mp_kit_fern", Q, (0, 0, 1), uv, tint_)
 
 
-BUILDINGS = (CasaArancione, Scala, Ronchetti, Felci)
+BUILDINGS = (CasaArancione, Ronchetti, Felci)   # the stairs (Scala) were removed at michi's request
 
 
 def salita_bosco_step(root, report=None):
