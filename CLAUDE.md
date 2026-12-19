@@ -1975,3 +1975,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Osteria, hairpin banners, yellow house from michi's motorbike photos 4-6 (colomba_tornanti.py, 2026-12-19)
+
+- The three photos had no place names: the dashboard clock (17:22 on all three) put them within ~1 km of each other on
+  the Cantonale Magliaso -> Pura (strada_cantonale_i1_0, s 64 / 203 / 392). First guesses from the look alone (Pura
+  core, the strada_cantonale_1 hairpins, i3_0/i4_0, downhill views) were all wrong: read clocks, speedos and signs in a
+  rider's photo before searching the map.
+- "Osteria Colombo" is in no OSM tag (no shopfronts.HANDMADE id); local.ch, restaurantguru, wanderlog are blocked from the
+  cloud (403). Parodies: OSTERIA OC COLOMBA, Swizz scaffold boards, SO.GA.COS tarp, MONTE LEMMA.
+- The first photo-4 render at s 48 was 50 m from the houses: compute the camera's distance to the target along the AI
+  road before rendering, a wide action-cam photo looks further than it is. In the level the house in scaffolding was
+  red; the red house of the photo is the one behind the osteria.
+- The hairpin's guard-rail box also takes the INNER rail (633,-944): pick the outer rail by distance from the hairpin
+  centre (> 11 m) before laying banners along it.
+- Decor-only parts (railing, hedge, banners, sign) are classes with a tiny outline and ZLO = ZHI = 0, so run_step cuts nothing.
