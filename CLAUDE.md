@@ -2000,3 +2000,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   draw it 0.5 m into the lower one). Auto windows keep EAVE_CLEAR 1.0 m under the wall top and spec windows are
   checked against the wall triangles (House.under_eaves, 0.7 m) and dropped where they would hang over a roof.
   Run the step with report as a PATH (build_level turns True into one): report=True crashed on .replace.
+- michi's photo of the Agno junction (2026-12-19, from the lane beside the Caffè, heading ~10 deg): the foto-giro2
+  ortho crop (agno_piazza/ortho.json) lines up with the level to the metre here, unlike Caslano's. The step now also
+  dresses the brick block across the junction (brick infill i_brick, travertine ground floor, DYNAMEC LOOK), the
+  salmon house on the Bioggio road (the east part of the same survey block: its roof steps down 4 m at x 2353), the
+  pink/cream/yellow row with the grey blind gable, the garden front (pillars, railing, flags, Bioggio/Lugano sign,
+  hedges, bollards) and the lane paint (x_line/x_teeth/x_arrow on the road tops, mp_road_paint). The rules' dashed
+  centre line ran up the two lanes there: unpaint() removes markings_net triangles under UNPAINT polygons first
+  (532). The photo's houses were found by bearing from the pose, not by guessing from the render.

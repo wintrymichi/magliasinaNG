@@ -23,6 +23,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 import da_renato as dr
 import pura_cantonale as pc
+import bng
 from config import PROJECT
 
 GROUP = "scuole_paladina_agno"
@@ -72,6 +73,56 @@ def _pictures(A, rng):
             d.rectangle([x, 220, x + 12, 399], fill=(232, 224, 206))
         d.rectangle([0, 214, 511, 222], fill=(186, 150, 70))
         A.put(f"rest{k}", im)
+    # red brick (a 1 x 1 m tile: 13 courses of 7.7 cm, 25 cm bricks, light mortar), Agno's brick block
+    im = Image.new("RGB", (512, 512), (214, 204, 190))
+    d = ImageDraw.Draw(im)
+    ch = 512 / 13
+    for r in range(13):
+        y0 = int(r * ch)
+        off = 64 if r % 2 else 0
+        for x in range(-128 + off, 512, 128):
+            c = np.clip(rng.normal(0, 10, 3) + (176, 82, 56), 0, 255).astype(int)
+            d.rectangle([x + 3, y0 + 3, x + 124, int(y0 + ch) - 3], fill=tuple(int(v) for v in c))
+    a = np.asarray(im, np.int16) + rng.normal(0, 7, (512, 512, 1)).astype(np.int16)
+    A.put("brick", Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB"))
+    # the hair salon's black box sign (parody of the real name)
+    im = Image.new("RGB", (1200, 200), (22, 22, 24))
+    d = ImageDraw.Draw(im)
+    d.text((600, 82), "DYNAMEC LOOK", font=dr._font(pc.INTER_SB, 104), fill=(236, 236, 236), anchor="mm")
+    d.text((600, 165), "HAIR  ·  BEAUTY", font=dr._font(pc.INTER_SB, 40), fill=(190, 160, 110), anchor="mm")
+    A.put("dynamec", im)
+    # Swiss direction sign: blue main-road arrow board to the left, the motorway pictogram in green (places are real)
+    im = Image.new("RGB", (600, 300), (24, 82, 170))
+    d = ImageDraw.Draw(im)
+    d.rectangle([4, 4, 595, 295], outline=(240, 240, 240), width=8)
+    d.polygon([(20, 150), (80, 60), (80, 240)], fill=(240, 240, 240))
+    f = dr._font(pc.INTER_B, 76)
+    d.text((110, 100), "Bioggio", font=f, fill=(240, 240, 240), anchor="lm")
+    d.text((110, 215), "Lugano", font=f, fill=(240, 240, 240), anchor="lm")
+    d.rounded_rectangle([440, 170, 575, 262], 12, fill=(20, 130, 70))
+    d.text((507, 216), "A2", font=dr._font(pc.INTER_B, 58), fill=(240, 240, 240), anchor="mm")
+    A.put("dir_agno", im)
+    # flags: Switzerland, Ticino (red over blue)
+    im = Image.new("RGB", (240, 240), (214, 30, 36))
+    d = ImageDraw.Draw(im)
+    d.rectangle([100, 40, 140, 200], fill=(255, 255, 255))
+    d.rectangle([40, 100, 200, 140], fill=(255, 255, 255))
+    A.put("flag_ch", im)
+    im = Image.new("RGB", (160, 240), (214, 30, 36))
+    ImageDraw.Draw(im).rectangle([0, 120, 159, 239], fill=(24, 70, 160))
+    A.put("flag_ti", im)
+    # the village map board (green frame, pale map, a legend)
+    im = Image.new("RGB", (480, 300), (238, 234, 220))
+    d = ImageDraw.Draw(im)
+    for k in range(60):
+        x0, y0 = rng.integers(10, 300), rng.integers(40, 280)
+        d.rectangle([x0, y0, x0 + rng.integers(8, 30), y0 + rng.integers(6, 20)], fill=(214, 190, 170))
+    d.line([(10, 160), (300, 120), (330, 290)], fill=(250, 220, 120), width=9)
+    d.rectangle([0, 0, 479, 34], fill=(40, 96, 60))
+    d.text((240, 17), "AGNO", font=dr._font(pc.INTER_B, 26), fill=(240, 240, 240), anchor="mm")
+    for k in range(9):
+        d.line([(320, 60 + 24 * k), (460, 60 + 24 * k)], fill=(90, 90, 90), width=5)
+    A.put("mapboard", im)
     # bocce sand (fine pale gravel)
     a = np.clip(rng.normal(196, 10, (128, 256, 1)) + np.array([8, 0, -18]), 0, 255).astype(np.uint8)
     A.put("bocce", Image.fromarray(a, "RGB"))
@@ -184,6 +235,24 @@ class House(pc.House):
             self.d.box3("mp_pura_metal", F.P(u0, z - 0.012, d), F.ex(u1 - u0), F.ey(0.004), [0, 0, 0.024], jc,
                         skip=("-y",))
             z += it.get("course", 0.5)
+
+    def i_brick(self, F, it):
+        """Red brick infill u0..u1, z0..z1 (1 m tiles of the brick cell), 1 cm out of the plaster."""
+        u0, u1, z0, z1 = it["u0"], it["u1"], it["z0"], it["z1"]
+        (a0, b0), (a1, _), (_, b1) = self.A.uv("brick")[:3]
+        u = u0
+        while u < u1 - 1e-6:
+            du = min(1.0, u1 - u)
+            z = z0
+            while z < z1 - 1e-6:
+                dz = min(1.0, z1 - z)
+                o = F.P(u, z, it.get("off", 0.012))
+                uv = [(a0, b0), (a0 + (a1 - a0) * du, b0), (a0 + (a1 - a0) * du, b0 + (b1 - b0) * dz),
+                      (a0, b0 + (b1 - b0) * dz)]
+                self.d.wq("mp_pura_atlas", [o, o + F.ex(du), o + F.ex(du) + [0, 0, dz], o + [0, 0, dz]], F.N3(), uv,
+                          (255, 255, 255))
+                z += dz
+            u += du
 
     def i_veranda(self, F, it):
         """A glazed veranda u0..u1, d deep, h high on a low plinth, a flat roof and a striped awning on its front."""
@@ -394,6 +463,162 @@ class House(pc.House):
             self.d.box3("mp_pura_metal", [cx - 0.22, cy - 0.22, z + 0.42], [0.44, 0, 0], [0, 0.44, 0], [0, 0, 0.04], c)
             self.d.tube("mp_pura_metal", [np.array([cx, cy, z]), np.array([cx, cy, z + 0.42])], 0.02, pc.col("dkgrey"), k=5)
 
+    # ---------------- street furniture and road paint (Agno junction, michi's photo)
+    def _z(self, x, y):
+        """The top of the paved surface (road, yard, pavement) at x, y, else the terrain."""
+        z = road_top(x, y)
+        return self.g(x, y) if z is None else z
+
+    def x_hedge(self, it):
+        """A clipped hedge along the polyline pts, w wide and h high."""
+        P = [np.asarray(q, float) for q in it["pts"]]
+        w, h = it.get("w", 0.7), it.get("h", 0.8)
+        c = dr.tint(pc.col(it.get("col", (64, 96, 48))), pc.PLASTER_MEAN)
+        for p, q in zip(P, P[1:]):
+            e = q - p
+            n = np.array([-e[1], e[0]]) / np.linalg.norm(e)
+            z = min(self._z(*p), self._z(*q))
+            self.m.box3("mp_pura_plaster", [*(p - n * w / 2), z - 0.1], [*e, 0], [*(n * w), 0], [0, 0, h + 0.1], c)
+
+    def x_pillar(self, it):
+        """A gate pillar of grey stone (s square, h high) with a cap and a stone ball."""
+        x, y = it["c"]
+        z = self._z(x, y)
+        s, h = it.get("s", 0.55), it.get("h", 2.1)
+        c = dr.tint(pc.col((198, 194, 184)), pc.PLASTER_MEAN)
+        self.m.box3("mp_pura_plaster", [x - s / 2, y - s / 2, z - 0.1], [s, 0, 0], [0, s, 0], [0, 0, h + 0.1], c)
+        self.m.box3("mp_pura_plaster", [x - s / 2 - 0.06, y - s / 2 - 0.06, z + h], [s + 0.12, 0, 0], [0, s + 0.12, 0],
+                    [0, 0, 0.12], c)
+        r, k = s * 0.38, 8
+        zc = z + h + 0.12 + r
+        for i in range(k):
+            for j in range(k // 2):
+                pts = []
+                for (ii, jj) in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                    a, b = 2 * math.pi * ii / k, math.pi * jj / (k // 2) - math.pi / 2
+                    pts.append(np.array([x + r * math.cos(a) * math.cos(b), y + r * math.sin(a) * math.cos(b),
+                                         zc + r * math.sin(b)]))
+                nn = (sum(pts) / 4) - np.array([x, y, zc])
+                self.d.wq("mp_pura_plaster", pts, nn / np.linalg.norm(nn), [(0, 0), (1, 0), (1, 1), (0, 1)], c)
+
+    def x_railing(self, it):
+        """A low wall (0.5 m) with an iron bar railing on top along pts."""
+        P = [np.asarray(q, float) for q in it["pts"]]
+        wc = dr.tint(pc.col((198, 194, 184)), pc.PLASTER_MEAN)
+        for p, q in zip(P, P[1:]):
+            e = q - p
+            L = np.linalg.norm(e)
+            n = np.array([-e[1], e[0]]) / L
+            z = min(self._z(*p), self._z(*q))
+            self.m.box3("mp_pura_plaster", [*(p - n * 0.15), z - 0.1], [*e, 0], [*(n * 0.3), 0], [0, 0, 0.6], wc)
+            k = int(L / 0.14)
+            for i in range(k + 1):
+                b = np.array([*(p + e * i / max(1, k)), z + 0.5])
+                self.d.box3("mp_pura_metal", b - [0.01, 0.01, 0], [0.02, 0, 0], [0, 0.02, 0], [0, 0, it.get("h", 1.2)],
+                            pc.col("black"), skip=("-z", "+z"))
+            for zz in (0.55, it.get("h", 1.2) + 0.45):
+                self.d.box3("mp_pura_metal", [*(p - n * 0.02), z + zz], [*e, 0], [*(n * 0.04), 0], [0, 0, 0.04],
+                            pc.col("black"))
+
+    def x_pole(self, it):
+        """A grey pole with a picture (sign, board) on it facing "face" (deg, compass bearing of the reader's view
+        towards it), or a flagpole ("flag": the cell hangs from the top)."""
+        x, y = it["c"]
+        z = self._z(x, y)
+        h = it.get("h", 3.0)
+        self.d.tube("mp_pura_metal", [np.array([x, y, z - 0.1]), np.array([x, y, z + h])], it.get("r", 0.04),
+                    pc.col(it.get("col", "alu")), k=8)
+        if "cell" not in it:
+            return
+        b = math.radians(it["face"])
+        dv = np.array([math.sin(b), math.cos(b)])          # the reader looks along dv: the picture faces -dv
+        t = np.array([dv[1], -dv[0]])                       # the reader's right
+        w, ph = it["w"], it["ph"]
+        zt = z + h - (0.05 if it.get("flag") else it.get("drop", 0.0)) - ph
+        o = np.array([x, y]) - dv * 0.05 - t * (0.0 if it.get("flag") else w / 2)
+        q = [np.array([*o, zt]), np.array([*(o + t * w), zt]), np.array([*(o + t * w), zt + ph]), np.array([*o, zt + ph])]
+        nn = np.array([*-dv, 0.0])
+        self.d.wq("mp_pura_atlas", q, nn, self.A.uv(it["cell"]), (255, 255, 255))
+        back = self.A.uv(it["cell"], flip=True) if it.get("flag") else [(0, 0), (1, 0), (1, 1), (0, 1)]
+        self.d.wq("mp_pura_atlas" if it.get("flag") else "mp_pura_metal", q[::-1], -nn,
+                  back[::-1] if it.get("flag") else back, (255, 255, 255) if it.get("flag") else pc.col("alu"))
+
+    def x_bollard(self, it):
+        for x, y in it["pts"]:
+            z = self._z(x, y)
+            self.d.tube("mp_pura_metal", [np.array([x, y, z - 0.05]), np.array([x, y, z + 0.9])], 0.05,
+                        pc.col((40, 40, 42)), k=8)
+            self.d.tube("mp_pura_metal", [np.array([x, y, z + 0.7]), np.array([x, y, z + 0.85])], 0.055,
+                        pc.col((230, 190, 30)), k=8)
+
+    # road paint: mp_road_paint of the level, 2 cm over the asphalt (markings_net.LIFT)
+    def _paint(self, P2, color="white"):
+        mat = "mp_road_paint" if color == "white" else "mp_road_paint_yellow"
+        P = [np.array([x, y, self._z(x, y) + 0.025]) for x, y in P2]
+        if len(P) == 3:
+            self.d.tri(mat, P, [0, 0, 1], [(0, 0), (1, 0), (1, 1)], (255, 255, 255))
+        else:
+            self.d.wq(mat, P, [0, 0, 1], [(0, 0), (1, 0), (1, 1), (0, 1)], (255, 255, 255))
+
+    def x_line(self, it):
+        """A painted line along pts, w wide; "dash": [on, off] m."""
+        P = [np.asarray(q, float) for q in it["pts"]]
+        w = it.get("w", 0.15)
+        on, off = it.get("dash", (None, None))
+        for p, q in zip(P, P[1:]):
+            e = q - p
+            L = np.linalg.norm(e)
+            t, n = e / L, np.array([-e[1], e[0]]) / L * w / 2
+            segs = [(0.0, L)] if not on else [(a, min(L, a + on)) for a in np.arange(0, L, on + off)]
+            for a, b in segs:
+                # long lines in 2 m pieces (they follow the road's height)
+                k = max(1, int(math.ceil((b - a) / 2.0)))
+                for i in range(k):
+                    s0, s1 = a + (b - a) * i / k, a + (b - a) * (i + 1) / k
+                    c0, c1 = p + t * s0, p + t * s1
+                    self._paint([c0 - n, c1 - n, c1 + n, c0 + n], it.get("color", "white"))
+
+    def x_teeth(self, it):
+        """Give-way triangles from a to b, tips towards "tip" side (+1 left of a->b, -1 right)."""
+        a, b = np.asarray(it["a"], float), np.asarray(it["b"], float)
+        e = b - a
+        L = np.linalg.norm(e)
+        t, n = e / L, np.array([-e[1], e[0]]) / L * it.get("tip", 1)
+        base, ln, step = it.get("base", 0.5), it.get("len", 0.6), it.get("step", 1.0)
+        for s0 in np.arange(0.2, L - base + 1e-6, step):
+            p = a + t * s0
+            self._paint([p, p + t * base, p + t * base / 2 + n * ln])
+
+    def x_arrow(self, it):
+        """A lane arrow at c pointing along "ang" (compass deg): kind straight, right, left, straight_left."""
+        c = np.asarray(it["c"], float)
+        b = math.radians(it["ang"])
+        f = np.array([math.sin(b), math.cos(b)])
+        r = np.array([f[1], -f[0]])
+        L = it.get("len", 5.0)
+        sw, hw, hl = 0.15, 0.6, 1.4
+
+        def P(u, v):                                       # u along the arrow from its tail, v to the right
+            return c + f * (u - L / 2) + r * v
+        kind = it["kind"]
+        if kind in ("straight", "straight_left"):
+            self._paint([P(0, -sw), P(0, sw), P(L - hl, sw), P(L - hl, -sw)])
+            self._paint([P(L - hl, -hw), P(L - hl, hw), P(L, 0)])
+        if kind in ("right", "left", "straight_left"):
+            sg = 1 if kind == "right" else -1
+            u0 = 0 if kind != "straight_left" else L * 0.35
+            stem = L * 0.45 if kind != "straight_left" else L * 0.2
+            if kind != "straight_left":
+                self._paint([P(0, -sw), P(0, sw), P(u0 + stem, sw), P(u0 + stem, -sw)])
+            # the bent part: from the stem out to the side, then the head
+            a0, a1 = P(u0 + stem, 0), P(u0 + stem + 1.2, sg * 1.0)
+            d = a1 - a0
+            d /= np.linalg.norm(d)
+            nn = np.array([-d[1], d[0]]) * sw
+            self._paint([a0 - nn, a1 - nn, a1 + nn, a0 + nn])
+            tip = a1 + d * 1.2
+            self._paint([a1 - np.array([-d[1], d[0]]) * hw, tip, a1 + np.array([-d[1], d[0]]) * hw][::sg])
+
     def x_court(self, it):
         """A bocce court: sand within low boards, "len" x "w" round c, along ang, at z."""
         c, t, n = self._rect(it)
@@ -409,8 +634,129 @@ class House(pc.House):
                         dr.tint(pc.col("concrete"), pc.PLASTER_MEAN))
 
 
-SITES = (("spa_agno", ("agno_farmacia", "agno_soldate", "agno_centrali")), ("spa_paladina", ("paladina",)),
-         ("spa_scuole", ("scuole_caslano",)))
+_ROADS = []
+
+
+def road_top(x, y):
+    """The highest paved top face (roads, yards, pavements) over x, y, or None (set by load_road_tops)."""
+    if not _ROADS:
+        return None
+    P, T = _ROADS
+    a, b, c = T[:, 0], T[:, 1], T[:, 2]
+    d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+    l1 = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / d
+    l2 = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / d
+    l3 = 1 - l1 - l2
+    k = (l1 >= -1e-4) & (l2 >= -1e-4) & (l3 >= -1e-4)
+    if not k.any():
+        return None
+    z = l1[k] * a[k, 2] + l2[k] * b[k, 2] + l3[k] * c[k, 2]
+    return float(z.max())
+
+
+def load_road_tops(root, box):
+    """The up faces of the road, yard and pavement shapes inside box (x0, y0, x1, y1), first geometry only."""
+    import json, re
+    lv = os.path.join(root, "levels", pc.LEVEL_NAME)
+    tris = []
+    for dp, _, fs in os.walk(os.path.join(lv, "main", "MissionGroup", "roads")):
+        if "items.level.json" not in fs:
+            continue
+        for l in open(os.path.join(dp, "items.level.json")):
+            if not l.strip():
+                continue
+            o = json.loads(l)
+            sn = o.get("shapeName", "")
+            if not any(k in sn for k in ("/road_m3", "/road_", "/sidewalks", "/surfaces")) or "wear" in sn:
+                continue
+            fp = os.path.join(root, sn.lstrip("/"))
+            if not fp.endswith(".dae") or not os.path.exists(fp):
+                continue
+            s = open(fp).read()
+            i = s.find("</geometry>")
+            s = s[:i] if i > 0 else s
+            m = re.search(r'-pa"[^>]*>([^<]*)<', s)
+            if not m:
+                continue
+            V = np.array(m.group(1).split(), float).reshape(-1, 3) + np.array(o.get("position", [0, 0, 0]))
+            if not ((V[:, 0] > box[0]) & (V[:, 0] < box[2]) & (V[:, 1] > box[1]) & (V[:, 1] < box[3])).any():
+                continue
+            for t in re.finditer(r'<triangles material="([^"]*)" count="\d+">(.*?)<p>([^<]*)</p>', s, re.S):
+                if "wall" in t.group(1) or "skirt" in t.group(1):
+                    continue
+                st = len(re.findall(r"<input ", t.group(2)))
+                T = V[np.array(t.group(3).split(), int).reshape(-1, 3, st)[:, :, 0]]
+                n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+                A = np.linalg.norm(n, axis=1) + 1e-12
+                C = T.mean(1)
+                k = (np.abs(n[:, 2]) / A > 0.7) & (C[:, 0] > box[0]) & (C[:, 0] < box[2]) & (C[:, 1] > box[1]) & \
+                    (C[:, 1] < box[3])
+                tris.append(T[k])
+    _ROADS[:] = [None, np.concatenate(tris)] if tris else []
+
+
+# the old rule-made paint (markings_net) where the hand-laid paint of michi's photo replaces it: the dashed centre
+# line of the rules ran up the middle of the two lanes into the junction
+UNPAINT = {"spa_agno": [[(2333.6, 611.0), (2346.2, 611.0), (2347.4, 634.0), (2334.0, 634.5)]]}
+
+
+def unpaint(root, polys):
+    import json, re, time, zipfile
+    import shapely
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{pc.LEVEL_NAME}"
+    P = shapely.union_all([shapely.Polygon(q) for q in polys])
+    items = f"{lv}/main/MissionGroup/roads/markings/items.level.json"
+    if items not in zi.NameToInfo:
+        return 0
+    new, n = {}, 0
+    for l in zi.read(items).decode("utf-8").splitlines():
+        if not l.strip():
+            continue
+        o = json.loads(l)
+        sn = o.get("shapeName", "").lstrip("/")
+        if sn not in zi.NameToInfo or not sn.endswith(".dae"):
+            continue
+        s = zi.read(sn).decode("utf-8")
+        out, last, k = [], 0, 0
+        for gm, V in pc._geoms(s, np.asarray(o.get("position", [0, 0, 0]), float)):
+            G = gm.group(0)
+            parts, lg = [], 0
+            for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
+                st = len(re.findall(r"<input ", b.group(3)))
+                idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, st)
+                C = V[idx[:, :, 0]].mean(1)
+                kill = shapely.contains_xy(P, C[:, 0], C[:, 1])
+                parts.append(G[lg:b.start()])
+                if kill.any():
+                    k += int(kill.sum())
+                    keep = idx[~kill]
+                    if len(keep):
+                        parts.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
+                                     % (b.group(1), len(keep), b.group(3), " ".join(map(str, keep.ravel()))))
+                else:
+                    parts.append(b.group(0))
+                lg = b.end()
+            parts.append(G[lg:])
+            out.append(s[last:gm.start()])
+            out.append("".join(parts))
+            last = gm.end()
+        out.append(s[last:])
+        if k:
+            new[sn] = "".join(out).encode("utf-8")
+            n += k
+    if not new:
+        return 0
+    with zi.writer() as zo:
+        for inf in zi.infolist():
+            zo.writestr(inf, new.pop(inf.filename) if inf.filename in new else zi.read(inf))
+    print("scuole_paladina_agno: %d old paint triangles removed under the hand-laid paint" % n, flush=True)
+    return n
+
+
+SITES = (("spa_agno", ("agno_farmacia", "agno_soldate", "agno_centrali", "agno_mattoni", "agno_salmone", "agno_rosa",
+                       "agno_crema", "agno_gialla")),
+         ("spa_paladina", ("paladina",)), ("spa_scuole", ("scuole_caslano",)))
 
 
 def scuole_paladina_agno_step(root, report=None, only=None):
@@ -419,6 +765,12 @@ def scuole_paladina_agno_step(root, report=None, only=None):
     for name, ids in SITES:
         ids = [i for i in ids if not only or i in only]
         if ids:
+            if name in UNPAINT:
+                unpaint(root, UNPAINT[name])
+            if name == "spa_agno":
+                load_road_tops(root, (2290, 590, 2400, 700))
+            else:
+                _ROADS[:] = []
             pc.pura_cantonale_step(root, report and report.replace(".json", f"_{name}.json"), ids, spec_path=SPEC,
                                    group=GROUP, name=name, prefix="spa", house_cls=House, pictures=_pictures)
     return 0
