@@ -6,7 +6,7 @@ name: foto strada (review sample)
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop]
+    branches-ignore: [claude/project-thread-xoq4m1, claude/project-thread-2ew7am, claude/project-thread-r84aop, claude/project-thread-puj1yz]
     paths:
       - beamng/verifica/foto_strada/stamp.txt
 

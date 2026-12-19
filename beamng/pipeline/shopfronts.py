@@ -296,6 +296,9 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "w366205255", "n310017133", "w366205183",   # breno.py: the Crai and the municipio of Breno
             "n12883379716", "n9105793492", "n9105793493", "w172861632"}   # scuole_paladina_agno.py: Agno pharmacy,
             # Ristorante Bar Soldati, Cafe Bar Centrale; Casa Paladina
+            "n1082776773",   # cademario.py: Hotel Cacciatori
+            "n13352611854", "n13352611855", "n12992906185", "n410849153", "n3493871262", "n4622529592",
+            "n10065442862", "n10065442863"}   # bioggio.py: Migros, pharmacy, migrolino, SOCAR, Aldi, La Halle, Hilti, Tigotà
 
 
 def swiss_area():
