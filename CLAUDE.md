@@ -860,6 +860,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - render3d draws grey terrain rising in front of the roadside walls of the Cantonale that the game does not show
   (seen in every view of them, before and after): do not read it as a wall fault.
 
+## Wall textures repeating (wall_textures.py, 2026-12-19)
+
+- michi: "si vedono i pattern subito". The stone texture is one 3 m tile (1.6 m on the road meshes) and the wall uvs
+  are fixed in the DAEs/.cdae (U from 0 at every ring, V = world z): a bigger tile needs new uvs, i.e. a build or a
+  shape patch + .cdae recompile. Texture-only fix (patchable on a zip): a grey macro detailMap (t_wall_macro_d,
+  neutral 128, one repeat per 24 m of wall via detailScale = tile/24, as Italy's asphalt/concrete use theirs at
+  0.1) gives every stone a different tone in every repeat, and the base tile's stones were made nearly equal in tone
+  (tone came from the tile before: the brown/pale stones were what the eye found again every 3 m). Leaning head joints
+  of 0.35 made trapezoid stones that were easier to spot in the repeats: 0.15. Italy's macro detail maps measured on
+  the PC: mean 129, std 3-11 (8-bit). The game's detail blend was not checked in game when this was written.
+
 ## Buildings closer to the real ones (edifici_veri.py, v3.1)
 
 - The built shapes shift their uvs by whole tiles (bng.write_dae: `T - floor(T.mean)` when the mean is over 2): the
