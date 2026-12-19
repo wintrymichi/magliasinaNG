@@ -770,6 +770,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   Pexels, Pixabay, Flickr and Openverse answer proxy 403. Download stock photos on the PC (curl.exe) or ask michi.
 - ffmpeg: `apad` with no length inside a filter graph (amix ... ,apad,atrim) ran forever at 100 % CPU in the reel voice
   mix. Give the pad a length (`apad=whole_dur=<s>`) and amix `duration=longest`, and wrap ffmpeg in `timeout`.
+- Music sites are blocked too (2026-12-19, reel della Posta): incompetech.com, freepd.com and archive.org answer proxy 403
+  from the cloud AND from the device_bash VM on michi's PC. Pick a song from the Instagram library for michi to add there.
+- Check a finished reel's stream durations (ffprobe stream=duration): michi's reel-posta-finale2.mp4 had 15.6 s of video
+  and 18.2 s of audio (the last voice line over a frozen frame). Build with -shortest or pad the video.
 - Overpass answered 502/504 from GitHub runners to every query on 2026-10-20, even 1 km boxes, for hours: read OSM
   from the Geofabrik extract with osmium instead (download_osm.py --add).
 
