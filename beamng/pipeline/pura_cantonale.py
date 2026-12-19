@@ -214,7 +214,7 @@ def _text_panel(text, wpx, hpx, bg, fg, font=INTER_B, sub=None, border=None):
     return im
 
 
-def textures(spec):
+def textures(spec, pictures=None):
     rng = np.random.default_rng(18)
     A = dr.Atlas(4096)
     A.put("louvre", _louvres())
@@ -234,7 +234,7 @@ def textures(spec):
     for h in spec["houses"]:
         for f in h.get("facades", []):
             for it in f.get("items", []):
-                if it["t"] == "awning":
+                if it["t"] == "awning" or (it["t"] == "veranda" and it.get("c1")):
                     awn.add((col(it.get("c1", "orange")), col(it.get("c2", "white"))))
                 if it["t"] == "sign" and "text" in it:
                     signs[sign_key(it)] = it
@@ -253,6 +253,8 @@ def textures(spec):
                              col(it.get("border")) if it.get("border") else None))
     # pictures of the spec ("cells": name -> drawn here)
     _pictures(A, rng)
+    if pictures:
+        pictures(A, rng)
     if A.y + A.row > A.S:
         raise RuntimeError("pura_cantonale: the atlas is full (%d px of %d)" % (A.y + A.row, A.S))
     files = {"t_pura_atlas.png": A.im}
@@ -822,16 +824,21 @@ def snap_facade(f, walls, out_hint):
     return a, b, n, [(u0, u1, d - shift) for u0, u1, d in prof]
 
 
-def pura_cantonale_step(root, report=None, only=None):
+def pura_cantonale_step(root, report=None, only=None, spec_path=SPEC, group=GROUP, name="pura_case", prefix="pura",
+                        house_cls=None, pictures=None):
+    """The houses of a spec dressed (spec_path); another step can call it with its own spec, group, shape name, material
+    prefix (mp_<prefix>_*), House subclass and atlas pictures (v3.4: scuole_paladina_agno)."""
     t0 = time.time()
-    spec = json.load(open(SPEC))
+    house_cls = house_cls or House
+    GROUP = group
+    spec = json.load(open(spec_path))
     houses = [h for h in spec["houses"] if not h.get("off") and (not only or h["id"] in only)]
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     rel = f"art/shapes/{GROUP}"
-    shape, dshape = f"{lv}/{rel}/pura_case.dae", f"{lv}/{rel}/pura_case_decor.dae"
+    shape, dshape = f"{lv}/{rel}/{name}.dae", f"{lv}/{rel}/{name}_decor.dae"
     if shape in zi.NameToInfo:
-        print("pura_cantonale: the level has the houses already, nothing done", flush=True)
+        print("%s: the level has the houses already, nothing done" % group, flush=True)
         return 0
     regions = [shapely.Polygon(h["region"]) for h in houses]
     allr = shapely.unary_union(regions)
@@ -960,11 +967,11 @@ def pura_cantonale_step(root, report=None, only=None):
         new_files[f] = ("\n".join(keep) + "\n").encode("utf-8")
     print("pura_cantonale: old pieces removed %s" % stats["removed"], flush=True)
     # pass 2: the houses
-    files, A = textures(spec)
+    files, A = textures(spec, pictures)
     ground = Ground(root, lv)
     m_all, d_all = Mesh(), Mesh()
     for h, r in zip(houses, regions):
-        H = House(h, A, ground)
+        H = house_cls(h, A, ground)
         T, M = walls[h["id"]]
         H.walls(T, M)
         c = np.array([r.centroid.x, r.centroid.y])
@@ -984,25 +991,29 @@ def pura_cantonale_step(root, report=None, only=None):
                 p = dst.parts.setdefault(mat, ([], [], [], []))
                 for k in range(4):
                     p[k].extend(parts[k])
+    if prefix != "pura":         # own material and texture names (the game keeps one material of a name)
+        for msh in (m_all, d_all):
+            msh.parts = {k.replace("mp_pura_", f"mp_{prefix}_"): v for k, v in msh.parts.items()}
+        files = {k.replace("t_pura_", f"t_{prefix}_"): v for k, v in files.items()}
     tmpd = os.path.join(os.environ.get("TEMP", "/tmp"), f"pura_{os.getpid()}")
     os.makedirs(tmpd, exist_ok=True)
     for fn, im in files.items():
         p = os.path.join(tmpd, fn)
         im.save(p)
         new_files[f"{lv}/{rel}/{fn}"] = open(p, "rb").read()
-    origin = np.array([cx, cy, 380.0])
+    origin = np.array([cx, cy, 380.0 if prefix == "pura" else round(float(ground(cx, cy)))])
     items = []
-    for mesh, sp, name, colli in ((m_all, shape, "pura_case", True), (d_all, dshape, "pura_case_decor", False)):
+    for mesh, sp, nm, colli in ((m_all, shape, name, True), (d_all, dshape, name + "_decor", False)):
         mb = mesh.builder(origin)
-        stats[f"triangles_{name}"] = mb.triangle_count()
-        p = os.path.join(tmpd, name + ".dae")
-        mb.write_dae(p, name=name, origin=origin, detail=2, orient=False)
+        stats[f"triangles_{nm}"] = mb.triangle_count()
+        p = os.path.join(tmpd, nm + ".dae")
+        mb.write_dae(p, name=nm, origin=origin, detail=2, orient=False)
         new_files[sp] = open(p, "rb").read()
         o = bng.tsstatic("/" + sp, origin, collision=colli)
         o["__parent"] = GROUP
         items.append(o)
     p = os.path.join(tmpd, "m.json")
-    bng.write_materials(p, materials(rel))
+    bng.write_materials(p, materials(rel, prefix))
     new_files[f"{lv}/{rel}/{GROUP}.materials.json"] = open(p, "rb").read()
     import shutil
     shutil.rmtree(tmpd, ignore_errors=True)
@@ -1011,8 +1022,10 @@ def pura_cantonale_step(root, report=None, only=None):
     if GROUP not in {g.get("name") for g in groups}:
         groups.append({"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"})
     new_files[props_items] = ("\n".join(json.dumps(g, separators=(",", ":")) for g in groups) + "\n").encode("utf-8")
-    new_files[f"{lv}/main/MissionGroup/props/{GROUP}/items.level.json"] = \
-        ("\n".join(json.dumps(o, separators=(",", ":")) for o in items) + "\n").encode("utf-8")
+    gi = f"{lv}/main/MissionGroup/props/{GROUP}/items.level.json"
+    if gi in zi.NameToInfo:          # a step that writes its sites one call each (one shape per site)
+        items = [json.loads(l) for l in zi.read(gi).decode("utf-8").splitlines() if l.strip()] + items
+    new_files[gi] = ("\n".join(json.dumps(o, separators=(",", ":")) for o in items) + "\n").encode("utf-8")
     with zi.writer() as zo:
         for inf in zi.infolist():
             if inf.filename in gone:
@@ -1022,19 +1035,19 @@ def pura_cantonale_step(root, report=None, only=None):
             else:
                 zo.writestr(inf, zi.read(inf))
         now = time.localtime()[:6]
-        for name, data in sorted(new_files.items()):
-            zo.writestr(zipfile.ZipInfo(name, now), data)
-    print("pura_cantonale: %d houses, %d + %d triangles, written in %.0f s" % (len(houses), stats["triangles_pura_case"],
-          stats["triangles_pura_case_decor"], time.time() - t0), flush=True)
+        for fn, data in sorted(new_files.items()):
+            zo.writestr(zipfile.ZipInfo(fn, now), data)
+    print("%s: %d houses, %d + %d triangles, written in %.0f s" % (group, len(houses), stats[f"triangles_{name}"],
+          stats[f"triangles_{name}_decor"], time.time() - t0), flush=True)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump(stats, open(report, "w"), indent=1)
     return 0
 
 
-def materials(rel):
+def materials(rel, prefix="pura"):
     L = f"/levels/{LEVEL_NAME}/{rel}"
-    return [
+    mats = [
         bng.material("mp_pura_plaster", color_map=f"{L}/t_pura_plaster.png", roughness=0.9, vert_color=True,
                      ground_type="ASPHALT"),
         bng.material("mp_pura_stone", color_map=f"{L}/t_pura_stone.png", roughness=0.85, vert_color=True,
@@ -1048,6 +1061,9 @@ def materials(rel):
         bng.material("mp_pura_cut", color_map=f"{L}/t_pura_atlas.png", roughness=0.7, alpha_test=60, vert_color=True,
                      double_sided=False, ground_type="METAL"),
     ]
+    if prefix != "pura":
+        mats = json.loads(json.dumps(mats).replace("/t_pura_", f"/t_{prefix}_").replace("mp_pura_", f"mp_{prefix}_"))
+    return mats
 
 
 if __name__ == "__main__":

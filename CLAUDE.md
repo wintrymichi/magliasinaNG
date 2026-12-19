@@ -1975,3 +1975,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Agno old square, Casa Paladina, Caslano primary school (scuole_paladina_agno.py, round 2 group 2, 2026-12-19)
+
+- The step reuses pura_cantonale's engine (pura_cantonale_step got spec_path/group/name/prefix/house_cls/pictures;
+  defaults keep Pura byte-identical). Three pitfalls of the first runs: (1) one shape for all houses of a spec put
+  its origin at the centroid of Agno + Pura + Caslano, in the fields 1 km from any of them: render3d culled it and
+  the "after" showed the houses WITHOUT walls (the old ones cut, the new ones not drawn). One shape per site now
+  (SITES); the engine appends to the group's items.level.json when it exists. (2) The final zip loop
+  `for name, data in new_files` shadowed the step's `name` argument (KeyError in the last print). (3) An awning
+  cell is only made for items of type "awning": a new item that draws one must be listed in textures().
+- Old shopfront signs ("Bar Soldate" boxes) stand ~0.5 m in front of the wall: a region drawn on the wall line keeps
+  them. Draw the street side of a region 1.5 m out (on a build HANDMADE skips them anyway).
+- A house's walls came out concrete grey: its walls included bld_plinth triangles, which take the plinth colour
+  (concrete) unless the spec says "plinth": {"plaster": true}. Count the wall materials in a region before guessing.
+- Facade lines read off the orthophoto were 1-2 m off and 5 m too long at Paladina (windows hung in the air past
+  the corner): take facade lines from the wall planes (work/segs.py style clustering), never from the ortho.
+- The school's field side is a 2-storey podium wall (284.9-293.3) with a set-back storey above (to 296.8): windows
+  counted up from the ground put the upper row behind the podium. "auto" with "from_top" lays the rows down from
+  each plane's top. Paladina and the school have no open street photo: the look is a guess from the ortho.
+- The bocce court of Paladina was not built: the terrain drops 5 m along its 17 m (the real one is on a terrace).
