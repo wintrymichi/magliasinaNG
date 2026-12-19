@@ -44,6 +44,8 @@ GROUPS = ("roads/surfaces", "roads/markings", "roads/islands", "roads/sidewalks"
           "level_objects/Water", "level_objects/vegetation/vineyards", "level_objects/terrain_skin")
 # the translucent overlays of a road from the bottom up (road_wear.LAYER): drawn in this order, each a little
 # further towards the camera (polygon offset)
+# v3.3.1: draw a level colour map without opacityMap opaque, as the game does (False: its own alpha, as before)
+GAME_ALPHA = True
 OVERLAYS = ("age_", "patch", "variation", "cracks", "track", "frayed", "edge", "joint", "seam", "drain")   # v3.1: road_age
 
 # material name (substring) -> sRGB colour; the first match wins
@@ -820,7 +822,7 @@ class Renderer:
         if key in self._tex_names:
             return self._tex_names[key]
         from PIL import Image
-        cf, of = files
+        cf, of = files[:2]
         if white:
             a = Image.open(of).convert("L")
             im = Image.new("RGBA", a.size, (255, 255, 255, 255))
@@ -829,6 +831,10 @@ class Renderer:
             im = Image.open(cf).convert("RGBA")
             if of:
                 im.putalpha(Image.open(of).convert("L").resize(im.size))
+            elif len(files) > 2 and files[2]:
+                # the game (materials 1.5) takes opacity from opacityMap only: a level colour map's own alpha
+                # is not drawn (the palms' black squares, 2026-12-19)
+                im.putalpha(255)
         if max(im.size) > limit:
             k = limit / max(im.size)
             im = im.resize((max(1, int(im.size[0] * k)), max(1, int(im.size[1] * k))), Image.LANCZOS)
@@ -853,6 +859,7 @@ class Renderer:
             ref = st.get("baseColorMap") or st.get("colorMap")
             cf, of, nf = L.local_file(ref), L.local_file(st.get("opacityMap")), L.local_file(st.get("normalMap"))
             white = False
+            own = cf is not None and not of            # a level colour map without opacity map: drawn opaque
             if cf is None and L.game_file(ref):
                 cf = render3d_textures.colour(ref)               # its opacity is in the stand-in's alpha
                 if cf:
@@ -862,7 +869,7 @@ class Renderer:
             if cf or white:
                 fac = st.get("baseColorFactor") or st.get("diffuseColor") or [1, 1, 1, 1]
                 fac = [float(v) for v in fac] + [1.0] * (4 - len(fac))
-                name, tinfo = self._image((cf, of), white=white)
+                name, tinfo = self._image((cf, of, own and GAME_ALPHA), white=white)
                 nname, ninfo = self._image((nf, None), srgb=False, limit=1024) if nf else (None, None)
                 blend = bool(st.get("_blend"))
                 layer = next((k + 1 for k, w in enumerate(OVERLAYS) if w in mat), 0)
