@@ -30,11 +30,11 @@ from scipy.special import ndtr
 import bng
 from config import LEVEL_NAME, TER_SQUARE
 
-BAND_M = 7.0          # m on either side of the edge over which the share of forest floor goes from 0 to 1
-BAND_VAR = 0.45       # the band is this share wider or narrower along the edge (noise of about TONGUE_M)
-FINE_M = 0.9          # m (sigma) of the small clumps of leaves in the grass / grass in the leaves
+BAND_M = 3.0          # m on either side of the edge over which the share of forest floor goes from 0 to 1
+BAND_VAR = 0.25       # the band is this share wider or narrower along the edge (noise of about TONGUE_M)
+FINE_M = 0.6          # m (sigma) of the small clumps of leaves in the grass / grass in the leaves
 TONGUE_M = 4.5        # m (sigma) of the larger tongues
-FINE_W = 0.8          # weight of the fine noise against the tongues
+FINE_W = 0.9          # weight of the fine noise against the tongues
 STEEP_DEG = 35.0      # the terrain skin covers the banks from terrain.STEEP_BANK (40) down: no undergrowth from here
 CLEAR = 2             # squares kept free of undergrowth round the skin, rock, Bank, paved ground and the verges
 ROWS = 512            # terrain rows per band (with a margin of MARGIN rows on either side)

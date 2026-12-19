@@ -1199,6 +1199,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   skin is): forest_mosaic's rule "no forest layer under the skin or within 2 squares" holds. It does NOT read the skin
   meshes: v3.3 ships .cdae, which skin_cells cannot parse. Not idempotent: it writes art/terrains/edge_blend.txt
   (json inside, not .json so the game never reads it) and does nothing on a level that has it.
+- michi found 7 m too wide and asked for a change over about 5 m: BAND_M 3 m each side (+-25 %, the smoothstep's visible
+  part is ~5 m), FINE_M 0.6, FINE_W 0.9: 506k vertices instead of 1.17 M.
 - Preview without the game: the layers in flat colours, upsampled bilinearly (that is how the game blends neighbours),
   top view; render3d colours the terrain by the NEAREST vertex and cannot read the .cdae shapes of a released zip.
 
