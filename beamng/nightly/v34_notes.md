@@ -27,3 +27,5 @@ Martino square.
 - Roofs no longer see-through from below or from the eaves.
 - No more hard straight lines between the wood floor and the meadow, nor patchy blocks behind the guard rails.
 - Stone walls: the 3 m texture repeat broken up.
+- Lone terrain spikes (grey rock pyramids on the meadows towards Curio) lowered, and the green teeth round the
+  roundabout setts filled with asphalt.

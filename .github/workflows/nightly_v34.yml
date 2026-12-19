@@ -4,7 +4,7 @@
 # v3.1.2 + the v3.2 steps (nightly_v32.yml) + ai_graph (nightly_ai.yml) + the 22 houses of 2026-12-18
 # (case_mano_overlay.yml): the shape steps need Collada (.dae) and v3.3 ships .cdae only, so this run starts again from
 # the released v3.1.2 zip, runs the whole chain in that order with the new steps after croce_bedigliora (as in
-# build_level.FINISH), ai_graph again near the end (it reads what stands beside the roads, the new houses included),
+# build_level.FINISH; terrain_spikes right after season, where FINISH has it among the terrain steps), ai_graph again near the end (it reads what stands beside the roads, the new houses included),
 # then compile_shapes (.cdae) and roofs_two_sided (materials only, last). Two zips (map + _skin).
 # Runs when beamng/nightly/v34_stamp.txt changes on this branch. The stamp's first word decides where the zips go:
 # "publish" -> the PUBLIC pre-release "nightly" (never latest; the old v3.2 nightly zips are deleted after the upload),
@@ -42,6 +42,7 @@ jobs:
       NAME: magliaso_pura_v3.4_nightly
       STEPS_A: >-
         season:season:season_step
+        terrain_spikes:terrain_spikes:terrain_spikes_step
         forest_props:forest_props:forest_props_step
         lod:lod:lod_step
         bollard:islands:bollard_texture_step

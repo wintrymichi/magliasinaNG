@@ -2252,3 +2252,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   heights under a deck from faces filtered by height.
 - The v3.3 .cdae tiles of the area (walls_m3_+02_-04, road_m3_+02_-04, rail_+01_-03, sidewalks_+01_-03) have the same
   per-material triangle counts as the v3.1.2 DAEs: an overlay built from the v3.1.2 DAEs of those tiles fits v3.3.
+
+## Nightly v3.4 (thread "Unire i lavori di stasera nella nightly", 2026-12-19)
+
+- 14 branches of the 2026-12-19 threads merged on claude/project-thread-y4i5hd (from xoq4m1 = v3.3). Every conflict was
+  "both sides add lines" (FINISH rows after croce_bedigliora, CLAUDE.md sections, the foto_* branches-ignore lists,
+  shopfronts.HANDMADE): a scripted union of both sides (ours + theirs) solved them, BUT on shopfronts.HANDMADE it left
+  three closing braces `}` in the middle of the set (each branch closed the set after its own ids): a syntax error the
+  merge did not show. After a union resolve, compile every touched .py and count the set's entries.
+- case_kit.py came in five branches as the same file: git merged it without conflicts.
+- The v3.3 zips are .cdae only, and the shape steps need Collada: nightly_v34.yml starts again from the v3.1.2 zip and
+  runs the whole chain (nightly_v32 steps, the 18.12 houses, the 19.12 steps in FINISH order, ai_graph again, tufts,
+  edge_blend), then compile_shapes and roofs_two_sided. The whole chain (51 steps) took 34 min on the runner, compile
+  3.5 min, packing 11 min: a full rerun is cheaper than an overlay on the v3.3 zip and keeps ai_graph in step with the
+  new houses. The stamp's first word "publish" uploads to the nightly; anything else is a dry run (reports on the draft
+  release nightly-v34-test). Dry run 50548347858: map zip 1.50 GB, skin 1.05 GB.
+- ai_graph run again on the new level gives the same graph as v3.3 (34 pieces, 647 dead ends); spawn_pura is now left
+  in a lane (it was moved off it in v3.3): pura_arrivo's square changed what is free round it.
