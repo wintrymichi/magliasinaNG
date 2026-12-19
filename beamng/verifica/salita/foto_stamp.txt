@@ -1,0 +1,4 @@
+# NAME X Y RADIUS (thread Modellare la salita nel bosco, 2026-12-19)
+s7 585 -962 90
+s8 470 -962 90
+s9 260 -900 160

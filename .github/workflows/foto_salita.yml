@@ -1,0 +1,42 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) and a SWISSIMAGE crop of the Magliaso-Pura climb (michi's
+# photos 7-9, 2026-12-19): site_photos.py once a line of beamng/verifica/salita/foto_stamp.txt (from line 2: NAME X Y
+# RADIUS), one zip a site on the DRAFT release "foto-salita" (not public, never in git).
+name: foto salita (site photos, Magliaso-Pura climb)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-nhmswo]
+    paths:
+      - beamng/verifica/salita/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          tail -n +2 ../verifica/salita/foto_stamp.txt | while read name x y r; do
+            [ -n "$name" ] || continue
+            python site_photos.py "$RUNNER_TEMP/$name" $x $y $r
+            (cd "$RUNNER_TEMP" && zip -qr "foto_$name.zip" "$name" && ls -la "foto_$name.zip")
+          done
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-salita >/dev/null 2>&1 || gh release create foto-salita --draft --target "$GITHUB_SHA" \
+            --title "foto-salita (modelling only, not public)" --notes "Mapillary/Panoramax photos, CC BY-SA 4.0."
+          gh release upload foto-salita "$RUNNER_TEMP"/foto_*.zip --clobber
