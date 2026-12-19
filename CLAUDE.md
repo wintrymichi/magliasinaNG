@@ -1185,6 +1185,31 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   buildings thread (iw0ihf 3a079f9, first geometry only). verge_grass is not idempotent: a second run on its own output
   finds more meadow corners (its paved_to_verge vertices) and lays 2.89 M tufts instead of 1.91 M.
 
+## Hard edges between wood and meadow (thread "Sfumare i bordi netti tra bosco e prato", 2026-12-19)
+
+- michi's v3.3 screenshot (free camera over a road in the wood): a sharp, smooth-curved line between the brown leaf
+  litter and the green meadow. It is the terrain layer map: one material per vertex (1.5 m) and the game blends two
+  neighbours over one square only, so every forest/meadow outline of the land cover is a 1.5 m switch (terrain.WARP only
+  makes the line wavy; outside the survey the WorldCover classes even leave straight rectangular blocks).
+- Finish step edge_blend (after verge_grass, 41 s, 2 GB, .ter only): in a band of BAND_M 7 m (+-45 %) on both sides the
+  share of forest floor goes 0 -> 1 and a noise decides per vertex. First try (5 m, clumped noise FINE_M 1.6 / weight
+  0.55) only moved the line into a ragged but still hard edge in the top-view previews: the dither must be mostly
+  per-vertex (FINE_M 0.9, FINE_W 0.8) for the game's one-square blend to mix the two materials. Meadow -> forest takes the
+  light twin (edge of the wood), or the verge twin near verges, paved ground, Bank/rock and slopes over 35 deg (where the
+  skin is): forest_mosaic's rule "no forest layer under the skin or within 2 squares" holds. It does NOT read the skin
+  meshes: v3.3 ships .cdae, which skin_cells cannot parse. Not idempotent: it writes art/terrains/edge_blend.txt
+  (json inside, not .json so the game never reads it) and does nothing on a level that has it.
+- michi found 7 m too wide and asked for a change over about 5 m: BAND_M 3 m each side (+-25 %, the smoothstep's visible
+  part is ~5 m), FINE_M 0.6, FINE_W 0.9: 506k vertices instead of 1.17 M.
+- The strip behind the guard rails (michi 2026-12-19, Cantonale above Magliaso, ~640,-990: "macchie di fogliame e ghiaia
+  con bordi netti") is ForestFloorVerge (orange t_forest_ground), Bank and Rock (t_dirt_rocky, reads as gravel) in 1.5 m
+  blocks, plus GrassVerge. All are layers without GroundCover, so edge_blend.verge_dither swaps them freely within
+  STRIP_M 6 m of Asphalt/Concrete: each takes the layer of a bare vertex up to JITTER_M 2.5 m away (264k vertices).
+  The terrain Asphalt layer just past the road mesh (the grey shoulder in front of the rails) is left as it is: the
+  cloud cannot read the .cdae road meshes to tell it from a terrain-only lane.
+- Preview without the game: the layers in flat colours, upsampled bilinearly (that is how the game blends neighbours),
+  top view; render3d colours the terrain by the NEAREST vertex and cannot read the .cdae shapes of a released zip.
+
 ## Wall-foot teeth and pale rock on the banks (thread "Correggere muri a secco e roccia delle scarpate", 2026-12-13)
 
 - The green/grey saw at the foot of the dry stone walls on the meadows (michi, nightly v3.1.2) is the terrain grid, not
