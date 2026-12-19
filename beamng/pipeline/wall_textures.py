@@ -33,21 +33,25 @@ STONE_TILE = 3.0          # walls.WALL_TILE["mp_wall_stone"]
 ROAD_WALL_TILE = 1.6      # uv tile of mp_road_wall (build_level, bridges)
 CAP_TILE = 4.0            # walls.WALL_TILE["mp_wall_*_top"]
 CONCRETE_TILE = 4.0       # walls.WALL_TILE["mp_wall_concrete"]
+MACRO_M = 24.0            # m of wall per repeat of the detail map t_wall_macro (breaks up the 3 m repeats)
+MACRO = "t_wall_macro_d.data.png"
 
 # stone colours (sRGB 0..1) read off the photos in sunlight and shade: mid greys, a cool and a warm family, a few light
 STONE_PALETTE = np.array([
     [0.50, 0.50, 0.48],   # grey gneiss
-    [0.45, 0.45, 0.44],   # darker grey
-    [0.55, 0.54, 0.51],   # light grey
-    [0.46, 0.46, 0.45],   # cool grey (bluer read blue in the game's light, 2026-12-17)
-    [0.51, 0.48, 0.44],   # brownish
-    [0.49, 0.45, 0.40],   # rusty
-    [0.56, 0.55, 0.52],   # pale
-    [0.38, 0.38, 0.37],   # dark
+    [0.47, 0.47, 0.46],   # darker grey
+    [0.53, 0.525, 0.50],  # light grey
+    [0.47, 0.47, 0.46],   # cool grey (bluer read blue in the game's light, 2026-12-17)
+    [0.50, 0.485, 0.455], # brownish (a touch: strong browns/pales are the stones the eye finds again every 3 m)
+    [0.49, 0.465, 0.43],  # rusty
+    [0.54, 0.535, 0.51],  # pale
+    [0.43, 0.43, 0.42],   # dark
 ])
 STONE_P = [0.32, 0.20, 0.14, 0.08, 0.11, 0.04, 0.03, 0.08]   # few pale stones: they repeat visibly
 MORTAR = np.array([0.46, 0.45, 0.42])     # recessed mortar, shade in the joints (0.40 read near black in game)
 STONE_WARM = np.array([1.02, 1.0, 0.965])  # the game's sky light cools the grey: a touch warmer
+HEAD_LEAN = 0.15          # head joints lean up to this much (dx/dy), each its own way
+SPLIT_P = 0.28            # share of the blocks laid as two thinner stones in their course
 STONE_GAIN = 1.14                         # the photos' walls are mid-light grey: the renders of 1.0 read too dark
 
 
@@ -63,7 +67,7 @@ def _courses(n, rng, tile_m, h_rng, l_rng):
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
     # courses wave a little (a tileable wave along x per bed joint) and the joints are not ruler-straight
     wav = gaussian_filter(rng.standard_normal(n), 80, mode="wrap")
-    wav = 0.010 * px * wav / max(float(wav.std()), 1e-6)
+    wav = 0.016 * px * wav / max(float(wav.std()), 1e-6)
     rag = 0.005 * px * noise(n, n, 3, rng) + 0.006 * px * noise(n, n, 12, rng)   # broken stone edges
     yw = (yy + wav[None, :] + rag) % n
     xw = (xx + 0.8 * rag.T) % n
@@ -79,16 +83,25 @@ def _courses(n, rng, tile_m, h_rng, l_rng):
         xe = np.concatenate([[0], np.cumsum(ls)]) * px + rng.uniform(0, n)
         rows = course == c
         y0, y1 = edges[c], edges[c + 1]
+        # head joints are not plumb: each leans its own way (split stones are never square), the last one is the
+        # first one again so the course still closes round the tile
+        lean = rng.uniform(-HEAD_LEAN, HEAD_LEAN, len(ls) + 1)
+        lean[-1] = lean[0]
+        ym = 0.5 * (y0 + y1)
         for k in range(len(ls)):
             a, b = xe[k], xe[k + 1]
             xr = (xw - a) % n
-            sel = rows & (xr < (b - a))
+            sh0 = lean[k] * (yw - ym)                         # where the left and right joints stand on this row
+            sh1 = lean[k + 1] * (yw - ym)
+            xr = (xr - sh0 + n / 2) % n - n / 2
+            wid = (b - a) + sh1 - sh0
+            sel = rows & (xr >= 0) & (xr < wid)
             if not sel.any():
                 continue
-            u = xr[sel] / (b - a)
+            u = xr[sel] / wid[sel]
             v = (yw[sel] - y0) / (y1 - y0)
             # a block: rectangle with its own height in the course, broken corners and ragged edges
-            top = rng.uniform(0.0, 0.025) * px / (y1 - y0)          # blocks a little lower than the course
+            top = rng.uniform(0.0, 0.035) * px / (y1 - y0)          # blocks a little lower than the course
             bot = 1.0 - rng.uniform(0.0, 0.02) * px / (y1 - y0)
             gu = rng.uniform(0.006, 0.011) * px / (b - a)           # half joint as a fraction of the block
             gv = rng.uniform(0.006, 0.011) * px / (y1 - y0)
@@ -99,8 +112,18 @@ def _courses(n, rng, tile_m, h_rng, l_rng):
                 dv = np.abs(v - cv)
                 m &= (du + dv) > r                              # chipped corner
             idx = np.flatnonzero(sel)[m]
-            ids.ravel()[idx] = sid
-            sid += 1
+            if rng.random() < SPLIT_P and (y1 - y0) > 0.2 * px:
+                # two thinner stones laid on each other in the course, the bed between them a little tilted:
+                # the courses stop reading as a grid of equal bricks
+                cut = rng.uniform(0.35, 0.65) + rng.uniform(-0.12, 0.12) * (u[m] - 0.5)
+                gap = rng.uniform(0.006, 0.010) * px / (y1 - y0)
+                vm = v[m]
+                ids.ravel()[idx[vm < cut - gap]] = sid
+                ids.ravel()[idx[vm > cut + gap]] = sid + 1
+                sid += 2
+            else:
+                ids.ravel()[idx] = sid
+                sid += 1
     joint = ids < 0
     # small wedge stones in the wider joints (pinning spalls, common in the old walls)
     dj = distance_transform_edt(joint)
@@ -123,10 +146,10 @@ def _courses(n, rng, tile_m, h_rng, l_rng):
 def stone(n=N_STONE, tile_m=STONE_TILE, seed=SEED):
     """Coursed split gneiss: (colour, normal, roughness, ao) arrays."""
     rng = np.random.default_rng(seed)
-    ids, dist, joint, px = _courses(n, rng, tile_m, (0.18, 0.45), (0.35, 1.0))
+    ids, dist, joint, px = _courses(n, rng, tile_m, (0.15, 0.48), (0.3, 1.1))
     k = ids.max() + 2
     pick = rng.choice(len(STONE_PALETTE), k, p=STONE_P)
-    tone = rng.uniform(0.93, 1.05, k)
+    tone = rng.uniform(0.96, 1.03, k)   # the tone of a stone comes mostly from the macro map (macro())
     base = STONE_PALETTE[pick] * tone[:, None] * STONE_GAIN * STONE_WARM
     col = base[ids]
     # gneiss: thin bands along the bed (anisotropic noise), each stone's bands at its own small tilt
@@ -205,6 +228,25 @@ def concrete(n=1024, tile_m=CONCRETE_TILE, seed=SEED + 2):
             ao_map(hgt, 4, 0.1))
 
 
+def macro(n=2048, period_m=MACRO_M, seed=SEED + 7):
+    """Grey detail map (neutral 128, the game multiplies the base colour by it) laid over the wall textures at
+    detailScale = tile / period_m: one repeat every ~24 m of wall. The base tile repeats every 3 m (1.6 m on the
+    road meshes) and its stones are the same in every repeat (michi 2026-12-19: "si vedono i pattern subito"):
+    this map tones every stone of every repeat differently (blotches of a stone's size), adds damp and dirt patches
+    of a few metres and rain streaks down the face, so no two repeats look alike."""
+    rng = np.random.default_rng(seed)
+    px = n / period_m
+    st = aniso_noise(n, n, 0.10 * px, 0.22 * px, rng)      # stone-sized tone changes (stones are wider than high)
+    mid = noise(n, n, 0.6 * px, rng)                       # a few stones together
+    big = noise(n, n, 2.5 * px, rng)                       # damp / dirty / sun-bleached stretches
+    streak = np.clip(aniso_noise(n, n, 1.2 * px, 0.15 * px, rng) - 0.6, 0, None)   # rain runs, down the face
+    streak *= np.clip(noise(n, n, 1.5 * px, rng), 0, None)
+    v = 0.11 * st + 0.06 * mid + 0.07 * big - 0.10 * streak
+    v = v - v.mean()
+    g = to8(np.clip(0.5 + 0.5 * v, 0, 1))                  # 128 neutral, about +-15 % at one sigma
+    return np.repeat(g[..., None], 3, -1)
+
+
 # the textures: file stem -> generator, tile
 TEXTURES = {
     "t_wall_gneiss": lambda: stone(),
@@ -220,6 +262,7 @@ def write(dst):
         maps = gen()
         for suf, a in zip(SUFFIX, maps):
             save(os.path.join(dst, stem + suf), a)
+    save(os.path.join(dst, MACRO), macro())
     return list(TEXTURES)
 
 
@@ -228,13 +271,16 @@ def materials(level_name):
     import bng
     L = f"/levels/{level_name}/art/shapes/walls/"
 
-    def mat(name, stem, ground):
+    def mat(name, stem, ground, tile):
+        s = round(tile / MACRO_M, 5)                   # uv repeats of the base -> one repeat of the macro map
+        detail = {"detailMap": L + MACRO, "detailScale": [s, s], "detailBaseColorMapStrength": 1}
         return bng.material(name, L + stem + SUFFIX[0], L + stem + SUFFIX[1], L + stem + SUFFIX[2],
-                            L + stem + SUFFIX[3], ground_type=ground)
-    return [mat("mp_wall_stone", "t_wall_gneiss", "ROCK"),
-            mat("mp_wall_stone_top", "t_wall_cap", "CONCRETE"),
-            mat("mp_wall_concrete", "t_wall_concrete_grey", "CONCRETE"),
-            mat("mp_wall_concrete_top", "t_wall_cap", "CONCRETE")], mat("mp_road_wall", "t_wall_gneiss_road", "ROCK")
+                            L + stem + SUFFIX[3], ground_type=ground, detail=detail)
+    return [mat("mp_wall_stone", "t_wall_gneiss", "ROCK", STONE_TILE),
+            mat("mp_wall_stone_top", "t_wall_cap", "CONCRETE", CAP_TILE),
+            mat("mp_wall_concrete", "t_wall_concrete_grey", "CONCRETE", CONCRETE_TILE),
+            mat("mp_wall_concrete_top", "t_wall_cap", "CONCRETE", CAP_TILE)], \
+        mat("mp_road_wall", "t_wall_gneiss_road", "ROCK", ROAD_WALL_TILE)
 
 
 def _replace(path, mats):
