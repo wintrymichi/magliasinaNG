@@ -1200,3 +1200,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   the game from PowerShell. The Water plugin's default lake material over the export's shallow lake bed reads as
   see-through grey: MI_GTT_Lake raises Absorption and tints Scattering. Frame times: csvprofile start/stop in the
   timeline (Saved/Profiling/CSV); at 1080p the map is GPU 16 ms and render thread 16.7 ms (waiting on visibility).
+- AAA fixes (2026-12-19, gtt/details.py): the 2182 street lights hang 1.2 m from BeamNG's italy_light_single poles
+  (2036 forest items + 146 statics); SM_GTT_StreetLamp is built with Geometry Script on those spots (the Poly Haven
+  lantern was 1.7 m). A huge always-loaded mesh (sky dome) needs the NoCollision profile, not only
+  set_collision_enabled: its solid sphere stopped the teleport's ground trace. RescanLamps skips actors without the
+  lamp tag, so other tags belong in FindActors. The clock is CEST (solar noon 13:24): an 18:36 "sunset" with spring
+  declination looked like noon.
