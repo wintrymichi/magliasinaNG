@@ -1975,3 +1975,18 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Curio and Bedigliora by hand (curio_bedigliora.py, thread "Modellare Curio e scuola media di Bedigliora", 2026-12-19)
+
+- One step for four places (Municipio of Curio, Osteria Righini -> RIGHONI, the Garage Bivio fuel station -> BIVO,
+  the Scuola media of Bedigliora) with a generic frame class (Frame/FMesh/Bld: walls, bands, pilasters, windows with
+  shutters and grilles, hip/gable/flat roofs) instead of one module per building.
+- da_renato.Atlas(2048) overflowed AGAIN (y of the last cells negative): the shop windows showed CASA COMUNALE and the
+  school ribbons the town plate. Atlas(4096) and an assert on min(v0) >= 0 in textures().
+- The fuel station's ground first came from the roof raster's lowest wall foot (568.6): the forecourt is the yard
+  faces at 574.4-574.5, 6 m higher (the garage stands into the slope). Read the ground from the paved faces
+  (roads/surfaces, yard_wear) beside a building, not from its walls.
+- The Bedigliora long block stands in two levels of ground: the west front's south half at 586.3, its north half in the
+  court at 589.2 (the upper floor's level): the entrance is on the court; no lower window row there.
+- render3d cameras placed from map guesses on the Curio roads ended inside the stone walls along the roads 3 of 6 times:
+  take the camera's xy from road_wear/road_m3 vertices (scr surfz.py) and z = road + 1.5 m.
+- No open photo of the Bedigliora school (Mapillary/Panoramax 0): modelled from the orthophoto and the survey's roof heights.
