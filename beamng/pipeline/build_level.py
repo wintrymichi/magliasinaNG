@@ -977,6 +977,7 @@ FINISH = [
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
     ("skin_blend", "steep_skin", "skin_blend_step", {"report": True}),   # v3.1.3: one look for the banks (a no-op after a build)
     ("skin_rock", "skin_rock", "skin_rock_step", {"report": True}),   # v3.2: the rock in the ground's colour, broken up
+    ("terrain_spikes", "terrain_spikes", "terrain_spikes_step", {"report": True}),   # v3.4: lone terrain spikes, notches round the roundabout setts
     ("forest_mosaic", "forest_mosaic", "forest_mosaic_step", {"report": True}),   # v3.1: the forest floor as a mosaic
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
     ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)

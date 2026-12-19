@@ -972,7 +972,7 @@ class Renderer:
         header["arrays"] = {k: {"t": v["t"], "n": v["n"], "o": 0} for k, v in meta.items()}
         # offsets after the header (header length is fixed by padding it)
         head = json.dumps(header).encode()
-        base = 4 + len(head) + 4096
+        base = 4 + len(head) + 4096 + 16 * len(meta)     # every offset may grow by up to 12 digits
         base += (-base) % 16
         off = base
         for k, v in meta.items():
