@@ -1013,6 +1013,7 @@ FINISH = [
     ("cademario", "cademario", "cademario_step", {"report": True}),   # v3.3: Kurhaus Cademario + Hotel Cacciatori
     ("bioggio", "bioggio", "bioggio_step", {"report": True}),   # v3.3: Migros, SOCAR, Coop, Aldi of Bioggio
     ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
+    ("magliasina_caslano", "magliasina_caslano", "magliasina_caslano_step", {"report": True}),   # v3.4: Magliasina bridge rails + signs, pastry shop, pink house, rustico, site fence, bus stop (michi's moto photos 1-3)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
