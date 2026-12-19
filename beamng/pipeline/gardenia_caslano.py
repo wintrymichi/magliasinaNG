@@ -66,6 +66,18 @@ SERIF = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
 SERIF_I = "/usr/share/fonts/truetype/liberation/LiberationSerif-Italic.ttf"
 
 
+# the palms of the front garden (u, v, height): Italy's fan palms, placed by palms.vanilla_palms_step (v3.3.1). Up to
+# v3.3 they were drawn here (bark tube + fronds of mp_gard_frond), whose leaves the game drew as discs.
+PALMS = ((1.2, 2.4, 6.5), (4.0, 3.6, 7.2), (8.8, 2.2, 5.8), (17.2, 2.4, 6.2), (21.5, 3.8, 7.0), (24.8, 2.2, 5.4))
+DRAWN_PALM_MATERIALS = ("mp_gard_frond", "mp_gard_bark")   # only the drawn palms used them
+
+
+def palm_spots(root):
+    """[(x, y, z, height)] of the front garden's palms, z the terrain under them."""
+    g = Ground(root, f"levels/{LEVEL_NAME}")
+    return [(*W(u, v, 0)[:2], g(u, v), h) for u, v, h in PALMS]
+
+
 def W(u, v, z):
     u, v, z = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float), np.asarray(z, float))
     xy = O + u[..., None] * T + v[..., None] * N
@@ -606,25 +618,6 @@ class Villa:
                          (236, 236, 232), skip=("-z", "+z"))
 
     # -- the gardens
-    def palm(self, u, v, h):
-        z = self.g(u, v) - 0.2
-        top = W(u, v, z + h)
-        lean = self.rng.normal(0, 0.15, 2)
-        top[:2] += lean[0] * T + lean[1] * N
-        self.m.tube("mp_gard_bark", [W(u, v, z), top], 0.16, (255, 255, 255), k=7)
-        k = 11
-        for i in range(k):
-            a = 2 * math.pi * i / k + self.rng.uniform(0, 0.4)
-            dirv = np.array([math.cos(a), math.sin(a), 0.0])
-            side = np.array([-dirv[1], dirv[0], 0.0])
-            droop = self.rng.uniform(-0.25, 0.15)
-            c0 = top + np.array([0, 0, 0.05])
-            c1 = top + dirv * 1.7 + np.array([0, 0, 0.3 + droop])
-            P = [c0 - side * 0.05, c0 + side * 0.05, c1 + side * 0.85, c1 - side * 0.85]
-            nrm = np.cross(P[1] - P[0], P[2] - P[0])
-            self.d.quad("mp_gard_frond", P, nrm, _fan_uv(self.A), (255, 255, 255))
-            self.d.quad("mp_gard_frond", [P[1], P[0], P[3], P[2]], -nrm, _fan_uv(self.A, True), (220, 220, 220))
-
     def shrub(self, u, v, r, h=None):
         z = self.g(u, v)
         self.d.blob("mp_gard_leaf", W(u, v, z + (h or r) * 0.75), (r, r, (h or r) * 0.9), (64, 96, 48), self.rng)
@@ -668,8 +661,7 @@ class Villa:
 
     def gardens(self):
         # palms and hedges in the front garden (the photos), the terrace with the umbrella to the east
-        for u, v, h in ((1.2, 2.4, 6.5), (4.0, 3.6, 7.2), (8.8, 2.2, 5.8), (17.2, 2.4, 6.2), (21.5, 3.8, 7.0), (24.8, 2.2, 5.4)):
-            self.palm(u, v, h)
+        # the palms are BeamNG's fan palms (forest items placed by palms.vanilla_palms_step at PALMS, v3.3.1)
         for u, v, r in ((6.2, 4.6, 0.9), (10.6, 4.2, 0.7), (15.0, 4.4, 0.8), (19.6, 4.8, 1.0)):
             self.shrub(u, v, r)
         self.umbrella(20.6, 1.9)
