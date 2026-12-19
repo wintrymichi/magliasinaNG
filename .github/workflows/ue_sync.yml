@@ -1,0 +1,135 @@
+# Keep the Unreal port (Grand-Theft-Ticino) in step with the map: export the newest map zip (stable release or nightly,
+# whichever is newer) with beamng/ue_export and put the export, hashed and packed (ue_export/packs.py), on the DRAFT
+# release "ue-export" of this repository. A draft is not public: only the repository's owner sees it. The PC pulls it
+# with Grand-Theft-Ticino/tools/ue_sync/fetch.py and reimports only the changed files.
+#
+# Runs after every nightly or release build (workflow_run: only once this file is on the default branch), daily as a
+# safety net (only on the default branch too), when beamng/ue_export/stamp.txt changes on the port's branch, or by hand.
+# Exits early when neither the map zip nor the exporter changed since the last export.
+name: ue sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: export even when nothing changed
+        type: boolean
+        default: false
+  workflow_run:
+    workflows: ["nightly build", "nightly patch"]
+    types: [completed]
+  schedule:
+    - cron: "40 3 * * *"
+  push:
+    branches: [claude/project-thread-91zypp]
+    paths: [beamng/ue_export/stamp.txt]
+
+concurrency:
+  group: ue-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ue-export
+    steps:
+      - name: Disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h .
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 pillow==12.3.0
+
+      - name: Pick the map zip
+        id: src
+        run: |
+          mkdir -p "$RUNNER_TEMP/prev"
+          rel=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$TAG\")][0].id // empty")
+          if [ -n "$rel" ]; then
+            aid=$(gh api "repos/$GH_REPO/releases/$rel/assets?per_page=100" --jq '[.[] | select(.name == "sync_manifest.json")][0].id // empty')
+            if [ -n "$aid" ]; then
+              gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$aid" > "$RUNNER_TEMP/prev/sync_manifest.json"
+            fi
+          fi
+          echo "release_id=$rel" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          python3 beamng/ue_export/ci_source.py "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/prev/sync_manifest.json" \
+            "$GITHUB_SHA" "${{ inputs.force || 'false' }}" "$RUNNER_TEMP/source.json" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/source.json"
+
+      - name: Download and extract the level
+        if: steps.src.outputs.skip != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level"
+          for z in ${{ steps.src.outputs.zips }}; do
+            curl -sSL --retry 4 -o "$RUNNER_TEMP/z/$z" "https://github.com/$GH_REPO/releases/download/${{ steps.src.outputs.tag }}/$z"
+            unzip -q -o "$RUNNER_TEMP/z/$z" -d "$RUNNER_TEMP/level"
+            rm -f "$RUNNER_TEMP/z/$z"
+          done
+          ter=$(find "$RUNNER_TEMP/level" -name theTerrain.ter | head -1)
+          echo "LEVEL=$(dirname "$ter")" >> "$GITHUB_ENV"
+          df -h .
+
+      - name: Export
+        if: steps.src.outputs.skip != 'true'
+        working-directory: beamng
+        run: |
+          python -m ue_export "$LEVEL" "$RUNNER_TEMP/out"
+          python -m ue_export.tiles "$RUNNER_TEMP/out"
+          rm -rf "$RUNNER_TEMP/level"
+          du -sh "$RUNNER_TEMP/out"
+
+      - name: Pack
+        if: steps.src.outputs.skip != 'true'
+        working-directory: beamng
+        run: |
+          python -m ue_export.packs "$RUNNER_TEMP/out" "$RUNNER_TEMP/packs" \
+            --previous "$RUNNER_TEMP/prev/sync_manifest.json" --source "$RUNNER_TEMP/source.json"
+          ls -la "$RUNNER_TEMP/packs" | head -50
+
+      - name: Upload to the draft release
+        if: steps.src.outputs.skip != 'true'
+        run: |
+          rel="${{ steps.src.outputs.release_id }}"
+          if [ -z "$rel" ]; then
+            rel=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" \
+              -f name="Unreal export (sync)" -F draft=true -F prerelease=true \
+              -f body="Export of the newest map for the Unreal port (ue_sync.yml). Draft: never publish." --jq .id)
+          fi
+          up="https://uploads.github.com/repos/$GH_REPO/releases/$rel/assets"
+          cd "$RUNNER_TEMP/packs"
+          # new packs first, the manifest last: a PC reading the old manifest meanwhile still finds its packs
+          have=" $(for page in 1 2 3 4 5; do gh api "repos/$GH_REPO/releases/$rel/assets?per_page=100&page=$page" --jq '.[].name'; done | tr '\n' ' ') "
+          for f in *.zip; do
+            case "$have" in *" $f "*) echo "$f already there"; continue;; esac
+            curl -sS --retry 4 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+              --data-binary @"$f" "$up?name=$f" -o /dev/null -w "$f %{http_code}\n"
+          done
+          old=$(gh api "repos/$GH_REPO/releases/$rel/assets?per_page=100" --jq '.[] | select(.name == "sync_manifest.json") | .id')
+          [ -n "$old" ] && gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
+          curl -sS --retry 4 -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
+            --data-binary @sync_manifest.json "$up?name=sync_manifest.json" -o /dev/null -w "manifest %{http_code}\n"
+          # packs the new manifest does not name
+          keep=$(python3 -c "import json; print(' '.join(json.load(open('sync_manifest.json'))['packs']))")
+          for page in 1 2 3 4 5; do
+            gh api "repos/$GH_REPO/releases/$rel/assets?per_page=100&page=$page" --jq '.[] | "\(.id) \(.name)"'
+          done | while read -r id name; do
+            case " $keep sync_manifest.json " in *" $name "*) ;; *) echo "delete $name"; gh api -X DELETE "repos/$GH_REPO/releases/assets/$id";; esac
+          done

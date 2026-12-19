@@ -1162,3 +1162,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Map data, not the port: at (689.3, -1045.9) the narrow road tlm_1052 runs 3 m from the Cantonale's centre line and
   1.1 m lower, inside its 8 m width: a step in the right lane (same in BeamNG, probed in game) that beaches a car.
 
+- 2026-12-19 04:48: the G: disk of DESKTOP-OUPOLOA (Crucial MX500 1 TB, the whole UE project) dropped out in the
+  middle of the CC0 import: about 34,000 "disk 51" paging errors and Delayed Write Failed on $Mft in 40 s, the editor
+  crashed, and every read then answered "device does not exist" while Windows still called the disk Healthy. Only a
+  full power-off and reseating the cables brings such a disk back: a "fatto" was not enough the first time (no
+  reboot since 15.12 in the log, no chkdsk). Read the System log (disk/ntfs errors since boot, last boot time) before
+  resuming work on G:, and push often: everything up to the last push was safe, the imported map regenerates.
+- Sync with MagliasinaNG (ue_sync.yml + ue_export/packs.py here, tools/ue_sync in Grand-Theft-Ticino): the export goes
+  to the DRAFT release "ue-export" of this repo (not public; the cloud cannot upload assets, the workflow can). Packs
+  are bucketed by a hash of the path, so a new file changes only its own pack and the PC downloads only changed packs.
+  workflow_run and schedule only fire once the workflow is on main: on the branch it runs on beamng/ue_export/stamp.txt.
