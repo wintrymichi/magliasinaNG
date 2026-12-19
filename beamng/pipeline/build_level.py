@@ -1014,9 +1014,11 @@ FINISH = [
     ("bioggio", "bioggio", "bioggio_step", {"report": True}),   # v3.3: Migros, SOCAR, Coop, Aldi of Bioggio
     ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
     ("magliasina_caslano", "magliasina_caslano", "magliasina_caslano_step", {"report": True}),   # v3.4: Magliasina bridge rails + signs, pastry shop, pink house, rustico, site fence, bus stop (michi's moto photos 1-3)
+    ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
+    ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
