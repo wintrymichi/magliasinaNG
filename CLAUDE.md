@@ -1975,3 +1975,24 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Way into Pura and the San Martino square (pura_arrivo.py, thread "Modellare l'arrivo in paese e la piazza dalle foto", 2026-12-19)
+
+- michi's motorbike photos 10-12 were all in PURA, not Biogno (michi first thought the square was Biogno; Biogno's
+  "square" is a small court with a fountain and no church): 10 = the climb to the Piazzale Latéria, 11 = the painted
+  PRESTINO house, 12 = the square under San Martino. Find a photo by its road geometry and landmarks (dome, church
+  terrace, wall ends) on a top render, not by a place name.
+- pura_cantonale (2026-12-18) had put Osteria Milo's signs on the PRESTINO house (h28s) and taken Prestino for gone:
+  the Mapillary positions of Pura are 8-15 m off to the south of the truth. The spec now has Prestino on h28s and
+  Osteria MILA on h28m, checked against the house lengths and two 2019 photos.
+- render cameras with z from the terrain (breno.Ground) stood under the road mesh where the road is built over the
+  terrain (grey foreground): give cameras on roads an explicit z, or read it from the road faces.
+- The first p10 camera at the Mapillary pose stood on the forecourt 5 m off the Cantonale: the guard rail looked
+  wrong from there. Put the camera in the lane the photo was taken from (right lane, 1.5 m off the AI line).
+- Pink edge bands laid at a fixed offset from the AI line ran down the middle of the open junction south of
+  Prestino (the level's carriageway is wider than the real one there): bands follow the edge of the carriageway
+  faces (edge(), smoothed) and only where the photo shows a kerb.
+- The rock bed of photo 12 lies where the upper lane's retaining wall meets the Cantonale: its corners against the
+  wall read the upper lane's height (1.5 m higher) and the bed stood as a tilted slab. Heights are read on the main
+  road's faces east of the wall (MAIN_X) and the kerb runs down to the lowest surface. The bed stands inside the AI
+  road's width of strada_cantonale_i3_0 (as the real one does): watch it in the next traffic test.
+- Not idempotent (refuses a level that has the shape). Not in any overlay/nightly STEPS yet; not tested in game.

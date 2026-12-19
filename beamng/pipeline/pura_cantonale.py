@@ -328,6 +328,40 @@ def _pictures(A, rng):
     d.polygon([(210, 6), (414, 374), (6, 374)], fill=(40, 110, 200), outline=(245, 245, 245))
     d.text((210, 280), "Latte", font=dr._font(INTER_BL, 92), fill=(250, 250, 250), anchor="mm")
     A.put("latte", im)
+    # v3.3 (2026-12-19, michi's photo 11): the painted crests of the PRESTINO house: an ochre cartouche with scrolls
+    # round a shield (red over white, a gold star), painted on the plaster
+    im = Image.new("RGBA", (300, 400), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle([10, 20, 290, 380], 60, fill=(206, 168, 104, 255), outline=(140, 96, 52, 255), width=8)
+    for cx in (40, 260):
+        d.ellipse([cx - 34, 6, cx + 34, 74], fill=(196, 154, 92, 255), outline=(140, 96, 52, 255), width=6)
+        d.ellipse([cx - 34, 326, cx + 34, 394], fill=(196, 154, 92, 255), outline=(140, 96, 52, 255), width=6)
+    shield = [(70, 80), (230, 80), (230, 230), (150, 330), (70, 230)]
+    d.polygon(shield, fill=(238, 232, 218, 255), outline=(96, 60, 36, 255))
+    d.polygon([(70, 80), (230, 80), (230, 165), (70, 165)], fill=(170, 46, 40, 255))
+    d.line(shield + [shield[0]], fill=(96, 60, 36, 255), width=7)
+    st = [(150 + 40 * math.cos(math.radians(-90 + 36 * k)) * (1 if k % 2 == 0 else 0.45),
+           122 + 40 * math.sin(math.radians(-90 + 36 * k)) * (1 if k % 2 == 0 else 0.45)) for k in range(10)]
+    d.polygon(st, fill=(236, 196, 70, 255))
+    d.polygon([(150, 200), (185, 240), (150, 285), (115, 240)], fill=(70, 110, 64, 255))
+    A.put("pura_scudo", im)
+    # a small painted lozenge (the plaster ornament under the house sign)
+    im = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.polygon([(60, 4), (116, 60), (60, 116), (4, 60)], fill=(176, 120, 80, 255), outline=(120, 76, 44, 255))
+    d.polygon([(60, 34), (86, 60), (60, 86), (34, 60)], fill=(230, 214, 186, 255))
+    A.put("pura_rombo", im)
+    # the painted picture by the door of the PRESTINO house: a lake and the hills in a brown frame
+    im = Image.new("RGBA", (360, 290), (120, 86, 52, 255))
+    d = ImageDraw.Draw(im)
+    d.rectangle([22, 22, 337, 267], fill=(196, 214, 226, 255))
+    d.polygon([(22, 170), (110, 92), (190, 150), (260, 100), (337, 160), (337, 200), (22, 200)], fill=(96, 120, 86, 255))
+    d.rectangle([22, 200, 337, 267], fill=(92, 132, 160, 255))
+    for k in range(6):
+        y = 210 + 9 * k
+        d.line([(40 + 20 * k, y), (120 + 25 * k, y)], fill=(170, 196, 210, 255), width=2)
+    d.polygon([(200, 200), (214, 150), (226, 200)], fill=(234, 226, 210, 255))
+    A.put("prestino_quadro", im)
     # a carved stone crest over a door (a shield in a frame)
     im = Image.new("RGBA", (300, 360), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
