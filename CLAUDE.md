@@ -566,6 +566,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   render). 9 of the 10 roundabouts were notched (1.5-11 m2).
 - render3d._pack asserted "header grew" with many arrays: the header pad is now 4096 + 16 bytes per array.
 - render3d reads Collada only; for the .cdae of v3.3 a scratch monkeypatch (cdae.decode into its mesh lists) worked.
+- Runtime: 4 min on the .cdae v3.3 level, 10.5 min on the .dae v3.1.2 level (rewriting ~1,000 skin DAEs); a
+  `timeout 590` foreground run on the .dae level killed it in the skin phase: run it with nohup and a wait loop.
 
 ## Pavements and kerbs (sidewalks.py, v3.1)
 
