@@ -1012,6 +1012,7 @@ FINISH = [
     ("aranno", "aranno", "aranno_step", {"report": True}),   # v3.3: municipio of Aranno by hand
     ("cademario", "cademario", "cademario_step", {"report": True}),   # v3.3: Kurhaus Cademario + Hotel Cacciatori
     ("bioggio", "bioggio", "bioggio_step", {"report": True}),   # v3.3: Migros, SOCAR, Coop, Aldi of Bioggio
+    ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
