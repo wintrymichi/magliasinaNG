@@ -1184,3 +1184,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   actors still reference ended in "ForceDeleteObject failed ... potentially corrupt" and an ensure: move the files out
   with the editor closed instead. A Poly Haven model with several parts needs CombineStaticMeshesBehavior.ALL, or only
   one part is kept.
+- First sync on the PC (2026-12-19, v3.3 over a local v3.2 export): the manifest named 336 files changed, but not one
+  pixel or JSON value was: the exporter re-encodes PNGs and rewrites JSON on every run. fetch.py now compares content
+  before planning, so a byte-only change does not rebuild the terrain (which would also drop Landscape Nanite). Only
+  GAME_ASSETS.md, export.log and manifest.json really changed. Keep the export byte-stable if you can (fixed PNG
+  compression, sorted JSON keys) so the packs stop changing too: the PC downloaded 315 MB for nothing.
+- sync reimports and replaces meshes with surfaces.assign, which puts the level's own instances back: gtt.replace.reapply
+  then restores the CC0 replacement instances (asset_map.json "package"). Anything that reassigns slots must call it.
