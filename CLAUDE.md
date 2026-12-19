@@ -1206,3 +1206,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   set_collision_enabled: its solid sphere stopped the teleport's ground trace. RescanLamps skips actors without the
   lamp tag, so other tags belong in FindActors. The clock is CEST (solar noon 13:24): an 18:36 "sunset" with spring
   declination looked like noon.
+- Freeze 2026-12-19 ~20:40 (michi had to force things off): gtt/trees.retune set cast_shadow and the WPO disable
+  distance on ~thousands of tree HISM actors that already held their instances. Every property change on a filled HISM
+  rebuilds its cluster tree and records the whole instance array in the undo buffer: the editor reached 87 GB committed
+  (20 GB RAM) and Windows ran out of commit (Git Bash could no longer fork, the virtual display driver crashed). No disk
+  errors, git fsck clean, 27,441 uassets written since 18:00 all had good header/footer magic. Set HISM properties
+  BEFORE add_instances (trees.place does), never on placed trees: re-place instead. One heavy editor job at a time,
+  restart the editor between species, stop if RAM passes ~75%. Fab downloads land in %LOCALAPPDATA%\Temp\FabLibrary
+  on C: (a 10 GB pack needs ~10 GB free there) and block the editor's Python until the import ends: one pack at a time.
