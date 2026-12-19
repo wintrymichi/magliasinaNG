@@ -20,6 +20,13 @@ What a vertex becomes keeps every rule of the other steps:
 - a forest vertex that turns meadow takes the nearest meadow vertex's layer, its verge twin if it was a verge.
 So nothing new grows under the skin or by a road, and no new terrain layer, texture or GroundCover is added.
 
+Beside the roads (michi 2026-12-19, the Cantonale above Magliaso: "fixxa ste cose con i guard rail anche") the strip
+between the asphalt and the bank behind the guard rails is a patchwork of bare layers, each a 1.5 m block with a hard
+edge: the verge twins (leaf litter, grass), Bank and Rock (gravelly). None of them carries a GroundCover, so they can
+swap freely: verge_dither gives every such vertex within STRIP_M of paved ground the layer of a bare vertex up to
+JITTER_M away (a random offset per vertex, clumped a little), so their edges become a dithered band of about 2 x
+JITTER_M instead of a line. Paved ground and everything with plants never spreads or changes there.
+
 The heights stay as they are. Not idempotent (a second run would blend the blended band again): the step writes
 MARKER and does nothing on a level that has it.
 """
@@ -39,6 +46,12 @@ STEEP_DEG = 35.0      # the terrain skin covers the banks from terrain.STEEP_BAN
 CLEAR = 2             # squares kept free of undergrowth round the skin, rock, Bank, paved ground and the verges
 ROWS = 512            # terrain rows per band (with a margin of MARGIN rows on either side)
 SEED = 1912
+STRIP_M = 6.0         # m from paved ground (the road edge and its guard rails) where the bare layers are dithered
+JITTER_M = 2.5        # m: the largest offset a bare vertex takes its layer from (the band is about twice that)
+JITTER_SIGMA = 0.5    # m (sigma) of the clumping of the offsets
+BARE = ("GrassVerge", "GardenGrassVerge", "ForestFloorVerge", "ForestFloor2Verge", "Bank", "BankWood", "Rock",
+        "ForestRock")
+PAVED = ("Asphalt", "Concrete")
 MARKER = "art/terrains/edge_blend.txt"   # json inside; not .json, so the game never reads it as a level file
 
 FOREST_BASE = ("ForestFloor", "ForestFloor2")
@@ -142,6 +155,50 @@ def blend(lay, names, H):
     return out, st
 
 
+def verge_dither(lay, names, seed=SEED + 1):
+    """(new layers, changed count): the bare layers (BARE) within STRIP_M of PAVED take the layer of a bare vertex at
+    a random offset of up to JITTER_M (both from the input, so the result does not depend on the order)."""
+    n = lay.shape[0]
+    idx = {m: i for i, m in enumerate(names)}
+    bare_of = np.zeros(256, bool)
+    paved_of = np.zeros(256, bool)
+    for m in BARE:
+        if m in idx:
+            bare_of[idx[m]] = True
+    for m in PAVED:
+        if m in idx:
+            paved_of[idx[m]] = True
+    amp = JITTER_M / TER_SQUARE
+    rng = np.random.default_rng(seed)
+    offs = []
+    for _ in range(2):        # the offsets: mostly per vertex, a little clumped, about uniform over -amp..amp
+        f = 0.85 * rng.standard_normal((n, n)).astype(np.float32)
+        f += 0.15 * _noise((n, n), JITTER_SIGMA / TER_SQUARE, rng)
+        f /= np.float32(np.hypot(0.85, 0.15))
+        offs.append(np.rint((2 * ndtr(f) - 1) * amp).astype(np.int8))
+        del f
+    dy, dx = offs
+    strip = int(np.ceil(STRIP_M / TER_SQUARE))
+    k = int(np.ceil(amp))
+    out = lay.copy()
+    changed = 0
+    for r0 in range(0, n, ROWS):
+        r1 = min(n, r0 + ROWS)
+        a0, a1 = max(0, r0 - strip - k), min(n, r1 + strip + k)
+        L = lay[a0:a1]
+        near = ndi.distance_transform_edt(~paved_of[L]) <= strip
+        rr, cc = np.nonzero((bare_of[L] & near)[r0 - a0:r1 - a0])
+        rr = rr + r0
+        sr = np.clip(rr + dy[rr, cc], 0, n - 1)
+        sc = np.clip(cc + dx[rr, cc], 0, n - 1)
+        src = lay[sr, sc]
+        ok = bare_of[src]
+        new = np.where(ok, src, lay[rr, cc])
+        changed += int((new != lay[rr, cc]).sum())
+        out[rr, cc] = new
+    return out, changed
+
+
 def edge_blend_step(root, report=None):
     """Finish step: the .ter's layers blended across the forest/meadow edges (heights, names and everything else
     as they were) and MARKER written; nothing on a level that has MARKER already."""
@@ -163,12 +220,13 @@ def edge_blend_step(root, report=None):
     H = Z0 + q.astype(np.float32) * np.float32(MAXH / 65535.0)
     new_lay, st = blend(lay, names, H)
     del H
+    new_lay, st["verge_dithered"] = verge_dither(new_lay, names)
     head = 5 + 2 * n * n
     new_ter = data[:head] + np.ascontiguousarray(new_lay).tobytes() + data[head + n * n:]
     assert len(new_ter) == len(data) and new_ter[:head] == data[:head]        # heights and names as they were
     st.update(changed=int((new_lay != lay).sum()), seconds=round(time.time() - t0),
               params=dict(BAND_M=BAND_M, BAND_VAR=BAND_VAR, FINE_M=FINE_M, TONGUE_M=TONGUE_M, FINE_W=FINE_W,
-                          STEEP_DEG=STEEP_DEG, CLEAR=CLEAR))
+                          STEEP_DEG=STEEP_DEG, CLEAR=CLEAR, STRIP_M=STRIP_M, JITTER_M=JITTER_M))
     for name, payload in ((ter_name, new_ter), (f"{lv}/{MARKER}", json.dumps(st, indent=1).encode("utf-8"))):
         p = zi.path(name)                            # a new file (os.replace): hard-linked copies stay as they were
         os.makedirs(os.path.dirname(p), exist_ok=True)

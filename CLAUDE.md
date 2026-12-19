@@ -1201,6 +1201,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (json inside, not .json so the game never reads it) and does nothing on a level that has it.
 - michi found 7 m too wide and asked for a change over about 5 m: BAND_M 3 m each side (+-25 %, the smoothstep's visible
   part is ~5 m), FINE_M 0.6, FINE_W 0.9: 506k vertices instead of 1.17 M.
+- The strip behind the guard rails (michi 2026-12-19, Cantonale above Magliaso, ~640,-990: "macchie di fogliame e ghiaia
+  con bordi netti") is ForestFloorVerge (orange t_forest_ground), Bank and Rock (t_dirt_rocky, reads as gravel) in 1.5 m
+  blocks, plus GrassVerge. All are layers without GroundCover, so edge_blend.verge_dither swaps them freely within
+  STRIP_M 6 m of Asphalt/Concrete: each takes the layer of a bare vertex up to JITTER_M 2.5 m away (264k vertices).
+  The terrain Asphalt layer just past the road mesh (the grey shoulder in front of the rails) is left as it is: the
+  cloud cannot read the .cdae road meshes to tell it from a terrain-only lane.
 - Preview without the game: the layers in flat colours, upsampled bilinearly (that is how the game blends neighbours),
   top view; render3d colours the terrain by the NEAREST vertex and cannot read the .cdae shapes of a released zip.
 
