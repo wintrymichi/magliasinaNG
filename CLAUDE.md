@@ -1975,3 +1975,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The nightly with the houses was made by merging the tested overlay into the current nightly map zip
   (nightly_case_mano.yml), not by rerunning nightly_v32.yml: that one starts again from v3.1.2 and would have dropped
   the ai_graph patch that thread put on the nightly zip. Check what a nightly zip already carries before rebuilding it.
+## Second round of hand-made buildings, Caslano (caslano_giro2.py, thread "Modellare altre case a mano", 2026-12-19)
+
+- A new branch made from claude/project-thread-xoq4m1 fires foto_negozi.yml, foto_ponte.yml and foto_strada.yml at its
+  first push (they only ignore xoq4m1): add the new branch to their branches-ignore before the first push.
+  foto_giro2.yml takes "NAME X Y R" lines from beamng/verifica/giro2/foto_stamp.txt -> DRAFT release foto-giro2.
+- The OSM "Piccadilly" station at Caslano (96,-1977) is Eni in the 2016 photos; its current look is unknown: it uses
+  fuel_stations' "Piccadolly" look-alike. The old fuel_stations station there (fuel_2803837402: shapes, POI, areas,
+  facility, zone) is dropped whole by the step.
+- The Denner pylon placed in the Denner block's frame stood on the road edge and faced across the road: give a sign
+  that stands by a road its own frame along that road.
+- dm.Mesh writes nothing for an empty decor mesh: bng.write_dae fails on an empty builder (np.concatenate of nothing);
+  skip meshes with no triangles.
+- Scuola media (no open photo at all): massing from the survey roofs, look from the canton's brochure (brick on the two
+  main facades of each volume, precast window surrounds, render elsewhere; brick colour unpublished, a guess). Faces
+  built in several directions with one helper came out inside-out on some walls: wind each quad to its normal (oface).
+
