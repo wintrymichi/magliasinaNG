@@ -1172,3 +1172,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   to the DRAFT release "ue-export" of this repo (not public; the cloud cannot upload assets, the workflow can). Packs
   are bucketed by a hash of the path, so a new file changes only its own pack and the PC downloads only changed packs.
   workflow_run and schedule only fire once the workflow is on main: on the branch it runs on beamng/ue_export/stamp.txt.
+- After the G: incident (above), `chkdsk G: /f` (13:07) repaired the volume and git fsck was clean, but 153 road_m3_* / sidewalks_* StaticMesh uassets were truncated (scan: header and
+  footer magic 0x9E2A83C1 of every .uasset). They were moved to G:\Grand Theft Ticino\corrupt_2026-12-19 and re-imported
+  from their glbs (statics.json, by the folder name). After a disk event: check the System log for disk 51 / NTFS 98,
+  then scan the uassets before running anything else; keep big write jobs in chunks with editor restarts in between.
+- Zen DDC on C: grew to ~20 GB and filled the disk: launch every editor, game and cook with
+  -LocalDataCachePath=G:/UEDDC (per process, nothing global changed).
+- Props as instances (gtt/replace.py): instances added to a bare Actor (SubobjectDataSubsystem) came back at the world
+  origin after a reload and its World Partition bounds reached to 0,0,0. A StaticMeshActor at the cell, with no mesh of
+  its own and the instance component under its root, keeps them. EditorAssetLibrary.delete_* on a mesh that saved
+  actors still reference ended in "ForceDeleteObject failed ... potentially corrupt" and an ensure: move the files out
+  with the editor closed instead. A Poly Haven model with several parts needs CombineStaticMeshesBehavior.ALL, or only
+  one part is kept.
