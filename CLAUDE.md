@@ -1191,3 +1191,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   compression, sorted JSON keys) so the packs stop changing too: the PC downloaded 315 MB for nothing.
 - sync reimports and replaces meshes with surfaces.assign, which puts the level's own instances back: gtt.replace.reapply
   then restores the CC0 replacement instances (asset_map.json "package"). Anything that reassigns slots must call it.
+- AAA pass (2026-12-19, GTTEnvironment + gtt/aaa.py): FMath::SmoothStep(A, B, X) needs A < B (reversed it returns 0:
+  the night was black). The sun must stay visible below the horizon (to about -12 degrees) or the sky atmosphere goes
+  black at dusk. Lamps and other tagged actors stream in with World Partition after OnWorldBeginPlay: rescan; whole-map
+  actors (moon, rain, post process, water) need is_spatially_loaded False. Auto exposure turns night into grey day:
+  a negative AutoExposureBias after dusk. Game Python (-game) cannot spawn actors (no spawn in GameplayStatics): keep a
+  tagged actor in the map (GTTTestCam). Git Bash turns a /Game/... argument into C:/Program Files/Git/Game/...: start
+  the game from PowerShell. The Water plugin's default lake material over the export's shallow lake bed reads as
+  see-through grey: MI_GTT_Lake raises Absorption and tints Scattering. Frame times: csvprofile start/stop in the
+  timeline (Saved/Profiling/CSV); at 1080p the map is GPU 16 ms and render thread 16.7 ms (waiting on visibility).
