@@ -1991,3 +1991,36 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   main facades of each volume, precast window surrounds, render elsewhere; brick colour unpublished, a guess). Faces
   built in several directions with one helper came out inside-out on some walls: wind each quad to its normal (oface).
 
+## Agno old square, Casa Paladina, Caslano primary school (scuole_paladina_agno.py, round 2 group 2, 2026-12-19)
+
+- The step reuses pura_cantonale's engine (pura_cantonale_step got spec_path/group/name/prefix/house_cls/pictures;
+  defaults keep Pura byte-identical). Three pitfalls of the first runs: (1) one shape for all houses of a spec put
+  its origin at the centroid of Agno + Pura + Caslano, in the fields 1 km from any of them: render3d culled it and
+  the "after" showed the houses WITHOUT walls (the old ones cut, the new ones not drawn). One shape per site now
+  (SITES); the engine appends to the group's items.level.json when it exists. (2) The final zip loop
+  `for name, data in new_files` shadowed the step's `name` argument (KeyError in the last print). (3) An awning
+  cell is only made for items of type "awning": a new item that draws one must be listed in textures().
+- Old shopfront signs ("Bar Soldate" boxes) stand ~0.5 m in front of the wall: a region drawn on the wall line keeps
+  them. Draw the street side of a region 1.5 m out (on a build HANDMADE skips them anyway).
+- A house's walls came out concrete grey: its walls included bld_plinth triangles, which take the plinth colour
+  (concrete) unless the spec says "plinth": {"plaster": true}. Count the wall materials in a region before guessing.
+- Facade lines read off the orthophoto were 1-2 m off and 5 m too long at Paladina (windows hung in the air past
+  the corner): take facade lines from the wall planes (work/segs.py style clustering), never from the ortho.
+- The school's field side is a 2-storey podium wall (284.9-293.3) with a set-back storey above (to 296.8): windows
+  counted up from the ground put the upper row behind the podium. "auto" with "from_top" lays the rows down from
+  each plane's top. Paladina and the school have no open street photo: the look is a guess from the ortho.
+- The bocce court of Paladina was not built: the terrain drops 5 m along its 17 m (the real one is on a terrace).
+- michi's review ("fixxa il tetto"): top-row windows and shutters stood right under or over the eaves (Farmacia corner,
+  Paladina where the house steps down to a lower roof), and the Centrali's wall above the Soldate roof was painted the
+  Soldate's pink (a region edge drawn on the shared wall line hands the taller neighbour's upper wall to the lower house:
+  draw it 0.5 m into the lower one). Auto windows keep EAVE_CLEAR 1.0 m under the wall top and spec windows are
+  checked against the wall triangles (House.under_eaves, 0.7 m) and dropped where they would hang over a roof.
+  Run the step with report as a PATH (build_level turns True into one): report=True crashed on .replace.
+- michi's photo of the Agno junction (2026-12-19, from the lane beside the Caffè, heading ~10 deg): the foto-giro2
+  ortho crop (agno_piazza/ortho.json) lines up with the level to the metre here, unlike Caslano's. The step now also
+  dresses the brick block across the junction (brick infill i_brick, travertine ground floor, DYNAMEC LOOK), the
+  salmon house on the Bioggio road (the east part of the same survey block: its roof steps down 4 m at x 2353), the
+  pink/cream/yellow row with the grey blind gable, the garden front (pillars, railing, flags, Bioggio/Lugano sign,
+  hedges, bollards) and the lane paint (x_line/x_teeth/x_arrow on the road tops, mp_road_paint). The rules' dashed
+  centre line ran up the two lanes there: unpaint() removes markings_net triangles under UNPAINT polygons first
+  (532). The photo's houses were found by bearing from the pose, not by guessing from the render.
