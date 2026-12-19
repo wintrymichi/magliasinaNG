@@ -1994,3 +1994,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   counted up from the ground put the upper row behind the podium. "auto" with "from_top" lays the rows down from
   each plane's top. Paladina and the school have no open street photo: the look is a guess from the ortho.
 - The bocce court of Paladina was not built: the terrain drops 5 m along its 17 m (the real one is on a terrace).
+- michi's review ("fixxa il tetto"): top-row windows and shutters stood right under or over the eaves (Farmacia corner,
+  Paladina where the house steps down to a lower roof), and the Centrali's wall above the Soldate roof was painted the
+  Soldate's pink (a region edge drawn on the shared wall line hands the taller neighbour's upper wall to the lower house:
+  draw it 0.5 m into the lower one). Auto windows keep EAVE_CLEAR 1.0 m under the wall top and spec windows are
+  checked against the wall triangles (House.under_eaves, 0.7 m) and dropped where they would hang over a roof.
+  Run the step with report as a PATH (build_level turns True into one): report=True crashed on .replace.

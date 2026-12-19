@@ -117,6 +117,9 @@ def wall_planes(tris, min_area=4.0):
     return out
 
 
+EAVE_CLEAR = 1.0         # m from a window's top to the wall top (under the eaves)
+
+
 def _inside(uz, p):
     """(u, z) inside one of the plane's triangles."""
     for q in uz:
@@ -138,10 +141,35 @@ class House(pc.House):
 
     def facade(self, f, F):
         for it in f.get("items", []):
+            if it["t"] == "win" and not self.under_eaves(F, it):
+                print("scuole_paladina_agno: %s window at u %.1f z %.1f over the wall top, left out"
+                      % (self.s["id"], it["u"], it["z"]), flush=True)
+                continue
             G = F
             if it.get("lift"):
                 G = pc.Facade(F.a + F.n * it["lift"], F.b + F.n * it["lift"], F.z0, F.n, F.prof)
             getattr(self, "i_" + it["t"])(G, it)
+
+    def under_eaves(self, F, it, clear=0.7):
+        """A spec window (with its shutters) stands on a wall of this facade's plane and keeps clear under its top:
+        where a house steps down to a lower roof, a row placed along the whole facade hung over the eaves (Paladina)."""
+        if not getattr(self, "tris", None):
+            return True
+        if getattr(self, "_planes", None) is None:
+            self._planes = wall_planes(self.tris)
+        w = it.get("w", 1.1) + 0.6
+        for cu in (it["u"] - w / 2, it["u"] + w / 2):
+            P = np.asarray(F.P(cu, it["z"] + it.get("h", 1.4) + clear, 0), float)
+            ok = False
+            for pl in self._planes:
+                if pl["n"] @ np.asarray(F.n[:2], float) < 0.98 or abs(P[:2] @ pl["n"] - pl["off"]) > 0.8:
+                    continue
+                if _inside(pl["uz"], (float(P[:2] @ pl["t"]), float(P[2]))):
+                    ok = True
+                    break
+            if not ok:
+                return False
+        return True
 
     # ---------------- items
     def i_rustic(self, F, it):
@@ -285,8 +313,11 @@ class House(pc.House):
                 pad = (L - (k - 1) * step) / 2
                 for i in range(k):
                     u = pad + i * step
-                    corners = [(u - w / 2 - 0.4, zw - 0.15), (u + w / 2 + 0.4, zw - 0.15), (u - w / 2 - 0.4, zw + h + 0.4),
-                               (u + w / 2 + 0.4, zw + h + 0.4)]
+                    # the top row keeps EAVE_CLEAR under the wall top: the eaves hang lower than the wall's
+                    # top edge and a window up to it read as cut by the roof (Farmacia corner, Paladina, michi)
+                    top = h + a.get("eave", EAVE_CLEAR)
+                    corners = [(u - w / 2 - 0.4, zw - 0.15), (u + w / 2 + 0.4, zw - 0.15), (u - w / 2 - 0.4, zw + top),
+                               (u + w / 2 + 0.4, zw + top)]
                     if not all(_inside(pl["uz"], (pl["u0"] + cu, z0 + cz)) for cu, cz in corners):
                         continue
                     it = {"u": u, "z": zw, "w": w, "h": h}
