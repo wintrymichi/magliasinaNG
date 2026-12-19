@@ -2198,3 +2198,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   road's faces east of the wall (MAIN_X) and the kerb runs down to the lowest surface. The bed stands inside the AI
   road's width of strada_cantonale_i3_0 (as the real one does): watch it in the next traffic test.
 - Not idempotent (refuses a level that has the shape). Not in any overlay/nightly STEPS yet; not tested in game.
+
+## Via Golf underpass by hand (via_golf.py, thread "Sistemare il ponte con i muri rotti", 2026-12-19)
+
+- michi's v3.3 screenshot of "the bridge" was the Via Golf underpass under the FLP (874,-1306), found by scanning for
+  asphalt over asphalt, not by the AI roads (an AI-road crossing scan found only the Bioggio overpass). No Mapillary or
+  Panoramax photo there (foto_viagolf.yml -> DRAFT release foto-viagolf holds the ortho crop only).
+- Cause: walls.wall_geometry takes a survey wall's top from the LiDAR crest, which over a deck IS the deck: within 3-5 m
+  of the decks all four walls of the cutting (two outer, two between road and footways) climbed 1.5-2.5 m to the deck,
+  the inner ones as slanted slabs across the view. The footpath deck beside the rails also had a road-bridge skirt
+  (mp_road_wall) and a 5 m untextured parapet. Any survey wall under or next to a deck can do this.
+- Finish step via_golf (after croce_bedigliora, data dati/via_golf.json): cuts every walls_* triangle in the cutting and
+  the footpath deck's skirt/parapet, builds concrete abutments + wing walls (top ramps from the old wall tops at the zone
+  ends to the coping), the inner walls again at the height they have where they leave the zone, and one slab with an
+  edge beam and a galvanised railing. Not idempotent (refuses a level that has the shape).
+- First run: the inner walls became pillars up to the deck: the footway heights were read with ponte_magliaso.Tops,
+  which keeps the HIGHEST top, and the footpath deck (mp_path_paved, 295.3 m) lies over the footways (291.6 m). Read
+  heights under a deck from faces filtered by height.
+- The v3.3 .cdae tiles of the area (walls_m3_+02_-04, road_m3_+02_-04, rail_+01_-03, sidewalks_+01_-03) have the same
+  per-material triangle counts as the v3.1.2 DAEs: an overlay built from the v3.1.2 DAEs of those tiles fits v3.3.

@@ -1,0 +1,16 @@
+{
+ "note": "Via Golf underpass under the FLP, Caslano-Magliaso (via_golf.py). Level coordinates measured on the v3.1.2 zip: the road frame (u along Via Golf towards the north, v across towards the east), the lines of the walls in v and the deck edges (lines along the railway).",
+ "centre": [874.5, -1306.0],
+ "road_dir": [-0.495, 0.868],
+ "zone_u": [-12.0, 12.0],
+ "outer_west": {"v_in": -4.88, "side": -1},
+ "outer_east": {"v_in": 4.62, "side": 1},
+ "inner_west": {"v": [-3.38, -3.12], "walk_v": -3.9},
+ "inner_east": {"v": [2.88, 3.12], "walk_v": 3.75},
+ "rail_dir": [0.7565, 0.6538],
+ "deck_south": [872.46, -1314.59],
+ "rail_south": [870.70, -1312.11],
+ "deck_north": [866.69, -1305.41],
+ "soffit": 294.0,
+ "path_top": 295.33
+}

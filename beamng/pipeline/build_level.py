@@ -1019,6 +1019,7 @@ FINISH = [
     ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
+    ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines

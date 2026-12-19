@@ -1,0 +1,41 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) round the Via Golf underpass under the FLP between Caslano
+# and Magliaso (thread "Sistemare il ponte con i muri rotti", 2026-12-19): site_photos.py, one zip on the DRAFT release
+# "foto-viagolf" (not public, never in git). Started by a change of beamng/verifica/via_golf/foto_stamp.txt
+# (line 2: X Y RADIUS).
+name: foto via golf (underpass photos)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-y8dx4l]
+    paths:
+      - beamng/verifica/via_golf/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy shapely rasterio pyproj pillow requests
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+        run: python site_photos.py "$RUNNER_TEMP/viagolf/foto" $(sed -n 2p ../verifica/via_golf/foto_stamp.txt)
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP" && zip -qr foto_viagolf.zip viagolf && ls -la foto_viagolf.zip
+          gh release view foto-viagolf >/dev/null 2>&1 || gh release create foto-viagolf --draft --target "$GITHUB_SHA" \
+            --title "foto-viagolf (modelling only, not public)" --notes "Mapillary/Panoramax photos (CC BY-SA 4.0)."
+          gh release upload foto-viagolf "$RUNNER_TEMP/foto_viagolf.zip" --clobber

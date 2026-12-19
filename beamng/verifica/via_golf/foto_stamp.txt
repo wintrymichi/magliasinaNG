@@ -1,0 +1,3 @@
+Open street photos of the Via Golf underpass under the FLP, Caslano-Magliaso (foto_viagolf.yml). Line 2: X Y RADIUS
+876 -1306 110
+1
