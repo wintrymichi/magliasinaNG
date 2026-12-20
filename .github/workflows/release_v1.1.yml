@@ -70,7 +70,7 @@ jobs:
           - **Carreggiata sgombra:** tolti 123 alberi con il tronco sulla strada o a meno di 0,5 m dal bordo. 225 arbusti e 108 siepi sono stati spostati indietro fino a 1,5 m, mentre 83 arbusti e 42 siepi che non ci stavano sono stati tolti.
           - **Il resto segue la strada:** segnaletica, rete dell'IA, lampioni, pali, cartelli, arredo e guardrail stanno sulla nuova superficie.
           - **Controlli (v1.0 → v1.1):** punti del terreno più di 20 cm sopra l'asfalto 468 → 0; alberi e arbusti sulle superfici stradali 154 → 0; salto massimo tra due punti della linea dell'IA 5,15 m → 0,62 m.
-          - **Versione pubblica:** come la v1.0, non contiene immagini Google Street View.
+          - **Versione pubblica:** come la v1.0, non contiene foto stradali.
 
           **Come è fatta:** è lo zip della v1.0 corretto da `beamng/pipeline/patch_release.py` con il workflow `.github/workflows/release_v1.1.yml`. Muri e recinzioni sono quelli della v1.0. Le cifre di `beamng/verifica/VERIFICA.md` si riferiscono alla geometria della v1.0.
 

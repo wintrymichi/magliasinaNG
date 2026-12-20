@@ -5,7 +5,7 @@ orthophoto checked in the panoramas); the other 208 km of roads, the cantonal ro
 included, had none. Only paint that the orthophoto shows is built here: no line is added because
 a road of that kind "normally" has one.
 
-For every drivable swissTLM3D line of the network (network.py) outside the Street View corridor, a
+For every drivable swissTLM3D line of the network (network.py) outside the panorama corridor, a
 straightened strip of the orthophoto (DS m along the line, DT m across it, the carriageway and
 EXTRA m beyond each edge):
 1. paint response, white (top-hat of the luminance across the road on low-saturation pixels,
@@ -635,7 +635,7 @@ def main(debug_ids=None, other_only=False):
             print(k, net["segs"][k]["class"], net["segs"][k]["name"], st,
                   [(l["color"], l["pattern"], l["t_median"], l["width"], round(sum(b - a for a, b in l["runs_s"]), 1)) for l in lines])
         return
-    # the Street View corridor keeps its own paint (markings_decals.py / the v1.1 carry-over)
+    # the panorama corridor keeps its own paint (markings_decals.py / the v1.1 carry-over)
     corridor = shapely.union_all([g for g, _, _ in roadheight.paved_polygons()]).buffer(1.0)
     shapely.prepare(corridor)
     todo = []

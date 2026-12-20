@@ -1,4 +1,4 @@
-"""Semantic segmentation of the Street View panoramas of the review (v2.2): guard rails, walls, fences,
+"""Semantic segmentation of the street panoramas of the review (v2.2): guard rails, walls, fences,
 street lights, signs, buildings, vegetation, road ... (Mask2Former Swin-L trained on Mapillary Vistas,
 the model of the original route's segmentation, segment_views.py).
 

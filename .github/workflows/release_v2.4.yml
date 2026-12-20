@@ -1,6 +1,6 @@
 # Release v2.4 della mappa BeamNG (Malcantone): il livello costruito da zero su un server GitHub con gli stessi
 # dati aperti (swisstopo, misurazione ufficiale, Registro degli edifici, OpenStreetMap e i risultati numerici
-# delle panoramiche Street View e dell'ortofoto fissati in beamng/dati), con le correzioni e la grafica della v2.4:
+# delle panoramiche stradali e dell'ortofoto fissati in beamng/dati), con le correzioni e la grafica della v2.4:
 # - case visibili da ogni lato: le pareti girate verso l'interno (gli edifici a L, a U, a corte, le file di case)
 #   sono orientate con un test dei raggi, sottotetti sotto le gronde (buildings_mesh.py);
 # - il blocco che sporgeva all'incrocio della rotonda di Magliaso (salita verso Pura): i muri della misurazione
@@ -8,7 +8,7 @@
 # - sterrati, ghiaia, cubetti e ciottoli secondo OpenStreetMap (osm_surface.py, surface_textures.py);
 # - erba e fiori, palme nei giardini sul lago, filari nei vigneti, acqua nei fiumi, ombre ambientali nei
 #   materiali, luce dei lampioni, foschia un po' più densa.
-# Come per le versioni precedenti: la release non contiene e non scarica immagini Street View; i controlli di
+# Come per le versioni precedenti: la release non contiene e non scarica foto stradali; i controlli di
 # check_level.py devono passare, altrimenti la release non viene creata.
 # Si avvia a mano: Actions > Release v2.4 > Run workflow.
 name: Release v2.4

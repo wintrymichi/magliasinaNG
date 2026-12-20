@@ -10,7 +10,7 @@ import json, os
 import numpy as np
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 
@@ -24,7 +24,7 @@ def main():
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     zs = gaussian_filter(dtm.a, 1.0)
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     out = {}
     cache = {}
     for name, edge, sg in (("edge_left", tL, -1), ("edge_right", tR, 1)):

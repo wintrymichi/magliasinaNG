@@ -1,4 +1,4 @@
-"""Cross-section profile of the Strada Cantonale along the calibrated Street View track.
+"""Cross-section profile of the Strada Cantonale along the calibrated panorama track.
 
 For every station s (0.5 m) of the smoothed camera track, rays are cast left and
 right along the normal until they leave the surveyed carriageway (MU 'strada_sentiero'

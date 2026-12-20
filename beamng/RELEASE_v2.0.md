@@ -31,4 +31,4 @@ Il livello è controllato automaticamente su tutta la mappa (`check_level.py`, r
 - swissTLM3D non indica i sensi unici, quindi l'IA li percorre in entrambi i sensi.
 - La maglia del terreno di 1,5 m non era mai stata provata in gioco con questo progetto: segnalate eventuali problemi.
 
-Fonti: © swisstopo (swissALTI3D, SWISSIMAGE, swissSURFACE3D, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); misurazione ufficiale del Cantone Ticino (geodienste.ch); Copernicus DEM GLO-30 (© DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS da UE ed ESA). La mod non contiene immagini Street View.
+Fonti: © swisstopo (swissALTI3D, SWISSIMAGE, swissSURFACE3D, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); misurazione ufficiale del Cantone Ticino (geodienste.ch); Copernicus DEM GLO-30 (© DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS da UE ed ESA). La mod non contiene foto stradali.

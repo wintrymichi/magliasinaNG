@@ -1,6 +1,6 @@
-# Revisione della mappa su Street View (v2.2)
+# Revisione della mappa sulle foto stradali (v2.2)
 
-Generato da `pipeline/review_report.py` (dati in `revisione.json`). Per ogni strada della rete: quanta parte è coperta dalle panoramiche Street View (entro 15 m) e di che anni, quante panoramiche sono state usate nella revisione (una ogni 20 m, `sv_fetch.py`), gli edifici lungo la strada con il tono della facciata misurato nelle foto, i muri di cui le foto mostrano il materiale, i guardrail visti nelle foto e la quota dei bordi della strada osservata, gli eventi della prova di guida virtuale (`drive_test.py`: STEP gradino sotto una ruota, LIFT ruota staccata, HARD accelerazione verticale forte, HOLE ruota senza superficie, TWIST cambio brusco di rollio o beccheggio) prima (v2.1) e dopo questa revisione, e i luoghi confrontati a vista (foto e mappa dalla stessa camera). Stato: `[x]` verificata sulle foto e sui dati, `[~]` foto solo per una parte, `[!]` nessuna panoramica (strade forestali, private): verificata sui dati ufficiali e sull'ortofoto.
+Generato da `pipeline/review_report.py` (dati in `revisione.json`). Per ogni strada della rete: quanta parte è coperta dalle panoramiche stradali (entro 15 m) e di che anni, quante panoramiche sono state usate nella revisione (una ogni 20 m, `sv_fetch.py`), gli edifici lungo la strada con il tono della facciata misurato nelle foto, i muri di cui le foto mostrano il materiale, i guardrail visti nelle foto e la quota dei bordi della strada osservata, gli eventi della prova di guida virtuale (`drive_test.py`: STEP gradino sotto una ruota, LIFT ruota staccata, HARD accelerazione verticale forte, HOLE ruota senza superficie, TWIST cambio brusco di rollio o beccheggio) prima (v2.1) e dopo questa revisione, e i luoghi confrontati a vista (foto e mappa dalla stessa camera). Stato: `[x]` verificata sulle foto e sui dati, `[~]` foto solo per una parte, `[!]` nessuna panoramica (strade forestali, private): verificata sui dati ufficiali e sull'ortofoto.
 
 Totale: 227.7 km di strade, 176.9 km verificati sulle foto (`[x]`), 43.3 km in parte (`[~]`).
 
@@ -8,7 +8,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Agno
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 2.14 | 30 % (2013-2022) | 31 | 91 | plaster 1, stone 2, unknown 8 | - | 16 % | HARD 962, LIFT 62, STEP 33, TWIST 24 | HARD 532, LIFT 26, STEP 7, TWIST 26 | 0 | - | [~] |
 | (senza nome: strada 4 m) | 0.84 | 48 % (2013-2014) | 22 | 33 | concrete 3, stone 1, unknown 6 | - | 27 % | HARD 424, LIFT 94, STEP 12, TWIST 37 | HARD 306 | 0 | - | [~] |
@@ -61,7 +61,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Alto Malcantone
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 4 m) | 0.31 | 59 % (2013-2022) | 7 | 3 | stone 2, unknown 3 | - | 28 % | HARD 833, LIFT 61, STEP 6, TWIST 28 | HARD 835, LIFT 53, STEP 6, TWIST 34 | 0 | - | [x] |
 | Bárca | 0.14 | 100 % (2013) | 7 | 8 | unknown 3 | - | 50 % | 0 | HARD 17 | 0 | - | [x] |
@@ -82,7 +82,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Aranno
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 1.52 | 5 % (2014) | 4 | 1 | unknown 2 | - | 2 % | HARD 535, LIFT 58, STEP 17, TWIST 43 | HARD 351, LIFT 17, STEP 2, TWIST 4 | 0 | - | [!] |
 | (senza nome: strada 4 m) | 0.01 | 100 % (2014) | 3 | 7 | unknown 2 | - | 50 % | 0 | 0 | 0 | - | [x] |
@@ -97,7 +97,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Bioggio
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: raccordo) | 0.01 | 100 % (2014) | 1 | 3 | - | - | 50 % | HARD 4 | 0 | 1 | piani superiori senza finestre: le gronde del fronte prese dall'ala bassa a filo della casa; gronde dalla parte in piano più alta del muro (facades.py): tre piani con finestre e persiane | [x] |
 | (senza nome: strada 3 m) | 2.20 | 35 % (2013-2022) | 43 | 85 | concrete 2, plaster 1, stone 7, unknown 7 | - | 20 % | HARD 1724, LIFT 219, STEP 55, TWIST 225 | HARD 1514, LIFT 156, STEP 42, TWIST 206 | 0 | - | [~] |
@@ -153,13 +153,13 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Cadegliano-Viconago
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 4 m) | 0.86 | 100 % (2023-2025) | 35 | 0 | - | 100 m | 43 % | 0 | 0 | 0 | - | [x] |
 
 ## Cademario
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 0.74 | 33 % (2013-2014) | 12 | 29 | concrete 2, stone 6, unknown 5 | - | 15 % | HARD 1034, LIFT 70, STEP 13, TWIST 27 | HARD 853, LIFT 55, STEP 5, TWIST 31 | 0 | - | [~] |
 | (senza nome: strada 4 m) | 0.40 | 33 % (2013-2014) | 7 | 13 | stone 3, unknown 2 | - | 19 % | HARD 431, LIFT 40, STEP 2, TWIST 9 | HARD 330, LIFT 29, STEP 8, TWIST 14 | 0 | - | [~] |
@@ -184,7 +184,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Caslano
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: piazza) | 0.12 | 63 % (2013) | 5 | 3 | stone 1 | - | 45 % | 0 | 0 | 0 | - | [x] |
 | (senza nome: strada 3 m) | 1.18 | 24 % (2013-2022) | 18 | 64 | concrete 1, stone 1, unknown 6 | - | 16 % | HARD 14 | HARD 9 | 0 | - | [~] |
@@ -228,14 +228,14 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Cremenaga
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 0.22 | 3 % (2025) | 1 | 0 | - | - | 4 % | 0 | 0 | 0 | - | [!] |
 | (senza nome: strada 4 m) | 0.02 | 0 %  | 0 | 0 | - | - | 0 % | 0 | 0 | 0 | - | [!] |
 
 ## Gravesano
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 1.02 | 33 % (2013-2022) | 14 | 65 | stone 3, unknown 12 | - | 15 % | HARD 1227, LIFT 106, STEP 27, TWIST 65 | HARD 807, LIFT 31, STEP 7, TWIST 32 | 1 | - | [~] |
 | (senza nome: strada 4 m) | 0.15 | 22 % (2013-2022) | 3 | 14 | unknown 3 | - | 8 % | HARD 50, LIFT 1 | HARD 42 | 0 | - | [~] |
@@ -264,7 +264,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Lamone
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: autostrada) | 0.28 | 100 % (2022) | 8 | 0 | - | 74 m | 49 % | HARD 13, LIFT 2 | HARD 13, LIFT 2 | 0 | - | [x] |
 | (senza nome: strada 3 m) | 0.15 | 100 % (2013-2022) | 8 | 1 | plaster 1, unknown 3 | - | 50 % | 0 | 0 | 0 | - | [x] |
@@ -274,7 +274,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Lavena Ponte Tresa
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 10 m) | 0.05 | 33 % (2025) | 1 | 0 | - | - | 0 % | HARD 75 | HARD 75 | 0 | - | [~] |
 | (senza nome: strada 3 m) | 0.03 | 0 %  | 0 | 1 | - | - | 0 % | HARD 7, LIFT 3 | HARD 7, LIFT 3 | 0 | - | [!] |
@@ -282,7 +282,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Lema
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 3.52 | 25 % (2013-2022) | 52 | 86 | concrete 1, plaster 1, stone 5, unknown 11 | - | 11 % | HARD 3153, LIFT 356, STEP 60, TWIST 182 | HARD 2074, LIFT 159, STEP 18, TWIST 157 | 1 | un blocco di muro in pietra dove la foto mostra una siepe | [~] |
 | (senza nome: strada 4 m) | 1.81 | 76 % (2013-2022) | 59 | 56 | concrete 1, plaster 2, stone 24, unknown 23 | 144 m | 31 % | HARD 2020, LIFT 148, STEP 11, TWIST 54 | HARD 1454, LIFT 80, STEP 6 | 2 | classe stone sbagliata (nella foto è pietra o intonaco); classi dei muri solo quando le foto sono chiare (sv_walls.py: STONE_C, SMOOTH_C) | [x] |
@@ -372,13 +372,13 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Luino
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Via Cantonale | 0.05 | 100 % (2018-2025) | 3 | 3 | unknown 1 | - | 10 % | HARD 72 | HARD 72 | 0 | - | [x] |
 
 ## Magliaso
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: raccordo) | 0.01 | 100 % (2014-2022) | 2 | 4 | stone 2 | - | 50 % | 0 | 0 | 0 | - | [x] |
 | (senza nome: strada 3 m) | 0.80 | 34 % (2013-2022) | 15 | 26 | stone 1, unknown 5 | - | 14 % | HARD 431, LIFT 15, STEP 8, TWIST 7 | HARD 326, LIFT 6, STEP 1, TWIST 7 | 0 | - | [~] |
@@ -397,7 +397,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Manno
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: accesso) | 0.18 | 100 % (2013-2022) | 8 | 2 | - | - | 50 % | HARD 21 | HARD 14 | 0 | - | [x] |
 | (senza nome: raccordo) | 0.01 | 100 % (2014-2022) | 1 | 0 | - | - | 50 % | 0 | 0 | 0 | - | [x] |
@@ -438,7 +438,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Neggio
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 0.67 | 34 % (2013-2014) | 10 | 10 | stone 3, unknown 3 | - | 12 % | HARD 49, LIFT 2, STEP 3 | HARD 22 | 0 | - | [~] |
 | (senza nome: strada 4 m) | 0.16 | 100 % (2013-2014) | 10 | 4 | unknown 1 | - | 50 % | HARD 65 | HARD 59 | 0 | - | [x] |
@@ -450,7 +450,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Pura
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 1.28 | 33 % (2013-2022) | 19 | 46 | concrete 2, plaster 1, stone 12, unknown 12 | - | 14 % | HARD 599, LIFT 26, STEP 8, TWIST 16 | HARD 346, LIFT 24 | 3 | casa bianca con tetto in coppi; tono un po' più grigio; capannone: swissBUILDINGS3D ha i muri solo sotto metà del tetto (24 m di tetto su 12 m di muri); toni misurati schiariti (SV_LIFT); limite dei dati (13 edifici su 11 700 hanno il tetto oltre i muri dove la misurazione ufficiale ha l'edificio) | [~] |
 | (senza nome: strada 4 m) | 0.06 | 50 % (2014-2022) | 3 | 5 | stone 1, unknown 1 | - | 25 % | HARD 373, LIFT 46, STEP 6, TWIST 4 | HARD 280, LIFT 13 | 0 | - | [x] |
@@ -486,7 +486,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Tresa
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: raccordo) | 0.02 | 77 % (2014-2022) | 2 | 1 | - | - | 46 % | HARD 27, LIFT 3 | HARD 32, STEP 2 | 0 | - | [x] |
 | (senza nome: strada 3 m) | 7.68 | 48 % (2013-2022) | 168 | 155 | concrete 1, plaster 2, stone 24, unknown 33 | 32 m | 21 % | HARD 3839, LIFT 441, STEP 84, TWIST 303 | HARD 2656, LIFT 270, STEP 25, TWIST 215 | 2 | - | [~] |
@@ -571,7 +571,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## Vernate
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 0.78 | 72 % (2013-2014) | 25 | 25 | concrete 1, stone 6, unknown 6 | 14 m | 20 % | HARD 767, LIFT 62, STEP 22, TWIST 92 | HARD 468, LIFT 21, STEP 8, TWIST 18 | 0 | - | [x] |
 | (senza nome: strada 4 m) | 0.03 | 100 % (2013-2014) | 3 | 10 | stone 1, unknown 3 | - | 50 % | HARD 319, LIFT 40, TWIST 2 | HARD 97, LIFT 2 | 0 | - | [x] |
@@ -588,7 +588,7 @@ Le misure prese nelle foto sono state controllate a campione guardando le foto s
 
 ## fuori dai comuni
 
-| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
+| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | (senza nome: strada 3 m) | 0.59 | 30 % (2013-2022) | 11 | 29 | concrete 1, stone 2 | - | 16 % | HARD 41, STEP 2 | HARD 54 | 0 | - | [~] |
 | (senza nome: strada 4 m) | 0.07 | 57 % (2022) | 4 | 5 | - | - | 28 % | HARD 6 | HARD 6 | 0 | - | [x] |

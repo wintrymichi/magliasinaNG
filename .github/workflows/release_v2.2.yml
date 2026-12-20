@@ -4,9 +4,9 @@
 #   dei tetti con texture originali disegnate dalla pipeline (bld_textures.py, facades.py), dagli attributi del
 #   Registro federale degli edifici (estratto fissato in beamng/dati/gwr_area.json.gz, download_gwr.py --pin);
 # - gli edifici della misurazione ufficiale che swissBUILDINGS3D non modella (missing_buildings.py);
-# - i toni delle facciate, i materiali dei muri e i guardrail visti nelle panoramiche Street View di tutta
+# - i toni delle facciate, i materiali dei muri e i guardrail visti nelle panoramiche stradali di tutta
 #   l'area: solo i risultati numerici, fissati in beamng/dati (facade_colors.json, wall_materials.json,
-#   guardrails_sv.json, sv_coverage.json.gz); la release non contiene e non scarica immagini Street View;
+#   guardrails_sv.json, sv_coverage.json.gz); la release non contiene e non scarica foto stradali;
 # - le fermate dei bus di OpenStreetMap;
 # - le strade che uscivano dalla mappa: il passo sopra Gravesano fino ad Arosio (la "Penudria"), la cantonale
 #   Ponte Tresa - Caslano - Magliaso e Via Torrazza, con un corridoio di 100 m (beamng/dati/strade_extra_v22.json,

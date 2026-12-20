@@ -1,9 +1,9 @@
 """Visual review of the map against reality (v2.2): contact sheets that put side by side, for a place,
 - the SWISSIMAGE orthophoto of swisstopo (WMTS, the latest flight), north up, with outlines drawn on it;
-- the Street View panorama that sees the place best (nearest one with a clear line of sight over the
+- the street panorama that sees the place best (nearest one with a clear line of sight over the
   surface model), as a perspective view looking at it;
 - the map rendered from the same camera (render3d.py, with the textures of the level's materials).
-The sheets are for the review only and stay in WORK/sv/review: no image of Street View or of the
+The sheets are for the review only and stay in WORK/sv/review: no image of street photos or of the
 orthophoto enters the level or the repository.
     python sv_review.py <places.json> [out folder]      places: [{x, y, z?, label, poly?}]
 """
@@ -163,7 +163,7 @@ def sheet(rows, path):
 
 
 def review(places, out_dir, level_dir=None, with_map=True, half=40.0):
-    """One sheet row per place: orthophoto, Street View, map (from the same camera)."""
+    """One sheet row per place: orthophoto, street photos, map (from the same camera)."""
     from geo import Grid
     dsm = Grid.load(os.path.join(WORK, "dsm05.npz"))
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
@@ -186,7 +186,7 @@ def review(places, out_dir, level_dir=None, with_map=True, half=40.0):
             if ps:
                 p = ps[0]
                 target = np.array([x, y, z])
-                row.append(label(pano_view(p, target), f"Street View {p.get('date', '')} {np.hypot(p['x'] - x, p['y'] - y):.0f} m"))
+                row.append(label(pano_view(p, target), f"Panorama {p.get('date', '')} {np.hypot(p['x'] - x, p['y'] - y):.0f} m"))
                 if r is not None:
                     row.append(label(map_view(r, p, target), "mappa (stessa camera)"))
             else:

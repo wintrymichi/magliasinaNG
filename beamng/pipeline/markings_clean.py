@@ -44,7 +44,7 @@ MIN_DASHES = 3
 ZEBRA_W = 0.5                  # m, bars of a pedestrian crossing and gaps between them
 ZEBRA_L = (2.5, 3.0, 4.0)      # m, lengths of the bars (along the road)
 ZEBRA_EDGE = 0.3               # m between the carriageway edge and the outer bar
-PAINTED_CLEAR = 40.0           # m around the paint of the Street View route where OSM adds no crossing
+PAINTED_CLEAR = 40.0           # m around the paint of the panorama route where OSM adds no crossing
 CROSS_CLEAR = 0.5              # m between a crossing and the lines along the road
 GROUP_R = 4.5                  # m, bars of one crossing are this close (a car on it hides a few)
 CROSS_TAGS = {"zebra", "marked", "uncontrolled", "traffic_signals"}
@@ -485,7 +485,7 @@ def zebra(c, along, t0, t1, bar_len, phase=None):
 def clean_polygons(d, carriage=None, net=None, painted=None):
     """The other paint: crossings rebuilt, strips as rectangles, arrows and letters kept, blobs left out.
     carriage: the carriageways (Carriage) to span the crossings; painted: points (n, 2) of the paint
-    built elsewhere (the Street View route, with its own crossings): no OSM crossing is added within
+    built elsewhere (the panorama route, with its own crossings): no OSM crossing is added within
     PAINTED_CLEAR m of them."""
     polys = []
     for p in d["polygons"]:

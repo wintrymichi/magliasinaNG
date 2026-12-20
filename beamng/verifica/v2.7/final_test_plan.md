@@ -22,7 +22,7 @@ screenshots of the improvements in the PR and in the README, and then the PC shu
    - markings: a dashed centre line, a Swiss pedestrian crossing, a roundabout;
    - dirt roads: the Arosio and Cademario tracks flush with the ground;
    - far trees: wooded slopes from the valley (the pass above Gravesano from Gravesano, the Malcantone from the lake).
-   Save them as `beamng/verifica/screenshots/v2.7/<topic>_<place>.jpg`. No Street View image anywhere.
+   Save them as `beamng/verifica/screenshots/v2.7/<topic>_<place>.jpg`. No street photo anywhere.
 5. Commit the screenshots, the new `signs_v2.7.json` and `beamng/verifica/screenshots/v2.7/test.json` (load time, fps
    per site, log errors, zip MD5) to `claude/real-road-signs-mphrtz` and push. The zip stays on the PC.
 6. Close BeamNG and report. If something is wrong in the game, describe it and stop. Shut the PC down

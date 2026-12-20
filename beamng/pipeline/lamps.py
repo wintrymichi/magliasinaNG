@@ -14,7 +14,7 @@ import cv2
 from PIL import Image
 from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter, map_coordinates
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 import argparse, gzip, json, math, os, re, sys, time, zipfile
@@ -31,7 +31,7 @@ SL = 44
 
 def main():
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     rays = []                                               # (pano, origin, dir)
     dets = {}                                               # (pano, view, pitch) -> (k,2) head centres

@@ -64,7 +64,7 @@ RULES_FILE = os.path.join(DATI, "swiss_markings.json")
 LAYOUT_2022 = os.path.join(DATI, "cantonale_paint_2022.json")
 TRACE = os.path.join(DATI, "network_markings.json.gz")
 LV = f"levels/{LEVEL_NAME}"
-CANTONAL = "strada_cantonale"          # the AI road of the Street View route (ai_roads.py)
+CANTONAL = "strada_cantonale"          # the AI road of the panorama route (ai_roads.py)
 OLD_SHAPE = re.compile(r"art/shapes/roads/markings\.dae$")    # the cantonal road's v1.1 paint (carryover.py)
 
 STEP = 0.5             # m between the stations of a road axis

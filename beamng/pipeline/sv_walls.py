@@ -1,4 +1,4 @@
-"""What the walls of the cadastral survey are made of, seen in the Street View panoramas (v2.2).
+"""What the walls of the cadastral survey are made of, seen in the street panoramas (v2.2).
 
 Until v2.1 every wall of the survey had the same regular stone-brick texture. Along the streets of the
 Malcantone the retaining and garden walls are rubble stone (dry or mortared), board-formed concrete or
@@ -164,7 +164,7 @@ def main():
         med = np.median(rgb[(rgb @ np.array([0.2126, 0.7152, 0.0722])) >= np.percentile(rgb @ np.array([0.2126, 0.7152, 0.0722]), 50)], 0)
         out.append([round(float(mids[wi][0]), 2), round(float(mids[wi][1]), 2), cls, int(len(F)),
                     round(float(c50), 3), round(float(sat), 3), round(float(lum), 3), [round(float(v), 3) for v in med]])
-    json.dump({"source": "Street View panoramas (classes only, no images)", "walls": out}, open(OUT, "w"),
+    json.dump({"source": "street panoramas (classes only, no images)", "walls": out}, open(OUT, "w"),
               separators=(",", ":"))
     print("walls classified", len(out), dict(cnt))
 

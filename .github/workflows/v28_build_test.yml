@@ -4,7 +4,7 @@
 # signs, lake, house details), then the automatic checks of the level (check_level.py, drive_test.py) and the
 # package. The zip (the one to test in the game: beamng/verifica/v2.8/final_test_plan.md), the reports of the
 # finishing steps and the check results are uploaded as an artifact of the run; the zip's digest is the last line
-# of the log of the package step. Nothing is published as a release; no Street View image is downloaded.
+# of the log of the package step. Nothing is published as a release; no street photo is downloaded.
 name: v2.8 build test
 
 on:

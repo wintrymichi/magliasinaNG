@@ -1,6 +1,6 @@
 """Street furniture seen in the open street photos (v3.0.40): benches, litter bins, letter boxes, fire hydrants,
 junction boxes, bike racks and phone booths, where the photos with a fitted pose (street_pose.py) and their
-segmentation (street_segment.py, classes of Mapillary Vistas) show them. The step of objects.py (the Street View route
+segmentation (street_segment.py, classes of Mapillary Vistas) show them. The step of objects.py (the panorama route
 of v2) for every photo of the area.
 
 Every connected region of one of these classes whose lowest pixels stand on the ground (a ground class just below

@@ -1,4 +1,4 @@
-"""Straightened road strip built from the Street View panoramas (ground projection).
+"""Straightened road strip built from the street panoramas (ground projection).
 
 Same geometry as road_strip.py (centre line of the road profile) but finer
 (DS x DT) and seen from the car, i.e. also under tree canopy. Every strip pixel is
@@ -12,7 +12,7 @@ import numpy as np
 import cv2
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 
@@ -32,7 +32,7 @@ def main():
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     zs = gaussian_filter(dtm.a, 1.0)
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     PP = np.array([p["pos"] for p in poses])
     rgb = np.zeros((len(s), len(t), 3), np.uint8)
     src = np.full((len(s), len(t)), -1, np.int16)

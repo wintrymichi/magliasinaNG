@@ -10,7 +10,8 @@ from pyproj import Transformer
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # every path can be moved with an environment variable (e.g. a build on another machine)
-DATASET = os.environ.get("MAGLIASO_DATASET") or r"C:\Users\michi\Documents\magliasinaNG"   # Street View images + poses
+DATASET = os.environ.get("MAGLIASO_DATASET") or r"C:\Users\michi\Documents\magliasinaNG"   # local panorama images (panorami/, viste/)
+ROUTE_JSON = os.path.join(PROJECT, "dati", "cantonale_route.json")   # positions and angles of the 366 route panoramas
 ROOT = os.environ.get("MAGLIASO_ROOT") or r"D:\beamng_magliaso"                         # heavy data / cache
 DATA = os.path.join(ROOT, "data")
 WORK = os.path.join(ROOT, "work")
@@ -24,11 +25,11 @@ REFERENCE_ZIP = os.environ.get("MAGLIASO_REFERENCE_ZIP") or os.path.join(ROOT, "
 # personal one installed in the game)
 LEVEL_DIR = os.environ.get("MAGLIASO_LEVEL_DIR") or os.path.join(BEAMNG_USER, "levels", LEVEL_NAME)
 
-# map origin (LV95) = centre of the Street View route, rounded to the metre
+# map origin (LV95) = centre of the panorama route, rounded to the metre
 E0, N0 = 2710830.0, 1094360.0
 K = 1.0001374973449562          # LV95 scale factor at the origin (pyproj get_factors)
 # playable area (v2.0, Malcantone): the boundary drawn by the user (WGS84 lat, lon), widened by
-# AREA_MARGIN m and joined with the Street View route (ROUTE_MARGIN m around it) and with the
+# AREA_MARGIN m and joined with the panorama route (ROUTE_MARGIN m around it) and with the
 # cantonal road Magliaso - Agno - Bioggio - Manno - Gravesano (dati/cantonale_gravesano.json,
 # strade_extra.py: EXTRA_ROAD_MARGIN m around it and the strip between it and the side P1-P2 of the
 # boundary); v2.2: with a corridor of EXTRA_CORRIDOR m around the roads of dati/strade_extra_v22.json (the
@@ -78,7 +79,7 @@ for _d in (DATA, WORK):
     os.makedirs(_d, exist_ok=True)
 
 
-# No imagery taken from the Street View panoramas goes into the level (facade/wall photo textures,
+# No imagery taken from the street panoramas goes into the level (facade/wall photo textures,
 # sign plates): the photos are a reference only, what they show is redrawn (bld_textures.py,
 # props_osm.py) and only numbers measured in them (facade tone, shutter colour, wall material,
 # guard rails) are used. v2.2: this is the default; MAGLIASO_NO_PHOTO_TEXTURES=0 brings back the

@@ -5,7 +5,7 @@
 # - patch_far_trees.py: every measured tree back on the slopes as far trees; the full-area tree list
 #   (work/trees.npz) is computed here by trees.py from the same open data as the earlier release workflows;
 # - patch_signs.py: the Swiss road signs of the whole network, the cantonal road's plates redrawn.
-# The release contains and downloads no Street View image. Started by hand: Actions > Release v2.7 > Run workflow.
+# The release contains and downloads no street photo. Started by hand: Actions > Release v2.7 > Run workflow.
 name: Release v2.7
 
 on:

@@ -1,4 +1,4 @@
-"""Find the sign convention of Street View pitch/roll by making verticals vertical.
+"""Find the sign convention of panorama pitch/roll by making verticals vertical.
 
 For each candidate convention every panorama in a sample is resampled into
 level perspective views (8 directions); near-vertical line segments are detected
@@ -10,7 +10,7 @@ import json, math, os, sys
 import numpy as np
 import cv2
 from PIL import Image
-from config import DATASET, WORK
+from config import DATASET, ROUTE_JSON, WORK
 from camera import Pano, rot_z
 
 Image.MAX_IMAGE_PIXELS = None
@@ -49,7 +49,7 @@ def vertical_tilts(gray):
 
 
 def main():
-    panos = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    panos = json.load(open(ROUTE_JSON))
     files = {p["id"]: os.path.join(DATASET, "panorami", f"{p['index']:04d}_{p['id']}.jpg") for p in panos}
     sample = panos[::12]
     cands = {"none": dict(sp=0, sr=0, order="pr")}

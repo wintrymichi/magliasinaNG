@@ -49,13 +49,9 @@ copy or derivative:
   - Copernicus DEM GLO-30: (c) DLR e.V. 2010-2014 and (c) Airbus Defence and
     Space GmbH 2014-2018, provided under COPERNICUS by the European Union and
     ESA.
-  - Google Street View: the panorama metadata in the repository root
-    (panoramas*.json, panoramas.csv, panoramas.geojson, cameras.json) refers
-    to Google imagery and is subject to Google's terms. No Street View image
-    is distributed.
   - BeamNG.drive and its vanilla assets belong to BeamNG GmbH. The mod only
     references them and does not include them; using the mod also requires
     following BeamNG's own terms.
 
-This is a fan project, not affiliated with BeamNG GmbH, swisstopo, Canton
-Ticino or Google.
+This is a fan project, not affiliated with BeamNG GmbH, swisstopo or Canton
+Ticino.
