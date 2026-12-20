@@ -2312,3 +2312,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud container has to rebuild a site's DAEs to test a step on them (the nightly ships .cdae): the released
   v3.1.2 zip + the site steps alone (colomba_tornanti, salita_bosco, magliasina_caslano, pura_arrivo: 30-40 s each)
   on a cp -al copy was enough.
+
+## Ponte Tresa customs by hand (dogana_ponte_tresa.py, 2026-12-20)
+
+- The lakefront thread (lungolago_ponte_tresa) stops at the houses of the customs square: the customs itself (canopy
+  over the bridge end + office on the lake, survey record in bld_m3_-02_-07) was still the survey block with
+  buildings_mesh's passage cut through it. Read a neighbouring step's list of facades before assuming a site is done.
+- The first foto_dogana.yml run failed on the Commons part: the Wikimedia API answered non-JSON to the User-Agent of
+  site_photos (a bot UA without a version). "MagliasinaNGPhotos/1.0 (<repo url>)" works from the runners; the Commons
+  part is now non-fatal. Commons geosearch (namespace 6, 400 m) gave the aerial "Brücke mit Zollstation" and the view
+  from the river that Mapillary lacks. With SITE_PANO_ALL the index's "file" of a panorama is a template
+  ("_b{bearing:03d}"): list the jpgs on disk for contact sheets.
+- The nightly v3.4 zips are .cdae (render3d dies with UnicodeDecodeError): render and trial a hand-made step on the
+  v3.1.2 zip (.dae) + the neighbouring steps of the site (here lungolago_ponte_tresa, 28 s) on a cp -al copy.
+- Columns placed on the survey "pavement" polygon still stood 0.8 m in the asphalt where the road's corner curves out
+  beyond it (u 24 at the canopy's NE end): check posts against the road asphalt faces in the road's own frame
+  (union of mp_road_* triangles in u, v), not only against the AI line.
+- The booth stands on the island between the lanes in the photos; the level's AI road there is one two-way road, so
+  the booth went on the NW pavement under the canopy instead.
