@@ -2312,3 +2312,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud container has to rebuild a site's DAEs to test a step on them (the nightly ships .cdae): the released
   v3.1.2 zip + the site steps alone (colomba_tornanti, salita_bosco, magliasina_caslano, pura_arrivo: 30-40 s each)
   on a cp -al copy was enough.
+
+## Shops of Novaggio by hand (negozi_novaggio.py, thread "Modellare a mano i negozi di Novaggio", 2026-12-20)
+
+- A photo workflow copied from foto_giro2.yml with sed kept reading ../verifica/giro2/foto_stamp.txt (only the full
+  path was replaced): the first run uploaded the giro2 zips to foto-negozi-novaggio. Grep a copied workflow for every
+  path of the old one, and let it delete release assets not named in its own stamp.
+- Per-shop Mapillary crops aimed at one point were mostly walls in the narrow lanes (the pano poses are metres off):
+  site_photos.py SITE_PANO_RAW=1 keeps the whole equirectangular panoramas; turn them towards each shop locally.
+- Render cameras at the pano poses ended inside houses; put them out along the shop wall's normal at the first point
+  not under any roof (roof triangles buffered 0.6 m).
+- Four shops in the lanes west of the church (pharmacy, butcher, Crai, the bakery's back) have no open photo at all:
+  dressed from the orthophoto as the other shops. The post office is a house with plates, not a shop front (the level
+  had drawn LA PASTA as a big black shop window).

@@ -299,7 +299,10 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n1082776773",   # cademario.py: Hotel Cacciatori
             "n13352611854", "n13352611855", "n12992906185", "n410849153", "n3493871262", "n4622529592",
             "n10065442862", "n10065442863",   # bioggio.py: Migros, pharmacy, migrolino, SOCAR, Aldi, La Halle, Hilti, Tigotà
-            "n4650159890", "n1980956473"}   # curio_bedigliora.py: Osteria Righini, the Garage Bivio's fuel station
+            "n4650159890", "n1980956473",   # curio_bedigliora.py: Osteria Righini, the Garage Bivio's fuel station
+            "n1979290628", "n1979291047", "n1979291004", "n1979291328", "n1979294900", "n1979295267",
+            "n9979931913", "n13305345993", "n1979295667", "n1979287781", "n1979295722",
+            "n1979291523"}   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
 
 
 def swiss_area():
