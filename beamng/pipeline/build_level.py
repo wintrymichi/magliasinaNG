@@ -200,7 +200,7 @@ def ground_fn():
 
 def stage_roads(scene, ctx):
     """Collision meshes of every road and path of the area:
-    - the cadastral paved surfaces within roadheight.CORRIDOR m of the Street View route (the Strada
+    - the cadastral paved surfaces within roadheight.CORRIDOR m of the panorama route (the Strada
       Cantonale and what touches it) on the idealised surfaces of roadheight.py (v1.1);
     - the rest of the network (swissTLM3D lines, surveyed carriageways, squares, paths) on the
       heights of network_surface.py, meshed per tile by network_mesh.py;
@@ -600,7 +600,7 @@ def stage_ai(scene, ctx):
 
 
 def stage_props(scene, ctx):
-    """Objects of the Street View route (props.py, or taken over from the released level), then the
+    """Objects of the panorama route (props.py, or taken over from the released level), then the
     signs and furniture OpenStreetMap records on the rest of the network (props_osm.py)."""
     if not os.path.isdir(os.path.join(WORK, "signs")):              # no photo data here: take them over
         import carryover
@@ -662,7 +662,7 @@ def stage_sky(scene, ctx):
                   "shadowDistance": 800, "skyBrightness": 40,
                   "sunScale": [0.996, 0.831, 0.729, 1],
                   "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png"})
-    # Street View capture: October 2022, late morning
+    # panorama capture: October 2022, late morning
     scene.add(g, {"name": "tod", "class": "TimeOfDay", "persistentId": bng.pid(), "position": [0, 0, 400],
                   "axisTilt": 23.44, "day": 280, "dstRule": "eu", "latitude": 45.9917, "longitude": 8.8690,
                   "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2})
@@ -900,7 +900,7 @@ def write_info(ctx):
     readme = open(os.path.join(here, "README_livello.md"), encoding="utf-8").read()
     from config import NO_PHOTO
     if NO_PHOTO:
-        # public variant: no imagery from the Street View panoramas in the level
+        # public variant: no imagery from the street panoramas in the level
         for a, b in PUBLIC_README:
             assert a in readme, a
             readme = readme.replace(a, b)

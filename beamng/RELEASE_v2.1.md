@@ -24,4 +24,4 @@ Il livello è controllato automaticamente su tutta la mappa (`check_level.py`, r
 - Sul lato italiano ci sono solo il terreno e il paesaggio; le gallerie non sono costruite.
 - Il livello non è stato provato nel gioco durante questa revisione: segnalate eventuali problemi.
 
-Fonti: © swisstopo (swissALTI3D, SWISSIMAGE, swissSURFACE3D, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); misurazione ufficiale del Cantone Ticino (geodienste.ch); © OpenStreetMap contributors (ODbL); Copernicus DEM GLO-30 (© DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS da UE ed ESA). La mod non contiene immagini Street View.
+Fonti: © swisstopo (swissALTI3D, SWISSIMAGE, swissSURFACE3D, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); misurazione ufficiale del Cantone Ticino (geodienste.ch); © OpenStreetMap contributors (ODbL); Copernicus DEM GLO-30 (© DLR e.V. / Airbus, fornito nell'ambito di COPERNICUS da UE ed ESA). La mod non contiene foto stradali.

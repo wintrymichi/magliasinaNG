@@ -100,7 +100,7 @@ SV_RUNS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 
 def sv_runs(existing):
-    """Guard rails of the rest of the network seen in the Street View panoramas (sv_guardrails.py, v2.2):
+    """Guard rails of the rest of the network seen in the street panoramas (sv_guardrails.py, v2.2):
     [{pts: [[x, y, z of the road edge, top height]], side}], without the ones along the rails of the
     original route (existing runs, within 1.5 m): a run is cut there into the pieces before and after (up to
     v2.8 the points left were joined, and the rail went on across the stretch along the existing one)."""

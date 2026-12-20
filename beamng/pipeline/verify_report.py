@@ -42,7 +42,7 @@ def main(tag, base_tag=None):
     ax.axhline(m["mean_pixel_agreement"], color="#c0392b", ls="--", lw=1, label="media %.3f" % m["mean_pixel_agreement"])
     ax.set_xlabel("distanza lungo la strada (km)"); ax.set_ylabel("concordanza pixel")
     ax.set_ylim(0, 1); ax.grid(alpha=0.3); ax.legend(loc="lower left", fontsize=8, frameon=False)
-    ax.set_title("Foto Street View vs. BeamNG nella stessa posa, per panoramica (4 direzioni)", fontsize=10)
+    ax.set_title("Foto stradali vs. BeamNG nella stessa posa, per panoramica (4 direzioni)", fontsize=10)
     fig.tight_layout(); fig.savefig(os.path.join(vdir, "concordanza_percorso.png")); plt.close(fig)
     L = []
     L.append("# Verifica finale contro l'intero dataset\n")

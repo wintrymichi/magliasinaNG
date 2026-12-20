@@ -7,7 +7,7 @@
   swissALTI3D 2 m: BACKDROP_HALF around the area (terrain block margins and the distant backdrop)
   Copernicus GLO-30: the Italian side
   swissNAMES3D: the names of the villages (places.py)
-Optional: SWISSIMAGE 10 cm and swissSURFACE3D LiDAR within CORRIDOR m of the Street View route
+Optional: SWISSIMAGE 10 cm and swissSURFACE3D LiDAR within CORRIDOR m of the panorama route
 (--route-extras; only the photo-based steps of the original route use them).
 --names: only swissNAMES3D (strade_extra.py needs only the names and swissTLM3D).
 Re-runnable: finished files are skipped.

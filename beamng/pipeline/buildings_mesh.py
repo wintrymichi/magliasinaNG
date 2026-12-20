@@ -1,6 +1,6 @@
 """Building meshes from swissBUILDINGS3D 3.0 (LOD2), grouped into 256 m tiles.
 
-Facades seen in the Street View panoramas of the original route carry their projected photo texture
+Facades seen in the street panoramas of the original route carry their projected photo texture
 in the personal build (texture_buildings.py -> work/facades, packed here into 4096 px atlases). All
 other walls (all of them in the public build) use the original procedural textures of
 bld_textures.py (v2.2): plaster tinted (vertex colour) with the building's own facade tone (measured

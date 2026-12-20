@@ -1,13 +1,13 @@
 # Release v2.3 della mappa BeamNG (Malcantone): il livello della v2.2 costruito da zero su un server GitHub con
 # gli stessi dati aperti (swisstopo, misurazione ufficiale, Registro degli edifici, OpenStreetMap e i risultati
-# numerici delle panoramiche Street View fissati in beamng/dati), con due correzioni dopo le prime prove nel gioco:
+# numerici delle panoramiche stradali fissati in beamng/dati), con due correzioni dopo le prime prove nel gioco:
 # - Magliaso, Strada Cantonale all'incrocio con Via Piscicoltura: la superficie della cantonale non scende più
 #   verso la strada più bassa al di là del muro (surface_fit.py: il muro tra le due strade era preso per un
 #   dosso e le due strade per una superficie sola);
 # - boschi più leggeri da disegnare: tutti gli alberi misurati restano entro 30 m dalle strade e 5 m dai
 #   sentieri, più lontano sono diradati (vegetation.py), così i versanti con tornanti (il passo sopra Gravesano
 #   visto dal paese) non sono più fitti come il bosco intero.
-# Come per la v2.2: la release non contiene e non scarica immagini Street View; i controlli di check_level.py
+# Come per la v2.2: la release non contiene e non scarica foto stradali; i controlli di check_level.py
 # devono passare, altrimenti la release non viene creata.
 # Si avvia a mano: Actions > Release v2.3 > Run workflow.
 name: Release v2.3

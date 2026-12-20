@@ -66,7 +66,7 @@ Missions of the game with checkpoints and its leaderboard, started from the big 
 - **Walls without holes** (issue #76): the roadside walls of the cantonal road are closed at their ends and at the back, their feet reach under the asphalt and the steep ground, and the tops of wall pieces of different heights are no longer pulled down where they meet.
 - **Fewer steps on the roads:** the big step after the hairpin below Astano towards Banco, the steps on narrow roads and junctions at Vezio and Arosio, the bridge heads; no more trees standing in the road at Vezio.
 - **Direction signs at every junction with a main road**, pointing to the villages each road reaches first.
-- **Hedges and fountains from open street photos** (Mapillary, Panoramax, KartaView; no Google imagery): hedges where the photos see a hedge and none where they see a wall or a fence, and the village fountains as granite basins with their pillar and spout.
+- **Hedges and fountains from open street photos** (Mapillary, Panoramax, KartaView): hedges where the photos see a hedge and none where they see a wall or a fence, and the village fountains as granite basins with their pillar and spout.
 - **In English in the game's level list**, shorter, with the aerial shot over Novaggio as the preview.
 
 ## Known

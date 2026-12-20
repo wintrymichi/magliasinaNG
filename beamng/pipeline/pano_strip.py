@@ -1,4 +1,4 @@
-"""Straightened road strip built from the Street View panoramas (ground projection).
+"""Straightened road strip built from the street panoramas (ground projection).
 
 Same geometry as road_strip.py (centre line of the road profile) but finer
 (DS x DT) and seen from the car, i.e. also under tree canopy. Every strip pixel is

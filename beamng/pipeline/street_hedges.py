@@ -3,7 +3,7 @@
 The surface model (swissSURFACE3D) over the bare ground (swissALTI3D) shows every strip of something LOW m high and
 narrower than THICK m along the streets: a hedge, but just as well a wall, a fence with a sheet on it, a row of
 parked cars or a shed the cadastral survey does not draw. understory.py plants hedges on such strips along the old
-Street View route only. Here the photos with a fitted pose (street_pose.py) tell them apart: every cell of a strip is
+panorama route only. Here the photos with a fitted pose (street_pose.py) tell them apart: every cell of a strip is
 cast into each photo that sees it (the scene's own depth there no nearer than the strip) and the photo's class at
 that pixel (Mapillary Vistas: vegetation; wall, fence, building, sky ...) is a vote. Cars, people and poles in front
 vote for nothing.

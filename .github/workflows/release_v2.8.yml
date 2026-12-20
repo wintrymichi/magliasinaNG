@@ -6,7 +6,7 @@
 # rails are the models of the game's Italy level, the windows of the houses are lit at night.
 # The same build, with the checks, is the "v2.8 build test" workflow (v28_build_test.yml), whose zip is the one
 # tested in the game (beamng/verifica/v2.8/final_test_plan.md); the digest package.py prints is the same in both
-# logs for the same commit. The release contains and downloads no Street View image.
+# logs for the same commit. The release contains and downloads no street photo.
 # Started by hand, after the test in the game: Actions > Release v2.8 > Run workflow.
 name: Release v2.8
 

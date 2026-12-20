@@ -2,7 +2,7 @@
 
 A. Attitude (pitch/roll): vertical vanishing point from near-vertical line
    segments (buildings, poles, walls) seen in 8 level views, regularised by the
-   Street View metadata.
+   panorama metadata.
 B. Position + heading: the panorama ground (1.8-14 m around the car) is
    projected onto the DTM surface and registered to the 10 cm SWISSIMAGE
    orthophoto with masked normalised cross-correlation (road markings, curbs,

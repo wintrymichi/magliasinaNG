@@ -1,7 +1,7 @@
 """AI / traffic road network as invisible DecalRoads (BeamNG builds its navgraph from them).
 
 Main route: the measured carriageway centre line and width (road_profile.npz); where that line
-runs along a wall between two paved surfaces (the Street View track left the carriageway, e.g.
+runs along a wall between two paved surfaces (the panorama track left the carriageway, e.g.
 ~1.25 km from Magliaso), its nodes move sideways onto one surface (keep_to_surface).
 Other roads: OSM drivable ways (topology, one-way, class) whose nodes are moved to the
 centre of the surveyed carriageway (MU 'strada_sentiero'): a perpendicular ray pair

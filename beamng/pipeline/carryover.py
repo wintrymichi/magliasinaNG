@@ -1,4 +1,4 @@
-"""Objects of the Street View route taken over from the released level (config.REFERENCE_ZIP).
+"""Objects of the panorama route taken over from the released level (config.REFERENCE_ZIP).
 
 The road paint, the street lights, poles, signs and furniture of the original route come from the
 panoramas (markings*.py, lamps.py, poles.py, objects.py, props.py). A build without the panoramas and

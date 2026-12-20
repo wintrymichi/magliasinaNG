@@ -1,4 +1,4 @@
-"""State of the road markings at the time of the Street View capture (October 2022).
+"""State of the road markings at the time of the panorama capture (October 2022).
 
 The longitudinal markings come from the orthophoto (markings.py), whose flight is older than
 the panoramas. Two things are taken from the photos instead:
@@ -10,12 +10,12 @@ the panoramas. Two things are taken from the photos instead:
 2. Red edge bands. The coloured (red/pink) bands along the edges near Pura are found where
    the orthophoto strip shows red chroma (CIELAB a* > 3.5 and b* < 1.5 a* + 3) inside the
    carriageway and the panorama strip (2022) is red too within 0.3 m at >= 50 % of the stations
-   (>= 10 % when it continues an accepted band with a gap < 30 m). Bands (first red run met going outwards from the Street View car) >= 20 m long and
+   (>= 10 % when it continues an accepted band with a gap < 30 m). Bands (first red run met going outwards from the camera car) >= 20 m long and
    0.25-0.9 m wide
    become painted bands (their inner/outer offsets per station); the white edge line is not
    painted over them.
 3. Centre line seen by the panoramas: dynamic programming over the lane-marking vote in the
-   band 0.5-3.5 m left of the Street View car (photo_centre). Where it is clear but the
+   band 0.5-3.5 m left of the camera car (photo_centre). Where it is clear but the
    orthophoto centre line lies elsewhere with no photo support (junctions rebuilt after the
    orthophoto flight), markings_decals paints the photo line instead.
 4. Fresh asphalt of the resurfacing works (dark in the panorama strip inside the unmarked
@@ -92,7 +92,7 @@ def red_bands(s, t, tL, tR):
     conf = maximum_filter(red_p, (5, 7))
     seen = maximum_filter(valid_p, (5, 7))
     red_o = binary_closing((a_o > 3.5) & (b_o < 1.5 * a_o + 3), structure=np.ones((5, 3)))
-    # search outwards from the Street View car (always on the carriageway, right lane): the
+    # search outwards from the camera car (always on the carriageway, right lane): the
     # surveyed edges are too irregular in the villages to give the road centre
     import json as _json
     from scipy.spatial import cKDTree
@@ -163,7 +163,7 @@ def red_bands(s, t, tL, tR):
 
 
 def camera_offset(o, n):
-    """Lateral position of the Street View car in strip coordinates, per strip row."""
+    """Lateral position of the camera car in strip coordinates, per strip row."""
     from scipy.spatial import cKDTree
     poses = [q for q in json.load(open(os.path.join(WORK, "poses.json"))) if q.get("main_run", True)]
     Pc = np.array([q["pos"][:2] for q in poses])
@@ -175,7 +175,7 @@ def camera_offset(o, n):
 
 def photo_centre(o):
     """Centre line as the panoramas saw it: dynamic programming over the lane-marking vote in
-    the band 0.5-3.5 m left of the Street View car (it drives in the right lane)."""
+    the band 0.5-3.5 m left of the camera car (it drives in the right lane)."""
     from markings import track
     V = np.load(os.path.join(WORK, "marking_votes.npz"))
     vis = V["vis"]

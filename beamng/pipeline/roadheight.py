@@ -25,13 +25,13 @@ from geo import Grid
 import surface_fit
 
 CLASSES = ("strada_sentiero", "altro_rivestimento_duro", "marciapiede", "spartitraffico")
-CORRIDOR = 40.0                  # m around the Street View route: paved polygons that are meshed
+CORRIDOR = 40.0                  # m around the panorama route: paved polygons that are meshed
 NEAR, FAR = 2.0, 4.0             # height_fn: paved surface within NEAR m, DTM beyond FAR m
 _cache = {}
 
 
 def paved_polygons():
-    """Cadastral paved surfaces within CORRIDOR m of the Street View route (the road meshes):
+    """Cadastral paved surfaces within CORRIDOR m of the panorama route (the road meshes):
     [(geometry clipped to the corridor, class, properties)]."""
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
     poses = json.load(open(os.path.join(WORK, "poses.json")))

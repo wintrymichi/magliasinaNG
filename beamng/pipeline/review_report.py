@@ -1,9 +1,9 @@
-"""The review of the map against Street View, road by road (v2.2): beamng/verifica/REVISIONE.md and
+"""The review of the map against street photos, road by road (v2.2): beamng/verifica/REVISIONE.md and
 revisione.json.
 
 For every road of the network (grouped by municipality and street name, as zone_report.py does) it
 states what was checked and with what:
-- Street View: the share of the road within COVER_M m of a panorama of the coverage (sv_coverage.py) and
+- street photos: the share of the road within COVER_M m of a panorama of the coverage (sv_coverage.py) and
   the years of those panoramas; the panoramas used for the review (sv_fetch.py, one every 20 m);
 - buildings along it whose facade tone was measured in the photos (sv_facades.py), walls whose material
   was seen (sv_walls.py), guard rails seen (sv_guardrails.py) and the share of its edges seen;
@@ -11,7 +11,7 @@ states what was checked and with what:
 - the visual review: places compared photo against map (sv_review.py sheets), with the findings and
   what was done (dati/qa_review.json, written by hand during the review);
 - the state: [x] checked on the photos and on the data, [~] on the data only for part of it (little or old
-  coverage), [!] no Street View (forest roads, private roads): data and orthophoto only.
+  coverage), [!] no street photos (forest roads, private roads): data and orthophoto only.
     python review_report.py
 """
 import gzip, json, os
@@ -116,7 +116,7 @@ def main():
     json.dump({"strade": rows}, open(os.path.join(VER, "revisione.json"), "w", encoding="utf-8"), indent=1,
               ensure_ascii=False)
     write_md(rows)
-    print("roads", len(rows), "with Street View >= 50 %", sum(r["stato"] == "[x]" for r in rows))
+    print("roads", len(rows), "with street photos >= 50 %", sum(r["stato"] == "[x]" for r in rows))
 
 
 def fmt_events(e):
@@ -126,9 +126,9 @@ def fmt_events(e):
 
 
 def write_md(rows):
-    L = ["# Revisione della mappa su Street View (v2.2)", "",
+    L = ["# Revisione della mappa sulle foto stradali (v2.2)", "",
          "Generato da `pipeline/review_report.py` (dati in `revisione.json`). Per ogni strada della rete: quanta parte "
-         "è coperta dalle panoramiche Street View (entro %d m) e di che anni, quante panoramiche sono state usate nella "
+         "è coperta dalle panoramiche stradali (entro %d m) e di che anni, quante panoramiche sono state usate nella "
          "revisione (una ogni 20 m, `sv_fetch.py`), gli edifici lungo la strada con il tono della facciata misurato "
          "nelle foto, i muri di cui le foto mostrano il materiale, i guardrail visti nelle foto e la quota dei bordi "
          "della strada osservata, gli eventi della prova di guida virtuale (`drive_test.py`: STEP gradino sotto una "
@@ -152,7 +152,7 @@ def write_md(rows):
     for z in zones:
         rs = [r for r in rows if r["zona"] == z]
         L += ["## %s" % z, "",
-              "| Strada | km | Street View | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | "
+              "| Strada | km | Foto stradali | Panoramiche usate | Edifici misurati | Muri visti | Guardrail visti | "
               "Bordi visti | Guida v2.1 | Guida v2.2 | Luoghi rivisti | Problemi e modifiche | Stato |",
               "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for r in rs:

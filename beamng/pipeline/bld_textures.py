@@ -1,6 +1,6 @@
 """Original procedural textures of the buildings (v2.2): nothing here comes from a photograph.
 
-The Street View panoramas were looked at for what the buildings of the Malcantone are made of (plastered
+The street panoramas were looked at for what the buildings of the Malcantone are made of (plastered
 walls in light earthy tones, window surrounds lighter than the wall, wooden shutters with louvres,
 mostly green, brown or grey, granite sills and door frames on the old houses, roller shutters and
 aluminium windows on the newer ones, rubble-stone rustici, roofs of canal tiles "coppi", flat clay

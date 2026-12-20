@@ -1,4 +1,4 @@
-"""Small street furniture from the segmented Street View views.
+"""Small street furniture from the segmented street photos views.
 
 Classes (Mapillary Vistas): Bench 33, Trash Can 51, Mailbox 40, Fire Hydrant 38,
 Junction Box 39, Bike Rack 34, Phone Booth 42. For each component in the horizon

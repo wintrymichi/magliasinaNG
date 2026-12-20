@@ -1,5 +1,5 @@
 """Semantic segmentation (Mask2Former Swin-L, Mapillary Vistas, 65 classes) of the
-Street View perspective views at native resolution on the GPU.
+panorama perspective views at native resolution on the GPU.
 
 Input : dataset viste/ (1600x1200, FOV 90, known pose)
 Output: work/seg/<view>.png  (uint8 class id per pixel, lossless)

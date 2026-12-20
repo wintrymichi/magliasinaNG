@@ -1,4 +1,4 @@
-"""Quantitative photo <-> game agreement at the calibrated Street View poses.
+"""Quantitative photo <-> game agreement at the calibrated panorama poses.
 
 Both images of every validation view (work/validation/photo/<name>.png and the game
 screenshot) are segmented with the same Mask2Former (Mapillary Vistas) model; classes

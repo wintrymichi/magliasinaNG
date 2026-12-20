@@ -5,7 +5,7 @@ Zones are the municipalities (OpenStreetMap admin_level 8, from swissBOUNDARIES3
 area, plus the Italian side (terrain only) and the lake. Every road of the network (swissTLM3D,
 network.py) belongs to the municipality its middle lies in; roads are grouped by street name, the
 unnamed ones by class. For every zone and road the report states what the build measured and
-checked, and where a check has no source (no Street View here, no signs or guardrails in the data):
+checked, and where a check has no source (no street photos here, no signs or guardrails in the data):
   [x] checked against a source (the official survey, the orthophoto, OSM, the automatic checks)
   [~] partly (a source for part of it, the rest from the surrounding data)
   [!] needs a check on site or in the photos (no source for it)
@@ -255,7 +255,7 @@ def it(v, digits=1):
 
 
 def v22_rows(checks):
-    """The rows of the v2.2 revision (Street View review, facades, guard rails, walls, drivability), with the
+    """The rows of the v2.2 revision (street photo review, facades, guard rails, walls, drivability), with the
     figures of this build."""
     bs = load_json(os.path.join(WORK, "buildings_stats.json"), {})
     diff = load_json(os.path.join(DATI, "buildings_diff.json"), {})
@@ -285,7 +285,7 @@ def v22_rows(checks):
         ("Passo sopra Gravesano, Caslano", "Rete stradale", "il passo sopra Gravesano verso Arosio (Stradón da Rós, la "
          "«Penudria»), la cantonale Ponte Tresa - Caslano - Magliaso e Via Torrazza uscivano dalla mappa: oltre il bordo "
          "solo il terreno, senza strada",
-         "strade vere per %s km in più (%s), in un corridoio di %d m con edifici, alberi e muri; revisione Street View "
+         "strade vere per %s km in più (%s), in un corridoio di %d m con edifici, alberi e muri; revisione sulle foto stradali "
          "come nel resto della mappa" % (it(new_km), "; ".join(name for _, name, _ in corr), round(area.EXTRA_CORRIDOR)),
          "Risolto"),
         ("Tutta la mappa", "Edifici", "blocchi di plastica senza aperture: ogni edificio un volume intonacato di un solo colore",
@@ -298,7 +298,7 @@ def v22_rows(checks):
          "record del registro (a Magliaso una fila di case resa come ufficio del 1996)",
          "facciate tagliate ai confini delle case della misurazione ufficiale: %d case in blocchi, ognuna con il suo "
          "record, i suoi piani, la sua porta e il suo tono" % bs.get("parts", 0), "Risolto"),
-        ("Tutta la mappa", "Edifici", "tono delle facciate", "misurato nelle panoramiche Street View per %d edifici "
+        ("Tutta la mappa", "Edifici", "tono delle facciate", "misurato nelle panoramiche stradali per %d edifici "
          "(la luce e l'ombra delle foto corrette), altrove dalle tinte tipiche per epoca" % bs.get("measured", 0),
          "Risolto (dove visti)"),
         ("Tutta la mappa", "Edifici", "edifici della misurazione ufficiale assenti da swissBUILDINGS3D (costruiti dopo il "
@@ -309,7 +309,7 @@ def v22_rows(checks):
         ("Paesi", "Edifici", "vetrine al piano terra", "%d edifici con un negozio, bar o ufficio di OpenStreetMap o ad uso "
          "misto del registro su una strada principale" % bs.get("shops", 0), "Risolto (dove registrati)"),
         ("Rete stradale", "Guardrail", "guardrail solo sulla cantonale Magliaso-Pura (v2.1)",
-         "%d tratti, %s km, visti nelle panoramiche Street View segmentate lungo tutta la rete e costruiti sul bordo "
+         "%d tratti, %s km, visti nelle panoramiche stradali segmentate lungo tutta la rete e costruiti sul bordo "
          "della strada; a campione sulle foto 11 su 11 corretti" % (len(rails), it(sum(r["length"] for r in rails) / 1000)),
          "Risolto (dove le panoramiche arrivano)"),
         ("Rete stradale", "Muri", "tutti i muri con la stessa texture di mattoni di pietra regolari (vanilla)",
@@ -432,7 +432,7 @@ def write_register(stats, checks, mk, road_rows):
          "Differenze tra la mappa e la realtà trovate nelle revisioni, con l'azione e lo stato. Generato da "
          "`pipeline/zone_report.py` con i numeri di questa costruzione (`work/build_stats.json`, "
          "`work/buildings_stats.json`, `check_level.json`, `drive_test.json`).", "",
-         "## Revisione v2.2 (Street View, edifici, guardrail, guidabilità)", "",
+         "## Revisione v2.2 (foto stradali, edifici, guardrail, guidabilità)", "",
          "| Zona | Elemento | Problema | Azione | Stato |", "|---|---|---|---|---|"]
     L += ["| %s | %s | %s | %s | %s |" % r for r in v22_rows(checks)]
     L += ["", "## Revisione v2.1 (sulla mappa v2.0)", "",

@@ -1,4 +1,4 @@
-"""Find the sign convention of Street View pitch/roll by making verticals vertical.
+"""Find the sign convention of panorama pitch/roll by making verticals vertical.
 
 For each candidate convention every panorama in a sample is resampled into
 level perspective views (8 directions); near-vertical line segments are detected

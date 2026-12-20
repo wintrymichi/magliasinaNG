@@ -1,4 +1,4 @@
-"""Photo vs. game comparison at the calibrated Street View poses.
+"""Photo vs. game comparison at the calibrated panorama poses.
 
 make  : writes <level>/validation_views.json (camera tour for magliaso_validate.lua)
         and the matching level perspective crops of the real panoramas

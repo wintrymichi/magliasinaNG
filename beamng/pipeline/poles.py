@@ -1,4 +1,4 @@
-"""Poles, street lights, utility poles and traffic signs from the segmented Street View views.
+"""Poles, street lights, utility poles and traffic signs from the segmented street photos views.
 
 Observation: a connected component of a pole class (Street Light 44, Pole 45,
 Traffic Sign Frame 46, Utility Pole 47) in a horizon view whose lowest pixel sits on

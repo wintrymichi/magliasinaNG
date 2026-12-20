@@ -1,5 +1,5 @@
 """The playable area of the map (v2.0): the boundary drawn by the user, widened by AREA_MARGIN,
-joined with the Street View route (ROUTE_MARGIN around it, so the whole original road stays in) and
+joined with the panorama route (ROUTE_MARGIN around it, so the whole original road stays in) and
 with the cantonal road from Magliaso along the lake to Agno and up the Vedeggio valley to Gravesano
 (dati/cantonale_gravesano.json, strade_extra.py): EXTRA_ROAD_MARGIN around it and the strip between
 it and the side P1-P2 of the boundary, so no bare slope is left between the map and the road.
@@ -31,7 +31,7 @@ def boundary():
 
 
 def route():
-    """The Street View route (main run of the calibrated poses)."""
+    """The panorama route (main run of the calibrated poses)."""
     if "route" not in _cache:
         poses = json.load(open(os.path.join(DATI, "poses.json")))
         _cache["route"] = shapely.LineString([p["pos"][:2] for p in poses if p["main_run"]])
