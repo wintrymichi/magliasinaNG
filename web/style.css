@@ -330,3 +330,26 @@ dialog .close {
 .news .item h2 { font-size: 1.5rem; margin: 8px 0 8px; }
 .news .item p { margin: 0 0 0.6em; }
 .news .item .more { margin: 0; }
+
+/* leaderboards.html */
+.lb-filters { display: flex; flex-wrap: wrap; gap: 12px 20px; margin: 0 0 18px; }
+.lb-filters label { min-width: 0; max-width: 100%; display: flex; flex-direction: column; gap: 4px; font: 500 0.8rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.lb-filters select { font: 1rem/1.3 var(--sans, inherit); text-transform: none; letter-spacing: 0; color: var(--ink, #1c1d1a); padding: 7px 10px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; max-width: 100%; }
+#lb-route { width: 34rem; max-width: 100%; }
+.lb-table-wrap { overflow-x: auto; border-top: 2px solid var(--ink, #1c1d1a); margin-bottom: 36px; }
+.lb-table { width: 100%; border-collapse: collapse; font-size: 0.98rem; }
+.lb-table th { text-align: left; font: 500 0.78rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 10px 10px 8px; border-bottom: 1px solid var(--rule); }
+.lb-table td { padding: 9px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.lb-table td.rank { font-weight: 700; color: var(--muted); width: 2.5em; }
+.lb-table tr.top1 td.rank { color: #b8860b; }
+.lb-table tr.top2 td.rank { color: #7d8288; }
+.lb-table tr.top3 td.rank { color: #9c5b2e; }
+.lb-table td.nick { font-weight: 600; }
+.lb-table td.time { font-family: var(--mono); font-weight: 500; }
+.lb-table td.car { color: var(--muted); white-space: normal; }
+.lb-table td.date { color: var(--muted); font-size: 0.88rem; }
+.lb-cls { display: inline-block; min-width: 1.6em; text-align: center; color: #fff; font: 700 0.78rem/1.6 var(--mono); border-radius: 3px; background: #8b8d85; }
+.lb-C { background: #2e7d32; } .lb-B { background: #00549b; } .lb-A { background: #c2410c; } .lb-S { background: #b3261e; } .lb-X { background: #6a3fa0; }
+.lb-note { color: var(--muted); margin: 14px 0 0; }
+.lb-rules { max-width: 72ch; color: var(--muted); }
+@media (max-width: 600px) { .lb-table td.date, .lb-table th:last-child { display: none; } }

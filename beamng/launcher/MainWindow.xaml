@@ -52,6 +52,13 @@
             <RadioButton x:Name="NightlyTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
           </StackPanel>
         </Border>
+        <Button x:Name="BoardsButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Boards_Click"
+                Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="18,0,0,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BoardsText" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
         <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Settings_Click"
                 Foreground="{StaticResource Muted}" VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal">
@@ -293,6 +300,96 @@
             <TextBlock x:Name="SettingsMessage" FontSize="13" Margin="0,12,0,0" Foreground="{StaticResource Muted}"/>
           </StackPanel>
         </ScrollViewer>
+      </Border>
+
+      <!-- the time trial leaderboards, over the rest of the right side -->
+      <Border x:Name="BoardPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,10">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardsClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="BoardCloseText"/>
+            </Button>
+            <TextBlock x:Name="BoardTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="BoardIntro" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+          <!-- route, direction, class -->
+          <WrapPanel Grid.Row="2" Margin="0,0,0,10">
+            <StackPanel Margin="0,0,12,6">
+              <TextBlock x:Name="BoardRouteLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="BoardRouteBox" Width="330" SelectionChanged="BoardFilter_Changed"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,12,6">
+              <TextBlock x:Name="BoardClassLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="BoardClassBox" Width="190" SelectionChanged="BoardFilter_Changed"/>
+            </StackPanel>
+          </WrapPanel>
+          <!-- the board -->
+          <Border Grid.Row="3" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="10" Padding="4">
+            <Grid>
+              <ListView x:Name="BoardList" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListView.ItemContainerStyle>
+                  <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="6,5"/>
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Mine}" Value="True">
+                        <Setter Property="Background" Value="#E3ECF6"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                  <DataTemplate>
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="40"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="96"/>
+                        <ColumnDefinition Width="1.3*"/>
+                        <ColumnDefinition Width="34"/>
+                        <ColumnDefinition Width="88"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{Binding RankText}" Foreground="{Binding RankBrush}" FontWeight="Bold" FontSize="13.5"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Nickname}" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontFamily="Consolas" FontSize="13.5" TextAlignment="Right" Margin="0,0,14,0"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Vehicle}" Foreground="{StaticResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <Border Grid.Column="4" Background="{Binding ClassBrush}" CornerRadius="4" Width="22" Height="18" HorizontalAlignment="Center">
+                        <TextBlock Text="{Binding Class}" Foreground="White" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <TextBlock Grid.Column="5" Text="{Binding DateText}" Foreground="{StaticResource Grey}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListView.ItemTemplate>
+              </ListView>
+              <TextBlock x:Name="BoardEmpty" Foreground="{StaticResource Muted}" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="30" Visibility="Collapsed"/>
+            </Grid>
+          </Border>
+          <!-- taking part: nickname, sending on/off -->
+          <Border Grid.Row="4" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,10,0,0">
+            <StackPanel>
+              <TextBlock x:Name="BoardMine" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"/>
+              <StackPanel Orientation="Horizontal">
+                <StackPanel>
+                  <TextBlock x:Name="BoardNickLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+                  <TextBox x:Name="BoardNickBox" Width="200" FontSize="13.5" Padding="6,4" MaxLength="20" BorderBrush="{StaticResource Rule}"/>
+                </StackPanel>
+                <Button x:Name="BoardNickSave" Style="{StaticResource Secondary}" Margin="10,0,0,0" VerticalAlignment="Bottom" Click="BoardNick_Click"/>
+                <CheckBox x:Name="BoardSendBox" Margin="18,0,0,6" VerticalAlignment="Bottom" Checked="BoardSend_Changed" Unchecked="BoardSend_Changed"/>
+              </StackPanel>
+              <TextBlock x:Name="BoardStatus" FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+        </Grid>
       </Border>
 
       <!-- report a problem, over the rest of the right side -->

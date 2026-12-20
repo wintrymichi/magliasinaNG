@@ -56,6 +56,14 @@ namespace MagliasinaLauncher.Core
         /// <summary>Where «Play» puts the car: a spawn point of the level (objectname), null = the level's own default.</summary>
         public string Spawn { get; set; }
 
+        // the time trial leaderboards (Core/Leaderboard.cs): off until the player turns them on with a nickname
+        public bool BoardSend { get; set; }
+        public string BoardNickname { get; set; }
+        public string BoardPlayerId { get; set; }             // random, made when the nickname is first sent
+        public string BoardKey { get; set; }                  // random, proves to the server it is this launcher
+        public List<string> BoardSent { get; set; } = new List<string>();   // ids of the game's runs already sent
+        public DateTime? BoardLastSync { get; set; }
+
         public static string Dir =>
             Environment.GetEnvironmentVariable("MAGLIASINA_LAUNCHER_DIR") is string d && d.Length > 0
                 ? d
@@ -84,6 +92,7 @@ namespace MagliasinaLauncher.Core
                         }
                         if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
                         if (s.PreviousFiles == null) s.PreviousFiles = new List<InstalledFile>();
+                        if (s.BoardSent == null) s.BoardSent = new List<string>();
                         if (s.Channel != "nightly") s.Channel = "stable";
                         return s;
                     }

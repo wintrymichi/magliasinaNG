@@ -1,0 +1,12 @@
+# MagliasinaNG leaderboards. Deployed by .github/workflows/classifiche_deploy.yml, which fills database_id
+# (it creates the D1 database "magliasina-classifiche" the first time) and sets the secret ADMIN_TOKEN.
+name = "magliasina-classifiche"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "magliasina-classifiche"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

@@ -1134,3 +1134,23 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   instead, where AdSense runs. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
+
+## Time trial leaderboards (beamng/classifiche, launcher 1.4, 2026-12-20)
+
+- Read from the game's own Lua on DESKTOP-OUPOLOA (0.41, lua/ge/extensions): gameplay/race/race.lua calls the hooks
+  onRaceStarted / onRacePathnodeReached / onRaceComplete / onRaceAborted with {race = self, time = self.time}; the
+  driven mission is gameplay_missions_missionManager.getForegroundMissionId() = "magliaso_pura/timeTrial/<id>".
+  A recovery (handleRecover) puts race.time BACK to the checkpoint's snapshot and the mission adds recoverPenalty
+  (5 s): a recorded time is race.time + recoveriesUsed x 5. The car's class is the game's own
+  gameplay_vehiclePerformance.getClassFromVehId (D C B A S X, from the config's "Performance Data"); a car with parts
+  changed in the game has no .pc file to read it from (tempi.lua puts it in X). hashStringSHA256 exists in GE Lua.
+- The time trial's car starts 15 m before the start line (races.START_BACK), so the start line can arrive as a
+  pathnode a few seconds into the run: the first server version accepted only n-1 or n splits and would have refused
+  every real run ("splits_count"). It now takes n-1, n and n+1 (with the start line). Check a new check against the
+  real hook order before deploying it; no run of the real game has been through the server yet (2026-12-20).
+- The Lua checksum is no protection (the key is in the open source): it only stops hand edits of tempi.json.
+- Site: a <select> with long option text (route name + direction + drivers) grew the Ukrainian page to 586 px on a
+  390 px phone. Give selects a width with max-width 100%, and check scrollWidth at 390 px in every language.
+- The worker is tested locally with wrangler dev + a local D1 (npm wrangler 4 works from the cloud container; its
+  calls to workers.cloudflare.com are refused by the proxy and do not matter). Deploying needs michi's Cloudflare
+  account: secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLASSIFICHE_ADMIN_TOKEN (classifiche_deploy.yml).
