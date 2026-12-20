@@ -2450,3 +2450,28 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - pura_cantonale.Facade draws text right only when the viewer facing the wall sees u (a -> b) run to the right, i.e.
   out x t > 0 (n_x t_y - n_y t_x > 0). The KRAI front had it the other way and its board read "IARK": check the sign
   of every spec facade, and swap a/b (u -> L - u for the items) where it is negative.
+
+## Restaurants and bars by hand (ristoranti.py, thread "Modellare a mano ristoranti e bar", 2026-12-20)
+
+- 60 places of OSM (amenity restaurant/cafe/bar/pub/fast_food/ice_cream) stand on the Swiss side inside area.polygon;
+  shopfronts.HANDMADE lists the ones other steps built, but golf_club and battello (Debarcadero) never added theirs:
+  grep the steps for the place's name too, not only for its OSM id. 58 left.
+- foto_ristoranti.yml was made from foto_giro2.yml with sed on the absolute stamp path: the run step reads the stamp by
+  a RELATIVE path (`../verifica/giro2/foto_stamp.txt`), so the first run (35 min) fetched the 13 giro2 sites again into
+  the new draft release. grep a copied workflow for every name of the old one before pushing it.
+- The v3.4 nightly zip holds .cdae only: render and run the step on opt_A (Collada) of the optimization-test pre-release.
+- Village blocks: the level's roofs union into blocks of 1,000-1,800 m2 round many places (Novaggio, Agno, Ponte Tresa,
+  Breganzona side): such a place is "modo": "facciata" (only the ground floor front, sign, awning, terrace on the
+  block's wall line), not a rebuilt house.
+- Rebuilding every place as a box from the minimum rectangle of its roof outline made L-shaped houses, annexes and
+  canopies one big block, and flat-roofed blocks gabled. Only simple houses are built again (roof outline over 85 % of
+  its rectangle, under 380 m2); the rest keep the level's house and get only a ground-floor front on its wall
+  (`"modo": "facciata"`). The front line from the roof outline was 0.2-1.5 m off the wall: snap_fronts moves it onto
+  the old wall faces and takes their vertex colour for the plaster (rgb = colour x the plaster texture mean 226).
+- A block front first cut the old walls by centroid up to the ground floor's top: the level's walls are single
+  triangles from the foot to the eaves, so the cut opened holes up to the first floor (Osteria Busgnone). The skin
+  stands 6 cm in front; only openings, sills and shutters are cut there, the block's plaster stays.
+- The awning valance's name read mirrored ("AOARAS", "ATTEHGAL"): its quad runs against the frame's u. Italy's
+  picnic table (italy_clutter_pwood_table) has its benches: two more benches beside it stood across it.
+- Render cameras put 14-20 m out from a front by rule stood inside walls and roofs in about a third of the views
+  (village cores): take them from an AI road point in front of the place (mkcams in the thread's scratch).

@@ -87,6 +87,7 @@ jobs:
         negozi_c:negozi_c:negozi_c_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         benzinai:benzinai:benzinai_step
+        ristoranti:ristoranti:ristoranti_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
         via_golf:via_golf:via_golf_step
