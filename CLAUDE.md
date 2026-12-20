@@ -2475,3 +2475,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   picnic table (italy_clutter_pwood_table) has its benches: two more benches beside it stood across it.
 - Render cameras put 14-20 m out from a front by rule stood inside walls and roofs in about a third of the views
   (village cores): take them from an AI road point in front of the place (mkcams in the thread's scratch).
+- Nightly of 2026-12-20 afternoon (michi "metti tutto in una nightly"): 8 branches (5ikd21 kgm15x 5e0rlo xe2m5p zmzn2b
+  cig2xk 6melgv 243lvb) on pnyd0l. The union resolve left 7 stray `}` inside shopfronts.HANDMADE again and 9
+  branches-ignore lines in each old foto_*.yml (YAML keeps only the last): rewrite both by hand after every union.
+  Four branches (negozi_ovest/d/novaggio/caslano) added their FINISH row but not their nightly_v34.yml STEPS line:
+  compare the two lists after a merge. vanilla_plants moved after ristoranti, so the shops' case_kit trees become game plants too.

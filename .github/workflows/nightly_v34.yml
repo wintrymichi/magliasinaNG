@@ -84,10 +84,14 @@ jobs:
         salita_bosco:salita_bosco:salita_bosco_step
         pura_arrivo:pura_arrivo:pura_arrivo_step
         dogana_ponte_tresa:dogana_ponte_tresa:dogana_step
+        negozi_ovest:negozi_ovest:negozi_ovest_step
+        negozi_d:negozi_d:negozi_d_step
+        negozi_novaggio:negozi_novaggio:negozi_novaggio_step
         negozi_c:negozi_c:negozi_c_step
-        vanilla_plants:vanilla_plants:vanilla_plants_step
+        negozi_caslano:negozi_caslano:negozi_caslano_step
         benzinai:benzinai:benzinai_step
         ristoranti:ristoranti:ristoranti_step
+        vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
         via_golf:via_golf:via_golf_step

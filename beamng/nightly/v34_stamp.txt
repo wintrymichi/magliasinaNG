@@ -1,1 +1,1 @@
-publish 2 (2026-12-20): wall detail map from Italy, edge_blend v2, vanilla_plants, EVC fence straight
+publish 3 (2026-12-20): v3.4 fixes + fuel stations, Ponte Tresa customs, shops (west, D, Novaggio, C, Caslano), restaurants

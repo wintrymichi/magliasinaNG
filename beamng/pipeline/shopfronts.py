@@ -301,16 +301,16 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n10065442862", "n10065442863",   # bioggio.py: Migros, pharmacy, migrolino, SOCAR, Aldi, La Halle, Hilti, Tigotà
             "n4650159890", "n1980956473",   # curio_bedigliora.py: Osteria Righini, the Garage Bivio's fuel station
             "n3081954913", "n4934580332", "n10006439394", "n7835705585",   # negozi_ovest.py: Sessa alimentari + post
-            "n6945405132", "n10006406237", "n10091723715"}   # agency, Cas'Arte, Buthegin, Cambrosio, Café, farmacia
+            "n6945405132", "n10006406237", "n10091723715",   # agency, Cas'Arte, Buthegin, Cambrosio, Café, farmacia
             "n3477293654", "n400879028", "n1307876942", "n400890754", "n9032304504", "n9032316923", "w342363934",
-            "w342363943", "w465942388", "w157011249", "n4126780395", "n6689579897"}   # negozi_d.py: shops group D
+            "w342363943", "w465942388", "w157011249", "n4126780395", "n6689579897",   # negozi_d.py: shops group D
             "n1979290628", "n1979291047", "n1979291004", "n1979291328", "n1979294900", "n1979295267",
             "n9979931913", "n13305345993", "n1979295667", "n1979287781", "n1979295722",
-            "n1979291523"}   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
+            "n1979291523",   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
             "n7944359226", "n9105793490", "n9105793495", "n9105793494",   # negozi_c.py: Panetteria Magliasina, istampa,
-            "n4636212781"}  # Spartano Bike, the Agno hairdresser; pura_cantonale.json h9a: Salone Dolly (DALLY board)
+            "n4636212781",  # Spartano Bike, the Agno hairdresser; pura_cantonale.json h9a: Salone Dolly (DALLY board)
             "n3928701139", "n3928701140", "n5686246611", "n12732429860", "n9105813595", "n9105813594",
-            "n3541516309", "n3541516311", "n6023619685", "w299653069"}   # negozi_caslano.py: the shops of Caslano
+            "n3541516309", "n3541516311", "n6023619685", "w299653069",   # negozi_caslano.py: the shops of Caslano
             "n661105436", "n837273757", "n1416532185", "n1420179788", "n1683125612", "n1692423527",
             "n1692431322", "n1979290046", "n1979291334", "n1979296595", "n2451723487", "n2524038993",
             "n2892194131", "n3081959338", "n3112274689", "n3423171714", "n3440758615", "n3477293651",
