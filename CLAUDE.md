@@ -2272,3 +2272,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (2026-12-20 00:50Z): spikes over 0.5 m 5,382 -> 660, all 10 roundabouts filled.
 - ai_graph run again on the new level gives the same graph as v3.3 (34 pieces, 647 dead ends), but spawn_pura is now
   reported left in a lane (v3.3 had moved it off): cause not looked at (pura_arrivo's square is a guess).
+## All the other petrol stations by hand (benzinai.py, thread "Modellare a mano tutti i benzinai", 2026-12-20)
+
+- Eight stations were already hand-made in other steps; the rest (OSM amenity=fuel in area.polygon + the two Caslano
+  ones OSM tags only as their shop: SOCAR Via Colombera / "Mio", IP Euro Service Via Cantonale 36) still had the
+  survey's bare canopy slab on roof_posts' posts. The generic fuel_stations step only ever built one station (the
+  Caslano Piccadilly, later replaced). The boat pump on the jetty south of Caslano (n3036859522) is left out.
+- Pumps, islands, payment terminals and extinguishers are Italy's petrol station kit (italy_petrolstation_*.DAE,
+  TSStatic "Collision Mesh" as Italy's prefabs): pumps 0.2 m up on concrete_base, their x along the island, faces
+  +-y (pump_a 0.46 m, pump_b 0.33, pump_c 0.23 from the axis). Only the branded parts (fascia, totems, shop boards)
+  are drawn. Cut-out letters need an opacityMap (the step writes t_benzinai_atlas_o.data.png itself).
+- The step also adds the refuel points of Coop Pronto, SOKAR Bioggio and BIVO Curio, which had pumps but none.
+- Overpass from michi's PC browser failed (overpass-api.de no load; kumi.systems and private.coffee "runtime error
+  open64 osm3s_osm_base"): the repo's OSM extract was enough. The Italy kit is not in the cloud: its DAEs came off the
+  PC (italy.zip) through the folder tools and need their own reader (node transforms with big scales,
+  render3d._read_dae_parts finds nothing in them); for renders they become vertex-coloured preview DAEs in a
+  render-only copy (scratch preview_kit.py). The nightly v3.4 zips are .cdae: develop on opt_A (Collada).
+- dm.Cells.pack(2048) was full with five totems + letters: 4096. A.cells holds uv fractions, not pixels: keep the
+  picture aspect apart (A.aspect) for letter sizes.

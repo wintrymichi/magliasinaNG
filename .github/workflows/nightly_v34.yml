@@ -83,6 +83,7 @@ jobs:
         colomba_tornanti:colomba_tornanti:colomba_tornanti_step
         salita_bosco:salita_bosco:salita_bosco_step
         pura_arrivo:pura_arrivo:pura_arrivo_step
+        benzinai:benzinai:benzinai_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
         via_golf:via_golf:via_golf_step
