@@ -1,7 +1,7 @@
 <Window x:Class="MagliasinaLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MagliasinaNG" Width="1000" Height="660" MinWidth="880" MinHeight="600"
+        Title="MagliasinaNG" Width="1000" Height="720" MinWidth="880" MinHeight="640"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Paper}"
         Foreground="{StaticResource Ink}" FontFamily="Segoe UI"
         Icon="pack://application:,,,/Assets/app.ico" UseLayoutRounding="True"
@@ -105,10 +105,31 @@
 
           <StackPanel x:Name="ActionRow" Orientation="Horizontal">
             <Button x:Name="PrimaryButton" Style="{StaticResource Primary}" Click="Primary_Click"/>
+            <!-- where the car starts (the level's spawn points, written where the game reads them) -->
+            <StackPanel x:Name="SpawnPanel" Margin="20,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+              <TextBlock x:Name="SpawnLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="SpawnBox" Width="190" SelectionChanged="Spawn_Changed"/>
+            </StackPanel>
             <Button x:Name="PlayOldButton" Style="{StaticResource Link}" Margin="18,0,0,0" Click="PlayOld_Click" Visibility="Collapsed">
               <TextBlock x:Name="PlayOldText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
             </Button>
           </StackPanel>
+
+          <!-- back to the previous version; other mods that change the map -->
+          <WrapPanel x:Name="SubRow" Margin="0,10,0,0">
+            <Button x:Name="RollbackLink" Style="{StaticResource Link}" Click="Rollback_Click" Visibility="Collapsed" Margin="0,0,18,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE7A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="RollbackText" Margin="6,0,0,0" FontSize="13" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="OthersLink" Style="{StaticResource Link}" Click="OthersOff_Click" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Orange}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OthersText" Margin="6,0,0,0" FontSize="13" Foreground="{StaticResource Orange}" TextDecorations="Underline" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </WrapPanel>
 
           <!-- while downloading -->
           <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
@@ -132,13 +153,19 @@
       <Grid Grid.Row="3" Margin="0,22,0,10">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel>
           <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
           <TextBlock x:Name="NewsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="18"/>
         </DockPanel>
-        <Border Grid.Row="1" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,10,0,0">
+        <!-- the screenshots of the release notes, before installing -->
+        <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      Margin="0,8,0,0" Visibility="Collapsed" PreviewMouseWheel="Gallery_Wheel">
+          <StackPanel x:Name="Gallery" Orientation="Horizontal" Margin="0,0,0,6"/>
+        </ScrollViewer>
+        <Border Grid.Row="2" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,10,0,0">
           <FlowDocumentScrollViewer x:Name="News" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                                     IsToolBarVisible="False" Zoom="100" Focusable="False"/>
         </Border>
@@ -148,6 +175,18 @@
       <Border Grid.Row="4" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
         <DockPanel>
           <StackPanel DockPanel.Dock="Right" VerticalAlignment="Bottom">
+            <!-- site, donation, Instagram, report a problem -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,4">
+              <Button x:Name="ReportLink" Style="{StaticResource Link}" Click="Report_Click" FontSize="12" Margin="0,0,12,0">
+                <TextBlock x:Name="ReportLinkText" FontSize="12" Foreground="{StaticResource Red}" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="SiteLink" Style="{StaticResource Link}" Click="Site_Click" Margin="0,0,12,0">
+                <TextBlock x:Name="SiteLinkText" FontSize="12" Foreground="{StaticResource Blue}" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="DonateLink" Style="{StaticResource Link}" Click="Donate_Click">
+                <TextBlock x:Name="DonateLinkText" FontSize="12" Foreground="{StaticResource Blue}" TextDecorations="Underline"/>
+              </Button>
+            </StackPanel>
             <Button x:Name="AuthorLink" Style="{StaticResource Link}" HorizontalAlignment="Right" Click="Author_Click" Cursor="Hand">
               <StackPanel Orientation="Horizontal">
                 <TextBlock x:Name="AuthorText" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
@@ -207,10 +246,38 @@
 
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
             <TextBlock x:Name="GfxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel>
+              <Button x:Name="GfxLowestButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Click="GfxLowest_Click"/>
+              <Button x:Name="GfxLowButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Low" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxNormalButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Normal" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxUltraButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Ultra" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxRam16Button" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Ram16" Click="GfxPreset_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="GfxRamHint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="GfxRestoreButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="GfxRestore_Click"/>
+
+            <!-- versions: keep the previous one, go back, install any other, check the files -->
+            <TextBlock x:Name="VerLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,6"/>
+            <CheckBox x:Name="KeepPrevBox" Checked="KeepPrev_Changed" Unchecked="KeepPrev_Changed"/>
+            <DockPanel Margin="0,10,0,0">
+              <Button x:Name="PrevButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="Rollback_Click"/>
+              <TextBlock x:Name="PrevText" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DockPanel>
+            <TextBlock x:Name="OtherVerLabel" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,12,0,6"/>
             <StackPanel Orientation="Horizontal">
-              <Button x:Name="GfxLowestButton" Style="{StaticResource Secondary}" Click="GfxLowest_Click"/>
-              <Button x:Name="GfxRestoreButton" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="GfxRestore_Click"/>
+              <ComboBox x:Name="VersionBox" Width="260"/>
+              <Button x:Name="VersionInstall" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="VersionInstall_Click"/>
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+              <Button x:Name="VerifyButton" Style="{StaticResource Secondary}" Click="Verify_Click"/>
+              <TextBlock x:Name="VerifyText" FontSize="13" Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- other mods that change the map -->
+            <TextBlock x:Name="OthersLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <TextBlock x:Name="OthersHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock x:Name="OthersList" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="OthersButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="OthersOff_Click"/>
 
             <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
               <Button x:Name="OpenModsButton" Style="{StaticResource Secondary}" Click="OpenMods_Click"/>
@@ -220,7 +287,47 @@
           </StackPanel>
         </ScrollViewer>
       </Border>
+
+      <!-- report a problem, over the rest of the right side -->
+      <Border x:Name="ReportPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <DockPanel Margin="0,4,0,14">
+              <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="ReportClose_Click" VerticalAlignment="Center">
+                <TextBlock x:Name="ReportCloseText"/>
+              </Button>
+              <TextBlock x:Name="ReportTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+            </DockPanel>
+            <TextBlock x:Name="ReportIntro" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+            <TextBlock x:Name="ReportAsk" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
+            <TextBox x:Name="ReportBox" Height="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     FontFamily="Segoe UI" FontSize="13.5" Padding="6" BorderBrush="{StaticResource Rule}"/>
+            <CheckBox x:Name="ReportShots" Margin="0,12,0,0" IsChecked="True"/>
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+              <Button x:Name="ReportGo" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="20,0" Click="ReportGo_Click"/>
+              <Button x:Name="ReportShow" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="ReportShow_Click" Visibility="Collapsed"/>
+            </StackPanel>
+            <TextBlock x:Name="ReportResult" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{StaticResource Muted}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
     </Grid>
+
+    <!-- a screenshot of the release notes, big -->
+    <Border x:Name="Viewer" Grid.ColumnSpan="2" Background="#EE101110" Visibility="Collapsed" Panel.ZIndex="20" MouseLeftButtonUp="Viewer_Click">
+      <Grid Margin="40,30">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Image x:Name="ViewerImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <DockPanel Grid.Row="1" Margin="0,14,0,0">
+          <Button x:Name="ViewerNext" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x203A;" FontSize="20" Width="44" Margin="8,0,0,0" Click="ViewerNext_Click"/>
+          <Button x:Name="ViewerPrev" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x2039;" FontSize="20" Width="44" Click="ViewerPrev_Click"/>
+          <TextBlock x:Name="ViewerCaption" Foreground="#F4F1E9" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+        </DockPanel>
+      </Grid>
+    </Border>
 
     <!-- the launcher updates itself -->
     <Border x:Name="SelfUpdatePanel" Grid.ColumnSpan="2" Background="#F2F4F1E9" Visibility="Collapsed">

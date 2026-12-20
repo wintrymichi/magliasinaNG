@@ -29,6 +29,9 @@ namespace MagliasinaLauncher.Core
         public string UserFolder { get; }
         public string Mods => BeamNG.Mods(UserFolder);
 
+        /// <summary>The zip names of the installed version.</summary>
+        public IEnumerable<string> InstalledNames => settings.InstalledFiles.Select(f => f.Name);
+
         public Installer(Settings settings, string userFolder)
         {
             this.settings = settings;
@@ -77,6 +80,14 @@ namespace MagliasinaLauncher.Core
             }
         }
 
+        /// <summary>The installed zips are damaged: forget them, so «Install» downloads them again.</summary>
+        public void ForgetInstalled()
+        {
+            Log.Write($"installed {settings.InstalledTag} forgotten (damaged files)");
+            Forget();
+            settings.Save();
+        }
+
         void Forget()
         {
             settings.InstalledFiles.Clear();
@@ -122,17 +133,20 @@ namespace MagliasinaLauncher.Core
             return true;
         }
 
-        static string HashFile(string path, CancellationToken ct)
+        static string HashFile(string path, CancellationToken ct, Action<long> progress = null)
         {
             using (var sha = SHA256.Create())
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
             {
                 var buf = new byte[1 << 20];
                 int n;
+                long done = 0;
                 while ((n = f.Read(buf, 0, buf.Length)) > 0)
                 {
                     ct.ThrowIfCancellationRequested();
                     sha.TransformBlock(buf, 0, n, null, 0);
+                    done += n;
+                    if ((done & ((64L << 20) - 1)) < n) progress?.Invoke(done);
                 }
                 sha.TransformFinalBlock(buf, 0, 0);
                 return Hex(sha.Hash);
@@ -246,6 +260,10 @@ namespace MagliasinaLauncher.Core
             if (BeamNG.Running()) throw new UserError(T.Get("game.running"));
             var names = new HashSet<string>(zips.Select(a => a.Name), StringComparer.OrdinalIgnoreCase);
             var removed = new List<string>();
+            // the version installed so far goes to PreviousDir (a rename on the same disk: no copy, no download to go
+            // back), unless the player turned that off or it is the very same version
+            bool keep = settings.KeepPrevious && HasInstalled() && !Matches(r);
+            var kept = keep ? KeepAsPrevious() : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var f in LocalZips())
             {
                 bool sameFolder = string.Equals(f.DirectoryName?.TrimEnd('\\'), Mods.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
@@ -254,6 +272,7 @@ namespace MagliasinaLauncher.Core
                 removed.Add(f.Name);
                 Log.Write($"old map zip removed: {f.FullName}");
             }
+            removed.AddRange(kept.Where(n => !names.Contains(n)));
             foreach (var a in zips)
             {
                 File.Move(PartPath(a), Path.Combine(Mods, a.Name));
@@ -264,6 +283,132 @@ namespace MagliasinaLauncher.Core
             settings.Save();
             FixDb(removed);
             Log.Write($"installed {r.Tag} ({string.Join(", ", names)})");
+            DisabledOthers = OtherMods.DisableAll(this);
+        }
+
+        /// <summary>The other mods that change the map (test overlays zz_mng_*, other zips with the level inside) turned
+        /// off by the last install: shown to the player.</summary>
+        public List<string> DisabledOthers { get; private set; } = new List<string>();
+
+        // ------------------------------------------------------------------------------------------------ previous version
+
+        /// <summary>Where the version installed before the current one waits (outside mods: the game does not load it).</summary>
+        public string PreviousDir => Path.Combine(UserFolder, "magliasina_previous");
+
+        /// <summary>The previous version is there, every zip with its size.</summary>
+        public bool HasPrevious()
+        {
+            if (settings.PreviousFiles.Count == 0 || settings.PreviousTag == null) return false;
+            return settings.PreviousFiles.All(f => { var fi = new FileInfo(Path.Combine(PreviousDir, f.Name)); return fi.Exists && fi.Length == f.Size; });
+        }
+
+        public long PreviousSize => settings.PreviousFiles.Sum(f => f.Size);
+
+        /// <summary>Moves the installed zips to PreviousDir (what was there before goes) and records them as the previous
+        /// version. Returns the names moved.</summary>
+        HashSet<string> KeepAsPrevious()
+        {
+            var moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                DropPrevious();
+                Directory.CreateDirectory(PreviousDir);
+                foreach (var f in settings.InstalledFiles)
+                {
+                    File.Move(Path.Combine(Mods, f.Name), Path.Combine(PreviousDir, f.Name));
+                    moved.Add(f.Name);
+                }
+                settings.PreviousTag = settings.InstalledTag;
+                settings.PreviousName = settings.InstalledName;
+                settings.PreviousChannel = settings.InstalledChannel;
+                settings.PreviousPublished = settings.InstalledPublished;
+                settings.PreviousFiles = settings.InstalledFiles.Select(f => new InstalledFile { Name = f.Name, Sha256 = f.Sha256, Size = f.Size }).ToList();
+                Log.Write($"{settings.InstalledTag} kept as the previous version in {PreviousDir}");
+            }
+            catch (Exception e)
+            {
+                // not kept: the old zips are removed as before
+                Log.Write("previous version not kept: " + e.Message);
+                foreach (var n in moved.ToList())
+                    try { File.Move(Path.Combine(PreviousDir, n), Path.Combine(Mods, n)); moved.Remove(n); } catch { }
+                ForgetPrevious();
+            }
+            return moved;
+        }
+
+        /// <summary>Deletes the kept previous version (to free the space, or before keeping a newer one).</summary>
+        public void DropPrevious()
+        {
+            try
+            {
+                if (Directory.Exists(PreviousDir))
+                    foreach (var f in Directory.GetFiles(PreviousDir)) File.Delete(f);
+            }
+            catch (Exception e) { Log.Write("previous version not deleted: " + e.Message); }
+            ForgetPrevious();
+        }
+
+        void ForgetPrevious()
+        {
+            settings.PreviousTag = settings.PreviousName = settings.PreviousChannel = null;
+            settings.PreviousPublished = null;
+            settings.PreviousFiles = new List<InstalledFile>();
+        }
+
+        /// <summary>Puts the previous version back into mods and the current one in its place (so the swap can be undone),
+        /// clears the level cache, fixes db.json and holds the version (no automatic update away from it).</summary>
+        public void Rollback()
+        {
+            if (BeamNG.Running()) throw new UserError(T.Get("game.running"));
+            if (!HasPrevious()) throw new UserError(T.Get("prev.none"));
+            string swap = Path.Combine(UserFolder, "magliasina_swap");
+            Directory.CreateDirectory(swap);
+            var cur = settings.InstalledFiles.Where(f => File.Exists(Path.Combine(Mods, f.Name))).ToList();
+            foreach (var f in cur) File.Move(Path.Combine(Mods, f.Name), Path.Combine(swap, f.Name));
+            foreach (var f in settings.PreviousFiles)
+            {
+                string dst = Path.Combine(Mods, f.Name);
+                if (File.Exists(dst)) File.Delete(dst);   // a stray copy of the same name
+                File.Move(Path.Combine(PreviousDir, f.Name), dst);
+            }
+            foreach (var f in cur) File.Move(Path.Combine(swap, f.Name), Path.Combine(PreviousDir, f.Name));
+            try { Directory.Delete(swap); } catch { }
+
+            var removed = cur.Select(f => f.Name).Where(n => !settings.PreviousFiles.Any(p => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase))).ToList();
+            var t = (settings.InstalledTag, settings.InstalledName, settings.InstalledChannel, settings.InstalledPublished, settings.InstalledFiles);
+            settings.InstalledTag = settings.PreviousTag;
+            settings.InstalledName = settings.PreviousName;
+            settings.InstalledChannel = settings.PreviousChannel;
+            settings.InstalledPublished = settings.PreviousPublished;
+            settings.InstalledFiles = settings.PreviousFiles;
+            settings.PreviousTag = t.Item1;
+            settings.PreviousName = t.Item2;
+            settings.PreviousChannel = t.Item3;
+            settings.PreviousPublished = t.Item4;
+            settings.PreviousFiles = cur.Count == t.Item5.Count ? t.Item5 : new List<InstalledFile>();
+            settings.HoldTag = settings.InstalledTag;
+            ClearLevelCache();
+            settings.Save();
+            FixDb(removed);
+            Log.Write($"back to {settings.InstalledTag} (held); {settings.PreviousTag} kept as the previous version");
+        }
+
+        /// <summary>Hashes the installed zips again: false (and the name) when one is damaged or changed.</summary>
+        public async Task<string> VerifyInstalled(Action<double> progress, CancellationToken ct)
+        {
+            long total = settings.InstalledFiles.Sum(f => f.Size), done = 0;
+            foreach (var f in settings.InstalledFiles)
+            {
+                string path = Path.Combine(Mods, f.Name);
+                if (!File.Exists(path) || new FileInfo(path).Length != f.Size) return f.Name;
+                if (f.Sha256 == null) { done += f.Size; continue; }
+                long start = done;
+                string got = await Task.Run(() => HashFile(path, ct, n => progress?.Invoke((start + n) / (double)Math.Max(1, total))), ct);
+                done += f.Size;
+                if (got != f.Sha256) { Log.Write($"verify: {f.Name} has sha256 {got}, installed as {f.Sha256}"); return f.Name; }
+            }
+            Log.Write("verify: every installed zip is intact");
+            return null;
         }
 
         async Task DownloadOne(GitHub gh, Asset a, Progress p, long before, Action<Progress> report, CancellationToken ct)
@@ -416,7 +561,9 @@ namespace MagliasinaLauncher.Core
             }
             catch { /* in use */ }
             ClearLevelCache();
+            DropPrevious();
             Forget();
+            settings.HoldTag = null;
             settings.Save();
             FixDb(removed);
         }

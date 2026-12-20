@@ -15,6 +15,11 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --install stable|nightly        installs without a window, exit code 0 = done (launcher.yml)
     /// MagliasinaNG.exe --update-only                   the self-update without a window (launcher.yml)
     /// MagliasinaNG.exe --stats-check                   the statistics event against Google's validation endpoint
+    /// MagliasinaNG.exe --graphics lowest|low|normal|ultra|ram16|restore   a graphics preset (launcher.yml)
+    /// MagliasinaNG.exe --rollback                      back to the kept previous version (launcher.yml)
+    /// MagliasinaNG.exe --spawn &lt;id&gt;                    lists the installed map's spawn points, sets one (launcher.yml)
+    /// MagliasinaNG.exe --report &lt;folder&gt;               the problem report zip into the folder, no browser (launcher.yml)
+    /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -43,7 +48,8 @@ namespace MagliasinaLauncher
             else SelfUpdate.CleanUp();
 
             // the build's tests and screenshot runs count nothing
-            if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null) Stats.Off = true;
+            if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
+                || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")) Stats.Off = true;
 
             if (args.Contains("--stats-check"))
             {
@@ -62,14 +68,47 @@ namespace MagliasinaLauncher
                 int code = 0;
                 try
                 {
-                    string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
-                    if (g == "restore") Graphics.Restore(user); else Graphics.SetLowest(user);
+                    string game = BeamNG.FindGame(settings);
+                    string user = BeamNG.FindUserFolder(settings, game);
+                    var preset = Graphics.Presets.FirstOrDefault(p => string.Equals(p, g, StringComparison.OrdinalIgnoreCase));
+                    if (g == "restore") Graphics.Restore(user);
+                    else if (preset == "Lowest") Graphics.SetLowest(user, game);
+                    else if (preset != null) Graphics.Apply(user, game, preset);
+                    else throw new ArgumentException("unknown preset " + g);
                 }
                 catch (Exception x) { Log.Write("graphics " + g + " failed: " + x); code = 1; }
                 Shutdown(code);
                 return;
             }
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }
+            if (args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off"))
+            {
+                int code = 0;
+                try
+                {
+                    string game = BeamNG.FindGame(settings);
+                    string user = BeamNG.FindUserFolder(settings, game);
+                    var inst = new Installer(settings, user);
+                    inst.Prune();
+                    if (args.Contains("--rollback")) inst.Rollback();
+                    if (args.Contains("--others-off")) Log.Write("others off: " + string.Join(", ", OtherMods.DisableAll(inst)));
+                    if (Arg("--spawn") is string sp)
+                    {
+                        var list = Spawns.Read(inst);
+                        Log.Write("spawn points: " + string.Join(", ", list.Select(p => p.Id + "=" + p.Label)));
+                        if (list.Count == 0) code = 2;
+                        else Spawns.Apply(user, sp == "last" ? list.Last().Id : sp);
+                    }
+                    if (Arg("--report") is string dir)
+                    {
+                        var r = Report.Make(settings, game, user, "test report from the build", true, dir);
+                        Log.Write("report url: " + r.Url.Length + " characters");
+                    }
+                }
+                catch (Exception x) { Log.Write("headless failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");

@@ -7,7 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using MagliasinaLauncher.Core;
 
 namespace MagliasinaLauncher
@@ -22,6 +24,16 @@ namespace MagliasinaLauncher
         Installer inst;
         CancellationTokenSource download, adopting;
         bool settingUp;
+        List<SpawnPoint> spawns = new List<SpawnPoint>();
+        string spawnsFor;
+        List<OtherMod> others = new List<OtherMod>();
+        string galleryFor;
+        List<KeyValuePair<string, string>> pictures = new List<KeyValuePair<string, string>>();
+        int viewerAt;
+        Report.Result lastReport;
+
+        public const string Site = "https://wintrymichi.ch";
+        public const string PayPal = "https://paypal.me/wintrymichii";
 
         Release Selected => releases == null ? null : GitHub.Pick(releases, s.Channel);
         Channel Chan => s.Channel == "nightly" ? Channel.Nightly : Channel.Stable;
@@ -80,6 +92,33 @@ namespace MagliasinaLauncher
             GfxHint.Text = T.Get("gfx.hint");
             GfxLowestButton.Content = T.Get("gfx.lowest");
             GfxRestoreButton.Content = T.Get("gfx.restore");
+            GfxHint.Text = T.Get("gfx.hint2");
+            GfxLowestButton.Content = T.Get("gfx.p.lowest");
+            GfxLowButton.Content = T.Get("gfx.p.low");
+            GfxNormalButton.Content = T.Get("gfx.p.normal");
+            GfxUltraButton.Content = T.Get("gfx.p.ultra");
+            GfxRam16Button.Content = T.Get("gfx.p.ram16");
+            long ram = Report.TotalRam();
+            GfxRamHint.Text = T.Get("gfx.ramhint") + (ram > 0 && ram < (20L << 30) ? T.F("gfx.ramhint.pc", T.Size(ram)) : "");
+            SpawnLabel.Text = T.Get("spawn.label");
+            VerLabel.Text = T.Get("ver.label");
+            PrevButton.Content = T.Get("ver.prev.button");
+            OtherVerLabel.Text = T.Get("ver.other");
+            VersionInstall.Content = T.Get("ver.install");
+            VerifyButton.Content = T.Get("verify.button");
+            OthersLabel.Text = T.Get("others.label");
+            OthersHint.Text = T.Get("others.hint");
+            OthersButton.Content = T.Get("others.button");
+            ReportLinkText.Text = T.Get("link.report");
+            SiteLinkText.Text = T.Get("link.site");
+            DonateLinkText.Text = T.Get("link.donate");
+            ReportTitle.Text = T.Get("report.title");
+            ReportCloseText.Text = T.Get("settings.close");
+            ReportIntro.Text = T.Get("report.intro");
+            ReportAsk.Text = T.Get("report.ask");
+            ReportShots.Content = T.Get("report.shots");
+            ReportGo.Content = T.Get("report.go");
+            ReportShow.Content = T.Get("report.show");
             OpenModsButton.Content = T.Get("settings.openmods");
             RemoveButton.Content = T.Get("settings.remove");
 
@@ -92,7 +131,9 @@ namespace MagliasinaLauncher
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             StatsBox.IsChecked = s.Stats;
+            KeepPrevBox.IsChecked = s.KeepPrevious;
             settingUp = false;
+            spawnsFor = null;   // the labels are translated
         }
 
         // ------------------------------------------------------------------------------------------------ state
@@ -104,6 +145,48 @@ namespace MagliasinaLauncher
             user = BeamNG.FindUserFolder(s, game);
             inst = new Installer(s, user);
             inst.Prune();
+            _ = FindOthers();
+        }
+
+        /// <summary>The other mods that change the map (read in the background: zips are opened).</summary>
+        async Task FindOthers()
+        {
+            var i = inst;
+            List<OtherMod> found;
+            try { found = await Task.Run(() => OtherMods.Find(i)); }
+            catch (Exception e) { Log.Write("other mods: " + e.Message); return; }
+            if (i != inst) return;
+            others = found;
+            if (found.Count > 0) Log.Write("other mods that change the map: " + string.Join(", ", found.Select(m => m.Name + (m.Active ? " (on)" : " (off)"))));
+            Render();
+            RenderSettings();
+        }
+
+        /// <summary>The spawn points of the installed zip (read in the background, once per installed version).</summary>
+        async Task LoadSpawns()
+        {
+            string key = s.InstalledTag + "|" + string.Join(",", inst.InstalledNames) + "|" + T.Lang;
+            if (key == spawnsFor) return;
+            spawnsFor = key;
+            var i = inst;
+            var list = inst.HasInstalled() ? await Task.Run(() => Spawns.Read(i)) : new List<SpawnPoint>();
+            if (key != spawnsFor) return;
+            spawns = list;
+            settingUp = true;
+            SpawnBox.Items.Clear();
+            SpawnBox.Items.Add(new ComboBoxItem { Content = T.Get("spawn.last"), Tag = null });
+            foreach (var p in list) SpawnBox.Items.Add(new ComboBoxItem { Content = p.Label, Tag = p.Id });
+            int at = list.FindIndex(p => p.Id == s.Spawn);
+            SpawnBox.SelectedIndex = at >= 0 ? at + 1 : 0;
+            settingUp = false;
+            Render();
+        }
+
+        void Spawn_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (settingUp || !(SpawnBox.SelectedItem is ComboBoxItem it)) return;
+            s.Spawn = it.Tag as string;
+            s.Save();
         }
 
         public async Task Refresh(bool afterStart = false)
@@ -125,7 +208,7 @@ namespace MagliasinaLauncher
             if (afterStart && s.AutoUpdate && download == null && !App.ShotMode)
             {
                 var r = Selected;
-                if (r != null && inst.HasInstalled() && !inst.Matches(r) && s.InstalledChannel == s.Channel && !BeamNG.Running())
+                if (r != null && inst.HasInstalled() && !inst.Matches(r) && s.InstalledChannel == s.Channel && s.HoldTag == null && !BeamNG.Running())
                 {
                     Log.Write("automatic update to " + r.Tag);
                     await Install(r);
@@ -188,6 +271,18 @@ namespace MagliasinaLauncher
             PlayOldButton.Visibility = Visibility.Collapsed;
             PrimaryButton.IsEnabled = true;
 
+            bool idle = download == null && adopting == null;
+            bool hasPrev = inst.HasPrevious();
+            RollbackLink.Visibility = idle && hasPrev ? Visibility.Visible : Visibility.Collapsed;
+            if (hasPrev) RollbackText.Text = T.F("prev.link", s.PreviousName ?? s.PreviousTag);
+            int on = others.Count(m => m.Active);
+            OthersLink.Visibility = idle && on > 0 && installed ? Visibility.Visible : Visibility.Collapsed;
+            OthersText.Text = T.F("others.warn", on);
+            SubRow.Visibility = RollbackLink.Visibility == Visibility.Visible || OthersLink.Visibility == Visibility.Visible
+                ? Visibility.Visible : Visibility.Collapsed;
+            if (installed) _ = LoadSpawns();
+            SpawnPanel.Visibility = Visibility.Collapsed;
+
             if (download != null)
             {
                 ActionRow.Visibility = Visibility.Collapsed;
@@ -202,6 +297,7 @@ namespace MagliasinaLauncher
             if (r == null)
             {
                 News.Document = Markdown.Render("", B("Ink"), B("Muted"), B("Blue"), (FontFamily)FindResource("Heading"));
+                ShowGallery(null);
                 if (releases == null && loadError == null)
                 {
                     VersionText.Text = "…";
@@ -238,6 +334,7 @@ namespace MagliasinaLauncher
                 ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
+            ShowGallery(r);
 
             bool same = inst.Matches(r);
             if (adopting != null)
@@ -250,11 +347,14 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.ok"), "Green");
                 PrimaryButton.Content = T.Get("btn.play");
+                SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
             {
                 bool sameChannel = s.InstalledChannel == s.Channel;
-                SetState(sameChannel ? T.Get("state.update") : T.F("state.other", s.InstalledName), sameChannel ? "Orange" : "Grey");
+                bool held = s.HoldTag != null && s.HoldTag == s.InstalledTag;
+                if (held) SetState(T.F("state.held", s.InstalledName), "Grey");
+                else SetState(sameChannel ? T.Get("state.update") : T.F("state.other", s.InstalledName), sameChannel ? "Orange" : "Grey");
                 PrimaryButton.Content = sameChannel ? T.Get("btn.update") : T.Get("btn.switch");
                 PlayOldText.Text = T.F("play.old", s.InstalledName);
                 PlayOldButton.Visibility = Visibility.Visible;
@@ -297,6 +397,7 @@ namespace MagliasinaLauncher
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
                 inst.FixDb();
+                if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
                 var p = BeamNG.Start(s, game);
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
@@ -311,7 +412,7 @@ namespace MagliasinaLauncher
             }
         }
 
-        public async Task Install(Release r)
+        public async Task Install(Release r, bool hold = false)
         {
             if (BeamNG.Running()) { Message(T.Get("game.running"), true); return; }
             download = new CancellationTokenSource();
@@ -323,9 +424,12 @@ namespace MagliasinaLauncher
             var started = DateTime.UtcNow;
             try
             {
-                await inst.Install(r, Chan, p => Dispatcher.BeginInvoke(new Action(() => ShowProgress(p))), download.Token);
+                var ch = r.Tag == GitHub.NightlyTag ? Channel.Nightly : Channel.Stable;
+                await inst.Install(r, ch, p => Dispatcher.BeginInvoke(new Action(() => ShowProgress(p))), download.Token);
+                s.HoldTag = hold ? r.Tag : null;
+                s.Save();
                 Stats.Send(s, "map_install", new Dictionary<string, object> { ["minutes"] = Math.Round((DateTime.UtcNow - started).TotalMinutes, 1) });
-                Message(T.Get("dl.done"));
+                Message(T.Get("dl.done") + (inst.DisabledOthers.Count > 0 ? " " + T.F("others.done", string.Join(", ", inst.DisabledOthers)) : ""));
             }
             catch (OperationCanceledException) { Message(T.Get("dl.cancelled")); }
             catch (Exception x)
@@ -381,8 +485,11 @@ namespace MagliasinaLauncher
         public void ShowSettings(bool show)
         {
             SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (show) ReportPanel.Visibility = Visibility.Collapsed;
             SettingsMessage.Text = "";
+            VerifyText.Text = "";
             RenderGfx();
+            RenderSettings();
             Render();
         }
 
@@ -405,6 +512,7 @@ namespace MagliasinaLauncher
             if (s.Stats != (StatsBox.IsChecked == true)) Log.Write("statistics " + (StatsBox.IsChecked == true ? "on" : "off"));
             s.Stats = StatsBox.IsChecked == true;
             s.Save();
+            Render();
         }
 
         static string PickFolder(string description, string start)
@@ -485,6 +593,258 @@ namespace MagliasinaLauncher
             Render();
         }
 
+        // ------------------------------------------------------------------------------------------------ versions
+
+        /// <summary>The parts of the settings that follow the state: previous version, other versions, other mods.</summary>
+        void RenderSettings()
+        {
+            bool hasPrev = inst.HasPrevious();
+            KeepPrevBox.Content = hasPrev ? T.F("ver.keep.size", T.Size(inst.PreviousSize)) : T.Get("ver.keep");
+            PrevText.Text = hasPrev ? T.F("ver.prev", s.PreviousName ?? s.PreviousTag) : T.Get("ver.prev.none");
+            PrevButton.Visibility = hasPrev ? Visibility.Visible : Visibility.Collapsed;
+            VerifyButton.IsEnabled = inst.HasInstalled() && download == null;
+
+            var list = (releases ?? new List<Release>()).Where(r => !r.Draft && r.MapZips.Count > 0)
+                .OrderByDescending(r => r.Date).ToList();
+            string was = (VersionBox.SelectedItem as ComboBoxItem)?.Tag as string;
+            VersionBox.Items.Clear();
+            foreach (var r in list)
+            {
+                string label = r.ShortName + "  ·  " + T.Date(r.Date) + "  ·  " + T.Size(r.MapSize);
+                if (inst.Matches(r)) label = T.F("ver.installed", label);
+                VersionBox.Items.Add(new ComboBoxItem { Content = label, Tag = r.Tag });
+            }
+            int at = list.FindIndex(r => r.Tag == was);
+            VersionBox.SelectedIndex = at >= 0 ? at : (list.Count > 1 ? 1 : list.Count - 1);
+            VersionBox.IsEnabled = VersionInstall.IsEnabled = list.Count > 0 && download == null;
+
+            OthersList.Text = others.Count == 0 ? T.Get("others.none")
+                : string.Join("\n", others.Select(m => "•  " + m.Name + "  (" + T.Get(m.Active ? "others.on" : "others.off") + ")"));
+            OthersButton.IsEnabled = others.Any(m => m.Active);
+        }
+
+        void KeepPrev_Changed(object sender, RoutedEventArgs e)
+        {
+            if (settingUp) return;
+            bool keep = KeepPrevBox.IsChecked == true;
+            if (!keep && inst.HasPrevious())
+            {
+                if (MessageBox.Show(this, T.F("ver.drop.ask", s.PreviousName ?? s.PreviousTag, T.Size(inst.PreviousSize)), "MagliasinaNG",
+                        MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
+                    settingUp = true;
+                    KeepPrevBox.IsChecked = true;
+                    settingUp = false;
+                    return;
+                }
+                inst.DropPrevious();
+            }
+            s.KeepPrevious = keep;
+            s.Save();
+            Log.Write("keep the previous version: " + (keep ? "on" : "off"));
+            RenderSettings();
+            Render();
+        }
+
+        void Rollback_Click(object sender, RoutedEventArgs e)
+        {
+            if (!inst.HasPrevious()) return;
+            if (MessageBox.Show(this, T.F("prev.ask", s.PreviousName ?? s.PreviousTag, s.InstalledName ?? s.InstalledTag), "MagliasinaNG",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try
+            {
+                inst.Rollback();
+                Stats.Send(s, "map_rollback");
+                spawnsFor = null;
+                Message(T.F("prev.done", s.InstalledName ?? s.InstalledTag));
+                SettingsMessage.Text = T.F("prev.done", s.InstalledName ?? s.InstalledTag);
+            }
+            catch (Exception x)
+            {
+                Log.Write("rollback: " + x);
+                string m = x is UserError ? x.Message : T.F("prev.failed", x.Message);
+                Message(m, true);
+                SettingsMessage.Text = m;
+            }
+            Locate();
+            Render();
+            RenderSettings();
+        }
+
+        async void VersionInstall_Click(object sender, RoutedEventArgs e)
+        {
+            string tag = (VersionBox.SelectedItem as ComboBoxItem)?.Tag as string;
+            var r = releases?.FirstOrDefault(x => x.Tag == tag);
+            if (r == null) return;
+            if (inst.Matches(r)) { SettingsMessage.Text = T.Get("ver.same"); return; }
+            // the newest of its channel is no choice to hold on to: it is what the launcher would install anyway
+            bool hold = GitHub.Pick(releases, r.Tag == GitHub.NightlyTag ? "nightly" : "stable") != r;
+            Log.Write($"version picked by hand: {r.Tag}{(hold ? " (held)" : "")}");
+            ShowSettings(false);
+            await Install(r, hold);
+        }
+
+        async void Verify_Click(object sender, RoutedEventArgs e)
+        {
+            if (!inst.HasInstalled()) { VerifyText.Text = T.Get("verify.none"); return; }
+            VerifyButton.IsEnabled = false;
+            VerifyText.Foreground = B("Muted");
+            VerifyText.Text = T.F("verify.running", 0);
+            try
+            {
+                string bad = await inst.VerifyInstalled(f => Dispatcher.BeginInvoke(new Action(() => VerifyText.Text = T.F("verify.running", (int)(f * 100)))),
+                    CancellationToken.None);
+                await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
+                if (bad == null) { VerifyText.Foreground = B("Green"); VerifyText.Text = T.Get("verify.ok"); }
+                else
+                {
+                    inst.ForgetInstalled();
+                    VerifyText.Foreground = B("Red");
+                    VerifyText.Text = T.F("verify.bad", bad);
+                }
+            }
+            catch (Exception x) { VerifyText.Foreground = B("Red"); VerifyText.Text = x.Message; }
+            VerifyButton.IsEnabled = true;
+            Render();
+        }
+
+        void OthersOff_Click(object sender, RoutedEventArgs e)
+        {
+            if (BeamNG.Running()) { Message(T.Get("game.running"), true); SettingsMessage.Text = T.Get("game.running"); return; }
+            var done = OtherMods.DisableAll(inst);
+            string m = done.Count > 0 ? T.F("others.done", string.Join(", ", done)) : T.Get("others.none");
+            Message(m);
+            SettingsMessage.Text = m;
+            _ = FindOthers();
+        }
+
+        // ------------------------------------------------------------------------------------------------ screenshots of the notes
+
+        void ShowGallery(Release r)
+        {
+            string key = r == null ? "" : r.Tag + "|" + r.Date.Ticks;
+            if (key == galleryFor) return;
+            galleryFor = key;
+            Gallery.Children.Clear();
+            pictures = r == null ? new List<KeyValuePair<string, string>>() : Markdown.Images(r.Body);
+            GalleryScroll.Visibility = pictures.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            for (int i = 0; i < pictures.Count; i++)
+            {
+                int at = i;
+                var img = new Image { Stretch = Stretch.UniformToFill, Width = 156, Height = 88 };
+                try
+                {
+                    var bi = new BitmapImage();
+                    bi.BeginInit();
+                    bi.UriSource = new Uri(pictures[i].Value);
+                    bi.DecodePixelWidth = 312;
+                    bi.CacheOption = BitmapCacheOption.OnLoad;
+                    bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                    bi.EndInit();
+                    img.Source = bi;
+                }
+                catch (Exception e) { Log.Write("picture not loaded: " + e.Message); continue; }
+                var b = new Border
+                {
+                    Child = img, Width = 156, Height = 88, Margin = new Thickness(0, 0, 8, 0), CornerRadius = new CornerRadius(6),
+                    Background = B("Rule"), Cursor = Cursors.Hand, ToolTip = pictures[i].Key.Length > 0 ? pictures[i].Key : null,
+                    ClipToBounds = true,
+                };
+                b.Clip = new RectangleGeometry(new Rect(0, 0, 156, 88), 6, 6);
+                b.MouseLeftButtonUp += (o, e) => OpenViewer(at);
+                Gallery.Children.Add(b);
+            }
+        }
+
+        void Gallery_Wheel(object sender, MouseWheelEventArgs e)
+        {
+            GalleryScroll.ScrollToHorizontalOffset(GalleryScroll.HorizontalOffset - e.Delta);
+            e.Handled = true;
+        }
+
+        void OpenViewer(int at)
+        {
+            if (pictures.Count == 0) return;
+            viewerAt = (at % pictures.Count + pictures.Count) % pictures.Count;
+            var p = pictures[viewerAt];
+            try
+            {
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.UriSource = new Uri(p.Value);
+                bi.DecodePixelWidth = 1920;
+                bi.CacheOption = BitmapCacheOption.OnLoad;
+                bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                bi.EndInit();
+                ViewerImage.Source = bi;
+            }
+            catch (Exception e) { Log.Write("picture not loaded: " + e.Message); return; }
+            ViewerCaption.Text = (viewerAt + 1) + " / " + pictures.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
+            Viewer.Visibility = Visibility.Visible;
+        }
+
+        void Viewer_Click(object sender, MouseButtonEventArgs e) => Viewer.Visibility = Visibility.Collapsed;
+        void ViewerNext_Click(object sender, RoutedEventArgs e) => OpenViewer(viewerAt + 1);
+        void ViewerPrev_Click(object sender, RoutedEventArgs e) => OpenViewer(viewerAt - 1);
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            if (Viewer.Visibility == Visibility.Visible)
+            {
+                if (e.Key == Key.Escape) { Viewer.Visibility = Visibility.Collapsed; e.Handled = true; }
+                else if (e.Key == Key.Right) { OpenViewer(viewerAt + 1); e.Handled = true; }
+                else if (e.Key == Key.Left) { OpenViewer(viewerAt - 1); e.Handled = true; }
+            }
+            base.OnPreviewKeyDown(e);
+        }
+
+        // ------------------------------------------------------------------------------------------------ report a problem, links
+
+        public void ShowReport(bool show)
+        {
+            ReportPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (show) SettingsPanel.Visibility = Visibility.Collapsed;
+        }
+
+        void Report_Click(object sender, RoutedEventArgs e) => ShowReport(ReportPanel.Visibility != Visibility.Visible);
+        void ReportClose_Click(object sender, RoutedEventArgs e) => ShowReport(false);
+
+        async void ReportGo_Click(object sender, RoutedEventArgs e)
+        {
+            ReportGo.IsEnabled = false;
+            ReportResult.Foreground = B("Muted");
+            ReportResult.Text = T.Get("report.working");
+            string text = ReportBox.Text;
+            bool shots = ReportShots.IsChecked == true;
+            try
+            {
+                var r = await Task.Run(() => Report.Make(s, game, user, text, shots));
+                lastReport = r;
+                Report.Open(r);
+                Stats.Send(s, "report_problem");
+                ReportResult.Text = T.F("report.done", System.IO.Path.GetFileName(r.Zip));
+                ReportShow.Visibility = Visibility.Visible;
+            }
+            catch (Exception x)
+            {
+                Log.Write("report: " + x);
+                ReportResult.Foreground = B("Red");
+                ReportResult.Text = T.F("report.failed", x.Message);
+            }
+            ReportGo.IsEnabled = true;
+        }
+
+        void ReportShow_Click(object sender, RoutedEventArgs e) { if (lastReport != null) Report.Open(lastReport); }
+
+        static void OpenUrl(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+            catch (Exception x) { Log.Write("link not opened: " + x.Message); }
+        }
+
+        void Site_Click(object sender, RoutedEventArgs e) => OpenUrl(Site);
+        void Donate_Click(object sender, RoutedEventArgs e) => OpenUrl(PayPal);
+
         // ------------------------------------------------------------------------------------------------ self update
 
         public void ShowSelfUpdate(string text)
@@ -546,6 +906,10 @@ namespace MagliasinaLauncher
         }
 
         public void ShotMessage(string text) => Message(text);
+
+        public void ScrollSettingsEnd() => (SettingsPanel.Child as ScrollViewer)?.ScrollToEnd();
+
+        public void ShotViewer(bool on) { if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
         public const string Instagram = "https://www.instagram.com/beamng.ticino/";
@@ -617,6 +981,23 @@ namespace MagliasinaLauncher
             RenderGfx();
         }
 
+        void GfxPreset_Click(object sender, RoutedEventArgs e)
+        {
+            string preset = (string)((Button)sender).Tag;
+            try
+            {
+                Graphics.Apply(user, game, preset);
+                Stats.Send(s, "graphics_preset", new Dictionary<string, object> { ["preset"] = preset });
+                SettingsMessage.Text = T.F("gfx.preset.done", ((Button)sender).Content);
+            }
+            catch (Exception x)
+            {
+                Log.Write("graphics " + preset + ": " + x.Message);
+                SettingsMessage.Text = x is InvalidOperationException ? x.Message : T.F("gfx.failed", x.Message);
+            }
+            RenderGfx();
+        }
+
         void GfxRestore_Click(object sender, RoutedEventArgs e)
         {
             try { Graphics.Restore(user); SettingsMessage.Text = T.Get("gfx.restored"); }
@@ -630,7 +1011,7 @@ namespace MagliasinaLauncher
 
         bool SetLowest(Action<string> error)
         {
-            try { Graphics.SetLowest(user); Stats.Send(s, "graphics_lowest"); return true; }
+            try { Graphics.SetLowest(user, game); Stats.Send(s, "graphics_lowest"); return true; }
             catch (Exception x)
             {
                 Log.Write("graphics lowest: " + x.Message);

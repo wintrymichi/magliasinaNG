@@ -38,6 +38,22 @@ namespace MagliasinaLauncher.Core
         public DateTime? InstalledPublished { get; set; }
         public List<InstalledFile> InstalledFiles { get; set; } = new List<InstalledFile>();
 
+        // the version installed before the current one, kept in <user>\magliasina_previous (Installer.PreviousDir)
+        // so that "back to the previous version" needs no download
+        public bool KeepPrevious { get; set; } = true;
+        public string PreviousTag { get; set; }
+        public string PreviousName { get; set; }
+        public string PreviousChannel { get; set; }
+        public DateTime? PreviousPublished { get; set; }
+        public List<InstalledFile> PreviousFiles { get; set; } = new List<InstalledFile>();
+
+        /// <summary>The player went back to (or chose) this version on purpose: no automatic update away from it until
+        /// they install another version themselves.</summary>
+        public string HoldTag { get; set; }
+
+        /// <summary>Where «Play» puts the car: a spawn point of the level (objectname), null = the level's own default.</summary>
+        public string Spawn { get; set; }
+
         public static string Dir =>
             Environment.GetEnvironmentVariable("MAGLIASINA_LAUNCHER_DIR") is string d && d.Length > 0
                 ? d
@@ -55,6 +71,7 @@ namespace MagliasinaLauncher.Core
                     if (s != null)
                     {
                         if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
+                        if (s.PreviousFiles == null) s.PreviousFiles = new List<InstalledFile>();
                         if (s.Channel != "nightly") s.Channel = "stable";
                         return s;
                     }

@@ -33,7 +33,12 @@ namespace MagliasinaLauncher
                 {
                     w.SetLanguage(shot == "en" ? "en" : "it");
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
-                    w.ShowSettings(shot == "settings");
+                    w.ShowSettings(shot == "settings" || shot == "settings2");
+                    if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
+                    w.ShowReport(shot == "report");
+                    if (shot == "stable" || shot == "viewer") await Task.Delay(2500);   // the screenshots of the notes come from GitHub
+                    w.ShotViewer(shot == "viewer");
+                    if (shot == "viewer") await Task.Delay(2500);
                     w.FakeDownload(shot == "progress");
                     w.ShowStatsNotice(shot == "stats");
                     w.ShowCrashNotice(shot == "crash");
@@ -45,6 +50,8 @@ namespace MagliasinaLauncher
                     w.FakeDownload(false);
                     w.ShowStatsNotice(false);
                     w.ShowCrashNotice(false);
+                    w.ShowReport(false);
+                    w.ShotViewer(false);
                 }
             }
             catch (Exception e)
