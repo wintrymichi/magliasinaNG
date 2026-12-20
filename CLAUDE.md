@@ -2332,3 +2332,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The long thin dark lines in the sky over Cas'Arte in the renders are the Monte Lema cable car's ropes far away (they
   were hidden behind the old shed): not geometry of the step. Probe for long triangles before chasing such a line.
 - Render cameras 20 m out in the narrow lanes of Sessa ended inside the houses across the street: 6-7 m there.
+- michi saw "a line over ALIMENTARI" (Sessa): the letters were placed by the street height alone and crossed the
+  first-floor string course (a band 0.12 m proud, in front of letters at 1 cm). They now sit between the shop window
+  heads and the band; the windows were made lower to leave 0.6 m. Check a sign's height range against every band,
+  cornice and opening head of its facade.

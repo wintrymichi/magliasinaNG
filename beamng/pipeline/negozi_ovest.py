@@ -488,7 +488,8 @@ def sessa(m, d, A, g, pr):
     # openings: (u centre, width, height, cell); the street rises to the east (u = 0)
     c, t, o = np.array([0.0, v0]), np.array([1.0, 0.0]), np.array([0.0, 1.0])
     zs = min(gz(u) for u in np.linspace(0, SES_L, 9))
-    openings = ((2.2, 1.9, 2.1, "shopwin", 0.55), (4.35, 1.1, 2.45, "door_shop", 0.0), (6.6, 2.4, 2.1, "shopwin", 0.55),
+    # (shop window and door heads kept low: the letters go between them and the string course)
+    openings = ((2.2, 1.9, 1.8, "shopwin", 0.45), (4.35, 1.1, 2.2, "door_shop", 0.0), (6.6, 2.4, 1.8, "shopwin", 0.45),
                 (9.25, 1.1, 2.45, "door_post", 0.0), (11.05, 1.2, 1.5, "window", 0.95))
     for u, w, h, cell, sill in openings:
         z0 = gz(u) + 0.12 + sill
@@ -500,8 +501,12 @@ def sessa(m, d, A, g, pr):
             b.block(c + t * u, t, o, -w / 2 - 0.1, w / 2 + 0.1, 0.0, 0.16, z0 - 0.1, z0, G, "mp_cb_granite")
         else:                                                # a granite step
             b.block(c + t * u, t, o, -w / 2 - 0.2, w / 2 + 0.2, 0.0, 0.42, gz(u, v0 + 0.3) - 0.3, z0 - 0.0, G, "mp_cb_granite")
-    zt = max(gz(u) for u in (1.0, 7.8)) + 2.95
-    d.sign("mp_cb_cutout", 4.5, v0, zt, 6.8, 0.83, (0, 1), A, "sessa_text", off=0.01)
+    # the letters between the shop windows' granite heads and the string course (they crossed the band at first)
+    zlo = max(gz(u) + 0.12 + sl + h + 0.24 for u, w, h, cell, sl in openings[:3]) + 0.05
+    zhi = SES_FL - 0.2
+    ht = min(0.83, zhi - zlo)
+    print(f"negozi_ovest: sessa letters {zlo:.2f}-{zhi:.2f}, height {ht:.2f}")
+    d.sign("mp_cb_cutout", 4.5, v0, zlo + (zhi - zlo - ht) / 2, 6.8 * ht / 0.83, ht, (0, 1), A, "sessa_text", off=0.01)
     # the post agency: the yellow sign over its door and as a blade at the corner; the letter box; the hours
     zp = gz(9.25) + 2.82
     d.sign("mp_cb_atlas", 9.25, v0, zp, 1.45, 0.5, (0, 1), A, "posta", off=0.03)
