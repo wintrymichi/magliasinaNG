@@ -558,15 +558,6 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── README.md                                 # This file: install, where to drive, how the map is made
 ├── CHANGELOG.md                              # What changed in each version of the map, newest first
 ├── .gitignore                                # Keeps the local street photos and Python caches out
-├── panoramas.csv                             # The 366 panoramas: position, date, heading, distance
-├── panoramas.json                            # Metadata of the 366 panoramas used, read by the pipeline
-├── panoramas.geojson                         # Positions of the 366 panoramas as GeoJSON points
-├── panoramas_all_dates.json                  # All 910 panoramas found along the road, 2013 to 2022
-├── cameras.json                              # Poses of the 5856 panorama views: GPS, yaw, pitch, FOV
-├── sv_capture.py                             # Finds and downloads the panoramas, cuts 16 views each
-├── expand.py                                 # Adds linked neighbour panoramas within 15 m of the road
-├── finalize.py                               # Picks 2022 panoramas, older in gaps; writes panoramas.*
-├── download.log                              # Log of sv_capture.py download: 366 panoramas, 5856 views
 ├── panorami/                                 # 360° panoramas (local only, not in the repository)
 ├── viste/                                    # 16 perspective views per panorama (local only)
 ├── storici_2013_2014/                        # Panoramas of 2013/2014 (local only)
@@ -749,9 +740,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── street_*.py                       # Open street photo reference: fit, segment, hedges, fountains (v3.0.40)
 │   │   ├── surface_fit.py                    # Thin-plate fit of the paved surfaces to the DTM (v1.1)
 │   │   ├── surface_textures.py               # Procedural gravel, earth and stone road textures (v2.4)
-│   │   ├── sv_coverage.py                    # Lists the street panoramas covering the area (v2.2)
 │   │   ├── sv_facades.py                     # Facade and shutter colours measured in street photos (v2.2)
-│   │   ├── sv_fetch.py                       # Downloads street panoramas about every 20 m (v2.2)
 │   │   ├── sv_guardrails.py                  # Guard rails of the whole network seen in street photos (v2.2)
 │   │   ├── sv_review.py                      # Contact sheets: orthophoto, street photos, map render (v2.2)
 │   │   ├── sv_segment.py                     # Mask2Former segmentation of street panoramas (v2.2)
@@ -794,6 +783,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── buildings_diff.json               # Added and demolished buildings with their evidence (v2.2)
 │   │   ├── camera_height.json                # Calibrated panorama camera height above the road
 │   │   ├── camera_height_calib.json          # Ground-registration score per panorama and camera height
+│   │   ├── cantonale_route.json              # Positions and angles of the 366 Magliaso–Pura route panoramas
 │   │   ├── cantonale_gravesano.json          # Magliaso–Gravesano cantonal road line in LV95 (v2.0)
 │   │   ├── facade_colors.json                # Plaster and shutter colours per building, from photos (v2.2)
 │   │   ├── far_imposters/                    # Far tree imposters baked by BeamNG 0.40, md5 of their models (v3.0.40)
@@ -822,7 +812,6 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── roadside_walls.json               # Retaining walls along the route missing from the survey
 │   │   ├── signs_panorama.json               # Codes of the cantonal road's panorama sign plates (v2.7)
 │   │   ├── strade_extra_v22.json             # Roads to Arosio, Caslano and the Torrazza in LV95 (v2.2)
-│   │   ├── sv_coverage.json.gz               # Street panorama coverage metadata of the whole area (v2.2)
 │   │   ├── terrain_colors.json               # Measured base colours of the terrain materials
 │   │   ├── trees.npz                         # Trees of the 4 × 4 km corridor from the canopy model (v1.0)
 │   │   ├── understory.npz                    # Shrubs and hedges along the route from the canopy model
@@ -894,23 +883,15 @@ Every file of the repository and what it is; the folders of screenshots and rend
 
 ## The panorama dataset
 
-The project started from a dataset of street-level panoramas along the Strada Cantonale from Magliaso to Pura (45.981686, 8.878474 → 46.001760, 8.860159, 3.7 km, almost all from October 2022). **The images are not in the repository**: the `panorami/`, `viste/` and `storici_2013_2014/` folders (9.4 GB) stay local. The repository contains the metadata and the scripts to download them again.
+The project started from a dataset of street-level panoramas along the Strada Cantonale from Magliaso to Pura (45.981686, 8.878474 → 46.001760, 8.860159, 3.7 km, almost all from October 2022). **The images are not in the repository**: the `panorami/` and `viste/` folders stay local. The repository keeps only the positions and angles the pipeline needs.
 
 | Folder / file | Contents |
 |---|---|
-| `panorami/` *(local only)* | 360° equirectangular panoramas, 6656 × 3328, one every ~10 m; named `NNNN_<panoId>.jpg` (NNNN = order along the road) |
+| `panorami/` *(local only)* | 360° equirectangular panoramas, one every ~10 m; named `NNNN_<panoId>.jpg` (NNNN = order along the road) |
 | `viste/` *(local only)* | 16 perspective views per panorama (FOV 90°, 1600 × 1200): 8 directions × 2 tilts |
-| `panoramas.csv` / `.json` | for each panorama: lat, lon, altitude, date, camera heading, pitch and roll, distance along the road |
-| `panoramas.geojson` | panorama positions (opens in QGIS or on geojson.io) |
-| `cameras.json` | for each view: file, GPS position, altitude, direction (yaw), pitch, FOV: known poses for photogrammetry |
-| `panoramas_all_dates.json` | also the historical panoramas (2013/2014) of the same stretch, not downloaded |
-| `sv_capture.py`, `expand.py`, `finalize.py` | the (re-runnable) scripts that download and prepare the images |
+| `beamng/dati/cantonale_route.json` | for each panorama: lat, lon, altitude, date, camera heading, pitch and roll, distance along the road |
 
 The views are named `NNNN_<panoId>_<direction>_p<pitch>.jpg`: the direction is relative to the direction of travel (`fwd`, `fwd_r`, `right`, `back_r`, `back`, `back_l`, `left`, `fwd_l`, in 45° steps), `p00` is the horizon and `p25` looks 25° upwards (façades, roofs, slopes).
-
-**Coverage.** Almost all images are from October 2022; three panoramas from 2013 cover the spots where 2022 is missing. Between 1.28 and 1.36 km from the start (45.9858, 8.8692 → 45.9869, 8.8694) there is a gap of about 110 m with no panoramas on any nearby date.
-
-**3D reconstruction.** The `viste/` work with COLMAP, RealityCapture and Metashape (known intrinsics: fx = fy = 800 px, cx = 800, cy = 600, no distortion; the GPS positions in `cameras.json` serve as georeferencing); Metashape also accepts the spherical panoramas ("Spherical" camera); for Gaussian Splatting or NeRF go through the `viste/` with COLMAP first.
 
 ## Credits
 

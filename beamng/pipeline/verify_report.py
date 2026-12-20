@@ -6,7 +6,7 @@ the level by build_level) plus a chart of the agreement along the road.
 """
 import json, os, sys
 import numpy as np
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 
 NAMES_IT = {"sky": "cielo", "building": "edifici", "vegetation": "vegetazione", "road": "strada",
             "wall": "muri", "rail_fence": "guardrail/recinzioni", "terrain": "terreno", "pole_sign": "pali/cartelli"}
@@ -15,7 +15,7 @@ NAMES_IT = {"sky": "cielo", "building": "edifici", "vegetation": "vegetazione", 
 def main(tag, base_tag=None):
     vdir = os.path.join(WORK, "validation_full")
     m = json.load(open(os.path.join(vdir, f"metrics_{tag}.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     dist = {d["index"]: d["route_dist_m"] for d in D}
     year = {d["index"]: str(d["date"])[:4] for d in D}
     per_pano, per_dir = {}, {}

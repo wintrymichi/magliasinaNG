@@ -15,7 +15,7 @@ import cv2
 import shapely
 from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 
@@ -68,7 +68,7 @@ def main():
         return map_coordinates(zs, [r, c], order=1, mode="nearest")
 
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     hits = np.zeros((len(s), len(t)), np.uint16); vis = np.zeros((len(s), len(t)), np.uint16)
     polys = json.load(open(os.path.join(WORK, "markings_raster.json")))
     samples = []

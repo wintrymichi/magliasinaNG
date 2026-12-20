@@ -123,8 +123,8 @@ def main(route_extras=False, names_only=False):
         add("ch.swisstopo.swissalti3d", "_2_2056_5728.tif", "swissalti3d_2", far, far_tiles)
         if route_extras:
             import json
-            from config import DATASET, wgs_to_lv95
-            panos = json.load(open(os.path.join(DATASET, "panoramas.json")))
+            from config import ROUTE_JSON, wgs_to_lv95
+            panos = json.load(open(ROUTE_JSON))
             route = np.array([wgs_to_lv95(p["lat"], p["lon"]) for p in panos])
 
             def near_route(tile):

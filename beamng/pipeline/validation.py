@@ -10,7 +10,7 @@ compare: after the game run, pairs photo/game images, segments both with the
 import json, math, os, sys, glob
 import numpy as np
 import cv2
-from config import DATASET, WORK, LEVEL_DIR, BEAMNG_USER
+from config import DATASET, ROUTE_JSON, WORK, LEVEL_DIR, BEAMNG_USER
 from camera import Pano
 
 VW, VH, HFOV = 1280, 720, 90.0
@@ -39,7 +39,7 @@ def make(indices, dirs=DIRS, fov_game=None, out=OUT, jpg=False, wait_first=2.5, 
     """Photo views (out/photo/<name>.png) and the in-game camera list for the tour. jpg: the game
     saves JPEG screenshots (full-dataset run); the first view of a panorama waits longer for
     streaming than the following ones (same position, camera only turns)."""
-    panos = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    panos = json.load(open(ROUTE_JSON))
     poses = json.load(open(os.path.join(WORK, "poses.json")))
     os.makedirs(os.path.join(out, "photo"), exist_ok=True)
     views = []
@@ -94,7 +94,7 @@ if __name__ == "__main__":
         make(idx, fov_game=float(sys.argv[3]) if len(sys.argv) > 3 else None)
     elif cmd == "makefull":
         # every panorama of the dataset, four directions (final verification)
-        n = len(json.load(open(os.path.join(DATASET, "panoramas.json"))))
+        n = len(json.load(open(ROUTE_JSON)))
         make(list(range(n)), fov_game=90.0, out=os.path.join(WORK, "validation_full"), jpg=True,
              wait_first=2.0, wait_next=1.0)
     elif cmd == "sbs":

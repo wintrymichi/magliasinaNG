@@ -14,7 +14,7 @@ import shapely
 from scipy.ndimage import median_filter
 from scipy.spatial import cKDTree
 from PIL import Image
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 
 GR = 4  # Mapillary 'Guard Rail'
@@ -103,7 +103,7 @@ def verify(runs, poses):
     """Fraction of the run's projected points that fall on 'Guard Rail' pixels (8 px tolerance)
     in the dataset p00 views of panoramas within 25 m (exact calibrated projection)."""
     import camera
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     for r in runs:
         P = np.array(r["pts"])
         P3 = np.column_stack([P[:, :2], P[:, 2] + P[:, 3] * 0.75])      # middle of the rail

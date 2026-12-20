@@ -15,7 +15,7 @@ import numpy as np
 import cv2
 from PIL import Image
 from scipy.ndimage import map_coordinates, distance_transform_edt
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 
@@ -26,7 +26,7 @@ BLOCK = 8
 class PanoCache:
     def __init__(self, n=6):
         self.n, self.d = n, {}
-        self.D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+        self.D = json.load(open(ROUTE_JSON))
 
     def get(self, i):
         if i not in self.d:

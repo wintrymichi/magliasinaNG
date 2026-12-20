@@ -13,7 +13,7 @@ Writes work/poses.json and work/pose_corrections.png.
 """
 import json, math, os
 import numpy as np
-from config import DATASET, WORK
+from config import DATASET, ROUTE_JSON, WORK
 from camera import rot_z
 from geo import Grid
 
@@ -23,7 +23,7 @@ LOCAL_XY, LOCAL_H = 1.0, 1.0
 
 
 def load():
-    panos = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    panos = json.load(open(ROUTE_JSON))
     V, meta = [], []
     for p in panos:
         d = np.load(os.path.join(WORK, "ncc_vol", f"{p['index']:04d}.npz"))

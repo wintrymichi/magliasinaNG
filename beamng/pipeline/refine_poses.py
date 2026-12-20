@@ -18,7 +18,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import cv2
 from scipy.ndimage import gaussian_filter
-from config import DATASET, WORK
+from config import DATASET, ROUTE_JSON, WORK
 from camera import Pano, rot_z, pixel_to_dir_cam
 from geo import Grid
 import ortho
@@ -345,7 +345,7 @@ def diag(img, pano, rec, h_cam, r):
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "all"
-    panos = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    panos = json.load(open(ROUTE_JSON))
     h_cam = 2.5
     hf = os.path.join(WORK, "camera_height.json")
     if os.path.exists(hf):

@@ -10,7 +10,8 @@ from pyproj import Transformer
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # every path can be moved with an environment variable (e.g. a build on another machine)
-DATASET = os.environ.get("MAGLIASO_DATASET") or r"C:\Users\michi\Documents\magliasinaNG"   # Street View images + poses
+DATASET = os.environ.get("MAGLIASO_DATASET") or r"C:\Users\michi\Documents\magliasinaNG"   # local panorama images (panorami/, viste/)
+ROUTE_JSON = os.path.join(PROJECT, "dati", "cantonale_route.json")   # positions and angles of the 366 route panoramas
 ROOT = os.environ.get("MAGLIASO_ROOT") or r"D:\beamng_magliaso"                         # heavy data / cache
 DATA = os.path.join(ROOT, "data")
 WORK = os.path.join(ROOT, "work")
