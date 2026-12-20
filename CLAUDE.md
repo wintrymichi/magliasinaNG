@@ -1147,7 +1147,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The time trial's car starts 15 m before the start line (races.START_BACK), so the start line can arrive as a
   pathnode a few seconds into the run: the first server version accepted only n-1 or n splits and would have refused
   every real run ("splits_count"). It now takes n-1, n and n+1 (with the start line). Check a new check against the
-  real hook order before deploying it; no run of the real game has been through the server yet (2026-12-20).
+  real hook order before deploying it. First real run (michi, 2026-12-20 17:13Z, 001-Magliaso_Pura fwd, Vivace
+  hillclimb, 2:24.274, class X from the game): 12 splits for 13 pathnodes, race_ms = time_ms, kept by the server.
+  classifiche_stato.yml (stamp beamng/classifiche/stato_stamp.txt) prints the database from a workflow.
 - The Lua checksum is no protection (the key is in the open source): it only stops hand edits of tempi.json.
 - Site: a <select> with long option text (route name + direction + drivers) grew the Ukrainian page to 586 px on a
   390 px phone. Give selects a width with max-width 100%, and check scrollWidth at 390 px in every language.
