@@ -38,6 +38,7 @@ DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati")
 SPEC = os.environ.get("RISTORANTI_SPEC") or os.path.join(DATI, "ristoranti.json")
 SERIF, SERIF_B, SANS_B = cb.SERIF, cb.SERIF_B, cb.SANS_B
 INTER_B = dr.INTER_B
+SNAP_M = 1.5           # m: a block front snaps to the old walls within this distance of its given line
 CUT_GROW = 0.6          # m round a footprint: the old walls and eaves inside go
 FRONT_GROW = 6.0        # m round a footprint: shopfronts' signs, awnings, terrace meshes and the street life's tables go
 FLOOR_H = 3.0           # m, a storey (the ground floor of a place a little higher: GROUND_H)
@@ -177,6 +178,8 @@ class Place:
         rise = (span / 2 + OVER[self.roof]) * math.tan(self.pitch) if self.roof != "flat" else 0.0
         if "gronda" in e:
             self.eave = self.zf + float(e["gronda"])
+        elif "zmax" not in e:                    # a front in a block: only its ground floor is drawn
+            self.eave = self.zf + GROUND_H + FLOOR_H
         else:
             self.eave = float(e["zmax"]) - rise
         self.floors = int(e.get("piani", max(1, round((self.eave - self.zf - GROUND_H) / FLOOR_H) + 1)))
@@ -668,6 +671,78 @@ def load_spec(path=SPEC):
     return [e for e in json.load(open(path, encoding="utf-8"))["luoghi"] if e.get("rect")]
 
 
+def _front_line(e):
+    R = np.asarray(e["rect"], float)[:4]
+    f = int(e.get("fronte", 0))
+    a, b = R[f], R[(f + 1) % 4]
+    T = (b - a) / np.linalg.norm(b - a)
+    N = np.array([-T[1], T[0]])
+    if np.dot(R.mean(0) - a, N) > 0:
+        N = -N
+    return a, b, T, N
+
+
+def snap_fronts(zi, lv, spec):
+    """A front in a block ("modo": "facciata") is drawn on the block's own wall: its rect moves along its normal to the
+    area-weighted median of the old wall faces that face the same way within SNAP_M of its front edge, and an
+    "intonaco" of "auto" (or none) takes the median colour of those walls over the ground floor, so the new ground
+    floor goes on in the colour of the house above it."""
+    fac = [e for e in spec if e.get("modo") == "facciata"]
+    if not fac:
+        return
+    lines = [_front_line(e) for e in fac]
+    acc = [[] for _ in fac]
+    cen = np.array([(a + b) / 2 for a, b, _, _ in lines])
+    f = f"{lv}/main/MissionGroup/buildings/items.level.json"
+    for l in zi.read(f).decode("utf-8").splitlines():
+        if not l.strip():
+            continue
+        o = json.loads(l)
+        sn = o.get("shapeName", "").lstrip("/")
+        if o.get("class") != "TSStatic" or not sn.endswith(".dae") or sn not in zi.NameToInfo:
+            continue
+        pos = np.asarray(o.get("position", [0, 0, 0]), float)
+        if (np.hypot(cen[:, 0] - pos[0] - 192, cen[:, 1] - pos[1] - 192) > 480).all():
+            continue
+        V, _, _, C, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        V = V + pos
+        for mat, idx in parts:
+            if not mat.startswith("bld_") or "roof" in mat:
+                continue
+            Tr = V[idx[:, 0].reshape(-1, 3)]
+            col = C[idx[:, 3].reshape(-1, 3)].mean(1) if C is not None and idx.shape[1] > 3 else None
+            n = np.cross(Tr[:, 1] - Tr[:, 0], Tr[:, 2] - Tr[:, 0])
+            area = np.linalg.norm(n, axis=1) / 2
+            n2 = n[:, :2] / (np.linalg.norm(n, axis=1)[:, None] + 1e-9)
+            c = Tr.mean(1)
+            for i, (a, b, T, N) in enumerate(lines):
+                L = float(np.linalg.norm(b - a))
+                d = c[:, :2] - a
+                u, v = d @ T, d @ N
+                k = (u > 0.5) & (u < L - 0.5) & (np.abs(v) < SNAP_M) & (n2 @ N > 0.9) & (area > 0.05)
+                if k.any():
+                    acc[i].append((v[k], area[k], c[k, 2], col[k] if col is not None and mat.startswith("bld_plaster")
+                                   else None))
+    for e, (a, b, T, N), A in zip(fac, lines, acc):
+        if not A:
+            continue
+        v = np.concatenate([q[0] for q in A]); w = np.concatenate([q[1] for q in A])
+        o = np.argsort(v); cw = np.cumsum(w[o])
+        dv = float(v[o][np.searchsorted(cw, cw[-1] / 2)])
+        e["rect"] = [[round(x + N[0] * dv, 2), round(y + N[1] * dv, 2)] for x, y in e["rect"]]
+        e["snap"] = round(dv, 2)
+        if e.get("intonaco", "auto") == "auto":
+            cols = [(q[3], q[2], q[1]) for q in A if q[3] is not None]
+            if cols:
+                cc = np.concatenate([q[0] for q in cols]); zz = np.concatenate([q[1] for q in cols])
+                zt = np.percentile(zz, 60)
+                cc = cc[zz >= zt] if (zz >= zt).sum() > 3 else cc
+                e["intonaco"] = [int(min(255, x * cb.PLASTER_MEAN)) for x in np.median(cc[:, :3], 0)]
+    for e in fac:
+        if e.get("intonaco", "auto") == "auto":
+            e["intonaco"] = [232, 226, 210]
+
+
 def ristoranti_step(root, report=None, only=None):
     import vanilla_plants
     t0 = time.time()
@@ -680,6 +755,7 @@ def ristoranti_step(root, report=None, only=None):
     spec = load_spec()
     if only:
         spec = [e for e in spec if e["id"] in only]
+    snap_fronts(zi, lv, spec)
     cents = [np.asarray(e["rect"], float)[:4].mean(0) for e in spec]
     ground = Ground(root, lv, cents)
     full = []
