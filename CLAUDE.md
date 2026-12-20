@@ -2267,5 +2267,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   3.5 min, packing 11 min: a full rerun is cheaper than an overlay on the v3.3 zip and keeps ai_graph in step with the
   new houses. The stamp's first word "publish" uploads to the nightly; anything else is a dry run (reports on the draft
   release nightly-v34-test). Dry run 50548347858: map zip 1.50 GB, skin 1.05 GB.
-- ai_graph run again on the new level gives the same graph as v3.3 (34 pieces, 647 dead ends); spawn_pura is now left
-  in a lane (it was moved off it in v3.3): pura_arrivo's square changed what is free round it.
+- terrain_spikes (eq3a1l) came in after the dry run and goes right after season in the chain: on the runner it took
+  15 min on the .dae level (its thread measured 10.5 locally), the whole Steps A 65 min. Publish run 50553519247
+  (2026-12-20 00:50Z): spikes over 0.5 m 5,382 -> 660, all 10 roundabouts filled.
+- ai_graph run again on the new level gives the same graph as v3.3 (34 pieces, 647 dead ends), but spawn_pura is now
+  reported left in a lane (v3.3 had moved it off): cause not looked at (pura_arrivo's square is a guess).
