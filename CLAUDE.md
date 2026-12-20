@@ -2426,3 +2426,27 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   its PV): pura_cantonale_step(keep_shapes=("house_pv",)).
 - auto windows left four walls of the istampo house bare (it stands 4 m sunk into the ground and a flat roof next door
   covers half of one side): after a region run, orbit every house in renders and give bare walls spec facades.
+
+## All the remaining shops by hand, group B Caslano (negozi_caslano.py, thread "Modellare a mano tutti i negozi", 2026-12-20)
+
+- The list of the shops still on shopfronts' generic signs (OSM shop=*, bank, pharmacy inside area.polygon and
+  shopfronts.swiss_area, minus HANDMADE and the steps that cut them by box: caslano_giro2, bioggio) is in
+  /mnt/project-files/negozi_tutti/lista.md: 49 places in 5 groups. Two "shops" were fuel-station shops (Mio = the
+  SOCAR at Caslano, w390335780 = the IP / Euro Service on Via Cantonale): they belong to the fuel stations thread.
+- The photo workflows foto_negozi/ponte/strada.yml listed every thread branch one by one in branches-ignore, and each
+  new thread branch fired all three at its first push: they now ignore the glob `claude/project-thread-*`.
+- Mapillary has photos of only one Caslano shop (Farmacia San Luca at the Via Golf roundabout); the others come from
+  the ortho crop and the level's own walls.
+- The facade "z0" read from the survey walls was the wall FOOT, 2.8-3.7 m under the street at all eight shops (the
+  buildings stand sunk into the ground): the first run put every shop front under the pavement and the render
+  cameras (z0 + 1.7) under the road. Read the street height from the paved up faces 0.8 m in front of the facade
+  (magliasina_caslano.Tops) before placing a ground floor.
+- A spec facade with items takes no "auto" windows (spa.House.auto skips walls a facade covers): the first run left
+  the upper floors of the fronts bare plaster. Give a front with only ground-floor items "keep_auto": true.
+- A sign behind a wall step: the florist's wing front is two planes, and the right half of its sign stood behind the
+  forward one ("Ci vuole un fio"). An awning whose lower edge (z - drop) comes down over a sign hides its first letters.
+- A 1200 px cell in a dr.Atlas(1024) ran off the atlas: the Nautica fascia read "CANTIERE NAUT  NAL". Size the atlas
+  for the widest cell.
+- pura_cantonale.Facade draws text right only when the viewer facing the wall sees u (a -> b) run to the right, i.e.
+  out x t > 0 (n_x t_y - n_y t_x > 0). The KRAI front had it the other way and its board read "IARK": check the sign
+  of every spec facade, and swap a/b (u -> L - u for the items) where it is negative.

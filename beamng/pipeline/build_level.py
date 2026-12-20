@@ -1023,6 +1023,7 @@ FINISH = [
     ("negozi_d", "negozi_d", "negozi_d_step", {"report": True}),   # v3.4.1: shops of Bioggio, Manno, Gravesano, Cademario, Mugena by hand
     ("negozi_novaggio", "negozi_novaggio", "negozi_novaggio_step", {"report": True}),   # v3.4.1: the 12 shops, post office and bank of Novaggio by hand
     ("negozi_c", "negozi_c", "negozi_c_step", {"report": True}),   # v3.4.1: shops of Magliaso and Agno by hand (Panetteria Magliasino, Spartana Bike, ACCONCIATURE, istampo)
+    ("negozi_caslano", "negozi_caslano", "negozi_caslano_step", {"report": True}),   # v3.5: the shops of Caslano by hand (pharmacies, salons, florist, KRAI, MDM, the Nautica boathouse)
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
