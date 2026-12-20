@@ -20,6 +20,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --spawn &lt;id&gt;                    lists the installed map's spawn points, sets one (launcher.yml)
     /// MagliasinaNG.exe --report &lt;folder&gt;               the problem report zip into the folder, no browser (launcher.yml)
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
+    /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -49,7 +50,8 @@ namespace MagliasinaLauncher
 
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
-                || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")) Stats.Off = true;
+                || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
+                || Arg("--board-sync") != null) Stats.Off = true;
 
             if (args.Contains("--stats-check"))
             {
@@ -109,6 +111,7 @@ namespace MagliasinaLauncher
                 Shutdown(code);
                 return;
             }
+            if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");
@@ -136,6 +139,28 @@ namespace MagliasinaLauncher
         }
 
         /// <summary>First the launcher's own update (a few hundred KB, then a restart), then the map.</summary>
+        /// <summary>`--board-sync nickname`: the leaderboard nickname and the times of the user folder, as the panel
+        /// sends them; exit code 0 = no error. The build workflow runs it against the worker on the runner.</summary>
+        async Task BoardSync(Settings settings, string nick)
+        {
+            int code = 0;
+            try
+            {
+                string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                string err = await Leaderboard.SetNickname(settings, nick);
+                if (err != null) { Log.Write("board sync: nickname " + err); code = 2; }
+                else
+                {
+                    settings.BoardSend = true;
+                    var r = await Leaderboard.Sync(settings, user);
+                    Log.Write($"board sync: sent {r.Sent}, kept {r.Kept}, refused {r.Refused} ({string.Join(", ", r.Reasons)}) error {r.Error ?? "none"}");
+                    if (r.Error != null) code = 3;
+                }
+            }
+            catch (Exception x) { Log.Write("board sync failed: " + x); code = 1; }
+            Shutdown(code);
+        }
+
         static async Task Start(MainWindow w, Settings s)
         {
             var upd = await SelfUpdate.Check(s, CancellationToken.None);

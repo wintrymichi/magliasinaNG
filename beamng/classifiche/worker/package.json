@@ -1,0 +1,11 @@
+{
+  "name": "magliasina-classifiche",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

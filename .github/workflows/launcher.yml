@@ -8,10 +8,11 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
+      - beamng/classifiche/deployed.json
 
 permissions:
   contents: write
@@ -43,6 +44,13 @@ jobs:
               Set-Content beamng/launcher/Core/StatsSecret.cs -Encoding UTF8
             Write-Host "statistics secret: set ($($v.Length) characters)"
           } else { Write-Host 'statistics secret: not set, the launcher sends no statistics' }
+          # the leaderboard server's address (classifiche_deploy.yml writes it); none: the panel says they are not open yet
+          if (Test-Path beamng/classifiche/deployed.json) {
+            $u = ((Get-Content beamng/classifiche/deployed.json -Raw | ConvertFrom-Json).url -replace '[^A-Za-z0-9:/._\-]', '')
+            (Get-Content beamng/launcher/Core/BoardApi.cs -Raw) -replace 'Url = ""', ('Url = "' + $u + '"') |
+              Set-Content beamng/launcher/Core/BoardApi.cs -Encoding UTF8
+            Write-Host "leaderboard server: $u"
+          } else { Write-Host 'leaderboard server: not deployed yet' }
           dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem out | Format-Table Name, Length
@@ -153,6 +161,48 @@ jobs:
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'rollback test: ok'
 
+      # The leaderboards: the worker with a local database on the runner, a times file as the game's mod writes it
+      # (3 good runs, 1 impossible), the launcher sends them; a second send finds nothing new.
+      - name: Leaderboard test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location beamng/classifiche/worker
+          npm install --no-audit --no-fund --progress=false
+          npx wrangler d1 migrations apply magliasina-classifiche --local
+          Set-Content .dev.vars "ADMIN_TOKEN=test-admin"
+          $env:WRANGLER_SEND_METRICS = 'false'
+          $dev = Start-Process -FilePath (Get-Command npx.cmd).Source -ArgumentList 'wrangler','dev','--local','--port','8787' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/wrangler.log" -RedirectStandardError "$env:RUNNER_TEMP/wrangler.err"
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-RestMethod http://127.0.0.1:8787/api/routes | Out-Null; $up = $true } catch { Start-Sleep 2 } }
+          if (-not $up) { Get-Content "$env:RUNNER_TEMP/wrangler.log", "$env:RUNNER_TEMP/wrangler.err"; throw 'worker did not start' }
+          $usr = Join-Path $env:RUNNER_TEMP 'user_board'
+          node test/make_times.mjs $usr
+          Pop-Location
+          $dir = Join-Path $env:RUNNER_TEMP 'app_board'
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          [ordered]@{ UserFolder = $usr; Channel = 'stable'; InstalledFiles = @() } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $env:MAGLIASINA_BOARD_API = 'http://127.0.0.1:8787'
+          $bad = @()
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Pilota' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { $bad += "first send: exit $($p.ExitCode)" }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Pilota' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { $bad += "second send: exit $($p.ExitCode)" }
+          $log = Get-Content (Join-Path $dir 'launcher.log')
+          $log
+          if (-not ($log | Select-String 'board sync: sent 4, kept 3, refused 1 \(too_fast')) { $bad += 'first send: not 3 kept + 1 too_fast' }
+          if (-not ($log | Select-String 'board sync: sent 0, kept 0')) { $bad += 'second send sent again' }
+          $b = Invoke-RestMethod 'http://127.0.0.1:8787/api/board?route=001-Magliaso_Pura&dir=fwd'
+          if (-not ($b.rows | Where-Object { $_.nickname -eq 'CI_Pilota' -and $_.time_ms -eq 192400 })) { $bad += 'run not on the board' }
+          $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
+          if ($cfg.BoardSent.Count -ne 4 -or -not $cfg.BoardKey) { $bad += 'launcher.json: sent ids or key missing' }
+          Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
+          Get-Process workerd -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-Item beamng/classifiche/worker/.dev.vars -ErrorAction SilentlyContinue
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'leaderboard test: ok'
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -179,7 +229,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,report,en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,report,boards,boards_en,en' $null
           Shoot 'installed' 'stable,playing,nightly,viewer,settings2' {
             param($cfg, $usr)
             # a kept previous version and a test overlay: the "back to" and "turn off" links

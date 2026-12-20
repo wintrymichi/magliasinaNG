@@ -8,7 +8,7 @@
 
 It also keeps the previous version to go back with one click, turns off old test overlays when it installs, lets you
 choose where the car starts (Magliaso, Pura, Caslano…), sets the game's graphics presets (also one for PCs with 16 GB
-of RAM), shows the screenshots of a version before you install it, and prepares a problem report for GitHub.
+of RAM), shows the screenshots of a version before you install it, prepares a problem report for GitHub and shows the leaderboards of the time trials (send your own times with a nickname, if you want).
 
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".

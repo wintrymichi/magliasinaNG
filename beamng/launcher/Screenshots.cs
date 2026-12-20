@@ -31,11 +31,12 @@ namespace MagliasinaLauncher
                 var shots = (list ?? "stable,nightly,progress,settings,en").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0);
                 foreach (var shot in shots)
                 {
-                    w.SetLanguage(shot == "en" ? "en" : "it");
+                    w.SetLanguage(shot == "en" || shot.EndsWith("_en") ? "en" : "it");
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
                     w.ShowSettings(shot == "settings" || shot == "settings2");
                     if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
                     w.ShowReport(shot == "report");
+                    w.ShotBoards(shot == "boards" || shot == "boards_en");
                     if (shot == "stable" || shot == "viewer") await Task.Delay(2500);   // the screenshots of the notes come from GitHub
                     w.ShotViewer(shot == "viewer");
                     if (shot == "viewer") await Task.Delay(2500);
@@ -51,6 +52,7 @@ namespace MagliasinaLauncher
                     w.ShowStatsNotice(false);
                     w.ShowCrashNotice(false);
                     w.ShowReport(false);
+                    w.ShotBoards(false);
                     w.ShotViewer(false);
                 }
             }
