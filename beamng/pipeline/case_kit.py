@@ -255,13 +255,19 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
     new_files, stats = {}, {"removed": {}}
     gone, drop = set(), {}
     outlines = [(b, b.outline()) for b in blds]
+    # a building may cut the shop fronts and fuel props of the level over a wider area than its own pieces
+    # (prop_outline(), frame polygon: the automatic shop front of its shop on another face, its props)
+    prop_outlines = [(b, b.prop_outline() if hasattr(b, "prop_outline") else o) for b, o in outlines]
 
-    def rule(c):
-        r = np.zeros(c.shape[:-1], bool)
-        for b, o in outlines:
-            u, v = b.F.uv(c)
-            r |= shapely.contains_xy(o, u, v) & (c[..., 2] < b.ZHI) & (c[..., 2] > b.ZLO)
-        return r
+    def rule_of(outs):
+        def rule(c):
+            r = np.zeros(c.shape[:-1], bool)
+            for b, o in outs:
+                u, v = b.F.uv(c)
+                lo, hi = (b.PROP_ZLO, b.PROP_ZHI) if outs is prop_outlines and hasattr(b, "PROP_ZLO") else (b.ZLO, b.ZHI)
+                r |= shapely.contains_xy(o, u, v) & (c[..., 2] < hi) & (c[..., 2] > lo)
+            return r
+        return rule
 
     centres = [b.F.W(*np.asarray(o.centroid.coords[0]), 0)[:2] for b, o in outlines]
     for f in zi.namelist():
@@ -281,7 +287,17 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
             V = optimize_level.parse(s)[0] + pos
             if not any((np.hypot(V[:, 0] - c[0], V[:, 1] - c[1]) < near).any() for c in centres):
                 continue
-            s2, nrem, _ = dr.rewrite_dae(s, pos, rule)
+            if "/MissionGroup/props/" in f:
+                outs = prop_outlines
+            elif f.endswith("/MissionGroup/buildings/items.level.json"):
+                # the building shells: a shop front laid on a kept building (KEEP_WALLS) leaves them whole, or a
+                # wall face standing a little out of the facade line loses a tall triangle (a slot up to the eaves)
+                outs = [(b, o) for b, o in outlines if not getattr(b, "KEEP_WALLS", False)]
+            else:
+                outs = outlines
+            if not outs:
+                continue
+            s2, nrem, _ = dr.rewrite_dae(s, pos, rule_of(outs))
             if nrem:
                 stats["removed"][sn.rsplit("/", 1)[1]] = nrem
                 if "<triangles" in s2:

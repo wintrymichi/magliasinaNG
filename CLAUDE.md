@@ -2372,3 +2372,26 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   first-floor string course (a band 0.12 m proud, in front of letters at 1 cm). They now sit between the shop window
   heads and the band; the windows were made lower to leave 0.6 m. Check a sign's height range against every band,
   cornice and opening head of its facade.
+
+## Shops of group D by hand (negozi_d.py, thread "Modellare a mano i negozi di Bioggio e Manno", 2026-12-20)
+
+- michi "anche tutti i negozi": group D = Bioggio (butcher, La Posta -> LA PASTA), Manno (Creale -> CREALI, Brico ->
+  BRICKO, Tromeco -> TROMECA, Schlup -> SCHLUPP + tool hire, Motomix/KTM -> MOTOMEX/KTN), Gravesano (Lidl -> LIDAL, the
+  supermarket -> MERCATO VEDEGGIA), Cademario Dorfladen -> DORFLADIN, MAFF at Mugena -> MOFF. Photos: foto_negozi_d.yml
+  -> DRAFT release foto-negozi-d (Brico, Lidl, Gravesano and Cademario have no open photo: reconstructions from the ortho).
+- One shape group per village (nd_bioggio, nd_creale, nd_manno, nd_gravesano, nd_cademario, nd_moff), not one for all:
+  run_step puts a group's origin at the mean of its sites (km away from each with one group, culled by render3d).
+- Two kinds of site: a building rebuilt (cut + new solid) and a shop front on a kept building (Front: cut only a strip in
+  front of the wall and the old automatic shop front, prop_outline()/OLD). case_kit.run_step now takes prop_outline()
+  (another polygon for the props/ groups) and KEEP_WALLS: the first Front run cut a tall wall triangle of the butcher's
+  row (centroid 0.1-1.8 m out of the facade line, a step between two houses) and left a slot up to the eaves.
+- render3d's shot(near=...) is the RADIUS of the meshes drawn, not the camera's near plane: near=0.3 drew terrain only.
+- First Gravesano cameras were put in the frame "in front" of LIDAL: the two supermarkets face each other across an 8 m
+  lane, so the camera stood inside the other hall. Check camera spots on the ortho with both outlines drawn.
+- A shuttered window cell (transparent round the shutters) needs the cut-out material (mp_kit_cut), not mp_kit_atlas.
+- Signs: _fit() shrinks a font until the text fits its cell; atlas 4096 with an assert on the bottom (put() does not check).
+- The butcher's front had G0 hard-coded 1.6 m under the pavement (310.3 vs 311.8-312.3): the awning hung at knee
+  height (michi: "è troppo basso"). Check every hand-set ground height against Tops before rendering (the other
+  fronts were 0.4-0.7 m over it).
+- Plants and objects are the game's only: Italy clutter/planters as TSStatics (street_life model paths), bushes and a fan
+  palm as forest items (vanilla_plants.write_items). Not tested in game.

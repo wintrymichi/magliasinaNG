@@ -1020,6 +1020,7 @@ FINISH = [
     ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
     ("dogana_ponte_tresa", "dogana_ponte_tresa", "dogana_step", {"report": True}),   # v3.4.1: the Swiss customs of Ponte Tresa by hand (canopy, office on the lake, booth)
     ("negozi_ovest", "negozi_ovest", "negozi_ovest_step", {"report": True}),   # v3.4.1: shops of Sessa, Lema villages and Bedigliora by hand
+    ("negozi_d", "negozi_d", "negozi_d_step", {"report": True}),   # v3.4.1: shops of Bioggio, Manno, Gravesano, Cademario, Mugena by hand
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
