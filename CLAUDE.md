@@ -1120,6 +1120,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   foto-* releases fill: "stable : 0 of 0 zips", so the switch to stable was silently never tested. Build such test data
   from the real release, 100 per page.
 - Report.Make fell back to the launcher's folder when the folder it was given did not exist yet (an Exists check before
+  CreateDirectory): the build's report test found no zip.
 - Report.GameVersion (1.3.0 PC test, 2026-12-20) took the first beamng.log line with "ersion" in it:
   `Version::saveStoredVersion| Saving version '0.41.0.0' to ini file 'C:\Users\<name>\...'`, so the user name went into
   the prefilled GitHub issue. It now takes only the number (regex). Anything written into a public issue: check it holds
