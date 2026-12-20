@@ -38,7 +38,7 @@ installs, updates and starts the Malcantone map.
   with on/off, Windows/RAM/GPU, optionally the 3 newest game screenshots) and a GitHub issue opened with the text and a
   summary; the zip is shown in Explorer to drag into it. Nothing is sent by the launcher.
 - **Check the map files** (Settings): hashes the installed zips again; a damaged one is forgotten so «Install» fetches it.
-- **News** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
+- **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
   on the website.
 - Links in the footer: website, PayPal donation, Instagram.
