@@ -2312,3 +2312,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud container has to rebuild a site's DAEs to test a step on them (the nightly ships .cdae): the released
   v3.1.2 zip + the site steps alone (colomba_tornanti, salita_bosco, magliasina_caslano, pura_arrivo: 30-40 s each)
   on a cp -al copy was enough.
+
+## Restaurants and bars by hand (ristoranti.py, thread "Modellare a mano ristoranti e bar", 2026-12-20)
+
+- 60 places of OSM (amenity restaurant/cafe/bar/pub/fast_food/ice_cream) stand on the Swiss side inside area.polygon;
+  shopfronts.HANDMADE lists the ones other steps built, but golf_club and battello (Debarcadero) never added theirs:
+  grep the steps for the place's name too, not only for its OSM id. 58 left.
+- foto_ristoranti.yml was made from foto_giro2.yml with sed on the absolute stamp path: the run step reads the stamp by
+  a RELATIVE path (`../verifica/giro2/foto_stamp.txt`), so the first run (35 min) fetched the 13 giro2 sites again into
+  the new draft release. grep a copied workflow for every name of the old one before pushing it.
+- The v3.4 nightly zip holds .cdae only: render and run the step on opt_A (Collada) of the optimization-test pre-release.
+- Village blocks: the level's roofs union into blocks of 1,000-1,800 m2 round many places (Novaggio, Agno, Ponte Tresa,
+  Breganzona side): such a place is "modo": "facciata" (only the ground floor front, sign, awning, terrace on the
+  block's wall line), not a rebuilt house.

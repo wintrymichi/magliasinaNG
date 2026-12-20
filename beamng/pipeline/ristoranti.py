@@ -35,7 +35,7 @@ from config import LEVEL_NAME
 
 GROUP = "ristoranti"
 DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati")
-SPEC = os.path.join(DATI, "ristoranti.json")
+SPEC = os.environ.get("RISTORANTI_SPEC") or os.path.join(DATI, "ristoranti.json")
 SERIF, SERIF_B, SANS_B = cb.SERIF, cb.SERIF_B, cb.SANS_B
 INTER_B = dr.INTER_B
 CUT_GROW = 0.6          # m round a footprint: the old walls and eaves inside go
@@ -159,10 +159,13 @@ class Place:
         if np.dot(c - a, N) > 0:                 # the building must lie on the -v side (v out of the front)
             a, b = b, a
             T = -T
+        self.facade = e.get("modo") == "facciata"
+        if self.facade:                          # the front 6 cm out of the block's wall
+            a = a + np.array([-T[1], T[0]]) * 0.06
         self.F = cb.Frame(a, T)
         self.L = float(np.linalg.norm(b - a))
         u, v = self.F.uv(R)
-        self.D = float(-v.min())
+        self.D = max(float(-v.min()), 0.3)
         g = ground
         self.zf = float(e["z_fronte"]) if "z_fronte" in e else g(*self.F.W(self.L / 2, 0.6, 0)[:2])
         corners = [g(*p) for p in R]
@@ -189,7 +192,7 @@ class Place:
                                 ((-grow, grow), (self.L + grow, grow), (self.L + grow, -self.D - grow), (-grow, -self.D - grow))])
 
     def cut_top(self):
-        return self.e.get("zmax", self.eave + 6.0) + 1.5
+        return max(float(self.e.get("zmax", 0.0)), self.eave) + 5.0
 
 
 # ------------------------------------------------------------------ the textures
@@ -311,6 +314,8 @@ def textures(places):
     stripes = {}
     for p in places:
         e = p.e
+        if e.get("annesso"):
+            continue
         ins = e.get("insegna", {})
         bg, fg = ins.get("sfondo", (240, 228, 200)), ins.get("testo", (128, 38, 32))
         font = {"serif": SERIF_B, "sans": SANS_B, "inter": INTER_B}.get(ins.get("font", "serif"), SERIF_B)
@@ -360,9 +365,29 @@ def materials(rel):
 
 # ------------------------------------------------------------------ the building
 def building(p, m, d, A):
-    """The walls, openings, signs, awning, pergola and roof of place p (frame meshes m: solid, d: decor)."""
+    """The walls, openings, signs, awning, pergola and roof of place p (frame meshes m: solid, d: decor). A place in
+    a village block ("modo": "facciata") keeps the block's house: only its ground floor front, sign, awning and terrace
+    are drawn, on the wall line given by its rect's front edge."""
     e, F, L, D = p.e, p.F, p.L, p.D
     b = cb.Bld(F, L, D, m, d, A)
+    if p.facade:
+        PW = cb.P(tuple(e.get("cornici", (240, 238, 230))))
+        sh = tint(tuple(e["imposte"]), 210) if e.get("imposte") else None
+        # a plaster skin 6 cm in front of the block's wall over the ground floor: the old openings are cut behind it
+        m.wall("bld_plaster", np.array([0.0, 0.0]), np.array([L, 0.0]), p.z0, p.zf + GROUND_H - 0.1, (0, 1),
+               cb.P(tuple(e.get("intonaco", (232, 226, 210)))), 5.0)
+        for u in (0.0, L):
+            m.wall("bld_plaster", np.array([u, -0.06]), np.array([u, 0.0]), p.z0, p.zf + GROUND_H - 0.1,
+                   (-1 if u == 0 else 1, 0), cb.P(tuple(e.get("intonaco", (232, 226, 210)))), 5.0)
+        m.face("bld_plaster", (0, -0.06, p.zf + GROUND_H - 0.1), (L, -0.06, p.zf + GROUND_H - 0.1),
+               (L, 0.0, p.zf + GROUND_H - 0.1), (0, 0.0, p.zf + GROUND_H - 0.1), (0, 0, 1),
+               cb.P(tuple(e.get("cornici", (240, 238, 230)))), 5.0)
+        p.axes = np.linspace(EDGE, L - EDGE, max(1, int((L - 2 * EDGE) / WIN_PITCH) + 1))
+        ground_floor(p, b, m, d, A, PW, sh)
+        if e.get("pergola"):
+            pergola(p, m, d, e["pergola"])
+        p.top = p.zf + GROUND_H
+        return
     PC = cb.P(tuple(e.get("intonaco", (232, 226, 210))))
     PW = cb.P(tuple(e.get("cornici", (240, 238, 230))))
     sh = tint(tuple(e["imposte"]), 210) if e.get("imposte") else None
@@ -417,6 +442,8 @@ def building(p, m, d, A):
             for s in axes[::2]:
                 b.window(f, s, zf + 1.0, 1.25, w=0.9, grille=True, cell="window_wood",
                          surround=PW if not stone_all else cb.G, smat="bld_plaster" if not stone_all else "mp_cb_granite")
+    if e.get("annesso"):
+        return
     ground_floor(p, b, m, d, A, PW, sh)
     if e.get("pergola"):
         pergola(p, m, d, e["pergola"])
@@ -491,11 +518,13 @@ def ground_floor(p, b, m, d, A, PW, sh):
         zt0 = zf + (3.25 if glass else 2.95)
         zt1 = zt0 - 0.55
         uv = A.uv(p.awn_cell)
-        Pq = [F.W(a0, 0.05, zt0), F.W(a1, 0.05, zt0), F.W(a1, dep, zt1), F.W(a0, dep, zt1)]
-        n = np.cross(Pq[1] - Pq[0], Pq[3] - Pq[0])
-        n = n if n[2] > 0 else -n
-        k = (a1 - a0) / 1.6
-        d.quad("mp_cb_cloth", Pq, n, [(0, 0), (k, 0), (k, 1), (0, 1)], (255, 255, 255))
+        nseg = max(1, int(round((a1 - a0) / 1.6)))
+        for i in range(nseg):                        # one stripe cell of the atlas per 1.6 m (no tiling in an atlas)
+            s0, s1 = a0 + (a1 - a0) * i / nseg, a0 + (a1 - a0) * (i + 1) / nseg
+            Pq = [F.W(s0, 0.05, zt0), F.W(s1, 0.05, zt0), F.W(s1, dep, zt1), F.W(s0, dep, zt1)]
+            n = np.cross(Pq[1] - Pq[0], Pq[3] - Pq[0])
+            n = n if n[2] > 0 else -n
+            d.quad("mp_cb_cloth", Pq, n, uv, (255, 255, 255))
         vu = A.uv(f"val_{p.id}")
         nv = F.vec(0, 1, 0)
         d.quad("mp_cb_cloth", [F.W(a0, dep, zt1 - 0.28), F.W(a1, dep, zt1 - 0.28), F.W(a1, dep, zt1), F.W(a0, dep, zt1)],
@@ -653,10 +682,23 @@ def ristoranti_step(root, report=None, only=None):
         spec = [e for e in spec if e["id"] in only]
     cents = [np.asarray(e["rect"], float)[:4].mean(0) for e in spec]
     ground = Ground(root, lv, cents)
+    full = []
+    for e in spec:
+        full.append(e)
+        for k, a in enumerate(e.get("annessi", [])):     # annexes: more blocks of the same house, same colours
+            sub = {kk: vv for kk, vv in e.items() if kk not in ("annessi", "dehors", "pergola", "tenda", "modo")}
+            sub.update(a)
+            sub["id"] = f"{e['id']}_{k + 1}"
+            sub["annesso"] = True
+            full.append(sub)
+    spec = full
     places = [Place(e, ground) for e in spec]
     stats = {"places": len(places), "removed": {}, "loose_dropped": 0}
     new_files, gone, drop = {}, set(), {}
-    cuts = [(p, p.outline(CUT_GROW), p.z0 - 3.0, p.cut_top()) for p in places]
+    cuts = [(p, p.outline(CUT_GROW), p.z0 - 3.0, p.cut_top()) for p in places if not p.facade]
+    # a place in a block: the old openings of its ground floor go (behind the new plaster skin)
+    cuts += [(p, shapely.Polygon([p.F.W(u, v, 0)[:2] for u, v in ((0, 0.25), (p.L, 0.25), (p.L, -0.4), (0, -0.4))]),
+              p.z0 - 1.0, p.zf + GROUND_H - 0.2) for p in places if p.facade]
     fronts = [(p, p.outline(FRONT_GROW), p.z0 - 3.0, p.cut_top()) for p in places]
 
     def rule_of(lst):
