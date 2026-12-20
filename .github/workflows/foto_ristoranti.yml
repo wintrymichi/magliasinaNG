@@ -28,7 +28,7 @@ jobs:
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
-          tail -n +2 ../verifica/giro2/foto_stamp.txt | while read name x y r; do
+          tail -n +2 ../verifica/ristoranti/foto_stamp.txt | while read name x y r; do
             [ -n "$name" ] || continue
             python site_photos.py "$RUNNER_TEMP/$name" $x $y $r || { echo "FAILED $name"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr "foto_$name.zip" "$name" && ls -la "foto_$name.zip")

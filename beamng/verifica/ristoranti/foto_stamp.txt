@@ -1,4 +1,4 @@
-2026-12-20 restaurants and bars by hand (thread 'Modellare a mano ristoranti e bar'): one site a line (name X Y RADIUS)
+2026-12-20 restaurants and bars by hand (thread 'Modellare a mano ristoranti e bar'): one site a line (name X Y RADIUS) (run 2)
 n661105436_ristorate_san_michele 228 -2243 90
 n837273757_osterio_grotto_fonti -1013 3578 90
 n1416532185_vinera -895 2819 90
