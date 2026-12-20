@@ -1,2 +1,2 @@
-# NAME X Y RADIUS ORTHO_HALF (level coordinates) - foto_dogana.yml
+# NAME X Y RADIUS ORTHO_HALF (level coordinates) - foto_dogana.yml (run 2)
 dogana -705 -2725 110 90

@@ -33,16 +33,22 @@ jobs:
           tail -n +2 ../verifica/dogana/foto_stamp.txt | while read name x y r h; do
             [ -n "$name" ] || continue
             python site_photos.py "$RUNNER_TEMP/$name" $x $y $r $h
-            python - "$RUNNER_TEMP/$name" $x $y <<'PY'
+            python - "$RUNNER_TEMP/$name" $x $y <<'PY' || echo commons failed
           import json, os, sys, requests
-          from site_photos import wgs, UA
+          from site_photos import wgs
           out, x, y = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
           lon, lat = wgs(x, y)
           os.makedirs(out + "/commons", exist_ok=True)
           api = "https://commons.wikimedia.org/w/api.php"
-          r = requests.get(api, params={"action": "query", "list": "geosearch", "gscoord": "%f|%f" % (lat, lon),
-                                        "gsradius": 400, "gslimit": 50, "gsnamespace": 6, "format": "json"},
-                           headers=UA, timeout=60).json()
+          UA = {"User-Agent": "MagliasinaNGPhotos/1.0 (https://github.com/wintrymichi/magliasinaNG)"}
+          rr = requests.get(api, params={"action": "query", "list": "geosearch", "gscoord": "%f|%f" % (lat, lon),
+                                         "gsradius": 400, "gslimit": 50, "gsnamespace": 6, "format": "json"},
+                            headers=UA, timeout=60)
+          print("commons", rr.status_code, rr.text[:200])
+          try:
+              r = rr.json()
+          except ValueError:
+              r = {}
           meta = []
           for g in r.get("query", {}).get("geosearch", []):
               q = requests.get(api, params={"action": "query", "titles": g["title"], "prop": "imageinfo",
