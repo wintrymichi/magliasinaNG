@@ -66,11 +66,7 @@
     3578.0
    ],
    "sotto": "grotto ticinese",
-   "intonaco": [
-    232,
-    214,
-    176
-   ],
+   "intonaco": "auto",
    "imposte": [
     96,
     66,
@@ -137,11 +133,7 @@
     2819.0
    ],
    "sotto": "osteria",
-   "intonaco": [
-    226,
-    218,
-    196
-   ],
+   "intonaco": "auto",
    "imposte": [
     150,
     60,
@@ -444,11 +436,7 @@
     1790.0
    ],
    "sotto": "grotto ticinese",
-   "intonaco": [
-    240,
-    222,
-    168
-   ],
+   "intonaco": "auto",
    "imposte": [
     96,
     66,
@@ -1287,11 +1275,7 @@
     5361.0
    ],
    "sotto": "osteria",
-   "intonaco": [
-    236,
-    232,
-    220
-   ],
+   "intonaco": "auto",
    "imposte": [
     96,
     66,
@@ -1724,11 +1708,7 @@
     -2377.0
    ],
    "sotto": "osteria",
-   "intonaco": [
-    238,
-    226,
-    200
-   ],
+   "intonaco": "auto",
    "imposte": [
     96,
     66,
@@ -1915,11 +1895,7 @@
     2409.0
    ],
    "sotto": "osteria",
-   "intonaco": [
-    214,
-    200,
-    178
-   ],
+   "intonaco": "auto",
    "imposte": [
     60,
     84,
@@ -1977,11 +1953,7 @@
     -1355.0
    ],
    "sotto": "take away",
-   "intonaco": [
-    214,
-    200,
-    178
-   ],
+   "intonaco": "auto",
    "imposte": [
     60,
     84,
@@ -2124,11 +2096,7 @@
     -2950.0
    ],
    "sotto": "grotto ticinese",
-   "intonaco": [
-    226,
-    196,
-    160
-   ],
+   "intonaco": "auto",
    "imposte": [
     60,
     84,
@@ -2196,11 +2164,7 @@
     -2911.0
    ],
    "sotto": "grotto ticinese",
-   "intonaco": [
-    236,
-    232,
-    220
-   ],
+   "intonaco": "auto",
    "imposte": [
     96,
     66,
@@ -3261,11 +3225,7 @@
     1485.0
    ],
    "sotto": "caffè - bar",
-   "intonaco": [
-    226,
-    196,
-    160
-   ],
+   "intonaco": "auto",
    "imposte": [
     60,
     84,

@@ -23,7 +23,7 @@ FRONT_GROW m; street_life's and shopfronts' table/chair/umbrella objects within 
 A finishing step (after vanilla_plants: its plants would be read as hand-drawn leaves otherwise, and it draws none);
 alone: python build_level.py --finish ristoranti. Not idempotent: it refuses a level that has its shapes already.
 """
-import json, math, os, shutil, time, zipfile
+import json, math, os, re, shutil, time, zipfile
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw, ImageFilter
@@ -38,6 +38,7 @@ DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati")
 SPEC = os.environ.get("RISTORANTI_SPEC") or os.path.join(DATI, "ristoranti.json")
 SERIF, SERIF_B, SANS_B = cb.SERIF, cb.SERIF_B, cb.SANS_B
 INTER_B = dr.INTER_B
+TERRACE_DZ = 0.8       # m: a table only where the ground is within this of the place's floor
 SNAP_M = 1.5           # m: a block front snaps to the old walls within this distance of its given line
 CUT_GROW = 0.6          # m round a footprint: the old walls and eaves inside go
 FRONT_GROW = 6.0        # m round a footprint: shopfronts' signs, awnings, terrace meshes and the street life's tables go
@@ -46,6 +47,7 @@ GROUND_H = 3.4
 WIN_PITCH = 3.1         # m between the window axes of an upper floor
 EDGE = 1.1              # m from a corner to the first window axis
 OVER = {"gable": 0.7, "hip": 0.7, "flat": 0.0}
+WALL_MATS = ("bld_plaster", "bld_plinth", "bld_stone", "bld_brick")
 CUT_GROUPS = ("buildings", "buildings/relief", "buildings/details", "buildings/extras", "buildings/veri")
 FRONT_GROUPS = ("props/shopfronts",)
 LOOSE_GROUPS = ("props/street_life", "props/furniture")
@@ -530,7 +532,8 @@ def ground_floor(p, b, m, d, A, PW, sh):
             d.quad("mp_cb_cloth", Pq, n, uv, (255, 255, 255))
         vu = A.uv(f"val_{p.id}")
         nv = F.vec(0, 1, 0)
-        d.quad("mp_cb_cloth", [F.W(a0, dep, zt1 - 0.28), F.W(a1, dep, zt1 - 0.28), F.W(a1, dep, zt1), F.W(a0, dep, zt1)],
+        # the valance's text reads from the street: its u runs against the frame's (the first renders were mirrored)
+        d.quad("mp_cb_cloth", [F.W(a1, dep, zt1 - 0.28), F.W(a0, dep, zt1 - 0.28), F.W(a0, dep, zt1), F.W(a1, dep, zt1)],
                nv, vu, (255, 255, 255))
         for uu in (a0, a1):
             d.tube("mp_cb_white", [F.W(uu, 0.05, zt0 - 0.05), F.W(uu, dep, zt1 - 0.02)], 0.015, (80, 80, 80), k=4)
@@ -578,7 +581,7 @@ def terrace(p, ground, lanes, taken):
     u0, u1 = float(e.get("da_u", 0.8)), float(e.get("a_u", p.L - 0.8))
     if p.e.get("pergola"):
         v1 = min(v1, float(p.e["pergola"].get("prof", 3.5)) - 0.3)
-    pitch = {"bistro": 2.3, "garden": 2.4, "grotto": 3.0}.get(style, 2.4)
+    pitch = {"bistro": 2.3, "garden": 2.4, "grotto": 3.8}.get(style, 2.4)
     rows = max(1, int((v1 - v0) / pitch) + 1)
     cols = max(1, int((u1 - u0) / pitch) + 1)
     cand = [(u0 + (i + 0.5) * (u1 - u0) / cols, v0 + (j + 0.5) * (v1 - v0) / rows) for j in range(rows) for i in range(cols)]
@@ -593,12 +596,11 @@ def terrace(p, ground, lanes, taken):
         if any(math.hypot(x - a, y - b) < r for a, b, r in taken):
             continue
         z = ground(x, y)
+        if abs(z - p.zf) > TERRACE_DZ:                          # a wall, a bank or the water below the terrace
+            continue
         yaw = math.atan2(F.T[1], F.T[0]) + (math.pi / 2 if style == "grotto" else rng.uniform(0, 0.4))
         if style == "grotto":
-            out.append(("picnic", x, y, z, yaw))
-            for s in (-1, 1):
-                bx, by = x + s * 0.95 * math.cos(yaw + math.pi / 2), y + s * 0.95 * math.sin(yaw + math.pi / 2)
-                out.append(("bench", bx, by, ground(bx, by), yaw + (math.pi if s > 0 else 0.0)))
+            out.append(("picnic", x, y, z, yaw))         # Italy's picnic table has its benches
             taken.append((x, y, 1.6))
         else:
             tk, ck = ("table", "chair") if style == "bistro" else ("ptable", "pchair")
@@ -671,6 +673,38 @@ def load_spec(path=SPEC):
     return [e for e in json.load(open(path, encoding="utf-8"))["luoghi"] if e.get("rect")]
 
 
+def rewrite_dae(s, pos, cut):
+    """The DAE text without the triangles cut(corners, material) takes, in every geometry (lod's far one too)."""
+    removed = 0
+    out, last = [], 0
+    for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
+        gid = gm.group(1)
+        G = gm.group(0)
+        pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
+        if not pa:
+            continue
+        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        Gs, lastg = [], 0
+        for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
+            mat, body = b.group(1), b.group(3)
+            stride = len(re.findall(r'<input ', body))
+            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            kill = cut(V[idx[:, :, 0]], mat[:-4] if mat.endswith("-mat") else mat)
+            removed += int(kill.sum())
+            keep = idx[~kill]
+            Gs.append(G[lastg:b.start()])
+            if len(keep):
+                Gs.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
+                          % (mat, len(keep), body, " ".join(map(str, keep.ravel()))))
+            lastg = b.end()
+        Gs.append(G[lastg:])
+        out.append(s[last:gm.start()])
+        out.append("".join(Gs))
+        last = gm.end()
+    out.append(s[last:])
+    return "".join(out), removed
+
+
 def _front_line(e):
     R = np.asarray(e["rect"], float)[:4]
     f = int(e.get("fronte", 0))
@@ -684,10 +718,10 @@ def _front_line(e):
 
 def snap_fronts(zi, lv, spec):
     """A front in a block ("modo": "facciata") is drawn on the block's own wall: its rect moves along its normal to the
-    area-weighted median of the old wall faces that face the same way within SNAP_M of its front edge, and an
-    "intonaco" of "auto" (or none) takes the median colour of those walls over the ground floor, so the new ground
-    floor goes on in the colour of the house above it."""
-    fac = [e for e in spec if e.get("modo") == "facciata"]
+    area-weighted median of the old wall faces that face the same way within SNAP_M of its front edge. An "intonaco"
+    of "auto" (or none on a block front) takes the median colour of those walls over the ground floor: a block front
+    goes on in the colour of the house above it, a house built again keeps the colour the level gave it."""
+    fac = [e for e in spec if e.get("modo") == "facciata" or e.get("intonaco", "auto") == "auto"]
     if not fac:
         return
     lines = [_front_line(e) for e in fac]
@@ -729,8 +763,9 @@ def snap_fronts(zi, lv, spec):
         v = np.concatenate([q[0] for q in A]); w = np.concatenate([q[1] for q in A])
         o = np.argsort(v); cw = np.cumsum(w[o])
         dv = float(v[o][np.searchsorted(cw, cw[-1] / 2)])
-        e["rect"] = [[round(x + N[0] * dv, 2), round(y + N[1] * dv, 2)] for x, y in e["rect"]]
-        e["snap"] = round(dv, 2)
+        if e.get("modo") == "facciata":
+            e["rect"] = [[round(x + N[0] * dv, 2), round(y + N[1] * dv, 2)] for x, y in e["rect"]]
+            e["snap"] = round(dv, 2)
         if e.get("intonaco", "auto") == "auto":
             cols = [(q[3], q[2], q[1]) for q in A if q[3] is not None]
             if cols:
@@ -756,6 +791,8 @@ def ristoranti_step(root, report=None, only=None):
     if only:
         spec = [e for e in spec if e["id"] in only]
     snap_fronts(zi, lv, spec)
+    print("ristoranti: %d block fronts snapped to their walls (median %.2f m)" % (
+        sum("snap" in e for e in spec), float(np.median([abs(e["snap"]) for e in spec if "snap" in e] or [0]))), flush=True)
     cents = [np.asarray(e["rect"], float)[:4].mean(0) for e in spec]
     ground = Ground(root, lv, cents)
     full = []
@@ -769,19 +806,36 @@ def ristoranti_step(root, report=None, only=None):
             full.append(sub)
     spec = full
     places = [Place(e, ground) for e in spec]
-    stats = {"places": len(places), "removed": {}, "loose_dropped": 0}
+    lanes = lane_distance(root, lv)
+    npd = 0
+    for p in places:                     # a pergola never reaches into a lane: it is left out there
+        pg = p.e.get("pergola")
+        if pg and not p.e.get("annesso"):
+            dep = float(pg.get("prof", 3.5)) + 0.3
+            u0, u1 = float(pg.get("da", 0.3)), float(pg.get("a", p.L - 0.3))
+            if min(lanes(*p.F.W(u, dep, 0)[:2]) for u in np.linspace(u0, u1, 6)) < 0.5:
+                p.e = dict(p.e)
+                p.e.pop("pergola")
+                npd += 1
+    stats = {"places": len(places), "removed": {}, "loose_dropped": 0, "pergolas_dropped": npd}
     new_files, gone, drop = {}, set(), {}
-    cuts = [(p, p.outline(CUT_GROW), p.z0 - 3.0, p.cut_top()) for p in places if not p.facade]
-    # a place in a block: the old openings of its ground floor go (behind the new plaster skin)
-    cuts += [(p, shapely.Polygon([p.F.W(u, v, 0)[:2] for u, v in ((0, 0.25), (p.L, 0.25), (p.L, -0.4), (0, -0.4))]),
-              p.z0 - 1.0, p.zf + GROUND_H - 0.2) for p in places if p.facade]
-    fronts = [(p, p.outline(FRONT_GROW), p.z0 - 3.0, p.cut_top()) for p in places]
+    cuts = [(p, p.outline(CUT_GROW), p.z0 - 3.0, p.cut_top(), False) for p in places if not p.facade]
+    # a place in a block: the old openings, sills and shutters of its ground floor go (the skin covers the rest). The
+    # block's plaster stays: its walls are single triangles from the foot to the eaves, a cut by centroid opened holes
+    # up to the first floor.
+    cuts += [(p, shapely.Polygon([p.F.W(u, v, 0)[:2] for u, v in ((0, 0.6), (p.L, 0.6), (p.L, -0.4), (0, -0.4))]),
+              p.z0 - 1.0, p.zf + GROUND_H - 0.2, True) for p in places if p.facade]
+    fronts = [(p, p.outline(FRONT_GROW), p.z0 - 3.0, p.cut_top(), False) for p in places]
 
     def rule_of(lst):
-        def rule(c):
-            k = np.zeros(c.shape[:-1], bool)
-            for p, o, zlo, zhi in lst:
-                k |= shapely.contains_xy(o, c[..., 0], c[..., 1]) & (c[..., 2] > zlo) & (c[..., 2] < zhi)
+        def rule(P, mat):
+            c = P.mean(1)
+            k = np.zeros(len(c), bool)
+            wall = mat.startswith(WALL_MATS)
+            for p, o, zlo, zhi, skin in lst:
+                if skin and wall:
+                    continue
+                k |= shapely.contains_xy(o, c[:, 0], c[:, 1]) & (c[:, 2] > zlo) & (c[:, 2] < zhi)
             return k
         return rule
     groups = [(g, rule_of(cuts)) for g in CUT_GROUPS] + [(g, rule_of(fronts)) for g in FRONT_GROUPS]
@@ -803,7 +857,7 @@ def ristoranti_step(root, report=None, only=None):
             pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
             if loose and o.get("class") == "TSStatic" and not sn.startswith(lv) and \
                     any(k in sn.lower() for k in ("table", "chair", "umbrella", "bench", "planter")):
-                if any(shapely.contains_xy(fo, pos[0], pos[1]) for _, fo, _, _ in fronts):
+                if any(shapely.contains_xy(fo, pos[0], pos[1]) for _, fo, _, _, _ in fronts):
                     stats["loose_dropped"] += 1
                     changed = True
                     continue
@@ -816,7 +870,7 @@ def ristoranti_step(root, report=None, only=None):
             V = optimize_level.parse(s)[0] + pos
             if not any((np.hypot(V[:, 0] - c[0], V[:, 1] - c[1]) < 80).any() for c in cents):
                 continue
-            s2, nrem, _ = dr.rewrite_dae(s, pos, hit[0])
+            s2, nrem = rewrite_dae(s, pos, hit[0])
             if nrem:
                 key = sn.rsplit("/", 1)[1]
                 stats["removed"][key] = stats["removed"].get(key, 0) + nrem
@@ -838,7 +892,6 @@ def ristoranti_step(root, report=None, only=None):
         pth = os.path.join(tmpd, fn)
         im.save(pth)
         new_files[f"{lv}/{rel}/{fn}"] = open(pth, "rb").read()
-    lanes = lane_distance(root, lv)
     items, furn, plants, taken = [], [], [], []
     for p in places:
         mm, dd = cb.FMesh(None), cb.FMesh(None)
