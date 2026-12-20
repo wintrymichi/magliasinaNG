@@ -372,7 +372,9 @@ def radars_step(root, report=None):
         for nm, data in sorted(files.items()):
             zo.writestr(zipfile.ZipInfo(nm, now), data, compress_type=zipfile.ZIP_DEFLATED)
     # the game's Lua, beside levels/ (package.py zips lua/ and scripts/ with the level)
-    for rel in ("lua/ge/extensions/magliaso/radar.lua", "scripts/magliaso_radar/modScript.lua"):
+    # v3.5: the time trial recorder of the leaderboards (tempi.lua) travels with the radar's Lua
+    for rel in ("lua/ge/extensions/magliaso/radar.lua", "scripts/magliaso_radar/modScript.lua",
+                "lua/ge/extensions/magliaso/tempi.lua", "scripts/magliaso_tempi/modScript.lua"):
         dst = os.path.join(root, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(MOD, rel), dst)
