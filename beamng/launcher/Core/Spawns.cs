@@ -63,8 +63,19 @@ namespace MagliasinaLauncher.Core
             if (id == "spawn_mid") return T.Get("spawn.mid");
             if (id == "spawn_pura") return T.Get("spawn.pura");
             string s = id.StartsWith("spawn_", StringComparison.OrdinalIgnoreCase) ? id.Substring(6) : id;
-            s = s.Replace('_', ' ').Trim();
-            return CultureInfo.InvariantCulture.TextInfo.ToTitleCase(s);
+            var words = s.Split(new[] { '_' }, StringSplitOptions.RemoveEmptyEntries).Select(w => w.ToLowerInvariant()).ToList();
+            var sb = new StringBuilder();
+            for (int i = 0; i < words.Count; i++)
+            {
+                string w = words[i];
+                bool small = i > 0 && (w == "di" || w == "da" || w == "del" || w == "della" || w == "al" || w == "sul");
+                string t = small ? w : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(w);
+                // Cassina d'Agno: the slug lost the apostrophe (spawn_cassina_d_agno)
+                if (w == "d" && i > 0 && i + 1 < words.Count) { sb.Append(" d'"); continue; }
+                if (sb.Length > 0 && !sb.ToString().EndsWith("'")) sb.Append(' ');
+                sb.Append(t);
+            }
+            return sb.ToString();
         }
 
         static string StateFile(string user) => Path.Combine(user, "settings", "cloud", "game-state.json");

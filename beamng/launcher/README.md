@@ -18,6 +18,27 @@ installs, updates and starts the Malcantone map.
 - **Where**: the game folder from Steam (registry + `libraryfolders.vdf`); the user folder from the game's
   `startup.ini` (`UserPath`), else `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current` (since BeamNG 0.37), else the newest
   `%LOCALAPPDATA%\BeamNG.drive\0.xx`. Both can be set by hand in Settings.
+- **Previous version** (1.3): an update moves the zips it replaces to `<user>\magliasina_previous` (a rename on the same
+  disk, outside `mods`, so the game does not load them) instead of deleting them; «Back to the previous version» swaps
+  them back in seconds and holds that version (no automatic update away from it until the player installs another).
+  Settings can turn the copy off (it is deleted) or install any other release with a map zip from GitHub.
+- **Other mods that change the map** (1.3): test overlays `zz_mng_*` and any other zip or `mods\unpacked` folder that
+  carries `levels/magliaso_pura`. Every install turns them off: `active false` in `mods\db.json` (the game's own switch),
+  or, when the game has not listed them yet, a move to `<user>\magliasina_disabled`.
+- **Start point** (1.3): the spawn points of the installed zip's `info.json`; the choice goes where the game itself keeps
+  the last spawn point of a level (`<user>\settings\cloud\game-state.json`, `levels.magliaso_pura.defaultSpawnPointName`,
+  read by `spawn.lua` also when the level is opened with `-level`).
+- **Graphics presets** (1.3): the game's own Lowest/Low/Normal/Ultra from `lua\ge\extensions\core\settings\settingsPresets.json`
+  of the installed game (a copy of the 0.41 file when the game is not found), and "PC with 16 GB of RAM": Low, lowest
+  meshes, no grass, `trafficAmount` 3, `trafficParkingAmount` 6, `trafficSimpleVehicles`. One backup before the first
+  preset; «Restore» puts back every key any preset touched.
+- **Release notes with screenshots** (1.3): the pictures of the notes (`![](url)`, `<img>`) as a strip above the text,
+  big on a click (arrows, Esc).
+- **Report a problem** (1.3): a zip on the Desktop (launcher.log, the last MB of beamng.log, settings.json, the mods list
+  with on/off, Windows/RAM/GPU, optionally the 3 newest game screenshots) and a GitHub issue opened with the text and a
+  summary; the zip is shown in Explorer to drag into it. Nothing is sent by the launcher.
+- **Check the map files** (Settings): hashes the installed zips again; a damaged one is forgotten so «Install» fetches it.
+- Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
 - Italian and English (Windows language, or Settings). Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
@@ -32,8 +53,9 @@ install of the nightly into a made-up user folder (stopped and resumed), the sel
 release `launcher-test` from a branch, the release `launcher` from main. Raise `<Version>` in the csproj for every
 launcher that should reach the players.
 
-Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,en,playing]`,
-`--install stable|nightly`, `--update-only`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
+`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
+`--spawn <id>|last`, `--report <folder>`, `--others-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.

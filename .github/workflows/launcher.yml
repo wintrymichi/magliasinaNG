@@ -154,7 +154,7 @@ jobs:
           $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive'
           New-Item -ItemType Directory -Force -Path (Join-Path $game 'Bin64') | Out-Null
           Set-Content (Join-Path $game 'Bin64/BeamNG.drive.x64.exe') 'x'
-          $rels = gh api "repos/$env:GH_REPO/releases?per_page=40" | ConvertFrom-Json
+          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
           $stable = $rels | Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object name -like 'magliaso_pura*.zip') } |
             Sort-Object published_at -Descending | Select-Object -First 1
           Write-Host "stable release: $($stable.tag_name)"
@@ -216,6 +216,9 @@ jobs:
             [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $env:RUNNER_TEMP $n), (Join-Path $mods "$n.zip"))
           }
           $db = '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1.1":{"active":true,"filename":"magliaso_pura_v3.1.1.zip","fullpath":"/mods/magliaso_pura_v3.1.1.zip","modname":"magliaso_pura_v3.1.1","stat":{"filesize":4096}},"magliaso_pura_v3.2_nightly":{"active":false,"filename":"magliaso_pura_v3.2_nightly.zip","fullpath":"/mods/magliaso_pura_v3.2_nightly.zip","modname":"magliaso_pura_v3.2_nightly"},"othermod":{"active":false,"filename":"othermod.zip","fullpath":"/mods/othermod.zip","modname":"othermod","dateAdded":1765900000.5},"zz_mng_overlay":{"active":true,"filename":"zz_mng_overlay.zip","fullpath":"/mods/zz_mng_overlay.zip","modname":"zz_mng_overlay"}}}'
+          # the nightly's first zip listed but off (as after a game update): the install must turn it on
+          $nz = @((gh api "repos/$env:GH_REPO/releases/tags/nightly" | ConvertFrom-Json).assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })[0].name
+          $db = $db.Replace('magliaso_pura_v3.2_nightly', [IO.Path]::GetFileNameWithoutExtension($nz))
           [IO.File]::WriteAllText((Join-Path $mods 'db.json'), $db)
           [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
@@ -245,7 +248,7 @@ jobs:
           if (Test-Path (Join-Path $usr 'temp/levels/magliaso_pura')) { $bad += 'level cache not cleared' }
           $j = Get-Content (Join-Path $mods 'db.json') -Raw | ConvertFrom-Json
           if ($j.mods.PSObject.Properties['magliaso_pura_v3.1.1']) { $bad += 'db.json: old entry kept' }
-          if ($j.mods.'magliaso_pura_v3.2_nightly'.active -ne $true) { $bad += 'db.json: nightly not turned on' }
+          if ($j.mods.([IO.Path]::GetFileNameWithoutExtension($nz)).active -ne $true) { $bad += 'db.json: nightly not turned on' }
           if ($j.mods.othermod.active -ne $false -or $j.mods.othermod.dateAdded -ne 1765900000.5) { $bad += 'db.json: another mod changed' }
           $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
           if ($cfg.InstalledTag -ne 'nightly' -or $cfg.InstalledChannel -ne 'nightly') { $bad += "launcher.json: $($cfg.InstalledTag) $($cfg.InstalledChannel)" }
@@ -280,7 +283,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not ($log2 -match 'already installed')) { $bad += 'second run did not see the map installed' }
 
           # switch to stable: zips with the same bytes as the installed nightly are taken from it, not downloaded
-          $st = (gh api "repos/$env:GH_REPO/releases?per_page=40" | ConvertFrom-Json) |
+          $st = (gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json) |
             Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' }) } |
             Select-Object -First 1
           $sw = @($st.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
@@ -297,18 +300,18 @@ jobs:
             $log3
             if ($p.ExitCode -ne 0) { $bad += "stable install exit code $($p.ExitCode)" }
             if (@($log3 -match 'taken from it').Count -ne $shared.Count) { $bad += 'zips equal to the nightly ones were not taken from it' }
-            foreach ($a in $want) { if (-not (Test-Path (Join-Path $usr "magliasina_previous/$($a.name)"))) { $bad += "nightly $($a.name) not kept as the previous version" } }
-            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--rollback' -PassThru -Wait
-            if ($p.ExitCode -ne 0) { $bad += "rollback after the switch: exit $($p.ExitCode)" }
-            foreach ($a in $want) { $f = Get-Item (Join-Path $mods $a.name) -ErrorAction SilentlyContinue; if (-not $f -or $f.Length -ne $a.size) { $bad += "rollback: nightly $($a.name) not back in mods" } }
-            foreach ($a in $sw) { if (-not ($want.name -contains $a.name) -and (Test-Path (Join-Path $mods $a.name))) { $bad += "rollback: stable $($a.name) left in mods" } }
-            Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
             foreach ($a in $sw) {
               $f = Get-Item (Join-Path $mods $a.name) -ErrorAction SilentlyContinue
               if (-not $f -or $f.Length -ne $a.size) { $bad += "stable $($a.name) missing or wrong size" }
             }
             foreach ($a in $want) { if (-not ($sw.name -contains $a.name) -and (Test-Path (Join-Path $mods $a.name))) { $bad += "nightly $($a.name) left in mods" } }
             if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over after the switch' }
+            foreach ($a in $want) { if (-not (Test-Path (Join-Path $usr "magliasina_previous/$($a.name)"))) { $bad += "nightly $($a.name) not kept as the previous version" } }
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--rollback' -PassThru -Wait
+            if ($p.ExitCode -ne 0) { $bad += "rollback after the switch: exit $($p.ExitCode)" }
+            foreach ($a in $want) { $f = Get-Item (Join-Path $mods $a.name) -ErrorAction SilentlyContinue; if (-not $f -or $f.Length -ne $a.size) { $bad += "rollback: nightly $($a.name) not back in mods" } }
+            foreach ($a in $sw) { if (-not ($want.name -contains $a.name) -and (Test-Path (Join-Path $mods $a.name))) { $bad += "rollback: stable $($a.name) left in mods" } }
+            Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
           }
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'install test: ok'

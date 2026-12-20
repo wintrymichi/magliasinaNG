@@ -30,8 +30,11 @@ namespace MagliasinaLauncher.Core
         public static Result Make(Settings s, string game, string user, string text, bool screenshots, string outDir = null)
         {
             string stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmm");
-            outDir = outDir ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            if (string.IsNullOrEmpty(outDir) || !Directory.Exists(outDir)) outDir = Settings.Dir;
+            if (string.IsNullOrEmpty(outDir))
+            {
+                outDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+                if (string.IsNullOrEmpty(outDir) || !Directory.Exists(outDir)) outDir = Settings.Dir;
+            }
             Directory.CreateDirectory(outDir);
             string zip = Path.Combine(outDir, $"MagliasinaNG_report_{stamp}.zip");
             string summary = Summary(s, game, user);
