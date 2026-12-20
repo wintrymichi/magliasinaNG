@@ -859,9 +859,10 @@ def snap_facade(f, walls, out_hint):
 
 
 def pura_cantonale_step(root, report=None, only=None, spec_path=SPEC, group=GROUP, name="pura_case", prefix="pura",
-                        house_cls=None, pictures=None):
+                        house_cls=None, pictures=None, keep_shapes=()):
     """The houses of a spec dressed (spec_path); another step can call it with its own spec, group, shape name, material
-    prefix (mp_<prefix>_*), House subclass and atlas pictures (v3.4: scuole_paladina_agno)."""
+    prefix (mp_<prefix>_*), House subclass and atlas pictures (v3.4: scuole_paladina_agno). Shapes whose file name
+    starts with one of keep_shapes are never cut (negozi_c: the solar panels of house_pv on the roofs)."""
     t0 = time.time()
     house_cls = house_cls or House
     GROUP = group
@@ -899,6 +900,8 @@ def pura_cantonale_step(root, report=None, only=None, spec_path=SPEC, group=GROU
             o = json.loads(l)
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
+                continue
+            if keep_shapes and os.path.basename(sn).startswith(tuple(keep_shapes)):
                 continue
             pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
             if any(abs(x) > 1e-6 for x in (o.get("rotationMatrix") or [1, 0, 0, 0, 1, 0, 0, 0, 1])[1:4]):

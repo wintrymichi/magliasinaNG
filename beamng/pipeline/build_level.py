@@ -1018,6 +1018,7 @@ FINISH = [
     ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
     ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
     ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
+    ("negozi_c", "negozi_c", "negozi_c_step", {"report": True}),   # v3.4.1: shops of Magliaso and Agno by hand (Panetteria Magliasino, Spartana Bike, ACCONCIATURE, istampo)
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)

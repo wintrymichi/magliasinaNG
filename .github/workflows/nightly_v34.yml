@@ -83,6 +83,7 @@ jobs:
         colomba_tornanti:colomba_tornanti:colomba_tornanti_step
         salita_bosco:salita_bosco:salita_bosco_step
         pura_arrivo:pura_arrivo:pura_arrivo_step
+        negozi_c:negozi_c:negozi_c_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
