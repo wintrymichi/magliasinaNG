@@ -119,8 +119,11 @@ namespace MagliasinaLauncher.Core
                     {
                         string line = r.ReadLine();
                         if (line == null) break;
-                        int k = line.IndexOf("ersion", StringComparison.Ordinal);
-                        if (k > 0 && line.Any(char.IsDigit)) return line.Substring(Math.Max(0, k - 1)).Trim();
+                        // only the number: other "version" lines name paths with the user name in them
+                        // (Version::saveStoredVersion| Saving version '0.41.0.0' to ini file 'C:\Users\...')
+                        if (line.IndexOf("ersion", StringComparison.Ordinal) < 0) continue;
+                        var m = System.Text.RegularExpressions.Regex.Match(line, @"\b\d+\.\d+\.\d+(\.\d+)?\b");
+                        if (m.Success) return m.Value;
                     }
             }
             catch { /* not readable */ }
@@ -162,6 +165,11 @@ namespace MagliasinaLauncher.Core
             return GlobalMemoryStatusEx(m) ? (long)m.TotalPhys : 0;
         }
 
+        /// <summary>Virtual and remote displays (virtual display drivers, Parsec, Microsoft Basic Display) are no GPU.</summary>
+        static bool IsVirtual(string name) =>
+            new[] { "Virtual", "Basic Display", "Basic Render", "Indirect", "Parsec", "Remote" }
+                .Any(w => name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+
         static List<string> Gpus()
         {
             var list = new List<string>();
@@ -172,7 +180,8 @@ namespace MagliasinaLauncher.Core
                     {
                         string name = o["Name"] as string;
                         string drv = o["DriverVersion"] as string;
-                        if (!string.IsNullOrEmpty(name)) list.Add(name + (drv != null ? " (driver " + drv + ")" : ""));
+                        if (string.IsNullOrEmpty(name) || IsVirtual(name)) continue;
+                        list.Add(name + (drv != null ? " (driver " + drv + ")" : ""));
                     }
             }
             catch (Exception e) { Log.Write("graphics card not read: " + e.Message); }

@@ -604,7 +604,8 @@ namespace MagliasinaLauncher
             PrevButton.Visibility = hasPrev ? Visibility.Visible : Visibility.Collapsed;
             VerifyButton.IsEnabled = inst.HasInstalled() && download == null;
 
-            var list = (releases ?? new List<Release>()).Where(r => !r.Draft && r.MapZips.Count > 0)
+            var list = (releases ?? new List<Release>()).Where(r => !r.Draft && r.MapZips.Count > 0
+                    && (!r.Prerelease || r.Tag == GitHub.NightlyTag))     // no test pre-releases (optimization-test)
                 .OrderByDescending(r => r.Date).ToList();
             string was = (VersionBox.SelectedItem as ComboBoxItem)?.Tag as string;
             VersionBox.Items.Clear();

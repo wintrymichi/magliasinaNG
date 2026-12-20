@@ -24,7 +24,9 @@ namespace MagliasinaLauncher.Core
         public string GameFolder { get; set; }                // null: found on Steam
         public string UserFolder { get; set; }                // null: found by itself
         public bool OpenMap { get; set; } = true;
-        public bool AutoUpdate { get; set; } = false;
+        public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)
+        /// <summary>Set once the 1.3.0 default (AutoUpdate on) was given to a launcher.json written before it.</summary>
+        public bool AutoUpdateDefault13 { get; set; } = true;
         public bool Stats { get; set; } = true;               // anonymous usage counts (Core/Stats.cs), off in Settings
         public string StatsId { get; set; }                   // random, made at the first event
         public bool StatsNoticeSeen { get; set; }             // the notice of the first start was closed
@@ -67,9 +69,19 @@ namespace MagliasinaLauncher.Core
             {
                 if (File.Exists(FilePath))
                 {
-                    var s = Json.Deserialize<Settings>(File.ReadAllText(FilePath, Encoding.UTF8));
+                    string text = File.ReadAllText(FilePath, Encoding.UTF8);
+                    var s = Json.Deserialize<Settings>(text);
                     if (s != null)
                     {
+                        // launchers before 1.3.0 saved AutoUpdate false (the old default) for everyone: turn it on once.
+                        // A missing key keeps the initializer's value, so the key itself is looked for in the text.
+                        if (!text.Contains("\"AutoUpdateDefault13\""))
+                        {
+                            Log.Write("automatic map updates turned on (new default of 1.3.0)");
+                            s.AutoUpdate = true;
+                            s.AutoUpdateDefault13 = true;
+                            s.Save();
+                        }
                         if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
                         if (s.PreviousFiles == null) s.PreviousFiles = new List<InstalledFile>();
                         if (s.Channel != "nightly") s.Channel = "stable";

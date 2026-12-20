@@ -74,12 +74,17 @@ jobs:
           $orig = '{"GraphicAnisotropic":16,"GraphicAntialias":4,"GraphicClouds":"High","GraphicClusteredQuality":"Ultra","GraphicDynMirrors":"High","GraphicDynReflection":"High","GraphicGrassDensity":1,"GraphicLightingQuality":"Ultra","GraphicMaxDecalCount":8000,"GraphicMeshQuality":"Ultra","GraphicOverallQuality":"Ultra","GraphicShadowsQuality":"High","GraphicTerrainQuality":"High","GraphicTextureQuality":"Normal","GraphicDisplayModes":"Borderless","AudioMasterVol":0.8,"fpsLimitEnabled":false}'
           $file = Join-Path $usr 'settings/settings.json'
           [IO.File]::WriteAllText($file, $orig)
-          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          # a launcher.json of a launcher before 1.3.0 (AutoUpdate false, the old default): turned on once
+          [ordered]@{ UserFolder = $usr; AutoUpdate = $false } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
           $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'lowest') -PassThru -Wait
           Get-Content (Join-Path $dir 'launcher.log')
           Get-Content $file
           if ($p.ExitCode -ne 0) { throw "lowest: exit $($p.ExitCode)" }
+          $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
+          if ($cfg.AutoUpdate -ne $true -or $cfg.AutoUpdateDefault13 -ne $true) { Get-Content (Join-Path $dir 'launcher.json'); throw 'old launcher.json: automatic updates not turned on' }
+          # a player who turns it off afterwards keeps it off
+          $cfg.AutoUpdate = $false; $cfg | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $j = Get-Content $file -Raw | ConvertFrom-Json
           $want = @{ GraphicOverallQuality = 'Lowest'; GraphicMeshQuality = 'Lowest'; GraphicTextureQuality = 'Lowest'
                      GraphicLightingQuality = 'Lowest'; GraphicShadowsQuality = 'Lowest'; GraphicGrassDensity = 0
@@ -112,6 +117,7 @@ jobs:
           $extra = @($b.PSObject.Properties.Name | Where-Object { -not $a.PSObject.Properties[$_] })
           if ($diff -or $extra) { Get-Content $file; throw ("presets restore differs: " + (($diff + $extra) -join ', ')) }
           Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 4
+          if ((Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json).AutoUpdate -ne $false) { throw 'AutoUpdate turned off by the player was turned on again' }
           Write-Host 'graphics test: ok'
 
       # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
