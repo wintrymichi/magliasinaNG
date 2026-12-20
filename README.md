@@ -22,7 +22,7 @@
 
 The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano and the Italian border. This mod turns about 58.6 km² of it into a drivable BeamNG.drive map: every real road and trail, every building, the woods and the lake, all at their real position and height.
 
-Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Google Street View panoramas are used only as a **visual reference** (poses, measurements, comparisons). No Street View image is in the repository or in the map: everything you see in the photos (façades, shutters, signs, guardrails, walls) is redrawn with original textures. Since v3.0.40 open street-level photos (Mapillary, Panoramax, KartaView) also tell hedges from walls and show the village fountains; only positions and votes taken from them are kept, no photo. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
+Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Street-level photos (Mapillary, Panoramax, KartaView and my own photos) are used only as a **visual reference** (poses, measurements, comparisons): they also tell hedges from walls and show the village fountains. No photo is in the repository or in the map: everything you see in them (façades, shutters, signs, guardrails, walls) is redrawn with original textures, and only positions, measurements and votes taken from them are kept. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
 
 ## Community showcase
 
@@ -488,7 +488,7 @@ flowchart LR
         D[swissBUILDINGS3D<br/>3D buildings]
         E[GWR building register<br/>use, period, floors]
         F[OpenStreetMap<br/>one-ways, signs, shops, surfaces]
-        G[Street View<br/>reference and measurements only]
+        G[Street photos<br/>reference and measurements only]
     end
     A & B & C --> R[Network and profile<br/>network_surface.py]
     R --> M[Drivable surfaces<br/>network_mesh.py]
@@ -511,7 +511,7 @@ python package.py magliaso_pura_v3.0.40        # the mod zip (with the time tria
 
 How to run the pipeline yourself, the environment variables, the coordinate system and the role of every script are in [`beamng/README.md`](beamng/README.md).
 
-**Where the numbers come from.** Coordinates are Swiss LV95 shifted to a local origin in the map (1 unit = 1 m), and heights are the real ones above sea level. The Street View panoramas never enter the map: from them the pipeline only takes numbers, like a façade colour, whether a guardrail is there, or what a wall is made of.
+**Where the numbers come from.** Coordinates are Swiss LV95 shifted to a local origin in the map (1 unit = 1 m), and heights are the real ones above sea level. The street photos never enter the map: from them the pipeline only takes numbers, like a façade colour, whether a guardrail is there, or what a wall is made of.
 
 ## Quality and verification
 
@@ -519,7 +519,7 @@ How to run the pipeline yourself, the environment variables, the coordinate syst
 
 - **Automatic checks over the whole map** (`check_level.py`, results in [`beamng/verifica/check_level.json`](beamng/verifica/check_level.json)): terrain above the roads, holes, steps, seams between blocks, obstacles on the carriageway searched along every road and trail, trees in the clearance envelope, the AI network, missing files and, since v2.4, building walls facing inwards; since v3.0.40 the holes left in the walls (`wall_holes`).
 - **Virtual drive test** (`drive_test.py`, [`beamng/verifica/drive_test.json`](beamng/verifica/drive_test.json)): a simulated car (a quarter-car model on all four wheels) drives every road in both directions and every trail, 670 km, on the level's surfaces as written. On the same roads as v2.1 it counts 66 % fewer steps on minor roads (1695 → 570) and 20 % fewer on main roads (74 → 59); wheels lifting off the road drop by 57 % on minor roads and 58 % on main roads, hard hits by 25 % and sharp twists by 61 % on minor roads.
-- **Street View review** ([`beamng/verifica/REVISIONE.md`](beamng/verifica/REVISIONE.md)): for every road, the panorama coverage, the measured buildings, the guardrails and walls seen, the drive-test events before and after, and the places compared photo/map from the same camera, with the problems found and the fixes.
+- **Street photo review** ([`beamng/verifica/REVISIONE.md`](beamng/verifica/REVISIONE.md)): for every road, the panorama coverage, the measured buildings, the guardrails and walls seen, the drive-test events before and after, and the places compared photo/map from the same camera, with the problems found and the fixes.
 - **In the game** (since v2.5): loading time, memory and frame rate measured in BeamNG.drive 0.39 at the spawn points, for v2.6 on meadows and gardens, for v2.7 at the test views of the signs, markings, tracks and slopes, with every kind of sign checked from the traffic ([`beamng/verifica/screenshots/v2.7/test.json`](beamng/verifica/screenshots/v2.7/test.json)), and for v2.8 the released zip driven on the new roads, guard rails and bridges ([`beamng/verifica/v2.8/ingame_test_report.md`](beamng/verifica/v2.8/ingame_test_report.md)); for v3.0 the frame rate at 13 places ([`beamng/verifica/v3.0/ingame_test_report.md`](beamng/verifica/v3.0/ingame_test_report.md)). for v3.0.40 on BeamNG.drive 0.40.1 the same 13 places, the memory, the screenshots of what is new and the AI traffic ([`beamng/verifica/v3.0.40/ingame_test_report.md`](beamng/verifica/v3.0.40/ingame_test_report.md)).
 
 ## Known limitations
@@ -557,12 +557,12 @@ Every file of the repository and what it is; the folders of screenshots and rend
 .
 ├── README.md                                 # This file: install, where to drive, how the map is made
 ├── CHANGELOG.md                              # What changed in each version of the map, newest first
-├── .gitignore                                # Keeps the local Street View images and Python caches out
+├── .gitignore                                # Keeps the local street photos and Python caches out
 ├── panoramas.csv                             # The 366 panoramas: position, date, heading, distance
 ├── panoramas.json                            # Metadata of the 366 panoramas used, read by the pipeline
 ├── panoramas.geojson                         # Positions of the 366 panoramas as GeoJSON points
 ├── panoramas_all_dates.json                  # All 910 panoramas found along the road, 2013 to 2022
-├── cameras.json                              # Poses of the 5856 Street View views: GPS, yaw, pitch, FOV
+├── cameras.json                              # Poses of the 5856 panorama views: GPS, yaw, pitch, FOV
 ├── sv_capture.py                             # Finds and downloads the panoramas, cuts 16 views each
 ├── expand.py                                 # Adds linked neighbour panoramas within 15 m of the road
 ├── finalize.py                               # Picks 2022 panoramas, older in gaps; writes panoramas.*
@@ -612,8 +612,8 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── build_level.py                    # Assembles the level and runs its finishing steps (FINISH)
 │   │   ├── build_rasters.py                  # Resamples swisstopo DTM, DSM and orthophoto to map grids
 │   │   ├── buildings_mesh.py                 # Building meshes from swissBUILDINGS3D LOD2 in 256 m tiles
-│   │   ├── calib_camheight.py                # Street View camera height calibration (camera_height.json)
-│   │   ├── calibrate_attitude.py             # Sign convention of Street View pitch/roll from verticals
+│   │   ├── calib_camheight.py                # Panorama camera height calibration (camera_height.json)
+│   │   ├── calibrate_attitude.py             # Sign convention of panorama pitch/roll from verticals
 │   │   ├── camera.py                         # Equirectangular panorama camera model and rotations
 │   │   ├── canopy.py                         # Moves trees out of road clearance and solids, onto ground
 │   │   ├── carryover.py                      # Route paint and props carried over from the released level
@@ -678,7 +678,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── network_markings.py               # Road paint of the whole network from the 10 cm ortho (v2.1)
 │   │   ├── network_mesh.py                   # Drivable meshes of the whole road and path network (v2.0)
 │   │   ├── network_surface.py                # Smooth heights, grade and cross slope per station (v2.0)
-│   │   ├── objects.py                        # Benches, bins, hydrants, mailboxes located from Street View
+│   │   ├── objects.py                        # Benches, bins, hydrants, mailboxes located from street photos
 │   │   ├── ogr_tin.py                        # Reads swissBUILDINGS3D TIN layers via GDAL ctypes (v2.0)
 │   │   ├── optimize_level.py                 # Lighter level: merged tiles, welded meshes, culling (v2.5)
 │   │   ├── ortho.py                          # On-demand reader of the local 10 cm SWISSIMAGE tiles
@@ -688,7 +688,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── paesi_interi.py                   # The whole villages of Caslano and Arosio for the area (v3.0.40)
 │   │   ├── package.py                        # Zips the built level as a BeamNG mod into dist/, its digest
 │   │   ├── palms.py                          # Windmill palms in lakeside gardens, model drawn here (v2.4)
-│   │   ├── pano_strip.py                     # Straightened road strip coloured from Street View panoramas
+│   │   ├── pano_strip.py                     # Straightened road strip coloured from street panoramas
 │   │   ├── patch_far_imposters.py            # Patch: the baked far tree imposters into a built zip (v3.0.40)
 │   │   ├── patch_release.py                  # Patch: the v1.1 road fixes into the v1.0 zip (v1.1)
 │   │   ├── paved_tour.py                     # Sites and before/after views of the paved edges check (v2.8)
@@ -707,7 +707,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── render3d_models.py                # Stand-ins for the game's models in render3d.py (v3.0)
 │   │   ├── render3d_textures.py              # Stand-ins for the game's textures in render3d.py (v3.0)
 │   │   ├── review_map.py                     # Review screenshots of the whole map with render3d (v2.0)
-│   │   ├── review_report.py                  # Writes REVISIONE.md: road-by-road Street View review (v2.2)
+│   │   ├── review_report.py                  # Writes REVISIONE.md: road-by-road street photo review (v2.2)
 │   │   ├── rivers.py                         # Water meshes and material of the surveyed rivers (v2.4)
 │   │   ├── road_mesh.py                      # Road surface meshes from the cadastral paved polygons
 │   │   ├── road_profile.py                   # Carriageway edges and width along the cantonal road
@@ -730,11 +730,11 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── run_understory_screenshots.ps1    # In-game check of undergrowth and darker forest floor (v2.8)
 │   │   ├── run_unpaved_screenshots.ps1       # In-game before/after check of the unpaved tracks (v2.7)
 │   │   ├── run_v28_screenshots.ps1           # Full in-game release test: 9 checks, fps, memory (v2.8)
-│   │   ├── run_validation.ps1                # In-game camera tour at the Street View poses (v1.0)
+│   │   ├── run_validation.ps1                # In-game camera tour at the panorama poses (v1.0)
 │   │   ├── run_wall_fill_screenshots.ps1     # In-game before/after check of the ground behind walls (v2.8)
 │   │   ├── same_textures.py                  # One file for each identical texture of the level (v3.0.40)
 │   │   ├── screenshots.py                    # README views rendered with render3d.py, no game (v2.2)
-│   │   ├── segment_views.py                  # Mask2Former segmentation of the Street View views (v1.0)
+│   │   ├── segment_views.py                  # Mask2Former segmentation of the panorama views (v1.0)
 │   │   ├── shopfronts.py                     # Shop fronts: signs, awnings and what stands outside (v3.0)
 │   │   ├── signs_ch.py                       # Swiss road sign plates (OSStr) drawn as textures (v2.7)
 │   │   ├── signs_more.py                     # Placement rules for unmapped warning/parking signs (v2.8)
@@ -749,13 +749,13 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── street_*.py                       # Open street photo reference: fit, segment, hedges, fountains (v3.0.40)
 │   │   ├── surface_fit.py                    # Thin-plate fit of the paved surfaces to the DTM (v1.1)
 │   │   ├── surface_textures.py               # Procedural gravel, earth and stone road textures (v2.4)
-│   │   ├── sv_coverage.py                    # Lists the Street View panoramas covering the area (v2.2)
-│   │   ├── sv_facades.py                     # Facade and shutter colours measured in Street View (v2.2)
-│   │   ├── sv_fetch.py                       # Downloads Street View panoramas about every 20 m (v2.2)
-│   │   ├── sv_guardrails.py                  # Guard rails of the whole network seen in Street View (v2.2)
-│   │   ├── sv_review.py                      # Contact sheets: orthophoto, Street View, map render (v2.2)
-│   │   ├── sv_segment.py                     # Mask2Former segmentation of Street View panoramas (v2.2)
-│   │   ├── sv_walls.py                       # Survey wall materials classified from Street View (v2.2)
+│   │   ├── sv_coverage.py                    # Lists the street panoramas covering the area (v2.2)
+│   │   ├── sv_facades.py                     # Facade and shutter colours measured in street photos (v2.2)
+│   │   ├── sv_fetch.py                       # Downloads street panoramas about every 20 m (v2.2)
+│   │   ├── sv_guardrails.py                  # Guard rails of the whole network seen in street photos (v2.2)
+│   │   ├── sv_review.py                      # Contact sheets: orthophoto, street photos, map render (v2.2)
+│   │   ├── sv_segment.py                     # Mask2Former segmentation of street panoramas (v2.2)
+│   │   ├── sv_walls.py                       # Survey wall materials classified from street photos (v2.2)
 │   │   ├── terrain.py                        # BeamNG terrain builder: heights and material layers
 │   │   ├── terrain_colors.py                 # Terrain material colours measured in orthophoto and photos
 │   │   ├── test_load.ps1                     # Load test in BeamNG: screenshot and beamng.log errors
@@ -771,7 +771,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── v28_check.py                      # Check of the chained v2.8 patches against each alone (v2.8)
 │   │   ├── v28_tour.py                       # In-game tour of the views of all nine v2.8 checks (v2.8)
 │   │   ├── validate_metrics.py               # Photo vs game segmentation agreement, IoU per class group
-│   │   ├── validation.py                     # Validation camera tour and photo crops at Street View poses
+│   │   ├── validation.py                     # Validation camera tour and photo crops at the panorama poses
 │   │   ├── vanilla.py                        # Game-derived files taken from the released level zip (v2.0)
 │   │   ├── vegetation.py                     # Forest items for the measured trees: model choice and scale
 │   │   ├── verify_report.py                  # VERIFICA.md summary and chart of the full validation
@@ -787,19 +787,19 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │       ├── magliaso_signs.lua            # In-game road-sign screenshot tour with fps log (v2.7)
 │   │       ├── magliaso_traffic.lua          # In-game traffic test: the AI graph and how the traffic drives (v3.0.40)
 │   │       ├── magliaso_unpaved.lua          # In-game unpaved track check: views, drive probe, fps (v2.7)
-│   │       └── magliaso_validate.lua         # In-game validation screenshots at the Street View poses
+│   │       └── magliaso_validate.lua         # In-game validation screenshots at the panorama poses
 │   ├── dati/                                 # Small results pinned for the release builds
 │   │   ├── asset_bounds.json                 # Tree model sizes at scale 1, for builds without the game
-│   │   ├── attitude_convention.json          # Sign convention of the Street View pitch and roll
+│   │   ├── attitude_convention.json          # Sign convention of the panorama pitch and roll
 │   │   ├── buildings_diff.json               # Added and demolished buildings with their evidence (v2.2)
-│   │   ├── camera_height.json                # Calibrated Street View camera height above the road
+│   │   ├── camera_height.json                # Calibrated panorama camera height above the road
 │   │   ├── camera_height_calib.json          # Ground-registration score per panorama and camera height
 │   │   ├── cantonale_gravesano.json          # Magliaso–Gravesano cantonal road line in LV95 (v2.0)
 │   │   ├── facade_colors.json                # Plaster and shutter colours per building, from photos (v2.2)
 │   │   ├── far_imposters/                    # Far tree imposters baked by BeamNG 0.40, md5 of their models (v3.0.40)
 │   │   ├── fences.json                       # Railings and fences on Magliaso–Pura walls, from panoramas
 │   │   ├── guardrails_final.json             # Magliaso–Pura guardrails from photo votes and LiDAR
-│   │   ├── guardrails_sv.json                # Guardrails of the whole network seen in Street View (v2.2)
+│   │   ├── guardrails_sv.json                # Guardrails of the whole network seen in street photos (v2.2)
 │   │   ├── gwr_area.json.gz                  # Pinned Federal Register of Buildings (GWR) extract (v2.2)
 │   │   ├── lamps.json                        # Magliaso–Pura street lamps triangulated in the panoramas
 │   │   ├── marking_poly_votes.json           # Photo votes per orthophoto marking polygon of the route
@@ -816,13 +816,13 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │   ├── photo_shrubs.npz                  # Shrubs seen in the photos but missing in the game
 │   │   ├── poles.json                        # Poles, utility poles and sign plates from the panoramas
 │   │   ├── ponti.json                        # Bridge list with the manual deck corrections (v2.0)
-│   │   ├── poses.json                        # Calibrated poses of the 366 Street View panoramas
+│   │   ├── poses.json                        # Calibrated poses of the 366 street panoramas
 │   │   ├── qa_review.json                    # Log of the photo/map review: findings and actions (v2.2)
 │   │   ├── road_profile.npz                  # Magliaso–Pura carriageway centre, edges and width
 │   │   ├── roadside_walls.json               # Retaining walls along the route missing from the survey
 │   │   ├── signs_panorama.json               # Codes of the cantonal road's panorama sign plates (v2.7)
 │   │   ├── strade_extra_v22.json             # Roads to Arosio, Caslano and the Torrazza in LV95 (v2.2)
-│   │   ├── sv_coverage.json.gz               # Street View coverage metadata of the whole area (v2.2)
+│   │   ├── sv_coverage.json.gz               # Street panorama coverage metadata of the whole area (v2.2)
 │   │   ├── terrain_colors.json               # Measured base colours of the terrain materials
 │   │   ├── trees.npz                         # Trees of the 4 × 4 km corridor from the canopy model (v1.0)
 │   │   ├── understory.npz                    # Shrubs and hedges along the route from the canopy model
@@ -838,8 +838,8 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │       ├── metrics_final.json                # Per-view segmentation metrics of VERIFICA.md (v1.0)
 │       ├── metrics_full1.json                # Per-view metrics before the last correction round (v1.0)
 │       ├── REGISTRO.md                       # Log of map/reality differences, action, status (v2.1, v2.2)
-│       ├── revisione.json                    # Per-road Street View review data for REVISIONE.md (v2.2)
-│       ├── REVISIONE.md                      # Road-by-road review against Street View (v2.2)
+│       ├── revisione.json                    # Per-road street photo review data for REVISIONE.md (v2.2)
+│       ├── REVISIONE.md                      # Road-by-road review against the street photos (v2.2)
 │       ├── signs_v2.7.json                   # Every road sign placed: position, facing, plates (v2.7)
 │       ├── signs_v2.7.png                    # Contact sheet of the Swiss sign plates drawn (v2.7)
 │       ├── STRADE.md                         # Every road of the network with each check's status (v2.1)
@@ -889,12 +889,12 @@ Every file of the repository and what it is; the folders of screenshots and rend
 | see every road sign placed in v2.7 | [`beamng/verifica/signs_v2.7.json`](beamng/verifica/signs_v2.7.json) |
 | run the pipeline, or understand what each script does | [`beamng/README.md`](beamng/README.md) |
 | know what's in the level and how accurate it is (this text also ships inside the mod) | [`beamng/pipeline/README_livello.md`](beamng/pipeline/README_livello.md) |
-| look at the road-by-road review against Street View | [`beamng/verifica/REVISIONE.md`](beamng/verifica/REVISIONE.md) |
+| look at the road-by-road review against the street photos | [`beamng/verifica/REVISIONE.md`](beamng/verifica/REVISIONE.md) |
 | see the status of every road and village | [`beamng/verifica/STRADE.md`](beamng/verifica/STRADE.md), [`beamng/verifica/ZONE.md`](beamng/verifica/ZONE.md) |
 
 ## The panorama dataset
 
-The project started from a dataset of Street View panoramas along the Strada Cantonale from Magliaso to Pura (45.981686, 8.878474 → 46.001760, 8.860159, 3.7 km, almost all from October 2022). **The images are not in the repository**: the `panorami/`, `viste/` and `storici_2013_2014/` folders (9.4 GB) stay local. The repository contains the metadata and the scripts to download them again.
+The project started from a dataset of street-level panoramas along the Strada Cantonale from Magliaso to Pura (45.981686, 8.878474 → 46.001760, 8.860159, 3.7 km, almost all from October 2022). **The images are not in the repository**: the `panorami/`, `viste/` and `storici_2013_2014/` folders (9.4 GB) stay local. The repository contains the metadata and the scripts to download them again.
 
 | Folder / file | Contents |
 |---|---|
@@ -908,7 +908,7 @@ The project started from a dataset of Street View panoramas along the Strada Can
 
 The views are named `NNNN_<panoId>_<direction>_p<pitch>.jpg`: the direction is relative to the direction of travel (`fwd`, `fwd_r`, `right`, `back_r`, `back`, `back_l`, `left`, `fwd_l`, in 45° steps), `p00` is the horizon and `p25` looks 25° upwards (façades, roofs, slopes).
 
-**Coverage.** Almost all images are from October 2022; three panoramas from 2013 cover the spots where 2022 is missing. Between 1.28 and 1.36 km from the start (45.9858, 8.8692 → 45.9869, 8.8694) there is a gap of about 110 m with no panoramas on any nearby date. The pole and shadow of the Google car are visible at the bottom of the `p00` views towards `fwd`/`back`.
+**Coverage.** Almost all images are from October 2022; three panoramas from 2013 cover the spots where 2022 is missing. Between 1.28 and 1.36 km from the start (45.9858, 8.8692 → 45.9869, 8.8694) there is a gap of about 110 m with no panoramas on any nearby date.
 
 **3D reconstruction.** The `viste/` work with COLMAP, RealityCapture and Metashape (known intrinsics: fx = fy = 800 px, cx = 800, cy = 600, no distortion; the GPS positions in `cameras.json` serve as georeferencing); Metashape also accepts the spherical panoramas ("Spherical" camera); for Gaussian Splatting or NeRF go through the `viste/` with COLMAP first.
 
@@ -934,5 +934,4 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0: the extracts in `beamng/dati/osm_*.json.gz` are under the ODbL.
 - Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA): distant landscape.
-- Google Street View: visual reference only; no image is distributed.
-- Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences): used to check hedges, fountains and roof heights; only positions and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
+- Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences) and my own photos: visual reference, used to check hedges, fountains and roof heights; only positions and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
