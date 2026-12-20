@@ -2408,3 +2408,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Four shops in the lanes west of the church (pharmacy, butcher, Crai, the bakery's back) have no open photo at all:
   dressed from the orthophoto as the other shops. The post office is a house with plates, not a shop front (the level
   had drawn LA PASTA as a big black shop window).
+
+## Shops of Magliaso, Pura and Agno by hand (negozi_c.py, thread "Modellare a mano i negozi di Magliaso, Pura e Agno", 2026-12-20)
+
+- Of the 7 shops of group C three were already hand-made by other steps: the Magliaso "alimentari" w465494135 is the Eni
+  shop (distributori_magliaso), La Posta of Agno n392430275 sits in the FLP station (agno_flp, "LA PASTA"), Salone Dolly
+  is pura_cantonale's house h9a (only a "SALONE DALLY" board added to its spec). Look up an OSM id in the other steps
+  (their ids, frames, shopfronts.HANDMADE) before modelling it again.
+- The released nightly v3.4 zip is .cdae only: the "before" for renders was the v3.1.2 zip + the nearby hand steps
+  (da_renato ... pura_arrivo, about 10 min); distributori_magliaso needs rasterio (pip install it first).
+- A pura_cantonale-spec facade runs a -> b with its OUTSIDE on the side (b - a) turned +90 deg: written the other way
+  the windows still look right but every sign reads mirrored ("ortsilgaM airettenaP"). Check one sign per facade.
+- A region whose outline stops inside a house's wall recolours only the triangles whose middles it holds: the orange
+  house at the Agno bend came out half orange, half the new tone, in steps. Take the facade line from the wall
+  planes to the next house's corner (walls.py style listing), and give a neighbouring house in the same region a zone.
+- The engine's cut takes every non-building shape under the roofs, the solar panels of house_pv too (the panetteria lost
+  its PV): pura_cantonale_step(keep_shapes=("house_pv",)).
+- auto windows left four walls of the istampo house bare (it stands 4 m sunk into the ground and a flat roof next door
+  covers half of one side): after a region run, orbit every house in renders and give bare walls spec facades.

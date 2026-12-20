@@ -307,6 +307,8 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n1979290628", "n1979291047", "n1979291004", "n1979291328", "n1979294900", "n1979295267",
             "n9979931913", "n13305345993", "n1979295667", "n1979287781", "n1979295722",
             "n1979291523"}   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
+            "n7944359226", "n9105793490", "n9105793495", "n9105793494",   # negozi_c.py: Panetteria Magliasina, istampa,
+            "n4636212781"}  # Spartano Bike, the Agno hairdresser; pura_cantonale.json h9a: Salone Dolly (DALLY board)
 
 
 def swiss_area():

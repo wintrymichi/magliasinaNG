@@ -3416,7 +3416,7 @@
   },
   {
    "id": "h9a",
-   "name": "the cream house with brown shutters and the shop window at the north junction",
+   "name": "the cream house with brown shutters and the shop window at the north junction; the black board of the hairdresser Salone Dally (parody of Salone Dolly, Mapillary 2012) by the shop window",
    "photos": [
     49,
     48,
@@ -3702,6 +3702,32 @@
         50
        ],
        "state": "open"
+      },
+      {
+       "t": "sign",
+       "u": 5.85,
+       "z": 0.75,
+       "w": 0.85,
+       "h": 1.25,
+       "text": "SALONE DALLY",
+       "sub": "parrucchiera",
+       "bg": [
+        22,
+        20,
+        24
+       ],
+       "fg": [
+        236,
+        196,
+        214
+       ],
+       "bold": true,
+       "th": 0.03,
+       "edge": [
+        22,
+        20,
+        24
+       ]
       }
      ]
     }

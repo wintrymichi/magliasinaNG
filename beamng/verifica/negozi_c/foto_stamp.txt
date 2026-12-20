@@ -1,0 +1,5 @@
+2026-12-20 shops group C (Magliaso, Pura, Agno): one site a line (name X Y RADIUS)
+magliaso_castellaccio 1558 -885 120
+pura_dolly 14 -674 110
+agno_piazza_nord 2360 615 120
+agno_posta 2451 518 120
