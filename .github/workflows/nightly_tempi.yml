@@ -1,0 +1,53 @@
+# Adds the leaderboard time recorder (beamng/mod: lua/ge/extensions/magliaso/tempi.lua + scripts/magliaso_tempi/
+# modScript.lua) to the map zip of the pre-release "nightly" without building it again (michi, 2026-12-20), and adds
+# a line to its notes. The next nightly_v34.yml build carries the two files by itself (radars.py copies them).
+# Runs when beamng/nightly/tempi_stamp.txt changes. Shares the concurrency group of nightly_v34.yml.
+name: nightly tempi
+
+on:
+  push:
+    branches: [claude/project-thread-6spru8]
+    paths: [beamng/nightly/tempi_stamp.txt]
+
+concurrency:
+  group: nightly-v32
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ZIP_NAME: magliaso_pura_v3.4_nightly
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the map zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/z"
+          gh release download nightly --pattern "$ZIP_NAME.zip" --dir "$RUNNER_TEMP/z"
+          ls -l "$RUNNER_TEMP/z"
+
+      - name: Add the two Lua files
+        run: |
+          Z="$RUNNER_TEMP/z/$ZIP_NAME.zip"
+          unzip -l "$Z" | grep -E "lua/ge/extensions/magliaso/|scripts/magliaso_" || true
+          (cd beamng/mod && zip -X "$Z" lua/ge/extensions/magliaso/tempi.lua scripts/magliaso_tempi/modScript.lua)
+          unzip -l "$Z" | grep -E "tempi"
+          unzip -tq "$Z"
+          ls -l "$Z"
+          sha256sum "$Z"
+
+      - name: Upload and note it
+        run: |
+          gh release upload nightly "$RUNNER_TEMP/z/$ZIP_NAME.zip" --clobber
+          gh release view nightly --json body --jq .body > notes.md
+          if ! grep -q "time trial leaderboards" notes.md; then
+            printf '\n**Added 2026-12-20:** the recorder of the time trial leaderboards: every time trial you finish is saved to `settings/magliasina/tempi.json` in the user folder; the launcher (1.4) sends it to the leaderboards if you choose a nickname there.\n' >> notes.md
+            gh release edit nightly --notes-file notes.md
+          fi
