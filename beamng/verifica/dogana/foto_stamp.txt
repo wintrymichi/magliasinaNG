@@ -1,0 +1,2 @@
+# NAME X Y RADIUS ORTHO_HALF (level coordinates) - foto_dogana.yml
+dogana -705 -2725 110 90

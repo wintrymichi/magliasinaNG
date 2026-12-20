@@ -1,0 +1,73 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0), Wikimedia Commons pictures near the place and a SWISSIMAGE crop
+# of the Ponte Tresa customs (2026-12-20, "anche la dogana di ponte tresa falla"): site_photos.py once a line of
+# beamng/verifica/dogana/foto_stamp.txt (from line 2: NAME X Y RADIUS ORTHO_HALF); every panorama in four views
+# (SITE_PANO_ALL). One zip a site on the DRAFT release "foto-dogana" (not public, never in git).
+name: foto dogana (site photos, Ponte Tresa customs)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-kgm15x]
+    paths:
+      - beamng/verifica/dogana/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+        run: |
+          tail -n +2 ../verifica/dogana/foto_stamp.txt | while read name x y r h; do
+            [ -n "$name" ] || continue
+            python site_photos.py "$RUNNER_TEMP/$name" $x $y $r $h
+            python - "$RUNNER_TEMP/$name" $x $y <<'PY'
+          import json, os, sys, requests
+          from site_photos import wgs, UA
+          out, x, y = sys.argv[1], float(sys.argv[2]), float(sys.argv[3])
+          lon, lat = wgs(x, y)
+          os.makedirs(out + "/commons", exist_ok=True)
+          api = "https://commons.wikimedia.org/w/api.php"
+          r = requests.get(api, params={"action": "query", "list": "geosearch", "gscoord": "%f|%f" % (lat, lon),
+                                        "gsradius": 400, "gslimit": 50, "gsnamespace": 6, "format": "json"},
+                           headers=UA, timeout=60).json()
+          meta = []
+          for g in r.get("query", {}).get("geosearch", []):
+              q = requests.get(api, params={"action": "query", "titles": g["title"], "prop": "imageinfo",
+                                            "iiprop": "url|extmetadata", "iiurlwidth": 1600, "format": "json"},
+                               headers=UA, timeout=60).json()
+              for p in q["query"]["pages"].values():
+                  ii = p.get("imageinfo", [{}])[0]
+                  url = ii.get("thumburl") or ii.get("url")
+                  if not url:
+                      continue
+                  em = ii.get("extmetadata", {})
+                  fn = "c%02d.jpg" % len(meta)
+                  open(out + "/commons/" + fn, "wb").write(requests.get(url, headers=UA, timeout=120).content)
+                  meta.append({"file": fn, "title": g["title"], "dist": g["dist"], "lat": g["lat"], "lon": g["lon"],
+                               "licence": em.get("LicenseShortName", {}).get("value"),
+                               "artist": em.get("Artist", {}).get("value"), "page": ii.get("descriptionurl")})
+          json.dump(meta, open(out + "/commons/index.json", "w"), indent=1)
+          print(len(meta), "commons pictures")
+          PY
+            (cd "$RUNNER_TEMP" && zip -qr "foto_$name.zip" "$name" && ls -la "foto_$name.zip")
+          done
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view foto-dogana >/dev/null 2>&1 || gh release create foto-dogana --draft --target "$GITHUB_SHA" \
+            --title "foto-dogana (modelling only, not public)" --notes "Mapillary/Panoramax/Commons photos, CC BY-SA 4.0 and as listed."
+          gh release upload foto-dogana "$RUNNER_TEMP"/foto_*.zip --clobber
