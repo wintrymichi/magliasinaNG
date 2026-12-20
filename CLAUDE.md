@@ -2486,3 +2486,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   stray </triangles> (invalid XML). compile_shapes could not parse them and left them as .dae; the game could not load
   them either. The local test only counted triangles: after any DAE rewrite, parse the output (xml.dom.minidom) and
   run dae2cdae.compile_bytes on it, and list the .dae left in a compiled zip (only forest shapes should stay .dae).
+
+## Lite version for 16 GB of RAM (lite.py, thread "Creare una versione leggera per 16 GB di RAM", 2026-12-20)
+
+- lite.py works on the RELEASED zips (.cdae): cdae.read + lite.levels (every object of a detail level joined) +
+  cdae.encode_details is a lossless round trip (corners, uvs, normals, colours equal; vertex order differs), so a
+  shape can be rewritten without the Collada of the build. lite_v34.yml makes the zips on the pre-release lite-test.
+- 335 carriageway UP faces lie under the .ter (the Magliaso roundabout bridge ~800,-1100, and 3700,3700): a rule
+  "drop collision faces wholly under the terrain" would have let cars fall through there. Only sloping faces go.
+- Clustering the skin's drawn top level: the fringe bands (cut-out earth a few cm over the rock) must stay exact with
+  the ground round them, and then only 8 % of the skin vertices went: left off (MAGLIASO_LITE_SKIN=1 turns it on).
+  render3d (with a .cdae reader monkeypatched in) drew the ORIGINAL skin's rock as a smooth untextured sheet and a
+  re-encoded tile with the same triangles textured: a render difference there is not a geometry difference; check by
+  swapping one tile into the "before" copy.
+- Dropping the vines whole turned the vineyards above Magliaso into bare meadow: their far level (12x fewer
+  triangles) is kept at every distance instead.
+- A python patch `s.replace(s[a:b], new)` with b found BEFORE a (the second index matched an earlier copy of the text)
+  replaced the empty string: `new` went between every character (lite.py grew to 15 MB). Search the second index from a.
