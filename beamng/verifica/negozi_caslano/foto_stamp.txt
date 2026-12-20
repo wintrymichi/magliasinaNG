@@ -1,0 +1,10 @@
+run 1 2026-12-20
+mio 310 -1760 45
+stazione 618 -1635 40
+cantonale 657 -1309 40
+mmd 685 -1211 40
+farm_caslano 694 -1730 40
+farm_sanluca 803 -1148 40
+visione 958 -2116 40
+piazza_lago 1116 -2282 50
+nautica 383 -2715 50
