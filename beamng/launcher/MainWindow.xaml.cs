@@ -99,7 +99,7 @@ namespace MagliasinaLauncher
             GfxUltraButton.Content = T.Get("gfx.p.ultra");
             GfxRam16Button.Content = T.Get("gfx.p.ram16");
             long ram = Report.TotalRam();
-            GfxRamHint.Text = T.Get("gfx.ramhint") + (ram > 0 && ram < (20L << 30) ? T.F("gfx.ramhint.pc", T.Size(ram)) : "");
+            GfxRamHint.Text = T.Get("gfx.ramhint") + (ram > 0 && ram < (20L << 30) ? T.F("gfx.ramhint.pc", Math.Round(ram / (double)(1L << 30)) + " GB") : "");
             SpawnLabel.Text = T.Get("spawn.label");
             VerLabel.Text = T.Get("ver.label");
             PrevButton.Content = T.Get("ver.prev.button");
@@ -731,13 +731,13 @@ namespace MagliasinaLauncher
             for (int i = 0; i < pictures.Count; i++)
             {
                 int at = i;
-                var img = new Image { Stretch = Stretch.UniformToFill, Width = 156, Height = 88 };
+                var img = new Image { Stretch = Stretch.UniformToFill, Width = 136, Height = 77 };
                 try
                 {
                     var bi = new BitmapImage();
                     bi.BeginInit();
                     bi.UriSource = new Uri(pictures[i].Value);
-                    bi.DecodePixelWidth = 312;
+                    bi.DecodePixelWidth = 272;
                     bi.CacheOption = BitmapCacheOption.OnLoad;
                     bi.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
                     bi.EndInit();
@@ -746,11 +746,11 @@ namespace MagliasinaLauncher
                 catch (Exception e) { Log.Write("picture not loaded: " + e.Message); continue; }
                 var b = new Border
                 {
-                    Child = img, Width = 156, Height = 88, Margin = new Thickness(0, 0, 8, 0), CornerRadius = new CornerRadius(6),
+                    Child = img, Width = 136, Height = 77, Margin = new Thickness(0, 0, 8, 0), CornerRadius = new CornerRadius(6),
                     Background = B("Rule"), Cursor = Cursors.Hand, ToolTip = pictures[i].Key.Length > 0 ? pictures[i].Key : null,
                     ClipToBounds = true,
                 };
-                b.Clip = new RectangleGeometry(new Rect(0, 0, 156, 88), 6, 6);
+                b.Clip = new RectangleGeometry(new Rect(0, 0, 136, 77), 6, 6);
                 b.MouseLeftButtonUp += (o, e) => OpenViewer(at);
                 Gallery.Children.Add(b);
             }

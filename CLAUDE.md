@@ -1108,3 +1108,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The launcher read one page of 40 releases: with the build's token the many draft "foto-*" reference releases count
   too and pushed the nightly to place 44 (install test "no release for nightly", 2026-12-18). Players (no token) do not
   see drafts, but now the page is 100 and the nightly is read by its tag when the page misses it.
+- Launcher 1.3 (2026-12-20, read on DESKTOP-OUPOLOA's 0.41 lua folder): the game's graphics presets are
+  `lua/ge/extensions/core/settings/settingsPresets.json` (Lowest/Low/Normal/High/Ultra/SteamDeck; the real key names are
+  GraphicDynReflectionQuality, GraphicDynMirrorsQuality, GraphicCloudsQuality, not the ...Reflection/Mirrors/Clouds the
+  1.2 code guessed). The spawn point of a level is `<user>/settings/cloud/game-state.json`
+  levels.<level>.defaultSpawnPointName (setSpawnpoint.lua, read by spawn.lua also with `-level`). `-level` goes through
+  core_loadMapCmd (waits for the mod manager); `-lua <code>` and `-onLevelLoad_ext` exist too. Traffic keys of
+  settings.json: trafficAmount (0 = auto by CPU), trafficParkingAmount, trafficExtraAmount, trafficSimpleVehicles.
+- launcher.yml's install test had the nightly's db.json entry hard-coded as magliaso_pura_v3.2_nightly: with the v3.4
+  nightly "nightly not turned on" failed though the launcher was right. And it read 40 releases, a page the draft
+  foto-* releases fill: "stable : 0 of 0 zips", so the switch to stable was silently never tested. Build such test data
+  from the real release, 100 per page.
+- Report.Make fell back to the launcher's folder when the folder it was given did not exist yet (an Exists check before
+  CreateDirectory): the build's report test found no zip.
+
