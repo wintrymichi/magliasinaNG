@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Documents;
@@ -87,6 +88,23 @@ namespace MagliasinaLauncher.Core
             FlushPara();
             FlushList();
             return doc;
+        }
+
+        static readonly Regex ImageMd = new Regex(@"!\[([^\]]*)\]\((https?://[^)\s]+)(?:\s+""[^""]*"")?\)");
+        static readonly Regex ImageHtml = new Regex(@"<img\b[^>]*\bsrc=""(https?://[^""]+)""[^>]*?(?:\balt=""([^""]*)"")?[^>]*>", RegexOptions.IgnoreCase);
+
+        /// <summary>The pictures of the notes (markdown ![alt](url) and html &lt;img&gt;), in their order: the launcher shows
+        /// them as a strip of screenshots above the text.</summary>
+        public static List<KeyValuePair<string, string>> Images(string md)
+        {
+            var list = new List<KeyValuePair<string, string>>();
+            foreach (var line in (md ?? "").Replace("\r", "").Split('\n'))
+            {
+                foreach (Match m in ImageMd.Matches(line)) list.Add(new KeyValuePair<string, string>(m.Groups[1].Value, m.Groups[2].Value));
+                foreach (Match m in ImageHtml.Matches(line)) list.Add(new KeyValuePair<string, string>(m.Groups[2].Value, m.Groups[1].Value));
+            }
+            return list.Where(x => !x.Value.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+                       .GroupBy(x => x.Value).Select(g => g.First()).ToList();
         }
 
         static readonly Regex Tokens = new Regex(@"\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\((https?://[^)\s]+)\)|(?<!\*)\*(?!\s)([^*]+?)\*(?!\*)");

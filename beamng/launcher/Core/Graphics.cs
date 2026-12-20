@@ -6,8 +6,9 @@ using System.Text;
 
 namespace MagliasinaLauncher.Core
 {
-    /// <summary>The game's graphics settings in &lt;user&gt;\settings\settings.json: "lowest" sets the heavy ones to the
-    /// game's lowest values (after a crash, mostly out of video memory), "restore" puts the copy of before back.</summary>
+    /// <summary>The game's graphics settings in &lt;user&gt;\settings\settings.json: a preset (the game's own Lowest, Low,
+    /// Normal, Ultra, or the launcher's "16 GB of RAM"), offered after a crash and in Settings; "restore" puts the copy of
+    /// the file from before the first preset back.</summary>
     public static class Graphics
     {
         /// <summary>The lowest value of each setting, as the game's own graphics options define them (BeamNG 0.41).</summary>
@@ -58,10 +59,64 @@ namespace MagliasinaLauncher.Core
 
         public static bool HasBackup => System.IO.File.Exists(Backup);
 
-        /// <summary>Sets the lowest values; the first time (no copy yet) keeps a copy of the file as it was.</summary>
-        public static void SetLowest(string user)
+        /// <summary>The presets the launcher offers: the game's own Lowest, Low, Normal and Ultra, and "Ram16" (Low with
+        /// less traffic, simple traffic cars, no grass and the lowest meshes, for PCs with 16 GB of RAM).</summary>
+        public static readonly string[] Presets = { "Lowest", "Low", "Normal", "Ultra", "Ram16" };
+
+        /// <summary>The game's presets file (BeamNG 0.41: lua/ge/extensions/core/settings/settingsPresets.json, what its
+        /// own "Overall quality" menu applies), read from the installed game; a copy of the 0.41 file when it is not found.</summary>
+        static Dictionary<string, object> GamePreset(string game, string name)
+        {
+            try
+            {
+                string f = game == null ? null : Path.Combine(game, "lua", "ge", "extensions", "core", "settings", "settingsPresets.json");
+                if (f != null && System.IO.File.Exists(f)
+                    && Settings.Json.DeserializeObject(System.IO.File.ReadAllText(f)) is Dictionary<string, object> all
+                    && all.TryGetValue(name, out var p) && p is Dictionary<string, object> d && d.Count > 0)
+                    return new Dictionary<string, object>(d);
+            }
+            catch (Exception e) { Log.Write("game presets not read: " + e.Message); }
+            return Settings.Json.DeserializeObject(Fallback) is Dictionary<string, object> fb && fb.TryGetValue(name, out var q)
+                && q is Dictionary<string, object> dd ? new Dictionary<string, object>(dd) : new Dictionary<string, object>();
+        }
+
+        /// <summary>Every key the preset sets, GraphicOverallQuality included (the game shows the preset by that name).</summary>
+        static Dictionary<string, object> PresetKeys(Dictionary<string, object> file, string game, string name)
+        {
+            if (name == "Lowest")
+            {
+                var t = Targets(file);
+                foreach (var kv in GamePreset(game, "Lowest")) if (!t.ContainsKey(kv.Key)) t[kv.Key] = kv.Value;
+                return t;
+            }
+            if (name == "Ram16")
+            {
+                var r = GamePreset(game, "Low");
+                r["GraphicOverallQuality"] = "Custom";
+                r["GraphicMeshQuality"] = "Lowest";
+                r["GraphicGrassDensity"] = 0;
+                // traffic cars take the most memory after the map: fewer, and the game's simple traffic models
+                // (gameplay/traffic: trafficAmount 0 = as many as the CPU allows)
+                r["trafficAmount"] = 3;
+                r["trafficParkingAmount"] = 6;
+                r["trafficExtraAmount"] = 0;
+                r["trafficSimpleVehicles"] = true;
+                return r;
+            }
+            var g = GamePreset(game, name);
+            g["GraphicOverallQuality"] = name;
+            return g;
+        }
+
+        /// <summary>Sets the lowest values (kept for the crash notice and the build's test).</summary>
+        public static void SetLowest(string user, string game = null) => Apply(user, game, "Lowest");
+
+        /// <summary>Sets a preset; the first time (no copy yet) keeps a copy of the file as it was. The keys changed are
+        /// remembered across presets, so «restore» puts back every one of them.</summary>
+        public static void Apply(string user, string game, string preset)
         {
             if (BeamNG.Running()) throw new InvalidOperationException(T.Get("game.running.graphics"));
+            if (!Presets.Contains(preset)) throw new ArgumentException("unknown preset " + preset);
             string f = File(user);
             Directory.CreateDirectory(Path.GetDirectoryName(f));
             var d = Read(f);
@@ -69,10 +124,13 @@ namespace MagliasinaLauncher.Core
             {
                 Directory.CreateDirectory(Settings.Dir);
                 System.IO.File.WriteAllText(Backup, System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f) : "", new UTF8Encoding(false));
+                if (System.IO.File.Exists(KeysFile)) System.IO.File.Delete(KeysFile);
             }
             var changed = new List<string>();
-            var targets = Targets(d);
-            System.IO.File.WriteAllText(KeysFile, string.Join("\n", targets.Keys), new UTF8Encoding(false));
+            var targets = PresetKeys(d, game, preset);
+            var keys = new HashSet<string>(System.IO.File.Exists(KeysFile) ? System.IO.File.ReadAllLines(KeysFile).Where(k => k.Length > 0) : Enumerable.Empty<string>());
+            keys.UnionWith(targets.Keys);
+            System.IO.File.WriteAllText(KeysFile, string.Join("\n", keys), new UTF8Encoding(false));
             foreach (var kv in targets)
             {
                 d.TryGetValue(kv.Key, out var old);
@@ -80,10 +138,10 @@ namespace MagliasinaLauncher.Core
                 d[kv.Key] = kv.Value;
             }
             Write(f, d);
-            Log.Write($"graphics set to the lowest in {f}: " + (changed.Count == 0 ? "nothing to change" : string.Join(", ", changed)));
+            Log.Write($"graphics preset {preset} in {f}: " + (changed.Count == 0 ? "nothing to change" : string.Join(", ", changed)));
         }
 
-        /// <summary>Puts the settings of before back (only the graphics keys: anything else the game saved since stays).</summary>
+        /// <summary>Puts the settings of before back (only the keys the launcher set: anything else the game saved since stays).</summary>
         public static void Restore(string user)
         {
             if (BeamNG.Running()) throw new InvalidOperationException(T.Get("game.running.graphics"));
@@ -104,6 +162,14 @@ namespace MagliasinaLauncher.Core
             if (System.IO.File.Exists(KeysFile)) System.IO.File.Delete(KeysFile);
             Log.Write($"graphics of before restored in {f}");
         }
+
+        /// <summary>A copy of settingsPresets.json of BeamNG 0.41 (the four presets the launcher uses).</summary>
+        const string Fallback = @"{
+""Lowest"":{""GraphicMeshQuality"":""Lowest"",""GraphicTerrainQuality"":""Lowest"",""GraphicTextureQuality"":""Lowest"",""GraphicLightingQuality"":""Lowest"",""GraphicShadowsQuality"":""Lowest"",""lastSplitCastersEnabled"":false,""vehicleShadowEnabled"":false,""GraphicMaxDecalCount"":2000,""GraphicAnisotropic"":0,""GraphicGrassDensity"":0,""GraphicDynReflectionQuality"":""Disabled"",""GraphicDynMirrorsQuality"":""Disabled"",""GraphicCloudsQuality"":""Disabled"",""GraphicClusteredQuality"":""Lowest"",""PostFXSSAOGeneralQuality"":""Off"",""PostFXScreenSpaceShadowsEnabled"":false,""PostFXSpecularOcclusionEnabled"":false,""PostFXSSREnabled"":false,""PostFXSSRQuality"":""Off"",""SkipGenerateLicencePlate"":true},
+""Low"":{""GraphicMeshQuality"":""Low"",""GraphicTerrainQuality"":""Low"",""GraphicTextureQuality"":""Low"",""GraphicLightingQuality"":""Low"",""GraphicShadowsQuality"":""Low"",""lastSplitCastersEnabled"":false,""vehicleShadowEnabled"":false,""GraphicMaxDecalCount"":3000,""GraphicAnisotropic"":2,""GraphicGrassDensity"":0.25,""GraphicDynReflectionQuality"":""Disabled"",""GraphicDynMirrorsQuality"":""Disabled"",""GraphicCloudsQuality"":""Low"",""GraphicClusteredQuality"":""Low"",""PostFXSSAOGeneralQuality"":""Off"",""PostFXScreenSpaceShadowsEnabled"":false,""PostFXSpecularOcclusionEnabled"":false,""PostFXSSREnabled"":false,""PostFXSSRQuality"":""Off"",""SkipGenerateLicencePlate"":true},
+""Normal"":{""GraphicMeshQuality"":""Normal"",""GraphicTerrainQuality"":""Normal"",""GraphicTextureQuality"":""Normal"",""GraphicLightingQuality"":""High"",""lastSplitCastersEnabled"":false,""vehicleShadowEnabled"":false,""GraphicShadowsQuality"":""Normal"",""GraphicMaxDecalCount"":4000,""GraphicAnisotropic"":4,""GraphicGrassDensity"":0.5,""GraphicDynReflectionQuality"":""Disabled"",""GraphicDynMirrorsQuality"":""Normal"",""GraphicCloudsQuality"":""Normal"",""GraphicClusteredQuality"":""Normal"",""PostFXSSAOGeneralQuality"":""Normal"",""PostFXScreenSpaceShadowsEnabled"":true,""PostFXSpecularOcclusionEnabled"":false,""PostFXSSREnabled"":false,""PostFXSSRQuality"":""Off"",""SkipGenerateLicencePlate"":false},
+""Ultra"":{""GraphicMeshQuality"":""Ultra"",""GraphicTerrainQuality"":""High"",""GraphicTextureQuality"":""Normal"",""GraphicLightingQuality"":""Ultra"",""lastSplitCastersEnabled"":false,""vehicleShadowEnabled"":false,""GraphicShadowsQuality"":""High"",""GraphicMaxDecalCount"":8000,""GraphicAnisotropic"":16,""GraphicGrassDensity"":1.0,""GraphicDynReflectionQuality"":""High"",""GraphicDynMirrorsQuality"":""High"",""GraphicCloudsQuality"":""High"",""GraphicClusteredQuality"":""Ultra"",""PostFXSSAOGeneralQuality"":""Normal"",""PostFXScreenSpaceShadowsEnabled"":true,""PostFXSpecularOcclusionEnabled"":false,""PostFXSSREnabled"":false,""PostFXSSRQuality"":""Off"",""SkipGenerateLicencePlate"":false}
+}";
 
         static Dictionary<string, object> Read(string f) =>
             System.IO.File.Exists(f) ? Parse(System.IO.File.ReadAllText(f)) : new Dictionary<string, object>();

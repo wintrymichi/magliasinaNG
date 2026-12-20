@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.2.2</Version>
+    <Version>1.3.0</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -31,6 +31,11 @@
     <Reference Include="System.Web.Extensions" />
     <!-- the XAML compiler loads what System.Web.Extensions references (MC1000 without it) -->
     <Reference Include="System.Web" />
+    <!-- zips: the spawn points in the installed map, the other mods that carry the level, the problem report -->
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <!-- the graphics card's name for the problem report (WMI) -->
+    <Reference Include="System.Management" />
   </ItemGroup>
 
   <ItemGroup>

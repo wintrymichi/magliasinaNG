@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -74,12 +74,17 @@ jobs:
           $orig = '{"GraphicAnisotropic":16,"GraphicAntialias":4,"GraphicClouds":"High","GraphicClusteredQuality":"Ultra","GraphicDynMirrors":"High","GraphicDynReflection":"High","GraphicGrassDensity":1,"GraphicLightingQuality":"Ultra","GraphicMaxDecalCount":8000,"GraphicMeshQuality":"Ultra","GraphicOverallQuality":"Ultra","GraphicShadowsQuality":"High","GraphicTerrainQuality":"High","GraphicTextureQuality":"Normal","GraphicDisplayModes":"Borderless","AudioMasterVol":0.8,"fpsLimitEnabled":false}'
           $file = Join-Path $usr 'settings/settings.json'
           [IO.File]::WriteAllText($file, $orig)
-          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          # a launcher.json of a launcher before 1.3.0 (AutoUpdate false, the old default): turned on once
+          [ordered]@{ UserFolder = $usr; AutoUpdate = $false } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
           $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'lowest') -PassThru -Wait
           Get-Content (Join-Path $dir 'launcher.log')
           Get-Content $file
           if ($p.ExitCode -ne 0) { throw "lowest: exit $($p.ExitCode)" }
+          $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
+          if ($cfg.AutoUpdate -ne $true -or $cfg.AutoUpdateDefault13 -ne $true) { Get-Content (Join-Path $dir 'launcher.json'); throw 'old launcher.json: automatic updates not turned on' }
+          # a player who turns it off afterwards keeps it off
+          $cfg.AutoUpdate = $false; $cfg | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $j = Get-Content $file -Raw | ConvertFrom-Json
           $want = @{ GraphicOverallQuality = 'Lowest'; GraphicMeshQuality = 'Lowest'; GraphicTextureQuality = 'Lowest'
                      GraphicLightingQuality = 'Lowest'; GraphicShadowsQuality = 'Lowest'; GraphicGrassDensity = 0
@@ -95,7 +100,58 @@ jobs:
           $diff = @($a.PSObject.Properties.Name | Where-Object { "$($a.$_)" -ne "$($b.$_)" })
           if ($diff) { throw ("restore differs: " + ($diff -join ', ')) }
           if (Test-Path (Join-Path $dir 'game_settings_before_lowest.json')) { throw 'backup left after restore' }
+
+          # the game's own presets (copy of 0.41 settingsPresets.json: no game folder here) and the 16 GB one, one after
+          # the other, then back: every key either preset touched goes back to the player's value
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'ultra') -PassThru -Wait
+          if ($p.ExitCode -ne 0) { Get-Content (Join-Path $dir 'launcher.log'); throw "ultra: exit $($p.ExitCode)" }
+          $j = Get-Content $file -Raw | ConvertFrom-Json
+          if ($j.GraphicOverallQuality -ne 'Ultra' -or $j.GraphicMeshQuality -ne 'Ultra' -or $j.GraphicDynReflectionQuality -ne 'High') { Get-Content $file; throw 'ultra preset not written' }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'ram16') -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "ram16: exit $($p.ExitCode)" }
+          $j = Get-Content $file -Raw | ConvertFrom-Json
+          if ($j.trafficAmount -ne 3 -or $j.trafficSimpleVehicles -ne $true -or $j.GraphicMeshQuality -ne 'Lowest' -or $j.GraphicTextureQuality -ne 'Low') { Get-Content $file; throw 'ram16 preset not written' }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'restore') -PassThru -Wait
+          $b = Get-Content $file -Raw | ConvertFrom-Json
+          $diff = @($a.PSObject.Properties.Name | Where-Object { "$($a.$_)" -ne "$($b.$_)" })
+          $extra = @($b.PSObject.Properties.Name | Where-Object { -not $a.PSObject.Properties[$_] })
+          if ($diff -or $extra) { Get-Content $file; throw ("presets restore differs: " + (($diff + $extra) -join ', ')) }
+          Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 4
+          if ((Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json).AutoUpdate -ne $false) { throw 'AutoUpdate turned off by the player was turned on again' }
           Write-Host 'graphics test: ok'
+
+      # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
+      - name: Rollback test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_rb'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_rb'
+          $mods = Join-Path $usr 'mods'; $prev = Join-Path $usr 'magliasina_previous'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $prev | Out-Null
+          fsutil file createnew (Join-Path $mods 'magliaso_pura_vA.zip') 4096 | Out-Null
+          fsutil file createnew (Join-Path $prev 'magliaso_pura_vB.zip') 8192 | Out-Null
+          [IO.File]::WriteAllText((Join-Path $mods 'db.json'), '{"header":{"version":1.1},"mods":{"magliaso_pura_vA":{"active":true,"filename":"magliaso_pura_vA.zip","fullpath":"/mods/magliaso_pura_vA.zip","modname":"magliaso_pura_vA"},"magliaso_pura_vB":{"active":false,"filename":"magliaso_pura_vB.zip","fullpath":"/mods/magliaso_pura_vB.zip","modname":"magliaso_pura_vB"}}}')
+          [ordered]@{ UserFolder = $usr; InstalledTag = 'vA'; InstalledName = 'vA'; InstalledChannel = 'stable'
+                      InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_vA.zip'; Size = 4096 })
+                      PreviousTag = 'vB'; PreviousName = 'vB'; PreviousChannel = 'stable'
+                      PreviousFiles = @([ordered]@{ Name = 'magliaso_pura_vB.zip'; Size = 8192 }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--rollback' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { $bad += "rollback exit $($p.ExitCode)" }
+          if (-not (Test-Path (Join-Path $mods 'magliaso_pura_vB.zip')) -or (Test-Path (Join-Path $mods 'magliaso_pura_vA.zip'))) { $bad += 'mods does not hold vB alone' }
+          if (-not (Test-Path (Join-Path $prev 'magliaso_pura_vA.zip'))) { $bad += 'vA not kept as previous' }
+          $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
+          if ($cfg.InstalledTag -ne 'vB' -or $cfg.PreviousTag -ne 'vA' -or $cfg.HoldTag -ne 'vB') { $bad += "launcher.json: $($cfg.InstalledTag) / $($cfg.PreviousTag) / hold $($cfg.HoldTag)" }
+          $j = Get-Content (Join-Path $mods 'db.json') -Raw | ConvertFrom-Json
+          if ($j.mods.PSObject.Properties['magliaso_pura_vA'] -or $j.mods.magliaso_pura_vB.active -ne $true) { $bad += 'db.json not fixed' }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--rollback' -PassThru -Wait
+          if ($p.ExitCode -ne 0 -or -not (Test-Path (Join-Path $mods 'magliaso_pura_vA.zip')) -or -not (Test-Path (Join-Path $prev 'magliaso_pura_vB.zip'))) { $bad += 'second rollback did not swap back' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'rollback test: ok'
 
       - name: Screenshots
         shell: pwsh
@@ -104,7 +160,7 @@ jobs:
           $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive'
           New-Item -ItemType Directory -Force -Path (Join-Path $game 'Bin64') | Out-Null
           Set-Content (Join-Path $game 'Bin64/BeamNG.drive.x64.exe') 'x'
-          $rels = gh api "repos/$env:GH_REPO/releases?per_page=40" | ConvertFrom-Json
+          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
           $stable = $rels | Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object name -like 'magliaso_pura*.zip') } |
             Sort-Object published_at -Descending | Select-Object -First 1
           Write-Host "stable release: $($stable.tag_name)"
@@ -123,9 +179,15 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,stats,crash,en' $null
-          Shoot 'installed' 'stable,playing,nightly' {
+          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,report,en' $null
+          Shoot 'installed' 'stable,playing,nightly,viewer,settings2' {
             param($cfg, $usr)
+            # a kept previous version and a test overlay: the "back to" and "turn off" links
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'magliasina_previous') | Out-Null
+            fsutil file createnew (Join-Path $usr 'magliasina_previous/magliaso_pura_v3.2.zip') 4096 | Out-Null
+            fsutil file createnew (Join-Path $usr 'mods/zz_mng_prova.zip') 22 | Out-Null
+            $cfg.PreviousTag = 'v3.2'; $cfg.PreviousName = 'v3.2'; $cfg.PreviousChannel = 'stable'
+            $cfg.PreviousFiles = @([ordered]@{ Name = 'magliaso_pura_v3.2.zip'; Size = 4096 })
             $zips = @($stable.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
             foreach ($a in $zips) { fsutil file createnew (Join-Path $usr "mods/$($a.name)") $a.size | Out-Null }
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
@@ -151,7 +213,18 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dir, $mods, (Join-Path $usr 'temp/levels/magliaso_pura/art') | Out-Null
           fsutil file createnew (Join-Path $mods 'magliaso_pura_v3.1.1.zip') 4096 | Out-Null
           Set-Content (Join-Path $mods 'othermod.zip') 'x'
-          $db = '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1.1":{"active":true,"filename":"magliaso_pura_v3.1.1.zip","fullpath":"/mods/magliaso_pura_v3.1.1.zip","modname":"magliaso_pura_v3.1.1","stat":{"filesize":4096}},"magliaso_pura_v3.2_nightly":{"active":false,"filename":"magliaso_pura_v3.2_nightly.zip","fullpath":"/mods/magliaso_pura_v3.2_nightly.zip","modname":"magliaso_pura_v3.2_nightly"},"othermod":{"active":false,"filename":"othermod.zip","fullpath":"/mods/othermod.zip","modname":"othermod","dateAdded":1765900000.5}}}'
+          # two mods that change the map: a test overlay the game lists (on), a zip with the level the game has not seen yet
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          foreach ($n in 'zz_mng_overlay', 'other_map_patch') {
+            $src = Join-Path $env:RUNNER_TEMP "$n/levels/magliaso_pura"
+            New-Item -ItemType Directory -Force -Path $src | Out-Null
+            Set-Content (Join-Path $src 'x.json') '{}'
+            [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $env:RUNNER_TEMP $n), (Join-Path $mods "$n.zip"))
+          }
+          $db = '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1.1":{"active":true,"filename":"magliaso_pura_v3.1.1.zip","fullpath":"/mods/magliaso_pura_v3.1.1.zip","modname":"magliaso_pura_v3.1.1","stat":{"filesize":4096}},"magliaso_pura_v3.2_nightly":{"active":false,"filename":"magliaso_pura_v3.2_nightly.zip","fullpath":"/mods/magliaso_pura_v3.2_nightly.zip","modname":"magliaso_pura_v3.2_nightly"},"othermod":{"active":false,"filename":"othermod.zip","fullpath":"/mods/othermod.zip","modname":"othermod","dateAdded":1765900000.5},"zz_mng_overlay":{"active":true,"filename":"zz_mng_overlay.zip","fullpath":"/mods/zz_mng_overlay.zip","modname":"zz_mng_overlay"}}}'
+          # the nightly's first zip listed but off (as after a game update): the install must turn it on
+          $nz = @((gh api "repos/$env:GH_REPO/releases/tags/nightly" | ConvertFrom-Json).assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })[0].name
+          $db = $db.Replace('magliaso_pura_v3.2_nightly', [IO.Path]::GetFileNameWithoutExtension($nz))
           [IO.File]::WriteAllText((Join-Path $mods 'db.json'), $db)
           [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
@@ -181,12 +254,33 @@ jobs:
           if (Test-Path (Join-Path $usr 'temp/levels/magliaso_pura')) { $bad += 'level cache not cleared' }
           $j = Get-Content (Join-Path $mods 'db.json') -Raw | ConvertFrom-Json
           if ($j.mods.PSObject.Properties['magliaso_pura_v3.1.1']) { $bad += 'db.json: old entry kept' }
-          if ($j.mods.'magliaso_pura_v3.2_nightly'.active -ne $true) { $bad += 'db.json: nightly not turned on' }
+          if ($j.mods.([IO.Path]::GetFileNameWithoutExtension($nz)).active -ne $true) { $bad += 'db.json: nightly not turned on' }
           if ($j.mods.othermod.active -ne $false -or $j.mods.othermod.dateAdded -ne 1765900000.5) { $bad += 'db.json: another mod changed' }
           $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
           if ($cfg.InstalledTag -ne 'nightly' -or $cfg.InstalledChannel -ne 'nightly') { $bad += "launcher.json: $($cfg.InstalledTag) $($cfg.InstalledChannel)" }
           if ($resumeFrom -gt 0 -and -not ($log -match 'going on from')) { $bad += 'the second run did not go on from the .part' }
+          if ($j.mods.zz_mng_overlay.active -ne $false) { $bad += 'db.json: test overlay not turned off' }
+          if ((Test-Path (Join-Path $mods 'other_map_patch.zip')) -or -not (Test-Path (Join-Path $usr 'magliasina_disabled/other_map_patch.zip'))) { $bad += 'unlisted zip with the level not moved out of mods' }
           Get-Content (Join-Path $mods 'db.json')
+
+          # the spawn points of the installed map, one written where the game reads it
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--spawn', 'last') -PassThru -Wait
+          Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
+          $gs = Join-Path $usr 'settings/cloud/game-state.json'
+          if ($p.ExitCode -ne 0) { $bad += "spawn: exit $($p.ExitCode)" }
+          elseif (-not (Test-Path $gs) -or -not ((Get-Content $gs -Raw | ConvertFrom-Json).levels.magliaso_pura.defaultSpawnPointName)) { $bad += 'spawn point not written to game-state.json' }
+          else { Get-Content $gs }
+
+          # the problem report (no browser): a zip with the logs and the mods list
+          $rep = Join-Path $env:RUNNER_TEMP 'report'
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--report', $rep) -PassThru -Wait
+          $z = @(Get-ChildItem $rep -Filter 'MagliasinaNG_report_*.zip' -ErrorAction SilentlyContinue)
+          if ($p.ExitCode -ne 0 -or $z.Count -ne 1) { $bad += 'no report zip' }
+          else {
+            $names = ([IO.Compression.ZipFile]::OpenRead($z[0].FullName)).Entries.FullName
+            Write-Host "report zip: $($names -join ', ') ($($z[0].Length) bytes)"
+            foreach ($n in 'descrizione.txt', 'launcher.log', 'mods.txt') { if ($names -notcontains $n) { $bad += "report zip without $n" } }
+          }
 
           # once more: nothing to download
           $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'nightly') -PassThru -Wait
@@ -195,13 +289,14 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not ($log2 -match 'already installed')) { $bad += 'second run did not see the map installed' }
 
           # switch to stable: zips with the same bytes as the installed nightly are taken from it, not downloaded
-          $st = (gh api "repos/$env:GH_REPO/releases?per_page=40" | ConvertFrom-Json) |
+          $st = (gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json) |
             Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' }) } |
             Select-Object -First 1
           $sw = @($st.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
           $shared = @($sw | Where-Object { $d = $_.digest; $want | Where-Object { $_.digest -eq $d } })
           Write-Host "stable $($st.tag_name): $($shared.Count) of $($sw.Count) zips equal to nightly ones"
-          if ($shared.Count -gt 0) {
+          # always (also when no zip is shared): the nightly must be kept as the previous version, then come back by --rollback
+          if ($true) {
             $t0 = Get-Date
             $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--install', 'stable') -PassThru -Wait
             Write-Host "switch to stable: $([int]((Get-Date) - $t0).TotalSeconds) s"
@@ -217,6 +312,12 @@ jobs:
             }
             foreach ($a in $want) { if (-not ($sw.name -contains $a.name) -and (Test-Path (Join-Path $mods $a.name))) { $bad += "nightly $($a.name) left in mods" } }
             if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over after the switch' }
+            foreach ($a in $want) { if (-not (Test-Path (Join-Path $usr "magliasina_previous/$($a.name)"))) { $bad += "nightly $($a.name) not kept as the previous version" } }
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--rollback' -PassThru -Wait
+            if ($p.ExitCode -ne 0) { $bad += "rollback after the switch: exit $($p.ExitCode)" }
+            foreach ($a in $want) { $f = Get-Item (Join-Path $mods $a.name) -ErrorAction SilentlyContinue; if (-not $f -or $f.Length -ne $a.size) { $bad += "rollback: nightly $($a.name) not back in mods" } }
+            foreach ($a in $sw) { if (-not ($want.name -contains $a.name) -and (Test-Path (Join-Path $mods $a.name))) { $bad += "rollback: stable $($a.name) left in mods" } }
+            Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
           }
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'install test: ok'
