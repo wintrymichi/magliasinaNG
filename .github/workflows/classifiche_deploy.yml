@@ -72,6 +72,21 @@ jobs:
           sed -i "s/^database_id = .*/database_id = \"$DB_ID\"/" wrangler.toml
           npx wrangler d1 migrations apply magliasina-classifiche --remote
 
+      - name: workers.dev subdomain
+        if: steps.have.outputs.ok == '1'
+        run: |
+          # A new Cloudflare account has no workers.dev subdomain and wrangler deploy refuses to ask for one in CI.
+          API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          cur=$(curl -s -H "$H" "$API" | jq -r '.result.subdomain // empty')
+          if [ -n "$cur" ]; then echo "subdomain: $cur"; exit 0; fi
+          for name in magliasina magliasina-ng magliasinang-classifiche; do
+            r=$(curl -s -X PUT -H "$H" -H "Content-Type: application/json" --data "{\"subdomain\":\"$name\"}" "$API")
+            echo "$name: $(echo "$r" | jq -c '{success, errors}')"
+            if echo "$r" | jq -e .success > /dev/null; then exit 0; fi
+          done
+          exit 1
+
       - name: Deploy
         if: steps.have.outputs.ok == '1'
         working-directory: beamng/classifiche/worker
