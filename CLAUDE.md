@@ -1154,3 +1154,5 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The worker is tested locally with wrangler dev + a local D1 (npm wrangler 4 works from the cloud container; its
   calls to workers.cloudflare.com are refused by the proxy and do not matter). Deploying needs michi's Cloudflare
   account: secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLASSIFICHE_ADMIN_TOKEN (classifiche_deploy.yml).
+- PowerShell Start-Process -ArgumentList joins the list with spaces without quoting: a nickname "CI Pilota" reached the
+  launcher as two arguments, and the first leaderboard test failed with nickname_format. Use one-word test values.

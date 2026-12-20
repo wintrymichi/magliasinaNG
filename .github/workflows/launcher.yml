@@ -184,16 +184,16 @@ jobs:
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
           $env:MAGLIASINA_BOARD_API = 'http://127.0.0.1:8787'
           $bad = @()
-          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI Pilota' -PassThru -Wait
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Pilota' -PassThru -Wait
           if ($p.ExitCode -ne 0) { $bad += "first send: exit $($p.ExitCode)" }
-          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI Pilota' -PassThru -Wait
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Pilota' -PassThru -Wait
           if ($p.ExitCode -ne 0) { $bad += "second send: exit $($p.ExitCode)" }
           $log = Get-Content (Join-Path $dir 'launcher.log')
           $log
           if (-not ($log | Select-String 'board sync: sent 4, kept 3, refused 1 \(too_fast')) { $bad += 'first send: not 3 kept + 1 too_fast' }
           if (-not ($log | Select-String 'board sync: sent 0, kept 0')) { $bad += 'second send sent again' }
           $b = Invoke-RestMethod 'http://127.0.0.1:8787/api/board?route=001-Magliaso_Pura&dir=fwd'
-          if (-not ($b.rows | Where-Object { $_.nickname -eq 'CI Pilota' -and $_.time_ms -eq 192400 })) { $bad += 'run not on the board' }
+          if (-not ($b.rows | Where-Object { $_.nickname -eq 'CI_Pilota' -and $_.time_ms -eq 192400 })) { $bad += 'run not on the board' }
           $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
           if ($cfg.BoardSent.Count -ne 4 -or -not $cfg.BoardKey) { $bad += 'launcher.json: sent ids or key missing' }
           Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
