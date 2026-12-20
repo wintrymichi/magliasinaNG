@@ -12,6 +12,7 @@ on:
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
+      - beamng/classifiche/deployed.json
 
 permissions:
   contents: write

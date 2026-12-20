@@ -1156,5 +1156,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   account: secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLASSIFICHE_ADMIN_TOKEN (classifiche_deploy.yml).
 - PowerShell Start-Process -ArgumentList joins the list with spaces without quoting: a nickname "CI Pilota" reached the
   launcher as two arguments, and the first leaderboard test failed with nickname_format. Use one-word test values.
+- First deploy on michi's new Cloudflare account (2026-12-20): `wrangler deploy` in CI stopped with "You need to register a
+  workers.dev subdomain" (it asks interactively and answers no). classifiche_deploy.yml now PUTs
+  accounts/<id>/workers/subdomain first (magliasina). The new subdomain took more than 2.5 min to answer: the smoke test
+  waits up to 10 min. The worker is https://magliasina-classifiche.magliasina.workers.dev; the cloud container cannot
+  reach it (proxy 403): check it from a workflow. A commit made by a workflow's GITHUB_TOKEN starts no other workflow:
+  launcher.yml now also triggers on deployed.json, but the bot's commit of it does not start it; push something.
 - JavaScriptSerializer.DeserializeObject returns JSON arrays as object[], not ArrayList: the launcher's first
   leaderboard code tested `is ArrayList`, read no runs and sent nothing ("sent 0") in the build test.
