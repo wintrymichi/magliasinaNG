@@ -1,1 +1,1 @@
-publish 3 (2026-12-20): v3.4 fixes + fuel stations, Ponte Tresa customs, shops (west, D, Novaggio, C, Caslano), restaurants
+publish 4 (2026-12-20): vanilla_plants wrote broken DAEs (walls gone, NO Mesh): fixed

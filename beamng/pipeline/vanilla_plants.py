@@ -69,12 +69,12 @@ def _rewrite(s, keep_of):
         Gs, lg = [], 0
         for b, mat, idx in blocks:
             keep = keep_of(mat, V, idx)
-            Gs.append(G[lg:b.start() - gm.start()])
+            Gs.append(G[lg:b.start()])          # b matched inside G: its offsets are G's
             k = idx[keep]
             if len(k):
                 Gs.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
                           % (b.group(1), len(k), b.group(3), " ".join(map(str, k.ravel()))))
-            lg = b.end() - gm.start()
+            lg = b.end()
         Gs.append(G[lg:])
         parts.append(s[last:gm.start()])
         parts.append("".join(Gs))

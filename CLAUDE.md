@@ -2480,3 +2480,9 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   branches-ignore lines in each old foto_*.yml (YAML keeps only the last): rewrite both by hand after every union.
   Four branches (negozi_ovest/d/novaggio/caslano) added their FINISH row but not their nightly_v34.yml STEPS line:
   compare the two lists after a merge. vanilla_plants moved after ristoranti, so the shops' case_kit trees become game plants too.
+- Nightly publish 3 in game (michi 2026-12-20): 16 hand-made sites without walls and roofs (only the decor windows and
+  doors floating) and a pink "NO Mesh": vanilla_plants._rewrite sliced each geometry with offsets of blocks matched
+  INSIDE the geometry string minus the geometry's start in the file, so every rewritten DAE had a duplicated tail and a
+  stray </triangles> (invalid XML). compile_shapes could not parse them and left them as .dae; the game could not load
+  them either. The local test only counted triangles: after any DAE rewrite, parse the output (xml.dom.minidom) and
+  run dae2cdae.compile_bytes on it, and list the .dae left in a compiled zip (only forest shapes should stay .dae).
