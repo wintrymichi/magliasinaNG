@@ -87,5 +87,14 @@ ok(r.status === 403 && r.body.error === "banned", "admin: banned driver cannot s
 r = await post("/api/runs", {player: {...p1, nickname: p1.nickname + "x"}, runs: []});
 ok(r.status === 200 && r.body.player.nickname === p1.nickname + "x", "rename with the key");
 
+r = await post("/api/runs", {player: {...p1, nickname: "wintrymichi"}, runs: []});
+ok(r.status === 400 && r.body.error === "nickname_not_allowed", "reserved name refused " + JSON.stringify(r.body));
+r = await post("/api/admin/verify", {nickname: p1.nickname + "x"}, {authorization: "Bearer " + ADMIN});
+ok(r.body.ok, "admin: verify");
+r = await post("/api/runs", {player: {...p1, nickname: "wintrymichi"}, runs: []});
+ok(r.status === 200 && r.body.player.nickname === "wintrymichi", "verified driver takes a reserved name " + JSON.stringify(r.body));
+r = await post("/api/runs", {player: {...p1, nickname: "cazzone"}, runs: []});
+ok(r.status === 400, "verified driver still has no swear words");
+
 console.log(fails ? `${fails} FAILED` : "all passed");
 process.exit(fails ? 1 : 0);
