@@ -28,9 +28,9 @@ jobs:
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
         run: |
-          tail -n +2 ../verifica/negozi_novaggio/foto_stamp.txt | while read name x y r; do
+          tail -n +2 ../verifica/negozi_novaggio/foto_stamp.txt | while read name x y r raw; do
             [ -n "$name" ] || continue
-            python site_photos.py "$RUNNER_TEMP/$name" $x $y $r
+            SITE_PANO_RAW=$raw python site_photos.py "$RUNNER_TEMP/$name" $x $y $r
             (cd "$RUNNER_TEMP" && zip -qr "foto_$name.zip" "$name" && ls -la "foto_$name.zip")
           done
       - name: Draft release

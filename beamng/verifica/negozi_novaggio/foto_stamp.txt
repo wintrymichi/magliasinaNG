@@ -1,4 +1,4 @@
-stamp 2 (2026-12-20): NAME X Y RADIUS, the 12 shops of Novaggio (group A of /mnt/project-files/negozi_tutti/lista.md)
+stamp 3 (2026-12-20): NAME X Y RADIUS [RAW], the 12 shops of Novaggio (group A of the shops by hand); RAW 1: the whole panoramas
 farmacia -1112 2022 45
 macelleria -1081 2034 40
 crai -1071 2030 40
@@ -11,3 +11,5 @@ mimosa -1004 2122 40
 posta -995 2035 45
 raiffeisen -980 1997 45
 officina -828 1938 50
+pano_centro -1050 2050 120 1
+pano_est -870 1950 80 1
