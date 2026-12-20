@@ -1134,3 +1134,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   instead, where AdSense runs. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
+
+## Branch and PC cleanup (2026-12-20)
+- 162 branches deleted on michi's yes (188 -> 26). Test used: `git rev-list --count <branch> --not <kept branches> --tags`
+  is 0. Comparing with main is not enough: main is ~60 commits behind and the nightly branches carry 400-500 commits
+  main does not have, so almost every December branch looks "unmerged" against main and is in fact in the nightly.
+  Squash-merged PR branches keep unique commits: check the PR state, not only the count.
+- Kept 2026-12-20: main, optimization, ticino, switzerland-builder, open-PR branches, the branches of the running
+  nightly, 7 December branches with notes not merged anywhere (7lbkty, 91zypp, 9j2k2q, fexj8f, k14fhp, olw7tj, rok6ss).
+- Delete branches from the PC (cloud sessions cannot): one `git push --atomic origin --force-with-lease=refs/heads/B:SHA
+  :refs/heads/B ...` per batch, so a branch that moved after the check is not deleted.
+- A blobless bare clone in the scratchpad lost its empty `refs/` folder between two commands (refs live in
+  packed-refs): git then says "not a git repository". Recreate `refs/heads` and `refs/tags` and fetch again.
+- `gh api graphql -f query=...` from PowerShell breaks the quotes ("Expected NAME"): run it from Bash.
+- PC leftovers removed (~13.4 GB): Desktop test folders and zips (radar_*, ponte_test_B*, launcher_*_test, decal_test,
+  v3040_*), D:\reel_sunset, D:\reel_finali_*, D:\v31*, D:\v311, old magliaso_pura v2.x/v3.1 zips on D:, the unfinished
+  v3.2 `.zip.part` downloads in BeamNG mods. Left alone: current\magliasina_previous (the launcher's rollback copy),
+  D:\beamng_magliaso, D:\magliasinaNG*, Ticino and Swiss folders.
