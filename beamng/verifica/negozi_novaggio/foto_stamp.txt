@@ -1,0 +1,13 @@
+stamp 1 (2026-12-20): NAME X Y RADIUS, the 12 shops of Novaggio (group A of /mnt/project-files/negozi_tutti/lista.md)
+farmacia -1112 2022 45
+macelleria -1081 2034 40
+crai -1071 2030 40
+panetteria -1067 2053 40
+parrucchiere -1057 2067 40
+fiorista -1040 2088 40
+malcanton -1033 2080 40
+greenweb -1025 2089 40
+mimosa -1004 2122 40
+posta -995 2035 45
+raiffeisen -980 1997 45
+officina -828 1938 50
