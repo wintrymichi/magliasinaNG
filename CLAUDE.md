@@ -1053,6 +1053,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
 
+- Leaderboards in the top bar (2026-12-20, eight pages): links broke inside ("How it's made" on two lines, a taller
+  bar) and at 1100 px fr/es/ru/uk pushed the page 20-70 px wide. Links are nowrap, the logo and tools never shrink,
+  901-1500 px drops the site name beside the logo and narrows the gaps, and the nav scrolls sideways when a language
+  still needs room (fr at 1000-1100 px). Measured: one row, no page overflow, 900-1600 px in all 9 languages.
+
 ## main is the Malcantone only (2026-11-07)
 
 - PR #113 (switzerland-builder, which carries the whole `ticino` branch) was merged into main by mistake: 324 files,
