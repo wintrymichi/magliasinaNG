@@ -252,6 +252,7 @@ namespace MagliasinaLauncher.Core
             ["board.drivers"] = new[] { "{0} piloti", "{0} drivers" },
             ["board.drivers1"] = new[] { "1 pilota", "1 driver" },
             ["board.recoveries"] = new[] { "({0} recuperi)", "({0} recoveries)" },
+            ["board.recoveries1"] = new[] { "(1 recupero)", "(1 recovery)" },
             ["board.loading"] = new[] { "Carico la classifica…", "Loading the leaderboard…" },
             ["board.empty"] = new[] { "Ancora nessun tempo qui. Il primo può essere il tuo.", "No times here yet. The first one can be yours." },
             ["board.offline"] = new[] { "Il server delle classifiche non risponde. Riprova più tardi.", "The leaderboard server does not answer. Try again later." },

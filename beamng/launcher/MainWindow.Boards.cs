@@ -244,7 +244,7 @@ namespace MagliasinaLauncher
                 RankBrush = x.Rank == 1 ? Hex("#B8860B") : x.Rank == 2 ? Hex("#7D8288") : x.Rank == 3 ? Hex("#9C5B2E") : B("Muted"),
                 Nickname = x.Nickname,
                 TimeText = Leaderboard.Time(x.TimeMs),
-                Vehicle = x.Vehicle + (x.Recoveries > 0 ? "  " + T.F("board.recoveries", x.Recoveries) : ""),
+                Vehicle = x.Vehicle + (x.Recoveries > 0 ? "  " + T.F(x.Recoveries == 1 ? "board.recoveries1" : "board.recoveries", x.Recoveries) : ""),
                 Class = x.Class,
                 ClassBrush = ClassBrushes.TryGetValue(x.Class ?? "?", out var cb) ? cb : ClassBrushes["?"],
                 DateText = x.Driven.HasValue ? x.Driven.Value.ToLocalTime().ToString("d MMM yyyy", T.Culture) : "",
@@ -302,7 +302,7 @@ namespace MagliasinaLauncher
             BoardNickBox.Text = "michi";
             BoardSendBox.IsChecked = true;
             boardFilling = false;
-            string[] nicks = { "Elia", "michi", "popularcat", "Tresa_Drift", "Lema88", "Caslanese", "Novaggio GT" };
+            string[] nicks = { "Pilota_Lugano", "michi", "AgnoRacer", "Tresa_Drift", "Lema88", "Caslanese", "Novaggio GT" };
             string[] cars = { "ETK 800 Series 856", "Hirochi Sunburst Sport", "Civetta Bolide 390", "Ibishu 200BX",
                               "Gavril D-Series", "ETK K-Series", "Cherrier FCV" };
             string[] cls = { "B", "B", "S", "C", "D", "A", "C" };
