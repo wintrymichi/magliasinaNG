@@ -2312,3 +2312,23 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The cloud container has to rebuild a site's DAEs to test a step on them (the nightly ships .cdae): the released
   v3.1.2 zip + the site steps alone (colomba_tornanti, salita_bosco, magliasina_caslano, pura_arrivo: 30-40 s each)
   on a cp -al copy was enough.
+
+## Shops of the western villages by hand (negozi_ovest.py, thread "Modellare a mano i negozi dei villaggi a ovest", 2026-12-20)
+
+- Seven OSM shops in six places: Sessa alimentari + post agency (veneer front over the old house, parody LA PASTA),
+  Cas'Arte (CAS'ARTO), Alimentari ul Buthegin (UL BUTHEGUN), the Cambrosio farm shop (CAMBROSO), Café do Suiso
+  (CAFÉ DO SUISU) and the Bedigliora pharmacy (FARMACIA BEDIGLIA). Photos: foto_negozi_ovest.yml -> DRAFT release
+  foto-negozi-ovest. Sessa, Cas'Arte and Buthegin have no street photo (ortho + survey only); the Café's photos are
+  100 m away; only the pharmacy and Cambrosio have usable ones. The step reuses curio_bedigliora's Frame/FMesh/Bld
+  (their methods name mp_cb_* materials: renamed to mp_no_* when writing).
+- A cut-out material (alphaTest) on a shared atlas drew its letters as a solid dark board in render3d (and would in
+  the game): the colour map's alpha is ignored, BeamNG 1.5 takes the opacityMap only (see the palms note). The step
+  writes t_no_atlas_o.data.png and names it in mp_no_cutout. Give clear pixels the letters' colour (no dark fringe).
+- Sign text at a fixed font size ran off its atlas cell again (FARMACIA BEDIGLIA, CAFÉ DO SUISU): negozi_ovest._fit
+  sizes the font to the cell. Look at the atlas PNG after every sign change.
+- Cas'Arte: the survey has an open shed on posts (gable wall, piode roof, roof_posts' posts) across the lane in front
+  of the house; the 2024 ortho shows bare paving there. A cut of the house outline + 0.6 m left the shed standing over
+  the new front: the cut takes a box in front of the lane face too (keeping the neighbour's tegole eave at u 6.1).
+- The long thin dark lines in the sky over Cas'Arte in the renders are the Monte Lema cable car's ropes far away (they
+  were hidden behind the old shed): not geometry of the step. Probe for long triangles before chasing such a line.
+- Render cameras 20 m out in the narrow lanes of Sessa ended inside the houses across the street: 6-7 m there.
