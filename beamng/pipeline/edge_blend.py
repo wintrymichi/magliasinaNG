@@ -37,11 +37,18 @@ from scipy.special import ndtr
 import bng
 from config import LEVEL_NAME, TER_SQUARE
 
-BAND_M = 3.0          # m on either side of the edge over which the share of forest floor goes from 0 to 1
-BAND_VAR = 0.25       # the band is this share wider or narrower along the edge (noise of about TONGUE_M)
-FINE_M = 0.6          # m (sigma) of the small clumps of leaves in the grass / grass in the leaves
-TONGUE_M = 4.5        # m (sigma) of the larger tongues
-FINE_W = 0.9          # weight of the fine noise against the tongues
+BAND_M = 7.0          # m on either side of the edge over which the share of forest floor goes from 0 to 1
+BAND_VAR = 0.3        # the band is this share wider or narrower along the edge (noise of about TONGUE_M)
+FINE_M = 1.2          # m (sigma) of the small clumps of leaves in the grass / grass in the leaves
+TONGUE_M = 6.0        # m (sigma) of the larger tongues
+FINE_W = 0.7          # weight of the fine noise against the tongues
+# v2 (michi 2026-12-20, nightly v3.4: "non hai sfumato niente"): with a 3 m band and sub-square clumps the dither only
+# made the line ragged by one vertex, and each layer had a base colour of its own (the meadow's from the orthophoto,
+# the wood's a 256 m tile), so the colour still switched at the line. Now a 7 m band with clumps of 1-2 squares, and
+# the forest and meadow layers share ONE base colour map of the whole block (as Italy does with t_terrain_base_b):
+# the two colours blended over BASE_BLUR_M across the edge, so only the detail texture changes, in patches.
+BASE_BLUR_M = 14.0    # m (sigma) of the blend of the forest and meadow base colours across their edges
+SHARED_BASE = "art/terrains/t_base_natural_b.png"
 STEEP_DEG = 35.0      # the terrain skin covers the banks from terrain.STEEP_BANK (40) down: no undergrowth from here
 CLEAR = 2             # squares kept free of undergrowth round the skin, rock, Bank, paved ground and the verges
 ROWS = 512            # terrain rows per band (with a margin of MARGIN rows on either side)
@@ -199,6 +206,77 @@ def verge_dither(lay, names, seed=SEED + 1):
     return out, changed
 
 
+def _tex(zi, path):
+    from PIL import Image
+    import io
+    return np.asarray(Image.open(io.BytesIO(zi.read(path.lstrip("/")))).convert("RGB"), np.float32)
+
+
+def shared_base(zi, lv, lay, names, st):
+    """[(file, bytes)]: one base colour map for every forest and meadow layer (SHARED_BASE, the size and orientation of
+    the meadow maps: the whole block, terrain.BASE_TEX px, row 0 at the north) and the terrain materials pointing to
+    it. Each pixel takes the base colour of the wood (its layer's map, tiled as the game tiles it) and of the meadow
+    (its whole-block map), mixed by the share of forest layers round it, blurred over BASE_BLUR_M."""
+    from PIL import Image
+    import io
+    import terrain
+    mf = f"{lv}/art/terrains/main.materials.json"
+    mats = json.loads(zi.read(mf))
+    by_name = {m["internalName"]: (k, m) for k, m in mats.items()
+               if isinstance(m, dict) and m.get("class") == "TerrainMaterial"}
+    fam = {}
+    for fams, sign in ((FOREST_TWINS, 1), (MEADOW_TWINS, -1)):
+        for b, twins in fams.items():
+            for t in twins:
+                if t in by_name and t in names:
+                    fam[t] = (sign, b)
+    n = lay.shape[0]
+    px = terrain.BASE_TEX
+    f = n // px                                     # vertices per base pixel
+    size_m = n * TER_SQUARE
+    # share of each base layer per pixel (rows as the .ter: row 0 = south)
+    share = {}
+    for t, (sign, b) in fam.items():
+        m = (lay == names.index(t)).reshape(px, f, px, f).mean((1, 3), dtype=np.float32)
+        share[b] = share.get(b, 0) + m
+    cols = {}
+    yy, xx = np.mgrid[0:px, 0:px].astype(np.float32)
+    for b in set(b for _, b in fam.values()):
+        k, m = by_name[b]
+        im = _tex(zi, m["baseColorBaseTex"])
+        tile = float(m.get("baseColorBaseTexSize", size_m))
+        h, w = im.shape[:2]
+        # the pixel's centre in m from the block's south-west corner, then the texel of the layer's own map
+        xm, ym = (xx + 0.5) * size_m / px, (yy + 0.5) * size_m / px
+        u = ((xm % tile) / tile * w).astype(int).clip(0, w - 1)
+        v = ((ym % tile) / tile * h).astype(int).clip(0, h - 1)
+        if terrain.BASE_FLIP:
+            v = h - 1 - v
+        cols[b] = im[v, u]
+    sig = BASE_BLUR_M / (size_m / px)
+    wsum = {b: ndi.gaussian_filter(s_, sig) for b, s_ in share.items()}
+    tot = sum(wsum.values())
+    out = np.zeros((px, px, 3), np.float32)
+    for b, w_ in wsum.items():
+        out += cols[b] * (w_ / np.maximum(tot, 1e-6))[..., None]
+    none = tot < 1e-4                                 # far from any natural layer: the meadow's colour (never seen)
+    if none.any():
+        out[none] = cols.get("Grass", next(iter(cols.values())))[none]
+    if terrain.BASE_FLIP:
+        out = out[::-1]
+    buf = io.BytesIO()
+    Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8)).save(buf, "PNG")
+    path = f"/{lv}/{SHARED_BASE}"
+    for t in fam:
+        k, m = by_name[t]
+        m["baseColorBaseTex"] = path
+        for key in ("baseColorBaseTexSize", "normalBaseTexSize", "roughnessBaseTexSize", "aoBaseTexSize",
+                    "heightBaseTexSize"):
+            m[key] = size_m                         # the flat base maps of the layer go with it (one size each)
+    st["shared_base_layers"] = sorted(fam)
+    return [(f"{lv}/{SHARED_BASE}", buf.getvalue()), (mf, json.dumps(mats, indent=1).encode("utf-8"))]
+
+
 def edge_blend_step(root, report=None):
     """Finish step: the .ter's layers blended across the forest/meadow edges (heights, names and everything else
     as they were) and MARKER written; nothing on a level that has MARKER already."""
@@ -221,13 +299,14 @@ def edge_blend_step(root, report=None):
     new_lay, st = blend(lay, names, H)
     del H
     new_lay, st["verge_dithered"] = verge_dither(new_lay, names)
+    shared = shared_base(zi, lv, new_lay, names, st)
     head = 5 + 2 * n * n
     new_ter = data[:head] + np.ascontiguousarray(new_lay).tobytes() + data[head + n * n:]
     assert len(new_ter) == len(data) and new_ter[:head] == data[:head]        # heights and names as they were
     st.update(changed=int((new_lay != lay).sum()), seconds=round(time.time() - t0),
-              params=dict(BAND_M=BAND_M, BAND_VAR=BAND_VAR, FINE_M=FINE_M, TONGUE_M=TONGUE_M, FINE_W=FINE_W,
+              params=dict(BASE_BLUR_M=BASE_BLUR_M, BAND_M=BAND_M, BAND_VAR=BAND_VAR, FINE_M=FINE_M, TONGUE_M=TONGUE_M, FINE_W=FINE_W,
                           STEEP_DEG=STEEP_DEG, CLEAR=CLEAR, STRIP_M=STRIP_M, JITTER_M=JITTER_M))
-    for name, payload in ((ter_name, new_ter), (f"{lv}/{MARKER}", json.dumps(st, indent=1).encode("utf-8"))):
+    for name, payload in [(ter_name, new_ter), (f"{lv}/{MARKER}", json.dumps(st, indent=1).encode("utf-8"))] + shared:
         p = zi.path(name)                            # a new file (os.replace): hard-linked copies stay as they were
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p + ".tmp", "wb") as f:

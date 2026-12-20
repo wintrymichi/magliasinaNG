@@ -2272,3 +2272,43 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (2026-12-20 00:50Z): spikes over 0.5 m 5,382 -> 660, all 10 roundabouts filled.
 - ai_graph run again on the new level gives the same graph as v3.3 (34 pieces, 647 dead ends), but spawn_pura is now
   reported left in a lane (v3.3 had moved it off): cause not looked at (pura_arrivo's square is a guess).
+
+## Nightly v3.4 in game: NO TEXTURE walls, no visible blend, drawn plants (thread "Correggere i difetti della nightly v3.4", 2026-12-20)
+
+- michi's rule (2026-12-20, for good): use BeamNG's own assets wherever the game has one ("usa pf vegetali di BeamNG, non
+  costruirli da 0"); never draw plants (hedges, shrubs, trees, palms, ferns) or common objects from scratch. List the
+  game's level zips (`unzip -l content/levels/*.zip | grep -i <name>`) before modelling anything.
+- Every wall of the v3.4 nightly was black with the game's "NO TEXTURE" pattern (michi's screenshot, hairpins above
+  Magliaso). First guess, texture cooking still running after the load, was WRONG (michi: "c'è scritto no texture"). All
+  files of the materials existed and beamng.log had no error; the only thing new since the in-game-tested walls was our
+  own detail map t_wall_macro_d.data.png (wall_textures v3, 2048 px RGB). Every other detailMap of the level points at a
+  game file and renders. wall_textures now uses Italy's /levels/italy/art/shapes/buildings/t_macro_concrete_detail.data.png
+  (no detailBaseColorMapStrength) and no longer writes its own. Why the game refused ours is not known (not tested
+  in game yet; an override zip zz_mng_muri_prova.zip with only the two materials.json went to michi). Before shipping a
+  new texture kind (detail, macro, normal), test one material with it in game first.
+- edge_blend v1 (3 m band, per-vertex dither) was in the nightly .ter (749,513 vertices changed) but invisible in game:
+  "non hai sfumato niente". The game blends a layer over one 1.5 m square, so a dithered 3 m band is only a ragged line,
+  and each layer's own base colour map (forest 256 m tile, meadow whole map) still switched at the line, which is what
+  the eye sees from more than ~30 m (base colour, not detail). v2: band 7 m (+-30 %), coarser dither (FINE_M 1.2), and
+  ALL forest/meadow layers share one whole-map base colour map (t_base_natural_b.png, 1024 px) mixed from the layers'
+  own maps by the blurred (14 m) share of each layer: the base colour now fades across the edge whatever the layer.
+  Italy does the same (one t_terrain_base_b for every layer). Every base map of a TerrainBlock must be baseTexSize
+  (1024) px.
+- Hand-made sites drew plants as meshes: case_kit's blobs on tubes (trees, shrubs), green boxes (clipped hedges: the
+  "steps" along the Osteria Colomba railing), salita_bosco's 2,733 flat fern clumps (218k triangles, bluish fronds over
+  the gravel). Finish step vanilla_plants (after pura_arrivo, before vanilla_palms) removes every *_leaf / *_fern
+  triangle of the sites (not trees/, vineyards/, battello's potted palms) and the trunks under the crowns, and places
+  forest items: Italy's cypress_hedge_3m along box runs, generibush_small / fluffy_bush for shrubs, fanpalm_short /
+  cypress_tree / ECA tree_oak_sml_a/b for crowns on trunks (on the trunk's foot, not the terrain: terraces), ECA
+  lush_ferns_* (one per 1.4 m cell). Clustering leaf triangles in 0.35 m voxels of their CORNERS split one blob crown
+  into ~40 "trees" (blob triangles are bigger than a voxel): link triangles whose corners are within 0.45 m (KD-tree
+  pairs). A hedge run's segments follow the run (binned centroids), not the PCA line. On the 4 sites of 2026-12-19
+  (v3.1.2 + those steps): 105 plants + 913 fern clumps, 227k triangles removed, 2 s.
+- The EVC fence panels on the road to Pura (magliasina_caslano, photo 3) were "tutti storti": the fence line was the
+  raw road axis offset by 4.5 m, which folds back inside the bend (a 0.8 m panel turned 26 deg, neighbours 20 deg
+  apart), the first panel from the junction corner was ONE 10 m stretched picture, and each panel stood on the lower
+  ground of its two posts (steps). Now the axis is smoothed over 12 m before the offset, the corner run is cut in
+  3.5 m panels, and the feet follow the ground smoothed along the posts (fence_z).
+- The cloud container has to rebuild a site's DAEs to test a step on them (the nightly ships .cdae): the released
+  v3.1.2 zip + the site steps alone (colomba_tornanti, salita_bosco, magliasina_caslano, pura_arrivo: 30-40 s each)
+  on a cp -al copy was enough.
