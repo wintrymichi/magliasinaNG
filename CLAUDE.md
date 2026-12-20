@@ -49,6 +49,10 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
 - A release needs two branches: one with the code + release workflow (the tag points there) and one from main with the
   README/site for the PR. v3.3 (2026-12-18) used one branch for both; auto mode then refused the force-push that would
   have reset it to main, and the docs went out on a second branch. Plan both branches before the first push.
+- release_v3.4.yml ended with `gh release view --json url,assets,isLatest`: isLatest is no field of `gh release view`, so the
+  run showed failure although the release had been created (2026-12-20). Read the release through the REST API before
+  calling a release run failed. v3.4 used ONE branch from main for the release workflow and the docs (`--target` = the
+  code commit the zips were built from), so no second branch was needed.
 - pip can hang with no output in the cloud: run it with `timeout` and `--progress-bar off`, kill and retry.
 - `git commit` during an unfinished rebase folds the new commit into the one being picked: run
   `git rebase --continue` (check `git status`) before committing anything else.
