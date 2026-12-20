@@ -2,6 +2,17 @@
 
 What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.4 (20 December 2026)
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.4.zip` and `magliaso_pura_v3.4_skin.zip`. They are the nightly v3.4 of 20 December 2026 (`nightly_v34.yml`, publish 4, run 50644788943, sha256 62beeb67...5dd866f and 66a17b00...472e802cf): the v3.1.2 zip with the whole chain of finishing steps (v3.2, the hand-made places of 18 and 19-20 December, `ai_graph`, `edge_blend`), `compile_shapes` and `roofs_two_sided`, built from `claude/project-thread-pnyd0l` at `3125170` (the release tag). Not measured again in the game as a whole (v3.2: 135 s first load, 20.7 GB working set, 7.2 GB of video memory, 109-130 fps); parts were tried in the game on 20 December 2026. AI traffic still not finished (#83).
+
+- **Hand-made buildings, second round** (one finishing step each, from Mapillary street photos and SWISSIMAGE; every business name a parody): `caslano_giro2` (PICCADOLLY and QUIK SERVIS fuel stations, DINNER, scuola media, primary school), `scuole_paladina_agno` (the old square of Agno, Casa Paladina), `bioggio`, `cademario`, `aranno`, `curio_bedigliora`, `dogana_ponte_tresa` (the Swiss customs).
+- **Fuel stations** (`benzinai`): Ene Ponte Tresa and Manno, Migrul Manno, SOKAR and OP Euro Servici Caslano, with Italy's pump kit; refuel points at Coop Pronto, SOKAR Bioggio and BIVO Curio.
+- **Shops** (`negozi_caslano`, `negozi_novaggio`, `negozi_c`, `negozi_d`, `negozi_ovest`): about 49 shops; **restaurants and bars** (`ristoranti`): 56 places from OpenStreetMap, 10 houses rebuilt whole, 46 with a new ground-floor front.
+- **The road Magliaso - Pura from michi's motorbike photos** (`magliasina_caslano`, `colomba_tornanti`, `salita_bosco`, `pura_arrivo`): 12 places along the road.
+- **Fixes:** `via_golf` (the underpass rebuilt by hand), `roofs_two_sided`, `edge_blend` v2 (7 m band, one shared base colour for wood and meadow layers), `vanilla_plants` (BeamNG's own palms, hedges and ferns), `opacity_maps` (no black cut-out leaves), `wall_textures` v3 (no 3 m repeat; Italy's detail map, no NO TEXTURE), `props_off_road` (14 lamps moved, 14 dropped), `terrain_spikes`.
+- **Time trial leaderboards:** the Lua extension `magliaso_tempi` records finished time trials (race time + 5 s per recovery, the game's performance class) in `settings/magliasina/tempi.json`; launcher 1.4 sends them to the leaderboard server (`beamng/classifiche`) when the player chooses a nickname.
+
 ## v3.3 (18 December 2026)
 
 For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.3.zip` and `magliaso_pura_v3.3_skin.zip`. They are the nightly of 18 December 2026 (sha256 b1a60b78...e464579a and b425cce2...199fc0dbf, the skin zip unchanged from v3.2): the v3.2 map zip patched with `ai_graph` (branch `claude/project-thread-m40wbh`), then with the tested overlay of the 22 hand-made steps (`nightly_case_mano.yml`, run 50344747076, branch `claude/project-thread-y8se8s`; the release tag is on `claude/project-thread-xoq4m1`, which joins both). Not measured again in the game (v3.2: 135 s first load, 20.7 GB working set, 7.2 GB of video memory, 109-130 fps); every place was loaded and photographed in the game (BeamNG.drive 0.41.0) with no error of the level in the log. AI traffic better, still not finished (#83).

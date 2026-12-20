@@ -46,4 +46,4 @@ jobs:
           gh release create v3.4 "$RUNNER_TEMP/z/magliaso_pura_v3.4.zip" "$RUNNER_TEMP/z/magliaso_pura_v3.4_skin.zip" \
             --target "$CODE_SHA" --latest \
             --title "BeamNG.drive map Malcantone v3.4" --notes-file beamng/RELEASE_v3.4.md
-          gh release view v3.4 --json url,assets,isLatest -q '.url, .isLatest, (.assets[] | "\(.name) \(.size)")'
+          gh release view v3.4 --json url,assets -q '.url, (.assets[] | "\(.name) \(.size)")'
