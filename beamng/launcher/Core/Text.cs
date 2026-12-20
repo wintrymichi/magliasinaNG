@@ -178,6 +178,7 @@ namespace MagliasinaLauncher.Core
 
             ["link.report"] = new[] { "Segnala un problema", "Report a problem" },
             ["link.site"] = new[] { "Sito", "Website" },
+            ["link.news"] = new[] { "Notizie sul sito", "News on the website" },
             ["link.donate"] = new[] { "Dona con PayPal", "Donate with PayPal" },
 
             ["gfx.hint2"] = new[] { "I preset del gioco (gli stessi del suo menu). Valgono dal prossimo avvio. Le impostazioni di prima restano salvate: «Torna alla grafica di prima» le rimette.",

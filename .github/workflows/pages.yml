@@ -35,7 +35,7 @@ jobs:
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/favicon.ico web/index.html web/showcase.html web/map.html web/gallery.html web/how-its-made.html web/download.html web/privacy.html web/sitemap.xml web/robots.txt web/style.css web/consent.js web/i18n.js web/i18n web/ads.txt web/map.svg web/img web/fonts _site/
+          cp -r web/favicon.ico web/index.html web/showcase.html web/map.html web/gallery.html web/how-its-made.html web/download.html web/news.html web/privacy.html web/sitemap.xml web/robots.txt web/style.css web/consent.js web/i18n.js web/i18n web/ads.txt web/map.svg web/img web/fonts _site/
       - name: Install lftp
         run: sudo apt-get update -q && sudo apt-get install -y -q lftp
       - name: Upload over FTPS

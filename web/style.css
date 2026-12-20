@@ -322,3 +322,11 @@ dialog .close {
 .next li p { margin: 4px 0 0; color: var(--muted); font-size: 0.95rem; line-height: 1.5; }
 .foot .sitenav { font-size: 0.9rem; }
 @media (max-width: 900px) { .next ul { grid-template-columns: 1fr; } .next { padding-top: 72px; } }
+
+/* News page (news.html, opened by the launcher's News button) */
+.news .item { max-width: 72ch; padding: 22px 0; border-top: 1px solid var(--rule); }
+.news .item:first-of-type { border-top: 2px solid var(--ink); }
+.news .when { margin: 0; font: 500 0.85rem var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.news .item h2 { font-size: 1.5rem; margin: 8px 0 8px; }
+.news .item p { margin: 0 0 0.6em; }
+.news .item .more { margin: 0; }

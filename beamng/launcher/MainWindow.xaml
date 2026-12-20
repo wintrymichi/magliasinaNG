@@ -157,6 +157,13 @@
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <DockPanel>
+          <!-- the News page of the website, in the browser (no ads in the launcher itself: AdSense forbids them in apps) -->
+          <Button x:Name="NewsPageLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="NewsPage_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NewsPageText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
           <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
           <TextBlock x:Name="NewsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="18"/>
         </DockPanel>

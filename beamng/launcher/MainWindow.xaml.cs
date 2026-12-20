@@ -111,6 +111,7 @@ namespace MagliasinaLauncher
             OthersButton.Content = T.Get("others.button");
             ReportLinkText.Text = T.Get("link.report");
             SiteLinkText.Text = T.Get("link.site");
+            NewsPageText.Text = T.Get("link.news");
             DonateLinkText.Text = T.Get("link.donate");
             ReportTitle.Text = T.Get("report.title");
             ReportCloseText.Text = T.Get("settings.close");
@@ -844,6 +845,13 @@ namespace MagliasinaLauncher
         }
 
         void Site_Click(object sender, RoutedEventArgs e) => OpenUrl(Site);
+
+        /// <summary>The website's News page in the launcher's language (i18n.js reads ?lang=).</summary>
+        void NewsPage_Click(object sender, RoutedEventArgs e)
+        {
+            Stats.Send(s, "news_open");
+            OpenUrl(Site.TrimEnd('/') + "/news.html?lang=" + T.Lang);
+        }
         void Donate_Click(object sender, RoutedEventArgs e) => OpenUrl(PayPal);
 
         // ------------------------------------------------------------------------------------------------ self update
