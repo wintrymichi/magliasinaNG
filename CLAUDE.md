@@ -1156,3 +1156,5 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   account: secrets CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, CLASSIFICHE_ADMIN_TOKEN (classifiche_deploy.yml).
 - PowerShell Start-Process -ArgumentList joins the list with spaces without quoting: a nickname "CI Pilota" reached the
   launcher as two arguments, and the first leaderboard test failed with nickname_format. Use one-word test values.
+- JavaScriptSerializer.DeserializeObject returns JSON arrays as object[], not ArrayList: the launcher's first
+  leaderboard code tested `is ArrayList`, read no runs and sent nothing ("sent 0") in the build test.

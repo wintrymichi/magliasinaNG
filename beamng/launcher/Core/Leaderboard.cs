@@ -71,6 +71,10 @@ namespace MagliasinaLauncher.Core
         }
 
         static Dictionary<string, object> Obj(object o) => o as Dictionary<string, object>;
+        /// <summary>A JSON array: JavaScriptSerializer.DeserializeObject gives object[] (an ArrayList only when it
+        /// deserializes into typed objects), so both are read.</summary>
+        static IList<object> Arr(object o) =>
+            o is object[] a ? a : o is System.Collections.ArrayList l ? l.Cast<object>().ToList() : null;
         static string Str(Dictionary<string, object> d, string k) => d != null && d.TryGetValue(k, out var v) && v != null ? v.ToString() : null;
         static long Num(Dictionary<string, object> d, string k)
         {
@@ -86,7 +90,7 @@ namespace MagliasinaLauncher.Core
             string text = await Http.GetStringAsync(Api + "/api/routes");
             var d = Obj(Settings.Json.DeserializeObject(text));
             var list = new List<Route>();
-            if (d != null && d.TryGetValue("routes", out var rs) && rs is System.Collections.ArrayList arr)
+            if (d != null && d.TryGetValue("routes", out var rs) && Arr(rs) is IList<object> arr)
                 foreach (var o in arr)
                 {
                     var r = Obj(o);
@@ -104,7 +108,7 @@ namespace MagliasinaLauncher.Core
             string text = await Http.GetStringAsync(url);
             var d = Obj(Settings.Json.DeserializeObject(text));
             var list = new List<Row>();
-            if (d != null && d.TryGetValue("rows", out var rs) && rs is System.Collections.ArrayList arr)
+            if (d != null && d.TryGetValue("rows", out var rs) && Arr(rs) is IList<object> arr)
                 foreach (var o in arr)
                 {
                     var r = Obj(o);
@@ -125,7 +129,7 @@ namespace MagliasinaLauncher.Core
             try
             {
                 var d = Obj(Settings.Json.DeserializeObject(File.ReadAllText(f, Encoding.UTF8)));
-                if (d != null && d.TryGetValue("runs", out var rs) && rs is System.Collections.ArrayList arr)
+                if (d != null && d.TryGetValue("runs", out var rs) && Arr(rs) is IList<object> arr)
                     foreach (var o in arr)
                     {
                         var r = Obj(o);
@@ -232,14 +236,14 @@ namespace MagliasinaLauncher.Core
                     break;
                 }
                 if (d.TryGetValue("error", out var err) && err != null) { res.Error = err.ToString(); Log.Write("leaderboard: " + res.Error); break; }
-                if (d.TryGetValue("results", out var ro) && ro is System.Collections.ArrayList results)
+                if (d.TryGetValue("results", out var ro) && Arr(ro) is IList<object> results)
                     foreach (var o in results)
                     {
                         var x = Obj(o);
                         string id = Str(x, "id");
                         bool ok = x != null && x.TryGetValue("ok", out var okv) && okv is bool b && b;
-                        var why = x != null && x.TryGetValue("why", out var w) && w is System.Collections.ArrayList wl
-                            ? wl.Cast<object>().Select(z => z.ToString()).ToList() : new List<string>();
+                        var why = x != null && x.TryGetValue("why", out var w) && Arr(w) is IList<object> wl
+                            ? wl.Select(z => z.ToString()).ToList() : new List<string>();
                         if (!ok && why.Contains("rate_limit")) continue;          // sent again next time
                         if (id != null) s.BoardSent.Add(id);
                         res.Sent++;
