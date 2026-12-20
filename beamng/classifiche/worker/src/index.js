@@ -11,6 +11,7 @@
 //   Admin (Authorization: Bearer <ADMIN_TOKEN>):
 //   POST /api/admin/hide {player_id, run_id} | {nickname}   hide a run, or every run of a driver (and ban him)
 //   POST /api/admin/unhide {player_id, run_id} | {nickname}
+//   POST /api/admin/verify {nickname}                   the driver may then take a reserved name (michi: wintrymichi)
 //
 // Nothing here can prove a time was really driven: the file is on the player's PC. The checks reject what cannot be
 // true (splits faster than a car can go, slow motion, a teleport, the car changed during the run, a hand-edited
@@ -27,7 +28,8 @@ const MAX_RUNS_PER_POST = 50;
 const PLAYER_RUNS_PER_HOUR = 120;
 const IP_RUNS_PER_HOUR = 300;
 const NICK_RE = /^[\p{L}\p{N}][\p{L}\p{N} _.\-]{1,18}[\p{L}\p{N}_.]$/u;
-const BAD_WORDS = ["admin", "wintrymichi", "magliasina", "moderator", "cazzo", "merda", "stronz", "puttan", "troia",
+const RESERVED = ["admin", "wintrymichi", "magliasina", "moderator"];   // allowed to a verified driver only
+const BAD_WORDS = [...RESERVED, "cazzo", "merda", "stronz", "puttan", "troia",
   "fuck", "shit", "nigg", "fag", "hitler", "nazi", "bitch", "cunt", "porco dio", "porcodio", "dioporco", "dio cane",
   "diocane", "negro", "frocio", "ricchion", "coglion", "vaffanculo", "fanculo"];
 
@@ -45,7 +47,7 @@ async function sha256(text) {
 const str = (v, max) => (typeof v === "string" ? v.slice(0, max) : "");
 const isInt = (v) => Number.isInteger(v) && v >= 0;
 
-export function checkNickname(nick) {
+export function checkNickname(nick, verified = false) {
   if (typeof nick !== "string") return "nickname_missing";
   const n = nick.trim().replace(/\s+/g, " ");
   if (!NICK_RE.test(n)) return "nickname_format";
@@ -53,6 +55,7 @@ export function checkNickname(nick) {
     .replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
   const spaced = n.toLowerCase();
   for (const w of BAD_WORDS) {
+    if (verified && RESERVED.includes(w)) continue;
     if (flat.includes(w.replace(/ /g, "")) || spaced.includes(w)) return "nickname_not_allowed";
   }
   return null;
@@ -125,13 +128,13 @@ async function player(env, p, create) {
   if (!p || typeof p.id !== "string" || !/^[0-9a-f-]{16,40}$/i.test(p.id)) return {error: "player_id"};
   if (typeof p.key !== "string" || p.key.length < 24 || p.key.length > 80) return {error: "player_key"};
   const keyHash = await sha256("mng-player|" + p.key);
-  const row = await env.DB.prepare("SELECT id, key_hash, nickname, banned FROM players WHERE id = ?").bind(p.id).first();
+  const row = await env.DB.prepare("SELECT id, key_hash, nickname, banned, verified FROM players WHERE id = ?").bind(p.id).first();
   if (row) {
     if (row.key_hash !== keyHash) return {error: "player_key"};
     if (row.banned) return {error: "banned"};
     const nick = typeof p.nickname === "string" ? p.nickname.trim().replace(/\s+/g, " ") : row.nickname;
     if (nick !== row.nickname) {
-      const bad = checkNickname(nick);
+      const bad = checkNickname(nick, !!row.verified);
       if (bad) return {error: bad};
       try {
         await env.DB.prepare("UPDATE players SET nickname = ? WHERE id = ?").bind(nick, p.id).run();
@@ -230,7 +233,7 @@ async function admin(req, env, action) {
   if (!env.ADMIN_TOKEN || auth !== "Bearer " + env.ADMIN_TOKEN) return json({error: "forbidden"}, 403);
   const b = await req.json().catch(() => ({}));
   const hide = action === "hide" ? 1 : 0;
-  if (b.nickname) {
+  if (b.nickname && action !== "verify") {
     const p = await env.DB.prepare("SELECT id FROM players WHERE nickname = ?").bind(b.nickname).first();
     if (!p) return json({error: "not_found"}, 404);
     await env.DB.batch([
@@ -242,6 +245,11 @@ async function admin(req, env, action) {
   if (b.player_id && b.run_id) {
     const res = await env.DB.prepare("UPDATE runs SET hidden = ? WHERE player_id = ? AND id = ?")
       .bind(hide, b.player_id, b.run_id).run();
+    return json({ok: res.meta.changes > 0});
+  }
+  if (action === "verify") {
+    if (!b.nickname) return json({error: "format"}, 400);
+    const res = await env.DB.prepare("UPDATE players SET verified = 1 WHERE nickname = ?").bind(b.nickname).run();
     return json({ok: res.meta.changes > 0});
   }
   if (b.list) {
@@ -268,6 +276,7 @@ export default {
       }
       if (req.method === "POST" && url.pathname === "/api/admin/hide") return await admin(req, env, "hide");
       if (req.method === "POST" && url.pathname === "/api/admin/unhide") return await admin(req, env, "unhide");
+      if (req.method === "POST" && url.pathname === "/api/admin/verify") return await admin(req, env, "verify");
       if (req.method === "GET" && url.pathname === "/") return json({service: "MagliasinaNG leaderboards"});
       return json({error: "not_found"}, 404);
     } catch (e) {

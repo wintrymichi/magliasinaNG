@@ -1,0 +1,48 @@
+# Prints what the leaderboard database holds (players, runs), for a check from the cloud session, which cannot reach
+# the worker. Runs when beamng/classifiche/stato_stamp.txt changes. Prints no keys, hashes or addresses.
+name: classifiche stato
+
+on:
+  push:
+    branches: [claude/project-thread-6spru8]
+    paths: [beamng/classifiche/stato_stamp.txt]
+
+permissions:
+  contents: read
+
+jobs:
+  stato:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_TOKEN: ${{ secrets.CLASSIFICHE_ADMIN_TOKEN }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify drivers (beamng/classifiche/verify.txt, one nickname a line)
+        if: hashFiles('beamng/classifiche/verify.txt') != ''
+        run: |
+          URL=$(jq -r .url beamng/classifiche/deployed.json)
+          while read -r n; do
+            [ -z "$n" ] && continue
+            echo "$n: $(curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' \
+              --data "$(jq -nc --arg n "$n" '{nickname: $n}')" "$URL/api/admin/verify")"
+          done < beamng/classifiche/verify.txt
+
+      - name: Query
+        working-directory: beamng/classifiche/worker
+        run: |
+          npm install --no-audit --no-fund --progress=false > /dev/null
+          ID=$(npx wrangler d1 list --json | jq -r '.[] | select(.name == "magliasina-classifiche") | .uuid')
+          sed -i "s/^database_id = .*/database_id = \"$ID\"/" wrangler.toml
+          q() { echo "== $1"; npx wrangler d1 execute magliasina-classifiche --remote --json --command "$1" | jq -c '.[0].results[]'; }
+          q "SELECT nickname, created_at, banned, verified FROM players ORDER BY created_at"
+          q "SELECT COUNT(*) AS runs FROM runs"
+          q "SELECT p.nickname, r.route, r.dir, r.time_ms, r.recoveries, r.model, r.config, r.class, r.driven_at, r.received_at, r.hidden, json_array_length(r.splits) AS splits FROM runs r JOIN players p ON p.id = r.player_id ORDER BY r.received_at"
+          URL=$(jq -r .url ../deployed.json)
+          echo "== tail of worker log is not kept; /api/routes:"
+          curl -s "$URL/api/routes" | jq -c '.routes[]' || true
