@@ -4,7 +4,8 @@ copy of each (of a 360 degree panorama the 100 degree view towards the site), an
 the site. Run on GitHub (the cloud session cannot reach Mapillary, Panoramax or swisstopo): the zip goes to a DRAFT
 release and never into git (the photos are CC BY-SA 4.0: kept for the modelling only).
     python site_photos.py OUT_DIR X Y [RADIUS [ORTHO_HALF]]   (X, Y level coordinates of the site's middle)
-With SITE_PANO_ALL=1 every panorama gives four views (north, east, south, west) instead of one towards the middle.
+With SITE_PANO_ALL=1 every panorama gives four views (north, east, south, west) instead of one towards the middle;
+with SITE_PANO_RAW=1 the whole panorama is kept too (<name>_raw.jpg, equirectangular, its `angle` in index.json).
 """
 import io, json, math, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -123,6 +124,10 @@ def fetch(p, out, s, cx, cy, token):
             if r.status_code != 200:
                 time.sleep(3 * (k + 1)); continue
             im = Image.open(io.BytesIO(r.content))
+            if p["pano"] and os.environ.get("SITE_PANO_RAW"):
+                # the whole equirectangular panorama as it came, to be turned towards any wall later (the shops of
+                # Novaggio: a view towards one middle point ran into the next wall in the narrow lanes)
+                im.convert("RGB").save(dst.replace(".jpg", "_raw.jpg"), quality=90)
             if p["pano"] and os.environ.get("SITE_PANO_ALL"):
                 # a long row of houses (Pura): four views round the panorama, not only the one towards the middle
                 for k4, b in enumerate((0, 90, 180, 270)):

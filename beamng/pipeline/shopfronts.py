@@ -304,6 +304,9 @@ HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py
             "n6945405132", "n10006406237", "n10091723715"}   # agency, Cas'Arte, Buthegin, Cambrosio, Café, farmacia
             "n3477293654", "n400879028", "n1307876942", "n400890754", "n9032304504", "n9032316923", "w342363934",
             "w342363943", "w465942388", "w157011249", "n4126780395", "n6689579897"}   # negozi_d.py: shops group D
+            "n1979290628", "n1979291047", "n1979291004", "n1979291328", "n1979294900", "n1979295267",
+            "n9979931913", "n13305345993", "n1979295667", "n1979287781", "n1979295722",
+            "n1979291523"}   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
 
 
 def swiss_area():
