@@ -457,7 +457,7 @@ class Macelleria(Front):
     """The butcher's of Bioggio, on the ground floor of its row house on the Via Cantonale: a white shop front with
     two display windows and the door between them, the burgundy fascia and a red and white awning."""
     F = Frame((2981.3, 2599.7), (2969.3, 2606.3), right=True)
-    U0, U1, G0, H = 3.0, 10.4, 310.3, 2.8
+    U0, U1, G0, H = 3.0, 10.4, 312.1, 2.8
     OLD = [(4.6, 0.0), (9.4, 0.0), (9.4, 1.5), (4.6, 1.5)]
 
     def build(self, A, g):

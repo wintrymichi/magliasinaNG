@@ -2330,5 +2330,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   lane, so the camera stood inside the other hall. Check camera spots on the ortho with both outlines drawn.
 - A shuttered window cell (transparent round the shutters) needs the cut-out material (mp_kit_cut), not mp_kit_atlas.
 - Signs: _fit() shrinks a font until the text fits its cell; atlas 4096 with an assert on the bottom (put() does not check).
+- The butcher's front had G0 hard-coded 1.6 m under the pavement (310.3 vs 311.8-312.3): the awning hung at knee
+  height (michi: "è troppo basso"). Check every hand-set ground height against Tops before rendering (the other
+  fronts were 0.4-0.7 m over it).
 - Plants and objects are the game's only: Italy clutter/planters as TSStatics (street_life model paths), bushes and a fan
   palm as forest items (vanilla_plants.write_items). Not tested in game.
