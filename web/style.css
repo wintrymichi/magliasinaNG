@@ -353,3 +353,17 @@ dialog .close {
 .lb-note { color: var(--muted); margin: 14px 0 0; }
 .lb-rules { max-width: 72ch; color: var(--muted); }
 @media (max-width: 600px) { .lb-table td.date, .lb-table th:last-child { display: none; } }
+
+/* eight pages in the top bar (Leaderboards, 2026-12-20): the links never break inside, and between 900 and 1500 px
+   the site name beside the logo goes, the gaps shrink, and the bar scrolls sideways if a language still needs more room */
+.bar nav a { white-space: nowrap; }
+.bar .mark, .bar .tools { flex-shrink: 0; }
+@media (min-width: 901px) {
+  .bar nav.pages { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 6px 0 8px; }
+  .bar nav.pages::-webkit-scrollbar { display: none; }
+}
+@media (min-width: 901px) and (max-width: 1500px) {
+  .mark span { display: none; }
+  .bar nav.pages { gap: 16px; font-size: 0.9rem; }
+  .bar .tools { gap: 14px; }
+}
