@@ -1,4 +1,4 @@
-stamp 1 (2026-12-20): NAME X Y RADIUS, the 12 shops of Novaggio (group A of /mnt/project-files/negozi_tutti/lista.md)
+stamp 2 (2026-12-20): NAME X Y RADIUS, the 12 shops of Novaggio (group A of /mnt/project-files/negozi_tutti/lista.md)
 farmacia -1112 2022 45
 macelleria -1081 2034 40
 crai -1071 2030 40
