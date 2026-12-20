@@ -1019,6 +1019,7 @@ FINISH = [
     ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
     ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
+    ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
     ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
