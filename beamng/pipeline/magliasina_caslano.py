@@ -154,6 +154,27 @@ def offset_line(pts, d):
     return np.array(out)
 
 
+def smooth_line(P, m):
+    """A polyline sampled every ~0.5 m, smoothed by a running mean over m metres (ends held)."""
+    P = np.asarray(P, float)
+    k = max(int(m / 0.5) // 2, 1)
+    Q = np.r_[np.repeat(P[:1], k, 0), P, np.repeat(P[-1:], k, 0)]
+    c = np.cumsum(np.r_[np.zeros((1, 2)), Q], axis=0)
+    out = (c[2 * k + 1:] - c[:-2 * k - 1]) / (2 * k + 1)
+    out[0], out[-1] = P[0], P[-1]
+    return out
+
+
+def fence_z(P):
+    """Ground heights at the posts of a fence, a running median then mean over 3 posts: the panels follow the slope
+    of the verge, not each bump of it."""
+    z = np.array([Z(*p) for p in P], float)
+    if len(z) < 3:
+        return z
+    med = np.r_[z[0], [np.median(z[i - 1:i + 2]) for i in range(1, len(z) - 1)], z[-1]]
+    return np.r_[med[0], (med[:-2] + med[1:-1] + med[2:]) / 3, med[-1]]
+
+
 def resample(pts, step):
     P = np.asarray(pts, float)
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
@@ -658,12 +679,16 @@ class Street:
         hedge(m, offset_line(wall, 0.5), rng, base=0.3)
         # ---- photo 3: the builder's fence on the left of the road to Pura, bus stops, the shelter, zigzags
         ax = resample(PURA_AXIS, 0.5)
-        fence = offset_line(ax, 4.5)                                     # left (south-west) of the road, on the verge
+        # michi 2026-12-20 ("questi cartelloni sono tutti storti"): the offset of the raw axis folded back inside the
+        # bend (a 0.8 m panel turned 26 deg, the next ones 20 deg apart) and each panel stood on the lower ground of
+        # its two posts (steps). The fence now runs along the axis smoothed over ~12 m, in panels of one length, on the
+        # ground smoothed along it (fence_z).
+        fence = offset_line(smooth_line(ax, 12.0), 4.5)                   # left (south-west) of the road, on the verge
         Ls = np.r_[0, np.cumsum(np.linalg.norm(np.diff(fence, axis=0), axis=1))]
         keep = (Ls > 6.0) & (Ls < 52.0)
         fence = resample(fence[keep], 3.5)
         corner = np.array([[740.6, -1104.6]])                           # the bend round the junction's west corner
-        self.fence(m, d, A, np.r_[corner, fence[:1]], rng, first=True)
+        self.fence(m, d, A, resample(np.r_[corner, fence[:1]], 3.5), rng, first=True)   # was one 10 m panel
         self.fence(m, d, A, fence, rng)
         # the bus stop signs, the shelter, the zigzag of the left lane
         left_stop = offset_line(ax, 4.4)[int(34 / 0.5)]
@@ -681,8 +706,9 @@ class Street:
     def fence(self, m, d, A, pts, rng, first=False):
         """Mesh panels on posts with concrete feet: orange net and white banners in turn."""
         P = np.asarray(pts, float)
+        zp = fence_z(P)
         for i, (a, b) in enumerate(zip(P[:-1], P[1:])):
-            z = min(Z(*a), Z(*b))
+            z = min(zp[i], zp[i + 1])
             s = kit.Mesh(seg_frame(a, b))
             L = float(np.linalg.norm(b - a))
             cell = "net" if (i + (1 if first else 0)) % 3 == 1 else f"banner{i % 2}"
@@ -692,7 +718,7 @@ class Street:
             s.box("mp_kit_stone", -0.3, 0.3, -0.11, 0.11, z - 0.05, z + 0.13, (176, 176, 172))
             merge(m, s)
             m.tube("mp_kit_metal", [(a[0], a[1], z + 0.1), (a[0], a[1], z + 2.12)], 0.022, GALV, k=6)
-        z = Z(*P[-1])
+        z = zp[-2] if len(zp) > 1 else zp[-1]
         m.tube("mp_kit_metal", [(P[-1][0], P[-1][1], z + 0.1), (P[-1][0], P[-1][1], z + 2.12)], 0.022, GALV, k=6)
 
     def shelter(self, m, d, A, p):

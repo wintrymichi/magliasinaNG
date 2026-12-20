@@ -1,1 +1,1 @@
-publish 1 (2026-12-19): every finishing step of the 2026-12-19 threads + terrain_spikes on the v3.3 chain
+publish 2 (2026-12-20): wall detail map from Italy, edge_blend v2, vanilla_plants, EVC fence straight

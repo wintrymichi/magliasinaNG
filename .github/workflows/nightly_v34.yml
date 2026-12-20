@@ -13,7 +13,7 @@ name: nightly v3.4
 
 on:
   push:
-    branches: [claude/project-thread-y4i5hd]
+    branches: [claude/project-thread-y4i5hd, claude/project-thread-pnyd0l]
     paths: [beamng/nightly/v34_stamp.txt]
 
 concurrency:
@@ -83,6 +83,7 @@ jobs:
         colomba_tornanti:colomba_tornanti:colomba_tornanti_step
         salita_bosco:salita_bosco:salita_bosco_step
         pura_arrivo:pura_arrivo:pura_arrivo_step
+        vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
         via_golf:via_golf:via_golf_step

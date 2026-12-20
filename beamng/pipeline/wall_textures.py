@@ -34,7 +34,12 @@ ROAD_WALL_TILE = 1.6      # uv tile of mp_road_wall (build_level, bridges)
 CAP_TILE = 4.0            # walls.WALL_TILE["mp_wall_*_top"]
 CONCRETE_TILE = 4.0       # walls.WALL_TILE["mp_wall_concrete"]
 MACRO_M = 24.0            # m of wall per repeat of the detail map t_wall_macro (breaks up the 3 m repeats)
-MACRO = "t_wall_macro_d.data.png"
+MACRO = "t_wall_macro_d.data.png"   # v3 own detail map: NOT written any more (see VANILLA_DETAIL)
+# michi 2026-12-20, nightly v3.4 in game: every wall was black with the game's "NO TEXTURE" pattern at the detail map's
+# scale (letters about 5 m high), although t_wall_macro_d.data.png was in the zip and the game cooked it without an
+# error. Every other detail map of the level that renders is a game file (Italy's t_macro_concrete_detail on islands,
+# parapets, decks). So the walls take BeamNG's own detail map, at the same 24 m repeat (michi: use BeamNG's things).
+VANILLA_DETAIL = "/levels/italy/art/shapes/buildings/t_macro_concrete_detail.data.png"
 
 # stone colours (sRGB 0..1) read off the photos in sunlight and shade: mid greys, a cool and a warm family, a few light
 STONE_PALETTE = np.array([
@@ -262,7 +267,6 @@ def write(dst):
         maps = gen()
         for suf, a in zip(SUFFIX, maps):
             save(os.path.join(dst, stem + suf), a)
-    save(os.path.join(dst, MACRO), macro())
     return list(TEXTURES)
 
 
@@ -273,7 +277,7 @@ def materials(level_name):
 
     def mat(name, stem, ground, tile):
         s = round(tile / MACRO_M, 5)                   # uv repeats of the base -> one repeat of the macro map
-        detail = {"detailMap": L + MACRO, "detailScale": [s, s], "detailBaseColorMapStrength": 1}
+        detail = {"detailMap": VANILLA_DETAIL, "detailScale": [s, s]}
         return bng.material(name, L + stem + SUFFIX[0], L + stem + SUFFIX[1], L + stem + SUFFIX[2],
                             L + stem + SUFFIX[3], ground_type=ground, detail=detail)
     return [mat("mp_wall_stone", "t_wall_gneiss", "ROCK", STONE_TILE),
