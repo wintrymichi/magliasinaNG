@@ -13,22 +13,40 @@ and back hits that lip edge-on: in BeamNG a sharp impact breaks a tyre beam and 
 with sloped sides). paved_edges raises the ground beside most edges, but not within 2 m of walls, guard rails, fences
 and buildings: the hairpins are all guard rails and walls.
 
-Here the upper band of the skirt becomes a slope: every column of skirt corners under an outer edge corner (no paved
-face just beyond it) where the ground beyond is LIP_MIN..LIP_MAX lower than the edge moves out, its upper bottom
-corners to where a slope of TAN from the edge meets the ground (terrain, or a wall cap lower than the edge), BURY
-under it, at most RUN_MAX out (then down to the ground there). The deeper corners of the column (the wall band) move
-out with it and keep their height. Only vertex positions and the normals of the moved faces change; the top faces of
-the road, its paint and everything on it stay as they are. Seams between two paved pieces are road_seams' business,
-the pavement kerbs (roads/sidewalks) and the traffic islands are real kerbs and stay.
+Here the upper band of the skirt becomes a slope: every column of skirt corners under an outer edge corner of a
+carriageway (no paved face just beyond it) where the ground beyond is LIP_MIN..LIP_MAX lower than the edge moves out,
+its upper bottom corners to where a slope of TAN from the edge meets the ground, a wall or a neighbouring surface at
+most RUN_MAX away, BURY under it. The deeper corners of the column (the wall band) move out with it and keep their
+height. Only positions, normals and tangents of skirt corners change, no triangle is added; the top faces of the road,
+its paint and everything on it stay as they are. Seams between two paved pieces are road_seams' business, the pavement
+kerbs (roads/sidewalks) and the traffic islands are real kerbs and stay.
+
+A column keeps its vertical skirt, exactly as before, where a slope would show or stand in something:
+- yards (mp_hard_*) and footpaths (mp_path_*), and the corners a carriageway shares with them: their long straight
+  edges over uneven ground became asphalt ramps of up to 1.6 m (first version, seen from the hairpin of Pura);
+- the ground is not reached within RUN_MAX (an embankment, a ditch, a cliff: the foot would hang in the air), or the
+  slope would stand over a lower carriageway, yard or pavement;
+- the slope of a corner folds over itself (inside of a tight corner), a sample of a face lies over another paved
+  surface, or the foot (or the line between two feet) hangs over the ground and LOWER m deeper is not enough. These
+  are found on the finished triangles and taken back until none is left.
+A column at the cut between two road tiles is in both: it gets one slope for both (class Shared), or a crack opens.
 
 Works on .dae and, for a released level, on compiled .cdae shapes: there the finest detail changes (the one a wheel
-touches: collisionType "Visible Mesh Final"); the far detail, drawn from about 3 km, keeps its vertical skirt.
+touches: collisionType "Visible Mesh Final"); the far detail, drawn from about 700 m (size 1000 * radius / distance
+under its 'detail367'), keeps its vertical skirt: a slope is 0.1-1 m wide, 1.3 px per metre there at 1080 lines.
 
-NOT idempotent: on its own output a second run slopes ~5 % more columns (the twisted kerb quads beside a moved column
-change the mean normal of the next one) and raises some bottoms again. The step writes MARKER (json, not .json so the
-game never reads it) and does nothing on a level that has it."""
-import json, os, re, time
+Order: after everything that moves road edges, terrain or walls (road_seams, paved_edges, wall_feet), before the steps
+that make collision or far meshes from the drawn roads (perf_collision, perf_models).
+
+NOT idempotent: on its own output a second run would slope more columns (the twisted kerb quads beside a moved column
+change the mean normal of the next one). The step writes MARKER (json, not .json so the game never reads it) and does
+nothing on a level that has it; a level where nothing was sloped gets no marker. The road and wall faces are held in
+float32 and searched tile by tile, to keep the memory small."""
+import itertools, json, os, re, time
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 import bng
 import cdae
 import optimize_level
@@ -36,14 +54,22 @@ from config import LEVEL_NAME
 from road_seams import Faces
 
 LIP_MIN = 0.02        # m: a smaller drop is no lip
-LIP_MAX = 0.80        # m: a larger one is a bridge, a road on a wall, a step between two levels: left
+LIP_MAX = 0.45        # m: a larger one is a bridge, a road on a wall, a step between two levels: left
 TAN = 0.45            # slope of the new side (24 degrees, about a mountable kerb ramp)
-RUN_MAX = 1.5         # m: the side reaches at most this far out
+RUN_MAX = 1.0         # m: the side reaches at most this far out, or stays vertical
 BURY = 0.03           # m: the foot of the slope goes this far under the ground
 PROBE = 0.12          # m beyond the edge where the ground (and a paved face beyond: a seam) is looked for
 STEP = 0.05           # m between the tries along the run
+WALL_UP = 3.0         # m: a wall whose cap is up to this over the slope ends it (the slope runs into the wall)
+OVER = 1.0            # m under the slope: a paved face there is one the slope would stand over
+GAP = 0.01            # m: a foot this far over the ground is a gap: it goes down
+LOWER = 0.15          # m: by at most this, else the column stays vertical
+TOP = 0.02            # m: corners of a column nearer in height are one place (the build leaves them 1-2 mm apart)
 WELD = 0.002          # m: corners this near in plan are one column
-NOT_DRIVEN = ("mp_sidewalk", "mp_road_wall", "mp_hard_bank")
+CLOSE = 0.06          # m: corners this near slope the same way
+JOINT = 0.15          # of the skirt's weight: less than this left of the opposite normals of a column is a joint
+ROAD = re.compile(r"mp_road_(?!wall)")          # the carriageways
+BAND = "mp_road_wall"                          # the deeper band under the skirt
 OTHER_PAVED = ("roads/sidewalks", "roads/islands", "roads/roundabouts")
 WALLS = ("walls",)
 MARKER = "art/shapes/roads/road_lips.txt"
@@ -84,14 +110,37 @@ def _load(zi, sn):
 
 
 def _top_faces(zi, shapes):
-    out = [np.zeros((0, 3, 3))]
+    out = [np.zeros((0, 3, 3), np.float32)]
     for sn, pos in shapes:
         d = _load(zi, sn)
         if d is not None:
             T = _tris(d, pos)[0]
             if len(T):
-                out.append(T[_nz(T)[:, 2] > 0.5])
+                out.append(T[_nz(T)[:, 2] > 0.5].astype(np.float32))
     return np.concatenate(out)
+
+
+class Near:
+    """The faces of a big soup (float32) round one tile, as a Faces of their own."""
+
+    def __init__(self, T):
+        T = np.asarray(T, np.float32)
+        x = T[:, :, 0].min(1)
+        o = np.argsort(x)
+        self.T, self.x = T[o], x[o]
+        self.w = float((T[:, :, 0].max(1) - x).max()) if len(T) else 0.0
+
+    def at(self, lo, hi):
+        t = self.T[slice(*np.searchsorted(self.x, [lo[0] - self.w, hi[0]]))]
+        if not len(t):
+            return None
+        t = t[(t[:, :, 0].max(1) >= lo[0]) & (t[:, :, 1].max(1) >= lo[1]) & (t[:, :, 1].min(1) <= hi[1])]
+        return Faces(t) if len(t) else None
+
+
+def _found(faces, x, y, z, lo, hi):
+    """(n,) is there a face lo..hi m from the height z."""
+    return faces.face(x, y, z, lo, hi)[0] >= 0 if faces is not None else np.zeros(len(x), bool)
 
 
 def _parse(d):
@@ -165,7 +214,7 @@ def _nz(T):
 class Ground:
     """Terrain height (bilinear on the squares) and the wall caps."""
 
-    def __init__(self, zi, lv, walls):
+    def __init__(self, zi, lv):
         blk = next(o for o in _items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
                    if o.get("class") == "TerrainBlock")
         self.x0, self.y0, self.z0 = map(float, blk["position"])
@@ -173,7 +222,7 @@ class Ground:
         data = zi.read(f"{lv}/theTerrain.ter")
         self.n = n = int(np.frombuffer(data[1:5], "<u4")[0])
         self.q = np.frombuffer(data, "<u2", n * n, 5).reshape(n, n)
-        self.walls = Faces(walls) if len(walls) else None
+        self.walls = None          # Faces of the wall caps round the tile (plan)
 
     def terrain(self, x, y):
         c = (np.asarray(x) - self.x0) / self.sq
@@ -199,50 +248,53 @@ class Ground:
         return g
 
 
-def _columns(V, I, M, T, nz):
-    """The skirt columns of a shape: for every corner of a vertical face of a driven material (or the wall band),
-    its column id; per column the top corner height, the mean horizontal normal of its faces, and its corners."""
+def _columns(V, I, M, nz, T):
+    """The skirt columns of a shape. For every corner of a vertical face of a carriageway or of the wall band: its
+    column id; per column the top corner's height, the sum of the horizontal normals of its kerb faces and of their
+    weights (the angle at the corner, so neither the diagonal nor the width of a quad counts), whether it may move (it has a kerb
+    face and no vertical face of another surface). None without any."""
     vert = np.abs(nz[:, 2]) < 0.2
-    keep = vert & ~np.isin(M, ("mp_sidewalk",))
-    if not keep.any():
+    kinds = {m: 0 if ROAD.match(m) else 1 if m == BAND else 2 for m in set(M)}
+    kind = np.array([kinds[m] for m in M])
+    if not (vert & (kind == 0)).any():
         return None
-    vi = np.unique(I[keep].ravel())
-    key = np.round(V[vi, :2] / WELD).astype(np.int64)
-    _, col = np.unique(key, axis=0, return_inverse=True)
+    vi = np.unique(I[vert].ravel())
+    _, col = np.unique(np.round(V[vi, :2] / WELD).astype(np.int64), axis=0, return_inverse=True)
     col = col.ravel()
     ncol = col.max() + 1
     ztop = np.full(ncol, -np.inf)
     np.maximum.at(ztop, col, V[vi, 2])
-    # normal per column: the faces of the kerb band (driven materials) touching it
-    kerb = vert & ~np.isin(M, NOT_DRIVEN)
     pos_of = np.full(len(V), -1, np.int64)
     pos_of[vi] = col
-    nsum = np.zeros((ncol, 2))
-    hn = nz[kerb, :2]
+    kerb = vert & (kind == 0)
+    nsum, t, w = np.zeros((ncol, 3)), T[kerb], np.c_[nz[kerb, :2], np.ones(kerb.sum())]
     for c in range(3):
-        cc = pos_of[I[kerb, c]]
-        ok = cc >= 0
-        np.add.at(nsum, cc[ok], hn[ok])
-    has_kerb = np.zeros(ncol, bool)
-    for c in range(3):
-        cc = pos_of[I[kerb, c]]
-        has_kerb[cc[cc >= 0]] = True
-    return vi, col, ztop, nsum, has_kerb
+        a, b = t[:, (c + 1) % 3] - t[:, c], t[:, (c + 2) % 3] - t[:, c]
+        angle = np.arctan2(np.linalg.norm(np.cross(a, b), axis=1), (a * b).sum(1))
+        np.add.at(nsum, pos_of[I[kerb, c]], w * angle[:, None])
+    ok = np.zeros(ncol, bool)
+    ok[pos_of[I[kerb]].ravel()] = True
+    ok[pos_of[I[vert & (kind == 2)]].ravel()] = False
+    # a corner of a face that is not vertical (a top face lower down) never moves
+    other = pos_of[I[~vert].ravel()]
+    other, w = other[other >= 0], I[~vert].ravel()[other >= 0]
+    ok[other[V[w, 2] < ztop[other] - TOP]] = False
+    return vi, col, ztop, nsum, ok
 
 
-def _normals(V, T_idx, old):
-    """Per-vertex normals of the triangles T_idx (k, 3) over V, oriented like the old ones."""
-    t = V[T_idx]
+def _normals(V, V2, F, old):
+    """Per-corner normals of the triangles F (k, 3) over the new corners V2, on the side of the face the old ones were
+    on over V."""
+    was, t = V[F], V2[F]
+    n0 = np.cross(was[:, 1] - was[:, 0], was[:, 2] - was[:, 0])
     n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     acc = np.zeros((len(V), 3))
     for c in range(3):
-        np.add.at(acc, T_idx[:, c], n)
+        np.add.at(acc, F[:, c], n * np.where((n0 * old[F[:, c]]).sum(1) < 0, -1.0, 1.0)[:, None])
     ln = np.linalg.norm(acc, axis=1)
     ok = ln > 1e-12
     out = old.copy()
     out[ok] = acc[ok] / ln[ok, None]
-    flip = ok & ((out * old).sum(1) < 0)
-    out[flip] *= -1
     return out
 
 
@@ -255,118 +307,294 @@ def _replace_array(text, aid, A):
     return text[:m.start()] + f'<float_array id="{aid}" count="{A.size}">{_fmt(A)}</float_array>' + text[m.end():]
 
 
-def plan(shapes, paved, ground, stats):
-    """(shape name, new bytes) of every shape that has a lip, turned into a slope; shapes: (name, contents, position)."""
-    for sn, text, pos in shapes:
-        T, I, M, V, N = _tris(text, pos)
-        if not len(T):
-            continue
-        nz = _nz(T)
-        cols = _columns(V, I, M, T, nz)
-        if cols is None:
-            continue
-        vi, col, ztop, nsum, has_kerb = cols
-        ncol = len(ztop)
-        W = V + pos
-        # the column's top corner in plan: any of its corners (same x, y)
-        cxy = np.zeros((ncol, 2))
-        cxy[col] = W[vi, :2]
-        ln = np.linalg.norm(nsum, axis=1)
-        d = nsum / np.maximum(ln, 1e-12)[:, None]
-        cand = has_kerb & (ln > 1e-6)
-        # outward: no paved face beyond, the own surface behind
-        zt = ztop + pos[2]
-        px, py = cxy[:, 0] + d[:, 0] * PROBE, cxy[:, 1] + d[:, 1] * PROBE
-        bx, by = cxy[:, 0] - d[:, 0] * PROBE, cxy[:, 1] - d[:, 1] * PROBE
-        ahead = paved.face(px, py, zt, -0.3, 0.3)[0] >= 0
-        behind = paved.face(bx, by, zt, -0.05, 0.05)[0] >= 0
-        flip = ahead & ~behind
-        d[flip] *= -1
-        ahead, behind = np.where(flip, behind, ahead), np.where(flip, ahead, behind)
-        outer = cand & ~ahead & behind
-        stats["columns"] += int(cand.sum())
-        stats["outer_columns"] += int(outer.sum())
-        if not outer.any():
-            continue
-        oc = np.flatnonzero(outer)
-        g0 = ground.at(cxy[oc, 0] + d[oc, 0] * PROBE, cxy[oc, 1] + d[oc, 1] * PROBE, zt[oc])
-        lip = zt[oc] - g0
+_W = np.array([[4, 1, 1], [1, 4, 1], [1, 1, 4], [1, 1, 1], [0, 1, 1], [1, 0, 1], [1, 1, 0]], np.float64)
+_W /= _W.sum(1, keepdims=True)
+
+
+def _runs(p, d, zt, ground, paved):
+    """How far out (m) the slope of every edge corner p (n, 2) along d meets the ground, a wall or a neighbouring
+    surface; nan where it does not within RUN_MAX or would stand over a lower surface."""
+    run, open_ = np.full(len(p), np.nan), np.ones(len(p), bool)
+    for r in np.arange(STEP, RUN_MAX + 1e-9, STEP):
+        k = np.flatnonzero(open_)
+        if not len(k):
+            break
+        x, y = (p[k] + d[k] * r).T
+        line = zt[k] - r * TAN
+        hit = (ground.at(x, y, zt[k]) >= line) | _found(ground.walls, x, y, line, 0.0, WALL_UP)
+        over = np.zeros(len(k), bool)
+        if r > PROBE:
+            hit |= _found(paved, x, y, line, 0.0, LIP_MAX)
+            over = ~hit & _found(paved, x, y, line, -OVER, 0.0)
+        run[k[hit]] = r
+        open_[k[hit | over]] = False
+    return run
+
+
+def _bad(V, V2, I, kerb, hidden, root, moved, pos, ground, paved):
+    """What came out wrong of the kerb faces with a moved corner (see the module doc): (the moved corners of folded
+    faces and of those over a lower surface, m every corner has to go down for its foot to be in the ground).
+    kerb: the faces to look at; hidden: those that may fold and hang; root: the corners at the top of their column."""
+    kerb = kerb & moved[I].any(1)
+    F, seen = I[kerb], ~hidden[kerb]
+    down = np.zeros(len(V))
+    if not len(F):
+        return np.zeros(len(V), bool), down
+    n0, W = _nz(V[F]), V2[F] + pos
+    n = _nz(W)
+    bad = (n[:, 2] < -0.02) | ((n[:, 2] < 0.3) & ((n * n0).sum(1) < -0.02))        # folded, or turned round
+    bad &= seen
+    for w in _W:                                                                    # samples of every face
+        q = np.einsum("k,mkj->mj", w, W)
+        bad |= _found(paved, *q.T, -OVER, -0.01)
+    for c in ([0], [1], [2], [0, 1], [1, 2], [2, 0]):                               # the feet and between two of them
+        i = np.flatnonzero(seen & ~root[F[:, c]].any(1) & moved[F[:, c]].any(1))
+        x, y, z = W[i][:, c].mean(1).T
+        up = z - ground.terrain(x, y)
+        hang = (up > GAP) & ~_found(ground.walls, x, y, z, -GAP, WALL_UP) \
+            & ~_found(paved, x, y, z, 0.0, LIP_MAX + BURY)
+        for k in c:
+            np.maximum.at(down, F[i[hang], k], up[hang] + GAP / 2)
+    out = np.zeros(len(V), bool)
+    out[F[bad].ravel()] = True
+    return out & moved, np.where(moved, down, 0.0)
+
+
+def _surface(text, pos):
+    """The triangles, columns and corner tables of one shape, None without a skirt."""
+    T, I, M, V, N = _tris(text, pos)
+    if not len(T):
+        return None
+    nz = _nz(T)
+    cols = _columns(V, I, M, nz, T)
+    return None if cols is None else (T, I, M, V, N, nz) + cols
+
+
+class Shared:
+    """The skirt columns of all shapes by place. The level's roads are cut into tiles: at a cut both tiles have the
+    edge's column, each with the end face of its own piece in it, which turns its mean normal along the road, one tile
+    forwards and the other backwards. Decided tile by tile, the two slopes of an edge parted there (a crack of up to
+    1.2 m at 2,500 columns). So the columns at one place get one direction, one height, one run and one fate."""
+
+    def __init__(self, tiles):
+        """tiles: per shape (xy, ztop, nsum, may) of its columns, in the world."""
+        self.start = np.cumsum([0] + [len(t[0]) for t in tiles])
+        self.xy, self.ztop, self.nsum, self.may = (np.concatenate([t[k] for t in tiles]) for k in range(4))
+        n = len(self.xy)
+        pairs = cKDTree(self.xy).query_pairs(WELD * 1.5, output_type="ndarray") if n else np.zeros((0, 2), int)
+        _, g = connected_components(coo_matrix((np.ones(len(pairs), bool), (pairs[:, 0], pairs[:, 1])), (n, n)), False)
+        _, first, self.g = np.unique(g, return_index=True, return_inverse=True)
+        self.g = self.g.ravel()
+        m = len(first)
+        top, low, may = np.full(m, -np.inf), np.full(m, np.inf), np.ones(m, bool)
+        np.maximum.at(top, self.g, self.ztop)
+        np.minimum.at(low, self.g, self.ztop)
+        np.logical_and.at(may, self.g, self.may)
+        total = np.zeros((m, 3))
+        np.add.at(total, self.g, self.nsum)
+        self.xy = self.at = self.xy[first]
+        # a joint between two pieces has a skirt on both sides: they cancel out, what is left points anywhere
+        ln = np.linalg.norm(total[:, :2], axis=1)
+        may &= (top - low < TOP) & (ln > JOINT * total[:, 2]) & (ln > 1e-9)
+        self.d = self._directions(total[:, :2] / np.maximum(ln, 1e-12)[:, None], total[:, :2], may)[self.g]
+        self.xy, self.ztop, self.may = self.xy[self.g], top[self.g], may[self.g]
+        self.shut, self.lower = np.zeros(m, bool), np.zeros(m)          # taken back; put down by (m)
+        # the shapes that share a place with another one
+        of = np.repeat(np.arange(len(tiles)), np.diff(self.start))
+        o = np.argsort(self.g, kind="stable")
+        self.members, self.first = of[o], np.searchsorted(self.g[o], np.arange(m + 1))
+        a, b = np.full(m, len(tiles)), np.full(m, -1)
+        np.minimum.at(a, self.g, of)
+        np.maximum.at(b, self.g, of)
+        self.cut = a != b
+
+    def _directions(self, d, nsum, may):
+        """Corners a few centimetres apart that look about the same way get one direction: their slopes would cross."""
+        k = np.flatnonzero(may)
+        if len(k) < 2:
+            return d
+        p = cKDTree(self.xy[k]).query_pairs(CLOSE, output_type="ndarray")
+        p = p[(d[k[p[:, 0]]] * d[k[p[:, 1]]]).sum(1) > 0.5]
+        _, c = connected_components(coo_matrix((np.ones(len(p), bool), (p[:, 0], p[:, 1])), (len(k), len(k))), False)
+        t = np.zeros((c.max() + 1, 2))
+        np.add.at(t, c, nsum[k])
+        d = d.copy()
+        d[k] = (t / np.maximum(np.linalg.norm(t, axis=1), 1e-12)[:, None])[c]
+        return d
+
+    def cols(self, i):
+        return slice(self.start[i], self.start[i + 1])
+
+    def shapes_at(self, groups):
+        return {int(t) for g in groups for t in self.members[self.first[g]:self.first[g + 1]]}
+
+
+def _candidates(i, sh, near, ground, stats):
+    """(direction, run) of the columns of shape i: nan where the column has no lip to slope."""
+    c = sh.cols(i)
+    cxy, zt, d, cand = sh.xy[c], sh.ztop[c], sh.d[c].copy(), sh.may[c]
+    crun = np.full(len(zt), np.nan)
+    # outward: no paved face beyond, the own surface behind
+    ahead = _found(near, *(cxy + d * PROBE).T, zt, -0.3, 0.3)
+    behind = _found(near, *(cxy - d * PROBE).T, zt, -0.05, 0.05)
+    flip = ahead & ~behind
+    d[flip] *= -1
+    ahead, behind = np.where(flip, behind, ahead), np.where(flip, ahead, behind)
+    outer = cand & ~ahead & behind
+    stats["columns"] += int(cand.sum())
+    stats["outer_columns"] += int(outer.sum())
+    oc = np.flatnonzero(outer)
+    if len(oc):
+        lip = zt[oc] - ground.at(*(cxy[oc] + d[oc] * PROBE).T, zt[oc])
         stats["lip_cm_hist"] += np.histogram(lip * 100, bins=LIP_BINS)[0]
-        sel = (lip > LIP_MIN) & (lip <= LIP_MAX)
-        oc, lip = oc[sel], lip[sel]
-        if not len(oc):
+        oc = oc[(lip > LIP_MIN) & (lip <= LIP_MAX)]
+        run = _runs(cxy[oc], d[oc], zt[oc], ground, near)
+        ok = np.isfinite(run)
+        stats["left_no_ground_or_over_road"] += int((~ok).sum())
+        crun[oc[ok]] = run[ok] + BURY / TAN
+    return d, crun
+
+
+def _moved(surf, pos, d, ztop, crun, lower):
+    """(new corners, the moved ones, the corners at the top of their column, column of every corner)."""
+    V, vi, col, own = surf[3], surf[6], surf[7], surf[8]
+    # the corners under the top of their column: the upper ones (the kerb band's) go to the foot of the slope, the
+    # deeper ones only outwards
+    low = V[vi, 2] < own[col] - TOP
+    second = np.full(len(own), -np.inf)
+    np.maximum.at(second, col[low], V[vi[low], 2])
+    deepest = np.full(len(own), np.inf)
+    np.minimum.at(deepest, col, V[vi, 2])
+    root = np.zeros(len(V), bool)
+    root[vi[~low]] = True
+    colof = np.zeros(len(V), np.int64)
+    colof[vi] = col
+    mv = low & np.isfinite(crun[col])
+    vm, cm = vi[mv], col[mv]
+    V2 = V.copy()
+    V2[vm, :2] += d[cm] * crun[cm, None]
+    foot = ztop[cm] - pos[2] - crun[cm] * TAN - lower[cm]
+    foot = np.where((deepest < second - TOP)[cm], np.maximum(foot, deepest[cm] + 0.02), foot)
+    V2[vm, 2] = np.where(V[vm, 2] >= second[cm] - TOP, foot, V[vm, 2])
+    moved = np.zeros(len(V), bool)
+    moved[vm] = True
+    return V2.astype(np.float32).astype(np.float64), moved, root, colof
+
+
+def _joints(I, colof, g, sh, nz):
+    """The faces nobody sees: an end face at a tile cut (all its columns are the next tile's too), and a face with
+    another one back to back (same two columns, the other way round), the joint of two pieces of road."""
+    c = colof[I]
+    out = (c >= 0).all(1) & (np.abs(nz[:, 2]) < 0.2)
+    k = np.flatnonzero(out)
+    q = g[c[k]]
+    out[k] = sh.cut[q].all(1)
+    a, b = q.min(1), q.max(1)
+    two = a != b
+    k, q, a, b = k[two], q[two], a[two], b[two]
+    if len(k):
+        way = sh.at[b] - sh.at[a]
+        side = way[:, 0] * nz[k, 1] - way[:, 1] * nz[k, 0] > 0
+        _, e = np.unique(a * len(sh.at) + b, return_inverse=True)
+        n = np.zeros((e.max() + 1, 2), bool)
+        n[e.ravel(), side.astype(int)] = True
+        out[k] |= n[e.ravel()].all(1)
+    return out
+
+
+def _settle(i, surf, pos, sh, d, crun, near, ground):
+    """Takes back or puts down the columns of shape i that came out wrong, until none is left; the shapes that have
+    to be looked at again because they share one of them."""
+    I, M, V, nz = surf[1], surf[2], surf[3], surf[5]
+    g = sh.g[sh.cols(i)]
+    kerb = (np.abs(nz[:, 2]) < 0.2) & np.isin(M, [m for m in set(M) if ROAD.match(m)])
+    colof = np.full(len(V), -1)
+    colof[surf[6]] = surf[7]
+    hidden = _joints(I, colof, g, sh, nz)
+    look, again = np.ones(len(I), bool), set()
+    while True:                 # ends: every round takes columns back or puts them down, at most LOWER
+        crun[sh.shut[g]] = np.nan
+        V2, moved, root, colof = _moved(surf, pos, d, sh.ztop[sh.cols(i)], crun, sh.lower[g])
+        if not moved.any():
+            return again
+        bad, down = _bad(V, V2, I, kerb & look, hidden, root, moved, pos, ground, near)
+        if not bad.any() and not down.any():
+            return again
+        put = np.zeros(len(sh.shut))
+        np.maximum.at(put, g[colof[moved]], down[moved])
+        sh.lower += put
+        back = sh.lower > LOWER
+        back[g[colof[bad]]] = True
+        back &= ~sh.shut
+        sh.shut |= back
+        hit = back | (put > 0)
+        look = hit[g][colof][I].any(1)
+        again |= sh.shapes_at(np.flatnonzero(hit)) - {i}
+
+
+def plan(shapes, load, paved, walls, ground, stats):
+    """(shape name, new bytes) of every shape that has a lip, turned into a slope; shapes: [(name, position)], load:
+    name -> contents (read again in every pass: decoded together they do not fit in the memory); paved, walls: Near."""
+    todo, tiles, box = [], [], []
+    for sn, pos in shapes:
+        d = load(sn)
+        surf = _surface(d, pos) if d is not None else None
+        if surf is None:
             continue
-        # where the slope meets the ground
-        rs = np.arange(STEP, RUN_MAX + 1e-9, STEP)
-        run = np.full(len(oc), np.nan)
-        toe = np.full(len(oc), np.nan)
-        for r in rs:
-            todo = np.isnan(run)
-            if not todo.any():
-                break
-            k = np.flatnonzero(todo)
-            x = cxy[oc[k], 0] + d[oc[k], 0] * r
-            y = cxy[oc[k], 1] + d[oc[k], 1] * r
-            g = ground.at(x, y, zt[oc[k]])
-            line = zt[oc[k]] - r * TAN
-            hit = g >= line
-            run[k[hit]] = r
-            toe[k[hit]] = line[hit]
-        miss = np.isnan(run)
-        if miss.any():
-            k = np.flatnonzero(miss)
-            run[k] = RUN_MAX
-            toe[k] = ground.at(cxy[oc[k], 0] + d[oc[k], 0] * RUN_MAX, cxy[oc[k], 1] + d[oc[k], 1] * RUN_MAX,
-                               zt[oc[k]])
-            stats["columns_to_run_max"] += int(miss.sum())
-        run = run + BURY / TAN
-        toe = toe - BURY
-        stats["sloped_columns"] += len(oc)
-        stats["lip_cm_max"] = max(stats["lip_cm_max"], round(float(lip.max()) * 100, 1))
-        stats["run_m_max"] = max(stats["run_m_max"], round(float(run.max()), 2))
-        # move the corners of these columns
-        crun = np.full(ncol, np.nan)
-        ctoe = np.full(ncol, np.nan)
-        crun[oc], ctoe[oc] = run, toe - pos[2]
-        V2 = V.copy()
-        vr = crun[col]
-        mv = np.isfinite(vr) & (V[vi, 2] < ztop[col] - 0.001)
-        if not mv.any():
+        T, V, (vi, col, ztop, nsum, may) = surf[0], surf[3], surf[6:]
+        xy = np.zeros((len(ztop), 2))
+        xy[col] = V[vi, :2] + pos[:2]
+        todo.append((sn, pos))
+        tiles.append((xy, ztop + pos[2], nsum, may))
+        box.append((T[:, :, :2].min((0, 1)) - 2, T[:, :, :2].max((0, 1)) + 2))
+    if not todo:
+        return
+    sh = Shared(tiles)
+    del tiles
+    state, queue, first = {}, list(range(len(todo))), True
+    while queue:                # ends: every shape comes back only for a column taken back or put down
+        again = set()
+        for i in queue:
+            near, ground.walls = paved.at(*box[i]), walls.at(*box[i])
+            if first:
+                state[i] = _candidates(i, sh, near, ground, stats)
+            again.discard(i)
+            if np.isfinite(state[i][1]).any():
+                surf = _surface(load(todo[i][0]), todo[i][1])
+                again |= {k for k in _settle(i, surf, todo[i][1], sh, *state[i], near, ground) if not first or k < i}
+        queue, first = sorted(again), False
+    for i, (sn, pos) in enumerate(todo):
+        d, crun = state.pop(i)
+        g = sh.g[sh.cols(i)]
+        stats["taken_back"] += int(sh.shut[g].sum())
+        crun[sh.shut[g]] = np.nan
+        done = np.isfinite(crun)
+        if not done.any():
             continue
-        vm, cm = vi[mv], col[mv]
-        V2[vm, 0] += d[cm, 0] * crun[cm]
-        V2[vm, 1] += d[cm, 1] * crun[cm]
-        # the upper bottom corners (the kerb band's) to the foot of the slope; deeper ones keep their height
-        zlow = V[vm, 2]
-        second = np.full(ncol, -np.inf)
-        np.maximum.at(second, cm, zlow)
-        upper = zlow >= second[cm] - 0.001
-        deepest = np.full(ncol, np.inf)
-        np.minimum.at(deepest, cm, zlow)
-        newz = np.where(upper, np.maximum(ctoe[cm], np.where(np.isfinite(deepest[cm]) & (deepest[cm] < second[cm] - 0.01),
-                                                                deepest[cm] + 0.02, -np.inf)), zlow)
-        V2[vm, 2] = newz
-        stats["corners_moved"] += int(mv.sum())
-        # normals of the faces touching a moved corner (one normal per corner in these shapes)
-        moved = np.zeros(len(V), bool)
-        moved[vm] = True
-        touch = moved[I].any(1)
-        N2 = N.copy()
-        vt = np.flatnonzero(moved)
+        text = load(sn)
+        surf = _surface(text, pos)
+        I, V, N, nz = surf[1], surf[3], surf[4], surf[5]
+        V2, moved, _, _ = _moved(surf, pos, d, sh.ztop[sh.cols(i)], crun, sh.lower[g])
+        stats["sloped_columns"] += int(done.sum())
+        stats["run_m_max"] = max(stats["run_m_max"], round(float(crun[done].max()), 2))
+        stats["corners_moved"] += int(moved.sum())
+        # normals of the faces touching a moved corner (one normal per corner; a corner of any other face keeps its own)
+        N2, redo = N.copy(), moved.copy()
         if len(N) == len(V):
-            nn = _normals(V2, I[touch], N)
-            vt = np.unique(I[touch].ravel())
-            N2[vt] = nn[vt]
-        redo = np.zeros(len(V), bool)
-        redo[vt] = True
+            touch = moved[I].any(1)
+            keep = np.zeros(len(V), bool)
+            keep[I[~touch & (np.abs(nz[:, 2]) >= 0.2)].ravel()] = True
+            redo[I[touch].ravel()] = True
+            redo &= ~keep
+            N2[redo] = _normals(V, V2, I[touch], N)[redo]
         stats["shapes"] += 1
         yield sn, _rewrite(text, V2, N2, redo)
 
 
-LIP_BINS = [-1e9, 2, 5, 10, 20, 40, 80, 1e9]
+LIP_BINS = [-1e9, 2, 5, 10, 20, 45, 80, 1e9]
 
 
-def road_lips_step(root, report=None):
+def road_lips_step(root, report=None, workers=1):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
@@ -374,18 +602,27 @@ def road_lips_step(root, report=None):
         print("road lips: already run on this level (%s): nothing done" % MARKER, flush=True)
         return {"skipped": "already run"}
     roads = _shapes(zi, lv, "roads/surfaces")
-    stats = {"shapes_read": len(roads), "columns": 0, "outer_columns": 0, "sloped_columns": 0,
-             "columns_to_run_max": 0, "corners_moved": 0, "shapes": 0, "lip_cm_max": 0.0, "run_m_max": 0.0,
-             "lip_cm_hist": np.zeros(len(LIP_BINS) - 1, np.int64)}
+    stats = {"shapes_read": len(roads), "columns": 0, "outer_columns": 0, "left_no_ground_or_over_road": 0,
+             "taken_back": 0, "sloped_columns": 0, "corners_moved": 0, "shapes": 0,
+             "run_m_max": 0.0, "lip_cm_hist": np.zeros(len(LIP_BINS) - 1, np.int64)}
+    if not roads:
+        print("road lips: no road shapes: nothing done", flush=True)
+        return stats
     # every paved top face (a seam is not an outer edge)
-    paved = Faces(_top_faces(zi, roads + [x for g in OTHER_PAVED for x in _shapes(zi, lv, g)]))
-    ground = Ground(zi, lv, _top_faces(zi, [x for g in WALLS for x in _shapes(zi, lv, g)]))
+    paved = Near(_top_faces(zi, roads + [x for g in OTHER_PAVED for x in _shapes(zi, lv, g)]))
+    walls = Near(_top_faces(zi, [x for g in WALLS for x in _shapes(zi, lv, g)]))
+    ground = Ground(zi, lv)
     print("road lips: %d road shapes, %d paved faces, %d wall caps (%.0f s)"
-          % (len(roads), len(paved.t), len(ground.walls.t) if ground.walls else 0, time.time() - t0), flush=True)
+          % (len(roads), len(paved.T), len(walls.T), time.time() - t0), flush=True)
+    out = plan(roads, lambda sn: _load(zi, sn), paved, walls, ground, stats)
+    first = next(out, None)
+    if first is None:
+        stats.pop("lip_cm_hist")
+        print("road lips: no lip to slope: nothing written", stats, flush=True)
+        return stats
     with zi.writer() as zo:
         done = set()
-        todo = ((sn, d, pos) for sn, pos in roads for d in [_load(zi, sn)] if d is not None)
-        for sn, data in plan(todo, paved, ground, stats):
+        for sn, data in itertools.chain([first], out):
             zo.writestr(sn, data)
             done.add(sn)
         h = stats.pop("lip_cm_hist")
