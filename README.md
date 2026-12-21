@@ -127,7 +127,7 @@ Found something wrong on the map? Open an [issue](https://github.com/wintrymichi
 
 ### v3.4: every fuel station, shops, restaurants and bars, the customs, the road to Pura from a motorbike ride, leaderboards
 
-> **Released on 20 December 2026.** v3.4 is v3.3 plus a second round of hand-made places and the fixes of the in-game tests of 19-20 December; its performance was not measured again (v3.2: first load 135 s, 20.7 GB of RAM in use, 7.2 GB of video memory, 109-130 fps on an RTX 4070, Normal, 1080p). Parts of it were tried in the game on 20 December 2026. **The pictures below are renders of the built level made while modelling, not in-game screenshots.** The AI traffic is still not finished ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`beamng/RELEASE_v3.4.md`](beamng/RELEASE_v3.4.md).
+> **Released on 20 December 2026.** v3.4 is v3.3 plus a second round of hand-made places and the fixes of the in-game tests of 19-20 December; its performance was not measured again (v3.2: first load 135 s, 20.7 GB of RAM in use, 7.2 GB of video memory, 109-130 fps on an RTX 4070, Normal, 1080p). Parts of it were tried in the game on 20 December 2026. **The pictures below are renders of the built level made while modelling, not in-game screenshots.** The AI traffic is still not finished ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`docs/release/RELEASE_v3.4.md`](docs/release/RELEASE_v3.4.md).
 
 All the fuel stations of the Swiss side, about 49 shops and 56 restaurants and bars with their own fronts and signs, the Swiss customs of Ponte Tresa, schools, town halls and squares at Caslano, Agno, Bioggio, Cademario, Aranno, Curio and Bedigliora, and the road from Magliaso to Pura rebuilt from 12 photos of a motorbike ride; every shop and company name a parody. Fixed: the Via Golf underpass, roofs see-through from below, hard edges between wood and meadow, black palm leaves (BeamNG's own palms and plants now), the wall texture, lamps on the carriageway, terrain spikes. New: leaderboards for the time trials, sent by [launcher 1.4](https://github.com/wintrymichi/magliasinaNG/releases/tag/launcher) if you choose a nickname ([wintrymichi.ch/leaderboards.html](https://wintrymichi.ch/leaderboards.html)).
 
@@ -143,7 +143,7 @@ All the fuel stations of the Swiss side, about 49 shops and 56 restaurants and b
 
 ### v3.3: hand-made buildings at 22 places, a rebuilt road network for the AI traffic
 
-> **Released on 18 December 2026.** v3.3 is v3.2 plus the hand-made buildings and the AI road network (`ai_graph`); its performance was not measured again (v3.2: first load 135 s, 20.7 GB of RAM in use, 7.2 GB of video memory, 109-130 fps on an RTX 4070, Normal, 1080p). All 22 places were loaded and photographed in the game (BeamNG.drive 0.41.0) on 18 December 2026. **The AI traffic is better but still not finished** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`beamng/RELEASE_v3.3.md`](beamng/RELEASE_v3.3.md).
+> **Released on 18 December 2026.** v3.3 is v3.2 plus the hand-made buildings and the AI road network (`ai_graph`); its performance was not measured again (v3.2: first load 135 s, 20.7 GB of RAM in use, 7.2 GB of video memory, 109-130 fps on an RTX 4070, Normal, 1080p). All 22 places were loaded and photographed in the game (BeamNG.drive 0.41.0) on 18 December 2026. **The AI traffic is better but still not finished** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`docs/release/RELEASE_v3.3.md`](docs/release/RELEASE_v3.3.md).
 
 Stations, town halls, shops, hotels and petrol stations modelled one by one from street photos at Magliaso, Caslano, Ponte Tresa, Agno, Pura, Neggio, Castelrotto, Breno, Novaggio and Bedigliora, every shop and company name a parody. And the AI road network rebuilt: the game no longer joins AI roads that only pass close to each other, every junction is written out, roundabouts are closed rings, lanes keep off kerbs and islands, and the traffic drives on the bridge decks.
 
@@ -160,7 +160,7 @@ Stations, town halls, shops, hotels and petrol stations modelled one by one from
 
 ### v3.2: twice as light, grass up to the road in the villages, bridges, walls and shops from photos
 
-> **Released on 17 December 2026.** Measured in the game (BeamNG.drive 0.41.0, RTX 4070, Normal preset, empty cache): first load 135 s with an empty cache (v3.1.2 on the same PC: 611 s), RAM 20.7 GB working set and 27.8 GB committed at the peak (v3.1.2: 31.1 GB committed), 7.2 GB of video memory (v3.1.2: 8.3 GB), 109-130 fps at four places (mean 118.6), no errors of the level in the log. Before (v3.1.2 on the same PC and settings): first load 611 s, 31.1 GB of committed RAM, 8.3 GB of video memory. **The AI traffic is still broken** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`beamng/RELEASE_v3.2.md`](beamng/RELEASE_v3.2.md).
+> **Released on 17 December 2026.** Measured in the game (BeamNG.drive 0.41.0, RTX 4070, Normal preset, empty cache): first load 135 s with an empty cache (v3.1.2 on the same PC: 611 s), RAM 20.7 GB working set and 27.8 GB committed at the peak (v3.1.2: 31.1 GB committed), 7.2 GB of video memory (v3.1.2: 8.3 GB), 109-130 fps at four places (mean 118.6), no errors of the level in the log. Before (v3.1.2 on the same PC and settings): first load 611 s, 31.1 GB of committed RAM, 8.3 GB of video memory. **The AI traffic is still broken** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`docs/release/RELEASE_v3.2.md`](docs/release/RELEASE_v3.2.md).
 
 The performance release ([#31](https://github.com/wintrymichi/magliasinaNG/issues/31)): precompiled shapes (`.cdae`), a coarser collision mesh on the cut slopes, grass tufts in clumps, street objects as forest items. And from the street photos: grass up to the asphalt also along garden walls and kerbs, speed cameras with Swiss fines at 8 places, stone walls in grey gneiss, the Magliasina bridges by Da Renato (the iron lattice truss, railings and raised pavements), Ristorante Da Renato, McDonald's, Denner and Coop Pronto, hiking signposts and lamps along the main roads.
 
@@ -175,7 +175,7 @@ The performance release ([#31](https://github.com/wintrymichi/magliasinaNG/issue
 
 ### v3.1.2: summer meadows, grass up to the road, more detailed buildings
 
-> **Released on 14 December 2026.** Measured in the game on the test zips of this version (BeamNG.drive 0.40.6, RTX 4070): first load 596 s with an empty cache, 123 s with a warm one, 18.7 GB of RAM (working set) and 7.7 GB of video memory at the peak, 59-77 fps at six places. The final zip, with the building details, was not loaded in the game as a whole; the buildings below are cloud renders. **The AI traffic is still broken** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`beamng/RELEASE_v3.1.2.md`](beamng/RELEASE_v3.1.2.md).
+> **Released on 14 December 2026.** Measured in the game on the test zips of this version (BeamNG.drive 0.40.6, RTX 4070): first load 596 s with an empty cache, 123 s with a warm one, 18.7 GB of RAM (working set) and 7.7 GB of video memory at the peak, 59-77 fps at six places. The final zip, with the building details, was not loaded in the game as a whole; the buildings below are cloud renders. **The AI traffic is still broken** ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`docs/release/RELEASE_v3.1.2.md`](docs/release/RELEASE_v3.1.2.md).
 
 Summer by default (green flowering meadows, a sunny sky), grass of the meadow up to the edge of the asphalt instead of a light gravel strip, lawns in the gardens, worn and patched asphalt without flicker, far levels for every mesh (+9-12 fps), 3D frames, sills and shutters and flat roofs with parapets on the buildings, no terrain teeth at the wall feet.
 
@@ -414,7 +414,7 @@ Most of the remaining cost is the trees near the roads (the game's own models, t
 
 ### New in v3.0 (everything since v2.8)
 
-> The whole of v3.0 compared with v2.8; its in-game test and screenshots are in the section above. Full notes in [`beamng/RELEASE_v3.0.md`](beamng/RELEASE_v3.0.md) and [`CHANGELOG.md`](CHANGELOG.md).
+> The whole of v3.0 compared with v2.8; its in-game test and screenshots are in the section above. Full notes in [`docs/release/RELEASE_v3.0.md`](docs/release/RELEASE_v3.0.md) and [`CHANGELOG.md`](CHANGELOG.md).
 
 v3.0 polishes the v2.8 map up close and from afar, after the feedback that it looked "blocky, smeary, lacking detail". Same area, roads and buildings.
 
@@ -557,6 +557,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 .
 ├── README.md                                 # This file: install, where to drive, how the map is made
 ├── CHANGELOG.md                              # What changed in each version of the map, newest first
+├── docs/release/RELEASE_v*.md                # Release notes, one per version (v2.0 … v3.4)
 ├── .gitignore                                # Keeps the local street photos and Python caches out
 ├── panorami/                                 # 360° panoramas (local only, not in the repository)
 ├── viste/                                    # 16 perspective views per panorama (local only)
@@ -569,7 +570,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │       ├── nightly_patch.yml                 # Patches the nightly zip in place: the far trees' imposters (v3.0.40)
 │       ├── paesi_interi.yml                  # The whole villages of Caslano and Arosio, computed and pinned (v3.0.40)
 │       ├── pages.yml                         # Publishes web/ on GitHub Pages when web/ changes on main
-│       ├── release_notes.yml                 # Updates the notes of a published release from beamng/RELEASE_<tag>.md
+│       ├── release_notes.yml                 # Updates the notes of a published release from docs/release/RELEASE_<tag>.md
 │       ├── release_v1.1.yml                  # Release build: the v1.0 zip fixed by patch_release.py (v1.1)
 │       ├── release_v2.0.yml                  # Release build from scratch: the whole 51 km² area (v2.0)
 │       ├── release_v2.1.yml                  # Release build from scratch: markings, AI, railway (v2.1)
@@ -588,7 +589,6 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │       └── v3_preview.yml                    # Quick previews of v3.0 changes without the whole build (v3.0)
 ├── beamng/                                   # The BeamNG.drive map
 │   ├── README.md                             # Pipeline guide: building, script order, notes by version
-│   ├── RELEASE_v*.md                         # Release notes, one per version (v2.0 … v3.0)
 │   ├── pipeline/                             # Python pipeline: from open data to the level zip
 │   │   ├── README_livello.md                 # Player README copied into the level as README.md
 │   │   ├── ai_roads.py                       # Invisible AI DecalRoads that BeamNG builds its navgraph from
@@ -874,7 +874,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 | If you want to… | Read |
 |---|---|
 | see what changed in each version | [`CHANGELOG.md`](CHANGELOG.md) |
-| read the notes of a single release | [`beamng/RELEASE_v2.7.md`](beamng/RELEASE_v2.7.md) and the other `RELEASE_v*.md` |
+| read the notes of a single release | [`docs/release/RELEASE_v2.7.md`](docs/release/RELEASE_v2.7.md) and the other `RELEASE_v*.md` |
 | see every road sign placed in v2.7 | [`beamng/verifica/signs_v2.7.json`](beamng/verifica/signs_v2.7.json) |
 | run the pipeline, or understand what each script does | [`beamng/README.md`](beamng/README.md) |
 | know what's in the level and how accurate it is (this text also ships inside the mod) | [`beamng/pipeline/README_livello.md`](beamng/pipeline/README_livello.md) |
