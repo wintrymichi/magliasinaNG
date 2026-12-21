@@ -108,6 +108,7 @@ jobs:
         ai_graph:ai_graph:ai_graph_step
         verge_tufts:verge_grass:tufts_step
         edge_blend:edge_blend:edge_blend_step
+        road_lips:road_lips:road_lips_step
       PATCH_WORKERS: "3"
       SPLIT_AT: "2140000000"
     steps:
