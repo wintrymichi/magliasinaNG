@@ -2185,3 +2185,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
 - A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
   Epic launcher uninstall needs none. A decision-card tap in the thread did NOT reach the RC session: ask for words.
+
+## Ticino nightly and the launcher's Ticino tab (2026-12-21)
+
+- The public Ticino build is the pre-release `ticino-nightly`, made by ticino_publish.yml on branch `ticino` (change
+  beamng/ticino/publish.txt): it copies the zips of a draft (zips=, tools=) on GitHub's side, skips assets with the same
+  sha256, rewrites the installer's release.txt to the tag, then publishes (never latest). The workflow first lived only on
+  a thread branch (claude/project-thread-9w6q31, with the GUI app parts): it was not on `ticino` when asked for. A stamp
+  pushed while a publish runs queues a second run (cancel-in-progress false); the 52 GB copy took ~40 min.
+- install_ticino.ps1 now counts zips in subfolders of mods (michi's PC keeps the zones in D:\ticino_mods behind the
+  junction mods\ticino_d; the installer used to see none and would have downloaded 48 GB onto C:), and -DataFolder in
+  packs mode links the folder as mods\ticino_zones.
+- Launcher 1.5.0 (beamng/launcher, MainWindow.Ticino.cs, Core/Ticino.cs): a third tab runs that release's
+  installer_ticino.zip in a console window and reads <user>\ticino_tools\install.json; Play shows a message box that the
+  start takes minutes and "Not responding" is no crash (michi). The first screenshot showed "Looking for the newest
+  version": the tab's own LoadTicino was still running and ShotTicino's second call returned at once (ticinoLoading).
+  A new branch must be added to launcher.yml's branch list, or the push builds nothing.
+- send_message to the Remote Control session on michi's PC is refused ("receives only that person's OWN messages"):
+  instructions for it go through michi's words in the thread.
