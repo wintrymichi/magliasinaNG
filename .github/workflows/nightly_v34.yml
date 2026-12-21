@@ -94,6 +94,7 @@ jobs:
         ristoranti:ristoranti:ristoranti_step
         case_auto:case_auto:case_auto_step
         catene:catene:catene_step
+        cartelloni:cartelloni:cartelloni_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step

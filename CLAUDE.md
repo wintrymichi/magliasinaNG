@@ -2508,3 +2508,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   its wall tops failed on stores with a lower annex (Coop Agno 272.8-280 m): the main height is the top with most
   perimeter within 0.6 m (>= 40 %), and no wall point may rise 0.8 m over it (a gable shed got a band across its roof).
   Text quads: seen from the outside n of a ccw ring, left to right runs along +t (a first "fix" mirrored them).
+- Billboards (cartelloni.py): Mapillary's map features over the level have NO object--billboard, only 563
+  object--sign--advertisement, which also takes shop signs on facades; 455 of them lie outside the level's roads
+  (Italy, Lugano). Boards stand only at points over 4 m from any wall and within 18 m of an AI road (68 spots, 80
+  boards). The chains' own icons (IKEA oval, Toyota ellipse, McDonald's arches) read as the real marks on a 2.7 m
+  poster: those brands are left out of the posters.
