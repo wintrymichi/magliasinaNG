@@ -2174,6 +2174,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   and two runs came out identical. Put sim overrides in <level>/settings/ticino.json as {"stream": {...}} (the settings
   take the same tables) and reset it to {} afterwards. Scaling only BURST_MS and the interval starved the far sets (their
   own *_BURST_MS stayed): scale every burst share together (round 4 kit, variants H and I).
+- PC round 4 (2026-12-21, second flights): fewer, bigger bursts are WORSE. E defaults 82.8 fps / 461 frames over 50 ms /
+  12 over 100 / worst 124 / 25.6 s spent in frames over 50 ms / p99 55 ms; H (40 ms every 400 ms, far shares x2) 81.1 /
+  605 / 11 / 144 / 43.5 s / 74; I (60 ms every 600 ms, x3) 80.1 / 456 / 59 / 143 / 40.6 s / 92. The shadow redraw saved
+  by fewer burst frames does not pay: a frame's cost grows with the objects made in it (the sim, with a flat 8 ms a
+  shape, said the opposite: it has no engine cost per frame or per object). Defaults stay; the lever is the cost per
+  object (fewer, merged objects), not the burst rhythm. dtReal in onUpdate is clamped (~30 ms) and never shows a slow
+  frame: take frame times from the "slow frame" lines (SLOW_FRAME_MS 45 logs every frame over it) or a timer of your own.
 - PowerShell 5.1 Set-Content has no -Encoding utf8NoBOM: write kit files with gh ... > file from bash.
 - PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
 - A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
