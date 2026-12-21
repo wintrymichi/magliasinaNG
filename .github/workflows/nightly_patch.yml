@@ -53,7 +53,7 @@ jobs:
           python-version: "3.11"
 
       - name: Dependencies
-        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 rasterio==1.4.4 pillow==12.3.0 opencv-python-headless==5.0.0.93 scikit-image==0.26.0
+        run: pip install --progress-bar off -r beamng/pipeline/requirements.txt   # pinned versions: one place for all workflows
 
       - name: Download the nightly zip
         run: |

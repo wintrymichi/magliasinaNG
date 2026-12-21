@@ -7,13 +7,11 @@ suite runs in about a second.
 
 ## Running them locally
 
-From the repository root, with the pipeline's libraries installed (the pinned versions of
-`.github/workflows/nightly_build.yml`) plus pytest and ruff:
+From the repository root, with the pipeline's libraries installed (the pinned versions in
+`beamng/pipeline/requirements.txt`, the same the workflows install) plus pytest and ruff:
 
 ```bash
-pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 rasterio==1.4.4 pyproj==3.7.2 \
-  scikit-image==0.26.0 opencv-python-headless==5.0.0.93 pillow==12.3.0 requests==2.33.1 \
-  matplotlib==3.11.2 pyogrio==0.13.0 pytest==9.1.1 ruff==0.16.9
+pip install -r beamng/pipeline/requirements-dev.txt   # requirements.txt + pytest, ruff
 
 python -m pytest beamng/pipeline/tests            # all tests
 python -m pytest beamng/pipeline/tests -k walls   # only the tests whose name has "walls"

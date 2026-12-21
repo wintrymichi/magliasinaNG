@@ -17,6 +17,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
   dropped, so no stage was named and every stage ran, deleting the level folder first). Since 2026-12-21
   `-h/--help` prints the stages and finish steps, and an unknown option stops with an error.
+- Library versions live in ONE place since 2026-12-21: `beamng/pipeline/requirements.txt` (`requirements-dev.txt`
+  adds pytest and ruff). nightly_build, nightly_patch, v3_build_test, tests and street_reference install it with
+  `pip install -r`; change a version there, never in a workflow. street_reference's segmentation job keeps
+  opencv-python-headless 4.13.0.92 (installed after requirements.txt), as it had before.
 - A full build takes about 3.5 h; `build_level.py --finish <steps>` reruns single finish steps. After a
   container restart mid-build, resume from the failed step instead of starting over.
 - Never run whole-terrain analysis (full 8192x8192 arrays, the 0.5 m DTM) while a build runs: it OOM-killed
