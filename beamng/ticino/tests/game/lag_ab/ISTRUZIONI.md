@@ -82,3 +82,21 @@ release ticino-all-cdae, copy the branch's Lua again (step 3). No helper change.
    farTrees, farHouses, swap, none). Sum them over the run per tag. For the standing runs: "objects ... to make" over
    time (how fast the queue drains). Slow-frame lines from 45 ms: the 10 most common "streamer:" values.
 4. Clean-up as above (also the 30 fps cap back off: restore settings.json).
+
+## Round 4: fewer, bigger bursts while driving
+
+Round 3 showed that a burst frame costs ~24 ms of Lua (1-3 objects) plus ~21 ms of RenderShadows (the static shadow
+map redrawn), and in flight the long queue shortens the time between bursts to BURST_EVERY_SLOW_MS (200 ms): ~5 burst
+frames a second. H and I give each burst 2x / 3x the budget (objects, deletions, far sets) at 2x / 3x the interval: the
+same throughput (sim, 8 ms a shape, 90 s at 120 km/h: objects made A 3,985 / H 4,212 / I 4,233, far 1,354 / 1,463 /
+1,466) in fewer scene-changing frames (frames over 10 ms of Lua 521 / 356 / 290), each one longer. Whether the shadow
+redraw saved outweighs the longer frames is only measurable in the game.
+
+| variant | file | what |
+|---|---|---|
+| E | varianti/E_giro3_default.json | defaults (reference) |
+| H | varianti/H_giro4_burst_x2.json | bursts of 40 ms every >= 400 ms |
+| I | varianti/I_giro4_burst_x3.json | bursts of 60 ms every >= 600 ms |
+
+Flights only (route.json), each variant twice, compare the second runs. Report as in round 3, plus the total time of
+frames over 50 ms (sum of their ms) and the 99th percentile frame time. Clean-up as above.
