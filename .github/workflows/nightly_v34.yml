@@ -45,6 +45,7 @@ jobs:
         season:season:season_step
         terrain_spikes:terrain_spikes:terrain_spikes_step
         forest_props:forest_props:forest_props_step
+        tall_posts:roof_posts:tall_posts_step
         lod:lod:lod_step
         bollard:islands:bollard_texture_step
         wall_textures:wall_textures:wall_textures_step
@@ -95,6 +96,7 @@ jobs:
         case_auto:case_auto:case_auto_step
         catene:catene:catene_step
         cartelloni:cartelloni:cartelloni_step
+        benzinai_auto:benzinai_auto:benzinai_auto_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step

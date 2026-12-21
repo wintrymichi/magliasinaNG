@@ -48,6 +48,9 @@ ROOF_GAP = 0.6           # m: the face reaches this much under the roof's eaves 
 FREE_MIN = 2.0           # m2
 EDGE = 0.3               # m from the outline of the roof: a piece left there hangs out
 POST_MIN = 0.6           # m of the roof over the ground (buildings_mesh.POST_MIN)
+POST_MAX = 7.5           # m: a roof higher over the ground is the eaves or a balcony slab of an upper floor, no post
+                         # (posts of 13 m under the roof of a 4-storey block at Agno stood as a portal frame in front
+                         # of the facade, 2026-12-21; the fuel canopies are 3-7.5 m)
 POST_INSET = 0.30
 POST_STEP = 5.0
 POST_SINK = 0.5
@@ -291,7 +294,7 @@ def posts_for(L, piece, part, near):
         if not np.isfinite(top):
             continue
         g = float(L.ground(p[0:1], p[1:2])[0])
-        if top - g < POST_MIN:
+        if top - g < POST_MIN or top - g > POST_MAX:
             continue
         out.append(_post(p, g - POST_SINK, top - 0.02))
     return (np.concatenate(out) if out else np.zeros((0, 3, 3))), snapped
@@ -370,6 +373,113 @@ def roof_posts_step(root, report=None):
     res["unheld_m2"] = round(res["unheld_m2"])
     res["seconds"] = round(time.time() - t0)
     print("roof posts:", {k: v for k, v in res.items() if k != "places"}, flush=True)
+    if report:
+        os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
+        json.dump(res, open(report, "w"), indent=1)
+    return res
+
+
+TALL_KEEP = 0.40         # m round a removed post (and the beams between two of them): the relief's cladding, foot, beam
+
+
+def _tall_columns(W, ix, C, pc):
+    """(c (2,), z0, z1) of the post columns of a building shape (facade_relief.find_posts) taller than POST_MAX."""
+    import facade_relief
+    return [p for p in facade_relief.find_posts(W, ix, C, pc) if p[2] - p[1] > POST_MAX + POST_SINK]
+
+
+def tall_posts_step(root, report=None):
+    """Removes from a built level the posts taller than POST_MAX that roof_posts / buildings_mesh stood under high
+    roofs (eaves and slabs of upper floors), with the cladding, feet and beams facade_relief gave them. Idempotent."""
+    import facade_relief
+    from scipy.spatial import cKDTree
+    t0 = time.time()
+    zi = bng.LevelFiles(root)
+    lv = f"levels/{LEVEL_NAME}"
+    pc = post_color(zi, lv)
+    res = {"posts_removed": 0, "triangles_removed": 0, "relief_triangles_removed": 0, "places": []}
+    new_dae, tall = {}, []
+
+    def rewrite(sn, pos, kill_fn):
+        import coop_caslano
+        text = zi.read(sn).decode("utf-8")
+        out, n = coop_caslano.rewrite_dae(text, pos, kill_fn, None)
+        if n:
+            new_dae[sn] = out.encode("utf-8")
+        return n
+
+    items = f"{lv}/main/MissionGroup/buildings/items.level.json"
+    for o in read_items(zi, items):
+        sn = o.get("shapeName", "").lstrip("/")
+        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/buildings/bld_" not in sn:
+            continue
+        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        V, N, T, C, parts, _ = facade_relief.parse_near(zi.read(sn).decode("utf-8"))
+        ix = [i for m, i in parts if m == "bld_plaster"]
+        if not ix:
+            continue
+        cols = _tall_columns(V + pos, np.concatenate(ix), C, pc)
+        if not cols:
+            continue
+        P = np.array([c for c, _, _ in cols])
+        tree = cKDTree(P)
+
+        def kill(Tw, mat, kind, P=P, tree=tree):
+            if mat != "bld_plaster":
+                return np.zeros(len(Tw), bool)
+            d, _ = tree.query(Tw[:, :, :2].reshape(-1, 2))
+            near = (d.reshape(-1, 3) < 0.2).all(1)
+            return near & (np.ptp(Tw[:, :, 0], 1) < 0.35) & (np.ptp(Tw[:, :, 1], 1) < 0.35)
+        n = rewrite(sn, pos, kill)
+        res["triangles_removed"] += n
+        res["posts_removed"] += len(cols)
+        tall.extend(cols)
+        for c, z0, z1 in cols:
+            res["places"].append({"x": round(float(c[0]), 1), "y": round(float(c[1]), 1), "h": round(z1 - z0, 1)})
+    if tall:
+        P = np.array([c for c, _, _ in tall])
+        Z1 = np.array([z1 for _, _, z1 in tall])
+        segs = [(P[i], P[j]) for i, j in cKDTree(P).query_pairs(facade_relief.BEAM_MAX) if abs(Z1[i] - Z1[j]) <= 0.4]
+
+        def near_tall(xy):
+            d = np.linalg.norm(xy[:, None, :] - P[None], axis=2).min(1)
+            for a, b in segs:
+                u = b - a
+                t = np.clip(((xy - a) @ u) / max(u @ u, 1e-9), 0, 1)
+                d = np.minimum(d, np.linalg.norm(xy - (a + t[:, None] * u), axis=1))
+            return d < TALL_KEEP
+
+        def kill_relief(Tw, mat, kind):
+            if not mat.startswith("mp_post_"):
+                return np.zeros(len(Tw), bool)
+            m = np.zeros(len(Tw), bool)
+            c = Tw.mean(1)[:, :2]
+            box = (c[:, 0] > P[:, 0].min() - 8) & (c[:, 0] < P[:, 0].max() + 8) & \
+                  (c[:, 1] > P[:, 1].min() - 8) & (c[:, 1] < P[:, 1].max() + 8)
+            if box.any():
+                m[box] = near_tall(Tw[box][:, :, :2].reshape(-1, 2)).reshape(-1, 3).all(1)
+            return m
+        f = f"{lv}/main/MissionGroup/buildings/relief/items.level.json"
+        if f in zi.NameToInfo:
+            for o in read_items(zi, f):
+                sn = o.get("shapeName", "").lstrip("/")
+                if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/relief_r_" not in sn:
+                    continue
+                pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+                res["relief_triangles_removed"] += rewrite(sn, pos, kill_relief)
+    if new_dae:
+        with zi.writer() as zo:
+            now = time.localtime()[:6]
+            for i in zi.infolist():
+                if i.filename in new_dae:
+                    ni = zipfile.ZipInfo(i.filename, now)
+                    ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
+                    zo.writestr(ni, new_dae[i.filename])
+                else:
+                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+    res["shapes_rewritten"] = len(new_dae)
+    res["seconds"] = round(time.time() - t0)
+    print("tall posts:", {k: v for k, v in res.items() if k != "places"}, flush=True)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump(res, open(report, "w"), indent=1)

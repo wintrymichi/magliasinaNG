@@ -87,7 +87,8 @@ def _totem(head, head_draw, body, rows, foot=None):
     return im
 
 
-def textures():
+def textures(extra=None):
+    """The atlas; extra(A) may add cells before packing (benzinai_auto's other brands)."""
     A = Cells()
     F = dr._font
     # ---- Ene (the Eni look-alike of distributori_magliaso: the six-legged beast on yellow)
@@ -166,6 +167,8 @@ def textures():
         dr._ctext(d, (60, 40, 440, 420), "op", F(INTER_BL, 240), (255, 255, 255))
     A.put("op_totem", _totem((245, 245, 245), op_head, OP_BLUE,
                              (("95", (0, 150, 70), "1.78"), ("98", (0, 150, 70), "1.90"), ("diesel", (40, 40, 40), "1.86"))))
+    if extra:
+        extra(A)
     aspect = {k: im.size[0] / im.size[1] for k, im in A.ims.items()}
     A = A.pack(4096)
     A.aspect = aspect

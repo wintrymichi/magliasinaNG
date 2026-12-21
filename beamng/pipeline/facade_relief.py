@@ -46,6 +46,7 @@ SHUTTER_OFF = 0.012          # m between the wall and an open leaf
 PARAPET_H, PARAPET_W, COPING = 0.45, 0.22, 0.05   # m
 PARAPET_MIN = 25.0           # m2 of flat roof
 PARAPET_OVER = 2.4           # m over the lowest wall foot within 20 m
+RAMP_DZ = 0.6                # m: a flat roof whose level part rises more than this is a ramp (no parapet)
 FLAT_DEG = 6.0               # a roof face less steep than this is flat
 UNIT_MIN = 120.0             # m2: a flat roof with units on it
 WELD = 0.02
@@ -204,7 +205,21 @@ def opening_relief(out, q, quv, name, spec, rect, n, aw, ah, shift):
 
 # ------------------------------------------------------------------ flat roofs
 def flat_roof_parts(out, F, key, rep, ground=None):
-    """Parapet and roof boxes of one flat roof (triangles F (k, 3, 3), welded into plans)."""
+    """Parapet and roof boxes of one flat roof (triangles F (k, 3, 3), welded into plans).
+
+    The flat faces of a building at different heights (the terraces of a house stepping down a slope) are taken one
+    level at a time (connected through shared corners in 3D): welded into one plan, the parapet ran from one level's
+    edge to the other's and stood as slanted bars over the street (Agno, 2026-12-21)."""
+    from fuel_stations import _pieces
+    n, lab = _pieces(F)
+    if n > 1:
+        for k in range(n):
+            flat_level_parts(out, F[lab == k], key, rep, ground)
+        return
+    flat_level_parts(out, F, key, rep, ground)
+
+
+def flat_level_parts(out, F, key, rep, ground=None):
     import shapely
     polys = [shapely.Polygon(t[:, :2]) for t in F]
     polys = [p for p in polys if p.is_valid and p.area > 1e-4]
@@ -222,6 +237,12 @@ def flat_roof_parts(out, F, key, rep, ground=None):
             if zr - ground(g.centroid.x, g.centroid.y) < PARAPET_OVER:
                 rep["flat_low"] += 1
                 continue        # a deck at the ground (a garage roof, a terrace on the slope): no parapet
+        # a ramp (the roof over a stair climbing the slope, up to FLAT_DEG) or a strip under 2 m wide is no flat
+        # roof: a parapet round it stood as grey frames and slanted bars in front of the houses (Agno, 2026-12-21)
+        zin = Z[z_of.query_ball_point([g.centroid.x, g.centroid.y], max(g.bounds[2] - g.bounds[0], g.bounds[3] - g.bounds[1]))]
+        if (len(zin) and np.ptp(zin) > RAMP_DZ) or g.buffer(-1.0).is_empty:
+            rep["flat_ramps"] = rep.get("flat_ramps", 0) + 1
+            continue
         rep["flat_roofs"] += 1
         inner = g.buffer(-PARAPET_W, join_style=2)
         for ring in [g.exterior] + list(g.interiors):
@@ -232,6 +253,9 @@ def flat_roof_parts(out, F, key, rep, ground=None):
                     continue
                 za = float(Z[z_of.query(a)[1]])
                 zb = float(Z[z_of.query(b)[1]])
+                if abs(zb - za) > max(0.3, 0.05 * L):
+                    rep["parapet_sloped_skipped"] = rep.get("parapet_sloped_skipped", 0) + 1
+                    continue                                       # no parapet climbs: that edge is no roof edge
                 u = (b - a) / L
                 nn = np.array([u[1], -u[0]])                        # right of the ring direction
                 mid = (a + b) / 2

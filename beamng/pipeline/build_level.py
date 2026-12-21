@@ -964,6 +964,7 @@ FINISH = [
     ("fuel_stations", "fuel_stations", "fuel_stations_step", {"report": True}),   # v3.0: canopies, pumps, totems
     ("roof_posts", "roof_posts", "roof_posts_step", {"report": True}),   # v3.1: posts under the roofs nothing holds
     ("facade_relief", "facade_relief", "facade_relief_step", {"report": True}),  # v3.2: 3D frames, sills, shutters, parapets, post cladding
+    ("tall_posts", "roof_posts", "tall_posts_step", {"report": True}),   # v3.4: no posts over 7.5 m (portal frames at Agno)
     ("street_life", "street_life", "street_life_step", {"report": True}),   # v3.0: bins, hydrants, terraces, mirrors
     ("shopfronts", "shopfronts", "shopfronts_step", {"report": True}),      # v3.0: parody shop signs, awnings, props
     ("parking", "parking", "parking_step", {"report": True}),        # v3.0 review: parking spots for the game's parked cars
@@ -1029,6 +1030,7 @@ FINISH = [
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)

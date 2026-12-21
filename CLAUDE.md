@@ -2513,3 +2513,14 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (Italy, Lugano). Boards stand only at points over 4 m from any wall and within 18 m of an AI road (68 spots, 80
   boards). The chains' own icons (IKEA oval, Toyota ellipse, McDonald's arches) read as the real marks on a 2.7 m
   poster: those brands are left out of the posters.
+- The "grey frames" in front of a block at Agno (michi, cartelloni render, ~2250,390): posts of 13 m that roof_posts
+  stood under the roof of a 4-storey block (a roof piece at 286.7 m reaching out over ground at 273.5) plus
+  facade_relief's cladding and beams on them: a portal frame in front of the facade. They are part of the building
+  shapes since v3.1, so a facade_relief fix alone (sloped parapets, ramps: tried first, changed nothing there) could not
+  remove them. roof_posts.POST_MAX 7.5 m (no posts under higher roofs) and finish step tall_posts (after
+  facade_relief; in nightly_v34 after forest_props, before lod) remove the columns over 8 m from the bld shapes and
+  their relief cladding/beams: 1,263 posts on v3.1.2 (8-20 m). The roof pieces they held stay (they read as eaves).
+  Before blaming a step for a shape in a render, list the triangles there per shape AND per material.
+  facade_relief is not in the nightly chain: the v3.1.2 relief ships as it is, so a fix there reaches a nightly only
+  if the step is added to STEPS_A.
+
