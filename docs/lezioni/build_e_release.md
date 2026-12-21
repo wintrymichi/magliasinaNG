@@ -74,7 +74,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `levels/<name>/finish_steps.json` and refuses a step that is not idempotent when the record has it, or when the
   level has no record (every zip released before 2026-12-21): `--force` when you know the level lacks it. A misspelt
   step name used to be skipped without a word; now it is an error. nightly_patch.yml calls MOD.FN directly and does
-  not see the record.
+  not see the record. Found by running steps twice on a v3.1.1 copy: `catenary` appends its masts and wires to the
+  railway group, so a rerun on a released level doubles them (43 -> 86 -> 129 lines); `wall_feet` is no fixed point
+  (0.1 mm more per run). Steps that looked idempotent from their docstring were not: check with a run twice.
 - Comparing two runs of a step by file hashes: `bng.pid()` is `uuid4`, so every run of a step that writes a SimGroup or
   object with a persistentId gives different bytes (grass, ambient_sounds, stop_paint, bus_shelters...). Compare
   with the uuids masked (regex on the 8-4-4-4-12 pattern), or the same code looks like it changed the level.

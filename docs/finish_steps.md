@@ -86,9 +86,32 @@ SystemExit when it finds its own group in the level.
 
 ## Checks (2026-12-21)
 
-See "Proof that nothing changes" in the thread's report and the commit message; the numbers are repeated here.
+No build, no workflow. Base: the v3.1.1 release zip (the last one main's steps can read: v3.4 ships compiled
+.cdae shapes), unpacked once; every run on its own `cp -al` copy (`MAGLIASO_LEVEL_DIR` pointing at it), with
+`MAGLIASO_OSM_PINNED=1` and an empty `MAGLIASO_ROOT`. Hashes: sha256 of every file under `levels/`, without
+`finish_steps.json`. `bng.pid()` is `uuid4`, so files with a persistentId differ between any two runs of the same
+code: they are compared with the uuids masked.
 
-PLACEHOLDER_CHECKS
+**With and without the guard** (main at d30563c vs this branch, `--force` on the copy without a record), 18 steps:
+game_paths, same_textures, races, ambient_sounds, bare_concrete, grass, stop_paint, bus_shelters, roof_posts,
+forest_grass, wall_feet, skin_blend, direction_signs, house_extras, street_life, roof_details, lamps, catenary.
+All 18: the same files, byte for byte, but the uuids (0 to 3 files per step, e.g. MG/props/bus_shelters/items.level.json).
+The new code adds only `levels/magliaso_pura/finish_steps.json`. Not run in the cloud: `parking` (over 25 min, stopped),
+`far_trees` (needs work/trees.npz), and the steps that need build data or take hours (optimize, unpaved, paved_edges,
+steep_skin, the wall and road steps).
+
+**Run twice on one copy** (new code; the second run without `--force`):
+
+| Step | Second run vs first |
+|---|---|
+| game_paths, races, same_textures, bare_concrete, forest_grass, skin_blend, roof_posts | identical |
+| grass, ambient_sounds, stop_paint, direction_signs | identical but the uuids |
+| wall_feet | 342 wall shapes rewritten: 20 values per shape 0.1 mm further at each run -> `no` |
+| catenary (second run with `--force`) | the railway group grew again: 43 lines naming the catenary in MG/railway/items.level.json of v3.1.1, 86 after one run, 129 after two (masts and wires placed again) -> `no` (the guard refuses the second run without `--force`) |
+
+**Refusals** (the copy without a record): `--finish skin_grass road_seams` stops before running anything (exit 1, both
+named); `--finish skin_gras` stops with "no finish step skin_gras"; after `catenary` ran, `--finish catenary races`
+stops with "catenary: not idempotent and the level has it already".
 
 ## Open points
 
