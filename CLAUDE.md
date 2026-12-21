@@ -2486,3 +2486,25 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   stray </triangles> (invalid XML). compile_shapes could not parse them and left them as .dae; the game could not load
   them either. The local test only counted triangles: after any DAE rewrite, parse the output (xml.dom.minidom) and
   run dae2cdae.compile_bytes on it, and list the .dae left in a compiled zip (only forest shapes should stay .dae).
+
+## Procedural houses from the hand-made ones (case_auto.py, catene.py, thread "Generare gli altri edifici dai modelli a mano", 2026-12-21)
+
+- dati/facade_colors.json (the plaster colours facades.py gives every house) was measured by sv_facades.py on Street
+  View panoramas: never feed it to a new step. case_auto draws the tones from the 37 hand-made specs (pura_cantonale,
+  negozi_c, negozi_caslano, scuole_paladina_agno) by GWR period.
+- Drawn evenly, the hand-made tones (mostly new white houses) turned the old cores white-grey in the first Pura run:
+  coloured tones are weighted up per period (case_auto.COLOUR_BOOST).
+- The engine's door at 1.5 cm in front of the facade plane hid behind the plinth band (facades.PLINTH_OFF 1.5 cm):
+  only its frame showed. The pieces' plane stands LIFT 2 cm in front of the wall.
+- Tiles of 512 m with a near level "to 140 m": the game picks a detail level by the distance to the TILE'S MIDDLE, so a
+  house at a tile edge is 360 m from it and never gets the near level. 128 m tiles (two levels: all pieces, then no
+  metal frames/sills/pipes, which are 3/4 of the 3.9 M triangles).
+- Colours from Mapillary 360 panoramas (mly_facades.py, case_auto_colori.yml): 7,027 panoramas, 1,652 near houses, 304
+  houses "measured", but the debug crops (draft release foto-case-auto) put most projected wall points on the road, the
+  sky and bushes: Mapillary's computed poses are metres and degrees off. Not used; a colour needs a fitted pose
+  (street_pose.py). Look at debug crops before trusting any projection of photos.
+- Pura (the test box) has NO Mapillary panorama at all; the first test run found 0 and looked like a bug.
+- catene: shopfronts' Place / sign_image give the parodies (BRANDS) for free. A store's "flat roof" by the spread of
+  its wall tops failed on stores with a lower annex (Coop Agno 272.8-280 m): the main height is the top with most
+  perimeter within 0.6 m (>= 40 %), and no wall point may rise 0.8 m over it (a gable shed got a band across its roof).
+  Text quads: seen from the outside n of a ccw ring, left to right runs along +t (a first "fix" mirrored them).
