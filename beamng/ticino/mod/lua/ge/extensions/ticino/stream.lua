@@ -129,6 +129,9 @@ M.MAP_RESET_FRAMES = nil  -- frames after a terrain swap to read the AI map agai
 M.TEMP = '/temp/ticino/'
 M.PERF_FILE = '/ticino_perf.csv'
 M.TERRAIN_NAME = 'theTerrain'
+M.WINDOW = 1024            -- default terrain window (samples) when the build's is larger; settings level.window wins.
+                           -- PC A/B 2026-12-21 (Manno north, 33 m/s, 87 zones): 2048 -> 1024 frames over 100 ms 52 -> 29,
+                           -- the swap's Lua ~100 -> ~26 ms, 10 moves and no jump
 M.HELPER = true            -- use the helper process's window files when it runs (ticino/helper.lua)
 M.HELPER_WAIT_MS = 8000    -- at a jump, wait this long for the helper's window before making it in Lua
 M.SERVE_WAIT_MS = 20000    -- at a jump with the Ticino server, wait this long for the tiles round the car (files.lua)
@@ -790,6 +793,7 @@ local function readSettings(cfg)
   end
   local W = cfg.window
   cfg.builtWindow = W
+  if M.WINDOW and M.WINDOW < W then cfg.window = M.WINDOW end
   applyFields(M.PRESETS[preset], cfg, 'preset ' .. preset .. ':')
   if type(s.helper) == 'boolean' then M.HELPER = s.helper end
   if type(s.diagnostics) == 'boolean' then M.DIAG = s.diagnostics end

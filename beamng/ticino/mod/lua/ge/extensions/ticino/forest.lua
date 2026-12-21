@@ -50,8 +50,9 @@ M.WAVE_PART = 0.4                     -- share of its trees a farther tile gets 
 -- The engine tells shapes apart by their path, so the non-colliding items of a block use one of SHAPE_VARIANTS
 -- spellings of each path ('dir/./name', 'dir/././name': the same file, a shape of its own): a pass then touches
 -- about 1/SHAPE_VARIANTS of the population. A variant's first items cost one load (~12 ms) and its own copy of the
--- shape in memory. 1 = off (as built); 4 = Earth's value, to be checked on the PC (frames, and no imposter squares).
-M.SHAPE_VARIANTS = 1
+-- shape in memory. 1 = off. 4 (Earth's value, with SPLIT_ITEMS) on the PC 2026-12-21: worst frame 326 -> 188 ms,
+-- frames over 100 ms 17 -> 14, same fps (imposter squares of far trees not looked for in that flight).
+M.SHAPE_VARIANTS = 4
 -- ... but a spelling past the first only once the shape has SPLIT_ITEMS live non-colliding items for each spelling
 -- before it (BeamNG.Earth trees.lua SPLIT_ITEMS, 2026-11-13): every spelling is a first load of its own in the engine's
 -- tick (10-16 ms, then up to ~30 frames of 50-400 ms Ticking there), so small populations keep one spelling and only

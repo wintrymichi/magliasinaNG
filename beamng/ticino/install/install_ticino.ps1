@@ -269,6 +269,17 @@ function Set-ServeFromBase([string]$zipPath) {
         Say ("The base zip {0} cannot be served yet (no files.lua): installing in packs mode, every zip in mods." -f `
             (Split-Path $zipPath -Leaf)) 'Yellow'
         $script:serveMode = $false
+        # the space was checked on the data folder's disk: the zones now go into mods (2026-12-21, PC: D: had 2.6 TB,
+        # mods on C: 36 GB for 48 GB of zones, stopped by hand at the second zip)
+        if ($script:todo) {
+            $rest = ($script:todo | Where-Object { $_.name -notlike 'ticino_base_*' } | Measure-Object size -Sum).Sum
+            $modsDrive = (Get-Item $script:mods).PSDrive
+            if ($rest -and $modsDrive.Free -lt $rest + 2GB) {
+                throw (("Packs mode puts every zone in mods, and {0} has {1} free for {2} of zones. Free some space, or " +
+                    "install a release whose base can be served (with files.lua) to keep the zones in -DataFolder.") -f `
+                    $modsDrive.Name, (GiB $modsDrive.Free), (GiB $rest))
+            }
+        }
     }
 }
 Set-ServeFromBase (Join-Path $mods $base.name)

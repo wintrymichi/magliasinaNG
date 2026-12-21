@@ -2121,3 +2121,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   The helper built only the built window size: it now takes n x cell from the request and writes W in the manifest.
   Earth's engine patches (terfast, texkeep, dtsmooth: the game exe patched in memory by its launcher) were left out:
   they break at every game update. Not yet measured in game (PC A/B kit tests/game/lag_ab/).
+- PC A/B of that round (2026-12-21, 0.41.0, 87 zones, free camera Manno north 33 m/s 240 s, second flight of each pair):
+  window 2048 88.3 fps / 52 frames over 100 ms / worst 489 ms; 1024 91.8 / 29 / 305 (swap Lua ~100 -> ~26 ms, 10 moves,
+  no jump); + gcPace 92.2 / 17 / 326; + SHAPE_VARIANTS 4 (with SPLIT_ITEMS) 92.4 / 14 / 188. Defaults since: window 1024
+  (stream.WINDOW), SHAPE_VARIANTS 4, gcPace on. gcPace logged "gc full 0, paced 0 ms" in EVERY flight (no full collection
+  in 4 min, Lua heap up to ~220 MB): the 29 -> 17 between B and C was run-to-run noise, not the GC; judge it on a longer
+  drive. The swap frame keeps RenderShadows 70-145 ms (engine).
+- That PC test ran on the WRONG release: the installer on the PC's Desktop (and tools_release.txt) named `ticino-all`, the
+  draft of 2026-10-29/30 with zone zips WITHOUT .cdae and a base without files.lua, while the product build is on
+  `ticino-all-cdae` (all_release.txt). So the "slowest frames left" (terrain skin, merged props, rails, roads: 100-450 ms
+  each, warm cache too) were .dae imports. tools_release.txt is ticino-all-cdae now. Before a PC test, read the base's
+  date and check a zone zip for .cdae files.
+- install_ticino.ps1 -DataFolder D:\... with a base that cannot serve (no files.lua) fell back to packs mode after the
+  free-space check, which had been made on the data folder's disk (D:, 2.6 TB), not on mods (C:, 36 GB for 48 GB):
+  stopped by hand at the second zip. Set-ServeFromBase now checks mods' disk when it falls back. Workaround used on the
+  PC: zone zips in D:\ticino_mods and a junction mods\ticino_d -> it (0.41 mounts zips in subfolders of mods).
+- PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
+- A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
+  Epic launcher uninstall needs none. A decision-card tap in the thread did NOT reach the RC session: ask for words.

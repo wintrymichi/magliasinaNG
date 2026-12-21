@@ -103,6 +103,8 @@ Advanced fields that were measured on the PC (October 2026), with their defaults
 | `forest.BLOCK` | 3 | the trees of 3 x 3 tiles share one Forest and change in one frame: each frame that changes a Forest costs the engine ~200 ms whatever it adds, so fewer, bigger changes (1: one Forest a tile, 4x more such frames in a drive) |
 | `forest.HYST` | 1 | a tile keeps its trees until one ring beyond where they belong (no change on every ring crossed) |
 | `forest.RADIUS` | 4 | tiles (384 m) round the car with trees |
+| `forest.SHAPE_VARIANTS`, `forest.SPLIT_ITEMS` | 4, 2000 | a tree shape with many live items gets up to 4 spellings of its path (`dir/./name`), a new one only per 2,000 items, so a Forest change touches a quarter of the population (BeamNG.Earth); 1 = off |
+| `gcPace` (top level) | `true` | the game's full Lua garbage collections (100-300 ms) are paced away in small steps while driving and done while paused (BeamNG.Earth `gcpace.lua`) |
 | `stream.BURST_EVERY_MS`, `stream.BURST_MS` | 1000, 20 | objects, trees and far ground come in bursts of 20 ms once a second (every frame that changes the scene costs the engine, so few small changes beat many) |
 | `stream.BURST_DEL_MS` | 4 | of each burst, for removing the objects the car left behind |
 | `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 200, 4 | a burst every 200 ms while the car is slower than 4 m/s (a new place fills in ~2 min) |
@@ -118,7 +120,7 @@ JSON. `ticino_stream_cfg.json` in the user folder root still overrides everythin
 | Zone (build unit) | 4 x 4 terrain blocks = 7,680 m, built by the full pipeline with an overlap | one `ticino_<zone>_<n>.zip` |
 | Terrain block (data unit) | 1,280 x 1,280 samples at 1.5 m = 1,920 m | `blocks/terrain/t_<bx>_<by>.bin` |
 | Tile (objects, trees, window step) | 256 samples = 384 m | `tiles/o_<cx>_<cy>.json`, `tiles/t_<cx>_<cy>.trees.json` |
-| Terrain window in the game | one TerrainBlock of 2,048 x 2,048 samples (3.07 km) | written to `<user>/temp/ticino/` |
+| Terrain window in the game | one TerrainBlock of 1,024 x 1,024 samples (1.54 km; the level is built for 2,048, settings `level.window`) | written to `<user>/temp/ticino/` |
 | Base colour of the open ground | 4 samples a pixel, one combined map for the window (woods, banks and concrete in their own colour, `stream.json` `baseFlat`) | `blocks/base/<texture>_<bx>_<by>.rgb` |
 | Lakes | WaterBlocks of 25 m cells, one lattice and one level per lake for all the zones | `main/MissionGroup/level_objects/Water` (base) |
 | Far ground (outside the window) | a mesh every 12 m per tile, vertex colours, the far ground's own normals (continuous across tiles), no collision, 16 tiles round the car | `farlod/l0_<cx>_<cy>.cdae` (base, `stream.json` `farFine`; the slices' `far/f_<cx>_<cy>.cdae` are its source) |
@@ -128,8 +130,10 @@ JSON. `ticino_stream_cfg.json` in the user folder root still overrides everythin
 The streamer is the GE extension `ticino_stream` (`mod/lua/ge/extensions/ticino/`, loaded by
 `mod/scripts/ticino/modScript.lua`; it does nothing outside the level `ticino`):
 
-- **Terrain.** One TerrainBlock follows the car. The window moves when the car's tile leaves the places 2..5 of its
-  8, by 4 tiles, so a straight drive moves it about every 1.5 km. The next window (`.ter` and base map) is put
+- **Terrain.** One TerrainBlock follows the car. The window is 4 tiles (1,024 samples) since 2026-12-21 and moves by
+  2 tiles when the car's tile leaves its middle two, about every 770 m on a straight drive (a quarter of the 2,048
+  window's work a move: ~26 ms of Lua instead of ~100). With `{"level": {"window": 2048}}` it is 8 tiles, moving by
+  4 when the car leaves the places 2..5. The next window (`.ter` and base map) is put
   together from the blocks over 15-30 frames (4 ms of Lua a frame, `terwin.lua`, `png.lua`), or by the helper on
   another core, and swapped in by `terrainFile` + `postApply` (the way BeamNG.Earth moves its block).
 - **Objects.** Each object is shown within its group's radius in tiles (street props 2, roads and walls 5,
@@ -221,6 +225,7 @@ On michi's PC (RTX 4070, 2560 x 1440, BeamNG 0.40.3-0.40.4), October 2026:
 | All Ticino, after the spawn | about 1 min of stutter (12 s first window, 28-30 s AI map), then 100 fps |
 | Lugano standing still, fresh install, empty cache (2026-10-31) | queues empty after ~2 min, then 84.4 fps (1 % low 60, worst frame 17 ms); Italy at the same settings 81.0 |
 | Free camera from Manno north at 33 m/s, 300 s (2026-10-31, 83fabe4) | 94.2 fps, 87 frames over 50 ms, 25 over 100 ms (terrain moves, a few forest changes and heavy objects) |
+| Same flight, 240 s, 2 m over the ground, 0.41.0, 87 zones, second of two flights each (2026-12-21, 9cc4f93) | window 2048: 88.3 fps, 280 frames over 50 ms, 52 over 100 ms, worst 489 ms; window 1024: 91.8 / 190 / 29 / 305; + GC pacing: 92.2 / 144 / 17 / 326; + 4 tree spellings: 92.4 / 155 / 14 / 188 (the defaults since). The flights ran on the zips of `ticino-all` (no .cdae): the slowest frames left were shapes imported from .dae (terrain skin, merged props, rails, roads), 100-450 ms each |
 
 ## Troubleshooting
 
@@ -271,13 +276,15 @@ from the Ticino app), the shortcut does not start another one. By hand:
 Without the server and with the packs in mods nothing changes (packs mode, `-Mode packs`). A base pack without the
 server Lua (`lua/ge/extensions/ticino/files.lua`) cannot be served: the installer then falls back to packs mode.
 
-## State and open work (2026-10-31)
+## State and open work (2026-12-21)
 
 Done: all 87 zones in one level, the streamer with wave loading, 64 m collision cells, the helper, settings, the
 installer, shapes shipped as .cdae, static streamed objects and bursts (standing still as fast as Italy). Open:
 
-- Driving fast: about 25 frames over 100 ms in 5 minutes at 120 km/h (terrain moves every ~1.5 km, a few forest
-  changes and heavy objects), and a long jump (teleport) pauses the game about 10 s.
+- Driving fast: 14 frames over 100 ms in 4 minutes at 120 km/h (2026-12-21, on zips without .cdae). Left: the
+  terrain move's own engine frame (RenderShadows 70-145 ms; `terrainShadows` false to be checked against mountain
+  screenshots) and shapes imported from .dae; the flight is to be repeated on the .cdae build. A long jump (teleport)
+  pauses the game about 10 s.
 
 - **AI map.** The game builds the AI map from the 57,298 AI roads, which take their heights from the terrain: only
   the window has terrain, so outside it the AI nodes sit at height 0, 4,020 of the 4,065 traffic signals find no road
