@@ -1,0 +1,63 @@
+# Ticino lag A/B test on DESKTOP-OUPOLOA (2026-12-21)
+
+michi gave this test a turn of 1-2 hours on the PC. Reply to michi in Italian. Rules (CLAUDE.md, docs/lezioni/test_nel_gioco_pc.md):
+check that no BeamNG process runs first (michi also plays: if one runs, STOP and report, do not close it); game audio
+master volume 0 and controller vibration off during the test, restored at the end; no 30 fps cap here (we MEASURE fps),
+but turn off `fpsLimitBackgroundEnabled` for the runs and restore settings.json at the end. At the end remove every
+file listed under "Clean-up" and restore everything.
+
+## What is tested
+
+Branch `ticino` commit 9cc4f93 (or later). Four variants of the streamer, each flown TWICE (compare the second, warm
+run of each), same route: free camera 2 m above the ground from the Manno spawn straight north, 33 m/s, 240 s.
+
+| variant | file (copy to `<user>\ticino_stream_cfg.json`) | what |
+|---|---|---|
+| A | varianti/A_prima.json | as before: window 2048, no GC pacing |
+| B | varianti/B_finestra1024.json | terrain window 1024 (a quarter of the swap) |
+| C | varianti/C_finestra1024_gc.json | B + Lua GC pacing (gcpace.lua) |
+| D | varianti/D_finestra1024_gc_varianti.json | C + forest SHAPE_VARIANTS 4 (spellings only for big populations) |
+
+`<user>` = `C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current`.
+
+## Setup
+
+1. Old Ticino overrides: run `D:\ticino_tools\pulizia_override.ps1` first (it moves old user-folder overrides out).
+2. Check the Ticino install (mods\ticino_base_1..4.zip, server or zone packs) and note which base it is
+   (`ticino_base.sha256` of release ticino-all-cdae is base b6348de). If Ticino is not installed, stop and report.
+3. Copy `beamng/ticino/mod/lua/ge/extensions/ticino/*.lua` of the branch to `<user>\lua\ge\extensions\ticino\` (they override the mod's Lua in the base zip).
+4. New helper: `gh release download ticino-all -R wintrymichi/magliasinaNG -p helper_ticino.zip` (draft release,
+   built 2026-12-21 09:11Z) and use its exe instead of the installed one for the runs (it builds the window size the
+   game asks for; the old one only 2048, which variant B-D would then build in Lua: still works, but note it).
+5. Settings `<user>\settings\ticino.json`: keep michi's, add `"diagnostics": true` for the runs (writes
+   ticino_frames.csv and ticino_perf.csv), put michi's file back at the end.
+6. The flight: `ticinotest.lua` + `route.json` of this folder go to `<user>\ticinotest\` (route) and the extension
+   must run from the main menu (it calls startFreeroamByName itself). Use the way the previous flights of
+   2026-10-30/11-01 used if its files are still on the PC (D:\ticino_tools); otherwise a mod folder
+   `<user>\mods\unpacked\ticinotest\` with `lua\ge\extensions\ticinotest.lua` and
+   `scripts\ticinotest\modScript.lua` containing `load('ticinotest')` (save mods\db.json before, restore after).
+   Start `Bin64\BeamNG.drive.x64.exe` from the game folder, with the helper (Start Ticino way: helper --game-pid).
+7. Each run: wait for `DONE` in `<user>\ticinotest\out.txt`, close the game, save into
+   `<user>\..\ticino_lag_results\<variant>_<run>\`: out.txt, beamng.log, ticino_frames.csv, ticino_perf.csv. Delete
+   the csv files before the next run.
+
+## Report (to the thread)
+
+Per variant (second run): mean fps, frames over 50 / 100 / 200 ms (ticino_frames.csv), the window moves of
+ticino_perf.csv (kind move: applyMs, terMs, postMs, worstFrameMs), and from beamng.log the `counts:` lines (gc full /
+paced) and every `slow frame` line (what the streamer did). Pack the 8 result folders in one zip under 20 MB and put
+it where the thread can read it (Desktop\claude code\ticino_lag_results.zip), then say so.
+
+## Clean-up (always, also after an error)
+
+- `<user>\lua\ge\extensions\ticino\` (the copied Lua), `<user>\ticino_stream_cfg.json`, `<user>\ticinotest\`,
+  the test mod folder and mods\db.json restored, ticino_frames.csv / ticino_perf.csv, settings\ticino.json restored,
+  settings.json restored (audio, vibration, background fps limit), the helper exe of the test if it was put elsewhere.
+- Leave the installed Ticino and the game as they were. Shut nothing down unless michi says so.
+
+## Getting these files on the PC
+
+The kit is on branch `ticino` in `beamng/ticino/tests/game/lag_ab/` and the Lua in
+`beamng/ticino/mod/lua/ge/extensions/ticino/` (raw.githubusercontent.com is blocked on the PC; use
+`gh api repos/wintrymichi/magliasinaNG/contents/<path>?ref=ticino --jq .content` and decode the base64, or
+`gh api -H "Accept: application/vnd.github.raw" "repos/wintrymichi/magliasinaNG/contents/<path>?ref=ticino" > file`).
