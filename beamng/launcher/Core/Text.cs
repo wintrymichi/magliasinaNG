@@ -84,6 +84,8 @@ namespace MagliasinaLauncher.Core
                                          "The install did not finish. Press Install again to resume." },
             ["ticino.state.busy"] = new[] { "Installazione in corso", "Installing" },
             ["ticino.btn.busy"] = new[] { "In corso…", "Working…" },
+            ["ticino.slow"] = new[] { "Il Ticino ci mette un po' a partire: 2-3 minuti dall'avvio al gioco, di più la prima volta.\n\nIn questo tempo la finestra del gioco può restare nera o ferma, e Windows può dire \"Non risponde\": è normale, non è un crash. Non chiuderla, aspetta.\n\nAnche dopo il caricamento il gioco si blocca per qualche secondo e le città si riempiono in 2-3 minuti.",
+                                      "The Ticino takes a while to start: 2-3 minutes from launch to driving, longer the first time.\n\nMeanwhile the game window may stay black or frozen, and Windows may say \"Not responding\": that is normal, not a crash. Do not close it, just wait.\n\nRight after loading the game also freezes for a few seconds, and towns fill in over 2-3 minutes." },
             ["ticino.starting"] = new[] { "Il gioco parte nel Ticino (la prima volta ci mette un po').", "The game starts in the Ticino (the first time takes a while)." },
             ["ticino.noinstaller"] = new[] { "Nella nightly del Ticino manca l'installatore.", "The Ticino nightly has no installer." },
             ["ticino.nostart"] = new[] { "Manca start_ticino.ps1: installa di nuovo il Ticino.", "start_ticino.ps1 is missing: install the Ticino again." },

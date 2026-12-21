@@ -136,6 +136,8 @@ namespace MagliasinaLauncher
             try
             {
                 if (BeamNG.Running()) { TicinoMsg(T.Get("game.starting")); return; }
+                if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
+                        MessageBoxImage.Information) != MessageBoxResult.OK) return;
                 Ticino.Start(user);
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
