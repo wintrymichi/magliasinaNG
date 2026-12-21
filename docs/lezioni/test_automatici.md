@@ -1,0 +1,15 @@
+# Fast tests of the pipeline (beamng/pipeline/tests, 2026-12-21)
+
+- `python -m pytest beamng/pipeline/tests` runs in about 1 s with synthetic inputs (docs/tests.md); tests.yml runs it
+  and the lint on pushes/PRs to main. A test that shows a pipeline bug is marked xfail(strict) and listed in
+  docs/tests.md, never "fixed" in the same change.
+- The first ruff run (F821/F811/F401) found `walls.add_photo_pieces` using `PIECE`, defined nowhere (dead code, NameError
+  if called) and over a hundred repeated or unused imports. They are the baseline tests/ruff_baseline.json; only new findings fail.
+  Do not "clean" F401 imports blindly: another module may import the name through that module.
+- Wrong assumptions while writing the tests: markings_rules signal directions are 2D (a 3D `d` breaks `r.T[i] @ d`);
+  road_seams.lifts leaves ~1-2 mm at a seam's corner (samples every SAMPLE m, centred), not 0; ai_roads.smooth_widths
+  ramps a widening by W_STEP per 4 m, so a short road never reaches the new width; clean_nodes drops the node where
+  the line turns back, not the spike after it; the WGS84 <-> LV95 round trip through pyproj is ~1 mm, and grid north
+  is ~1 degree off true north here (20 m over 1.1 km).
+- A new workflow that only runs on main cannot be dispatched from the cloud before it is merged: to check it once,
+  add the thread branch to its push branches, push, read the run, then take the branch out again.

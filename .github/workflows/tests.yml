@@ -1,0 +1,54 @@
+# Fast tests of the pipeline (beamng/pipeline/tests, pytest): small synthetic inputs only, no downloads, no level,
+# well under a minute. Plus a lint limited to real errors (ruff F821 undefined name, F811 redefined name, F401
+# unused import; no style): findings that were there before are the baseline tests/ruff_baseline.json, only new
+# ones fail. How to run both locally: docs/tests.md.
+#
+# Same Python and pinned library versions as nightly_build.yml (keep them in step when those change).
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "beamng/pipeline/**"
+      - "beamng/dati/swiss_markings.json"
+      - ".github/workflows/tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "beamng/pipeline/**"
+      - "beamng/dati/swiss_markings.json"
+      - ".github/workflows/tests.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies (as nightly_build.yml) + pytest, ruff
+        run: |
+          pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 rasterio==1.4.4 pyproj==3.7.2 \
+            scikit-image==0.26.0 opencv-python-headless==5.0.0.93 pillow==12.3.0 requests==2.33.1 \
+            matplotlib==3.11.2 pyogrio==0.13.0 \
+            pytest==9.1.1 ruff==0.16.9
+
+      - name: Tests
+        run: python -m pytest beamng/pipeline/tests -p no:cacheprovider
+
+      - name: Lint (real errors only, against the baseline)
+        if: ${{ !cancelled() }}
+        run: python beamng/pipeline/tests/ruff_check.py
