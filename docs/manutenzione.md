@@ -1,0 +1,129 @@
+# Repository upkeep: workflows, releases, big files
+
+Inventory of 2026-12-21 (main at e9ac2c0). Nothing here changes the map or what a build produces.
+
+## Publishing a release: `release.yml`
+
+One workflow for every release, replacing the `release_v*.yml` files written one per version. It does what
+`release_v3.4.yml` did: download the zips from another release (normally the pre-release `nightly`), check their
+sha256, rename them, create the release with the tag on the commit the zips were built from and the notes of a
+markdown file. At the end it reads the release back through the REST API (the v3.4 run failed after creating the
+release because it asked `gh release view` for the invalid field `isLatest`).
+
+1. Write the notes in `docs/release/RELEASE_<version>.md`.
+2. Add `beamng/release/<version>.json` on a branch and push (any branch; the cloud sessions cannot create releases
+   nor dispatch a workflow that is not on main):
+
+   ```json
+   {
+     "version": "v3.5",
+     "target": "<full 40-character sha of the code the zips were built from>",
+     "notes": "docs/release/RELEASE_v3.5.md",
+     "source_tag": "nightly",
+     "assets": [
+       {"from": "magliaso_pura_v3.5_nightly.zip",      "to": "magliaso_pura_v3.5.zip",      "sha256": "<64 hex>"},
+       {"from": "magliaso_pura_v3.5_nightly_skin.zip", "to": "magliaso_pura_v3.5_skin.zip", "sha256": "<64 hex>"}
+     ],
+     "latest": true,
+     "dry_run": true
+   }
+   ```
+
+   Optional keys: `source_tag` (default `nightly`), `title` (default `BeamNG.drive map Malcantone <version>`),
+   `latest` (default true), `dry_run` (default false). With `dry_run` true it downloads and checks everything and
+   creates nothing; set it to false (a change of the file starts the workflow again) to publish.
+3. On main it can also be started by hand with the path of the parameter file (`workflow_dispatch`).
+
+A release that exists already is never touched, and a push that only removes a parameter file does nothing, so a
+force-push that touches the file again is harmless. Tested 2026-12-21 with a dry run on the v3.4 zips (run
+50754186025: both sha256 OK, 1,503,910,068 and 1,052,861,182 bytes). One run lost a 1.5 GB download to a "connection
+reset by peer": the download is now tried three times.
+
+`release_notes.yml` (by hand, input `tag`) rewrites the notes of a published release from
+`docs/release/RELEASE_<tag>.md`.
+
+## The workflows on main
+
+Last run read from the Actions API on 2026-12-21. A workflow with a push trigger on another branch runs that
+branch's own copy: removing it from main changes nothing for that branch, and git history keeps every file.
+
+| Workflow | Trigger | Runs, last | Status | Proposal |
+|---|---|---|---|---|
+| pages.yml | push main (web/) | 36, 2026-12-20 | active: deploys the site | keep |
+| launcher.yml | push main + launcher branches | 32, 2026-12-20 | active: builds the launcher | keep |
+| classifiche_deploy.yml | push main + 6spru8 | 7, 2026-12-20 | active: leaderboard worker | keep |
+| release.yml | push `beamng/release/*.json`, by hand | new | active | keep |
+| release_notes.yml | by hand | 2, 2026-10-11 | still useful (the cloud cannot edit releases) | keep |
+| nightly_patch.yml | push stamp on l0wmg8 | 17, 2026-12-13 | template of the nightly patches | keep |
+| nightly_build.yml | push stamp on l0wmg8 | 4, 2026-12-12 | template of a build from scratch (still names v3.1.1) | keep; later one parameterised nightly |
+| v3_build_test.yml | push itself on z0snz2 | 7, 2026-10-16 | CLAUDE.md points to it for local builds | keep; later fold into nightly_build |
+| street_reference.yml | by hand | 10, 2026-10-20 | refreshes the street photo data (MAPILLARY_TOKEN) | keep |
+| release_v1.1 … v2.7 (7 files) | by hand | 1 each, 2026-09/10 | obsolete, one-shot | remove (replaced by release.yml) |
+| release_v2.8.yml | by hand | never run | obsolete | remove |
+| release_v2.8_tested.yml | by hand | 1, 2026-10-10 | obsolete | remove |
+| release_v3.0.40.yml | push on eci3wc | 1, 2026-10-21 | obsolete | remove |
+| release_v3.1.2.yml | push on meauyk | 1, 2026-12-14 | obsolete | remove |
+| release_v3.4.yml | push on w8disp | 1, 2026-12-20 | obsolete | remove |
+| asphalt_survey.yml | push on encc19 | 2, 2026-10-23 | one-shot, result in beamng/dati | remove |
+| final_build_test.yml | push on v2.8 branch | 3, 2026-10-10 | v2.8 test build | remove |
+| v28_build_test.yml | push on v2.8 branch | 17, 2026-10-10 | v2.8 test build | remove |
+| landmarks.yml | push on monumenti branch | 4, 2026-10-20 | one-shot pack | remove |
+| paesi_interi.yml | push on zqrmkf | 5, 2026-10-20 | one-shot, result in beamng/dati | remove |
+| ponte_ref.yml | by hand | 2, 2026-10-21 | one-shot reference window | remove |
+| ponte_test.yml | by hand | 9, 2026-10-23 | one-shot bridge test build | remove |
+| strade_extra.yml | push on v2.8 branch | 2, 2026-10-10 | one-shot, result in beamng/dati | remove |
+| traffic_build.yml | by hand | 1, 2026-10-20 (cancelled) | one-shot | remove |
+| traffic_probe.yml | push on 1sfjw9 | 6, 2026-10-20 | one-shot | remove |
+| v3_preview.yml | push on z0snz2 | 6, 2026-10-14 | one-shot previews | remove |
+
+The repository has 119 registered workflows in all: the other 88 (foto_*, nightly_v32/v34, *_overlay, ticino_*,
+builder_*...) live only on their thread branches and are not on main.
+
+## Big files
+
+The repository is about 650 MB on GitHub; main's tree is 451 MB, its history 605 MB of blobs. Without rewriting
+history (not done), removing a file from main makes checkouts smaller and the tree clearer, but not a clone.
+
+| Path | Size | Read by | Proposal |
+|---|---|---|---|
+| trailer/Malcantone_drone.mp4 | 70.2 MB | nothing | out of main's tree |
+| trailer/Malcantone_trailer.mp4 | 25.0 MB | the site (`web/showcase.html`, raw.githubusercontent.com) and its 9 translations | keep (later: release asset, after a playback test) |
+| beamng/immagini_per_v3/ (51 PNG of 2026-10-14) | 135.3 MB | nothing (screenshots for the v3 issues) | out of main's tree |
+| beamng/dati/ (80 files, asphalt_ortho.npz 11.2 MB, far_imposters 18 DDS) | 46.7 MB | the build | keep |
+| beamng/verifica/ | 151.5 MB, 749 files | see below | part out |
+| web/img/ | 16.4 MB | the site | keep |
+
+`.gitignore` now keeps `*.zip`, `*.mp4`, `*.mov`, `*.mkv`, `*.7z`, `*.rar` and the raw packs of the one-off
+reference workflows out (files already tracked stay tracked; `beamng/verifica/*/nightly_reports.zip` is allowed, as
+the build notes ask). Big binaries go to release assets: map zips on their release, test zips on a draft or the
+`nightly` pre-release, videos and archives on a pre-release of their own. Git LFS is not proposed: its free storage and
+transfer quota is small next to 2.5 GB of zips per version downloaded by every player, while release assets are free.
+
+## beamng/verifica
+
+| Part | Size | Read by | Proposal |
+|---|---|---|---|
+| screenshots/ | 67.6 MB, 216 | release notes (raw links to main), README, site gallery, in-game screenshot scripts | keep |
+| v2.8/, v3.0/, v3.0.40/, v3.1/, v3.1.1/, v3.1.2/ | 15.6 MB | README, release notes, problemi_noti | keep |
+| check_level.json, drive_test.json | 5.8 MB | build workflows, check_level.py, drive_test.py | keep |
+| REGISTRO/REVISIONE/STRADE/VERIFICA/ZONE.md, signs_v2.7.json | small | README, beamng/README, zone_report.py, signs_more.py | keep |
+| monumenti/pack, edifici, street, ponti | 15.5 MB | landmarks.json, edifici_veri, street scripts, bridge_report | keep |
+| mappa/ | 15.8 MB, 51 | output of review_map.py (v2.x contact sheets) | out of main's tree |
+| v2.7/ | 13.6 MB, 43 | only the v2.7 tour scripts | out of main's tree |
+| canopy_v2.0.json, concordanza_percorso.png, drive_test_v2.1.json, metrics_final.json, metrics_full1.json, revisione.json, signs_v2.7.png, zone_report.json, tetti_dettaglio/, tetti_volanti/, v2.1/, v2.3/, v2.4/, preview/, traffico/, paesi_interi/, ponte_magliaso/ | 17.3 MB, 76 | nothing, or only the one-shot workflows above | out of main's tree |
+
+Removed parts stay in git history: the last commit that has them will be named here, so
+`git checkout <sha> -- <path>` brings any of them back.
+
+## beamng/pipeline/*.ps1
+
+16 PowerShell scripts, 62 KB: the in-game screenshot tours of v2.7/v2.8, `run_validation.ps1` and `test_load.ps1`.
+README and the tour scripts name them; they are small. Keep them where they are. They hold personal Windows paths
+(`C:\Users\...`), which is the subject of the configuration work, not of this one.
+
+## Release notes
+
+`beamng/RELEASE_v*.md` moved to `docs/release/` (2026-12-21). Only `release_notes.yml` and the release workflows
+read them by path; README, CHANGELOG and the site (index, news, 9 languages) link them and were updated. The release
+notes on GitHub carry their own copy and link images by absolute URL, so they do not change. Old links from outside
+to `blob/main/beamng/RELEASE_vX.md` stop working once this is on main.
