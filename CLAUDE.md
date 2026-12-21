@@ -2534,3 +2534,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   tone. tone_pool now mixes every hand-made tone (own period x3), COLOUR_BOOST is higher (old 2.4 ... new 1.3: about
   two thirds of the old/mid houses coloured, Pura's hand row is about half) and vary() gives each house its own shade
   (hue +-0.015, saturation x0.8-1.25, lightness +-5 %). Check the pool size per period before trusting a per-period draw.
+- nightly_v34.yml test mode, first run (50759917489): build, compile and pack OK (map 1.56 GB + skin 1.05 GB), but
+  `gh release create case-auto-test --draft --target "$GITHUB_SHA"` answered HTTP 403 "Resource not accessible by
+  integration" and nothing was uploaded; the same call without --target (nightly-v34-test) works. Dropped --target.

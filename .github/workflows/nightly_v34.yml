@@ -178,7 +178,7 @@ jobs:
         if: env.MODE == 'test'
         run: |
           set -euo pipefail
-          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft --target "$GITHUB_SHA" \
+          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft \
             --title "case-auto-test (in-game test, not for players)" --notes "nightly_v34.yml in test mode."
           for F in "$RUNNER_TEMP/$NAME.zip" "$RUNNER_TEMP/${NAME}_skin.zip" "$RUNNER_TEMP/nightly_reports.zip"; do
             gh release upload case-auto-test "$F" --clobber
