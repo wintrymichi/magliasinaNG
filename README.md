@@ -500,7 +500,7 @@ flowchart LR
     Q --> Z[v3.0.40 zip<br/>package.py]
 ```
 
-**How a release is built.** The [`release_v2.8.yml`](.github/workflows/release_v2.8.yml) workflow builds the level from scratch on a GitHub server (*Actions* → *Release v2.8* → *Run workflow*): it downloads the data, builds the level with every finishing step, runs the checks and publishes the zip. Up to v2.8 the versions after v2.4 were patch scripts run on the previous zip; since v2.8 those steps are part of the build itself (`build_level.FINISH`), and [`v28_build_test.yml`](.github/workflows/v28_build_test.yml) makes the same zip for the test in the game. v2.8 itself is the zip of the [`final_build_test.yml`](.github/workflows/final_build_test.yml) workflow, tested in the game and published unchanged by [`release_v2.8_tested.yml`](.github/workflows/release_v2.8_tested.yml). v3.0 is built the same way by [`v3_build_test.yml`](.github/workflows/v3_build_test.yml): the level from scratch with every finishing step, the checks and the zip to test in the game. Since v3.0.40 every build to test goes to the pre-release [*nightly*](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly), built by [`nightly_build.yml`](.github/workflows/nightly_build.yml) when `beamng/nightly/stamp.txt` changes: it replaces the previous nightly and is never the latest release. A release is a nightly zip tested in the game. v3.1 is the exception: the nightly of 23 October 2026 (built from `21ff47b`) with nine small patches applied to its zip in place by the `nightly_patch_*` workflows of the integration branch, published before the in-game test.
+**How a release is built.** The [`release_v2.8.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8.yml) workflow builds the level from scratch on a GitHub server (*Actions* → *Release v2.8* → *Run workflow*): it downloads the data, builds the level with every finishing step, runs the checks and publishes the zip. Up to v2.8 the versions after v2.4 were patch scripts run on the previous zip; since v2.8 those steps are part of the build itself (`build_level.FINISH`), and [`v28_build_test.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/v28_build_test.yml) makes the same zip for the test in the game. v2.8 itself is the zip of the [`final_build_test.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/final_build_test.yml) workflow, tested in the game and published unchanged by [`release_v2.8_tested.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8_tested.yml). v3.0 is built the same way by [`v3_build_test.yml`](.github/workflows/v3_build_test.yml): the level from scratch with every finishing step, the checks and the zip to test in the game. Since v3.0.40 every build to test goes to the pre-release [*nightly*](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly), built by [`nightly_build.yml`](.github/workflows/nightly_build.yml) when `beamng/nightly/stamp.txt` changes: it replaces the previous nightly and is never the latest release. A release is a nightly zip tested in the game. v3.1 is the exception: the nightly of 23 October 2026 (built from `21ff47b`) with nine small patches applied to its zip in place by the `nightly_patch_*` workflows of the integration branch, published before the in-game test.
 
 ```bash
 cd beamng/pipeline
@@ -563,30 +563,16 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── viste/                                    # 16 perspective views per panorama (local only)
 ├── storici_2013_2014/                        # Panoramas of 2013/2014 (local only)
 ├── .github/                                  # GitHub configuration
-│   └── workflows/                            # GitHub Actions: release builds, the v2.8 and v3.0 test builds, the nightly builds, website
-│       ├── final_build_test.yml              # Final v2.8 build from scratch, checks, doubles and the zip (v2.8)
-│       ├── landmarks.yml                     # Development pack of the churches, bell towers and cable car (v3.0.40)
+│   └── workflows/                            # GitHub Actions (status and proposals: docs/manutenzione.md)
+│       ├── classifiche_deploy.yml            # Deploys the time trial leaderboard worker
+│       ├── launcher.yml                      # Builds and tests the Windows launcher
 │       ├── nightly_build.yml                 # Nightly build from scratch to the pre-release "nightly" (v3.0.40)
-│       ├── nightly_patch.yml                 # Patches the nightly zip in place: the far trees' imposters (v3.0.40)
-│       ├── paesi_interi.yml                  # The whole villages of Caslano and Arosio, computed and pinned (v3.0.40)
-│       ├── pages.yml                         # Publishes web/ on GitHub Pages when web/ changes on main
+│       ├── nightly_patch.yml                 # Patches the nightly zip in place with a finishing step
+│       ├── pages.yml                         # Uploads web/ to the website when web/ changes on main
+│       ├── release.yml                       # Publishes a release from beamng/release/<version>.json
 │       ├── release_notes.yml                 # Updates the notes of a published release from docs/release/RELEASE_<tag>.md
-│       ├── release_v1.1.yml                  # Release build: the v1.0 zip fixed by patch_release.py (v1.1)
-│       ├── release_v2.0.yml                  # Release build from scratch: the whole 51 km² area (v2.0)
-│       ├── release_v2.1.yml                  # Release build from scratch: markings, AI, railway (v2.1)
-│       ├── release_v2.2.yml                  # Release build from scratch: façades, new roads (v2.2)
-│       ├── release_v2.3.yml                  # Release build from scratch: surface fix, fewer trees (v2.3)
-│       ├── release_v2.4.yml                  # Release build from scratch: houses, OSM surfaces (v2.4)
-│       ├── release_v2.7.yml                  # Release build: the v2.6 zip through four patches (v2.7)
-│       ├── release_v2.8.yml                  # Release build from scratch, finishing steps inside (v2.8)
-│       ├── release_v2.8_tested.yml           # Release v2.8: publishes the final build test zip tested in the game
-│       ├── strade_extra.yml                  # The roads added beyond the boundary, recomputed and pinned (v2.8)
 │       ├── street_reference.yml              # Open street photos: download, fit, segment, small results (v3.0.40)
-│       ├── traffic_build.yml                 # Build with the traffic work and its review, by hand only (v3.0.40)
-│       ├── traffic_probe.yml                 # Traffic and drivability probe of a released level (v3.0.40)
-│       ├── v28_build_test.yml                # Test build from scratch, checks and the zip to test (v2.8)
-│       ├── v3_build_test.yml                 # Test build from scratch, checks and the zip to test (v3.0)
-│       └── v3_preview.yml                    # Quick previews of v3.0 changes without the whole build (v3.0)
+│       └── v3_build_test.yml                 # Test build from scratch, checks and the zip to test (v3.0)
 ├── beamng/                                   # The BeamNG.drive map
 │   ├── README.md                             # Pipeline guide: building, script order, notes by version
 │   ├── pipeline/                             # Python pipeline: from open data to the level zip
