@@ -73,8 +73,8 @@ ok(b.rows.findIndex((x) => x.nickname === p1.nickname) < b.rows.findIndex((x) =>
 b = await get("/api/board?route=001-Magliaso_Pura&dir=fwd&class=C");
 ok(b.rows.every((x) => x.class === "C") && b.rows.some((x) => x.nickname === p2.nickname), "board: class filter");
 const routes = await get("/api/routes");
-ok(routes.routes.length === 8 && routes.routes.find((x) => x.route === "001-Magliaso_Pura" && x.dir === "fwd").drivers >= 2,
-  "routes: 4 routes x 2 directions with counts");
+ok(routes.routes.length === 10 && routes.routes.find((x) => x.route === "001-Magliaso_Pura" && x.dir === "fwd").drivers >= 2,
+  "routes: 5 routes x 2 directions with counts");
 
 r = await post("/api/admin/hide", {nickname: p2.nickname}, {authorization: "Bearer wrong"});
 ok(r.status === 403, "admin: wrong token refused");
