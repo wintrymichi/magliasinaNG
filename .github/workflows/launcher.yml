@@ -229,7 +229,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,ticino,ticino_en,progress,settings,settings2,stats,crash,report,boards,boards_en,en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,report,boards,boards_en,en' $null
           Shoot 'installed' 'stable,playing,nightly,viewer,settings2' {
             param($cfg, $usr)
             # a kept previous version and a test overlay: the "back to" and "turn off" links
