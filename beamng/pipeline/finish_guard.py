@@ -1,0 +1,209 @@
+"""Safety of the FINISH chain of build_level.py (2026-12-21): what each finish step needs before it, whether it may
+run twice on one level, and the record of the steps a level has had.
+
+- STEPS: for every name in build_level.FINISH, `idempotent` (a second run on a level that has the step leaves the
+  level as it is, or makes the same files again) and `after` (the steps it must follow: it reads what they write, or
+  its own docstring says so). "*" in `after` means every step of FINISH that does not have "*" itself.
+  The table in docs/finish_steps.md explains each entry (what the step reads and writes, where the facts come from).
+- check_order(FINISH): an error if a step is missing from STEPS (or STEPS names a step that FINISH does not have), if a
+  dependency is not a step, or if FINISH puts a step before one it must follow. build_level.py runs it before the
+  first stage, so a wrong order stops a build at once, not after hours.
+- The record: levels/<name>/finish_steps.json, inside the level folder, so it goes into the zip too. build_level.py
+  starts it when the stages write a new level, and finish() adds a line before and after each step. plan() refuses a
+  step that is not idempotent when the record has it already (done, or started and not finished: the level is
+  half-changed), or when the level has no record at all (a level built before 2026-12-21, or a released zip: its
+  history is unknown; a record started on such a level says so with before_unknown), unless the caller passes
+  force. Idempotent steps always run.
+
+Nothing here changes what a step writes: the steps are called as before, and the record is written by finish() after
+each step (so a step that rewrites the folder cannot lose it)."""
+import json, os, time
+
+REGISTRY = "finish_steps.json"
+FORMAT = 1
+
+
+def step(idempotent, after=()):
+    return {"idempotent": bool(idempotent), "after": tuple(after)}
+
+
+# idempotent: True only where the code (or a lesson in docs/lezioni) shows that a second run makes the same level.
+# Everything not shown is False: such a step refuses to run again without --force (docs/finish_steps.md).
+STEPS = {
+    "optimize": step(False),
+    "bare_concrete": step(True),
+    "grass": step(True),
+    "unpaved": step(False),
+    "markings": step(True),
+    "road_wear": step(True),
+    "yard_wear": step(True, after=["road_wear"]),
+    "islands": step(False, after=["markings", "road_wear"]),
+    "far_trees": step(True),
+    "signs": step(False),
+    "paved_edges": step(False, after=["unpaved"]),
+    "wall_fill": step(False),
+    "wall_doubles": step(False, after=["wall_fill"]),
+    "wall_feet": step(False),
+    "wall_gaps": step(False, after=["wall_feet"]),
+    "understory": step(False),
+    "lamps": step(False, after=["islands"]),
+    "roadside": step(True, after=["lamps", "islands"]),
+    "catenary": step(False),
+    "signs_more": step(False, after=["signs", "islands"]),
+    "direction_signs": step(True, after=["islands", "signs"]),
+    "lake": step(False),
+    "house_details": step(False),
+    "edifici_veri": step(False, after=["house_details"]),
+    "house_extras": step(True, after=["edifici_veri"]),
+    "roof_details": step(False, after=["house_details", "house_extras"]),
+    "fuel_stations": step(False),
+    "roof_posts": step(True, after=["roof_details", "fuel_stations"]),
+    "street_life": step(True, after=["roof_posts"]),
+    "shopfronts": step(True, after=["street_life", "roof_posts"]),
+    "parking": step(True, after=["roof_posts"]),
+    "bus_shelters": step(True, after=["islands"]),
+    "stop_paint": step(True, after=["markings"]),
+    "sidewalks": step(False, after=["stop_paint", "roadside", "direction_signs"]),
+    "roundabouts": step(False, after=["islands", "sidewalks"]),
+    "road_seams": step(False, after=["markings", "road_wear", "yard_wear", "islands", "sidewalks", "roundabouts"]),
+    "steep_skin": step(False),
+    "steep_yards": step(False, after=["steep_skin"]),
+    "skin_grass": step(False, after=["steep_skin"]),
+    "skin_blend": step(True, after=["skin_grass"]),
+    "forest_mosaic": step(False, after=["understory"]),
+    "forest_grass": step(True, after=["forest_mosaic"]),
+    "vineyards_ground": step(False, after=["unpaved", "paved_edges", "steep_skin"]),
+    "ambient_sounds": step(True),
+    "races": step(True, after=["markings", "islands"]),
+    "same_textures": step(True, after=["*"]),
+    "game_paths": step(True, after=["*", "same_textures"]),
+}
+
+
+class FinishError(Exception):
+    """The FINISH chain cannot run as asked (wrong order, a step that must not run again)."""
+
+
+def check_order(finish, steps=None):
+    """Errors (a list of strings, empty when all is well) of the FINISH list [(name, ...)] against STEPS."""
+    steps = STEPS if steps is None else steps
+    names = [f[0] for f in finish]
+    pos = {n: k for k, n in enumerate(names)}
+    errs = []
+    for n in sorted({n for n in names if names.count(n) > 1}):
+        errs.append(f"{n}: twice in FINISH")
+    for n in names:
+        if n not in steps:
+            errs.append(f"{n}: in FINISH but not in finish_guard.STEPS (say whether it is idempotent and what it "
+                        "follows, and add its row to docs/finish_steps.md)")
+    for n in steps:
+        if n not in pos:
+            errs.append(f"{n}: in finish_guard.STEPS but not in FINISH")
+    star = {n for n in names if "*" in steps.get(n, {}).get("after", ())}
+    for n in names:
+        for d in steps.get(n, {}).get("after", ()):
+            if d == "*":
+                for m in names:
+                    if m not in star and pos[m] > pos[n]:
+                        errs.append(f"{n} must come after every step, but {m} comes after it")
+            elif d not in pos:
+                errs.append(f"{n}: depends on {d}, which is not a FINISH step")
+            elif pos[d] > pos[n]:
+                errs.append(f"{n} must come after {d} (FINISH has it before)")
+    return errs
+
+
+def require_order(finish, steps=None):
+    errs = check_order(finish, steps)
+    if errs:
+        raise FinishError("the order of build_level.FINISH breaks a dependency:\n  " + "\n  ".join(errs))
+
+
+def path(level_dir):
+    return os.path.join(level_dir, REGISTRY)
+
+
+def now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def load(level_dir):
+    """The record of the level, or None when it has none (a level made before the record existed)."""
+    p = path(level_dir)
+    if not os.path.exists(p):
+        return None
+    with open(p, encoding="utf-8") as f:
+        reg = json.load(f)
+    if reg.get("format") != FORMAT:
+        raise FinishError(f"{p}: unknown format {reg.get('format')!r}")
+    return reg
+
+
+def new(level_name, how, before_unknown=False):
+    """A new record. before_unknown: started on a level that had steps before it (no record): a step that is not
+    idempotent and not in the history stays refused there without force, as on a level with no record."""
+    reg = {"format": FORMAT, "level": level_name, "created": now(), "created_by": how, "history": []}
+    if before_unknown:
+        reg["before_unknown"] = True
+    return reg
+
+
+def save(level_dir, reg):
+    """Written to a new file that then replaces the old one: never into it (a `cp -al` copy of a released level
+    shares its files with the original, see CLAUDE.md)."""
+    p = path(level_dir)
+    tmp = p + ".tmp"
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(reg, f, indent=1)
+        f.write("\n")
+    os.replace(tmp, p)
+
+
+def state(reg, name):
+    """'done', 'started' (began and never finished) or None, from the last line of the step in the record."""
+    last = None
+    for h in (reg or {}).get("history", ()):
+        if h.get("step") == name:
+            last = h.get("state")
+    return last
+
+
+def plan(reg, names, force=False, steps=None):
+    """Raise FinishError, before anything runs, if one of the steps named (in their order) must not run on this
+    level; else the warnings to print (a step run with nothing before it of what it needs)."""
+    steps = STEPS if steps is None else steps
+    refused, warn = [], []
+    for n in names:
+        info = steps.get(n, {"idempotent": False, "after": ()})
+        if info["idempotent"] or force:
+            continue
+        if reg is None or (reg.get("before_unknown") and state(reg, n) is None):
+            refused.append(f"{n}: not idempotent, and the level has no {REGISTRY} (a level made before "
+                           "2026-12-21 or a released zip; or its record began on such a level): nothing says "
+                           "whether it has the step already")
+        elif state(reg, n) == "done":
+            refused.append(f"{n}: not idempotent and the level has it already ({REGISTRY})")
+        elif state(reg, n) == "started":
+            refused.append(f"{n}: not idempotent and a run of it on this level began and never ended "
+                           f"({REGISTRY}): the level may be half-changed")
+    if refused:
+        raise FinishError("refused (nothing was run):\n  " + "\n  ".join(refused) +
+                          "\nRun again with --force only if you know the level does not have these steps "
+                          "(docs/finish_steps.md).")
+    if reg is not None and not reg.get("before_unknown"):
+        for k, n in enumerate(names):
+            for d in steps.get(n, {}).get("after", ()):
+                if d != "*" and d not in names[:k] and state(reg, d) != "done":
+                    warn.append(f"{n} follows {d}, which this level does not have ({REGISTRY})")
+    return warn
+
+
+def mark(reg, name, st, forced=False, seconds=None):
+    line = {"step": name, "state": st, "at": now()}
+    if forced:
+        line["forced"] = True
+    if seconds is not None:
+        line["seconds"] = int(round(seconds))
+    reg["history"].append(line)
