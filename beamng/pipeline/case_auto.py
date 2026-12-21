@@ -217,21 +217,45 @@ SH_FALLBACK = {"green": [(70, 104, 72), (56, 94, 62)], "brown": [(104, 72, 48), 
 
 
 def _pick_tone(tones, per, key):
-    """A tone from the hand-made houses' pool, with the coloured ones (ochre, pink, orange, yellow) weighted up for the
-    village periods: the hand-made sample is mostly new-built white houses, and drawn evenly it turned whole
-    old cores white-grey (first Pura run, 2026-12-21)."""
+    """A tone from the hand-made houses' pool, with the coloured ones (ochre, pink, orange, yellow) weighted up: the
+    hand-made sample is mostly new-built white houses, and drawn evenly it turned whole old cores white-grey (first
+    Pura run, 2026-12-21). `tones` is a list of (tone, weight)."""
     if not tones:
         return (230, 226, 216)
     w = []
-    for t in tones:
+    for t, wt in tones:
         sat = (max(t) - min(t)) / max(max(t), 1)
-        w.append(1.0 + (COLOUR_BOOST.get(per, 1.0) - 1.0) * min(sat / 0.25, 1.0))
+        w.append(wt * (1.0 + (COLOUR_BOOST.get(per, 1.0) - 1.0) * min(sat / 0.25, 1.0)))
     w = np.cumsum(w)
-    return tuple(tones[int(np.searchsorted(w, _u(key, "tone") * w[-1], side="right").clip(0, len(tones) - 1))])
+    i = int(np.searchsorted(w, _u(key, "tone") * w[-1], side="right").clip(0, len(tones) - 1))
+    return tuple(tones[i][0])
 
 
-# how much more often a coloured tone is drawn than a white one, per GWR period
-COLOUR_BOOST = {"old": 1.4, "mid": 1.8, None: 1.6, "late": 1.2, "new": 1.0}
+# how much more often a coloured tone is drawn than a white one, per GWR period. michi 2026-12-21 ("più colori
+# diversi e vari, come a Pura"): Pura's hand-made row is about half coloured; the first weights (1.0-1.8) left most
+# streets white.
+COLOUR_BOOST = {"old": 2.4, "mid": 2.2, None: 2.0, "late": 1.8, "new": 1.3}
+
+
+def tone_pool(P, per):
+    """Every hand-made tone, those of the house's own period weighted 3 to 1: one period alone held a single tone
+    ("late", "new": 1 house each), and every house of that age came out the same colour."""
+    own = list((P.get(per, {}) or {}).get("tone", [])) if per is not None else []
+    if per == "new":
+        own += DEFAULTS["new"]["tone"]
+    every = list((P.get(None, {}) or {}).get("tone", [])) or DEFAULTS[None]["tone"]
+    return [(t, 3.0) for t in own] + [(t, 1.0) for t in every]
+
+
+def vary(tone, key):
+    """The house's own shade of its tone: lighter or darker by up to 5 %, the colour a little stronger or weaker
+    (saturation x 0.8-1.25) and the hue turned a few degrees, so two houses with the same tone never look alike."""
+    r, g, b = (c / 255.0 for c in tone)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    h = (h + (_u(key, "hue") - 0.5) * 0.03) % 1.0
+    s = min(1.0, s * (0.8 + 0.45 * _u(key, "sat")))
+    l = min(0.97, l * (0.95 + 0.10 * _u(key, "tone_j")))
+    return tuple(int(round(min(255, max(0, c * 255)))) for c in colorsys.hls_to_rgb(h, l, s))
 
 
 class Style:
@@ -248,10 +272,8 @@ class Style:
                     return v
             return DEFAULTS[None].get(name, [])
         self.pool = pool
-        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(pool("tone"), per, key)
-        # a little of the house's own: the same tone a few % lighter or darker (no two neighbours alike)
-        j = 0.96 + 0.08 * _u(key, "tone_j")
-        self.tone = tuple(int(min(255, c * j)) for c in self.tone)
+        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(tone_pool(P, per), per, key)
+        self.tone = vary(self.tone, key)
         self.plinth = _pick(pool("plinth"), key, "plinth")
         self.blind = tuple(photo["blind"]) if photo and photo.get("blind") else _pick(pool("blind"), key, "blind")
         self.frame = _pick(pool("frame"), key, "frame")

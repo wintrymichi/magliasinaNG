@@ -2529,3 +2529,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   facade_relief is not in the nightly chain: the v3.1.2 relief ships as it is, so a fix there reaches a nightly only
   if the step is added to STEPS_A.
 
+- Colours too uniform (michi 2026-12-21, "più colori diversi e vari, come a Pura"): Style.pool took the tones of the
+  house's GWR period alone, and "late" and "new" had ONE hand-made house each, so every house of that age got the same
+  tone. tone_pool now mixes every hand-made tone (own period x3), COLOUR_BOOST is higher (old 2.4 ... new 1.3: about
+  two thirds of the old/mid houses coloured, Pura's hand row is about half) and vary() gives each house its own shade
+  (hue +-0.015, saturation x0.8-1.25, lightness +-5 %). Check the pool size per period before trusting a per-period draw.
