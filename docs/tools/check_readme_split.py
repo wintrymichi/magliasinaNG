@@ -6,7 +6,7 @@ README.md, CHANGELOG.md or docs/*.md (links made relative to docs/ are put back 
 A line not found verbatim must still have all its keywords (numbers, `code`, file names,
 identifiers, words of 8+ letters) somewhere in the new files.
 Usage (from the repo root): python3 docs/tools/check_readme_split.py [git ref of the old README]
-The default ref is the README of PR #162 (main before the split, with docs/release links).
+The default ref is main before the split (d30563c, with the docs/release links of PR #162).
 """
 import collections
 import glob
@@ -14,7 +14,7 @@ import re
 import subprocess
 import sys
 
-REF = sys.argv[1] if len(sys.argv) > 1 else 'origin/claude/project-thread-zw7ytj'
+REF = sys.argv[1] if len(sys.argv) > 1 else 'd30563c'  # main before the split
 old = subprocess.run(['git', 'show', REF + ':README.md'], capture_output=True, text=True, check=True).stdout
 files = ['README.md', 'CHANGELOG.md'] + sorted(glob.glob('docs/*.md'))
 
