@@ -1688,6 +1688,15 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   it only proves no Lua error and the same throughput (2,402 vs 2,406 objects in 120 s with SPAWN_MS=30).
   tests/pace_test.lua emulates the engine's filter for the effect. sim_stream needs a level: curl ticino_base_1.zip
   and ticino_ti_0_0_1.zip from the public pre-release ticino-v1 (2.1 GB, ~1 min) and unzip both into one folder.
+- Phase 0 of the exe patch study (2026-12-21, kit tests/game/lag_swap, 0.41.0.0 build 332972, ticino-all-cdae): the
+  stand runner could not copy the helper's window files (/temp/ticino/helper/h1_*.ter/.png: "stand: copy failed"),
+  so its first S1 did nothing: run stand tests with "helper": false in settings/ticino.json. Standing still at Manno a
+  re-swap of the .ter under a new name costs the setField+postApply call (35 ms at 1024, 113 ms at 2048) and only
+  ~25-30 ms in the next 6 frames; a new base map alone costs nothing (0 new cache dds at 1024). In flight the same
+  call is ~29 ms (terMs) but the frame AFTER the swap is ~110 ms (next1), and with the base map kept (BASE_MODE jump)
+  260 ms, RenderShadows ~217: the cost is in drawing the block at its new place, not in the base map or the cell
+  build. So BeamNG.Earth's terfast (cell scans) can save at most part of the ~30 ms, and texkeep (packed base
+  textures) nothing. 594 "dont have required size of 512-512" lines per flight in beamng.log (base maps not 512 px).
 
 ## Shapes compiled to .cdae (beamng/ticino/dae2cdae.py, 2026-10-29)
 
