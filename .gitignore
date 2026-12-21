@@ -10,3 +10,6 @@ beamng/verifica/monumenti/pack/sheets/*.jpg
 
 # names of michi's PCs and personal paths (mapping for docs/lezioni, kept out of git)
 docs/pc_locali.md
+
+# local paths of the pipeline (template: beamng/pipeline/.env.example)
+beamng/pipeline/.env

@@ -998,6 +998,16 @@ def finish(names=None):
 
 
 def main():
+    flags = {a for a in sys.argv[1:] if a.startswith("-")}
+    if flags & {"-h", "--help"}:                    # before: --help ran the whole build (it is not a stage name)
+        print(__doc__)
+        print("stages:", " ".join(STAGES))
+        print("finish steps:", " ".join(step[0] for step in FINISH))
+        print("level folder:", LEVEL_DIR)
+        return
+    if flags - {"--finish", "--reuse-roads"}:
+        sys.exit(f"build_level.py: unknown option(s) {' '.join(sorted(flags - {'--finish', '--reuse-roads'}))} "
+                 "(see --help)")
     if "--finish" in sys.argv[1:]:
         finish([a for a in sys.argv[1:] if not a.startswith("--")])
         return

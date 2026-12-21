@@ -6,7 +6,7 @@ import config
 
 
 def test_paths_come_from_the_environment():
-    # conftest points them into a temporary folder: the Windows fallbacks must not be used
+    # conftest points them into a temporary folder (there are no personal fallbacks any more)
     assert config.ROOT == __import__("os").environ["MAGLIASO_ROOT"]
     assert config.WORK.startswith(config.ROOT) and config.DATA.startswith(config.ROOT)
 

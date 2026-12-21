@@ -9,6 +9,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Mirror `.github/workflows/v3_build_test.yml` with `MAGLIASO_ROOT` etc. exported. Without the env vars,
   `config.py` falls back to Windows paths (`BEAMNG_USER = C:\Users\...`) and scripts silently find nothing
   (a mesh search returned no items until the build env was sourced).
+  Fixed 2026-12-21: no personal fallbacks any more. Paths come from the environment or `beamng/pipeline/.env`
+  (template `.env.example`, gitignored); `MAGLIASO_ROOT` is required, the others default to the workflow layout
+  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = use REFERENCE_ZIP). A relative or
+  foreign path (`D:\...` on Linux) or a missing parent folder raises `config.ConfigError` at import.
+  `python config.py` lists each path, its source and whether it exists.
+- `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
+  dropped, so no stage was named and every stage ran, deleting the level folder first). Since 2026-12-21
+  `-h/--help` prints the stages and finish steps, and an unknown option stops with an error.
 - A full build takes about 3.5 h; `build_level.py --finish <steps>` reruns single finish steps. After a
   container restart mid-build, resume from the failed step instead of starting over.
 - Never run whole-terrain analysis (full 8192x8192 arrays, the 0.5 m DTM) while a build runs: it OOM-killed

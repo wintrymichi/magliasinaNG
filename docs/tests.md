@@ -22,14 +22,16 @@ python beamng/pipeline/tests/ruff_check.py        # the lint (below)
 
 No `MAGLIASO_*` variable is needed: `tests/conftest.py` points `MAGLIASO_ROOT`, `MAGLIASO_DATASET`,
 `MAGLIASO_BEAMNG_USER` and `MAGLIASO_BEAMNG_GAME` into a temporary folder before any pipeline module is imported
-(`config.py` creates `DATA` and `WORK` at import and would otherwise fall back to the Windows paths). Your own
-build environment is not touched.
+(`config.py` creates `DATA` and `WORK` at import and stops with a ConfigError without `MAGLIASO_ROOT`), and sets
+`MAGLIASO_ENV_FILE` to the null device so your own `beamng/pipeline/.env` is not read. Your own build environment
+is not touched. `tests/test_config_paths.py` checks the path rules of `config.py` in separate Python processes.
 
 ## What is covered
 
 | File | Module | What it checks |
 |---|---|---|
 | `test_config.py` | config | LV95 <-> world and WGS84 round trips, x = east / y = north, true scale `K`, the terrain block covers the area |
+| `test_config_paths.py` | config | paths from environment / `.env` / defaults, ConfigError on a missing ROOT, a relative or foreign path, a missing parent or dataset, a bad `.env` line |
 | `test_bng_dae.py` | bng, optimize_level, patch_release | `MeshBuilder.write_dae` read back: positions relative to the origin, node name `_a<detail>`, welded corners, uvs moved by whole tiles, colours, trimmed numbers, detail levels; `read_dae` / `rewrite_dae` |
 | `test_walls.py` | walls | `wall_side` (high and low side, read beyond the DTM smear), `ring_smooth` (teeth go, long steps stay, around the closed ring), `_no_slivers`, `_plane_z`, `_xy_width`, `grid_sample` |
 | `test_road_seams.py` | road_seams | `_set_z` (only `g-pa`, no trailing zeros), `seams` + `lifts`: only the low piece is ramped, never the high one, no seam for joints or two levels |
