@@ -1,0 +1,4 @@
+# The pipeline's libraries plus the test and lint tools (tests.yml, docs/tests.md).
+-r requirements.txt
+pytest==9.1.1
+ruff==0.16.9

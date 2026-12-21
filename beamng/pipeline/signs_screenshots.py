@@ -10,11 +10,11 @@ Writes <user>/magliaso_signs_views.json.
 """
 import json, math, os, sys, zipfile
 import numpy as np
-from config import BEAMNG_USER, wgs_to_local
+from config import BEAMNG_USER, ROOT, wgs_to_local
 from signs_net import read_dae, LEVEL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ZIP = r"D:\beamng_magliaso\dist\magliaso_pura_v2.7.zip"
+ZIP = os.path.join(ROOT, "dist", "magliaso_pura_v2.7.zip")
 REPORT = os.path.join(HERE, "..", "verifica", "signs_v2.7.json")
 OUT = os.path.join(BEAMNG_USER, "magliaso_signs_views.json")
 EYE = 1.6                         # m over the foot of the pole

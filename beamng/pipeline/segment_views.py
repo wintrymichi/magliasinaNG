@@ -9,9 +9,9 @@ import os, sys, time
 import numpy as np
 import torch
 from PIL import Image
-from config import DATASET, WORK
+from config import DATASET, WORK, ROOT
 
-os.environ.setdefault("HF_HOME", r"D:\beamng_magliaso\hf")
+os.environ.setdefault("HF_HOME", os.path.join(ROOT, "hf"))
 from transformers import Mask2FormerForUniversalSegmentation
 
 NAME = "facebook/mask2former-swin-large-mapillary-vistas-semantic"

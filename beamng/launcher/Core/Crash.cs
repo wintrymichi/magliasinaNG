@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace MagliasinaLauncher.Core
 {
-    /// <summary>Did BeamNG.drive crash? Signs, read on DESKTOP-OUPOLOA with 0.41 (2026-12-18): the game the launcher
+    /// <summary>Did BeamNG.drive crash? Signs, read on the main PC with 0.41 (2026-12-18): the game the launcher
     /// started ended with an exit code other than 0; Windows wrote a dump %LOCALAPPDATA%\CrashDumps\BeamNG.drive.x64.exe.*.dmp
     /// (the game's own temp\crashReports was empty); or beamng.log was written to and does not end with the game's own
     /// shutdown ("engine::MainLoop::shutdown"). The last two also work when the game was started without the launcher.</summary>
