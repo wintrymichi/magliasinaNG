@@ -70,6 +70,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - road_seams got a second part (sags, 1c09ad3) after its first version was already patched into the nightly zip. Running
   the whole step again would ramp the seams a second time (stacked ramps up to 78 cm): road_sags_step (steps=False) lifts
   the sags alone. Ask whether a step is idempotent before patching a new version of it onto a zip that has the old one.
+- Finish step guard (2026-12-21, docs/finish_steps.md): `build_level.py --finish` keeps a record in
+  `levels/<name>/finish_steps.json` and refuses a step that is not idempotent when the record has it, or when the
+  level has no record (every zip released before 2026-12-21): `--force` when you know the level lacks it. A misspelt
+  step name used to be skipped without a word; now it is an error. nightly_patch.yml calls MOD.FN directly and does
+  not see the record.
+- Comparing two runs of a step by file hashes: `bng.pid()` is `uuid4`, so every run of a step that writes a SimGroup or
+  object with a persistentId gives different bytes (grass, ambient_sounds, stop_paint, bus_shelters...). Compare
+  with the uuids masked (regex on the 8-4-4-4-12 pattern), or the same code looks like it changed the level.
+- main's pipeline (the v3.1.x steps) cannot read the v3.4 zip: v3.4 ships compiled shapes, and every step that reads a
+  .dae stopped with UnicodeDecodeError (bare_concrete, stop_paint, parking, roof_posts...). Try main's steps on the
+  v3.1.1 zip (the last before the .cdae shapes).
 - Compare a test build with the last nightly by the road mesh it covers (roads/road_*.dae on a 4 m grid), not only
   by check_level counts: network_holes rose 418 -> 1417 and the cells showed two causes, the intended banks and
   network.LakeCut removing the paved yards on the Tresa valley floor (at lake level, 2026-10-21).

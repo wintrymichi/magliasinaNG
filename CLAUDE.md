@@ -71,7 +71,9 @@ files when a new mistake costs time (see "Documenting errors" below).
 - The build rewrites files in `beamng/dati` (e.g. `ponti.json`): `git checkout -- beamng/dati` before committing.
 - In a combined round, build only once, when every thread is ready.
 - Finish steps are not all idempotent (skin_grass, sidewalks, road_seams, steep_skin on a released level...): ask
-  whether a step is idempotent before running it again on a zip that already has it.
+  whether a step is idempotent before running it again on a zip that already has it. `build_level.py --finish`
+  refuses such a step when the level's `finish_steps.json` has it or the level has no record (`--force` overrides);
+  a new FINISH step needs an entry in `finish_guard.STEPS` and a row in docs/finish_steps.md.
 
 ## Trying a finish step on a copy (`cp -al`)
 
@@ -109,5 +111,6 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/sito.md | The website (web/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
+| docs/finish_steps.md | The FINISH steps: reads, writes, idempotent, dependencies; the record finish_steps.json and --force |
 | docs/tests.md, docs/lezioni/test_automatici.md | Fast pytest suite of the pipeline (`python -m pytest beamng/pipeline/tests`, ~1 s) and the ruff lint |
 | docs/pc_locali.md | Not in git: names of michi's PCs and personal paths |
