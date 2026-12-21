@@ -476,6 +476,25 @@
       </Grid>
     </Border>
 
+    <!-- BeamNG.drive is not on this PC: the map alone does not run, the game must be bought on Steam -->
+    <Border x:Name="NoGamePanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="15">
+      <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,28" Width="520"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Orange}"/>
+          <TextBlock x:Name="NoGameTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="24" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="NoGameText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
+          <TextBlock x:Name="NoGameText2" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Button x:Name="NoGameSteam" Style="{StaticResource Primary}" HorizontalAlignment="Stretch" Height="48" FontSize="17" Margin="0,22,0,0" Click="NoGameSteam_Click"/>
+          <DockPanel Margin="0,14,0,0">
+            <Button x:Name="NoGameClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="NoGameClose_Click" VerticalAlignment="Center"/>
+            <Button x:Name="NoGameBrowse" Style="{StaticResource Link}" Click="NoGameBrowse_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock x:Name="NoGameMessage" FontSize="13" Foreground="{StaticResource Red}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+    </Border>
+
     <!-- the launcher updates itself -->
     <Border x:Name="SelfUpdatePanel" Grid.ColumnSpan="2" Background="#F2F4F1E9" Visibility="Collapsed">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">

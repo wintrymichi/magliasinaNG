@@ -1,5 +1,7 @@
 **MagliasinaNG Launcher** for Windows 10 and 11: installs, updates and starts the Malcantone map for BeamNG.drive.
 
+You need **BeamNG.drive** itself (bought on [Steam](https://store.steampowered.com/app/284160/BeamNGdrive/)): the map is a mod for it, not a game of its own. When the game is not on the PC, the launcher says so and links the Steam page.
+
 1. Download **MagliasinaNG.exe** below and open it (nothing to install; put it wherever you like, e.g. on the Desktop).
 2. Choose **Stable** (the tested version, recommended) or **Nightly** (the newest test build).
 3. Press **Install**. The launcher downloads the map from GitHub into BeamNG's `mods` folder, removes older Magliaso

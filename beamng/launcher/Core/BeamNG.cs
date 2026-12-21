@@ -12,6 +12,8 @@ namespace MagliasinaLauncher.Core
     public static class BeamNG
     {
         public const string SteamAppId = "284160";
+        /// <summary>The game's page on the Steam store (the browser opens it; Steam, when installed, offers to open it there).</summary>
+        public const string StoreUrl = "https://store.steampowered.com/app/" + SteamAppId + "/BeamNGdrive/";
         public const string Level = "magliaso_pura";
         public const string ProcessName = "BeamNG.drive.x64";
 

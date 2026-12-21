@@ -85,3 +85,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   instead, where AdSense runs. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
+
+## Players without the game
+
+- Players without BeamNG.drive pressed «Install», downloaded 2+ GB that could not run and asked michi on Instagram
+  (2026-12-21). Since 1.5.2 the buttons first look for the game (Locate again, it may have been installed while the
+  launcher was open) and otherwise show the NoGamePanel pop-up (Steam store link, pick the folder by hand). The footer
+  line «BeamNG.drive non trovato» alone was not enough: people do not read the footer.
