@@ -3,12 +3,12 @@
 import re,sys,json,subprocess,glob,collections
 REF = sys.argv[1] if len(sys.argv) > 1 else "cb77755"  # main before the split
 old=subprocess.run(['git','show',REF+':CLAUDE.md'],capture_output=True,text=True).stdout
-PC=[('DESKTOP-OUPOLOA',''),('DESKTOP-EKDTIGL','')]
+PC_RE=r'DESKTOP-[A-Z0-9]+'  # PC names, replaced in the new docs (mapping in docs/pc_locali.md, not in git)
 new='\n'.join(open(f).read() for f in ['CLAUDE.md']+sorted(glob.glob('docs/**/*.md',recursive=True)) if 'pc_locali' not in f)
 norm=lambda t: re.sub(r'\s+',' ',t)
 newn=norm(new)
 def keys(t):
-    for a,b in PC: t=t.replace(a,b)
+    t=re.sub(PC_RE,'',t)
     k=set(re.findall(r'`([^`]+)`',t))
     k|=set(re.findall(r'-?\d+(?:[.,]\d+)*',t))
     k|=set(re.findall(r'\b[A-Za-z_][A-Za-z0-9]*(?:[._/][A-Za-z0-9_*<>-]+)+',t))
@@ -32,8 +32,9 @@ print('TOTAL items',sum(v[0] for v in stat.values()),'keywords',sum(v[1] for v i
 for b in bad: print('MISSING',b)
 # second check: is each item there word for word (after the PC names are replaced)?
 def anon(t):
-    for a,b in [("DESKTOP-OUPOLOA's","the main PC's"),('on DESKTOP-OUPOLOA','on the main PC'),('On DESKTOP-OUPOLOA','On the main PC'),('DESKTOP-OUPOLOA','the main PC'),('the laptop DESKTOP-EKDTIGL','the laptop'),('DESKTOP-EKDTIGL','the laptop')]: t=t.replace(a,b)
-    return t
+    t=re.sub(r"the laptop "+PC_RE,"the laptop",t)
+    t=re.sub(r"(on|On) "+PC_RE,lambda m:m.group(1)+" the main PC",t)
+    return re.sub(PC_RE,"the main PC",t)
 verb=sum(1 for s,t in items if norm(anon(t)) in newn)
 print('items word for word:',verb,'of',len(items))
 for s,t in items:
