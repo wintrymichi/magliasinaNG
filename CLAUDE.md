@@ -2112,3 +2112,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   greys over GREY_CAP (130) down, half way to a warm grey (scaled alone, the faint casts of 200,195,197 made the towns
   mauve); the mountains' rock (133,133,121) stays. Over all Ticino: 183,119 samples filled, 1,100,428 toned. Checked in
   the ray-cast render of the far ground (scratch view/shade.py), not in the game yet.
+- Lag round of 2026-12-21 (thread "Far girare il Ticino senza lag", BeamNG.Earth 1.11.5 read again): new ports gcpace.lua
+  (the engine's full Lua collections paced away while driving), forest SPLIT_ITEMS (a spelling only for big
+  populations: Earth found each new spelling a first load with up to ~30 slow ticks, the likely reason SHAPE_VARIANTS 4
+  was worse on 2026-11-01) and a 1024 terrain window. The 1024 window had a bug in stream.lua: the jump test (car
+  outside places 1..n-2) and the follow places of a 4-tile window (1..2) were the same tiles, so EVERY move was a jump
+  (sim: 17 jumps, 0 moves at 120 km/h). A 4-tile window now jumps only when the car leaves it (12 moves, 0 jumps).
+  The helper built only the built window size: it now takes n x cell from the request and writes W in the manifest.
+  Earth's engine patches (terfast, texkeep, dtsmooth: the game exe patched in memory by its launcher) were left out:
+  they break at every game update. Not yet measured in game (PC A/B kit tests/game/lag_ab/).
