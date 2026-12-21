@@ -205,7 +205,8 @@ namespace MagliasinaLauncher
         public async Task ShotTicino()
         {
             TicinoTab.IsChecked = true;
-            await LoadTicino(true);
+            for (int i = 0; i < 100 && ticinoLoading; i++) await Task.Delay(100);   // the tab's own load
+            if (ticinoRel == null) await LoadTicino(true);
         }
 
         void TicinoPage_Click(object sender, RoutedEventArgs e) =>
