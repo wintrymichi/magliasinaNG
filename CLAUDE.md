@@ -2537,3 +2537,26 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - nightly_v34.yml test mode, first run (50759917489): build, compile and pack OK (map 1.56 GB + skin 1.05 GB), but
   `gh release create case-auto-test --draft --target "$GITHUB_SHA"` answered HTTP 403 "Resource not accessible by
   integration" and nothing was uploaded; the same call without --target (nightly-v34-test) works. Dropped --target.
+
+## Pale rock cuts and giant hedges on the Magliaso-Pura climb (rock_faces.py, tall_hedges, 2026-12-21)
+
+- michi's v3.4 screenshots (time trial Magliaso-Pura): whole slopes of pale blue-grey "flagstone" rock, ~3 times as bright
+  as the mossy ground beside them (130,144,160 against 39,59,32 sampled in the screenshot). It is the skin's own rock
+  (mp_steep_rock: own texture of mean 180 x vertex colours ~0.46): in the cloud render the bank earth matched the base
+  colour map (72,75,52 vs 68,75,48) while the rock stood at 118,120,104. michi: "guarda come sono costruite le cliff di
+  BeamNG". Italy builds its cliffs from ~30,000 italy_rockface_* meshes (tall_wide 13 x 5 x 13 m, tall_narrow,
+  short_wide, 4 boulders, 3 small) as FOREST ITEMS, turned every way (tall_narrow's up row has a median z of 0.06),
+  scale 0.9-1.5, sunk in the slope. Finish step rock_faces lays the same meshes on the skin's rock faces (one per 3.2 m
+  square with 3 m2 of rock; slabs with their thin y axis along the face normal, boulders turned at random; PROTRUDE
+  0.15-0.55 m out of the face; none within 0.9 m of a road/yard/wall/building surface over it) and points mp_steep_rock
+  at the game's t_dirt_rocky (the terrain's Rock layer, mean 121). On the Magliaso-Pura box: 8,459 pieces, 10 s.
+  Forest items read the ROWS of rotationMatrix as the local x, y, z axes (Italy's own items and render3d._frame agree).
+- Reading Italy's rock DAEs: they hold several LODs (nodes *_L<px>) and a collision mesh; take the node with the highest
+  L number and its own <matrix>, and the POSITION source through <vertices>, or the bounds come out of another level.
+- render3d draws Italy's rocks only with a scratch patch (the DAEs copied off the PC into render3d_models.MODELS) and
+  has no stand-in for t_dirt_rocky (scratch: the gravel one): the skin's colour in the renders is not the game's.
+- The giant box hedge by the yellow house (548,-978) was vegetation.py's photo hedge: cypress_hedge_3m scaled by
+  h / 1.69 m up to 2.5 (a 7.5 x 4.2 m clipped box); 890 of the 1,356 hedge items of v3.4 were over 1.3. Over
+  vanilla_plants.HEDGE_MAX_S (1.3, 2.2 m) the build now places shrubs, and finish step tall_hedges turns such items of a
+  built level into Italy's fluffy_bush of the same height (at most 1.8). render3d draws hedges as round bush proxies:
+  the change cannot be seen in a cloud render.

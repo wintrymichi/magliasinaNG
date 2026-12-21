@@ -324,7 +324,7 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
         # v3.0.40: the hedges the street photos saw (understory.photo_hedges), here as well: the build takes
         # understory.npz from dati as it is (prepare_work.py) and never runs understory.py; applied twice it
         # drops and adds nothing more
-        import understory
+        import understory, vanilla_plants
         from geo import Grid
         u = understory.photo_hedges(dict(np.load(us_f)), Grid.load(os.path.join(WORK, "dtm05.npz")))
         bush_models = [p for p in MODELS["bush"] if p in dims] + [T + "trees_aspen/tree_aspen_small_a.dae"]
@@ -336,9 +336,9 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
         hb = asset_bounds.cached([hedge_p])[hedge_p]
         hedge_h = hb[1][2] - hb[0][2]
         for x_, y_, z_, h_, yaw_img, kind in zip(u["x"], u["y"], u["z"], u["h"], u["yaw"], u["kind"]):
-            if kind == 1:
+            if kind == 1 and h_ <= vanilla_plants.HEDGE_MAX_S * hedge_h:
                 theta = -float(yaw_img)                 # image rows point south: world angle = -image angle
-                s = float(np.clip(h_ / hedge_h, 0.5, 2.5))
+                s = float(np.clip(h_ / hedge_h, 0.5, vanilla_plants.HEDGE_MAX_S))   # taller: shrubs (2026-12-21)
                 items.setdefault(("cypress_hedge_3m", hedge_p), []).append((x_, y_, z_ - 0.1, None, s, theta, "hedge"))
             else:
                 H0 = np.array([dims[p][0] for p in bush_models])
