@@ -86,3 +86,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   run showed failure although the release had been created (2026-12-20). Read the release through the REST API before
   calling a release run failed. v3.4 used ONE branch from main for the release workflow and the docs (`--target` = the
   code commit the zips were built from), so no second branch was needed.
+
+## One release workflow (release.yml, 2026-12-21)
+
+- Releases are published by `release.yml` from a parameter file `beamng/release/<version>.json` (docs/manutenzione.md);
+  do not write a new release_vX.yml. The release notes are in `docs/release/`.
+- First test run failed: a value written to `$GITHUB_ENV` is only visible from the NEXT step, not later in the same
+  step (`gh api .../commits/$TARGET` got an empty sha, HTTP 422). Read such values in a following step.
+- A 1.5 GB `gh release download` on a runner was cut once ("connection reset by peer"): retry big downloads.
+- A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
+  the workflow file did not start it (paths: `beamng/release/*.json`).
