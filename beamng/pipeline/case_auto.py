@@ -57,7 +57,9 @@ from config import LEVEL_NAME, PROJECT, wgs_to_local
 GROUP = "case_auto"
 D = "art/shapes/buildings/case_auto"
 PREFIX = "auto"
-TILE = 512.0  # m: 256 m made 670 shape files
+TILE = 128.0  # m: small, the game picks a detail level by the distance to the tile's middle (512 m tiles
+              # put a house at the tile edge 360 m from it: never the near level)
+NEAR = 140.0             # m: the whole pieces up to here, then the far level without the metal
 DRAW = 400.0             # m: the pieces are not drawn further off (the far level of the walls has its painted openings)
 SHOP_NEAR = 25.0         # m from a place of OSM to a house that may keep its shop windows
 DATI = os.path.join(PROJECT, "dati")
@@ -1037,22 +1039,29 @@ def case_auto_step(root, report=None, only=None):
     # the new meshes
     tmp = tempfile.mkdtemp(prefix="magliaso_case_auto_")
     try:
-        objs, ntri = [], 0
+        objs, ntri, ntri_far = [], 0, [0]
         for (tx, ty), mesh in sorted(tiles.items()):
             if not mesh.parts:
                 continue
             mesh.parts = {k.replace("mp_pura_", f"mp_{PREFIX}_"): v for k, v in mesh.parts.items()}
-            if f"mp_{PREFIX}_cut" in mesh.parts and False:
-                pass
-            # the railings with the tiling bars texture have their own material
             origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
             mb = mesh.builder(origin)
             allv = np.concatenate([np.concatenate(p[0]).reshape(-1, 3) for p in mesh.parts.values()])
             ntri += mb.triangle_count()
-            detail = max(2, int(round(0.5 * float(np.linalg.norm(np.ptp(allv, axis=0))) * optimize_level.PIX_K / DRAW)))
+            r = 0.5 * float(np.linalg.norm(np.ptp(allv, axis=0))) * optimize_level.PIX_K
+            # two levels: everything up to NEAR m, then without the metal (frames, sills, pipes: 3/4 of the
+            # triangles, a few cm proud of the wall) up to DRAW m
+            far = mesh.__class__.__new__(mesh.__class__)
+            far.parts = {k: v for k, v in mesh.parts.items() if k != f"mp_{PREFIX}_metal"}
+            lods = []
+            if far.parts:
+                fb = far.builder(origin)
+                lods = [(max(2, int(round(r / DRAW))), fb)]
+                ntri_far[0] += fb.triangle_count()
+            detail = max(3, int(round(r / NEAR)))
             rel = f"{D}/auto_{tx:+03d}_{ty:+03d}.dae"
             f = os.path.join(tmp, os.path.basename(rel))
-            mb.write_dae(f, name="auto", origin=origin, detail=detail)
+            mb.write_dae(f, name="auto", origin=origin, detail=detail, lods=lods)
             new_files[f"{lv}/{rel}"] = open(f, "rb").read()
             ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False)
             ob["__parent"] = GROUP
@@ -1087,7 +1096,7 @@ def case_auto_step(root, report=None, only=None):
                 zo.writestr(zipfile.ZipInfo(name, now), data)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    rep.update(tiles=len(tiles), triangles=ntri, seconds=round(time.time() - t0))
+    rep.update(tiles=len(tiles), triangles=ntri, triangles_far=ntri_far[0], seconds=round(time.time() - t0))
     print("case_auto: %d houses, %d tiles, %d triangles, %.0f s" % (rep["houses"], len(tiles), ntri, time.time() - t0),
           flush=True)
     if report:
