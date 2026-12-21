@@ -50,7 +50,7 @@
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="NightlyTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
-            <RadioButton x:Name="TicinoTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
           </StackPanel>
         </Border>
         <Button x:Name="BoardsButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Boards_Click"
