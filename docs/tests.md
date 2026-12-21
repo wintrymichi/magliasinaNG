@@ -1,0 +1,71 @@
+# Fast tests of the pipeline
+
+`beamng/pipeline/tests` holds a pytest suite for the pure and geometric functions of the pipeline that past
+sessions broke or found fragile (see `CLAUDE.md`). Every test builds its own small input (a few points, a shapely
+polygon, a two-quad DAE in a temporary folder): no downloads, no `WORK` data, no level, no swisstopo. The whole
+suite runs in about a second.
+
+## Running them locally
+
+From the repository root, with the pipeline's libraries installed (the pinned versions of
+`.github/workflows/nightly_build.yml`) plus pytest and ruff:
+
+```bash
+pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 rasterio==1.4.4 pyproj==3.7.2 \
+  scikit-image==0.26.0 opencv-python-headless==5.0.0.93 pillow==12.3.0 requests==2.33.1 \
+  matplotlib==3.11.2 pyogrio==0.13.0 pytest==9.1.1 ruff==0.16.9
+
+python -m pytest beamng/pipeline/tests            # all tests
+python -m pytest beamng/pipeline/tests -k walls   # only the tests whose name has "walls"
+python beamng/pipeline/tests/ruff_check.py        # the lint (below)
+```
+
+No `MAGLIASO_*` variable is needed: `tests/conftest.py` points `MAGLIASO_ROOT`, `MAGLIASO_DATASET`,
+`MAGLIASO_BEAMNG_USER` and `MAGLIASO_BEAMNG_GAME` into a temporary folder before any pipeline module is imported
+(`config.py` creates `DATA` and `WORK` at import and would otherwise fall back to the Windows paths). Your own
+build environment is not touched.
+
+## What is covered
+
+| File | Module | What it checks |
+|---|---|---|
+| `test_config.py` | config | LV95 <-> world and WGS84 round trips, x = east / y = north, true scale `K`, the terrain block covers the area |
+| `test_bng_dae.py` | bng, optimize_level, patch_release | `MeshBuilder.write_dae` read back: positions relative to the origin, node name `_a<detail>`, welded corners, uvs moved by whole tiles, colours, trimmed numbers, detail levels; `read_dae` / `rewrite_dae` |
+| `test_walls.py` | walls | `wall_side` (high and low side, read beyond the DTM smear), `ring_smooth` (teeth go, long steps stay, around the closed ring), `_no_slivers`, `_plane_z`, `_xy_width`, `grid_sample` |
+| `test_road_seams.py` | road_seams | `_set_z` (only `g-pa`, no trailing zeros), `seams` + `lifts`: only the low piece is ramped, never the high one, no seam for joints or two levels |
+| `test_ai_roads.py` | ai_roads, islands | `weld` (T junction, end to end, snap to a node, no weld onto an overpass or a road heading away, the other road's ends never move), `clean_nodes`, `smooth_widths`, `lanes`; `islands._ease` never moves a pinned end |
+| `test_races.py` | races | start orientation on north-south roads (where the v3.0.40 convention was wrong), the race path (start 15 m before the line, checkpoints, ids), `trim_ends`, `route_line` chaining the named pieces (`_g`, `_i`, not `_j`) and preferring the cantonal road |
+| `test_markings_rules.py` | markings_rules | interval helpers, `axis_of`, the rules dataset, `give_way_drivability` (a short piece of lower drivability, the road kept whole), `signals_json` |
+
+## Expected failures (xfail)
+
+A test that shows a bug in the pipeline is not "fixed" by changing the pipeline: it is marked
+`@pytest.mark.xfail(strict=True, reason=...)` and listed here. `strict` means that once the bug is fixed the test
+passes and pytest reports it as XPASS (a failure): then remove the mark.
+
+- `test_bng_dae.py::test_patch_release_read_dae_with_lods`: `patch_release.read_dae` reads the vertices of the
+  first geometry but the triangles of all of them, so a DAE with detail levels comes back wrong. Known and left on
+  purpose (CLAUDE.md, road_seams).
+- `test_walls.py::test_add_photo_pieces_runs`: `walls.add_photo_pieces` uses `PIECE`, which walls.py never
+  defines (NameError). The function has no caller (photo wall textures are off), so no build reaches it.
+
+## The lint
+
+`tests/ruff_check.py` runs ruff with only F821 (undefined name), F811 (redefined name) and F401 (unused import), no
+style rules. The pipeline had 126 such findings when the check was added (mostly imports repeated in a second
+import line); they are the baseline `tests/ruff_baseline.json`, keyed by file, code and message without line
+numbers. Only a finding that is not in the baseline fails. After cleaning some up, run
+`python beamng/pipeline/tests/ruff_check.py --update` to shrink it. Two of the baseline findings are F821:
+`walls.py` `PIECE` (the xfail above) and `traffic_report.py` `prev` (assigned at the end of the loop before it is
+read on a later pass: not an error at run time, ruff cannot tell).
+
+## In GitHub Actions
+
+`.github/workflows/tests.yml` runs both on a push to main and on pull requests to main that touch
+`beamng/pipeline/**` (or the markings rules dataset), with Python 3.11 and the versions of `nightly_build.yml`.
+
+## Adding a test
+
+Keep each test under a second and its input synthetic. When a session fixes a geometric bug, a test that builds
+the smallest case of it (as `test_lift_ramps_the_low_piece_and_never_the_high` for the road seams) keeps it from
+coming back.

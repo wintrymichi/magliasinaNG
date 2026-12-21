@@ -18,6 +18,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   measured cantonal road by name, including its split pieces `<name>_<n>` / `<name>_g<n>` (traffic thread).
 - The cantonal AI road starts with a hook inside the Magliaso junction, and a start position on the start line
   spawns the car on it: trim turn-backs at the route ends and start the car 15 m before the line.
+- A route given as waypoints in local coordinates (005, the rally stage, 2026-12-21): a waypoint read off a map by eye
+  that lands next to a village lane makes the shortest path run up the lane and back (out-and-back spurs at A Banghes
+  and on the west road in the first try). Plot the resampled route over the AI roads (with heights) and put every
+  waypoint ON the road it should follow before trusting the length.
+- make_routes.py rerun on the v3.4 level gave different checkpoints for 001-004 than the missions shipped in the zip
+  (the AI roads changed since the missions were built): the server must keep the entries of the missions players
+  have. Add only the new route's entry to routes.json, unless the release ships rebuilt missions.
 
 ## Leaderboards (beamng/classifiche, launcher 1.4)
 
