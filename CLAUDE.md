@@ -111,6 +111,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/traffico_e_ai.md | AI roads, lanes, islands, give way, parking |
 | docs/lezioni/gare_e_classifiche.md | Time trials and leaderboards |
 | docs/lezioni/launcher.md | The Windows launcher |
+| docs/lezioni/mac.md | The map on a Mac with BeamMac, the install script beamng/mac/install_mac.sh |
 | docs/lezioni/sito.md | The website (web/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |

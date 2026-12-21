@@ -57,6 +57,21 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
 5. **Play:** in the game choose *Freeroam* → *Malcantone - Magliaso, Pura and around*. You start at the Magliaso junction, at the foot of the cantonal road to Pura.
 
+### On a Mac (Apple Silicon, not tested yet)
+
+BeamNG.drive has no Mac version, but [BeamMac](https://github.com/jx-grxf/BeamMac) (a free launcher by another author) runs the Windows game on Apple Silicon Macs through Wine, with Direct3D 11 translated to Metal. The map is a normal mod, so it only has to go into the `mods` folder BeamMac uses. The Windows launcher does not run on a Mac; a small script does the same job.
+
+1. **Install BeamMac and BeamNG.drive** as its README says, start the game once from BeamMac and quit it.
+2. **Open Terminal** and run:
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh -o /tmp/mng.sh
+   bash /tmp/mng.sh
+   ```
+   Choose *Stable*, *Nightly* or *Lite*. The script finds the `mods` folder inside BeamMac, downloads the two zips (a stopped download goes on where it stopped), removes older versions of the map, clears the game's cache of the old map and switches the new one on. Run it again to update; `bash /tmp/mng.sh --remove` takes the map out.
+3. **Play** from BeamMac: *Freeroam* → *Malcantone - Magliaso, Pura and around*.
+
+A Mac shares its memory between the processor and the graphics: the full map wants about 32 GB. With 16 GB choose *Lite* (fewer details, a test build) and a low graphics profile in BeamMac. By hand, without the script, the zips go to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes them by drag and drop).
+
 ## Requirements
 
 - **BeamNG.drive 0.41** and **32 GB of RAM** (16 GB with a large page file).
