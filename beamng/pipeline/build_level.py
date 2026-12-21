@@ -1051,8 +1051,22 @@ FINISH = [
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
     ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
     ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
-    ("perf_joints", "perf_joints", "joints_step", {"report": True}),   # v3.5: no walls between two paved pieces (needs .cdae; after road_lips, before perf_far)
-    ("perf_far", "perf_far", "far_step", {"report": True}),   # v3.5: far buildings and roads on one blurred material (needs .cdae: after compile_shapes)
+    # v3.5, the light map: these need the compiled .cdae shapes, in this order
+    ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
+    ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials
+    ("perf_collision", "perf_collision", "collision_step", {"report": True}),   # own light collision shapes (reads the finest drawn level: before what coarsens it)
+    ("perf_joints", "perf_joints", "joints_step", {"report": True}),   # no walls between two paved pieces (after road_lips)
+    ("perf_trim", "perf_trim", "trim_step", {"report": True}),   # building trim nobody can see, coarser rails
+    ("perf_hidden", "perf_hidden", "hidden_step", {"report": True}),   # faces buried in walls, roofs and ground
+    ("perf_edges", "perf_edges", "edges_step", {"report": True}),   # atlas borders, loose props to the forest (after perf_trim)
+    ("perf_models", "perf_models", "models_step", {"report": True}),   # second detail level for heavy models
+    ("perf_distance", "perf_distance", "distance_step", {"report": True}),   # sizes at which small things stop being drawn
+    ("perf_far", "perf_far", "far_step", {"report": True}),   # far buildings and roads on one blurred material
+    ("perf_textures", "perf_textures", "textures_step", {"report": True}),   # textures cropped to the part in use
+    ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
+    ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
+    ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
+    ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
 ]
 
 

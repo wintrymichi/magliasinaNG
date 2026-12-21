@@ -1,0 +1,219 @@
+# Nightly v3.5 (2026-12-21, michi: "alla fine tirare PR in un nuovo branch e far partire il workflow per la nightly"): the
+# chain of nightly_v34.yml (its header tells why it starts from the v3.1.2 zip) with the light map of v3.5 after the
+# compiled shapes: STEPS_B, in the order of build_level.FINISH. Two zips (map + _skin).
+# Runs when beamng/nightly/v35_stamp.txt changes on this branch. The stamp's first word decides where the zips go:
+# "publish" -> the PUBLIC pre-release "nightly" (never latest; the v3.4 nightly zips are deleted after the upload),
+# "test" -> the two zips and the reports on the DRAFT release "case-auto-test" (an in-game test, not for players),
+# anything else -> a dry run, only the reports on the DRAFT release "nightly-v35-test".
+name: nightly v3.5
+
+on:
+  push:
+    branches: [claude/v3.5-light-map]
+    paths: [beamng/nightly/v35_stamp.txt]
+
+concurrency:
+  group: nightly-v32
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  nightly-v35:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      SRC_TAG: v3.1.2
+      SRC_ZIP: magliaso_pura_v3.1.2
+      NAME: magliaso_pura_v3.5_nightly
+      STEPS_A: >-
+        season:season:season_step
+        terrain_spikes:terrain_spikes:terrain_spikes_step
+        forest_props:forest_props:forest_props_step
+        tall_posts:roof_posts:tall_posts_step
+        lod:lod:lod_step
+        bollard:islands:bollard_texture_step
+        wall_textures:wall_textures:wall_textures_step
+        ponte_magliaso:ponte_magliaso:ponte_magliaso_step
+        photo_details:photo_details:photo_details_step
+        da_renato:da_renato:da_renato_step
+        negozi_magliaso:negozi_magliaso:negozi_magliaso_step
+        distributori_magliaso:distributori_magliaso:distributori_magliaso_step
+        fila_renato:fila_renato:fila_renato_step
+        edifici_mcd:edifici_mcd:edifici_mcd_step
+        pura_cantonale:pura_cantonale:pura_cantonale_step
+        stazione_ponte_tresa:stazione_ponte_tresa:stazione_ponte_tresa_step
+        tresa_bay:tresa_bay:tresa_bay_step
+        lungolago_ponte_tresa:lungolago_ponte_tresa:lungolago_step
+        hotel_sole:hotel_sole:hotel_sole_step
+        caslano_flp:caslano_flp:caslano_flp_step
+        coop_caslano:coop_caslano:coop_caslano_step
+        municipio_caslano:municipio_caslano:municipio_caslano_step
+        battello:battello:battello_step
+        gardenia_caslano:gardenia_caslano:gardenia_caslano_step
+        stazioni_flp:stazioni_flp:stazioni_flp_step
+        golf_club:golf_club:golf_club_step
+        raiffeisen_agno:raiffeisen_agno:raiffeisen_agno_step
+        agno_flp:agno_flp:agno_flp_step
+        neggio_municipio:neggio_municipio:neggio_municipio_step
+        novaggio_centro:novaggio_centro:novaggio_centro_step
+        ospedale_malcantonese:ospedale_malcantonese:ospedale_malcantonese_step
+        breno:breno:breno_step
+        croce_bedigliora:croce_bedigliora:croce_bedigliora_step
+        caslano_giro2:caslano_giro2:caslano_giro2_step
+        scuole_paladina_agno:scuole_paladina_agno:scuole_paladina_agno_step
+        aranno:aranno:aranno_step
+        cademario:cademario:cademario_step
+        bioggio:bioggio:bioggio_step
+        curio_bedigliora:curio_bedigliora:curio_bedigliora_step
+        magliasina_caslano:magliasina_caslano:magliasina_caslano_step
+        colomba_tornanti:colomba_tornanti:colomba_tornanti_step
+        salita_bosco:salita_bosco:salita_bosco_step
+        pura_arrivo:pura_arrivo:pura_arrivo_step
+        dogana_ponte_tresa:dogana_ponte_tresa:dogana_step
+        negozi_ovest:negozi_ovest:negozi_ovest_step
+        negozi_d:negozi_d:negozi_d_step
+        negozi_novaggio:negozi_novaggio:negozi_novaggio_step
+        negozi_c:negozi_c:negozi_c_step
+        negozi_caslano:negozi_caslano:negozi_caslano_step
+        benzinai:benzinai:benzinai_step
+        ristoranti:ristoranti:ristoranti_step
+        case_auto:case_auto:case_auto_step
+        catene:catene:catene_step
+        cartelloni:cartelloni:cartelloni_step
+        benzinai_auto:benzinai_auto:benzinai_auto_step
+        vanilla_plants:vanilla_plants:vanilla_plants_step
+        vanilla_palms:palms:vanilla_palms_step
+        tall_hedges:vanilla_plants:tall_hedges_step
+        rock_faces:rock_faces:rock_faces_step
+        opacity_maps:opacity_maps:opacity_maps_step
+        via_golf:via_golf:via_golf_step
+        radars:radars:radars_step
+        props_off_road:props_off_road:props_off_road_step
+        ai_graph:ai_graph:ai_graph_step
+        verge_tufts:verge_grass:tufts_step
+        edge_blend:edge_blend:edge_blend_step
+        road_lips:road_lips:road_lips_step
+      STEPS_B: >-
+        compile_shapes:compile_shapes:compile_shapes_step
+        roofs_two_sided:roofs_two_sided:roofs_two_sided_step
+        spawn_previews:spawn_previews:spawn_previews_step
+        perf_clean:perf_clean:clean_step
+        perf_collision:perf_collision:collision_step
+        perf_joints:perf_joints:joints_step
+        perf_trim:perf_trim:trim_step
+        perf_hidden:perf_hidden:hidden_step
+        perf_edges:perf_edges:edges_step
+        perf_models:perf_models:models_step
+        perf_distance:perf_distance:distance_step
+        perf_far:perf_far:far_step
+        perf_textures:perf_textures:textures_step
+        perf_settings:perf_settings:settings_step
+        perf_forest:perf_forest:forest_step
+        perf_stream:perf_stream:stream_step
+        perf_race:perf_race:race_step
+      PATCH_WORKERS: "3"
+      SPLIT_AT: "2140000000"
+    steps:
+      - name: Disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h .
+      - uses: actions/checkout@v4
+      - name: Mode
+        run: |
+          M=$(awk 'NR==1{print $1}' beamng/nightly/v35_stamp.txt)
+          if [ "$M" = "publish" ]; then echo "TAG=nightly" >> "$GITHUB_ENV"; else echo "TAG=nightly-v35-test" >> "$GITHUB_ENV"; fi
+          echo "MODE=$M" >> "$GITHUB_ENV"; echo "mode: $M"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencies
+        run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation fonts-freefont-ttf fonts-stix > /dev/null
+          pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 rasterio==1.4.4 pillow==12.3.0 opencv-python-headless==5.0.0.93 scikit-image==0.26.0 meshoptimizer==0.2.30a0 libigl==2.6.3 numba
+      - name: Download and unpack v3.1.2
+        run: |
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level"
+          gh release download "$SRC_TAG" --pattern "$SRC_ZIP.zip" --dir "$RUNNER_TEMP/z"
+          md5sum "$RUNNER_TEMP/z/$SRC_ZIP.zip"
+          unzip -q "$RUNNER_TEMP/z/$SRC_ZIP.zip" -d "$RUNNER_TEMP/level"
+          rm "$RUNNER_TEMP/z/$SRC_ZIP.zip"
+          df -h .
+      - name: Steps A
+        working-directory: beamng/pipeline
+        run: |
+          mkdir -p "$RUNNER_TEMP/reports"
+          for S in $STEPS_A; do
+            IFS=: read -r STEP MOD FN <<< "$S"
+            echo "== $STEP ($MOD.$FN) $(date -u +%H:%M:%S)"
+            python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
+              "$MOD" "$FN" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/$STEP.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+            test "${PIPESTATUS[0]}" = 0
+          done
+      - name: Steps B (compiled shapes, then the light map)
+        working-directory: beamng/pipeline
+        env:
+          MAGLIASO_CDAE: "1"
+        run: |
+          for S in $STEPS_B; do
+            IFS=: read -r STEP MOD FN <<< "$S"
+            echo "== $STEP ($MOD.$FN) $(date -u +%H:%M:%S)"
+            python -c "import importlib, inspect, sys; f = getattr(importlib.import_module(sys.argv[1]), sys.argv[2]); k = {'workers': 3} if 'workers' in inspect.signature(f).parameters else {}; f(sys.argv[3], report=sys.argv[4], **k)" \
+              "$MOD" "$FN" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/$STEP.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+            test "${PIPESTATUS[0]}" = 0
+          done
+          du -sh "$RUNNER_TEMP/level"; df -h .
+      - name: "Reports (also on a failure)"
+        if: always()
+        run: |
+          gh release view nightly-v35-test > /dev/null 2>&1 || gh release create nightly-v35-test --draft --title nightly-v35-test --notes "Dry runs of nightly_v35.yml (reports only, not for players)."
+          (cd "$RUNNER_TEMP/reports" && zip -q -r "$RUNNER_TEMP/nightly_reports.zip" .) || true
+          gh release upload nightly-v35-test "$RUNNER_TEMP/nightly_reports.zip" --clobber || true
+      - name: "Pack (both modes: the size check)"
+        run: |
+          set -euo pipefail
+          Z="$RUNNER_TEMP/$NAME.zip"; SK="$RUNNER_TEMP/${NAME}_skin.zip"
+          (cd "$RUNNER_TEMP/level" && zip -q -r -9 -n .jpg:.png:.dds "$Z" .)
+          zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$SK"
+          zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
+          ls -l "$RUNNER_TEMP"/*.zip
+          for F in "$Z" "$SK"; do
+            if [ "$(stat -c %s "$F")" -ge 2147483648 ]; then echo "$F over 2 GiB"; exit 1; fi
+            python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); print(sys.argv[1], len(z.namelist()), 'entries')" "$F"
+            sha256sum "$F"
+          done
+      - name: Test zips (draft release case-auto-test)
+        if: env.MODE == 'test'
+        run: |
+          set -euo pipefail
+          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft \
+            --title "case-auto-test (in-game test, not for players)" --notes "nightly_v35.yml in test mode."
+          for F in "$RUNNER_TEMP/$NAME.zip" "$RUNNER_TEMP/${NAME}_skin.zip" "$RUNNER_TEMP/nightly_reports.zip"; do
+            gh release upload case-auto-test "$F" --clobber
+          done
+      - name: Publish
+        if: env.MODE == 'publish'
+        run: |
+          set -euo pipefail
+          Z="$RUNNER_TEMP/$NAME.zip"; SK="$RUNNER_TEMP/${NAME}_skin.zip"
+          for F in "$Z" "$SK"; do gh release upload "$TAG" "$F" --clobber; rm "$F"; done
+          gh release upload "$TAG" "$RUNNER_TEMP/nightly_reports.zip" --clobber
+          # the new zips are up: the v3.4 nightly zips go (the launcher takes every magliaso_pura*.zip of a release)
+          for A in magliaso_pura_v3.4_nightly.zip magliaso_pura_v3.4_nightly_skin.zip; do
+            ID=$(gh api "repos/$GH_REPO/releases/tags/$TAG" -q ".assets[] | select(.name == \"$A\") | .id")
+            if [ -n "$ID" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$ID"; fi
+          done
+          gh release edit "$TAG" --prerelease --latest=false --title "Nightly v3.5 ($(date -u +%Y-%m-%d))" \
+            --notes-file "$GITHUB_WORKSPACE/beamng/nightly/v35_notes.md"
+          gh release view "$TAG" --json assets -q '.assets[] | "\(.name) \(.size)"'
