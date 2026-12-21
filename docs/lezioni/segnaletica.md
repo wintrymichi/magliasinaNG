@@ -1,0 +1,51 @@
+# Road markings, signs and street furniture
+
+Bus stop paint, islands, bus shelters, props along the roads.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Bus stop paint (stop_paint)
+
+- The road paint is laid by rules (markings_rules.py, v3.0), not traced: anything the rules do not know is missing
+  everywhere. Bus stop paint (yellow zigzags, BUS) was on 17 of 265 Swiss stops. stop_paint.py lays it from the
+  orthophoto. The v2 trace had them only in pieces: network_markings' 2x2 opening breaks lines 1-2 cells wide, and
+  faded yellow (saturation 26-50 in a 10 cm cell) fails its S>45 test. Measure thin paint against the ground round it
+  (median of R+G-2B over 3 m) and join pieces before classifying. A join wider than 3 cells merged the bars of every
+  crossing into one blob (156 -> 61 crossings).
+- A yellow car, a flower bed and the yellow van of a bus yard read like letters or bars: drop marks with dark cells round
+  them (windows, leaves), crossings need 3 parallel bars, and paint must lie on the asphalt faces of roads/surfaces
+  (whitelist the materials: the up faces of mp_road_wall are wall tops). Paint "off the road" far east (x > 4000) is
+  outside the level's network: OSM covers more than the map.
+- The v3.1 stop paint still laid every traced shape it could not name (G9 of the v3.1 visual check, 2026-10-25): BUS
+  letters and crosses of a faded bus yard came out as yellow blobs, a star and L shapes (Caslano station), a yellow bus
+  front and a motorcyclist's jacket in the lane passed the "mark" test, a sunlit shade edge on a mountain road became a
+  5 m yellow bar across the lane, the corners of bay frames passed as zigzags (Ln >= 4 m, low fill: an L has both), and
+  the real zigzags were their traced outline widened, a thick wavy band. Now marks are not laid, a zigzag must swing
+  left and right 3 times with 1 m legs and is redrawn straight from its centre line, and strips need 2 m and a zigzag
+  or crossing within 15 m: 626 pieces laid -> 107 on the v3.1 zip. Look at a traced class over the photo crops
+  (overlay of the polygons on luoghi/gialli, kept on claude/project-thread-bpnv3b) before laying it, not only at counts.
+
+## Islands and bus shelters
+
+- islands.py (v3.0) put a short white beacon with a yellow reflector beside every keep-right pole: no island of the
+  area has one, the photos show the pole's foot in a black and yellow sleeve (155 poles). Check a street object's look
+  against a photo of the area before modelling it from a norm or from memory.
+- Bus shelters (bus_shelters.py): "the edge of the asphalt" was found on parking.Ground.S, which holds every paved
+  surface (yards, pavements): where a yard joined the road no edge was found and the shelter stood at the AI lane's
+  half width + 0.5 m, on the carriageway (6 of the 36 v3.0 shelters, one on a roof). Read the edge on the mp_road_*
+  faces only. The shelter (Italy's model) is not in the cloud and render3d draws nothing there: check placements
+  by drawing the footprints on the orthophoto crops (luoghi/gialli has 60 m crops of every bus stop). The step took
+  33 min because the edge scan asked TriSurface.height one point at a time: one call for the 32 offsets, 5 min.
+
+## Street furniture and props
+
+- street_life kept its props off the carriageway MESH only: 432 props (156 pallets, benches, drums, skips, bags) stood
+  inside the AI roads' width where a road crosses a yard, square or junction with no carriageway mesh (the yards are
+  `mp_hard_asphalt`, not `mp_road_*`). Site.free now also keeps off the AI road lines (half width + LANE_CLEAR 0.1 m):
+  0 left. A clear of 0.5 m threw out half the hydrants, letter boxes and mirrors, which stand on purpose 0.35-0.4 m
+  beyond the carriageway edge: measure a new clearance on the roadside props before choosing it.
+- props_osm put a bench of OSM on the rock face of a road cut (-3921, 2303; ground 656.4 to 661.9 m within 1 m): no
+  slope test. Furniture now skips a footprint (0.8 m round) that rises more than 0.8 m. props_osm runs in the main
+  build, so it cannot be rerun on a released level: check it by evaluating `props_osm.steep` on the final ground.
+- OSM ways run where the level has no road (Italy, beyond the corridors): a prop placed along an OSM road must
+  first check the carriageway mesh is there (87 of 295 junction poles were in fields).

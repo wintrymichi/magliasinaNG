@@ -1,0 +1,118 @@
+# Roads, kerbs and asphalt
+
+Road seams and sags, pavements and kerbs, roundabouts, paved edges, road wear and asphalt age.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Tyre punctures, seams and sags (road_seams)
+
+- In BeamNG 0.40 a puncture is a tyre beam breaking (vehicle/beamstate.lua, beamBroken: `beam.wheelID` -> deflateTire):
+  a sharp impact on an edge, never a ground model. Look for vertical edges the wheels can hit, not for materials.
+- The "hole on the right before Pura" (michi, 2026-10-25: uphill, right side, after the third main curve) was a 22-26 cm
+  step along 40 m between two asphalt pieces of road_m3_-01_-01 at about (-176,-122)..(-194,-104), just after the
+  hairpin: the uphill lane's outer strip was meshed lower than the rest. The whole map had 6.2 km of such seams
+  (1.1 km over 8 cm, max 30 cm), each a vertical skirt with collision. Finish step `road_seams` (after `roundabouts`)
+  raises the lower piece into a ramp (12 m per m of step, 0.75-3 m) with its paint/wear/islands/pavements: 1.9 km
+  left, 215 m over 8 cm (corners where three pieces meet; a second pass stacked ramps up to 78 cm, not done).
+- The hole of michi's screenshot (2026-10-25: "after the two hairpins up from Magliaso, right after the ~90 degree
+  curve", 545,-968) was not a seam: a yard and a dirt track join the cantonale from 1-3 m below, and the corridor's
+  edge row was pulled down to them, the uphill lane's edge 0.75-0.85 m under the middle over 2 m (a ramp into a pit
+  beside the guard rail). road_seams.sags lifts road-surface corners inside the AI road's lane (and the carriageway's
+  own edge row, half width + 0.3 m) to the middle's height minus a crossfall, and ramps what joins from outside up to
+  them. Corners in the lane are sparse (rows 1 m apart, the edge row just outside half width - 0.3): lifting only the
+  lane's own corners changed nothing in the cross-sections. A height test alone also lifted the lower lane beside
+  the wall above Magliaso (690,-1046) by 1.18 m: a sag must be joined to the middle without a step (_joined).
+  Found by 0.5 m cross-sections of every AI road (drop at the lane edge vs the middle), not by holes in the mesh:
+  the asphalt was there, only too low. Render the place from the player's screenshot pose before guessing.
+- First version told the two sides of a seam by connected component: the two strips were one welded component
+  (joined elsewhere) and both went up 20 cm, step kept. A corner is on the low side only if it lies behind the seam
+  edge (outward normal) and more than half the step under the higher face's plane.
+- patch_release.read_dae reads the g-pa array of the first geometry but the triangles of all of them: on the terrain
+  skin DAEs (three LODs) it made garbage triangles up to 80 cm over the road. A scan reads only up to the first
+  `</geometry>` (patch_release left as it is: rewrite_dae writes back what read_dae reads).
+- Not changed, also puncture candidates (checked with a 0.1 m scan across the Magliaso-Pura route): low walls 10-30 cm
+  standing up to 0.7 m inside the asphalt edge (walls.drive_free skips the cantonale and keeps walls under FREE_OVER
+  0.3 m: s 247-307 at (646,-972) is a stone kerb under the guard rail, (-252,85) a slab by a lamp); the 5-6 cm skirt lip
+  at every outer road edge; the 12 cm traffic islands. Real kerbs puncture too: left as they are.
+- Writing DAE numbers with "%.4f" grew every array by trailing zeros: strip them (road_seams._set_z).
+
+## Pavements and kerbs (sidewalks)
+
+- Up to the v3.1 test zip every pavement (mp_sidewalk) was meshed flush with the road (dz 0 on the shared edges): no
+  kerb anywhere. The finish step `sidewalks` raises them on the built level (works on a folder, so a zip can be patched).
+- The AI roads are as wide as the carriageway: "no kerb within the AI road's half width" lowered 94 % of the kerbs
+  (the kerb IS the AI road's edge). Only the part more than 1.25 m inside the half width stays flush (AI_CLEAR).
+- A yard (mp_hard_*) next to a pavement is not always an entrance: the survey draws a garden wall as a line between
+  the two areas, so check the walls and fences along the edge before lowering the kerb (barriers()).
+- Merged pipeline shapes have their position at the tile middle with z 0: lifting objects by the ground under their
+  position would lift a whole tile. Skip objects whose position z is 0.
+- Props merged per tile (delineators, direction signs, OSM furniture) are not moved by changing an item position: lift
+  each connected piece of the DAE whose feet stood on the pavement (sidewalks.py, merged_pieces_raised).
+- sidewalks.py is not idempotent: on a zip that already has roads/sidewalks it finds no pavement in roads/surfaces.
+  A follow-up to a patched zip needs its own small patch, not the step again.
+
+## Roundabouts
+
+- Roundabouts (roundabouts.py): the survey draws the setts round the middle as an island (islands.py raised it and put
+  a keep-right sign on it), leaves asphalt under part of the middle, and the terrain makes a mound there; a green top
+  on a plane cut through both. The middle reaches out to that island ring, the road faces under it go, and the top
+  never goes under the highest terrain vertex round each point. The mean of an OSM ring arc is off-centre: use the
+  box of the joined ways.
+
+## Paved edges and drivable ground
+
+- The "road ends on a raised slab" points of the visual check (0055, 0352, 0373, 0440, 0479, 0576, 0577): 124 of the
+  128 km of paved outer edges more than 0.5 m over the ground were in the paved_edges keep-out (2 m of 1 m cells round
+  walls, buildings, fences, guard rails, railway, water, parapets), where nothing over KEEP_OUT_LIFT is raised. Most
+  of it was not a slab but a TRENCH: the road carve lowers the ground to 0.1 m under the lowest face within one
+  terrain step, so beside (and under) a road that climbs into a slope it dug up to 1.7 m (0576), and near a wall it
+  stayed. A first rule "raise where no wall is closer than the road + HOLD" (hold()) changed only 43,446 vertices and
+  no render showed it; the second rule (pits(): ground higher than the road by PIT_UP within PIT_N steps, not under a
+  road) does the work. Its first version compared with the vertex's NEW height and took the ground between the road
+  and a wall as "higher ground": 327,373 vertices, also beyond retaining walls. Compare with the road height
+  (block() now returns it). Together: 227,040 vertices, edges over 0.5 m 127.8 -> 49.9 km. 0448 and 0561 are flush
+  (the line just ends), 0352 is the lake (water kept out), 0577's yard stands 6 m over the ground (over EMB_MAX).
+  A rerun of paved_edges on a released level is no preview of a change: later steps moved things and the rerun alone
+  raised 321,241 vertices. Run it twice (with and without the change) and take only the vertices that differ into
+  the released terrain (about 15 min a run, PATCH_WORKERS=3). render3d cameras 9 m out from an uphill edge end up
+  under the ground: put them on the road looking out. Do not truncate a log a running process still writes (nohup
+  restarted on the same file left NULs and the old run's last lines in it).
+- "Off the carriageway" is not free ground: yards and squares (`mp_hard_*`) are driven on too.
+
+## Road wear, yards and overlays
+
+- The big yards (mp_hard_asphalt, 172 ha) had none of road_wear's dressing: it works along AI roads only. yard_wear (after
+  road_wear, it needs its overlay materials) lays the blotches, dusty edges, patches and cracks on yards of 600 m2 or
+  more (452 yards, +754k overlay triangles, mostly the blotch layer). Random patch angles looked scattered: lay
+  rectangles along or across a yard's long axis.
+- Translucent overlay materials need `"translucentZWrite": true` (as Italy has them): without it the game draws
+  them in a pass that takes no shadows, and they glow under cars and trees (road wear, 2026-10-18). DecalRoads
+  draw on the road meshes only with `overObjects` set, and they do not fix that by themselves.
+- With `translucentZWrite` the overlay layers of one mesh must be drawn lowest first: a higher layer drawn first hides
+  a lower one drawn after it (road wear, 2026-10-20). And a band laid over the road with only 3 rows across lets the
+  road's crown and crests poke through it (holes in the wear): rows at most 2 m apart, lifted where the asphalt is
+  too close (road_wear.clear_of).
+- Gravel at 150 sRGB (surface_textures.BRIGHTNESS) read near white with a blue cast in the game's light (0280); now 124.
+  Italy's setts and cobbles at 1.0 were the brightest thing in a meadow (0367): STONE_TINT.
+
+## Asphalt age from the photos (road_age, asphalt_survey)
+
+- In the 2024 SWISSIMAGE the shadows of trees are 0.15-0.4 of the asphalt and new asphalt is about 0.6 of old: shadow
+  masks relative to a road's own median failed on roads that lie wholly in the wood (the median was the shadow). Mask
+  against the asphalt of the 1 km photo tile and grow the mask by 2 cells: the half shadow reads as new asphalt.
+- The first patch search found 1,178 "patches", nearly all shadow fringes, dark cars beside light ones and road
+  edges: keep only dark rectangles with sunlit road all round them (ring test, no light car next to it): 36 left.
+- The two halves of a road segmented apart rarely agreed where a stretch is new, and drew a joint along the axis
+  almost everywhere: a half next to a new one that is unmeasured or nearly as dark is new too (Survey._halves).
+- TriSurface.height(..., "near") needs a zhint for every point: a point without a height of its own goes through
+  "high" first (road_wear.top_height), or it fails with IndexError.
+- road_wear.outer_edges counts the edge against a pavement as a joint (the pavement is in Sall): kerbed edges never
+  reached the drains; they are found on their own (outer_edges(..., Sk=...)).
+- Mapillary's map features over the bbox of the AI roads: 89 drains, only about 20 near the map's roads (the bbox
+  takes in Italy and the hills): the drains come mostly from the low points of kerbed edges.
+- The sidewalks patch moved the pavement tops from roads/surfaces to roads/sidewalks while the road_age patch was
+  queued behind it: road_wear would have seen no kerb on the patched zip (crumbled edges along every pavement). A
+  step that reads another step's meshes must read them where either order of the finish steps (build or nightly
+  patch) leaves them; cancel a queued nightly patch when the zip changes under it (run 39975412003, cancelled).
+- Do not point a new material at a game texture the level never used (Italy's t_thin_damaged_edge): game_paths
+  does not know where 0.40 keeps it, and a missing texture is a hole in the road. The crumbled edge is drawn here.

@@ -1,0 +1,56 @@
+# Walls
+
+Survey walls, roadside walls, wall holes, gaps and saw-tooth tops.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Holes, gaps and feet
+
+- The game draws one side of a face, so any gap in a mesh is a hole you see through. The roadside walls
+  (walls.build_roadside) were only a face and a 1.75 m cap: where a run ended one saw under the cap into the bank
+  (issue #76, 2026-10-20). Close every solid: back and end faces (walls.roadside_shut).
+- walls.wall_feet_step took "a vertex lower than another at the same x, y" for a foot: where two wall pieces of
+  different heights meet, or the two faces of a thin wall touch, it pulled the lower TOP corners to the ground
+  (5,831 notches in v3.0). Vertices of `*_top` triangles are never feet. A first fix (measure "wall on a bridge"
+  from the highest terrain vertex) raised the notches to 7,986 before that exclusion: after moving vertices,
+  check which triangles (top or side) they belong to.
+- A road can stand metres over the terrain carved under it: wall feet measured only against the terrain hung over
+  the asphalt (slots up to 60 cm). The road surface within 1 m is the ground too (wall_feet_step, FOOT_ROAD).
+- Counting holes: an edge of only one triangle over the ground is a hole unless another face closes it. Weld all
+  the wall shapes together and look across the edge in its triangle's plane, under a top's edge and behind a
+  side's edge (check_level.wall_holes). A test only "15 cm under the edge" counted the edge's own quad as cover.
+  Weld by distance (cKDTree pairs), not by rounding to a 5 mm grid: rounding split corners 1 mm apart across a grid
+  line. The edge's own triangle is the one with all three of its corners: skipping every triangle that touched one
+  end skipped a face doubled along another's side (10 m counted). Not holes, nothing to see: triangles of no width
+  (slivers left by the `difference` cuts of wall_footprints), faces back to back, edges lying in other faces (T
+  joints). With these the 56 m of the first v3.0.40 nightly were 8.5 m of cm cracks.
+- Two walls side by side a few cm apart (the two lines the survey draws for one wall, left unjoined by
+  walls.paired_lines; pillar notches) show a dark groove from above that the hole check cannot see (no open edge):
+  1,100 gaps, 8.6 km in v3.0 and the first v3.0.40 nightly. walls.wall_gaps_step lays a lid on every gap narrower
+  than 25 cm between the tops. Measure the rise across the gap per lid triangle: over the whole gap it skipped the
+  walls climbing with the road (4.8 km left). A CDT of the outline joins three corners in a line into a mm-thin
+  triangle that stands up as a fin (open edges): flip it with its neighbour (walls._no_slivers). Why paired_lines
+  leaves these pairs is not known; one suspect is `ga.intersects(gb)` (lines that touch are never paired). Not
+  changed: the AV survey is blocked in the cloud, so it could not be tested.
+
+## Saw-tooth tops
+
+- Wall tops as a saw (2-3 m teeth, 1-2 m V notches; Magliaso-Pura hairpin at 645,-1005 in michi's video, 2026-10-22):
+  walls.wall_geometry looked the photo caps (dati/wall_caps.json, measured every 0.5 m on the outlines of their day)
+  up by the exact cm key of each vertex. The outlines are now segmented every 1 m and redrawn, so only one vertex
+  in two to six matched, and the top jumped between the cap and the LiDAR crest from one vertex to the next. There
+  the survey draws one wall as 2-4 lines 0.2-0.5 m apart and the caps disagree (kerb on the road line, 2.5 m on the
+  lines behind, bank 4 m higher): taking the nearest cap only moved the teeth. walls.caps_at takes the highest cap
+  within the wall's thickness. Never look up per-vertex data by rounded coordinates when the vertices can change.
+  Found by a column check on the released zip (top of each xy column vs its mesh neighbours, ±0.6 m).
+- The caps_at fix above did NOT reach the Cantonale: there (24 of 58 points with saw tops in the v3.1 screenshots,
+  2026-10-25) the walls are the ROADSIDE walls (rwalls_*, walls.build_roadside from dati/roadside_walls.json), not the
+  survey walls. roadside_walls.py smooths a run's height over 8 m but takes its foot station by station (where the DTM
+  scan finds the steep rise, 0.25 m steps): the foot jumped 0.3 m every 0.5 m, up to 1.5 m, and the top (foot +
+  height) with it. walls.roadside_runs smooths foot and plan line, joins runs < RUN_JOIN apart and drops runs under
+  RUN_MIN (the 4-7 m stubs). Before fixing a wall, find WHICH builder made it (shape name: rwalls_ / walls_).
+  The survey walls took each top rule per vertex (caps or none, near the road or not, paving or ground under a flush
+  top): walls.ring_smooth now smooths the final top along the outline (2 m median + 1 m mean); stubs under CUT_MIN_LEN
+  left by the drive-free cut are dropped. Neither builder can run in the cloud (no WORK data): both were checked by
+  emulation on the released level (build_roadside with the road mesh as road surface reproduced the released rwalls to
+  the mm; ring_smooth applied to the top rings of the released DAEs) and render3d before/after.

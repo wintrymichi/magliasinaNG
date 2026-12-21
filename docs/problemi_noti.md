@@ -1,0 +1,26 @@
+# Known issues of the map
+
+Problems found in the game that have no GitHub issue of their own yet. Ask michi before opening one.
+Coordinates are level coordinates (x, y in metres). Moved from the old CLAUDE.md (2026-12-21); the state is what
+the notes said then, with later changes from the CHANGELOG where one names the fix. Check in the game before
+calling one fixed or still there.
+
+## Found by the AI driving in lane (piano video, v3.0.40, 2026-10-21)
+
+| # | Place | Coordinates | What | State |
+|---|---|---|---|---|
+| 1 | Pura, edge of the carriageway | about (288, -892) | A street lamp on the edge of the carriageway: the AI car hit it twice. | Open, cause not looked at. v3.4 `props_off_road` moved or dropped 28 lamps (CHANGELOG): this one not checked. |
+| 2 | Hairpin on the Magliaso-Pura road | about (-206, -220) | The inner guard rail of the hairpin is hit by the AI car. | Open, cause not looked at. |
+| 3 | Traffic island in Magliaso village | about (1111, -963) | A post on a traffic island is hit by the AI car. | Open, cause not looked at. |
+| 4 | Route spawn_magliaso -> spawn_pura, between AI nodes 10 and 14 | (not recorded) | A junction where the AI road drops 4 m from the lower road to the upper one: the car ends against a wall. | Open. v3.3 `ai_graph` rebuilt the junctions (no more joins between roads at different heights): not checked here. |
+
+## Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test_report.md)
+
+| # | Place | Coordinates | What | State |
+|---|---|---|---|---|
+| 5 | Magliaso-Pura Cantonale: the hairpin and the cut near node 58 above Magliaso | (not recorded) | Saw-tooth wall tops still there after the v3.1 saw-top fix; the renders of the fix did not show them. | Open, causes not yet looked at when found. Later the roadside walls (rwalls_*) were found as the source of the Cantonale saw tops and smoothed (walls.roadside_runs, see docs/lezioni/muri.md); not checked in the game. |
+| 6 | 30 island tiles with poles | (whole map) | Missing materials `mp_island_reflector` and `mp_island_beacon`, 30 errors each in beamng.log. No file of the released v3.1 zip names them: the bollards patch removed the beacon and its two materials, and the game used shapes compiled from an EARLIER version (its .cdae cache, kept while it is newer than the .dae; the patched .dae carried the date of the patch run). | Fixed in the pipeline (2026-10-25): the two materials stay defined (islands.materials) and package.py dates every zip entry at packaging time. Before an in-game test of a new zip, clear the level's compiled shapes in the user folder; grep the zip itself for a material name before chasing a NO-MATERIAL in the code. |
+| 7 | Via Golf underpass (Caslano - Magliaso) | about (874, -1306) | The deck renders as a flat grey slab with no texture. | Fixed in railway.py (2026-10-25, not built then). v3.4 rebuilt the underpass by hand (`via_golf`, CHANGELOG). |
+| 8 | Ponte Tresa bridge, Italian end | (not recorded) | Grass tufts on the asphalt (the bridge was widened in v3.1). | Fixed in terrain.py (2026-10-25, not built then); see docs/lezioni/ponti.md. |
+| 9 | Beside strada_cantonale_1 | near (-222, -60) | Large angular wall blocks. | Open, cause not looked at. |
+| 10 | Magliaso bridge and the roundabout exit | (783, -1143) | AI traffic (#83): 13 cars queued behind the player's car parked on the Magliaso bridge, then crashed into the island at the roundabout exit, 8 of 12 damaged within 2 minutes. | Has issue #83. The island part was fixed in islands.island_lanes (2026-10-25, see docs/lezioni/traffico_e_ai.md), not tested in the game then. v3.3 `ai_graph` improved the traffic; v3.4 notes: AI traffic still not finished (#83). |
