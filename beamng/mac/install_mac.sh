@@ -8,9 +8,9 @@
 # turns the new zips on in mods/db.json.
 #
 # Use (in Terminal):
-#   curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh -o /tmp/mng.sh
-#   bash /tmp/mng.sh            # asks Stable / Nightly / Lite
-#   bash /tmp/mng.sh --stable   # or --nightly, --lite, --remove; --mods DIR to give the mods folder by hand
+#   bash <(curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh)
+#   (asks Stable / Nightly / Lite / Remove; add --stable, --nightly, --lite or --remove after the ")" to skip the
+#   question, --mods DIR to give the mods folder by hand)
 #
 # Only bash 3.2, curl and osascript (JavaScript for db.json), which every Mac has. Nothing is installed.
 
@@ -29,7 +29,7 @@ while [ $# -gt 0 ]; do
     --lite) channel=lite ;;
     --remove) channel=remove ;;
     --mods) shift; mods="${1:-}" ;;
-    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h|--help) echo "Options: --stable --nightly --lite --remove --mods DIR"; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift

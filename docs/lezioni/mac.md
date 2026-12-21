@@ -22,5 +22,6 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
   version put "Removed x.zip" lines into the list of removed zips.
 - Splitting the GitHub API JSON with `tr '{' '\n'` to find an asset's size failed while the JSON still had its own
   newlines (grep works per line): `tr -d '\n'` first.
-- `read </dev/tty` fails where there is no terminal (piped or test runs): read from stdin, the script is run with
-  `bash /tmp/mng.sh`, not piped into bash.
+- `read </dev/tty` fails where there is no terminal (test runs): read from stdin. Players run it as
+  `bash <(curl -fsSL URL)` (one line to paste, stdin stays the terminal); `curl ... | bash` would feed the script
+  itself to `read`. `$0` is /dev/fd/NN then, so --help cannot print the script's own header.

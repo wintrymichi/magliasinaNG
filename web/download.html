@@ -40,8 +40,8 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-9TX18W9YN3"></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
 <script src="consent.js?v=3.4" defer></script>
-<script src="i18n.js?v=3.4"></script>
-<link rel="stylesheet" href="style.css?v=3.4">
+<script src="i18n.js?v=3.4-mac"></script>
+<link rel="stylesheet" href="style.css?v=3.4-mac">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
@@ -73,7 +73,8 @@
   <div class="wrap cols">
     <div>
       <h1 class="title" data-i18n="install.1">Install</h1>
-      <h3 data-i18n="install.l1">With the launcher (Windows)</h3>
+      <p class="platforms" id="platforms"><a href="#windows">Windows</a> <a href="#mac">macOS</a></p>
+      <h3 id="windows" data-i18n="install.l1">With the launcher (Windows)</h3>
       <ol>
         <li data-i18n="install.l2">Download <a href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">MagliasinaNG.exe</a> and open it. Nothing to install; if Windows warns about an unknown app, choose <em>More info</em>, then <em>Run anyway</em>.</li>
         <li data-i18n="install.l3">Choose <em>Stable</em> or the more experimental <em>Nightly</em> and press <em>Install</em>. It finds BeamNG.drive, puts the map in the mods folder and removes older versions.</li>
@@ -87,13 +88,33 @@
         <li data-i18n="install.5">Enable it in the game's mod manager if it shows as disabled: after a game update BeamNG switches every mod off.</li>
         <li data-i18n="install.6">In the game choose Freeroam, then <em>Malcantone - Magliaso, Pura and around</em>.</li>
       </ol>
+      <div id="mac" class="mac">
+        <h3 data-i18n="install.mac.h">On a Mac (Apple Silicon)</h3>
+        <p data-i18n="install.mac.intro">BeamNG.drive has no Mac version. The free app <a href="https://github.com/jx-grxf/BeamMac">BeamMac</a> (made by another author) runs the Windows game on a Mac, and the map works in it. Not tested on a Mac by us yet.</p>
+        <p data-i18n="install.mac.need"><strong>You need:</strong> a Mac with an Apple chip (M1, M2, M3, M4 or newer: Apple logo at the top left, then <em>About This Mac</em>, look next to <em>Chip</em>), macOS 14 or newer, about 75 GB of free disk, and BeamNG.drive bought on Steam.</p>
+        <ol>
+          <li data-i18n="install.mac.1"><strong>Get BeamMac:</strong> open the <a href="https://github.com/jx-grxf/BeamMac/releases/latest">BeamMac download page</a> and click the file that ends in <code>.dmg</code>.</li>
+          <li data-i18n="install.mac.2"><strong>Install it:</strong> open the downloaded file and drag the BeamMac icon onto the <em>Applications</em> folder.</li>
+          <li data-i18n="install.mac.3"><strong>Open BeamMac</strong> from <em>Applications</em>. If the Mac says it cannot be opened: <em>System Settings</em> → <em>Privacy &amp; Security</em>, scroll down, click <em>Open Anyway</em>, then open BeamMac again.</li>
+          <li data-i18n="install.mac.4"><strong>Click <em>Install</em></strong> in BeamMac and wait until it is done.</li>
+          <li data-i18n="install.mac.5"><strong>Log in to Steam</strong> in the window that opens, then click <em>Install</em> next to BeamNG.drive. Wait until the game is downloaded (about 55 GB).</li>
+          <li data-i18n="install.mac.6"><strong>Start the game once</strong> from BeamMac, wait for the main menu, then quit the game.</li>
+          <li data-i18n="install.mac.7"><strong>Open Terminal:</strong> press <kbd>⌘ Command</kbd> + <kbd>Space</kbd>, type <code>Terminal</code> and press <kbd>Enter</kbd>.</li>
+          <li><span data-i18n="install.mac.8"><strong>Copy this line</strong>, paste it into Terminal (<kbd>⌘ Command</kbd> + <kbd>V</kbd>) and press <kbd>Enter</kbd>:</span>
+            <div class="cmd"><code id="mac-cmd">bash &lt;(curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh)</code><button type="button" data-copy="mac-cmd" data-i18n="install.mac.copy">Copy</button></div></li>
+          <li data-i18n="install.mac.9"><strong>Type <code>1</code> and press <kbd>Enter</kbd>.</strong> If it says your Mac has 16 GB of memory or less, type <code>3</code> instead (the lighter map). Wait until it writes <em>Done</em>.</li>
+          <li data-i18n="install.mac.10"><strong>Play:</strong> start the game from BeamMac, choose <em>Freeroam</em>, then <em>Malcantone - Magliaso, Pura and around</em>.</li>
+        </ol>
+        <p data-i18n="install.mac.after">To update the map later, do steps 7 to 9 again. To remove it, type <code>4</code> at step 9.</p>
+      </div>
     </div>
     <div class="req">
       <h3 data-i18n="install.7">What you need</h3>
       <p data-i18n="install.8">BeamNG.drive 0.41 and 32 GB of RAM, or 16 GB with a large page file. On an RTX 4070 (BeamNG.drive 0.41.0, Normal, 1080p) v3.2 loads in about 2 minutes (135 s the first time), uses up to 20.7 GB of RAM (27.8 GB committed) and 7.2 GB of video memory, and runs at 109 to 130 fps.</p>
       <p data-i18n="install.9">Coming from an older version? Delete <code>temp/levels/magliaso_pura/</code> in the game's user folder, or the game may keep showing shapes it converted for the old zip. For the parked cars, turn on parked vehicles in the game's traffic settings.</p>
       <div class="actions">
-        <a data-i18n="install.10" class="btn primary" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>MagliasinaNG.exe, Windows</small></a>
+        <a data-i18n="install.macbtn" class="btn primary only-mac" href="#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
+        <a data-i18n="install.10" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>MagliasinaNG.exe, Windows</small></a>
         <a data-i18n="install.m2" class="btn light" href="https://github.com/wintrymichi/magliasinaNG/releases/latest">Manual download <small>2 zips, 2.5 GB</small></a>
       </div>
       <div class="support" id="support">

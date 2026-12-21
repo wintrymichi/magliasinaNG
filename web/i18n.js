@@ -6,7 +6,7 @@
    the canonical link names that address, as the page's hreflang links list it. Loaded in the head without defer, so the html class is set before the first paint. */
 (function () {
   var LANGS = { en: 'English', it: 'Italiano', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português', pl: 'Polski', ru: 'Русский', uk: 'Українська' };
-  var VERSION = '3.2';
+  var VERSION = '3.4-mac';
   var KEY = 'mng-lang';
   var root = document.documentElement;
   var fromQuery = false;
@@ -77,4 +77,27 @@
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) { dict = d; apply(); })
     .catch(reveal);
+})();
+
+/* Platform: on a Mac the html element gets the class is-mac (style.css shows .only-mac and hides .not-mac), and the
+   download page moves its Mac guide (#mac) to the top. iPads also say "Mac" but have a touch screen: not counted.
+   Buttons with data-copy copy the text of the element with that id. */
+(function () {
+  var root = document.documentElement;
+  var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  var mac = /mac/i.test(p) && !(navigator.maxTouchPoints > 1);
+  if (mac) root.classList.add('is-mac');
+  document.addEventListener('DOMContentLoaded', function () {
+    var guide = document.getElementById('mac'), top = document.getElementById('platforms');
+    if (mac && guide && top) top.parentNode.insertBefore(guide, top.nextSibling);
+    var bs = document.querySelectorAll('[data-copy]');
+    for (var i = 0; i < bs.length; i++) bs[i].addEventListener('click', function (e) {
+      var b = e.currentTarget, t = document.getElementById(b.getAttribute('data-copy'));
+      if (!t || !navigator.clipboard) return;
+      navigator.clipboard.writeText(t.textContent).then(function () {
+        b.classList.add('done');
+        setTimeout(function () { b.classList.remove('done'); }, 2000);
+      });
+    });
+  });
 })();

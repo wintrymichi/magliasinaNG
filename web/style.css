@@ -367,3 +367,17 @@ dialog .close {
   .bar nav.pages { gap: 16px; font-size: 0.9rem; }
   .bar .tools { gap: 14px; }
 }
+
+/* platforms: Mac visitors (html.is-mac, set by i18n.js) see the Mac button and guide first */
+.only-mac { display: none !important; }
+.is-mac .only-mac { display: inline-flex !important; }
+.is-mac .not-mac { display: none !important; }
+.platforms { display: flex; gap: 10px; margin: 0 0 28px; }
+.platforms a { font: 500 0.9rem var(--mono); padding: 4px 12px; border: 1px solid #6c6b64; text-decoration: none; }
+.install .mac { margin-top: 36px; padding-top: 28px; border-top: 1px solid #44453f; }
+.is-mac .install .mac { margin-top: 0; padding-top: 0; border-top: 0; margin-bottom: 36px; }
+.install kbd { font: 500 0.85em var(--mono); padding: 1px 6px; border: 1px solid #6c6b64; border-radius: 3px; white-space: nowrap; }
+.install .cmd { display: flex; align-items: stretch; gap: 0; margin: 10px 0 4px; }
+.install .cmd code { flex: 1; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere; font-size: 0.85rem; user-select: all; }
+.install .cmd button { font: 500 0.85rem var(--mono); padding: 0 14px; border: 0; background: var(--blue); color: #fff; cursor: pointer; }
+.install .cmd button.done { background: #2f7d32; }
