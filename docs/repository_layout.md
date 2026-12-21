@@ -16,6 +16,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── docs/repository_layout.md                 # This file
 ├── docs/problemi_noti.md                     # Known problems of the map, for the Claude sessions (place, coordinates, state)
 ├── docs/lezioni/*.md                         # Lessons of earlier Claude sessions, one file per topic
+├── docs/studi/                               # Studies and plans copied from the project docs, with an index (README.md)
 ├── docs/tests.md                             # How to run the fast pytest suite of the pipeline
 ├── docs/tools/                               # Scripts that check the docs (links, the CLAUDE.md split)
 ├── .gitignore                                # Keeps the local street photos and Python caches out
