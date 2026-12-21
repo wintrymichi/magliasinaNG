@@ -17,6 +17,10 @@ medians agree within AGREE (else it keeps the palette of the hand-made houses). 
 onto the tones of the hand-made houses: its brightness by rank (photos see a white wall in the shade as grey),
 its hue and saturation kept, the saturation scaled by the ratio of the two medians.
     python mly_facades.py <level root> <out json> [x0,y0,x1,y1]
+
+NOT USED (2026-12-21): the debug crops of the first whole-map run (foto-case-auto) showed the projected points on the
+road, the sky and the bushes in most panoramas: Mapillary's computed poses are metres and degrees off, and 304 houses
+"agreed" by chance. A colour needs a pose fitted against the scene (street_pose.py) first.
 """
 import colorsys, io, json, math, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
