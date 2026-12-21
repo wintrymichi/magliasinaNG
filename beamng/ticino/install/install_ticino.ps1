@@ -25,6 +25,8 @@
 
 .PARAMETER DataFolder
   Server mode: where the zone zips go. Default <user folder>\ticino_data (on the same disk as mods).
+  Packs mode: given, the zone zips go there and mods\ticino_zones is made a junction to it (the game mounts zips in
+  folders of mods), so the 52 GB can be on another disk than the game's user folder (the launcher's disk choice).
 
 .PARAMETER Tag
   The release to install. Default: the tag in release.txt beside this script (the release the installer came with),
@@ -185,12 +187,19 @@ function Clear-LevelCache {
 if ($Uninstall) {
     if ($gameRunning) { throw 'BeamNG is running: close it first (the game keeps the zips in mods open).' }
     $zips = @(Get-ChildItem $mods -Filter 'ticino_*.zip' -File)
+    # and in the folders of mods (mods\ticino_zones, the launcher's junction to another disk)
+    foreach ($sub in @(Get-ChildItem $mods -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'unpacked' })) {
+        $zips += @(Get-ChildItem $sub.FullName -Filter 'ticino_*.zip' -File -ErrorAction SilentlyContinue)
+    }
     if (Test-Path $dataDir) { $zips += @(Get-ChildItem $dataDir -Filter 'ticino_*.zip' -File) }
     Say ("Removing {0} Ticino zips ({1}), the level cache, the helper, the server and the shortcut." -f $zips.Count,
         (GiB (($zips | Measure-Object Length -Sum).Sum))) 'Cyan'
     if ($ListOnly) { Say 'List only: nothing changed.' 'Green'; exit 0 }
     Stop-TicinoTools
     foreach ($z in $zips) { Remove-Item $z.FullName -Force }
+    # the junction alone (rmdir of a junction never touches its target; Remove-Item -Recurse in 5.1 could)
+    $link = Join-Path $mods 'ticino_zones'
+    if ((Test-Path $link) -and ((Get-Item $link).Attributes -band [IO.FileAttributes]::ReparsePoint)) { cmd /c rmdir "$link" | Out-Null }
     Move-Overrides
     Clear-LevelCache
     foreach ($p in @($tools, $shortcutPath)) { if (Test-Path $p) { Remove-Item $p -Recurse -Force } }
@@ -285,6 +294,7 @@ function Set-ServeFromBase([string]$zipPath) {
 Set-ServeFromBase (Join-Path $mods $base.name)
 function Zone-Dir([string]$name) {
     if ($script:serveMode -and $name -notlike 'ticino_base_*') { return $script:dataDir }
+    if ($script:packsLink -and $name -notlike 'ticino_base_*') { return $script:packsLink }
     return $script:mods
 }
 
@@ -323,8 +333,15 @@ function Zone-Of([string]$name) {
 }
 
 # A zip in mods is in place when it has the size and the sha256 of the release (checked once, then remembered).
+# A zip in a folder of mods counts too (mods\ticino_zones or a junction of the player's own to another disk: the PC
+# of 2026-12-21 had the zones in D:\ticino_mods through mods\ticino_d, and the installer would have fetched 52 GB again).
+function Mods-Dirs {
+    $d = @($mods)
+    $d += @(Get-ChildItem $mods -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'unpacked' } | ForEach-Object { $_.FullName })
+    return ,$d
+}
 function Find-Zip([string]$name) {
-    foreach ($d in @($mods, $dataDir)) {
+    foreach ($d in @((Mods-Dirs) + @($dataDir))) {
         $p = Join-Path $d $name
         if (Test-Path $p) { return $p }
     }
@@ -353,7 +370,8 @@ $relZones = @{}
 foreach ($a in $zips) { $names[$a.name] = $true; $relZones[(Zone-Of $a.name)] = $true }
 # A zip is old only when the release has zips of its zone (base or a zone) under other names. A zone the release does
 # not have at all (a build still uploading, PC test 2026-10-31: ti_2_4 was moved out and the install stopped) is kept.
-$present = @(Get-ChildItem $mods -Filter 'ticino_*.zip' -File)
+$present = @()
+foreach ($d in (Mods-Dirs)) { $present += @(Get-ChildItem $d -Filter 'ticino_*.zip' -File -ErrorAction SilentlyContinue) }
 if (Test-Path $dataDir) { $present += @(Get-ChildItem $dataDir -Filter 'ticino_*.zip' -File) }
 $notInRelease = @($present | Where-Object { -not $names.ContainsKey($_.Name) })
 $old = @($notInRelease | Where-Object { $relZones.ContainsKey((Zone-Of $_.Name)) })
@@ -379,7 +397,26 @@ Say ("To download: {0} zips, {1} (already partly downloaded: {2}); sha256 to che
     $todo.Count, (GiB $need), (GiB $partial), $toHash, $old.Count) 'Cyan'
 foreach ($o in $old) { Say "  old: $($o.Name) ($(GiB $o.Length))" }
 
+# Packs mode with a folder of the player's: the zones go there through the junction mods\ticino_zones.
+$packsLink = $null
+if (-not $serveMode -and $DataFolder) {
+    $packsLink = Join-Path $mods 'ticino_zones'
+    if (-not $ListOnly) {
+        New-Item -ItemType Directory -Force -Path $DataFolder | Out-Null
+        $li = Get-Item $packsLink -ErrorAction SilentlyContinue
+        if ($li -and -not ($li.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            Say "$packsLink is a plain folder: the zones go into it, not into $DataFolder." 'Yellow'
+        } elseif ($li -and $li.Target -and (@($li.Target)[0].TrimEnd('\') -ne $DataFolder.TrimEnd('\'))) {
+            Say "$packsLink points to $(@($li.Target)[0]): the zones go there." 'Yellow'
+        } elseif (-not $li) {
+            cmd /c mklink /J "$packsLink" "$DataFolder" | Out-Null
+            if (-not (Test-Path $packsLink)) { throw "Could not make the junction $packsLink -> $DataFolder." }
+            Say "Zones in $DataFolder (junction $packsLink)." 'Cyan'
+        }
+    }
+}
 $zoneRoot = $mods
+if ($packsLink -and (Test-Path $DataFolder)) { $zoneRoot = $DataFolder }
 if ($serveMode -and -not $ListOnly) { New-Item -ItemType Directory -Force -Path $dataDir | Out-Null }
 if ($serveMode -and (Test-Path $dataDir)) { $zoneRoot = $dataDir }
 $drive = (Get-Item $zoneRoot).PSDrive
