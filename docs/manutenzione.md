@@ -56,6 +56,7 @@ branch's own copy: removing it from main changes nothing for that branch, and gi
 | launcher.yml | push main + launcher branches | 32, 2026-12-20 | active: builds the launcher | keep |
 | classifiche_deploy.yml | push main + 6spru8 | 7, 2026-12-20 | active: leaderboard worker | keep |
 | release.yml | push `beamng/release/*.json`, by hand | new | active | keep |
+| tests.yml | push/PR on main (pipeline files) | new (PR #159) | active: pytest + ruff | keep |
 | release_notes.yml | by hand | 2, 2026-10-11 | still useful (the cloud cannot edit releases) | keep |
 | nightly_patch.yml | push stamp on l0wmg8 | 17, 2026-12-13 | template of the nightly patches | keep |
 | nightly_build.yml | push stamp on l0wmg8 | 4, 2026-12-12 | template of a build from scratch (still names v3.1.1) | keep; later one parameterised nightly |
@@ -79,7 +80,9 @@ branch's own copy: removing it from main changes nothing for that branch, and gi
 | traffic_probe.yml | push on 1sfjw9 | 6, 2026-10-20 | one-shot | removed |
 | v3_preview.yml | push on z0snz2 | 6, 2026-10-14 | one-shot previews | removed |
 
-The repository has 119 registered workflows in all: the other 88 (foto_*, nightly_v32/v34, *_overlay, ticino_*,
+No workflow of another branch depends on the removed ones (checked 2026-12-21 on optimization, ticino and the
+nightly/release branches of v3.4: no `workflow_run`, reusable workflow or dispatch call; each branch runs its own
+copies). The repository has 119 registered workflows in all: the other 88 (foto_*, nightly_v32/v34, *_overlay, ticino_*,
 builder_*...) live only on their thread branches and are not on main.
 
 ## Big files

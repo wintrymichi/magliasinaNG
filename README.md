@@ -572,6 +572,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │       ├── release.yml                       # Publishes a release from beamng/release/<version>.json
 │       ├── release_notes.yml                 # Updates the notes of a published release from docs/release/RELEASE_<tag>.md
 │       ├── street_reference.yml              # Open street photos: download, fit, segment, small results (v3.0.40)
+│       ├── tests.yml                         # Fast pytest suite and ruff check of the pipeline
 │       └── v3_build_test.yml                 # Test build from scratch, checks and the zip to test (v3.0)
 ├── beamng/                                   # The BeamNG.drive map
 │   ├── README.md                             # Pipeline guide: building, script order, notes by version
