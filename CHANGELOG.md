@@ -2,6 +2,14 @@
 
 What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.5 (draft, December 2026)
+
+Not released and not tested in the game: checked on the files and renders of the nightly of 21 December 2026.
+
+- **Lighter far view** (`perf_far.py`): from about 600 m the buildings and roads are drawn with one small, blurred texture instead of up to nine materials each. They stay visible, keep their colours and shape, and the villages still glow at night. Far materials 5,904 -> 1,633 over the map.
+- **No sharp lip at the edge of the asphalt** (`road_lips.py`, issue #15): where the ground is lower than the road, the vertical step that punctured tyres on the Magliaso - Pura hairpins is a 24 degree slope (1.42 M edge columns). The step also works on compiled shapes now and holds one road tile in memory at a time.
+- **Rock cuts and tall hedges** (`rock_faces.py`, `vanilla_plants.tall_hedges_step`): Italy's rock faces on the steep rock (91,068 rocks), and 890 oversized cypress hedges replaced with bushes.
+
 ## v3.1.2 (nightly, December 2026)
 
 For BeamNG.drive 0.40. Not tested in the game yet: checked on cloud renders of the released v3.1.1 level only.

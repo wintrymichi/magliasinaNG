@@ -5,7 +5,7 @@
 # (case_mano_overlay.yml): the shape steps need Collada (.dae) and v3.3 ships .cdae only, so this run starts again from
 # the released v3.1.2 zip, runs the whole chain in that order with the new steps after croce_bedigliora (as in
 # build_level.FINISH; terrain_spikes right after season, where FINISH has it among the terrain steps), ai_graph again near the end (it reads what stands beside the roads, the new houses included),
-# then compile_shapes (.cdae) and roofs_two_sided (materials only, last). Two zips (map + _skin).
+# then compile_shapes (.cdae), roofs_two_sided (materials only) and perf_far (far levels on one material, last). Two zips (map + _skin).
 # Runs when beamng/nightly/v34_stamp.txt changes on this branch. The stamp's first word decides where the zips go:
 # "publish" -> the PUBLIC pre-release "nightly" (never latest; the old v3.2 nightly zips are deleted after the upload),
 # "test" -> the two zips and the reports on the DRAFT release "case-auto-test" (an in-game test, not for players),
@@ -156,6 +156,9 @@ jobs:
           test "${PIPESTATUS[0]}" = 0
           python -c "import roofs_two_sided, sys; roofs_two_sided.roofs_two_sided_step(sys.argv[1], report=sys.argv[2])" \
             "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/roofs_two_sided.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+          test "${PIPESTATUS[0]}" = 0
+          python -c "import perf_far, sys; perf_far.far_step(sys.argv[1], report=sys.argv[2])" \
+            "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/perf_far.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
           test "${PIPESTATUS[0]}" = 0
           du -sh "$RUNNER_TEMP/level"; df -h .
       - name: "Reports (also on a failure)"

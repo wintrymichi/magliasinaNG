@@ -326,6 +326,47 @@ def decode(b):
     return out
 
 
+def encode_raw(d):
+    """The bytes of a decoded shape, the exact inverse of decode(): nothing is laid out anew."""
+    out = bytearray()
+    for k in ("smallestVisibleSize", "smallestVisibleDL", "radius", "tubeRadius", "center", "bounds"):
+        _pack(out, d[k])
+    for name in SHAPE_VECTORS:
+        for v in d[name]:
+            _pack(out, v)
+    _pack(out, len(d["names"]))
+    for s in d["names"]:
+        _pack(out, s)
+    _pack(out, len(d["meshes"]))
+    for m in d["meshes"]:
+        _pack(out, m["type"])
+        if m["type"] == 4:
+            continue
+        for k in ("numFrames", "numMatFrames", "parentMesh", "bounds", "center", "radius"):
+            _pack(out, m[k])
+        for name in MESH_VECTORS:
+            for v in m[name]:
+                _pack(out, v)
+        _pack(out, m["vertsPerFrame"])
+        _pack(out, m["flags"])
+    _pack(out, d["numSequences"])
+    _pack(out, len(d["materials"]))
+    for m in d["materials"]:
+        for k in ("name", "flags", "reflectanceMap", "bumpMap", "detailMap", "detailScale", "reflectionAmount"):
+            _pack(out, m[k])
+    header = packb(dict(d["header"], bodysize=len(out)))
+    return struct.pack("<II", d["version"], len(header)) + header + bytes(out)
+
+
+def finest_meshes(d):
+    """The standard meshes of the finest detail, one per object (a mesh over MAX_MESH_VERTS is several objects)."""
+    det = np.frombuffer(d["details"][2], "<i4").reshape(-1, 13)
+    size = np.frombuffer(d["details"][2], "<f4").reshape(-1, 13)[:, 3]
+    k = int(det[int(np.argmax(size)), 2])
+    objs = np.frombuffer(d["objects"][2], "<i4").reshape(-1, 6)
+    return [m for ob in objs if k < ob[1] for m in [d["meshes"][ob[2] + k]] if m["type"] == 0]
+
+
 def mesh_arrays(m):
     """numpy views of a decoded standard mesh: verts (n,3), tverts (n,2), norms (n,3),
     tangents (n,4), indices (k,), primitives (p,3)."""

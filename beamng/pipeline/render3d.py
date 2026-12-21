@@ -51,7 +51,7 @@ OVERLAYS = ("age_", "patch", "variation", "cracks", "track", "frayed", "edge", "
 # material name (substring) -> sRGB colour; the first match wins
 MAT_COLORS = [
     ("mp_fill_", (-1.0, -1.0, -1.0)),       # the ground restored behind the walls: the orthophoto, as the terrain
-    ("asphalt_fresh", (0.23, 0.23, 0.24)), ("mp_road_asphalt", (0.36, 0.36, 0.37)),
+    ("mp_far_asphalt", (0.37, 0.37, 0.38)), ("asphalt_fresh", (0.23, 0.23, 0.24)), ("mp_road_asphalt", (0.36, 0.36, 0.37)),
     ("hard_asphalt", (0.40, 0.40, 0.40)), ("sidewalk_kerb", (0.72, 0.71, 0.68)), ("rb_grass", (0.36, 0.48, 0.24)), ("sidewalk", (0.56, 0.56, 0.55)), ("island", (0.62, 0.62, 0.58)),
     ("road_wall", (0.56, 0.51, 0.45)), ("gravel", (0.64, 0.59, 0.49)), ("_dirt", (0.55, 0.45, 0.33)),
     ("_sett", (0.55, 0.55, 0.53)), ("_cobble", (0.56, 0.54, 0.50)),

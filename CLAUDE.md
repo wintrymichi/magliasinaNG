@@ -2582,3 +2582,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Tuning rock_faces in renders: slabs (short_wide, tall_*) laid on the gentle rock faces (most of the skin's rock is
   47-56 deg) read as flat stone plates tiled over the slope; boulders sunk to 0.15-0.55 m out of the face vanished in
   it. Now only boulders under SLAB_DEG 56, tall pieces over TALL_DEG 64, boulders 0.5-1.2 m out (BOULDER_OUT).
+
+## v3.5: steps on compiled shapes, far levels (perf_far.py, road_lips.py, 2026-12-21)
+
+- A released level or nightly holds `.cdae` shapes, not `.dae`: a step that filters on ".dae" does nothing there and
+  prints no error (road_lips did). Read them with cdae.decode, write them back with cdae.encode_raw (exact inverse).
+- road_lips kept every decoded road tile and all its new bytes in memory and was killed on a 15 GB machine: read,
+  change and write one tile at a time.
+- Order: perf_far after compile_shapes (it only reads `.cdae`); road_lips before any step that drops road skirts.
+- BeamNG offers no occlusion object known to hide a TSStatic (searched 2026-12-21, not tried in the game): none added.

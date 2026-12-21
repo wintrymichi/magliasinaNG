@@ -21,12 +21,16 @@ out with it and keep their height. Only vertex positions and the normals of the 
 the road, its paint and everything on it stay as they are. Seams between two paved pieces are road_seams' business,
 the pavement kerbs (roads/sidewalks) and the traffic islands are real kerbs and stay.
 
+Works on .dae and, for a released level, on compiled .cdae shapes: there the finest detail changes (the one a wheel
+touches: collisionType "Visible Mesh Final"); the far detail, drawn from about 3 km, keeps its vertical skirt.
+
 NOT idempotent: on its own output a second run slopes ~5 % more columns (the twisted kerb quads beside a moved column
 change the mean normal of the next one) and raises some bottoms again. The step writes MARKER (json, not .json so the
 game never reads it) and does nothing on a level that has it."""
-import json, os, re, time, zipfile
+import json, os, re, time
 import numpy as np
 import bng
+import cdae
 import optimize_level
 from config import LEVEL_NAME
 from road_seams import Faces
@@ -50,8 +54,8 @@ def _items(zi, name):
         if name in zi.NameToInfo else []
 
 
-def _dae_shapes(zi, lv, group):
-    """[(shape name, DAE text, position)] of the pipeline .dae shapes of a group and its subgroups (no rotation)."""
+def _shapes(zi, lv, group):
+    """[(shape name, position)] of the pipeline shapes of a group and its subgroups (no rotation)."""
     out = []
     pref = f"{lv}/main/MissionGroup/{group}/"
     for name in zi.namelist():
@@ -59,24 +63,91 @@ def _dae_shapes(zi, lv, group):
             continue
         for o in _items(zi, name):
             sn = o.get("shapeName", "").lstrip("/")
-            if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
+            if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith((".dae", ".cdae")):
                 continue
             if o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1]) != [1, 0, 0, 0, 1, 0, 0, 0, 1]:
                 continue
             if o.get("scale", [1, 1, 1]) not in ([1, 1, 1], 1, [1.0, 1.0, 1.0]):
                 continue
-            text = zi.read(sn).decode("utf-8")
-            if "<triangles" in text:
-                out.append((sn, text, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+            out.append((sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
     return out
+
+
+def _load(zi, sn):
+    """The text of a DAE or a decoded .cdae; None when it has no triangles. One at a time: all the road shapes of the
+    level decoded together ran out of memory on a 15 GB machine."""
+    if sn.endswith(".cdae"):
+        d = cdae.decode(zi.read(sn))
+        return d if cdae.finest_meshes(d) else None
+    text = zi.read(sn).decode("utf-8")
+    return text if "<triangles" in text else None
+
+
+def _top_faces(zi, shapes):
+    out = [np.zeros((0, 3, 3))]
+    for sn, pos in shapes:
+        d = _load(zi, sn)
+        if d is not None:
+            T = _tris(d, pos)[0]
+            if len(T):
+                out.append(T[_nz(T)[:, 2] > 0.5])
+    return np.concatenate(out)
+
+
+def _parse(d):
+    """V, N and [(material, corner indices (k, 3))] of the first geometry of a DAE text or of the finest detail of a
+    decoded .cdae (its objects joined; the engine stores the triangles with the opposite winding)."""
+    if isinstance(d, str):
+        V, N, UV, C, parts, node = optimize_level.parse(d)
+        return V, N, [(mat, idx[:, 0].reshape(-1, 3)) for mat, idx in parts]
+    V, N, parts, n = [], [], [], 0
+    for m in cdae.finest_meshes(d):
+        a = cdae.mesh_arrays(m)
+        for s, c, f in a["primitives"]:
+            if not f & cdae.PRIM_NO_MATERIAL:
+                parts.append((d["materials"][f & cdae.PRIM_MATERIAL_MASK]["name"],
+                              a["indices"][s:s + c].astype(np.int64).reshape(-1, 3)[:, ::-1] + n))
+        V.append(a["verts"])
+        N.append(a["norms"])
+        n += len(a["verts"])
+    return np.concatenate(V).astype(np.float64), np.concatenate(N).astype(np.float64), parts
+
+
+def _rewrite(d, V, N, moved):
+    """The shape's bytes with new corner positions and normals (the bounds and the tangents of the moved corners
+    follow in a .cdae)."""
+    if isinstance(d, str):
+        new = _replace_array(d, "g-pa", V)
+        return (_replace_array(new, "g-na", N) if len(N) == len(V) else new).encode("utf-8")
+    n = 0
+    for m in cdae.finest_meshes(d):
+        k = m["verts"][0]
+        v, nn, mv = V[n:n + k].astype("<f4"), N[n:n + k].astype("<f4"), moved[n:n + k]
+        n += k
+        if not mv.any():
+            continue
+        a = cdae.mesh_arrays(m)
+        if len(a["tangents"]) == k:
+            tg = a["tangents"].copy()
+            tg[mv] = cdae.tangents(v, a["tverts"], nn, a["indices"])[mv]
+            m["tangents"] = (k, 16, tg.astype("<f4").tobytes())
+        m["verts"], m["norms"] = (k, 12, v.tobytes()), (k, 12, nn.tobytes())
+        lo, hi = v.min(0), v.max(0)
+        c = (lo + hi) * np.float32(0.5)
+        m["bounds"], m["center"] = [float(x) for x in lo] + [float(x) for x in hi], [float(x) for x in c]
+        m["radius"] = float(np.sqrt(((v - c) ** 2).sum(1).max()))
+    b = np.array([m["bounds"] for m in d["meshes"] if m["type"] == 0], np.float32)
+    lo, hi = b[:, :3].min(0), b[:, 3:].max(0)
+    d["bounds"], d["center"] = [float(x) for x in lo] + [float(x) for x in hi], [float(x) for x in (lo + hi) / 2]
+    d["radius"] = d["tubeRadius"] = float(np.linalg.norm((hi - lo) / 2))
+    return cdae.encode_raw(d)
 
 
 def _tris(text, pos):
     """World triangles (k, 3, 3), their corner indices (k, 3), their materials (k,), V and N of the first geometry."""
-    V, N, UV, C, parts, node = optimize_level.parse(text)
+    V, N, parts = _parse(text)
     T, I, M = [], [], []
-    for mat, idx in parts:
-        vi = idx[:, 0].reshape(-1, 3)
+    for mat, vi in parts:
         T.append(V[vi] + pos)
         I.append(vi)
         M.append(np.full(len(vi), mat, object))
@@ -185,8 +256,7 @@ def _replace_array(text, aid, A):
 
 
 def plan(shapes, paved, ground, stats):
-    """{shape name: new text} with the lips of every shape turned into slopes."""
-    out = {}
+    """(shape name, new bytes) of every shape that has a lip, turned into a slope; shapes: (name, contents, position)."""
     for sn, text, pos in shapes:
         T, I, M, V, N = _tris(text, pos)
         if not len(T):
@@ -282,16 +352,15 @@ def plan(shapes, paved, ground, stats):
         moved[vm] = True
         touch = moved[I].any(1)
         N2 = N.copy()
+        vt = np.flatnonzero(moved)
         if len(N) == len(V):
             nn = _normals(V2, I[touch], N)
             vt = np.unique(I[touch].ravel())
             N2[vt] = nn[vt]
-        new = _replace_array(text, "g-pa", V2)
-        if len(N) == len(V):
-            new = _replace_array(new, "g-na", N2)
-        out[sn] = new.encode("utf-8")
+        redo = np.zeros(len(V), bool)
+        redo[vt] = True
         stats["shapes"] += 1
-    return out
+        yield sn, _rewrite(text, V2, N2, redo)
 
 
 LIP_BINS = [-1e9, 2, 5, 10, 20, 40, 80, 1e9]
@@ -304,43 +373,25 @@ def road_lips_step(root, report=None):
     if f"{lv}/{MARKER}" in zi.NameToInfo:
         print("road lips: already run on this level (%s): nothing done" % MARKER, flush=True)
         return {"skipped": "already run"}
-    roads = _dae_shapes(zi, lv, "roads/surfaces")
+    roads = _shapes(zi, lv, "roads/surfaces")
     stats = {"shapes_read": len(roads), "columns": 0, "outer_columns": 0, "sloped_columns": 0,
              "columns_to_run_max": 0, "corners_moved": 0, "shapes": 0, "lip_cm_max": 0.0, "run_m_max": 0.0,
              "lip_cm_hist": np.zeros(len(LIP_BINS) - 1, np.int64)}
     # every paved top face (a seam is not an outer edge)
-    up = []
-    for g in ("roads/surfaces",) + OTHER_PAVED:
-        for sn, text, pos in (roads if g == "roads/surfaces" else _dae_shapes(zi, lv, g)):
-            T, I, M, V, N = _tris(text, pos)
-            if len(T):
-                up.append(T[_nz(T)[:, 2] > 0.5])
-    paved = Faces(np.concatenate(up) if up else np.zeros((0, 3, 3)))
-    wl = []
-    for g in WALLS:
-        for sn, text, pos in _dae_shapes(zi, lv, g):
-            T, I, M, V, N = _tris(text, pos)
-            if len(T):
-                wl.append(T[_nz(T)[:, 2] > 0.5])
-    ground = Ground(zi, lv, np.concatenate(wl) if wl else np.zeros((0, 3, 3)))
+    paved = Faces(_top_faces(zi, roads + [x for g in OTHER_PAVED for x in _shapes(zi, lv, g)]))
+    ground = Ground(zi, lv, _top_faces(zi, [x for g in WALLS for x in _shapes(zi, lv, g)]))
     print("road lips: %d road shapes, %d paved faces, %d wall caps (%.0f s)"
           % (len(roads), len(paved.t), len(ground.walls.t) if ground.walls else 0, time.time() - t0), flush=True)
-    new = plan(roads, paved, ground, stats)
-    h = stats.pop("lip_cm_hist")
-    stats["outer_lips_cm"] = {f"{LIP_BINS[i]:g}..{LIP_BINS[i + 1]:g}": int(h[i]) for i in range(len(h))}
-    new[f"{lv}/{MARKER}"] = json.dumps(stats, indent=1).encode("utf-8")
-    if new:
-        with zi.writer() as zo:
-            now = time.localtime()[:6]
-            for i in zi.infolist():
-                if i.filename in new:
-                    ni = zipfile.ZipInfo(i.filename, now)
-                    ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
-                    zo.writestr(ni, new[i.filename])
-                else:
-                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
-            if f"{lv}/{MARKER}" not in zi.NameToInfo:
-                zo.writestr(f"{lv}/{MARKER}", new[f"{lv}/{MARKER}"])
+    with zi.writer() as zo:
+        done = set()
+        todo = ((sn, d, pos) for sn, pos in roads for d in [_load(zi, sn)] if d is not None)
+        for sn, data in plan(todo, paved, ground, stats):
+            zo.writestr(sn, data)
+            done.add(sn)
+        h = stats.pop("lip_cm_hist")
+        stats["outer_lips_cm"] = {f"{LIP_BINS[i]:g}..{LIP_BINS[i + 1]:g}": int(h[i]) for i in range(len(h))}
+        zo.writestr(f"{lv}/{MARKER}", json.dumps(stats, indent=1))
+        zo.kept.update(n for n in zi.NameToInfo if n not in done)
     stats["seconds"] = round(time.time() - t0)
     print("road lips:", stats, flush=True)
     if report:
