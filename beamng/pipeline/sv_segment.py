@@ -13,7 +13,7 @@ import json, os, sys, time
 import numpy as np
 from PIL import Image
 
-WORK = os.path.join(os.environ.get("MAGLIASO_ROOT") or r"D:\beamng_magliaso", "work")
+from config import WORK   # MAGLIASO_ROOT/work (environment or .env)
 PANO = os.path.join(WORK, "sv", "pano")
 SEG = os.path.join(WORK, "sv", "seg")
 MODEL = "facebook/mask2former-swin-large-mapillary-vistas-semantic"

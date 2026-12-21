@@ -64,8 +64,8 @@ files when a new mistake costs time (see "Documenting errors" below).
 
 ## Building the level
 
-- Mirror `.github/workflows/v3_build_test.yml` with `MAGLIASO_ROOT` etc. exported. Without the env vars `config.py`
-  falls back to Windows paths and scripts silently find nothing.
+- Paths come from `MAGLIASO_*` variables or `beamng/pipeline/.env` (copy `.env.example`); `python config.py` shows
+  them. `MAGLIASO_ROOT` is required (ConfigError otherwise). On the cloud, mirror `v3_build_test.yml`'s env.
 - A full build takes about 3.5 h; `build_level.py --finish <steps>` reruns single finish steps. After a restart
   mid-build, resume from the failed step instead of starting over.
 - Never run whole-terrain analysis (full 8192x8192 arrays, the 0.5 m DTM) while a build runs (OOM). Keep

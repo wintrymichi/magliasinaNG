@@ -1,9 +1,12 @@
 # README screenshots in the game (v2.6): writes the camera tour, runs the magliaso_readme extension,
 # (all of them, or only -Views name1,name2) waits until it has finished and converts the shots to beamng/verifica/screenshots/<name>.jpg.
-param([string[]]$Views = @(), [string]$Zip = "D:\beamng_magliaso\dist\magliaso_pura_v2.6.zip", [int]$TimeoutSec = 1800, [string]$Python = "D:\beamng_magliaso\venv\Scripts\python.exe")
+param([string[]]$Views = @(), [string]$Zip = "", [int]$TimeoutSec = 1800, [string]$Python = "")
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Python) { $Python = $MngPython }
+if (-not $Zip) { $Zip = Join-Path $MngRoot "dist\magliaso_pura_v2.6.zip" }
 $here = $PSScriptRoot
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+$game = $MngGame
+$user = $MngUser
 $out = Join-Path (Split-Path $here) "verifica\screenshots"
 Push-Location $here; & $Python ingame_screenshots.py @Views; Pop-Location
 # extension "magliaso_readme" is looked up as lua/ge/extensions/magliaso/readme.lua
@@ -13,7 +16,7 @@ Copy-Item (Join-Path $here "bng_lua\magliaso_readme.lua") (Join-Path $ext "readm
 $shots = Join-Path $user "screenshots\magliaso_readme"
 if (Test-Path $shots) { Remove-Item "$shots\*" -Force -Confirm:$false }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"; Start-Sleep -Seconds 25
+    Start-Process $MngSteam -ArgumentList "-silent"; Start-Sleep -Seconds 25
 }
 # the level as a mod in <user>/mods for this run only (the copy in mods/multiplayer is BeamMP's: it is
 # not mounted outside a BeamMP session, and BeamMP deletes it when the game starts without it)

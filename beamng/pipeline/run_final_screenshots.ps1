@@ -3,11 +3,14 @@
 # converted copy of the level (<user>/temp/levels/magliaso_pura) so shapes and imposters are converted again,
 # runs the magliaso_signs extension on the tour of final_screenshots.py and writes the shots as 1920x1080 jpg
 # to beamng/verifica/screenshots/v2.7/<name>.jpg and the load time, fps per view and log errors to test.json.
-param([string]$Zip = "D:\beamng_magliaso\dist\magliaso_pura_v2.7.zip", [int]$TimeoutSec = 2400, [switch]$KeepCache, [string[]]$Views = @(), [string]$TestJson = "test.json",
-      [string]$Python = "D:\beamng_magliaso\venv\Scripts\python.exe")
+param([string]$Zip = "", [int]$TimeoutSec = 2400, [switch]$KeepCache, [string[]]$Views = @(), [string]$TestJson = "test.json",
+      [string]$Python = "")
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Python) { $Python = $MngPython }
+if (-not $Zip) { $Zip = Join-Path $MngRoot "dist\magliaso_pura_v2.7.zip" }
 $here = $PSScriptRoot
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+$game = $MngGame
+$user = $MngUser
 $out = Join-Path (Split-Path $here) "verifica\screenshots\v2.7"
 if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) { throw "BeamNG.drive is already running" }
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -21,7 +24,7 @@ Copy-Item (Join-Path $here "bng_lua\magliaso_signs.lua") (Join-Path $ext "signs.
 $shots = Join-Path $user "screenshots\magliaso_signs"
 if (Test-Path $shots) { Remove-Item "$shots\*" -Force -Confirm:$false }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"; Start-Sleep -Seconds 25
+    Start-Process $MngSteam -ArgumentList "-silent"; Start-Sleep -Seconds 25
 }
 $mods = Join-Path $user "mods"
 $aside = Join-Path $user "mods_aside"

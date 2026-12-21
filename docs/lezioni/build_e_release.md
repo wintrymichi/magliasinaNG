@@ -9,6 +9,18 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Mirror `.github/workflows/v3_build_test.yml` with `MAGLIASO_ROOT` etc. exported. Without the env vars,
   `config.py` falls back to Windows paths (`BEAMNG_USER = C:\Users\...`) and scripts silently find nothing
   (a mesh search returned no items until the build env was sourced).
+  Fixed 2026-12-21: no personal fallbacks any more. Paths come from the environment or `beamng/pipeline/.env`
+  (template `.env.example`, gitignored); `MAGLIASO_ROOT` is required, the others default to the workflow layout
+  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = use REFERENCE_ZIP). A relative or
+  foreign path (`D:\...` on Linux) or a missing parent folder raises `config.ConfigError` at import.
+  `python config.py` lists each path, its source and whether it exists.
+- `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
+  dropped, so no stage was named and every stage ran, deleting the level folder first). Since 2026-12-21
+  `-h/--help` prints the stages and finish steps, and an unknown option stops with an error.
+- Library versions live in ONE place since 2026-12-21: `beamng/pipeline/requirements.txt` (`requirements-dev.txt`
+  adds pytest and ruff). nightly_build, nightly_patch, v3_build_test, tests and street_reference install it with
+  `pip install -r`; change a version there, never in a workflow. street_reference's segmentation job keeps
+  opencv-python-headless 4.13.0.92 (installed after requirements.txt), as it had before.
 - A full build takes about 3.5 h; `build_level.py --finish <steps>` reruns single finish steps. After a
   container restart mid-build, resume from the failed step instead of starting over.
 - Never run whole-terrain analysis (full 8192x8192 arrays, the 0.5 m DTM) while a build runs: it OOM-killed
@@ -86,3 +98,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   run showed failure although the release had been created (2026-12-20). Read the release through the REST API before
   calling a release run failed. v3.4 used ONE branch from main for the release workflow and the docs (`--target` = the
   code commit the zips were built from), so no second branch was needed.
+
+## One release workflow (release.yml, 2026-12-21)
+
+- Releases are published by `release.yml` from a parameter file `beamng/release/<version>.json` (docs/manutenzione.md);
+  do not write a new release_vX.yml. The release notes are in `docs/release/`.
+- First test run failed: a value written to `$GITHUB_ENV` is only visible from the NEXT step, not later in the same
+  step (`gh api .../commits/$TARGET` got an empty sha, HTTP 422). Read such values in a following step.
+- A 1.5 GB `gh release download` on a runner was cut once ("connection reset by peer"): retry big downloads.
+- A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
+  the workflow file did not start it (paths: `beamng/release/*.json`).
