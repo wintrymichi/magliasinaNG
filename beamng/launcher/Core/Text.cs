@@ -128,6 +128,17 @@ namespace MagliasinaLauncher.Core
             ["game.running"] = new[] { "Chiudi BeamNG.drive prima di installare.", "Close BeamNG.drive before installing." },
             ["game.missing"] = new[] { "BeamNG.drive non trovato", "BeamNG.drive not found" },
             ["game.found"] = new[] { "BeamNG.drive", "BeamNG.drive" },
+            ["nogame.title"] = new[] { "Ti serve BeamNG.drive", "You need BeamNG.drive" },
+            ["nogame.text"] = new[] {
+                "MagliasinaNG è una mappa per il gioco BeamNG.drive, non un gioco a sé. Su questo PC BeamNG.drive non c'è: per giocare devi prima comprarlo e installarlo da Steam.",
+                "MagliasinaNG is a map for the game BeamNG.drive, not a game of its own. BeamNG.drive is not on this PC: to play you first have to buy it and install it from Steam." },
+            ["nogame.text2"] = new[] {
+                "Quando il gioco è installato, riapri il launcher e premi di nuovo: la mappa si installa e parte da sola.",
+                "Once the game is installed, open the launcher again and press the button again: the map installs and starts by itself." },
+            ["nogame.steam"] = new[] { "Compra BeamNG.drive su Steam", "Buy BeamNG.drive on Steam" },
+            ["nogame.browse"] = new[] { "Ho già il gioco: scegli la cartella", "I have the game: choose its folder" },
+            ["nogame.close"] = new[] { "Chiudi", "Close" },
+            ["nogame.found"] = new[] { "BeamNG.drive trovato. Ora premi di nuovo il pulsante.", "BeamNG.drive found. Now press the button again." },
             ["game.starting"] = new[] { "BeamNG.drive si avvia… La prima volta dopo un aggiornamento la mappa ci mette circa 10 minuti a caricare.",
                                         "BeamNG.drive is starting… The first time after an update the map takes about 10 minutes to load." },
             ["game.start.failed"] = new[] { "Non riesco ad avviare il gioco: {0}", "The game could not be started: {0}" },

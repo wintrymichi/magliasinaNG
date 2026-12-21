@@ -44,6 +44,7 @@ namespace MagliasinaLauncher
                     w.FakeDownload(shot == "progress");
                     w.ShowStatsNotice(shot == "stats");
                     w.ShowCrashNotice(shot == "crash");
+                    w.ShowNoGame(shot == "nogame" || shot == "nogame_en");
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
@@ -52,6 +53,7 @@ namespace MagliasinaLauncher
                     w.FakeDownload(false);
                     w.ShowStatsNotice(false);
                     w.ShowCrashNotice(false);
+                    w.ShowNoGame(false);
                     w.ShowReport(false);
                     w.ShotBoards(false);
                     w.ShotViewer(false);

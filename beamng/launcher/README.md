@@ -47,6 +47,9 @@ installs, updates and starts the Malcantone map.
   installer links it into `mods` with a junction). State from `<user>\ticino_tools\install.json` (its base zip's
   sha256 against the release); «Play» runs `<user>\ticino_tools\start_ticino.ps1`; «Remove» runs the installer with
   `-Uninstall`. The Malcantone install is never touched (the Ticino zips are `ticino_*.zip`).
+- **No BeamNG.drive on the PC** (1.5.2): «Install» / «Play» look for the game again; when it is still not found a
+  pop-up says the map needs BeamNG.drive, bought on Steam, with a button to the Steam store page and «I have the game:
+  choose its folder». Nothing is downloaded. Statistics event `no_game`.
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.

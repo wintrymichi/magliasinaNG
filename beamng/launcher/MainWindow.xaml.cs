@@ -90,6 +90,12 @@ namespace MagliasinaLauncher
             CrashText.Text = T.Get("crash.text");
             CrashLowest.Content = T.Get("crash.lowest");
             CrashClose.Content = T.Get("crash.close");
+            NoGameTitle.Text = T.Get("nogame.title");
+            NoGameText.Text = T.Get("nogame.text");
+            NoGameText2.Text = T.Get("nogame.text2");
+            NoGameSteam.Content = T.Get("nogame.steam");
+            NoGameBrowse.Content = T.Get("nogame.browse");
+            NoGameClose.Content = T.Get("nogame.close");
             GfxLabel.Text = T.Get("gfx.label");
             GfxHint.Text = T.Get("gfx.hint");
             GfxLowestButton.Content = T.Get("gfx.lowest");
@@ -385,6 +391,7 @@ namespace MagliasinaLauncher
         async void Primary_Click(object sender, RoutedEventArgs e)
         {
             Message(null);
+            if (!GameThere()) return;
             var r = Selected;
             if (r == null)
             {
@@ -396,7 +403,57 @@ namespace MagliasinaLauncher
             await Install(r);
         }
 
-        void PlayOld_Click(object sender, RoutedEventArgs e) => Play();
+        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere()) Play(); }
+
+        // ------------------------------------------------------------------------------------------------ no game
+
+        /// <summary>BeamNG.drive is on this PC (looked for again: it may have been installed while the launcher was
+        /// open). If not, the pop-up says the map needs the game, bought on Steam, and nothing is downloaded: people
+        /// without the game pressed Install and then asked on Instagram why nothing worked (michi, 2026-12-21).</summary>
+        bool GameThere()
+        {
+            if (game != null) return true;
+            Locate();
+            Render();
+            if (game != null) return true;
+            Log.Write("button pressed, BeamNG.drive not found: no-game pop-up");
+            Stats.Send(s, "no_game");
+            ShowNoGame(true);
+            return false;
+        }
+
+        public void ShowNoGame(bool show)
+        {
+            NoGameMessage.Visibility = Visibility.Collapsed;
+            NoGamePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        void NoGameClose_Click(object sender, RoutedEventArgs e) => ShowNoGame(false);
+
+        void NoGameSteam_Click(object sender, RoutedEventArgs e)
+        {
+            Log.Write("no-game pop-up: Steam page opened");
+            OpenUrl(BeamNG.StoreUrl);
+        }
+
+        void NoGameBrowse_Click(object sender, RoutedEventArgs e)
+        {
+            string p = PickFolder(T.Get("settings.pick.game"), null);
+            if (p == null) return;
+            if (BeamNG.GameExe(p) == null && BeamNG.GameExe(Path.GetDirectoryName(p)) != null) p = Path.GetDirectoryName(p);
+            if (BeamNG.GameExe(p) == null)
+            {
+                NoGameMessage.Text = T.Get("settings.bad.game");
+                NoGameMessage.Visibility = Visibility.Visible;
+                return;
+            }
+            s.GameFolder = p;
+            s.Save();
+            Locate();
+            ShowNoGame(false);
+            Render();
+            Message(T.Get("nogame.found"));
+        }
 
         void Play()
         {
