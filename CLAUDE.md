@@ -2150,6 +2150,17 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   everywhere (no minimap image for Ticino).
 - Files off the PC with michi away: the RC session uploads them with gh to a DRAFT release, the cloud downloads the
   assets by REST into /mnt/project-files and attaches them (SendUserFile from the RC session does not reach the thread).
+- PC round 3 (2026-12-21, a534e35/a4fe9fc Lua on ticino-all-cdae, second flights): E defaults 82 fps / 490 frames over
+  50 ms / 11 over 100 / worst 112; F burstSplit (each burst part in a gated frame of its own) 79 / 589 / 12 / 149: WORSE,
+  stays off. The new counts tags: of the 490 frames over 50 ms 482 created objects (obj), farGround/farTrees/farHouses
+  only came with them; standing at Paradiso 599 of 619. A burst frame (median 50 ms): Lua ~24 ms (spawns 15-22) +
+  RenderShadows ~21 ms (the static shadow map redrawn for the new objects) + Render ~4. Moving Lua out (helper,
+  launcher) would save ~5-10 ms of it; the lever is fewer objects or fewer burst frames, not where the Lua runs.
+  Standing at 30 fps: BURST_SLOW_MS 20 drained 2,744 -> 120 objects in 170 s (619 frames over 50 ms, ~0 over 100);
+  60 ms drained 1,600 in 40-50 s with 121-146 frames over 100 ms (worst 139-153), then none.
+- The route spawn object names spawn_magliaso / spawn_mid / spawn_pura are the same in every zone (Chiasso is
+  ti_2_m3_spawn_magliaso, Pardé ti_0_9_spawn_magliaso): only the labels of spawn_names.json name the place.
+- PowerShell 5.1 Set-Content has no -Encoding utf8NoBOM: write kit files with gh ... > file from bash.
 - PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
 - A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
   Epic launcher uninstall needs none. A decision-card tap in the thread did NOT reach the RC session: ask for words.
