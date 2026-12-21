@@ -380,6 +380,9 @@ def roof_posts_step(root, report=None):
 
 
 TALL_KEEP = 0.40         # m round a removed post (and the beams between two of them): the relief's cladding, foot, beam
+SLAB_WALL = 1.0          # m round the building's walls: what of the roof plan lies further out is the slab the posts held
+SLAB_NEAR = 1.2          # m: a free piece of the roof plan this close to a removed post is that slab
+SLAB_DROP = 0.8          # m under the slab's eaves: what lies higher over the piece goes with it (parapet, coping, units)
 
 
 def _tall_columns(W, ix, C, pc):
@@ -388,58 +391,105 @@ def _tall_columns(W, ix, C, pc):
     return [p for p in facade_relief.find_posts(W, ix, C, pc) if p[2] - p[1] > POST_MAX + POST_SINK]
 
 
-def tall_posts_step(root, report=None):
+def _slabs(W, parts, C, pc, cols):
+    """[(piece polygon, eaves z)]: the parts of the shape's roof plan that reach more than SLAB_WALL m out from its walls
+    near the removed posts (a deck or eaves slab 8-20 m up, with nothing under it once the posts are gone)."""
+    roofs = [W[i[:, 0]].reshape(-1, 3, 3) for m, i in parts if m.startswith("bld_roof")]
+    if not roofs:
+        return []
+    R = np.concatenate(roofs)
+    polys = shapely.polygons(np.concatenate([R[:, :, :2], R[:, :1, :2]], 1))
+    ok = shapely.area(polys) > 1e-4
+    if not ok.any():
+        return []
+    U = shapely.union_all(shapely.buffer(polys[ok], 0.15, join_style="mitre"))
+    walls = []
+    for m, i in parts:
+        if m not in ("bld_plaster", "bld_stone", "bld_plinth"):
+            continue
+        t = W[i[:, 0]].reshape(-1, 3, 3)
+        n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        vert = np.abs(n[:, 2]) < 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+        tall = np.ptp(t[:, :, 2], 1) >= TALL
+        k = vert & tall
+        if C is not None and i.shape[1] > 3 and m == "bld_plaster":     # not the posts themselves
+            k &= ~(np.abs(C[i[:, 3]][:, :3] - pc[:3]).max(1) < 0.02).reshape(-1, 3).all(1)
+        walls.append(t[k])
+    Wt = np.concatenate(walls) if walls else np.zeros((0, 3, 3))
+    hold = shapely.union_all(shapely.buffer(shapely.linestrings(Wt[:, :, :2]), SLAB_WALL)) if len(Wt) else None
+    free = U.difference(hold) if hold is not None else U
+    P = shapely.points(np.array([c for c, _, _ in cols]))
+    rt = shapely.STRtree(polys)
+    tops = np.array([z1 for _, _, z1 in cols])
+    out = []
+    for p in _polys(free):
+        d = shapely.distance(p, P)
+        if p.area < FREE_MIN or d.min() > SLAB_NEAR:
+            continue
+        under = rt.query(p, predicate="intersects")
+        if not len(under):
+            continue
+        eave = float(R[under][:, :, 2].min())
+        if eave < tops[d <= SLAB_NEAR].max() - SLAB_DROP:     # a lower roof beside them (a canopy on its own posts)
+            continue
+        out.append((p.buffer(0.3, join_style="mitre"), eave))
+    return out
+
+
+def tall_posts_step(root, report=None, only=None):
     """Removes from a built level the posts taller than POST_MAX that roof_posts / buildings_mesh stood under high
-    roofs (eaves and slabs of upper floors), with the cladding, feet and beams facade_relief gave them. Idempotent."""
+    roofs, with the cladding, feet and beams facade_relief gave them, and the slab of the roof they held (the part of
+    the roof plan more than SLAB_WALL m out from the building's walls near them, with its parapet, coping and units):
+    without the posts it read as a beam floating 13 m up in front of the facade (Agno, 2026-12-21). Idempotent."""
     import facade_relief
+    import coop_caslano
     from scipy.spatial import cKDTree
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     pc = post_color(zi, lv)
-    res = {"posts_removed": 0, "triangles_removed": 0, "relief_triangles_removed": 0, "places": []}
-    new_dae, tall = {}, []
-
-    def rewrite(sn, pos, kill_fn):
-        import coop_caslano
-        text = zi.read(sn).decode("utf-8")
-        out, n = coop_caslano.rewrite_dae(text, pos, kill_fn, None)
-        if n:
-            new_dae[sn] = out.encode("utf-8")
-        return n
-
-    items = f"{lv}/main/MissionGroup/buildings/items.level.json"
-    for o in read_items(zi, items):
-        sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/buildings/bld_" not in sn:
+    res = {"posts_removed": 0, "slabs_removed": 0, "slab_m2": 0.0, "triangles_removed": 0,
+           "dressing_triangles_removed": 0, "places": []}
+    new_dae, tall, slabs = {}, [], []
+    shapes = []
+    for g in ("buildings", "buildings/details", "buildings/extras", "buildings/relief"):
+        f = f"{lv}/main/MissionGroup/{g}/items.level.json"
+        if f not in zi.NameToInfo:
             continue
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        for o in read_items(zi, f):
+            sn = o.get("shapeName", "").lstrip("/")
+            if o.get("class") == "TSStatic" and sn in zi.NameToInfo and sn.endswith(".dae"):
+                shapes.append((g, sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+    own = {}
+    for g, sn, pos in shapes:
+        if g != "buildings" or "/buildings/bld_" not in sn:
+            continue
         V, N, T, C, parts, _ = facade_relief.parse_near(zi.read(sn).decode("utf-8"))
         ix = [i for m, i in parts if m == "bld_plaster"]
         if not ix:
             continue
-        cols = _tall_columns(V + pos, np.concatenate(ix), C, pc)
+        W = V + pos
+        cols = _tall_columns(W, np.concatenate(ix), C, pc)
+        if only is not None:                     # a preview of a few places
+            cols = [c for c in cols if only(c[0][0], c[0][1])]
         if not cols:
             continue
-        P = np.array([c for c, _, _ in cols])
-        tree = cKDTree(P)
-
-        def kill(Tw, mat, kind, P=P, tree=tree):
-            if mat != "bld_plaster":
-                return np.zeros(len(Tw), bool)
-            d, _ = tree.query(Tw[:, :, :2].reshape(-1, 2))
-            near = (d.reshape(-1, 3) < 0.2).all(1)
-            return near & (np.ptp(Tw[:, :, 0], 1) < 0.35) & (np.ptp(Tw[:, :, 1], 1) < 0.35)
-        n = rewrite(sn, pos, kill)
-        res["triangles_removed"] += n
-        res["posts_removed"] += len(cols)
+        own[sn] = np.array([c for c, _, _ in cols])
         tall.extend(cols)
+        sl = _slabs(W, parts, C, pc, cols)
+        slabs.extend(sl)
+        res["posts_removed"] += len(cols)
+        res["slabs_removed"] += len(sl)
+        res["slab_m2"] += sum(p.area for p, _ in sl)
         for c, z0, z1 in cols:
             res["places"].append({"x": round(float(c[0]), 1), "y": round(float(c[1]), 1), "h": round(z1 - z0, 1)})
     if tall:
         P = np.array([c for c, _, _ in tall])
         Z1 = np.array([z1 for _, _, z1 in tall])
         segs = [(P[i], P[j]) for i, j in cKDTree(P).query_pairs(facade_relief.BEAM_MAX) if abs(Z1[i] - Z1[j]) <= 0.4]
+        stree = shapely.STRtree([p for p, _ in slabs]) if slabs else None
+        seave = np.array([e for _, e in slabs])
+        lo, hi = P.min(0) - 30, P.max(0) + 30
 
         def near_tall(xy):
             d = np.linalg.norm(xy[:, None, :] - P[None], axis=2).min(1)
@@ -449,24 +499,45 @@ def tall_posts_step(root, report=None):
                 d = np.minimum(d, np.linalg.norm(xy - (a + t[:, None] * u), axis=1))
             return d < TALL_KEEP
 
-        def kill_relief(Tw, mat, kind):
-            if not mat.startswith("mp_post_"):
-                return np.zeros(len(Tw), bool)
+        def in_slab(Tw):
             m = np.zeros(len(Tw), bool)
-            c = Tw.mean(1)[:, :2]
-            box = (c[:, 0] > P[:, 0].min() - 8) & (c[:, 0] < P[:, 0].max() + 8) & \
-                  (c[:, 1] > P[:, 1].min() - 8) & (c[:, 1] < P[:, 1].max() + 8)
-            if box.any():
-                m[box] = near_tall(Tw[box][:, :, :2].reshape(-1, 2)).reshape(-1, 3).all(1)
+            if stree is None:
+                return m
+            c = Tw.mean(1)
+            box = (c[:, 0] > lo[0]) & (c[:, 0] < hi[0]) & (c[:, 1] > lo[1]) & (c[:, 1] < hi[1])
+            if not box.any():
+                return m
+            k = np.flatnonzero(box)
+            pi, si = stree.query(shapely.points(c[k, :2]), predicate="within")
+            zmin = Tw[k[pi]][:, :, 2].min(1)
+            hit = zmin > seave[si] - SLAB_DROP
+            m[k[pi[hit]]] = True
             return m
-        f = f"{lv}/main/MissionGroup/buildings/relief/items.level.json"
-        if f in zi.NameToInfo:
-            for o in read_items(zi, f):
-                sn = o.get("shapeName", "").lstrip("/")
-                if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/relief_r_" not in sn:
-                    continue
-                pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-                res["relief_triangles_removed"] += rewrite(sn, pos, kill_relief)
+
+        def kill_for(sn):
+            mine = own.get(sn)
+            mtree = cKDTree(mine) if mine is not None else None
+
+            def kill(Tw, mat, kind):
+                m = in_slab(Tw)
+                if mtree is not None and mat == "bld_plaster":
+                    d, _ = mtree.query(Tw[:, :, :2].reshape(-1, 2))
+                    m |= ((d.reshape(-1, 3) < 0.2).all(1) & (np.ptp(Tw[:, :, 0], 1) < 0.35)
+                          & (np.ptp(Tw[:, :, 1], 1) < 0.35))
+                if mat.startswith("mp_post_"):
+                    c = Tw.mean(1)[:, :2]
+                    box = (c[:, 0] > lo[0]) & (c[:, 0] < hi[0]) & (c[:, 1] > lo[1]) & (c[:, 1] < hi[1])
+                    if box.any():
+                        m[box] |= near_tall(Tw[box][:, :, :2].reshape(-1, 2)).reshape(-1, 3).all(1)
+                return m
+            return kill
+
+        for g, sn, pos in shapes:
+            text = zi.read(sn).decode("utf-8")
+            out, n = coop_caslano.rewrite_dae(text, pos, kill_for(sn), None)
+            if n:
+                new_dae[sn] = out.encode("utf-8")
+                res["triangles_removed" if g == "buildings" else "dressing_triangles_removed"] += n
     if new_dae:
         with zi.writer() as zo:
             now = time.localtime()[:6]
@@ -478,6 +549,7 @@ def tall_posts_step(root, report=None):
                 else:
                     zo.writestr(i, zi.read(i), compress_type=i.compress_type)
     res["shapes_rewritten"] = len(new_dae)
+    res["slab_m2"] = round(res["slab_m2"])
     res["seconds"] = round(time.time() - t0)
     print("tall posts:", {k: v for k, v in res.items() if k != "places"}, flush=True)
     if report:

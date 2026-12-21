@@ -2519,7 +2519,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   shapes since v3.1, so a facade_relief fix alone (sloped parapets, ramps: tried first, changed nothing there) could not
   remove them. roof_posts.POST_MAX 7.5 m (no posts under higher roofs) and finish step tall_posts (after
   facade_relief; in nightly_v34 after forest_props, before lod) remove the columns over 8 m from the bld shapes and
-  their relief cladding/beams: 1,263 posts on v3.1.2 (8-20 m). The roof pieces they held stay (they read as eaves).
+  their relief cladding/beams: 1,263 posts on v3.1.2 (8-20 m), and the slabs of roof plan they held (more than 1 m out
+  from the walls, at the posts' height: 317 pieces, 1.2 ha). A first slab rule also took the LOW canopy roofs beside
+  the posts (4 m, on their own posts) and left their posts standing bare: only slabs within 0.8 m of the posts' top go.
+  michi's second comment ("cos'è sta roba strana") was the roof's overhang with its parapet and coping, drawn as a
+  floating frame because render3d drew the flat roof one-sided: render with roofs_two_sided run first (the nightly
+  runs it last), or a render shows a frame where the game shows eaves.
   Before blaming a step for a shape in a render, list the triangles there per shape AND per material.
   facade_relief is not in the nightly chain: the v3.1.2 relief ships as it is, so a fix there reaches a nightly only
   if the step is added to STEPS_A.
