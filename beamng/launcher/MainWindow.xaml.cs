@@ -61,6 +61,7 @@ namespace MagliasinaLauncher
             Subtitle.Text = T.Get("subtitle");
             StableTab.Content = T.Get("stable");
             NightlyTab.Content = T.Get("nightly");
+            TicinoTab.Content = T.Get("ticino");
             SettingsText.Text = T.Get("settings");
             NewsTitle.Text = T.Get("news");
             NewsNote.Text = T.Get("news.english");
@@ -269,6 +270,9 @@ namespace MagliasinaLauncher
             UserReset.Visibility = s.UserFolder != null ? Visibility.Visible : Visibility.Collapsed;
             RemoveButton.IsEnabled = inst.LocalZips().Count > 0;
 
+            if (TicinoShown) { RenderTicino(); return; }
+            ShowMapCard();
+
             bool installed = inst.HasInstalled();
             var r = Selected;
             PlayOldButton.Visibility = Visibility.Collapsed;
@@ -474,8 +478,9 @@ namespace MagliasinaLauncher
         async void Channel_Checked(object sender, RoutedEventArgs e)
         {
             if (settingUp) return;
+            if (TicinoShown) { Message(null); Render(); _ = LoadTicino(); return; }
             string ch = NightlyTab.IsChecked == true ? "nightly" : "stable";
-            if (ch == s.Channel) return;
+            if (ch == s.Channel) { Render(); return; }
             s.Channel = ch;
             s.Save();
             Message(null);

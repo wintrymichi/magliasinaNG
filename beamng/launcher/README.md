@@ -41,6 +41,12 @@ installs, updates and starts the Malcantone map.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
   on the website.
+- **Ticino (experimental)** (1.5, third tab): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
+  launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
+  in a console window of its own (resumable, sha256 checked); «Zones in» passes `-DataFolder` (another disk: the
+  installer links it into `mods` with a junction). State from `<user>\ticino_tools\install.json` (its base zip's
+  sha256 against the release); «Play» runs `<user>\ticino_tools\start_ticino.ps1`; «Remove» runs the installer with
+  `-Uninstall`. The Malcantone install is never touched (the Ticino zips are `ticino_*.zip`).
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
