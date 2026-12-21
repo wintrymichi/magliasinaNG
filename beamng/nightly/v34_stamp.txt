@@ -1,1 +1,1 @@
-publish 4 (2026-12-20): vanilla_plants wrote broken DAEs (walls gone, NO Mesh): fixed
+test case_auto + catene on the v3.4 chain (2026-12-21)

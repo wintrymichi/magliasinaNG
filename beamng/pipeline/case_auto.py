@@ -540,9 +540,6 @@ def textures():
 def materials(rel):
     mats = pc.materials(rel, PREFIX)
     L = f"/levels/{LEVEL_NAME}/{rel}"
-    for m in mats:
-        if m["name"] == f"mp_{PREFIX}_cut":           # the railings tile their own texture (u runs over the metres)
-            pass
     mats.append(bng.material(f"mp_{PREFIX}_rails", color_map=f"{L}/t_{PREFIX}_bars.png", roughness=0.5, alpha_test=90,
                              vert_color=True, double_sided=False, ground_type="METAL"))
     lit = bng.material(f"mp_{PREFIX}_lit", color_map=f"{L}/t_{PREFIX}_atlas.png", roughness=0.55, vert_color=True,

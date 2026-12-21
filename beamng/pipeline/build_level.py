@@ -1026,6 +1026,8 @@ FINISH = [
     ("negozi_caslano", "negozi_caslano", "negozi_caslano_step", {"report": True}),   # v3.5: the shops of Caslano by hand (pharmacies, salons, florist, KRAI, MDM, the Nautica boathouse)
     ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
     ("ristoranti", "ristoranti", "ristoranti_step", {"report": True}),   # v3.4.1: the restaurants, grottos and bars by hand (dati/ristoranti.json)
+    ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
+    ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)

@@ -8,12 +8,13 @@
 # then compile_shapes (.cdae) and roofs_two_sided (materials only, last). Two zips (map + _skin).
 # Runs when beamng/nightly/v34_stamp.txt changes on this branch. The stamp's first word decides where the zips go:
 # "publish" -> the PUBLIC pre-release "nightly" (never latest; the old v3.2 nightly zips are deleted after the upload),
+# "test" -> the two zips and the reports on the DRAFT release "case-auto-test" (an in-game test, not for players),
 # anything else -> a dry run, only the reports on the DRAFT release "nightly-v34-test".
 name: nightly v3.4
 
 on:
   push:
-    branches: [claude/project-thread-y4i5hd, claude/project-thread-pnyd0l]
+    branches: [claude/project-thread-y4i5hd, claude/project-thread-pnyd0l, claude/project-thread-4y3e3u]
     paths: [beamng/nightly/v34_stamp.txt]
 
 concurrency:
@@ -91,6 +92,8 @@ jobs:
         negozi_caslano:negozi_caslano:negozi_caslano_step
         benzinai:benzinai:benzinai_step
         ristoranti:ristoranti:ristoranti_step
+        case_auto:case_auto:case_auto_step
+        catene:catene:catene_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
         opacity_maps:opacity_maps:opacity_maps_step
@@ -167,6 +170,15 @@ jobs:
             if [ "$(stat -c %s "$F")" -ge 2147483648 ]; then echo "$F over 2 GiB"; exit 1; fi
             python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); print(sys.argv[1], len(z.namelist()), 'entries')" "$F"
             sha256sum "$F"
+          done
+      - name: Test zips (draft release case-auto-test)
+        if: env.MODE == 'test'
+        run: |
+          set -euo pipefail
+          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft --target "$GITHUB_SHA" \
+            --title "case-auto-test (in-game test, not for players)" --notes "nightly_v34.yml in test mode."
+          for F in "$RUNNER_TEMP/$NAME.zip" "$RUNNER_TEMP/${NAME}_skin.zip" "$RUNNER_TEMP/nightly_reports.zip"; do
+            gh release upload case-auto-test "$F" --clobber
           done
       - name: Publish
         if: env.MODE == 'publish'
