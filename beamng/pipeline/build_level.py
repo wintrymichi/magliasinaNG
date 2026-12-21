@@ -12,6 +12,10 @@ Run: python build_level.py [--reuse-roads] [stage ...]   (default: all stages, t
   --reuse-roads: the road meshes of the previous build stay and stage_roads only reloads what the
   later stages need (work/roads_state.npz), to build the other stages again quickly.
   --finish [step ...]: only the FINISH steps (all, or the ones named) on the level folder as it is.
+  --force (with --finish): run a step that is not idempotent although the level has it already, or has no record.
+The level keeps the record of the finish steps it had in levels/<name>/finish_steps.json (it goes into the zip):
+a step that is not idempotent does not run a second time on one level without --force, and a FINISH order that
+breaks a dependency stops the build before the first stage (finish_guard.py, docs/finish_steps.md).
 """
 import json, math, os, shutil, sys, time
 import numpy as np
@@ -978,22 +982,45 @@ FINISH = [
 ]
 
 
-def finish(names=None):
-    """The FINISH steps (all, or those named) on the level folder."""
+def finish(names=None, force=False):
+    """The FINISH steps (all, or those named) on the level folder. A step that is not idempotent (finish_guard.STEPS)
+    is refused, before anything runs, when the level's record (finish_steps.json) has it already or the level has
+    no record, unless force; each step is written into the record before and after it runs."""
     import importlib
+    import finish_guard as fg
+    fg.require_order(FINISH)
+    if names:
+        unknown = [n for n in names if n not in {f[0] for f in FINISH}]
+        if unknown:                                 # before: a misspelt step was skipped without a word
+            sys.exit(f"build_level.py: no finish step {' '.join(unknown)} (see --help)")
+    if not os.path.isdir(LEVEL_DIR):
+        sys.exit(f"build_level.py: no level at {LEVEL_DIR}")
+    todo = [f for f in FINISH if not names or f[0] in names]
+    reg = fg.load(LEVEL_DIR)
+    try:
+        warnings = fg.plan(reg, [f[0] for f in todo], force)
+    except fg.FinishError as e:
+        sys.exit(f"build_level.py --finish: {e}")
+    for w in warnings:
+        print("warning:", w, flush=True)
+    if reg is None:
+        reg = fg.new(LEVEL_NAME, "--finish on a level without a record", before_unknown=True)
     root = os.path.dirname(os.path.dirname(LEVEL_DIR))       # the folder that holds levels/<name>/
     rdir = os.path.join(WORK, "reports")
     os.makedirs(rdir, exist_ok=True)
     os.environ.setdefault("MAGLIASO_OSM_PINNED", "1")        # OpenStreetMap from the extract in beamng/dati
-    for name, mod, fn, kw in FINISH:
-        if names and name not in names:
-            continue
+    for name, mod, fn, kw in todo:
         kw = dict(kw)
         if kw.get("report"):
             kw["report"] = os.path.join(rdir, f"{name}.json")
+        forced = force and not fg.STEPS[name]["idempotent"]
+        fg.mark(reg, name, "started", forced=forced)
+        fg.save(LEVEL_DIR, reg)
         t0 = time.time()
         print(f"== finish: {name} ({mod}.{fn})", flush=True)
         getattr(importlib.import_module(mod), fn)(root, **kw)
+        fg.mark(reg, name, "done", forced=forced, seconds=time.time() - t0)
+        fg.save(LEVEL_DIR, reg)                    # after the step: a step that rewrote the folder cannot lose it
         print(f"[finish {name}: {time.time() - t0:.0f} s]", flush=True)
 
 
@@ -1005,14 +1032,22 @@ def main():
         print("finish steps:", " ".join(step[0] for step in FINISH))
         print("level folder:", LEVEL_DIR)
         return
-    if flags - {"--finish", "--reuse-roads"}:
-        sys.exit(f"build_level.py: unknown option(s) {' '.join(sorted(flags - {'--finish', '--reuse-roads'}))} "
-                 "(see --help)")
+    known = {"--finish", "--reuse-roads", "--force"}
+    if flags - known:
+        sys.exit(f"build_level.py: unknown option(s) {' '.join(sorted(flags - known))} (see --help)")
+    import finish_guard as fg
+    try:
+        fg.require_order(FINISH)                    # at once, not after the hours of the stages
+    except fg.FinishError as e:
+        sys.exit(f"build_level.py: {e}")
     if "--finish" in sys.argv[1:]:
-        finish([a for a in sys.argv[1:] if not a.startswith("--")])
+        finish([a for a in sys.argv[1:] if not a.startswith("--")], force="--force" in flags)
         return
+    if "--force" in flags:
+        sys.exit("build_level.py: --force goes with --finish only (see --help)")
     reuse = "--reuse-roads" in sys.argv[1:]
     stages = [a for a in sys.argv[1:] if not a.startswith("--")] or STAGES
+    fresh = set(stages) == set(STAGES) or not os.path.isdir(LEVEL_DIR) or not os.listdir(LEVEL_DIR)
     if set(stages) == set(STAGES) and os.path.exists(LEVEL_DIR):
         roads, keep = level_path("art", "shapes", "roads"), LEVEL_DIR + "_roads"
         if reuse:                                   # everything goes except the road meshes
@@ -1043,6 +1078,11 @@ def main():
                                  "rivers", "vineyards") if k in ctx}
     if stats:
         json.dump(stats, open(os.path.join(WORK, "build_stats.json"), "w"), indent=1, default=float)
+    # the record of the finish steps: a new level has had none yet; stages written again into a level keep its record
+    reg = fg.new(LEVEL_NAME, "build_level.py stages") if fresh else fg.load(LEVEL_DIR)
+    if reg is not None:
+        reg["history"].append({"stages": stages, "at": fg.now()})
+        fg.save(LEVEL_DIR, reg)
     if set(stages) == set(STAGES):
         finish()
     print("level written to", LEVEL_DIR)
