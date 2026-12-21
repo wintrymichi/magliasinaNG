@@ -52,6 +52,11 @@ M.WAVE_PART = 0.4                     -- share of its trees a farther tile gets 
 -- about 1/SHAPE_VARIANTS of the population. A variant's first items cost one load (~12 ms) and its own copy of the
 -- shape in memory. 1 = off (as built); 4 = Earth's value, to be checked on the PC (frames, and no imposter squares).
 M.SHAPE_VARIANTS = 1
+-- ... but a spelling past the first only once the shape has SPLIT_ITEMS live non-colliding items for each spelling
+-- before it (BeamNG.Earth trees.lua SPLIT_ITEMS, 2026-11-13): every spelling is a first load of its own in the engine's
+-- tick (10-16 ms, then up to ~30 frames of 50-400 ms Ticking there), so small populations keep one spelling and only
+-- the big ones (thousands of items, where a touch costs) split. 0: every block its variant, as before.
+M.SPLIT_ITEMS = 2000
 
 -- Forests made while the level loads, for the pool: the near-forest frames of 186-196 ms (4 a flight, PC 2026-11-01,
 -- 4a53bd1) came about one per new 3x3 block early in a flight, when the pool was still empty and each new block
@@ -72,7 +77,7 @@ end
 
 function M.init(cfg, level, markDirty)
   S = { cfg = cfg, level = level, has = cfg.forestTiles or {}, typeNames = cfg.forestTypes or {}, types = {},
-        rows = {}, rowOrder = {}, tiles = {}, pool = {}, nForest = 0, blocks = {}, fn = {}, queue = {}, qpos = 1, markDirty = markDirty,
+        rows = {}, rowOrder = {}, tiles = {}, pool = {}, nForest = 0, blocks = {}, fn = {}, pop = {}, queue = {}, qpos = 1, markDirty = markDirty,
         stats = { made = 0, removed = 0, failed = 0, missingTypes = 0 } }
   for _ = 1, M.POOL_WARM do S.pool[#S.pool + 1] = newForest():getID() end
 end
@@ -359,6 +364,10 @@ function M.step(clock, budgetMs, perFrame, burstMs)
       if it and (not want or t.itemSolid[i] ~= op.solid) then
         fd = fd or forestOf(t, op.key):getData()
         pcall(function() fd:removeItem(it) end)
+        if not t.itemSolid[i] then
+          local ti = rows[(i - 1) * 6 + 1]
+          if ti and S.pop[ti] then S.pop[ti] = S.pop[ti] - 1 end
+        end
         t.items[i], t.n = nil, t.n - 1
         S.fn[t.forestId] = (S.fn[t.forestId] or 1) - 1
         S.stats.removed = S.stats.removed + 1
@@ -367,7 +376,10 @@ function M.step(clock, budgetMs, perFrame, burstMs)
       end
       if want and not it then
         local o = (i - 1) * 6
-        local d = itemType(rows[o + 1], op.solid, variantOf(op.key))
+        local ti = rows[o + 1]
+        local v = variantOf(op.key)
+        if v > 0 and (M.SPLIT_ITEMS or 0) > 0 then v = math.min(v, math.floor((S.pop[ti] or 0) / M.SPLIT_ITEMS)) end
+        local d = itemType(ti, op.solid, v)
         if d then
           fd = fd or forestOf(t, op.key):getData()
           local m = MatrixF(true)
@@ -382,6 +394,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
             S.fn[t.forestId] = (S.fn[t.forestId] or 0) + 1
             t.itemSolid = t.itemSolid or {}
             t.itemSolid[i] = op.solid
+            if not op.solid then S.pop[ti] = (S.pop[ti] or 0) + 1 end
             S.stats.made = S.stats.made + 1
           else
             S.stats.failed = S.stats.failed + 1
@@ -503,7 +516,7 @@ function M.clear()
     if t.forestId and not seen[t.forestId] then seen[t.forestId] = true; S.pool[#S.pool + 1] = t.forestId end
     if t.solid and S.markDirty then S.markDirty() end
   end
-  S.tiles, S.queue, S.qpos, S.blocks, S.fn = {}, {}, 1, {}, {}
+  S.tiles, S.queue, S.qpos, S.blocks, S.fn, S.pop = {}, {}, 1, {}, {}, {}
   S.stats.removed = S.stats.removed + n
   return n
 end

@@ -366,6 +366,17 @@ class Helper:
             return                 # being written: next poll
         self.req_mtime, self.req = m, r
         self.just_taken = set()
+        # the window size the game uses (n tiles of cell samples: settings level.window, e.g. 1024 for cheaper terrain
+        # moves); a change drops the windows made at the old size
+        try:
+            W = int(r["n"]) * int(r["cell"])
+        except (KeyError, TypeError, ValueError):
+            W = self.wins.W
+        if W != self.wins.W and W > 0 and W % self.wins.P == 0:
+            log("window size %d -> %d samples" % (self.wins.W, W))
+            for w in list(self.ready):
+                self.drop(w)
+            self.wins.W = W
 
     def wanted(self):
         """The windows to have ready, most likely first: a jump's window, then the 8 the next move can go to
@@ -426,7 +437,7 @@ class Helper:
         ter, png, ms_ter, ms_png = self.wins.window(wx, wy)
         self.gen += 1
         stem = "h%d_%d_%d" % (self.gen, wx, wy)
-        fs, man = [], {"wx": wx, "wy": wy}
+        fs, man = [], {"wx": wx, "wy": wy, "W": self.wins.W}
         p = os.path.join(self.dir, stem + ".ter")
         write_atomic(p, ter)
         fs.append(p)

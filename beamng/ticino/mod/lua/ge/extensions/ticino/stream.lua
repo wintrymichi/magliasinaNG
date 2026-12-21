@@ -35,6 +35,7 @@ local helper = require('ticino/helper')
 local files = require('ticino/files')
 local pace = require('ticino/pace')
 local texwarm = require('ticino/texwarm')
+local gcpace = require('ticino/gcpace')
 
 local M = {}
 
@@ -135,6 +136,8 @@ M.SERVE_RINGS = 1          -- the rings of tiles round the car that must be ther
 M.GROUP = 'ticino_stream'
 M.GATE = true              -- frames that change the scene stay lone spikes between calm frames (pace.lua; settings
                            -- "frameGate": false turns it off)
+M.GC_PACE = true           -- Lua garbage collection paced so the engine's full collections (100-300 ms frames) come
+                           -- while paused or not at all (gcpace.lua, BeamNG.Earth; settings "gcPace")
 M.PACING = false           -- even frame pacing (pace.lua, BeamNG.Earth's framepacer; settings "pacing": true). Off:
                            -- PC flights 2026-11-01 showed no measurable difference (A/B twice at Manno)
 M.MINIMAP_PREBUILD = true -- build the stock minimap's road tree in the hold after the map read (see the hold)
@@ -392,10 +395,12 @@ local function frameStats()
       c.n = c.n + 1
       if d > 50 then c.over50 = c.over50 + 1 end
       if now - c.t0 >= M.COUNTS_EVERY_MS then
-        local fs = forest.stats() or {}
+        local fs, gs = forest.stats() or {}, gcpace.status()
         log('I', 'ticino', string.format('counts: %.1f fps, %d frames over 50 ms in %.0f s | %s | forest %d items in %d '
-          .. 'tiles (%d queued) | Lua %.0f MB', c.n * 1000 / (now - c.t0), c.over50, (now - c.t0) / 1000,
-          objects.countsLine(), fs.items or 0, fs.tiles or 0, fs.queued or 0, collectgarbage('count') / 1024))
+          .. 'tiles (%d queued) | Lua %.0f MB | gc full %d (%d paused, %d provoked), paced %d ms', c.n * 1000 / (now - c.t0),
+          c.over50, (now - c.t0) / 1000, objects.countsLine(), fs.items or 0, fs.tiles or 0, fs.queued or 0,
+          collectgarbage('count') / 1024, gs.fulls, gs.fullsHidden, gs.provoked, gs.paceMs))
+        gcpace.resetStats()
         st.cnt = { t0 = now, n = 0, over50 = 0 }
       end
     end
@@ -751,7 +756,7 @@ end
 -- override stream.json (numbers only, e.g. farRadius).
 local function applyFields(over, cfg, what)
   if type(over) ~= 'table' then return end
-  for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace }) do
+  for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace }) do
     for k, v in pairs(type(over[name]) == 'table' and over[name] or {}) do
       if mod[k] ~= nil and type(mod[k]) == type(v) then
         mod[k] = v
@@ -784,11 +789,13 @@ local function readSettings(cfg)
     preset = 'standard'
   end
   local W = cfg.window
+  cfg.builtWindow = W
   applyFields(M.PRESETS[preset], cfg, 'preset ' .. preset .. ':')
   if type(s.helper) == 'boolean' then M.HELPER = s.helper end
   if type(s.diagnostics) == 'boolean' then M.DIAG = s.diagnostics end
   if type(s.dynamicObjects) == 'boolean' then objects.DYNAMIC = s.dynamicObjects end
   if type(s.pacing) == 'boolean' then M.PACING = s.pacing end
+  if type(s.gcPace) == 'boolean' then M.GC_PACE = s.gcPace end
   if type(s.aiMap) == 'boolean' then M.AI_MAP = s.aiMap end
   if type(s.texWarm) == 'boolean' then M.TEX_WARM = s.texWarm end
   if type(s.signWarm) == 'boolean' then M.SIGN_WARM = s.signWarm end
@@ -814,18 +821,24 @@ local function readSettings(cfg)
   end
   applyFields(s, cfg, 'setting')
   applyFields(readJson(M.CFG_FILE), cfg, 'override')
-  -- a window size of the settings (level.window, tiles of cfg.cell): the helper writes the built size only
-  -- 4 tiles were too few: every move came too late and was a jump (sim, 2026-10-30)
-  if cfg.window % cfg.cell ~= 0 or cfg.window / cfg.cell < 6 or cfg.window > W then
+  -- a window size of the settings (level.window, samples: whole tiles of cfg.cell, a power of 2 for the TerrainBlock,
+  -- at most the built one). 1024 (4 tiles) moves the block every 2 tiles with a quarter of the swap's work (BeamNG.Earth
+  -- moves a 1024^2 block every 128-192 m: a short lone frame the engine's filter drops, not one long stall). 4 tiles were
+  -- too few without the helper (sim 2026-10-30: the window files made in Lua came after the car left the window): the
+  -- helper (ticino_helper.py) makes the size the request names since 2026-12-21, so the helper stays on.
+  local pow2 = cfg.window > 0 and math.floor(math.log(cfg.window) / math.log(2) + 0.5)
+  if cfg.window % cfg.cell ~= 0 or cfg.window / cfg.cell < 4 or cfg.window > W or 2 ^ pow2 ~= cfg.window then
     if cfg.window ~= W then log('W', 'ticino', 'window ' .. cfg.window .. ' not usable: ' .. W) end
     cfg.window = W
   end
-  if cfg.window ~= W then M.HELPER = false end
   log('I', 'ticino', string.format('settings: preset %s, helper %s, diagnostics %s, frame gate %s, pacing %s', preset,
     tostring(M.HELPER), tostring(M.DIAG), tostring(M.GATE), tostring(M.PACING)))
 end
 
 local function start()
+  gcpace.reset()
+  gcpace.resetStats()
+  gcpace.setClock(function() return clock() / 1000 end)
   local cfg = readJson('/levels/' .. M.LEVEL .. '/stream.json')
   if not cfg then
     log('E', 'ticino', 'stream.json not readable: streaming off')
@@ -1117,8 +1130,10 @@ local function onUpdate(dtReal)
   end
   local cx, cy = cellOf(x, y)
   local wcx, wcy = st.window[1] / cfg.cell, st.window[2] / cfg.cell
-  -- a jump: the first frame, or the car more than a tile out of its place in the window
-  if st.started or cx - wcx < 1 or cx - wcx > n - 2 or cy - wcy < 1 or cy - wcy > n - 2 then
+  -- a jump: the first frame, or the car more than a tile out of its place in the window (a 4-tile window: out of the
+  -- window, as its places 1..2 leave no tile between them and that margin: every move was a jump, sim 2026-12-21)
+  local jm = n >= 6 and 1 or 0
+  if st.started or cx - wcx < jm or cx - wcx > n - 1 - jm or cy - wcy < jm or cy - wcy > n - 1 - jm then
     st.started = nil
     st.act = 'jump'
     jump(x, y)
@@ -1463,7 +1478,16 @@ M.onNavgraphReloaded = function() if st then st.navReady = clock() end end
 M.onUpdate = function(dtReal)
   local t = clock()
   onUpdate(dtReal)
-  if st then st.luaMs = clock() - t end
+  if st then
+    -- after the streamer's own work; not in the hold after a map read (it steps the collector itself)
+    if M.GC_PACE and not st.holdUntil then
+      local s = sta()
+      local hidden = (s and s.getPause and s.getPause()) or st.warmPaused or false
+      local ok, ms = pcall(gcpace.update, clock() / 1000, hidden)
+      if not ok then M.GC_PACE = false; log('W', 'ticino', 'gc pacing off: ' .. tostring(ms)) end
+    end
+    st.luaMs = clock() - t
+  end
 end
 -- even frame pacing (pace.lua): after physics, before the frame is drawn; the frame's own time without the wait
 M.onPreRender = function(dtReal, dtSim)

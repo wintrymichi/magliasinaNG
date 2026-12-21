@@ -97,6 +97,8 @@ function M.take(wx, wy)
   local mp = M.DIR .. 'r_' .. wx .. '_' .. wy .. '.json'
   local m = decode(readAll(mp))
   if not m or not m.ter or not exists(m.ter) or (m.base and not exists(m.base)) then return nil end
+  -- made at another window size (the setting just changed; an old helper writes no W: the built size)
+  if (m.W or S.cfg.builtWindow or S.cfg.window) ~= S.cfg.window then return nil end
   if FS and FS.removeFile then pcall(function() FS:removeFile(mp) end) else os.remove(mp) end
   S.taken = S.taken + 1
   return m
