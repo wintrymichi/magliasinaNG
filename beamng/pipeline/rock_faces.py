@@ -49,6 +49,7 @@ MIN_AREA = 3.0       # m2 of rock face in a seed square for a piece
 TALL_H = 5.0         # m of rock face height round a seed (within TALL_WIN m) before a tall piece is used
 TALL_WIN = 7.0
 PROTRUDE = (0.15, 0.55)   # m, how far the front of a piece stands out of the face
+BOULDER_OUT = (0.5, 1.2)  # m for the boulders (sunk deeper they vanished in the face, preview of 2026-12-21)
 SLAB_DEG = 56        # mean slope (deg, within TALL_WIN) under which only boulders are laid: slabs on it read as plates
 TALL_DEG = 64        # and over which the tall pieces may be used
 ROAD_CLEAR = 0.9     # m: no part of a piece over a road surface within this distance (and higher than ROAD_DZ under it)
@@ -310,12 +311,13 @@ def place(C, N, A, clear, rng):
         elif u < 0.88:
             name = boulders[rng.integers(len(boulders))]
             s = float(rng.uniform(0.8, 1.6))
+            prot_max = BOULDER_OUT[1]
         else:
             name = smalls[rng.integers(len(smalls))]
             s = float(rng.uniform(1.0, 2.2))
         lo, hi, kind = MODELS[name]
         lo, hi = np.array(lo), np.array(hi)
-        prot = rng.uniform(PROTRUDE[0], prot_max)
+        prot = rng.uniform(BOULDER_OUT[0] if prot_max == BOULDER_OUT[1] else PROTRUDE[0], prot_max)
         for attempt in range(3):
             if kind == "slab":
                 yax = -n * (1 if rng.random() < 0.5 else -1)
