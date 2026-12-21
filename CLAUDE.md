@@ -12,7 +12,9 @@ files when a new mistake costs time (see "Documenting errors" below).
 - Push work often. An earlier session lost the fuel stations module because it was never pushed.
 - Document every error and failed attempt (bugs found, failed attempts, wrong assumptions, crashes, their causes and
   fixes) in the docs/lezioni file of its topic (michi, 2026-10-20: "sempre").
-- Keep the README "Known limitations" up to date when one gets fixed.
+- Keep the README "Known limitations" up to date when one gets fixed (the fixed row goes to the CHANGELOG). The README
+  is for players (current version only, ~200 lines): history and measures go to CHANGELOG.md, pictures to
+  docs/gallery.md. Check links with `python3 docs/tools/check_readme_links.py`.
 - Known problems of the map are in `docs/problemi_noti.md` (with their issue number when one exists): ask michi
   before opening a new issue.
 - v3.0.40 and later rounds: one thread integrates and builds; only it opens the release PR. Two other threads opened
@@ -89,6 +91,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 
 | File | Topic |
 |---|---|
+| docs/gallery.md, docs/how_the_map_is_made.md, docs/quality_and_verification.md, docs/sources_and_licences.md, docs/repository_layout.md | Player docs moved out of the README (2026-12-21) |
 | docs/problemi_noti.md | Known problems of the map, with place, coordinates and state |
 | docs/lezioni/build_e_release.md | Building, branches and merges, nightly patches, releases |
 | docs/lezioni/dati_e_workflow_cloud.md | What the cloud cannot reach, data extracts, getting results in and out, checking a step on a released level |

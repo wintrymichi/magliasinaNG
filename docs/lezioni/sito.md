@@ -78,3 +78,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   bar) and at 1100 px fr/es/ru/uk pushed the page 20-70 px wide. Links are nowrap, the logo and tools never shrink,
   901-1500 px drops the site name beside the logo and narrows the gaps, and the nav scrolls sideways when a language
   still needs room (fr at 1000-1100 px). Measured: one row, no page overflow, 900-1600 px in all 9 languages.
+- README split for players (2026-12-21): the website (index and 9 i18n files, `limits.10`) and the README shipped in
+  the mod (`beamng/pipeline/README_livello.md`) link to `github.com/wintrymichi/magliasinaNG#known-limitations`, so
+  the "Known limitations" section must stay in the README with that heading. Before moving a README section, grep
+  the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
+  copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
