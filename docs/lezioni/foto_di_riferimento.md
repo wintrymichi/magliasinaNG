@@ -1,0 +1,50 @@
+# Street photo reference
+
+Mapillary/Panoramax photos, pose fits, hedges, facades, roofs from photos, reference crops.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Rules and sources
+
+- michi (2026-12-20): no Google or Street View anywhere in the repo's docs or root files. The root metadata (cameras.json,
+  panoramas.csv/.geojson/_all_dates.json, download.log) and the download scripts (sv_capture.py, expand.py, finalize.py,
+  sv_fetch.py, sv_coverage.py + dati/sv_coverage.json.gz) were deleted. The nightly build READS the route panoramas
+  (download_swisstopo picks the tiles along the Cantonale, guardrails/lamps/roadside_walls...): panoramas.json moved to
+  beamng/dati/cantonale_route.json (config.ROUTE_JSON), no longer under MAGLIASO_DATASET. Check a deleted root file is
+  not read through DATASET before removing it.
+- Google Street View terms forbid bulk download and derived data: michi asked twice, it was declined. Use Mapillary,
+  Panoramax and KartaView (open licences) plus swisstopo; the step reads extra panoramas only from WORK/sv/pano.
+- Mapillary, swisstopo and Hugging Face are blocked from the cloud container: run the network steps in
+  street_reference.yml (token from the MAPILLARY_TOKEN secret) and commit only small results. Its devpack job
+  commits photos (74 MB): purge them from a branch before it is merged (rebuild the branch without them).
+
+## Pose fits and scene
+
+- Pose fits: a fit with a big heading turn and a mediocre building overlap was a false match (a dashcam turned 31 deg).
+  Gate on IoU >= 0.45 and >= 0.6 when the heading moved more than 12 deg (street_zone.accept).
+- The scene render must open the alleys (street_scene.open_alleys): the 0.5 m DSM closes narrow alleys and
+  every photo there failed to fit.
+- Torch with default threads in parallel zone runs oversubscribed the CPU (hours): STREET_THREADS=1 per process.
+
+## Hedges, facades and roofs from photos
+
+- Hedge votes landed on facades behind the strip when voted at the 3x3 max height: vote just under the cell's own
+  top (street_hedges.VOTE_DOWN).
+- The photo hedges were applied in understory.main(), which the build never runs: it copies dati/understory.npz
+  as it is (prepare_work.py), so nightly #1 had none of them (2026-10-20). Hook new data where the build reads it
+  (vegetation.py now applies understory.photo_hedges), and check the build log prints the hook's counts.
+- Facade openings from Grounding DINO: about half the windows missed, eaves bands taken as balconies, a stone arcade
+  as a garage. A facade with no detections must never blank a seen wall (facades.Measured.evidence); measured
+  facades are off unless MAGLIASO_STREET_FACADES=1 (michi 2026-10-20).
+- Roofs: the game's roofs agree with the photos within ~0.5 m (median bias +0.15 m); a one-photo difference is
+  noise. Apply only with 2+ photos agreeing (street_collect ROOF_*).
+- The whole-area run measured 31 roofs off by 0.5-2.9 m, 28 of them too LOW in the game, while the three test zones
+  had a +0.15 m bias and nothing to move: a one-sided shift smells of a measurement bias, so they are kept in
+  verifica/street/roofs_measured.json and not applied (dati/street_roofs.json empty) until sheets of them are checked.
+
+## Reference crops (luoghi_ref)
+
+- Mapillary photos and orthophoto crops for a few points: luoghi_ref.yml commits them to beamng/verifica/luoghi/ref on
+  the thread branch (a check only: never merge that folder; the photos are CC BY-SA).
+- luoghi_ref read only one orthophoto tile: crops near a 1 km tile edge came out half white. It now mosaics every tile
+  the crop touches.

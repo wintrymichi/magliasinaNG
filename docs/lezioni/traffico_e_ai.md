@@ -1,0 +1,47 @@
+# Traffic and AI
+
+AI roads, lanes, islands, give way, speed, parking.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Islands in the lanes
+
+- Splitter islands stood in the AI lanes (v3.1 visual check, spot 1102: a car set mid lane at the Magliaso
+  roundabout exit stood on the island, where the traffic crashed): swissTLM3D draws most roundabout arms and many
+  roads with a refuge as ONE line down the middle of the island, the AI road follows it and its two lanes (a quarter
+  of the width either side) run along the kerbs or over the island. 85 lane lines crossed 45 of the 124 islands.
+  islands.island_lanes (in the islands finish step, which knows the raised islands) splits such a road there into
+  two one-way roads, one each side in the middle of the free carriageway, or moves it to the side with room.
+  Measured on the released v3.1: 51 lane lines on 23 islands left (mostly the Agno junctions), network pieces and
+  dead ends unchanged (34 / 647). Three things it took:
+  - _ease must never move a road's end node (np.interp with the end both pinned at 0 and in the measured keys
+    took the measured value): the first try cut 19 pieces off the network (pieces 34 -> 53, dead ends +76).
+    Check ai_roads.graph_report before/after any change to AI road geometry.
+  - two roads meeting end to end in the middle of a long median each converged on their common node: the lanes
+    crossed the island in an X. Such ends (exactly two two-way roads, both with an island near) stay open and the
+    pieces are joined at the midpoint of their ends.
+  - races.route_line chains a named road by "<name>(_g?<n>)*": the pieces past an island are "<name>_i<n>"
+    (the way on), "<name>_j<n>" (the other direction, not chained) and "<name>_i<n>_0" (after it); the regex
+    now takes _i too. A new piece naming must be checked against every reader of the AI road names.
+
+## How BeamNG 0.40 AI reads the roads
+
+- BeamNG 0.40 vehicle/ai.lua ignores the "yield" signal action (only stop/briefStop/alert are handled). At a
+  junction without a signal the AI yields when it turns or when its road has a lower drivability than another
+  road there, so give way is a short lower-drivability piece (markings_rules.give_way_drivability).
+- DecalRoad `speedLimit` is in m/s; without it the AI guesses the speed from the width (too fast on narrow
+  roads). signals.json `sequences` is an object `{}` as in Italy, not a list.
+- With autoLanes the game gives a road one lane until 5.4 m wide, so two-way cars meet in the middle: set
+  autoLanes false and one lane each way from 4.5 m (ai_roads.lanes).
+- info.json country: the game only knows usa/germany/italy/france/japan; anything else weighs no country.
+- Welding road ends by snapping to the nearest node made V-shaped zigzags: snap an end only onto the other
+  road's end, otherwise insert a node on it (ai_roads.weld, NODE_SNAP 0.5 m).
+- Village speed zone from building counts: 60 buildings within 100 m left Magliaso's roundabouts at 80 km/h;
+  25 within 150 m matches the signs.
+- Roundabout give-way points found on the OSM ways landed on the ring: move them onto the entry road's
+  incoming lane (snap_ring_signals), or the game binds them to the ring.
+
+## Parking
+
+- Parking spots (city.sites.json) can reach over a pavement: a car spawned on a raised kerb jumps. The build keeps the
+  pavement flush under them; the nightly patched before that had its 8 spots removed (patch_parking_kerbs.py).

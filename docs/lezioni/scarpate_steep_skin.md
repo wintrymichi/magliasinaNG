@@ -1,0 +1,120 @@
+# Cut slopes (steep_skin)
+
+The terrain skin on steep banks and cuts: geometry, colours, textures, rock, grass.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Where the skin is and where it is not
+
+- The "stretched" cut slopes beside the roads (michi, 2026-10-22, "burroni") were NOT the steep skin: the skin stopped one
+  terrain square short of the road (solid = road footprint dilated by 1), and the cut face right beside the road (5-7 m
+  in ONE 1.5 m square) stayed bare terrain, its colour projected from above in vertical streaks. In render3d the bare
+  terrain and the skin both look like smooth grey sheets: check what a surface is by listing the meshes within a few m
+  of the point and by rendering once with the skin items emptied. steep_skin.foot now runs the skin into the road
+  (under its surface, ROAD_DIVE), and the faces over ROCK_DEG are rock (v3.1). The skin is round: only 5 % of it is
+  steeper than 55 degrees, so a rock threshold taken from the real cuts (60-80) leaves almost no rock.
+- Visual review of v3.1, group 3 ("scarpate stirate", 2026-10-25): most of the ~50 stretched cuts had NO skin at all
+  (0022, 0338, 0548, 1011...): their steep vertices all lay within one or two squares of the road, inside `solid` (road
+  dilated by 1), so skin_mask never seeded them and foot() only runs on from a skin that exists. 23,000 vertices over 50
+  degrees near roads were bare terrain on the v3.1 zip. Before changing a texture or a threshold, check whether the face
+  in the screenshot is the skin or the terrain: rasterise the near skin triangles over the terrain slope on a top-view map
+  (mp_steep_bank_far parts index their own g1/g2 arrays: optimize_level.parse reads only the first geometry, so a probe
+  that takes every part of a skin DAE gets triangles of 200 m). Seeding every steep vertex of the ring cost +48 % skin
+  triangles; only those over STEEP_ROAD (45) and halving rock edges only over SUB_DZ 1.5 m: +11.6 % (19.4 -> 21.6 M).
+  Halving edges alone did not round a face beside a road (0439): within ROAD_CLAMP the lattice was set to the terrain's
+  facet and the relief capped at 12 cm, so it stayed one plane however finely cut. Now the clamp holds only the foot
+  (CLAMP_HAB) and the relief may reach part of the clearance to the road edge (RELIEF_CLEAR); skin points over a road
+  surface stayed 7 (none over 0.3 m) on the whole map. Each try = steep_skin on the whole released level (12 min) +
+  renders (10 min): compare against a "before" run of main's steep_skin on the same copy (the step lowers the terrain
+  again on a released level, so the released skin is no fair "before").
+- The green and brown "teeth" along the foot of the rock cuts (G1 of the v3.1 visual check, ~45 points, e.g. 0277 at
+  2290,5649) were the SKIN, not terrain poking through it: sampled every 25 cm the terrain was under the skin
+  everywhere (max 7 cm). Within ROAD_CLAMP (1.5 m) of a road the skin was clamped to split_max of the terrain + EPS
+  (against the issue #15 lip), and where a road runs across the terrain grid its carve leaves the foot of a cut as a
+  staircase (road level, then 2-3 m up one square further): the higher split of those squares is a row of pyramids
+  one square apart, and the skin copied them. First tries that failed: blurring the normals the rock/earth line is
+  told by (the teeth stayed, the narrow faces lost their rock), blurring the rock weight alone (teeth stayed: they
+  were geometry). Now steep_skin.foot_line draws a line up from the TRUE road edge (a FOOT_FINE raster of the road
+  surface; the terrain-vertex footprint steps across the road too) and lower_under lowers the terrain under the
+  whole skin until no split of a square stands over it, the road's own vertices outside its surface included. The
+  first version of that left the terrain up to 3 m over the skin 25 cm outside the road edge: the line went on down
+  under every road, also where the bank falls away from the road (the skin comes up to its edge from below) and
+  under the terrain under the road. Check a skin change with the dense terrain-vs-skin sampling outside the road
+  surfaces (both splits, 25 cm), not only in renders. Preview harness: run steep_skin_step on a cp -al copy with
+  the tile loop limited to the tiles of the view (one tile 3 min, the whole map 13-16 min).
+- G1 points NOT from the skin: 0570 (2134,3110) is a ridge of 2-3 terrain vertices 2.4 m over the road at the edge of
+  an embankment with no mesh over it, the same in v3.0.40 (likely a DTM wall smear of a wall the level does not
+  build); 0328 and 0091 are teeth at the foot or top of walls (walls.carve_terrain lets a terrain square rise across a
+  wall "as a short bank of earth at its foot", which along a diagonal wall is a saw). Not fixed in the G1 thread.
+
+## Skin over the road
+
+- Clamping the skin lattice under the road surface was not enough (review of 92bf0fd): the rock relief moves points
+  along their normal, sideways onto the road, and clip() cuts new points in along the edges. 3,553 points stood over a
+  road (645 by more than 3 cm, worst 0.60 m). Clamp the FINAL points of every material after the clips (tile_mesh),
+  only up to ROAD_LIFT_MAX over the road ("near" surface: never pull the skin down to a road in a gallery below), and
+  keep the relief small within 2 m of a road (RELIEF_NEAR). The report counts the points before the clamp.
+- road_obstacles (check_level) cannot run on a released folder in the cloud: it needs network.load() data in WORK. The
+  steep_skin report's skin_points_over_road stands in for it for the skin.
+
+## Colours and textures
+
+- Pale yellow-green patches with sharp edges on the meadow slopes of the Magliaso-Pura road (michi, 2026-10-25, hairpin
+  near (-200,-215) and below Pura near (-240,50)) were the steep skin's EARTH (t_steep_bank_b: light beige with bright moss
+  blobs and roots), laid on every bank between STEEP and ROCK_DEG, also on grass slopes, not a terrain layer. Under the
+  skin the terrain layer is mostly Bank (the steep vertices), which says nothing about meadow or wood: take the layer of
+  the nearest non-Bank, non-paved vertex. First fix: a grass texture of the skin's own in the meadow's colour. michi: "non
+  mi piace, non si deve vedere differenza": no mesh looks like the terrain with the game's GroundCover grass. Now the finish
+  step skin_grass (steep_skin.py, after steep_yards) removes the skin earth on meadow ground (15 % of the skin, 41 tiles
+  whole), turns the Bank vertices under it into the meadow layer beside them (so the grass grows) and drops the skin's
+  bushes there; rock (> ROCK_DEG) stays. It is not idempotent (the relayered vertices make more meadow: a second run took
+  another 0.4 %): run it once on a zip. michi's in-game colours matched the v3.1 skin (EARTH_MIX 0.45) with the vertex
+  colours taken as sRGB multipliers: a screenshot may come from the release, not the nightly; check which first.
+- The pale grey-green banks all over the map (whole hairpins, every cut in the woods, 0456 at -3872,119) were the
+  terrain skin's colour, not its rock: steep_skin.BaseColours looked a layer's colour map up as
+  `t_base_<layer>_b.png`, and the twins added later (understory: ForestFloorVerge/Light, forest_mosaic: ForestRock,
+  BankWood) have no such file: their vertices took a flat 0.55 grey, which EARTH_MIX made pale. Read the map from the
+  level's terrain materials (baseColorBaseTex). A step that adds terrain layers must check every reader of layer names
+  (BaseColours, render3d._layer_colors, groundcover lists), not only its own.
+- The skin runs into the road (FOOT) and its colours are blurred over 3 squares: the light Asphalt/Concrete layer under
+  the road meshes greyed the foot of every bank. The skin takes the nearest natural layer's colour (BaseColours.ground).
+- With the colours right the skin was still about twice as bright as the forest floor round it (pale patches with a
+  sharp edge, 0192/0509/0519): EARTH_MIX 0.45 pulled every colour towards EARTH, a light beige. Three rounds of renders
+  to settle it: the terrain's brightness alone (as dark as the forest floor's macro colour, 62 sRGB, darker than the
+  detail-textured terrain beside it), times 1.35 (meadow banks still pale beige: the desaturation, not the brightness,
+  made the edge), then EARTH_MIX 0.25 at the terrain's luminance + EARTH_LIFT 0.08 (steep_skin.earth_colour). A full
+  steep_skin rerun + renders is about 40 min in the cloud: try a tint on a few lattice colours against the ground
+  colours of the review points first, and check it against the ground beside it, not alone.
+- Cut slopes patchy and low-res (michi's v3.1.1 screenshot, 2026-10-25, "rendi più omogeneo e alta risoluzione"): three
+  causes in steep_skin. (1) The earth texture was 512 px over 3 m with bright green moss blobs and root lines: the
+  same blobs every 3 m on every bank. (2) Each face took the projection axis it is turned to: on a rock face about 45
+  degrees to x and y the relief flipped the axis from one triangle to the next, a patchwork of seams. (3) The rock
+  texture's mean was 150 and the earth's 205 (and yellow, 225/212/167) for the SAME vertex colour at the line where
+  they meet: a 27 % brightness and hue step along it. v3.1.3: textures 2048 px over 6 m, one mean (180, the earth
+  nearly grey), axes from normals averaged over 4.5 m (smooth_axes), a cut-out fringe of earth over the rock in 5
+  bands that nest (one alpha texture, alphaRef per band: border), the rock's moss calmer away from the line. A
+  built level gets it from the finish step skin_blend (6 min, no-op after a build; the steep yards keep the old
+  texture as t_hard_bank_*). +9 % skin triangles (the fringe), FPS not measured in game.
+
+## Steep yards
+
+- The "asphalt on slopes" (0030, 0160, 0161, 0399) were survey yards (altro_rivestimento_duro) meshed on the DTM, which
+  smears walls and terrace edges into slopes: 14 ha of mp_hard_asphalt at 20-60 degrees in v3.1. Finish step
+  steep_yards (after steep_skin) gives yard faces over 18 degrees (32 %) the skin's earth (mp_hard_bank, same geometry);
+  24 degrees missed the light ramp of 0399, mostly 10-20 degrees.
+  The skirts (over 72 degrees) are left alone. Mean slopes per material lie: area per slope band is the useful probe.
+- steep_yards (#97) gives a road_m shape vertex colours for all its faces as soon as one yard face in it turns
+  mp_hard_bank: the road meshes grew 1.15 -> 1.40 GB (+22 %) for the same triangles (the level +0.36 GB, the zip only
+  +16 MB). Writing the colours only into the mp_hard_bank part would save it.
+
+## Size and side effects
+
+- The skin's 90,000 bushes made check_level forest_floating jump 3,751 -> 31,847 (build test v2, 2026-10-23): canopy.check
+  measured items against the terrain and mp_fill only, and the skin stands up to metres over the terrain. On the v2 zip
+  every bush was 8 cm into the skin (PLANT_SINK), none over it. canopy.skin_height now reads the skin as ground (one
+  tile at a time: the whole skin, 20 M triangles, in one TriSurface was OOM-killed in the 15 GB container): 1,690. A
+  new kind of surface things stand on must go into every check that measures "ground", not only into its own step.
+- The skin DAEs grew +51 % for +25 % triangles (v2): the rock/earth split, the clip along rw = 0.5 and the per-axis
+  projection add vertices (0.59 -> 0.72 per triangle), and write_dae repeats every corner index 4 times in <p> (56 % of
+  a skin file). One index per corner (all inputs at offset 0, valid COLLADA) measured -42 % on 80 tiles: not applied,
+  it needs a load test in the game first (it would change every mesh of the map).
