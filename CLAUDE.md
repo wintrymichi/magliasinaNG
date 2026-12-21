@@ -240,6 +240,25 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   0.3 m: s 247-307 at (646,-972) is a stone kerb under the guard rail, (-252,85) a slab by a lamp); the 5-6 cm skirt lip
   at every outer road edge; the 12 cm traffic islands. Real kerbs puncture too: left as they are.
 - Writing DAE numbers with "%.4f" grew every array by trailing zeros: strip them (road_seams._set_z).
+- Punctures on the hairpins when drifting (michi, 2026-12-21, "primo tornante della Magliasina", 630,-932 on
+  strada_cantonale_i1_0_2, s about 200-230 from Magliaso): the "5-6 cm skirt lip" left above as a real kerb is not
+  5-6 cm there. Cross-sections every 2 m of the nightly of 2026-12-21 (collision of every TSStatic, read from the
+  .cdae with cdae.read + objects' startMeshIndex, plus the .ter): 4-13 cm at the inside of the apex, 6-18 cm at the
+  outside of the exit (where the rear swings out), 20-44 cm before it on the inside, where a 1.4 m slot lies between
+  the asphalt and the roadside wall. Map-wide on v3.1.2: of 1.98 M outer skirt columns 57 % have a lip of 5-10 cm,
+  12 % 10-20 cm, 8 % over 20 cm. Cause: the road carve leaves the ground under the outline 10 cm lower, and
+  paved_edges does not raise it within 2 m of guard rails/walls (all of a hairpin). Fix: finish step road_lips
+  (after edge_blend; nightly_v34 STEPS_A last) moves the kerb band's bottom corners out so the skirt is a 24 degree
+  slope down to the terrain or a lower wall cap (BURY 3 cm under it, at most 1.5 m out); 1.36 M columns, 159 s on
+  the .dae level, only g-pa/g-na of the first geometry change. Sections of the first hairpin after it: 0-2 cm.
+  Not tested in the game: that a 24 degree ramp no longer breaks a tyre beam is BeamNG knowledge, not measured here.
+  Not idempotent: on its own output a second run sloped 72,743 more columns and RAISED some bottoms (the kerb quads
+  twisted beside a moved column change the mean normal of the next column); it writes art/shapes/roads/road_lips.txt
+  and skips a level that has it (tested: second run 'already run').
+  Pitfalls: in the road DAEs the skirt corners are their own vertices (5 of 69,139 shared with top faces), so the top
+  stays put by moving only corners lower than the column's top; group the column by plan position (2 mm), and take
+  the outward side from "own paved face behind, none ahead" (the face normals' sign is not trusted). The AIRoads names
+  of v3.1.2 differ from the nightly's (strada_cantonale_i1_0_* do not exist there): read the route from the nightly.
 
 ## Terrain fixes
 
