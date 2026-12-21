@@ -13,7 +13,8 @@ files when a new mistake costs time (see "Documenting errors" below).
 - Document every error and failed attempt (bugs found, failed attempts, wrong assumptions, crashes, their causes and
   fixes) in the docs/lezioni file of its topic (michi, 2026-10-20: "sempre").
 - Keep the README "Known limitations" up to date when one gets fixed.
-- Known problems of the map with no GitHub issue yet are in `docs/problemi_noti.md`: ask michi before opening an issue.
+- Known problems of the map are in `docs/problemi_noti.md` (with their issue number when one exists): ask michi
+  before opening a new issue.
 - v3.0.40 and later rounds: one thread integrates and builds; only it opens the release PR. Two other threads opened
   PRs (#80, #81) from branches that carried the whole integration branch to main and they had to be closed.
 - Untested builds for michi go to the GitHub pre-release "nightly" (`nightly_build.yml`, started by changing
