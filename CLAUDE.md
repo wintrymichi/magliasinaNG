@@ -2160,6 +2160,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   60 ms drained 1,600 in 40-50 s with 121-146 frames over 100 ms (worst 139-153), then none.
 - The route spawn object names spawn_magliaso / spawn_mid / spawn_pura are the same in every zone (Chiasso is
   ti_2_m3_spawn_magliaso, Pardé ti_0_9_spawn_magliaso): only the labels of spawn_names.json name the place.
+- tests/sim_stream.lua maps only /levels, /temp and /settings into the level folder: a test override written as
+  <level>/ticino_stream_cfg.json is never read (stream.CFG_FILE is "/ticino_stream_cfg.json", the file system root),
+  and two runs came out identical. Put sim overrides in <level>/settings/ticino.json as {"stream": {...}} (the settings
+  take the same tables) and reset it to {} afterwards. Scaling only BURST_MS and the interval starved the far sets (their
+  own *_BURST_MS stayed): scale every burst share together (round 4 kit, variants H and I).
 - PowerShell 5.1 Set-Content has no -Encoding utf8NoBOM: write kit files with gh ... > file from bash.
 - PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
 - A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
