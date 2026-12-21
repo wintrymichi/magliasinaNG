@@ -1033,6 +1033,8 @@ FINISH = [
     ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
     ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
+    ("tall_hedges", "vanilla_plants", "tall_hedges_step", {"report": True}),   # v3.4.1: photo hedges over 2.2 m as Italy's bushes
+    ("rock_faces", "rock_faces", "rock_faces_step", {"report": True}),   # v3.4.1: the cut rock as Italy's rockface meshes, as the game's cliffs
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
     ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake

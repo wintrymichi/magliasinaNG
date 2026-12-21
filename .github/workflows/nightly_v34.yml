@@ -99,6 +99,8 @@ jobs:
         benzinai_auto:benzinai_auto:benzinai_auto_step
         vanilla_plants:vanilla_plants:vanilla_plants_step
         vanilla_palms:palms:vanilla_palms_step
+        tall_hedges:vanilla_plants:tall_hedges_step
+        rock_faces:rock_faces:rock_faces_step
         opacity_maps:opacity_maps:opacity_maps_step
         via_golf:via_golf:via_golf_step
         radars:radars:radars_step

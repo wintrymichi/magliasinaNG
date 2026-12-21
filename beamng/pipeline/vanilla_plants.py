@@ -34,6 +34,7 @@ PALM = (IT + "fanpalm_short.dae", 10.61)                   # palms.MODEL_H
 CYPRESS = (IT + "cypress_tree.dae", 7.18)
 TREES = [(ET + "trees_oak/tree_oak_sml_a.dae", 8.58), (ET + "trees_oak/tree_oak_sml_b.dae", 9.5)]
 FERNS = [EG + "lush_ferns_01_a.dae", EG + "lush_ferns_01_b.dae", EG + "lush_ferns_02_a.dae", EG + "lush_ferns_02_b.dae"]
+HEDGE_MAX_S = 1.3   # the photo hedges (vegetation.py) over this scale of cypress_hedge_3m (2.2 m) are shrubs: tall_hedges_step
 LINK = 0.45         # m: leaf triangles closer than this belong to one plant
 CROWN_LIFT = 1.2    # m: a leaf mass whose bottom is this far over the ground is a crown (on a trunk)
 ROW_M = 1.7         # m between the bushes of a shrub row
@@ -247,6 +248,42 @@ def write_items(lvl, items):
     json.dump(managed, open(tmp, "w"), indent=1)
     os.replace(tmp, md)
     return {t: len(L) for (t, _), L in by.items()}
+
+
+def tall_hedges_step(root, report=None):
+    """Finish step tall_hedges (2026-12-21): the photo hedges vegetation.py stretched up to 2.5 times (Italy's clipped
+    cypress_hedge_3m as a 7.5 x 4.2 m box, michi's screenshot above Magliaso) become Italy's fluffy_bush of the same
+    height (at most BUSH_MAX_S), turned at random: the photos measured 2.5-4 m of shrubs or a row of small trees there,
+    not a clipped hedge. Idempotent (a second run finds no hedge over HEDGE_MAX_S)."""
+    BUSH_MAX_S = 1.8
+    lvl = os.path.join(root, "levels", LEVEL_NAME)
+    f = os.path.join(lvl, "forest", "cypress_hedge_3m.forest4.json")
+    if not os.path.exists(f):
+        print("tall_hedges: no hedges", flush=True)
+        return 0
+    rng = np.random.default_rng(SEED + 7)
+    keep, bushes = [], []
+    for line in open(f):
+        if not line.strip():
+            continue
+        o = json.loads(line)
+        s = float(o.get("scale", 1.0))
+        if s <= HEDGE_MAX_S:
+            keep.append(line if line.endswith("\n") else line + "\n")
+            continue
+        h = s * HEDGE[2]
+        x, y, z = o["pos"]
+        bushes.append((BUSH_L[0], x, y, z, rng.uniform(0, 2 * np.pi), min(h / BUSH_L[1], BUSH_MAX_S)))
+    tmp = f + ".tmp"
+    with open(tmp, "w") as fo:
+        fo.writelines(keep)
+    os.replace(tmp, f)
+    n = write_items(lvl, bushes) if bushes else {}
+    st = {"hedges_kept": len(keep), "hedges_to_bushes": len(bushes), "items": n}
+    print("tall_hedges:", json.dumps(st), flush=True)
+    if report:
+        json.dump(st, open(report, "w"), indent=1)
+    return 0
 
 
 def vanilla_plants_step(root, report=None):
