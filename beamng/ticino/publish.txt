@@ -1,0 +1,11 @@
+# ticino_publish.yml copies a draft build to the public release. Change a line (or the stamp) and push to publish
+# again: zips already there with the same sha256 are skipped, changed ones replaced, then the release is published.
+tag=ticino-nightly
+title=Ticino nightly (experimental)
+# the level: ticino_base_*.zip, every ticino_<zone>_*.zip and ticino_base.sha256
+zips=ticino-all-cdae
+# installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
+tools=ticino-all-cdae
+# copy (default): the level's zips too; keep: only the tools
+level=copy
+stamp=2026-12-21 first Ticino nightly (lag rounds 1-4 defaults)
