@@ -53,3 +53,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   waits up to 10 min. The worker is https://magliasina-classifiche.magliasina.workers.dev; the cloud container cannot
   reach it (proxy 403): check it from a workflow. A commit made by a workflow's GITHUB_TOKEN starts no other workflow:
   launcher.yml now also triggers on deployed.json, but the bot's commit of it does not start it; push something.
+- worker/test/run.mjs counted the routes by hand (8 = 4 x 2): adding route 005 failed the deploy's test step and the
+  worker was not deployed (2026-12-21). Update the count with every new route.
