@@ -2590,4 +2590,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - road_lips kept every decoded road tile and all its new bytes in memory and was killed on a 15 GB machine: read,
   change and write one tile at a time.
 - Order: perf_far after compile_shapes (it only reads `.cdae`); road_lips before any step that drops road skirts.
+- perf_joints (walls between two paved pieces): a neighbour that only exists 1 cm beyond the edge may be a sliver, and one
+  can lie up to 2 cm under the wall's own top: both left visible holes until rays were traced from the removed walls. Ask
+  for the neighbour at 5 and 30 cm too and compare with the wall's top. Rays need the terrain, or walls under it look
+  visible. In the far level the gain is 2-4 % and some walls show: only the finest level is cleaned.
 - BeamNG offers no occlusion object known to hide a TSStatic (searched 2026-12-21, not tried in the game): none added.

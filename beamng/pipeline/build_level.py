@@ -1051,6 +1051,7 @@ FINISH = [
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
     ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
     ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    ("perf_joints", "perf_joints", "joints_step", {"report": True}),   # v3.5: no walls between two paved pieces (needs .cdae; after road_lips, before perf_far)
     ("perf_far", "perf_far", "far_step", {"report": True}),   # v3.5: far buildings and roads on one blurred material (needs .cdae: after compile_shapes)
 ]
 
