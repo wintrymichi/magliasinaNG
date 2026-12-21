@@ -113,7 +113,7 @@ def panoramas(bbox_local, token):
     lon1, lat1 = sp.wgs(bbox_local[2], bbox_local[3])
     s = requests.Session()
     s.headers.update(UA)
-    seen, out = set(), []
+    seen, out, nall = set(), [], [0]
     for lo in np.arange(min(lon0, lon1), max(lon0, lon1), TILE):
         for la in np.arange(min(lat0, lat1), max(lat0, lat1), TILE):
             for k in range(4):
@@ -125,12 +125,13 @@ def panoramas(bbox_local, token):
                     time.sleep(5 * (k + 1))
             else:
                 lst = []
+            nall[0] += len(lst)
             for p in lst:
                 if p["pano"] and p["id"] not in seen:
                     seen.add(p["id"])
                     p["x"], p["y"] = sp.local(p["lon"], p["lat"])
                     out.append(p)
-    print("panoramas", len(out), flush=True)
+    print("images", nall[0], "panoramas", len(out), flush=True)
     return out
 
 
