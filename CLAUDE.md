@@ -116,4 +116,5 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
 | docs/finish_steps.md | The FINISH steps: reads, writes, idempotent, dependencies; the record finish_steps.json and --force |
 | docs/tests.md, docs/lezioni/test_automatici.md | Fast pytest suite of the pipeline (`python -m pytest beamng/pipeline/tests`, ~1 s) and the ruff lint |
+| docs/studi/ | Studies and plans (Malcantone, Ticino, switzerlandNG) copied from the project docs, with an index |
 | docs/pc_locali.md | Not in git: names of michi's PCs and personal paths |
