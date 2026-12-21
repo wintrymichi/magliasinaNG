@@ -2136,6 +2136,20 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   free-space check, which had been made on the data folder's disk (D:, 2.6 TB), not on mods (C:, 36 GB for 48 GB):
   stopped by hand at the second zip. Set-ServeFromBase now checks mods' disk when it falls back. Workaround used on the
   PC: zone zips in D:\ticino_mods and a junction mods\ticino_d -> it (0.41 mounts zips in subfolders of mods).
+- PC round 2 (2026-12-21, ticino-all-cdae, same flight, second flights): defaults 83 fps / 481 frames over 50 ms / 12 over
+  100 / worst 122 ms; window 2048 82 / 430 / 5 / five swaps of 226-254 ms; terrainShadows false 84-86 / ~460 / 11 / 121.
+  terrainShadows false does NOT remove the swap frame (the third time this was seen): RenderShadows 80 -> 0.7 ms but Render
+  4 -> 75 ms, the first draw of the new TerrainBlock costs the same in whichever pass draws it first. Stays on.
+  The frames of 50-100 ms tripled against round 1 (~150 -> ~450 a flight) with every setting: they came with the new base's
+  far trees and far houses (~580 and ~390 live in flight, none in round 1). The "slow frame" log line starts at ~110 ms,
+  so those frames have no breakdown: lower the threshold before guessing.
+- City screenshots of that round (30 fps, each place waited up to 4 min: ~15 objects a second, 450-2,900 still queued at
+  Lugano/Bellinzona/Mendrisio/Locarno): Lugano's spawn ("ligiaun") stands in a pedestrian square with the car's tail in
+  a house wall; terrain teeth through a flower bed in front of a retaining wall at Mendrisio; tall bare grey poles at
+  Chiasso; Chiasso's spawn object is ti_2_m3_spawn_magliaso (the copied route names); the minimap is an empty grey disc
+  everywhere (no minimap image for Ticino).
+- Files off the PC with michi away: the RC session uploads them with gh to a DRAFT release, the cloud downloads the
+  assets by REST into /mnt/project-files and attaches them (SendUserFile from the RC session does not reach the thread).
 - PowerShell 5.1 breaks `gh ... --jq` with double quotes inside: use --json and ConvertFrom-Json.
 - A Google Play Games uninstall from Remote Control stops at a UAC prompt nobody can answer remotely (it timed out); an
   Epic launcher uninstall needs none. A decision-card tap in the thread did NOT reach the RC session: ask for words.
