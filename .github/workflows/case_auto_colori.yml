@@ -51,7 +51,13 @@ jobs:
         run: |
           BOX=$(head -1 ../verifica/case_auto/stamp.txt | awk '{print $1}')
           if [ "$BOX" = "area" ]; then BOX=""; fi
-          python mly_facades.py "$RUNNER_TEMP/level" ../dati/case_auto_colori.json $BOX
+          CASE_AUTO_DEBUG_DIR="$RUNNER_TEMP/dbg" python mly_facades.py "$RUNNER_TEMP/level" ../dati/case_auto_colori.json $BOX
+          (cd "$RUNNER_TEMP" && zip -qr case_auto_dbg.zip dbg && ls -la case_auto_dbg.zip)
+      - name: Debug crops on the DRAFT release foto-case-auto (CC BY-SA photos, never in git)
+        run: |
+          gh release view foto-case-auto >/dev/null 2>&1 || gh release create foto-case-auto --draft --target "$GITHUB_SHA" \
+            --title "foto-case-auto (checks only, not public)" --notes "Crops of Mapillary panoramas, CC BY-SA 4.0."
+          gh release upload foto-case-auto "$RUNNER_TEMP/case_auto_dbg.zip" --clobber
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

@@ -135,6 +135,18 @@ def panoramas(bbox_local, token):
     return out
 
 
+def _debug_crop(a, xi, yi, good, path):
+    """A crop of the panorama round a house's points (green: counted, red: thrown out), for checking the poses."""
+    from PIL import ImageDraw
+    x0, x1 = max(0, xi.min() - 80), min(a.shape[1], xi.max() + 80)
+    y0, y1 = max(0, yi.min() - 80), min(a.shape[0], yi.max() + 80)
+    im = Image.fromarray(a[y0:y1, x0:x1].copy())
+    d = ImageDraw.Draw(im)
+    for x, y, g in zip(xi, yi, good):
+        d.ellipse((x - x0 - 2, y - y0 - 2, x - x0 + 2, y - y0 + 2), fill=(0, 255, 0) if g else (255, 0, 0))
+    im.save(path, quality=85)
+
+
 def white_balance(a):
     """Channel gains from the road under the camera (low-saturation pixels 35-65 degrees down)."""
     H = a.shape[0]
@@ -193,6 +205,12 @@ def measure(root, out, only=None):
         return None
 
     ground = ca.pc.Ground(root, f"levels/{ca.LEVEL_NAME}")
+    dbg = os.environ.get("CASE_AUTO_DEBUG_DIR")
+    dbg_set = set()
+    if dbg:
+        os.makedirs(dbg, exist_ok=True)
+        near = sorted({hi for p in panos for hi in tree.query_ball_point((p["x"], p["y"]), 25.0)})
+        dbg_set = set(np.random.default_rng(3).choice(near, min(60, len(near)), replace=False).tolist()) if near else set()
     with ThreadPoolExecutor(8) as ex:
         for p, a in zip(panos, ex.map(get, panos)):
             if a is None:
@@ -230,7 +248,10 @@ def measure(root, out, only=None):
                 xi = ((yaw / (2 * np.pi) + 0.5) * Wd).astype(int) % Wd
                 yi = np.clip(((0.5 - lat / np.pi) * H).astype(int), 0, H - 1)
                 c = np.clip(a[yi, xi].astype(np.float32) * gain / 255.0, 0, 1)
-                c = c[good_pixels(c)]
+                gp = good_pixels(c)
+                if dbg and hi in dbg_set and len(xi) and np.ptp(xi) < Wd / 3:
+                    _debug_crop(a, xi, yi, gp, os.path.join(dbg, "h%05d_%s.jpg" % (hi, p["id"])))
+                c = c[gp]
                 if len(c) < 12:
                     continue
                 obs.setdefault(hi, []).append((np.median(c, 0), len(c), p["id"]))
