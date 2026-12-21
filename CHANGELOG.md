@@ -1,6 +1,6 @@
 # Changelog
 
-What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
+What changed in each version of the map, newest first. The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
 ## v3.4 (20 December 2026)
 
@@ -115,7 +115,7 @@ The fixes and additions after the first test build, built from scratch on a PC (
 - **Build:** at most `OPT_WORKERS` (default 4) processes in `optimize_level` (14 took all the memory of a 14 GB PC).
 
 
-Built and checked automatically on GitHub Actions (`v3 build test`: zip 542 MB, no sign or guard rail drawn twice); the in-game test is still to do. Release notes: [`beamng/RELEASE_v3.0.md`](beamng/RELEASE_v3.0.md).
+Built and checked automatically on GitHub Actions (`v3 build test`: zip 542 MB, no sign or guard rail drawn twice); the in-game test is still to do. Release notes: [`docs/release/RELEASE_v3.0.md`](docs/release/RELEASE_v3.0.md).
 
 - **Trees, not shrubs:** no tree model is shrunk below 0.75 of its size any more, each tree takes the model closest to its height, and false tops under taller crowns are dropped (about 25,000 trees of v2.8 looked like shrubs).
 - **Woods on every mountain:** the forest of ESA WorldCover 2021 planted as far trees on the whole terrain block outside the cadastral survey (about 330,000 trees on 64 km²), the terrain and the backdrop coloured by its land cover.
@@ -223,11 +223,11 @@ The game still needs about 12 GB of memory at its peak: on a 16 GB PC close othe
 
 ## v2.1
 
-Road markings on the whole network from the 10 cm orthophoto, trees out of the roads' clearance envelope, AI traffic with one-way streets and roundabouts, STOP and give-way signs, the FLP and SBB railway, water under the Ponte Tresa border bridge. Details in [`beamng/RELEASE_v2.1.md`](beamng/RELEASE_v2.1.md).
+Road markings on the whole network from the 10 cm orthophoto, trees out of the roads' clearance envelope, AI traffic with one-way streets and roundabouts, STOP and give-way signs, the FLP and SBB railway, water under the Ponte Tresa border bridge. Details in [`docs/release/RELEASE_v2.1.md`](docs/release/RELEASE_v2.1.md).
 
 ## v2.0
 
-The map grows from the 4 × 4 km corridor of the Magliaso–Pura cantonal road to the whole Malcantone (about 51 km²): the full swissTLM3D road and trail network with a single smooth profile, 167 bridges, the Magliaso–Gravesano cantonal road. Details in [`beamng/RELEASE_v2.0.md`](beamng/RELEASE_v2.0.md).
+The map grows from the 4 × 4 km corridor of the Magliaso–Pura cantonal road to the whole Malcantone (about 51 km²): the full swissTLM3D road and trail network with a single smooth profile, 167 bridges, the Magliaso–Gravesano cantonal road. Details in [`docs/release/RELEASE_v2.0.md`](docs/release/RELEASE_v2.0.md).
 
 ## v1.0 and v1.1
 

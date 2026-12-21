@@ -1,0 +1,166 @@
+# Publishes a map release from zips that already exist on another release (normally the pre-release "nightly"),
+# the way release_v3.4.yml did it for v3.4: download the zips, check their sha256 (so a newer nightly is never
+# published by mistake), rename them, create the release with the tag on the commit the zips were built from and the
+# notes of a markdown file, then read the release back through the REST API.
+#
+# One parameter file per release: beamng/release/<version>.json, for example
+#   {
+#     "version": "v3.5",                       # tag and name of the release
+#     "target": "<full sha of the code the zips were built from>",
+#     "notes": "docs/release/RELEASE_v3.5.md", # notes file in this commit
+#     "source_tag": "nightly",                 # release the zips come from (default nightly)
+#     "assets": [
+#       {"from": "magliaso_pura_v3.5_nightly.zip",      "to": "magliaso_pura_v3.5.zip",      "sha256": "..."},
+#       {"from": "magliaso_pura_v3.5_nightly_skin.zip", "to": "magliaso_pura_v3.5_skin.zip", "sha256": "..."}
+#     ],
+#     "title": "BeamNG.drive map Malcantone v3.5",  # optional, this is the default
+#     "latest": true,                               # optional, default true
+#     "dry_run": false                              # optional: true checks everything and creates nothing
+#   }
+# (JSON has no comments: leave them out in the real file.)
+#
+# It runs when a beamng/release/*.json is added or changed by a push on any branch (the cloud sessions cannot create
+# releases, 403, nor dispatch a workflow that is not on main), or by hand with the path of the parameter file.
+# A release that exists already is never touched, so a force-push that touches the file again does nothing harmful.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      params:
+        description: "Parameter file, for example beamng/release/v3.5.json"
+        required: true
+  push:
+    paths: ['beamng/release/*.json']
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parameter file
+        id: p
+        env:
+          INPUT_PARAMS: ${{ inputs.params }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$INPUT_PARAMS" ]; then
+            f="$INPUT_PARAMS"
+          else
+            base="$BEFORE"
+            if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ]; then
+              base=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            fi
+            f=$(gh api "repos/$GH_REPO/compare/$base...$GITHUB_SHA" \
+                  --jq '.files[] | select(.status != "removed") | .filename' \
+                | grep -E '^beamng/release/[^/]+\.json$' || true)
+          fi
+          n=$(printf '%s\n' "$f" | grep -c . || true)
+          if [ "$n" = "0" ]; then
+            echo "no parameter file added or changed (a removal): nothing to publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$n" != "1" ]; then echo "::error::expected one parameter file, found $n: $f"; exit 1; fi
+          test -f "$f"
+          echo "file=$f" >> "$GITHUB_OUTPUT"
+          echo "parameter file: $f"; cat "$f"
+
+      - name: Check the parameters
+        if: steps.p.outputs.skip != 'true'
+        env:
+          F: ${{ steps.p.outputs.file }}
+        run: |
+          python3 - "$F" <<'EOF'
+          import json, os, re, sys
+          p = json.load(open(sys.argv[1]))
+          v = p["version"]
+          assert re.fullmatch(r"v\d+(\.\d+)*", v), f"version {v!r} is not vX.Y"
+          assert re.fullmatch(r"[0-9a-f]{40}", p["target"]), "target must be a full 40-character commit sha"
+          assert os.path.isfile(p["notes"]), f"notes file {p['notes']} is not in this commit"
+          assert p["assets"], "no assets"
+          for a in p["assets"]:
+              assert re.fullmatch(r"[0-9a-f]{64}", a["sha256"]), f"sha256 of {a['from']} is not 64 hex digits"
+              assert "/" not in a["from"] and "/" not in a["to"], "asset names only, no paths"
+          env = {
+              "VERSION": v, "TARGET": p["target"], "NOTES": p["notes"],
+              "SOURCE_TAG": p.get("source_tag", "nightly"),
+              "TITLE": p.get("title", f"BeamNG.drive map Malcantone {v}"),
+              "LATEST": "true" if p.get("latest", True) else "false",
+              "DRY_RUN": "true" if p.get("dry_run", False) else "false",
+          }
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              for k, val in env.items():
+                  out.write(f"{k}={val}\n")
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "assets.tsv"), "w") as out:
+              for a in p["assets"]:
+                  out.write(f"{a['from']}\t{a['to']}\t{a['sha256']}\n")
+          print(env)
+          EOF
+          cat "$RUNNER_TEMP/assets.tsv"
+
+      - name: Target commit and tag
+        if: steps.p.outputs.skip != 'true'
+        run: |
+          # a separate step: what the step above writes to GITHUB_ENV is only seen by the next steps
+          gh api "repos/$GH_REPO/commits/$TARGET" --jq '"target commit: \(.sha) \(.commit.message | split("\n")[0])"'
+          if gh api "repos/$GH_REPO/releases/tags/$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION exists already"; exit 1
+          fi
+
+      - name: The zips
+        if: steps.p.outputs.skip != 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/z"
+          cd "$RUNNER_TEMP/z"
+          while IFS=$'\t' read -r from to sum; do
+            # up to 3 tries: a 1.5 GB download was cut once ("connection reset by peer", test run 50754077420)
+            for i in 1 2 3; do
+              gh release download "$SOURCE_TAG" --pattern "$from" --clobber && break
+              [ "$i" = 3 ] && exit 1
+              sleep 30
+            done
+            echo "$sum  $from" | sha256sum -c
+            mv "$from" "$to"
+          done < "$RUNNER_TEMP/assets.tsv"
+          ls -l
+
+      - name: Publish
+        if: steps.p.outputs.skip != 'true'
+        run: |
+          files=()
+          while IFS=$'\t' read -r from to sum; do files+=("$RUNNER_TEMP/z/$to"); done < "$RUNNER_TEMP/assets.tsv"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "dry run: would create $VERSION on $TARGET (latest=$LATEST) with ${files[*]} and notes $NOTES"
+            exit 0
+          fi
+          gh release create "$VERSION" "${files[@]}" --target "$TARGET" --latest="$LATEST" \
+            --title "$TITLE" --notes-file "$NOTES"
+
+      - name: Read the release back
+        if: steps.p.outputs.skip != 'true' && env.DRY_RUN != 'true'
+        run: |
+          # REST only: `gh release view --json isLatest` is no valid field and failed the v3.4 run after the release
+          # had been created.
+          gh api "repos/$GH_REPO/releases/tags/$VERSION" \
+            --jq '.html_url, "draft=\(.draft) prerelease=\(.prerelease) target=\(.target_commitish)", (.assets[] | "\(.name) \(.size)")'
+          ok=1
+          while IFS=$'\t' read -r from to sum; do
+            gh api "repos/$GH_REPO/releases/tags/$VERSION" --jq ".assets[] | select(.name == \"$to\") | .name" \
+              | grep -qx "$to" || { echo "::error::asset $to missing"; ok=0; }
+          done < "$RUNNER_TEMP/assets.tsv"
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          echo "latest release: $latest"
+          if [ "$LATEST" = "true" ] && [ "$latest" != "$VERSION" ]; then echo "::error::$VERSION is not the latest"; ok=0; fi
+          [ "$ok" = 1 ]
