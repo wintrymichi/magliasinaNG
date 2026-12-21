@@ -2560,3 +2560,6 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   vanilla_plants.HEDGE_MAX_S (1.3, 2.2 m) the build now places shrubs, and finish step tall_hedges turns such items of a
   built level into Italy's fluffy_bush of the same height (at most 1.8). render3d draws hedges as round bush proxies:
   the change cannot be seen in a cloud render.
+- Tuning rock_faces in renders: slabs (short_wide, tall_*) laid on the gentle rock faces (most of the skin's rock is
+  47-56 deg) read as flat stone plates tiled over the slope; boulders sunk to 0.15-0.55 m out of the face vanished in
+  it. Now only boulders under SLAB_DEG 56, tall pieces over TALL_DEG 64, boulders 0.5-1.2 m out (BOULDER_OUT).
