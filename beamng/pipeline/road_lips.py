@@ -30,6 +30,7 @@ A column keeps its vertical skirt, exactly as before, where a slope would show o
   surface, or the foot (or the line between two feet) hangs over the ground and LOWER m deeper is not enough. These
   are found on the finished triangles and taken back until none is left.
 A column at the cut between two road tiles is in both: it gets one slope for both (class Shared), or a crack opens.
+The walls between two pieces of road (back to back, or at a cut) are hidden under the surface: they may fold and hang.
 
 Works on .dae and, for a released level, on compiled .cdae shapes: there the finest detail changes (the one a wheel
 touches: collisionType "Visible Mesh Final"); the far detail, drawn from about 700 m (size 1000 * radius / distance
@@ -251,8 +252,8 @@ class Ground:
 def _columns(V, I, M, nz, T):
     """The skirt columns of a shape. For every corner of a vertical face of a carriageway or of the wall band: its
     column id; per column the top corner's height, the sum of the horizontal normals of its kerb faces and of their
-    weights (the angle at the corner, so neither the diagonal nor the width of a quad counts), whether it may move (it has a kerb
-    face and no vertical face of another surface). None without any."""
+    weights (the angle at the corner, so neither the diagonal nor the width of a quad counts), whether it may move
+    (it has a kerb face and no vertical face of another surface). None without any."""
     vert = np.abs(nz[:, 2]) < 0.2
     kinds = {m: 0 if ROAD.match(m) else 1 if m == BAND else 2 for m in set(M)}
     kind = np.array([kinds[m] for m in M])
@@ -334,7 +335,8 @@ def _runs(p, d, zt, ground, paved):
 def _bad(V, V2, I, kerb, hidden, root, moved, pos, ground, paved):
     """What came out wrong of the kerb faces with a moved corner (see the module doc): (the moved corners of folded
     faces and of those over a lower surface, m every corner has to go down for its foot to be in the ground).
-    kerb: the faces to look at; hidden: those that may fold and hang; root: the corners at the top of their column."""
+    kerb: the faces to look at; hidden: those that may fold and hang between their feet; root: the corners at
+    the top of their column."""
     kerb = kerb & moved[I].any(1)
     F, seen = I[kerb], ~hidden[kerb]
     down = np.zeros(len(V))
@@ -348,7 +350,7 @@ def _bad(V, V2, I, kerb, hidden, root, moved, pos, ground, paved):
         q = np.einsum("k,mkj->mj", w, W)
         bad |= _found(paved, *q.T, -OVER, -0.01)
     for c in ([0], [1], [2], [0, 1], [1, 2], [2, 0]):                               # the feet and between two of them
-        i = np.flatnonzero(seen & ~root[F[:, c]].any(1) & moved[F[:, c]].any(1))
+        i = np.flatnonzero((seen | (len(c) == 1)) & ~root[F[:, c]].any(1) & moved[F[:, c]].any(1))
         x, y, z = W[i][:, c].mean(1).T
         up = z - ground.terrain(x, y)
         hang = (up > GAP) & ~_found(ground.walls, x, y, z, -GAP, WALL_UP) \

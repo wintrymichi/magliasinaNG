@@ -35,6 +35,8 @@ CYPRESS = (IT + "cypress_tree.dae", 7.18)
 TREES = [(ET + "trees_oak/tree_oak_sml_a.dae", 8.58), (ET + "trees_oak/tree_oak_sml_b.dae", 9.5)]
 FERNS = [EG + "lush_ferns_01_a.dae", EG + "lush_ferns_01_b.dae", EG + "lush_ferns_02_a.dae", EG + "lush_ferns_02_b.dae"]
 HEDGE_MAX_S = 1.3   # the photo hedges (vegetation.py) over this scale of cypress_hedge_3m (2.2 m) are shrubs: tall_hedges_step
+BUSH_R = 1.665          # m, half the width of BUSH_L (asset_bounds.json)
+BUSH_MIN_S = 0.8        # the smallest fluffy_bush of the level: a shrub of a tall hedge that must be smaller is left out
 LINK = 0.45         # m: leaf triangles closer than this belong to one plant
 CROWN_LIFT = 1.2    # m: a leaf mass whose bottom is this far over the ground is a crown (on a trunk)
 ROW_M = 1.7         # m between the bushes of a shrub row
@@ -250,11 +252,67 @@ def write_items(lvl, items):
     return {t: len(L) for (t, _), L in by.items()}
 
 
+def _plan_dist(p, T):
+    """Distance in plan from each point of p (n, 2) to each triangle of T (k, 3, 2): (n, k), 0 inside."""
+    d = np.full((len(p), len(T)), np.inf)
+    side = []
+    for i in range(3):
+        a, e = T[:, i], T[:, (i + 1) % 3] - T[:, i]
+        w = p[:, None] - a
+        f = np.clip((w * e).sum(2) / np.maximum((e * e).sum(1), 1e-12), 0, 1)
+        d = np.minimum(d, np.linalg.norm(w - f[..., None] * e, axis=2))
+        side.append(e[:, 0] * w[..., 1] - e[:, 1] * w[..., 0])
+    side = np.array(side)
+    flat = np.abs(np.cross(np.c_[T[:, 1] - T[:, 0], np.zeros(len(T))], np.c_[T[:, 2] - T[:, 0], np.zeros(len(T))])[:, 2]) < 1e-9
+    d[((side >= 0).all(0) | (side <= 0).all(0)) & ~flat] = 0.0
+    return d
+
+
+def clear_bushes(lvl, bushes):
+    """The shrubs of the tall hedges whose crown reaches a carriageway made smaller until it does not, and left out
+    under BUSH_MIN_S, with the centre in a road, pavement, yard, footpath or wall, or under a roof. -> (bushes, counts)"""
+    import rock_faces as rf
+    st = {"shrunk": 0, "no_room": 0, "in_paved": 0, "in_wall": 0, "under_roof": 0}
+    if not bushes:
+        return bushes, st
+    P = np.array([b[1:4] for b in bushes], float)
+    s = np.array([b[5] for b in bushes], float)
+    R, H = BUSH_R * s, BUSH_L[1] * s
+    room = np.full(len(P), np.inf)
+    for T in rf._tris(lvl, rf.PAVED_GROUPS, re.compile(r"^mp_road_(?!wall)")):
+        lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
+        for i in np.flatnonzero(((P[:, :2] + R[:, None] >= lo.min(0)) & (P[:, :2] - R[:, None] <= hi.max(0))).all(1)):
+            k = ((lo <= P[i, :2] + R[i]) & (hi >= P[i, :2] - R[i])).all(1)      # and not a bridge over it or a road far down
+            k &= (T[:, :, 2].max(1) > P[i, 2] - 2.5) & (T[:, :, 2].min(1) < P[i, 2] + H[i])
+            if k.any():
+                room[i] = min(room[i], _plan_dist(P[i:i + 1, :2], T[k][:, :, :2]).min())
+    drop = {}
+    for why, groups, mats, lo, hi in (("in_paved", rf.PAVED_GROUPS, rf.PAVED_MATS, -1.0, 1.5),
+                                      ("in_wall", ("walls", "roads/surfaces"), re.compile(r"wall"), 0.1, 6.0),
+                                      ("under_roof", ("buildings",), re.compile(r"_roof_"), 0.0, 30.0)):
+        for T in rf._tris(lvl, groups, mats):
+            i, z = rf.crossings(P, T)
+            for j in i[(z > P[i, 2] + lo) & (z < P[i, 2] + hi)]:
+                drop.setdefault(int(j), why)
+    out = []
+    for i, b in enumerate(bushes):
+        if i in drop:
+            st[drop[i]] += 1
+        elif room[i] >= R[i]:
+            out.append(b)
+        elif room[i] - 0.02 >= BUSH_R * BUSH_MIN_S:
+            out.append((*b[:5], (room[i] - 0.02) / BUSH_R))
+            st["shrunk"] += 1
+        else:
+            st["no_room"] += 1
+    return out, st
+
+
 def tall_hedges_step(root, report=None):
     """Finish step tall_hedges (2026-12-21): the photo hedges vegetation.py stretched up to 2.5 times (Italy's clipped
     cypress_hedge_3m as a 7.5 x 4.2 m box, michi's screenshot above Magliaso) become Italy's fluffy_bush of the same
     height (at most BUSH_MAX_S), turned at random: the photos measured 2.5-4 m of shrubs or a row of small trees there,
-    not a clipped hedge. Idempotent (a second run finds no hedge over HEDGE_MAX_S)."""
+    not a clipped hedge. clear_bushes keeps them out of the roads, walls and buildings. Idempotent (a second run finds no hedge over HEDGE_MAX_S)."""
     BUSH_MAX_S = 1.8
     lvl = os.path.join(root, "levels", LEVEL_NAME)
     f = os.path.join(lvl, "forest", "cypress_hedge_3m.forest4.json")
@@ -274,12 +332,14 @@ def tall_hedges_step(root, report=None):
         h = s * HEDGE[2]
         x, y, z = o["pos"]
         bushes.append((BUSH_L[0], x, y, z, rng.uniform(0, 2 * np.pi), min(h / BUSH_L[1], BUSH_MAX_S)))
+    n_tall = len(bushes)
+    bushes, cst = clear_bushes(lvl, bushes)
     tmp = f + ".tmp"
     with open(tmp, "w") as fo:
         fo.writelines(keep)
     os.replace(tmp, f)
     n = write_items(lvl, bushes) if bushes else {}
-    st = {"hedges_kept": len(keep), "hedges_to_bushes": len(bushes), "items": n}
+    st = {"hedges_kept": len(keep), "hedges_tall": n_tall, "hedges_to_bushes": len(bushes), **cst, "items": n}
     print("tall_hedges:", json.dumps(st), flush=True)
     if report:
         json.dump(st, open(report, "w"), indent=1)

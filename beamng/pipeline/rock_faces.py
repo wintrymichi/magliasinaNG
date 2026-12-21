@@ -18,6 +18,10 @@ The skin's own rock material under the pieces takes the game's t_dirt_rocky (the
 pale procedural rock texture: with the same vertex colours it comes out about as dark as the ground (121 against 180
 mean), so the gaps between the pieces read as rocky earth (steep_skin.materials writes the same for a new build).
 
+After the placing, settle() goes over the pieces with the exact triangles: a piece with a part over a road, pavement,
+yard or footpath is left out, and so is one that is wholly under the terrain or behind the skin; one that touches
+neither is let down. It draws no random number, so the other pieces stay where they were.
+
 Idempotent: a second run first removes the items it wrote (the types of MODELS) and lays the same again (fixed seed).
 Works on .dae and .cdae skin shapes (a released level has .cdae).
 """
@@ -55,12 +59,19 @@ TALL_DEG = 64        # and over which the tall pieces may be used
 ROAD_CLEAR = 0.9     # m: no part of a piece over a road surface within this distance (and higher than ROAD_DZ under it)
 ROAD_DZ = 0.25
 SEED = 2112
+HIDE_SCALE = 1.1     # a piece is hidden when the ellipsoid of its bounding box, this much larger, shows nowhere (the
+#                      meshes are the game's and not here to measure: the rocks are a little fuller than the ellipsoid)
+SINK = 0.1           # m a floating piece is let down below the point where it touches
 
 SKIN = "art/shapes/terrain_skin"
 SKIN_ITEMS = "main/MissionGroup/level_objects/terrain_skin/items.level.json"
 CLEAR_GROUPS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts", "walls", "buildings",
                 "railway")
 CLEAR_MATS = re.compile(r"asphalt|road|sidewalk|kerb|island|sett|cobble|paved|concrete|gravel|wall|bld|rail|ballast|plinth")
+PAVED_GROUPS = ("roads/surfaces", "roads/sidewalks", "roads/islands", "roads/roundabouts")
+PAVED_MATS = re.compile(r"^mp_(?:road_(?!wall)|hard_(?!bank)|path_|sidewalk|island_(?:top|kerb))")   # with the footpaths
+#                      (mp_path_dirt), which CLEAR_MATS does not know: adding them there would move every later piece
+SKIN_MATS = re.compile(r"^mp_steep_(?:rock|bank)$")
 
 
 # ------------------------------------------------------------------------------------------------ shapes
@@ -340,6 +351,158 @@ def place(C, N, A, clear, rng):
     return out, st
 
 
+def _tris(lvl, groups, mats):
+    """The triangles (k, 3, 3) in the world of the materials mats, shape by shape."""
+    for g in groups:
+        for o in _statics(lvl, g):
+            p = _local(lvl, o["shapeName"])
+            if p is None or "_col." in p:
+                continue
+            T = [t for mat, t in shape_parts(p) if mats.search(mat) and len(t)]
+            if T:
+                yield np.concatenate(T) @ _frame(o) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+
+
+def crossings(P, T, cell=1.0):
+    """(index of the point, height of the triangle there) of every triangle of T (k, 3, 3) on the vertical through a
+    point of P (n, 2 or 3)."""
+    none = np.zeros(0, np.int64), np.zeros(0)
+    if not len(P) or not len(T):
+        return none
+    P = P[:, :2]
+    lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
+    u, v = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
+    det = u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    k = (np.abs(det) > 1e-9) & (hi >= P.min(0)).all(1) & (lo <= P.max(0)).all(1)
+    if not k.any():
+        return none
+    lo, hi, u, v, det, a = lo[k], hi[k], u[k], v[k], det[k], T[k, 0]
+    o = P.min(0)
+    kp = np.floor((P - o) / cell).astype(np.int64)
+    w = int(kp[:, 1].max()) + 1
+    c0 = np.maximum(np.floor((lo - o) / cell).astype(np.int64), 0)
+    c1 = np.minimum(np.floor((hi - o) / cell).astype(np.int64), kp.max(0))
+    ny = c1[:, 1] - c0[:, 1] + 1
+    num = (c1[:, 0] - c0[:, 0] + 1) * ny
+    t = np.repeat(np.arange(len(a)), num)                    # one row per triangle and cell of its bounding box
+    q = np.arange(len(t)) - np.repeat(np.cumsum(num) - num, num)
+    tkey = (c0[t, 0] + q // ny[t]) * w + c0[t, 1] + q % ny[t]
+    pkey = kp[:, 0] * w + kp[:, 1]
+    order = np.argsort(pkey, kind="stable")
+    s, e = np.searchsorted(pkey[order], tkey), np.searchsorted(pkey[order], tkey, "right")
+    out_i, out_z = [], []
+    ends = np.cumsum(e - s)
+    r0 = 0
+    while r0 < len(t):                                       # about a million pairs at a time
+        r1 = max(r0 + 1, int(np.searchsorted(ends, (ends[r0 - 1] if r0 else 0) + 1000000, "right")))
+        n = (e - s)[r0:r1]
+        j = np.repeat(t[r0:r1], n)
+        i = order[np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n) + np.repeat(s[r0:r1], n)]
+        d = P[i] - a[j, :2]
+        f = (d[:, 0] * v[j, 1] - d[:, 1] * v[j, 0]) / det[j]
+        g = (u[j, 0] * d[:, 1] - u[j, 1] * d[:, 0]) / det[j]
+        k = (f >= -1e-6) & (g >= -1e-6) & (f + g <= 1 + 1e-6)
+        out_i.append(i[k])
+        out_z.append((a[j, 2] + f * u[j, 2] + g * v[j, 2])[k])
+        r0 = r1
+    return np.concatenate(out_i), np.concatenate(out_z)
+
+
+def terrain(lvl):
+    """The terrain height as a function of x, y (None without a terrain)."""
+    f = os.path.join(lvl, "main", "MissionGroup", "level_objects", "terrain", "items.level.json")
+    ter = os.path.join(lvl, "theTerrain.ter")
+    if not os.path.exists(f) or not os.path.exists(ter):
+        return None
+    b = next(o for o in map(json.loads, filter(str.strip, open(f, encoding="utf-8"))) if o["class"] == "TerrainBlock")
+    n = int(np.fromfile(ter, "<u4", 1, offset=1)[0])
+    q = np.memmap(ter, "<u2", "r", 5, (n, n))
+    sq = float(b.get("squareSize", 1))
+
+    def z(x, y):
+        c, r = (x - b["position"][0]) / sq, (y - b["position"][1]) / sq
+        c0, r0 = (np.clip(np.floor(v).astype(np.int64), 0, n - 2) for v in (c, r))
+        fc, fr = np.clip(c - c0, 0, 1), np.clip(r - r0, 0, 1)
+        h = (q[r0, c0] * (1 - fc) + q[r0, c0 + 1] * fc) * (1 - fr) + (q[r0 + 1, c0] * (1 - fc) + q[r0 + 1, c0 + 1] * fc) * fr
+        return b["position"][2] + h / 65535.0 * float(b["maxHeight"])
+    return z
+
+
+def _samples(name, ellipsoid):
+    """Points on a piece's surface in its frame: on its bounding box, or on the ellipsoid in it."""
+    lo, hi = (np.array(v) for v in MODELS[name][:2])
+    if ellipsoid:
+        a, b = np.meshgrid((np.arange(9) + 0.5) / 9 * np.pi, np.arange(12) / 6 * np.pi)
+        g = np.stack([np.sin(a) * np.cos(b), np.sin(a) * np.sin(b), np.cos(a)], -1).reshape(-1, 3)
+    else:
+        g = np.stack(np.meshgrid(*[np.linspace(-1, 1, 7)] * 3), -1).reshape(-1, 3)
+        g = g[np.abs(g).max(1) > 0.99]
+    return (lo + hi) / 2 + g * (hi - lo) / 2
+
+
+def _world(pieces, idx, ellipsoid, grow=1.0):
+    """(len(idx), m, 3) sample points of the pieces idx in the world."""
+    loc = {n: _samples(n, ellipsoid) for n in MODELS}
+    mid = {n: (np.array(v[0]) + v[1]) / 2 for n, v in MODELS.items()}
+    return np.array([(mid[n] + (loc[n] - mid[n]) * grow) * s @ R + c for n, R, s, c in (pieces[i] for i in idx)])
+
+
+def settle(lvl, pieces):
+    """The pieces without those over a paved surface or a footpath and those that show nowhere, the floating ones let
+    down (see the module doc), and the counts."""
+    st = {"over_paved": 0, "hidden": 0, "lowered": 0}
+    if not pieces:
+        return pieces, st
+    c = np.array([p[3] for p in pieces])
+    reach = np.array([np.abs(np.array(MODELS[n][:2])).max(0) @ np.ones(3) * s for n, _, s, _ in pieces])
+
+    def near(T):
+        return np.flatnonzero(((c[:, :2] + reach[:, None] >= T[:, :, :2].min((0, 1)))
+                               & (c[:, :2] - reach[:, None] <= T[:, :, :2].max((0, 1)))).all(1))
+
+    keep = np.ones(len(pieces), bool)
+    for T in _tris(lvl, PAVED_GROUPS, PAVED_MATS):
+        idx = near(T)
+        if len(idx):
+            W = _world(pieces, idx, False)
+            i, z = crossings(W.reshape(-1, 3), T)
+            keep[idx[i[W.reshape(-1, 3)[i, 2] > z] // W.shape[1]]] = False
+    st["over_paved"] = int((~keep).sum())
+    ground = terrain(lvl)
+    if ground is None:
+        return [p for p, k in zip(pieces, keep) if k], st
+    # the ground a sample point is over: the terrain or the skin, whichever is higher there
+    grown, own = [], []
+    for a in range(0, len(pieces), 5000):
+        idx = range(a, min(a + 5000, len(pieces)))
+        for L, g in ((grown, HIDE_SCALE), (own, 1.0)):
+            W = _world(pieces, idx, True, g)
+            L.append(ground(W[..., 0], W[..., 1]))
+    grown, own = np.concatenate(grown), np.concatenate(own)
+    for T in _tris(lvl, ("level_objects/terrain_skin",), SKIN_MATS):
+        idx = near(T)
+        idx = idx[keep[idx]]
+        for a in range(0, len(idx), 2000):
+            k = idx[a:a + 2000]
+            for G, g in ((grown, HIDE_SCALE), (own, 1.0)):
+                W = _world(pieces, k, True, g).reshape(-1, 3)
+                i, z = crossings(W, T)
+                np.maximum.at(G, (k[i // G.shape[1]], i % G.shape[1]), z)
+    out = []
+    for i, (n, R, s, p) in enumerate(pieces):
+        if not keep[i]:
+            continue
+        if (_world(pieces, [i], True, HIDE_SCALE)[0, :, 2] <= grown[i]).all():
+            st["hidden"] += 1
+            continue
+        gap = float((_world(pieces, [i], True)[0, :, 2] - own[i]).min())
+        if gap > 0:
+            p = p - np.array([0, 0, gap + SINK])
+            st["lowered"] += 1
+        out.append((n, R, s, p))
+    return out, st
+
+
 def write_items(lvl, pieces):
     """The pieces as forest items (one file per type, written new: a second run replaces them)."""
     by = {}
@@ -401,6 +564,8 @@ def rock_faces_step(root, report=None, box=None):
     clear = Clearance(lvl, C)
     st["clear_cells"] = len(clear.cells)
     pieces, pst = place(C, N, A, clear, np.random.default_rng(SEED))
+    st.update(pst)
+    pieces, pst = settle(lvl, pieces)
     st.update(pst)
     st["items"] = write_items(lvl, pieces)
     st["rock_material"] = rock_material(lvl)

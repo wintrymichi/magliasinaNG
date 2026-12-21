@@ -2595,3 +2595,19 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   for the neighbour at 5 and 30 cm too and compare with the wall's top. Rays need the terrain, or walls under it look
   visible. In the far level the gain is 2-4 % and some walls show: only the finest level is cleaned.
 - BeamNG offers no occlusion object known to hide a TSStatic (searched 2026-12-21, not tried in the game): none added.
+- road_lips, first version: it sloped yards into ramps, folded 74,036 faces over and hung feet in the air. Only the
+  carriageways now, lips up to 45 cm, and the finished triangles are checked and taken back where they come out wrong.
+- rock_faces: `CLEAR_MATS` does not know `mp_path_dirt` (footpaths), so rocks stood on paths. Adding it there moves all the
+  later rocks (one random sequence): settle() filters afterwards instead.
+- Spawn points: info.json needs `preview` (a file in the level folder) and `translationId` per entry. Without, the game asks
+  for `<level>_preview.png`, which we do not have (ours is .jpg): a broken picture.
+- perf_stream: a simulator that shares the loader's distance formula cannot find an error in that formula. The formula
+  ignored Mesh Quality ($pref::TS::detailAdjust, 2 on Ultra): the loader reads it now. The detail sizes in our files
+  assume PIX_K = 1000; the far-tree test in the game points to 5,600-7,900, so the game draws fine levels much farther
+  than planned. Measure it in the game before tuning lod/perf_models/perf_distance further.
+- perf_stream: a far copy needs its night colour (instanceColor) before registerObject; the game is paused through
+  simTimeAuthority.pushPauseRequest, not pause(), or a menu's own pause is cancelled.
+- Faces buried 0.30 m can still show from afar where the game draws the terrain coarser: perf_hidden checks grids 2, 4
+  and 8 times as wide.
+- perf_wear (road wear cut into smaller tiles) was built and left out: 16 % fewer wear triangles in view for more draw calls, and
+  the wear materials write depth, so pieces that overlap can show holes. perf_view sorts by layer and cannot show that.
