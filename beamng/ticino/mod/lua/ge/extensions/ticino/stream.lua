@@ -68,6 +68,12 @@ M.BURST_MS = 20            -- many ms, not a few ms in every frame (each frame t
                            -- PC test 2026-10-30, Lugano flight 47 fps with 3 ms a frame, 94 with 40 ms bursts a second;
                            -- 2026-10-31 flight: 40 ms 80.0 fps, 1,030 frames over 50 ms; 20 ms 86.3 fps, 672)
 M.BURST_DEL_MS = 4         -- of each burst, for the deletions of objects out of range (the tail of the queue)
+M.BURST_SPLIT = false      -- true: a burst's parts (deletions, far drops, far houses, far trees, far ground, objects,
+                           -- forest) each get a gated frame of their own instead of one frame for all (settings
+                           -- "burstSplit"). PC round 2 (2026-12-21): ~450 frames of 50-100 ms a flight once the far
+                           -- trees and houses joined the bursts; BeamNG.Earth's governor runs one heavy step a frame
+M.BURST_SLOW_MS = 20       -- a burst's objects budget while the car is slower than SLOW_MPS (settings "burstSlowMs"):
+                           -- standing in a town at 30 fps the queue went at ~15 objects a second (4,400 queued at Lugano)
 M.BURST_EVERY_SLOW_MS = 200  -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
 M.SLOW_MPS = 4               -- new place, ~8 ms an object in the game, took minutes at one burst a second)
 M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time between bursts in proportion
@@ -353,12 +359,31 @@ end
 
 -- what the last frame changed in the scene (objects made/deleted, colliders, the slowest spawn, forest passes and
 -- items, collision rebuilds), for the slow-frame log line
-local function frameWork()
-  local o, f, o0, f0 = objects.counts(), forest.counts(), st.snapO, st.snapF
+-- What changed the scene in the last frame, as short tags (the frames over 50 ms are counted by them in the counts line:
+-- PC round 2 had ~450 such frames a flight, under the slow-frame line's threshold, with no breakdown at all)
+local function frameTags(o, f, o0, f0)
+  if not (o and f and o0 and f0) then return 'start' end
+  local t = {}
+  if o.created > o0.created then t[#t + 1] = 'obj' end
+  if o.deleted > o0.deleted then t[#t + 1] = 'del' end
+  if o.colMade > o0.colMade or (st.reloads or 0) > (st.reloadsAt or 0) then t[#t + 1] = 'col' end
+  if f.touched > f0.touched then t[#t + 1] = 'forest' end
+  if (o.far or 0) > (o0.far or 0) or (o.farDel or 0) > (o0.farDel or 0) then t[#t + 1] = 'farGround' end
+  if (o.ft or 0) > (o0.ft or 0) or (o.ftDel or 0) > (o0.ftDel or 0) then t[#t + 1] = 'farTrees' end
+  if (o.fb or 0) > (o0.fb or 0) or (o.fbDel or 0) > (o0.fbDel or 0) then t[#t + 1] = 'farHouses' end
+  if #t == 0 then return st.act == 'terrain swap' and 'swap' or 'none' end
+  return table.concat(t, '+')
+end
+
+local function frameWork(o, f)
+  local o0, f0 = st.snapO, st.snapF
   if not (o and f and o0 and f0) then return '' end
-  local s = string.format(' | objects +%d -%d (colliders +%d), forest passes %d items +%d -%d, reloads %d',
+  local s = string.format(' | objects +%d -%d (colliders +%d), forest passes %d items +%d -%d, reloads %d, '
+    .. 'far ground +%d -%d, far trees +%d -%d, far houses +%d -%d',
     o.created - o0.created, o.deleted - o0.deleted, o.colMade - o0.colMade, f.touched - f0.touched,
-    f.made - f0.made, f.removed - f0.removed, (st.reloads or 0) - (st.reloadsAt or 0))
+    f.made - f0.made, f.removed - f0.removed, (st.reloads or 0) - (st.reloadsAt or 0),
+    (o.far or 0) - (o0.far or 0), (o.farDel or 0) - (o0.farDel or 0), (o.ft or 0) - (o0.ft or 0),
+    (o.ftDel or 0) - (o0.ftDel or 0), (o.fb or 0) - (o0.fb or 0), (o.fbDel or 0) - (o0.fbDel or 0))
   if o.maxSpawn > 0 then
     s = s .. string.format(', spawns %.0f ms, slowest %.0f ms %s', o.spawnMs or 0, o.maxSpawn, tostring(o.maxShape))
   end
@@ -381,30 +406,38 @@ local function frameStats()
   local d = now - f.last
   f.last = now
   f.n = f.n + 1
+  local oc, fc = objects.counts(), forest.counts()
+  local tags = d > 50 and frameTags(oc, fc, st.snapO, st.snapF) or nil
   if d > M.SLOW_FRAME_MS then          -- what the streamer did in that frame (st.act, set by onUpdate)
     local eng = (M.ENGINE_TOP or 0) > 0 and pace.engineTop(M.ENGINE_TOP) or ''
-    log('W', 'ticino', string.format('slow frame %.0f ms, streamer: %s%s%s', d, tostring(st.act), frameWork(),
+    log('W', 'ticino', string.format('slow frame %.0f ms, streamer: %s%s%s', d, tostring(st.act), frameWork(oc, fc),
       eng ~= '' and (' | engine ' .. eng) or ''))
   end
   st.act = 'idle'
-  st.snapO, st.snapF, st.reloadsAt = objects.counts(), forest.counts(), st.reloads
+  st.snapO, st.snapF, st.reloadsAt = oc, fc, st.reloads
   -- a line of counts every COUNTS_EVERY_MS: what lives and what waits next to the fps of those seconds (the far trees
   -- of 1860ef2 grew unseen along a flight: their lines came only at tile changes)
   if (M.COUNTS_EVERY_MS or 0) > 0 then
     local c = st.cnt
     if not c then
-      st.cnt = { t0 = now, n = 0, over50 = 0 }
+      st.cnt = { t0 = now, n = 0, over50 = 0, by = {} }
     else
       c.n = c.n + 1
-      if d > 50 then c.over50 = c.over50 + 1 end
+      if d > 50 then
+        c.over50 = c.over50 + 1
+        c.by[tags] = (c.by[tags] or 0) + 1
+      end
       if now - c.t0 >= M.COUNTS_EVERY_MS then
         local fs, gs = forest.stats() or {}, gcpace.status()
-        log('I', 'ticino', string.format('counts: %.1f fps, %d frames over 50 ms in %.0f s | %s | forest %d items in %d '
+        local by = {}
+        for k, n in pairs(c.by) do by[#by + 1] = k .. ' ' .. n end
+        table.sort(by)
+        log('I', 'ticino', string.format('counts: %.1f fps, %d frames over 50 ms in %.0f s (%s) | %s | forest %d items in %d '
           .. 'tiles (%d queued) | Lua %.0f MB | gc full %d (%d paused, %d provoked), paced %d ms', c.n * 1000 / (now - c.t0),
-          c.over50, (now - c.t0) / 1000, objects.countsLine(), fs.items or 0, fs.tiles or 0, fs.queued or 0,
-          collectgarbage('count') / 1024, gs.fulls, gs.fullsHidden, gs.provoked, gs.paceMs))
+          c.over50, (now - c.t0) / 1000, table.concat(by, ', '), objects.countsLine(), fs.items or 0, fs.tiles or 0,
+          fs.queued or 0, collectgarbage('count') / 1024, gs.fulls, gs.fullsHidden, gs.provoked, gs.paceMs))
         gcpace.resetStats()
-        st.cnt = { t0 = now, n = 0, over50 = 0 }
+        st.cnt = { t0 = now, n = 0, over50 = 0, by = {} }
       end
     end
   end
@@ -797,6 +830,9 @@ local function readSettings(cfg)
   applyFields(M.PRESETS[preset], cfg, 'preset ' .. preset .. ':')
   if type(s.helper) == 'boolean' then M.HELPER = s.helper end
   if type(s.diagnostics) == 'boolean' then M.DIAG = s.diagnostics end
+  if type(s.slowFrameMs) == 'number' and s.slowFrameMs > 0 then M.SLOW_FRAME_MS = s.slowFrameMs end
+  if type(s.burstSplit) == 'boolean' then M.BURST_SPLIT = s.burstSplit end
+  if type(s.burstSlowMs) == 'number' and s.burstSlowMs > 0 then M.BURST_SLOW_MS = s.burstSlowMs end
   if type(s.dynamicObjects) == 'boolean' then objects.DYNAMIC = s.dynamicObjects end
   if type(s.pacing) == 'boolean' then M.PACING = s.pacing end
   if type(s.gcPace) == 'boolean' then M.GC_PACE = s.gcPace end
@@ -955,6 +991,44 @@ local function mayChange()
   return false
 end
 local function changed() st.gate:worked() end
+
+-- One part of a split burst (M.BURST_SPLIT): the parts with nothing to do are skipped in the same frame, the first
+-- with work runs and ends the frame; st.burst ends after the last part. Returns the part's name for st.act. Alone in
+-- its frame, each part gets the whole burst budget (with 2 ms of a split burst the far trees fell behind in the sim).
+local BURST_PARTS = {
+  { 'deletions', function(clock) if objects.delsPending() then objects.stepDels(clock, M.BURST_DEL_MS); return true end end },
+  { 'far drops', function(clock) return (objects.dropFarBld(clock) or 0) + (objects.dropFarTrees(clock) or 0) > 0 end },
+  { 'far houses', function(clock, b)
+      if objects.farBldPending() then return objects.stepFarBld(clock, b.ms) ~= 0 end end },
+  { 'far trees', function(clock, b)
+      if objects.farTreesPending() then return objects.stepFarTrees(clock, b.ms) ~= 0 end end },
+  { 'far ground', function(clock, b)
+      if objects.farGroundPending() then objects.stepFar(clock, b.ms, true); return true end end },
+  { 'objects', function(clock, b)
+      if objects.pending() then
+        objects.BURSTING = true
+        objects.step(clock, b.ms)
+        objects.BURSTING = false
+        return true
+      end
+    end },
+  { 'forest', function(clock, b) if forest.pending() then forest.step(clock, 1000, nil, b.ms); return true end end },
+}
+local function burstPart(clock)
+  local b = st.burst
+  while b and b.i <= #BURST_PARTS do
+    local p = BURST_PARTS[b.i]
+    b.i = b.i + 1
+    if p[2](clock, b) then
+      changed()
+      if b.i > #BURST_PARTS then st.burst = nil end
+      return p[1]
+    end
+  end
+  st.burst = nil
+  return 'none'
+end
+
 
 local function onUpdate(dtReal)
   if not st then return end
@@ -1228,6 +1302,12 @@ local function onUpdate(dtReal)
     if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() end
     return
   end
+  -- a split burst goes on, one part a gated frame
+  if st.burst then
+    if not mayChange() then return end
+    st.act = 'burst ' .. burstPart(clock)
+    return
+  end
   -- the objects
   if M.BURST_EVERY_MS > 0 and (objects.pending() or forest.pending() or objects.farPending()) then
     local every = (st.speed or 0) < M.SLOW_MPS and M.BURST_EVERY_SLOW_MS or M.BURST_EVERY_MS
@@ -1239,6 +1319,11 @@ local function onUpdate(dtReal)
     if not mayChange() then return end
     changed()
     st.lastBurst = clock()
+    if M.BURST_SPLIT then
+      st.burst = { i = 1, ms = (st.speed or 0) < M.SLOW_MPS and math.max(M.BURST_MS, M.BURST_SLOW_MS) or M.BURST_MS }
+      st.act = 'burst ' .. burstPart(clock)
+      return
+    end
     st.act = 'burst'
     local t0 = clock()
     objects.BURSTING = true
@@ -1247,7 +1332,8 @@ local function onUpdate(dtReal)
     -- every part gets its share only while the burst has time left: each part looks at the clock after a spawn, so
     -- five parts that each made one more shape after the budget made bursts of 66-79 ms of Lua (PC flights of 00e48dc,
     -- ~15 burst frames of 120-430 ms a flight once the far trees and houses came)
-    local function left() return M.BURST_MS - (clock() - t0) end
+    local bms = (st.speed or 0) < M.SLOW_MPS and math.max(M.BURST_MS, M.BURST_SLOW_MS) or M.BURST_MS
+    local function left() return bms - (clock() - t0) end
     if objects.delsPending() then objects.stepDels(clock, M.BURST_DEL_MS) end
     -- the far shapes whose cover is there go in every burst (each looks at most every 500 ms): the far trees' check ran
     -- only inside their own step, and over the real Forest their tiles stayed while other queues worked (PC photo
@@ -1261,9 +1347,9 @@ local function onUpdate(dtReal)
     if objects.farPending() and left() > 0 then objects.stepFar(clock, math.min(M.FAR_BURST_MS, left())) end
     if objects.pending() and left() > 0 then objects.step(clock, left()) end
     objects.BURSTING = false
-    local left = M.BURST_MS - (clock() - t0)
+    local left = bms - (clock() - t0)
     if left > 0 and forest.pending() then forest.step(clock, 1000, nil, left) end
-    left = M.BURST_MS - (clock() - t0)
+    left = bms - (clock() - t0)
     if left > 0 and objects.farPending() then objects.stepFar(clock, left) end
     return
   end

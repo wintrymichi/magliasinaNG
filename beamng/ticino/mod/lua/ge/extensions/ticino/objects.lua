@@ -955,7 +955,7 @@ function M.dropCovered(clock, force)
 end
 
 -- Make queued far entries for at most budgetMs; returns the number made.
-function M.stepFar(clock, budgetMs)
+function M.stepFar(clock, budgetMs, groundOnly)   -- groundOnly: no far houses or trees (a split burst's part)
   local t0, made = clock(), 0
   local q = S.farQueue
   while S.farPos <= #q and not (budgetMs and budgetMs <= 0) do
@@ -994,6 +994,7 @@ function M.stepFar(clock, budgetMs)
       S.farLive[key] = f
       M._farHide(f)
       made = made + 1
+      S.stats.farMade = (S.stats.farMade or 0) + 1
       local dts = clock() - ts
       if dts > M.SLOW_SPAWN_MS then log('W', 'ticino', string.format('slow far tile %.0f ms: %s', dts, key)) end
     end
@@ -1005,6 +1006,7 @@ function M.stepFar(clock, budgetMs)
   -- never came (PC 2026-11-01, treeKm 15 and 0 gave the same picture). The minimum is given only to a set whose turn it
   -- is (every other call): a minimum on every call made one more shape after the budget each, and bursts took 66-79
   -- ms of Lua instead of 20 (PC flights of 00e48dc)
+  if groundOnly then return made end
   S.farTurn = ((S.farTurn or 0) + 1) % 2
   local function share(minMs, turn)
     if not budgetMs then return nil end
@@ -1662,6 +1664,7 @@ end
 function M.farPending()
   return S and (S.farPos <= #S.farQueue or M.farTreesPending() or M.farBldPending()) or false
 end
+function M.farGroundPending() return S ~= nil and S.farPos <= #S.farQueue end
 
 -- The Ticino server finished tiles that were skipped (files.lua): queue what the car's tile wants of them, the
 -- collision cells and the far ground again. Objects already made are left as they are.
@@ -1801,7 +1804,11 @@ function M.delsPending() return S and #S.queue >= math.max(S.delFrom or #S.queue
 function M.counts()
   if not S then return nil end
   local c = { created = S.stats.created, deleted = S.stats.deleted, colMade = S.stats.colMade or 0,
-              maxSpawn = S.stats.maxSpawn or 0, maxShape = S.stats.maxShape, spawnMs = S.stats.spawnMs or 0 }
+              maxSpawn = S.stats.maxSpawn or 0, maxShape = S.stats.maxShape, spawnMs = S.stats.spawnMs or 0,
+              -- far shapes made and removed (the 50-100 ms frames of PC round 2 came with the far trees and houses)
+              far = S.stats.farMade or 0, farDel = S.stats.farDropped or 0,
+              ft = S.stats.farTrees or 0, ftDel = S.ft and S.ft.removed or 0,
+              fb = S.stats.farBld or 0, fbDel = S.fb and S.fb.removed or 0 }
   S.stats.maxSpawn, S.stats.maxShape, S.stats.spawnMs = 0, nil, 0
   return c
 end

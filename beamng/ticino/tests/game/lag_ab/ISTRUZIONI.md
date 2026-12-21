@@ -61,3 +61,24 @@ The kit is on branch `ticino` in `beamng/ticino/tests/game/lag_ab/` and the Lua 
 `beamng/ticino/mod/lua/ge/extensions/ticino/` (raw.githubusercontent.com is blocked on the PC; use
 `gh api repos/wintrymichi/magliasinaNG/contents/<path>?ref=ticino --jq .content` and decode the base64, or
 `gh api -H "Accept: application/vnd.github.raw" "repos/wintrymichi/magliasinaNG/contents/<path>?ref=ticino" > file`).
+
+## Round 3 (2026-12-21 afternoon): the 50-100 ms frames and standing in a town
+
+Branch `ticino` at the commit that added `stream.BURST_SPLIT` (or later). Same setup, same flight (route.json),
+release ticino-all-cdae, copy the branch's Lua again (step 3). No helper change.
+
+| variant | file | what |
+|---|---|---|
+| E | varianti/E_giro3_default.json | defaults, slow-frame lines from 45 ms |
+| F | varianti/F_giro3_burst_diviso.json | E + each part of a burst (deletions, far drops, far houses, far trees, far ground, objects, forest) in a frame of its own |
+| G | varianti/G_giro3_diviso_fermo60.json | F + 60 ms of objects a burst while standing (only the standing run differs) |
+
+1. Flights: E and F twice each (compare the second runs), as in rounds 1-2.
+2. Standing in Lugano at 30 fps (`fpsLimitEnabled` true, `fpsLimit` 30): `route_fermo.json` with "spawn" set to a
+   spawn of zone ti_1_0 from levels/ticino/info.json (not the "ligiaun" one: it stands in a wall) and "points" two
+   points 1 m apart at it; 180 s, once with E and once with G (second runs again, a fresh game each).
+3. Report per run: mean fps, frames over 50 / 100 ms, and from beamng.log every `counts:` line: the part in brackets
+   after "frames over 50 ms" counts those frames by what changed the scene in them (obj, del, col, forest, farGround,
+   farTrees, farHouses, swap, none). Sum them over the run per tag. For the standing runs: "objects ... to make" over
+   time (how fast the queue drains). Slow-frame lines from 45 ms: the 10 most common "streamer:" values.
+4. Clean-up as above (also the 30 fps cap back off: restore settings.json).
