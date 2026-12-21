@@ -65,7 +65,8 @@ def _must_exist(var, path, what="folder"):
 
 # Every path comes from a MAGLIASO_* variable (environment first, then beamng/pipeline/.env). There are no
 # personal fallbacks any more: MAGLIASO_ROOT is required, the others default to places under it or the repository,
-# the same layout the GitHub workflows use (ROOT=<workspace>/../bm, DATASET=<workspace>, BEAMNG_USER=ROOT/beamng_user).
+# the same layout the GitHub workflows use (ROOT=<workspace>/../bm, DATASET=<workspace>, BEAMNG_USER=ROOT/beamng_user;
+# on Windows BEAMNG_USER defaults to the game's user folder).
 ROOT = _path("MAGLIASO_ROOT")                                         # heavy data / cache (created if missing)
 _must_exist("MAGLIASO_ROOT", os.path.dirname(os.path.normpath(ROOT)), "parent folder of")
 DATASET = _path("MAGLIASO_DATASET", REPO)                             # local panorama images (panorami/, viste/)
@@ -74,8 +75,11 @@ ROUTE_JSON = os.path.join(PROJECT, "dati", "cantonale_route.json")   # positions
 DATA = os.path.join(ROOT, "data")
 WORK = os.path.join(ROOT, "work")
 LEVEL_NAME = "magliaso_pura"
-# BeamNG user folder (the level is built into its levels/); created by the build if missing, its parent must exist
-BEAMNG_USER = _path("MAGLIASO_BEAMNG_USER", os.path.join(ROOT, "beamng_user"))
+# BeamNG user folder (the level is built into its levels/); created by the build if missing, its parent must exist.
+# Default: on Windows the game's own (%LOCALAPPDATA%\BeamNG\BeamNG.drive\current, as mng_env.ps1), elsewhere ROOT/beamng_user
+_USER_DEFAULT = (os.path.join(os.environ["LOCALAPPDATA"], "BeamNG", "BeamNG.drive", "current")
+                 if os.name == "nt" and os.environ.get("LOCALAPPDATA") else os.path.join(ROOT, "beamng_user"))
+BEAMNG_USER = _path("MAGLIASO_BEAMNG_USER", _USER_DEFAULT)
 # BeamNG.drive install; it may be missing (the workflows set /nonexistent): then the copies of vanilla files in
 # REFERENCE_ZIP stand in for it (textures, forest materials; see vanilla.py). Empty = not installed.
 BEAMNG_GAME = os.environ.get("MAGLIASO_BEAMNG_GAME") or ""

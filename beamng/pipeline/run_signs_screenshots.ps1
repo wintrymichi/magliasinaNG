@@ -2,11 +2,14 @@
 # in <user>/mods is moved to <user>/mods_aside: two zips of the same level would mix their files), runs the
 # magliaso_signs extension on the tour written by signs_screenshots.py, waits until it has finished and
 # converts the shots to beamng/verifica/screenshots/signs_v2.7/<name>.jpg. The v2.7 zip stays installed.
-param([string]$Zip = "D:\beamng_magliaso\dist\magliaso_pura_v2.7.zip", [int]$TimeoutSec = 1800,
-      [string]$Python = "D:\beamng_magliaso\venv\Scripts\python.exe")
+param([string]$Zip = "", [int]$TimeoutSec = 1800,
+      [string]$Python = "")
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Python) { $Python = $MngPython }
+if (-not $Zip) { $Zip = Join-Path $MngRoot "dist\magliaso_pura_v2.7.zip" }
 $here = $PSScriptRoot
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+$game = $MngGame
+$user = $MngUser
 $out = Join-Path (Split-Path $here) "verifica\screenshots\signs_v2.7"
 New-Item -ItemType Directory -Force $out | Out-Null
 Push-Location $here; & $Python signs_screenshots.py; Pop-Location
@@ -16,7 +19,7 @@ Copy-Item (Join-Path $here "bng_lua\magliaso_signs.lua") (Join-Path $ext "signs.
 $shots = Join-Path $user "screenshots\magliaso_signs"
 if (Test-Path $shots) { Remove-Item "$shots\*" -Force -Confirm:$false }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"; Start-Sleep -Seconds 25
+    Start-Process $MngSteam -ArgumentList "-silent"; Start-Sleep -Seconds 25
 }
 $mods = Join-Path $user "mods"
 $aside = Join-Path $user "mods_aside"

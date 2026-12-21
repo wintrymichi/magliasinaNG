@@ -3,15 +3,17 @@
 param(
     [string]$Level = "magliaso_pura",
     [int]$TimeoutSec = 420,
-    [string]$Shot = "D:\beamng_magliaso\work\ingame_test.png",
+    [string]$Shot = "",
     [int]$ExtraWaitSec = 25
 )
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Shot) { $Shot = Join-Path $MngRoot "work\ingame_test.png" }
+$game = $MngGame
+$user = $MngUser
 $log = Join-Path $user "beamng.log"
 
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"
+    Start-Process $MngSteam -ArgumentList "-silent"
     Start-Sleep -Seconds 25
 }
 $t0 = Get-Date
@@ -38,5 +40,5 @@ $g.Dispose(); $bmp.Dispose()
 Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Stop-Process -Force -Confirm:$false
 Start-Sleep -Seconds 3
 "LOADED=$loaded"
-Copy-Item $log "D:\beamng_magliaso\work\beamng_test.log" -Force
+Copy-Item $log (Join-Path $MngRoot "work\beamng_test.log") -Force
 Select-String -Path $log -Pattern "Level loading|Level loaded|LoadingManager\| Loaded|Static Collision|\|E\||\|W\|.*(level|terrain|material|shape|dae|collada|magliaso)" | Select-Object -Last 80 | ForEach-Object { $_.Line }
