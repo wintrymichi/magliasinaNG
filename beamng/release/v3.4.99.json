@@ -8,5 +8,6 @@
     {"from": "magliaso_pura_v3.4_skin.zip", "to": "magliaso_pura_v3.4.99_skin.zip", "sha256": "66a17b0013fca212e2f06c56715fd69472e802cf11e08b8df626c7e86cf38937"}
   ],
   "latest": false,
-  "dry_run": true
+  "dry_run": true,
+  "comment": "test of release.yml, removed afterwards"
 }
