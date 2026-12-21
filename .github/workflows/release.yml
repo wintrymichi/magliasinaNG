@@ -109,6 +109,11 @@ jobs:
           print(env)
           EOF
           cat "$RUNNER_TEMP/assets.tsv"
+
+      - name: Target commit and tag
+        if: steps.p.outputs.skip != 'true'
+        run: |
+          # a separate step: what the step above writes to GITHUB_ENV is only seen by the next steps
           gh api "repos/$GH_REPO/commits/$TARGET" --jq '"target commit: \(.sha) \(.commit.message | split("\n")[0])"'
           if gh api "repos/$GH_REPO/releases/tags/$VERSION" >/dev/null 2>&1; then
             echo "::error::$VERSION exists already"; exit 1
