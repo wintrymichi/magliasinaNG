@@ -12,3 +12,17 @@ beamng/verifica/monumenti/pack/sheets/*.jpg
 
 # names of michi's PCs and personal paths (mapping for docs/lezioni, kept out of git)
 docs/pc_locali.md
+
+# Big binaries do not go into git: map zips, videos and test packs are release assets (docs/manutenzione.md).
+# Files already tracked stay tracked (the site streams trailer/Malcantone_trailer.mp4 from raw.githubusercontent.com).
+*.zip
+*.mp4
+*.mov
+*.mkv
+*.7z
+*.rar
+# except the reports of a release build, kept in its verifica folder (docs/lezioni/build_e_release.md)
+!beamng/verifica/*/nightly_reports.zip
+# raw data windows and photo packs of one-off reference workflows (only on their own branch, never on main)
+beamng/verifica/ponte_magliaso/rif/
+beamng/verifica/street/devpack/

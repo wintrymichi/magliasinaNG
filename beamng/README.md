@@ -39,9 +39,9 @@ The metrics in `verifica/VERIFICA.md` concern the cantonal road in the local ver
 
 | You want to… | Do this | Time |
 |---|---|---|
-| build the level from scratch and test it in the game | GitHub *Actions* → *final build test* → *Run workflow* ([`final_build_test.yml`](../.github/workflows/final_build_test.yml)): the zip and the checks as an artifact | about 1 h 45 |
-| publish the zip tested in the game | GitHub *Actions* → *Release v2.8 (tested zip)* → *Run workflow* with the run id and the md5 of the tested zip ([`release_v2.8_tested.yml`](../.github/workflows/release_v2.8_tested.yml)) | minutes |
-| publish a release built from scratch in one go | GitHub *Actions* → *Release v2.8* → *Run workflow* ([`release_v2.8.yml`](../.github/workflows/release_v2.8.yml)) | a few hours |
+| build the level from scratch and test it in the game | GitHub *Actions* → *final build test* → *Run workflow* ([`final_build_test.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/final_build_test.yml)): the zip and the checks as an artifact | about 1 h 45 |
+| publish the zip tested in the game | GitHub *Actions* → *Release v2.8 (tested zip)* → *Run workflow* with the run id and the md5 of the tested zip ([`release_v2.8_tested.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8_tested.yml)) | minutes |
+| publish a release built from scratch in one go | GitHub *Actions* → *Release v2.8* → *Run workflow* ([`release_v2.8.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8.yml)) | a few hours |
 | build it on your own machine | the commands under [Building without the game](#building-without-the-game) | depends on the machine, plus the downloads |
 | run some finishing steps again on the built level | `python build_level.py --finish <step> [<step> ...]` (the steps of `build_level.FINISH`) | minutes |
 
@@ -87,7 +87,7 @@ Python 3.11 or newer with the packages the workflow installs:
 pip install numpy scipy shapely rasterio pyproj scikit-image opencv-python-headless pillow requests matplotlib pyogrio
 ```
 
-The exact versions are pinned in [`release_v2.4.yml`](../.github/workflows/release_v2.4.yml). The street photo steps (`segment_views.py`, `sv_segment.py`) also need PyTorch with CUDA; the release build does not run them.
+The exact versions are pinned in [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml). The street photo steps (`segment_views.py`, `sv_segment.py`) also need PyTorch with CUDA; the release build does not run them.
 
 ### Paths and environment variables
 
@@ -115,7 +115,7 @@ D:/beamng_magliaso/venv/Scripts/python.exe -u build_level.py
 
 ### Building without the game
 
-Without the game and without the panoramas, the same steps as [`release_v2.4.yml`](../.github/workflows/release_v2.4.yml). The workflow first downloads the v1.1 release zip into `$MAGLIASO_ROOT/dist` (`gh release download v1.1`): the build takes the cantonal road's objects from it.
+Without the game and without the panoramas, the same steps as [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml). The workflow first downloads the v1.1 release zip into `$MAGLIASO_ROOT/dist` (`gh release download v1.1`): the build takes the cantonal road's objects from it.
 
 ```bash
 export MAGLIASO_ROOT=/path/data MAGLIASO_DATASET=$PWD MAGLIASO_BEAMNG_USER=/path/beamng_user
