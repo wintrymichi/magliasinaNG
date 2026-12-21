@@ -43,7 +43,7 @@ STEPS = {
     "paved_edges": step(False, after=["unpaved"]),
     "wall_fill": step(False),
     "wall_doubles": step(False, after=["wall_fill"]),
-    "wall_feet": step(True),
+    "wall_feet": step(False),
     "wall_gaps": step(False, after=["wall_feet"]),
     "understory": step(False),
     "lamps": step(False, after=["islands"]),
