@@ -4,12 +4,11 @@ viste/
 storici_2013_2014/
 __pycache__/
 *.pyc
+# local paths of the pipeline (template: beamng/pipeline/.env.example)
+beamng/pipeline/.env
 
 # v3.0.40 landmarks: contact sheets of CC BY-SA reference photos stay out of git (credits.json is kept)
 beamng/verifica/monumenti/pack/sheets/*.jpg
 
 # names of michi's PCs and personal paths (mapping for docs/lezioni, kept out of git)
 docs/pc_locali.md
-
-# local paths of the pipeline (template: beamng/pipeline/.env.example)
-beamng/pipeline/.env
