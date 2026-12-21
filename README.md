@@ -57,6 +57,30 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
 5. **Play:** in the game choose *Freeroam* → *Malcantone - Magliaso, Pura and around*. You start at the Magliaso junction, at the foot of the cantonal road to Pura.
 
+### On a Mac (Apple Silicon, not tested yet)
+
+BeamNG.drive has no Mac version. The free app [BeamMac](https://github.com/jx-grxf/BeamMac) (made by another author) runs the Windows game on a Mac, and the map works in it like any other mod. The Windows launcher does not run on a Mac: a small script does its job.
+
+**What you need:** a Mac with an Apple chip (M1, M2, M3, M4 or newer: click the Apple logo at the top left, then *About This Mac*, and look next to *Chip*), macOS 14 or newer, about 75 GB of free disk, and BeamNG.drive bought on Steam.
+
+1. **Get BeamMac.** Open the [BeamMac download page](https://github.com/jx-grxf/BeamMac/releases/latest) and click the file that ends in `.dmg`.
+2. **Install BeamMac.** Open the downloaded file and drag the BeamMac icon onto the *Applications* folder.
+3. **Open BeamMac** from *Applications*. If the Mac says it cannot be opened: open *System Settings* → *Privacy & Security*, scroll down and click *Open Anyway*, then open BeamMac again.
+4. **Click *Install* in BeamMac** and wait until it is done (it downloads about 265 MB).
+5. **Log in to Steam** in the window that opens, then click *Install* next to BeamNG.drive. Wait until the game is downloaded (about 55 GB, this takes a while).
+6. **Start the game once** from BeamMac, wait for the main menu, then quit the game.
+7. **Open Terminal:** press <kbd>⌘ Command</kbd> + <kbd>Space</kbd>, type `Terminal` and press <kbd>Enter</kbd>. A window with text opens.
+8. **Copy this line, paste it into Terminal** (<kbd>⌘ Command</kbd> + <kbd>V</kbd>) **and press <kbd>Enter</kbd>:**
+   ```sh
+   bash <(curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh)
+   ```
+9. **Type `1` and press <kbd>Enter</kbd>** to install the map. If the script says your Mac has 16 GB of memory or less, type `3` instead (the lighter *Lite* map). Wait until it writes *Done* (it downloads about 2.5 GB). You can close Terminal then.
+10. **Play:** start the game from BeamMac, choose *Freeroam* and then *Malcantone - Magliaso, Pura and around*. The first load is slow; the next ones are faster.
+
+To update the map later, do steps 7 to 9 again. To remove it, type `4` at step 9.
+
+Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zips go to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes them by drag and drop).
+
 ## Requirements
 
 - **BeamNG.drive 0.41** and **32 GB of RAM** (16 GB with a large page file).

@@ -83,3 +83,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the "Known limitations" section must stay in the README with that heading. Before moving a README section, grep
   the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
   copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
+
+## Platforms (Mac)
+
+- Mac guide (2026-12-21): i18n.js also sets `html.is-mac` (navigator.userAgentData.platform or navigator.platform
+  "Mac", not counting touch iPads); style.css shows `.only-mac` / hides `.not-mac`, and download.html moves `#mac`
+  under the Windows/macOS row for Mac visitors. Tested in Playwright by overriding navigator.platform in an init script.
+- i18n.js fetches `i18n/<lang>.json?v=VERSION` with its own VERSION constant, which was still '3.2' at v3.4: the
+  html ?v= bump does not refresh the language files. Bump VERSION in i18n.js whenever a json changes.

@@ -265,5 +265,22 @@
  "news.t7": "Launcher",
  "news.h7": "Launcher 1.4: rankingi",
  "news.p7": "Przejedź jazdę na czas na mapie, a launcher wyśle twój czas do rankingów online, według trasy i klasy auta. Wybierz pseudonim w launcherze, aby wziąć udział; bez niego nic nie jest wysyłane.",
- "news.l7": "<a href=\"leaderboards.html\">Zobacz rankingi</a>"
+ "news.l7": "<a href=\"leaderboards.html\">Zobacz rankingi</a>",
+ "install.mac.h": "Na Macu (Apple Silicon)",
+ "install.mac.intro": "BeamNG.drive nie ma wersji na Maca. Darmowa aplikacja <a href=\"https://github.com/jx-grxf/BeamMac\">BeamMac</a> (innego autora) uruchamia grę z Windowsa na Macu i mapa w niej działa. Jeszcze nie testowaliśmy jej na Macu.",
+ "install.mac.need": "<strong>Potrzebujesz:</strong> Maca z chipem Apple (M1, M2, M3, M4 lub nowszy: logo Apple w lewym górnym rogu, potem <em>Ten Mac</em>, zobacz obok <em>Chip</em>), macOS 14 lub nowszego, ok. 75 GB wolnego miejsca i BeamNG.drive kupionego na Steamie.",
+ "install.mac.1": "<strong>Pobierz BeamMac:</strong> otwórz <a href=\"https://github.com/jx-grxf/BeamMac/releases/latest\">stronę pobierania BeamMac</a> i kliknij plik kończący się na <code>.dmg</code>.",
+ "install.mac.2": "<strong>Zainstaluj:</strong> otwórz pobrany plik i przeciągnij ikonę BeamMac do folderu <em>Aplikacje</em>.",
+ "install.mac.3": "<strong>Otwórz BeamMac</strong> z <em>Aplikacji</em>. Jeśli Mac mówi, że nie można go otworzyć: <em>Ustawienia systemowe</em> → <em>Prywatność i ochrona</em>, przewiń w dół, kliknij <em>Otwórz mimo to</em>, potem otwórz BeamMac ponownie.",
+ "install.mac.4": "<strong>Kliknij <em>Install</em></strong> w BeamMac i poczekaj, aż skończy.",
+ "install.mac.5": "<strong>Zaloguj się do Steama</strong> w oknie, które się otworzy, potem kliknij <em>Zainstaluj</em> obok BeamNG.drive. Poczekaj, aż gra się pobierze (ok. 55 GB).",
+ "install.mac.6": "<strong>Uruchom grę raz</strong> z BeamMac, poczekaj na menu główne, potem zamknij grę.",
+ "install.mac.7": "<strong>Otwórz Terminal:</strong> naciśnij <kbd>⌘ Command</kbd> + <kbd>Spacja</kbd>, wpisz <code>Terminal</code> i naciśnij <kbd>Enter</kbd>.",
+ "install.mac.8": "<strong>Skopiuj tę linię</strong>, wklej ją do Terminala (<kbd>⌘ Command</kbd> + <kbd>V</kbd>) i naciśnij <kbd>Enter</kbd>:",
+ "install.mac.copy": "Kopiuj",
+ "install.mac.9": "<strong>Wpisz <code>1</code> i naciśnij <kbd>Enter</kbd>.</strong> Jeśli napisze, że twój Mac ma 16 GB pamięci lub mniej, wpisz zamiast tego <code>3</code> (lżejsza mapa). Poczekaj, aż pojawi się <em>Done</em>.",
+ "install.mac.10": "<strong>Graj:</strong> uruchom grę z BeamMac, wybierz <em>Freeroam</em>, potem <em>Malcantone - Magliaso, Pura and around</em>.",
+ "install.mac.after": "Aby później zaktualizować mapę, powtórz kroki 7–9. Aby ją usunąć, w kroku 9 wpisz <code>4</code>.",
+ "install.macbtn": "Zainstaluj na Macu <small>przez BeamMac, krok po kroku</small>",
+ "hero.mac": "Zainstaluj na Macu <small>przez BeamMac, krok po kroku</small>"
 }
