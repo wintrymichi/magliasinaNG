@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -24,6 +24,7 @@ namespace MagliasinaLauncher.Core
         public string GameFolder { get; set; }                // null: found on Steam
         public string UserFolder { get; set; }                // null: found by itself
         public bool OpenMap { get; set; } = true;
+        public string TicinoFolder { get; set; }              // where the Ticino zones go (null: mods), Ticino.cs
         public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)
         /// <summary>Set once the 1.3.0 default (AutoUpdate on) was given to a launcher.json written before it.</summary>
         public bool AutoUpdateDefault13 { get; set; } = true;
