@@ -11,8 +11,13 @@ import argparse, glob, json, os, subprocess
 from datetime import datetime, timezone
 
 EVENTS = "/mnt/project-files/swarm_status/events"
+USAGE = "/mnt/project-files/swarm_status/usage.json"
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO_DIR, "swarm_status", "state.json")
+
+
+def _iso(sec):
+    return datetime.fromtimestamp(sec, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if sec else None
 
 
 def build(sessions):
@@ -41,6 +46,38 @@ def build(sessions):
         elif e["cmd"] == "activity":
             a = agents.setdefault(e["agent"], {"name": e["agent"]})
             a.update(doing=e["text"], seen=e["ts"])
+    # transcript totals (swarm_events.py): real API usage of every message, per agent
+    usage = json.load(open(USAGE)) if os.path.exists(USAGE) else {"agents": {}, "tasks": {}}
+    by_parent = {a.get("parent_tool_use_id"): a for a in usage["agents"].values() if a.get("parent_tool_use_id")}
+    for a in usage["agents"].values():
+        a["total"] = a["input"] + a["cache_write"] + a["cache_read"]  # input side only: output counts are not in the log
+        name = "sessione principale" if a["id"] == "main" else (a.get("desc") or a["id"])
+        g = agents.setdefault(a["id"], {"name": name})
+        g.update(name=name, tokens=a["total"], cache_read=a["cache_read"], output=a["output"], fresh=a["input"] + a["cache_write"],
+                 tool_uses=a["tool_uses"], messages=a["messages"], model=a.get("model"))
+        if a.get("last", "") >= g.get("seen", ""):
+            g.update(doing=a.get("doing", ""), seen=a["last"])
+    for tid, ut in usage["tasks"].items():
+        t = tasks.setdefault(tid, {"id": tid})
+        for k in ("title", "state", "started", "ended"):
+            if k in ut and (k not in t or k in ("state", "ended")):
+                t[k] = ut[k]
+        a = by_parent.get(tid)
+        if a:
+            t.update(tokens=a["input"] + a["cache_write"] + a["cache_read"], tool_uses=a["tool_uses"],
+                     agent=a.get("desc") or a["id"])
+            g = agents.get(a["id"])
+            if g is not None and t.get("state") in ("done", "failed"):
+                g["state"] = t["state"]
+            elif g is not None:
+                g.setdefault("state", "started")
+    for t in usage["tasks"].values():
+        events.append({"ts": t["started"], "cmd": "task", "state": "started", "title": t.get("title"), "agent": "swarm"})
+        if t.get("ended"):
+            events.append({"ts": t["ended"], "cmd": "task", "state": t["state"], "title": t.get("title"), "agent": "swarm"})
+    events.sort(key=lambda e: e.get("ts", ""))
+    if "main" in agents:
+        agents["main"].setdefault("state", "working")
     done = [t for t in tasks.values() if t.get("state") == "done"]
     with_tokens = [t for t in tasks.values() if t.get("state") in ("done", "failed") and "tokens" in t]
     totals = {
@@ -53,10 +90,23 @@ def build(sessions):
         "finished_without_tokens": sum(t.get("state") in ("done", "failed") and "tokens" not in t
                                        for t in tasks.values()),
         "tool_uses_finished_agents": sum(t.get("tool_uses", 0) for t in with_tokens),
+        "tokens_all": sum(a["total"] for a in usage["agents"].values()),
+        "tokens_cache_read": sum(a["cache_read"] for a in usage["agents"].values()),
+        "tokens_fresh_input": sum(a["input"] + a["cache_write"] for a in usage["agents"].values()),
+        "tokens_output": sum(a["output"] for a in usage["agents"].values()),
+        "tool_uses_all": sum(a["tool_uses"] for a in usage["agents"].values()),
+        "transcript_span": [usage.get("first_ts"), usage.get("last_ts")],
     }
+    rate = usage.get("rate")
+    if rate:
+        for s in sessions:
+            s.update(rate_5h=rate["5h"].get("utilization"), rate_7d=rate["7d"].get("utilization"),
+                     rate_5h_resets=_iso(rate["5h"].get("resetsAt")), rate_7d_resets=_iso(rate["7d"].get("resetsAt")),
+                     rate_read_at=rate["ts"])
     return {"schema": 1, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "sessions": sessions, "tasks": sorted(tasks.values(), key=lambda t: t.get("started", "")),
-            "agents": sorted(agents.values(), key=lambda a: a.get("seen", ""), reverse=True),
+            "agents": sorted(sorted(agents.values(), key=lambda a: a.get("seen", ""), reverse=True),
+                             key=lambda a: a.get("name") != "sessione principale"),
             "totals": totals, "events": events[-300:]}
 
 

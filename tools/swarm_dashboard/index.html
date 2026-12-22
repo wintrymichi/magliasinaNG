@@ -7,7 +7,7 @@
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;padding:18px 22px;border-bottom:1px solid var(--line)}
 h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
 #age{color:var(--mut)}#age.stale{color:var(--warn)}main{padding:18px 22px;display:grid;gap:18px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .tile,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .tile .v{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}.tile .l{color:var(--mut);font-size:12px}.tile .s{color:var(--mut);font-size:12px;margin-top:4px}
 .bar{height:8px;background:#232a33;border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--run)}
@@ -18,20 +18,22 @@ th{color:var(--mut);font-weight:500;font-size:12px}td.n,th.n{text-align:right;fo
 .b.done{color:var(--ok);border-color:var(--ok)}.b.started,.b.working{color:var(--run);border-color:var(--run)}
 .b.waiting,.b.blocked{color:var(--warn);border-color:var(--warn)}.b.failed{color:var(--bad);border-color:var(--bad)}.b.other{color:var(--mut);border-color:var(--mut)}
 .check{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-top:8px}
-.mut{color:var(--mut)}.ev{display:grid;grid-template-columns:70px 120px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mut{color:var(--mut)}.ev{display:grid;grid-template-columns:60px 90px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:900px){.two{grid-template-columns:1fr}}
 .note{color:var(--mut);font-size:12px}
+td.doing{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#c9d1d9;word-break:break-all;max-width:0;width:55%}
+td.doing div{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+td.name{width:16%}
 </style></head><body>
 <header><h1>Swarm MagliasinaNG</h1><span id="age">caricamento…</span><span id="err" style="color:var(--bad)"></span></header>
 <main>
 <section class="tiles" id="tiles"></section>
 <section id="sessions"></section>
-<section class="two">
- <div class="card"><h2>Agenti: cosa stanno facendo</h2><table><thead><tr><th>Agente</th><th>Stato</th><th>Cosa fa / ultimo task</th><th>Visto</th></tr></thead><tbody id="agents"></tbody></table></div>
- <div class="card"><h2>Cronologia</h2><div id="events"></div></div>
+<section class="card"><h2>Agenti: cosa stanno facendo</h2><table><thead><tr><th>Agente</th><th>Stato</th><th>Cosa sta facendo</th><th class="n">Token</th><th class="n">Tool</th><th class="n">Visto</th></tr></thead><tbody id="agents"></tbody></table></section>
+<section class="card"><h2>Task (sub-agenti lanciati)</h2><table><thead><tr><th>Task</th><th>Stato</th><th>Inizio</th><th class="n">Durata</th><th class="n">Token</th><th class="n">Tool</th><th>Esito</th></tr></thead><tbody id="tasks"></tbody></table>
 </section>
-<section class="card"><h2>Task</h2><table><thead><tr><th>Task</th><th>Stato</th><th>Inizio</th><th class="n">Durata</th><th class="n">Token</th><th class="n">Tool</th><th>Esito</th></tr></thead><tbody id="tasks"></tbody></table>
-<p class="note">Solo numeri veri: i token di un sub-agente arrivano quando finisce (blocco usage dello strumento Agent). Gli agenti ancora in corso e la sessione principale non hanno un totale leggibile: per la sessione principale si vede solo quanto contesto sta usando.</p></section>
+<section class="card"><h2>Cronologia</h2><div id="events"></div>
+<p class="note">Solo numeri veri, letti dal registro della sessione: per ogni messaggio dell'IA il registro dice quanti token sono entrati (nuovi e riletti dalla cache). I token in uscita non sono leggibili (il registro ha solo il conteggio di inizio messaggio), quindi non sono contati. Gli agenti in corso salgono man mano. I dati arrivano ogni 10 minuti circa.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -47,22 +49,22 @@ function tile(v,l,s,pct){const d=el('div','tile');d.append(el('div','v',v),el('d
 function render(st){
  const age=(Date.now()-new Date(st.updated))/60000;$('age').textContent='dati aggiornati '+ago(st.updated)+' ('+t(st.updated)+')';$('age').className=age>25?'stale':'';
  const T=st.totals||{},S=(st.sessions||[])[0]||{};const tl=$('tiles');tl.replaceChildren();
- tl.append(tile(fmt(T.tasks_done),'task completati',T.tasks_failed?T.tasks_failed+' falliti':null));
+ tl.append(tile(fmt(T.tasks_done),'task completati',(T.tasks_failed?T.tasks_failed+' falliti':'')));
  tl.append(tile(fmt(T.tasks_running),'task in corso'));
- tl.append(tile(tok(T.tokens_finished_agents),'token dei sub-agenti finiti',(T.finished_with_tokens||0)+' agenti con numero'+(T.finished_without_tokens?', '+T.finished_without_tokens+' senza':'')));
- tl.append(tile(fmt(T.tool_uses_finished_agents),'chiamate a strumenti (agenti finiti)'));
+ tl.append(tile(tok(T.tokens_all),'token in entrata, tutto lo swarm','di cui '+tok(T.tokens_cache_read)+' riletti dalla cache, '+tok(T.tokens_fresh_input)+' nuovi'));
+ tl.append(tile(fmt(T.tool_uses_all),'chiamate a strumenti'));
  if(S.context_used!=null)tl.append(tile(tok(S.context_used),'contesto sessione principale','di '+tok(S.context_max),S.context_max?100*S.context_used/S.context_max:null));
  if(S.rate_5h!=null)tl.append(tile(Math.round(S.rate_5h*100)+'%','uso piano, finestra 5 ore',S.rate_5h_resets?'si azzera alle '+t(S.rate_5h_resets):null,S.rate_5h*100));
  if(S.rate_7d!=null)tl.append(tile(Math.round(S.rate_7d*100)+'%','uso piano, 7 giorni',S.rate_7d_resets?'si azzera '+new Date(S.rate_7d_resets).toLocaleString('it-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):null,S.rate_7d*100));
  const ss=$('sessions');ss.replaceChildren();
  for(const s of st.sessions||[]){const c=el('div','card');const h=el('h2',null,s.name);c.append(h);const r=el('div');r.append(badge(s.status),el('span','mut','  '+(s.task_summary||'')+'  ·  letto '+ago(s.read_at)));c.append(r);if(s.checklist)c.append(el('div','check',s.checklist));if(s.now)c.append(el('div','check mut','Adesso: '+s.now));ss.append(c)}
  const ag=$('agents');ag.replaceChildren();
- for(const a of st.agents||[]){const tr=el('tr');tr.append(el('td',null,a.name));const td=el('td');td.append(badge(a.state));tr.append(td,el('td',null,a.doing||a.task_title||a.task||''),el('td','n',ago(a.seen)));ag.append(tr)}
+ for(const a of st.agents||[]){const tr=el('tr');tr.append(el('td','name',a.name));const td=el('td');td.append(badge(a.state));const dc=el('td','doing');const dv=el('div',null,a.doing||a.task_title||a.task||'');dv.title=a.doing||'';dc.append(dv);tr.append(td,dc,el('td','n',tok(a.tokens)),el('td','n',fmt(a.tool_uses)),el('td','n',ago(a.seen)));ag.append(tr)}
  if(!(st.agents||[]).length)ag.append(Object.assign(el('tr'),{}).appendChild(el('td','mut','nessun agente ha ancora riportato')).parentNode);
  const tb=$('tasks');tb.replaceChildren();
  for(const k of [...(st.tasks||[])].reverse()){const tr=el('tr');tr.append(el('td',null,k.title));const td=el('td');td.append(badge(k.state));
   const d=k.duration_ms!=null?k.duration_ms:(k.started?(k.ended?new Date(k.ended):new Date())-new Date(k.started):null);
-  tr.append(td,el('td',null,t(k.started)),el('td','n',dur(d)),el('td','n',k.tokens!=null?fmt(k.tokens):(k.state==='started'?'in corso':'—')),el('td','n',fmt(k.tool_uses)),el('td','mut',k.note||''));tb.append(tr)}
+  tr.append(td,el('td',null,t(k.started)),el('td','n',dur(d)),el('td','n',k.tokens!=null?tok(k.tokens):'—'),el('td','n',fmt(k.tool_uses)),el('td','mut',k.note||''));tb.append(tr)}
  const ev=$('events');ev.replaceChildren();
  for(const e of [...(st.events||[])].reverse().slice(0,60)){const r=el('div','ev');let what=e.cmd==='task'?(stName[e.state]||e.state)+': '+(e.title||e.id):e.text;if(e.tokens!=null)what+=' · '+fmt(e.tokens)+' token';r.append(el('span','mut',t(e.ts)),el('span','mut',e.agent||e.cmd),el('span',null,what));ev.append(r)}
 }
