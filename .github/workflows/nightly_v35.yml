@@ -122,6 +122,7 @@ jobs:
         perf_settings:perf_settings:settings_step
         perf_forest:perf_forest:forest_step
         perf_stream:perf_stream:stream_step
+        skin_feet:skin_feet:feet_step
         perf_race:perf_race:race_step
       PATCH_WORKERS: "3"
       SPLIT_AT: "2140000000"

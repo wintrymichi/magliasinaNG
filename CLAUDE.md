@@ -302,6 +302,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   bushes there; rock (> ROCK_DEG) stays. It is not idempotent (the relayered vertices make more meadow: a second run took
   another 0.4 %): run it once on a zip. michi's in-game colours matched the v3.1 skin (EARTH_MIX 0.45) with the vertex
   colours taken as sRGB multipliers: a screenshot may come from the release, not the nightly; check which first.
+- Black slits under the rock cuts (michi 2026-12-22, Reddit comparison video, v3.5 nightly, climb to Pura at 490-525,-972:
+  "il bosco sotto taglia tutto"): the rock of the skin hung 1.3-2.7 m over the terrain at the road edge and the terrain
+  behind it, in the rock's shade, read black. Not from v3.5's loading in pieces: terrain and skin there are identical in
+  the v3.4 release (top-view rasters of both, dz within 3 cm). Cause: skin_grass (v3.1.2) takes the EARTH off meadow
+  banks; meadow_cut moved the kept earth corners on the cut down onto the terrain, but the ROCK's corners at the same
+  places are other vertices (the skin DAE gives every corner its own index per material), and the terrain under the
+  skin had been lowered by lower_under: the rock's lower edge was left in the air. Map-wide (finest level, open edges of
+  earth+rock, tile borders excluded, bilinear terrain): 89,890 corners >= 0.3 m over the terrain, 4,181 over 1 m (97 %
+  rock, on meadow layers beside a road), ~680 places. Finish step skin_feet (after perf_stream, on the .cdae, all levels,
+  near pieces and far copies, not the _col shapes): open-edge corners more than 12 cm over the game's split go 10 cm
+  under the lower split; fringe corners within 15 cm of a moved corner follow. 2 min on the whole skin. Pitfalls: the
+  fringe bands' own open edges run across the middle of the rock face (a first version pulled them all to the ground:
+  21k corners on 13 tiles instead of 3.5k); "lower of the two splits" as the test, not only as the target, moved 46 %
+  more corners on steep squares. render pitfall: the .ter heights read from a uint16 memmap overflow when multiplied
+  (the scratch viewer put the terrain at 218 m): cast to float first.
 - road_obstacles (check_level) cannot run on a released folder in the cloud: it needs network.load() data in WORK. The
   steep_skin report's skin_points_over_road stands in for it for the skin.
 - The green and brown "teeth" along the foot of the rock cuts (G1 of the v3.1 visual check, ~45 points, e.g. 0277 at

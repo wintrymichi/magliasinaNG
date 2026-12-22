@@ -1067,6 +1067,7 @@ FINISH = [
     ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
     ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
     ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
+    ("skin_feet", "skin_feet", "feet_step", {"report": True}),   # v3.5.1: skin edges hanging over the terrain down onto it (black slits under rock cuts)
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
 ]
 

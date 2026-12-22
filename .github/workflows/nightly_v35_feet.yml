@@ -1,0 +1,131 @@
+# The v3.5 nightly SKIN zip with the finish step skin_feet (2026-12-22, michi: black holes under the rock cuts): the
+# open edges of the terrain skin that hang over the terrain come down onto it. Only magliaso_pura_v3.5_nightly_skin.zip
+# changes; the map zip is read (terrain, skin items) but not touched. Runs when beamng/nightly/v35_feet_stamp.txt
+# changes on this branch. The stamp's first word:
+#   "test"           -> the patched _skin zip on the DRAFT release case-auto-test (an in-game test, not for players)
+#   "publish <size>" -> takes the _skin zip tested from case-auto-test (checked against <size> bytes) and replaces it on
+#                       the public pre-release "nightly" (uploaded under a temporary name first, the old asset deleted
+#                       only after the upload worked, then renamed: never a release without the skin)
+name: nightly v3.5 skin feet
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-chakb8]
+    paths: [beamng/nightly/v35_feet_stamp.txt]
+
+concurrency:
+  group: nightly-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  feet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NAME: magliaso_pura_v3.5_nightly
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mode
+        run: |
+          M=$(awk 'NR==1{print $1}' beamng/nightly/v35_feet_stamp.txt)
+          echo "MODE=$M" >> "$GITHUB_ENV"
+          echo "MAGLIASO_ROOT=$RUNNER_TEMP/mr" >> "$GITHUB_ENV"
+          echo "mode: $M"
+
+      - name: Tested zip (publish takes the _skin zip tested from case-auto-test, byte for byte)
+        if: env.MODE == 'publish'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/z"
+          ID=$(gh api "repos/$GH_REPO/releases?per_page=50" -q ".[] | select(.tag_name == \"case-auto-test\") | .assets[] | select(.name == \"${NAME}_skin.zip\") | .id" | head -1)
+          SIZE=$(awk 'NR==1{print $2}' beamng/nightly/v35_feet_stamp.txt)
+          gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$ID" > "$RUNNER_TEMP/z/${NAME}_skin.zip"
+          ls -l "$RUNNER_TEMP/z/${NAME}_skin.zip"
+          test "$(stat -c %s "$RUNNER_TEMP/z/${NAME}_skin.zip")" = "$SIZE"
+
+      - name: Download and unpack
+        if: env.MODE != 'publish'
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/L" "$MAGLIASO_ROOT"
+          cd "$RUNNER_TEMP/z"
+          for f in "$NAME.zip" "${NAME}_skin.zip"; do
+            curl -sSL --fail -o "$f" "https://github.com/$GH_REPO/releases/download/nightly/$f"
+          done
+          ls -l
+          cd "$RUNNER_TEMP/L"
+          unzip -q "$RUNNER_TEMP/z/${NAME}_skin.zip"
+          unzip -q "$RUNNER_TEMP/z/$NAME.zip" 'levels/magliaso_pura/theTerrain.ter' \
+            'levels/magliaso_pura/main/MissionGroup/level_objects/terrain/*' \
+            'levels/magliaso_pura/main/MissionGroup/level_objects/terrain_skin/*'
+          touch "$RUNNER_TEMP/marker"
+          sleep 2
+          df -h .
+
+      - name: skin_feet
+        if: env.MODE != 'publish'
+        run: |
+          set -euo pipefail
+          pip install -q --progress-bar off numpy scipy shapely pyproj
+          cd beamng/pipeline
+          python skin_feet.py "$RUNNER_TEMP/L" "$RUNNER_TEMP/skin_feet.json"
+          python skin_feet.py "$RUNNER_TEMP/L" | grep -c "already run"
+          rm "$RUNNER_TEMP/L/levels/magliaso_pura/art/skin_feet.json"
+          python - "$RUNNER_TEMP/L" <<'PY'
+          import sys, glob, os
+          sys.path.insert(0, ".")
+          import cdae
+          n = 0
+          for p in glob.glob(sys.argv[1] + "/levels/magliaso_pura/art/shapes/terrain_skin/*.cdae"):
+              cdae.read(p); n += 1
+          print(n, "skin shapes read back")
+          PY
+
+      - name: Zip the changed skin shapes
+        if: env.MODE != 'publish'
+        run: |
+          set -euo pipefail
+          Z="$RUNNER_TEMP/z/${NAME}_skin.zip"
+          cd "$RUNNER_TEMP/L"
+          find levels/magliaso_pura/art/shapes/terrain_skin -type f -newer "$RUNNER_TEMP/marker" > "$RUNNER_TEMP/list.txt"
+          wc -l < "$RUNNER_TEMP/list.txt"
+          zip -q -X -9 "$Z" -@ < "$RUNNER_TEMP/list.txt"
+          python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries')" "$Z"
+          ls -l "$Z"
+          test "$(stat -c %s "$Z")" -lt 2147000000
+          cp "$RUNNER_TEMP/skin_feet.json" "$RUNNER_TEMP/z/skin_feet_report.json"
+          cat "$RUNNER_TEMP/skin_feet.json"
+
+      - name: Test zip (draft release case-auto-test)
+        if: env.MODE == 'test'
+        run: |
+          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft \
+            --title case-auto-test --notes "Test builds (not for players)."
+          gh release upload case-auto-test "$RUNNER_TEMP/z/${NAME}_skin.zip" "$RUNNER_TEMP/z/skin_feet_report.json" --clobber
+          gh release view case-auto-test --json assets -q '.assets[] | "\(.name) \(.size)"'
+
+      - name: Publish (pre-release nightly)
+        if: env.MODE == 'publish'
+        run: |
+          set -euo pipefail
+          TMP="$RUNNER_TEMP/upload_v35_skin.bin"
+          mv "$RUNNER_TEMP/z/${NAME}_skin.zip" "$TMP"
+          gh release upload nightly "$TMP" --clobber
+          NEW=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q '.assets[] | select(.name == "upload_v35_skin.bin") | .id')
+          SIZE=$(gh api "repos/$GH_REPO/releases/assets/$NEW" -q .size)
+          test "$SIZE" = "$(stat -c %s "$TMP")"
+          OLD=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q ".assets[] | select(.name == \"${NAME}_skin.zip\") | .id")
+          if [ -n "$OLD" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$OLD"; fi
+          gh api -X PATCH "repos/$GH_REPO/releases/assets/$NEW" -f name="${NAME}_skin.zip" -q .name
+          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size)"'
