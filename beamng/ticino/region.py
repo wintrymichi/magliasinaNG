@@ -943,6 +943,7 @@ def copy_shared(srcs, dst, skip_shapes):
                         continue
                 link_or_copy(p, q)
                 n += 1
+    nroof = two_sided_roofs(mats)
     have = {k for d in mats.values() for k in d}
     added = [k for k in json.load(open(VANILLA_SHAPES)) if not k.startswith("_") and k not in have]
     for k, v in json.load(open(VANILLA_SHAPES)).items():
@@ -956,7 +957,30 @@ def copy_shared(srcs, dst, skip_shapes):
     # not *.materials.json: the game reads every such file of the level as material definitions (log error)
     with wopen(os.path.join(dst, "warmup_mats.json"), "w") as f:
         json.dump(warm, f)
-    log("shared files:", n, "material files:", len(mats), "game model materials added:", added)
+    log("shared files:", n, "material files:", len(mats), "game model materials added:", added,
+        "roof materials drawn from both sides:", nroof)
+
+
+# The roofs drawn from both sides (2026-12-22): the game draws a face from its front only and the roofs face up. Where
+# a roof reaches out over no wall and the zone build gave it no underside (buildings_mesh.soffits takes the building's
+# own ground plan, which is the whole roof plan when the walls came from the cadastral survey: close_roofs), it could
+# not be seen from the street, and the posts roof_posts.py puts under it stood bare (Chiasso, spawn of ti_2_m3: a row
+# of 7 m posts under a roof 2.5 m out from the walls). Seen from below such a roof now shows its back face, lit like
+# the front (as the walls, buildings_mesh.WALL_TWO_SIDED); no triangle is added.
+ROOF_MATERIAL = re.compile(r"^bld_roof_")
+TWO_SIDED = {"doubleSided": True, "invertBackFaceNormals": True}
+
+
+def two_sided_roofs(mats):
+    """Sets the roof materials of the building shapes ({file: {name: material}}) to draw both sides; returns how
+    many."""
+    n = 0
+    for d in mats.values():
+        for k, v in d.items():
+            if ROOF_MATERIAL.match(k) and isinstance(v, dict):
+                v.update(TWO_SIDED)
+                n += 1
+    return n
 
 
 def merge_kept(kept_by_zone):

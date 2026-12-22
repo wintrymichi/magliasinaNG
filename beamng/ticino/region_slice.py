@@ -66,6 +66,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--plan", default=PLAN)
+    ap.add_argument("--no-teeth", action="store_true", help="leave the terrain at the wall feet as the zone built it")
     ap.add_argument("--dist", help="pack the slice into <dist>/ticino_<zone>_<n>.zip (pack_region.pack)")
     a = ap.parse_args()
     t0 = time.time()
@@ -82,6 +83,18 @@ def main():
     stats = collections.Counter()
 
     owner = {k: s for k, z in block_owners(grid, plan).items() if z == s.name}
+    teeth_stats, H0 = {}, None
+    if s.H is not None and not a.no_teeth:
+        # the terrain's teeth and saw at the wall feet (teeth.py; the zones were built before the v3.2 wall_teeth
+        # step): every height written below (blocks, base maps, far data, forest items) is the fixed one
+        import teeth
+        try:
+            H, teeth_stats, _ = teeth.fix(s, a.workers)
+        except (MemoryError, OSError, ValueError) as e:      # the slice still goes out, with the zone's heights
+            H, teeth_stats = None, {"error": repr(e)}
+            log("teeth: not fixed:", repr(e))
+        if H is not None:
+            H0, s.H = s.H, H
     if s.H is not None:
         h = s.H
         lo, hi = float(h.min()) / 65535 * s.maxh + s.z0, float(h.max()) / 65535 * s.maxh + s.z0
@@ -98,6 +111,10 @@ def main():
     types = {t: i for i, t in enumerate(plan["forestTypes"])}
     ftiles = {}
     nf = region.forest_zone(grid, s, types, ftiles, {}, fixed=True)
+    if H0 is not None:
+        lowered = teeth.lower_forest(H0, s, ftiles)
+        teeth_stats["forest_items_lowered"] = lowered
+        log("forest items lowered with the terrain:", lowered)
     for (cx, cy), rows in ftiles.items():
         with wopen(os.path.join(dst, "tiles", f"t_{cx}_{cy}.trees.json"), "w") as f:
             json.dump(rows, f, separators=(",", ":"))
@@ -137,6 +154,7 @@ def main():
         "blocks": sorted(f"{bx}_{by}" for bx, by in owner), "baseTextures": base_keys, "far": far,
         "tiles": {f"{cx}_{cy}": len(v) for (cx, cy), v in tiles.items()},
         "forestTiles": {f"{cx}_{cy}": len(v) for (cx, cy), v in ftiles.items()},
+        "teeth": teeth_stats,
         "colCells": keys, "colStats": cstats, "warmupShapes": shapes, "objects": dict(stats),
         "cdae": {"version": dae2cdae.VERSION, "stats": cstat, "kept": dae_kept},
         "seconds": round(time.time() - t0),

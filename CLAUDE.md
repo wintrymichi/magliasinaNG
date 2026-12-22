@@ -1849,6 +1849,33 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   spawn_names.json of a run with the one before (changed labels), not a few samples. spawn_magliaso_paese is a
   VILLAGE point: strip "_paese" only after the GENERIC test (its slug is "magliaso").
 
+## Visible defects of the in-game test (spawns.py, minimap.lua, teeth.py, roof materials; 2026-12-22)
+
+- Spawns (region_base.free_spawns, spawns.py): build_level.stage_spawns put the village points on the middle of the
+  nearest 4-10 m Strasse line at road + 0.8 m; swissTLM3D runs such lines across cobbled squares and between houses
+  (Lugano ti_1_0_spawn_ligiaun: 1 m from a house wall). Strict audit of the 452 (exact 4.8 x 2 m box): 412 ok -> 444.
+  Mistakes made: (1) Roads.near took a hypot over all ~600k AI segments for every junction test, the first full run
+  went past 25 min: bucket grid + junction test only on the candidates (MAX_TRIES), now 15-40 s warm. (2) A first
+  policy moved every spawn to a main road (264 "minor road" misses, village points moved for nothing): a point stays
+  where its own road (>= 0.8) passes the checks. (3) Slopes gave "something in the box" hits from the road itself: fit
+  a plane under the wheels, test the height over that plane, a grade allowance in the wall test. (4) check() stops at
+  its first failure: an audit that counts reasons sees only the first one (Lugano looked "not on asphalt" only).
+- HUD minimap: stream.lua AI_MAP is false, map.getMap() is empty, the stock ui_apps_minimap_roads.drawRoads draws
+  nothing. minimap.lua replaces drawRoads (BeamNG.Earth's way) with the roads of map/roads.bin (worldmap.minimap_roads,
+  1.3 MB for 57k roads). Not yet seen in the game.
+- Mendrisio "teeth": the zones were built before the v3.2 wall_teeth step (only on main), and lod.py is not on the
+  ticino branch either. teeth.py ports wall_teeth to the slice. Mistakes: the first render looked along the spawn's
+  heading (-113 deg, into houses), michi's camera looked north at the curved wall (80 deg): ask where the camera
+  looked. The wall_teeth port alone left the visible saw (render unchanged): a cross-section showed a hump 2-3 m in
+  front of the wall, DTM smear between two wall lines cut by the alternating split; a 3 x 3 grey-opening pass within
+  5 m of the wall feet (teeth.saw) takes it (teeth > 0.5 m 3477 -> 840 in 200 m round the spawn). What stays is held
+  by road meshes behind the wall (a 1.5 m grid square across a wall cannot do better without a skirt).
+- Chiasso "bare poles": no forest, no catenary within 119 m. They are roof_posts.py posts under a roof that reaches
+  2.5 m out over walls built along the cadastral outline (close_roofs); buildings_mesh.soffits subtracts the
+  building's own ground plan (the whole roof plan there), so the eave had no underside and the roof faces up only: from
+  the street only the posts showed. Base fix: region.two_sided_roofs (bld_roof_* doubleSided, as the walls). Look for
+  merged shapes (p at a tile corner) before concluding nothing stands there: tiles list them at the tile origin.
+
 ## Far trees of Ticino (fartrees.py, objects.lua far trees, 2026-11-01)
 
 - michi: "non puoi anche aumentare la distanza degli alberi?". More rings of Forest were not the way: every frame that
