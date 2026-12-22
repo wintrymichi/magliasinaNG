@@ -37,7 +37,7 @@ def build(sessions):
                 t["ended"] = e["ts"]
             if "agent" in e:
                 a = agents.setdefault(e["agent"], {"name": e["agent"]})
-                a.update(task=e["id"], state=e["state"], seen=e["ts"])
+                a.update(task=e["id"], task_title=t["title"], state=e["state"], seen=e["ts"])
         elif e["cmd"] == "activity":
             a = agents.setdefault(e["agent"], {"name": e["agent"]})
             a.update(doing=e["text"], seen=e["ts"])

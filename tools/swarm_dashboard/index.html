@@ -13,7 +13,7 @@ h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--mut);fo
 .bar{height:8px;background:#232a33;border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--run)}
 .bar i.hi{background:var(--warn)}.bar i.max{background:var(--bad)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mut);font-weight:500;font-size:12px}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th{color:var(--mut);font-weight:500;font-size:12px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .b{display:inline-block;padding:1px 8px;border-radius:9px;font-size:12px;border:1px solid}
 .b.done{color:var(--ok);border-color:var(--ok)}.b.started,.b.working{color:var(--run);border-color:var(--run)}
 .b.waiting,.b.blocked{color:var(--warn);border-color:var(--warn)}.b.failed{color:var(--bad);border-color:var(--bad)}.b.other{color:var(--mut);border-color:var(--mut)}
@@ -57,11 +57,11 @@ function render(st){
  const ss=$('sessions');ss.replaceChildren();
  for(const s of st.sessions||[]){const c=el('div','card');const h=el('h2',null,s.name);c.append(h);const r=el('div');r.append(badge(s.status),el('span','mut','  '+(s.task_summary||'')+'  ·  letto '+ago(s.read_at)));c.append(r);if(s.checklist)c.append(el('div','check',s.checklist));if(s.now)c.append(el('div','check mut','Adesso: '+s.now));ss.append(c)}
  const ag=$('agents');ag.replaceChildren();
- for(const a of st.agents||[]){const tr=el('tr');tr.append(el('td',null,a.name));const td=el('td');td.append(badge(a.state));tr.append(td,el('td',null,a.doing||a.task||''),el('td','n',ago(a.seen)));ag.append(tr)}
+ for(const a of st.agents||[]){const tr=el('tr');tr.append(el('td',null,a.name));const td=el('td');td.append(badge(a.state));tr.append(td,el('td',null,a.doing||a.task_title||a.task||''),el('td','n',ago(a.seen)));ag.append(tr)}
  if(!(st.agents||[]).length)ag.append(Object.assign(el('tr'),{}).appendChild(el('td','mut','nessun agente ha ancora riportato')).parentNode);
  const tb=$('tasks');tb.replaceChildren();
  for(const k of [...(st.tasks||[])].reverse()){const tr=el('tr');tr.append(el('td',null,k.title));const td=el('td');td.append(badge(k.state));
-  const d=k.duration_ms!=null?k.duration_ms:(k.ended&&k.started?new Date(k.ended)-new Date(k.started):null);
+  const d=k.duration_ms!=null?k.duration_ms:(k.started?(k.ended?new Date(k.ended):new Date())-new Date(k.started):null);
   tr.append(td,el('td',null,t(k.started)),el('td','n',dur(d)),el('td','n',k.tokens!=null?fmt(k.tokens):(k.state==='started'?'in corso':'—')),el('td','n',fmt(k.tool_uses)),el('td','mut',k.note||''));tb.append(tr)}
  const ev=$('events');ev.replaceChildren();
  for(const e of [...(st.events||[])].reverse().slice(0,60)){const r=el('div','ev');let what=e.cmd==='task'?(stName[e.state]||e.state)+': '+(e.title||e.id):e.text;if(e.tokens!=null)what+=' · '+fmt(e.tokens)+' token';r.append(el('span','mut',t(e.ts)),el('span','mut',e.agent||e.cmd),el('span',null,what));ev.append(r)}
