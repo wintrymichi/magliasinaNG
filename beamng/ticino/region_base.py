@@ -37,6 +37,7 @@ import farlod  # noqa: E402
 import fartrees  # noqa: E402
 import worldmap  # noqa: E402
 import region  # noqa: E402
+import region_net  # noqa: E402
 import spawns as spawn_fix  # noqa: E402
 import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
@@ -44,6 +45,15 @@ from blocks import LEVEL, log, wopen  # noqa: E402
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
 ZONES_TAG, SLICES_TAG = "ticino-zones", os.environ.get("TICINO_ALL_TAG") or "ticino-all"
 START_ZONE = "ti_0_m1"                  # Magliaso: the level starts at its default spawn point
+# The streamer's default terrain window (stream.lua M.WINDOW, samples; tests/test_region_base.py keeps them equal): its
+# base colour map is STREAM_WINDOW / basePx pixels a side, and the texture set's base slot must be that size, or the
+# engine logs "dont have required size of 512-512" for every streamed map it is given (594 lines a flight, 2026-12-21:
+# the set was 2048 / 4 = 512 px, the maps of the 1024 window 256 px) and resizes each one.
+STREAM_WINDOW = 1024
+AI_FILE = "ai/roads.json"      # the AI DecalRoads, out of the scene: base.lua makes them only with settings aiMap true
+SOUNDS_FILE = "sounds.json"    # the ambient sound emitters, out of the scene: base.lua makes them round the camera
+SOUND_RADIUS = 600             # m: base.lua RADIUS_M (stored in sounds.json)
+SOUND_FIELDS = ("useTrackDescriptionOnly", "is3D", "isLooping")   # set on every emitter (base.lua: play()); volume per point
 SMALL = ("theTerrain.terrain.json", "info.json", "art/forest/managedItemData.json", "signals.json",
          "signalControllerDefinitions.json", "city.sites.json", "facilities.sites.json", "main.decals.json")
 
@@ -176,6 +186,63 @@ def level_shapes(zone, cache):
             if o.get("class") == "TSStatic" and str(o.get("shapeName", "")).startswith(pre + "/")}
 
 
+# ------------------------------------------------------------------ the scene's Lua-made parts
+def split_scene(kept):
+    """(scene, ai, sounds): the scene without the AI DecalRoads and the SFX emitters; the AI roads as [(group name,
+    object)]; the emitters as objects. Every AI road went into main/ and was deleted again at the start by stream.lua
+    (AI_MAP false, the default) after map.lua had built a 1.1 GB AI map from them; 4,343 looping emitters stood in the
+    scene all over Ticino."""
+    scene, ai, sounds = {}, [], []
+    for path, objs in kept.items():
+        rest = []
+        for o in objs:
+            if region_net.is_ai(o):
+                ai.append((path.rsplit("/", 1)[-1], o))
+            elif o.get("class") == "SFXEmitter":
+                sounds.append(o)
+            else:
+                rest.append(o)
+        if rest:
+            scene[path] = rest
+    return scene, ai, sounds
+
+
+def write_ai_roads(ai, path):
+    """ai/roads.json: one road a line, sorted by name (deterministic), as the scene had it without persistentId
+    (the cut pieces of one road shared theirs: 47 ids twice), __parent and position (node 0); "g" its group; node
+    values to 0.1 mm (some zones wrote 15 digits; equal points stay equal)."""
+    rows = []
+    for g, o in ai:
+        r = {k: v for k, v in o.items() if k not in ("persistentId", "__parent", "position", "class")}
+        r["g"] = g
+        r["nodes"] = [[round(float(v), 4) for v in n] for n in r["nodes"]]
+        rows.append(r)
+    rows.sort(key=lambda r: (r.get("name", ""), r["g"], json.dumps(r["nodes"][:1])))
+    with wopen(path, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, separators=(",", ":")) + "\n")
+    return {"roads": len(rows), "nodes": sum(len(r["nodes"]) for r in rows)}
+
+
+def write_sounds(sounds, path, radius=SOUND_RADIUS):
+    """sounds.json: {radius, events, fields, points [[x, y, z, event index, volume]]} sorted by position."""
+    events = sorted({o["track"] for o in sounds if o.get("track")})
+    idx = {e: i for i, e in enumerate(events)}
+    fields = {}
+    for k in SOUND_FIELDS:
+        vals = {json.dumps(o.get(k)) for o in sounds if k in o}
+        if len(vals) == 1:
+            fields[k] = sounds[0][k]
+        elif vals:
+            log("WARNING sound field", k, "differs between emitters: left to the event's default")
+    pts = sorted([round(float(o["position"][0]), 2), round(float(o["position"][1]), 2),
+                  round(float(o["position"][2]), 2), idx[o["track"]], round(float(o.get("volume", 1.0)), 3)]
+                 for o in sounds if o.get("track"))
+    with wopen(path, "w") as f:
+        json.dump({"radius": radius, "events": events, "fields": fields, "points": pts}, f, separators=(",", ":"))
+    return {"emitters": len(pts), "events": len(events)}
+
+
 # ------------------------------------------------------------------ main
 def tone_window_greys(wm, wdir):
     """The light greys of the terrain window (asphalt 166, the concrete under the houses 156) toned down as the far
@@ -286,7 +353,7 @@ def main():
 
     srcs = [region.Src(z, os.path.join(cache, z), grid, light=True) for z in zones]
     dst = os.path.join(a.out, "levels", LEVEL)
-    for d in ("main", "art", "blocks", "far", "col", "z", "tiles", farlod.DIR, fartrees.DIR, farbld.DIR):
+    for d in ("main", "ai", "art", "blocks", "far", "col", "z", "tiles", farlod.DIR, fartrees.DIR, farbld.DIR):
         shutil.rmtree(os.path.join(dst, d), ignore_errors=True)
 
     kept_by_zone, roads, stats = [], [], collections.Counter()
@@ -342,7 +409,8 @@ def main():
             json.dump(slices[z]["warmupShapes"], f)
 
     mats, frm = region.terrain_mats(srcs, layers)
-    wm = region.window_materials(grid, mats, frm, set(base_keys), os.path.join(dst, "art", "terrains", "w"))
+    wm = region.window_materials(grid, mats, frm, set(base_keys), os.path.join(dst, "art", "terrains", "w"),
+                                 px=min(grid.W, STREAM_WINDOW) // grid.SPP)
     toned = tone_window_greys(wm, os.path.join(dst, "art", "terrains", "w"))
     base_keys = [k for k in base_keys if k not in toned]
     with wopen(os.path.join(dst, "art", "terrains", "main.materials.json"), "w") as f:
@@ -387,7 +455,10 @@ def main():
     tile_m = grid.C * grid.sq
     ground = farlod.read_slices(sl, zones, sorted(far), tile_m)
     log("lakes on one lattice:", region.unify_water(kept, lambda x, y: ground.heights(x, y, [grid.x0, grid.y0])))
-    region.write_scene(kept, dst, tb_new)
+    scene, ai, sounds = split_scene(kept)
+    log("AI roads out of the scene:", write_ai_roads(ai, os.path.join(dst, *AI_FILE.split("/"))))
+    log("sound emitters out of the scene:", write_sounds(sounds, os.path.join(dst, SOUNDS_FILE)))
+    region.write_scene(scene, dst, tb_new)
 
     info["title"] = "Ticino"
     info["description"] = "All of Canton Ticino streamed round the car (%d zones)." % len(zones)

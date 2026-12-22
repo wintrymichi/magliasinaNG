@@ -2246,3 +2246,34 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   A new branch must be added to launcher.yml's branch list, or the push builds nothing.
 - send_message to the Remote Control session on michi's PC is refused ("receives only that person's OWN messages"):
   instructions for it go through michi's words in the thread.
+
+## Weight of the Ticino base scene and the launcher start (thread "base pari", 2026-12-22)
+
+- Measured on ticino-nightly ticino_base_1.zip (2026-12-21): main/ 98.6 MB, 62,757 objects: 57,504 AI DecalRoads
+  (57,298 AIRoads + 206 tunnels, 1.32 M nodes, 96 MB), 4,343 SFXEmitters (river 3,104, waves 1,239), 452 spawns, 300
+  WaterBlocks, 236+236 fuel POI/areas, 25 GroundCover. With stream.AI_MAP false (the default since 2026-11-01) all
+  those roads were loaded, map.lua built its ~1.1 GB map from them at the load, and noAIMap deleted them again: pure
+  load cost. region_base.split_scene now writes them to ai/roads.json (made by mod ticino/base.lua only with settings
+  "aiMap": true) and the emitters to sounds.json (made within 600 m of the camera): main/ 0.77 MB, 1,269 objects.
+  Not measured in the game yet (needs a base rebuild, `[all base]`).
+- 47 persistentIds were used twice in the base scene: region_net.cut_road copies the source road's persistentId into
+  every cut piece (X and X_c1). Gone with the roads out of the scene (ai/roads.json has no persistentId); any other
+  object that is ever cut into pieces must drop or renew its persistentId.
+- The first sounds.json kept one "volume" for all emitters: the scene has three (river 1.0 and 0.45, waves 0.8). The
+  writer warns when a field differs between emitters; volume is now per point. Check every field's values across all
+  objects before folding them into one.
+- "dont have required size of 512-512" (594 lines a flight): the TerrainMaterialTextureSet base slot was the built
+  window's 2048 / basePx 4 = 512 px, but stream.lua runs a 1024 window (M.WINDOW, since 34323f5) and its streamed base
+  maps are 256 px. The slot and the w/ textures are now min(W, region_base.STREAM_WINDOW) / SPP; a test keeps
+  STREAM_WINDOW equal to stream.lua's M.WINDOW. A settings level.window of 2048 brings the message back (512 px maps).
+- The 'pari' bench kit's Ticino "ai" configs set no aiMap: with the default (aiMap false) the Ticino has no AI map and
+  ai.setMode("random") has nothing to drive on. Write settings/ticino.json "aiMap": true for those runs (and say so).
+- Launcher 1.5.0 Ticino start (michi 2026-12-21 19:12Z "il ticino non si avvia", no detail, no log): start_ticino.ps1
+  ran in a hidden window with $ErrorActionPreference Stop and wrote nothing anywhere, and the launcher did not wait for
+  it: any throw was invisible. The likeliest cause found in the code: the thread told michi to set "Zones in" to
+  D:\ticino_mods, which michi's mods\ticino_d junction already pointed at; the installer then made mods\ticino_zones
+  -> D:\ticino_mods too, so the game would see every zone zip twice (two mods of each name, double mount time). Now:
+  the installer reuses a link that leads to the data folder and removes such a duplicate ticino_zones; start_ticino.ps1
+  writes start_log.txt, checks base/zones/overrides/duplicates, turns Ticino mods back on in db.json, exits 1 with the
+  reason; launcher patch (not committed, /mnt/project-files/ticino_pari/launcher_fix.diff) waits for it and shows the
+  reason. Not run on Windows: the cloud has no pwsh (ticino_tools.yml parses the scripts in pwsh and 5.1 on push).

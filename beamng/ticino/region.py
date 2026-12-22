@@ -267,10 +267,11 @@ def terrain_mats(srcs, layers):
     return out, frm
 
 
-def window_materials(grid, mats, frm, base_keys, dst):
-    """blocks.terrain_materials + blocks.resized_textures for materials taken from several zones."""
+def window_materials(grid, mats, frm, base_keys, dst, px=None):
+    """blocks.terrain_materials + blocks.resized_textures for materials taken from several zones. px: the texture set's
+    base slot (and every base texture's) size, default the built window's base map (grid.W // grid.SPP)."""
     from PIL import Image
-    px = grid.W // grid.SPP
+    px = px or grid.W // grid.SPP
     out = {}
     done = set()
     os.makedirs(dst, exist_ok=True)
