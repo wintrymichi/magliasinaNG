@@ -65,6 +65,9 @@ namespace MagliasinaLauncher.Core
         public List<string> BoardSent { get; set; } = new List<string>();   // ids of the game's runs already sent
         public DateTime? BoardLastSync { get; set; }
 
+        /// <summary>BeamMP-Launcher.exe picked by hand in the Online panel (null: looked for, Core/BeamMP.cs).</summary>
+        public string BeamMPExe { get; set; }
+
         public static string Dir =>
             Environment.GetEnvironmentVariable("MAGLIASINA_LAUNCHER_DIR") is string d && d.Length > 0
                 ? d

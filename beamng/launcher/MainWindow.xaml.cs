@@ -131,6 +131,7 @@ namespace MagliasinaLauncher
             OpenModsButton.Content = T.Get("settings.openmods");
             RemoveButton.Content = T.Get("settings.remove");
             ApplyBoardTexts();
+            ApplyOnlineTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
@@ -550,7 +551,7 @@ namespace MagliasinaLauncher
         public void ShowSettings(bool show)
         {
             SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (show) { ReportPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; }
+            if (show) { ReportPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; OnlinePanel.Visibility = Visibility.Collapsed; }
             SettingsMessage.Text = "";
             VerifyText.Text = "";
             RenderGfx();
@@ -869,7 +870,7 @@ namespace MagliasinaLauncher
         public void ShowReport(bool show)
         {
             ReportPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (show) { SettingsPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; }
+            if (show) { SettingsPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; OnlinePanel.Visibility = Visibility.Collapsed; }
         }
 
         void Report_Click(object sender, RoutedEventArgs e) => ShowReport(ReportPanel.Visibility != Visibility.Visible);

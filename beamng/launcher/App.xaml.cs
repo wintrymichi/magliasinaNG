@@ -21,6 +21,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --report &lt;folder&gt;               the problem report zip into the folder, no browser (launcher.yml)
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
+    /// MagliasinaNG.exe --online-test [cache folder]    the BeamMP reply parser, the live server (log only), the cache (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -51,7 +52,7 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test")) Stats.Off = true;
 
             if (args.Contains("--stats-check"))
             {
@@ -112,6 +113,7 @@ namespace MagliasinaLauncher
                 return;
             }
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
+            if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");
@@ -253,6 +255,66 @@ namespace MagliasinaLauncher
             }
             catch (Exception e) { Log.Write("headless update failed: " + e); }
             Application.Current.Shutdown(code);
+        }
+    }
+
+    /// <summary>`--online-test [cache folder]`: the parser of the BeamMP server's reply with a canned answer, the cache
+    /// names, the live official server (logged only: it may be off), and with a folder the BeamMP cache prepared from the
+    /// installed zips of launcher.json, twice. Exit code 0 = every check passed.</summary>
+    static class OnlineTest
+    {
+        public static async Task Run(Settings s, string cache)
+        {
+            var bad = new System.Collections.Generic.List<string>();
+            void Check(bool ok, string what) { if (!ok) bad.Add(what); }
+            try
+            {
+                var json = System.Text.Encoding.UTF8.GetBytes(MainWindow.SampleReply);
+                var reply = BitConverter.GetBytes(json.Length).Concat(json).ToArray();
+                var i = BeamMP.Parse(reply);
+                Check(i.Online && i.Name == "Wintry BeamMP Server", "name: " + i.Name);
+                Check(i.Players == 3 && i.MaxPlayers == 2000, $"players {i.Players}/{i.MaxPlayers}");
+                Check(string.Join(",", i.PlayerNames) == "michi,Pilota_Lugano,AgnoRacer", "player names: " + string.Join(",", i.PlayerNames));
+                Check(i.Mods.Count == 5 && i.Mods[0] == "G_Class_modland", "mods: " + string.Join(",", i.Mods));
+                Check(i.MapMods.Count == 1 && i.MapMods[0] == "magliaso_pura_v3.1.1", "map mods: " + string.Join(",", i.MapMods));
+                Check(i.MapVersion == "v3.1.1", "map version: " + i.MapVersion);
+                Check(i.Version == "3.9.3" && i.ModsTotalSize == 1824148806, $"version {i.Version} size {i.ModsTotalSize}");
+                var two = BeamMP.ParseJson("{\"modlist\":\"/magliaso_pura_v3.4;/magliaso_pura_v3.4_skin;\",\"players\":\"0\",\"playerslist\":\"\"}");
+                Check(two.MapVersion == "v3.4" && two.MapMods.Count == 2 && two.PlayerNames.Count == 0, "v3.4 + skin: " + two.MapVersion + " " + two.MapMods.Count);
+                Check(BeamMP.Parse(new byte[] { 0, 0, 0, 0 }).Online, "empty reply (information packet off)");
+                bool threw = false;
+                try { BeamMP.Parse(new byte[] { 50, 0, 0, 0, 123 }); } catch (FormatException) { threw = true; }
+                Check(threw, "a cut reply was not refused");
+                Check(BeamMP.CacheName("magliaso_pura_v3.4.zip", "ABCDEF0123456789") == "magliaso_pura_v3.4-abcdef01.zip", "cache name");
+                Log.Write("online test: parser " + (bad.Count == 0 ? "ok" : "FAILED"));
+
+                // the live server: only logged (it may be off, or this PC may not reach it)
+                var live = await BeamMP.Query();
+                Log.Write(live.Online
+                    ? $"online test: live server {BeamMP.Address} online, {live.PingMs} ms, \"{live.Name}\", BeamMP-Server {live.Version}, players {live.Players}/{live.MaxPlayers} ({string.Join(", ", live.PlayerNames)}), mods {string.Join(", ", live.Mods)}, map {live.MapVersion ?? "none"}"
+                    : $"online test: live server {BeamMP.Address} offline ({live.Error})");
+
+                if (!string.IsNullOrEmpty(cache))
+                {
+                    string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
+                    string mods = BeamNG.Mods(user);
+                    var names = s.InstalledFiles.Select(f => System.IO.Path.GetFileNameWithoutExtension(f.Name)).ToList();
+                    var r1 = BeamMP.PrepareCache(s, mods, cache, names.Concat(new[] { "magliaso_pura_v0.0" }), null, CancellationToken.None);
+                    Check(r1.Linked.Count + r1.Copied.Count == names.Count, $"first prepare: linked {r1.Linked.Count}, copied {r1.Copied.Count} of {names.Count}");
+                    Check(r1.Missing.Count == 1, "a version not installed was not left out");
+                    foreach (var f in s.InstalledFiles)
+                    {
+                        var c = new System.IO.FileInfo(System.IO.Path.Combine(cache, BeamMP.CacheName(f.Name, f.Sha256)));
+                        Check(c.Exists && c.Length == f.Size, "not in the cache: " + c.Name);
+                    }
+                    var r2 = BeamMP.PrepareCache(s, mods, cache, names, null, CancellationToken.None);
+                    Check(r2.Already.Count == names.Count && r2.Linked.Count + r2.Copied.Count == 0, "second prepare did something again");
+                }
+            }
+            catch (Exception x) { bad.Add("exception: " + x); }
+            foreach (var b in bad) Log.Write("online test FAIL: " + b);
+            Log.Write("online test: " + (bad.Count == 0 ? "ok" : bad.Count + " failures"));
+            Application.Current.Shutdown(bad.Count == 0 ? 0 : 1);
         }
     }
 }
