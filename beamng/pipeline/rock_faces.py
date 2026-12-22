@@ -541,6 +541,41 @@ def write_items(lvl, pieces):
     return {k: len(v) for k, v in by.items()}
 
 
+# Italy's own definition of the rock pieces' material (levels/italy/art/shapes/rocks/main.materials.json, read from the
+# installed 0.41.0 on 2026-12-22). A material defined in another level's folder is loaded only with that level: the
+# v3.5 nightly drew every piece with the game's orange "NO-MATERIAL" (20 errors "Unable to find material mapping to:
+# italy_rocksface" in beamng.log). Its textures are in /assets (global), so the level carries the definition itself.
+PIECE_MAT = "italy_rocksface"
+PIECE_TEX = "/assets/materials/tileable/stone/m_marble_cut/t_italy_rocksface_"
+PIECE_DETAIL = "/assets/materials/baked_props/t_italy_rocksface_detail/t_italy_rocksface_detail_"
+PIECE_MATERIAL = {
+    "name": PIECE_MAT, "mapTo": PIECE_MAT, "class": "Material", "version": 1.5,
+    "Stages": [{"ambientOcclusionMap": PIECE_TEX + "ao.data.png", "baseColorMap": PIECE_TEX + "b.color.png",
+                "baseColorFactor": [0.933333397, 0.933333397, 0.933333397, 0.00800000038],
+                "normalMap": PIECE_TEX + "nm.normal.png", "roughnessMap": PIECE_TEX + "r.data.png",
+                "detailMap": PIECE_DETAIL + "b.data.png", "detailNormalMap": PIECE_DETAIL + "nm.normal.png",
+                "detailBaseColorMapStrength": 0.25, "detailNormalMapStrength": 1.5, "detailScale": [22, 22],
+                "vertColor": True}, {}, {}, {}],
+    "annotation": "ROCK", "groundType": "ROCK", "materialTag0": "beamng", "materialTag1": "Natural",
+    "translucentBlendOp": "None"}
+FOREST_MATS = "art/forest/main.materials.json"
+
+
+def piece_material(lvl):
+    """Puts Italy's italy_rocksface into the level's forest materials (see PIECE_MATERIAL). Idempotent."""
+    mf = os.path.join(lvl, *FOREST_MATS.split("/"))
+    d = json.load(open(mf)) if os.path.exists(mf) else {}
+    if PIECE_MAT in d:
+        return False
+    m = dict(PIECE_MATERIAL)
+    m["persistentId"] = bng.pid()
+    d[PIECE_MAT] = m
+    os.makedirs(os.path.dirname(mf), exist_ok=True)
+    json.dump(d, open(mf + ".tmp", "w"), indent=1)
+    os.replace(mf + ".tmp", mf)
+    return True
+
+
 def rock_material(lvl):
     """The skin's rock on the game's rocky earth texture (see the module doc). Returns True if the material was found."""
     for mf in glob.glob(os.path.join(lvl, SKIN, "*.materials.json")):
@@ -642,6 +677,7 @@ def rock_faces_step(root, report=None, box=None):
     pieces, pst = settle(lvl, pieces)
     st.update(pst)
     st["items"] = write_items(lvl, pieces)
+    st["piece_material_added"] = piece_material(lvl)
     st["rock_material"] = rock_material(lvl)
     if st["rock_material"]:
         st["coarse_rock"] = coarse_rock(lvl)

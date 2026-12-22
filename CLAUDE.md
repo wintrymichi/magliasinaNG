@@ -2650,3 +2650,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - A C++ crash in o:delete() of a TSStatic that copied a far object's shape (bench step deldup, at Agno): never seen in
   the streamer, which deletes only near objects.
 
+- Orange blocks on the rock cuts of the v3.5 nightly (~2135,108 towards Agno; 20 "[NO-MATERIAL] Unable to find material
+  mapping to: italy_rocksface" in beamng.log, 0 in v3.4): rock_faces placed Italy's italy_rockface_* shapes as forest
+  items, but their material is defined in levels/italy/art/shapes/rocks/main.materials.json, which the game loads only
+  with Italy. A level may use another level's SHAPES and textures, never its materials (italy_mats.py says so since
+  v3.0): every game model a step places needs its materials copied into the level. rock_faces.piece_material writes
+  Italy's definition (textures in /assets, global) into art/forest/main.materials.json; nightly_v35_lua.yml adds it to a
+  built zip. Grep beamng.log for NO-MATERIAL after the first load of every nightly that adds game models.
+- The AI car hitting a house at the start of the v3.5 lap (1504,-905, 3.8 m left of the car) is the spawn point, not the
+  streamer: 1 of 3 starts clean in static, in dyn and with the streamer off alike (near objects have collisionType None).

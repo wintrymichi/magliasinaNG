@@ -1,7 +1,8 @@
 # The v3.5 nightly map zip with the mod's Lua of this branch (stream.lua, the streamer that loads the near shapes),
 # without building the map again: the stutter fix of 2026-12-22 changes only Lua. Downloads
 # magliaso_pura_v3.5_nightly.zip from the pre-release "nightly", replaces lua/ge/extensions/magliaso/*.lua and
-# scripts/magliaso_*/ with beamng/mod's, and uploads it. The _skin zip is not touched.
+# scripts/magliaso_*/ with beamng/mod's, adds Italy's rock material italy_rocksface to the forest materials
+# (rock_faces.piece_material: the v3.5 rock pieces were orange NO-MATERIAL), and uploads it. The _skin zip is not touched.
 # Runs when beamng/nightly/v35_lua_stamp.txt changes on this branch. The stamp's first word:
 #   "test"    -> the patched zip on the DRAFT release case-auto-test (an in-game test, not for players)
 #   "publish" -> replaces the zip on the public pre-release "nightly" (uploaded under a temporary name first, the old
@@ -64,6 +65,20 @@ jobs:
           unzip -p "$Z" lua/ge/extensions/magliaso/stream.lua | grep -c "^M.DYN_ALL = true"
           ls -l "$Z"
           test "$(stat -c %s "$Z")" -lt 2147000000
+
+      - name: Rock pieces' material (italy_rocksface, rock_faces.piece_material)
+        run: |
+          set -euo pipefail
+          pip install -q --progress-bar off numpy pyproj
+          F=levels/magliaso_pura/art/forest/main.materials.json
+          R="$RUNNER_TEMP/r"
+          mkdir -p "$R"
+          Z="$RUNNER_TEMP/z/$NAME.zip"
+          (cd "$R" && unzip -q "$Z" "$F")
+          (cd beamng/pipeline && python -c "import sys, rock_faces as r; print('added', r.piece_material(sys.argv[1]))" "$R/levels/magliaso_pura")
+          python -c "import json, sys; d = json.load(open(sys.argv[1])); assert 'italy_rocksface' in d; print(len(d), 'materials')" "$R/$F"
+          (cd "$R" && zip -q -X "$Z" "$F")
+          unzip -p "$Z" "$F" | grep -c '"italy_rocksface"'
 
       - name: Test zip (draft release case-auto-test)
         if: env.MODE == 'test'
