@@ -20,6 +20,10 @@ gives it the map you have installed so it does not download it again, starts the
 Only the first time, BeamMP's menu opens for you to accept BeamMP's terms yourself. If BeamNG shows its «Welcome»
 window, press «Launch». The address is there to join by hand.
 
+**Hill climb** (1.8): the tab «Cronoscalata» installs a small level of its own with only the road from Magliaso up to
+Pura and the Magliasina valley (a few hundred MB, beside the map) and starts the game in it, the car at the start of
+the time trial. Same road and checkpoints as the full map: the times go to the same leaderboards.
+
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 

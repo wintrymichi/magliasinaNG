@@ -80,6 +80,7 @@
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="NightlyTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <RadioButton x:Name="CronoTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
           </StackPanel>
         </Border>
@@ -107,7 +108,8 @@
                 VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="SettingsText" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+            <!-- icon only since the Cronoscalata tab (1.8): the word did not fit beside four tabs -->
+            <TextBlock x:Name="SettingsText" Visibility="Collapsed" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
       </DockPanel>
@@ -177,6 +179,43 @@
             </Button>
           </WrapPanel>
           <TextBlock x:Name="TicinoMessage" FontSize="13.5" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+
+      <!-- the hill climb: a small level of its own, the Magliaso - Pura time trial (MainWindow.Crono.cs) -->
+      <Border x:Name="CronoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+              CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
+        <StackPanel>
+          <DockPanel>
+            <Border DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="CronoDot" Width="8" Height="8" Fill="{StaticResource Grey}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="CronoState" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="CronoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+          </DockPanel>
+          <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
+          <!-- for weak PCs (michi 2026-12-22): the hill climb loads where the main map does not -->
+          <TextBlock x:Name="CronoWeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+          <Border Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0"/>
+              <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="CronoPrimary" Style="{StaticResource Primary}" Click="CronoPrimary_Click"/>
+            <Button x:Name="CronoCancel" Style="{StaticResource Secondary}" Margin="18,0,0,0" Click="CronoCancel_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
+          </StackPanel>
+          <ProgressBar x:Name="CronoBar" Height="6" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"/>
+          <WrapPanel Margin="0,12,0,0">
+            <Button x:Name="CronoRemoveLink" Style="{StaticResource Link}" Click="CronoRemove_Click" Visibility="Collapsed">
+              <TextBlock x:Name="CronoRemoveText" Foreground="{StaticResource Red}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
+          </WrapPanel>
+          <TextBlock x:Name="CronoMessage" FontSize="13.5" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
         </StackPanel>
       </Border>
 
@@ -402,6 +441,13 @@
           <DockPanel Margin="0,4,0,6">
             <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardsClose_Click" VerticalAlignment="Center">
               <TextBlock x:Name="BoardCloseText"/>
+            </Button>
+            <!-- sends new times at once and reloads the board (michi 2026-12-22) -->
+            <Button x:Name="BoardRefresh" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardRefresh_Click" VerticalAlignment="Center" Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock x:Name="BoardRefreshText" VerticalAlignment="Center"/>
+              </StackPanel>
             </Button>
             <Grid DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center">
               <Ellipse Fill="#FBF0CF"/>

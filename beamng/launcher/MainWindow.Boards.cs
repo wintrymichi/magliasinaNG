@@ -59,6 +59,7 @@ namespace MagliasinaLauncher
             BoardsText.Text = T.Get("board.button");
             BoardTitle.Text = T.Get("board.title");
             BoardCloseText.Text = T.Get("settings.close");
+            BoardRefreshText.Text = T.Get("board.refresh");
             BoardIntro.Text = T.Get("board.intro");
             BoardRouteLabel.Text = T.Get("board.route");
             BoardClassLabel.Text = T.Get("board.class");
@@ -157,6 +158,24 @@ namespace MagliasinaLauncher
             await LoadRoutes();
             await LoadBoard();
             if (s.BoardSend && !string.IsNullOrEmpty(s.BoardNickname)) await BoardSync(false);
+        }
+
+        async void BoardRefresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (Leaderboard.Api == null) return;
+            BoardRefresh.IsEnabled = false;
+            try
+            {
+                Stats.Send(s, "boards_refresh");
+                if (!Stats.Off && s.BoardSend && !string.IsNullOrEmpty(s.BoardNickname))
+                {
+                    string f = Leaderboard.TimesFile(user);
+                    if (f != null && File.Exists(f)) boardFileTime = File.GetLastWriteTimeUtc(f);
+                    await BoardSync(true);
+                }
+                await LoadBoard();
+            }
+            finally { BoardRefresh.IsEnabled = true; }
         }
 
         void Boards_Click(object sender, RoutedEventArgs e) => ShowBoards(BoardPanel.Visibility != Visibility.Visible);

@@ -34,6 +34,7 @@ namespace MagliasinaLauncher
                     w.SetLanguage(shot == "en" || shot.EndsWith("_en") ? "en" : "it");
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
                     if (shot.StartsWith("ticino")) await w.ShotTicino();   // the Ticino nightly comes from GitHub
+                    if (shot.StartsWith("crono")) await w.ShotCrono();     // the hill climb release comes from GitHub
                     w.ShowSettings(shot == "settings" || shot == "settings2");
                     if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
                     w.ShowReport(shot == "report");

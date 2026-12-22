@@ -63,7 +63,9 @@ namespace MagliasinaLauncher
             StableTab.Content = T.Get("stable");
             NightlyTab.Content = T.Get("nightly");
             TicinoTab.Content = T.Get("ticino");
+            CronoTab.Content = T.Get("crono");
             SettingsText.Text = T.Get("settings");
+            SettingsButton.ToolTip = T.Get("settings");
             NewsTitle.Text = T.Get("news");
             NewsNote.Text = T.Get("news.english");
             CancelButton.Content = T.Get("btn.cancel");
@@ -88,7 +90,7 @@ namespace MagliasinaLauncher
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
             CrashTitle.Text = T.Get("crash.title");
-            CrashText.Text = T.Get("crash.text");
+            CrashText.Text = T.Get("crash.text") + " " + T.Get("crash.crono");
             CrashLowest.Content = T.Get("crash.lowest");
             CrashClose.Content = T.Get("crash.close");
             NoGameTitle.Text = T.Get("nogame.title");
@@ -279,6 +281,7 @@ namespace MagliasinaLauncher
             RemoveButton.IsEnabled = inst.LocalZips().Count > 0;
 
             if (TicinoShown) { RenderTicino(); return; }
+            if (CronoShown) { RenderCrono(); return; }
             ShowMapCard();
 
             bool installed = inst.HasInstalled();
@@ -539,6 +542,7 @@ namespace MagliasinaLauncher
         {
             if (settingUp) return;
             if (TicinoShown) { Message(null); Render(); _ = LoadTicino(); return; }
+            if (CronoShown) { Message(null); Render(); _ = LoadCrono(); return; }
             string ch = NightlyTab.IsChecked == true ? "nightly" : "stable";
             if (ch == s.Channel) { Render(); return; }
             s.Channel = ch;

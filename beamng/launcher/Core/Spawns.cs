@@ -81,8 +81,9 @@ namespace MagliasinaLauncher.Core
         static string StateFile(string user) => Path.Combine(user, "settings", "cloud", "game-state.json");
 
         /// <summary>Writes the choice where the game reads it (null: the level's own default).</summary>
-        public static void Apply(string user, string spawn)
+        public static void Apply(string user, string spawn, string level = null)
         {
+            level = level ?? BeamNG.Level;
             if (user == null) return;
             string f = StateFile(user);
             try
@@ -91,7 +92,7 @@ namespace MagliasinaLauncher.Core
                 if (File.Exists(f)) d = Settings.Json.DeserializeObject(File.ReadAllText(f, Encoding.UTF8)) as Dictionary<string, object>;
                 if (d == null) d = new Dictionary<string, object>();
                 if (!(d.TryGetValue("levels", out var l) && l is Dictionary<string, object> levels)) d["levels"] = levels = new Dictionary<string, object>();
-                if (!(levels.TryGetValue(BeamNG.Level, out var m) && m is Dictionary<string, object> lev)) levels[BeamNG.Level] = lev = new Dictionary<string, object>();
+                if (!(levels.TryGetValue(level, out var m) && m is Dictionary<string, object> lev)) levels[level] = lev = new Dictionary<string, object>();
                 string before = lev.TryGetValue("defaultSpawnPointName", out var b) ? b as string : null;
                 if (before == spawn) return;
                 if (spawn == null) lev.Remove("defaultSpawnPointName"); else lev["defaultSpawnPointName"] = spawn;
@@ -99,7 +100,7 @@ namespace MagliasinaLauncher.Core
                 string tmp = f + ".magliasina.tmp";
                 File.WriteAllText(tmp, Settings.Json.Serialize(d), new UTF8Encoding(false));
                 if (File.Exists(f)) File.Replace(tmp, f, null); else File.Move(tmp, f);
-                Log.Write($"spawn point for {BeamNG.Level}: {spawn ?? "(level default)"} in {f}");
+                Log.Write($"spawn point for {level}: {spawn ?? "(level default)"} in {f}");
             }
             catch (Exception e) { Log.Write("spawn point not set: " + e.Message); }
         }
