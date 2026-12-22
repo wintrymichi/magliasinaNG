@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 import cdae
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 
 LIMITS = {"statics": (9000, 13000), "streamed": (4000, 8000), "forest_items": (1_800_000, 2_800_000),
           "always_loaded_mb": (1000, 2300), "streamed_mb": (3000, 6000), "collision_triangles": (15e6, 26e6),
@@ -24,6 +24,8 @@ LIMITS = {"statics": (9000, 13000), "streamed": (4000, 8000), "forest_items": (1
 NEEDED = (f"levels/{LEVEL_NAME}/theTerrain.ter", f"levels/{LEVEL_NAME}/stream/index.json",
           f"levels/{LEVEL_NAME}/art/forest/managedItemData.json", f"levels/{LEVEL_NAME}/info.json",
           "lua/ge/extensions/magliaso/stream.lua", "scripts/magliaso_stream/modScript.lua")
+if ZONE:                    # a Ticino zone: no streamer of its own (perf_stream), and as many things as its place has
+    NEEDED, LIMITS = NEEDED[:1] + NEEDED[2:4], {}
 
 
 def check(root):

@@ -132,6 +132,10 @@ jobs:
         if: steps.steps.outputs.left == 'no'
         working-directory: beamng/pipeline
         run: |
+          # what is wrong with the finished zone: said, not a reason to throw it away
+          python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/work/reports/level_check.json" \
+            2>&1 | tee "$MAGLIASO_ROOT/logs/level_check.log" || \
+            { echo "::warning title=$Z::level_check found faults"; head -40 "$MAGLIASO_ROOT/logs/level_check.log" >> "$GITHUB_STEP_SUMMARY"; }
           python package.py "$Z" 2>&1 | tee "$MAGLIASO_ROOT/logs/6_package.log"
           ls -la "$MAGLIASO_ROOT/dist"
           # a dense zone comes in parts (GitHub: under 2 GiB a file); the parts of an earlier build first
