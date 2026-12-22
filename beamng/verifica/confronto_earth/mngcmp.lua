@@ -27,6 +27,7 @@ local RAY_UP, RAY_LEN = 6000, 15000
 local FLAT_M, FLAT_DZ = 1.5, 0.6
 
 local plan, run, map, out
+local measure, setCam
 local logLines = {}
 local started = false
 
@@ -303,7 +304,7 @@ local function showCar()
   hiddenVeh = nil
 end
 
-local function setCam(c, l, fov)
+setCam = function(c, l, fov)
   local q = quatFromDir((l - c):normalized(), vec3(0, 0, 1))
   core_camera.setPosRot(0, c.x, c.y, c.z, q.x, q.y, q.z, q.w)
   if fov then pcall(function() core_camera.setFOV(0, fov) end) end
@@ -320,6 +321,72 @@ end
 
 local function shotFile(name, png)
   pcall(createScreenshot2, { filename = name, writeJPG = not png, superSampling = 1 })
+end
+
+------------------------------------------------------------------------------------------
+-- real-time pass for the numbers (michi: FPS, RAM and VRAM in the video): the same camera path at its real speed,
+-- no capture, no fps cap; the first pass warms up, the second is measured. kit.ps1 samples RAM / VRAM every second
+-- and reads phase.txt to know which shot is being measured.
+
+local function phase(s) pcall(writeFile, out .. 'phase.txt', s) end
+
+local function nowMs()
+  local ok, v = pcall(function() return Engine.Platform.getRealMilliseconds() end)
+  if ok and type(v) == 'number' then return v end
+  return os.clock() * 1000
+end
+
+local function nextFrame(job)
+  if job.yield then job.yield() else job.sleep(0) end
+end
+
+local function camAtTime(cams, looks, t, fov)
+  local n = #cams
+  local p = math.min(t * plan.fps, n - 1.0001)
+  local i = math.floor(p)
+  local f = p - i
+  local c = cams[i + 1] + (cams[i + 2] - cams[i + 1]) * f
+  local l = looks[i + 1] + (looks[i + 2] - looks[i + 1]) * f
+  setCam(c, l, fov)
+end
+
+measure = function(job, shot, cams, looks, dir)
+  local dur = shot.frames / plan.fps
+  settings.setValue('fpsLimitEnabled', false)
+  settings.setValue('fpsLimitBackgroundEnabled', false)
+  job.sleep(1.0)
+  local res = {}
+  for pass = 1, 2 do
+    phase((pass == 2 and 'measure ' or 'warm ') .. shot.name)
+    local times, t0, last = {}, nowMs(), nowMs()
+    while true do
+      local now = nowMs()
+      local t = (now - t0) / 1000
+      if t >= dur then break end
+      camAtTime(cams, looks, t, shot.fov)
+      nextFrame(job)
+      local n2 = nowMs()
+      times[#times + 1] = n2 - last
+      last = n2
+    end
+    if pass == 2 then
+      table.sort(times)
+      local sum = 0
+      for _, v in ipairs(times) do sum = sum + v end
+      local n = #times
+      local p99 = times[math.max(1, math.floor(n * 0.99))]
+      res = { frames = n, seconds = sum / 1000, avgFps = n / math.max(sum / 1000, 0.001),
+              low1Fps = 1000 / math.max(p99, 0.001), maxMs = times[n], medianMs = times[math.max(1, math.floor(n / 2))] }
+    end
+  end
+  phase('idle')
+  settings.setValue('fpsLimitEnabled', true)
+  settings.setValue('fpsLimitBackgroundEnabled', true)
+  jsonWriteFile(dir .. 'fps.json', res, true)
+  log2(string.format('fps %s: avg %.1f, 1%% low %.1f, median %.1f ms, max %.1f ms (%d frames)', shot.name,
+    res.avgFps or 0, res.low1Fps or 0, res.medianMs or 0, res.maxMs or 0, res.frames or 0))
+  setCam(cams[1], looks[1], shot.fov)
+  job.sleep(2.0)
 end
 
 ------------------------------------------------------------------------------------------
@@ -353,6 +420,7 @@ local function runShot(job, shot)
   shotFile(dir .. 'still', true)
   job.sleep(1.5)
   log2(string.format('still %s cam %.1f %.1f %.1f', shot.name, cams[1].x, cams[1].y, cams[1].z))
+  if run.measure ~= false then measure(job, shot, cams, looks, dir) end
   if run.frames == false then return end
   for f = 1, shot.frames do
     setCam(cams[f], looks[f], shot.fov)
@@ -412,6 +480,7 @@ local function start()
     hud(true)
     showCar()
     testSettings(false)
+    phase('done')
     log2('DONE')
     writeFile(out .. 'done.txt', 'done ' .. os.date('%Y-%m-%d %H:%M:%S'))
     job.sleep(3.0)

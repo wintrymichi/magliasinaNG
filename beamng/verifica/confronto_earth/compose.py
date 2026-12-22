@@ -41,7 +41,7 @@ def fit(im):
     return im
 
 
-def pair(a, b, title, ours, earth, dst):
+def pair(a, b, title, ours, earth, dst, mo="", me=""):
     a, b = fit(Image.open(a)), fit(Image.open(b))
     head = 90
     im = Image.new("RGB", (W, head + 2 * H + 8), (18, 18, 18))
@@ -51,18 +51,26 @@ def pair(a, b, title, ours, earth, dst):
     d.text((30, head // 2), title, font=font(42), fill=(255, 255, 255), anchor="lm")
     tag(d, (30, head + 30), ours, OURS_COL)
     tag(d, (30, head + H + 8 + 30), earth, EARTH_COL)
+    if mo:
+        tag(d, (30, head + 96), mo, (0, 0, 0), size=24)
+    if me:
+        tag(d, (30, head + H + 8 + 96), me, (0, 0, 0), size=24)
     d.text((W - 30, head // 2), "same camera, same sun, same game settings", font=font(26, False), fill=(200, 200, 200),
            anchor="rm")
     im.save(dst, quality=90)
 
 
-def split_overlay(title, ours, earth, dst):
-    """Transparent 1920x1080 PNG: the middle line, the two labels and the shot's title."""
+def split_overlay(title, ours, earth, dst, mo="", me=""):
+    """Transparent 1920x1080 PNG: the middle line, the two labels with their numbers and the shot's title."""
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.rectangle((W // 2 - 2, 0, W // 2 + 1, H), fill=(255, 255, 255, 230))
     tag(d, (30, 30), ours, OURS_COL + (235,))
     tag(d, (W - 30, 30), earth, EARTH_COL + (235,), anchor="ra")
+    if mo:
+        tag(d, (30, 96), mo, (0, 0, 0, 160), size=24)
+    if me:
+        tag(d, (W - 30, 96), me, (0, 0, 0, 160), size=24, anchor="ra")
     f = font(36)
     l, t, r, b = d.textbbox((W // 2, H - 50), title, font=f, anchor="mm")
     d.rectangle((l - 18, t - 12, r + 18, b + 12), fill=(0, 0, 0, 170))
@@ -88,6 +96,30 @@ def card(lines, dst):
     im.save(dst)
 
 
+def metrics(res, m, name):
+    """'82 fps avg · 1% low 55 · RAM 11.2 GB · VRAM 4.8 GB' for a shot of map m, from the real-time pass (fps.json) and
+    kit.ps1's samples taken during it (mem.csv rows whose phase is 'measure <name>'); Earth's app separately."""
+    out = []
+    try:
+        f = json.load(open(os.path.join(res, m, name + ".fps.json")))
+        out.append("%.0f fps avg · 1%% low %.0f" % (f["avgFps"], f["low1Fps"]))
+    except Exception:
+        pass
+    try:
+        rows = [r.strip().split(",") for r in open(os.path.join(res, m, "mem.csv"))][1:]
+        rows = [r for r in rows if len(r) >= 7 and r[1] == "measure " + name]
+        if rows:
+            ws = max(int(r[2]) for r in rows) / 1024
+            vr = max(int(r[5]) - int(r[6]) for r in rows) / 1024
+            app = max(int(r[4]) for r in rows) / 1024
+            out.append("RAM %.1f GB" % ws + (" + Earth app %.1f GB" % app if m == "earth" and app > 0 else ""))
+            if vr > 0:
+                out.append("VRAM %.1f GB" % vr)
+    except Exception:
+        pass
+    return "  ·  ".join(out)
+
+
 def run(cmd):
     subprocess.run(cmd, check=True)
 
@@ -102,6 +134,8 @@ def main():
     ap.add_argument("--game", default="BeamNG.drive 0.41")
     ap.add_argument("--settings", default="same graphics settings in both")
     ap.add_argument("--shots", default="")
+    ap.add_argument("--pc", default="RTX 4070 12 GB", help="hardware line of the end card")
+    ap.add_argument("--display", default="", help="resolution and graphics preset, e.g. 2560x1440 Ultra")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
     titles = {s["name"]: s["title"] for s in plan["shots"]}
@@ -116,9 +150,11 @@ def main():
         title = titles.get(name, name).split(" (")[0]
         pa, pb = (os.path.join(a.res, m, name + ".png") for m in ("malcantone", "earth"))
         ovl = os.path.join(tmp, name + "_ovl.png")
-        split_overlay(title, a.ours, a.earth, ovl)
+        mo, me = metrics(a.res, "malcantone", name), metrics(a.res, "earth", name)
+        print(name, "|", mo, "|", me)
+        split_overlay(title, a.ours, a.earth, ovl, mo, me)
         if os.path.exists(pa) and os.path.exists(pb):
-            pair(pa, pb, title, a.ours, a.earth, os.path.join(a.out, "pairs", "%02d_%s.jpg" % (k, name)))
+            pair(pa, pb, title, a.ours, a.earth, os.path.join(a.out, "pairs", "%02d_%s.jpg" % (k, name)), mo, me)
             split_still(pa, pb, ovl, os.path.join(a.out, "split", "%02d_%s.jpg" % (k, name)))
         va, vb = (os.path.join(a.res, m, name + ".mp4") for m in ("malcantone", "earth"))
         if os.path.exists(va) and os.path.exists(vb):
@@ -138,6 +174,8 @@ def main():
     card([(a.ours + ": the Malcantone (58.6 km²) built for this one area, landmarks modelled by hand", 30, (230, 230, 230)),
           (a.earth + ": the whole planet streamed from open data (github.com/TecnaGamer/BeamNG.Earth)", 30, (230, 230, 230)),
           ("%s · %s · same sun (15 July, 16:30), clear sky" % (a.game, a.settings), 28, (170, 170, 170)),
+          ("PC: %s · %s · FPS from a real-time pass of each shot (no cap, no capture)" % (a.pc, a.display), 28, (170, 170, 170)),
+          ("RAM = the game's working set; Earth also runs its own app next to the game (shown apart); VRAM = GPU memory used minus the desktop", 24, (150, 150, 150)),
           ("Earth: Extreme preset, aerial photos (swisstopo), summer season", 28, (170, 170, 170))], t2)
     cards = []
     for png, sec in ((t1, 3), (t2, 5)):

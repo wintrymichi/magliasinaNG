@@ -34,16 +34,50 @@ function Write-Run([string]$map) {
     return $out
 }
 
-function Wait-Done([string]$out) {
-    $t0 = Get-Date
-    while (((Get-Date) - $t0).TotalMinutes -lt $TimeoutMin) {
-        Start-Sleep -Seconds 15
-        if (Test-Path (Join-Path $out "done.txt")) { break }
-        $log = Join-Path $out "log.txt"
-        if (Test-Path $log) { Get-Content $log -Tail 1 }
-        if (-not (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) -and ((Get-Date) - $t0).TotalSeconds -gt 180) {
-            Write-Host "the game is gone before done.txt"; break
+function Get-Tree([int]$root) {
+    # the process and all its descendants (BeamNG.Earth's app starts its server processes)
+    $all = Get-CimInstance Win32_Process
+    $ids = @($root); $found = $true
+    while ($found) {
+        $found = $false
+        foreach ($p in $all) {
+            if (($ids -contains [int]$p.ParentProcessId) -and -not ($ids -contains [int]$p.ProcessId)) { $ids += [int]$p.ProcessId; $found = $true }
         }
+    }
+    return $ids
+}
+
+function Get-VramMB {
+    $smi = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue).Source
+    if (-not $smi) { return -1 }
+    return [int]((& $smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1).Trim())
+}
+
+# Waits for done.txt; every 2 s samples the game's RAM (working set and private bytes), the Earth app's processes
+# (appPid: its tree without the game) and the GPU's used memory, with the phase mngcmp.lua writes (measure <shot>).
+function Wait-Done([string]$out, [int]$appPid = 0, [int]$vramBase = 0) {
+    $csv = Join-Path $out "mem.csv"
+    "time,phase,game_ws_mb,game_private_mb,earth_app_mb,vram_used_mb,vram_base_mb" | Set-Content $csv
+    $t0 = Get-Date; $n = 0
+    while (((Get-Date) - $t0).TotalMinutes -lt $TimeoutMin) {
+        Start-Sleep -Seconds 2; $n++
+        if (Test-Path (Join-Path $out "done.txt")) { break }
+        $g = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $ph = if (Test-Path (Join-Path $out "phase.txt")) { (Get-Content (Join-Path $out "phase.txt") -Raw).Trim() } else { "" }
+        $app = 0
+        if ($appPid -gt 0) {
+            foreach ($id in (Get-Tree $appPid)) {
+                $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+                if ($p -and $p.ProcessName -ne "BeamNG.drive.x64") { $app += $p.WorkingSet64 }
+            }
+        }
+        if ($g) {
+            $row = @((Get-Date -Format "HH:mm:ss"), $ph, [int]($g.WorkingSet64 / 1MB), [int]($g.PrivateMemorySize64 / 1MB),
+                     [int]($app / 1MB), (Get-VramMB), $vramBase) -join ","
+            Add-Content $csv $row
+        }
+        if ($n % 8 -eq 0) { $log = Join-Path $out "log.txt"; if (Test-Path $log) { Get-Content $log -Tail 1 } }
+        if (-not $g -and ((Get-Date) - $t0).TotalSeconds -gt 240) { Write-Host "the game is gone before done.txt"; break }
     }
     Start-Sleep -Seconds 10
     if (Test-Path (Join-Path $out "log.txt")) { Get-Content (Join-Path $out "log.txt") -Tail 15 }
@@ -62,13 +96,21 @@ switch ($Step) {
             ForEach-Object { "{0}: active={1} {2}" -f $_.Name, $_.Value.active, $_.Value.filename }
         Get-ChildItem (Join-Path $Game "integrity.json") -ErrorAction SilentlyContinue | Out-Null
         Select-String -Path (Join-Path $User "beamng.log") -Pattern "version" -ErrorAction SilentlyContinue | Select-Object -First 2
+        # hardware and the game's graphics settings, for the video's caption
+        $cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name
+        $ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+        $gpu = (Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match "NVIDIA|AMD|Radeon" } | Select-Object -First 1).Name
+        "cpu=$cpu`nram_gb=$ram`ngpu=$gpu" | Set-Content (Join-Path $bak "hardware.txt")
+        Get-Content (Join-Path $bak "hardware.txt")
+        Get-ChildItem (Join-Path $User "settings") | Select-Object Name, Length
     }
     "ours" {
         Assert-GameClosed
         $out = Write-Run "malcantone"
+        $vb = Get-VramMB
         Start-Process -FilePath (Join-Path $Game "Bin64\BeamNG.drive.x64.exe") -WorkingDirectory $Game `
             -ArgumentList "-level magliaso_pura/main.level.json -onLevelLoad_ext mngcmp"
-        Wait-Done $out
+        Wait-Done $out 0 $vb
     }
     "earth-install" {
         New-Item -ItemType Directory -Force $earthDir | Out-Null
@@ -92,9 +134,10 @@ switch ($Step) {
         $out = Write-Run "earth"
         # the season off = the summer look (our map is summer); the cache on D: so it is easy to remove
         $env:BNGE_GAME_ARGS = "-level beamng_earth/main.level.json -onLevelLoad_ext mngcmp"
-        Start-Process -FilePath $earthExe -WorkingDirectory $earthDir -ArgumentList `
+        $vb = Get-VramMB
+        $app = Start-Process -PassThru -FilePath $earthExe -WorkingDirectory $earthDir -ArgumentList `
             "--launch direct --no-update-check --cache-dir `"$earthDir\cache`" -- --season off"
-        Wait-Done $out
+        Wait-Done $out $app.Id $vb
         Start-Sleep -Seconds 20
         Get-Process | Where-Object { $_.Path -like "$earthDir*" } | ForEach-Object { "Earth app still running: $($_.Id)" }
     }
@@ -107,7 +150,11 @@ switch ($Step) {
             $dst = Join-Path $Results $map
             New-Item -ItemType Directory -Force $dst | Out-Null
             Copy-Item (Join-Path $root "log.txt") (Join-Path $dst "log.txt") -Force
+            Copy-Item (Join-Path $root "mem.csv") (Join-Path $dst "mem.csv") -Force -ErrorAction SilentlyContinue
             foreach ($d in Get-ChildItem $root -Directory) {
+                if (Test-Path (Join-Path $d.FullName "fps.json")) {
+                    Copy-Item (Join-Path $d.FullName "fps.json") (Join-Path $dst "$($d.Name).fps.json") -Force
+                }
                 if (Test-Path (Join-Path $d.FullName "still.png")) {
                     Copy-Item (Join-Path $d.FullName "still.png") (Join-Path $dst "$($d.Name).png") -Force
                 }

@@ -7,7 +7,7 @@ Nothing is published from here.
 ## Rules (michi)
 
 - Start only when the coordinator says the PC is free. If BeamNG is running, michi may be playing: ask, never close it.
-- Never copy anything into `mods` while the game is open. Audio 0 and 30 fps during the runs (mngcmp.lua does it and
+- Never copy anything into `mods` while the game is open. Audio 0 and 30 fps during the runs (uncapped only in the 8 s measuring passes) (mngcmp.lua does it and
   restores it). At the end: Earth removed, test files removed, `mods/db.json` as before.
 - Downloading and running the BeamNG.Earth app needs michi's yes written in this thread (the permission check asks for it).
 
@@ -27,7 +27,8 @@ foreach ($f in "kit.ps1","mngcmp.lua","plan.json") {
 ## Steps (PowerShell in that folder, `-ExecutionPolicy Bypass`)
 
 1. `.\kit.ps1 prep`: game closed, backs up `mods\db.json`, installs the extension and the plan. It prints which
-   magliaso mods are active: the comparison uses the version installed (note it for the post).
+   magliaso mods are active: it must be the v3.5 nightly (magliaso_pura_v3.5_nightly.zip). It also writes the
+   hardware to D:\mngcmp_backup\hardware.txt; note the game's resolution and graphics preset for the video.
 2. Scout: `.\kit.ps1 ours -NoFrames` (stills only, ~15 min). Send the 13 stills (`<user>\mngcmp\out\malcantone\*\still.png`)
    to the thread so the framings can be checked before the long runs.
 3. `.\kit.ps1 ours` (stills + 3,120 video frames, ~40-60 min). The game quits by itself at the end.
@@ -47,4 +48,7 @@ Reads `<user>\mngcmp\plan.json` (make_plan.py: every camera point as lat/lon and
 the same ground measure under each point, 15 July 16:30 sun, no clouds, car hidden, no HUD, the game's graphics
 settings untouched. On Earth it teleports to each shot and waits until BeamNG.Earth reports the place loaded (its
 own benchmark's rule) plus 20 s; on our map it waits for the streamer. Frames are taken one by one (camera, settle,
-screenshot), 8 s at 30 fps per shot. Log: `<user>\mngcmp\out\<map>\log.txt`.
+screenshot), 8 s at 30 fps per shot. Before the frames, a real-time pass of the same camera path (no capture, no fps
+cap; one warm-up pass, one measured) writes fps.json; kit.ps1 samples the game's RAM, the Earth app's RAM (its process
+tree without the game) and the GPU memory (nvidia-smi, minus the value before the game started) every 2 s into
+mem.csv, tagged with the shot being measured (michi 2026-12-22: FPS, RAM and VRAM in the video). Log: `<user>\mngcmp\out\<map>\log.txt`.
