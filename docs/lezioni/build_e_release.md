@@ -53,6 +53,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (`gh api -X POST .../actions/runs/<id>/cancel`) or give such workflows only `workflow_dispatch`.
 - A force-push of a branch restarts every workflow whose push paths the branch touches: two rebases of the roofs
   branch reran roofs_pack.yml (it committed nothing new). Check `actions/runs?branch=` after a force-push.
+- Merging a release tag into main (v3.5, 2026-12-22): main had moved on (CLAUDE.md split into docs/lezioni, finish
+  guard, ruff baseline), so a clean git merge is not the end. `tests.yml` runs on main and failed on 88 FINISH steps
+  without a `finish_guard.STEPS` entry (that also stops `build_level.py` at once) and on 36 new F401 findings. Run
+  pytest and `ruff_check.py` on the merge before pushing. The perf_* steps run AFTER `game_paths` on purpose: give
+  them `after=["*", previous]` instead of moving them. Before pushing a merge to main, list every workflow with a
+  push trigger that the merge diff hits: the `foto_*.yml` ones use `branches-ignore` and would have run on main.
 
 ## Nightly patches and comparing builds
 

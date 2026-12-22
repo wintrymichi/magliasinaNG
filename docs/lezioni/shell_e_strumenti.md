@@ -35,6 +35,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `/usr/bin/time` is not installed in the cloud container (a background run died at once): use resource.getrusage.
 - ffmpeg: `apad` with no length inside a filter graph (amix ... ,apad,atrim) ran forever at 100 % CPU in the reel voice
   mix. Give the pad a length (`apad=whole_dur=<s>`) and amix `duration=longest`, and wrap ffmpeg in `timeout`.
+- `git stash` during an unfinished merge (conflicts resolved, not committed) stashes the files and drops MERGE_HEAD:
+  the merge is gone (2026-12-22). Recover with `git merge --no-commit <same ref>` and `git checkout stash@{0} -- <the
+  resolved files>`; better, never stash in the middle of a merge.
 
 ## Python
 
