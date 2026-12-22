@@ -113,3 +113,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   PS 5.1 `ConvertTo-Json` wrote the quotes as `\u0027`; BeamNG's Lua jsonDecode does not decode `\uXXXX` and read
   `u0027High`, so nothing was applied and no error showed. Fix: replace `\u0027 \u003c \u003e \u0026` back after
   ConvertTo-Json (kit.ps1 Write-Run), or use Lua long strings `[[High]]`. Check settings.json after a preset change.
+
+## BeamNG.drive.x64 runs as several processes: take the biggest for RAM (2026-12-22)
+
+- The comparison kit sampled `Get-Process BeamNG.drive.x64 | Select-Object -First 1` and got a 90 MB helper process
+  for the whole run: the map's RAM was lost and needed a second measure-only run. Sort by WorkingSet64 descending
+  before `-First 1` (or sum the tree), and check the first mem.csv rows before a long run.

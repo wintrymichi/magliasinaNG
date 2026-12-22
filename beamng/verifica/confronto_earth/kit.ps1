@@ -6,8 +6,9 @@
 #   .\kit.ps1 encode          frames -> one mp4 per shot (ffmpeg), stills + mp4 + logs -> $Results
 #   .\kit.ps1 earth-remove    remove BeamNG.Earth: its mod, settings file, app data, D:\mngcmp_earth (cache included)
 #   .\kit.ps1 clean           remove mngcmp.lua and <user>\mngcmp, put mods/db.json back
-# -Only name1,name2 runs only those shots; -NoFrames takes the stills only (scouting).
-param([Parameter(Mandatory = $true)][string]$Step, [string[]]$Only = @(), [switch]$NoFrames, [string]$PresetLua = "",
+# -Only name1,name2 runs only those shots; -NoFrames takes the stills only (scouting);
+# -MeasureOnly takes stills + the FPS/RAM pass, no frames.
+param([Parameter(Mandatory = $true)][string]$Step, [string[]]$Only = @(), [switch]$NoFrames, [switch]$MeasureOnly, [string]$PresetLua = "",
       [string]$Game = "G:\SteamLibrary\steamapps\common\BeamNG.drive",
       [string]$User = "$env:LOCALAPPDATA\BeamNG\BeamNG.drive\current",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\mngcmp_results",
@@ -27,7 +28,7 @@ function Assert-GameClosed {
 }
 
 function Write-Run([string]$map) {
-    $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
+    $run = @{ only = $Only; frames = (-not ($NoFrames -or $MeasureOnly)); measure = ($MeasureOnly -or -not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
     # no byte order mark (Set-Content -Encoding UTF8 of PowerShell 5.1 writes one)
     [System.IO.File]::WriteAllText((Join-Path $work "run.json"), (($run | ConvertTo-Json) -replace '\\u0027', "'" -replace '\\u003c', '<' -replace '\\u003e', '>' -replace '\\u0026', '&'), (New-Object System.Text.UTF8Encoding $false))
     $out = Join-Path $work "out\$map"
@@ -64,7 +65,7 @@ function Wait-Done([string]$out, [int]$appPid = 0, [int]$vramBase = 0) {
     while (((Get-Date) - $t0).TotalMinutes -lt $TimeoutMin) {
         Start-Sleep -Seconds 2; $n++
         if (Test-Path (Join-Path $out "done.txt")) { break }
-        $g = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $g = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
         $ph = if (Test-Path (Join-Path $out "phase.txt")) { (Get-Content (Join-Path $out "phase.txt") -Raw).Trim() } else { "" }
         $app = 0
         if ($appPid -gt 0) {
