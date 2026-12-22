@@ -352,11 +352,20 @@ local function camAtTime(cams, looks, t, fov)
   setCam(c, l, fov)
 end
 
+-- frame times from the wall clock (hptimer), not dtReal: the engine smooths dtReal, and BeamNG.Earth's launcher patches
+-- that filter in the running game (dtsmooth), so dtReal is not the same measure in the two maps (Earth's first run gave
+-- 100.0 fps flat on 5 shots). dtReal is kept in fps.json as dtAvgFps for reference.
+local wall = hptimer and hptimer() or nil
+
 local function liveUpdate(dtReal)
   if not live or live.finished then return end
-  if live.started then live.times[#live.times + 1] = dtReal * 1000 end
+  local ms = wall and wall:stopAndReset() or dtReal * 1000
+  if live.started then
+    live.times[#live.times + 1] = ms
+    live.dts[#live.dts + 1] = dtReal * 1000
+  end
   live.started = true
-  live.t = live.t + dtReal
+  live.t = live.t + ms / 1000
   if live.t >= live.dur then live.finished = true return end
   camAtTime(live.cams, live.looks, live.t, live.fov)
 end
@@ -369,10 +378,10 @@ measure = function(job, shot, cams, looks, dir)
   local res = {}
   for pass = 1, 2 do
     phase((pass == 2 and 'measure ' or 'warm ') .. shot.name)
-    live = { cams = cams, looks = looks, fov = shot.fov, dur = dur, t = 0, times = {} }
+    live = { cams = cams, looks = looks, fov = shot.fov, dur = dur, t = 0, times = {}, dts = {} }
     local waited = 0
     while not live.finished and waited < dur + 30 do job.sleep(0.25); waited = waited + 0.25 end
-    local times = live.times
+    local times, dts = live.times, live.dts
     live = nil
     if pass == 2 and #times > 0 then
       table.sort(times)
@@ -381,15 +390,23 @@ measure = function(job, shot, cams, looks, dir)
       local n = #times
       local p99 = times[math.max(1, math.floor(n * 0.99))]
       res = { frames = n, seconds = sum / 1000, avgFps = n / math.max(sum / 1000, 0.001),
-              low1Fps = 1000 / math.max(p99, 0.001), maxMs = times[n], medianMs = times[math.max(1, math.floor(n / 2))] }
+              low1Fps = 1000 / math.max(p99, 0.001), maxMs = times[n], medianMs = times[math.max(1, math.floor(n / 2))],
+              clock = wall and 'hptimer' or 'dtReal' }
+      local dsum = 0
+      for _, v in ipairs(dts) do dsum = dsum + v end
+      res.dtAvgFps = #dts / math.max(dsum / 1000, 0.001)
+      local slow = 0
+      for _, v in ipairs(times) do if v > 50 then slow = slow + 1 end end
+      res.over50ms = slow
     end
   end
   phase('idle')
   settings.setValue('fpsLimitEnabled', true)
   settings.setValue('fpsLimitBackgroundEnabled', true)
   jsonWriteFile(dir .. 'fps.json', res, true)
-  log2(string.format('fps %s: avg %.1f, 1%% low %.1f, median %.1f ms, max %.1f ms (%d frames)', shot.name,
-    res.avgFps or 0, res.low1Fps or 0, res.medianMs or 0, res.maxMs or 0, res.frames or 0))
+  log2(string.format('fps %s: avg %.1f, 1%% low %.1f, median %.1f ms, max %.1f ms, >50 ms %d (%d frames, %s; dtReal avg %.1f)',
+    shot.name, res.avgFps or 0, res.low1Fps or 0, res.medianMs or 0, res.maxMs or 0, res.over50ms or 0, res.frames or 0,
+    res.clock or '?', res.dtAvgFps or 0))
   setCam(cams[1], looks[1], shot.fov)
   job.sleep(2.0)
 end

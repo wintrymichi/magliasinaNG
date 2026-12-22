@@ -119,3 +119,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The comparison kit sampled `Get-Process BeamNG.drive.x64 | Select-Object -First 1` and got a 90 MB helper process
   for the whole run: the map's RAM was lost and needed a second measure-only run. Sort by WorkingSet64 descending
   before `-First 1` (or sum the tree), and check the first mem.csv rows before a long run.
+
+## Measure FPS with hptimer, not dtReal (2026-12-22)
+
+- dtReal in onUpdate is the engine's SMOOTHED frame time (hitches spread over later frames), and BeamNG.Earth's
+  launcher replaces that filter in the running game (dtsmooth). FPS from dtReal hid hitches and gave Earth a flat
+  100.0 fps on 5 of 12 shots. Time frames with `hptimer()` / `stopAndReset()` in onUpdate (as Earth's perfmon.lua).
