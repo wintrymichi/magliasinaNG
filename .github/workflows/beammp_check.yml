@@ -1,0 +1,31 @@
+# Checks the public BeamMP server server.wintrymichi.ch from a GitHub runner: DNS (A/AAAA/CNAME, whether it is
+# behind the Cloudflare proxy), TCP 30814, and BeamMP's info reply. The cloud session cannot resolve names itself
+# (proxy), so it pushes beamng/beammp/check_stamp.txt and reads this job's log.
+name: BeamMP server check
+on:
+  push:
+    paths: [beamng/beammp/check_stamp.txt]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: DNS and port
+        run: |
+          H=server.wintrymichi.ch
+          echo "== dig"; dig +short A $H; dig +short AAAA $H; dig +short CNAME $H; dig +short NS wintrymichi.ch
+          echo "== whois of the first A"; IP=$(dig +short A $H | grep -E '^[0-9.]+$' | head -1); echo "ip=$IP"
+          [ -n "$IP" ] && (whois "$IP" 2>/dev/null | grep -iE 'orgname|org-name|netname|descr|country' | head -8 || true)
+          echo "== tcp 30814"; timeout 8 bash -c "</dev/tcp/$H/30814" && echo "TCP 30814 OPEN" || echo "TCP 30814 CLOSED/TIMEOUT"
+          echo "== tcp 22/80/443"; for p in 22 80 443; do timeout 5 bash -c "</dev/tcp/$H/$p" && echo "$p open" || echo "$p closed"; done
+          echo "== BeamMP info ('I' code)"; timeout 8 python3 - "$H" <<'PY' || true
+          import socket, sys
+          s = socket.create_connection((sys.argv[1], 30814), timeout=6)
+          s.sendall(b"I")
+          s.settimeout(6)
+          try:
+              print("reply:", s.recv(4096)[:600])
+          except Exception as e:
+              print("no reply:", e)
+          PY
