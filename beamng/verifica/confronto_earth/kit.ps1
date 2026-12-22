@@ -30,6 +30,7 @@ function Write-Run([string]$map) {
     $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
     $run | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $work "run.json")
     $out = Join-Path $work "out\$map"
+    New-Item -ItemType Directory -Force $out | Out-Null
     if (Test-Path (Join-Path $out "done.txt")) { Remove-Item (Join-Path $out "done.txt") -Force }
     return $out
 }

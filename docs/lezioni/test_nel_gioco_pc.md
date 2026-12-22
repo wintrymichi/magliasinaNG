@@ -43,6 +43,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   that needs another version as a second install or ask michi to swap the zip himself; and the game had auto-updated
   overnight (0.40 -> 0.40.1): read the version in the log before comparing with an earlier test.
 
+- Comparison kit (beamng/verifica/confronto_earth, 2026-12-22): kit.ps1 wrote mem.csv into `out\<map>` before the game
+  had created that folder, so the step failed at once (the game started anyway). A kit that writes into a folder the
+  game's Lua makes must create it itself first.
+- michi's own graphics settings on the main PC are a custom almost-all-Low mix (2026-12-22): for showcase shots ask
+  which preset to use, back up `<user>\settings` and put it back at the end.
+
 ## Remote Control and moving files
 
 - After stop_rc_session the thread's folder tools (device_list_dir, device_stage_files) never came back (2026-10-21,
