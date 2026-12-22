@@ -1,0 +1,158 @@
+"""Side-by-side pictures and the split-screen video of the MagliasinaNG vs BeamNG.Earth comparison (2026-12-22).
+
+Input: the results folder of kit.ps1 encode: <res>/malcantone/<shot>.png|.mp4 and <res>/earth/<shot>.png|.mp4.
+Output (<out>):
+  pairs/<n>_<shot>.jpg     one picture per shot: our map above, BeamNG.Earth below, the same camera (1920 wide)
+  split/<n>_<shot>.jpg     the same frame cut in the middle: our map left, Earth right
+  comparison.mp4           title card, every shot as a split screen (8 s), end card with versions and settings
+
+    python compose.py <res> <out> --ours "MagliasinaNG v3.5" --earth "BeamNG.Earth 1.11.6 beta" [--shots a,b,c]
+"""
+import argparse, json, os, subprocess, sys, tempfile
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FONT = os.path.join(HERE, "..", "..", "..", "web", "fonts", "archivo-400-800-latin.woff2")
+W, H = 1920, 1080
+OURS_COL, EARTH_COL = (0, 84, 155), (40, 40, 40)      # Swiss blue for ours, neutral for theirs
+
+
+def font(size, bold=True):
+    f = ImageFont.truetype(FONT, size)
+    try:
+        f.set_variation_by_axes([800 if bold else 500, 100])
+    except Exception:
+        pass
+    return f
+
+
+def tag(draw, xy, text, col, size=34, anchor="la"):
+    f = font(size)
+    l, t, r, b = draw.textbbox(xy, text, font=f, anchor=anchor)
+    draw.rectangle((l - 14, t - 10, r + 14, b + 10), fill=col)
+    draw.text(xy, text, font=f, fill=(255, 255, 255), anchor=anchor)
+
+
+def fit(im):
+    im = im.convert("RGB")
+    if im.size != (W, H):
+        im = im.resize((W, int(round(im.size[1] * W / im.size[0]))), Image.LANCZOS).crop((0, 0, W, H))
+    return im
+
+
+def pair(a, b, title, ours, earth, dst):
+    a, b = fit(Image.open(a)), fit(Image.open(b))
+    head = 90
+    im = Image.new("RGB", (W, head + 2 * H + 8), (18, 18, 18))
+    im.paste(a, (0, head))
+    im.paste(b, (0, head + H + 8))
+    d = ImageDraw.Draw(im)
+    d.text((30, head // 2), title, font=font(42), fill=(255, 255, 255), anchor="lm")
+    tag(d, (30, head + 30), ours, OURS_COL)
+    tag(d, (30, head + H + 8 + 30), earth, EARTH_COL)
+    d.text((W - 30, head // 2), "same camera, same sun, same game settings", font=font(26, False), fill=(200, 200, 200),
+           anchor="rm")
+    im.save(dst, quality=90)
+
+
+def split_overlay(title, ours, earth, dst):
+    """Transparent 1920x1080 PNG: the middle line, the two labels and the shot's title."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    d.rectangle((W // 2 - 2, 0, W // 2 + 1, H), fill=(255, 255, 255, 230))
+    tag(d, (30, 30), ours, OURS_COL + (235,))
+    tag(d, (W - 30, 30), earth, EARTH_COL + (235,), anchor="ra")
+    f = font(36)
+    l, t, r, b = d.textbbox((W // 2, H - 50), title, font=f, anchor="mm")
+    d.rectangle((l - 18, t - 12, r + 18, b + 12), fill=(0, 0, 0, 170))
+    d.text((W // 2, H - 50), title, font=f, fill=(255, 255, 255), anchor="mm")
+    im.save(dst)
+
+
+def split_still(a, b, ovl, dst):
+    a, b = fit(Image.open(a)), fit(Image.open(b))
+    im = a.copy()
+    im.paste(b.crop((W // 2, 0, W, H)), (W // 2, 0))
+    im = Image.alpha_composite(im.convert("RGBA"), Image.open(ovl)).convert("RGB")
+    im.save(dst, quality=90)
+
+
+def card(lines, dst):
+    im = Image.new("RGB", (W, H), (14, 16, 20))
+    d = ImageDraw.Draw(im)
+    y = H // 2 - 40 * len(lines)
+    for text, size, col in lines:
+        d.text((W // 2, y), text, font=font(size, size >= 40), fill=col, anchor="mm")
+        y += int(size * 1.7)
+    im.save(dst)
+
+
+def run(cmd):
+    subprocess.run(cmd, check=True)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("res")
+    ap.add_argument("out")
+    ap.add_argument("--plan", default=os.path.join(HERE, "plan.json"))
+    ap.add_argument("--ours", default="MagliasinaNG")
+    ap.add_argument("--earth", default="BeamNG.Earth 1.11.6 beta")
+    ap.add_argument("--game", default="BeamNG.drive 0.41")
+    ap.add_argument("--settings", default="same graphics settings in both")
+    ap.add_argument("--shots", default="")
+    a = ap.parse_args()
+    plan = json.load(open(a.plan))
+    titles = {s["name"]: s["title"] for s in plan["shots"]}
+    order = [s["name"] for s in plan["shots"]]
+    if a.shots:
+        order = a.shots.split(",")
+    for sub in ("pairs", "split", "tmp"):
+        os.makedirs(os.path.join(a.out, sub), exist_ok=True)
+    clips = []
+    tmp = os.path.join(a.out, "tmp")
+    for k, name in enumerate(order, 1):
+        title = titles.get(name, name).split(" (")[0]
+        pa, pb = (os.path.join(a.res, m, name + ".png") for m in ("malcantone", "earth"))
+        ovl = os.path.join(tmp, name + "_ovl.png")
+        split_overlay(title, a.ours, a.earth, ovl)
+        if os.path.exists(pa) and os.path.exists(pb):
+            pair(pa, pb, title, a.ours, a.earth, os.path.join(a.out, "pairs", "%02d_%s.jpg" % (k, name)))
+            split_still(pa, pb, ovl, os.path.join(a.out, "split", "%02d_%s.jpg" % (k, name)))
+        va, vb = (os.path.join(a.res, m, name + ".mp4") for m in ("malcantone", "earth"))
+        if os.path.exists(va) and os.path.exists(vb):
+            c = os.path.join(tmp, "%02d_%s.mp4" % (k, name))
+            run(["ffmpeg", "-y", "-loglevel", "error", "-i", va, "-i", vb, "-i", ovl, "-filter_complex",
+                 "[0:v]scale=%d:%d,setsar=1,crop=%d:%d:0:0[l];[1:v]scale=%d:%d,setsar=1,crop=%d:%d:%d:0[r];"
+                 "[l][r]hstack[s];[s][2:v]overlay=0:0,fps=30,format=yuv420p[v]" % (W, H, W // 2, H, W, H, W // 2, H, W // 2),
+                 "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "17", "-preset", "medium", c])
+            clips.append(c)
+    if not clips:
+        print("pictures done, no video pairs")
+        return
+    t1, t2 = os.path.join(tmp, "title.png"), os.path.join(tmp, "end.png")
+    card([("Same place, same camera", 72, (255, 255, 255)),
+          ("%s  vs  %s" % (a.ours, a.earth), 44, (220, 220, 220)),
+          ("Malcantone, Ticino, Switzerland  ·  free camera, no car", 30, (170, 170, 170))], t1)
+    card([(a.ours + ": the Malcantone (58.6 km²) built for this one area, landmarks modelled by hand", 30, (230, 230, 230)),
+          (a.earth + ": the whole planet streamed from open data (github.com/TecnaGamer/BeamNG.Earth)", 30, (230, 230, 230)),
+          ("%s · %s · same sun (15 July, 16:30), clear sky" % (a.game, a.settings), 28, (170, 170, 170)),
+          ("Earth: Extreme preset, aerial photos (swisstopo), summer season", 28, (170, 170, 170))], t2)
+    cards = []
+    for png, sec in ((t1, 3), (t2, 5)):
+        c = png[:-4] + ".mp4"
+        run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-t", str(sec), "-i", png, "-vf", "fps=30,format=yuv420p",
+             "-c:v", "libx264", "-crf", "17", c])
+        cards.append(c)
+    lst = os.path.join(tmp, "list.txt")
+    with open(lst, "w") as f:
+        for c in [cards[0]] + clips + [cards[1]]:
+            f.write("file '%s'\n" % os.path.abspath(c))
+    dst = os.path.join(a.out, "comparison.mp4")
+    run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", "-movflags", "+faststart", dst])
+    print(dst)
+
+
+if __name__ == "__main__":
+    main()
