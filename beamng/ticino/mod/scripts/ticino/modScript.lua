@@ -5,3 +5,6 @@ extensions.load('ticino_stream')
 -- the Ticino map on M (worldmap.lua): only in the level ticino
 setExtensionUnloadMode('ticino_worldmap', 'manual')
 extensions.load('ticino_worldmap')
+-- the base scene's parts made by Lua (base.lua): the ambient sounds round the camera, the AI roads only with "aiMap"
+setExtensionUnloadMode('ticino_base', 'manual')
+extensions.load('ticino_base')
