@@ -1,7 +1,7 @@
 """Seed WORK with the light results kept in the repository (../dati) when they are missing.
 
 The level build reads the photo-derived results (poses, road profile, markings, guardrails,
-lamps, terrain colours ...) from WORK, where the Street View steps write them. On a machine
+lamps, terrain colours ...) from WORK, where the panorama steps write them. On a machine
 without the panoramas (a cloud build of v2.0) they come from ../dati, which holds copies of
 them. Existing files in WORK are never overwritten.
 """

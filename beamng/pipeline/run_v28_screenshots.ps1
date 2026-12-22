@@ -5,12 +5,14 @@
 # extension, converts the shots to beamng/verifica/screenshots/v2.8/<topic>_<tag>_<site>.jpg and writes the zip's
 # MD5, the load time, the frame rate of every view, the game's peak memory and the level errors of the log to
 # test_<tag>.json there. The same views on the v2.7 zip (-Tag v27) give the frame rates and memory to compare.
-#   run_v28_screenshots.ps1 -Zip D:\beamng_magliaso\dist\magliaso_pura_v2.8.zip [-Tag v28]
+#   run_v28_screenshots.ps1 -Zip <MAGLIASO_ROOT>\dist\magliaso_pura_v2.8.zip [-Tag v28]
 param([Parameter(Mandatory)][string]$Zip, [string]$Tag = "v28", [int]$TimeoutSec = 3600, [switch]$KeepCache,
-      [string]$Python = "D:\beamng_magliaso\venv\Scripts\python.exe")
+      [string]$Python = "")
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Python) { $Python = $MngPython }
 $here = $PSScriptRoot
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+$game = $MngGame
+$user = $MngUser
 $out = Join-Path (Split-Path $here) "verifica\screenshots\v2.8"
 if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) { throw "BeamNG.drive is already running" }
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -21,7 +23,7 @@ Copy-Item (Join-Path $here "bng_lua\magliaso_unpaved.lua") (Join-Path $ext "unpa
 $shots = Join-Path $user "screenshots\magliaso_unpaved"
 if (Test-Path $shots) { Remove-Item "$shots\*" -Force -Confirm:$false }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"; Start-Sleep -Seconds 25
+    Start-Process $MngSteam -ArgumentList "-silent"; Start-Sleep -Seconds 25
 }
 $mods = Join-Path $user "mods"
 $aside = Join-Path $user "mods_aside"

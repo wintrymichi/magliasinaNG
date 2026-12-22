@@ -1,4 +1,4 @@
-"""Plaster and shutter colours of the buildings seen from the streets, measured in the Street View
+"""Plaster and shutter colours of the buildings seen from the streets, measured in the street photos
 panoramas of the whole area (v2.2): the observation behind the procedural facades (facades.py).
 
 Points on every facade of swissBUILDINGS3D (a grid of STEP m on each planar wall, from 1 m above the

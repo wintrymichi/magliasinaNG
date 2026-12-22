@@ -15,7 +15,7 @@ import numpy as np
 import shapely
 from PIL import Image
 from scipy.ndimage import binary_closing, label, median_filter
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 import camera
 
@@ -30,7 +30,7 @@ def main():
     openL, openR = rp["openL"], rp["openR"]
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
     av_walls = shapely.union_all([g.buffer(0.6) for g, _ in av["SOSF"].get("muro", [])] +
                                  [g.buffer(0.6) for g, _ in av["SOLI"].get("muro", [])])

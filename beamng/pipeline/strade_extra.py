@@ -1,5 +1,5 @@
 """Roads added to the area beyond the boundary drawn by the user (v2.0): the cantonal road from the
-start of the Street View route at Magliaso along the lake to Agno and up the Vedeggio valley through
+start of the panorama route at Magliaso along the lake to Agno and up the Vedeggio valley through
 Bioggio and Manno to Gravesano, at the foot of the eastern slopes of the Malcantone.
 
 The road is the shortest way over the roads of swissTLM3D (data/tlm/TLM_STRASSE.json, no motorways,

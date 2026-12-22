@@ -1,0 +1,843 @@
+﻿<Window x:Class="MagliasinaLauncher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MagliasinaNG" Width="1000" Height="720" MinWidth="880" MinHeight="640"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Paper}"
+        Foreground="{StaticResource Ink}" FontFamily="Segoe UI"
+        Icon="pack://application:,,,/Assets/app.ico" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Display">
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="330"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- the map, as a photo from the game -->
+    <Grid Grid.Column="0" ClipToBounds="True">
+      <Image Source="pack://application:,,,/Assets/hero.jpg" Stretch="UniformToFill" HorizontalAlignment="Center"/>
+      <Border>
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#99000000" Offset="0"/>
+            <GradientStop Color="#00000000" Offset="0.22"/>
+            <GradientStop Color="#00000000" Offset="0.52"/>
+            <GradientStop Color="#E0000000" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+      </Border>
+      <Image Source="pack://application:,,,/Assets/logo_sign.png" Width="230" Margin="24,24,0,0"
+             HorizontalAlignment="Left" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="HighQuality"/>
+      <StackPanel VerticalAlignment="Bottom" Margin="22,0,22,28">
+        <!-- the official server, live, on the photo: the players and a way in (MainWindow.Online.cs ShowCount) -->
+        <Button x:Name="OnlineStrip" Click="OnlineStrip_Click" Cursor="Hand" FocusVisualStyle="{x:Null}" Margin="0,0,0,26">
+          <Button.Template>
+            <ControlTemplate TargetType="Button">
+              <Border x:Name="glass" Background="#B80B2440" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="14" Padding="18,15,18,16">
+                <ContentPresenter/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                  <Setter TargetName="glass" Property="Background" Value="#D90B2440"/>
+                  <Setter TargetName="glass" Property="BorderBrush" Value="#804ADE80"/>
+                </Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+          </Button.Template>
+          <StackPanel>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="OnlineStripDot" Style="{StaticResource LiveDot}" Fill="#4ADE80" VerticalAlignment="Center" Margin="0,1,8,0"/>
+              <TextBlock x:Name="OnlineStripKicker" Foreground="#4ADE80" FontSize="11.5" FontWeight="Bold" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock x:Name="OnlineStripTitle" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="19" Margin="0,6,0,0"/>
+            <TextBlock x:Name="OnlineStripText" Foreground="#D9E4EF" FontSize="12.5" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            <Border x:Name="OnlineStripGo" Background="{StaticResource Live}" CornerRadius="9" Padding="14,9" Margin="0,13,0,0">
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="White" Margin="0,1,9,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OnlineStripGoText" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Button>
+        <TextBlock Text="Malcantone" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="40"/>
+        <TextBlock x:Name="Subtitle" Foreground="#E6FFFFFF" FontSize="15" Margin="1,2,0,0"/>
+        <TextBlock Text="Magliaso · Pura · Caslano · Agno · Ponte Tresa" Foreground="#B3FFFFFF" FontSize="12.5" Margin="1,14,0,0"/>
+      </StackPanel>
+    </Grid>
+
+    <!-- everything else -->
+    <Grid Grid.Column="1" Margin="36,26,36,18">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- Stable | Nightly, and the settings -->
+      <DockPanel Grid.Row="0" LastChildFill="False">
+        <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <!-- 1.9 (michi): the nightly is no tab of its own any more, it is chosen in Settings (NightlyBox); the first tab
+                 is the map, called after its channel -->
+            <RadioButton x:Name="NightlyTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <RadioButton x:Name="CronoTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+          </StackPanel>
+        </Border>
+        <!-- multiplayer on the official BeamMP server (MainWindow.Online.cs): a green pill, the players on it -->
+        <Button x:Name="OnlineButton" DockPanel.Dock="Right" Style="{StaticResource OnlinePill}" Click="Online_Click"
+                VerticalAlignment="Center" Margin="10,0,0,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="15" FontWeight="Normal" Foreground="White" VerticalAlignment="Center"/>
+            <TextBlock x:Name="OnlineText" Margin="7,0,6,1" Foreground="White" VerticalAlignment="Center"/>
+            <!-- players on the official server, asked every 60 s; hidden when it does not answer -->
+            <Border x:Name="OnlineCount" Visibility="Collapsed" Background="White" CornerRadius="10" MinWidth="20" Height="20" Padding="6,0" VerticalAlignment="Center">
+              <TextBlock x:Name="OnlineCountText" Foreground="{StaticResource LiveDark}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <Border Width="6"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="BoardsButton" DockPanel.Dock="Right" Style="{StaticResource Nav}" Click="Boards_Click"
+                VerticalAlignment="Center" Margin="4,0,0,0">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Gold}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BoardsText" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource Nav}" Click="Settings_Click"
+                VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+            <!-- icon only since the Cronoscalata tab (1.8): the word did not fit beside four tabs -->
+            <TextBlock x:Name="SettingsText" Visibility="Collapsed" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </DockPanel>
+      <!-- the statistics notice of the first start -->
+      <Border x:Name="StatsNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="5" Visibility="Collapsed"
+              Background="{StaticResource Ink}" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
+        <DockPanel>
+          <Button x:Name="StatsOk" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" MinHeight="0" Height="Auto" FontSize="14" Padding="22,8" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="StatsOk_Click"/>
+          <Button x:Name="StatsOff" DockPanel.Dock="Right" Style="{StaticResource Link}" Foreground="#C9C6BC" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="StatsOff_Click"/>
+          <TextBlock x:Name="StatsText" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
+        </DockPanel>
+      </Border>
+      <!-- the game crashed: offer the lowest graphics -->
+      <Border x:Name="CrashNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="6" Visibility="Collapsed"
+              Background="#FBEAE7" BorderBrush="#E7B9B2" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
+        <DockPanel>
+          <Button x:Name="CrashLowest" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" MinHeight="0" Height="Auto" FontSize="14" Padding="18,8" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="CrashLowest_Click"/>
+          <Button x:Name="CrashClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="CrashClose_Click"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="CrashTitle" Foreground="{StaticResource Red}" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock x:Name="CrashText" Foreground="{StaticResource Ink}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+      <TextBlock x:Name="ChannelHint" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="2,10,0,16"/>
+
+      <!-- Ticino (experimental): the whole canton, its own installer (MainWindow.Ticino.cs) -->
+      <Border x:Name="TicinoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+              CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
+        <StackPanel>
+          <DockPanel>
+            <Border x:Name="TicinoBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="TicinoDot" Width="8" Height="8" Fill="{StaticResource Grey}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TicinoState" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="TicinoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+          </DockPanel>
+          <TextBlock x:Name="TicinoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
+          <Border Background="#FFF4E5" BorderBrush="#F0C987" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Orange}" Margin="0,1,10,0"/>
+              <TextBlock x:Name="TicinoWarn" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="TicinoPrimary" Style="{StaticResource Primary}" Click="TicinoPrimary_Click"/>
+            <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Margin="18,0,0,0" Click="TicinoInstall_Click" Visibility="Collapsed" VerticalAlignment="Center">
+              <TextBlock x:Name="TicinoUpdateText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
+            </Button>
+          </StackPanel>
+          <WrapPanel Margin="0,12,0,0">
+            <Button x:Name="TicinoFolderLink" Style="{StaticResource Link}" Click="TicinoFolder_Click" Margin="0,0,18,0">
+              <TextBlock x:Name="TicinoFolderText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
+            <Button x:Name="TicinoPageLink" Style="{StaticResource Link}" Click="TicinoPage_Click" Margin="0,0,18,0">
+              <TextBlock x:Name="TicinoPageText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
+            <Button x:Name="TicinoRemoveLink" Style="{StaticResource Link}" Click="TicinoRemove_Click" Visibility="Collapsed">
+              <TextBlock x:Name="TicinoRemoveText" Foreground="{StaticResource Red}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
+          </WrapPanel>
+          <TextBlock x:Name="TicinoMessage" FontSize="13.5" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+
+      <!-- the hill climb: a small level of its own, the Magliaso - Pura time trial (MainWindow.Crono.cs) -->
+      <Border x:Name="CronoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+              CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
+        <StackPanel>
+          <!-- which time trial (1.9: every time trial of the map is a level of its own) -->
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock x:Name="CronoRaceLabel" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="CronoRaceBox" Width="360" FontSize="13.5" SelectionChanged="CronoRace_Changed"/>
+          </StackPanel>
+          <DockPanel>
+            <Border DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="CronoDot" Width="8" Height="8" Fill="{StaticResource Grey}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="CronoState" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="CronoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+          </DockPanel>
+          <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
+          <!-- for weak PCs (michi 2026-12-22): the hill climb loads where the main map does not -->
+          <TextBlock x:Name="CronoWeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+          <Border Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Left" Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0"/>
+              <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
+            </DockPanel>
+          </Border>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="CronoPrimary" Style="{StaticResource Primary}" Click="CronoPrimary_Click"/>
+            <Button x:Name="CronoCancel" Style="{StaticResource Secondary}" Margin="18,0,0,0" Click="CronoCancel_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
+          </StackPanel>
+          <ProgressBar x:Name="CronoBar" Height="6" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"/>
+          <WrapPanel Margin="0,12,0,0">
+            <Button x:Name="CronoRemoveLink" Style="{StaticResource Link}" Click="CronoRemove_Click" Visibility="Collapsed">
+              <TextBlock x:Name="CronoRemoveText" Foreground="{StaticResource Red}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
+          </WrapPanel>
+          <TextBlock x:Name="CronoMessage" FontSize="13.5" Margin="0,14,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+
+      <!-- the version and the big button -->
+      <Border x:Name="MapCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+              CornerRadius="12" Padding="24,20,24,20">
+        <StackPanel>
+          <DockPanel>
+            <Border x:Name="StateBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="StateDot" Width="8" Height="8" Fill="{StaticResource Grey}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StateText" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Border>
+            <TextBlock x:Name="VersionText" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+          </DockPanel>
+          <TextBlock x:Name="DetailText" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,18"/>
+
+          <StackPanel x:Name="ActionRow" Orientation="Horizontal">
+            <Button x:Name="PrimaryButton" Style="{StaticResource Primary}" Click="Primary_Click"/>
+            <!-- where the car starts (the level's spawn points, written where the game reads them) -->
+            <StackPanel x:Name="SpawnPanel" Margin="20,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+              <TextBlock x:Name="SpawnLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="SpawnBox" Width="190" SelectionChanged="Spawn_Changed"/>
+            </StackPanel>
+            <Button x:Name="PlayOldButton" Style="{StaticResource Link}" Margin="18,0,0,0" Click="PlayOld_Click" Visibility="Collapsed">
+              <TextBlock x:Name="PlayOldText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
+            </Button>
+          </StackPanel>
+
+          <!-- back to the previous version; other mods that change the map -->
+          <WrapPanel x:Name="SubRow" Margin="0,10,0,0">
+            <Button x:Name="RollbackLink" Style="{StaticResource Link}" Click="Rollback_Click" Visibility="Collapsed" Margin="0,0,18,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE7A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="RollbackText" Margin="6,0,0,0" FontSize="13" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Button x:Name="OthersLink" Style="{StaticResource Link}" Click="OthersOff_Click" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Orange}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OthersText" Margin="6,0,0,0" FontSize="13" Foreground="{StaticResource Orange}" TextDecorations="Underline" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </WrapPanel>
+
+          <!-- while downloading -->
+          <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
+            <ProgressBar x:Name="Bar" Style="{StaticResource Bar}" Maximum="1000" Margin="0,2,0,10"/>
+            <DockPanel>
+              <TextBlock x:Name="ProgressSpeed" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" FontSize="13.5" TextWrapping="NoWrap"/>
+              <TextBlock x:Name="ProgressText" FontSize="14.5" FontWeight="SemiBold" TextWrapping="NoWrap"/>
+            </DockPanel>
+            <DockPanel Margin="0,6,0,0">
+              <Button x:Name="CancelButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="Cancel_Click"/>
+              <TextBlock x:Name="ProgressFile" Foreground="{StaticResource Muted}" FontSize="12.5" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DockPanel>
+          </StackPanel>
+
+          <TextBlock x:Name="MessageText" FontSize="13.5" Margin="0,14,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+
+      <!-- the release notes -->
+      <Grid Grid.Row="3" Margin="0,22,0,10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel>
+          <!-- the News page of the website, in the browser (no ads in the launcher itself: AdSense forbids them in apps) -->
+          <Button x:Name="NewsPageLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="NewsPage_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="NewsPageText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+          <TextBlock x:Name="NewsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="18"/>
+        </DockPanel>
+        <!-- the screenshots of the release notes, before installing -->
+        <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                      Margin="0,8,0,0" Visibility="Collapsed" PreviewMouseWheel="Gallery_Wheel">
+          <StackPanel x:Name="Gallery" Orientation="Horizontal" Margin="0,0,0,6"/>
+        </ScrollViewer>
+        <Border Grid.Row="2" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Margin="0,8,0,0" Padding="0,10,0,0">
+          <FlowDocumentScrollViewer x:Name="News" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                    IsToolBarVisible="False" Zoom="100" Focusable="False"/>
+        </Border>
+      </Grid>
+
+      <!-- where the game and the mods are -->
+      <Border Grid.Row="4" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" VerticalAlignment="Bottom">
+            <!-- site, donation, Instagram, report a problem -->
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,0,4">
+              <Button x:Name="ReportLink" Style="{StaticResource Link}" Click="Report_Click" FontSize="12" Margin="0,0,12,0">
+                <TextBlock x:Name="ReportLinkText" FontSize="12" Foreground="{StaticResource Red}" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="SiteLink" Style="{StaticResource Link}" Click="Site_Click" Margin="0,0,12,0">
+                <TextBlock x:Name="SiteLinkText" FontSize="12" Foreground="{StaticResource Blue}" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="DonateLink" Style="{StaticResource Link}" Click="Donate_Click">
+                <TextBlock x:Name="DonateLinkText" FontSize="12" Foreground="{StaticResource Blue}" TextDecorations="Underline"/>
+              </Button>
+            </StackPanel>
+            <Button x:Name="AuthorLink" Style="{StaticResource Link}" HorizontalAlignment="Right" Click="Author_Click" Cursor="Hand">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock x:Name="AuthorText" FontSize="12" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                <Viewbox Width="14" Height="14" Margin="7,0,0,0" VerticalAlignment="Center">
+                  <Path Fill="#C13584" Data="F1 M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/>
+                </Viewbox>
+              </StackPanel>
+            </Button>
+            <TextBlock x:Name="LauncherVersion" HorizontalAlignment="Right" Foreground="{StaticResource Grey}" FontSize="12" Margin="0,3,0,0" TextWrapping="NoWrap"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+              <Run x:Name="GameMark" FontFamily="Segoe MDL2 Assets"/><Run Text=" "/><Run x:Name="GameLabel" Foreground="{StaticResource Muted}"/><Run Text="   "/><Run x:Name="GamePath" Foreground="{StaticResource Grey}"/>
+            </TextBlock>
+            <TextBlock FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+              <Run x:Name="ModsMark" FontFamily="Segoe MDL2 Assets"/><Run Text=" "/><Run x:Name="ModsLabel" Foreground="{StaticResource Muted}"/><Run Text="   "/><Run x:Name="ModsPath" Foreground="{StaticResource Grey}"/>
+            </TextBlock>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- settings, over the rest of the right side -->
+      <Border x:Name="SettingsPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <DockPanel Margin="0,4,0,18">
+              <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="Settings_Click" VerticalAlignment="Center">
+                <TextBlock x:Name="CloseText"/>
+              </Button>
+              <TextBlock x:Name="SettingsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+            </DockPanel>
+
+            <TextBlock x:Name="LangLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
+            <ComboBox x:Name="LangBox" Width="220" HorizontalAlignment="Left" SelectionChanged="Lang_Changed"/>
+
+            <TextBlock x:Name="GameLabel2" FontWeight="SemiBold" FontSize="13.5" Margin="0,22,0,6"/>
+            <DockPanel>
+              <Button x:Name="GameReset" DockPanel.Dock="Right" Style="{StaticResource Link}" Margin="12,0,0,0" Click="GameReset_Click"/>
+              <Button x:Name="GameBrowse" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="GameBrowse_Click"/>
+              <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+                <TextBlock x:Name="GameBox" FontSize="13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+              </Border>
+            </DockPanel>
+
+            <TextBlock x:Name="UserLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,18,0,6"/>
+            <DockPanel>
+              <Button x:Name="UserReset" DockPanel.Dock="Right" Style="{StaticResource Link}" Margin="12,0,0,0" Click="UserReset_Click"/>
+              <Button x:Name="UserBrowse" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="UserBrowse_Click"/>
+              <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+                <TextBlock x:Name="UserBox" FontSize="13" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+              </Border>
+            </DockPanel>
+
+            <CheckBox x:Name="OpenMapBox" Margin="0,24,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <CheckBox x:Name="AutoUpdateBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <CheckBox x:Name="NightlyBox" Margin="0,12,0,0" Checked="Nightly_Changed" Unchecked="Nightly_Changed"/>
+            <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+
+            <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <TextBlock x:Name="GfxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <WrapPanel>
+              <Button x:Name="GfxLowestButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Click="GfxLowest_Click"/>
+              <Button x:Name="GfxLowButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Low" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxNormalButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Normal" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxUltraButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Ultra" Click="GfxPreset_Click"/>
+              <Button x:Name="GfxRam16Button" Style="{StaticResource Secondary}" Margin="0,0,8,8" Tag="Ram16" Click="GfxPreset_Click"/>
+            </WrapPanel>
+            <TextBlock x:Name="GfxRamHint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="GfxRestoreButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="GfxRestore_Click"/>
+
+            <!-- versions: keep the previous one, go back, install any other, check the files -->
+            <TextBlock x:Name="VerLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,6"/>
+            <CheckBox x:Name="KeepPrevBox" Checked="KeepPrev_Changed" Unchecked="KeepPrev_Changed"/>
+            <DockPanel Margin="0,10,0,0">
+              <Button x:Name="PrevButton" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="Rollback_Click"/>
+              <TextBlock x:Name="PrevText" FontSize="13" Foreground="{StaticResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DockPanel>
+            <TextBlock x:Name="OtherVerLabel" FontSize="13" Foreground="{StaticResource Muted}" Margin="0,12,0,6"/>
+            <StackPanel Orientation="Horizontal">
+              <ComboBox x:Name="VersionBox" Width="360"/>
+              <Button x:Name="VersionInstall" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="VersionInstall_Click"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+              <Button x:Name="VerifyButton" Style="{StaticResource Secondary}" Click="Verify_Click"/>
+              <TextBlock x:Name="VerifyText" FontSize="13" Foreground="{StaticResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- other mods that change the map -->
+            <TextBlock x:Name="OthersLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <TextBlock x:Name="OthersHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <TextBlock x:Name="OthersList" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="OthersButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="OthersOff_Click"/>
+
+            <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
+              <Button x:Name="OpenModsButton" Style="{StaticResource Secondary}" Click="OpenMods_Click"/>
+              <Button x:Name="RemoveButton" Style="{StaticResource Secondary}" Margin="12,0,0,0" Foreground="{StaticResource Red}" Click="Remove_Click"/>
+            </StackPanel>
+            <TextBlock x:Name="SettingsMessage" FontSize="13" Margin="0,12,0,0" Foreground="{StaticResource Muted}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- the time trial leaderboards, over the rest of the right side: filters, a podium of the first three, the table -->
+      <Border x:Name="BoardPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,6">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardsClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="BoardCloseText"/>
+            </Button>
+            <!-- sends new times at once and reloads the board (michi 2026-12-22) -->
+            <Button x:Name="BoardRefresh" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardRefresh_Click" VerticalAlignment="Center" Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock x:Name="BoardRefreshText" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+            <Grid DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center">
+              <Ellipse Fill="#FBF0CF"/>
+              <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{StaticResource Gold}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock x:Name="BoardTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="25" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock x:Name="BoardIntro" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,12"/>
+          <!-- route, direction, class -->
+          <WrapPanel Grid.Row="2" Margin="0,0,0,8">
+            <StackPanel Margin="0,0,12,6">
+              <TextBlock x:Name="BoardRouteLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="BoardRouteBox" Width="330" SelectionChanged="BoardFilter_Changed"/>
+            </StackPanel>
+            <StackPanel Margin="0,0,12,6">
+              <TextBlock x:Name="BoardClassLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="BoardClassBox" Width="190" SelectionChanged="BoardFilter_Changed"/>
+            </StackPanel>
+          </WrapPanel>
+          <!-- the podium: second, first, third; the first stands highest -->
+          <ItemsControl x:Name="BoardPodium" Grid.Row="3" Margin="0,0,0,12" Visibility="Collapsed">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Rows="1"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="5,0" VerticalAlignment="Bottom">
+                  <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                  </Grid.RowDefinitions>
+                  <Border x:Name="card" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
+                          CornerRadius="12,12,0,0" Padding="12,12,12,10">
+                    <StackPanel>
+                      <Grid Width="34" Height="34" HorizontalAlignment="Center">
+                        <Ellipse Fill="{Binding RankBrush}"/>
+                        <TextBlock Text="{Binding RankText}" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Grid>
+                      <TextBlock Text="{Binding Nickname}" FontSize="14" FontWeight="SemiBold" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding TimeText}" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="{Binding TimeSize}" TextAlignment="Center" Margin="0,1,0,0"/>
+                      <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <Border Background="{Binding ClassBrush}" CornerRadius="4" Width="20" Height="17" Margin="0,0,6,0" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding Class}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="{Binding Car}" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="150" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <!-- the step of the podium -->
+                  <Border Grid.Row="1" Background="{Binding RankBrush}" Height="{Binding StepHeight}" CornerRadius="0,0,8,8">
+                    <TextBlock Text="{Binding GapText}" Foreground="White" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.95"/>
+                  </Border>
+                </Grid>
+                <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Mine}" Value="True">
+                    <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource Blue}"/>
+                    <Setter TargetName="card" Property="BorderThickness" Value="2"/>
+                    <Setter TargetName="card" Property="Background" Value="#F3F8FD"/>
+                  </DataTrigger>
+                </DataTemplate.Triggers>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <!-- the table -->
+          <Border x:Name="BoardTable" Grid.Row="4" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="12" Padding="6,4,6,4">
+            <Grid>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+              </Grid.RowDefinitions>
+              <!-- column heads: the same widths as the rows -->
+              <Grid x:Name="BoardHead" Margin="12,6,14,4" TextBlock.Foreground="{StaticResource Grey}" TextBlock.FontSize="11" TextBlock.FontWeight="SemiBold">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="40"/>
+                  <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="92"/>
+                  <ColumnDefinition Width="72"/>
+                  <ColumnDefinition Width="1.2*"/>
+                  <ColumnDefinition Width="34"/>
+                  <ColumnDefinition Width="80"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="BoardColRank" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColDriver" Grid.Column="1" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColTime" Grid.Column="2" TextAlignment="Right" Margin="0,0,10,0" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColGap" Grid.Column="3" TextAlignment="Right" Margin="0,0,14,0" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColCar" Grid.Column="4" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColClass" Grid.Column="5" TextAlignment="Center" TextWrapping="NoWrap"/>
+                <TextBlock x:Name="BoardColDate" Grid.Column="6" TextAlignment="Right" TextWrapping="NoWrap"/>
+              </Grid>
+              <Border Grid.Row="1" BorderBrush="{StaticResource Rule}" BorderThickness="0,1,0,0">
+                <Grid>
+                  <ListView x:Name="BoardList" BorderThickness="0" Background="Transparent" AlternationCount="2" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListView.ItemContainerStyle>
+                      <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="6,0"/>
+                        <Setter Property="Focusable" Value="False"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Template">
+                          <Setter.Value>
+                            <ControlTemplate TargetType="ListViewItem">
+                              <Border x:Name="row" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}" Margin="0,1">
+                                <ContentPresenter/>
+                              </Border>
+                              <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                  <Setter TargetName="row" Property="Background" Value="#F1EEE6"/>
+                                </Trigger>
+                              </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                          </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                          <Trigger Property="ItemsControl.AlternationIndex" Value="1">
+                            <Setter Property="Background" Value="#FAF8F3"/>
+                          </Trigger>
+                          <DataTrigger Binding="{Binding Mine}" Value="True">
+                            <Setter Property="Background" Value="#E3ECF6"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                      <DataTemplate>
+                        <Grid Height="36">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="92"/>
+                            <ColumnDefinition Width="72"/>
+                            <ColumnDefinition Width="1.2*"/>
+                            <ColumnDefinition Width="34"/>
+                            <ColumnDefinition Width="80"/>
+                          </Grid.ColumnDefinitions>
+                          <!-- the rank: a medal for the first three -->
+                          <Grid Width="26" Height="26" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Ellipse Fill="{Binding RankBrush}" Visibility="{Binding MedalVisible}"/>
+                            <TextBlock Text="{Binding RankText}" Foreground="{Binding RankFore}" FontWeight="Bold" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Grid>
+                          <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Grid Width="24" Height="24" Margin="0,0,9,0">
+                              <Ellipse Fill="{Binding AvatarBrush}"/>
+                              <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBlock Text="{Binding Nickname}" FontSize="13.5" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontFamily="Consolas" FontSize="14" FontWeight="Bold" TextAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Text="{Binding GapText}" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource Red}" TextAlignment="Right" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Text="{Binding Vehicle}" Foreground="{StaticResource Muted}" FontSize="12.5" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+                          <Border Grid.Column="5" Background="{Binding ClassBrush}" CornerRadius="4" Width="22" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Class}" Foreground="White" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Border>
+                          <TextBlock Grid.Column="6" Text="{Binding DateText}" Foreground="{StaticResource Grey}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ListView.ItemTemplate>
+                  </ListView>
+                  <TextBlock x:Name="BoardEmpty" Foreground="{StaticResource Muted}" FontSize="13.5" TextWrapping="Wrap" TextAlignment="Center"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Margin="30" Visibility="Collapsed"/>
+                </Grid>
+              </Border>
+            </Grid>
+          </Border>
+          <!-- taking part: the player's best, nickname, sending on/off -->
+          <Border Grid.Row="5" Margin="0,12,0,0">
+            <StackPanel>
+              <Border Background="{StaticResource BlueSoft}" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
+                <DockPanel>
+                  <TextBlock DockPanel.Dock="Left" Text="&#xE7C1;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0" VerticalAlignment="Center"/>
+                  <TextBlock x:Name="BoardMine" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource BlueDark}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </DockPanel>
+              </Border>
+              <StackPanel Orientation="Horizontal">
+                <StackPanel>
+                  <TextBlock x:Name="BoardNickLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+                  <TextBox x:Name="BoardNickBox" Width="200" FontSize="13.5" Padding="6,4" MaxLength="20" BorderBrush="{StaticResource Rule}"/>
+                </StackPanel>
+                <Button x:Name="BoardNickSave" Style="{StaticResource Secondary}" Margin="10,0,0,0" VerticalAlignment="Bottom" Click="BoardNick_Click"/>
+                <CheckBox x:Name="BoardSendBox" Margin="18,0,0,6" VerticalAlignment="Bottom" Checked="BoardSend_Changed" Unchecked="BoardSend_Changed"/>
+              </StackPanel>
+              <TextBlock x:Name="BoardStatus" FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <!-- play online: the official BeamMP server, over the rest of the right side (MainWindow.Online.cs) -->
+      <Border x:Name="OnlinePanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <DockPanel Margin="0,4,0,10">
+              <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="OnlineClose_Click" VerticalAlignment="Center">
+                <TextBlock x:Name="OnlineCloseText"/>
+              </Button>
+              <TextBlock x:Name="OnlineTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+            </DockPanel>
+            <TextBlock x:Name="OnlineIntro" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+            <!-- the server: a photo of the map under a dark blue veil, the live state, the players, the big green button -->
+            <Grid>
+              <Border CornerRadius="14">
+                <Border.Background>
+                  <ImageBrush ImageSource="pack://application:,,,/Assets/hero.jpg" Stretch="UniformToFill" AlignmentY="Top"/>
+                </Border.Background>
+              </Border>
+              <Border CornerRadius="14">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#F50B2440" Offset="0"/>
+                    <GradientStop Color="#E60B2440" Offset="0.6"/>
+                    <GradientStop Color="#C7003F75" Offset="1"/>
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+              <StackPanel Margin="26,22,26,24">
+                <DockPanel>
+                  <Border x:Name="OnlineBadge" DockPanel.Dock="Right" CornerRadius="13" Padding="11,5" VerticalAlignment="Center" Background="#26FFFFFF">
+                    <StackPanel Orientation="Horizontal">
+                      <Ellipse x:Name="OnlineDot" Style="{StaticResource LiveDot}" Fill="#CFD8E3" VerticalAlignment="Center"/>
+                      <TextBlock x:Name="OnlineState" Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="#CFD8E3" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock x:Name="OnlineName" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="22" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,12,0"/>
+                </DockPanel>
+                <TextBlock x:Name="OnlineTags" Foreground="#A9BBCD" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" Foreground="White">
+                  <Run x:Name="OnlinePlayersNum" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="46"/><Run x:Name="OnlinePlayers" FontSize="16" FontWeight="SemiBold" Foreground="#D9E4EF"/>
+                </TextBlock>
+                <!-- the players' names as chips with their initial -->
+                <ItemsControl x:Name="OnlineChips" Margin="0,8,0,0">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                      <WrapPanel/>
+                    </ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <Border Background="#24FFFFFF" CornerRadius="15" Padding="4,4,12,4" Margin="0,0,8,8">
+                        <StackPanel Orientation="Horizontal">
+                          <Grid Width="22" Height="22">
+                            <Ellipse Fill="{Binding Colour}"/>
+                            <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="11.5" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          </Grid>
+                          <TextBlock Text="{Binding Name}" Foreground="White" FontSize="13.5" Margin="8,0,0,1" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="OnlineNames" Foreground="#D9E4EF" FontSize="14" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <Button x:Name="OnlinePlay" Style="{StaticResource Go}" HorizontalAlignment="Left" Margin="0,16,0,0" Click="OnlinePlay_Click"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock x:Name="OnlineMessage" FontSize="13.5" TextWrapping="Wrap" Margin="0,12,0,0" Visibility="Collapsed"/>
+
+            <!-- the map version of the server and the player's -->
+            <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,14,0,0">
+              <DockPanel>
+                <Grid DockPanel.Dock="Left" Width="36" Height="36" Margin="0,0,14,0" VerticalAlignment="Top">
+                  <Ellipse Fill="{StaticResource BlueSoft}"/>
+                  <TextBlock Text="&#xE81E;" FontFamily="Segoe MDL2 Assets" FontSize="16" Foreground="{StaticResource Blue}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel>
+                  <TextBlock FontSize="13.5">
+                    <Run x:Name="OnlineMapLabel" Foreground="{StaticResource Muted}"/><Run Text=": "/><Run x:Name="OnlineMapServer" FontWeight="SemiBold"/><Run Text="   ·   "/><Run x:Name="OnlineMapMine" Foreground="{StaticResource Muted}"/>
+                  </TextBlock>
+                  <TextBlock x:Name="OnlineMapText" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  <Button x:Name="OnlineMapInstall" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnlineInstall_Click" Visibility="Collapsed"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
+
+            <!-- BeamMP on this PC -->
+            <DockPanel Margin="0,12,0,0">
+              <TextBlock x:Name="OnlineMpMark" DockPanel.Dock="Left" FontFamily="Segoe MDL2 Assets" FontSize="14" Margin="0,2,8,0"/>
+              <TextBlock x:Name="OnlineMpText" FontSize="13" TextWrapping="Wrap"/>
+            </DockPanel>
+            <ProgressBar x:Name="OnlineBar" Style="{StaticResource Bar}" Maximum="1000" Margin="22,8,0,0" Width="360" HorizontalAlignment="Left" Visibility="Collapsed"/>
+            <WrapPanel x:Name="OnlineMpLinks" Margin="22,4,0,0">
+              <Button x:Name="OnlineAuto" Style="{StaticResource Link}" Click="OnlineAuto_Click" Margin="0,0,18,0">
+                <TextBlock x:Name="OnlineAutoText" Foreground="{StaticResource Blue}" FontSize="13" FontWeight="SemiBold" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="OnlineGet" Style="{StaticResource Link}" Click="OnlineGet_Click" Margin="0,0,18,0">
+                <TextBlock x:Name="OnlineGetText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
+              </Button>
+              <Button x:Name="OnlinePick" Style="{StaticResource Link}" Click="OnlinePick_Click">
+                <TextBlock x:Name="OnlinePickText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
+              </Button>
+            </WrapPanel>
+
+            <!-- the player's name and the guest login -->
+            <TextBlock x:Name="OnlineNameLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,16,0,6"/>
+            <StackPanel Orientation="Horizontal">
+              <TextBox x:Name="OnlineNameBox" Width="220" FontSize="13.5" Padding="6,4" MaxLength="20" BorderBrush="{StaticResource Rule}" LostFocus="OnlineName_LostFocus"/>
+              <TextBlock x:Name="OnlineNameState" FontSize="12.5" Margin="10,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="360"/>
+            </StackPanel>
+            <CheckBox x:Name="OnlineGuestBox" Margin="0,8,0,0" Checked="OnlineGuest_Changed" Unchecked="OnlineGuest_Changed"/>
+            <TextBlock x:Name="OnlineNameNote" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+            <!-- the address -->
+            <TextBlock x:Name="OnlineAddrLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,16,0,6"/>
+            <StackPanel Orientation="Horizontal">
+              <Border Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+                <TextBlock x:Name="OnlineAddress" FontFamily="Consolas" FontSize="14"/>
+              </Border>
+              <Button x:Name="OnlineCopy" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="OnlineCopy_Click"/>
+            </StackPanel>
+
+            <TextBlock x:Name="OnlineHow" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            <TextBlock x:Name="OnlineNote" Foreground="{StaticResource Grey}" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- report a problem, over the rest of the right side -->
+      <Border x:Name="ReportPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <DockPanel Margin="0,4,0,14">
+              <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="ReportClose_Click" VerticalAlignment="Center">
+                <TextBlock x:Name="ReportCloseText"/>
+              </Button>
+              <TextBlock x:Name="ReportTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+            </DockPanel>
+            <TextBlock x:Name="ReportIntro" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+            <TextBlock x:Name="ReportAsk" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
+            <TextBox x:Name="ReportBox" Height="130" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                     FontFamily="Segoe UI" FontSize="13.5" Padding="6" BorderBrush="{StaticResource Rule}"/>
+            <CheckBox x:Name="ReportShots" Margin="0,12,0,0" IsChecked="True"/>
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+              <Button x:Name="ReportGo" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="20,0" Click="ReportGo_Click"/>
+              <Button x:Name="ReportShow" Style="{StaticResource Secondary}" Margin="12,0,0,0" Click="ReportShow_Click" Visibility="Collapsed"/>
+            </StackPanel>
+            <TextBlock x:Name="ReportResult" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{StaticResource Muted}"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+
+    <!-- a screenshot of the release notes, big -->
+    <Border x:Name="Viewer" Grid.ColumnSpan="2" Background="#EE101110" Visibility="Collapsed" Panel.ZIndex="20" MouseLeftButtonUp="Viewer_Click">
+      <Grid Margin="40,30">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Image x:Name="ViewerImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <DockPanel Grid.Row="1" Margin="0,14,0,0">
+          <Button x:Name="ViewerNext" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x203A;" FontSize="20" Width="44" Margin="8,0,0,0" Click="ViewerNext_Click"/>
+          <Button x:Name="ViewerPrev" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x2039;" FontSize="20" Width="44" Click="ViewerPrev_Click"/>
+          <TextBlock x:Name="ViewerCaption" Foreground="#F4F1E9" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+        </DockPanel>
+      </Grid>
+    </Border>
+
+    <!-- BeamNG.drive is not on this PC: the map alone does not run, the game must be bought on Steam -->
+    <Border x:Name="NoGamePanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="15">
+      <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,28" Width="520"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Orange}"/>
+          <TextBlock x:Name="NoGameTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="24" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="NoGameText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
+          <TextBlock x:Name="NoGameText2" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+          <Button x:Name="NoGameSteam" Style="{StaticResource Primary}" HorizontalAlignment="Stretch" Height="48" FontSize="17" Margin="0,22,0,0" Click="NoGameSteam_Click"/>
+          <DockPanel Margin="0,14,0,0">
+            <Button x:Name="NoGameClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="NoGameClose_Click" VerticalAlignment="Center"/>
+            <Button x:Name="NoGameBrowse" Style="{StaticResource Link}" Click="NoGameBrowse_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+          </DockPanel>
+          <TextBlock x:Name="NoGameMessage" FontSize="13" Foreground="{StaticResource Red}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- the launcher updates itself -->
+    <Border x:Name="SelfUpdatePanel" Grid.ColumnSpan="2" Background="#F2F4F1E9" Visibility="Collapsed">
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">
+        <TextBlock x:Name="SelfUpdateText" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="20" TextAlignment="Center"/>
+        <ProgressBar Style="{StaticResource Bar}" IsIndeterminate="True" Margin="0,18,0,0"/>
+      </StackPanel>
+    </Border>
+  </Grid>
+</Window>

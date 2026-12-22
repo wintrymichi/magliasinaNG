@@ -16,7 +16,7 @@ import json, math, os, sys
 import numpy as np
 import road_mesh
 import unpaved_tour as ut
-from config import BEAMNG_USER, wgs_to_local
+from config import BEAMNG_USER, ROOT, wgs_to_local
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPORT = os.path.join(HERE, "..", "verifica", "signs_v2.7.json")
@@ -25,7 +25,7 @@ OUT = os.path.join(BEAMNG_USER, "magliaso_signs_views.json")
 CENTRE = (45.98196, 8.87909)      # the Caslano / Magliaso boundary on the cantonal road
 EYE = 1.3                         # m, a driver's eyes over the road
 WAIT = 10.0
-V26 = r"D:\beamng_magliaso\dist\magliaso_pura_v2.6.zip"   # the panorama plates as measured
+V26 = os.path.join(ROOT, "dist", "magliaso_pura_v2.6.zip")   # the panorama plates as measured
 
 
 def main():

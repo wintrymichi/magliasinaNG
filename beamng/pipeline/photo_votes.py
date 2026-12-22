@@ -7,7 +7,7 @@ over the panoramas that see it (first view that contains the point).
 import json, os
 import numpy as np
 from PIL import Image
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 import camera
 
 VW, VH = 1600, 1200
@@ -27,7 +27,7 @@ def label_votes(P, d_min=3.0, d_max=16.0, n_labels=65):
     """P: (n, 3) world points -> (n, n_labels) vote counts."""
     P = np.asarray(P, float)
     poses = json.load(open(os.path.join(WORK, "poses.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     H = np.zeros((len(P), n_labels), np.int32)
     for p in poses:
         pos = np.array(p["pos"])

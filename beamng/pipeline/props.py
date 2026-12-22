@@ -13,7 +13,7 @@ import json, math, os
 import numpy as np
 import cv2
 from PIL import Image
-from config import WORK, DATASET, NO_PHOTO
+from config import WORK, DATASET, ROUTE_JSON, NO_PHOTO
 import bng
 import asset_bounds
 import camera
@@ -89,7 +89,7 @@ def plate_image(best, D):
 
 def build(level_dir, level_name, scene, hfn):
     poles = json.load(open(os.path.join(WORK, "poles.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     rp = np.load(os.path.join(WORK, "road_profile.npz"))
     centre = rp["center"]
     b = asset_bounds.cached([LIGHT, WOODPOLE])

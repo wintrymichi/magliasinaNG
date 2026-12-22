@@ -63,7 +63,12 @@ def parse(s):
     C = _arr(s, "g-ca")
     C = C.reshape(-1, 4) if C is not None else None
     parts = []
-    for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', s, re.S):
+    # v3.2: the triangles of the FIRST geometry only (the one whose arrays are read above). Shapes with detail levels
+    # (lod.py, the skin, far trees) have more geometries, each indexing its own arrays: their parts with these
+    # vertices made garbage triangles of hundreds of metres in every finishing step run after lod.
+    end = s.find("</geometry>")
+    body = s[:end] if end > 0 else s
+    for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', body, re.S):
         nin = m.group(2).count("<input")
         parts.append((m.group(1), np.array(m.group(3).split(), np.int64).reshape(-1, nin)))
     node = re.search(r'<node id="([^"]+)" name="[^"]+" type="NODE"><instance_geometry', s).group(1)
@@ -103,13 +108,6 @@ def optimize_dae(members, rel):
             ci = idx[:, 3] if idx.shape[1] > 3 and C is not None else None
             Vm, Nm, Um = V[vi], N[ni], UV[ti]
             Cm = C[ci] if ci is not None else None
-            fin = np.isfinite(Vm).all(1).reshape(-1, 3).all(1)
-            if not fin.all():                   # NaN corners (zone ti_0_m1): the triangles go, or every later step reads NaN
-                k = np.repeat(fin, 3)
-                Vm, Nm, Um = Vm[k], Nm[k], Um[k]
-                Cm = Cm[k] if Cm is not None else None
-                if not len(Vm):
-                    continue
             if rel.startswith("roads/road_") and Cm is None:
                 Tm = np.arange(len(Vm)).reshape(-1, 3)
                 fn, area = mesh_strips._face_normals(Vm, Tm)

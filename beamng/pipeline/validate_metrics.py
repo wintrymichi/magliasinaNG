@@ -1,4 +1,4 @@
-"""Quantitative photo <-> game agreement at the calibrated Street View poses.
+"""Quantitative photo <-> game agreement at the calibrated panorama poses.
 
 Both images of every validation view (work/validation/photo/<name>.png and the game
 screenshot) are segmented with the same Mask2Former (Mapillary Vistas) model; classes
@@ -10,9 +10,9 @@ import glob, json, os, sys
 import numpy as np
 import cv2
 import torch
-from config import WORK, BEAMNG_USER
+from config import WORK, BEAMNG_USER, ROOT
 
-os.environ.setdefault("HF_HOME", r"D:\beamng_magliaso\hf")
+os.environ.setdefault("HF_HOME", os.path.join(ROOT, "hf"))
 from transformers import Mask2FormerForUniversalSegmentation
 
 GROUPS = {

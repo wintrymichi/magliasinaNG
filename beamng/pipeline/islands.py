@@ -107,13 +107,16 @@ def bollard_png():
     """The sleeve's texture: BANDS bands up a 1 x 8 strip, black at the bottom and the top."""
     from PIL import Image
     import io
-    # 16 x 512: the game's TextureCooker refuses a side that is not a power of two (16 x 448 with 7 bands of 64,
-    # "Size must be a power of two", laptop run 2 of the Ticino test, 2026-10-26)
-    h = 512
+    h = 64 * BANDS
     img = Image.new("RGB", (16, h))
     for k in range(BANDS):
         col = (18, 18, 18) if k % 2 == 0 else (238, 190, 22)
-        img.paste(col, (0, h - round((k + 1) * h / BANDS), 16, h - round(k * h / BANDS)))
+        img.paste(col, (0, h - (k + 1) * 64, 16, h - k * 64))
+    # the game refuses a texture whose sides are not powers of two (16 x 448 in v3.1.2, seen in the 2026-12-12 log):
+    # the same bands stretched to the next power of two (v runs 0..1 over the whole height either way)
+    p2 = 1 << (h - 1).bit_length()
+    if p2 != h:
+        img = img.resize((16, p2), Image.NEAREST)
     b = io.BytesIO()
     img.save(b, "PNG")
     return b.getvalue()
@@ -351,8 +354,13 @@ def island_lanes(roads, islands, carr, rep):
                     off = _ease(b - a + 1, {i - a: side[i, 0] for i in ok}, p0, p1)
                     wd = S[a:b + 1, 3] + _ease(b - a + 1, {i - a: min(side[i, 1], 4.0) - S[i, 3] for i in ok}, p0, p1)
                     pc.append((off, wd, rev))
-                cuts.append((a, b, pc))
-                continue
+                if np.abs(pc[0][0] - pc[1][0]).max() < 2 * LANE_BAND:
+                    # the two eased lines never get apart (a short run pinned at both ends): two one-way roads
+                    # on one line are one link in map.lua and one direction is lost (Agno, tlm_116, v3.2)
+                    st["ai_flat"] = st.get("ai_flat", 0) + 1       # then it moves aside as below, if it can
+                else:
+                    cuts.append((a, b, pc))
+                    continue
             # room on one side only: the road moves over there, its ends held
             best = {}
             for i in idx:
@@ -448,7 +456,7 @@ def island_lanes(roads, islands, carr, rep):
 
 def islands_step(root, report=None):
     from road_mesh import TriSurface
-    from markings_net import shape_tris, up_faces, tops_of, CARRIAGE_MATS
+    from markings_net import shape_tris, up_faces, CARRIAGE_MATS
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
@@ -484,7 +492,7 @@ def islands_step(root, report=None):
     builders = {}
     polys = []
     surf = shape_tris(zi, lv, items)
-    carr = TriSurface(tops_of(surf, lambda m: m in CARRIAGE_MATS))
+    carr = TriSurface(np.concatenate([up_faces(t) for m, t in surf.items() if m in CARRIAGE_MATS]))
     del surf
     if tops:
         T = np.concatenate(tops)
@@ -643,3 +651,19 @@ def islands_step(root, report=None):
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump(rep, open(report, "w"), indent=1)
     return rep
+
+
+def bollard_texture_step(root, report=None):
+    """Only the sleeve's texture written again (a level built before it was a power of two; v3.2). Idempotent."""
+    lv = os.path.join(os.path.abspath(root), "levels", LEVEL_NAME)
+    p = os.path.join(lv, "art", "shapes", "roads", BOLLARD_TEX)
+    data = bollard_png()
+    if os.path.exists(p) and open(p, "rb").read() == data:
+        print("islands: bollard texture already a power of two", flush=True)
+        return {"written": 0}
+    if os.path.exists(p):
+        os.remove(p)                                  # a new file: the level may be a hard-linked copy
+    with open(p, "wb") as f:
+        f.write(data)
+    print("islands: bollard texture written (16 x 512)", flush=True)
+    return {"written": 1}

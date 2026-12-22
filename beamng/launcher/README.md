@@ -1,0 +1,76 @@
+# MagliasinaNG Launcher
+
+A small Windows program (`MagliasinaNG.exe`, WPF on .NET Framework 4.8, which every Windows 10/11 PC has) that
+installs, updates and starts the Malcantone map.
+
+- **Stable / Nightly**: the newest published release that carries a `magliaso_pura*.zip`, or the pre-release `nightly`.
+  A version can be one zip or several (nightly v3.2: map + `_skin`); every `magliaso_pura*.zip` of the release is
+  installed, reports are skipped.
+- **Install / Update**: downloads into the game's `mods` folder as `<zip>.part` (goes on after a stop, sha256 checked
+  against GitHub's digest), and only when every zip is complete removes the older `magliaso_pura*.zip` (also in
+  `mods\repo`), renames the parts, clears `temp\levels\magliaso_pura` (shapes the game converted for the old zip) and
+  fixes `mods\db.json` (entries of removed zips go, the map is turned on: BeamNG turns every mod off after a game
+  update). A copy of the old db.json is kept in `%LOCALAPPDATA%\MagliasinaNG`.
+- Zips already in `mods` with the release's names and sizes are hashed once and taken as installed (no download).
+- **Play**: `Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json` from the game folder (setting: open the
+  map or not); Steam (`steam://rungameid/284160`) when the game folder is unknown. Before starting, the map is turned
+  on again in db.json.
+- **Where**: the game folder from Steam (registry + `libraryfolders.vdf`); the user folder from the game's
+  `startup.ini` (`UserPath`), else `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current` (since BeamNG 0.37), else the newest
+  `%LOCALAPPDATA%\BeamNG.drive\0.xx`. Both can be set by hand in Settings.
+- **Previous version** (1.3): an update moves the zips it replaces to `<user>\magliasina_previous` (a rename on the same
+  disk, outside `mods`, so the game does not load them) instead of deleting them; «Back to the previous version» swaps
+  them back in seconds and holds that version (no automatic update away from it until the player installs another).
+  Settings can turn the copy off (it is deleted) or install any other release with a map zip from GitHub.
+- **Other mods that change the map** (1.3): test overlays `zz_mng_*` and any other zip or `mods\unpacked` folder that
+  carries `levels/magliaso_pura`. Every install turns them off: `active false` in `mods\db.json` (the game's own switch),
+  or, when the game has not listed them yet, a move to `<user>\magliasina_disabled`.
+- **Start point** (1.3): the spawn points of the installed zip's `info.json`; the choice goes where the game itself keeps
+  the last spawn point of a level (`<user>\settings\cloud\game-state.json`, `levels.magliaso_pura.defaultSpawnPointName`,
+  read by `spawn.lua` also when the level is opened with `-level`).
+- **Graphics presets** (1.3): the game's own Lowest/Low/Normal/Ultra from `lua\ge\extensions\core\settings\settingsPresets.json`
+  of the installed game (a copy of the 0.41 file when the game is not found), and "PC with 16 GB of RAM": Low, lowest
+  meshes, no grass, `trafficAmount` 3, `trafficParkingAmount` 6, `trafficSimpleVehicles`. One backup before the first
+  preset; «Restore» puts back every key any preset touched.
+- **Release notes with screenshots** (1.3): the pictures of the notes (`![](url)`, `<img>`) as a strip above the text,
+  big on a click (arrows, Esc).
+- **Report a problem** (1.3): a zip on the Desktop (launcher.log, the last MB of beamng.log, settings.json, the mods list
+  with on/off, Windows/RAM/GPU, optionally the 3 newest game screenshots) and a GitHub issue opened with the text and a
+  summary; the zip is shown in Explorer to drag into it. Nothing is sent by the launcher.
+- **Check the map files** (Settings): hashes the installed zips again; a damaged one is forgotten so «Install» fetches it.
+- **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
+  inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
+  on the website.
+- **Ticino (experimental)** (1.5; tab hidden since 1.5.1, michi: the Ticino did not start from it): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
+  launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
+  in a console window of its own (resumable, sha256 checked); «Zones in» passes `-DataFolder` (another disk: the
+  installer links it into `mods` with a junction). State from `<user>\ticino_tools\install.json` (its base zip's
+  sha256 against the release); «Play» runs `<user>\ticino_tools\start_ticino.ps1`; «Remove» runs the installer with
+  `-Uninstall`. The Malcantone install is never touched (the Ticino zips are `ticino_*.zip`).
+- **No BeamNG.drive on the PC** (1.5.2): «Install» / «Play» look for the game again; when it is still not found a
+  pop-up says the map needs BeamNG.drive, bought on Steam, with a button to the Steam store page and «I have the game:
+  choose its folder». Nothing is downloaded. Statistics event `no_game`.
+- Links in the footer: website, PayPal donation, Instagram.
+- **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
+  downloaded, checked, put in place of the running one (renamed to `.old`) and started.
+- **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
+  at start a newer version of the installed channel is downloaded and installed, unless the game is running or the
+  player went back to a version on purpose. Off in Settings.
+- Italian and English (Windows language, or Settings). Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
+
+Installing outside `mods` was left out on purpose: BeamNG only mounts levels from its mods folder (or `mods\unpacked`),
+and the Ticino server showed what it takes to stream files in from elsewhere.
+
+## Build
+
+`.github/workflows/launcher.yml` (windows runner): build, screenshots of the window with the real releases, a real
+install of the nightly into a made-up user folder (stopped and resumed), the self-update, then the upload: the draft
+release `launcher-test` from a branch, the release `launcher` from main. Raise `<Version>` in the csproj for every
+launcher that should reach the players.
+
+Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
+`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
+`--spawn <id>|last`, `--report <folder>`, `--others-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
+
+The heading font is Archivo Bold (SIL Open Font License), as on the website.

@@ -24,7 +24,7 @@ Only objects that OSM records at a place are built, and only with models the lev
   none where several photos see the place and no fountain.
 Nothing is placed on the Italian side (outside the land of the cadastral survey), on a carriageway,
 inside a building or a wall, in the middle of a road of the network (blocked, build_level.stage_props)
-or within CORRIDOR m of the Street View route; a sign that does not find free ground beside the road
+or within CORRIDOR m of the panorama route; a sign that does not find free ground beside the road
 within 1.5 m is left out.
     build(level_dir, scene, ground, on_carriageway, blocked, corridor_line) -> counts
 """
@@ -342,7 +342,7 @@ def approach(way_nodes, way_xy, k, branches, direction):
 
 def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
     """ground(x, y) -> z of the surface (road or terrain); on_carriageway(x, y) -> bool array;
-    blocked(x, y) -> bool array (building, wall, middle of a road); corridor_line: the Street View route."""
+    blocked(x, y) -> bool array (building, wall, middle of a road); corridor_line: the panorama route."""
     if not osm.available():
         print("no OSM data (download_osm.py): no signs and furniture from OSM")
         return {}
@@ -565,8 +565,7 @@ def build(level_dir, scene, ground, on_carriageway, blocked, corridor_line):
     from config import WORK
     json.dump(placed_list, open(os.path.join(WORK, "osm_props.json"), "w"))
     rel = "art/shapes/props/props_osm.dae"
-    if not mb.empty():      # a zone can have no OSM furniture at all (ti_2_m1): no shape then
-        mb.write_dae(os.path.join(level_dir, rel), name="props_osm", origin=(0, 0, 0), orient=True)
-        scene.add(g, bng.tsstatic(f"{L}/{rel}", (0, 0, 0), collision=True))
+    mb.write_dae(os.path.join(level_dir, rel), name="props_osm", origin=(0, 0, 0), orient=True)
+    scene.add(g, bng.tsstatic(f"{L}/{rel}", (0, 0, 0), collision=True))
     print("OSM signs and furniture:", counts)
     return counts

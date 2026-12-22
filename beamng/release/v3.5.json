@@ -1,0 +1,10 @@
+{
+  "version": "v3.5",
+  "target": "85b16150f55f86bba84980b0efd0a343815d5595",
+  "notes": "docs/release/RELEASE_v3.5.md",
+  "source_tag": "nightly",
+  "assets": [
+    {"from": "magliaso_pura_v3.5_nightly.zip", "to": "magliaso_pura_v3.5.zip", "sha256": "c631ac5a2ea6062f5b6d7041dc386efe76a45c6e16e6514bf7db9f31fd08f26a"},
+    {"from": "magliaso_pura_v3.5_nightly_skin.zip", "to": "magliaso_pura_v3.5_skin.zip", "sha256": "d9f5c7afca6ca40ca60f5b0fab9418ec2c29771aa74466442171e64dd9857473"}
+  ]
+}

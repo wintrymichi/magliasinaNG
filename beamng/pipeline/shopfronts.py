@@ -279,6 +279,51 @@ def _pick(seq, key, salt):
 
 
 # ------------------------------------------------------------------ the places
+HANDMADE = {"n4269527202",     # places a step of their own builds (da_renato.py: Ristorante Da Renato;
+            "n368593532", "n7090622976", "n7945556110", "w706650863",   # negozi_magliaso.py: McD, Denner, Coop)
+            "n4630004214",   # fila_renato.py: Focacceria Siciliana
+            "n302383759", "n5686249422",   # tresa_bay.py: Tresa Bay Hotel, Ristorante Baia
+            "n2462551024", "n12298725350", "n12301249214", "n12301249215", "n5686246620", "n8742015818",
+            "n10811060134", "n10274827259", "n8792403074", "n11245600220", "n8792403072",
+            "n5972124933",   # lungolago_ponte_tresa.py: the Ponte Tresa lakefront, UBS to the customs
+            "n829908710",   # hotel_sole.py: Hotel Villa del Sole, Ponte Tresa
+            "n5686249444", "n5686249443", "n13195231780",   # caslano_flp.py: Migros, La Posta, bar at Caslano
+            "n742375127", "n3928701137", "n3928701143",   # coop_caslano.py: Coop, Raiffeisen, Posta of Caslano
+            "n2978017045", "n3968605730", "n8637302364",   # battello.py: Osteria Battello (+ its hotel), Gelateria
+            "n661105441",   # gardenia_caslano.py: Albergo Gardenia
+            "n9105793496",  # raiffeisen_agno.py: the Raiffeisen bank on the Agno square
+            "n1979288886", "n1979289465",   # novaggio_centro.py: Berna - Posta, Belcantone
+            "w366205255", "n310017133", "w366205183",   # breno.py: the Crai and the municipio of Breno
+            "n12883379716", "n9105793492", "n9105793493", "w172861632",   # scuole_paladina_agno.py: Agno pharmacy,
+            # Ristorante Bar Soldati, Cafe Bar Centrale; Casa Paladina
+            "n1082776773",   # cademario.py: Hotel Cacciatori
+            "n13352611854", "n13352611855", "n12992906185", "n410849153", "n3493871262", "n4622529592",
+            "n10065442862", "n10065442863",   # bioggio.py: Migros, pharmacy, migrolino, SOCAR, Aldi, La Halle, Hilti, Tigotà
+            "n4650159890", "n1980956473",   # curio_bedigliora.py: Osteria Righini, the Garage Bivio's fuel station
+            "n3081954913", "n4934580332", "n10006439394", "n7835705585",   # negozi_ovest.py: Sessa alimentari + post
+            "n6945405132", "n10006406237", "n10091723715",   # agency, Cas'Arte, Buthegin, Cambrosio, Café, farmacia
+            "n3477293654", "n400879028", "n1307876942", "n400890754", "n9032304504", "n9032316923", "w342363934",
+            "w342363943", "w465942388", "w157011249", "n4126780395", "n6689579897",   # negozi_d.py: shops group D
+            "n1979290628", "n1979291047", "n1979291004", "n1979291328", "n1979294900", "n1979295267",
+            "n9979931913", "n13305345993", "n1979295667", "n1979287781", "n1979295722",
+            "n1979291523",   # negozi_novaggio.py: the 12 shops, post office and bank of Novaggio
+            "n7944359226", "n9105793490", "n9105793495", "n9105793494",   # negozi_c.py: Panetteria Magliasina, istampa,
+            "n4636212781",  # Spartano Bike, the Agno hairdresser; pura_cantonale.json h9a: Salone Dolly (DALLY board)
+            "n3928701139", "n3928701140", "n5686246611", "n12732429860", "n9105813595", "n9105813594",
+            "n3541516309", "n3541516311", "n6023619685", "w299653069",   # negozi_caslano.py: the shops of Caslano
+            "n661105436", "n837273757", "n1416532185", "n1420179788", "n1683125612", "n1692423527",
+            "n1692431322", "n1979290046", "n1979291334", "n1979296595", "n2451723487", "n2524038993",
+            "n2892194131", "n3081959338", "n3112274689", "n3423171714", "n3440758615", "n3477293651",
+            "n3478122771", "n3541516310", "n3958811506", "n3968605732", "n3968605733", "n3968605734",
+            "n4128570497", "n4185416138", "n4616271689", "n4623627991", "n4623629991", "n4630004236",
+            "n5551887544", "n5747651522", "n5972065544", "n6227647535", "n6227647536", "n8741922317",
+            "n9032304503", "n9032316922", "n9606533406", "n10870233960", "n10890550067", "n11380248635",
+            "n12883379709", "n12883379714", "n12883379715", "n13141187052", "n13333490398", "n13717817486",
+            "n13732197551", "n13744261935", "n13874711451", "w236687446", "w294815019", "w449423454",
+            "w1153586529", "n13506337075", "n13547224931",   # ristoranti.py: the restaurants and bars by hand
+            }
+
+
 def swiss_area():
     import signs_net
     comm = signs_net.communes()
@@ -385,7 +430,11 @@ def load_places(swiss):
         if swiss is None or not swiss.contains(shapely.Point(float(x), float(y))):
             why["Italy"] = why.get("Italy", 0) + 1
             continue
-        out.append(Place(f"{e['type'][0]}{e['id']}", float(x), float(y), k, t))
+        oid = f"{e['type'][0]}{e['id']}"
+        if oid in HANDMADE:
+            why["made by hand"] = why.get("made by hand", 0) + 1
+            continue
+        out.append(Place(oid, float(x), float(y), k, t))
     return sorted(out, key=lambda p: p.id), why
 
 
@@ -876,7 +925,7 @@ def icon(sk, name, box, fg, bg):
         sk.rect(*U(0.1, 0.1), *U(0.9, 0.9), fill=fg)
         sk.text("B", (*U(0.1, 0.12), *U(0.9, 0.88)), "serif", bg)
     elif name == "M":
-        sk.text("M", (*U(0.0, 0.05), *U(1.0, 0.95)), "sans", fg)
+        sk.text("Mg", (*U(0.0, 0.05), *U(1.0, 0.95)), "sans", fg)     # not the single M of the real mark
     elif name == "keys":
         for a in (0.0, 2.094, 4.189):
             ca, sa = math.cos(a - 1.5708), math.sin(a - 1.5708)
@@ -885,10 +934,8 @@ def icon(sk, name, box, fg, bg):
             sk.ellipse(*U(u - 0.09, v - 0.09), *U(u + 0.09, v + 0.09), outline=fg, width=w)
     elif name == "gable":
         sk.rect(*U(0.06, 0.06), *U(0.94, 0.94), fill=fg)
-        sk.line([U(0.22, 0.85), U(0.78, 0.25)], bg, w * 1.4)
-        sk.line([U(0.78, 0.85), U(0.22, 0.25)], bg, w * 1.4)
-        sk.poly([U(0.78, 0.25), U(0.86, 0.14), U(0.7, 0.18)], bg)
-        sk.poly([U(0.22, 0.25), U(0.14, 0.14), U(0.3, 0.18)], bg)
+        sk.line([U(0.18, 0.58), U(0.5, 0.24), U(0.82, 0.58)], bg, w * 1.4)   # one gable, not the crossed boards
+        sk.rect(*U(0.3, 0.7), *U(0.7, 0.8), fill=bg)
     elif name == "tree":
         sk.ellipse(*U(0.04, 0.04), *U(0.96, 0.96), fill=bg, outline=(225, 30, 40), width=w)
         sk.poly([U(0.5, 0.14), U(0.78, 0.74), U(0.22, 0.74)], fg)
@@ -1886,12 +1933,56 @@ def hotel_front(place, f, ctx, uc, zg, z_top):
     return p, soft, zc
 
 
+LINE_NEAR = 0.35          # m: the faces of a facade line that are on it
+
+
+def wall_run(f, u, zg=None, step=0.25, gap=0.6):
+    """(ua, ub): the stretch of the facade line f round u where the wall is really there. A facade is a LINE through
+    every wall on it (Facade.key): two houses in a row with an alley between them are one facade, and the big
+    store's sign band and cornice ran from u0 to u1 across the alley, a black beam in the air between the houses
+    (michi's v3.1.2 screenshot at Pura, the Malcantòn shop, 2026-12-13). Gaps under `gap` m (a downpipe) are wall.
+    zg: the wall must also stand on the ground floor (zg + 1.2 m) there. And the faces of a facade are gathered from
+    the walls turned the same way within metres of its line (staggered houses: up to 5 m in front of and behind it
+    at Pura): only those within LINE_NEAR m of the line count here."""
+    T = np.asarray(f.tris)
+    near = np.abs(T[:, :, :2] @ f.e - f.d).max(1) < LINE_NEAR      # the faces ON the line (walls set back are not)
+    F = fc.facade_polygon(T[near], np.r_[f.t, 0.0]) if near.any() else None
+    if F is None:
+        return u, u
+    us = np.arange(f.u0, f.u1 + step / 2, step)
+    ok = np.isfinite(fc.top_profile(F, us))
+    if zg is not None:
+        # and down to the ground floor: a passage cut under the building (buildings_mesh.passages) leaves the wall
+        # over it, and the band ran across the passage's mouth as a beam (the Pura one is such a portico)
+        import shapely
+        ok &= shapely.contains_xy(F.buffer(0.05), us, np.full(len(us), zg + 1.2))
+    if not ok.any():
+        return f.u0, f.u1
+    k = int(np.argmin(np.where(ok, np.abs(us - u), np.inf)))
+    a = b = k
+    miss = 0
+    while a > 0 and miss * step < gap:
+        a -= 1
+        miss = 0 if ok[a] else miss + 1
+    while a < k and not ok[a]:
+        a += 1
+    miss = 0
+    while b < len(us) - 1 and miss * step < gap:
+        b += 1
+        miss = 0 if ok[b] else miss + 1
+    while b > k and not ok[b]:
+        b -= 1
+    return float(max(us[a] - step / 2, f.u0)), float(min(us[b] + step / 2, f.u1))
+
+
 def big_store(place, f, ctx, zg, rng):
     """The relief of a big store's façade (the façade's frame): the signage band of the brand's colour and the light
     box on it, entrance canopy and glazed doors, pilasters, a cornice along a level top. Returns (piece, the light
     box's span or None, the entrance u)."""
     tex, site = ctx.tex, ctx.site
-    u0, u1 = f.u0, f.u1
+    u0, u1 = wall_run(f, float(place.p @ f.t), zg)
+    if u1 - u0 < 8.0:
+        return None, None, None
     ztop = f.top(u0 + 0.3, u1 - 0.3)
     Hw = ztop - zg
     if Hw < 3.4:
@@ -1915,7 +2006,7 @@ def big_store(place, f, ctx, zg, rng):
     if zb0 >= zg + 2.9 and not ctx.layout.taken.get(f.key):
         p.box((u0 + 0.5, 0.0, zb0), (u1 - 0.5, 0.12, zb1), tex.col(band_col))
         lmin, lmax = KINDS[place.kind][1]
-        L = float(np.clip(0.4 * f.length, lmin, lmax))
+        L = float(np.clip(0.4 * (u1 - u0), lmin, lmax))
         hs = min(hb + 0.35, 1.7)
         ua = float(np.clip(ue - L / 2, u0 + 0.6, u1 - 0.6 - L))
         rect, asp = sign_texture(place, ctx, L, hs, True, big=True)
@@ -1927,7 +2018,7 @@ def big_store(place, f, ctx, zg, rng):
     else:
         zb0 = ztop - 0.25
     # entrance: a canopy (on posts where it is deep), glazed sliding doors under it
-    Wc = min(float(np.clip(0.3 * f.length, 6.0, 12.0)), f.length - 1.0)
+    Wc = min(float(np.clip(0.3 * (u1 - u0), 6.0, 12.0)), (u1 - u0) - 1.0)
     zc = float(min(zg + 3.2, zb0 - 0.25))
     us = np.linspace(ue - Wc / 2 + 0.2, ue + Wc / 2 - 0.2, 6)
     Dc = clear_depth(ctx, f, us, rng.uniform(*CANOPY_D), lift=0.2, start=0.8)

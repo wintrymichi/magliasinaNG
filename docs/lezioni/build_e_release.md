@@ -1,0 +1,129 @@
+# Build, nightly and release
+
+Building the level, nightly patches, releases, branches and merges.
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Building the level
+
+- Mirror `.github/workflows/v3_build_test.yml` with `MAGLIASO_ROOT` etc. exported. Without the env vars,
+  `config.py` falls back to Windows paths (`BEAMNG_USER = C:\Users\...`) and scripts silently find nothing
+  (a mesh search returned no items until the build env was sourced).
+  Fixed 2026-12-21: no personal fallbacks any more. Paths come from the environment or `beamng/pipeline/.env`
+  (template `.env.example`, gitignored); `MAGLIASO_ROOT` is required, the others default to the workflow layout
+  (DATASET = repo, BEAMNG_USER = ROOT/beamng_user, BEAMNG_GAME empty = use REFERENCE_ZIP). A relative or
+  foreign path (`D:\...` on Linux) or a missing parent folder raises `config.ConfigError` at import.
+  `python config.py` lists each path, its source and whether it exists.
+- `build_level.py --help` used to start a FULL build (any `--x` that is not `--finish`/`--reuse-roads` was
+  dropped, so no stage was named and every stage ran, deleting the level folder first). Since 2026-12-21
+  `-h/--help` prints the stages and finish steps, and an unknown option stops with an error.
+- Library versions live in ONE place since 2026-12-21: `beamng/pipeline/requirements.txt` (`requirements-dev.txt`
+  adds pytest and ruff). nightly_build, nightly_patch, v3_build_test, tests and street_reference install it with
+  `pip install -r`; change a version there, never in a workflow. street_reference's segmentation job keeps
+  opencv-python-headless 4.13.0.92 (installed after requirements.txt), as it had before.
+- A full build takes about 3.5 h; `build_level.py --finish <steps>` reruns single finish steps. After a
+  container restart mid-build, resume from the failed step instead of starting over.
+- Never run whole-terrain analysis (full 8192x8192 arrays, the 0.5 m DTM) while a build runs: it OOM-killed
+  a pool worker and deadlocked the `optimize` step. Use small windows (memmap slices) during a build.
+- The build rewrites files in `beamng/dati` (e.g. `ponti.json`). Run `git checkout -- beamng/dati` before
+  committing, or generated data ends up in the commit.
+- The cloud container idles when no turn is active: keep a foreground wait loop while a build runs
+  (`timeout 590 bash -c 'until grep -qE "BUILD DONE|Traceback" LOG; do sleep 20; done'`).
+- `optimize_level` used os.cpu_count() - 2 processes (14) and the OOM killer took the build and the Claude session on
+  the 14 GB PC (2026-10-17): now OPT_WORKERS (default 4). Keep PATCH_WORKERS=2 and nothing else heavy meanwhile.
+
+## Branches, merges and rounds
+
+- Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;
+  michi stopped it. In a combined round, build only once, when every thread is ready (traffic_build.yml is manual).
+- Merging the whole scalini branch into the traffic branch pulled 490 fix_review dumps (~850k lines). Base a
+  thread branch on the integration branch and bring over only your own files.
+- Force-pushing this branch or merging another thread's branch into it was blocked: hand the branch over and let
+  the integrator merge it.
+- PR #113 (switzerland-builder, which carries the whole `ticino` branch) was merged into main by mistake: 324 files,
+  the Ticino and builder code, and it DELETED every Malcantone workflow of main (nightly_build, v3_build_test,
+  release_*, pages...) and replaced the README. michi: "lasciare il malcantone nel main". Undone by a revert of the
+  merge (`git revert -m 1 2f8b257`, PR from claude/project-thread-nc6c38), no force-push: main's tree is again the one
+  of 33dc6d2 (v3.1.1). The Ticino work stays on `ticino` and `switzerland-builder` (untouched by the revert).
+- Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main: check a PR's base before merging.
+- Git now counts those commits as merged into main. If they ever must go into main for real, revert the REVERT commit
+  first; a plain merge of switzerland-builder would bring in only its newer commits.
+- A force-push that rebuilds a branch counts every file as changed: it started ponte_ref.yml and ponte_test.yml
+  (path triggers on their stamps) and the first would have committed the raw data again. Cancel them at once
+  (`gh api -X POST .../actions/runs/<id>/cancel`) or give such workflows only `workflow_dispatch`.
+- A force-push of a branch restarts every workflow whose push paths the branch touches: two rebases of the roofs
+  branch reran roofs_pack.yml (it committed nothing new). Check `actions/runs?branch=` after a force-push.
+- Merging a release tag into main (v3.5, 2026-12-22): main had moved on (CLAUDE.md split into docs/lezioni, finish
+  guard, ruff baseline), so a clean git merge is not the end. `tests.yml` runs on main and failed on 88 FINISH steps
+  without a `finish_guard.STEPS` entry (that also stops `build_level.py` at once) and on 36 new F401 findings. Run
+  pytest and `ruff_check.py` on the merge before pushing. The perf_* steps run AFTER `game_paths` on purpose: give
+  them `after=["*", previous]` instead of moving them. Before pushing a merge to main, list every workflow with a
+  push trigger that the merge diff hits: the `foto_*.yml` ones use `branches-ignore` and would have run on main.
+
+## Nightly patches and comparing builds
+
+- Nine group PRs were opened from main at once (#90-#98): three of them changed steep_skin.py (#95, #96, #97) and the
+  merge had two real conflicts (the ROAD_CLAMP block, colours vs colours.ground). Run every merged finishing step on a
+  `cp -al` copy of the released level before starting a 4-5 h build: islands, bare_concrete, yard_wear, steep_skin
+  and steep_yards took 40 min together and caught nothing, but a crash at hour 4 costs the day.
+- The release "nightly" was gone (turned into v3.1) with its tag left: `gh release create` on an existing tag keeps the
+  tag's old commit. nightly_build.yml now deletes the tag first.
+- check_level's network_holes (1,623) has no v3.1 value to compare with (the v3.1 checks were never kept): compare the
+  road coverage instead (2 m cells of the roads/surfaces up faces): identical to v3.1 but 7 cells. Keep
+  `nightly_reports.zip` of every release build in the repo's verifica folder from now on.
+- nightly_patch.yml runs any finishing step on the nightly zip (MOD.FN): unzip, run, `find -newer marker | zip -@`,
+  upload with --clobber (only a workflow can upload assets; the cloud gets 415).
+- road_seams got a second part (sags, 1c09ad3) after its first version was already patched into the nightly zip. Running
+  the whole step again would ramp the seams a second time (stacked ramps up to 78 cm): road_sags_step (steps=False) lifts
+  the sags alone. Ask whether a step is idempotent before patching a new version of it onto a zip that has the old one.
+- Finish step guard (2026-12-21, docs/finish_steps.md): `build_level.py --finish` keeps a record in
+  `levels/<name>/finish_steps.json` and refuses a step that is not idempotent when the record has it, or when the
+  level has no record (every zip released before 2026-12-21): `--force` when you know the level lacks it. A misspelt
+  step name used to be skipped without a word; now it is an error. nightly_patch.yml calls MOD.FN directly and does
+  not see the record. Found by running steps twice on a v3.1.1 copy: `catenary` appends its masts and wires to the
+  railway group, so a rerun on a released level doubles them (43 -> 86 -> 129 lines); `wall_feet` is no fixed point
+  (0.1 mm more per run). Steps that looked idempotent from their docstring were not: check with a run twice.
+- Comparing two runs of a step by file hashes: `bng.pid()` is `uuid4`, so every run of a step that writes a SimGroup or
+  object with a persistentId gives different bytes (grass, ambient_sounds, stop_paint, bus_shelters...). Compare
+  with the uuids masked (regex on the 8-4-4-4-12 pattern), or the same code looks like it changed the level.
+- main's pipeline (the v3.1.x steps) cannot read the v3.4 zip: v3.4 ships compiled shapes, and every step that reads a
+  .dae stopped with UnicodeDecodeError (bare_concrete, stop_paint, parking, roof_posts...). Try main's steps on the
+  v3.1.1 zip (the last before the .cdae shapes).
+- Compare a test build with the last nightly by the road mesh it covers (roads/road_*.dae on a 4 m grid), not only
+  by check_level counts: network_holes rose 418 -> 1417 and the cells showed two causes, the intended banks and
+  network.LakeCut removing the paved yards on the Tresa valley floor (at lake level, 2026-10-21).
+
+## Releases
+
+- The cloud session cannot edit a release either (PATCH .../releases/<id>: 403 "not permitted for this session type",
+  2026-10-23): a change to the nightly notes goes into beamng/nightly/v31_notes.md and reaches the release only with the
+  next workflow that rewrites the notes.
+- `gh release download` fails in the cloud (GraphQL blocked): download release assets through the REST API
+  (`gh api .../releases/tags/<tag>`, then the asset URL with `Accept: application/octet-stream`).
+- Cloud sessions cannot create, edit or delete releases or their assets (403 "not permitted for this session type",
+  2026-10-23, publishing v3.1). Do it from michi's PC through Remote Control: gh is logged in on the Linux PC; on
+  Windows the main PC install gh with winget and let michi enter the device code. A nightly becomes a release
+  without re-upload: delete the old assets, rename the zip (PATCH releases/assets/<id>), `gh release edit --tag`.
+  Read the asset id from the release itself: an id passed on between threads was wrong (669661675, real 669853164).
+  the main PC has no winget (gh zip from github.com/cli/cli/releases, in %LOCALAPPDATA%\Programs\GitHubCLI), and the
+  RC safety filter blocked `gh auth login --web` ("Create Public Surface"): michi must log in himself or say yes in the thread.
+  With michi's "sì" in the thread it ran; gh is now logged in on the main PC (%LOCALAPPDATA%\Programs\GitHubCLI).
+  v3.1 was published this way (2026-10-23 23:16Z): the nightly release is gone (only its git tag is left), so the next
+  nightly workflow has to create the release again.
+- A release needs two branches: one with the code + release workflow (the tag points there) and one from main with the
+  README/site for the PR. v3.3 (2026-12-18) used one branch for both; auto mode then refused the force-push that would
+  have reset it to main, and the docs went out on a second branch. Plan both branches before the first push.
+- release_v3.4.yml ended with `gh release view --json url,assets,isLatest`: isLatest is no field of `gh release view`, so the
+  run showed failure although the release had been created (2026-12-20). Read the release through the REST API before
+  calling a release run failed. v3.4 used ONE branch from main for the release workflow and the docs (`--target` = the
+  code commit the zips were built from), so no second branch was needed.
+
+## One release workflow (release.yml, 2026-12-21)
+
+- Releases are published by `release.yml` from a parameter file `beamng/release/<version>.json` (docs/manutenzione.md);
+  do not write a new release_vX.yml. The release notes are in `docs/release/`.
+- First test run failed: a value written to `$GITHUB_ENV` is only visible from the NEXT step, not later in the same
+  step (`gh api .../commits/$TARGET` got an empty sha, HTTP 422). Read such values in a following step.
+- A 1.5 GB `gh release download` on a runner was cut once ("connection reset by peer"): retry big downloads.
+- A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
+  the workflow file did not start it (paths: `beamng/release/*.json`).

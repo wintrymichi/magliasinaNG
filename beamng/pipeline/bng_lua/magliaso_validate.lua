@@ -1,7 +1,7 @@
 -- Validation camera tour for the magliaso_pura level.
 -- Loaded with:  BeamNG.drive.x64.exe -level magliaso_pura -onLevelLoad_ext magliaso_validate
 -- Reads /levels/magliaso_pura/validation_views.json (list of {name, pos=[x,y,z], yaw, pitch, fov}),
--- places the free camera at each Street View pose, saves a screenshot to
+-- places the free camera at each panorama pose, saves a screenshot to
 -- <user>/screenshots/magliaso/<name>.png and quits when done.
 local M = {}
 local started = false

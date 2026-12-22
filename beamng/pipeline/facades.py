@@ -10,7 +10,7 @@ Until v2.1 every building was a block of plaster in one tone without a window. N
   surrounds and shutters or roller shutters, recent houses with aluminium windows and external blinds,
   rustici in rubble stone with boarded openings, workshops with ribbon windows and large doors,
   churches with arched windows; the shutter colours and plaster tones are drawn from the ones seen
-  along the streets of the area (the tone measured in the Street View panoramas where the building
+  along the streets of the area (the tone measured in the street panoramas where the building
   was seen, sv_facades.py -> dati/facade_colors.json);
 - every planar facade is divided into floors (from the eaves down, the floor height from the height
   of the building and its number of floors) and bays; an opening is placed only where it fits inside

@@ -55,8 +55,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 requests==2.33.1 \
-            matplotlib==3.11.2 mapbox-vector-tile==2.2.0
+          pip install -r beamng/pipeline/requirements.txt mapbox-vector-tile==2.2.0
 
       - name: Catalogue from an earlier run
         id: cached
@@ -124,8 +123,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 requests==2.33.1 \
-            matplotlib==3.11.2 mapbox-vector-tile==2.2.0 rasterio==1.4.4 pyogrio==0.13.0 pillow==12.3.0
+          pip install -r beamng/pipeline/requirements.txt mapbox-vector-tile==2.2.0
           pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
           pip install transformers==5.20.2
 
@@ -166,7 +164,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 requests==2.33.1
+      - run: pip install -r beamng/pipeline/requirements.txt
       - uses: actions/download-artifact@v4
         with:
           name: street-catalog
@@ -201,9 +199,8 @@ jobs:
 
       - name: Dependencies
         run: |
-          pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 requests==2.33.1 \
-            matplotlib==3.11.2 mapbox-vector-tile==2.2.0 rasterio==1.4.4 pyogrio==0.13.0 pillow==12.3.0 \
-            opencv-python-headless==4.13.0.92
+          pip install -r beamng/pipeline/requirements.txt mapbox-vector-tile==2.2.0
+          pip install opencv-python-headless==4.13.0.92   # this job keeps the opencv it had before (not requirements.txt's)
           pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
           pip install transformers==5.20.2
 

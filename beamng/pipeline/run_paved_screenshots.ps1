@@ -5,10 +5,12 @@
 # writes the frame rates, the load time and the game's peak memory to <tag>_fps.json there.
 #   run_paved_screenshots.ps1 -Zip <zip> -Tag before|after
 param([Parameter(Mandatory)][string]$Zip, [Parameter(Mandatory)][string]$Tag, [int]$TimeoutSec = 1800,
-      [string]$Python = "D:\beamng_magliaso\venv\Scripts\python.exe")
+      [string]$Python = "")
+. (Join-Path $PSScriptRoot "mng_env.ps1")   # MAGLIASO_* paths (environment or .env)
+if (-not $Python) { $Python = $MngPython }
 $here = $PSScriptRoot
-$game = "C:\Program Files (x86)\Steam\steamapps\common\BeamNG.drive"
-$user = "C:\Users\michi\AppData\Local\BeamNG\BeamNG.drive\current"
+$game = $MngGame
+$user = $MngUser
 $out = Join-Path (Split-Path $here) "verifica\v2.8\paved_edges\game"
 if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) { throw "BeamNG.drive is already running" }
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -19,7 +21,7 @@ Copy-Item (Join-Path $here "bng_lua\magliaso_unpaved.lua") (Join-Path $ext "unpa
 $shots = Join-Path $user "screenshots\magliaso_unpaved"
 if (Test-Path $shots) { Remove-Item "$shots\*" -Force -Confirm:$false }
 if (-not (Get-Process steam -ErrorAction SilentlyContinue)) {
-    Start-Process "C:\Program Files (x86)\Steam\steam.exe" -ArgumentList "-silent"; Start-Sleep -Seconds 25
+    Start-Process $MngSteam -ArgumentList "-silent"; Start-Sleep -Seconds 25
 }
 $mods = Join-Path $user "mods"
 $aside = Join-Path $user "mods_aside"

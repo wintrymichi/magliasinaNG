@@ -4,7 +4,7 @@ import json, math, os
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import cv2
-from config import DATASET, WORK
+from config import DATASET, ROUTE_JSON, WORK
 
 HS = (2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45)
 
@@ -12,7 +12,7 @@ HS = (2.05, 2.1, 2.15, 2.2, 2.25, 2.3, 2.35, 2.4, 2.45)
 def job(i):
     import refine_poses as rp, ortho
     from camera import Pano, rot_z
-    P = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    P = json.load(open(ROUTE_JSON))
     S = json.load(open(os.path.join(WORK, "poses.json")))
     rec = P[i]
     img = cv2.imread(rp.pano_file(rec))

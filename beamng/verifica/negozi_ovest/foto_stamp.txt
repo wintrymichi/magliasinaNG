@@ -1,0 +1,7 @@
+2026-12-20 shops of the western villages (group E of negozi_tutti): one site a line (name X Y RADIUS)
+sessa_alimentari -3887 819 120
+casarte -3401 1641 110
+buthegin -2104 2083 110
+cambrosio -1317 3930 130
+cafe_suiso -879 1266 110
+farmacia_bedigliora -875 1524 110

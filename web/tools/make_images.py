@@ -9,14 +9,23 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "beamng", "verifica", "screenshots")
 OUT = os.path.join(ROOT, "web", "img")
-FILES = ["v3.0/" + f + ".jpg" for f in [
-    "overview-novaggio-miglieglia", "cockpit-cantonale-guardrail", "chase-cantonale", "cockpit-penudria",
-    "cockpit-miglieglia-novaggio", "cockpit-agno-lakeside", "overview-magliaso-lake", "new-eni-magliaso-paese",
-    "new-eni-and-parking-bays", "new-parking-bays-flp-magliaso", "new-wear-hairpin", "overview-cantonale-hairpins",
-    "cockpit-roundabout-magliaso", "cockpit-cantonale-stone-wall", "cockpit-novaggio-miglieglia", "cockpit-caslano",
-    "overview-caslano-lake", "overview-pura", "overview-magliaso-paese", "overview-agno-lake", "overview-ponte-tresa",
-    "cockpit-cantonale-down-to-magliaso", "new-wear-hairpin-2", "cockpit-roundabout-magliaso-2",
-]]
+FILES = ["v3.3/v33-" + f + ".jpg" for f in [
+    "ponte-tresa-lakefront", "caslano-flp-shop", "caslano-battello", "magliaso-flp", "agno-bank", "ponte-tresa-station",
+    "castelrotto-hospital", "novaggio",
+]] + ["v3.2/v32-" + f + ".jpg" for f in [
+    "driver-cantonale-grass", "magliaso-bridge-truss", "da-renato", "shops-magliaso", "walls-pura", "signpost",
+]] + ["v3.1.2/v312-" + f + ".jpg" for f in [
+    "magliaso-aerial", "driver-meadow-magliaso", "verge-flowers", "driver-meadow-high", "driver-verge-magliaso",
+    "driver-tresa-plain", "driver-meadow-west", "driver-meadow-southwest", "pura-aerial",
+]] + ["v3.1.1/v311-" + f + ".jpg" for f in [
+    "caslano-aerial", "driver-cantonale-agno", "driver-hairpin-step-fixed", "driver-cut-slope", "forest-grass",
+    "hairpins-from-above", "driver-magliaso", "driver-caslano-lakefront", "ponte-tresa-bridge", "via-golf-underpass",
+    "driver-breno", "driver-pura", "agno-aerial", "lake-ponte-tresa-aerial", "magliaso-aerial",
+    "driver-alto-malcantone", "driver-agno-entry", "lane-after-90-bend-fixed",
+]] + ["v3.1/" + f + ".jpg" for f in [
+    "driver-magliaso-bridge", "driver-night-lamps", "bridge-magliaso-above", "roofs-coppi-village",
+    "undergrowth-wood-edge", "lamps-night-village",
+]] + ["v3.0/" + f + ".jpg" for f in ["overview-novaggio-miglieglia", "cockpit-penudria"]]
 
 
 def save(im, path, width):

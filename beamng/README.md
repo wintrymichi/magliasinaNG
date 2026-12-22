@@ -2,7 +2,7 @@
 
 This pipeline rebuilds the Malcantone (Ticino) at 1:1 scale as a BeamNG.drive level (`magliaso_pura`, version 0.39). The level covers about 52 km² between Ponte Tresa, Caslano, Magliaso, Agno, Bioggio, Manno, Gravesano, Arosio, Cademario, Novaggio, Astano and Sessa. At its centre is the Strada Cantonale from Magliaso to Pura of the 1.x versions; to the east is the cantonal road from Magliaso to Gravesano, along the lake to Agno and then along the foot of the mountains through Bioggio and Manno. The work combines two kinds of source:
 
-- the **366 Street View panoramas** of the dataset along the cantonal road (`C:\Users\michi\Documents\magliasinaNG`: 363 from October 2022, 3 from 2013/2014), used for camera poses, objects, road markings, textures and validation;
+- the **366 street panoramas** of the dataset along the cantonal road (`C:\Users\michi\Documents\magliasinaNG`: 363 from October 2022, 3 from 2013/2014), used for camera poses, objects, road markings, textures and validation;
 - the **official data from swisstopo and the Ticino official survey**, used as the metric reference for the whole area: terrain, road network (swissTLM3D), carriageways, buildings, walls and trees.
 
 For players, installation and troubleshooting are in the [main README](../README.md); what changed in each version is in [`CHANGELOG.md`](../CHANGELOG.md). This file is for whoever wants to build the level or change the pipeline.
@@ -15,21 +15,21 @@ For players, installation and troubleshooting are in the [main README](../README
 | `verifica/` | `VERIFICA.md` (comparison with all 1464 views), the agreement chart along the route, per-view metrics (`metrics_final.json`, and `metrics_full1.json` before the last correction round) |
 | `dati/` | lightweight computed results, to rebuild the level without redoing the long steps: calibrated panorama poses (`poses.json`), road axis, road markings and their 2022 state, guardrails, retaining walls and wall heights, fences, street lamps, poles and signs, street furniture, trees and shrubs; for v2.0 the bridges with the manual corrections (`ponti.json`) and the Magliaso–Gravesano cantonal road (`cantonale_gravesano.json`); for v2.2 the roads of the new corridors (`strade_extra_v22.json`) |
 
-The **ready-made mod** is in the [v2.8 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.8): the level built from scratch with every finishing step by the *final build test* workflow (`.github/workflows/final_build_test.yml`), tested in the game and published unchanged by `.github/workflows/release_v2.8_tested.yml`. The [v2.7 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.7) was the v2.6 zip passed through the four v2.7 patch scripts by `.github/workflows/release_v2.7.yml`. The [v2.6 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.6) is the [v2.4](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.4) zip passed through `optimize_level.py` (v2.5: same geometry, lighter for the game) and the grass step (v2.6: the new grass). Since v2.8 those steps run inside the build (see [Start here](#start-here)). The v2.4 zip is what the `.github/workflows/release_v2.4.yml` workflow builds from scratch on a GitHub server: it downloads the data, builds the level, checks it with `check_level.py` and `drive_test.py` and publishes it. It is built with `MAGLIASO_NO_PHOTO_TEXTURES=1`, so it contains no Street View images: façades, roofs and walls have original textures drawn by the pipeline in the measured colours, and sign plates are plain-coloured. The cantonal road's objects derived from the photos (road markings, street lamps, poles, signs, street furniture) are taken from the v1.1 release and placed on the new surfaces (`carryover.py`).
+The **ready-made mod** is in the [v2.8 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.8): the level built from scratch with every finishing step by the *final build test* workflow (`.github/workflows/final_build_test.yml`), tested in the game and published unchanged by `.github/workflows/release_v2.8_tested.yml`. The [v2.7 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.7) was the v2.6 zip passed through the four v2.7 patch scripts by `.github/workflows/release_v2.7.yml`. The [v2.6 release](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.6) is the [v2.4](https://github.com/wintrymichi/magliasinaNG/releases/tag/v2.4) zip passed through `optimize_level.py` (v2.5: same geometry, lighter for the game) and the grass step (v2.6: the new grass). Since v2.8 those steps run inside the build (see [Start here](#start-here)). The v2.4 zip is what the `.github/workflows/release_v2.4.yml` workflow builds from scratch on a GitHub server: it downloads the data, builds the level, checks it with `check_level.py` and `drive_test.py` and publishes it. It is built with `MAGLIASO_NO_PHOTO_TEXTURES=1`, so it contains no street photos: façades, roofs and walls have original textures drawn by the pipeline in the measured colours, and sign plates are plain-coloured. The cantonal road's objects derived from the photos (road markings, street lamps, poles, signs, street furniture) are taken from the v1.1 release and placed on the new surfaces (`carryover.py`).
 
 Every version is on the [releases](https://github.com/wintrymichi/magliasinaNG/releases) page:
 - **v1.0**: only the cantonal road corridor.
 - **v1.1**: the cantonal road with smooth roads and a clear carriageway (`patch_release.py`, `.github/workflows/release_v1.1.yml`).
 - **v2.0**: the 51 km² area with the whole road network, the bridges and the cantonal road to Gravesano (`release_v2.0.yml`).
 - **v2.1**: road markings on the whole network, trees out of the clearance envelope, AI traffic, railway (`release_v2.1.yml`).
-- **v2.2**: Street View review, façades, guardrails on the whole network, new roads towards Arosio and Caslano (`release_v2.2.yml`).
+- **v2.2**: street photo review, façades, guardrails on the whole network, new roads towards Arosio and Caslano (`release_v2.2.yml`).
 - **v2.3**: fixes after the first in-game tests, lighter woods (`release_v2.3.yml`).
 - **v2.4**: houses from every side, OSM surfaces, grass, palms, vineyards, rivers (`release_v2.4.yml`).
 - **v2.5**: the v2.4 zip made lighter for the game (`optimize_level.py`).
 - **v2.6**: the game's own grass and flowers (`groundcover.grass_step`).
 - **v2.7**: the road markings of the network redrawn as Swiss markings (`markings_clean.py`, `markings_net.markings_step`); dirt and gravel roads and paths flush with the ground (`network_mesh.unpaved_step`); every measured tree back on the slopes away from the roads, drawn as imposters (`far_trees.py`, `far_trees.far_trees_step`); the Swiss road signs of the whole network (`signs_net.signs_step`).
 
-The metrics in `verifica/VERIFICA.md` concern the cantonal road in the local version with photographic textures and the v1.0 geometry. The verification of the latest version is in `verifica/check_level.json` (automatic checks over the whole map), `verifica/drive_test.json` (virtual drive test) and `verifica/REVISIONE.md` (Street View review); the bridge profiles are in `verifica/ponti/`.
+The metrics in `verifica/VERIFICA.md` concern the cantonal road in the local version with photographic textures and the v1.0 geometry. The verification of the latest version is in `verifica/check_level.json` (automatic checks over the whole map), `verifica/drive_test.json` (virtual drive test) and `verifica/REVISIONE.md` (street photo review); the bridge profiles are in `verifica/ponti/`.
 
 ## Start here
 
@@ -39,9 +39,9 @@ The metrics in `verifica/VERIFICA.md` concern the cantonal road in the local ver
 
 | You want to… | Do this | Time |
 |---|---|---|
-| build the level from scratch and test it in the game | GitHub *Actions* → *final build test* → *Run workflow* ([`final_build_test.yml`](../.github/workflows/final_build_test.yml)): the zip and the checks as an artifact | about 1 h 45 |
-| publish the zip tested in the game | GitHub *Actions* → *Release v2.8 (tested zip)* → *Run workflow* with the run id and the md5 of the tested zip ([`release_v2.8_tested.yml`](../.github/workflows/release_v2.8_tested.yml)) | minutes |
-| publish a release built from scratch in one go | GitHub *Actions* → *Release v2.8* → *Run workflow* ([`release_v2.8.yml`](../.github/workflows/release_v2.8.yml)) | a few hours |
+| build the level from scratch and test it in the game | GitHub *Actions* → *final build test* → *Run workflow* ([`final_build_test.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/final_build_test.yml)): the zip and the checks as an artifact | about 1 h 45 |
+| publish the zip tested in the game | GitHub *Actions* → *Release v2.8 (tested zip)* → *Run workflow* with the run id and the md5 of the tested zip ([`release_v2.8_tested.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8_tested.yml)) | minutes |
+| publish a release built from scratch in one go | GitHub *Actions* → *Release v2.8* → *Run workflow* ([`release_v2.8.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.8.yml)) | a few hours |
 | build it on your own machine | the commands under [Building without the game](#building-without-the-game) | depends on the machine, plus the downloads |
 | run some finishing steps again on the built level | `python build_level.py --finish <step> [<step> ...]` (the steps of `build_level.FINISH`) | minutes |
 
@@ -87,7 +87,7 @@ Python 3.11 or newer with the packages the workflow installs:
 pip install numpy scipy shapely rasterio pyproj scikit-image opencv-python-headless pillow requests matplotlib pyogrio
 ```
 
-The exact versions are pinned in [`release_v2.4.yml`](../.github/workflows/release_v2.4.yml). The Street View steps (`segment_views.py`, `sv_segment.py`) also need PyTorch with CUDA; the release build does not run them.
+The exact versions are pinned in [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml). The street photo steps (`segment_views.py`, `sv_segment.py`) also need PyTorch with CUDA; the release build does not run them.
 
 ### Paths and environment variables
 
@@ -101,7 +101,7 @@ The exact versions are pinned in [`release_v2.4.yml`](../.github/workflows/relea
 | `MAGLIASO_BEAMNG_GAME` | the game's install folder (vanilla assets); `/nonexistent` to build without the game | Steam's `BeamNG.drive` folder |
 | `MAGLIASO_LEVEL_DIR` | where the level folder is written | `<BEAMNG_USER>/levels/magliaso_pura` |
 | `MAGLIASO_REFERENCE_ZIP` | the v1.1 release zip, source of the cantonal road's objects (`carryover.py`) | `<ROOT>/dist/magliaso_pura_v1.1.zip` |
-| `MAGLIASO_NO_PHOTO_TEXTURES` | `1` (default): no Street View imagery in the level. `0` only for private study, never distributed | `1` |
+| `MAGLIASO_NO_PHOTO_TEXTURES` | `1` (default): no street-photo imagery in the level. `0` only for private study, never distributed | `1` |
 
 ## Building the level
 
@@ -115,7 +115,7 @@ D:/beamng_magliaso/venv/Scripts/python.exe -u build_level.py
 
 ### Building without the game
 
-Without the game and without the panoramas, the same steps as [`release_v2.4.yml`](../.github/workflows/release_v2.4.yml). The workflow first downloads the v1.1 release zip into `$MAGLIASO_ROOT/dist` (`gh release download v1.1`): the build takes the cantonal road's objects from it.
+Without the game and without the panoramas, the same steps as [`release_v2.4.yml`](https://github.com/wintrymichi/magliasinaNG/blob/e9ac2c0/.github/workflows/release_v2.4.yml). The workflow first downloads the v1.1 release zip into `$MAGLIASO_ROOT/dist` (`gh release download v1.1`): the build takes the cantonal road's objects from it.
 
 ```bash
 export MAGLIASO_ROOT=/path/data MAGLIASO_DATASET=$PWD MAGLIASO_BEAMNG_USER=/path/beamng_user
@@ -138,7 +138,7 @@ python optimize_level.py "$MAGLIASO_BEAMNG_USER/levels/magliaso_pura" "$MAGLIASO
 
 `build_level.py --reuse-roads` redoes all the stages except the road network, which is the longest (about 13 minutes). It reuses the road meshes of the previous build and `work/roads_state.npz`.
 
-Since v2.2 the level never contains images taken from Street View: this is the default behaviour
+Since v2.2 the level never contains images taken from the street photos: this is the default behaviour
 (`config.NO_PHOTO`). Only `MAGLIASO_NO_PHOTO_TEXTURES=0` brings back the photographic textures of the local 1.x
 versions, for private study; that version must not be distributed.
 
@@ -190,7 +190,7 @@ Heights are orthometric (LN02). The BeamNG terrain measures 12.3 × 12.3 km: 819
 | Network (v2.0) | `network.py`, `network_surface.py`, `network_mesh.py`, `bridges.py`, `water.py`, `places.py`, `strade_extra.py` | swissTLM3D road and trail network, smooth profile, drivable surfaces, bridges, lake, villages, Magliaso–Gravesano cantonal road |
 | Verification (v2.0) | `check_level.py`, `review_map.py`, `bridge_report.py`, `render3d.py` | checks over the whole map, 3D screenshots, bridge sheets |
 | Without the game | `prepare_work.py`, `vanilla.py`, `carryover.py`, `ogr_tin.py` | cloud build: lightweight results from `dati/`, vanilla files and the cantonal road's objects from the v1.1 zip, reading of the swissBUILDINGS3D TINs |
-| Street View (v2.2) | `sv_coverage.py`, `sv_fetch.py`, `sv_segment.py`, `sv_facades.py`, `sv_guardrails.py`, `sv_walls.py` | coverage (metadata), review panoramas stored locally, segmentation of the roadside band; measurements: façade colour, shutters, guardrails, wall material |
+| Street photos (v2.2) | `sv_segment.py`, `sv_facades.py`, `sv_guardrails.py`, `sv_walls.py` | coverage (metadata), review panoramas stored locally, segmentation of the roadside band; measurements: façade colour, shutters, guardrails, wall material |
 | Buildings (v2.2) | `download_gwr.py`, `missing_buildings.py`, `bld_textures.py`, `facades.py` | building register, missing and demolished buildings, original textures, per-house façades |
 | Review (v2.2) | `sv_review.py`, `qa_log.py`, `review_report.py`, `drive_test.py`, `drive_context.py`, `screenshots.py` | photo/map comparison from the same camera, log of the reviewed places, `verifica/REVISIONE.md`, virtual drive test, screenshots |
 | Graphics (v2.4) | `osm_surface.py`, `surface_textures.py`, `groundcover.py`, `palms.py`, `vineyards.py`, `rivers.py` | road and trail surfaces from OSM with their textures, grass and flowers, palms, vineyard rows, water in the rivers |
@@ -690,16 +690,15 @@ spawns. With other programs open (Discord, a browser, ...) the PC is still at it
   `CAP`. Slopes crossed by hairpins, like the pass above Gravesano seen from the village, are no longer
   as dense as the whole forest and the game draws them faster.
 
-### Version 2.2: Street View review, façades, guardrails and drivability
+### Version 2.2: street photo review, façades, guardrails and drivability
 
-A systematic review of the whole map compared with Google Street View, used **only as a visual
-reference**: no Street View image goes into the level or the repository. Only measurements are taken
+A systematic review of the whole map compared with street photos, used **only as a visual
+reference**: no street photo goes into the level or the repository. Only measurements are taken
 from the photos (the colour of a render, the colour of shutters, the presence of a guardrail, the material of a wall);
 everything that can be seen is redrawn with original textures.
 
-- **New roads** (`strade_extra.py`, `area.py`): the pass above Gravesano to Arosio, the Ponte Tresa–Caslano–Magliaso cantonal road and Via Torrazza ended at the edge of the map; now they are in the network with a 100 m corridor, and the Street View review covers them like the rest (1297 more panoramas, 477 downloaded and segmented).
-- **Street View of the whole area** (`sv_coverage.py`, `sv_fetch.py`): 19,679 panoramas listed (metadata
-  only, in `dati/sv_coverage.json.gz`), one every 20 m of road downloaded locally for the review
+- **New roads** (`strade_extra.py`, `area.py`): the pass above Gravesano to Arosio, the Ponte Tresa–Caslano–Magliaso cantonal road and Via Torrazza ended at the edge of the map; now they are in the network with a 100 m corridor, and the street photo review covers them like the rest (1297 more panoramas, 477 downloaded and segmented).
+- **Street photos of the whole area**: one panorama every 20 m of road kept locally for the review
   (7278). `sv_segment.py` segments them (Mask2Former, Mapillary Vistas) in the roadside band.
 - **Photo/map review** (`sv_review.py`): for every place, orthophoto, panorama and map rendered from the
   same camera; the results are in `dati/qa_review.json` (`qa_log.py`) and, road by road, in
@@ -778,4 +777,4 @@ The project's own work is under CC BY-NC 4.0, free for non-commercial use; comme
 - Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA): distant background.
 - Federal Register of Buildings and Dwellings (RBD/GWR, Federal Statistical Office): category, period and floors of the buildings (v2.2).
 - © OpenStreetMap contributors (ODbL): one-way streets, signs, stops, street furniture and, since v2.2, shops and businesses (`dati/osm_pois.json.gz`).
-- Google Street View: visual reference only, for poses, objects, colours, guardrails, materials and verification. The repository and the release contain no Street View images; since v2.2 the photographic textures are not used even in local builds (except with `MAGLIASO_NO_PHOTO_TEXTURES=0`, for private study).
+- Street-level photos (Mapillary, Panoramax, KartaView and my own photos): visual reference only, for poses, objects, colours, guardrails, materials and verification. The repository and the release contain no street photos; since v2.2 the photographic textures are not used even in local builds (except with `MAGLIASO_NO_PHOTO_TEXTURES=0`, for private study).

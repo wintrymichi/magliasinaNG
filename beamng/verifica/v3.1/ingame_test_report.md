@@ -1,4 +1,4 @@
-# v3.1 in-game test (2026-10-24, DESKTOP-OUPOLOA)
+# v3.1 in-game test (2026-10-24, main PC)
 
 Build: release asset `magliaso_pura_v3.1.zip`, 1,525,507,935 bytes, sha256 a1f10666…67fd8 (matches the release digest).
 Game: BeamNG.drive 0.40.3.0 (log), Direct3D 12 on NVIDIA GeForce RTX 4070, 2048x1152 borderless on the virtual display, Ultra preset, texture quality Normal (michi's settings). Only magliaso_pura_v3.1 active (v3.1_test zip disabled; BeamMP mod left as it was).

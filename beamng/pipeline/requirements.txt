@@ -1,0 +1,13 @@
+# Python libraries of the pipeline, pinned (Python 3.11, as in the workflows). The one place for these versions:
+# the workflows install them with `pip install -r beamng/pipeline/requirements.txt`; change a version here only.
+numpy==2.4.6
+scipy==1.17.1
+shapely==2.1.2
+rasterio==1.4.4
+pyproj==3.7.2
+scikit-image==0.26.0
+opencv-python-headless==5.0.0.93
+pillow==12.3.0
+requests==2.33.1
+matplotlib==3.11.2
+pyogrio==0.13.0

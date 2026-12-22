@@ -1,0 +1,92 @@
+{
+ "mp_radar_body": {
+  "name": "mp_radar_body",
+  "mapTo": "mp_radar_body",
+  "class": "Material",
+  "persistentId": "49dd7af3-7c83-43bd-bf48-628a74608875",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.7,
+     0.71,
+     0.72,
+     1.0
+    ],
+    "roughnessFactor": 0.45,
+    "metallicFactor": 0.15
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5
+ },
+ "mp_radar_glass": {
+  "name": "mp_radar_glass",
+  "mapTo": "mp_radar_glass",
+  "class": "Material",
+  "persistentId": "b929c51c-09d7-4cf2-969e-16c0442e6ce0",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.03,
+     0.035,
+     0.04,
+     1.0
+    ],
+    "roughnessFactor": 0.08,
+    "metallicFactor": 0.3
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5
+ },
+ "mp_radar_seam": {
+  "name": "mp_radar_seam",
+  "mapTo": "mp_radar_seam",
+  "class": "Material",
+  "persistentId": "a8b6bbef-62f8-450d-9905-41a7bd2fafad",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.3,
+     0.31,
+     0.32,
+     1.0
+    ],
+    "roughnessFactor": 0.6
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5
+ },
+ "mp_radar_dark": {
+  "name": "mp_radar_dark",
+  "mapTo": "mp_radar_dark",
+  "class": "Material",
+  "persistentId": "7892b766-ce77-482e-ba84-8e41a451f22f",
+  "Stages": [
+   {
+    "baseColorFactor": [
+     0.1,
+     0.1,
+     0.11,
+     1.0
+    ],
+    "roughnessFactor": 0.55
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5
+ }
+}

@@ -44,12 +44,14 @@ GROUPS = ("roads/surfaces", "roads/markings", "roads/islands", "roads/sidewalks"
           "level_objects/Water", "level_objects/vegetation/vineyards", "level_objects/terrain_skin")
 # the translucent overlays of a road from the bottom up (road_wear.LAYER): drawn in this order, each a little
 # further towards the camera (polygon offset)
+# v3.3.1: draw a level colour map without opacityMap opaque, as the game does (False: its own alpha, as before)
+GAME_ALPHA = True
 OVERLAYS = ("age_", "patch", "variation", "cracks", "track", "frayed", "edge", "joint", "seam", "drain")   # v3.1: road_age
 
 # material name (substring) -> sRGB colour; the first match wins
 MAT_COLORS = [
     ("mp_fill_", (-1.0, -1.0, -1.0)),       # the ground restored behind the walls: the orthophoto, as the terrain
-    ("asphalt_fresh", (0.23, 0.23, 0.24)), ("mp_road_asphalt", (0.36, 0.36, 0.37)),
+    ("mp_far_asphalt", (0.37, 0.37, 0.38)), ("asphalt_fresh", (0.23, 0.23, 0.24)), ("mp_road_asphalt", (0.36, 0.36, 0.37)),
     ("hard_asphalt", (0.40, 0.40, 0.40)), ("sidewalk_kerb", (0.72, 0.71, 0.68)), ("rb_grass", (0.36, 0.48, 0.24)), ("sidewalk", (0.56, 0.56, 0.55)), ("island", (0.62, 0.62, 0.58)),
     ("road_wall", (0.56, 0.51, 0.45)), ("gravel", (0.64, 0.59, 0.49)), ("_dirt", (0.55, 0.45, 0.33)),
     ("_sett", (0.55, 0.55, 0.53)), ("_cobble", (0.56, 0.54, 0.50)),
@@ -81,7 +83,8 @@ POST_HEIGHT = {"italy_light_single": 8.75, "electric_pole_wood_old_01": 10.05}
 LAYER_COLORS = {"Grass": (0.40, 0.50, 0.27), "GardenGrass": (0.37, 0.49, 0.26), "ForestFloor": (0.33, 0.29, 0.21),
                 "ForestFloor2": (0.36, 0.32, 0.23), "Asphalt": (0.36, 0.36, 0.37), "Concrete": (0.55, 0.55, 0.53),
                 "Gravel": (0.58, 0.55, 0.48), "Rock": (0.50, 0.48, 0.45), "Mud": (0.36, 0.31, 0.25),
-                "Moss": (0.35, 0.42, 0.25), "GrassVerge": (0.40, 0.50, 0.27), "GardenGrassVerge": (0.37, 0.49, 0.26)}
+                "Moss": (0.35, 0.42, 0.25), "GrassVerge": (0.40, 0.50, 0.27), "GardenGrassVerge": (0.37, 0.49, 0.26),
+                "GrassEdge": (0.40, 0.50, 0.27), "GardenGrassEdge": (0.37, 0.49, 0.26)}
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="c"></canvas>
@@ -504,13 +507,21 @@ class Level:
         rows = []
         for f in glob.glob(os.path.join(self.lv, "forest", "*.forest4.json")):
             name = os.path.basename(f)[:-len(".forest4.json")]
+            if name.startswith("prop_"):                     # v3.2: the game's street objects (forest_props)
+                m = name[len("prop_"):].lower()
+                for o in self._read(f):
+                    models.setdefault(m if render3d_models.has(m) else "_post", []).append(
+                        (np.array(o["pos"], float), _frame(o)))
+                continue
             if render3d_models.has(name.lower()):
                 for o in self._read(f):
                     models.setdefault(name.lower(), []).append((np.array(o["pos"], float), _frame(o)))
                 continue
             if name.startswith("italy_guardrails"):          # v2.8: the guard rails, not plants
                 continue
-            h, r = size.get(name, (10.0, 3.0))
+            if name.startswith("edge_"):                     # v3.2: verge grass tufts (verge_grass), not trees: drawn
+                continue                                     # as 10 m trees they made walls of trunks along the roads
+            h, r = size.get(name, size.get(name[len("skin_"):] if name.startswith("skin_") else name, (10.0, 3.0)))
             kind = 2 if ("bush" in name or "hedge" in name) else (1 if any(c in name for c in CONIFER) else 0)
             for o in self._read(f):
                 s = float(o.get("scale", 1.0))
@@ -561,7 +572,6 @@ class Level:
                     base[m["internalName"]] = np.median(a, 0)
         lut = np.array([base[m] if m in base else [round(255 * v) for v in LAYER_COLORS.get(m, (0.4, 0.45, 0.3))]
                         for m in names], np.uint8)
-        lut = np.concatenate([lut, np.full((256 - len(lut), 3), 90, np.uint8)])    # 255: a hole (tunnels)
 
         def fn(x, y):
             c = np.clip(np.round((np.asarray(x) - self.tx0) / self.sq).astype(np.int64), 0, n - 1)
@@ -812,7 +822,7 @@ class Renderer:
         if key in self._tex_names:
             return self._tex_names[key]
         from PIL import Image
-        cf, of = files
+        cf, of = files[:2]
         if white:
             a = Image.open(of).convert("L")
             im = Image.new("RGBA", a.size, (255, 255, 255, 255))
@@ -821,6 +831,10 @@ class Renderer:
             im = Image.open(cf).convert("RGBA")
             if of:
                 im.putalpha(Image.open(of).convert("L").resize(im.size))
+            elif len(files) > 2 and files[2]:
+                # the game (materials 1.5) takes opacity from opacityMap only: a level colour map's own alpha
+                # is not drawn (the palms' black squares, 2026-12-19)
+                im.putalpha(255)
         if max(im.size) > limit:
             k = limit / max(im.size)
             im = im.resize((max(1, int(im.size[0] * k)), max(1, int(im.size[1] * k))), Image.LANCZOS)
@@ -845,6 +859,7 @@ class Renderer:
             ref = st.get("baseColorMap") or st.get("colorMap")
             cf, of, nf = L.local_file(ref), L.local_file(st.get("opacityMap")), L.local_file(st.get("normalMap"))
             white = False
+            own = cf is not None and not of            # a level colour map without opacity map: drawn opaque
             if cf is None and L.game_file(ref):
                 cf = render3d_textures.colour(ref)               # its opacity is in the stand-in's alpha
                 if cf:
@@ -854,7 +869,7 @@ class Renderer:
             if cf or white:
                 fac = st.get("baseColorFactor") or st.get("diffuseColor") or [1, 1, 1, 1]
                 fac = [float(v) for v in fac] + [1.0] * (4 - len(fac))
-                name, tinfo = self._image((cf, of), white=white)
+                name, tinfo = self._image((cf, of, own and GAME_ALPHA), white=white)
                 nname, ninfo = self._image((nf, None), srgb=False, limit=1024) if nf else (None, None)
                 blend = bool(st.get("_blend"))
                 layer = next((k + 1 for k, w in enumerate(OVERLAYS) if w in mat), 0)
@@ -964,7 +979,7 @@ class Renderer:
         header["arrays"] = {k: {"t": v["t"], "n": v["n"], "o": 0} for k, v in meta.items()}
         # offsets after the header (header length is fixed by padding it)
         head = json.dumps(header).encode()
-        base = 4 + len(head) + 4096
+        base = 4 + len(head) + 4096 + 16 * len(meta)     # every offset may grow by up to 12 digits
         base += (-base) % 16
         off = base
         for k, v in meta.items():

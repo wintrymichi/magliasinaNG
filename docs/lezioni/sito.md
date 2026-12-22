@@ -1,0 +1,93 @@
+# Website
+
+The site in web/ (wintrymichi.ch).
+
+Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
+
+## Hosting and deploy
+
+- wintrymichi.ch is NOT on GitHub Pages: its DNS is at orcwebhosting.ch (cPanel, LiteSpeed, also the mail for
+  info@wintrymichi.ch) and v3.0 had been uploaded there by hand (Last-Modified 2026-10-17). pages.yml failed for two
+  months on a Pages setup that could never serve the domain, and notes said "only michi can set the Pages source".
+  Found 2026-12-11 by reading the live site's response headers and the NS records (DoH from the browser; the container
+  cannot resolve the domain). pages.yml now uploads web/ over FTPS with FTP_* secrets (or one FTP_LOGIN secret of KEY=value lines, as michi set it); the site folder on the FTP is wintrymichi.ch. The first upload failed: "certificate common name doesn't match requested host name" (the shared host's FTP certificate is for the server's name); the workflow now reads the CN from the verified certificate and connects to that name. Moving the DNS to GitHub would
+  also move the mail: do not.
+- Files keep their names between versions, so browsers and the host's LiteSpeed cache can keep serving the old ones: michi saw the old map.svg after the v3.1.1 upload (2026-12-11). index.html now asks for map.svg, style.css and consent.js with ?v=<version>; bump it with every release. Bump it also when one of those files changes between releases (style.css?v=3.1.1-2 for the trailer).
+- pages.yml copies only the files it names into the site: a new page or asset (privacy.html, consent.js, ads.txt, fonts/)
+  missing from that cp line is a 404 on the live site. Check the cp line whenever a file is added to web/.
+- v3.1.2 (2026-12-14): auto mode blocked the merge of the site/notes PR #128 into main twice, also with michi's
+  request ("aggiorna il sito") relayed by the coordinator: the site deploys only from main, so ask michi for the merge on
+  a card at once. The release itself went through a branch workflow (release_v3.1.2.yml, stamp beamng/release/v3.1.2.txt);
+  its notes link images on main, which show only after the merge.
+- The v3.1.2 site update (PR #128) changed the version everywhere but the footer line ("Version 3.1.1, released 25
+  October 2026"), found while adding the PayPal donation block (2026-12-14). On a release, grep web/ for the old version
+  number, not only the sections you edit.
+
+## Trailer, ads and consent
+
+- The site's trailer (#showcase) is streamed from raw.githubusercontent.com (trailer/Malcantone_trailer.mp4, remuxed with
+  -movflags +faststart so it starts before the whole file is down). raw serves it as application/octet-stream with
+  nosniff and Range (206): fine for <video> in Chrome and Firefox; Playwright's Chromium has no H.264, so playback
+  itself could not be tested in the cloud, only that nothing is requested before play. jsDelivr's GitHub CDN would
+  serve video/mp4 but refuses files over 20 MB (and is blocked here).
+- The cloud container cannot reach img.youtube.com, www.googletagmanager.com or pagead2.googlesyndication.com (proxy 403):
+  the showcase uses a plain link instead of the video's thumbnail, and the consent banner was tested only by checking
+  that no Google request is made before consent and that both scripts are requested after "Accept all".
+- The hand-made banner (Accept all / Statistics only / Reject all) was replaced the same day: in the EEA, UK and CH
+  Google serves ads (even limited, non-personalised ones without cookies) only with a Google-certified IAB TCF CMP, so
+  visitors who refused, or used a home-made banner, got no ads at all. Now Google's own banner (AdSense Privacy &
+  messaging, GDPR message created by michi) asks; the head loads gtag.js and AdSense for everyone with consent mode
+  denied by default in those regions. Deploy such a change only after the GDPR message is PUBLISHED in AdSense, or
+  the site has no banner in the meantime.
+- Google's banner never showed in the day it was live: Privacy & messaging messages are served only to sites AdSense
+  has approved ("Ready"), and wintrymichi.ch was still in review (fundingchoices loaded, no message). On 2026-12-12
+  michi asked to switch the ads off: AdSense script, meta tag and ads.txt removed, the own banner is back for
+  Analytics alone (Accept / Reject, gtag.js only after Accept). pages.yml never deletes files on the server, so it
+  removes ads.txt with an explicit `rm -f`; delete any other file dropped from web/ the same way.
+  Twenty minutes later michi asked to put AdSense back ("rimetti adsense"): the ads-off merge was reverted, so the
+  site is again on Google's CMP (no banner at all until AdSense approves the site). Ask before removing a paid/ads
+  feature whether it is for good.
+- Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
+  his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
+  michi reactivated it himself.
+
+## Languages and layout
+
+- Languages (2026-12-14): index.html stays English; i18n.js swaps the text of every `data-i18n` element from
+  web/i18n/<lang>.json (it, de, fr, es, pt, pl, ru, uk), picked by ?lang=, then the picker's choice (localStorage), then the browser
+  languages. A new or changed English text needs its key in every language file: run web/tools/check_i18n.py (it also
+  checks that every link survives in each translation). The keys were added by a one-off script; a new element gets a
+  key by hand. fetch() of the json does not work from file://: preview the site with `python3 -m http.server`.
+  Long German words overflowed the mono column of the map facts on phones (fixed with a shorter text + overflow-wrap):
+  check a new translation at 390 px too.
+  The self-hosted fonts were Latin only: Russian/Ukrainian fell back to system fonts. IBM Plex Mono's Cyrillic subset came
+  from the npm package @fontsource/ibm-plex-mono (Google Fonts is not reachable from the cloud); Archivo has no Cyrillic,
+  so the ru/uk headings use the system sans. A language in another script needs its font subset checked the same way.
+- Icons inside a translated element are lost: i18n.js replaces the innerHTML of every `data-i18n` element. The PayPal and
+  Instagram icons (web/img/icons, simple-icons CC0) are CSS masks on `::before` (classes ico-paypal / ico-instagram),
+  so no translation has to carry them. The extra Instagram icon in the header pushed the Ukrainian bar 8-60 px past a
+  360-390 px phone (2026-12-16): check document scrollWidth in every language at 360 px after adding anything to the bar.
+- Multi-page site (2026-12-16): index.html was split into showcase/map/gallery/how-its-made/download.html by a one-off
+  script that read the sections from index.html; run a second time it read the already split index and lost every
+  section (restore index.html from git before rerunning such a split). The header is now `nav.pages` (scrolls as a
+  second row under 900 px) + `.tools` (Download, Instagram, language): with the tools in their own flex box the
+  Ukrainian Download button pushed them onto a third row at 360 px until the button was made smaller there. Check the
+  bar height in all 9 languages at 360 px, not only scrollWidth. The hero must not get the first-section padding of
+  the other pages (`.page > section:first-child:not(.hero)`): it left a paper band over the photo.
+- Leaderboards in the top bar (2026-12-20, eight pages): links broke inside ("How it's made" on two lines, a taller
+  bar) and at 1100 px fr/es/ru/uk pushed the page 20-70 px wide. Links are nowrap, the logo and tools never shrink,
+  901-1500 px drops the site name beside the logo and narrows the gaps, and the nav scrolls sideways when a language
+  still needs room (fr at 1000-1100 px). Measured: one row, no page overflow, 900-1600 px in all 9 languages.
+- README split for players (2026-12-21): the website (index and 9 i18n files, `limits.10`) and the README shipped in
+  the mod (`beamng/pipeline/README_livello.md`) link to `github.com/wintrymichi/magliasinaNG#known-limitations`, so
+  the "Known limitations" section must stay in the README with that heading. Before moving a README section, grep
+  the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
+  copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
+
+## Platforms (Mac)
+
+- Mac guide (2026-12-21): i18n.js also sets `html.is-mac` (navigator.userAgentData.platform or navigator.platform
+  "Mac", not counting touch iPads); style.css shows `.only-mac` / hides `.not-mac`, and download.html moves `#mac`
+  under the Windows/macOS row for Mac visitors. Tested in Playwright by overriding navigator.platform in an init script.
+- i18n.js fetches `i18n/<lang>.json?v=VERSION` with its own VERSION constant, which was still '3.2' at v3.4: the
+  html ?v= bump does not refresh the language files. Bump VERSION in i18n.js whenever a json changes.

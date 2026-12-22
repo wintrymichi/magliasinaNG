@@ -8,14 +8,14 @@
 #
 # It runs when beamng/nightly/stamp.txt changes on the integration branch (write the date and what is in it there to
 # start a build), or on demand. v3.1.1 (the fixes of the v3.1 visual check, PRs #90-#98): integration branch
-# claude/project-thread-l0wmg8. The release "nightly" was turned into v3.1 on 2026-10-23 and only its git tag was left:
+# claude/project-thread-l0wmg8. v3.1.2 (softer cut slopes, 2026-12-12): claude/project-thread-64y8jq. The release "nightly" was turned into v3.1 on 2026-10-23 and only its git tag was left:
 # the tag is deleted before the pre-release is made again, or the release would point at the old commit.
 name: nightly build
 
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-l0wmg8]
+    branches: [claude/project-thread-l0wmg8, claude/project-thread-64y8jq]
     paths: [beamng/nightly/stamp.txt]
 
 concurrency:
@@ -45,8 +45,8 @@ jobs:
       PYTHONHASHSEED: "0"
       PATCH_WORKERS: "2"
       PYTHONUNBUFFERED: "1"
-      ZIP_NAME: magliaso_pura_v3.1.1_nightly
-      VERSION: v3.1.1
+      ZIP_NAME: magliaso_pura_v3.1.2_nightly
+      VERSION: v3.1.2
     steps:
       - name: Disk space
         run: |
@@ -61,9 +61,7 @@ jobs:
 
       - name: Dependencies
         run: |
-          pip install numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 rasterio==1.4.4 pyproj==3.7.2 \
-            scikit-image==0.26.0 opencv-python-headless==5.0.0.93 pillow==12.3.0 requests==2.33.1 \
-            matplotlib==3.11.2 pyogrio==0.13.0
+          pip install -r beamng/pipeline/requirements.txt   # pinned versions: one place for all workflows
 
       - name: Downloads from earlier runs
         uses: actions/cache@v4
@@ -120,6 +118,10 @@ jobs:
           cp ../verifica/drive_test.json "$O/drive_test.json"
           git checkout -- ../verifica/check_level.json ../verifica/drive_test.json
 
+      - name: Compiled shapes (.cdae, after the checks, which read Collada)
+        working-directory: beamng/pipeline
+        run: MAGLIASO_CDAE=1 python build_level.py --finish compile_shapes | tee -a "$MAGLIASO_ROOT/build_level.log"
+
       - name: Package
         working-directory: beamng/pipeline
         run: |
@@ -133,7 +135,15 @@ jobs:
           # cloud sessions, release assets can
           (cd "$O" && zip -qr "$GITHUB_WORKSPACE/zip/nightly_reports.zip" .)
           ls -la "$O" "$GITHUB_WORKSPACE/zip"
-          md5sum "$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip"
+          # GitHub takes release assets under 2 GiB only: over 2.14 GB (zip -9 not enough) the terrain skin goes into a second zip (a mod
+          # of its own, both go into mods; nightly_patch.yml joins them again)
+          Z="$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip"
+          if [ "$(stat -c %s "$Z")" -gt 2140000000 ]; then
+            zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$GITHUB_WORKSPACE/zip/${ZIP_NAME}_skin.zip"
+            zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
+          fi
+          ls -l "$GITHUB_WORKSPACE/zip"
+          md5sum "$GITHUB_WORKSPACE/zip/"*.zip
 
       - uses: actions/upload-artifact@v4
         with:
@@ -156,6 +166,6 @@ jobs:
           } > "$N"
           gh release delete nightly --yes --cleanup-tag || true
           gh api -X DELETE "repos/$GH_REPO/git/refs/tags/nightly" || true
-          gh release create nightly "$GITHUB_WORKSPACE/zip/$ZIP_NAME.zip" "$GITHUB_WORKSPACE/zip/nightly_reports.zip" \
+          gh release create nightly "$GITHUB_WORKSPACE/zip/"*.zip \
             --prerelease --latest=false \
             --target "$GITHUB_SHA" --title "Nightly builds: $VERSION ($(date -u '+%Y-%m-%d'))" --notes-file "$N"

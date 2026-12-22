@@ -1,0 +1,47 @@
+# Publishes v3.2 (michi, 2026-12-17: "vai e quando hai finito fai la release"): the two zips of the nightly v3.2
+# (run 50096294720: v3.1.2 + the finishing steps of `optimization` up to 64c9232, compiled to .cdae), renamed
+# magliaso_pura_v3.2.zip and magliaso_pura_v3.2_skin.zip, as the latest release v3.2 with the notes of
+# beamng/RELEASE_v3.2.md. It checks the sha256 of both zips first, so a newer nightly is never published by mistake.
+# The cloud sessions cannot create releases (403): this runs when beamng/release/v3.2.txt changes on the branch.
+name: Release v3.2
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [optimization]
+    paths: [beamng/release/v3.2.txt]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA_MAIN: dd00290b25091c9cd7d18bc661784e1c2f40fbf3ee7b04e336ef558b101df2f9
+      SHA_SKIN: b425cce2287c7d87bcac74c4520d62ea73609d95d4d8e354446f67f199fc0dbf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The nightly zips
+        run: |
+          mkdir -p "$RUNNER_TEMP/z"
+          cd "$RUNNER_TEMP/z"
+          gh release download nightly --pattern "magliaso_pura_v3.2_nightly*.zip"
+          echo "$SHA_MAIN  magliaso_pura_v3.2_nightly.zip" | sha256sum -c
+          echo "$SHA_SKIN  magliaso_pura_v3.2_nightly_skin.zip" | sha256sum -c
+          mv magliaso_pura_v3.2_nightly.zip magliaso_pura_v3.2.zip
+          mv magliaso_pura_v3.2_nightly_skin.zip magliaso_pura_v3.2_skin.zip
+          ls -l
+
+      - name: Publish
+        run: |
+          test -f beamng/RELEASE_v3.2.md
+          if gh release view v3.2 >/dev/null 2>&1; then echo "v3.2 exists already"; exit 1; fi
+          gh release create v3.2 "$RUNNER_TEMP/z/magliaso_pura_v3.2.zip" "$RUNNER_TEMP/z/magliaso_pura_v3.2_skin.zip" \
+            --target "$GITHUB_SHA" --latest \
+            --title "BeamNG.drive map Malcantone v3.2" --notes-file beamng/RELEASE_v3.2.md
+          gh release view v3.2 --json url,assets -q '.url, (.assets[] | "\(.name) \(.size)")'

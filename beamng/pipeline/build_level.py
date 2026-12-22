@@ -12,6 +12,10 @@ Run: python build_level.py [--reuse-roads] [stage ...]   (default: all stages, t
   --reuse-roads: the road meshes of the previous build stay and stage_roads only reloads what the
   later stages need (work/roads_state.npz), to build the other stages again quickly.
   --finish [step ...]: only the FINISH steps (all, or the ones named) on the level folder as it is.
+  --force (with --finish): run a step that is not idempotent although the level has it already, or has no record.
+The level keeps the record of the finish steps it had in levels/<name>/finish_steps.json (it goes into the zip):
+a step that is not idempotent does not run a second time on one level without --force, and a FINISH order that
+breaks a dependency stops the build before the first stage (finish_guard.py, docs/finish_steps.md).
 """
 import json, math, os, shutil, sys, time
 import numpy as np
@@ -80,14 +84,8 @@ def stage_terrain(scene, ctx):
         posts.append(lambda H, xs, ys: railway.carve_terrain(H, xs, ys, keep))
 
     def post(H, xs, ys):
-        for i, fn in enumerate(posts):
-            prev = H.copy()
+        for fn in posts:
             H = fn(H, xs, ys)
-            bad = ~np.isfinite(H)
-            if bad.any():                        # zone ti_0_m1: a NaN height made the whole terrain NaN (z0 nan)
-                print("terrain post %d left %d NaN heights: kept the heights before it there" % (i, bad.sum()),
-                      flush=True)
-                H[bad] = prev[bad]
         return H
     # v2.4: no grass (groundcover.py) within a terrain square of the carved road and path surfaces
     no_cover = None
@@ -204,46 +202,9 @@ def ground_fn():
     return smoothed_sampler(Grid.load(os.path.join(WORK, "dtm05.npz")), 0.6)
 
 
-_NET_JOB = None
-
-
-def _mesh_tile_job(k):
-    """One network tile of stage_roads (in a forked worker or in the main process): (triangles, [(tx, ty,
-    MeshBuilder parts)], [(cx, cy, top triangles)])."""
-    import network_mesh
-    net, dtm, xs, ys, surface_parts, tiles = _NET_JOB
-    X0, Y0 = tiles[k]
-    ops, tops = [], []
-
-    def on_mesh(tx, ty, mat, uvt, V, T, S_, ground_):
-        ops.append((tx, ty, surface_parts(mat, uvt, V, T, S_, ground_)))
-    n = network_mesh.mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, lambda cx, cy, tri: tops.append((cx, cy, tri)))
-    return n, ops, tops
-
-
-def carve_corridor(meshed, tops, xs, ys, sq, ov):
-    """The terrain carve under the corridor meshes (stage_roads): ov gets the carve heights."""
-    import shapely
-    import road_mesh
-    from rasterio import features
-    from rasterio.transform import Affine
-    union = shapely.union_all([m.buffer(sq) for m in meshed])
-    bx0, by0, bx1, by1 = union.bounds
-    c0, c1 = max(int(np.searchsorted(xs, bx0)) - 1, 0), min(int(np.searchsorted(xs, bx1)) + 1, len(xs))
-    r0, r1 = max(int(np.searchsorted(ys, by0)) - 1, 0), min(int(np.searchsorted(ys, by1)) + 1, len(ys))
-    tr = Affine(sq, 0, xs[c0] - 0.5 * sq, 0, sq, ys[r0] - 0.5 * sq)  # row 0 = south
-    mask = features.rasterize([(union, 1)], out_shape=(r1 - r0, c1 - c0), transform=tr, fill=0,
-                              dtype=np.uint8, all_touched=True).astype(bool)
-    rr, cc = np.nonzero(mask)
-    csurf = road_mesh.TriSurface(np.concatenate(tops))
-    zc = road_mesh.carve_window(csurf, xs, ys, r0 + rr, c0 + cc)
-    ok = np.isfinite(zc)
-    ov[r0 + rr[ok], c0 + cc[ok]] = zc[ok] - 0.10
-
-
 def stage_roads(scene, ctx):
     """Collision meshes of every road and path of the area:
-    - the cadastral paved surfaces within roadheight.CORRIDOR m of the Street View route (the Strada
+    - the cadastral paved surfaces within roadheight.CORRIDOR m of the panorama route (the Strada
       Cantonale and what touches it) on the idealised surfaces of roadheight.py (v1.1);
     - the rest of the network (swissTLM3D lines, surveyed carriageways, squares, paths) on the
       heights of network_surface.py, meshed per tile by network_mesh.py;
@@ -303,12 +264,11 @@ def stage_roads(scene, ctx):
     # within 1 m, as on the rest of the network (network_mesh.py)
     from scipy import ndimage as ndi
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
-    bb = np.array([it[0].bounds for it in items if not it[0].is_empty]).reshape(-1, 4)
-    if len(bb):                                      # a Ticino zone away from the Street View route has no corridor
-        win, _, _ = dtm.window(bb[:, 0].min() - 5, bb[:, 1].min() - 5, bb[:, 2].max() + 5, bb[:, 3].max() + 5, pad=4)
-        lo = Grid(ndi.minimum_filter(np.asarray(win.a, np.float32), size=5) - network_mesh.SUNK, win.x_min,
-                  win.y_max, win.res)
-        del win
+    bb = np.array([it[0].bounds for it in items if not it[0].is_empty])
+    win, _, _ = dtm.window(bb[:, 0].min() - 5, bb[:, 1].min() - 5, bb[:, 2].max() + 5, bb[:, 3].max() + 5, pad=4)
+    lo = Grid(ndi.minimum_filter(np.asarray(win.a, np.float32), size=5) - network_mesh.SUNK, win.x_min, win.y_max,
+              win.res)
+    del win
 
     def z_fn(pid):
         return lambda x, y, comp: np.maximum(S.height(x, y, pid=pid, comp=int(comp)), lo.sample(x, y))
@@ -322,28 +282,17 @@ def stage_roads(scene, ctx):
     import railway
     bed = railway.bed_fn() if "railway" in ctx.get("stages", STAGES) else None
 
-    def surface_parts(mat, uvt, V, T, S_, ground_):
-        """The MeshBuilder.add calls of one surface with its skirts: [(material, verts, kwargs)]."""
-        parts = [(mat, V, {"uvs": V[:, :2] / uvt, "tris": T})]
-        gr = ground_ if bed is None else (lambda x, y: np.minimum(ground_(x, y), bed(x, y)))
-        kerb, wall = road_mesh.skirt_bands(V, T, road_mesh.skirt_depth(V, T, S_, gr))
-        parts.append((mat, kerb, {"uvs": bng.box_uvs_soup(kerb, uvt), "normals": bng.flat_normals_soup(kerb)}))
-        if len(wall):
-            parts.append(("mp_road_wall", wall, {"uvs": bng.box_uvs_soup(wall, 1.6),
-                                                 "normals": bng.flat_normals_soup(wall)}))
-        return parts
-
-    def add_parts(tx, ty, parts):
-        mb = builders.setdefault((tx, ty), bng.MeshBuilder())
-        for mat_, V_, kw in parts:
-            mb.add(mat_, V_, **kw)
-            if mat_ == "mp_road_wall":
-                stats["stone faces"] += len(V_) // 6
-
     def add_surface(tx, ty, mat, uvt, V, T, S_, ground_, tops=None):
+        mb = builders.setdefault((tx, ty), bng.MeshBuilder())
+        mb.add(mat, V, uvs=V[:, :2] / uvt, tris=T)
         if tops is not None:
             tops.append(V[T])
-        add_parts(tx, ty, surface_parts(mat, uvt, V, T, S_, ground_))
+        gr = ground_ if bed is None else (lambda x, y: np.minimum(ground_(x, y), bed(x, y)))
+        kerb, wall = road_mesh.skirt_bands(V, T, road_mesh.skirt_depth(V, T, S_, gr))
+        mb.add(mat, kerb, uvs=bng.box_uvs_soup(kerb, uvt), normals=bng.flat_normals_soup(kerb))
+        if len(wall):
+            mb.add("mp_road_wall", wall, uvs=bng.box_uvs_soup(wall, 1.6), normals=bng.flat_normals_soup(wall))
+            stats["stone faces"] += len(wall) // 6
 
     tops = []
     for gi, mat, cell, uvt, pid in items:
@@ -376,11 +325,20 @@ def stage_roads(scene, ctx):
     sq = xs[1] - xs[0]
     ov = np.full((len(ys), len(xs)), np.nan, np.float32)            # carve height, NaN = none
     cap = np.full((len(ys), len(xs)), np.inf, np.float32)           # highest ground (under decks)
-    corridor = shapely.union_all(meshed) if meshed else shapely.Polygon()
-    tops = tops or [np.zeros((0, 3, 3))]
-    if meshed:
-        carve_corridor(meshed, tops, xs, ys, sq, ov)
-    ctx["road_mesh_fn"] = road_mesh.MeshSampler(np.concatenate(tops)) if len(tops[0]) else None
+    corridor = shapely.union_all(meshed)
+    union = shapely.union_all([m.buffer(sq) for m in meshed])
+    bx0, by0, bx1, by1 = union.bounds
+    c0, c1 = max(int(np.searchsorted(xs, bx0)) - 1, 0), min(int(np.searchsorted(xs, bx1)) + 1, len(xs))
+    r0, r1 = max(int(np.searchsorted(ys, by0)) - 1, 0), min(int(np.searchsorted(ys, by1)) + 1, len(ys))
+    tr = Affine(sq, 0, xs[c0] - 0.5 * sq, 0, sq, ys[r0] - 0.5 * sq)  # row 0 = south
+    mask = features.rasterize([(union, 1)], out_shape=(r1 - r0, c1 - c0), transform=tr, fill=0,
+                              dtype=np.uint8, all_touched=True).astype(bool)
+    rr, cc = np.nonzero(mask)
+    csurf = road_mesh.TriSurface(np.concatenate(tops))
+    zc = road_mesh.carve_window(csurf, xs, ys, r0 + rr, c0 + cc)
+    ok = np.isfinite(zc)
+    ov[r0 + rr[ok], c0 + cc[ok]] = zc[ok] - 0.10
+    ctx["road_mesh_fn"] = road_mesh.MeshSampler(np.concatenate(tops))
     # the rest of the network, tile by tile
     net = network_mesh.Network(exclude=corridor)
     ctx["surfaces"] = net.assign_surfaces()
@@ -394,28 +352,10 @@ def stage_roads(scene, ctx):
 
     def on_tops(cx, cy, tri):
         chunk_tops.setdefault((cx, cy), []).append(tri)
-    # NET_WORKERS > 1 (the Ticino zones): the tiles in forked processes, their meshes added here in tile order,
-    # so the level is the same as with one process
-    global _NET_JOB
-    _NET_JOB = (net, dtm, xs, ys, surface_parts, tiles)
-    nw = int(os.environ.get("NET_WORKERS", "1"))
-    if nw > 1:
-        import multiprocessing as mp
-        pool = mp.get_context("fork").Pool(nw)
-        results = pool.imap(_mesh_tile_job, range(len(tiles)))
-    else:
-        pool, results = None, map(_mesh_tile_job, range(len(tiles)))
-    for k, (n, ops, tt) in enumerate(results):
-        ntri += n
-        for tx, ty, parts in ops:
-            add_parts(tx, ty, parts)
-        for cx, cy, tri in tt:
-            on_tops(cx, cy, tri)
+    for k, (X0, Y0) in enumerate(tiles):
+        ntri += network_mesh.mesh_tile(net, dtm, X0, Y0, xs, ys, add_surface, on_tops)
         if k % 25 == 0:
             print("  network tiles %d/%d, %d triangles, %.0f s" % (k + 1, len(tiles), ntri, time.time() - t0), flush=True)
-    if pool is not None:
-        pool.close(); pool.join()
-    _NET_JOB = None
     # the carve once all the meshes exist (a vertex at a tile edge sees the meshes on both sides)
     per = int(round(network_mesh.TILE / CHUNK))
     for X0, Y0 in tiles:
@@ -534,7 +474,7 @@ def stage_roads_reuse(scene, ctx):
     m = np.isfinite(ov)
     ctx["terrain_override"] = (np.nan_to_num(ov), m, None)
     ctx["terrain_cap"] = cap
-    ctx["road_mesh_fn"] = road_mesh.MeshSampler(st["tops"]) if len(st["tops"]) else None
+    ctx["road_mesh_fn"] = road_mesh.MeshSampler(st["tops"])
     ctx["corridor"] = shapely.from_wkb(st["corridor"].tobytes())
     ctx["network"] = network_mesh.Network(exclude=ctx["corridor"])
     if "deck_kind" in st.files:
@@ -664,7 +604,7 @@ def stage_ai(scene, ctx):
 
 
 def stage_props(scene, ctx):
-    """Objects of the Street View route (props.py, or taken over from the released level), then the
+    """Objects of the panorama route (props.py, or taken over from the released level), then the
     signs and furniture OpenStreetMap records on the rest of the network (props_osm.py)."""
     if not os.path.isdir(os.path.join(WORK, "signs")):              # no photo data here: take them over
         import carryover
@@ -712,6 +652,7 @@ def stage_props(scene, ctx):
 
 
 def stage_sky(scene, ctx):
+    import season                       # v3.2: summer by default (season.SKY), October as a preset
     g = "MissionGroup/level_objects/sky_and_sun"
     scene.add(g, {"name": "sunsky", "class": "ScatterSky", "persistentId": bng.pid(),
                   "position": [0, 0, 400], "ambientScale": [1, 0.894, 0.78, 1],
@@ -725,18 +666,20 @@ def stage_sky(scene, ctx):
                   "nightFogGradientFile": "art/sky_gradients/default/gradient_fog.png",
                   "shadowDistance": 800, "skyBrightness": 40,
                   "sunScale": [0.996, 0.831, 0.729, 1],
-                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png"})
-    # Street View capture: October 2022, late morning
+                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png",
+                  **season.sky("sunsky")})
+    # panorama capture: October 2022, late morning
     scene.add(g, {"name": "tod", "class": "TimeOfDay", "persistentId": bng.pid(), "position": [0, 0, 400],
                   "axisTilt": 23.44, "day": 280, "dstRule": "eu", "latitude": 45.9917, "longitude": 8.8690,
-                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2})
+                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2,
+                  **season.sky("tod")})
     # v2.4: a little more haze, kept lower over the lake valley (density 1.1e-4 -> 1.3e-4, height
     # 1200 -> 1000 m, a touch bluer): the slopes across the lake fade with the distance as on hazy days
     scene.add(g, {"name": "theLevelInfo", "class": "LevelInfo", "persistentId": bng.pid(),
                   "canvasClearColor": [1, 1, 1, 255], "enabled": "1", "fogAtmosphereHeight": 1000,
                   "fogColor": [0.76, 0.80, 0.86, 1], "fogDensity": 1.3e-04,
                   "globalEnviromentMap": "BNG_Sky_02_cubemap", "gravity": -9.81, "visibleDistance": 12000,
-                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12]})
+                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12], **season.sky("theLevelInfo")})
     scene.add(g, {"name": "clouds", "class": "CloudLayer", "persistentId": bng.pid(), "position": [0, 0, 0],
                   "Textures": [{"texDirection": None, "texScale": None, "texSpeed": 0.002},
                                {"texDirection": [0.8, 0.2], "texScale": 2, "texSpeed": 0.025},
@@ -744,7 +687,8 @@ def stage_sky(scene, ctx):
                   # hazy, mostly overcast sky of the capture day (exposure 0 renders no clouds;
                   # vanilla Utah/Italy use 1.4-1.5 with coverage 1.23)
                   "baseColor": [0.93, 0.93, 0.94, 0.996], "coverage": 1.1, "exposure": 1.4, "height": 7,
-                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03})
+                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03,
+                  **season.sky("clouds")})
 
 
 def stage_water(scene, ctx):
@@ -811,9 +755,6 @@ def stage_buildings(scene, ctx):
     from config import wgs_to_local
     ground = forest_fill.terrain_sampler()
     near = wgs_to_local(*landmarks.LEMA_BOTTOM)
-    ext = TER_SIZE * TER_SQUARE
-    if not (TER_X0 <= near[0] <= TER_X0 + ext and TER_Y0 <= near[1] <= TER_Y0 + ext):
-        return                                       # a Ticino zone away from the Monte Lema
     for shape, origin, ntri, coll in landmarks.cableway(LEVEL_DIR, LEVEL_NAME, ground, near) + \
             landmarks.summit(LEVEL_DIR, LEVEL_NAME, ground):
         scene.add("MissionGroup/landmarks", bng.tsstatic(shape, origin, collision=coll, decal=False,
@@ -866,45 +807,12 @@ def stage_groundcover(scene, ctx):
     print("groundcover:", ctx["groundcover"], flush=True)
 
 
-def zone_route(ctx):
-    """A Ticino zone (config.ZONE) has no Street View route: the three first spawns go on the main roads nearest
-    to the middle of its core and halfway to two of its corners, as [{'pos': (x, y)}] pairs along the road."""
-    from config import ZONE
-    net = ctx.get("network")
-    x0, y0, x1, y1 = ZONE["core_local"]
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    big = {"10m Strasse", "8m Strasse", "6m Strasse"}
-    open_ = np.array([not net.segs[k]["bridge"] and net.segs[k]["n"] >= 2 for k in net.seg], bool)
-    idx = np.flatnonzero(open_ & np.array([net.segs[k]["class"] in big for k in net.seg], bool))
-    if not len(idx):                                 # a mountain zone with no main road (ti_0_3): any road
-        idx = np.flatnonzero(open_ & np.array(["Strasse" in net.segs[k]["class"] for k in net.seg], bool))
-    if not len(idx):
-        idx = np.flatnonzero(open_)
-    out = []
-    if not len(idx):                                 # no road at all (ti_m4_3): on the ground, facing east
-        for tx, ty in ((cx, cy), ((cx + x0) / 2, (cy + y0) / 2), ((cx + x1) / 2, (cy + y1) / 2)):
-            out += [{"pos": (float(tx), float(ty))}, {"pos": (float(tx) + 5.0, float(ty))}]
-        return out
-    for tx, ty in ((cx, cy), ((cx + x0) / 2, (cy + y0) / 2), ((cx + x1) / 2, (cy + y1) / 2)):
-        i = idx[np.argmin(np.hypot(net.x[idx] - tx, net.y[idx] - ty))]
-        a, n = net.segs[net.seg[i]]["first"], net.segs[net.seg[i]]["n"]
-        i = min(max(i, a), a + n - 2)
-        out += [{"pos": (float(net.x[i]), float(net.y[i]))}, {"pos": (float(net.x[i + 1]), float(net.y[i + 1]))}]
-    return out
-
-
 def stage_spawns(scene, ctx):
-    from config import ZONE
-    if ZONE:
-        main = zone_route(ctx)                       # pairs: indices 0, 2, 4 with the next point
-        picks = [0, 2, 4]
-    else:
-        poses = json.load(open(os.path.join(WORK, "poses.json")))
-        main = [p for p in poses if p.get("main_run", True)]
-        picks = [2, len(main) // 2, len(main) - 3]
+    poses = json.load(open(os.path.join(WORK, "poses.json")))
+    main = [p for p in poses if p.get("main_run", True)]
     g = "MissionGroup/PlayerDropPoints"
     hfn = road_height_fn()
-    for k, idx in enumerate(picks):
+    for k, idx in enumerate([2, len(main) // 2, len(main) - 3]):
         p, q = main[idx], main[idx + 1]
         x, y = p["pos"][0], p["pos"][1]
         z = float(hfn([x], [y])[0]) + 0.8                          # 0.8 m above the road surface
@@ -927,8 +835,6 @@ def stage_spawns(scene, ctx):
     main_cls = {"10m Strasse", "8m Strasse", "6m Strasse", "4m Strasse"}
     ok = np.array([net.segs[k]["class"] in main_cls and not net.segs[k]["bridge"] for k in net.seg])
     idx = np.flatnonzero(ok)
-    if not len(idx):
-        return
     from scipy.spatial import cKDTree
     tree = cKDTree(np.column_stack([net.x[idx], net.y[idx]]))
     taken = [(s[1], s[2]) for s in ctx["spawns"]]
@@ -1002,7 +908,7 @@ def write_info(ctx):
     readme = open(os.path.join(here, "README_livello.md"), encoding="utf-8").read()
     from config import NO_PHOTO
     if NO_PHOTO:
-        # public variant: no imagery from the Street View panoramas in the level
+        # public variant: no imagery from the street panoramas in the level
         for a, b in PUBLIC_README:
             assert a in readme, a
             readme = readme.replace(a, b)
@@ -1032,6 +938,7 @@ STAGES = ["roads", "walls", "water", "terrain", "railway", "sky", "backdrop", "b
 FINISH = [
     ("optimize", "optimize_level", "level_step", {}),            # v2.5: fewer, lighter shapes
     ("bare_concrete", "bare_concrete", "bare_concrete_step", {"report": True}),   # v3.1 review: no bare Concrete layer
+    ("bare_paved", "bare_paved", "bare_paved_step", {"report": True}),   # v3.2: no bare Asphalt blobs by the houses
     ("grass", "groundcover", "grass_step", {}),                  # v2.6: the game's grass
     ("unpaved", "network_mesh", "unpaved_step", {}),             # v2.7: tracks flush with the ground
     ("markings", "markings_rules", "markings_rules_step", {"report": True}),   # v3.0: the road paint by the Swiss rules
@@ -1045,6 +952,8 @@ FINISH = [
     ("wall_doubles", "walls", "double_faces_step", {"report": True}),    # no wall face drawn twice
     ("wall_feet", "walls", "wall_feet_step", {"report": True}),          # v3.0: no wall foot over the ground
     ("wall_gaps", "walls", "wall_gaps_step", {"report": True}),          # v3.0.40: no groove between two walls
+    ("wall_teeth", "wall_teeth", "wall_teeth_step", {"report": True}),   # v3.2: no terrain teeth in front of the walls
+    ("wall_textures", "wall_textures", "wall_textures_step", {"report": True}),   # v3.2: grey gneiss walls from the photos
     ("understory", "understory", "understory_step", {"report": True}),
     ("lamps", "lamps", "lamps_step", {"report": True}),           # then what stands on it
     ("roadside", "poles", "roadside_step", {"report": True}),
@@ -1058,6 +967,8 @@ FINISH = [
     ("roof_details", "roof_details", "roof_details_step", {"report": True}),   # v3.1: roof rims, ridge caps
     ("fuel_stations", "fuel_stations", "fuel_stations_step", {"report": True}),   # v3.0: canopies, pumps, totems
     ("roof_posts", "roof_posts", "roof_posts_step", {"report": True}),   # v3.1: posts under the roofs nothing holds
+    ("facade_relief", "facade_relief", "facade_relief_step", {"report": True}),  # v3.2: 3D frames, sills, shutters, parapets, post cladding
+    ("tall_posts", "roof_posts", "tall_posts_step", {"report": True}),   # v3.4: no posts over 7.5 m (portal frames at Agno)
     ("street_life", "street_life", "street_life_step", {"report": True}),   # v3.0: bins, hydrants, terraces, mirrors
     ("shopfronts", "shopfronts", "shopfronts_step", {"report": True}),      # v3.0: parody shop signs, awnings, props
     ("parking", "parking", "parking_step", {"report": True}),        # v3.0 review: parking spots for the game's parked cars
@@ -1070,120 +981,167 @@ FINISH = [
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
     ("skin_blend", "steep_skin", "skin_blend_step", {"report": True}),   # v3.1.3: one look for the banks (a no-op after a build)
+    ("skin_rock", "skin_rock", "skin_rock_step", {"report": True}),   # v3.2: the rock in the ground's colour, broken up
+    ("terrain_spikes", "terrain_spikes", "terrain_spikes_step", {"report": True}),   # v3.4: lone terrain spikes, notches round the roundabout setts
     ("forest_mosaic", "forest_mosaic", "forest_mosaic_step", {"report": True}),   # v3.1: the forest floor as a mosaic
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
+    ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
     ("vineyards_ground", "vineyards", "ground_step", {"report": True}),   # v3.0: vine rows on the final terrain
-    ("tunnels", "tunnels", "tunnels_step", {"report": True}),   # v3.2: tunnels and galleries, holes in the final terrain
+    ("ponte_magliaso", "ponte_magliaso", "ponte_magliaso_step", {"report": True}),   # v3.2: Magliasina bridges from the photos (railings, lattice truss)
+    ("photo_details", "photo_details", "photo_details_step", {"report": True}),   # v3.2: hiking signposts, main road lamps, less clutter (street photos)
+    ("da_renato", "da_renato", "da_renato_step", {"report": True}),   # v3.2: Ristorante Da Renato from michi's photos
+    ("negozi_magliaso", "negozi_magliaso", "negozi_magliaso_step", {"report": True}),   # v3.2: McDonald's, Denner, Coop Pronto by hand
+    ("distributori_magliaso", "distributori_magliaso", "distributori_magliaso_step", {"report": True}),   # v3.2: AVIA, Eni, ANFRA/Planet Gomme by hand
+    ("fila_renato", "fila_renato", "fila_renato_step", {"report": True}),   # v3.3: the houses round Da Renato by hand
+    ("edifici_mcd", "edifici_mcd", "edifici_mcd_step", {"report": True}),   # v3.2: the buildings round the McDonald's by hand (Coop, ...)
+    ("pura_cantonale", "pura_cantonale", "pura_cantonale_step", {"report": True}),   # v3.3: the Cantonale houses of Pura by hand
+    ("stazione_ponte_tresa", "stazione_ponte_tresa", "stazione_ponte_tresa_step", {"report": True}),   # v3.3: FLP terminus under its deck by hand
+    ("tresa_bay", "tresa_bay", "tresa_bay_step", {"report": True}),   # v3.3: Tresa Bay Hotel at Ponte Tresa by hand
+    ("lungolago_ponte_tresa", "lungolago_ponte_tresa", "lungolago_step", {"report": True}),   # v3.2: Ponte Tresa lakefront facades by hand
+    ("hotel_sole", "hotel_sole", "hotel_sole_step", {"report": True}),   # v3.3: Hotel Villa del Sole (Ponte Tresa) by hand
+    ("caslano_flp", "caslano_flp", "caslano_flp_step", {"report": True}),   # v3.3: Caslano FLP stop, Migros, Posta by hand
+    ("coop_caslano", "coop_caslano", "coop_caslano_step", {"report": True}),   # v3.3: Coop, Raiffeisen, Posta of Caslano by hand
+    ("municipio_caslano", "municipio_caslano", "municipio_caslano_step", {"report": True}),   # v3.2: Municipio of Caslano, its square and Piazza Lago
+    ("battello", "battello", "battello_step", {"report": True}),   # v3.2: Osteria del Battello and the lake front row at Caslano
+    ("gardenia_caslano", "gardenia_caslano", "gardenia_caslano_step", {"report": True}),   # v3.2: Albergo Gardenia, Caslano, by hand
+    ("stazioni_flp", "stazioni_flp", "stazioni_flp_step", {"report": True}),   # v3.2: FLP Magliaso + Magliaso Paese by hand
+    ("golf_club", "golf_club", "golf_club_step", {"report": True}),   # v3.2: Golf Club Lugano club house by hand
+    ("raiffeisen_agno", "raiffeisen_agno", "raiffeisen_agno_step", {"report": True}),   # v3.2: Raiffeisen bank on the Agno square by hand
+    ("agno_flp", "agno_flp", "agno_flp_step", {"report": True}),   # v3.3: Agno FLP station by hand from Commons photos
+    ("neggio_municipio", "neggio_municipio", "neggio_municipio_step", {"report": True}),   # v3.3: Neggio town hall by hand
+    ("novaggio_centro", "novaggio_centro", "novaggio_centro_step", {"report": True}),   # v3.3: Novaggio centre by hand
+    ("ospedale_malcantonese", "ospedale_malcantonese", "ospedale_malcantonese_step", {"report": True}),   # v3.2: Ospedale Malcantonese (Castelrotto) restyled by hand
+    ("breno", "breno", "breno_step", {"report": True}),   # v3.2: municipio + Crai of Breno by hand
+    ("croce_bedigliora", "croce_bedigliora", "croce_bedigliora_step", {"report": True}),   # v3.3: wayside cross, junction below the Bedigliora scuola media
+    ("caslano_giro2", "caslano_giro2", "caslano_giro2_step", {"report": True}),   # v3.4: Caslano Piccadilly + car wash, Quickservice, Denner, scuola media by hand
+    ("scuole_paladina_agno", "scuole_paladina_agno", "scuole_paladina_agno_step", {"report": True}),   # v3.4: Agno old square, Casa Paladina, Caslano primary school by hand
+    ("aranno", "aranno", "aranno_step", {"report": True}),   # v3.3: municipio of Aranno by hand
+    ("cademario", "cademario", "cademario_step", {"report": True}),   # v3.3: Kurhaus Cademario + Hotel Cacciatori
+    ("bioggio", "bioggio", "bioggio_step", {"report": True}),   # v3.3: Migros, SOCAR, Coop, Aldi of Bioggio
+    ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
+    ("magliasina_caslano", "magliasina_caslano", "magliasina_caslano_step", {"report": True}),   # v3.4: Magliasina bridge rails + signs, pastry shop, pink house, rustico, site fence, bus stop (michi's moto photos 1-3)
+    ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
+    ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
+    ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
+    ("dogana_ponte_tresa", "dogana_ponte_tresa", "dogana_step", {"report": True}),   # v3.4.1: the Swiss customs of Ponte Tresa by hand (canopy, office on the lake, booth)
+    ("negozi_ovest", "negozi_ovest", "negozi_ovest_step", {"report": True}),   # v3.4.1: shops of Sessa, Lema villages and Bedigliora by hand
+    ("negozi_d", "negozi_d", "negozi_d_step", {"report": True}),   # v3.4.1: shops of Bioggio, Manno, Gravesano, Cademario, Mugena by hand
+    ("negozi_novaggio", "negozi_novaggio", "negozi_novaggio_step", {"report": True}),   # v3.4.1: the 12 shops, post office and bank of Novaggio by hand
+    ("negozi_c", "negozi_c", "negozi_c_step", {"report": True}),   # v3.4.1: shops of Magliaso and Agno by hand (Panetteria Magliasino, Spartana Bike, ACCONCIATURE, istampo)
+    ("negozi_caslano", "negozi_caslano", "negozi_caslano_step", {"report": True}),   # v3.5: the shops of Caslano by hand (pharmacies, salons, florist, KRAI, MDM, the Nautica boathouse)
+    ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
+    ("ristoranti", "ristoranti", "ristoranti_step", {"report": True}),   # v3.4.1: the restaurants, grottos and bars by hand (dati/ristoranti.json)
+    ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
+    ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
+    ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
+    ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
+    ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
+    ("tall_hedges", "vanilla_plants", "tall_hedges_step", {"report": True}),   # v3.4.1: photo hedges over 2.2 m as Italy's bushes
+    ("rock_faces", "rock_faces", "rock_faces_step", {"report": True}),   # v3.4.1: the cut rock as Italy's rockface meshes, as the game's cliffs
+    ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
+    ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
+    ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
+    ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
+    ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
+    ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
+    ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
+    ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)
+    ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
+    ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
+    ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
+    ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    # v3.5, the light map: these need the compiled .cdae shapes, in this order
+    ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
+    ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials
+    ("perf_collision", "perf_collision", "collision_step", {"report": True}),   # own light collision shapes (reads the finest drawn level: before what coarsens it)
+    ("perf_joints", "perf_joints", "joints_step", {"report": True}),   # no walls between two paved pieces (after road_lips)
+    ("perf_trim", "perf_trim", "trim_step", {"report": True}),   # building trim nobody can see, coarser rails
+    ("perf_hidden", "perf_hidden", "hidden_step", {"report": True}),   # faces buried in walls, roofs and ground
+    ("perf_edges", "perf_edges", "edges_step", {"report": True}),   # atlas borders, loose props to the forest (after perf_trim)
+    ("perf_models", "perf_models", "models_step", {"report": True}),   # second detail level for heavy models
+    ("perf_distance", "perf_distance", "distance_step", {"report": True}),   # sizes at which small things stop being drawn
+    ("perf_far", "perf_far", "far_step", {"report": True}),   # far buildings and roads on one blurred material
+    ("perf_textures", "perf_textures", "textures_step", {"report": True}),   # textures cropped to the part in use
+    ("perf_atlas", "perf_atlas", "atlas_step", {"report": True}),   # the scattered building atlases packed into smaller sheets
+    ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
+    ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
+    ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
+    ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
 ]
 
 
-# not in a Ticino zone (config.ZONE): the time trials follow the Malcantone's named roads
-ZONE_SKIP = {"races"}
-STEP_FORK = hasattr(os, "fork") and os.environ.get("MAGLIASO_STEP_FORK", "1") != "0"
-
-
-def props_group():
-    """A zone with no prop at all (ti_2_0) has no props group: many finish steps add theirs to it, so make it empty."""
-    mg = os.path.join(LEVEL_DIR, "main", "MissionGroup")
-    pf = os.path.join(mg, "props", "items.level.json")
-    if os.path.exists(pf):
-        return
-    os.makedirs(os.path.dirname(pf), exist_ok=True)
-    open(pf, "w").close()
-    top = os.path.join(mg, "items.level.json")
-    rows = [json.loads(l) for l in open(top, encoding="utf-8") if l.strip()] if os.path.exists(top) else []
-    if not any(r.get("name") == "props" for r in rows):
-        rows.append({"name": "props", "class": "SimGroup", "persistentId": bng.pid(), "__parent": "MissionGroup"})
-        with open(top, "w", encoding="utf-8") as f:
-            f.write("\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n")
-    print("props group made (the level had none)", flush=True)
-
-
-def nothing_there(e):
-    """An error of a step that met no data at all (concatenate of nothing, max of an empty array): a sparse Ticino zone
-    (mountains, a strip of Switzerland) has steps with nothing to do, and every such step crashed one at a time. A group
-    the stages never made (no buildings at all in ti_m3_1: no buildings/items.level.json) is nothing there too."""
-    if isinstance(e, KeyError):
-        return "items.level.json" in str(e)
-    return isinstance(e, ValueError) and any(m in str(e) for m in (
-        "need at least one array to concatenate", "zero-size array to reduction operation"))
-
-
-def finish(names=None, after=None):
-    """The FINISH steps (all, or those named, or those after the step `after`) on the level folder."""
+def finish(names=None, force=False):
+    """The FINISH steps (all, or those named) on the level folder. A step that is not idempotent (finish_guard.STEPS)
+    is refused, before anything runs, when the level's record (finish_steps.json) has it already or the level has
+    no record, unless force; each step is written into the record before and after it runs."""
     import importlib
+    import finish_guard as fg
+    fg.require_order(FINISH)
+    if names:
+        unknown = [n for n in names if n not in {f[0] for f in FINISH}]
+        if unknown:                                 # before: a misspelt step was skipped without a word
+            sys.exit(f"build_level.py: no finish step {' '.join(unknown)} (see --help)")
+    if not os.path.isdir(LEVEL_DIR):
+        sys.exit(f"build_level.py: no level at {LEVEL_DIR}")
+    todo = [f for f in FINISH if not names or f[0] in names]
+    reg = fg.load(LEVEL_DIR)
+    try:
+        warnings = fg.plan(reg, [f[0] for f in todo], force)
+    except fg.FinishError as e:
+        sys.exit(f"build_level.py --finish: {e}")
+    for w in warnings:
+        print("warning:", w, flush=True)
+    if reg is None:
+        reg = fg.new(LEVEL_NAME, "--finish on a level without a record", before_unknown=True)
     root = os.path.dirname(os.path.dirname(LEVEL_DIR))       # the folder that holds levels/<name>/
     rdir = os.path.join(WORK, "reports")
     os.makedirs(rdir, exist_ok=True)
     os.environ.setdefault("MAGLIASO_OSM_PINNED", "1")        # OpenStreetMap from the extract in beamng/dati
-    props_group()
-    todo = [f[0] for f in FINISH]
-    if after:
-        todo = todo[todo.index(after) + 1:]
-    for name, mod, fn, kw in FINISH:
-        if (names and name not in names) or name not in todo:
-            continue
-        from config import ZONE
-        if ZONE and name in ZONE_SKIP:
-            print(f"== finish: {name} skipped in a zone", flush=True)
-            continue
+    for name, mod, fn, kw in todo:
         kw = dict(kw)
         if kw.get("report"):
             kw["report"] = os.path.join(rdir, f"{name}.json")
+        forced = force and not fg.STEPS[name]["idempotent"]
+        fg.mark(reg, name, "started", forced=forced)
+        fg.save(LEVEL_DIR, reg)
         t0 = time.time()
         print(f"== finish: {name} ({mod}.{fn})", flush=True)
-        if STEP_FORK:
-            # each step in a child process: the memory a step leaves behind added up from one step to the next and the
-            # 14 GB server ran out of it after two hours of steps (Ticino zone ti_1_0)
-            sys.stdout.flush()
-            sys.stderr.flush()
-            pid = os.fork()
-            if pid == 0:
-                code = 0
-                try:
-                    getattr(importlib.import_module(mod), fn)(root, **kw)
-                except BaseException as e:
-                    import traceback
-                    traceback.print_exc()
-                    code = 3 if ZONE and nothing_there(e) else 1
-                sys.stdout.flush()
-                sys.stderr.flush()
-                os._exit(code)
-            status = os.waitpid(pid, 0)[1]
-            if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 3:
-                print(f"== finish: {name} found nothing to work on in this zone, left out", flush=True)
-                continue
-            if status:
-                raise SystemExit(f"finish step {name} failed (wait status {status})")
-        else:
-            getattr(importlib.import_module(mod), fn)(root, **kw)
+        getattr(importlib.import_module(mod), fn)(root, **kw)
+        fg.mark(reg, name, "done", forced=forced, seconds=time.time() - t0)
+        fg.save(LEVEL_DIR, reg)                    # after the step: a step that rewrote the folder cannot lose it
         print(f"[finish {name}: {time.time() - t0:.0f} s]", flush=True)
 
 
 def main():
+    flags = {a for a in sys.argv[1:] if a.startswith("-")}
+    if flags & {"-h", "--help"}:                    # before: --help ran the whole build (it is not a stage name)
+        print(__doc__)
+        print("stages:", " ".join(STAGES))
+        print("finish steps:", " ".join(step[0] for step in FINISH))
+        print("level folder:", LEVEL_DIR)
+        return
+    known = {"--finish", "--reuse-roads", "--force"}
+    if flags - known:
+        sys.exit(f"build_level.py: unknown option(s) {' '.join(sorted(flags - known))} (see --help)")
+    import finish_guard as fg
+    try:
+        fg.require_order(FINISH)                    # at once, not after the hours of the stages
+    except fg.FinishError as e:
+        sys.exit(f"build_level.py: {e}")
     if "--finish" in sys.argv[1:]:
-        finish([a for a in sys.argv[1:] if not a.startswith("--")])
+        finish([a for a in sys.argv[1:] if not a.startswith("--")], force="--force" in flags)
         return
-    if "--finish-after" in sys.argv[1:]:                 # build_level.py --finish-after <step>: the rest of the chain
-        finish(after=sys.argv[sys.argv.index("--finish-after") + 1])
-        return
+    if "--force" in flags:
+        sys.exit("build_level.py: --force goes with --finish only (see --help)")
     reuse = "--reuse-roads" in sys.argv[1:]
     stages = [a for a in sys.argv[1:] if not a.startswith("--")] or STAGES
-    # MAGLIASO_CHECKPOINT=1 keeps (scene, ctx) after every stage in WORK; --resume goes on from there after a crash
-    # (the Ticino zones: a fault in a late stage cost hours of stages before it)
-    import pickle
-    ckpt = os.path.join(WORK, "build_checkpoint.pkl")
-    resume = "--resume" in sys.argv[1:] and os.path.exists(ckpt)
-    if resume:
-        scene, ctx, done = pickle.load(open(ckpt, "rb"))
-        print("resumed after the stages", done, flush=True)
-    else:
-        scene, ctx, done = bng.Scene(), {"stages": stages}, []
-    if set(stages) == set(STAGES) and os.path.exists(LEVEL_DIR) and not resume:
+    fresh = set(stages) == set(STAGES) or not os.path.isdir(LEVEL_DIR) or not os.listdir(LEVEL_DIR)
+    if set(stages) == set(STAGES) and os.path.exists(LEVEL_DIR):
         roads, keep = level_path("art", "shapes", "roads"), LEVEL_DIR + "_roads"
         if reuse:                                   # everything goes except the road meshes
             shutil.rmtree(keep, ignore_errors=True)
@@ -1193,24 +1151,11 @@ def main():
             os.makedirs(os.path.dirname(roads))
             shutil.move(keep, roads)
     os.makedirs(LEVEL_DIR, exist_ok=True)
+    scene, ctx = bng.Scene(), {"stages": stages}
     for st in stages:
-        if st in done:
-            continue
         t0 = time.time()
         globals()["stage_roads_reuse" if st == "roads" and reuse else f"stage_{st}"](scene, ctx)
         print(f"[stage {st}: {time.time() - t0:.0f} s]", flush=True)
-        done.append(st)
-        if os.environ.get("MAGLIASO_CHECKPOINT") == "1":
-            keep = {}
-            for k, v in ctx.items():                 # what does not pickle (functions) is made again on use
-                try:
-                    pickle.dumps(v, protocol=5)
-                    keep[k] = v
-                except Exception:
-                    print("  checkpoint: ctx[%r] left out" % k, flush=True)
-            with open(ckpt + ".part", "wb") as f:
-                pickle.dump((scene, keep, done), f, protocol=5)
-            os.replace(ckpt + ".part", ckpt)
     scene.write(LEVEL_DIR)
     if "vegetation" in stages:
         # crowns out of the clearance profile of the roads, trunks out of walls and buildings, every
@@ -1226,7 +1171,12 @@ def main():
                                  "rivers", "vineyards") if k in ctx}
     if stats:
         json.dump(stats, open(os.path.join(WORK, "build_stats.json"), "w"), indent=1, default=float)
-    if set(stages) == set(STAGES) and "--no-finish" not in sys.argv[1:]:
+    # the record of the finish steps: a new level has had none yet; stages written again into a level keep its record
+    reg = fg.new(LEVEL_NAME, "build_level.py stages") if fresh else fg.load(LEVEL_DIR)
+    if reg is not None:
+        reg["history"].append({"stages": stages, "at": fg.now()})
+        fg.save(LEVEL_DIR, reg)
+    if set(stages) == set(STAGES):
         finish()
     print("level written to", LEVEL_DIR)
 

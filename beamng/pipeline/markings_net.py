@@ -137,7 +137,7 @@ def standard(d, roads, carriage_tops):
 
 
 def sv_paint_points(level_dir):
-    """Points (n, 2) of the paint of the Street View route (art/shapes/roads/markings.dae), if built."""
+    """Points (n, 2) of the paint of the panorama route (art/shapes/roads/markings.dae), if built."""
     f = os.path.join(level_dir, "art", "shapes", "roads", "markings.dae")
     if not os.path.exists(f):
         return None
@@ -244,7 +244,7 @@ def build(level_dir, scene, net=None, tops=None, hint=None, carriage_tops=None, 
 # repository (dati/network_markings.json.gz), cleaned by markings_clean.py, on the road meshes of the
 # zip: the carriageways for the width of the pedestrian crossings, every top face for the heights,
 # and the old paint as the height hint where a road passes under a bridge. The new shapes get the
-# detail size of optimize_level.py (v2.5). The paint of the Street View route (markings.dae) and
+# detail size of optimize_level.py (v2.5). The paint of the panorama route (markings.dae) and
 # everything else is copied as it is (same entries, same dates: the game keeps its converted shapes).
 #
 # A finishing step of build_level.py (FINISH), on the built level; alone: python build_level.py --finish markings
@@ -272,12 +272,6 @@ def shape_tris(zi, lv, objs, keep=None):
         for mat, idx in parts:
             out.setdefault(mat, []).append(Vw[idx[:, 0]].reshape(-1, 3, 3))
     return {m: np.concatenate(v) for m, v in out.items()}
-
-
-def tops_of(surf, keep):
-    """The up faces of the materials keep(m) says yes to, (0, 3, 3) when there are none (a zone with paths only)."""
-    t = [up_faces(t) for m, t in surf.items() if keep(m)]
-    return np.concatenate(t) if t else np.zeros((0, 3, 3))
 
 
 def up_faces(t):

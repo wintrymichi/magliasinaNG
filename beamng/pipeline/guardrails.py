@@ -1,8 +1,8 @@
-"""Guardrails from swissSURFACE3D LiDAR, checked against the Street View segmentation.
+"""Guardrails from swissSURFACE3D LiDAR, checked against the panorama segmentation.
 
 Candidates: unclassified points (class 1) 0.30-1.05 m above the DTM, at most 4 m
 outside / 0.8 m inside the surveyed paved area, near the route. They are expressed in
-route coordinates (s = distance along the calibrated Street View track, t = signed
+route coordinates (s = distance along the calibrated panorama track, t = signed
 lateral offset), clustered per side into runs with gaps < 3 m, binned at 0.5 m and
 smoothed. A run is kept when it is >= 6 m long and the panoramas see 'Guard Rail'
 pixels where it projects (vote over the views that see it).
@@ -14,7 +14,7 @@ import shapely
 from scipy.ndimage import median_filter
 from scipy.spatial import cKDTree
 from PIL import Image
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 from geo import Grid
 
 GR = 4  # Mapillary 'Guard Rail'
@@ -103,7 +103,7 @@ def verify(runs, poses):
     """Fraction of the run's projected points that fall on 'Guard Rail' pixels (8 px tolerance)
     in the dataset p00 views of panoramas within 25 m (exact calibrated projection)."""
     import camera
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     for r in runs:
         P = np.array(r["pts"])
         P3 = np.column_stack([P[:, :2], P[:, 2] + P[:, 3] * 0.75])      # middle of the rail

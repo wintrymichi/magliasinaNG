@@ -6,7 +6,7 @@ the level by build_level) plus a chart of the agreement along the road.
 """
 import json, os, sys
 import numpy as np
-from config import WORK, DATASET
+from config import WORK, DATASET, ROUTE_JSON
 
 NAMES_IT = {"sky": "cielo", "building": "edifici", "vegetation": "vegetazione", "road": "strada",
             "wall": "muri", "rail_fence": "guardrail/recinzioni", "terrain": "terreno", "pole_sign": "pali/cartelli"}
@@ -15,7 +15,7 @@ NAMES_IT = {"sky": "cielo", "building": "edifici", "vegetation": "vegetazione", 
 def main(tag, base_tag=None):
     vdir = os.path.join(WORK, "validation_full")
     m = json.load(open(os.path.join(vdir, f"metrics_{tag}.json")))
-    D = json.load(open(os.path.join(DATASET, "panoramas.json")))
+    D = json.load(open(ROUTE_JSON))
     dist = {d["index"]: d["route_dist_m"] for d in D}
     year = {d["index"]: str(d["date"])[:4] for d in D}
     per_pano, per_dir = {}, {}
@@ -42,7 +42,7 @@ def main(tag, base_tag=None):
     ax.axhline(m["mean_pixel_agreement"], color="#c0392b", ls="--", lw=1, label="media %.3f" % m["mean_pixel_agreement"])
     ax.set_xlabel("distanza lungo la strada (km)"); ax.set_ylabel("concordanza pixel")
     ax.set_ylim(0, 1); ax.grid(alpha=0.3); ax.legend(loc="lower left", fontsize=8, frameon=False)
-    ax.set_title("Foto Street View vs. BeamNG nella stessa posa, per panoramica (4 direzioni)", fontsize=10)
+    ax.set_title("Foto stradali vs. BeamNG nella stessa posa, per panoramica (4 direzioni)", fontsize=10)
     fig.tight_layout(); fig.savefig(os.path.join(vdir, "concordanza_percorso.png")); plt.close(fig)
     L = []
     L.append("# Verifica finale contro l'intero dataset\n")

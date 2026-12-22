@@ -42,6 +42,17 @@ RACES = [
     ("004-Giro_villaggi", "Giro dei villaggi: Novaggio - Miglieglia - Breno",
      "Prova speciale nell'Alto Malcantone: da Novaggio per Miglieglia fino a Breno sulla cantonale stretta che "
      "attraversa i nuclei.", ["spawn_novaggio", "spawn_miglieglia", "spawn_breno"], 45),
+    # the special stage of a regional rally (map sent by michi, 2026-12-21): start below Novaggio, the loop over
+    # A Lunesch and A Banghes, the hairpin back up into Novaggio, Costa del Fonti, Miglieglia, Tortoglio, Breno,
+    # the Quadrella hairpins, down to the Magliasina at Vello, south to the junction above Aranno and back up the
+    # road to Cademario to the finish past Furen (the time control at Lisone is after the finish)
+    ("005-Prova_speciale_Aranno", "Prova speciale Novaggio - Breno - Aranno",
+     "Il percorso di una prova speciale di rally nell'Alto Malcantone: da sotto Novaggio per l'anello di A Banghes, "
+     "su in paese, Miglieglia, Breno e i tornanti di Quadrella, giu' alla Magliasina e su verso Aranno fino al "
+     "traguardo sopra Furen. Oltre 12 km.",
+     [(-1350, 1192), (-1800, 1295), (-1785, 1640), (-1150, 1610), (-930, 1620), (-890, 1900), (-975, 2450),
+      (-1430, 3420), (-972, 3533), (-1250, 4310), (-400, 4640), (330, 4350), (650, 4560), (550, 4100),
+      (345, 3320), (500, 3640), (840, 3790)], 60),
 ]
 
 MISSION_TYPE = "timeTrial"

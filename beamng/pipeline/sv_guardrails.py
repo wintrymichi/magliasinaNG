@@ -1,4 +1,4 @@
-"""Guard rails of the whole road network seen in the Street View panoramas (v2.2).
+"""Guard rails of the whole road network seen in the street panoramas (v2.2).
 
 Until v2.1 only the Strada Cantonale Magliaso - Pura had guard rails (the photos of the original
 route); OpenStreetMap records 3 of them in the area. Here every edge of every road of the network is

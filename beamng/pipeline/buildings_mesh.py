@@ -1,6 +1,6 @@
 """Building meshes from swissBUILDINGS3D 3.0 (LOD2), grouped into 256 m tiles.
 
-Facades seen in the Street View panoramas of the original route carry their projected photo texture
+Facades seen in the street panoramas of the original route carry their projected photo texture
 in the personal build (texture_buildings.py -> work/facades, packed here into 4096 px atlases). All
 other walls (all of them in the public build) use the original procedural textures of
 bld_textures.py (v2.2): plaster tinted (vertex colour) with the building's own facade tone (measured
@@ -123,6 +123,9 @@ def _votes(walls, surf):
 # v2.8: the walls (plaster, stone, plinth, photo facades) are drawn from both sides, a back face lit like the
 # front (no extra triangle): a wall the ray test turns inwards no longer leaves the house see-through
 WALL_TWO_SIDED = {"doubleSided": True, "invertBackFaceNormals": True}
+# v3.4: the roofs too, seen from under the eaves where no soffit closes them (roofs_two_sided.py, which also patches
+# a built level)
+ROOF_TWO_SIDED = WALL_TWO_SIDED
 
 
 def orient(b):
@@ -180,6 +183,14 @@ def soffits(b, roofs, drop=0.03):
     fp = footprint(b)
     if fp.is_empty:
         return np.zeros((0, 3, 3))
+    # v3.4: on many houses the survey's floor reaches out under the eaves of the long sides (v3.3: about 2,800 eaves
+    # with no soffit, the sky seen through the roof from the street): the ground plan goes no further than the hull of
+    # the walls
+    if len(b.get("walls", ())):
+        hull = shapely.MultiPoint(b["walls"].reshape(-1, 3)[:, :2]).convex_hull
+        cut = fp.intersection(hull)
+        if not cut.is_empty and cut.area > 0.5 * fp.area:
+            fp = cut
     fp = fp.buffer(0.02)
     n = np.cross(roofs[:, 1] - roofs[:, 0], roofs[:, 2] - roofs[:, 0])
     ln = np.linalg.norm(n, axis=1)
@@ -1077,7 +1088,8 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
         n = f"t_roof_{kind}"
         ao = T(n, "ao.data.png") if kind != "flat" else None              # v2.4
         mats.append(bng.material(f"bld_roof_{kind}", T(n, "b.color.png"), T(n, "nm.normal.png"), T(n, "r.data.png"),
-                                 ao, vert_color=True, metallic=0.3 if kind == "metal" else None))
+                                 ao, vert_color=True, metallic=0.3 if kind == "metal" else None,
+                                 extra=ROOF_TWO_SIDED))
     for i, page in enumerate(atlas.pages if n_photo else []):     # no empty page without photo facades
         rel = f"art/shapes/buildings/bld_photo_{i}.jpg"
         cv2.imwrite(os.path.join(level_dir, rel), cv2.cvtColor(page, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
@@ -1437,13 +1449,13 @@ def house_details(W, T, ground, gwr, rep, walls=None):
         if not len(hit):
             continue
         g = gwr.meta[hit[0]]
-        if g.get("gkat") not in RESIDENTIAL:
+        if g["gkat"] not in RESIDENTIAL:
             continue
-        hkey = f"{g.get('egid')}"
+        hkey = f"{g['egid']}"
         rep["houses"] += 1
         V3 = tri.reshape(-1, 3)
         top = V3[np.argmax(V3[:, 2])]
-        if (g.get("gbaup") or 9999) <= OLD and share(hkey, "aerial", AERIAL_SHARE):
+        if (g["gbaup"] or 9999) <= OLD and share(hkey, "aerial", AERIAL_SHARE):
             add("mp_house_metal", aerial(top[:2], top[2]))
             rep["aerials"] += 1
         # roof faces by orientation: planes of similar normals

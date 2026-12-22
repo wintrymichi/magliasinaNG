@@ -1,4 +1,4 @@
-"""Semantic segmentation of the Street View panoramas of the review (v2.2): guard rails, walls, fences,
+"""Semantic segmentation of the street panoramas of the review (v2.2): guard rails, walls, fences,
 street lights, signs, buildings, vegetation, road ... (Mask2Former Swin-L trained on Mapillary Vistas,
 the model of the original route's segmentation, segment_views.py).
 
@@ -13,7 +13,7 @@ import json, os, sys, time
 import numpy as np
 from PIL import Image
 
-WORK = os.path.join(os.environ.get("MAGLIASO_ROOT") or r"D:\beamng_magliaso", "work")
+from config import WORK   # MAGLIASO_ROOT/work (environment or .env)
 PANO = os.path.join(WORK, "sv", "pano")
 SEG = os.path.join(WORK, "sv", "seg")
 MODEL = "facebook/mask2former-swin-large-mapillary-vistas-semantic"

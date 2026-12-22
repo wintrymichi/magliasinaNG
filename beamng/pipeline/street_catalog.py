@@ -10,7 +10,7 @@ compass angle and whether it is a 360 degree panorama:
 - Panoramax (CC BY-SA 4.0 or etalab-2.0, as each picture says): the STAC search of the federated catalogue;
 - KartaView (CC BY-SA 4.0): the nearby-photos call of its API.
 No image is downloaded here. How much of the street network the photos see is measured against the places of the
-Google coverage metadata (dati/sv_coverage.json.gz: where a car drove), which are only used as a list of points.
+car-camera coverage metadata (dati/sv_coverage.json.gz, no longer in the repository: where a car drove), which are only used as a list of points.
 
 Output: WORK/street/catalog.json.gz (every photo), beamng/verifica/street/coverage.json (counts and coverage) and
 coverage.png (map).
@@ -304,7 +304,7 @@ def kartaview(poly, status):
 
 # ------------------------------------------------------------------ coverage
 def coverage(items):
-    """Counts, years and the share of the places of the Google coverage (where a car drove) with an open photo
+    """Counts, years and the share of the places of the car-camera coverage (where a car drove) with an open photo
     within 10 / 25 m (any photo, 360 degree panoramas)."""
     rep = {"sources": {}}
     for src in ("mapillary", "panoramax", "kartaview"):

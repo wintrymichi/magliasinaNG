@@ -1,0 +1,47 @@
+# Publishes v3.3 (michi, 2026-12-18: "fai la release, con screenshot readme e così"): the two zips of the nightly of
+# 2026-12-18 (v3.2 + ai_graph + the 22 hand-made buildings, nightly_case_mano.yml run 50344747076), renamed
+# magliaso_pura_v3.3.zip and magliaso_pura_v3.3_skin.zip, as the latest release v3.3 with the notes of
+# beamng/RELEASE_v3.3.md. It checks the sha256 of both zips first, so a newer nightly is never published by mistake.
+# The cloud sessions cannot create releases (403): this runs when beamng/release/v3.3.txt changes on the branch.
+name: Release v3.3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-xoq4m1]
+    paths: [beamng/release/v3.3.txt]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA_MAIN: b1a60b788de2a7ced8ec7e26c02b00985e464579accf3acd03665b3057be7f95
+      SHA_SKIN: b425cce2287c7d87bcac74c4520d62ea73609d95d4d8e354446f67f199fc0dbf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The nightly zips
+        run: |
+          mkdir -p "$RUNNER_TEMP/z"
+          cd "$RUNNER_TEMP/z"
+          gh release download nightly --pattern "magliaso_pura_v3.2_nightly*.zip"
+          echo "$SHA_MAIN  magliaso_pura_v3.2_nightly.zip" | sha256sum -c
+          echo "$SHA_SKIN  magliaso_pura_v3.2_nightly_skin.zip" | sha256sum -c
+          mv magliaso_pura_v3.2_nightly.zip magliaso_pura_v3.3.zip
+          mv magliaso_pura_v3.2_nightly_skin.zip magliaso_pura_v3.3_skin.zip
+          ls -l
+
+      - name: Publish
+        run: |
+          test -f beamng/RELEASE_v3.3.md
+          if gh release view v3.3 >/dev/null 2>&1; then echo "v3.3 exists already"; exit 1; fi
+          gh release create v3.3 "$RUNNER_TEMP/z/magliaso_pura_v3.3.zip" "$RUNNER_TEMP/z/magliaso_pura_v3.3_skin.zip" \
+            --target "$GITHUB_SHA" --latest \
+            --title "BeamNG.drive map Malcantone v3.3" --notes-file beamng/RELEASE_v3.3.md
+          gh release view v3.3 --json url,assets -q '.url, (.assets[] | "\(.name) \(.size)")'

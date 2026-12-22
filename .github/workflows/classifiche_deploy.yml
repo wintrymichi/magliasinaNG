@@ -1,0 +1,116 @@
+# MagliasinaNG leaderboards (beamng/classifiche/worker): deploys the Cloudflare Worker and its D1 database on
+# michi's Cloudflare account. Needs the repository secrets CLOUDFLARE_API_TOKEN (permissions: Workers Scripts Edit,
+# D1 Edit), CLOUDFLARE_ACCOUNT_ID and CLASSIFICHE_ADMIN_TOKEN (any long random text: the key of the admin calls).
+# Without them the run only says so and succeeds. The first run creates the database "magliasina-classifiche".
+# The worker's address is written to beamng/classifiche/deployed.json (committed when it changes).
+name: classifiche
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-6spru8]
+    paths:
+      - beamng/classifiche/worker/**
+      - .github/workflows/classifiche_deploy.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: classifiche
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      ADMIN_TOKEN: ${{ secrets.CLASSIFICHE_ADMIN_TOKEN }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Secrets present?
+        id: have
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ] || [ -z "$ADMIN_TOKEN" ]; then
+            echo "::notice::CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID or CLASSIFICHE_ADMIN_TOKEN missing: nothing deployed"
+            echo "ok=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.have.outputs.ok == '1'
+        with:
+          node-version: 22
+
+      - name: Worker tests (local D1)
+        if: steps.have.outputs.ok == '1'
+        working-directory: beamng/classifiche/worker
+        run: |
+          npm install --no-audit --no-fund --progress=false
+          npx wrangler d1 migrations apply magliasina-classifiche --local
+          printf 'ADMIN_TOKEN=test-admin\n' > .dev.vars
+          (npx wrangler dev --local --port 8787 > dev.log 2>&1 &)
+          for i in $(seq 60); do curl -sf localhost:8787/api/routes > /dev/null && break; sleep 2; done
+          BASE=http://127.0.0.1:8787 ADMIN_TOKEN=test-admin node test/run.mjs
+          rm -f .dev.vars
+
+      - name: Database
+        if: steps.have.outputs.ok == '1'
+        working-directory: beamng/classifiche/worker
+        run: |
+          find_db() { npx wrangler d1 list --json | jq -r '.[] | select(.name == "magliasina-classifiche") | .uuid'; }
+          DB_ID=$(find_db)
+          if [ -z "$DB_ID" ]; then
+            npx wrangler d1 create magliasina-classifiche
+            DB_ID=$(find_db)
+          fi
+          test -n "$DB_ID"
+          sed -i "s/^database_id = .*/database_id = \"$DB_ID\"/" wrangler.toml
+          npx wrangler d1 migrations apply magliasina-classifiche --remote
+
+      - name: workers.dev subdomain
+        if: steps.have.outputs.ok == '1'
+        run: |
+          # A new Cloudflare account has no workers.dev subdomain and wrangler deploy refuses to ask for one in CI.
+          API=https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          cur=$(curl -s -H "$H" "$API" | jq -r '.result.subdomain // empty')
+          if [ -n "$cur" ]; then echo "subdomain: $cur"; exit 0; fi
+          for name in magliasina magliasina-ng magliasinang-classifiche; do
+            r=$(curl -s -X PUT -H "$H" -H "Content-Type: application/json" --data "{\"subdomain\":\"$name\"}" "$API")
+            echo "$name: $(echo "$r" | jq -c '{success, errors}')"
+            if echo "$r" | jq -e .success > /dev/null; then exit 0; fi
+          done
+          exit 1
+
+      - name: Deploy
+        if: steps.have.outputs.ok == '1'
+        working-directory: beamng/classifiche/worker
+        run: |
+          npx wrangler deploy | tee deploy.log
+          printf '%s' "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          test -n "$URL"
+          # a just registered workers.dev subdomain can take several minutes to resolve
+          for i in $(seq 60); do curl -sf "$URL/api/routes" > routes.out && break; echo "try $i: $(curl -s -o /dev/null -w "%{http_code}" "$URL/api/routes")"; sleep 10; done
+          jq -e '.routes | length > 0' routes.out
+          echo "worker: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "URL=$URL" >> "$GITHUB_ENV"
+
+      - name: Record the address
+        if: steps.have.outputs.ok == '1'
+        run: |
+          f=beamng/classifiche/deployed.json
+          old=$(jq -r '.url // ""' "$f" 2>/dev/null || true)
+          if [ "$old" != "$URL" ]; then
+            jq -n --arg url "$URL" --arg sha "$GITHUB_SHA" '{url: $url, commit: $sha}' > "$f"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+            git add "$f"
+            git commit -m "classifiche: worker address $URL"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

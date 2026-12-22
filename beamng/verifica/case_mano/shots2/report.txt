@@ -1,0 +1,130 @@
+MagliasinaNG case a mano test 2026-12-18 17:33:27  game 0.41.0.0.332972
+level: /levels/magliaso_pura/main.level.json
+TSStatic lungolago_ponte_tresa: 2
+TSStatic agno_flp: 2
+TSStatic neggio_municipio: 2
+TSStatic distributori_magliaso: 6
+TSStatic golf_club: 2
+TSStatic fila_renato: 1
+TSStatic gardenia_caslano: 2
+TSStatic raiffeisen_agno: 2
+TSStatic stazioni_flp: 4
+TSStatic hotel_sole: 2
+TSStatic tresa_bay: 2
+TSStatic croce_bedigliora: 1
+TSStatic breno: 2
+TSStatic pura_cantonale: 2
+TSStatic ospedale_malcantonese: 2
+TSStatic novaggio_centro: 2
+TSStatic battello: 1
+TSStatic edifici_mcd: 2
+TSStatic caslano_flp: 2
+TSStatic coop_caslano: 2
+TSStatic municipio_caslano: 2
+TSStatic stazione_ponte_tresa: 2
+site distributore_avia: 2 road views
+site distributore_eni: 2 road views
+site distributore_anfra: 1 road views
+site fila_da_renata: 2 road views
+site edifici_mcd: 2 road views
+site pura_nord: 2 road views
+site pura_sud: 2 road views
+site stazione_ponte_tresa: 2 road views
+site tresa_bay: 2 road views
+site lungolago_nord: 2 road views
+site lungolago_sud: 2 road views
+site hotel_sole: 1 road views
+site caslano_flp: 1 road views
+site coop_caslano: 2 road views
+site municipio_caslano: 2 road views
+site battello: 2 road views
+site gardenia: 2 road views
+site flp_magliaso: 2 road views
+site flp_magliaso_paese: 2 road views
+site golf_club: 1 road views
+site raiffeisen_agno: 2 road views
+site agno_flp: 2 road views
+site neggio_municipio: 2 road views
+site novaggio_centro: 2 road views
+site ospedale: 2 road views
+site breno: 2 road views
+site croce_bedigliora: 2 road views
+views: 77
+shot distributore_avia_strada1
+shot distributore_avia_strada2
+shot distributore_avia_alto
+shot distributore_eni_strada1
+shot distributore_eni_strada2
+shot distributore_eni_alto
+shot distributore_anfra_strada1
+shot distributore_anfra_alto
+shot fila_da_renata_strada1
+shot fila_da_renata_strada2
+shot fila_da_renata_alto
+shot edifici_mcd_strada1
+shot edifici_mcd_strada2
+shot edifici_mcd_alto
+shot pura_nord_strada1
+shot pura_nord_strada2
+shot pura_nord_alto
+shot pura_sud_strada1
+shot pura_sud_strada2
+shot pura_sud_alto
+shot stazione_ponte_tresa_strada1
+shot stazione_ponte_tresa_strada2
+shot stazione_ponte_tresa_alto
+shot tresa_bay_strada1
+shot tresa_bay_strada2
+shot tresa_bay_alto
+shot lungolago_nord_strada1
+shot lungolago_nord_strada2
+shot lungolago_nord_alto
+shot lungolago_sud_strada1
+shot lungolago_sud_strada2
+shot lungolago_sud_alto
+shot hotel_sole_strada1
+shot hotel_sole_alto
+shot caslano_flp_strada1
+shot caslano_flp_alto
+shot coop_caslano_strada1
+shot coop_caslano_strada2
+shot coop_caslano_alto
+shot municipio_caslano_strada1
+shot municipio_caslano_strada2
+shot municipio_caslano_alto
+shot battello_strada1
+shot battello_strada2
+shot battello_alto
+shot gardenia_strada1
+shot gardenia_strada2
+shot gardenia_alto
+shot flp_magliaso_strada1
+shot flp_magliaso_strada2
+shot flp_magliaso_alto
+shot flp_magliaso_paese_strada1
+shot flp_magliaso_paese_strada2
+shot flp_magliaso_paese_alto
+shot golf_club_strada1
+shot golf_club_alto
+shot raiffeisen_agno_strada1
+shot raiffeisen_agno_strada2
+shot raiffeisen_agno_alto
+shot agno_flp_strada1
+shot agno_flp_strada2
+shot agno_flp_alto
+shot neggio_municipio_strada1
+shot neggio_municipio_strada2
+shot neggio_municipio_alto
+shot novaggio_centro_strada1
+shot novaggio_centro_strada2
+shot novaggio_centro_alto
+shot ospedale_strada1
+shot ospedale_strada2
+shot ospedale_alto
+shot breno_strada1
+shot breno_strada2
+shot breno_alto
+shot croce_bedigliora_strada1
+shot croce_bedigliora_strada2
+shot croce_bedigliora_alto
+done

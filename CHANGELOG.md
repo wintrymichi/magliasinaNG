@@ -1,8 +1,73 @@
 # Changelog
 
-What changed in each version of the map, newest first. The release notes that go with each zip are in [`beamng/`](beamng) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
+What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
+
+## v3.5 (22 December 2026)
+
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.41, Windows 11, Direct3D 12, Ryzen 7 7800X3D, 32 GB, RTX 4070, Low settings, 2560x1440, DLAA, the same 15-minute drive through six villages, 22 December 2026): 91 s to load (v3.4: 140 s), 11.2 GB of RAM in use at the peak (16.3 GB), 4.8 GB of video memory (7.9 GB), 92 fps on average (70), 76 fps in the worst 1 % (64), 37 frames over 50 ms (51). On High settings at ten places: 65-106 fps, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory. The two zips are 2.6 GB.
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.5.zip` and `magliaso_pura_v3.5_skin.zip`. They are the nightly v3.5 as tested in the game on 22 December 2026 (sha256 c631ac5a...f08f26a and d9f5c7af...9857473): the light map of PR #172 (`claude/v3.5-light-map`) with the Lua patch of `nightly_v35_lua.yml` (near objects dynamic, `DYN_ALL`, against the stutter; Italy's `italy_rocksface` material in the level against the orange rocks), release tag at `85b1615` of `claude/project-thread-lwsnlj`. The cache must be cleared once (some textures kept their name). AI traffic still not finished (#83); black slits under some rock cuts (in v3.4 too) are fixed in v3.6 (`skin_feet`).
+
+- **Loading in tiles** (`perf_stream`, Lua extension `magliaso_stream`): the detailed shapes load around the car while driving, a simple far copy stays; in a time trial only the race corridor loads in detail (`perf_race`). Near pieces are created as dynamic objects: a new static TSStatic cost about 200 ms at the first load of its shape, a dynamic one about 9 ms.
+- **Far view** (`perf_far`, `perf_view`, `perf_distance`): far buildings and roads drawn with one small blurred texture, lit at night.
+- **Lighter data** (`perf_collision`, `perf_clean`, `perf_hidden`, `perf_trim`, `perf_atlas`, `perf_textures`): simpler collision shapes; walls inside the roads, buried faces and duplicates removed; the empty parts of the texture sheets cropped (almost half of all texture pixels).
+- **Asphalt edge** (`road_lips`): the edge slopes down to the ground on the Magliaso - Pura hairpins (punctures).
+- **Rock faces and hedges** (`rock_faces`, `street_hedges`): rock on the cut rock, bushes instead of oversized cypress hedges; a picture and a readable name for every spawn point (`spawn_previews`).
+
+## v3.4 (20 December 2026)
+
+**Size:** about the same map zip as v3.3; the two zips together are 2.5 GB.
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.4.zip` and `magliaso_pura_v3.4_skin.zip`. They are the nightly v3.4 of 20 December 2026 (`nightly_v34.yml`, publish 4, run 50644788943, sha256 62beeb67...5dd866f and 66a17b00...472e802cf): the v3.1.2 zip with the whole chain of finishing steps (v3.2, the hand-made places of 18 and 19-20 December, `ai_graph`, `edge_blend`), `compile_shapes` and `roofs_two_sided`, built from `claude/project-thread-pnyd0l` at `3125170` (the release tag). Not measured again in the game as a whole (v3.2: 135 s first load, 20.7 GB working set, 7.2 GB of video memory, 109-130 fps); parts were tried in the game on 20 December 2026. AI traffic still not finished (#83).
+
+- **Hand-made buildings, second round** (one finishing step each, from Mapillary street photos and SWISSIMAGE; every business name a parody): `caslano_giro2` (PICCADOLLY and QUIK SERVIS fuel stations, DINNER, scuola media, primary school), `scuole_paladina_agno` (the old square of Agno, Casa Paladina), `bioggio`, `cademario`, `aranno`, `curio_bedigliora`, `dogana_ponte_tresa` (the Swiss customs).
+- **Fuel stations** (`benzinai`): Ene Ponte Tresa and Manno, Migrul Manno, SOKAR and OP Euro Servici Caslano, with Italy's pump kit; refuel points at Coop Pronto, SOKAR Bioggio and BIVO Curio.
+- **Shops** (`negozi_caslano`, `negozi_novaggio`, `negozi_c`, `negozi_d`, `negozi_ovest`): about 49 shops; **restaurants and bars** (`ristoranti`): 56 places from OpenStreetMap, 10 houses rebuilt whole, 46 with a new ground-floor front.
+- **The road Magliaso - Pura from michi's motorbike photos** (`magliasina_caslano`, `colomba_tornanti`, `salita_bosco`, `pura_arrivo`): 12 places along the road.
+- **Fixes:** `via_golf` (the underpass rebuilt by hand), `roofs_two_sided`, `edge_blend` v2 (7 m band, one shared base colour for wood and meadow layers), `vanilla_plants` (BeamNG's own palms, hedges and ferns), `opacity_maps` (no black cut-out leaves), `wall_textures` v3 (no 3 m repeat; Italy's detail map, no NO TEXTURE), `props_off_road` (14 lamps moved, 14 dropped), `terrain_spikes`.
+- **Time trial leaderboards:** the Lua extension `magliaso_tempi` records finished time trials (race time + 5 s per recovery, the game's performance class) in `settings/magliasina/tempi.json`; launcher 1.4 sends them to the leaderboard server (`beamng/classifiche`) when the player chooses a nickname.
+
+## v3.3 (18 December 2026)
+
+**Requirements:** not measured again; v3.3 is v3.2 plus the first round of hand-made buildings.
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.3.zip` and `magliaso_pura_v3.3_skin.zip`. They are the nightly of 18 December 2026 (sha256 b1a60b78...e464579a and b425cce2...199fc0dbf, the skin zip unchanged from v3.2): the v3.2 map zip patched with `ai_graph` (branch `claude/project-thread-m40wbh`), then with the tested overlay of the 22 hand-made steps (`nightly_case_mano.yml`, run 50344747076, branch `claude/project-thread-y8se8s`; the release tag is on `claude/project-thread-xoq4m1`, which joins both). Not measured again in the game (v3.2: 135 s first load, 20.7 GB working set, 7.2 GB of video memory, 109-130 fps); every place was loaded and photographed in the game (BeamNG.drive 0.41.0) with no error of the level in the log. AI traffic better, still not finished (#83).
+
+- **Hand-made buildings** (one finishing step each, from Mapillary street photos and SWISSIMAGE; every shop and company name a parody): `distributori_magliaso` (three petrol stations and a tyre shop), `edifici_mcd`, `fila_renato`, `stazioni_flp` (Magliaso and Magliaso Paese), `golf_club`, `pura_cantonale`, `stazione_ponte_tresa`, `tresa_bay`, `lungolago_ponte_tresa`, `hotel_sole`, `caslano_flp`, `coop_caslano`, `municipio_caslano`, `battello`, `gardenia_caslano`, `raiffeisen_agno`, `agno_flp`, `neggio_municipio`, `ospedale_malcantonese`, `breno`, `novaggio_centro`, `croce_bedigliora`.
+- **AI road network** (`ai_graph`, #83): BeamNG's map.lua joined nodes of different AI roads within their half width with no height test (island twins fused, an alley under the Cantonale joined to it, the roads over and under a bridge joined). Now explicit junctions with `autoJunction` off, closed roundabout rings, kinks smoothed, lanes moved off kerbs, islands and posts (`lane_clear`), narrow, steep and private roads gated, `useSubdivisions` off and `overObjects` on the 61 roads over bridges and walls; the 155.3 km of traffic roads are one strongly connected network; spawns moved off the lanes. In the in-game test (12 cars, 4 minutes at two places) the cars turned on the spot 0-4 times instead of 4-16, reversed 5-7 times instead of 21-34, none left the road; crashes still stop the traffic now and then.
+
+## v3.2 (17 December 2026)
+
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p, 17 December 2026): the first load takes 135 s with an empty cache (v3.1.2 on the same PC: 611 s); working set 20.7 GB at the peak, 27.8 GB committed (v3.1.2: 31.1 GB); 7.2 GB of video memory (v3.1.2: 8.3 GB); 109-130 fps at four places; the two zips are 2.5 GB.
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.2.zip` and `magliaso_pura_v3.2_skin.zip` (the terrain skin in a mod of its own: GitHub takes at most 2 GiB per file). They are the nightly v3.2 (run 50096294720, sha256 dd00290b...b101df2f9 and b425cce2...199fc0dbf): the v3.1.2 zip patched with the finishing steps of the branch `optimization` (`season, forest_props, lod, bollard, wall_textures, ponte_magliaso, photo_details, da_renato, negozi_magliaso, radars, verge_tufts`), then compiled to `.cdae` (`compile_shapes`). Measured in the game (BeamNG.drive 0.41.0, RTX 4070, Normal, empty cache): first load 135 s with an empty cache (v3.1.2 on the same PC: 611 s), RAM 20.7 GB working set and 27.8 GB committed at the peak (v3.1.2: 31.1 GB committed), 7.2 GB of video memory (v3.1.2: 8.3 GB), 109-130 fps at four places (mean 118.6), no errors of the level in the log. AI traffic still broken (#83).
+
+- **Performance** (#31, one commit per step on `optimization`): a benchmark script (`mngbench.lua`); the terrain skin's collision on 2 m cells without the fringe (21.0 -> 12.5 M triangles); no collision on the facade and roof relief; verge tufts in clumps of four; lighter meadow GroundCover; 14,756 street objects as forest items (`forest_props`, `prop_*`); roof relief culled at 600 m; precompiled shapes (`compile_shapes`, `dae2cdae`: detail levels over 65,535 vertices split into objects, a reflectance map per material); the island bollard texture 16x512 (the game refused 16x448).
+- **Grass up to the asphalt in the villages** (`verge_grass`): the tufts skipped every terrain square touched by a wall mesh and its neighbours (3 m), so along garden walls and kerbs only 36 % of the meadow edges through Magliaso had a tuft within 1 m; now each tuft keeps 0.15 m off the wall meshes (75 %; 1.91 M -> 3.32 M tufts, 1.51 M forest items).
+- **Speed cameras** (`radars.py`, Lua extension `magliaso_radar`, #135): 8 boxes where the cantonal police check most often, flash, photo of the car from the box and the Swiss fine for the speed.
+- **Stone walls** (`wall_textures`): coursed grey gneiss from photos instead of Italy's pale limestone, grey caps, board-formed concrete.
+- **The Magliasina bridges by Da Renato** (`ponte_magliaso`): the riveted lattice truss of the old bridge on granite pillars, the Cantonale deck with bar railings and raised pavements, the granite channel between them.
+- **Magliaso from photos** (`da_renato`, `negozi_magliaso`): Ristorante Da Renato, McDonald's, Denner and Coop Pronto modelled by hand.
+- **From the street photos** (`photo_details`, Mapillary): 132 hiking signposts, 77 lamps along the main roads, 1,721 pallets, 749 drums and 381 bag piles fewer by the roads.
+
+## v3.1.2 (14 December 2026)
+
+**Requirements, as measured on the test zips of this version** (BeamNG.drive 0.40.6, Windows 11, Direct3D 12, RTX 4070, 12-13 December 2026): the first load takes about 10 minutes (596 s with an empty cache), later ones about 2 minutes (123 s); working set 18.7 GB at the peak (the game commits up to 28.8 GB), 7.7 GB of video memory, 59-77 fps; it is 11.7 GB unpacked, the zip 2.1 GB.
+
+For BeamNG.drive 0.40. The zip is the last nightly (sha256 5b1bb742...f69004bd2): built from `02d6f2d`, then patched with the finishing steps of `claude/project-thread-xg1fkv` up to `e5df656` (`road_wear, season, lod`; `season, verge_grass`; `road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod, wall_teeth`; then deflated at level 9 to stay under GitHub's 2 GiB asset limit). Measured in the game on the test zips of this version (BeamNG.drive 0.40.6, RTX 4070): first load 596 s with an empty cache, 123 s with a warm one, working set 18.7 GB and 7.7 GB of video memory at the peak, 59-77 fps; the final zip with the building details was not loaded in the game as a whole. AI traffic still broken (#83).
+
+- **Cut slopes without teeth and pale patches** (`steep_skin.py`): along roads at an angle to the terrain grid the skin of the cuts rose out of the asphalt in a row of teeth up to 22 cm over the edge of the lane; it is now cut along the true edge of the road and ends there, under the road's edge (fewer skin triangles). The earth of the banks is darker and takes the ground's own colour at its edges (no lift, less beige), the light grey strip along the foot of every cut is gone, and the earth texture is forest soil with small stones of its own colour instead of pale sand with blue-grey pebbles.
+- **Summer** (finishing step `season`): green flowering meadows, a summer sky and light by default; `MAGLIASO_SEASON=autumn` keeps the October look. A finer, calmer grass texture near the roads (`CALM_GRASS`).
+- **Grass up to the asphalt** (`verge_grass`): the verges clear of the paved faces go back to the meadow layer, the paved layers under the edges of the meshes become verge twins (no light gravel strip), and 1.9 M tufts of the meadow's own billboards in three rows reach the edge of the carriageway.
+- **Gardens and lawns** (`verge_lawn`, `bare_paved`): meadow grass in the gardens; the bare Asphalt terrain layer on lawns (16.6 ha of pale patches) takes the layer round it.
+- **Asphalt** (`road_wear`, `yard_wear`): blotches, repairs and cracks every 90 m; the overlay layers no longer flicker.
+- **Far levels** (`lod`): far levels by vertex clustering and cull distances for the merged meshes, and a collision mesh of its own for the terrain skin (static collision 55.8 -> 49.8 M triangles, physics load 76 -> 43 s, +9-12 fps at six places).
+- **Building relief** (`facade_relief`, `shopfronts`): 3D frames, sills and shutters, flat-roof parapets and roof units, terrace doors, clad posts and beams (about 3.8 M triangles map-wide); the shop sign band no longer runs across staggered facades (the black "footbridge" at Pura).
+- **Wall feet** (`wall_teeth`): no saw of terrain teeth along the feet of the walls.
 
 ## v3.1.1 (25 October 2026)
+
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.40.3, Windows 11, Direct3D 12, RTX 4070, 2560x1440 Ultra, 25 October 2026): loads in about 152 s, 20.0 GB of RAM and 6.5 GB of video memory at its peak (about 13.4 GB of RAM once loaded), 61-89 fps; it is 8.0 GB unpacked.
 
 Released after its game test (BeamNG.drive 0.40.3, Windows 11, RTX 4070): loads in 152 s, 20.0 GB of RAM and 6.5 GB of video memory at the peak, 61-89 fps. The zip is the last nightly (sha256 945d4ab5...a942ff9). AI traffic still broken (#83).
 
@@ -21,9 +86,11 @@ For BeamNG.drive 0.40. The fixes of the visual check of v3.1 (about 650 in-game 
 
 ## v3.1 (23 October 2026)
 
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.40.3, Windows, Direct3D 12, RTX 4070): loads in about 229 s, 16.8 GB of RAM and 7.2 GB of video memory at its peak (about 12.5 GB of RAM once loaded); it is 7.9 GB unpacked, 1.3 GB more than v3.0.40.
+
 For BeamNG.drive 0.40. The zip is the nightly test build of the integration branch (built from `21ff47b`, run 39915080591) with nine patches applied to the zip in place on 23 October 2026: the Via Golf wing walls out of the asphalt, pavements on kerbs, 19 buildings closer to the real ones, the asphalt age from the orthophoto, roundabouts and parking spots off the kerbs, the forest floor mosaic, the bus stop paint, the island posts and the bus shelters off the carriageway. Published before the in-game test. The fix of the Via Golf footways (`7a9530c`) is in the code but not in this zip.
 
-Also in v3.1: the Magliaso bridge from the survey, bridges as wide as the road, no floating roofs (469 -> 0) and posts under porches, detailed roofs, rock cut slopes with bushes, wilder undergrowth, ballast up to the sleepers and no rails into the wall at Caslano, walls without saw-tooth tops, time trial starts facing the route. Details below and in the README.
+Also in v3.1: the Magliaso bridge from the survey, bridges as wide as the road, no floating roofs (469 -> 0) and posts under porches, detailed roofs, rock cut slopes with bushes, wilder undergrowth, ballast up to the sleepers and no rails into the wall at Caslano, walls without saw-tooth tops, time trial starts facing the route. Details below and in [`docs/gallery.md`](docs/gallery.md).
 
 
 - **Lids over the grooves between two walls** (`walls.wall_gaps_step`): where the survey draws one wall as two lines that were not joined, or a wall has a notch at a pillar, two walls stood a few centimetres apart and showed a dark groove from above (1,100 gaps, 8.6 km in v3.0 and v3.0.40): every gap narrower than 25 cm between the wall tops gets a lid in the material of the tops beside it, and a face down into the ground where it opens at the end of the walls. The hole check of `check_level` no longer counts slivers, faces back to back and T joints as holes.
@@ -34,6 +101,17 @@ Also in v3.1: the Magliaso bridge from the survey, bridges as wide as the road, 
 - **The Via Golf underpass under the FLP** (`network.underpasses`, `network.over_underpass`, between Caslano and Magliaso): swissTLM3D draws the piece of a road under a railway as an underpass, and the map left every underpass out, so Via Golf ran down into its cutting on both sides of the tracks and stopped against the railway embankment, 4-5 m of ground where the road goes under the bridge. An underpass that runs under a railway and under no road is now part of the road network (Via Golf and its two sidewalks), and the tracks and the path beside them cross it on a bridge. The underpass of Caslano station, which also runs under the Via Cantonale, stays out.
 
 ## v3.0.40 (20 October 2026)
+
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.40.1, Windows, Direct3D 12, RTX 4070): loads in about 230 s (0.40 empties its cache at every start, so every load is a first load), 6.7 GB of RAM and 5.8 GB of video memory at its peak, 8.8 GB of RAM with the traffic and parked cars on. v3.0.40 is made for 0.40: the game moved its own textures that the map uses, and v3.0 shows missing textures there (on 0.39 keep v3.0).
+
+**Troubleshooting of this version** (from the README of the time):
+
+| Problem | What to do |
+|---|---|
+| The game stalls after loading, or the whole PC lags | v3.0.40 needs 6.7 GB of RAM at its peak (8.8 GB with the traffic and parked cars on). Close the browser, Discord and other programs before loading it. |
+| Missing textures on the stone walls and some plastic parts on BeamNG.drive 0.40 | That is v3.0 on 0.40: the game moved some of its own textures the map uses. Install v3.0.40. |
+| White or dark grey squares among the far trees on BeamNG.drive 0.40 | That is v3.0 on 0.40: the game draws the far trees' pictures as squares when it makes them itself while you play. v3.0.40 ships them ready made. Install it. |
+| The map is missing from the Freeroam list after updating the game | 0.40 switches every mod off after the update: enable the map in the mod manager. |
 
 For BeamNG.drive 0.40, with the fixes after the v3.0 release. The zip is the nightly #2 of the integration branch (built from `afad5c1`), with the far trees' imposters added afterwards (`2bc800f`, `nightly_patch.yml`), tested in the game on 20 October 2026.
 
@@ -52,9 +130,11 @@ For BeamNG.drive 0.40, with the fixes after the v3.0 release. The zip is the nig
 - **Recognisable churches, bell towers and the Monte Lema cable car** (`landmarks.py`, `landmark_textures.py`, `dati/landmarks.json`, issue #11): the churches, chapels and bell towers of the survey get a bell chamber with bells under a cornice, clock faces lit at night on the tall towers, a cross on the spire and the front gable, a portal, a rose window, arched windows, a granite plinth and stone quoins, also on round towers (Novaggio), towers with a lantern (Agno) and towers the survey keeps inside the church or a village block (Bedigliora). The churches with bare stone walls in the reference photos are stone (Novaggio, Santo Stefano in Miglieglia, San Michele in Arosio, Mugena). The cable car Miglieglia - Monte Lema (swissTLM3D) has its ropes, lattice pylons and blue and green cabins, and the summit its white radar dome and mast.
 - **Caslano and Arosio whole** (`paesi_interi.py`, `dati/paesi_interi.json`, issue #16): up to v3.0 both villages were in the map only within 100 m of the roads added in v2.2 and v2.8. Now the whole municipality of Caslano on land (the village east of the cantonal road with the golf course, the lakeside to the Torrazza and the whole Monte Caslano, with 30 m of lake along the shore) and the whole village of Arosio (its buildings in the federal register, GWR) are in the area: 56.0 → 58.6 km². The register extract kept in the repository only grows by the new buildings (`download_gwr.py --add`).
 - **Time trials** (`races.py`): four races with checkpoints and the game's own leaderboard, as timeTrial missions of the game (start on the map and the big map, gates every 300 m, each also the other way round): the hillclimb Magliaso - Pura on the cantonal road (3.7 km, +238 m), the hillclimb of the Penudria Gravesano - Arosio (4.1 km, +491 m), the hairpins Astano - Banco (3.0 km) and the village stage Novaggio - Miglieglia - Breno (5.6 km). They follow the AI roads of the level as built. Up to v3.0 the map was free roam only.
-- **Hedges, fountains and roofs from open street photos** (`street_*.py`, `street_reference.yml`, `dati/street_hedges.json`, `dati/street_fountains.json`): the open street-level photos (Mapillary, Panoramax, KartaView; no Google imagery) are fitted to the lidar model of the area and segmented. Where they see a low strip of the surface model along a street they tell a hedge from a wall or a fence: hedges are planted where they see vegetation and dropped where they see a wall. The fountains and drinking water points of OpenStreetMap are a granite basin with its pillar and spout (a small bowl for the drinking taps), sized from the photos where they show it. Benches, bins, hydrants and junction boxes the photos see where OpenStreetMap has none are added (`dati/street_objects.json`). The photos were analysed over the whole area. No roof is moved (`dati/street_roofs.json` stays empty): in the three test zones the roof lines agreed with the game's within about 0.5 m, and the 31 roofs the whole area found 0.5-2.9 m off, almost all too low in the game, look like a bias of the measurement until they are checked (`verifica/street/roofs_measured.json`). Windows and doors measured from the photos are not used yet (`MAGLIASO_STREET_FACADES=1`): the detector misses about half of them.
+- **Hedges, fountains and roofs from open street photos** (`street_*.py`, `street_reference.yml`, `dati/street_hedges.json`, `dati/street_fountains.json`): the open street-level photos (Mapillary, Panoramax, KartaView) are fitted to the lidar model of the area and segmented. Where they see a low strip of the surface model along a street they tell a hedge from a wall or a fence: hedges are planted where they see vegetation and dropped where they see a wall. The fountains and drinking water points of OpenStreetMap are a granite basin with its pillar and spout (a small bowl for the drinking taps), sized from the photos where they show it. Benches, bins, hydrants and junction boxes the photos see where OpenStreetMap has none are added (`dati/street_objects.json`). The photos were analysed over the whole area. No roof is moved (`dati/street_roofs.json` stays empty): in the three test zones the roof lines agreed with the game's within about 0.5 m, and the 31 roofs the whole area found 0.5-2.9 m off, almost all too low in the game, look like a bias of the measurement until they are checked (`verifica/street/roofs_measured.json`). Windows and doors measured from the photos are not used yet (`MAGLIASO_STREET_FACADES=1`): the detector misses about half of them.
 
 ## v3.0 (17 October 2026)
+
+**Requirements, as measured in the in-game test** (native Linux build, RTX 4070, 14 GB RAM): loads in about 80 s with a warm cache, 10.3 GB of memory at its peak (the first v3.0 test build: 11.1 GB). The frame rate table of the review round is in [`docs/gallery.md`](docs/gallery.md#v30-in-the-game-the-review-round).
 
 ### The review round (2026-10-16/17)
 
@@ -72,7 +152,7 @@ The fixes and additions after the first test build, built from scratch on a PC (
 - **Build:** at most `OPT_WORKERS` (default 4) processes in `optimize_level` (14 took all the memory of a 14 GB PC).
 
 
-Built and checked automatically on GitHub Actions (`v3 build test`: zip 542 MB, no sign or guard rail drawn twice); the in-game test is still to do. Release notes: [`beamng/RELEASE_v3.0.md`](beamng/RELEASE_v3.0.md).
+Built and checked automatically on GitHub Actions (`v3 build test`: zip 542 MB, no sign or guard rail drawn twice); the in-game test is still to do. Release notes: [`docs/release/RELEASE_v3.0.md`](docs/release/RELEASE_v3.0.md).
 
 - **Trees, not shrubs:** no tree model is shrunk below 0.75 of its size any more, each tree takes the model closest to its height, and false tops under taller crowns are dropped (about 25,000 trees of v2.8 looked like shrubs).
 - **Woods on every mountain:** the forest of ESA WorldCover 2021 planted as far trees on the whole terrain block outside the cadastral survey (about 330,000 trees on 64 km²), the terrain and the backdrop coloured by its land cover.
@@ -86,6 +166,8 @@ Built and checked automatically on GitHub Actions (`v3 build test`: zip 542 MB, 
 - One "keep right" sign no longer stands twice.
 
 ## v2.8 (10 October 2026)
+
+**Requirements:** v2.8 was tested on BeamNG.drive 0.39 (native Linux build) with an RTX 4070: the game used 6.4 GB of memory at its peak. Under Windows with DirectX 12 it needs much more (v2.7 measured about 12 GB): if the game stalls, start it with DirectX 11 (`-gfx dx11`). **Loading time:** v2.8 loaded in about 130 s in the test. The first time is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache (in the troubleshooting of the time: "the game converts the shapes once (v2.8 about 130 s in the test), then loads faster").
 
 - **Tested in the game:** the released zip (the *final build test* workflow's) in BeamNG.drive 0.39, native Linux build, RTX 4070: loads in 130 s, 6.4 GB of memory at its peak, no crash. Guard rails whole, roundabout signs, the road Arosio – Mugena – Vezio – Breno – Miglieglia – Novaggio drivable end to end (9.6 km), the underside of the Magliaso bridge clean ([`beamng/verifica/v2.8/ingame_test_report.md`](beamng/verifica/v2.8/ingame_test_report.md), screenshots in [`beamng/verifica/screenshots/v2.8/`](beamng/verifica/screenshots/v2.8)).
 - **Fixed after the first tests:** the large triangles of the terrain across the map; guard rails standing as posts only; signs, guard rails and wall faces drawn twice (guard rails 0 of 4,304 doubled, signs 1 of 591, wall faces 2,692 m² instead of 13,800 m²: `doubles.py`); the chequered mesh under the Magliaso bridge by the roundabout.
@@ -166,13 +248,13 @@ The game still needs about 12 GB of memory at its peak: on a 16 GB PC close othe
 
 ## v2.2
 
-- **New roads.** The pass above Gravesano to Arosio (Stradón da Rós, the «Penudria», with its hairpins), the Ponte Tresa – Caslano – Magliaso cantonal road and Via Torrazza in Caslano ended at the edge of the map: beyond, there was only terrain. Now they are real roads (7.2 km more) with a 100 m corridor of buildings, trees and walls, reviewed on Street View like the rest.
+- **New roads.** The pass above Gravesano to Arosio (Stradón da Rós, the «Penudria», with its hairpins), the Ponte Tresa – Caslano – Magliaso cantonal road and Via Torrazza in Caslano ended at the edge of the map: beyond, there was only terrain. Now they are real roads (7.2 km more) with a 100 m corridor of buildings, trees and walls, reviewed on street photo like the rest.
 - **Buildings with façades.** Up to v2.1 every building was a rendered volume with no openings. Now the buildings have a total of 165,533 openings (windows with shutters, roller blinds or modern frames, doors, gates, garages, shop windows, church and barn windows), 5,915 balconies, plinths and 3,348 chimneys, laid out by floor and bay according to the use, period and number of floors in the Federal Register of Buildings. Roofs in curved tiles, flat tiles, stone slabs, sheet metal or flat roofs. All textures are drawn by the pipeline: no photos.
 - **Old towns house by house.** swissBUILDINGS3D merges rows of houses into a single block; now every house of the official survey has its own façades, floors, door and colour (4,508 houses in blocks). Floors start from the pavement on the street front, on slopes too.
-- **Colours measured in the photos.** The render colour of 3,637 buildings, and the shutter colour where it is clear, come from the Street View panoramas (numerical values only).
+- **Colours measured in the photos.** The render colour of 3,637 buildings, and the shutter colour where it is clear, come from the street panoramas (numerical values only).
 - **Shop windows** where OpenStreetMap records a shop, bar or office (173 buildings), **garages** with doors, stone **rustici**.
 - **Missing buildings:** 538 buildings of the official survey built after the 3D survey have been added; 14 demolished ones removed.
-- **Guardrails across the whole network.** 326 guardrail stretches seen in the Street View panoramas; 9.7 km built on the road edge in addition to the 2.0 km on the Magliaso–Pura cantonal road, which up to v2.1 were the only ones.
+- **Guardrails across the whole network.** 326 guardrail stretches seen in the street panoramas; 9.7 km built on the road edge in addition to the 2.0 km on the Magliaso–Pura cantonal road, which up to v2.1 were the only ones.
 - **Walls** with original stone, concrete and render textures; the material comes from the photos where it can be seen clearly.
 - **Bus stops** from OpenStreetMap with pole, sign, timetable and shelter.
 - **More drivable roads.** The surfaces are continuous between carriageway, pavements and yards and at junctions: the step between two roads that meet is spread over a few metres, while the main carriageways stay as they are. On the same roads as v2.1 the virtual drive test counts 62 % fewer steps on minor roads (1695 → 646) and 20 % fewer on main roads (74 → 59); wheels lifting off the road drop by 56 % on minor roads and 58 % on main roads, hard hits by 24 % and sharp twists by 58 % on minor roads.
@@ -180,12 +262,12 @@ The game still needs about 12 GB of memory at its peak: on a 16 GB PC close othe
 
 ## v2.1
 
-Road markings on the whole network from the 10 cm orthophoto, trees out of the roads' clearance envelope, AI traffic with one-way streets and roundabouts, STOP and give-way signs, the FLP and SBB railway, water under the Ponte Tresa border bridge. Details in [`beamng/RELEASE_v2.1.md`](beamng/RELEASE_v2.1.md).
+Road markings on the whole network from the 10 cm orthophoto, trees out of the roads' clearance envelope, AI traffic with one-way streets and roundabouts, STOP and give-way signs, the FLP and SBB railway, water under the Ponte Tresa border bridge. Details in [`docs/release/RELEASE_v2.1.md`](docs/release/RELEASE_v2.1.md).
 
 ## v2.0
 
-The map grows from the 4 × 4 km corridor of the Magliaso–Pura cantonal road to the whole Malcantone (about 51 km²): the full swissTLM3D road and trail network with a single smooth profile, 167 bridges, the Magliaso–Gravesano cantonal road. Details in [`beamng/RELEASE_v2.0.md`](beamng/RELEASE_v2.0.md).
+The map grows from the 4 × 4 km corridor of the Magliaso–Pura cantonal road to the whole Malcantone (about 51 km²): the full swissTLM3D road and trail network with a single smooth profile, 167 bridges, the Magliaso–Gravesano cantonal road. Details in [`docs/release/RELEASE_v2.0.md`](docs/release/RELEASE_v2.0.md).
 
 ## v1.0 and v1.1
 
-Only the 3.7 km of Strada Cantonale between Magliaso and Pura, rebuilt from the Street View panoramas; v1.1 smoothed the roads and cleared the carriageway.
+Only the 3.7 km of Strada Cantonale between Magliaso and Pura, rebuilt from the street panoramas; v1.1 smoothed the roads and cleared the carriageway.
