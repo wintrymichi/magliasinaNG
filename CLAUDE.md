@@ -87,6 +87,9 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   other threads yourself. `list_events`/`interrupt_session` do not reach it, and a message waits until its current
   long step ends.
 
+- Never copy a zip into mods while the game is open: it mounts it at once over the active map (v3.5 test, 2026-12-22:
+  RAM 24 -> 34 GB, VRAM full, the game crashed on an assert). Close the game first.
+
 - Replays keep the time of day they were recorded at; core_environment.setTimeOfDay during playback works only with the
   replay paused. For sunset or night shots record the replay at that hour (tod 0.245 golden sunset, 0.27 dusk, 0.29
   lamps on with an orange sky, 0.5 full night, 0.85 morning) ("Video cinematico con pianoforte", 2026-10-21).
@@ -2617,3 +2620,21 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - level_check.py looks at the finished level in the nightly before it is packed; a fault stops the run before publishing.
 - perf_wear (road wear cut into smaller tiles) was built and left out: 16 % fewer wear triangles in view for more draw calls, and
   the wear materials write depth, so pieces that overlap can show holes. perf_view sorts by layer and cannot show that.
+
+## v3.5 stutter: the cost of a streamed object (thread "Togliere gli scatti dalla v3.5", 2026-12-22)
+
+- The v3.5 nightly had ~1,400 frames over 50 ms in 15 min (v3.4: 51). First guess (coordinator): every scene change
+  costs a frame of its own. WRONG: streambench.lua (a console tool in the mod, one step at a time with quiet frames
+  between) showed hide/show, deletes and a second copy of a shape already in memory at ~9 ms (quiet frame 8.5). The
+  cost is the engine loading the shape of a new STATIC TSStatic: ~200 ms, the same for a 40 KB or a 2.5 MB file, for
+  a hidden object, with castShadows 0 and with the physics paused; the Lua call itself is ~6 ms, the cost lands in the
+  next frames. Delete the last object of a shape and it is freed: made again, 200 ms again.
+- The same shape made with dynamic = true costs 27 ms. Dynamic objects stay out of the question as a state (the Ticino
+  lag of 2026-10-30: drawn in every shadow cascade); stream.lua DYN_SWAP makes the object dynamic and replaces it by a
+  static one SWAP_FRAMES later (shape already in memory). M.ATOMIC (far copy hidden in the frame of the near object)
+  came from the wrong guess and saves little.
+- The bench's "bisect" (systems taken out of the scene one by one) measured only the copy of a far shape, which was
+  cheap with or without them: a bisect must repeat the expensive step, not a cheap one.
+- A C++ crash in o:delete() of a TSStatic that copied a far object's shape (bench step deldup, at Agno): never seen in
+  the streamer, which deletes only near objects.
+
