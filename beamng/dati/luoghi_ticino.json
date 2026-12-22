@@ -1,0 +1,28 @@
+{
+ "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle; windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22.",
+ "places": [
+  {
+   "name": "castelgrande",
+   "kind": "castle",
+   "where": "Bellinzona, the west rock with the Torre Bianca and the Torre Nera; the Murata runs west from it",
+   "poly": [[11236, 22580.5], [11229, 22574], [11213, 22574], [11117, 22572.3], [11097, 22570.8], [11097, 22577.8], [11214, 22587], [11226, 22593], [11237, 22595.5], [11316, 22624], [11345, 22633], [11384, 22662], [11470, 22681], [11493, 22650], [11488, 22612], [11474, 22565], [11455, 22521], [11444, 22521], [11441, 22506], [11442, 22496], [11420, 22466], [11412, 22470], [11430, 22505], [11400, 22515], [11369, 22515], [11368, 22497], [11345, 22488], [11332, 22470], [11318, 22470], [11316, 22495], [11345, 22502], [11352, 22520], [11330, 22575], [11325, 22600]],
+   "windows": [[[11375, 22525], [11391, 22590], [11404, 22585], [11389, 22541], [11415, 22541], [11440, 22557], [11448, 22550], [11428, 22531], [11412, 22527]]],
+   "false_above": [[[11090, 22565], [11090, 22585], [11214, 22590], [11312, 22625], [11318, 22608], [11226, 22572]]],
+   "plain": [[[11400, 22517], [11400, 22524], [11421, 22532], [11425, 22522]]]
+  },
+  {
+   "name": "montebello",
+   "kind": "castle",
+   "where": "Bellinzona, the middle castle on the east slope and its walls down to the town",
+   "poly": [[11640, 22340], [11646, 22350], [11692, 22373], [11700, 22392], [11690, 22404], [11640, 22387], [11640, 22397], [11734, 22458], [11714, 22476], [11666, 22526], [11674, 22532], [11698, 22519], [11730, 22489], [11746, 22485], [11750, 22447], [11806, 22431], [11803, 22416], [11788, 22391], [11700, 22357]],
+   "false_above": [[[11692, 22360], [11692, 22376], [11708, 22376], [11708, 22360]]],
+   "windows": [[[11734, 22400], [11734, 22424], [11762, 22427], [11764, 22412], [11752, 22402]]]
+  },
+  {
+   "name": "sasso_corbaro",
+   "kind": "castle",
+   "where": "Bellinzona, the square castle alone on the hill over the other two",
+   "poly": [[11988, 22056], [11992, 22078], [12004, 22090], [12020, 22100], [12050, 22103], [12068, 22088], [12058, 22066], [12040, 22046], [12010, 22043]]
+  }
+ ]
+}
