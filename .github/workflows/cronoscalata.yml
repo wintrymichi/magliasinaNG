@@ -61,7 +61,7 @@ jobs:
       - name: Cut the level
         run: |
           set -euo pipefail
-          pip install -q --progress-bar off numpy
+          pip install -q --progress-bar off numpy pytest
           cd beamng/pipeline
           python cronoscalata.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" --corridor "$CORRIDOR" --report "$RUNNER_TEMP/cronoscalata_report.json" > /dev/null
           cat "$RUNNER_TEMP/cronoscalata_report.json"
