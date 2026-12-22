@@ -4,7 +4,11 @@
 -- (SHARE: a fixed share of the rows, the same ones every time: a move adds or removes only the difference), made and
 -- removed a few hundred a frame. Only the car's tile collides (its items are of the level's own item types; the others
 -- of twins with collidable 0), and a change there asks for a collision rebuild (objects.markColDirty).
--- A row: { type index into stream.json forestTypes, x, y, z, yaw (degrees, counter-clockwise from +x), scale }.
+-- A row: { type index into stream.json forestTypes, x, y, z, yaw (degrees, counter-clockwise from +x), scale }, and for
+-- an item that leans (a verge clump or a guard rail along a slope, a rock face) two angles more, the x and y of
+-- MatrixF:setFromEuler (region.py forest_turn).
+-- The types of stream.json forestNear (the verge grass: drawn to 30-50 m, a third to a half of all items) are made
+-- only within NEAR_RADIUS of the car's tile.
 --
 -- From BeamNG.Earth (c) 2026 TecnaGamer, MIT licence (github.com/TecnaGamer/BeamNG.Earth, trees.lua): a small Forest
 -- per tile from a pool (one shared Forest with ~240k items made and removed slowed every tree change to ~100 ms),
@@ -39,6 +43,7 @@ M.BLOCK = 3                           -- tiles of a BLOCK x BLOCK square share o
                                       -- items still costs ~250 ms a touch, so its size adds little.
 M.PASS_MAX_MS = 30                    -- Lua ms of a frame's forest work at most (budgeted calls; 0: no cap)
 M.CHECK_EVERY = 8                     -- items between two looks at the clock (budget, ONE_FOREST off)
+M.NEAR_RADIUS = 1                     -- tiles round the car's that get the types of forestNear (a tile is 384 m wide)
 M.SOLID_RADIUS = 0                    -- tiles round the car's whose items collide
 M.FILE = '/levels/%s/tiles/t_%d_%d.trees.json'
 M.CACHE_TILES = 200                   -- (120 was under RADIUS 4 + the prefetched ring: 81 + 40)
@@ -80,6 +85,8 @@ function M.init(cfg, level, markDirty)
   S = { cfg = cfg, level = level, has = cfg.forestTiles or {}, typeNames = cfg.forestTypes or {}, types = {},
         rows = {}, rowOrder = {}, tiles = {}, pool = {}, nForest = 0, blocks = {}, fn = {}, pop = {}, queue = {}, qpos = 1, markDirty = markDirty,
         stats = { made = 0, removed = 0, failed = 0, missingTypes = 0 } }
+  S.nearType = {}
+  for _, i in ipairs(cfg.forestNear or {}) do S.nearType[i] = true; S.hasNear = true end
   for _ = 1, M.POOL_WARM do S.pool[#S.pool + 1] = newForest():getID() end
 end
 
@@ -120,11 +127,17 @@ local function parseRows(key, clock, budgetMs)
     if not a then break end
     local o, k = n * 6, 0
     local q = a + 1
-    while q < b and k < 6 do
+    while q < b and k < 8 do
       local c = find(txt, ',', q, true)
       if not c or c > b then c = b end
       k = k + 1
-      rows[o + k] = tonum(sub(txt, q, c - 1))
+      local v = tonum(sub(txt, q, c - 1))
+      if k <= 6 then
+        rows[o + k] = v
+      else                                  -- a leaning item's two angles: beside the flat array, few have them
+        rows.lean = rows.lean or {}
+        rows.lean[2 * n + k - 6] = v
+      end
       q = c + 1
     end
     if k < 5 then rows[o + 5] = 0 end
@@ -251,12 +264,12 @@ function M.retarget(cx, cy)
       local key = tx .. '_' .. ty
       if S.has[key] and files.near(key) then
         local d = math.max(math.abs(tx - cx), math.abs(ty - cy))
-        want[key] = { share = M.SHARE[d] or 0, solid = d <= M.SOLID_RADIUS }
+        want[key] = { share = M.SHARE[d] or 0, solid = d <= M.SOLID_RADIUS, near = not S.hasNear or d <= M.NEAR_RADIUS }
       end
     end
   end
   for key in pairs(S.tiles) do
-    if not want[key] then want[key] = { share = 0, solid = false } end
+    if not want[key] then want[key] = { share = 0, solid = false, near = not S.hasNear } end
   end
   local keys = {}
   -- hysteresis: a tile already at a share it would have HYST rings closer keeps it (and its collision while within
@@ -268,12 +281,13 @@ function M.retarget(cx, cy)
       local keep = M.SHARE[math.max(0, d - M.HYST)] or 0
       if w.share < t.share and t.share <= keep then w.share = t.share end
       if t.solid and not w.solid and d <= M.SOLID_RADIUS + M.HYST then w.solid = true end
+      if t.near and not w.near and d <= M.NEAR_RADIUS + M.HYST then w.near = true end
     end
   end
   for key, w in pairs(want) do
     local t = S.tiles[key]
     if t then
-      if t.dirty or t.share ~= w.share or (t.solid ~= w.solid and w.share > 0) then keys[#keys + 1] = key end
+      if t.dirty or t.share ~= w.share or ((t.solid ~= w.solid or t.near ~= w.near) and w.share > 0) then keys[#keys + 1] = key end
     elseif w.share > 0 then
       keys[#keys + 1] = key
     end
@@ -319,7 +333,8 @@ function M.retarget(cx, cy)
   end
   S.queue, S.qpos = {}, 1
   for _, p in ipairs(passes) do
-    S.queue[#S.queue + 1] = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0 }
+    S.queue[#S.queue + 1] = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0,
+                              nearTypes = want[p[1]].near }
   end
   return #S.queue
 end
@@ -337,7 +352,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     local op = q[S.qpos]
     local t = S.tiles[op.key]
     if not t then
-      t = { share = 0, solid = op.solid, items = {}, itemSolid = {}, n = 0 }
+      t = { share = 0, solid = op.solid, near = op.nearTypes, items = {}, itemSolid = {}, n = 0 }
       S.tiles[op.key] = t
     end
     local rows = S.rows[op.key]
@@ -361,6 +376,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     local i = op.pos
     while i <= nrows and left > 0 do
       local want = shown(i, op.share)
+      if want and not op.nearTypes and S.nearType[rows[(i - 1) * 6 + 1]] then want = false end
       local it = t.items[i]
       if it and (not want or t.itemSolid[i] ~= op.solid) then
         fd = fd or forestOf(t, op.key):getData()
@@ -384,7 +400,9 @@ function M.step(clock, budgetMs, perFrame, burstMs)
         if d then
           fd = fd or forestOf(t, op.key):getData()
           local m = MatrixF(true)
-          m:setFromEuler(vec3(0, 0, -math.rad(rows[o + 5])))
+          local lean = rows.lean
+          m:setFromEuler(vec3(math.rad(lean and lean[2 * i - 1] or 0), math.rad(lean and lean[2 * i] or 0),
+                              -math.rad(rows[o + 5])))
           m:setPosition(vec3(rows[o + 2], rows[o + 3], rows[o + 4]))
           local tc = clock()
           local ok, made = pcall(function() return fd:createNewItem(d, m, rows[o + 6]) end)
@@ -412,7 +430,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     op.pos = i
     if i <= nrows then return false end
     local touched = fd ~= nil
-    t.share, t.solid, t.dirty = op.share, op.solid, nil
+    t.share, t.solid, t.near, t.dirty = op.share, op.solid, op.nearTypes, nil
     local fid = t.forestId
     if t.n == 0 then
       local b = t.block and S.blocks[t.block]

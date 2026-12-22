@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw
 import da_renato as dr
 import pura_cantonale as pc
 import bng
+from area import here
 from config import PROJECT
 
 GROUP = "scuole_paladina_agno"
@@ -759,12 +760,16 @@ SITES = (("spa_agno", ("agno_farmacia", "agno_soldate", "agno_centrali", "agno_m
          ("spa_paladina", ("paladina",)), ("spa_scuole", ("scuole_caslano",)))
 
 
+# about where each site is: a Ticino zone builds its own (area.here)
+WHERE = {"spa_agno": (2331, 627), "spa_paladina": (211, -826), "spa_scuole": (712, -1625)}
+
+
 def scuole_paladina_agno_step(root, report=None, only=None):
     """One shape (and one decor shape) per site: a single shape over Agno, Pura and Caslano (2.5 km) had its origin
     in the fields between them and render3d culled it (and the game would draw it from everywhere)."""
     for name, ids in SITES:
         ids = [i for i in ids if not only or i in only]
-        if ids:
+        if ids and here(*WHERE[name]):
             if name in UNPAINT:
                 unpaint(root, UNPAINT[name])
             if name == "spa_agno":

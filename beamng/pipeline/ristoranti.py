@@ -28,6 +28,7 @@ import numpy as np
 import shapely
 from PIL import Image, ImageDraw, ImageFilter
 import bng
+from area import here
 import optimize_level
 import da_renato as dr
 import curio_bedigliora as cb
@@ -790,6 +791,7 @@ def ristoranti_step(root, report=None, only=None):
     spec = load_spec()
     if only:
         spec = [e for e in spec if e["id"] in only]
+    spec = [e for e in spec if here(*np.asarray(e["rect"], float)[:4].mean(0))]      # a Ticino zone: its own places
     snap_fronts(zi, lv, spec)
     print("ristoranti: %d block fronts snapped to their walls (median %.2f m)" % (
         sum("snap" in e for e in spec), float(np.median([abs(e["snap"]) for e in spec if "snap" in e] or [0]))), flush=True)

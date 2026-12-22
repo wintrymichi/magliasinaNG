@@ -32,6 +32,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 import bng
+from area import here
 import parking
 from config import LEVEL_NAME, ZONE
 from markings_net import read_items, shape_tris, up_faces
@@ -284,14 +285,15 @@ def radars_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
-    if ZONE:                                       # the sites of dati are the Malcantone's; here OpenStreetMap's
+    sites = json.load(open(os.path.join(DATI, "radars.json"), encoding="utf-8"))["sites"]
+    if ZONE:                                       # the hand-checked cameras in this zone, then OpenStreetMap's others
         import zone_data
-        sites = zone_data.radars()
+        sites = [s for s in sites if here(*s["anchor"][:2])]
+        sites += [s for s in zone_data.radars()
+                  if all(np.hypot(s["anchor"][0] - q["anchor"][0], s["anchor"][1] - q["anchor"][1]) > 60.0 for q in sites)]
         if not sites:
-            print("radars: no speed camera of OpenStreetMap in the zone, nothing done", flush=True)
+            print("radars: no speed camera in the zone, nothing done", flush=True)
             return {"sites": 0}
-    else:
-        sites = json.load(open(os.path.join(DATI, "radars.json"), encoding="utf-8"))["sites"]
     law = json.load(open(os.path.join(DATI, "radar_law.json"), encoding="utf-8"))
     roads = [r for r in read_items(zi, f"{lv}/main/MissionGroup/AIRoads/items.level.json")
              if r.get("class") == "DecalRoad" and len(r.get("nodes", [])) > 1]

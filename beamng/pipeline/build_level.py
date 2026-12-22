@@ -1181,6 +1181,7 @@ FINISH = [
     ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
     ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
+    ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
 ]
 
 
@@ -1217,38 +1218,74 @@ def nothing_there(e):
 
 
 def run_step(root, name, mod, fn, kw):
-    """One finish step; False when a zone has nothing at all for it (nothing_there)."""
+    """run_one, with the level put back when an optimisation step of a zone stopped half way."""
+    if not (ZONE and name.startswith("perf_")):
+        return run_one(root, name, mod, fn, kw)
+    import shutil
+    keep = os.path.join(os.path.dirname(os.path.dirname(LEVEL_DIR)), ".before_perf")   # same disk, not in levels/
+    shutil.rmtree(keep, ignore_errors=True)
+    shutil.copytree(LEVEL_DIR, keep, copy_function=os.link)
+    note = run_one(root, name, mod, fn, kw)
+    if note:
+        shutil.rmtree(LEVEL_DIR)
+        os.rename(keep, LEVEL_DIR)
+    else:
+        shutil.rmtree(keep)
+    return note
+
+
+def run_one(root, name, mod, fn, kw):
+    """One finish step. None when it ran; in a Ticino zone a note instead of an error when it met no data at all
+    (nothing_there), and for the optimisation steps (perf_*) whatever stopped them, with the level put back as it was
+    before (perf_* only ever replace files, so a copy made of hard links holds): a zone is hours of work, and it looks
+    the same without one of them."""
     import importlib
+    import traceback
+
+    def note_of(e):
+        if not ZONE or not (nothing_there(e) or name.startswith("perf_")):
+            return None
+        at = traceback.extract_tb(e.__traceback__)[-1]
+        what = "nothing there" if nothing_there(e) and not name.startswith("perf_") else "stopped"
+        return f"{what}: {type(e).__name__}: {str(e)[:200]} ({os.path.basename(at.filename)}:{at.lineno})"
     if not STEP_FORK:
         try:
             getattr(importlib.import_module(mod), fn)(root, **kw)
         except Exception as e:
-            if ZONE and nothing_there(e):
-                return False
-            raise
-        return True
+            note = note_of(e)
+            if note is None:
+                raise
+            traceback.print_exc()
+            return note
+        return None
     # in a child process: the memory a step leaves behind added up from one step to the next and the 14 GB server ran
     # out of it after two hours of steps (Ticino zone ti_1_0)
     sys.stdout.flush()
     sys.stderr.flush()
+    r, w = os.pipe()
     pid = os.fork()
     if pid == 0:
         code = 0
         try:
+            os.close(r)
             getattr(importlib.import_module(mod), fn)(root, **kw)
         except BaseException as e:
-            import traceback
             traceback.print_exc()
-            code = 3 if ZONE and nothing_there(e) else 1
+            note = note_of(e) if isinstance(e, Exception) else None
+            code = 3 if note else 1
+            os.write(w, (note or "").encode()[:2000])
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(code)
+    os.close(w)
+    with os.fdopen(r, "rb") as f:
+        note = f.read().decode("utf-8", "replace")
     status = os.waitpid(pid, 0)[1]
     if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 3:
-        return False
+        return note or "nothing there"
     if status:
         raise SystemExit(f"finish step {name} failed (wait status {status})")
-    return True
+    return None
 
 
 def finish(names=None, force=False, after=None, rest=False, minutes=None):
@@ -1290,7 +1327,7 @@ def finish(names=None, force=False, after=None, rest=False, minutes=None):
         props_group()
     late, t_start = [], time.time()
     for name, mod, fn, kw in todo:
-        why = zone_steps.skip(name) if not names else None
+        why = zone_steps.skip(name)
         if why:
             print(f"== finish: {name} left out: {why}", flush=True)
             fg.mark(reg, name, "skipped", note=why)
@@ -1307,10 +1344,10 @@ def finish(names=None, force=False, after=None, rest=False, minutes=None):
         fg.save(LEVEL_DIR, reg)
         t0 = time.time()
         print(f"== finish: {name} ({mod}.{fn})", flush=True)
-        found = run_step(root, name, mod, fn, kw)
-        if not found:
-            print(f"== finish: {name} found nothing to work on in this zone, left out", flush=True)
-        fg.mark(reg, name, "done", forced=forced, seconds=time.time() - t0, note=None if found else "nothing there")
+        note = run_step(root, name, mod, fn, kw)
+        if note:                                   # ::warning: on the page of the GitHub run
+            print(f"::warning title={LEVEL_NAME}: {name} left out::{note}", flush=True)
+        fg.mark(reg, name, "done", forced=forced, seconds=time.time() - t0, note=note)
         fg.save(LEVEL_DIR, reg)                    # after the step: a step that rewrote the folder cannot lose it
         print(f"[finish {name}: {time.time() - t0:.0f} s]", flush=True)
     if late:

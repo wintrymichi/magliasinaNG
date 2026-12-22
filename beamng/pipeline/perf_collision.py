@@ -7,7 +7,7 @@ drawn ("Visible Mesh Final"). This step gives them a collision shape of their ow
 - ROADS: a skirt (vertical face under the edge of a surface) goes only where the ground on BOTH its sides (terrain,
   other carriageways, pavements) is at most LIP m under its top. lite.py dropped every skirt whose top is within 25 cm
   of the terrain; measured, the median skirt stands 7 cm proud of the verge: without it a wheel that comes back on
-  the road meets the edge of a sheet instead of a kerb. Faces wholly under the terrain go (the .ter has no holes).
+  the road meets the edge of a sheet instead of a kerb. Faces wholly under the terrain go (not near a hole of the .ter, prepare).
   The rest is thinned under a hard bound of ROAD_TOL m of height (LOOSE_TOL m unpaved), borders and lines between
   ground types included.
 - BUILDINGS: openings and plinths laid on a wall (within OVERLAY m of it) go, small parts out of reach and the strips
@@ -354,8 +354,8 @@ def _samples(W, step=1.0):
 
 
 def buried(W):
-    """(m,) the triangles whose every point is BURIED m or more under the terrain (a height field without holes:
-    nothing gets there)."""
+    """(m,) the triangles whose every point is BURIED m or more under the terrain (a height field: nothing gets
+    there but at a hole, whose ground prepare() sets very low)."""
     out = np.zeros(len(W), bool)
     low = np.flatnonzero((W[:, :, 2] < lite.terrain_at(W[:, :, 0], W[:, :, 1]) - BURIED).all(1))
     if len(low):
@@ -510,10 +510,11 @@ def make(args):
             # a face goes when the wall is behind all of it (points 0.5 m apart), not only behind its corners: some
             # stand over a gap of the wall
             i = np.flatnonzero(lay & keep)
-            q, r = _samples(W[T[i]], 0.5)
-            open_ = np.bincount(r, ~np.isfinite(point_mesh(q, W[T[~lay & keep]], OVERLAY)), len(i)) > 0
-            keep[i[~open_]] = False
-            st["overlays"] = int((~open_).sum())
+            if len(i):                          # (none left: the only ones of a small tile of a Ticino zone are buried)
+                q, r = _samples(W[T[i]], 0.5)
+                open_ = np.bincount(r, ~np.isfinite(point_mesh(q, W[T[~lay & keep]], OVERLAY)), len(i)) > 0
+                keep[i[~open_]] = False
+                st["overlays"] = int((~open_).sum())
         # eaves boards and gutters: strips round a roof whose sheet stays; the ones lying flat only out of reach
         w = W[T]
         f = _cross(w[:, 1] - w[:, 0], w[:, 2] - w[:, 0])
@@ -577,9 +578,12 @@ def prepare(lv, statics):
     with open(f"{lv}/theTerrain.ter", "rb") as f:
         n = int(np.frombuffer(f.read(5)[1:5], "<u4")[0])
         f.seek(5 + n * n * 2)
-        if (np.frombuffer(f.read(n * n), np.uint8) == 255).any():
-            raise RuntimeError("the terrain has holes: buried() may not drop what lies under it")
+        hole = np.frombuffer(f.read(n * n), np.uint8).reshape(n, n) == 255
     lite.H, _ = lite.read_terrain(lv)
+    if hole.any():
+        # tunnel mouths (Ticino zones): one sees and drives under the terrain there. A vertex of a hole and its
+        # neighbours count as very low ground, so nothing near is "buried" and every skirt there stays
+        lite.H = np.where(ndi.binary_dilation(hole, np.ones((3, 3), bool)), np.float32(-1e4), lite.H)
     GTYPE = {}
     for f in sorted(glob.glob(f"{lv}/art/**/*materials.json", recursive=True)):
         with open(f) as h:

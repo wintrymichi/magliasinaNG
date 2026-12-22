@@ -26,6 +26,7 @@ import numpy as np
 import shapely
 from PIL import Image, ImageDraw
 import bng
+from area import here
 import case_kit as kit
 from case_kit import Frame, tint, PLASTER, PLASTER_MEAN, ROOF, TEGOLE_MEAN
 from config import LEVEL_NAME
@@ -914,6 +915,8 @@ def negozi_d_step(root, report=None):
     """Finish step: every group of GROUPS (see the module doc)."""
     rep = {}
     for group, (blds, cells) in GROUPS.items():
+        if not any(here(*B.F.W(0, 0, 0)[:2]) for B in blds):       # a Ticino zone: only its own villages
+            continue
         r = {}
         tmp = (report + "." + group) if report else None
         kit.run_step(group, blds, lambda cells=cells: textures(cells), root, tmp)

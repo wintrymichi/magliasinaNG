@@ -222,6 +222,10 @@ def dae_center(path, cache):
     if path in cache:
         return cache[path]
     res = None
+    if path.lower().endswith(".cdae"):
+        import cdae_cut
+        cache[path] = cdae_cut.centre(path)
+        return cache[path]
     try:
         with open(path, "rb") as f:
             data = f.read()

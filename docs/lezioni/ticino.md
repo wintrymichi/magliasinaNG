@@ -1279,3 +1279,26 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   writes start_log.txt, checks base/zones/overrides/duplicates, turns Ticino mods back on in db.json, exits 1 with the
   reason; launcher patch (not committed, /mnt/project-files/ticino_pari/launcher_fix.diff) waits for it and shows the
   reason. Not run on Windows: the cloud has no pwsh (ticino_tools.yml parses the scripts in pwsh and 5.1 on push).
+
+## The Malcantone's detail in every zone (zone_data.py, luoghi.py, case_auto.py, 2026-12-22)
+
+- prepare_work.py copies all of dati into the zone's WORK, so a step that reads a file measured on the Malcantone (hedges,
+  fences, vine rows, drains, asphalt survey, ads, stop paint) either drew nothing or drew the Malcantone's things: ti_1_0
+  carried the fences of Magliaso. In a zone these steps ask zone_data.py, which measures the same things from what the zone
+  build downloads (surface model, OpenStreetMap, 10 cm orthophoto). A new measured file needs an answer there too.
+- Hedges from the surface model minus the terrain model: 75,652 points on Lugano at the first run, 60 % of them the rim of
+  tree crowns, which is as high and as long as a hedge. Nothing within RIM (1.5 m) of anything taller than a hedge counts:
+  30,527 (+ 2,671 from OpenStreetMap), on the real hedges in the overlays looked at.
+- case_auto weights its colours by the age of the hand-made houses, read from the building register: a zone's register does
+  not hold those houses, all ages were lost without a word. They are recorded in dati/case_mano_eta.json
+  (`python case_auto.py eta` after a new hand-made house; tests/test_luoghi.py checks it).
+- The strong tones of the palette (Da Renato's orange) are village houses: on Lugano's six-storey blocks they turned whole
+  streets orange. Footprints over BLOCK_AREA of a zone draw from the quiet tones only.
+- The castles of Bellinzona are complete in the survey's 3D buildings (walls, towers, wall walks); the house stages had
+  drawn them as yellow plaster with rows of windows. luoghi.py takes the pieces out of the level and writes them in stone.
+  The walls face either way: with the one-sided mp_wall_stone half of them were holes, the step makes a two-sided copy.
+  Some flat tops are `bld_roof_metal`, not `bld_roof_flat`: dropping all metal as gutters took the wall walks away.
+- The survey stands a slab 1.6 m thick over the Murata, level at 277.2 m while the walk climbs from 246 to 271 m: not a real
+  wall. `false_above` in dati/luoghi_ticino.json names the places where what rises over the walk is dropped.
+- facade_relief and case_auto take minutes per 100 building shapes in a city zone (325 shapes in Lugano, against 20 in
+  ti_1_9): plan the finish job of ti_1_0 with hours to spare.

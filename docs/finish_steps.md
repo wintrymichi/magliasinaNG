@@ -146,12 +146,13 @@ SystemExit when it finds its own group in the level.
 | `rock_faces` | rock_faces.rock_faces_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `opacity_maps` | opacity_maps.opacity_maps_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `via_golf` | via_golf.via_golf_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
-| `radars` | radars.radars_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `radars` | radars.radars_step | dati/radars.json, radar_law.json; in a Ticino zone also OpenStreetMap's speed cameras (zone_data.radars) | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `props_off_road` | props_off_road.props_off_road_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `ai_graph` | ai_graph.ai_graph_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `verge_grass` | verge_grass.verge_grass_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `edge_blend` | edge_blend.edge_blend_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `road_lips` | road_lips.road_lips_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `tunnels` | tunnels.tunnels_step | TLM/OSM tunnel lines, theTerrain.ter, MG terrain_skin, walls, fences, roads | theTerrain.ter (holes), tunnel shapes, the pieces over a tube dropped from those groups | no | steep_skin, vineyards_ground, edge_blend, road_lips | Ticino zones only (zone_steps.ZONE_ONLY). Cuts the final terrain. |
 | `forest_props` | forest_props.forest_props_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `lod` | lod.lod_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `compile_shapes` | compile_shapes.compile_shapes_step | not reviewed | not reviewed | no | *, game_paths | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
@@ -172,6 +173,7 @@ SystemExit when it finds its own group in the level.
 | `perf_forest` | perf_forest.forest_step | not reviewed | not reviewed | no | *, perf_settings | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_stream` | perf_stream.stream_step | not reviewed | not reviewed | no | *, perf_forest | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_race` | perf_race.race_step | not reviewed | not reviewed | no | *, perf_stream | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `zone_names` | zone_names.zone_names_step | every materials file, picture and shape of the zone | the same files, names made of the content | yes | *, perf_race | Ticino zones only (zone_steps.ZONE_ONLY): the region merges the zones by name. A name that ends in a hash stays. |
 
 ## Checks (2026-12-21)
 

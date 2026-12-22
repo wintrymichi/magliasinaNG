@@ -40,6 +40,7 @@ import numpy as np
 import shapely
 from PIL import Image, ImageDraw, ImageFilter
 import bng
+from area import here
 import optimize_level
 import da_renato as dr
 from breno import Ground
@@ -970,7 +971,7 @@ def negozi_ovest_step(root, report=None, only=None):
     if any(n.startswith(f"{lv}/{rel}/") for n in zi.namelist()):
         print("negozi_ovest: the level has the shops already, nothing done", flush=True)
         return 0
-    sites = [s for s in SITES if not only or s[0] in only]
+    sites = [s for s in SITES if (not only or s[0] in only) and here(*s[3])]
     new_files, stats = {}, {"removed": {}}
     gone, drop = set(), {}
     for f in zi.namelist():
