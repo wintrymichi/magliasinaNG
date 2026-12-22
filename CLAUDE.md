@@ -2635,6 +2635,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   came from the wrong guess and saves little.
 - The bench's "bisect" (systems taken out of the scene one by one) measured only the copy of a far shape, which was
   cheap with or without them: a bisect must repeat the expensive step, not a cheap one.
+- DYN_SWAP does NOT work (PC test 2, 2026-12-22): a static object costs ~200 ms even while a dynamic one of the same
+  shape stands in the scene (statafter 200, after a second dynamic 207), and so do flipping dynamic to false on a live
+  object (211) and useInstanceRenderData = false (195). The cost belongs to the FIRST static object of a shape, the shape
+  being in memory for a dynamic one does not help. Dynamic load 8.8 ms; 40 shapes standing: 9.6 ms a frame static, 9.0
+  dynamic. Next: DYN_ALL (stay dynamic) and NOSHADOW_R, measured on driving laps (setMode static/dyn/dynlow).
 - A C++ crash in o:delete() of a TSStatic that copied a far object's shape (bench step deldup, at Agno): never seen in
   the streamer, which deletes only near objects.
 
