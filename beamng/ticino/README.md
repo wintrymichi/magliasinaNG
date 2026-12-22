@@ -177,7 +177,7 @@ All builds run on GitHub Actions (the cloud sessions cannot reach swisstopo), on
 
 | Workflow | Started by (push of) | Does |
 |---|---|---|
-| `zone_build.yml` | `zone_stamp.txt` (zones in `zone_list.txt`) | the full pipeline for each zone (`MAGLIASO_ZONE`), zips on the draft `ticino-zones` |
+| `zone_build.yml` | `zone_stamp.txt` (zones in `zone_list.txt`) | the full pipeline of the Malcantone level (beamng/pipeline) for each zone (`MAGLIASO_ZONE`): a job for the stages, then `zone_finish.yml` with up to three jobs for the finishing steps (which steps run in a zone: docs/finish_steps.md, "Ticino zones"); zips on the draft `ticino-zones`, a zone over 2 GB in two (`ti_1_0.zip`, `ti_1_0_part2.zip`) |
 | `ticino_all.yml` | `all_stamp.txt` (zones in `all_list.txt`; `[all base]` in the commit message: base only) | per zone `region_slice.py` -> `ticino_<zone>_<n>.zip`, then `region_base.py` -> `ticino_base_<n>.zip` (scene, welded AI roads, signals, at most 6,000 parking spots, materials, info.json with every spawn, stream.json), on the draft `ticino-all` |
 | `ticino_tools.yml` | `install/**`, `helper/**`, `tools_release.txt` | `helper_ticino.zip` (exe) and `installer_ticino.zip` on the release named in `tools_release.txt` |
 | `ticino_helper.yml` | `helper/**` | test pack of the helper with the Lua as user-folder override, draft `ticino-helper` |
@@ -187,26 +187,34 @@ The zone grid and what every zone shares (terrain heights, layers, forest and gr
 `zones/ticino_plan.json` (`region_plan.py`; lists append only), so the slice jobs never need each other.
 
 Files: `zones.py` (the grid), `region_plan.py`, `region_slice.py`, `region_base.py`, `region_net.py` (AI road
-welding across zone edges, signals, sites), `collision.py`, `cdae.py` (the `.cdae` writer, from BeamNG.Earth),
-`dae2cdae.py` (every zone shape compiled to `.cdae`, see "Shapes shipped compiled"),
+welding across zone edges, signals, sites), `collision.py`, `cdae_cut.py` (cuts shapes that are compiled already);
+`cdae.py` (the `.cdae` writer, from BeamNG.Earth) and `dae2cdae.py` (every zone shape compiled to `.cdae`, see "Shapes
+shipped compiled") are the Malcantone's, in `../pipeline`,
 `zipremote.py` (zips read by HTTP range), `blocks.py`, `region.py`, `pack_region.py` (the older one-job region),
 `helper/`, `install/`, `mod/`, `tests/` (`sim_stream.lua`: the mod driven outside the game with the game API stubbed,
-`python tests/luajit.py tests/sim_stream.lua <level folder> <seconds>`; `test_helper.py`, `test_cdae.py`,
-`test_region_net.py`, `test_dae2cdae.py`, `shape_file.lua`, `wave_order.lua`).
+`python tests/luajit.py tests/sim_stream.lua <level folder> <seconds>`; `test_helper.py`, `test_region_net.py`,
+`test_compiled_zones.py`, `forest_rows.lua`, `shape_file.lua`, `wave_order.lua`).
+
+**Zones with compiled shapes (2026-12-22).** The zones are built by the Malcantone's own pipeline, which compiles the
+shapes and lightens them (`perf_*`) before the slice. `region_slice.py` takes both kinds: a `.cdae` is cut by
+`cdae_cut.py` with the rules of the `.dae`, and the light collision shapes (`x_col.cdae`) feed the collision cells and
+are not shipped. A row of `t_<cx>_<cy>.trees.json` is `[type, x, y, z, yaw, scale]`, with two angles more for an item
+that leans (rock faces, guard rails and verge clumps on slopes: `region.forest_turn`, `forest.lua`). `stream.json`
+`forestNear` lists the types made only in the car's tile and the ones round it (the verge grass, drawn to 30-50 m).
 
 ## Shapes shipped compiled (.cdae, 2026-10-29)
 
 The game imports a Collada `.dae` the first time it shows it (about 0.1 s, the biggest up to 46 s) and keeps a
 compiled copy in `<user>/temp/.../*.cdae`. With 13,707 `.dae` (27 GB of XML) in the zones that was 30 s of stutter in
 every new zone, or a warm-up of 968 s for one region (HANDOFF of 2026-10-28, point 3). Now `region_slice.py` compiles
-every shape of a zone with `dae2cdae.py` after the collision cells have read them, and ships only the `.cdae`; the
+every shape of a zone with `../pipeline/dae2cdae.py` after the collision cells have read them, and ships only the `.cdae`; the
 base compiles the shared shapes and points the scene at the slices' `.cdae`. The game loads a `.cdae` as it loads its
 own cache: no import, no warm-up (`warmup/<zone>.json` lists only what is left as `.dae`: the game's own props).
 
 - What is compiled: the shapes `bng.write_dae` writes (one node per detail level `<name>_a<size>`, one triangle list per
   material, normals, uvs, vertex colours): all the zones' shapes. Left as `.dae`: forest shapes (`managedItemData.json`)
   and shapes with prebaked imposters beside them (`x.dae.imposter.dds`), anything else the parser does not know.
-- Same picture: the same triangles, detail levels and sizes, materials, normals, uvs and colours (`tests/test_dae2cdae.py`
+- Same picture: the same triangles, detail levels and sizes, materials, normals, uvs and colours (`../pipeline/tests/test_dae2cdae.py`
   on a whole zone: 709 of 709 identical), laid out as the game lays out its own cache (`cdae.py`). Against 33 `.cdae`
   the game itself wrote (`--golden`): identical positions, normals, colours and triangles; tangents differ on 2.5 % of
   the vertices, all where the uvs are degenerate (no texture gradient to follow).
@@ -214,7 +222,7 @@ own cache: no import, no warm-up (`warmup/<zone>.json` lists only what is left a
   709 shapes in 8 s on 4 cores.
 - Mixed installs: `objects.lua` takes the `.cdae` when it is there and the `.dae` when a tile names a `.cdae` that is not
   installed (an older zone zip beside a newer base).
-- By hand: `python dae2cdae.py <level folder>` (or `--one in.dae out.cdae`).
+- By hand: `python ../pipeline/dae2cdae.py <level folder>` (or `--one in.dae out.cdae`).
 
 ## Measured
 

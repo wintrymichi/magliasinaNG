@@ -44,6 +44,8 @@ DROP_GROUPS = ("level_objects/backdrop",)     # each zone's far backdrop: the fa
 FOREST_ROW_DIGITS = 2
 SKIP_FILES = ("theTerrain.ter", "theTerrain.terrain.json", "signals.json", "signalControllerDefinitions.json",
               "city.sites.json", "facilities.sites.json", "main.decals.json")
+# the marks the pipeline's perf_* steps leave in a level (perf_clean: art/clean.txt)
+SKIP_MARKS = ("art/perf_", "art/clean.txt", "finish_steps.json")
 # the game's street lamps, benches and delineators: the zones built before carryover.zone_materials have no definition
 # of their materials (red "missing texture" models in the first region, 2026-10-28)
 VANILLA_SHAPES = os.path.join(HERE, "..", "dati", "vanilla_shape_materials.json")
@@ -975,11 +977,15 @@ def forest_zone(grid, s, types, tiles, item_data, fixed=False):
 
 
 # ------------------------------------------------------------------ the level's shared files
+def same_material(a, b):
+    return {k: v for k, v in a.items() if k != "persistentId"} == {k: v for k, v in b.items() if k != "persistentId"}
+
+
 def copy_shared(srcs, dst, skip_shapes):
     """art/ and the other files of every zone (the first zone's copy of a path wins; material files merged by name),
     level paths rewritten; the shapes in skip_shapes (written under z/) and the per-zone files left out."""
     seen = set()
-    mats = collections.defaultdict(dict)
+    mats, other = collections.defaultdict(dict), collections.defaultdict(list)
     n = 0
     for s in srcs:
         skip = {s.path(p) for p in skip_shapes.get(s.name, ())}
@@ -990,12 +996,15 @@ def copy_shared(srcs, dst, skip_shapes):
             for fn in fs:
                 p = os.path.join(dp, fn)
                 rel = os.path.relpath(p, s.dir).replace(os.sep, "/")
-                if p in skip or rel in SKIP_FILES or rel.startswith("art/terrains/") or fn.endswith((".ter", ".jpg")) \
-                        or rel == "art/forest/managedItemData.json" or rel == "info.json":
+                if p in skip or rel in SKIP_FILES or rel.startswith(("art/terrains/",) + SKIP_MARKS) \
+                        or fn.endswith((".ter", ".jpg")) or rel == "art/forest/managedItemData.json" \
+                        or rel == "info.json":
                     continue
                 if fn.endswith(".materials.json") or fn == "materials.json":
                     for k, v in json.load(open(p, encoding="utf-8")).items():
-                        mats[rel].setdefault(k, json.loads(json.dumps(v).replace(s.prefix, f"/levels/{LEVEL}/")))
+                        v = json.loads(json.dumps(v).replace(s.prefix, f"/levels/{LEVEL}/"))
+                        if not same_material(mats[rel].setdefault(k, v), v):
+                            other[f"{rel} {k}"].append(s.name)
                     continue
                 if rel in seen:
                     continue
@@ -1010,6 +1019,8 @@ def copy_shared(srcs, dst, skip_shapes):
                         continue
                 link_or_copy(p, q)
                 n += 1
+    for k, zones in sorted(other.items()):       # zone_names.py gives what a zone draws itself a name of its content
+        log("warning: material", k, "is another one in", " ".join(zones[:6]), f"({len(zones)} zones): drawn as in the first")
     nroof = two_sided_roofs(mats)
     have = {k for d in mats.values() for k in d}
     added = [k for k in json.load(open(VANILLA_SHAPES)) if not k.startswith("_") and k not in have]

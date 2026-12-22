@@ -1279,3 +1279,47 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   writes start_log.txt, checks base/zones/overrides/duplicates, turns Ticino mods back on in db.json, exits 1 with the
   reason; launcher patch (not committed, /mnt/project-files/ticino_pari/launcher_fix.diff) waits for it and shows the
   reason. Not run on Windows: the cloud has no pwsh (ticino_tools.yml parses the scripts in pwsh and 5.1 on push).
+
+## One pipeline for the Malcantone and the Ticino zones (branch wt-merge, 2026-12-22)
+
+michi: the Ticino has the detail of the Malcantone's v3.5, and what improves in the Malcantone improves in Ticino. The
+zones were built by an October copy of the pipeline; now beamng/pipeline is one, with `MAGLIASO_ZONE` for a zone. The
+rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and findings of the merge:
+
+- **Hand-made steps have no guard for a place that is not there.** edifici_veri put a house of Magliaso into ti_1_7
+  (Blenio), benzinai stopped with an IndexError outside the terrain. Hence `zone_steps.PLACES` and `area.here`.
+- **"nothing there" hid real errors.** `nothing_there` takes a ValueError of an empty array for "this zone has no
+  such thing" and leaves the WHOLE step out: one empty tile mesh lost all 1,541 dressed houses of ti_m1_0 (case_auto),
+  one tile without overlay faces lost perf_collision. Both guarded in the step; every step left out is now a
+  `::warning` of the run and a line of its summary. Look at them after each zone build.
+- **Half an optimisation is worse than none.** perf_collision takes shapes away before it writes the scene that names
+  the new ones. In a zone a perf_* step runs on a level with a hard-linked copy beside it, put back when it stops.
+- **Triangles with NaN corners**: compile_shapes refused 6 wall tiles of ti_1_7 for them (the game's importer had shown
+  the rest of the tile); dae2cdae drops such triangles.
+- **perf_collision and terrain holes** (tunnels, layer 255): it stopped with an error; the holes now count as very low
+  ground, so nothing near a tunnel mouth is taken for buried.
+- **Leaning forest items.** The rows of the forest tiles held only a yaw. The October zones had few items that lean;
+  v3.5 brings rock faces (turned up to 179 degrees), guard rails and verge clumps on slopes: 106,214 of the 612,006
+  items of ti_m1_0. A row now has the two angles more when needed. The order of the angles (MatrixF:setFromEuler) comes
+  from the engine's formula and a round trip in tests/test_compiled_zones.py, NOT from the game: look at a rock face and
+  at a guard rail on a slope in the first pilot zone.
+- **Verge grass in the forest tiles** (45 % of the items, up to 11,800 in a tile) would have been made out to 1.7 km:
+  `forestNear` / `forest.NEAR_RADIUS`.
+- **One name, two pictures.** The region merges materials and pictures by name, the first zone wins: the October zones
+  already did it with t_shop_signs0 (the signs of one town on the shops of another). Content-hashed names (zone_names.py),
+  and region_base/region.copy_shared warn about any name left with two meanings.
+- **Suffix tests on file names**: a collision shape cut into squares is x_col_q3_4.cdae, so `endswith("_col.cdae")` missed
+  477 of them and they were shipped as drawn shapes: use `cdae_cut.is_col_name`.
+- **Size to split a tile's shape** (`SPLIT_BYTES`) was tuned for .dae; the ratio .cdae / .dae measured on zones is 0.53, not
+  the 0.22 first assumed: 1.05 MB for .cdae.
+- **A shape used by several objects** (radar_box.dae) was written by nobody in the region: neither the slicer nor
+  shared_wanted took it. region.py now copies it under z/<zone>/.
+- **2 GiB a file on a release**: the zone zips grow by 12 % with .cdae (ti_1_7: 450 -> 504 MB); ti_1_0 was at 2.006 GB
+  already. package.py goes on in <zone>_part2.zip; ticino_all.yml and ticino_region.yml take all parts.
+- `for f in a b*; do [ -f "$f" ] && cmd; done` as the last line of a workflow step fails the step (bash -e, status 1 of
+  the last test) when the glob matches nothing: use `if`.
+- Not in the zones, on purpose, with the way to get it later: `perf_textures` / `perf_atlas` (would need one table over all
+  zones: which part of each shared picture is in use anywhere, made from the zones' reports, then one crop for all);
+  `perf_forest` (pairs of tufts as one item, -30 % items: take the pair shapes of the Malcantone level as shared files,
+  add their types to the plan and let the zones only choose among them). The radar boxes stand in Ticino but do not flash:
+  the Malcantone's radar.lua looks for its own level name; the region would need the zones' radars.json merged.

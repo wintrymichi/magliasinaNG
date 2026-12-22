@@ -94,13 +94,16 @@ jobs:
         run: |
           mkdir -p "$W/src" "$W/out" "$W/dist"
           id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '.[] | select(.tag_name == "ticino-zones") | .id')
-          aid=$(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name == \"$Z.zip\") | .id")
-          [ -n "$aid" ] || { echo "no zip for $Z"; exit 1; }
-          curl -sSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
-            "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$W/$Z.zip"
-          ls -la "$W/$Z.zip"
-          unzip -q "$W/$Z.zip" "levels/$Z/*" -d "$W/src"
-          rm "$W/$Z.zip"
+          # <zone>.zip, and <zone>_part2.zip... of a dense zone (GitHub: under 2 GiB a file)
+          aids=$(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^${Z}(_part[0-9]+)?\\\\.zip$\")) | .id")
+          [ -n "$aids" ] || { echo "no zip for $Z"; exit 1; }
+          for aid in $aids; do
+            curl -sSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$W/$Z.zip"
+            ls -la "$W/$Z.zip"
+            unzip -q "$W/$Z.zip" "levels/$Z/*" -d "$W/src"
+            rm "$W/$Z.zip"
+          done
           df -h "$W"
       - name: Slice
         working-directory: beamng/ticino

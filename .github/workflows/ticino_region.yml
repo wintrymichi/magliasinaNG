@@ -52,13 +52,16 @@ jobs:
           mkdir -p "$W/src" "$W/out" "$W/dist"
           gh api "repos/$GH_REPO/releases?per_page=50" --jq '.[] | select(.tag_name == "ticino-zones") | .assets[] | "\(.name) \(.id)"' > "$W/assets.txt"
           for z in $(grep -v '^#' beamng/ticino/region_list.txt); do
-            id=$(awk -v n="$z.zip" '$1 == n {print $2}' "$W/assets.txt")
-            [ -n "$id" ] || { echo "no zip for $z"; exit 1; }
-            curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
-              "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$W/$z.zip"
-            ls -la "$W/$z.zip"
-            unzip -q "$W/$z.zip" "levels/$z/*" -d "$W/src"
-            rm "$W/$z.zip"
+            # <zone>.zip, and <zone>_part2.zip... of a dense zone
+            ids=$(awk -v n="^${z}(_part[0-9]+)?[.]zip$" '$1 ~ n {print $2}' "$W/assets.txt")
+            [ -n "$ids" ] || { echo "no zip for $z"; exit 1; }
+            for id in $ids; do
+              curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+                "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$W/$z.zip"
+              ls -la "$W/$z.zip"
+              unzip -q "$W/$z.zip" "levels/$z/*" -d "$W/src"
+              rm "$W/$z.zip"
+            done
           done
           df -h "$W"
 
