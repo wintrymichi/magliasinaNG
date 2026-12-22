@@ -78,6 +78,20 @@ def split_overlay(title, ours, earth, dst, mo="", me=""):
     im.save(dst)
 
 
+def single_overlay(title, label, col, dst, metrics=""):
+    """Transparent 1920x1080 PNG for one map at full screen (--layout seq): its label, its numbers, the shot's title."""
+    im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    tag(d, (30, 30), label, col + (235,), size=40)
+    if metrics:
+        tag(d, (30, 108), metrics, (0, 0, 0, 160), size=26)
+    f = font(36)
+    l, t, r, b = d.textbbox((W // 2, H - 50), title, font=f, anchor="mm")
+    d.rectangle((l - 18, t - 12, r + 18, b + 12), fill=(0, 0, 0, 170))
+    d.text((W // 2, H - 50), title, font=f, fill=(255, 255, 255), anchor="mm")
+    im.save(dst)
+
+
 def split_still(a, b, ovl, dst):
     a, b = fit(Image.open(a)), fit(Image.open(b))
     im = a.copy()
@@ -134,10 +148,19 @@ def main():
     ap.add_argument("--game", default="BeamNG.drive 0.41")
     ap.add_argument("--settings", default="same graphics settings in both")
     ap.add_argument("--shots", default="")
+    ap.add_argument("--layout", default="split", choices=("split", "seq"),
+                    help="split: both maps side by side; seq: Earth at full screen, then our map at full screen")
+    ap.add_argument("--seconds", type=float, default=0, help="seq: seconds of each clip (0 = whole clip)")
+    ap.add_argument("--cuts", default="", help="seq: per shot 'name=start:seconds,...' (skip where the camera dips)")
     ap.add_argument("--pc", default="RTX 4070 12 GB", help="hardware line of the end card")
     ap.add_argument("--display", default="", help="resolution and graphics preset, e.g. 2560x1440 Ultra")
     a = ap.parse_args()
     plan = json.load(open(a.plan))
+    cuts = {}
+    for c in filter(None, a.cuts.split(",")):
+        n, v = c.split("=")
+        st, du = v.split(":")
+        cuts[n] = (float(st), float(du))
     titles = {s["name"]: s["title"] for s in plan["shots"]}
     order = [s["name"] for s in plan["shots"]]
     if a.shots:
@@ -157,7 +180,18 @@ def main():
             pair(pa, pb, title, a.ours, a.earth, os.path.join(a.out, "pairs", "%02d_%s.jpg" % (k, name)), mo, me)
             split_still(pa, pb, ovl, os.path.join(a.out, "split", "%02d_%s.jpg" % (k, name)))
         va, vb = (os.path.join(a.res, m, name + ".mp4") for m in ("malcantone", "earth"))
-        if os.path.exists(va) and os.path.exists(vb):
+        if a.layout == "seq" and os.path.exists(va) and os.path.exists(vb):
+            for m, v, lab, col, met in (("earth", vb, a.earth, EARTH_COL, me), ("malcantone", va, a.ours, OURS_COL, mo)):
+                o = os.path.join(tmp, "%s_%s_ovl.png" % (name, m))
+                single_overlay(title, lab, col, o, met)
+                c = os.path.join(tmp, "%02d_%s_%s.mp4" % (k, name, m))
+                st, du = cuts.get(name, (0.0, a.seconds))
+                cut = (["-ss", str(st)] if st > 0 else []) + (["-t", str(du)] if du > 0 else [])
+                run(["ffmpeg", "-y", "-loglevel", "error"] + cut + ["-i", v, "-i", o, "-filter_complex",
+                     "[0:v]scale=%d:%d,setsar=1[b];[b][1:v]overlay=0:0,fps=30,format=yuv420p[v]" % (W, H),
+                     "-map", "[v]", "-an", "-c:v", "libx264", "-crf", "17", "-preset", "medium", c])
+                clips.append(c)
+        elif os.path.exists(va) and os.path.exists(vb):
             c = os.path.join(tmp, "%02d_%s.mp4" % (k, name))
             run(["ffmpeg", "-y", "-loglevel", "error", "-i", va, "-i", vb, "-i", ovl, "-filter_complex",
                  "[0:v]scale=%d:%d,setsar=1,crop=%d:%d:0:0[l];[1:v]scale=%d:%d,setsar=1,crop=%d:%d:%d:0[r];"
@@ -170,7 +204,7 @@ def main():
     t1, t2 = os.path.join(tmp, "title.png"), os.path.join(tmp, "end.png")
     card([("Same place, same camera", 72, (255, 255, 255)),
           ("%s  vs  %s" % (a.ours, a.earth), 44, (220, 220, 220)),
-          ("Malcantone, Ticino, Switzerland  ·  free camera, no car", 30, (170, 170, 170))], t1)
+          ("Malcantone, Ticino, Switzerland  ·  free camera, no car  ·  first Earth, then mine" if a.layout == "seq" else "Malcantone, Ticino, Switzerland  ·  free camera, no car", 30, (170, 170, 170))], t1)
     card([(a.ours + ": the Malcantone (58.6 km²) built for this one area, landmarks modelled by hand", 30, (230, 230, 230)),
           (a.earth + ": the whole planet streamed from open data (github.com/TecnaGamer/BeamNG.Earth)", 30, (230, 230, 230)),
           ("%s · %s · same sun (15 July, 16:30), clear sky" % (a.game, a.settings), 28, (170, 170, 170)),
