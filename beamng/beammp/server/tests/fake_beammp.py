@@ -2,7 +2,7 @@
 
 Usage: python fake_beammp.py <server_dir> <port>
 Reads players.txt in server_dir (a number, or "empty" for an empty reply as with InformationPacket = false);
-modlist from the zips in Resources/Client; version from "<server_dir>/BeamMP-Server --version".
+modlist from the zips in Resources/Client ("/name.zip;" like BeamMP); version from "<server_dir>/BeamMP-Server --version".
 Exits at once (a crash) when Resources/Client holds a zip with "BAD" in its name. Writes fake.pid.
 """
 
@@ -43,7 +43,7 @@ while True:
                 body = b""
             else:
                 body = json.dumps({"players": p, "version": version, "map": "/levels/magliaso_pura/info.json",
-                                   "modlist": "".join("/%s;" % n[:-4] for n in zips)}).encode()
+                                   "modlist": "".join("/%s;" % n for n in zips)}).encode()
             c.sendall(struct.pack("<i", len(body)) + body)
     finally:
         c.close()

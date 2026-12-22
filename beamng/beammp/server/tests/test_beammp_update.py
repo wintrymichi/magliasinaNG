@@ -1,6 +1,7 @@
 """Tests of beammp_update.py, no network: fake GitHub releases (file:// downloads) and a fake BeamMP server."""
 
 import hashlib
+import http.client
 import importlib.util
 import json
 import os
@@ -88,7 +89,7 @@ def env(tmp_path, monkeypatch):
     start = "%s %s %s %d" % (sys.executable, FAKE, sd, port)
     cfg = bu.deep_merge(bu.DEFAULTS, {
         "server_dir": str(sd), "state_dir": str(state), "update_beammp": False, "self_update": False,
-        "verify_timeout_s": 8, "verify_extra_s_new_map": 0, "free_space_margin_gb": 0,
+        "verify_timeout_s": 8, "verify_extra_s_new_map": 0, "free_space_margin_gb": 0, "empty_recheck_s": 0,
         "restart": {"method": "command", "start_cmd": start, "stop_cmd": "kill $(cat fake.pid)",
                     "stop_timeout_s": 10}})
     rels = releases(str(src), ["magliaso_pura_v3.4.zip", "magliaso_pura_v3.4_skin.zip"])
@@ -191,7 +192,7 @@ def test_server_config_map_fix_keeps_authkey(tmp_path):
     os.chmod(p, 0o600)
     s = bu.read_server_config(str(p))
     assert "AuthKey" not in s and s["Port"] == 30814 and s["Map"] == "/levels/gridmap_v2/info.json"
-    assert bu.ensure_map_setting(str(p)) is True
+    assert bu.ensure_map_setting(str(p)) == (True, "/levels/gridmap_v2/info.json")
     after = p.read_bytes()
     assert AUTH_LINE.replace(b"\n", b"\r\n") in after
     assert after.splitlines()[1] == before.splitlines()[1]
@@ -199,9 +200,8 @@ def test_server_config_map_fix_keeps_authkey(tmp_path):
     assert b'[Misc]\r\nMap = "x"' in after  # other sections untouched
     assert len(after.splitlines()) == len(before.splitlines())
     assert os.stat(p).st_mode & 0o777 == 0o600
-    backups = [n for n in os.listdir(tmp_path) if ".bak-" in n]
-    assert len(backups) == 1 and (tmp_path / backups[0]).read_bytes() == before
-    assert bu.ensure_map_setting(str(p)) is False
+    assert os.listdir(tmp_path) == ["ServerConfig.toml"]  # no backup copy: it would hold the AuthKey
+    assert bu.ensure_map_setting(str(p)) == (False, "/levels/magliaso_pura/info.json")
 
 
 def test_download_rejects_bad_sha(tmp_path):
@@ -351,6 +351,17 @@ def test_self_update_rejects_broken_file(tmp_path, monkeypatch):
     monkeypatch.setattr(bu, "fetch_bytes", lambda url: good)
     up.self_update()
     assert script.read_bytes() == good
+    # syntax fine but crashes on import: kept
+    monkeypatch.setattr(bu, "fetch_bytes", lambda url: good.replace(b"import argparse\n", b"import argparse_gone\n"))
+    up.self_update()
+    assert script.read_bytes() == good and not (tmp_path / "beammp_update.py.new").exists()
+
+    # a download cut off (IncompleteRead is not an OSError) does not raise
+    def cut(url):
+        raise http.client.IncompleteRead(b"x")
+    monkeypatch.setattr(bu, "fetch_bytes", cut)
+    up.self_update()
+    assert script.read_bytes() == good
 
 
 def test_cli_status_and_dry_run(env):
@@ -369,3 +380,276 @@ def test_cli_status_and_dry_run(env):
     assert "magliaso_pura_v3.1.1.zip" in client_files(env)
     log = (env["state"] / "beammp_update.log").read_text()
     assert "secret" not in log
+
+
+# ------------------------------------------------------------------------------- review fixes (v1.1.0)
+
+def kill_fake(e):
+    pid = int((e["sd"] / "fake.pid").read_text())
+    os.kill(pid, 15)
+    for _ in range(50):
+        if e["srv"].query()[0] == "down":
+            return
+        time.sleep(0.1)
+    raise AssertionError("fake server still answers")
+
+
+def test_crashing_run_still_self_updates(env, tmp_path, monkeypatch):
+    """A1: a run() that raises must not stop the self-update (that is how a fix reaches a broken updater)."""
+    script = tmp_path / "copy" / "beammp_update.py"
+    script.parent.mkdir()
+    shutil.copy(SCRIPT, script)
+    good = script.read_bytes() + b"\n# fixed on GitHub\n"
+    cfgp = env["state"] / "beammp_update.json"
+    cfgp.write_text(json.dumps(dict(env["cfg"], self_update=True)))
+    monkeypatch.setattr(bu, "__file__", str(script))
+    monkeypatch.setattr(bu, "fetch_bytes", lambda url: good)
+
+    def boom(self):
+        raise RuntimeError("bug in run")
+    monkeypatch.setattr(bu.Updater, "run", boom)
+    with pytest.raises(RuntimeError):
+        bu.main(["--config", str(cfgp)])
+    assert script.read_bytes() == good
+    st = json.loads((env["state"] / "status.json").read_text())
+    assert "bug in run" in st["last_error"]["message"] and st["self_update"]["branch"] == "main"
+
+
+def test_self_update_url_uses_branch(tmp_path, monkeypatch):
+    script = tmp_path / "beammp_update.py"
+    shutil.copy(SCRIPT, script)
+    seen = []
+    monkeypatch.setattr(bu, "fetch_bytes", lambda url: seen.append(url) or script.read_bytes())
+    bu.self_update(bu.deep_merge(bu.DEFAULTS, {"self_update_branch": "claude/x"}), str(script))
+    assert seen == ["https://raw.githubusercontent.com/wintrymichi/magliasinaNG/claude/x/"
+                    "beamng/beammp/server/beammp_update.py"]
+
+
+def test_exception_after_stop_starts_server_again(env, monkeypatch):
+    """A2: a crash between stop and start puts the old files back and starts the server (finally)."""
+    def half_swap(self, target):
+        n = "magliaso_pura_v3.1.1.zip"
+        j = {"kind": "map", "time": "t", "old": [n], "new": [a["name"] for a in target["assets"]],
+             "moved_old": [], "moved_new": []}
+        self.journal(j)
+        bu.move(str(env["client"] / n), str(env["state"] / "backup" / "map" / n))
+        j["moved_old"].append(n)
+        self.journal(j)
+        raise RuntimeError("unexpected")
+    monkeypatch.setattr(bu.Updater, "apply_map", half_swap)
+    up = updater(env)
+    with pytest.raises(RuntimeError):
+        up.run()
+    assert env["srv"].query()[0] == "ok"
+    assert "magliaso_pura_v3.1.1.zip" in client_files(env)
+    assert not (env["state"] / "apply_journal.json").exists()
+    assert "stopped_by_updater" not in json.loads((env["state"] / "status.json").read_text())
+
+
+def test_server_left_down_by_updater_is_started(env):
+    """A2: the mark survives a crash; the next run starts the server even with nothing to apply."""
+    env["cfg"]["update_map"] = False
+    kill_fake(env)
+    (env["state"] / "status.json").write_text(json.dumps(
+        {"stopped_by_updater": {"time": "t", "why": "map update"}}))
+    assert updater(env).run() == 0
+    assert env["srv"].query()[0] == "ok"
+    st = json.loads((env["state"] / "status.json").read_text())
+    assert "stopped_by_updater" not in st and st["last_restart"]["reason"].startswith("started again")
+
+
+def test_server_down_without_mark_is_left_alone(env):
+    kill_fake(env)
+    up = updater(env)
+    assert up.run() == 0
+    assert env["srv"].query()[0] == "down"  # the owner stopped it: not ours to start
+    assert up.status["players"]["state"] == "down"
+    assert "magliaso_pura_v3.1.1.zip" in client_files(env)
+
+
+def test_failed_start_command_still_restarts(env):
+    """A2: a start that fails after the swap: rollback, and the server runs again."""
+    (env["src"] / "magliaso_pura_vBAD.zip").write_bytes(b"crashes the fake server")
+    env["calls"]["releases"] = releases(str(env["src"]), ["magliaso_pura_vBAD.zip"], tag="v9")
+    assert updater(env).run() == 1
+    assert env["srv"].query()[0] == "ok"
+    assert "stopped_by_updater" not in json.loads((env["state"] / "status.json").read_text())
+
+
+def test_wait_up_keeps_polling_on_empty_reply(env):
+    """A4: an empty reply (before the first heartbeat) is not success."""
+    (env["sd"] / "players.txt").write_text("empty")
+    assert env["srv"].wait_up(2) is False
+    threading.Timer(1.5, lambda: (env["sd"] / "players.txt").write_text("0")).start()
+    t = time.time()
+    assert env["srv"].wait_up(8) is True
+    assert time.time() - t >= 1.4
+
+
+def test_second_query_with_a_player_waits(env, monkeypatch):
+    """A4: the first reply says 0 (stale heartbeat), the second says 1: no restart."""
+    real = bu.Server.query
+    n = {"i": 0}
+
+    def query(self):
+        state, info = real(self)
+        n["i"] += 1
+        if state == "ok" and n["i"] >= 3:  # run(): down check, first, second query
+            info = dict(info, players="1")
+        return state, info
+    monkeypatch.setattr(bu.Server, "query", query)
+    up = updater(env)
+    assert up.run() == 0
+    assert "magliaso_pura_v3.1.1.zip" in client_files(env)
+    assert up.status["players"]["players"] == 1 and up.status["pending"]["map_staged"]
+
+
+def test_remote_tcp_connection_blocks_update(env, monkeypatch):
+    """A4: 0 players in the reply but a player's TCP connection is open: no restart."""
+    monkeypatch.setattr(bu.Server, "remote_connections", lambda self: ["203.0.113.7:50123"])
+    up = updater(env)
+    assert up.run() == 0
+    assert "magliaso_pura_v3.1.1.zip" in client_files(env)
+    assert "last_restart" not in up.status
+
+
+def test_remote_connections_parses_proc(tmp_path):
+    port = 30814  # 0x785E
+    head = "  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode\n"
+    tcp = tmp_path / "tcp"
+    tcp.write_text(head +
+                   "   0: 00000000:785E 00000000:0000 0A 0 0 0 0 0 0 0 0\n"      # LISTEN
+                   "   1: 0100007F:785E 0100007F:D431 01 0 0 0 0 0 0 0 0\n"      # our own query (loopback)
+                   "   2: 0A00000A:785E 0571000A:C350 01 0 0 0 0 0 0 0 0\n"      # 10.0.113.5:50000 ESTABLISHED
+                   "   3: 0A00000A:C351 0571000A:785E 01 0 0 0 0 0 0 0 0\n"      # other local port
+                   "   4: 0A00000A:785E 0671000A:C352 06 0 0 0 0 0 0 0 0\n")     # TIME_WAIT
+    tcp6 = tmp_path / "tcp6"
+    tcp6.write_text(head +
+                    "   0: 00000000000000000000000000000000:785E 00000000000000000000000001000000:9C40 01 0\n"  # ::1
+                    "   1: 0000000000000000FFFF00000100007F:785E 0000000000000000FFFF00000100007F:9C41 01 0\n"  # mapped lo
+                    "   2: 0000000000000000FFFF00000A00000A:785E 0000000000000000FFFF00000571000A:9C42 01 0\n"  # mapped
+                    "   3: B80D0120000000000000000001000000:785E B80D0120000000000000000002000000:9C43 01 0\n")  # 2001:db8::2
+    got = bu.remote_connections(port, (str(tcp), str(tcp6), str(tmp_path / "missing")))
+    assert got == ["10.0.113.5:50000", "10.0.113.5:40002", "2001:db8::2:40003"]
+
+
+def test_mod_names_both_formats():
+    assert bu.mod_names("/magliaso_pura_v3.4.zip;/outlaw.zip;") == {"magliaso_pura_v3.4", "outlaw"}
+    assert bu.mod_names("/magliaso_pura_v3.4;/outlaw;") == {"magliaso_pura_v3.4", "outlaw"}
+    assert bu.mod_names("") == set()
+
+
+def test_query_info_urlencoded_body():
+    srv = InfoServer(b"players=0&version=3.9.3&modlist=/a.zip;")
+    st, info = bu.query_info("127.0.0.1", srv.port)
+    assert st == "ok" and bu.player_count(info) == 0 and info["version"] == "3.9.3"
+    srv.s.close()
+
+
+def set_map_line(e, value):
+    p = e["sd"] / "ServerConfig.toml"
+    p.write_bytes(p.read_bytes().replace(b'Map = "/levels/magliaso_pura/info.json"', b'Map = "%s"' % value))
+
+
+def test_map_setting_left_alone_by_default(env):
+    """A5: the operator's Map line is not touched unless enforce_map is true."""
+    env["cfg"]["update_map"] = False
+    set_map_line(env, b"/levels/gridmap_v2/info.json")
+    before = (env["sd"] / "ServerConfig.toml").read_bytes()
+    up = updater(env)
+    assert up.run() == 0
+    assert (env["sd"] / "ServerConfig.toml").read_bytes() == before
+    assert "last_restart" not in up.status and up.status["config_map"] == "/levels/gridmap_v2/info.json"
+
+
+def test_enforce_map_keeps_no_authkey_copy(env):
+    """A3 + A5: with enforce_map the Map line is fixed; the old value goes to status.json, no file copy."""
+    env["cfg"]["update_map"] = False
+    env["cfg"]["enforce_map"] = True
+    set_map_line(env, b"/levels/gridmap_v2/info.json")
+    up = updater(env)
+    assert up.run() == 0
+    cfgtxt = (env["sd"] / "ServerConfig.toml").read_bytes()
+    assert b'Map = "/levels/magliaso_pura/info.json"' in cfgtxt and AUTH_LINE in cfgtxt
+    assert up.status["config_map_changed"]["old"] == "/levels/gridmap_v2/info.json"
+    for root, _dirs, files in os.walk(env["sd"].parent):
+        for f in files:
+            if f != "ServerConfig.toml" and not f.endswith((".zip", ".py", ".pyc")):
+                assert b"secret-key" not in open(os.path.join(root, f), "rb").read(), f
+    assert not [n for n in os.listdir(env["sd"]) if ".bak" in n]
+
+
+def test_recover_journal_waits_for_players(env):
+    """A5: a cut-off apply on a server that runs with players: nothing is stopped or moved."""
+    (env["sd"] / "players.txt").write_text("2")
+    up = updater(env)
+    shutil.move(str(env["client"] / "magliaso_pura_v3.1.1.zip"), str(env["state"] / "backup" / "map"))
+    up.journal({"kind": "map", "time": "x", "old": ["magliaso_pura_v3.1.1.zip"], "new": [],
+                "moved_old": ["magliaso_pura_v3.1.1.zip"], "moved_new": []})
+    assert updater(env).run() == 1
+    assert (env["state"] / "apply_journal.json").exists()
+    assert "magliaso_pura_v3.1.1.zip" not in client_files(env)
+    assert env["srv"].query()[0] == "ok"
+    (env["sd"] / "players.txt").write_text("0")
+    env["cfg"]["update_map"] = False
+    assert updater(env).run() == 0
+    assert "magliaso_pura_v3.1.1.zip" in client_files(env)
+    assert not (env["state"] / "apply_journal.json").exists()
+
+
+def test_move_across_file_systems_cut_off(tmp_path, monkeypatch):
+    """A6: a copy that fails half-way leaves neither a partial file nor its temp copy."""
+    src = tmp_path / "a.zip"
+    src.write_bytes(b"x" * 1000)
+    dst = tmp_path / "b.zip"
+
+    def no_rename(a, b):
+        raise OSError(18, "Invalid cross-device link")
+
+    def half_copy(a, b):
+        open(b, "wb").write(b"x" * 10)
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(bu.os, "replace", no_rename)
+    monkeypatch.setattr(bu.shutil, "copy2", half_copy)
+    with pytest.raises(OSError):
+        bu.move(str(src), str(dst))
+    assert sorted(os.listdir(tmp_path)) == ["a.zip"]
+
+
+def test_undo_map_removes_partial_new_zip(env):
+    """A6: a new zip half moved in (not recorded in moved_new) and temp copies are removed by the undo."""
+    up = updater(env)
+    old = "magliaso_pura_v3.1.1.zip"
+    shutil.move(str(env["client"] / old), str(env["state"] / "backup" / "map" / old))
+    (env["client"] / "magliaso_pura_v3.4.zip").write_bytes(b"partial")
+    (env["client"] / ("magliaso_pura_v3.4_skin.zip" + bu.MOVE_TMP)).write_bytes(b"partial")
+    up.undo_map({"kind": "map", "old": [old], "new": ["magliaso_pura_v3.4.zip", "magliaso_pura_v3.4_skin.zip"],
+                 "moved_old": [old], "moved_new": []})
+    assert client_files(env) == sorted([old] + OTHER_MODS)
+
+
+def test_undo_map_keeps_same_named_old_zip(env):
+    """A nightly with the same file name: before every old zip is out, a zip with a new name is the old one."""
+    up = updater(env)
+    n = "magliaso_pura_v3.1.1.zip"
+    up.undo_map({"kind": "map", "old": [n], "new": [n], "moved_old": [], "moved_new": []})
+    assert (env["client"] / n).read_bytes() == b"old map"
+
+
+def test_systemd_commands_use_configured_sudo(tmp_path, monkeypatch):
+    cfg = bu.deep_merge(bu.DEFAULTS, {"server_dir": str(tmp_path), "restart": {
+        "method": "systemd", "unit": "beammp", "systemctl": "sudo -n /usr/bin/systemctl"}})
+    srv = bu.Server(cfg, str(tmp_path))
+    monkeypatch.setattr(bu.os, "geteuid", lambda: 999)
+    assert srv.systemctl_cmd("stop", "beammp", sudo=True) == ["sudo", "-n", "/usr/bin/systemctl", "stop", "beammp"]
+    assert srv.systemctl_cmd("is-active", "beammp") == ["systemctl", "is-active", "beammp"]
+    calls = []
+
+    class P:
+        returncode = 1
+        stdout = "sudo: a password is required"
+    monkeypatch.setattr(bu.subprocess, "run", lambda cmd, **kw: calls.append(cmd) or P())
+    with pytest.raises(bu.UpdateError) as ei:
+        srv.stop()
+    assert "sudo -n /usr/bin/systemctl stop beammp" in str(ei.value) and "password" in str(ei.value)
+    assert calls == [["sudo", "-n", "/usr/bin/systemctl", "stop", "beammp"]]

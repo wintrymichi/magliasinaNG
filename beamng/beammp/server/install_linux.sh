@@ -1,75 +1,80 @@
 #!/usr/bin/env bash
 # Installs the MagliasinaNG BeamMP updater (beammp_update.py) on the Linux server that runs BeamMP-Server.
 #
-#   bash install_linux.sh [SERVER_DIR]
+#   sudo bash install_linux.sh [SERVER_DIR]
+#   sudo MAGLIASINA_BRANCH=<branch> bash install_linux.sh      # self-update from another branch than main
 #
-# Run it as the user that owns the BeamMP server folder (not as root). It uses sudo for the systemd units
-# and the sudoers rule, and says so before each step. Safe to run again (idempotent).
+# Run it once with sudo from the account that administers the server. Safe to run again (idempotent).
 #
 # What it does:
-#   1. finds the server folder (argument, the running BeamMP-Server process, or a search under $HOME);
-#   2. makes a backup in <server>/magliasina_update/install_backups/<time>/ (ServerConfig.toml, the list of
-#      mods, Resources/Server as a tarball, the mod zips as hard links: no extra disk space);
-#   3. finds out how the server runs (systemd unit, screen, tmux, plain process) and prints it;
-#   4. copies beammp_update.py into <server>/magliasina_update/ and writes beammp_update.json;
-#   5. writes beammp.service when no unit exists (it does NOT stop a hand-started server: it prints the
-#      commands to switch over when nobody is online), a sudoers rule that lets the updater start/stop that
-#      unit, and beammp-update.service + beammp-update.timer (every 15 minutes).
-# The AuthKey in ServerConfig.toml is never printed and never copied out of the server folder.
+#   1. finds the BeamMP systemd unit (MAGLIASINA_UNIT, default beammp.service) and reads its User= and
+#      WorkingDirectory= (the server folder) and the BeamMP-Server binary of its ExecStart. An existing unit is
+#      never rewritten. Without a unit it writes one (not enabled, not started) for the owner of SERVER_DIR,
+#      plus a sudoers rule that lets that user start/stop it;
+#   2. checks that the server's user may run "systemctl start|stop <unit>" with sudo and no password
+#      (`sudo -n -l` as that user) and writes the exact command form into beammp_update.json; it warns when
+#      the rule is missing (the updater then cannot restart the server and applies nothing);
+#   3. backs up into <server>/magliasina_update/install_backups/<time>/: ServerConfig.toml WITHOUT the
+#      AuthKey line, the list of mods, Resources/Server (tarball), the magliaso_pura zips (hard links: no extra
+#      space) and the binary;
+#   4. puts beammp_update.py and beammp_update.json into <server>/magliasina_update/ (owned by the server's
+#      user), and installs beammp-update.service (runs as that user) + beammp-update.timer (every 15 min).
+# The AuthKey in ServerConfig.toml is never printed and never copied.
 set -euo pipefail
 
-BRANCH="${MAGLIASINA_BRANCH:-main}"
+BRANCH_ENV="${MAGLIASINA_BRANCH:-}"
+BRANCH="${BRANCH_ENV:-main}"
 RAW="https://raw.githubusercontent.com/wintrymichi/magliasinaNG/${BRANCH}/beamng/beammp/server"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-UNIT_DEFAULT="beammp.service"
+UNIT="${MAGLIASINA_UNIT:-beammp.service}"
+case "$UNIT" in *.service) ;; *) UNIT="$UNIT.service" ;; esac
+UNIT_BASE="${UNIT%.service}"
 
 say() { printf '\n== %s\n' "$*"; }
 info() { printf '   %s\n' "$*"; }
+warn() { printf '   WARNING: %s\n' "$*"; }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 
-[ "$(id -u)" -ne 0 ] || die "run this as the user that owns the BeamMP server folder, not as root"
-command -v python3 >/dev/null || die "python3 is missing (sudo apt install python3)"
+[ "$(id -u)" -eq 0 ] || die "run it with sudo: sudo bash $0 $*"
+command -v python3 >/dev/null || die "python3 is missing (apt install python3)"
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' || die "python3 3.8 or newer needed"
 command -v systemctl >/dev/null || die "systemd (systemctl) is needed for the timer"
+PY="$(command -v python3)"
+SYSTEMCTL="$(command -v systemctl)"
 
-# ------------------------------------------------------------------ 1. the server folder and its process
-server_pids() {  # pids of running BeamMP-Server* binaries owned by anyone we can see
-    local p exe
-    for p in /proc/[0-9]*; do
-        exe="$(readlink "$p/exe" 2>/dev/null || true)"
-        case "$(basename "${exe% (deleted)}")" in BeamMP-Server*) echo "${p#/proc/}" ;; esac
-    done
-}
-
-ppid_of() {  # parent pid; /proc/<pid>/stat field 2 (comm) may hold spaces, so cut after its ")"
-    sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $2}'
-}
-
+# ------------------------------------------------------------------ 1. the unit, the folder, the user
+say "BeamMP unit $UNIT"
 SD="${1:-}"
-PID=""
-for p in $(server_pids); do
-    cwd="$(readlink "/proc/$p/cwd" 2>/dev/null || true)"
-    if [ -z "$SD" ] && [ -n "$cwd" ]; then SD="$cwd"; fi
-    if [ -n "$SD" ] && [ "$cwd" = "$(cd "$SD" 2>/dev/null && pwd -P)" ]; then PID="$p"; fi
-done
-if [ -z "$SD" ]; then
-    mapfile -t found < <(find "$HOME" -maxdepth 5 -type f -name 'ServerConfig.toml' 2>/dev/null)
-    [ "${#found[@]}" -eq 1 ] || die "found ${#found[@]} ServerConfig.toml under $HOME; give the server folder: bash $0 /path/to/server"
-    SD="$(dirname "${found[0]}")"
+SVC_USER=""
+BIN_PATH=""
+HAVE_UNIT=0
+if systemctl cat "$UNIT" >/dev/null 2>&1; then
+    HAVE_UNIT=1
+    SVC_USER="$(systemctl show "$UNIT" -p User --value)"
+    WD="$(systemctl show "$UNIT" -p WorkingDirectory --value)"
+    BIN_PATH="$(systemctl cat "$UNIT" | grep -E '^ExecStart=' | grep -oE "/[^ ;<>'\"()]*BeamMP-Server[^ ;<>'\"()]*" | head -n 1 || true)"
+    [ -n "$SD" ] || SD="$WD"
+    info "found: User=${SVC_USER:-root} WorkingDirectory=$WD ExecStart binary=${BIN_PATH:-?}"
+    info "state: $(systemctl is-active "$UNIT" 2>/dev/null || true), $(systemctl is-enabled "$UNIT" 2>/dev/null || true) (not changed)"
+else
+    info "no unit $UNIT: one will be written (not enabled, not started)"
 fi
+[ -n "$SD" ] || die "give the server folder: sudo bash $0 /path/to/server"
 SD="$(cd "$SD" && pwd -P)"
 [ -f "$SD/ServerConfig.toml" ] || die "$SD has no ServerConfig.toml"
-OWNER="$(stat -c %U "$SD")"
-[ "$OWNER" = "$(id -un)" ] || die "$SD belongs to $OWNER: run this script as $OWNER"
-
-if [ -n "$PID" ]; then
-    BIN="$(readlink "/proc/$PID/exe")"; BIN="$(basename "${BIN% (deleted)}")"
-else
-    BIN="$(find "$SD" -maxdepth 1 -type f -name 'BeamMP-Server*' -perm -u+x \
-        ! -name '*.old' ! -name '*.new' ! -name '*.rolled_back' -printf '%f\n' | sort | head -n 1)"
+[ -n "$SVC_USER" ] || SVC_USER="$(stat -c %U "$SD")"
+[ "$SVC_USER" != "root" ] || die "the server runs as root: the updater does not run as root. Use a server user."
+id "$SVC_USER" >/dev/null 2>&1 || die "user $SVC_USER does not exist"
+SVC_GROUP="$(id -gn "$SVC_USER")"
+if [ -z "$BIN_PATH" ]; then
+    BIN_PATH="$(find "$SD" -maxdepth 1 -type f -name 'BeamMP-Server*' -perm -u+x \
+        ! -name '*.old' ! -name '*.new' ! -name '*.rolled_back' | sort | head -n 1)"
 fi
-[ -n "$BIN" ] || die "no BeamMP-Server binary in $SD"
-say "Server folder: $SD (owner $OWNER), binary: $BIN"
+[ -n "$BIN_PATH" ] && [ -x "$BIN_PATH" ] || die "no BeamMP-Server binary found (unit ExecStart or $SD)"
+if [ "$(dirname "$BIN_PATH")" = "$SD" ]; then BIN="$(basename "$BIN_PATH")"; else BIN="$BIN_PATH"; fi
+OWNER="$(stat -c %U "$SD")"
+[ "$OWNER" = "$SVC_USER" ] || warn "$SD belongs to $OWNER, the server runs as $SVC_USER: the updater (as $SVC_USER) must be able to write there"
+say "Server folder $SD, user $SVC_USER:$SVC_GROUP, binary $BIN"
 python3 - "$SD/ServerConfig.toml" <<'EOF'
 import re, sys
 sec = ""
@@ -77,87 +82,86 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
     s = line.strip()
     if s.startswith("["):
         sec = s.strip("[]")
-    elif sec == "General":
-        m = re.match(r"(Port|InformationPacket|Map|ResourceFolder|IP)\s*=\s*(.*)", s)
+    elif sec in ("General", "Misc"):
+        m = re.match(r"(Port|InformationPacket|Map|ResourceFolder|IP|ImScaredOfUpdates|UpdateReminderTime)\s*=\s*(.*)", s)
         if m:  # only these keys: the AuthKey is never printed
             print("   ServerConfig %s = %s" % (m.group(1), m.group(2)))
+            if m.group(1) == "InformationPacket" and m.group(2).split("#")[0].strip() == "false":
+                print("   WARNING: InformationPacket = false: the updater cannot see the player count and applies nothing")
 EOF
 
-# ------------------------------------------------------------------ 2. backup
+# ------------------------------------------------------------------ 2. the sudo rule for start/stop
+say "sudo rule of $SVC_USER for start/stop"
+SUDO_SYSTEMCTL="sudo -n systemctl"
+UNIT_ARG="$UNIT_BASE"
+RULES="$(sudo -u "$SVC_USER" sudo -n -l 2>/dev/null || true)"
+re_unit="${UNIT_BASE//./\\.}(\\.service)?"
+STOP_RULE="$(printf '%s\n' "$RULES" | grep -oE "(/[^ ,:]*/)?systemctl stop ${re_unit}([ ,]|$)" | head -n 1 | sed -E 's/[ ,]$//' || true)"
+START_RULE="$(printf '%s\n' "$RULES" | grep -oE "(/[^ ,:]*/)?systemctl start ${re_unit}([ ,]|$)" | head -n 1 | sed -E 's/[ ,]$//' || true)"
+NEED_RULE=0
+if [ -n "$STOP_RULE" ] && [ -n "$START_RULE" ] && grep -q NOPASSWD <<<"$RULES"; then
+    rule_cmd="${STOP_RULE%% stop *}"
+    UNIT_ARG="${STOP_RULE##* }"
+    case "$rule_cmd" in /*) SUDO_SYSTEMCTL="sudo -n $rule_cmd" ;; esac
+    info "ok: '$STOP_RULE' and '$START_RULE' without a password"
+    info "the updater runs: $SUDO_SYSTEMCTL stop|start $UNIT_ARG"
+else
+    NEED_RULE=1
+fi
+
+# ------------------------------------------------------------------ 3. backup (no AuthKey)
 TS="$(date +%Y%m%d-%H%M%S)"
 UPD="$SD/magliasina_update"
 BK="$UPD/install_backups/$TS"
 say "Backup to $BK"
-mkdir -p "$BK"
-chmod 700 "$UPD/install_backups" "$BK"
-RES="Resources"
-[ -d "$SD/$RES" ] || die "$SD/$RES is missing"
-ls -l "$SD/$RES/Client" > "$BK/mods_list.txt"
-tar -czf "$BK/backup.tar.gz" -C "$SD" ServerConfig.toml "$RES/Server" -C "$BK" mods_list.txt
-mkdir -p "$BK/Client_hardlinks"
-find "$SD/$RES/Client" -maxdepth 1 -type f -name '*.zip' -exec ln -f {} "$BK/Client_hardlinks/" \;
-cp -p "$SD/$BIN" "$BK/$BIN"
-info "backup.tar.gz (config, mods list, Resources/Server), Client_hardlinks/ (zips, no extra space), $BIN"
-info "note: the hard links keep the current zips on disk until you delete $BK"
-
-# ------------------------------------------------------------------ 3. how does the server run?
-say "How the server runs"
-UNIT=""
-MODE="not running"
-START_CMD=""
-for f in /etc/systemd/system/*.service /lib/systemd/system/*.service /usr/lib/systemd/system/*.service; do
-    [ -f "$f" ] || continue
-    if grep -qE "^(ExecStart|WorkingDirectory)=.*(BeamMP-Server|$SD)" "$f" 2>/dev/null; then
-        UNIT="$(basename "$f")"; break
-    fi
-done
-if [ -n "$PID" ]; then
-    cg="$(grep -oE '[^/]+\.service' "/proc/$PID/cgroup" 2>/dev/null | grep -v '^user@' | tail -n 1 || true)"
-    if [ -n "$cg" ] && [ "$cg" != "beammp-update.service" ]; then UNIT="$cg"; fi
-    MODE="process $PID, started by hand"
-    a="$PID"
-    while [ -n "$a" ] && [ "$a" -gt 1 ]; do
-        comm="$(cat "/proc/$a/comm" 2>/dev/null || true)"
-        case "$comm" in
-            screen|SCREEN)
-                name="$(screen -ls 2>/dev/null | grep -oE "[[:space:]]$a\.[^[:space:]]+" | head -n 1 | sed "s/^[[:space:]]$a\.//" || true)"
-                MODE="screen session '${name:-?}' (pid $PID)"
-                START_CMD="screen -dmS ${name:-beammp} ./$BIN"
-                break ;;
-            tmux*)
-                name="$(tmux list-panes -a -F '#{session_name} #{pane_pid}' 2>/dev/null | while read -r s pp; do
-                    b="$PID"; while [ -n "$b" ] && [ "$b" -gt 1 ]; do [ "$b" = "$pp" ] && echo "$s"; b="$(ppid_of "$b")"; done
-                done | head -n 1)"
-                MODE="tmux session '${name:-?}' (pid $PID)"
-                START_CMD="tmux new-session -d -s ${name:-beammp} -c $SD ./$BIN"
-                break ;;
-        esac
-        a="$(ppid_of "$a")"
-    done
-    if [ -n "$UNIT" ] && systemctl is-active --quiet "$UNIT"; then MODE="systemd unit $UNIT (pid $PID)"; fi
-fi
-info "$MODE"
-[ -n "$UNIT" ] && info "systemd unit for BeamMP: $UNIT ($(systemctl is-active "$UNIT" 2>/dev/null || true), $(systemctl is-enabled "$UNIT" 2>/dev/null || true))"
+install -d -m 755 -o "$SVC_USER" -g "$SVC_GROUP" "$UPD"
+install -d -m 700 -o "$SVC_USER" -g "$SVC_GROUP" "$UPD/install_backups" "$BK"
+RES="$(python3 - "$SD/ServerConfig.toml" <<'EOF'
+import re, sys
+for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
+    m = re.match(r'\s*ResourceFolder\s*=\s*"([^"]*)"', line)
+    if m:
+        print(m.group(1)); break
+else:
+    print("Resources")
+EOF
+)"
+case "$RES" in /*) ;; *) RES="$SD/$RES" ;; esac
+[ -d "$RES/Client" ] || die "$RES/Client is missing"
+sed -E '/^[[:space:]]*AuthKey[[:space:]]*=/d' "$SD/ServerConfig.toml" > "$BK/ServerConfig.toml.without_authkey"
+ls -l "$RES/Client" > "$BK/mods_list.txt"
+if [ -d "$RES/Server" ]; then tar -czf "$BK/Resources_Server.tar.gz" -C "$RES" Server; fi
+mkdir -p "$BK/map_zips"
+find "$RES/Client" -maxdepth 1 -type f -name 'magliaso_pura*.zip' -exec ln -f {} "$BK/map_zips/" \;
+cp -p "$BIN_PATH" "$BK/"
+chown -R "$SVC_USER:$SVC_GROUP" "$BK"
+info "ServerConfig.toml.without_authkey, mods_list.txt, Resources_Server.tar.gz, map_zips/ (hard links), $(basename "$BIN_PATH")"
+info "the hard links keep the current map zips on disk until you delete $BK"
 
 # ------------------------------------------------------------------ 4. the updater and its config
 say "Updater in $UPD"
+NEWPY="$UPD/beammp_update.py.install"
 if [ -f "$HERE/beammp_update.py" ]; then
-    install -m 755 "$HERE/beammp_update.py" "$UPD/beammp_update.py"
+    cp "$HERE/beammp_update.py" "$NEWPY"
 else
-    curl -fsSL "$RAW/beammp_update.py" -o "$UPD/beammp_update.py.dl"
-    python3 -m py_compile "$UPD/beammp_update.py.dl"
-    install -m 755 "$UPD/beammp_update.py.dl" "$UPD/beammp_update.py"
-    rm -f "$UPD/beammp_update.py.dl"
+    curl -fsSL "$RAW/beammp_update.py" -o "$NEWPY"
 fi
-python3 - "$UPD/beammp_update.json" "$SD" "$BIN" "${UNIT:-$UNIT_DEFAULT}" "$START_CMD" <<'EOF'
+chown "$SVC_USER:$SVC_GROUP" "$NEWPY"
+grep -q 'magliasinaNG-beammp-update' "$NEWPY" || die "beammp_update.py is not the MagliasinaNG updater"
+sudo -u "$SVC_USER" "$PY" -I "$NEWPY" --help >/dev/null || die "beammp_update.py does not run with $PY"
+install -m 755 -o "$SVC_USER" -g "$SVC_GROUP" "$NEWPY" "$UPD/beammp_update.py"
+rm -f "$NEWPY"
+python3 - "$UPD/beammp_update.json" "$SD" "$BIN" "$UNIT_ARG" "$SUDO_SYSTEMCTL" "$BRANCH_ENV" <<'EOF'
 import json, os, sys
-path, sd, binary, unit, start_cmd = sys.argv[1:]
+path, sd, binary, unit, systemctl, branch = sys.argv[1:]
 cfg = {}
 if os.path.exists(path):
-    cfg = json.load(open(path))
-new = {"server_dir": sd, "server_binary": binary, "channel": "stable", "update_map": True,
-       "update_beammp": True, "beammp_asset": "auto", "self_update": True, "force_restart_after_hours": 0,
-       "restart": {"method": "auto", "unit": unit, "start_cmd": start_cmd, "stop_cmd": "", "stop_timeout_s": 60}}
+    with open(path) as f:
+        cfg = json.load(f)
+new = {"channel": "stable", "update_map": True, "update_beammp": True, "beammp_asset": "auto",
+       "self_update": True, "self_update_branch": "main", "enforce_map": False, "force_restart_after_hours": 0,
+       "verify_timeout_s": 180, "verify_extra_s_new_map": 600, "empty_recheck_s": 35,
+       "restart": {"stop_timeout_s": 90}}
 for k, v in new.items():  # keep what the owner already set
     if isinstance(v, dict):
         cfg.setdefault(k, {})
@@ -166,20 +170,24 @@ for k, v in new.items():  # keep what the owner already set
     else:
         cfg.setdefault(k, v)
 cfg["server_dir"], cfg["server_binary"] = sd, binary
-if start_cmd:  # detected now (screen/tmux): wins over an older value
-    cfg["restart"]["start_cmd"] = start_cmd
-json.dump(cfg, open(path + ".tmp", "w"), indent=2, sort_keys=True)
+cfg["restart"].update({"method": "systemd", "unit": unit, "systemctl": systemctl})
+if branch:
+    cfg["self_update_branch"] = branch
+with open(path + ".tmp", "w") as f:
+    json.dump(cfg, f, indent=2, sort_keys=True)
+    f.write("\n")
 os.replace(path + ".tmp", path)
-print("   " + path + ": " + json.dumps({k: cfg[k] for k in ("channel", "restart")}))
+show = {k: cfg[k] for k in ("channel", "self_update_branch", "enforce_map", "restart")}
+print("   " + path + ": " + json.dumps(show))
 EOF
+chown "$SVC_USER:$SVC_GROUP" "$UPD/beammp_update.json"
+chmod 644 "$UPD/beammp_update.json"
 
-# ------------------------------------------------------------------ 5. systemd units (sudo)
-SYSTEMCTL="$(command -v systemctl)"
-UNIT="${UNIT:-$UNIT_DEFAULT}"
+# ------------------------------------------------------------------ 5. systemd units
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-say "systemd units (sudo needed: you may be asked for your password)"
-if [ ! -f "/etc/systemd/system/$UNIT" ] && [ ! -f "/lib/systemd/system/$UNIT" ] && [ ! -f "/usr/lib/systemd/system/$UNIT" ]; then
+say "systemd units"
+if [ "$HAVE_UNIT" = 0 ]; then
     cat > "$TMP/$UNIT" <<EOF
 [Unit]
 Description=BeamMP server (MagliasinaNG)
@@ -188,9 +196,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=$OWNER
+User=$SVC_USER
 WorkingDirectory=$SD
-ExecStart=$SD/$BIN
+ExecStart=$BIN_PATH
 StandardInput=null
 Restart=on-failure
 RestartSec=10
@@ -200,21 +208,21 @@ TimeoutStopSec=60
 [Install]
 WantedBy=multi-user.target
 EOF
-    sudo install -m 644 "$TMP/$UNIT" "/etc/systemd/system/$UNIT"
+    install -m 644 "$TMP/$UNIT" "/etc/systemd/system/$UNIT"
     info "wrote /etc/systemd/system/$UNIT (not enabled, not started)"
-    NEW_UNIT=1
-else
-    info "using the existing unit $UNIT"
-    NEW_UNIT=0
-fi
-
-cat > "$TMP/sudoers" <<EOF
-# MagliasinaNG updater: lets $OWNER start and stop the BeamMP unit only.
-$OWNER ALL=(root) NOPASSWD: $SYSTEMCTL start $UNIT, $SYSTEMCTL stop $UNIT, $SYSTEMCTL restart $UNIT
+    if [ "$NEED_RULE" = 1 ]; then
+        cat > "$TMP/sudoers" <<EOF
+# MagliasinaNG updater: lets $SVC_USER start and stop the BeamMP unit only.
+$SVC_USER ALL=(root) NOPASSWD: $SYSTEMCTL start $UNIT_BASE, $SYSTEMCTL stop $UNIT_BASE, $SYSTEMCTL restart $UNIT_BASE
 EOF
-sudo visudo -cf "$TMP/sudoers" >/dev/null || die "the sudoers rule does not check out"
-sudo install -m 440 "$TMP/sudoers" /etc/sudoers.d/beammp-update
-info "wrote /etc/sudoers.d/beammp-update ($OWNER may run: systemctl start|stop|restart $UNIT)"
+        visudo -cf "$TMP/sudoers" >/dev/null || die "the sudoers rule does not check out"
+        install -m 440 "$TMP/sudoers" /etc/sudoers.d/beammp-update
+        info "wrote /etc/sudoers.d/beammp-update ($SVC_USER may run: systemctl start|stop|restart $UNIT_BASE)"
+        NEED_RULE=0
+    fi
+else
+    info "$UNIT exists: left as it is"
+fi
 
 cat > "$TMP/beammp-update.service" <<EOF
 [Unit]
@@ -224,14 +232,16 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-User=$OWNER
+User=$SVC_USER
+Group=$SVC_GROUP
 WorkingDirectory=$UPD
-ExecStart=/usr/bin/env python3 $UPD/beammp_update.py --once
-# A server started by the updater with the "command" method (screen, tmux, plain) must outlive this run.
+ExecStart=$PY $UPD/beammp_update.py --once
+# A server started with the "command" method must outlive this run (not used with the systemd method).
 KillMode=process
 TimeoutStartSec=4h
 Nice=10
 IOSchedulingClass=idle
+PrivateTmp=true
 EOF
 cat > "$TMP/beammp-update.timer" <<EOF
 [Unit]
@@ -246,27 +256,22 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
-sudo install -m 644 "$TMP/beammp-update.service" /etc/systemd/system/beammp-update.service
-sudo install -m 644 "$TMP/beammp-update.timer" /etc/systemd/system/beammp-update.timer
-sudo systemctl daemon-reload
-sudo systemctl enable --now beammp-update.timer
+install -m 644 "$TMP/beammp-update.service" /etc/systemd/system/beammp-update.service
+install -m 644 "$TMP/beammp-update.timer" /etc/systemd/system/beammp-update.timer
+systemctl daemon-reload
+systemctl enable --now beammp-update.timer
 info "beammp-update.timer enabled: $(systemctl list-timers beammp-update.timer --no-legend 2>/dev/null | head -n 1)"
+chown -R "$SVC_USER:$SVC_GROUP" "$UPD"
 
 # ------------------------------------------------------------------ summary
 say "Done"
-info "check now (no changes): python3 $UPD/beammp_update.py --dry-run"
-info "status:                 python3 $UPD/beammp_update.py --status"
-info "log:                    journalctl -u beammp-update.service -e   (and $UPD/beammp_update.log)"
-if [ "$NEW_UNIT" = 1 ] || ! systemctl is-active --quiet "$UNIT"; then
-    echo
-    if [ -n "$PID" ]; then
-        info "The server runs outside systemd ($MODE). The updater can restart it like that"
-        info "(SIGTERM, then: ${START_CMD:-the binary in the background}), but systemd is more robust."
-        info "To switch over when nobody is online (python3 $UPD/beammp_update.py --status shows players):"
-        info "    kill -TERM $PID            # stops the server cleanly (BeamMP handles SIGTERM)"
-        info "    sudo systemctl enable --now $UNIT"
-    else
-        info "The server is not running. To start it under systemd (and at every boot):"
-        info "    sudo systemctl enable --now $UNIT"
-    fi
+if [ "$NEED_RULE" = 1 ]; then
+    warn "$SVC_USER has no password-free sudo rule for 'systemctl start|stop $UNIT_BASE'."
+    warn "The updater downloads updates but cannot restart the server, so it applies nothing. Add with 'sudo visudo -f /etc/sudoers.d/beammp':"
+    warn "    $SVC_USER ALL=(root) NOPASSWD: $SYSTEMCTL start $UNIT_BASE, $SYSTEMCTL stop $UNIT_BASE, $SYSTEMCTL restart $UNIT_BASE"
+    warn "then run this script again (it writes the exact command form into beammp_update.json)."
 fi
+info "check now (no changes):  sudo -u $SVC_USER $PY $UPD/beammp_update.py --dry-run"
+info "status:                  sudo -u $SVC_USER $PY $UPD/beammp_update.py --status"
+info "log:                     journalctl -u beammp-update.service -e   (and $UPD/beammp_update.log)"
+info "next timer run:          systemctl list-timers beammp-update.timer"

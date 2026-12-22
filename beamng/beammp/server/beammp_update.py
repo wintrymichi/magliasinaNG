@@ -9,9 +9,13 @@ Run every 15 minutes by beammp-update.timer (see README.md next to this file). O
    newest BeamMP-Server release, and downloads what is new into a staging folder (.part files, resume,
    sha256 check against the release digest, free-space check);
 3. asks the running server for its player count (the BeamMP "I" query on the local port) and applies the
-   staged updates only when it says 0 players: stop, swap files, start, check that the server answers
-   again; when it does not, everything is put back and the server is started again;
-4. replaces itself with the copy on the main branch when that copy compiles.
+   staged updates only when it is empty: 0 players on two replies about 35 s apart (the reply is the last
+   heartbeat, up to ~30 s old) and no TCP connection from another host on the server port. Then: stop,
+   swap files, start, check that the server answers again; when it does not, everything is put back and
+   the server is started again. A server the updater stopped is always started again (also after a crash
+   of this script: "stopped_by_updater" in status.json, checked at the next run);
+4. replaces itself with the copy on the configured branch (self_update_branch) when that copy compiles and
+   runs, also when the run itself failed (so a fix on GitHub can heal a broken updater).
 
 Only magliaso_pura*.zip files in Resources/Client are ever moved; every other mod stays as it is.
 The zips keep the release's file names and bytes (the players' launcher pre-places the same files in
@@ -33,6 +37,8 @@ import os
 import platform
 import py_compile
 import re
+import ipaddress
+import shlex
 import shutil
 import signal
 import socket
@@ -42,18 +48,20 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 
 SCRIPT_ID = "magliasinaNG-beammp-update"  # a self-update must contain this marker
-SCRIPT_VERSION = "1.0.0"
+SCRIPT_VERSION = "1.1.0"
 MAP_REPO = "wintrymichi/magliasinaNG"
 BEAMMP_REPO = "BeamMP/BeamMP-Server"
 API = "https://api.github.com/repos/"
-SELF_URL = ("https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/"
+SELF_URL = ("https://raw.githubusercontent.com/wintrymichi/magliasinaNG/{branch}/"
             "beamng/beammp/server/beammp_update.py")
 MAP_GLOB = "magliaso_pura*.zip"
 MAP_INFO = "/levels/magliaso_pura/info.json"
+MOVE_TMP = ".magliasina-move"  # suffix of a copy in progress (a move across file systems)
 USER_AGENT = "magliasinaNG-beammp-update/" + SCRIPT_VERSION
 
 DEFAULTS = {
@@ -64,18 +72,23 @@ DEFAULTS = {
     "restart": {
         "method": "auto",            # auto | systemd | command
         "unit": "beammp.service",
+        "systemctl": "sudo -n systemctl",  # systemd method, start/stop: must match the sudoers rule exactly
         "start_cmd": "",             # command method: shell command run in server_dir (empty: start the binary)
         "stop_cmd": "",              # command method: shell command (empty: SIGTERM to the server process)
         "stop_timeout_s": 60,
     },
-    "channel": "stable",             # stable | nightly
+    "channel": "stable",             # stable (newest release with map zips) | nightly (pre-release "nightly")
+    "enforce_map": False,            # true: also set Map = MAP_INFO in ServerConfig.toml (restart at 0 players)
     "update_map": True,
     "update_beammp": True,
     "beammp_asset": "auto",          # or an exact asset name like BeamMP-Server.ubuntu.24.04.x86_64
     "self_update": True,
+    "self_update_branch": "main",    # branch of wintrymichi/magliasinaNG the updater updates itself from
+    "self_update_url": "",           # overrides the URL (tests)
     "force_restart_after_hours": 0,  # 0 = never; otherwise restart (at 0 players) after this many hours
-    "verify_timeout_s": 90,
-    "verify_extra_s_new_map": 120,   # the server hashes new zips before it opens the port
+    "verify_timeout_s": 180,
+    "verify_extra_s_new_map": 600,   # the server hashes new zips (2.5 GB) before it opens the port
+    "empty_recheck_s": 35,           # second player query after this many seconds (the reply can be ~30 s old)
     "free_space_margin_gb": 2,
     "query_host": "auto",            # auto: 127.0.0.1 then ::1 (or ServerConfig IP when it is a fixed one)
     "port": 0,                       # 0: read from ServerConfig.toml
@@ -113,11 +126,25 @@ def asset_sha(asset: dict):
 
 
 def move(src: str, dst: str) -> None:
-    """Rename when on one file system, copy-and-delete otherwise."""
+    """Rename when on one file system; otherwise copy to dst + MOVE_TMP, rename that, delete src.
+    A copy cut off half-way leaves no partial file under dst's name (the temp copy is removed)."""
     try:
         os.replace(src, dst)
+        return
     except OSError:
-        shutil.move(src, dst)
+        if not os.path.exists(src):
+            raise
+    tmp = dst + MOVE_TMP
+    try:
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+    os.remove(src)
 
 
 def write_json_atomic(path: str, data) -> None:
@@ -233,8 +260,9 @@ def read_server_config(path: str) -> dict:
     return out
 
 
-def ensure_map_setting(path: str) -> bool:
-    """Make [General] Map = MAP_INFO. Changes only that line (a backup copy first); True if changed."""
+def ensure_map_setting(path: str):
+    """Make [General] Map = MAP_INFO. Changes only that line. Returns (changed, old Map value or None).
+    No backup copy of the file is made: it holds the AuthKey. The caller keeps the old value in status.json."""
     with open(path, "rb") as f:
         data = f.read()
     lines = data.splitlines(keepends=True)
@@ -250,17 +278,17 @@ def ensure_map_setting(path: str) -> bool:
         if section == "General":
             m = re.match(rb"^(\s*)Map(\s*)=(.*?)(\r?\n)?$", line)
             if m:
-                if _toml_value(m.group(3).decode("utf-8", "replace")) == MAP_INFO:
-                    return False
+                old = _toml_value(m.group(3).decode("utf-8", "replace"))
+                if old == MAP_INFO:
+                    return False, old
                 lines[i] = m.group(1) + b'Map = "' + MAP_INFO.encode() + b'"' + (m.group(4) or b"")
                 break
     else:
+        old = None
         if general_at is None:
             raise UpdateError("ServerConfig.toml has no [General] section")
         eol = b"\r\n" if lines[general_at].endswith(b"\r\n") else b"\n"
         lines.insert(general_at + 1, b'Map = "' + MAP_INFO.encode() + b'"' + eol)
-    backup = path + ".bak-" + datetime.now().strftime("%Y%m%d-%H%M%S")
-    shutil.copy2(path, backup)
     mode = os.stat(path).st_mode & 0o777
     tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
@@ -268,8 +296,8 @@ def ensure_map_setting(path: str) -> bool:
         f.write(b"".join(lines))
     os.chmod(tmp, mode)
     os.replace(tmp, path)
-    log.info("ServerConfig.toml: Map set to %s (backup %s)", MAP_INFO, os.path.basename(backup))
-    return True
+    log.info("ServerConfig.toml: Map set to %s (it was %r)", MAP_INFO, old)
+    return True, old
 
 
 # ----------------------------------------------------------------------------------------- info query
@@ -299,10 +327,60 @@ def query_info(host: str, port: int, timeout: float = 5.0):
                 body += chunk
     except OSError:
         return ("down", None)
+    text = body.decode("utf-8", "replace")
     try:
-        return ("ok", json.loads(body.decode("utf-8", "replace")))
+        info = json.loads(text)
     except ValueError:
-        return ("empty", None)
+        info = {k: v[-1] for k, v in urllib.parse.parse_qs(text).items()} if "players=" in text else None
+    return ("ok", info) if isinstance(info, dict) else ("empty", None)
+
+
+def mod_names(modlist) -> set:
+    """Names in the "modlist" of the info reply ("/a.zip;/b.zip;" or "/a;/b;"), without .zip."""
+    out = set()
+    for t in str(modlist or "").split(";"):
+        t = t.strip().rsplit("/", 1)[-1]
+        if t.lower().endswith(".zip"):
+            t = t[:-4]
+        if t:
+            out.add(t)
+    return out
+
+
+def _proc_addr(hexaddr: str):
+    raw = bytes.fromhex(hexaddr)
+    # /proc/net/tcp*: the address is a sequence of 32-bit words in host (little-endian) order
+    raw = b"".join(raw[i:i + 4][::-1] for i in range(0, len(raw), 4))
+    return ipaddress.ip_address(raw)
+
+
+def remote_connections(port: int, paths=("/proc/net/tcp", "/proc/net/tcp6")) -> list:
+    """Established TCP connections to local port `port` from other hosts (loopback ones, such as our own
+    "I" query, are left out). Returns ["addr:port", ...]."""
+    out = []
+    for path in paths:
+        try:
+            with open(path, encoding="ascii", errors="replace") as f:
+                rows = f.read().splitlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            parts = row.split()
+            if len(parts) < 4 or parts[3] != "01":  # 01 = ESTABLISHED
+                continue
+            try:
+                laddr, lport = parts[1].split(":")
+                raddr, rport = parts[2].split(":")
+                if int(lport, 16) != port:
+                    continue
+                ip = _proc_addr(raddr)
+            except ValueError:
+                continue
+            mapped = getattr(ip, "ipv4_mapped", None)
+            if ip.is_loopback or (mapped is not None and mapped.is_loopback):
+                continue
+            out.append("%s:%d" % (mapped or ip, int(rport, 16)))
+    return out
 
 
 def player_count(info) -> int | None:
@@ -416,6 +494,9 @@ class Server:
                 return last
         return last
 
+    def remote_connections(self) -> list:
+        return remote_connections(self.port())
+
     # -- process
     def pids(self) -> list:
         want = os.path.realpath(self.binary)
@@ -433,12 +514,30 @@ class Server:
                 out.append(int(d))
         return out
 
-    def _systemctl(self, *args, sudo=False):
-        cmd = ["systemctl"] + list(args)
+    def systemctl_cmd(self, *args, sudo=False) -> list:
+        """systemctl command line. start/stop (sudo=True) use restart.systemctl ("sudo -n systemctl"), which
+        must match the sudoers rule of the server's user word for word (also the unit name)."""
         if sudo and os.geteuid() != 0:
-            cmd = ["sudo", "-n"] + cmd
-        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                              universal_newlines=True, timeout=180)
+            return shlex.split(self.r.get("systemctl") or "sudo -n systemctl") + list(args)
+        return ["systemctl"] + list(args)
+
+    def _systemctl(self, *args, sudo=False):
+        return subprocess.run(self.systemctl_cmd(*args, sudo=sudo), stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, universal_newlines=True, timeout=180)
+
+    def _systemctl_or_fail(self, action: str) -> None:
+        cmd = self.systemctl_cmd(action, self.r["unit"], sudo=True)
+        try:
+            p = self._systemctl(action, self.r["unit"], sudo=True)
+            rc, out = p.returncode, p.stdout.strip()
+        except (OSError, subprocess.SubprocessError) as e:
+            rc, out = -1, str(e)
+        if rc != 0:
+            user = os.environ.get("USER") or str(os.geteuid())
+            raise UpdateError(
+                "`%s` failed (exit %d): %s. The sudoers rule of user %s must allow exactly this command "
+                "without a password (`sudo -n -l` lists the rules); or set restart.systemctl in "
+                "beammp_update.json" % (" ".join(cmd), rc, out[-300:], user))
 
     def method(self) -> str:
         m = self.r.get("method", "auto")
@@ -460,9 +559,7 @@ class Server:
         log.info("stopping the server (%s)", method)
         timeout = float(self.r.get("stop_timeout_s", 60))
         if method == "systemd":
-            p = self._systemctl("stop", self.r["unit"], sudo=True)
-            if p.returncode != 0:
-                raise UpdateError("systemctl stop failed: " + p.stdout.strip()[-300:])
+            self._systemctl_or_fail("stop")
         elif self.r.get("stop_cmd"):
             subprocess.run(self.r["stop_cmd"], shell=True, cwd=self.dir, timeout=timeout + 30)
         else:
@@ -484,9 +581,7 @@ class Server:
         method = self.method() if self.r.get("method", "auto") != "auto" else self._start_method()
         log.info("starting the server (%s)", method)
         if method == "systemd":
-            p = self._systemctl("start", self.r["unit"], sudo=True)
-            if p.returncode != 0:
-                raise UpdateError("systemctl start failed: " + p.stdout.strip()[-300:])
+            self._systemctl_or_fail("start")
             return
         if self.r.get("start_cmd"):
             cmd, shell = self.r["start_cmd"], True
@@ -508,14 +603,14 @@ class Server:
         return "command"
 
     def wait_up(self, timeout: float, expect_mods=(), expect_version=None) -> bool:
+        """True once the server answers the info query with its data (and the expected mods / version).
+        An empty reply is not enough: it comes before the first heartbeat, so keep polling."""
         end = time.time() + timeout
         while time.time() < end:
             state, info = self.query()
-            if state == "empty":
-                return True
             if state == "ok":
-                mods = info.get("modlist", "")
-                ok_mods = all(("/%s;" % m) in mods for m in expect_mods)
+                names = mod_names(info.get("modlist", ""))
+                ok_mods = mod_names(";".join(expect_mods)) <= names
                 ok_ver = expect_version is None or parse_version(info.get("version", "")) == expect_version
                 if ok_mods and ok_ver:
                     return True
@@ -717,6 +812,86 @@ class Updater:
     def journal(self, data) -> None:
         write_json_atomic(self.journal_path, data)
 
+    def timeout(self, extra: float = 0) -> float:
+        return float(self.cfg.get("verify_timeout_s", 180)) + extra
+
+    def stop_server(self, why: str) -> None:
+        """Every stop goes through here: the mark is saved before the stop, so a crash of this script after
+        it is healed at the next run (the server is started again)."""
+        self.status["stopped_by_updater"] = {"time": now_iso(), "why": why}
+        self.save()
+        self.server.stop()
+
+    def start_verified(self, timeout: float, expect_mods=(), expect_version=None) -> bool:
+        self.server.start()
+        ok = self.server.wait_up(timeout, expect_mods, expect_version)
+        if ok:
+            self.status.pop("stopped_by_updater", None)
+            self.save()
+        return ok
+
+    def ensure_running(self, why: str) -> None:
+        """After a stop (finally): put back an unfinished swap and start the server when the updater stopped
+        it and it has not been started and verified since. Never raises."""
+        if "stopped_by_updater" not in self.status or self.dry:
+            return
+        try:
+            if os.path.exists(self.journal_path):
+                with open(self.journal_path, encoding="utf-8") as f:
+                    self.undo(json.load(f))
+                os.remove(self.journal_path)
+            if self.server.pids() or self.server.query()[0] != "down":
+                ok = self.server.wait_up(self.timeout())
+                if ok:
+                    self.status.pop("stopped_by_updater", None)
+            else:
+                log.warning("the server stopped by the updater is not running (%s): starting it", why)
+                ok = self.start_verified(self.timeout(float(self.cfg.get("verify_extra_s_new_map", 600))))
+                self.mark_restart("started again after: " + why)
+            if not ok:
+                self.error("the server does not answer after %s: the next run starts it again if it is down"
+                           % why)
+        except Exception as e:  # noqa: BLE001 - this is the last line of defence
+            self.error("could not start the server again after %s: %r" % (why, e))
+        self.save()
+
+    def heal_stopped(self) -> None:
+        """At the start of a run: the updater stopped the server earlier and did not see it come back."""
+        mark = self.status.get("stopped_by_updater")
+        if not mark:
+            return
+        if self.server.pids() or self.server.query()[0] != "down":
+            log.info("the server stopped by the updater (%s) runs again", mark.get("time"))
+            self.status.pop("stopped_by_updater", None)
+            return
+        if self.dry:
+            log.info("dry run: the updater stopped the server (%s) and it is down: would start it", mark)
+            return
+        self.ensure_running("an earlier run (%s)" % mark.get("why"))
+
+    def server_empty(self):
+        """(True, why) only when nobody can be on the server: 0 players on two info replies empty_recheck_s
+        apart (the reply is the last heartbeat, up to ~30 s old) and no TCP connection from another host
+        on the server port, before and after the wait."""
+        wait = float(self.cfg.get("empty_recheck_s", 35))
+        for i in range(2):
+            if i:
+                time.sleep(wait)
+            state, info = self.server.query()
+            players = player_count(info) if state == "ok" else None
+            self.status["players"] = {"time": now_iso(), "state": state, "players": players}
+            if state != "ok":
+                return False, ("the server gives no player count (InformationPacket = false?)" if state == "empty"
+                               else "the server does not answer")
+            if players != 0:
+                return False, ("%s players online" % players if players is not None else
+                               "the info reply has no player count")
+            conns = self.server.remote_connections()
+            if conns:
+                return False, "0 players in the info reply, but %d TCP connection(s) from other hosts on port %d" % (
+                    len(conns), self.server.port())
+        return True, "empty"
+
     def apply_map(self, target) -> bool:
         client = self.server.client_dir()
         old = self.installed_map_files()
@@ -739,26 +914,55 @@ class Updater:
                     os.remove(os.path.join(self.stage_map, n + ".sha256"))
                 except OSError:
                     pass
-            ensure_map_setting(self.server.config_path)
+            if self.cfg.get("enforce_map"):
+                self.fix_map_setting()
         except (OSError, UpdateError) as e:
             self.error("map swap failed: %s" % e)
             self.undo_map(j)
+            os.remove(self.journal_path)
             return False
-        extra = float(self.cfg.get("verify_extra_s_new_map", 120))
-        return self._start_verify(j, extra, expect_mods=[n[:-4] for n in new])
+        extra = float(self.cfg.get("verify_extra_s_new_map", 600))
+        return self._start_verify(j, extra, expect_mods=new)
+
+    def fix_map_setting(self) -> None:
+        changed, old = ensure_map_setting(self.server.config_path)
+        if changed:
+            self.status["config_map_changed"] = {"time": now_iso(), "old": old, "new": MAP_INFO}
 
     def undo_map(self, j) -> None:
+        """Put the old zips back. Also removes what a cut-off move left: a new zip that is in Resources/Client
+        but not recorded as moved (all old zips are moved out before the first new one moves in), and
+        temp copies of a move across file systems."""
         client = self.server.client_dir()
-        for n in j.get("moved_new", []):
+        old = j.get("old", [])
+        moved_new = j.get("moved_new", [])
+        for n in moved_new:
             p = os.path.join(client, n)
             if os.path.exists(p):
                 move(p, os.path.join(self.stage_map, n))
                 with open(os.path.join(self.stage_map, n + ".sha256"), "w") as f:
                     f.write("rolled-back\n")
-        for n in j.get("moved_old", []):
-            p = os.path.join(self.backup_map, n)
-            if os.path.exists(p):
-                move(p, os.path.join(client, n))
+        all_old_out = sorted(j.get("moved_old", [])) == sorted(old)
+        for n in j.get("new", []):
+            for p in (os.path.join(client, n + MOVE_TMP), os.path.join(self.stage_map, n + MOVE_TMP)):
+                if os.path.exists(p):
+                    os.remove(p)
+            p = os.path.join(client, n)
+            if all_old_out and n not in moved_new and os.path.exists(p):
+                log.warning("removing the partly moved %s from %s", n, client)
+                os.remove(p)
+        for n in old:
+            tmp = os.path.join(client, n + MOVE_TMP)
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            if n in j.get("moved_old", []):
+                p = os.path.join(self.backup_map, n)
+                if os.path.exists(p):
+                    move(p, os.path.join(client, n))
+            else:
+                bp = os.path.join(self.backup_map, n + MOVE_TMP)
+                if os.path.exists(bp):
+                    os.remove(bp)
 
     def apply_beammp(self, t, staged: str) -> bool:
         b = self.server.binary
@@ -777,6 +981,7 @@ class Updater:
         except OSError as e:
             self.error("binary swap failed: %s" % e)
             self.undo_beammp(j)
+            os.remove(self.journal_path)
             return False
         return self._start_verify(j, 0, expect_version=t["version"])
 
@@ -784,15 +989,16 @@ class Updater:
         b = self.server.binary
         if j.get("swapped") and os.path.exists(b + ".old"):
             os.replace(b + ".old", b)
+        if os.path.exists(b + ".new"):
+            os.remove(b + ".new")
 
     def undo(self, j) -> None:
         (self.undo_map if j.get("kind") == "map" else self.undo_beammp)(j)
 
     def _start_verify(self, j, extra: float, expect_mods=(), expect_version=None) -> bool:
-        timeout = float(self.cfg.get("verify_timeout_s", 90)) + extra
+        timeout = self.timeout(extra)
         try:
-            self.server.start()
-            ok = self.server.wait_up(timeout, expect_mods, expect_version)
+            ok = self.start_verified(timeout, expect_mods, expect_version)
         except (OSError, UpdateError, subprocess.SubprocessError) as e:
             log.error("start failed: %s", e)
             ok = False
@@ -802,13 +1008,12 @@ class Updater:
             return True
         self.error("%s update: the server did not answer within %ds, rolling back" % (j["kind"], timeout))
         try:
-            self.server.stop()
+            self.stop_server("rollback of a failed %s update" % j["kind"])
         except (OSError, UpdateError, subprocess.SubprocessError) as e:
             log.error("stop after the failed start: %s", e)
         self.undo(j)
         os.remove(self.journal_path)
-        self.server.start()
-        if self.server.wait_up(timeout):
+        if self.start_verified(self.timeout(float(self.cfg.get("verify_extra_s_new_map", 600)))):
             log.info("rollback done, the server answers again")
         else:
             self.error("rollback done but the server does not answer: look at it by hand")
@@ -818,28 +1023,43 @@ class Updater:
     def mark_restart(self, why: str) -> None:
         self.status["last_restart"] = {"time": now_iso(), "epoch": int(time.time()), "reason": why}
 
-    def recover_journal(self) -> None:
+    def recover_journal(self) -> bool:
+        """Put back an apply that was cut off (apply_journal.json). False when it has to wait (players on a
+        server that runs), True when there was nothing to do or it is done."""
         if not os.path.exists(self.journal_path):
-            return
+            return True
         with open(self.journal_path, encoding="utf-8") as f:
             j = json.load(f)
-        self.error("an earlier %s update was interrupted (%s): putting the old files back" % (j["kind"], j["time"]))
+        why = "an earlier %s update was interrupted (%s)" % (j["kind"], j["time"])
+        if self.server.pids() or self.server.query()[0] != "down":
+            empty, reason = self.server_empty()
+            if not empty:
+                self.error("%s; the server runs and is not empty (%s): the old files are put back when it is"
+                           % (why, reason))
+                return False
+        self.error(why + ": putting the old files back")
         if self.dry:
-            return
+            return False
         try:
-            self.server.stop()
-        except (OSError, UpdateError, subprocess.SubprocessError) as e:
-            log.error("stop: %s", e)
-        self.undo(j)
-        os.remove(self.journal_path)
-        self.server.start()
-        self.server.wait_up(float(self.cfg.get("verify_timeout_s", 90)))
-        self.mark_restart("recovery of an interrupted update")
+            if self.server.pids() or self.server.query()[0] != "down":
+                self.stop_server("recovery of an interrupted update")
+            else:
+                self.status["stopped_by_updater"] = {"time": now_iso(), "why": "recovery (it was down)"}
+            self.undo(j)
+            os.remove(self.journal_path)
+            self.start_verified(self.timeout(float(self.cfg.get("verify_extra_s_new_map", 600))))
+            self.mark_restart("recovery of an interrupted update")
+        finally:
+            self.ensure_running("the recovery of an interrupted update")
+        return True
 
     # -- main steps
     def run(self) -> int:
         self.status["last_check"] = now_iso()
-        self.recover_journal()
+        if not self.recover_journal():
+            self.save()
+            return 1
+        self.heal_stopped()
         rc = 0
         map_t = bin_t = None
         map_ready = bin_staged = None
@@ -859,7 +1079,9 @@ class Updater:
             rc = 1
         cfg_fix = False
         try:
-            cfg_fix = self.server.settings().get("Map") not in (None, MAP_INFO)
+            current_map = self.server.settings().get("Map")
+            self.status["config_map"] = current_map
+            cfg_fix = bool(self.cfg.get("enforce_map")) and current_map != MAP_INFO
         except OSError:
             pass
         self.status["pending"] = {
@@ -879,23 +1101,22 @@ class Updater:
             return rc
 
         state, info = self.server.query()
-        players = player_count(info) if state == "ok" else None
-        self.status["players"] = {"time": now_iso(), "state": state, "players": players}
         if state == "down":
+            self.status["players"] = {"time": now_iso(), "state": state, "players": None}
             log.warning("the server does not answer on port %d: staged updates wait for it", self.server.port())
             self.save()
             return rc
-        if players != 0 and not self.force:
-            if players is None:
-                log.warning("the server gives no player count (InformationPacket = false?): not restarting")
-            else:
-                log.info("%d players online: updates wait", players)
-            self.save()
-            return rc
         if self.dry:
-            log.info("dry run: would apply map=%s beammp=%s config_fix=%s restart_due=%s",
-                     bool(map_ready), bool(bin_staged), cfg_fix, restart_due)
+            log.info("dry run: players %s; would apply (at 0 players) map=%s beammp=%s config_fix=%s "
+                     "restart_due=%s", player_count(info) if state == "ok" else state, bool(map_ready),
+                     bool(bin_staged), cfg_fix, restart_due)
             return rc
+        if not self.force:
+            empty, why = self.server_empty()
+            if not empty:
+                log.info("updates wait: %s", why)
+                self.save()
+                return rc
 
         try:
             rc = max(rc, self._apply(map_t, map_ready, bin_t, bin_staged, cfg_fix, restart_due))
@@ -909,8 +1130,11 @@ class Updater:
         rc = 0
         applied = False
         if map_ready:
-            self.server.stop()
-            ok = self.apply_map(map_t)
+            try:
+                self.stop_server("map update " + map_t["tag"])
+                ok = self.apply_map(map_t)
+            finally:
+                self.ensure_running("the map update")
             applied = True
             if ok:
                 self.status["map"] = {"tag": map_t["tag"], "installed_at": now_iso(),
@@ -923,10 +1147,15 @@ class Updater:
                 rc = 1
             self.save()
         if bin_staged:
-            state, info = self.server.query()
-            if self.force or (state == "ok" and player_count(info) == 0):
-                self.server.stop()
-                ok = self.apply_beammp(bin_t, bin_staged)
+            empty, why = (True, "forced") if self.force else self.server_empty()
+            if not empty:
+                log.info("BeamMP-Server update waits: %s", why)
+            else:
+                try:
+                    self.stop_server("BeamMP-Server update " + bin_t["tag"])
+                    ok = self.apply_beammp(bin_t, bin_staged)
+                finally:
+                    self.ensure_running("the BeamMP-Server update")
                 applied = True
                 if ok:
                     self.status["server"]["version"] = ".".join(map(str, bin_t["version"]))
@@ -937,12 +1166,15 @@ class Updater:
                     rc = 1
                 self.save()
         if not applied and (cfg_fix or restart_due or self.force):
-            self.server.stop()
-            if cfg_fix:
-                ensure_map_setting(self.server.config_path)
-            self.server.start()
-            ok = self.server.wait_up(float(self.cfg.get("verify_timeout_s", 90)))
-            self.mark_restart("config fix" if cfg_fix else "forced" if self.force else "periodic restart")
+            why = "config fix" if cfg_fix else "forced" if self.force else "periodic restart"
+            try:
+                self.stop_server(why)
+                if cfg_fix:
+                    self.fix_map_setting()
+                ok = self.start_verified(self.timeout())
+                self.mark_restart(why)
+            finally:
+                self.ensure_running("the restart (%s)" % why)
             if not ok:
                 self.error("the server does not answer after the restart")
                 rc = 1
@@ -956,65 +1188,86 @@ class Updater:
         if not backup and not has_bin:
             log.error("nothing to roll back to (no backup/map files, no %s.old)", self.server.binary)
             return 1
-        self.server.stop()
-        hold = {}
-        if backup:
-            cur = self.installed_map_record(None)
-            hold["map"] = map_fingerprint(cur)
-            aside = os.path.join(self.state_dir, "rolled_back")
-            os.makedirs(aside, exist_ok=True)
-            for n in os.listdir(aside):
-                os.remove(os.path.join(aside, n))
-            for n in self.installed_map_files():
-                move(os.path.join(client, n), os.path.join(aside, n))
-            for n in backup:
-                move(os.path.join(self.backup_map, n), os.path.join(client, n))
-            self.status["map"] = {"tag": "rolled back", "installed_at": now_iso(), "assets": []}
-            log.info("map rolled back to %s (the newer zips are in %s)", backup, aside)
-        if has_bin:
-            hold["beammp"] = self.status.get("server", {}).get("latest")
-            os.replace(self.server.binary, self.server.binary + ".rolled_back")
-            os.replace(self.server.binary + ".old", self.server.binary)
-            log.info("BeamMP-Server binary rolled back")
-        self.status["hold"] = hold
-        self.server.start()
-        ok = self.server.wait_up(float(self.cfg.get("verify_timeout_s", 90)) +
-                                 float(self.cfg.get("verify_extra_s_new_map", 120)))
-        self.mark_restart("manual rollback")
+        ok = False
+        try:
+            self.stop_server("manual rollback")
+            hold = {}
+            if backup:
+                cur = self.installed_map_record(None)
+                hold["map"] = map_fingerprint(cur)
+                aside = os.path.join(self.state_dir, "rolled_back")
+                os.makedirs(aside, exist_ok=True)
+                for n in os.listdir(aside):
+                    os.remove(os.path.join(aside, n))
+                for n in self.installed_map_files():
+                    move(os.path.join(client, n), os.path.join(aside, n))
+                for n in backup:
+                    move(os.path.join(self.backup_map, n), os.path.join(client, n))
+                self.status["map"] = {"tag": "rolled back", "installed_at": now_iso(), "assets": []}
+                log.info("map rolled back to %s (the newer zips are in %s)", backup, aside)
+            if has_bin:
+                hold["beammp"] = self.status.get("server", {}).get("latest")
+                os.replace(self.server.binary, self.server.binary + ".rolled_back")
+                os.replace(self.server.binary + ".old", self.server.binary)
+                log.info("BeamMP-Server binary rolled back")
+            self.status["hold"] = hold
+            ok = self.start_verified(self.timeout(float(self.cfg.get("verify_extra_s_new_map", 600))))
+            self.mark_restart("manual rollback")
+        finally:
+            self.ensure_running("the manual rollback")
         if not ok:
             self.error("rollback: the server does not answer")
         self.save()
         return 0 if ok else 1
 
     def self_update(self) -> None:
-        if not self.cfg.get("self_update", True) or self.dry:
-            return
-        try:
-            new = fetch_bytes(SELF_URL)
-        except (OSError, urllib.error.URLError) as e:
-            log.info("self-update: %s", e)
-            return
-        with open(self.script, "rb") as f:
+        self_update(self.cfg, self.script, self)
+
+
+def self_update(cfg: dict, script: str, up=None) -> None:
+    """Replace this script with the copy on the configured branch when that copy differs, carries
+    SCRIPT_ID, compiles and runs `--help`. Runs after every timer run, also a failed one. Never raises."""
+    if not cfg.get("self_update", True):
+        return
+    branch = cfg.get("self_update_branch") or "main"
+    url = cfg.get("self_update_url") or SELF_URL.format(branch=urllib.parse.quote(branch, safe="/"))
+    tmp = script + ".new"
+    try:
+        new = fetch_bytes(url)
+        with open(script, "rb") as f:
             if f.read() == new:
                 return
         if SCRIPT_ID.encode() not in new:
-            log.warning("self-update: the downloaded file is not this updater, ignored")
+            log.warning("self-update: the file on %s is not this updater, ignored", branch)
             return
-        tmp = self.script + ".new"
         with open(tmp, "wb") as f:
             f.write(new)
-        try:
-            with tempfile.TemporaryDirectory() as d:
-                py_compile.compile(tmp, cfile=os.path.join(d, "x.pyc"), doraise=True)
-        except py_compile.PyCompileError as e:
-            os.remove(tmp)
-            log.warning("self-update: the new file does not compile, kept the current one (%s)", e.msg[:200])
-            return
-        os.chmod(tmp, os.stat(self.script).st_mode & 0o777)
-        os.replace(tmp, self.script)
-        self.status["self_update"] = {"time": now_iso(), "sha256": hashlib.sha256(new).hexdigest()}
-        log.info("self-update: replaced %s with the main branch copy (used from the next run)", self.script)
-        self.save()
+        with tempfile.TemporaryDirectory() as d:
+            py_compile.compile(tmp, cfile=os.path.join(d, "x.pyc"), doraise=True)
+            p = subprocess.run([sys.executable, "-I", tmp, "--help"], cwd=d, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=60)
+        if p.returncode != 0:
+            raise UpdateError("`--help` of the new file exits %d: %s"
+                              % (p.returncode, p.stdout.decode("utf-8", "replace")[-300:]))
+        os.chmod(tmp, os.stat(script).st_mode & 0o777)
+        os.replace(tmp, script)
+    except py_compile.PyCompileError as e:
+        log.warning("self-update: the new file does not compile, kept the current one (%s)", e.msg[:200])
+        return
+    except Exception as e:  # noqa: BLE001 - network, IncompleteRead, disk: never break the run for this
+        log.warning("self-update from %s failed, kept the current file: %r", branch, e)
+        return
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    log.info("self-update: replaced %s with the %s branch copy (used from the next run)", script, branch)
+    if up is not None:
+        up.status["self_update"] = {"time": now_iso(), "branch": branch,
+                                    "sha256": hashlib.sha256(new).hexdigest()}
+        up.save()
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -1064,35 +1317,40 @@ def main(argv=None) -> int:
     except OSError:
         log.info("another run is in progress, exiting")
         return 0
-    up = Updater(cfg, os.path.abspath(__file__), dry_run=a.dry_run, force=a.force_restart)
     if a.no_self_update:
         cfg["self_update"] = False
-    if a.status:
-        state, info = up.server.query()
-        st = dict(up.status)
-        st["live"] = {"state": state, "players": player_count(info) if info else None,
-                      "version": (info or {}).get("version"), "modlist": (info or {}).get("modlist"),
-                      "method": up.server.method()}
-        print(json.dumps(st, indent=2, sort_keys=True))
-        return 0
-    if a.release_hold:
-        up.status.pop("hold", None)
-        up.status.pop("failed", None)
-        up.save()
-        log.info("holds and failure marks cleared")
-        return 0
-    if a.rollback:
-        return up.rollback()
-    log.info("%s %s: check (channel %s)", SCRIPT_ID, SCRIPT_VERSION, cfg.get("channel"))
+    script = os.path.abspath(__file__)
+    timer_run = not (a.status or a.release_hold or a.rollback or a.dry_run)
+    up = None
     try:
-        rc = up.run()
-    except Exception as e:  # keep the status file honest about crashes
-        up.error("run failed: %r" % e)
-        up.save()
-        raise
-    up.self_update()
-    return rc
-
+        up = Updater(cfg, script, dry_run=a.dry_run, force=a.force_restart)
+        if a.status:
+            state, info = up.server.query()
+            st = dict(up.status)
+            st["live"] = {"state": state, "players": player_count(info) if info else None,
+                          "version": (info or {}).get("version"), "modlist": (info or {}).get("modlist"),
+                          "remote_tcp_connections": len(up.server.remote_connections()),
+                          "method": up.server.method()}
+            print(json.dumps(st, indent=2, sort_keys=True))
+            return 0
+        if a.release_hold:
+            up.status.pop("hold", None)
+            up.status.pop("failed", None)
+            up.save()
+            log.info("holds and failure marks cleared")
+            return 0
+        if a.rollback:
+            return up.rollback()
+        log.info("%s %s: check (channel %s)", SCRIPT_ID, SCRIPT_VERSION, cfg.get("channel"))
+        try:
+            return up.run()
+        except Exception as e:  # keep the status file honest about crashes
+            up.error("run failed: %r" % e)
+            up.save()
+            raise
+    finally:
+        if timer_run:  # also after a crash: a fix pushed to GitHub reaches a broken updater
+            self_update(cfg, script, up)
 
 if __name__ == "__main__":
     sys.exit(main())
