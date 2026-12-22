@@ -1,0 +1,182 @@
+"""spawns.py (spawn points onto a free lane), collision.read_cell, worldmap.minimap_roads and the Lua minimap that
+reads its file (lupa's LuaJIT)."""
+import math
+import os
+import sys
+import tempfile
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import collision  # noqa: E402
+import spawns  # noqa: E402
+import worldmap  # noqa: E402
+
+MOD_LUA = os.path.join(os.path.dirname(HERE), "mod", "lua", "ge", "extensions")
+
+
+# ------------------------------------------------------------------ collision cells
+def test_read_cell_round_trip():
+    P = np.array([[1.0, 2.0, 300.0], [10.0, 2.0, 300.5], [1.0, 20.0, 301.0], [70.0, -5.0, 299.0]])
+    T = np.array([[0, 1, 2], [1, 3, 2]])
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "c.bin")
+        collision.write_cell(p, 0.0, 0.0, {"ASPHALT": [(P, T)]}, ["default", "ASPHALT"])
+        got = collision.read_cell(open(p, "rb").read(), 0.0, 0.0)
+    assert len(got) == 1 and got[0][0] == 1
+    g, Q, TT = got[0]
+    tri = np.sort(Q[TT].reshape(-1, 3), axis=0)
+    assert np.allclose(tri, np.sort(P[T].reshape(-1, 3), axis=0), atol=0.006)
+
+
+# ------------------------------------------------------------------ spawn points
+def _quad(x0, y0, x1, y1, z):
+    return [[(x0, y0, z), (x1, y0, z), (x1, y1, z)], [(x0, y0, z), (x1, y1, z), (x0, y1, z)]]
+
+
+def _box(x0, y0, x1, y1, z0, z1):
+    """A house: 4 walls and a roof."""
+    t = []
+    c = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    for (ax, ay), (bx, by) in zip(c, c[1:] + c[:1]):
+        t += [[(ax, ay, z0), (bx, by, z0), (bx, by, z1)], [(ax, ay, z0), (bx, by, z1), (ax, ay, z1)]]
+    return t + _quad(x0, y0, x1, y1, z1)
+
+
+def _scene():
+    """A main road along y = 0 (x 0..200, 8 m, two-way), a 4 m Strasse (0.8) along y = 40 over a cobbled square with a
+    house whose wall stands 1 m from its line; asphalt under the main road, cobbles under the square."""
+    roads = [
+        {"name": "main", "class": "DecalRoad", "drivability": 1.0,
+         "nodes": [[x, 0.0, 100.0, 8.0] for x in range(0, 201, 10)]},
+        {"name": "lane", "class": "DecalRoad", "drivability": 0.8,
+         "nodes": [[x, 40.0, 100.0, 4.5] for x in range(60, 141, 10)]},
+    ]
+    asphalt = np.array(_quad(-20, -6, 220, 6, 100.0))
+    cobble = np.array(_quad(50, 20, 150, 60, 100.0))
+    house = np.array(_box(90, 41, 120, 55, 100.0, 110.0))
+    tris = [("ASPHALT", asphalt), ("COBBLESTONE", cobble), ("default", house)]
+
+    def cells(i, j):
+        if (i, j) != (0, 0):
+            return []
+        out = []
+        for g, Q in tris:
+            P = Q.reshape(-1, 3)
+            out.append((g, P, np.arange(len(P)).reshape(-1, 3)))
+        return out
+    return roads, cells
+
+
+def _sp(x, y, z, theta):
+    return {"name": "s", "class": "SpawnSphere", "position": [x, y, z], "rotationMatrix": spawns._rot(theta)}
+
+
+def test_spawn_by_a_wall_moves_to_the_main_road():
+    roads, cells = _scene()
+    sp = _sp(105.0, 40.0, 100.8, math.pi)          # on the 4 m Strasse, the house wall 1 m beside it
+    rep = spawns.relocate([sp], roads, cells, (0.0, 0.0))
+    assert rep["status"] == {"moved": 1}
+    x, y, z = sp["position"]
+    assert abs(y - (-2.0)) < 0.01                    # the right-hand lane of the 8 m road going east (+x): y = -w/4
+    assert abs(z - 100.8) < 1e-6
+    th = spawns.heading(sp["rotationMatrix"])
+    assert abs(math.cos(th) - 1) < 1e-6              # facing east, along the road's nodes
+    assert spawns.JUNCTION_M <= x <= 200 - spawns.END_M
+
+
+def test_spawn_on_a_clear_road_stays_on_its_lane():
+    roads, cells = _scene()
+    sp = _sp(100.0, 0.0, 100.8, 0.0)
+    spawns.relocate([sp], roads, cells, (0.0, 0.0))
+    x, y, _ = sp["position"]
+    assert (abs(x - 100) < 1e-6, abs(y + 2.0) < 1e-6) == (True, True)
+
+
+def test_check_sees_the_wall_and_the_cobbles():
+    roads, cells = _scene()
+    g = spawns.Ground(cells, (0.0, 0.0))
+    ok, why, _ = spawns.check(g, 105.0, 40.0, 100.0, 0.0)
+    assert not ok
+    ok, why, _ = spawns.check(g, 75.0, 30.0, 100.0, 0.0)        # open square, no wall: cobbles only
+    assert not ok and "asphalt" in why
+    ok, why, zs = spawns.check(g, 100.0, -2.0, 100.0, 0.0)
+    assert ok and abs(zs - 100.0) < 1e-6
+
+
+def test_heading_round_trip():
+    for th in (0.0, 1.0, -2.5, math.pi / 2):
+        got = spawns.heading(spawns._rot(th))
+        assert abs(math.atan2(math.sin(got - th), math.cos(got - th))) < 1e-9
+
+
+# ------------------------------------------------------------------ the HUD minimap
+def _lua():
+    from lupa import luajit21
+    rt = luajit21.LuaRuntime(encoding=None)
+    rt.execute(("package.path = '%s/?.lua;' .. package.path" % MOD_LUA).encode())
+    rt.execute(b"log = function() end")
+    return rt
+
+
+def test_minimap_file_read_by_the_lua():
+    roads = [{"class": "DecalRoad", "drivability": 1.0, "nodes": [[-700.0 + 5 * k, 30.0 + 0.5 * k, 0, 6] for k in range(300)]},
+             {"class": "DecalRoad", "drivability": 0.5, "nodes": [[10.0, 10.0, 0, 4], [12.0, 600.0, 0, 4]]},
+             {"class": "DecalRoad", "drivability": 0.1, "nodes": [[300.0, -200.0, 0, 3], [301.0, -150.0, 0, 3]]}]
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "roads.bin")
+        rep = worldmap.minimap_roads(roads, p, tol=0.5)
+        data = open(p, "rb").read()
+    assert rep["roads"] == 3
+    rt = _lua()
+    mm = rt.eval(b"require('ticino/minimap')")
+    assert mm.load(data)
+    segs = []
+    n = mm.each(0.0, 0.0, 5000.0, lambda x1, y1, x2, y2, c: segs.append((x1, y1, x2, y2, c)))
+    assert n == len(segs) > 0
+    S = np.array(segs)
+    # every road is there end to end, in its class, to the decimetre
+    for (x, y), cls in (((-700.0, 30.0), 1), ((795.0, 179.5), 1), ((12.0, 600.0), 2), ((300.0, -200.0), 3)):
+        d = np.minimum(np.hypot(S[:, 0] - x, S[:, 1] - y), np.hypot(S[:, 2] - x, S[:, 3] - y))
+        k = int(np.argmin(d))
+        assert d[k] < 0.08 and S[k, 4] == cls
+    # a small query gets only the cells round it
+    few = []
+    mm.each(300.0, -180.0, 10.0, lambda *a: few.append(a))
+    assert 0 < len(few) < len(segs)
+
+
+def test_minimap_hook_draws_our_roads():
+    roads = [{"class": "DecalRoad", "drivability": 1.0, "nodes": [[0.0, 0.0, 0, 6], [100.0, 0.0, 0, 6]]}]
+    with tempfile.TemporaryDirectory() as td:
+        p = os.path.join(td, "roads.bin")
+        worldmap.minimap_roads(roads, p)
+        rt = _lua()
+        rt.execute(("""
+            readFile = function(path) local f = io.open('%s', 'rb') local s = f:read('*a') f:close() return s end
+            stock = 0
+            ui_apps_minimap_roads = { drawRoads = function() stock = stock + 1 end }
+            ui_apps_minimap_utils = {
+              getStyleColorSet = function() return { d = { color = 'c1', colorLow = 'c2', colorLowest = 'c3' } } end,
+              getDefaultStyleColorSet = function() return 'd' end,
+              colors = { roadBgTransparentBlack = 'bg' },
+              getWorldToMapTransform = function() return 1, 0, 0, 1, 0, 0 end }
+            package.preload['ui/apps/minimap/layers'] = function() return { ROADS_FG = 1, ROADS_BG = 2 } end
+            lines = {}
+            td = { lineRoundEndWithBackground = function(self, x1, y1, x2, y2, w, wb, col)
+              lines[#lines + 1] = { x1, y1, x2, y2, col } end }
+            mm = require('ticino/minimap')
+            hooked = mm.hook()
+            ui_apps_minimap_roads.drawRoads(nil, 200, td, {}, { x = 50, y = 0 }, 1, 1)
+        """ % p).encode())
+        g = rt.globals()
+        assert g.hooked and g.stock == 0
+        ln = g.lines
+        assert len(ln) == 1 and abs(ln[1][1] - 0.0) < 0.06 and abs(ln[1][3] - 100.0) < 0.06 and ln[1][5] == b"c1"
+        # no td of the stock kind (the streamer's prebuild call): the stock function
+        rt.execute(b"ui_apps_minimap_roads.drawRoads(nil, 100, {}, {}, { x = 0, y = 0 }, 1, 1)")
+        assert g.stock == 1
+        rt.execute(b"mm.unhook()")
+        rt.execute(b"ui_apps_minimap_roads.drawRoads(nil, 100, td, {}, { x = 0, y = 0 }, 1, 1)")
+        assert g.stock == 2

@@ -99,6 +99,100 @@ def roads_of(objects):
     return out
 
 
+# ------------------------------------------------------------------ the HUD minimap's roads
+MINI_FILE = "roads.bin"
+MINI_CELL = 512.0           # m: the minimap (ticino/minimap.lua) decodes the cells round the car
+MINI_TOL = 1.0              # m: Douglas-Peucker tolerance of the lines
+MINI_OFF_DM = 10000         # points are uint16 decimetres from the cell corner + this (a line may leave its cell)
+
+
+def minimap_class(d):
+    """The stock minimap's three road colours (ui/apps/minimap: road from drivability 0.9 (BeamNG.Earth: 0.85), low
+    over 0.25, else lowest): 1, 2, 3."""
+    return 1 if d >= 0.85 else (2 if d > 0.25 else 3)
+
+
+def _rdp(p, tol):
+    if len(p) < 3:
+        return p
+    keep = np.zeros(len(p), bool)
+    keep[0] = keep[-1] = True
+    stack = [(0, len(p) - 1)]
+    while stack:
+        a, b = stack.pop()
+        if b <= a + 1:
+            continue
+        d = p[b] - p[a]
+        L = math.hypot(d[0], d[1])
+        q = p[a + 1:b] - p[a]
+        dist = np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) / L if L > 1e-9 else np.hypot(q[:, 0], q[:, 1])
+        k = int(np.argmax(dist))
+        if dist[k] > tol:
+            keep[a + 1 + k] = True
+            stack += [(a, a + 1 + k), (a + 1 + k, b)]
+    return p[keep]
+
+
+def minimap_roads(objects, out_path, cell=MINI_CELL, tol=MINI_TOL):
+    """The AI roads of the scene (DecalRoads) as the HUD minimap's file (ticino/minimap.lua), little endian:
+        "TMR1", float64 x0, float64 y0, float32 cell, uint16 nx, uint16 ny, uint32 offsets[nx * ny + 1] (bytes from
+        the end of the table, cell (i, j) at j * nx + i), then per cell its pieces: uint8 class (minimap_class),
+        uint16 n, n x (uint16 x, uint16 y) in decimetres from the cell's corner + MINI_OFF_DM.
+    A road's line goes in pieces to the cell of each segment's middle (a piece runs on to the next cell's first point,
+    so nothing is missing at the cell edges). The stock minimap draws the game's AI map (map.getMap()), which the
+    streamer keeps empty (stream.AI_MAP false): an empty grey disc in all Ticino (PC, 2026-12-21).
+    Returns {roads, pieces, points, bytes}."""
+    import struct
+    lines = []
+    for o in objects:
+        if o.get("class") != "DecalRoad" or not o.get("nodes") or len(o["nodes"]) < 2:
+            continue
+        p = _rdp(np.array([[float(n[0]), float(n[1])] for n in o["nodes"]], np.float64), tol)
+        lines.append((minimap_class(float(o.get("drivability", 1) or 0)), p))
+    if not lines:
+        allp = np.zeros((1, 2))
+    else:
+        allp = np.concatenate([p for _, p in lines])
+    x0, y0 = math.floor(allp[:, 0].min() / cell) * cell, math.floor(allp[:, 1].min() / cell) * cell
+    nx = int((allp[:, 0].max() - x0) // cell) + 1
+    ny = int((allp[:, 1].max() - y0) // cell) + 1
+    cells = {}
+    npts = 0
+    for cls, p in lines:
+        mid = (p[:-1] + p[1:]) / 2
+        ci = ((mid[:, 0] - x0) // cell).astype(int)
+        cj = ((mid[:, 1] - y0) // cell).astype(int)
+        k = 0
+        while k < len(mid):
+            e = k
+            while e + 1 < len(mid) and ci[e + 1] == ci[k] and cj[e + 1] == cj[k]:
+                e += 1
+            pts = p[k:e + 2]
+            cx, cy = x0 + ci[k] * cell, y0 + cj[k] * cell
+            q = np.round((pts - [cx, cy]) * 10) + MINI_OFF_DM
+            if (q < 0).any() or (q > 65535).any():          # a segment longer than ~5 km: left out
+                k = e + 1
+                continue
+            body = struct.pack("<BH", cls, len(q)) + q.astype("<u2").tobytes()
+            cells.setdefault(int(cj[k]) * nx + int(ci[k]), []).append(body)
+            npts += len(q)
+            k = e + 1
+    offs, data = [0], bytearray()
+    for c in range(nx * ny):
+        for b in cells.get(c, ()):
+            data += b
+        offs.append(len(data))
+    head = b"TMR1" + struct.pack("<ddfHH", x0, y0, cell, nx, ny) + np.array(offs, "<u4").tobytes()
+    if os.path.lexists(out_path):
+        os.remove(out_path)
+    with open(out_path, "wb") as f:
+        f.write(head + bytes(data))
+    rep = {"roads": len(lines), "pieces": sum(len(v) for v in cells.values()), "points": npts,
+           "bytes": len(head) + len(data), "cells": [nx, ny]}
+    log("minimap roads:", rep)
+    return rep
+
+
 # ------------------------------------------------------------------ tiles
 class Canvas:
     """The far ground's colours on the map's pixel grid. Pixel (px, py) of level z covers x0 + px * mpp ..., with

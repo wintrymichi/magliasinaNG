@@ -11,9 +11,14 @@
 -- on a place takes the car there (as the stock map's spawn points do: spawn.safeTeleport, the streamer's jump
 -- makes the ground there).
 --
+-- It also gives the HUD minimap its roads (minimap.lua): the stock one draws the game's AI map, which the streamer keeps
+-- empty in Ticino.
+--
 -- Console:  ticino_worldmap.toggle()   ticino_worldmap.redirect(false)  (the stock big map again)
+--           ticino_worldmap.minimapStatus()
 
 local M = {}
+local minimap = require('ticino/minimap')
 
 M.LEVEL = 'ticino'
 M.ROUTE = 'ticinoMap'
@@ -21,6 +26,7 @@ M.INFO_FILE = '/levels/ticino/map/map.json'
 M.PAUSE = true              -- the game stands still while the map is open (as the stock big map)
 M.TOGGLE_GAP_S = 0.3        -- a key press seen by both the page and the action map counts once
 M.REPLACE = true            -- false: leave the stock big map alone
+M.MINIMAP = true            -- false: the stock minimap's roads (the game's AI map: empty in Ticino)
 
 local open = false
 local orig = nil            -- the stock functions while ours are in
@@ -152,24 +158,31 @@ function M.onUpdate()
   if t < checkAt then return end
   checkAt = t + 2
   if not orig then M.redirect(true) end     -- freeroam_bigMapMode may load after the level
+  if M.MINIMAP then minimap.hook() end      -- the minimap's module may load (or reload) after the level
 end
+
+function M.minimapStatus() return minimap.status() end
 
 function M.onClientPostStartMission(levelPath)
   inLevel = (type(levelPath) == 'string' and levelPath:find('/levels/' .. M.LEVEL .. '/', 1, true) ~= nil) or levelIs()
   info = nil
   open, lastToggle = false, -1
   M.redirect(inLevel)
+  minimap.unhook()
+  if inLevel and M.MINIMAP then minimap.hook() end
 end
 
 function M.onClientEndMission()
   inLevel = false
   if open then M.close() end
   M.redirect(false)
+  minimap.unhook()
 end
 
 function M.onExtensionUnloaded()
   setPause(false)
   M.redirect(false)
+  minimap.unhook()
 end
 
 return M

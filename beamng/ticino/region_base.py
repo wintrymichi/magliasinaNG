@@ -17,6 +17,7 @@ warm-up lists, and the terrain blocks of the start window (start.ter). A zone wi
 import argparse
 import collections
 import json
+import math
 import os
 import re
 import shutil
@@ -36,6 +37,7 @@ import farlod  # noqa: E402
 import fartrees  # noqa: E402
 import worldmap  # noqa: E402
 import region  # noqa: E402
+import spawns as spawn_fix  # noqa: E402
 import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
 
@@ -204,6 +206,48 @@ def tone_window_greys(wm, wdir):
     return toned
 
 
+def free_spawns(kept, srcs, sl, grid, ground_types, log=log):
+    """Every spawn point of the scene onto a free lane (spawns.py), with the slices' collision cells and tree tiles
+    read round them (the cells of the spawns' own 3 x 3 first, a thread per zone). Returns spawns.relocate's report."""
+    objs = [o for lst in kept.values() for o in lst]
+    sps = [o for o in objs if o.get("class") == "SpawnSphere"]
+    roads = [o for o in objs if o.get("class") == "DecalRoad" and o.get("nodes")]
+    cm, tm = collision.CELL_M, grid.cell_m
+
+    def zone_at(x, y):
+        return next((s.name for s in srcs if s.in_core(x, y)), None)
+
+    cells, trees = {}, {}
+
+    def cell(i, j):
+        if (i, j) not in cells:
+            z = zone_at(grid.x0 + (i + 0.5) * cm, grid.y0 + (j + 0.5) * cm)
+            b = sl.read(z, f"col/c_{i}_{j}.bin") if z else None
+            cells[(i, j)] = [] if not b else [(ground_types[g], P, T) for g, P, T in
+                                              collision.read_cell(b, grid.x0 + i * cm, grid.y0 + j * cm)]
+        return cells[(i, j)]
+
+    def tree(cx, cy):
+        if (cx, cy) not in trees:
+            z = zone_at(grid.x0 + (cx + 0.5) * tm, grid.y0 + (cy + 0.5) * tm)
+            b = sl.read(z, f"tiles/t_{cx}_{cy}.trees.json") if z else None
+            trees[(cx, cy)] = [r[1:4] for r in json.loads(b)] if b else []
+        return trees[(cx, cy)]
+
+    by_zone = collections.defaultdict(set)
+    for o in sps:
+        x, y = o["position"][0], o["position"][1]
+        i, j = int(math.floor((x - grid.x0) / cm)), int(math.floor((y - grid.y0) / cm))
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                by_zone[zone_at(grid.x0 + (i + di + 0.5) * cm, grid.y0 + (j + dj + 0.5) * cm)].add((i + di, j + dj))
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda ks: [cell(i, j) for i, j in sorted(ks)], by_zone.values()))
+    rep = spawn_fix.relocate(sps, roads, cell, (grid.x0, grid.y0), cm, log=log, trees=tree, tile_m=tm)
+    rep["cells_read"], rep["tree_tiles_read"] = len(cells), len(trees)
+    return rep
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
@@ -305,6 +349,10 @@ def main():
         json.dump(wm, f, indent=1)
 
     kept = region.merge_kept(kept_by_zone)
+    # the spawn points on a free lane, facing along it (Lugano's stood in a pedestrian square by a house wall)
+    spawn_rep = free_spawns(kept, srcs, sl, grid, plan["groundTypes"])
+    with wopen(os.path.join(a.out, "spawn_report.json"), "w") as f:
+        json.dump(spawn_rep, f, indent=1)
     s0 = next((s for s in srcs if s.name == START_ZONE), srcs[0])
     info = json.load(open(os.path.join(s0.dir, "info.json")))
     spawns = [o for objs in kept.values() for o in objs if o.get("class") == "SpawnSphere"]
@@ -383,6 +431,8 @@ def main():
     worldmap.build(ground.H, ground.C, grid.x0 + ground.cx0 * tile_m, grid.y0 + ground.cy0 * tile_m, tile_m / farlod.K,
                    worldmap.roads_of([o for objs in kept.values() for o in objs]), os.path.join(dst, worldmap.DIR),
                    places)
+    # the HUD minimap's roads (ticino/minimap.lua): the stock minimap draws the game's AI map, kept empty by the streamer
+    worldmap.minimap_roads([o for objs in kept.values() for o in objs], os.path.join(dst, worldmap.DIR, worldmap.MINI_FILE))
     # the far ground of the villages: under the buildings the colour round them (the far houses stand there), the light
     # greys toned down (the footprints spread by the 12 m vertices and the orthophoto's roofs and paving were pale
     # patches like rock or snow on every village from the air)
