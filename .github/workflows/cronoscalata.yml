@@ -1,0 +1,101 @@
+# The hill climb level (michi 2026-12-22: "livello solo della magliasina che avvii dal launcher", "con tempi sempre
+# sincronizzabili"): beamng/pipeline/cronoscalata.py cuts the Magliaso - Pura time trial out of a released map (both
+# zips) into the level magliasina_cronoscalata, zips it and puts magliasina_cronoscalata.zip on the PUBLIC pre-release
+# "cronoscalata" (never latest), where launcher 1.8 finds it. No rebuild: a copy of the released files, cut.
+# Runs when beamng/cronoscalata/stamp.txt changes. Its first line: "<release tag> <map zip> [corridor m]", e.g.
+#   nightly magliaso_pura_v3.6_nightly 1200
+# (the _skin zip is <map zip>_skin.zip on the same release).
+name: cronoscalata
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lohfft]
+    paths: [beamng/cronoscalata/stamp.txt]
+
+concurrency:
+  group: cronoscalata-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  cut:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OUT: magliasina_cronoscalata.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Source
+        run: |
+          read -r TAG NAME CORR < beamng/cronoscalata/stamp.txt
+          echo "SRC_TAG=$TAG" >> "$GITHUB_ENV"
+          echo "SRC_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "CORRIDOR=${CORR:-1200}" >> "$GITHUB_ENV"
+          echo "source: $TAG $NAME corridor ${CORR:-1200}"
+
+      - name: Download and unpack the map
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/src"
+          cd "$RUNNER_TEMP/z"
+          for f in "$SRC_NAME.zip" "${SRC_NAME}_skin.zip"; do
+            curl -sSL --fail -o "$f" "https://github.com/$GH_REPO/releases/download/$SRC_TAG/$f"
+          done
+          ls -l
+          cd "$RUNNER_TEMP/src"
+          unzip -q "$RUNNER_TEMP/z/$SRC_NAME.zip"
+          unzip -q -o "$RUNNER_TEMP/z/${SRC_NAME}_skin.zip"
+          rm -f "$RUNNER_TEMP/z/"*.zip
+          df -h .
+
+      - name: Cut the level
+        run: |
+          set -euo pipefail
+          pip install -q --progress-bar off numpy
+          cd beamng/pipeline
+          python cronoscalata.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" --corridor "$CORRIDOR" --report "$RUNNER_TEMP/cronoscalata_report.json" > /dev/null
+          cat "$RUNNER_TEMP/cronoscalata_report.json"
+          python -m pytest -q tests/test_cronoscalata.py
+
+      - name: Zip
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/out"
+          find . -type f -exec touch {} +
+          zip -q -r -X -9 "$RUNNER_TEMP/$OUT" levels gameplay lua scripts
+          python3 - "$RUNNER_TEMP/$OUT" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          assert z.testzip() is None
+          names = z.namelist()
+          assert "levels/magliasina_cronoscalata/info.json" in names
+          assert "gameplay/missions/magliasina_cronoscalata/timeTrial/001-Magliaso_Pura/race.race.json" in names
+          assert not any(n.startswith("levels/magliaso_pura/") for n in names)
+          print(len(names), "entries")
+          PY
+          ls -l "$RUNNER_TEMP/$OUT"
+          sha256sum "$RUNNER_TEMP/$OUT"
+
+      - name: Publish (pre-release cronoscalata)
+        run: |
+          set -euo pipefail
+          cp beamng/cronoscalata/notes.md "$RUNNER_TEMP/notes.md"
+          printf '\n\nBuilt from `%s` (%s), corridor %s m, commit %s.\n' "$SRC_NAME" "$SRC_TAG" "$CORRIDOR" "${GITHUB_SHA:0:7}" >> "$RUNNER_TEMP/notes.md"
+          if gh release view cronoscalata > /dev/null 2>&1; then
+            gh release edit cronoscalata --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create cronoscalata --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Cronoscalata Magliaso - Pura (livello)" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload cronoscalata "$RUNNER_TEMP/$OUT" "$RUNNER_TEMP/cronoscalata_report.json" --clobber
+          gh release view cronoscalata --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
