@@ -1,0 +1,23 @@
+{
+ "label": "ticino_lugano_volo",
+ "level": "ticino",
+ "mode": "fly",
+ "seconds": 220,
+ "settle": 60,
+ "speed": 20,
+ "points": [
+  [
+   6081,
+   47
+  ],
+  [
+   6341,
+   1601
+  ],
+  [
+   6341,
+   4600
+  ]
+ ],
+ "spawn": "ti_1_0_spawn_paradiso"
+}

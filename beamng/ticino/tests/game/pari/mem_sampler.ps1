@@ -4,7 +4,7 @@ param([string]$Out)
 "time,private_gb,ws_gb,gpu_mb" | Out-File -Encoding ascii $Out
 $seen = $false
 while ($true) {
-  $p = Get-Process -Name "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Select-Object -First 1
+  $p = Get-Process -Name "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1  # not a CEF child (r0)
   if (-not $p) { if ($seen) { break } ; Start-Sleep 5; continue }
   $seen = $true
   $gpu = -1

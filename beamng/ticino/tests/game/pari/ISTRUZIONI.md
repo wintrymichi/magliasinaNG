@@ -45,3 +45,13 @@ zip under 20 MB: `Desktop\claude code\pari_<round>.zip`, and say so in the threa
 `<user>\mods\unpacked\mngpari\`, mods\db.json restored, `<user>\mngpari\` (after the results are packed), settings.json
 restored (audio, vibration, background fps limit), any copied Lua override removed. Leave both maps installed and
 active as they were.
+
+## Lessons of round r0 (2026-12-22) and the runs to use from r1 on
+
+- `load('mngpari')` in a modScript never starts the extension: `extensions.load`. `ai.setMode("random")` never drives on
+  either level, and Ticino has no AI map (`"aiMap"` is off by default in settings/ticino.json): compare FLIGHTS.
+- The window in the background is capped (41-50 fps, driver or Windows): the game must be the FOREGROUND window for a
+  fps measure. Load time: from beamng.log ("Level loaded in"), the test's own clock stands still while loading.
+- `malcantone_pari` and `ticino_pari` fly the SAME real route (Manno, Agno, Magliaso, the two levels share the
+  coordinates) at 33 m/s: that pair is the comparison. `ticino_lugano_volo` = the town, 20 m/s. Fly each twice in a row
+  in fresh games and use the second.

@@ -75,6 +75,14 @@ local function summary()
   pcall(writeFile, '/mngpari/' .. cfg.label .. '_frames.csv', table.concat(rows, '\n') .. '\n')
 end
 
+-- "random" never starts on these levels (r0): "traffic", asked again while the car stands still
+local function aiDrive()
+  local veh = getPlayerVehicle(0)
+  if veh then
+    veh:queueLuaCommand('ai.setMode("traffic"); ai.setSpeedMode("' .. (cfg.speedMode or 'legal') .. '"); ai.setAggression(' .. (cfg.aggression or 0.4) .. ')')
+  end
+end
+
 local function ready()
   if not getPlayerVehicle(0) and cfg.mode == 'ai' then return false end
   if cfg.level == 'ticino' then
@@ -89,6 +97,11 @@ local function onUpdate(dtReal)
   t = t + dt
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngpari/cfg.json')
+    -- settings.json alone is not enough (r0, 2026-12-22: capped at 41 fps)
+    pcall(function()
+      settings.setValue('fpsLimitEnabled', false)
+      settings.setValue('fpsLimitBackgroundEnabled', false)
+    end)
     if cfg.points then
       legs = {}
       for i = 2, #cfg.points do
@@ -119,7 +132,8 @@ local function onUpdate(dtReal)
         if rawget(_G, 'ticino_stream') and ticino_stream.followCamera then ticino_stream.followCamera(true) end
       else
         local veh = getPlayerVehicle(0)
-        veh:queueLuaCommand('ai.setMode("random"); ai.setSpeedMode("' .. (cfg.speedMode or 'legal') .. '"); ai.setAggression(' .. (cfg.aggression or 0.4) .. ')')
+        if cfg.start then veh:setPositionRotation(cfg.start[1], cfg.start[2], ground(cfg.start[1], cfg.start[2]) + 0.5, 0, 0, 0, 1) end
+        aiDrive()
       end
       out('run ' .. cfg.mode .. ', mem ' .. string.format('%.0f', memMB()) .. ' MB')
       phase, t, tTotal = 'run', 0, 0
@@ -139,6 +153,7 @@ local function onUpdate(dtReal)
         px, py, kmh = p.x, p.y, v:length() * 3.6
       end
     end
+    if cfg.mode == 'ai' and kmh < 2 and math.floor(tTotal / 20) ~= math.floor((tTotal - dt) / 20) then aiDrive() end
     frames[#frames + 1] = { tTotal, dt * 1000, px, py, kmh }
     if math.floor(tTotal / 30) ~= math.floor((tTotal - dt) / 30) then
       out(string.format('t=%.0f at %.0f %.0f %.0f km/h, %d frames, mem %.0f MB', tTotal, px, py, kmh, #frames, memMB()))

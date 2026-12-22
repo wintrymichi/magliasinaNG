@@ -1,0 +1,26 @@
+{
+ "label": "malcantone_pari",
+ "level": "magliaso_pura",
+ "mode": "fly",
+ "seconds": 205,
+ "settle": 60,
+ "speed": 33,
+ "points": [
+  [
+   3820,
+   4834
+  ],
+  [
+   2473,
+   728
+  ],
+  [
+   1530,
+   -888
+  ],
+  [
+   689,
+   -1040
+  ]
+ ]
+}
