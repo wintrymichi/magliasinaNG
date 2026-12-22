@@ -168,14 +168,44 @@ runner (backend) and in the game.
   the panel says that the server shows the BeamMP account's name, or guest….
 - Terms: BeamMP's UI sends the player to its terms page until they are accepted (localStorage tosAccepted, and
   MPConfig.acceptTos writes `tos = true` into settings/BeamMP/config.json, readable from Lua with MPConfig.getConfig()).
-  Our extension logs in as a guest ONLY when config.tos is true; otherwise it opens BeamMP's menu and waits for the
-  player to accept and log in, then joins.
+  The page has two boxes (Terms of Service, Multiplayer Rules) and Continue (views/BeamMPTOSView.vue proceed ->
+  acceptTos, then the login page). Accepting stays the player's own click: our extension never does it. Since the fix
+  below it does not join (and never logs in as a guest) before config.tos is true, even with an account logged in.
 - Joining: `MPCoreNetwork.connectToServer(ip, port, name, skipModWarning)` is what Direct Connect calls. A server with
-  mods makes the BeamMP Launcher ask "MODS_FOUND" (SecurityWarning in Core.cpp, NewSyncResources); the prompt is drawn
-  in BeamMP's menu layout (BeamMPMain.vue). We pass skipModWarning = false (the prompt is kept) and open BeamMP's menu
-  (ui_router.navigate('menu.beammp'), else ChangeState): UNTESTED in the game, the router's API was not readable here.
+  mods makes the BeamMP Launcher ask "MODS_FOUND" (SecurityWarning in Core.cpp, NewSyncResources); the game's
+  MPCoreNetwork handleModWarning (packet 'W', MPCoreNetwork.lua ~l.586) triggers the UI event
+  `onBeamMPDownloadSecurityPrompt` unless skipModWarning or the game setting skipModSecurityWarning; the player's
+  «accept» calls MPCoreNetwork.approveModDownload (sends `WY`), «no» rejectModDownload (`WN`). We pass
+  skipModWarning = false: the prompt is kept (BeamMP's own protection against servers that push mods).
   The loading overlay of BeamMP's menu is set only by its JS connectToServer, so a join from Lua shows no overlay
   until the map loads (the download progress is not drawn): our toast says to wait.
+- FAILED in the first real test (main PC, BeamNG 0.41, BeamMP mod 4.23.2, 2026-12-22): cache copy, start, auto login
+  with the player's account and connectToServer all worked; the BeamMP Launcher printed «Connected!» and got the mod
+  list, then waited forever. beamng.log: «Route not found: menu.beammp»; our toasts were not seen either. Causes, read
+  in BeamMP v4.23.2 (tag = commit 3340273):
+  1. `menu.beammp` IS the route's name (ui/ui-vue/mods/BeamMP/shared/constants.js BEAMMP_ROUTE_NAME; routes.js: path
+     `/menu/beammp`, child "" named menu.beammp redirecting to menu.beammp.launcher, also tos, login, servers,
+     direct...). It exists in the game's Lua router only after BeamMP's ui-vue mod ran its onLoad (index.js
+     registerRoutes -> `ui_router_routeManager.registerModRoutes`), which comes AFTER the BeamMP Launcher connects to
+     the game: we navigated too early, once. ui_router.navigate logs «Route not found» and raises no error, so the
+     ChangeState fallback never ran. The same early moment is why the first toast was not seen.
+  2. The UI listens to onBeamMPDownloadSecurityPrompt only after BeamMPMain.vue was mounted once
+     (`useBeamMPState(events)` -> ensureListeners in shared/beammpState.js; index.js calls useBeamMPState() WITHOUT
+     events) and draws the prompt (BeamMPModal) inside that layout. With the menu never opened the 'W' event went
+     nowhere: the BeamMP Launcher waited for a WY/WN that could never come. Opening the menu by hand later does not
+     bring the lost event back.
+  3. We called connectToServer while the terms were not accepted (the account was logged in, and we only looked at the
+     terms for a guest login).
+  Fix (same day): the extension opens BeamMP's menu only once the BeamMP Launcher is connected and retries every 4 s
+  (8 tries, alternating menu.beammp and menu.beammp.launcher, ChangeState when there is no ui_router; each try logged)
+  until it SEES the menu mounted: BeamMPMain.vue's onMounted calls `MPConfig.getFavorites()` and nothing else calls it,
+  so we wrap that function (it calls BeamMP's own and returns its result; put back when we are done). After 20 s
+  without the menu a toast asks to open it by hand (More… → BeamMP). Then it waits for config.tos (toast «Accetta i
+  termini di BeamMP, poi l'ingresso continua da solo», repeated every 2 min), then the login, and only then calls
+  connectToServer, so the prompt has its listener and the menu is on screen. A BeamMP without MPConfig.getFavorites
+  goes on 5 s after the first try (logged). Every message goes to toastrMsg (as BeamMP's own Lua does in 0.41:
+  MPConfig.lua, MPModManager.lua) and to ui_message, and is logged as «message to the player». The LuaJIT tests
+  model the UI (routes not registered yet, mount -> getFavorites) and fail on the old file (10 checks).
 - Mods turned off: BeamMP deactivates every non-server mod only when the session's mods are loaded
   (MPModManager.loadServerMods -> checkAllMods), not at game start: our extension is loaded at start by its modScript
   and has finished (connectToServer called) before that. BeamMP leaves our mod off; the launcher turns it on in
@@ -186,6 +216,8 @@ runner (backend) and in the game.
   (onSerialize/onDeserialized) and gives up after 10 minutes of waiting with a toast that gives the address. «Gioca»
   (single player) removes a request left over.
 - The Lua is tested in LuaJIT 2.1 with made-up BeamMP extensions (Online/test_online_lua.py, `pip install lupa`; also
-  in launcher.yml). Not tested in the real game yet: the first test on the main PC should check the toast, the menu
-  navigation, the guest login after the terms, the mod download prompt and that the next normal start does not join.
+  in launcher.yml). The next test in the game should check, in beamng.log (lines `magliasinaOnline`): «open BeamMP
+  menu, try N» until «BeamMP menu is open»; the terms page shown and our toast; nothing joins before Continue; after
+  it «connectToServer» and BeamMP's mod download prompt visible in its menu; after «accept» the download and the map
+  load; the next normal start does not join.
 
