@@ -77,6 +77,11 @@ M.BURST_SLOW_MS = 20       -- a burst's objects budget while the car is slower t
 M.BURST_EVERY_SLOW_MS = 200  -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
 M.SLOW_MPS = 4               -- new place, ~8 ms an object in the game, took minutes at one burst a second)
 M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time between bursts in proportion
+-- objects.DYN_FLIP (settings "dynFlip"): the dynamic objects that came within objects.SHADOW_RING are turned static in
+-- one gated frame of their own at most every FLIP_EVERY_MS ("flipEveryMs"), FLIP_MS of Lua at most: one shadow map
+-- redraw per batch instead of one per burst (analisi_stream.md: ~20 ms of RenderShadows in each of ~880 burst frames)
+M.FLIP_EVERY_MS = 2000
+M.FLIP_MS = 10
 M.COL_BUDGET_MS = 4        -- and for the collision cells (ProceduralMesh, ~1.7 us a triangle: a 2,500 piece is ~4 ms)
 M.SWAP_QUIET_FRAMES = 3    -- no collision rebuild this many frames and ms after a terrain swap: a rebuild in between
 M.SWAP_QUIET_MS = 150      -- took the block before its heights were in (BeamNG.Earth roads.lua, a car fell through)
@@ -371,6 +376,7 @@ local function frameTags(o, f, o0, f0)
   if (o.far or 0) > (o0.far or 0) or (o.farDel or 0) > (o0.farDel or 0) then t[#t + 1] = 'farGround' end
   if (o.ft or 0) > (o0.ft or 0) or (o.ftDel or 0) > (o0.ftDel or 0) then t[#t + 1] = 'farTrees' end
   if (o.fb or 0) > (o0.fb or 0) or (o.fbDel or 0) > (o0.fbDel or 0) then t[#t + 1] = 'farHouses' end
+  if (o.flipped or 0) > (o0.flipped or 0) then t[#t + 1] = 'flip' end
   if #t == 0 then return st.act == 'terrain swap' and 'swap' or 'none' end
   return table.concat(t, '+')
 end
@@ -384,6 +390,10 @@ local function frameWork(o, f)
     f.made - f0.made, f.removed - f0.removed, (st.reloads or 0) - (st.reloadsAt or 0),
     (o.far or 0) - (o0.far or 0), (o.farDel or 0) - (o0.farDel or 0), (o.ft or 0) - (o0.ft or 0),
     (o.ftDel or 0) - (o0.ftDel or 0), (o.fb or 0) - (o0.fb or 0), (o.fbDel or 0) - (o0.fbDel or 0))
+  if (o.flipped or 0) > (o0.flipped or 0) or (o.dynMade or 0) > (o0.dynMade or 0) then
+    s = s .. string.format(', made dynamic %d, turned static %d', (o.dynMade or 0) - (o0.dynMade or 0),
+      (o.flipped or 0) - (o0.flipped or 0))
+  end
   if o.maxSpawn > 0 then
     s = s .. string.format(', spawns %.0f ms, slowest %.0f ms %s', o.spawnMs or 0, o.maxSpawn, tostring(o.maxShape))
   end
@@ -834,6 +844,16 @@ local function readSettings(cfg)
   if type(s.burstSplit) == 'boolean' then M.BURST_SPLIT = s.burstSplit end
   if type(s.burstSlowMs) == 'number' and s.burstSlowMs > 0 then M.BURST_SLOW_MS = s.burstSlowMs end
   if type(s.dynamicObjects) == 'boolean' then objects.DYNAMIC = s.dynamicObjects end
+  if type(s.dynFlip) == 'boolean' then objects.DYN_FLIP = s.dynFlip end
+  if type(s.farDynamic) == 'boolean' then objects.FAR_DYNAMIC = s.farDynamic end
+  if type(s.shadowRing) == 'number' and s.shadowRing >= 0 then objects.SHADOW_RING = math.floor(s.shadowRing) end
+  if type(s.flipEveryMs) == 'number' and s.flipEveryMs >= 0 then M.FLIP_EVERY_MS = s.flipEveryMs end
+  if s.flipMode == 'flip' or s.flipMode == 'remake' then objects.FLIP_MODE = s.flipMode end
+  if type(s.noShadowGroups) == 'table' then
+    local g = {}
+    for _, n in ipairs(s.noShadowGroups) do if type(n) == 'string' then g[#g + 1] = n end end
+    objects.NO_SHADOW_GROUPS = g
+  end
   if type(s.pacing) == 'boolean' then M.PACING = s.pacing end
   if type(s.gcPace) == 'boolean' then M.GC_PACE = s.gcPace end
   if type(s.aiMap) == 'boolean' then M.AI_MAP = s.aiMap end
@@ -873,6 +893,9 @@ local function readSettings(cfg)
   end
   log('I', 'ticino', string.format('settings: preset %s, helper %s, diagnostics %s, frame gate %s, pacing %s', preset,
     tostring(M.HELPER), tostring(M.DIAG), tostring(M.GATE), tostring(M.PACING)))
+  log('I', 'ticino', string.format('shadows: dynFlip %s (ring %d, every %d ms, %s), farDynamic %s, no shadow %s',
+    tostring(objects.DYN_FLIP), objects.SHADOW_RING, M.FLIP_EVERY_MS, objects.FLIP_MODE, tostring(objects.FAR_DYNAMIC),
+    table.concat(objects.NO_SHADOW_GROUPS or {}, ' ')))
 end
 
 local function start()
@@ -1300,6 +1323,15 @@ local function onUpdate(dtReal)
     local job = st.job
     st.job = nil
     if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() end
+    return
+  end
+  -- DYN_FLIP: the dynamic objects near enough for their shadows turned static, a batch in a gated frame of its own
+  if objects.flipPending() and clock() - (st.lastFlip or -1e9) >= M.FLIP_EVERY_MS and not st.burst then
+    if not mayChange() then return end
+    st.lastFlip = clock()
+    st.act = 'flip'
+    objects.flip(clock, M.FLIP_MS)
+    changed()
     return
   end
   -- a split burst goes on, one part a gated frame

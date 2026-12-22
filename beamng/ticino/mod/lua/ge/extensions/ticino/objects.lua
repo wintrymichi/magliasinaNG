@@ -33,6 +33,34 @@ M.DYNAMIC = false
 -- SETTLE_MS (at most 4 x SETTLE_MS after the first), so the cached shadow map is redrawn once per batch, not in every
 -- frame that adds objects. Turning dynamic -> static at runtime works (PC test 2026-10-30: 14 -> 83 fps).
 M.SETTLE_MS = 0
+-- DYN_FLIP (settings "dynFlip", 2026-12-22): a burst frame
+-- of the flight was ~50 ms = Lua ~24 (its budget) + RenderShadows ~20 + Render ~4 (rounds 3/4 logs; the analysis is
+-- ticino_pari/analisi_stream.md in the project folder), and RenderShadows was ~20 ms in
+-- EVERY frame that made a static object, whatever it made (1 object or 95, a far tile alone 19 ms): the cached sun
+-- shadow map is redrawn once per frame that adds static objects. A dynamic object asks for no redraw (BeamNG.Earth,
+-- the Malcantone's DYN_ALL: frames over 50 ms 313-422 -> 9), but is drawn into every shadow cascade each frame (Lugano
+-- 14 fps all dynamic, 2026-10-30, with the empty material blocks of the cut shapes still in). With DYN_FLIP every
+-- streamed TSStatic that does not collide is made dynamic, and turned static (one setField) in batches (flip(), one
+-- frame at most every stream.FLIP_EVERY_MS) once its tile is within SHADOW_RING tiles of the car's: beyond that ring
+-- (shadowDistance 800 m: ring 3 starts >= 768 m from the car) a dynamic object lies outside every cascade and costs no
+-- shadow drawing, so the shadow map is redrawn once per batch instead of in every burst. Nothing is drawn differently:
+-- a dynamic object casts its shadow too. Colliders are made static (rare, near frames). FLIP_MODE 'remake': the static
+-- one is a new object of the (now loaded) shape and the dynamic one is deleted, in case setField at runtime does not
+-- take (the SETTLE_MS test of 2026-10-30 said a flipped object stayed costly; setDynamic(false) on all live said it
+-- worked: both before the material block fix, so neither is sure).
+M.DYN_FLIP = false
+M.SHADOW_RING = 3
+M.FLIP_MODE = 'flip'
+M.FLIP_MAX = 400           -- objects turned static in one flip() call at most (the rest in the next one)
+-- FAR_DYNAMIC (settings "farDynamic"): the far ground, far trees and far houses made dynamic and left so: they lie
+-- beyond the terrain window (far ground >= 384 m, most beyond the 800 m of the shadows) and are simple meshes, while
+-- each one made static redrew the shadow map (27 bursts a flight made only far shapes and still had RenderShadows 19 ms)
+M.FAR_DYNAMIC = false
+-- NO_SHADOW_GROUPS (settings "noShadowGroups"): groups whose objects cast no shadow (castShadows false). Only for flat
+-- things lying on something that casts the same shadow (road markings on the road), to measure what the shadow
+-- casters of a redraw cost; terrain_skin (the cut slopes, 1,520 pieces / 1.9 GB in ti_0_0+ti_0_1, the heaviest group)
+-- needs a look at the slopes' shadows in screenshots before it may go in.
+M.NO_SHADOW_GROUPS = {}
 -- the largest radius (tiles) of a group, under the build's own r: small clutter at 2 tiles (up to 960 m) was 2,609 of
 -- the 5,640 objects round a dense tile, each a draw call for something a few pixels high (render CPU-bound, 2026-10-30)
 M.GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shopfronts'] = 1,
@@ -103,6 +131,7 @@ function M.init(cfg, level, group)
             types = cfg.colGroundTypes or {} }
   S.noColShape = {}
   S.shapeFile = {}
+  S.dynLive, S.flipQ = {}, {}
   -- the cells of 64 m (stream.json colCell; colDir if not col: the rebuild cost follows the cells' triangles)
   M.COL_FILE = '/levels/%s/' .. (cfg.colDir or 'col') .. '/c_%d_%d.bin'
   if cfg.colCell and cfg.colCell < 128 then M.COL_HYST_M = cfg.colCell / 8 end
@@ -213,7 +242,18 @@ function M.settle(clock)
   return true, n
 end
 
-local function spawn(e, col)
+local noShadow = {}       -- group -> true (NO_SHADOW_GROUPS as a set, made again when the list changes)
+local noShadowOf = nil
+local function castsNoShadow(g)
+  if noShadowOf ~= M.NO_SHADOW_GROUPS then
+    noShadow, noShadowOf = {}, M.NO_SHADOW_GROUPS
+    for _, n in ipairs(M.NO_SHADOW_GROUPS or {}) do noShadow[n] = true end
+  end
+  return g ~= nil and noShadow[g] == true
+end
+
+-- dyn: made dynamic (DYN_FLIP); nil: as wantDynamic()
+local function spawn(e, col, dyn)
   local o = createObject(e.class)
   if not o then return nil end
   for k, v in pairs(e) do
@@ -225,7 +265,8 @@ local function spawn(e, col)
   end
   if e.class == 'TSStatic' then
     o:setField('collisionType', 0, col and (e.collisionType or 'Visible Mesh Final') or 'None')
-    o:setField('dynamic', 0, wantDynamic() and 'true' or 'false')
+    o:setField('dynamic', 0, (dyn or wantDynamic()) and 'true' or 'false')
+    if castsNoShadow(e.g) then o:setField('castShadows', 0, 'false') end
   end
   o.canSave = false
   local p = e.p
@@ -234,8 +275,16 @@ local function spawn(e, col)
   if e.q then o:setPosRot(p[1], p[2], p[3], e.q[1], e.q[2], e.q[3], e.q[4]) end
   if e.s then o:setScale(vec3(e.s[1], e.s[2], e.s[3])) end
   S.group:addObject(o)
-  if e.class == 'TSStatic' then fresh(o:getID()) end
+  if e.class == 'TSStatic' and not dyn then fresh(o:getID()) end
   return o:getID()
+end
+M._spawn = spawn
+
+-- DYN_FLIP: the live dynamic objects (key -> { tx, ty }) and the keys to turn static (flip)
+local function flipWanted(key, rec)
+  if rec.q then return end
+  rec.q = true
+  S.flipQ[#S.flipQ + 1] = key
 end
 
 local function delete(id)
@@ -361,6 +410,12 @@ function M.retarget(cx, cy)
   S.queue, S.qpos = q, 1
   S.colQEnd, S.delFrom = nCol, dFrom
   S.cell = new
+  -- DYN_FLIP: the dynamic objects that came within SHADOW_RING of the new tile are turned static by the next flip()
+  if next(S.dynLive) then
+    for key, rec in pairs(S.dynLive) do
+      if not rec.q and dist(rec[1], rec[2], new) <= M.SHADOW_RING then flipWanted(key, rec) end
+    end
+  end
   -- the far houses again with the new tile read: inner tiles whose houses are still to make get their far ones
   if S.fb and S.fb.any then M.updateFarBld(cx, cy) end
   return #q
@@ -383,12 +438,14 @@ local function apply(op)
   if l and (not want or l.col ~= col) then
     delete(l.id)
     S.live[key] = nil
+    S.dynLive[key] = nil
     S.stats.deleted = S.stats.deleted + 1
     l = nil
   end
   if want and not l then
     local ts = clock_()
-    local ok, id = pcall(spawn, e, col)
+    local dyn = M.DYN_FLIP and not col and e.class == 'TSStatic' and not wantDynamic() or nil
+    local ok, id = pcall(spawn, e, col, dyn)
     local dts = clock_() - ts
     if dts > M.SLOW_SPAWN_MS then
       log('W', 'ticino', string.format('slow object %.0f ms: %s', dts, tostring(e.shapeName or e.class)))
@@ -396,8 +453,14 @@ local function apply(op)
     if dts > (S.stats.maxSpawn or 0) then S.stats.maxSpawn, S.stats.maxShape = dts, e.shapeName or e.class end
     S.stats.spawnMs = (S.stats.spawnMs or 0) + dts
     if ok and id then
-      S.live[key] = { id = id, col = col }
+      S.live[key] = { id = id, col = col, dyn = dyn }
       S.failedKey[key] = nil
+      if dyn then
+        local rec = { op[3], op[4] }
+        S.dynLive[key] = rec
+        S.stats.dynMade = (S.stats.dynMade or 0) + 1
+        if d <= M.SHADOW_RING then flipWanted(key, rec) end
+      end
       if col then S.colDirty = true; S.stats.colMade = (S.stats.colMade or 0) + 1 end
       S.stats.created = S.stats.created + 1
       seen(e.shapeName)
@@ -983,13 +1046,13 @@ function M.stepFar(clock, budgetMs, groundOnly)   -- groundOnly: no far houses o
       seen(shape)
       o:setField('collisionType', 0, 'None')
       o:setField('decalType', 0, 'None')
-      o:setField('dynamic', 0, wantDynamic() and 'true' or 'false')
+      o:setField('dynamic', 0, (wantDynamic() or M.FAR_DYNAMIC) and 'true' or 'false')
       o.canSave = false
       o:setPosition(vec3(cfg.origin[1] + tx * s * tm, cfg.origin[2] + ty * s * tm, 0))
       if pend then o:setHidden(true) end
       o:registerObject('')
       S.group:addObject(o)
-      fresh(o:getID())
+      if not M.FAR_DYNAMIC then fresh(o:getID()) end
       f.id, f.hidden, f.pend = o:getID(), pend, pend or nil
       S.farLive[key] = f
       M._farHide(f)
@@ -1499,13 +1562,13 @@ local function fsStep(F, clock, budgetMs)
       seen(shape)
       o:setField('collisionType', 0, 'None')
       o:setField('decalType', 0, 'None')
-      o:setField('dynamic', 0, wantDynamic() and 'true' or 'false')
+      o:setField('dynamic', 0, (wantDynamic() or M.FAR_DYNAMIC) and 'true' or 'false')
       o.canSave = false
       local size = fsSize(F, lvl) * tm
       o:setPosition(vec3(cfg.origin[1] + tx * size, cfg.origin[2] + ty * size, 0))
       o:registerObject('')
       S.group:addObject(o)
-      fresh(o:getID())
+      if not M.FAR_DYNAMIC then fresh(o:getID()) end
       live[key] = { id = o:getID(), inner = inner or nil }
       made = made + 1
       S.stats[F.stat] = (S.stats[F.stat] or 0) + 1
@@ -1704,6 +1767,7 @@ function M.clear()
   if S.col.job then for _, id in ipairs(S.col.job.ids) do delete(id) end end
   S.col.live, S.col.cell, S.col.job, S.col.queue, S.col.liveTris, S.col.tris = {}, nil, nil, {}, {}, 0
   S.live, S.farLive, S.queue, S.qpos, S.delFrom, S.waitWarm = {}, {}, {}, 1, nil, nil
+  S.dynLive, S.flipQ = {}, {}
   S.farQueue, S.farPos, S.farDoomed, S.farWant = {}, 1, nil, nil
   for _, F in ipairs({ S.ft, S.fb }) do
     for _, k in ipairs(F.all) do
@@ -1725,18 +1789,87 @@ function M.dropAll()
   if n > 0 then S.colDirty = true end
   S.live, S.queue, S.qpos, S.colQEnd, S.cell, S.delFrom, S.waitWarm = {}, {}, 1, 0, nil, nil, nil
   S.fb.wait, S.failedKey = {}, {}       -- (the houses held for their far ones are gone too)
+  S.dynLive, S.flipQ = {}, {}
   S.stats.deleted = S.stats.deleted + n
   return n
 end
 
 function M.maxRadius() return S and S.maxR or 0 end
 
+-- DYN_FLIP check (tests): dynamic objects within SHADOW_RING of the car's tile that no flip is queued for (must be 0),
+-- and those queued
+function M.dynNear()
+  if not S or not S.cell then return 0, 0 end
+  local lost, queued = 0, 0
+  for _, rec in pairs(S.dynLive) do
+    if dist(rec[1], rec[2], S.cell) <= M.SHADOW_RING then
+      if rec.q then queued = queued + 1 else lost = lost + 1 end
+    end
+  end
+  return lost, queued
+end
+
+-- DYN_FLIP: objects waiting to be turned static?
+function M.flipPending() return S ~= nil and S.flipQ ~= nil and #S.flipQ > 0 end
+
+-- Turn the queued dynamic objects static (FLIP_MODE 'flip': setField; 'remake': a new static object of the same entry,
+-- the dynamic one deleted), at most FLIP_MAX of them or budgetMs. Returns the number turned.
+function M.flip(clock, budgetMs)
+  if not M.flipPending() then return 0 end
+  clock_ = clock
+  local t0, n, q = clock(), 0, S.flipQ
+  local i = 1
+  while i <= #q do
+    local key = q[i]
+    i = i + 1
+    local rec, l = S.dynLive[key], S.live[key]
+    if rec and l and l.dyn then
+      if M.FLIP_MODE == 'remake' then
+        local tx, ty, idx = key:match('^(-?%d+)_(-?%d+)#(%d+)$')
+        local t = tx and S.tiles[tx .. '_' .. ty]
+        local e = t and t[tonumber(idx)]
+        if e then
+          -- the old one first: a named entry made twice would register its name twice
+          delete(l.id)
+          local ok, id = pcall(spawn, e, l.col, false)
+          if ok and id then l.id = id
+          else
+            S.live[key] = nil
+            S.failedKey[key] = true
+            S.stats.failed = S.stats.failed + 1
+          end
+        else
+          local o = scenetree.findObjectById(l.id)      -- the tile left the cache: flipped in place instead
+          if o then o:setField('dynamic', 0, 'false') end
+        end
+      else
+        local o = scenetree.findObjectById(l.id)
+        if o then o:setField('dynamic', 0, 'false') end
+      end
+      l.dyn = nil
+      S.dynLive[key] = nil
+      n = n + 1
+    elseif rec then
+      rec.q = nil
+    end
+    if n >= M.FLIP_MAX or (budgetMs and clock() - t0 > budgetMs) then break end
+  end
+  -- what is left stays queued
+  local rest = {}
+  for j = i, #q do rest[#rest + 1] = q[j] end
+  S.flipQ = rest
+  S.stats.flipped = (S.stats.flipped or 0) + n
+  if n > 0 then S.stats.flips = (S.stats.flips or 0) + 1 end
+  return n
+end
+
 function M.stats()
   if not S then return nil end
-  local live, col = 0, 0
+  local live, col, dyn = 0, 0, 0
   for _, l in pairs(S.live) do
     live = live + 1
     if l.col then col = col + 1 end
+    if l.dyn then dyn = dyn + 1 end
   end
   local far, farLod, farHidden, farLodHidden = 0, 0, 0, 0
   for _, f in pairs(S.farLive) do
@@ -1753,7 +1886,7 @@ function M.stats()
   local farBld, farBld2 = fsCount(S.fb)
   local held = 0
   for _, w in pairs(S.fb.wait) do held = held + #w end
-  return { live = live, colliders = col, far = far, farLod = farLod, farHidden = farHidden, farLodHidden = farLodHidden,
+  return { live = live, colliders = col, dynLive = dyn, flipped = S.stats.flipped or 0, far = far, farLod = farLod, farHidden = farHidden, farLodHidden = farLodHidden,
            farDoomed = doomed, farQueued = #S.farQueue - S.farPos + 1,
            farTrees = farTrees, farTrees2 = farTrees2, farBld = farBld, farBld2 = farBld2, bldHeld = held,
            farDropped = S.stats.farDropped or 0, colCells = cells, queued = #S.queue - S.qpos + 1, created = S.stats.created,
@@ -1786,9 +1919,11 @@ function M.countsLine()
       F.timedOut or 0, F.removed or 0)
   end
   return string.format('objects %d live (%d to make, %d to delete, %d houses held), far ground %d (%d coarse, %d hidden, '
-    .. '%d to make, %d waiting), far trees %s, far houses %s, collision cells %d, shapes seen %d',
+    .. '%d to make, %d waiting), far trees %s, far houses %s, collision cells %d, shapes seen %d%s',
     s.live, M.addsQueued(), math.max(0, s.queued - M.addsQueued()), s.bldHeld, s.far, s.farLod, s.farHidden,
-    math.max(0, s.farQueued), s.farDoomed, fsLine(S.ft), fsLine(S.fb), s.colCells, S.nSeen or 0)
+    math.max(0, s.farQueued), s.farDoomed, fsLine(S.ft), fsLine(S.fb), s.colCells, S.nSeen or 0,
+    M.DYN_FLIP and string.format(', dynamic %d (%d to turn static; %d turned in %d flips)', s.dynLive,
+      #(S.flipQ or {}), S.stats.flipped or 0, S.stats.flips or 0) or '')
 end
 
 local function warmWaiting() return S.waitWarm ~= nil and #S.waitWarm > 0 end
@@ -1808,7 +1943,8 @@ function M.counts()
               -- far shapes made and removed (the 50-100 ms frames of PC round 2 came with the far trees and houses)
               far = S.stats.farMade or 0, farDel = S.stats.farDropped or 0,
               ft = S.stats.farTrees or 0, ftDel = S.ft and S.ft.removed or 0,
-              fb = S.stats.farBld or 0, fbDel = S.fb and S.fb.removed or 0 }
+              fb = S.stats.farBld or 0, fbDel = S.fb and S.fb.removed or 0,
+              flipped = S.stats.flipped or 0, dynMade = S.stats.dynMade or 0 }
   S.stats.maxSpawn, S.stats.maxShape, S.stats.spawnMs = 0, nil, 0
   return c
 end

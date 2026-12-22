@@ -200,6 +200,17 @@ if type(s.files) == 'table' then
   print(string.format('server: %d tiles ready, %d tiles late (%d after the first 30 s), %d refreshes', s.files.near,
     s.files.late, s.files.lateRun, s.files.refreshes))
 end
+do  -- the dynamic TSStatics left in the scene (objects.DYN_FLIP, FAR_DYNAMIC: settings dynFlip, farDynamic)
+  local dyn, noShadow = 0, 0
+  for _, o in pairs(objs) do
+    if o.cls == 'TSStatic' and o.f.dynamic == 'true' then dyn = dyn + 1 end
+    if o.cls == 'TSStatic' and o.f.castShadows == 'false' then noShadow = noShadow + 1 end
+  end
+  local ob = require('ticino/objects')
+  local lost, queued = ob.dynNear()
+  print(string.format('dynamic TSStatics %d (streamed dynamic %d, turned static %d, near ones not queued %d, queued %d), '
+    .. 'no shadow %d', dyn, s.objects.dynLive or 0, s.objects.flipped or 0, lost, queued, noShadow))
+end
 print(string.format('collision pieces made: %d triangles, cells live %d', counts.colTris or 0, s.objects.colCells or -1))
 print(string.format('worst Lua frame after the start %.1f ms (luajit CPU; budget %d + %d ms); window now at tile (%d, %d), car tile (%d, %d)',
   worstLua, stream.BUDGET_MS, stream.OBJ_BUDGET_MS, s.window[1] / 256, s.window[2] / 256, s.cell[1], s.cell[2]))
