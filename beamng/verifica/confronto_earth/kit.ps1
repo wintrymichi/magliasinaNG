@@ -7,7 +7,7 @@
 #   .\kit.ps1 earth-remove    remove BeamNG.Earth: its mod, settings file, app data, D:\mngcmp_earth (cache included)
 #   .\kit.ps1 clean           remove mngcmp.lua and <user>\mngcmp, put mods/db.json back
 # -Only name1,name2 runs only those shots; -NoFrames takes the stills only (scouting).
-param([Parameter(Mandatory = $true)][string]$Step, [string[]]$Only = @(), [switch]$NoFrames,
+param([Parameter(Mandatory = $true)][string]$Step, [string[]]$Only = @(), [switch]$NoFrames, [string]$PresetLua = "",
       [string]$Game = "G:\SteamLibrary\steamapps\common\BeamNG.drive",
       [string]$User = "$env:LOCALAPPDATA\BeamNG\BeamNG.drive\current",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\mngcmp_results",
@@ -27,7 +27,7 @@ function Assert-GameClosed {
 }
 
 function Write-Run([string]$map) {
-    $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20 }
+    $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
     $run | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $work "run.json")
     $out = Join-Path $work "out\$map"
     if (Test-Path (Join-Path $out "done.txt")) { Remove-Item (Join-Path $out "done.txt") -Force }
@@ -88,6 +88,10 @@ switch ($Step) {
         Assert-GameClosed
         New-Item -ItemType Directory -Force $bak, $work, $extDir | Out-Null
         Copy-Item (Join-Path $User "mods\db.json") (Join-Path $bak "db.json") -Force
+        # michi's own settings (graphics preset changed for the shots), put back by clean
+        if (-not (Test-Path (Join-Path $bak "settings"))) {
+            Copy-Item (Join-Path $User "settings") (Join-Path $bak "settings") -Recurse -Force
+        }
         "earthSettingsExisted=$(Test-Path $earthSettings)" | Set-Content (Join-Path $bak "state.txt")
         Copy-Item (Join-Path $here "mngcmp.lua") (Join-Path $extDir "mngcmp.lua") -Force
         Copy-Item (Join-Path $here "plan.json") (Join-Path $work "plan.json") -Force
@@ -185,6 +189,10 @@ switch ($Step) {
         if (Test-Path $f) { Remove-Item $f -Force }
         if (Test-Path $work) { Remove-Item $work -Recurse -Force }
         if (Test-Path (Join-Path $bak "db.json")) { Copy-Item (Join-Path $bak "db.json") (Join-Path $User "mods\db.json") -Force }
+        if (Test-Path (Join-Path $bak "settings")) {
+            Get-ChildItem (Join-Path $bak "settings") -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $User "settings\$($_.Name)") -Force }
+            "settings put back: $((Get-ChildItem (Join-Path $bak 'settings') -File).Name -join ', ')"
+        }
         if (Test-Path $bak) { Remove-Item $bak -Recurse -Force }
         "clean: done"
     }

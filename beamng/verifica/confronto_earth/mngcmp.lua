@@ -448,6 +448,13 @@ local function start()
   if not plan then log2('no plan.json'); return end
   core_jobsystem.create(function(job)
     job.sleep(run.startDelay or 20.0)
+    if run.presetLua and run.presetLua ~= '' then       -- the graphics preset of the shots (kit.ps1 -PresetLua)
+      local f, e = load(run.presetLua)
+      local ok, err = false, e
+      if f then ok, err = pcall(f) end
+      log2('preset: ' .. run.presetLua .. ' -> ' .. tostring(ok) .. ' ' .. tostring(err))
+      job.sleep(5.0)
+    end
     testSettings(true)
     pcall(function() guihooks.trigger('ChangeState', { state = 'play' }) end)
     motionBlur(true)
