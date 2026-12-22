@@ -2659,3 +2659,8 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   built zip. Grep beamng.log for NO-MATERIAL after the first load of every nightly that adds game models.
 - The AI car hitting a house at the start of the v3.5 lap (1504,-905, 3.8 m left of the car) is the spawn point, not the
   streamer: 1 of 3 starts clean in static, in dyn and with the streamer off alike (near objects have collisionType None).
+  The AI start from the Magliaso village spawn hits that house about 2 times in 3: start test laps from Agno.
+- Final 15-min lap, same six villages (2026-12-22, the main PC), v3.4 / old v3.5 / v3.5 with DYN_ALL: frames over 50 ms
+  51 / 1404 / 37, mean fps 70.4 / 67.0 / 91.9, working set max 16.3 / 14.9 / 11.2 GB, VRAM 7.9 / 4.8 / 4.8 GB, load
+  140 / 88 / 91 s. Published as the nightly by copying the zip tested in game from the draft case-auto-test
+  (nightly_v35_lua.yml "publish <size>"), not by patching again: a second patch run gives other bytes (zip times).
