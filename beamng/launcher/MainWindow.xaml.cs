@@ -65,6 +65,7 @@ namespace MagliasinaLauncher
             TicinoTab.Content = T.Get("ticino");
             CronoTab.Content = T.Get("crono");
             SettingsText.Text = T.Get("settings");
+            SettingsButton.ToolTip = T.Get("settings");
             NewsTitle.Text = T.Get("news");
             NewsNote.Text = T.Get("news.english");
             CancelButton.Content = T.Get("btn.cancel");

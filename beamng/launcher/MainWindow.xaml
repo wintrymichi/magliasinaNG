@@ -108,7 +108,8 @@
                 VerticalAlignment="Center">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
-            <TextBlock x:Name="SettingsText" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
+            <!-- icon only since the Cronoscalata tab (1.8): the word did not fit beside four tabs -->
+            <TextBlock x:Name="SettingsText" Visibility="Collapsed" Margin="7,0,0,1" FontSize="13.5" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
       </DockPanel>
