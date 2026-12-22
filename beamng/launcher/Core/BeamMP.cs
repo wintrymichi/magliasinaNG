@@ -220,71 +220,156 @@ namespace MagliasinaLauncher.Core
         public static string CacheName(string zipName, string sha256) =>
             Path.GetFileNameWithoutExtension(zipName) + "-" + sha256.Substring(0, 8).ToLowerInvariant() + ".zip";
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        static extern bool CreateHardLink(string newFile, string existing, IntPtr security);
-
         public sealed class PrepareResult
         {
-            public List<string> Linked = new List<string>(), Copied = new List<string>(), Already = new List<string>(), Missing = new List<string>();
-            public bool Any => Linked.Count + Copied.Count + Already.Count > 0;
+            public List<string> Copied = new List<string>(), Already = new List<string>(), Missing = new List<string>(),
+                Damaged = new List<string>(), Removed = new List<string>();
+            /// <summary>sha256 computed here for installed zips that had none stored (zip name -> hex): the caller stores
+            /// them in the settings on the UI thread.</summary>
+            public Dictionary<string, string> Hashed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public bool Any => Copied.Count + Already.Count > 0;
         }
 
+        /// <summary>A cached Magliaso zip as the BeamMP Launcher names it: magliaso_pura...-xxxxxxxx.zip.</summary>
+        static readonly Regex CachedMap = new Regex(@"^(magliaso_pura[^\\/]*)-[0-9a-f]{8}\.zip$", RegexOptions.IgnoreCase);
+
         /// <summary>Puts the installed Magliaso zips that the server uses into the BeamMP cache under the name the BeamMP
-        /// Launcher looks for, as a hard link (no space, instant) or else a copy, so it does not download them again
-        /// from the server. Safe: the BeamMP Launcher only reads a cached file whose full sha256 matches the server's;
-        /// a download goes to the name made from the server's own hash, never into these files.</summary>
-        public static PrepareResult PrepareCache(Settings s, string mods, string cache, IEnumerable<string> serverMods, Action<string> status, CancellationToken ct)
+        /// Launcher looks for (name-sha8.zip), so it does not download them again from the server, and removes the cached
+        /// Magliaso zips of versions the server no longer uses (only magliaso_pura* names, never other mods).
+        /// A COPY, never a hard link: when the BeamMP Launcher finds a cached file whose sha256 is not the server's, it
+        /// downloads the mod again INTO THE SAME PATH with `std::ofstream OutFile(PathToSaveTo, std::ios::binary |
+        /// std::ios::trunc)` (BeamMP-Launcher src/Network/Resources.cpp, the download loop after "1. write downloaded file
+        /// to disk", commit 92f41b6, Nov 2026). Through a hard link that truncates and rewrites the player's installed zip
+        /// itself, and a cut download (a "Broken pipe" happened on the official server) leaves it broken. So the source is
+        /// first hashed against the release's sha256 (a damaged zip is left out) and then copied to a temporary name and
+        /// renamed. Hard links made by the first 1.6.0 builds are replaced by copies.
+        /// Runs off the UI thread: it reads <paramref name="files"/> (a copy of the settings' list) and never touches the
+        /// settings; progress gets (zip name, "check" or "copy", 0..1).</summary>
+        public static PrepareResult PrepareCache(IList<InstalledFile> files, string mods, string cache, IEnumerable<string> serverMods,
+                                                 Action<string, string, double> progress, CancellationToken ct)
         {
             var r = new PrepareResult();
+            var want = serverMods.ToList();
             Directory.CreateDirectory(cache);
-            foreach (var mod in serverMods)
+            foreach (var mod in want)
             {
                 ct.ThrowIfCancellationRequested();
-                var f = s.InstalledFiles.FirstOrDefault(x => string.Equals(Path.GetFileNameWithoutExtension(x.Name), mod, StringComparison.OrdinalIgnoreCase));
+                var f = files.FirstOrDefault(x => string.Equals(Path.GetFileNameWithoutExtension(x.Name), mod, StringComparison.OrdinalIgnoreCase));
                 string src = f == null ? null : Path.Combine(mods, f.Name);
                 if (f == null || !File.Exists(src) || new FileInfo(src).Length != f.Size) { r.Missing.Add(mod); continue; }
                 string sha = f.Sha256;
-                if (string.IsNullOrEmpty(sha) || sha.Length < 8)
+                bool known = !string.IsNullOrEmpty(sha) && sha.Length == 64;
+                if (known)
                 {
-                    status?.Invoke(f.Name);
-                    sha = Sha256(src, ct);
-                    f.Sha256 = sha;
-                    s.Save();
+                    // already there as a copy: the BeamMP Launcher checks its full sha256 itself, and may rewrite a copy
+                    string have = Path.Combine(cache, CacheName(f.Name, sha));
+                    var hi = new FileInfo(have);
+                    if (hi.Exists && hi.Length == f.Size && LinkCount(have) == 1) { r.Already.Add(hi.Name); continue; }
+                }
+                string got = Sha256(src, ct, n => progress?.Invoke(f.Name, "check", n / (double)Math.Max(1, f.Size)));
+                if (!known) { r.Hashed[f.Name] = got; sha = got; }
+                else if (!string.Equals(got, sha, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log.Write($"beammp cache: {f.Name} has sha256 {got}, the release says {sha}: not put in the cache");
+                    r.Damaged.Add(f.Name);
+                    continue;
                 }
                 string dst = Path.Combine(cache, CacheName(f.Name, sha));
                 var di = new FileInfo(dst);
-                if (di.Exists && di.Length == f.Size) { r.Already.Add(di.Name); continue; }
-                if (di.Exists) File.Delete(dst);
-                if (CreateHardLink(dst, src, IntPtr.Zero)) r.Linked.Add(di.Name);
-                else
-                {
-                    // another drive: a copy (the BeamMP Launcher would keep one anyway after downloading)
-                    status?.Invoke(f.Name);
-                    string tmp = dst + ".mng_tmp";
-                    File.Copy(src, tmp, true);
-                    File.Move(tmp, dst);
-                    r.Copied.Add(di.Name);
-                }
+                if (di.Exists && di.Length == f.Size && LinkCount(dst) == 1) { r.Already.Add(di.Name); continue; }
+                long need = f.Size + (64L << 20);
+                var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(cache))).AvailableFreeSpace;
+                if (free < need)
+                    throw new IOException($"{T.Size(need)} free needed in {cache}, {T.Size(free)} free");
+                string tmp = dst + ".mng_tmp";
+                Copy(src, tmp, ct, n => progress?.Invoke(f.Name, "copy", n / (double)Math.Max(1, f.Size)));
+                if (di.Exists) File.Delete(dst);      // a hard link of an earlier build: deletes only this name
+                File.Move(tmp, dst);
+                r.Copied.Add(di.Name);
             }
-            Log.Write($"beammp cache {cache}: linked {string.Join(", ", r.Linked)}; copied {string.Join(", ", r.Copied)}; already {string.Join(", ", r.Already)}; not installed {string.Join(", ", r.Missing)}");
+            // cached Magliaso versions the server no longer uses (the BeamMP Launcher itself drops only older copies of a
+            // name the server still has, and only with its deleteDuplicateMods option)
+            foreach (var path in Directory.GetFiles(cache))
+            {
+                string name = Path.GetFileName(path);
+                var m = CachedMap.Match(name);
+                bool tmp = name.StartsWith("magliaso_pura", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip.mng_tmp", StringComparison.OrdinalIgnoreCase);
+                if (!tmp && (!m.Success || want.Any(w => string.Equals(w, m.Groups[1].Value, StringComparison.OrdinalIgnoreCase)))) continue;
+                try { File.Delete(path); r.Removed.Add(name); }
+                catch (Exception e) { Log.Write($"beammp cache: {name} not removed: {e.Message}"); }
+            }
+            Log.Write($"beammp cache {cache}: copied {string.Join(", ", r.Copied)}; already {string.Join(", ", r.Already)}; " +
+                      $"not installed {string.Join(", ", r.Missing)}; damaged {string.Join(", ", r.Damaged)}; removed {string.Join(", ", r.Removed)}");
             return r;
         }
 
-        static string Sha256(string path, CancellationToken ct)
+        public static string Sha256(string path, CancellationToken ct, Action<long> progress = null)
         {
             using (var sha = SHA256.Create())
-            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 20))
+            using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
             {
                 var buf = new byte[1 << 20];
                 int n;
+                long done = 0;
                 while ((n = f.Read(buf, 0, buf.Length)) > 0)
                 {
                     ct.ThrowIfCancellationRequested();
                     sha.TransformBlock(buf, 0, n, null, 0);
+                    done += n;
+                    if ((done & ((32L << 20) - 1)) < n) progress?.Invoke(done);
                 }
                 sha.TransformFinalBlock(buf, 0, 0);
                 return string.Concat(sha.Hash.Select(b => b.ToString("x2")));
             }
+        }
+
+        static void Copy(string src, string dst, CancellationToken ct, Action<long> progress)
+        {
+            try
+            {
+                using (var i = new FileStream(src, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
+                using (var o = new FileStream(dst, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 20))
+                {
+                    o.SetLength(i.Length);
+                    var buf = new byte[1 << 20];
+                    int n;
+                    long done = 0;
+                    while ((n = i.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        o.Write(buf, 0, n);
+                        done += n;
+                        if ((done & ((32L << 20) - 1)) < n) progress?.Invoke(done);
+                    }
+                }
+            }
+            catch
+            {
+                try { File.Delete(dst); } catch { /* best effort */ }
+                throw;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct ByHandleFileInformation
+        {
+            public uint Attributes;
+            public System.Runtime.InteropServices.ComTypes.FILETIME Created, Accessed, Written;
+            public uint VolumeSerial, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out ByHandleFileInformation info);
+
+        /// <summary>How many names the file has (1 = no hard link); 1 when it cannot be read.</summary>
+        public static int LinkCount(string path)
+        {
+            try
+            {
+                using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                    return GetFileInformationByHandle(f.SafeFileHandle, out var i) ? (int)i.Links : 1;
+            }
+            catch { return 1; }
         }
 
         /// <summary>Starts the BeamMP Launcher in its own folder (its Launcher.cfg and Resources are relative to it); it

@@ -92,3 +92,41 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (2026-12-21). Since 1.5.2 the buttons first look for the game (Locate again, it may have been installed while the
   launcher was open) and otherwise show the NoGamePanel pop-up (Steam store link, pick the folder by hand). The footer
   line «BeamNG.drive non trovato» alone was not enough: people do not read the footer.
+
+## BeamMP / Online panel
+
+Launcher 1.6 (2026-12-22). Facts read in the BeamMP-Launcher sources (github.com/BeamMP/BeamMP-Launcher, commit 92f41b6
+of Nov 2026, src/Network/Resources.cpp; `git clone --depth 1` works from the cloud) and on the official server.
+
+- The official server is `server.wintrymichi.ch:30814`, run on the Ubuntu server by the systemd unit `beammp`
+  (beamng/beammp/server has its updater). Its map zips have the release's names (magliaso_pura_vX.Y[_skin].zip).
+- The BeamMP Launcher keeps server mods in its CachingDirectory (Launcher.cfg beside BeamMP-Launcher.exe, default
+  `./Resources`, RELATIVE TO THE WORKING FOLDER: start it with WorkingDirectory = its own folder) under
+  `<stem>-<first 8 hex of the server's sha256>.zip`. A cached file is used only when its FULL sha256 equals the
+  server's; then it is copied (`.tmp` + rename) into `<user>/mods/multiplayer` on every join, 2.5 GB each time.
+- On a hash mismatch it downloads the mod again INTO THE SAME PATH with
+  `std::ofstream OutFile(PathToSaveTo, std::ios::binary | std::ios::trunc)` (in place, no temporary name). The first
+  1.6.0 code hard-linked the installed zip into the cache after checking only its size: a damaged installed zip of the
+  right size would have been truncated and rewritten through the link, and a cut download (a client did disconnect with
+  "Broken pipe" while downloading a mod from the official server) would have left the player's installed zip broken.
+  Now the launcher hashes the installed zip against the release's sha256 (with progress), skips a damaged one, and
+  puts a COPY into the cache (a hard link left by an earlier build is replaced by a copy). Disk cost: the installed zip,
+  the cache copy and BeamMP's session copy in mods/multiplayer.
+- With its deleteDuplicateMods option the BeamMP Launcher drops only older cached copies of a name the server still
+  has; old Magliaso versions stay forever. The launcher removes cached `magliaso_pura*-xxxxxxxx.zip` whose name is not
+  one of the server's current mods (only our map's names, never other mods).
+- The BeamMP Launcher has no argument or URI to join a server directly: the player picks it in the game (Direct
+  Connect with the address, or the server list). The panel shows the address and a copy button.
+- During a session BeamMP deactivates the player's own mods (the Magliaso zip in mods too) and does not turn them back
+  on afterwards: «Play» in the launcher turns the map on again. Installer.FixDb ignores the db.json entries of
+  `/mods/multiplayer/` (BeamMP's session copies, keys like `multiplayermagliaso_pura_vX`), or it took them for the
+  player's map.
+- The server's state comes from a TCP connection that sends the byte `I`: the reply is a 4-byte little-endian length
+  and the JSON of the server's LAST HEARTBEAT to the BeamMP backend (players, playerslist "a;b;", modlist
+  "/name;/name2;" without .zip, ...). It can be ~30 s old (players joined since are missing), and it is an empty JSON
+  when the server's InformationPacket setting is false (the panel then shows only "online").
+- PrepareCache runs in Task.Run: it must not touch the Settings object (the first version set f.Sha256 and called
+  Save() on the worker thread, racing with the UI thread's saves). It now takes a copy of the list and returns the
+  computed hashes; the UI thread stores them. Async handlers of the panel (the 15 s timer, «Install this version»,
+  «Play online») catch and log everything and show a short message in the panel: an exception leaving an `async void`
+  handler only reached App.OnUnhandled's bare error box (raw .NET message), and every 15 s from the timer.

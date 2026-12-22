@@ -299,16 +299,42 @@ namespace MagliasinaLauncher
                     string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
                     string mods = BeamNG.Mods(user);
                     var names = s.InstalledFiles.Select(f => System.IO.Path.GetFileNameWithoutExtension(f.Name)).ToList();
-                    var r1 = BeamMP.PrepareCache(s, mods, cache, names.Concat(new[] { "magliaso_pura_v0.0" }), null, CancellationToken.None);
-                    Check(r1.Linked.Count + r1.Copied.Count == names.Count, $"first prepare: linked {r1.Linked.Count}, copied {r1.Copied.Count} of {names.Count}");
+                    // the zips whose bytes are the release's (the workflow installs one with a wrong sha256 on purpose)
+                    var good = s.InstalledFiles.Where(f => BeamMP.Sha256(System.IO.Path.Combine(mods, f.Name), CancellationToken.None) == f.Sha256).ToList();
+                    Check(good.Count > 0 && good.Count < names.Count, $"test data: {good.Count} intact zips of {names.Count}");
+                    // a stale version of the map in the cache goes, another mod with the same name pattern stays
+                    string stale = System.IO.Path.Combine(cache, "magliaso_pura_v0.1-deadbeef.zip");
+                    string other = System.IO.Path.Combine(cache, "othermod-12345678.zip");
+                    System.IO.Directory.CreateDirectory(cache);
+                    System.IO.File.WriteAllText(stale, "old");
+                    System.IO.File.WriteAllText(other, "other");
+                    var files = s.InstalledFiles.Select(f => new InstalledFile { Name = f.Name, Size = f.Size, Sha256 = f.Sha256 }).ToList();
+                    var r1 = BeamMP.PrepareCache(files, mods, cache, names.Concat(new[] { "magliaso_pura_v0.0" }), null, CancellationToken.None);
+                    Check(r1.Copied.Count == good.Count, $"first prepare: copied {r1.Copied.Count} of {good.Count} (already {r1.Already.Count})");
+                    Check(r1.Damaged.Count == names.Count - good.Count, $"damaged zips not left out: {string.Join(", ", r1.Damaged)}");
                     Check(r1.Missing.Count == 1, "a version not installed was not left out");
+                    Check(!System.IO.File.Exists(stale) && r1.Removed.Contains("magliaso_pura_v0.1-deadbeef.zip"), "the stale map version was not removed");
+                    Check(System.IO.File.Exists(other), "another mod was removed");
                     foreach (var f in s.InstalledFiles)
                     {
-                        var c = new System.IO.FileInfo(System.IO.Path.Combine(cache, BeamMP.CacheName(f.Name, f.Sha256)));
-                        Check(c.Exists && c.Length == f.Size, "not in the cache: " + c.Name);
+                        string c = System.IO.Path.Combine(cache, BeamMP.CacheName(f.Name, f.Sha256));
+                        var ci = new System.IO.FileInfo(c);
+                        if (good.Contains(f))
+                        {
+                            Check(ci.Exists && ci.Length == f.Size, "not in the cache: " + ci.Name);
+                            Check(BeamMP.LinkCount(c) == 1, "a hard link, not a copy: " + ci.Name);
+                        }
+                        else Check(!ci.Exists, "a damaged zip went into the cache: " + ci.Name);
                     }
-                    var r2 = BeamMP.PrepareCache(s, mods, cache, names, null, CancellationToken.None);
-                    Check(r2.Already.Count == names.Count && r2.Linked.Count + r2.Copied.Count == 0, "second prepare did something again");
+                    var r2 = BeamMP.PrepareCache(files, mods, cache, names, null, CancellationToken.None);
+                    Check(r2.Already.Count == good.Count && r2.Copied.Count == 0, $"second prepare: already {r2.Already.Count}, copied {r2.Copied.Count}");
+                    // the cache copy is not the installed zip: writing into it leaves the installed one as it was
+                    var g = good[0];
+                    string gc = System.IO.Path.Combine(cache, BeamMP.CacheName(g.Name, g.Sha256));
+                    using (var w = new System.IO.FileStream(gc, System.IO.FileMode.Truncate)) w.WriteByte(1);
+                    Check(new System.IO.FileInfo(System.IO.Path.Combine(mods, g.Name)).Length == g.Size, "truncating the cached copy truncated the installed zip");
+                    var r3 = BeamMP.PrepareCache(files, mods, cache, names, null, CancellationToken.None);
+                    Check(r3.Copied.Contains(BeamMP.CacheName(g.Name, g.Sha256)), "a cut cache entry was not copied again");
                 }
             }
             catch (Exception x) { bad.Add("exception: " + x); }

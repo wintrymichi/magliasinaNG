@@ -56,10 +56,21 @@ namespace MagliasinaLauncher
             if (onlineTimer == null)
             {
                 onlineTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
-                onlineTimer.Tick += async (o, e) => await AskServer();
+                onlineTimer.Tick += async (o, e) => await AskServerSafe();
             }
             onlineTimer.Start();
-            _ = AskServer();
+            _ = AskServerSafe();
+        }
+
+        /// <summary>AskServer for the timer and fire-and-forget calls: no exception may leave an async handler.</summary>
+        async Task AskServerSafe()
+        {
+            try { await AskServer(); }
+            catch (Exception x)
+            {
+                Log.Write("online: asking the server failed: " + x);
+                try { OnlineMsg(T.F("online.error", x.GetBaseException().Message), true); } catch { /* the window is closing */ }
+            }
         }
 
         void Online_Click(object sender, RoutedEventArgs e) => ShowOnline(OnlinePanel.Visibility != Visibility.Visible);
@@ -190,21 +201,39 @@ namespace MagliasinaLauncher
 
         async void OnlineInstall_Click(object sender, RoutedEventArgs e)
         {
-            if (!(OnlineMapInstall.Tag is Release r) || !GameThere()) return;
-            Log.Write("online: installing the server's version " + r.Tag);
-            ShowOnline(false);
-            if (s.Channel != "stable") SetChannel("stable");
-            await Install(r);
+            try
+            {
+                if (!(OnlineMapInstall.Tag is Release r) || !GameThere()) return;
+                Log.Write("online: installing the server's version " + r.Tag);
+                ShowOnline(false);
+                if (s.Channel != "stable") SetChannel("stable");
+                await Install(r);
+            }
+            catch (Exception x)
+            {
+                Log.Write("online: installing the server's version failed: " + x);
+                try { MessageBox.Show(this, T.F("online.error", x.GetBaseException().Message), "MagliasinaNG", MessageBoxButton.OK, MessageBoxImage.Warning); }
+                catch { /* the window is closing */ }
+            }
         }
 
         async void OnlinePlay_Click(object sender, RoutedEventArgs e)
         {
-            OnlineMsg(null);
-            onlineExe = BeamMP.FindLauncher(s);
-            if (onlineExe == null) { RenderOnline(); return; }
-            if (BeamMP.Running()) { OnlineMsg(T.Get("online.running")); return; }
-            if (BeamNG.Running()) { OnlineMsg(T.Get("online.game.running"), true); return; }
-            Stats.Send(s, "online_play", new Dictionary<string, object> { ["same_map"] = SameMapAsServer(onlineInfo) ? 1 : 0 });
+            try
+            {
+                OnlineMsg(null);
+                onlineExe = BeamMP.FindLauncher(s);
+                if (onlineExe == null) { RenderOnline(); return; }
+                if (BeamMP.Running()) { OnlineMsg(T.Get("online.running")); return; }
+                if (BeamNG.Running()) { OnlineMsg(T.Get("online.game.running"), true); return; }
+                Stats.Send(s, "online_play", new Dictionary<string, object> { ["same_map"] = SameMapAsServer(onlineInfo) ? 1 : 0 });
+            }
+            catch (Exception x)
+            {
+                Log.Write("online: play: " + x);
+                OnlineMsg(T.F("online.error", x.GetBaseException().Message), true);
+                return;
+            }
             onlineBusy = true;
             RenderOnline();
             try
@@ -217,11 +246,25 @@ namespace MagliasinaLauncher
                     string cache = BeamMP.CacheDir(onlineExe);
                     var mods = onlineInfo.MapMods;
                     string m = inst.Mods;
+                    // a copy of the list: the worker thread never reads or writes the settings themselves
+                    var files = s.InstalledFiles.Select(i => new InstalledFile { Name = i.Name, Size = i.Size, Sha256 = i.Sha256 }).ToList();
                     try
                     {
-                        var res = await Task.Run(() => BeamMP.PrepareCache(s, m, cache, mods,
-                            name => Dispatcher.BeginInvoke(new Action(() => OnlineMsg(T.F("online.preparing", name)))), CancellationToken.None));
-                        before = res.Any ? T.Get("online.prepared") : null;
+                        var res = await Task.Run(() => BeamMP.PrepareCache(files, m, cache, mods,
+                            (name, what, part) => Dispatcher.BeginInvoke(new Action(() =>
+                                OnlineMsg(T.F(what == "copy" ? "online.preparing" : "online.checking.zip", name, (int)Math.Round(part * 100))))),
+                            CancellationToken.None));
+                        // back on the UI thread: store the hashes of zips installed without one (no race with other saves)
+                        bool save = false;
+                        foreach (var h in res.Hashed)
+                        {
+                            var f = s.InstalledFiles.FirstOrDefault(x => string.Equals(x.Name, h.Key, StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(x.Sha256));
+                            if (f != null) { f.Sha256 = h.Value; save = true; }
+                        }
+                        if (save) s.Save();
+                        before = res.Damaged.Count > 0 ? T.F("online.damaged", string.Join(", ", res.Damaged))
+                               : res.Any ? T.Get("online.prepared") : null;
+                        failed = res.Damaged.Count > 0;
                     }
                     catch (Exception x)
                     {

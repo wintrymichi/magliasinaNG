@@ -204,7 +204,9 @@ jobs:
           Write-Host 'leaderboard test: ok'
 
       # The Online panel's BeamMP code: the parser with a canned reply of the server, the live official server (logged
-      # only: it may be off), and the BeamMP cache prepared from two installed zips (hard links named <name>-<sha8>.zip).
+      # only: it may be off), and the BeamMP cache prepared from the installed zips (copies named <name>-<sha8>.zip, never
+      # hard links: the BeamMP Launcher rewrites a mismatching cache file in place). One installed zip has the size but
+      # not the sha256 of its "release" (left out), one cache entry starts as a hard link of an earlier 1.6.0 build.
       - name: Online (BeamMP) test
         shell: pwsh
         run: |
@@ -220,6 +222,14 @@ jobs:
             [IO.File]::WriteAllText($f, "zip $n " + ('x' * 5000))
             $files += [ordered]@{ Name = $n; Size = (Get-Item $f).Length; Sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
           }
+          # damaged: same size as its release, other bytes
+          $f = Join-Path $mods 'magliaso_pura_v9.9_bad.zip'
+          [IO.File]::WriteAllText($f, 'y' * 5000)
+          $files += [ordered]@{ Name = 'magliaso_pura_v9.9_bad.zip'; Size = (Get-Item $f).Length; Sha256 = ('ab' * 32) }
+          # a hard link left by an earlier 1.6.0 build: must become a copy
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          $h = $files[0]
+          New-Item -ItemType HardLink -Path (Join-Path $cache ("{0}-{1}.zip" -f [IO.Path]::GetFileNameWithoutExtension($h.Name), $h.Sha256.Substring(0, 8))) -Target (Join-Path $mods $h.Name) | Out-Null
           [ordered]@{ UserFolder = $usr; InstalledTag = 'v9.9'; InstalledName = 'v9.9'; InstalledChannel = 'stable'; InstalledFiles = $files } |
             ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
@@ -227,11 +237,13 @@ jobs:
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'online test: timeout' }
           Get-Content (Join-Path $dir 'launcher.log')
           Get-ChildItem $cache | Format-Table Name, Length
-          foreach ($f in $files) {
+          foreach ($f in $files | Select-Object -First 2) {
             $c = Join-Path $cache ("{0}-{1}.zip" -f [IO.Path]::GetFileNameWithoutExtension($f.Name), $f.Sha256.Substring(0, 8))
             if (-not (Test-Path $c)) { throw "not in the cache: $c" }
             $links = @(fsutil hardlink list $c)
             Write-Host "$c : $($links.Count) names"
+            if ($links.Count -ne 1) { throw "still a hard link: $c" }
+            if ((Get-Item (Join-Path $mods $f.Name)).Length -ne $f.Size) { throw "installed zip changed: $($f.Name)" }
           }
           if ($p.ExitCode -ne 0) { throw "online test: exit $($p.ExitCode)" }
           # the official server straight from PowerShell too (log only)
