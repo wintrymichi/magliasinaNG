@@ -28,7 +28,8 @@ function Assert-GameClosed {
 
 function Write-Run([string]$map) {
     $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
-    $run | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $work "run.json")
+    # no byte order mark (Set-Content -Encoding UTF8 of PowerShell 5.1 writes one)
+    [System.IO.File]::WriteAllText((Join-Path $work "run.json"), ($run | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
     $out = Join-Path $work "out\$map"
     New-Item -ItemType Directory -Force $out | Out-Null
     if (Test-Path (Join-Path $out "done.txt")) { Remove-Item (Join-Path $out "done.txt") -Force }
@@ -130,7 +131,7 @@ switch ($Step) {
             $s = [ordered]@{ version = 5; quality = "extreme"; groundSource = "photos"; skyMode = "manual";
                              weatherMode = "manual"; statusBar = $false; creditsVisible = $false; hudVisible = $false }
             New-Item -ItemType Directory -Force (Split-Path $earthSettings) | Out-Null
-            $s | ConvertTo-Json | Set-Content -Encoding UTF8 $earthSettings
+            [System.IO.File]::WriteAllText($earthSettings, ($s | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
         }
         Get-Content $earthSettings
     }

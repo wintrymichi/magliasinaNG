@@ -27,7 +27,7 @@ local RAY_UP, RAY_LEN = 6000, 15000
 local FLAT_M, FLAT_DZ = 1.5, 0.6
 
 local plan, run, map, out
-local measure, setCam
+local measure, setCam, readJson
 local logLines = {}
 local started = false
 
@@ -280,6 +280,14 @@ local function setSky()
       if li.postApply then li:postApply() end
     end
   end
+  pcall(function()
+    local t = core_environment and core_environment.getTimeOfDay and core_environment.getTimeOfDay()
+    if t then log2('timeOfDay: ' .. dumps(t):gsub('%s+', ' ')) end
+    local sky = scenetree.findObject('sunsky') or firstOfClass('ScatterSky')
+    if sky then log2('sky: sunAzimuth ' .. tostring(sky:getField('sunAzimuth', '')) .. ' sunElevation ' ..
+      tostring(sky:getField('sunElevation', '')) .. ' azimuth ' .. tostring(sky:getField('azimuth', '')) .. ' elevation ' ..
+      tostring(sky:getField('elevation', ''))) end
+  end)
   if tod then
     local okE, el = pcall(function() return tod.elevation end)
     local okA, az = pcall(function() return tod.azimuth end)
@@ -330,15 +338,9 @@ end
 
 local function phase(s) pcall(writeFile, out .. 'phase.txt', s) end
 
-local function nowMs()
-  local ok, v = pcall(function() return Engine.Platform.getRealMilliseconds() end)
-  if ok and type(v) == 'number' then return v end
-  return os.clock() * 1000
-end
-
-local function nextFrame(job)
-  if job.yield then job.yield() else job.sleep(0) end
-end
+-- the pass runs in onUpdate (one call per drawn frame, dtReal = that frame's time); job.yield / sleep(0) resumed the job
+-- many times per frame (the first scouting run counted 572,687 "frames" in 8 s)
+local live = nil      -- { cams, looks, fov, dur, t, times }
 
 local function camAtTime(cams, looks, t, fov)
   local n = #cams
@@ -350,6 +352,15 @@ local function camAtTime(cams, looks, t, fov)
   setCam(c, l, fov)
 end
 
+local function liveUpdate(dtReal)
+  if not live or live.finished then return end
+  if live.started then live.times[#live.times + 1] = dtReal * 1000 end
+  live.started = true
+  live.t = live.t + dtReal
+  if live.t >= live.dur then live.finished = true return end
+  camAtTime(live.cams, live.looks, live.t, live.fov)
+end
+
 measure = function(job, shot, cams, looks, dir)
   local dur = shot.frames / plan.fps
   settings.setValue('fpsLimitEnabled', false)
@@ -358,18 +369,12 @@ measure = function(job, shot, cams, looks, dir)
   local res = {}
   for pass = 1, 2 do
     phase((pass == 2 and 'measure ' or 'warm ') .. shot.name)
-    local times, t0, last = {}, nowMs(), nowMs()
-    while true do
-      local now = nowMs()
-      local t = (now - t0) / 1000
-      if t >= dur then break end
-      camAtTime(cams, looks, t, shot.fov)
-      nextFrame(job)
-      local n2 = nowMs()
-      times[#times + 1] = n2 - last
-      last = n2
-    end
-    if pass == 2 then
+    live = { cams = cams, looks = looks, fov = shot.fov, dur = dur, t = 0, times = {} }
+    local waited = 0
+    while not live.finished and waited < dur + 30 do job.sleep(0.25); waited = waited + 0.25 end
+    local times = live.times
+    live = nil
+    if pass == 2 and #times > 0 then
       table.sort(times)
       local sum = 0
       for _, v in ipairs(times) do sum = sum + v end
@@ -435,13 +440,23 @@ local function runShot(job, shot)
   log2('frames ' .. shot.name .. ' done')
 end
 
+-- a JSON file, also with the byte order mark Windows PowerShell 5.1 writes (jsonReadFile gave nil there: the run.json
+-- of the first scouting run was ignored, 2026-12-22)
+readJson = function(path)
+  local s = readFile(path)
+  if not s then return nil end
+  if s:sub(1, 3) == '\239\187\191' then s = s:sub(4) end
+  local ok, v = pcall(jsonDecode, s)
+  return ok and v or nil
+end
+
 local function start()
   if started then return end
   started = true
   local mission = tostring(getMissionFilename and getMissionFilename() or '')
   map = mission:find('beamng_earth', 1, true) and 'earth' or 'malcantone'
-  plan = jsonReadFile('/' .. ROOT .. 'plan.json')
-  run = jsonReadFile('/' .. ROOT .. 'run.json') or {}
+  plan = readJson('/' .. ROOT .. 'plan.json')
+  run = readJson('/' .. ROOT .. 'run.json') or {}
   out = ROOT .. 'out/' .. map .. '/'
   if not FS:directoryExists(out) then FS:directoryCreate(out, true) end
   log2('mngcmp start, level ' .. mission .. ', map ' .. map .. ', game ' .. tostring(beamng_versiond or '?'))
@@ -495,6 +510,7 @@ local function start()
   end)
 end
 
+M.onUpdate = function(dtReal) liveUpdate(dtReal or 0) end
 M.onClientPostStartMission = function() start() end
 M.onWorldReadyState = function(state) if state == 2 then start() end end
 return M

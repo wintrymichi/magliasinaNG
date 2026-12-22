@@ -46,6 +46,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Comparison kit (beamng/verifica/confronto_earth, 2026-12-22): kit.ps1 wrote mem.csv into `out\<map>` before the game
   had created that folder, so the step failed at once (the game started anyway). A kit that writes into a folder the
   game's Lua makes must create it itself first.
+- Same kit, first scouting run: run.json written with `Set-Content -Encoding UTF8` (Windows PowerShell 5.1 adds a byte
+  order mark) was not read by `jsonReadFile` (nil, defaults used: a 15-minute scout became a full run). Write files for
+  the game with `[IO.File]::WriteAllText(path, text, (New-Object Text.UTF8Encoding $false))`.
+- Same run: frame times measured inside a `core_jobsystem` job with `job.yield()` counted 572,687 "frames" in 8 s: a
+  job is resumed many times per frame. Measure frame times in the extension's `onUpdate(dtReal)` (once per frame).
+- The game's graphics preset: `settings.setState({GraphicOverallQuality = 'High'})` (what the Options page does; it
+  saves settings.json and returns nil). Textures of a higher preset load fully only after a restart. DLSS on the main
+  PC is DLAA (beamng.log "DLSS| feature created 2560x1440 -> 2560x1440 (scale 1.00)"), read that line for the mode.
 - michi's own graphics settings on the main PC are a custom almost-all-Low mix (2026-12-22): for showcase shots ask
   which preset to use, back up `<user>\settings` and put it back at the end.
 
