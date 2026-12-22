@@ -47,6 +47,52 @@ DESCRIPTION = ("The hill climb of MagliasinaNG on its own: the Cantonale from Ma
                "(c) DLR e.V. / Airbus.")
 TEXT_EXT = (".json", ".cs", ".txt", ".md", ".dae", ".lua")
 
+# Every time trial of the map as a level of its own (michi 2026-12-22: "metti anche le altre cronoscalate"). Each gets
+# its own level folder AND its own script folder: two of these zips in mods at once must not share a file path, or the
+# game mounts one zip's tempi.lua (with the other level in it) for both.
+RACES = {
+    "001-Magliaso_Pura": ("magliasina_cronoscalata", "mngcrono", "Cronoscalata Magliaso - Pura",
+                          "the Cantonale from Magliaso up to Pura and the valley of the Magliasina"),
+    "002-Penudria": ("magliasina_crono_penudria", "mngcrono2", "Cronoscalata della Penudria",
+                     "the climb of the Penudria from Gravesano to Arosio"),
+    "003-Astano_Banco": ("magliasina_crono_astano", "mngcrono3", "Tornanti Astano - Banco",
+                         "the hairpins from Astano down to Banco"),
+    "004-Giro_villaggi": ("magliasina_crono_villaggi", "mngcrono4", "Giro dei villaggi Novaggio - Miglieglia - Breno",
+                          "the village roads from Novaggio through Miglieglia to Breno"),
+    "005-Prova_speciale_Aranno": ("magliasina_rally_aranno", "mngcrono5", "Prova speciale Novaggio - Breno - Aranno",
+                                  "the rally special stage from Novaggio through Breno to Aranno"),
+}
+SPAWN = "spawn_start"                 # every level gets a spawn point on the start of its race, the default one
+
+
+def configure(race):
+    """Point the module at one race of RACES (LEVEL, MOD, RACE, TITLE, DESCRIPTION)."""
+    global LEVEL, MOD, RACE, TITLE, DESCRIPTION
+    if race not in RACES:
+        raise SystemExit("unknown race %s (known: %s)" % (race, ", ".join(RACES)))
+    LEVEL, MOD, name, what = RACES[race]
+    RACE = race
+    TITLE = name + " (MagliasinaNG)"
+    DESCRIPTION = ("A time trial of MagliasinaNG on its own: " + what + ", from the full Malcantone map, cut down to "
+                   "load fast. Same road, same checkpoints: times go to the same leaderboards as the full map. "
+                   "Sources: (c) swisstopo; Canton Ticino cadastral survey; Federal Register of Buildings; "
+                   "(c) OpenStreetMap contributors (ODbL); Copernicus DEM GLO-30 (c) DLR e.V. / Airbus.")
+
+
+def add_mission(src, mission_dir):
+    """A mission the released map does not have yet (005 was merged after v3.6): copy it into the unpacked source and
+    write its road into stream/races.json the way the build does (perf_race), so the cut finds both."""
+    rid = os.path.basename(mission_dir.rstrip("/"))
+    dst = os.path.join(src, "gameplay", "missions", SRC_LEVEL, "timeTrial", rid)
+    if not os.path.isdir(dst):
+        shutil.copytree(mission_dir, dst)
+    with open(os.path.join(src, "levels", SRC_LEVEL, "stream", "races.json"), encoding="utf-8") as f:
+        if SRC_LEVEL + "/timeTrial/" + rid in json.load(f)["races"]:
+            return False
+    import perf_race
+    perf_race.race_step(src)
+    return True
+
 
 # ------------------------------------------------------------------ geometry
 class Area:
@@ -170,14 +216,18 @@ def max_scale(o):
 
 
 # ------------------------------------------------------------------ the cut
-def cut(src, out, corridor=CORRIDOR, report=None):
+def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
+    if race:
+        configure(race)
+    if mission:
+        add_mission(src, mission)
     t0 = time.time()
     slv = os.path.join(src, "levels", SRC_LEVEL)
     olv = os.path.join(out, "levels", LEVEL)
     if os.path.exists(out) and os.listdir(out):
         raise SystemExit(f"{out} is not empty")
     os.makedirs(olv, exist_ok=True)
-    rep = {"level": LEVEL, "corridor_m": corridor}
+    rep = {"level": LEVEL, "race": RACE, "mod": MOD, "corridor_m": corridor}
 
     def srcpath(p):                       # "/levels/magliaso_pura/x" -> file in src
         return os.path.join(src, p.lstrip("/"))
@@ -320,9 +370,25 @@ def cut(src, out, corridor=CORRIDOR, report=None):
         objs = [json.loads(relevel(json.dumps(o))) for o in objs]
         write_ndjson(os.path.join(olv, os.path.relpath(f, slv)), objs)
     rep["objects"] = {k: {"source": v[0], "kept": v[1]} for k, v in sorted(counts.items())}
-    spawns = set()
-    for o in ndjson(os.path.join(olv, "main", "MissionGroup", "PlayerDropPoints", "items.level.json")):
-        spawns.add(o.get("name"))
+    # a spawn point on the race's start position, facing the first checkpoint
+    spf = os.path.join(olv, "main", "MissionGroup", "PlayerDropPoints", "items.level.json")
+    drops = [o for o in ndjson(spf) if o.get("name") != SPAWN]
+    st = race["startPositions"][0]
+    for q in race["startPositions"]:
+        if q.get("oldId") == race.get("defaultStartPosition"):
+            st = q
+    sp = np.asarray(st["pos"], float)
+    ahead = next((p for p in line[:, :3] if np.hypot(*(p[:2] - sp[:2])) > 8.0), line[-1, :3])
+    th = math.atan2(ahead[1] - sp[1], ahead[0] - sp[0])
+    c, sn = math.cos(th + math.pi / 2), math.sin(th + math.pi / 2)
+    drops.insert(0, {"name": SPAWN, "class": "SpawnSphere", "persistentId": str(uuid.uuid4()),
+                     "position": [round(float(sp[0]), 3), round(float(sp[1]), 3), round(float(sp[2]) + 0.6, 3)],
+                     "dataBlock": "SpawnSphereMarker", "enabled": "1", "radius": 1,
+                     "rotationMatrix": [c, sn, 0, -sn, c, 0, 0, 0, 1], "homingCount": "0", "indoorWeight": "1",
+                     "isAIControlled": "0", "lockCount": "0", "outdoorWeight": "1", "sphereWeight": "1",
+                     "__parent": "PlayerDropPoints"})
+    write_ndjson(spf, drops)
+    spawns = {o.get("name") for o in drops}
 
     # --- forest
     fk = {}
@@ -415,11 +481,13 @@ def cut(src, out, corridor=CORRIDOR, report=None):
     info["title"] = TITLE
     info["description"] = DESCRIPTION
     info["size"] = [int(WINDOW * sq), int(WINDOW * sq)]
-    info["features"] = "Hill climb Magliaso - Pura, real 1:1 scale, LiDAR terrain"
+    info["features"] = RACES[RACE][2] + ", real 1:1 scale, LiDAR terrain"
     info["suitablefor"] = "Time trial, hill climb"
-    info["spawnPoints"] = [s for s in info.get("spawnPoints", []) if s.get("objectname") in spawns]
-    if info.get("defaultSpawnPointName") not in spawns and info["spawnPoints"]:
-        info["defaultSpawnPointName"] = info["spawnPoints"][0]["objectname"]
+    info["spawnPoints"] = [{"objectname": SPAWN, "translationId": RACES[RACE][2] + ", start",
+                            "preview": SPAWN + ".jpg"}] + \
+        [s for s in info.get("spawnPoints", []) if s.get("objectname") in spawns and s.get("objectname") != SPAWN]
+    info["defaultSpawnPointName"] = SPAWN
+    shutil.copyfile(os.path.join(mission, "preview.jpg"), os.path.join(olv, SPAWN + ".jpg"))
     write_json(os.path.join(olv, "info.json"), info, indent=2)
     rep["spawns"] = [s["objectname"] for s in info["spawnPoints"]]
 
@@ -503,8 +571,10 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--corridor", type=float, default=CORRIDOR)
     ap.add_argument("--report")
+    ap.add_argument("--race", default=RACE, help="mission id of RACES")
+    ap.add_argument("--mission", help="folder of a mission the source map does not have yet")
     a = ap.parse_args()
-    rep = cut(a.src, a.out, a.corridor, a.report)
+    rep = cut(a.src, a.out, a.corridor, a.report, a.race, a.mission)
     print(json.dumps(rep, indent=1))
 
 

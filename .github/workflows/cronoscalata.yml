@@ -1,7 +1,8 @@
-# The hill climb level (michi 2026-12-22: "livello solo della magliasina che avvii dal launcher", "con tempi sempre
-# sincronizzabili"): beamng/pipeline/cronoscalata.py cuts the Magliaso - Pura time trial out of a released map (both
-# zips) into the level magliasina_cronoscalata, zips it and puts magliasina_cronoscalata.zip on the PUBLIC pre-release
-# "cronoscalata" (never latest), where launcher 1.8 finds it. No rebuild: a copy of the released files, cut.
+# The hill climb levels (michi 2026-12-22: "livello solo della magliasina che avvii dal launcher", "con tempi sempre
+# sincronizzabili", then "metti anche le altre cronoscalate"): beamng/pipeline/cronoscalata.py cuts each time trial
+# (cronoscalata.RACES) out of a released map (both zips) into a level of its own, zips it as <level>.zip and puts the
+# zips on the PUBLIC pre-release "cronoscalata" (never latest), where the launcher finds them. No rebuild: a copy of
+# the released files, cut. A mission the map does not have yet comes from beamng/cronoscalata/missions/<id>.
 # Runs when beamng/cronoscalata/stamp.txt changes. Its first line: "<release tag> <map zip> [corridor m]", e.g.
 #   nightly magliaso_pura_v3.6_nightly 1200
 # (the _skin zip is <map zip>_skin.zip on the same release).
@@ -30,7 +31,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      OUT: magliasina_cronoscalata.zip
     steps:
       - uses: actions/checkout@v4
 
@@ -58,33 +58,38 @@ jobs:
           rm -f "$RUNNER_TEMP/z/"*.zip
           df -h .
 
-      - name: Cut the level
+      - name: Cut and zip every level
         run: |
           set -euo pipefail
-          pip install -q --progress-bar off numpy pytest
-          cd beamng/pipeline
-          python cronoscalata.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" --corridor "$CORRIDOR" --report "$RUNNER_TEMP/cronoscalata_report.json" > /dev/null
-          cat "$RUNNER_TEMP/cronoscalata_report.json"
-          python -m pytest -q tests/test_cronoscalata.py
-
-      - name: Zip
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/out"
-          find . -type f -exec touch {} +
-          zip -q -r -X -9 "$RUNNER_TEMP/$OUT" levels gameplay lua scripts
-          python3 - "$RUNNER_TEMP/$OUT" <<'PY'
+          pip install -q --progress-bar off numpy scipy pyproj pillow pytest
+          (cd beamng/pipeline && python -m pytest -q tests/test_cronoscalata.py)
+          mkdir -p "$RUNNER_TEMP/zips"
+          RACES=$(cd beamng/pipeline && python -c "import cronoscalata as c; print(' '.join(c.RACES))")
+          for RACE in $RACES; do
+            LEVEL=$(cd beamng/pipeline && python -c "import cronoscalata as c; print(c.RACES['$RACE'][0])")
+            EXTRA=()
+            if [ -d "beamng/cronoscalata/missions/$RACE" ]; then EXTRA=(--mission "$PWD/beamng/cronoscalata/missions/$RACE"); fi
+            rm -rf "$RUNNER_TEMP/out"
+            (cd beamng/pipeline && python cronoscalata.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" --race "$RACE" \
+               --corridor "$CORRIDOR" --report "$RUNNER_TEMP/zips/${LEVEL}_report.json" "${EXTRA[@]}" > /dev/null)
+            python3 -c "import json,sys; r=json.load(open(sys.argv[1])); print(r['level'], r['race'], r['spawns'], r['files'])" "$RUNNER_TEMP/zips/${LEVEL}_report.json"
+            cd "$RUNNER_TEMP/out"
+            find . -type f -exec touch {} +
+            zip -q -r -X -9 "$RUNNER_TEMP/zips/$LEVEL.zip" levels gameplay lua scripts
+            cd "$GITHUB_WORKSPACE"
+            python3 - "$RUNNER_TEMP/zips/$LEVEL.zip" "$LEVEL" "$RACE" <<'PY'
           import sys, zipfile
-          z = zipfile.ZipFile(sys.argv[1])
+          z = zipfile.ZipFile(sys.argv[1]); level, race = sys.argv[2], sys.argv[3]
           assert z.testzip() is None
           names = z.namelist()
-          assert "levels/magliasina_cronoscalata/info.json" in names
-          assert "gameplay/missions/magliasina_cronoscalata/timeTrial/001-Magliaso_Pura/race.race.json" in names
+          assert f"levels/{level}/info.json" in names
+          assert f"gameplay/missions/{level}/timeTrial/{race}/race.race.json" in names
           assert not any(n.startswith("levels/magliaso_pura/") for n in names)
           print(len(names), "entries")
           PY
-          ls -l "$RUNNER_TEMP/$OUT"
-          sha256sum "$RUNNER_TEMP/$OUT"
+            ls -l "$RUNNER_TEMP/zips/$LEVEL.zip"
+          done
+          rm -rf "$RUNNER_TEMP/out"
 
       - name: Publish (pre-release cronoscalata)
         run: |
@@ -95,7 +100,7 @@ jobs:
             gh release edit cronoscalata --notes-file "$RUNNER_TEMP/notes.md"
           else
             gh release create cronoscalata --prerelease --latest=false --target "$GITHUB_SHA" \
-              --title "Cronoscalata Magliaso - Pura (livello)" --notes-file "$RUNNER_TEMP/notes.md"
+              --title "Cronoscalate (livelli)" --notes-file "$RUNNER_TEMP/notes.md"
           fi
-          gh release upload cronoscalata "$RUNNER_TEMP/$OUT" "$RUNNER_TEMP/cronoscalata_report.json" --clobber
+          gh release upload cronoscalata "$RUNNER_TEMP"/zips/*.zip "$RUNNER_TEMP"/zips/*_report.json --clobber
           gh release view cronoscalata --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
