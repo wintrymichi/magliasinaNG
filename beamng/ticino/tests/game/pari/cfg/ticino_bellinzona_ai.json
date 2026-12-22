@@ -1,0 +1,8 @@
+{
+ "label": "ticino_bellinzona_ai",
+ "level": "ticino",
+ "spawn": "ti_1_3_spawn_bellinzona",
+ "mode": "ai",
+ "seconds": 600,
+ "settle": 60
+}

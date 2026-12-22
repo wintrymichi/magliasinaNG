@@ -1,0 +1,8 @@
+{
+ "label": "ticino_manno_ai",
+ "level": "ticino",
+ "spawn": "ti_0_0_spawn_manno",
+ "mode": "ai",
+ "seconds": 600,
+ "settle": 60
+}

@@ -1,0 +1,8 @@
+{
+ "label": "ticino_lugano_ai",
+ "level": "ticino",
+ "spawn": "ti_1_0_spawn_mid",
+ "mode": "ai",
+ "seconds": 600,
+ "settle": 60
+}
