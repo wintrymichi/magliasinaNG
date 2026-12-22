@@ -90,7 +90,7 @@ namespace MagliasinaLauncher
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
             CrashTitle.Text = T.Get("crash.title");
-            CrashText.Text = T.Get("crash.text");
+            CrashText.Text = T.Get("crash.text") + " " + T.Get("crash.crono");
             CrashLowest.Content = T.Get("crash.lowest");
             CrashClose.Content = T.Get("crash.close");
             NoGameTitle.Text = T.Get("nogame.title");

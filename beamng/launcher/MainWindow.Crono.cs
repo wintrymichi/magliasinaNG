@@ -55,6 +55,7 @@ namespace MagliasinaLauncher
             ChannelHint.Text = T.Get("crono.hint");
             CronoTitle.Text = T.Get("crono.title");
             CronoInfo.Text = T.Get("crono.info");
+            CronoWeak.Text = T.Get("crono.weak");
             CronoRemoveText.Text = T.Get("crono.remove");
             CronoCancel.Content = T.Get("btn.cancel");
 
