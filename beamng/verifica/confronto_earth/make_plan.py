@@ -216,7 +216,7 @@ def main(out):
               (-1045.0, 1985.0), (-1150.0, 2100.0), kmh=40.0),
         drive(R, "passo_arosio", "The forest pass above Gravesano towards Arosio",
               (46.04242, 8.91074), (46.04256, 8.91093), kmh=40.0),
-        orbit("drone_magliaso", "Magliaso and Lake Lugano from a drone", (45.9807, 8.8850), 520.0, 200.0, 214.0, 24.0, 50.0),
+        # (drone_magliaso dropped, michi 2026-12-22: "senza quella vista orribile su magliaso")
         orbit("drone_ponte_tresa", "Ponte Tresa from a drone", (45.9678, 8.8570), 420.0, 60.0, 74.0, 28.0, 50.0),
         orbit("alto_malcantone", "The whole Malcantone from high above (where Earth wins: the world goes on)",
               (45.995, 8.870), 3200.0, 140.0, 147.0, 17.0, 55.0),
