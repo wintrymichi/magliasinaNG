@@ -2640,6 +2640,13 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   object (211) and useInstanceRenderData = false (195). The cost belongs to the FIRST static object of a shape, the shape
   being in memory for a dynamic one does not help. Dynamic load 8.8 ms; 40 shapes standing: 9.6 ms a frame static, 9.0
   dynamic. Next: DYN_ALL (stay dynamic) and NOSHADOW_R, measured on driving laps (setMode static/dyn/dynlow).
+- DYN_ALL (near objects stay dynamic) is the fix (PC lap Magliaso -> Agno, 240 s, 2026-12-22): frames over 50 ms
+  static 313 / 422, dyn 9, dynlow 8; mean fps 70 / 63 -> 94; 1 % low 4 -> 34; private RAM 18.6 -> 16.0 GB; VRAM equal.
+  The Ticino rule "never dynamic" (2026-10-30, Lugano 14 vs 83 fps) did not hold here: measure, do not carry a rule over
+  between maps. Shadows off on small pieces (dynlow) gained nothing. Night windows (instanceColor) light the same.
+  The AI hitting a house at the lap start (1504,-905) happened in static too: not the stream.
+- streambench.lua lives in beamng/verifica/scatti_v35, not in the mod: package.py and nightly_v35_lua.yml zip every
+  file of lua/ge/extensions/magliaso/.
 - A C++ crash in o:delete() of a TSStatic that copied a far object's shape (bench step deldup, at Agno): never seen in
   the streamer, which deletes only near objects.
 
