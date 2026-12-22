@@ -2692,3 +2692,10 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - The workflow's first run died on `python -m pytest` (pytest is not on the runner): install it with numpy.
 - A fourth tab (Cronoscalata) left the settings button no room: its word was cut to "Im". The button is now the gear
   alone with a tooltip. Look at every launcher screenshot after adding anything to the top bar.
+- Every time trial is a level of its own (cronoscalata.RACES, 2026-12-22): each needs its OWN script folder
+  (lua/ge/extensions/mngcronoN, scripts/mngcronoN_*), or two of these zips in mods share a file path and the game
+  mounts one zip's tempi.lua (with the other level in it) for both. No level name may start another one: the
+  launcher tells a level's zips by that prefix.
+- Mission 005 (rally stage) was merged after v3.6 and is in no map zip: the hill climb workflow takes it from
+  beamng/cronoscalata/missions and writes its road with perf_race, whose imports need scipy, pyproj and pillow (the
+  first local run died on each in turn). The next full map build must take 005 in as well.
