@@ -695,7 +695,7 @@ def main(lv=None):
     items = []
     for f in glob.glob(os.path.join(lv, "forest", "*.forest4.json")):
         name = os.path.basename(f).replace(".forest4.json", "")
-        if name.startswith("italy_guardrails"):             # v2.8: the guard rails, not plants
+        if name.startswith("italy_guardrails") or name.startswith("prop_"):   # guard rails, street objects (forest_props)
             continue
         shrub = "bush" in name or "hedge" in name
         for o in pr.items(f):

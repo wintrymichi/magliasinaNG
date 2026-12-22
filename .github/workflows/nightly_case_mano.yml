@@ -1,0 +1,88 @@
+# Nightly v3.2 + every hand-made house of 2026-12-18 (michi 16:02Z: "ok" to start the nightly after the second in-game
+# test). The current nightly map zip (v3.2 + ai_graph) gets the files of the tested overlay zz_mng_case_mano.zip (draft
+# release case-mano-test): the overlay holds only files that differ from v3.2 and none of the files ai_graph changed
+# (city.sites.json, AIRoads, PlayerDropPoints), so the result is v3.2 + ai_graph + the houses. The skin zip stays as it
+# is. Runs when beamng/nightly/case_mano_stamp.txt changes on this branch.
+name: nightly hand-made houses
+
+on:
+  push:
+    branches: [claude/project-thread-y8se8s]
+    paths: [beamng/nightly/case_mano_stamp.txt]
+
+concurrency:
+  group: nightly-v32
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  nightly-houses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: nightly
+      MAP: magliaso_pura_v3.2_nightly.zip
+      OVERLAY_TAG: case-mano-test
+      OVERLAY: zz_mng_case_mano.zip
+      LIMIT: "2147000000"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h "$RUNNER_TEMP"
+      - name: Download the nightly map zip and the overlay
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" --pattern "$MAP" --dir .
+          # a draft release is not found by tag: list the releases and take the asset by name
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$OVERLAY_TAG\") | .assets[] | select(.name==\"$OVERLAY\") | .id")
+          gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$id" > "$OVERLAY"
+          ls -la
+      - name: Merge the overlay into the map zip
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          python3 - <<'EOF'
+          import zipfile
+          ov = set(zipfile.ZipFile("zz_mng_case_mano.zip").namelist())
+          mp = set(zipfile.ZipFile("magliaso_pura_v3.2_nightly.zip").namelist())
+          ai = [n for n in mp & ov if "city.sites" in n or "AIRoads" in n or "PlayerDropPoints" in n]
+          assert not ai, ai
+          print("overlay files", len(ov), "replace", len(ov & mp), "new", len(ov - mp))
+          EOF
+          mkdir ov && cd ov && unzip -q "../$OVERLAY"
+          find . -type f | sed 's#^\./##' | sort > ../ov_list.txt
+          wc -l < ../ov_list.txt
+          zip -9 -q "../$MAP" -@ < ../ov_list.txt
+          cd .. && ls -la "$MAP"
+          s=$(stat -c %s "$MAP")
+          if [ "$s" -ge "$LIMIT" ]; then echo "zip too big for a release asset: $s"; exit 1; fi
+          python3 - <<'EOF'
+          import zipfile
+          z = zipfile.ZipFile("magliaso_pura_v3.2_nightly.zip")
+          bad = z.testzip()
+          assert bad is None, bad
+          o = zipfile.ZipFile("zz_mng_case_mano.zip")
+          for n in o.namelist():
+              assert z.getinfo(n).CRC == o.getinfo(n).CRC, n
+          print("zip ok,", len(z.namelist()), "entries, every overlay file in place")
+          EOF
+      - name: Upload and update the notes
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release upload "$TAG" "$MAP" --clobber
+          gh release view "$TAG" --json body --jq .body > notes.md
+          if ! grep -q "<!-- case_mano -->" notes.md; then
+            cat "$GITHUB_WORKSPACE/beamng/nightly/case_mano_notes.md" >> notes.md
+          fi
+          gh release edit "$TAG" --notes-file notes.md --title "Nightly v3.2 + hand-made houses (2026-12-18)"

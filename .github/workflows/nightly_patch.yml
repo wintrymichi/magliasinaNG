@@ -11,7 +11,7 @@ name: nightly patch
 on:
   workflow_dispatch:
   push:
-    branches: [claude/project-thread-l0wmg8]
+    branches: [claude/project-thread-l0wmg8, claude/project-thread-xg1fkv]
     paths: [beamng/nightly/patch_stamp.txt]
 
 concurrency:
@@ -35,11 +35,17 @@ jobs:
       MAGLIASO_DATASET: ${{ github.workspace }}
       MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
       MAGLIASO_BEAMNG_GAME: /nonexistent
-      ZIP_NAME: magliaso_pura_v3.1.1_nightly
-      STEP: skin_blend            # the name in build_level.FINISH; MOD.FN(level root, report=...) runs it
-      MOD: steep_skin
-      FN: skin_blend_step
-      WHAT: one look for the cut slopes (2048 px textures, earth and rock at one brightness, smoothed projection axes, ragged earth fringe over the rock)
+      ZIP_NAME: magliaso_pura_v3.1.2_nightly
+      # finishing steps run in this order, each "<name in build_level.FINISH>:<module>:<function>"; MOD.FN(level root, report=...)
+      STEPS: ""
+      STEP: none (recompress)
+      WHAT: the map and the skin zip joined again into one zip, deflated at level 9 to stay under the 2 GiB asset limit
+      # TEST_ZIP set: the files the steps wrote go into a small zip of their own on the release (a test mod for the
+      # game), the nightly zip and its notes stay as they are
+      TEST_ZIP: ''
+      PATCH_WORKERS: "3"
+      SPLIT_AT: "2140000000"
+
     steps:
       - name: Disk space
         run: |
@@ -59,6 +65,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/z"
           gh release download nightly --pattern "$ZIP_NAME.zip" --dir "$RUNNER_TEMP/z"
+          # a zip over 2 GB is split (GitHub takes release assets under 2 GiB): the terrain skin is a mod of its own
+          if gh release download nightly --pattern "${ZIP_NAME}_skin.zip" --dir "$RUNNER_TEMP/z"; then
+            mkdir -p "$RUNNER_TEMP/sk" && unzip -q "$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip" -d "$RUNNER_TEMP/sk"
+            (cd "$RUNNER_TEMP/sk" && zip -qr "$RUNNER_TEMP/z/$ZIP_NAME.zip" .)
+            rm -rf "$RUNNER_TEMP/sk" "$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip"
+          fi
           ls -l "$RUNNER_TEMP/z"
           md5sum "$RUNNER_TEMP/z/$ZIP_NAME.zip"
 
@@ -70,10 +82,16 @@ jobs:
           unzip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -d "$L"
           touch "$RUNNER_TEMP/marker"
           sleep 2
-          python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
-            "$MOD" "$FN" "$L" "$RUNNER_TEMP/$STEP.json" | tee "$RUNNER_TEMP/patch.log"
-          cat "$RUNNER_TEMP/$STEP.json"
-          (cd "$L" && find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' | tee "$RUNNER_TEMP/changed.txt" | zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -@)
+          for S in $STEPS; do
+            IFS=: read -r NAME MOD FN <<< "$S"
+            echo "== $NAME ($MOD.$FN)"
+            python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
+              "$MOD" "$FN" "$L" "$RUNNER_TEMP/$NAME.json" | tee -a "$RUNNER_TEMP/patch.log"
+            test "${PIPESTATUS[0]}" = 0
+            cat "$RUNNER_TEMP/$NAME.json"
+          done
+          (cd "$L" && find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' > "$RUNNER_TEMP/changed.txt")
+          if [ -s "$RUNNER_TEMP/changed.txt" ]; then (cd "$L" && zip -q "$RUNNER_TEMP/z/$ZIP_NAME.zip" -@ < "$RUNNER_TEMP/changed.txt"); fi
           echo "$(wc -l < "$RUNNER_TEMP/changed.txt") files put back"
           # files the step deleted leave the zip too (skin_grass removes whole skin tiles)
           python -c "import zipfile,os,sys; z=zipfile.ZipFile(sys.argv[1]); print('\n'.join(n for n in z.namelist() if not n.endswith('/') and not os.path.exists(os.path.join(sys.argv[2], n))))" \
@@ -83,9 +101,39 @@ jobs:
           python -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip() or 'zip ok', len(z.namelist()), 'entries')" "$RUNNER_TEMP/z/$ZIP_NAME.zip"
           md5sum "$RUNNER_TEMP/z/$ZIP_NAME.zip"
 
-      - name: Upload it again
+      - name: Upload the test zip
+        if: env.TEST_ZIP != ''
         run: |
-          gh release upload nightly "$RUNNER_TEMP/z/$ZIP_NAME.zip" --clobber
+          (cd "$RUNNER_TEMP/level" && zip -q -9 "$RUNNER_TEMP/$TEST_ZIP.zip" -@ < "$RUNNER_TEMP/changed.txt")
+          ls -l "$RUNNER_TEMP/$TEST_ZIP.zip"; md5sum "$RUNNER_TEMP/$TEST_ZIP.zip"
+          gh release upload nightly "$RUNNER_TEMP/$TEST_ZIP.zip" --clobber
+
+      - name: Upload it again
+        if: env.TEST_ZIP == ''
+        run: |
+          # GitHub refuses release assets of 2 GiB or more, and --clobber deletes the old asset BEFORE the upload
+          # (run 49125960164 left the nightly without its zip): over SPLIT_AT the terrain skin goes into a second zip
+          Z="$RUNNER_TEMP/z/$ZIP_NAME.zip"
+          SK="$RUNNER_TEMP/z/${ZIP_NAME}_skin.zip"
+          # first deflate everything again at -9 from the unpacked level (about 2 % smaller, one zip as michi wants);
+          # only if that is still too big does the skin go into a zip of its own
+          if [ "$(stat -c %s "$Z")" -gt "$SPLIT_AT" ]; then
+            rm -f "$RUNNER_TEMP/z9.zip"
+            (cd "$RUNNER_TEMP/level" && zip -q -r -9 -n .jpg:.png:.dds "$RUNNER_TEMP/z9.zip" .)
+            ls -l "$Z" "$RUNNER_TEMP/z9.zip"
+            mv "$RUNNER_TEMP/z9.zip" "$Z"
+          fi
+          if [ "$(stat -c %s "$Z")" -gt "$SPLIT_AT" ]; then
+            zip -q "$Z" --copy 'levels/magliaso_pura/art/shapes/terrain_skin/*' --out "$SK"
+            zip -q -d "$Z" 'levels/magliaso_pura/art/shapes/terrain_skin/*'
+          fi
+          ls -l "$RUNNER_TEMP/z"
+          for F in "$Z" "$SK"; do
+            if [ -f "$F" ] && [ "$(stat -c %s "$F")" -ge 2147483648 ]; then echo "$F still over 2 GiB"; exit 1; fi
+          done
+          gh release upload nightly "$Z" --clobber
+          if [ -f "$SK" ]; then gh release upload nightly "$SK" --clobber
+          else gh release delete-asset nightly "${ZIP_NAME}_skin.zip" -y || true; fi
           gh release view nightly --json body -q .body > "$RUNNER_TEMP/notes.md"
           {
             echo

@@ -1,0 +1,3479 @@
+{
+ "luoghi": [
+  {
+   "id": "n661105436",
+   "tipo": "osteria",
+   "nome": "RISTORANTE SAN MICHELI",
+   "slug": "n661105436_ristorate_san_michele",
+   "osm": [
+    228.0,
+    -2243.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     235.2,
+     -2263.05
+    ],
+    [
+     226.84,
+     -2255.9
+    ],
+    [
+     232.04,
+     -2249.82
+    ],
+    [
+     240.4,
+     -2256.97
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n837273757",
+   "tipo": "grotto",
+   "nome": "OSTERIA GROTTO FONTE",
+   "slug": "n837273757_osterio_grotto_fonti",
+   "osm": [
+    -1013.0,
+    3578.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "rect": [
+    [
+     -1006.63,
+     3588.29
+    ],
+    [
+     -1006.62,
+     3573.1
+    ],
+    [
+     -1017.06,
+     3573.1
+    ],
+    [
+     -1017.07,
+     3588.28
+    ]
+   ],
+   "fronte": 2,
+   "zmax": 714.77,
+   "tetto": "gable",
+   "zoccolo": 1.0,
+   "copertura": "coppi",
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   },
+   "pergola": {
+    "prof": 3.2
+   }
+  },
+  {
+   "id": "n1416532185",
+   "tipo": "osteria",
+   "nome": "VINERO",
+   "slug": "n1416532185_vinera",
+   "osm": [
+    -895.0,
+    2819.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "rect": [
+    [
+     -881.66,
+     2822.72
+    ],
+    [
+     -890.25,
+     2803.76
+    ],
+    [
+     -898.62,
+     2807.56
+    ],
+    [
+     -890.03,
+     2826.51
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 577.3,
+   "tetto": "gable",
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n1420179788",
+   "tipo": "grotto",
+   "nome": "GROTTO DELL'ORTIGO MANNO",
+   "slug": "n1420179788_grotto_dell_ortiga_manno",
+   "osm": [
+    3760.0,
+    4886.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     3772.19,
+     4886.96
+    ],
+    [
+     3772.09,
+     4897.96
+    ],
+    [
+     3780.09,
+     4898.03
+    ],
+    [
+     3780.19,
+     4887.03
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n1683125612",
+   "tipo": "bar",
+   "nome": "SARAOA",
+   "slug": "n1683125612_saraoo",
+   "osm": [
+    -2715.0,
+    949.0
+   ],
+   "sotto": "bar",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -2715.88,
+     945.66
+    ],
+    [
+     -2721.84,
+     954.91
+    ],
+    [
+     -2715.11,
+     959.24
+    ],
+    [
+     -2709.16,
+     949.99
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     30,
+     60,
+     120
+    ],
+    [
+     240,
+     240,
+     236
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     30,
+     60,
+     120
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n1692423527",
+   "tipo": "osteria",
+   "nome": "RISTORANTE",
+   "slug": "n1692423527_restaurant",
+   "osm": [
+    4117.0,
+    5527.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     4129.28,
+     5529.6
+    ],
+    [
+     4129.32,
+     5520.88
+    ],
+    [
+     4121.32,
+     5520.85
+    ],
+    [
+     4121.28,
+     5529.57
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n1692431322",
+   "tipo": "osteria",
+   "nome": "RISTORANTE",
+   "slug": "n1692431322_restaurant",
+   "osm": [
+    4038.0,
+    5633.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     4042.03,
+     5640.24
+    ],
+    [
+     4045.66,
+     5629.86
+    ],
+    [
+     4038.11,
+     5627.21
+    ],
+    [
+     4034.48,
+     5637.59
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n1979290046",
+   "tipo": "grotto",
+   "nome": "GROTTO LEMO",
+   "slug": "n1979290046_grotto_lema",
+   "osm": [
+    -809.0,
+    1790.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "rect": [
+    [
+     -801.1,
+     1794.67
+    ],
+    [
+     -804.03,
+     1785.61
+    ],
+    [
+     -815.57,
+     1789.35
+    ],
+    [
+     -812.64,
+     1798.41
+    ]
+   ],
+   "fronte": 2,
+   "zmax": 628.04,
+   "tetto": "gable",
+   "colmo": "v",
+   "zoccolo": 1.0,
+   "copertura": "coppi",
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   },
+   "pergola": {
+    "prof": 3.2
+   }
+  },
+  {
+   "id": "n1979291334",
+   "tipo": "pub",
+   "nome": "PIAZZO",
+   "slug": "n1979291334_piazza",
+   "osm": [
+    -1073.0,
+    2042.0
+   ],
+   "sotto": "pub",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -1074.59,
+     2036.98
+    ],
+    [
+     -1078.85,
+     2032.33
+    ],
+    [
+     -1084.75,
+     2037.74
+    ],
+    [
+     -1080.48,
+     2042.39
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     30,
+     60,
+     120
+    ],
+    [
+     240,
+     240,
+     236
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     30,
+     60,
+     120
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n1979296595",
+   "tipo": "gelateria",
+   "nome": "GELATERIA LE DELIZIE DI TITE",
+   "slug": "n1979296595_gelateria_le_delizie_di_titi",
+   "osm": [
+    -1030.0,
+    2097.0
+   ],
+   "sotto": "gelateria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -1024.84,
+     2097.22
+    ],
+    [
+     -1029.41,
+     2092.75
+    ],
+    [
+     -1035.0,
+     2098.47
+    ],
+    [
+     -1030.43,
+     2102.94
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     150,
+     30,
+     30
+    ],
+    [
+     240,
+     236,
+     226
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     150,
+     30,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n2451723487",
+   "tipo": "caffe",
+   "nome": "LAGHETTA",
+   "slug": "n2451723487_laghetto",
+   "osm": [
+    -4815.0,
+    2300.0
+   ],
+   "sotto": "caffè - bar",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -4821.97,
+     2305.87
+    ],
+    [
+     -4811.07,
+     2304.4
+    ],
+    [
+     -4812.14,
+     2296.47
+    ],
+    [
+     -4823.04,
+     2297.94
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     20,
+     90,
+     60
+    ],
+    [
+     240,
+     240,
+     236
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     20,
+     90,
+     60
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n2524038993",
+   "tipo": "grotto",
+   "nome": "GROTTO SGAMBADO",
+   "slug": "n2524038993_grotto_sgambada",
+   "osm": [
+    2256.0,
+    5613.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2258.26,
+     5620.32
+    ],
+    [
+     2266.49,
+     5625.26
+    ],
+    [
+     2270.61,
+     5618.4
+    ],
+    [
+     2262.38,
+     5613.46
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n2892194131",
+   "tipo": "osteria",
+   "nome": "OSTERIA EDIN",
+   "slug": "n2892194131_osteria_eden",
+   "osm": [
+    1086.0,
+    -2458.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     1089.74,
+     -2455.36
+    ],
+    [
+     1091.2,
+     -2464.7
+    ],
+    [
+     1083.29,
+     -2465.93
+    ],
+    [
+     1081.84,
+     -2456.59
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3081959338",
+   "tipo": "bar",
+   "nome": "BAR",
+   "slug": "n3081959338_bar",
+   "osm": [
+    -3879.0,
+    805.0
+   ],
+   "sotto": "bar",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -3877.64,
+     812.17
+    ],
+    [
+     -3868.35,
+     818.07
+    ],
+    [
+     -3864.07,
+     811.31
+    ],
+    [
+     -3873.35,
+     805.42
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     200,
+     120,
+     30
+    ],
+    [
+     246,
+     236,
+     210
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     200,
+     120,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n3112274689",
+   "tipo": "osteria",
+   "nome": "RISTORANTE NEGRESCA",
+   "slug": "n3112274689_ristorante_negresco",
+   "osm": [
+    -1040.0,
+    3521.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -1049.03,
+     3528.78
+    ],
+    [
+     -1044.28,
+     3532.12
+    ],
+    [
+     -1039.67,
+     3525.58
+    ],
+    [
+     -1044.42,
+     3522.24
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3423171714",
+   "tipo": "osteria",
+   "nome": "OFFICINO DELLA BIRRA",
+   "slug": "n3423171714_officina_della_birra",
+   "osm": [
+    3026.0,
+    2618.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     3039.15,
+     2617.26
+    ],
+    [
+     3034.0,
+     2607.54
+    ],
+    [
+     3026.93,
+     2611.28
+    ],
+    [
+     3032.08,
+     2621.0
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3440758615",
+   "tipo": "albergo",
+   "nome": "PENSION SERENO",
+   "slug": "n3440758615_pension_serena",
+   "osm": [
+    -1393.0,
+    -1463.0
+   ],
+   "sotto": "albergo - ristorante",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -1385.25,
+     -1457.01
+    ],
+    [
+     -1390.0,
+     -1466.93
+    ],
+    [
+     -1397.22,
+     -1463.47
+    ],
+    [
+     -1392.46,
+     -1453.55
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "garden",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3477293651",
+   "tipo": "osteria",
+   "nome": "OSTERIA SOLDATE",
+   "slug": "n3477293651_osteria_soldati",
+   "osm": [
+    2985.0,
+    2593.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2986.52,
+     2584.82
+    ],
+    [
+     2977.07,
+     2590.46
+    ],
+    [
+     2981.18,
+     2597.32
+    ],
+    [
+     2990.62,
+     2591.68
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3478122771",
+   "tipo": "pizzeria",
+   "nome": "PIPIR",
+   "slug": "n3478122771_bar_ristorante_pizzeria_pipe",
+   "osm": [
+    3763.0,
+    4005.0
+   ],
+   "sotto": "pizzeria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     3757.06,
+     4001.01
+    ],
+    [
+     3760.17,
+     4011.57
+    ],
+    [
+     3767.84,
+     4009.31
+    ],
+    [
+     3764.74,
+     3998.76
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     40,
+     40,
+     40
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     40,
+     40,
+     40
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n3541516310",
+   "tipo": "gelateria",
+   "nome": "TITE",
+   "slug": "n3541516310_titi",
+   "osm": [
+    1149.0,
+    -2334.0
+   ],
+   "sotto": "gelateria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     1151.33,
+     -2339.11
+    ],
+    [
+     1144.86,
+     -2330.21
+    ],
+    [
+     1151.32,
+     -2325.51
+    ],
+    [
+     1157.8,
+     -2334.4
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     110,
+     40,
+     30
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     110,
+     40,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n3958811506",
+   "tipo": "osteria",
+   "nome": "OSTERIA BAR GIO",
+   "slug": "n3958811506_osteria_bar_gio",
+   "osm": [
+    477.0,
+    5361.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "rect": [
+    [
+     476.7,
+     5352.26
+    ],
+    [
+     461.84,
+     5356.75
+    ],
+    [
+     464.95,
+     5367.03
+    ],
+    [
+     479.81,
+     5362.53
+    ]
+   ],
+   "fronte": 2,
+   "zmax": 840.22,
+   "tetto": "gable",
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n3968605732",
+   "tipo": "bar",
+   "nome": "BAR PORTOFINA",
+   "slug": "n3968605732_bar_portofino",
+   "osm": [
+    896.0,
+    -2017.0
+   ],
+   "sotto": "bar",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     896.25,
+     -2012.39
+    ],
+    [
+     900.83,
+     -2017.86
+    ],
+    [
+     894.69,
+     -2022.99
+    ],
+    [
+     890.11,
+     -2017.52
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     40,
+     40,
+     40
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     40,
+     40,
+     40
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n3968605733",
+   "tipo": "caffe",
+   "nome": "FRANKII'S CAFÈ",
+   "slug": "n3968605733_frankie_s_cafe",
+   "osm": [
+    695.0,
+    -1732.0
+   ],
+   "sotto": "caffè - bar",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     699.87,
+     -1739.55
+    ],
+    [
+     692.22,
+     -1731.65
+    ],
+    [
+     697.97,
+     -1726.09
+    ],
+    [
+     705.62,
+     -1733.99
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     30,
+     60,
+     120
+    ],
+    [
+     240,
+     240,
+     236
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     30,
+     60,
+     120
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n3968605734",
+   "tipo": "osteria",
+   "nome": "TAVERNA DEI PESCATORE",
+   "slug": "n3968605734_taverna_dei_pescatori",
+   "osm": [
+    168.0,
+    -3242.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     168.59,
+     -3244.03
+    ],
+    [
+     168.36,
+     -3233.03
+    ],
+    [
+     176.36,
+     -3232.86
+    ],
+    [
+     176.59,
+     -3243.86
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n4128570497",
+   "tipo": "osteria",
+   "nome": "AL PONTI",
+   "slug": "n4128570497_al_ponte",
+   "osm": [
+    1799.0,
+    3205.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     1785.08,
+     3196.55
+    ],
+    [
+     1791.5,
+     3205.48
+    ],
+    [
+     1798.0,
+     3200.81
+    ],
+    [
+     1791.57,
+     3191.88
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n4185416138",
+   "tipo": "grotto",
+   "nome": "GROTTO DEL BIVIA",
+   "slug": "n4185416138_grotto_del_bivio",
+   "osm": [
+    -881.0,
+    1477.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -875.84,
+     1485.57
+    ],
+    [
+     -871.22,
+     1482.18
+    ],
+    [
+     -875.95,
+     1475.73
+    ],
+    [
+     -880.57,
+     1479.12
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n4616271689",
+   "tipo": "grotto",
+   "nome": "AGRITURISMO IL CAIRELLA",
+   "slug": "n4616271689_agriturismo_il_cairello",
+   "osm": [
+    3730.0,
+    4290.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     3730.66,
+     4283.15
+    ],
+    [
+     3731.52,
+     4288.35
+    ],
+    [
+     3739.41,
+     4287.04
+    ],
+    [
+     3738.55,
+     4281.84
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n4623627991",
+   "tipo": "osteria",
+   "nome": "TENNES CLUB CASLANO",
+   "slug": "n4623627991_bar_ristorante_tennis_club_c",
+   "osm": [
+    522.0,
+    -2377.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "rect": [
+    [
+     537.34,
+     -2396.18
+    ],
+    [
+     510.95,
+     -2377.3
+    ],
+    [
+     515.56,
+     -2370.84
+    ],
+    [
+     541.96,
+     -2389.72
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 277.85,
+   "tetto": "flat",
+   "piani": 1,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n4623629991",
+   "tipo": "caffe",
+   "nome": "TEA-ROOM LAURO",
+   "slug": "n4623629991_tea_room_laura",
+   "osm": [
+    883.0,
+    -2099.0
+   ],
+   "sotto": "caffè - bar",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     874.11,
+     -2096.45
+    ],
+    [
+     880.16,
+     -2087.26
+    ],
+    [
+     886.84,
+     -2091.66
+    ],
+    [
+     880.79,
+     -2100.85
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     150,
+     30,
+     30
+    ],
+    [
+     240,
+     236,
+     226
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     150,
+     30,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n4630004236",
+   "tipo": "osteria",
+   "nome": "CASALI DELLA VITE",
+   "slug": "n4630004236_casale_della_vite",
+   "osm": [
+    1139.0,
+    -997.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     1138.64,
+     -1004.04
+    ],
+    [
+     1134.69,
+     -993.77
+    ],
+    [
+     1142.16,
+     -990.9
+    ],
+    [
+     1146.1,
+     -1001.17
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n5551887544",
+   "tipo": "osteria",
+   "nome": "RISTORANTE GIARDINA",
+   "slug": "n5551887544_ristorante_giardino",
+   "osm": [
+    -2765.0,
+    2409.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "rect": [
+    [
+     -2759.16,
+     2405.25
+    ],
+    [
+     -2764.95,
+     2404.06
+    ],
+    [
+     -2765.94,
+     2408.92
+    ],
+    [
+     -2760.15,
+     2410.11
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 600.13,
+   "tetto": "flat",
+   "piani": 1,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n5747651522",
+   "tipo": "fast_food",
+   "nome": "THAE TAKE AWAY",
+   "slug": "n5747651522_thai_take_away",
+   "osm": [
+    646.0,
+    -1355.0
+   ],
+   "sotto": "take away",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "rect": [
+    [
+     628.11,
+     -1341.51
+    ],
+    [
+     651.3,
+     -1351.62
+    ],
+    [
+     647.81,
+     -1359.61
+    ],
+    [
+     624.63,
+     -1349.49
+    ]
+   ],
+   "fronte": 2,
+   "zmax": 310.06,
+   "tetto": "gable",
+   "tenda": [
+    [
+     40,
+     40,
+     40
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     40,
+     40,
+     40
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n5972065544",
+   "tipo": "bar",
+   "nome": "SPART",
+   "slug": "n5972065544_sport",
+   "osm": [
+    -717.0,
+    -2677.0
+   ],
+   "sotto": "bar",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -713.25,
+     -2688.88
+    ],
+    [
+     -717.06,
+     -2681.19
+    ],
+    [
+     -709.89,
+     -2677.64
+    ],
+    [
+     -706.08,
+     -2685.33
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     20,
+     90,
+     60
+    ],
+    [
+     240,
+     240,
+     236
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     20,
+     90,
+     60
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n6227647535",
+   "tipo": "grotto",
+   "nome": "GROTTO SASSALTA",
+   "slug": "n6227647535_grotto_sassalto",
+   "osm": [
+    1260.0,
+    -2950.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "rect": [
+    [
+     1258.61,
+     -2940.61
+    ],
+    [
+     1267.31,
+     -2952.85
+    ],
+    [
+     1263.54,
+     -2955.52
+    ],
+    [
+     1254.84,
+     -2943.28
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 315.47,
+   "tetto": "gable",
+   "zoccolo": 1.0,
+   "copertura": "piode",
+   "pietra": true,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   },
+   "pergola": {
+    "prof": 3.2
+   }
+  },
+  {
+   "id": "n6227647536",
+   "tipo": "grotto",
+   "nome": "GROTTO STREMADONI",
+   "slug": "n6227647536_grotto_stremadone",
+   "osm": [
+    1208.0,
+    -2911.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "rect": [
+    [
+     1197.14,
+     -2909.64
+    ],
+    [
+     1204.97,
+     -2900.64
+    ],
+    [
+     1217.59,
+     -2911.61
+    ],
+    [
+     1209.77,
+     -2920.62
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 326.95,
+   "tetto": "gable",
+   "colmo": "v",
+   "zoccolo": 1.0,
+   "copertura": "coppi",
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   },
+   "pergola": {
+    "prof": 3.2
+   }
+  },
+  {
+   "id": "n8741922317",
+   "tipo": "bar",
+   "nome": "TRESO",
+   "slug": "n8741922317_tresa",
+   "osm": [
+    -729.0,
+    -2675.0
+   ],
+   "sotto": "bar",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -735.39,
+     -2649.69
+    ],
+    [
+     -727.4,
+     -2655.61
+    ],
+    [
+     -732.16,
+     -2662.04
+    ],
+    [
+     -740.15,
+     -2656.11
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     110,
+     40,
+     30
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     110,
+     40,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n9032304503",
+   "tipo": "osteria",
+   "nome": "RISTORANTE ELLISSI19",
+   "slug": "n9032304503_ristorante_ellisse19",
+   "osm": [
+    4159.0,
+    4643.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     4157.36,
+     4647.01
+    ],
+    [
+     4161.71,
+     4646.37
+    ],
+    [
+     4160.56,
+     4638.46
+    ],
+    [
+     4156.21,
+     4639.09
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n9032316922",
+   "tipo": "pizzeria",
+   "nome": "BIVIA",
+   "slug": "n9032316922_bar_ristorante_pizzeria_bivi",
+   "osm": [
+    4127.0,
+    4813.0
+   ],
+   "sotto": "pizzeria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     4116.81,
+     4825.63
+    ],
+    [
+     4127.38,
+     4822.59
+    ],
+    [
+     4125.17,
+     4814.9
+    ],
+    [
+     4114.6,
+     4817.94
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     110,
+     40,
+     30
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     110,
+     40,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n9606533406",
+   "tipo": "osteria",
+   "nome": "OSTERIA MERIDANO",
+   "slug": "n9606533406_osteria_meridana",
+   "osm": [
+    -3910.0,
+    833.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -3911.14,
+     830.88
+    ],
+    [
+     -3917.88,
+     836.43
+    ],
+    [
+     -3912.79,
+     842.6
+    ],
+    [
+     -3906.05,
+     837.06
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n10870233960",
+   "tipo": "osteria",
+   "nome": "OSTERIA BUSGNONI",
+   "slug": "n10870233960_osteria_busgnone",
+   "osm": [
+    971.0,
+    6086.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     982.35,
+     6086.38
+    ],
+    [
+     972.04,
+     6082.56
+    ],
+    [
+     969.26,
+     6090.06
+    ],
+    [
+     979.57,
+     6093.88
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n10890550067",
+   "tipo": "osteria",
+   "nome": "OSTERIA LA PALMO",
+   "slug": "n10890550067_osteria_la_palma",
+   "osm": [
+    -2403.0,
+    2306.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -2402.09,
+     2299.99
+    ],
+    [
+     -2408.2,
+     2309.14
+    ],
+    [
+     -2401.55,
+     2313.58
+    ],
+    [
+     -2395.44,
+     2304.44
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n11380248635",
+   "tipo": "osteria",
+   "nome": "OSTERIA NOSTRANELLA",
+   "slug": "n11380248635_osteria_nostranello",
+   "osm": [
+    730.0,
+    -500.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     765.95,
+     -508.79
+    ],
+    [
+     759.72,
+     -509.44
+    ],
+    [
+     758.89,
+     -501.48
+    ],
+    [
+     765.13,
+     -500.83
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n12883379709",
+   "tipo": "grotto",
+   "nome": "GROTTO REINO",
+   "slug": "n12883379709_grotto_reina",
+   "osm": [
+    2291.0,
+    488.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2305.76,
+     492.75
+    ],
+    [
+     2303.99,
+     484.58
+    ],
+    [
+     2296.17,
+     486.28
+    ],
+    [
+     2297.94,
+     494.45
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n12883379714",
+   "tipo": "osteria",
+   "nome": "CAVAGNO",
+   "slug": "n12883379714_cavagna",
+   "osm": [
+    2293.0,
+    516.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2287.38,
+     511.89
+    ],
+    [
+     2290.41,
+     522.46
+    ],
+    [
+     2298.1,
+     520.26
+    ],
+    [
+     2295.07,
+     509.69
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n12883379715",
+   "tipo": "grotto",
+   "nome": "GROTTO DA GUILIANA",
+   "slug": "n12883379715_ristorante_grotto_da_guilian",
+   "osm": [
+    2299.0,
+    541.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    120,
+    120,
+    112
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2294.73,
+     548.36
+    ],
+    [
+     2305.63,
+     546.92
+    ],
+    [
+     2304.58,
+     538.98
+    ],
+    [
+     2293.68,
+     540.43
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n13141187052",
+   "tipo": "grotto",
+   "nome": "GROTTO VALLI",
+   "slug": "n13141187052_grotto_valle",
+   "osm": [
+    829.0,
+    -2451.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     836.14,
+     -2451.59
+    ],
+    [
+     827.13,
+     -2457.91
+    ],
+    [
+     822.54,
+     -2451.36
+    ],
+    [
+     831.54,
+     -2445.05
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n13333490398",
+   "tipo": "albergo",
+   "nome": "ALBERGO DELLA POSTO",
+   "slug": "n13333490398_albergo_della_posta",
+   "osm": [
+    -4110.0,
+    2200.0
+   ],
+   "sotto": "albergo - ristorante",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -4115.38,
+     2201.19
+    ],
+    [
+     -4104.51,
+     2199.54
+    ],
+    [
+     -4105.71,
+     2191.63
+    ],
+    [
+     -4116.58,
+     2193.28
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "garden",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n13717817486",
+   "tipo": "osteria",
+   "nome": "RISTORANTE",
+   "slug": "n13717817486_restaurant",
+   "osm": [
+    2148.0,
+    1085.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     2159.66,
+     1075.68
+    ],
+    [
+     2156.36,
+     1080.82
+    ],
+    [
+     2163.09,
+     1085.14
+    ],
+    [
+     2166.39,
+     1080.01
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n13732197551",
+   "tipo": "osteria",
+   "nome": "IL CASTAGNA",
+   "slug": "n13732197551_il_castagno",
+   "osm": [
+    1691.0,
+    6220.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     1685.31,
+     6230.04
+    ],
+    [
+     1694.82,
+     6224.5
+    ],
+    [
+     1690.79,
+     6217.59
+    ],
+    [
+     1681.29,
+     6223.12
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n13744261935",
+   "tipo": "osteria",
+   "nome": "OSTERIA BRENA",
+   "slug": "n13744261935_osteria_breno",
+   "osm": [
+    -59.0,
+    4544.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -64.39,
+     4538.66
+    ],
+    [
+     -61.8,
+     4549.35
+    ],
+    [
+     -54.03,
+     4547.46
+    ],
+    [
+     -56.62,
+     4536.77
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "n13874711451",
+   "tipo": "osteria",
+   "nome": "UNIONI",
+   "slug": "n13874711451_unione",
+   "osm": [
+    -3883.0,
+    703.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -3888.99,
+     698.13
+    ],
+    [
+     -3887.78,
+     709.06
+    ],
+    [
+     -3879.83,
+     708.18
+    ],
+    [
+     -3881.04,
+     697.25
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "w236687446",
+   "tipo": "osteria",
+   "nome": "ELVEZIO",
+   "slug": "w236687446_elvezia",
+   "osm": [
+    -4223.0,
+    2292.0
+   ],
+   "sotto": "osteria",
+   "intonaco": "auto",
+   "imposte": [
+    150,
+    60,
+    40
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -4226.83,
+     2297.67
+    ],
+    [
+     -4216.46,
+     2294.01
+    ],
+    [
+     -4219.12,
+     2286.47
+    ],
+    [
+     -4229.49,
+     2290.13
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  },
+  {
+   "id": "w294815019",
+   "tipo": "caffe",
+   "nome": "CAFFÈ",
+   "slug": "w294815019_cafe",
+   "osm": [
+    -3476.0,
+    1485.0
+   ],
+   "sotto": "caffè - bar",
+   "intonaco": "auto",
+   "imposte": [
+    60,
+    84,
+    70
+   ],
+   "rect": [
+    [
+     -3472.55,
+     1490.91
+    ],
+    [
+     -3472.74,
+     1481.52
+    ],
+    [
+     -3480.28,
+     1481.67
+    ],
+    [
+     -3480.09,
+     1491.06
+    ]
+   ],
+   "fronte": 0,
+   "zmax": 561.21,
+   "tetto": "hip",
+   "tenda": [
+    [
+     150,
+     30,
+     30
+    ],
+    [
+     240,
+     236,
+     226
+    ],
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     150,
+     30,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "w449423454",
+   "tipo": "grotto",
+   "nome": "GROTTO COLLINO",
+   "slug": "w449423454_grotto_collina",
+   "osm": [
+    -5031.0,
+    480.0
+   ],
+   "sotto": "grotto ticinese",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -5027.07,
+     473.01
+    ],
+    [
+     -5033.75,
+     475.84
+    ],
+    [
+     -5030.63,
+     483.21
+    ],
+    [
+     -5023.95,
+     480.38
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     236,
+     224,
+     196
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "grotto",
+    "tavoli": 4,
+    "a_v": 7.0,
+    "piante": [
+     [
+      0.3,
+      5.0,
+      "bush_l"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "w1153586529",
+   "tipo": "caffe",
+   "nome": "CAFFÈ",
+   "slug": "w1153586529_cafe",
+   "osm": [
+    -118.0,
+    3681.0
+   ],
+   "sotto": "caffè - bar",
+   "intonaco": "auto",
+   "imposte": [
+    70,
+    100,
+    60
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     -118.3,
+     3677.46
+    ],
+    [
+     -122.19,
+     3682.36
+    ],
+    [
+     -115.92,
+     3687.33
+    ],
+    [
+     -112.03,
+     3682.43
+    ]
+   ],
+   "fronte": 0,
+   "tenda": [
+    [
+     110,
+     40,
+     30
+    ],
+    null,
+    [
+     250,
+     250,
+     245
+    ]
+   ],
+   "insegna": {
+    "sfondo": [
+     110,
+     40,
+     30
+    ],
+    "testo": [
+     250,
+     250,
+     245
+    ],
+    "font": "inter",
+    "bordo": false
+   },
+   "dehors": {
+    "stile": "bistro",
+    "tavoli": 3,
+    "a_v": 4.5
+   }
+  },
+  {
+   "id": "n13506337075",
+   "tipo": "albergo",
+   "nome": "HOTEL FONTI DEI FIORI",
+   "slug": "n13506337075_hotel_fonte_dei_fiori",
+   "osm": [
+    298.0,
+    -3457.0
+   ],
+   "sotto": "albergo - ristorante",
+   "intonaco": "auto",
+   "imposte": [
+    96,
+    66,
+    44
+   ],
+   "modo": "facciata",
+   "rect": [
+    [
+     296.38,
+     -3449.74
+    ],
+    [
+     304.76,
+     -3454.63
+    ],
+    [
+     300.73,
+     -3461.54
+    ],
+    [
+     292.35,
+     -3456.65
+    ]
+   ],
+   "fronte": 0,
+   "insegna": {
+    "sfondo": [
+     240,
+     232,
+     210
+    ],
+    "testo": [
+     110,
+     40,
+     30
+    ]
+   },
+   "dehors": {
+    "stile": "garden",
+    "tavoli": 3,
+    "a_v": 4.5,
+    "ombrelloni": true
+   },
+   "vasi": []
+  }
+ ]
+}

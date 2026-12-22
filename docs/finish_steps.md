@@ -83,6 +83,94 @@ SystemExit when it finds its own group in the level.
 | `races` | races.races_step | MG/AIRoads, spawn points | gameplay/missions/*/race files | yes | markings, islands | Follows the AI roads as written (markings and islands change MG/AIRoads); rewrites the missions. |
 | `same_textures` | same_textures.same_textures_step | every texture, json, dae, cs, lua | duplicate textures removed, references pointed at the first copy | yes | * | Fixed point: a second run finds no copies. After every step that writes textures. |
 | `game_paths` | game_paths.game_paths_step | every json, dati/game_paths_0.40.json | json strings naming moved game files | yes | *, same_textures | Docstring: "this last finishing step". A second run finds no old paths. |
+| `bare_paved` | bare_paved.bare_paved_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `wall_teeth` | wall_teeth.wall_teeth_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `wall_textures` | wall_textures.wall_textures_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `facade_relief` | facade_relief.facade_relief_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `tall_posts` | roof_posts.tall_posts_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `skin_rock` | skin_rock.skin_rock_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `terrain_spikes` | terrain_spikes.terrain_spikes_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `season` | season.season_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `ponte_magliaso` | ponte_magliaso.ponte_magliaso_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `photo_details` | photo_details.photo_details_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `da_renato` | da_renato.da_renato_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_magliaso` | negozi_magliaso.negozi_magliaso_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `distributori_magliaso` | distributori_magliaso.distributori_magliaso_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `fila_renato` | fila_renato.fila_renato_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `edifici_mcd` | edifici_mcd.edifici_mcd_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `pura_cantonale` | pura_cantonale.pura_cantonale_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `stazione_ponte_tresa` | stazione_ponte_tresa.stazione_ponte_tresa_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `tresa_bay` | tresa_bay.tresa_bay_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `lungolago_ponte_tresa` | lungolago_ponte_tresa.lungolago_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `hotel_sole` | hotel_sole.hotel_sole_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `caslano_flp` | caslano_flp.caslano_flp_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `coop_caslano` | coop_caslano.coop_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `municipio_caslano` | municipio_caslano.municipio_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `battello` | battello.battello_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `gardenia_caslano` | gardenia_caslano.gardenia_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `stazioni_flp` | stazioni_flp.stazioni_flp_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `golf_club` | golf_club.golf_club_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `raiffeisen_agno` | raiffeisen_agno.raiffeisen_agno_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `agno_flp` | agno_flp.agno_flp_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `neggio_municipio` | neggio_municipio.neggio_municipio_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `novaggio_centro` | novaggio_centro.novaggio_centro_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `ospedale_malcantonese` | ospedale_malcantonese.ospedale_malcantonese_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `breno` | breno.breno_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `croce_bedigliora` | croce_bedigliora.croce_bedigliora_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `caslano_giro2` | caslano_giro2.caslano_giro2_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `scuole_paladina_agno` | scuole_paladina_agno.scuole_paladina_agno_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `aranno` | aranno.aranno_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `cademario` | cademario.cademario_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `bioggio` | bioggio.bioggio_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `curio_bedigliora` | curio_bedigliora.curio_bedigliora_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `magliasina_caslano` | magliasina_caslano.magliasina_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `colomba_tornanti` | colomba_tornanti.colomba_tornanti_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `salita_bosco` | salita_bosco.salita_bosco_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `pura_arrivo` | pura_arrivo.pura_arrivo_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `dogana_ponte_tresa` | dogana_ponte_tresa.dogana_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_ovest` | negozi_ovest.negozi_ovest_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_d` | negozi_d.negozi_d_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_novaggio` | negozi_novaggio.negozi_novaggio_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_c` | negozi_c.negozi_c_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `negozi_caslano` | negozi_caslano.negozi_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `benzinai` | benzinai.benzinai_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `ristoranti` | ristoranti.ristoranti_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `case_auto` | case_auto.case_auto_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `catene` | catene.catene_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `cartelloni` | cartelloni.cartelloni_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `benzinai_auto` | benzinai_auto.benzinai_auto_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `vanilla_plants` | vanilla_plants.vanilla_plants_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `vanilla_palms` | palms.vanilla_palms_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `tall_hedges` | vanilla_plants.tall_hedges_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `rock_faces` | rock_faces.rock_faces_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `opacity_maps` | opacity_maps.opacity_maps_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `via_golf` | via_golf.via_golf_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `radars` | radars.radars_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `props_off_road` | props_off_road.props_off_road_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `ai_graph` | ai_graph.ai_graph_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `verge_grass` | verge_grass.verge_grass_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `edge_blend` | edge_blend.edge_blend_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `road_lips` | road_lips.road_lips_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `forest_props` | forest_props.forest_props_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `lod` | lod.lod_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `compile_shapes` | compile_shapes.compile_shapes_step | not reviewed | not reviewed | no | *, game_paths | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `roofs_two_sided` | roofs_two_sided.roofs_two_sided_step | not reviewed | not reviewed | no | *, compile_shapes | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `spawn_previews` | spawn_previews.spawn_previews_step | not reviewed | not reviewed | no | *, roofs_two_sided | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_clean` | perf_clean.clean_step | not reviewed | not reviewed | no | *, spawn_previews | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_collision` | perf_collision.collision_step | not reviewed | not reviewed | no | *, perf_clean | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_joints` | perf_joints.joints_step | not reviewed | not reviewed | no | *, perf_collision | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_trim` | perf_trim.trim_step | not reviewed | not reviewed | no | *, perf_joints | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_hidden` | perf_hidden.hidden_step | not reviewed | not reviewed | no | *, perf_trim | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_edges` | perf_edges.edges_step | not reviewed | not reviewed | no | *, perf_hidden | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_models` | perf_models.models_step | not reviewed | not reviewed | no | *, perf_edges | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_distance` | perf_distance.distance_step | not reviewed | not reviewed | no | *, perf_models | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_far` | perf_far.far_step | not reviewed | not reviewed | no | *, perf_distance | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_textures` | perf_textures.textures_step | not reviewed | not reviewed | no | *, perf_far | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_atlas` | perf_atlas.atlas_step | not reviewed | not reviewed | no | *, perf_textures | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_settings` | perf_settings.settings_step | not reviewed | not reviewed | no | *, perf_atlas | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_forest` | perf_forest.forest_step | not reviewed | not reviewed | no | *, perf_settings | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_stream` | perf_stream.stream_step | not reviewed | not reviewed | no | *, perf_forest | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `perf_race` | perf_race.race_step | not reviewed | not reviewed | no | *, perf_stream | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 
 ## Checks (2026-12-21)
 
@@ -118,6 +206,7 @@ stops with "catenary: not idempotent and the level has it already".
 - `nightly_patch.yml` runs `MOD.FN` without `finish()`: the patched zip has no line for the step in its record. To
   get the guard there too, run `python build_level.py --finish $STEP` with `MAGLIASO_LEVEL_DIR=$L/levels/magliaso_pura`
   (needs michi's ok: it changes a workflow).
-- The v3.4 code (branch of the v3.4 tag, 111 steps) is not on main. When it is merged, every new step needs an
-  entry in `finish_guard.STEPS` and a row here, or `build_level.py` stops at once (that is the point of the check).
+- The v3.5 code (tag v3.5, 135 steps) was merged into main on 2026-12-22. Its 88 new steps got an entry in
+  `finish_guard.STEPS` and a row here, all `no` and "not reviewed": review them one by one (what they read and write,
+  a run twice on a copy) and fill in their rows.
 - Rows with `no` and "second run not shown" can become `yes` after a run twice on a copy (`cp -al`) with equal hashes.

@@ -1,20 +1,23 @@
-"""Windmill palms (Trachycarpus fortunei) of the gardens by the lake (v2.4).
+"""Windmill palms of the gardens by the lake: BeamNG's own fan palms (v3.3.1; v2.4 to v3.3 drew a palm of its own).
 
-The palm is the tree of the lakeside gardens of Ticino, and the vanilla tree models have none. The
-aerial data cannot tell a palm from a small deciduous tree, so this is a guess, kept small and set by
-the constants below: among the trees measured in gardens (survey 'giardino') within NEAR_LAKE m of
-the lake and below MAX_Z m, those of palm size (HEIGHT m tall, crown at most MAX_CROWN m) become a palm
-with probability SHARE (a fixed random draw); every palm keeps the position and the height measured.
+The palm is the tree of the lakeside gardens of Ticino. The aerial data cannot tell a palm from a small deciduous
+tree, so which trees are palms is a guess, kept small and set by the constants below: among the trees measured in
+gardens (survey 'giardino') within NEAR_LAKE m of the lake and below MAX_Z m, those of palm size (HEIGHT m tall,
+crown at most MAX_CROWN m) become a palm with probability SHARE (a fixed random draw); every palm keeps the
+position and the height measured.
 
-The model is drawn here (nothing from a photograph): a straight trunk covered in brown fibre, about
-25 fan leaves (each a cut-out texture of a palmate blade with its segments) on stalks around the top,
-the lower ones drooping, and a few dead brown leaves hanging under the crown; 70 triangles.
+The model is Italy's fan palm (fanpalm_short, italy_palm_1_short: trunk, fronds with their opacity maps, LODs,
+trunk collision and the game's own imposters). v2.4 drew a 70-triangle palm whose leaves were a cut-out without an
+opacityMap: in the game every leaf was a black square (michi, 2026-12-19: "usa quelle di BeamNG"). Italy's palms are
+10-12 m high and the measured ones 3-9 m: they are drawn at h / model height, at least SCALE_MIN.
+vanilla_palms_step turns the drawn palms of a built level into these (finish step, idempotent).
 """
+import glob
+import json
 import os
 import numpy as np
-from scipy.ndimage import gaussian_filter
 import bng
-from bld_textures import noise, normal_map, to8, save
+DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati")
 
 NEAR_LAKE = 400.0       # m from the lake shore
 MAX_Z = 320.0           # m above sea level (the lake is at 271 m)
@@ -22,154 +25,29 @@ HEIGHT = (3.0, 9.0)     # m, measured height of a candidate
 MAX_CROWN = 6.0         # m, measured crown diameter of a candidate
 SHARE = 0.25            # of the candidates
 SEED = 53
-MODEL_H = 5.0           # m, height of the model at scale 1
-NAME = "palm_trachycarpus"
+I = "/levels/italy/art/shapes/trees/trees_italy/"
+MODELS = [I + "fanpalm_short.dae", I + "italy_palm_1_short.dae"]
+MODEL_H = {I + "fanpalm_short.dae": 10.61, I + "italy_palm_1_short.dae": 11.66}   # top - max(bottom, -0.5), as vegetation
+SCALE_MIN = 0.42        # a fan palm drawn smaller has fronds like a shrub's leaves
+OLD = "palm_trachycarpus"   # the palm drawn up to v3.3
+OLD_H = 4.6449              # its height at scale 1
 
 
-def leaf_texture(n=512):
-    """RGBA fan blade: segments radiating from the bottom middle over 200 degrees, split at the tips."""
-    rng = np.random.default_rng(SEED)
-    img = np.zeros((n, n, 4), np.float32)
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    cx, cy = n / 2, n * 0.92
-    dx, dy = xx - cx, cy - yy
-    r = np.hypot(dx, dy) / (n * 0.48)
-    a = np.degrees(np.arctan2(dy, dx))                       # 0 = right, 90 = up
-    seg = 34
-    lo, hi = -10.0, 190.0
-    t = (a - lo) / (hi - lo)
-    k = t * seg
-    frac = k - np.floor(k)
-    inside = (t >= 0) & (t <= 1) & (r > 0.06)
-    # every segment a long narrow blade, split near its tip
-    reach = 0.75 + 0.25 * np.sin(np.pi * np.clip(t, 0, 1)) ** 0.6
-    width = 0.42 * (1.0 - 0.6 * np.clip((r - 0.65) / 0.35, 0, 1))
-    blade = inside & (r < reach) & (np.abs(frac - 0.5) < width)
-    split = (r > 0.82 * reach) & (np.abs(frac - 0.5) < 0.06)
-    blade &= ~split
-    shade = 0.75 + 0.35 * np.abs(frac - 0.5) * 2               # folds of the plicate blade
-    base = np.array([0.22, 0.34, 0.15], np.float32) * (1 + 0.06 * noise(n, n, 3, rng))[..., None]
-    img[blade, :3] = (base * shade[..., None])[blade]
-    img[blade, 3] = 1.0
-    # the stalk where it joins the blade
-    stalk = (np.abs(dx) < n * 0.012) & (dy > 0) & (dy < n * 0.08)
-    img[stalk, :3] = [0.30, 0.30, 0.18]
-    img[stalk, 3] = 1.0
-    return img
+def materials():
+    """Definitions of the palm's materials (Italy's; a level must carry the materials of the shapes it uses)."""
+    return json.load(open(os.path.join(DATI, "palm_materials.json")))
 
 
-def dead_texture(n=256):
-    """RGBA dead leaf hanging down: a closed brown fan."""
-    rng = np.random.default_rng(SEED + 1)
-    img = np.zeros((n, n, 4), np.float32)
-    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    w = 0.18 + 0.22 * (yy / n)
-    m = np.abs(xx / n - 0.5) < w * 0.5
-    stripes = 0.85 + 0.15 * np.sin(xx / n * 90)
-    col = np.array([0.45, 0.33, 0.20], np.float32) * (1 + 0.08 * noise(n, n, 2, rng))[..., None]
-    img[m, :3] = (col * stripes[..., None])[m]
-    img[m, 3] = 1.0
-    return img
-
-
-def trunk_texture(n=256):
-    """Brown fibre of the trunk, with the rings of old leaf bases."""
-    rng = np.random.default_rng(SEED + 2)
-    fib = noise(n, n, 0.8, rng) + 0.6 * noise(n, n, 3, rng)
-    rings = np.sin(np.arange(n)[:, None] / n * 2 * np.pi * 12) * 0.5
-    v = 0.36 * (1 + 0.12 * fib + 0.08 * rings)
-    col = np.stack([v * 1.05, v * 0.82, v * 0.58], -1)
-    return to8(np.clip(col, 0, 1)), normal_map(fib + 2.0 * rings, 0.8)
-
-
-def model():
-    """MeshBuilder parts of the palm, base at (0, 0, 0), MODEL_H m tall: [(material, V, UV, N)]."""
-    rng = np.random.default_rng(SEED + 3)
-    parts = []
-    top = MODEL_H * 0.78
-    # trunk: 8 sides, slightly thicker at the bottom, as a triangle soup
-    sides = 8
-    a = np.linspace(0, 2 * np.pi, sides + 1)
-    rb, rt = 0.13, 0.11
-    V, UV, Nn = [], [], []
-    for i in range(sides):
-        p0 = (rb * np.cos(a[i]), rb * np.sin(a[i]), 0.0)
-        p1 = (rb * np.cos(a[i + 1]), rb * np.sin(a[i + 1]), 0.0)
-        p2 = (rt * np.cos(a[i + 1]), rt * np.sin(a[i + 1]), top)
-        p3 = (rt * np.cos(a[i]), rt * np.sin(a[i]), top)
-        u0, u1 = i / sides, (i + 1) / sides
-        for p, uv in zip((p0, p1, p2, p0, p2, p3), ((u0, 0), (u1, 0), (u1, 6), (u0, 0), (u1, 6), (u0, 6))):
-            V.append(p)
-            UV.append(uv)
-            ang = np.arctan2(p[1], p[0])
-            Nn.append((np.cos(ang), np.sin(ang), 0.0))
-    parts.append(("palm_trunk", np.array(V), np.array(UV), np.array(Nn)))
-    # crown: fan leaves on stalks around the top
-    V, UV, Nn = [], [], []
-    n_leaf = 25
-    for j in range(n_leaf):
-        az = 2 * np.pi * j / n_leaf + rng.uniform(-0.12, 0.12)
-        el = np.radians(rng.uniform(-35, 70))                 # angle of the stalk over the horizontal
-        stalk = rng.uniform(0.45, 0.8)
-        d = np.array([np.cos(az) * np.cos(el), np.sin(az) * np.cos(el), np.sin(el)])
-        c = np.array([0, 0, top + 0.15]) + d * stalk          # where the blade starts
-        size = rng.uniform(0.95, 1.25)                        # width of the blade (m)
-        # the blade spreads across the stalk direction, its face turned up and out
-        side = np.array([-np.sin(az), np.cos(az), 0.0])
-        up = np.cross(side, d)
-        up /= np.linalg.norm(up)
-        fwd = d * 0.35 + up * 0.94
-        fwd /= np.linalg.norm(fwd)
-        # the fan fills the lower 0.6 of the texture: the quad is as long
-        p0 = c - side * size * 0.5
-        p1 = c + side * size * 0.5
-        p2 = p1 + fwd * size * 0.6
-        p3 = p0 + fwd * size * 0.6
-        for p, uv in zip((p0, p1, p2, p0, p2, p3), ((0, 0), (1, 0), (1, 0.6), (0, 0), (1, 0.6), (0, 0.6))):
-            V.append(p)
-            UV.append(uv)
-            Nn.append((0.0, 0.0, 1.0))                        # lit like the canopy above
-    parts.append(("palm_leaf", np.array(V), np.array(UV), np.array(Nn)))
-    # dead leaves hanging along the trunk under the crown
-    V, UV, Nn = [], [], []
-    for j in range(6):
-        az = 2 * np.pi * j / 6 + rng.uniform(-0.3, 0.3)
-        r = 0.16
-        side = np.array([-np.sin(az), np.cos(az), 0.0]) * 0.22
-        c = np.array([np.cos(az) * r, np.sin(az) * r, top - 0.05])
-        bot = c + np.array([np.cos(az) * 0.08, np.sin(az) * 0.08, -rng.uniform(0.6, 0.9)])
-        p0, p1, p2, p3 = bot - side, bot + side, c + side * 0.4, c - side * 0.4
-        for p, uv in zip((p0, p1, p2, p0, p2, p3), ((0, 1), (1, 1), (1, 0), (0, 1), (1, 0), (0, 0))):
-            V.append(p)
-            UV.append(uv)
-            Nn.append((np.cos(az), np.sin(az), 0.0))
-    parts.append(("palm_dead", np.array(V), np.array(UV), np.array(Nn)))
-    return parts
-
-
-def build(level_dir, level_name):
-    """Textures, materials and the DAE of the palm in the level; returns (shape path, bounds min, max)."""
-    d = os.path.join(level_dir, "art", "shapes", "trees")
-    os.makedirs(d, exist_ok=True)
-    save(os.path.join(d, "palm_leaf_b.color.png"), to8(leaf_texture()))
-    save(os.path.join(d, "palm_dead_b.color.png"), to8(dead_texture()))
-    col, nm = trunk_texture()
-    save(os.path.join(d, "palm_trunk_b.color.png"), col)
-    save(os.path.join(d, "palm_trunk_nm.normal.png"), nm)
-    L = f"/levels/{level_name}/art/shapes/trees"
-    bng.write_materials(os.path.join(d, "palm.materials.json"), [
-        bng.material("palm_leaf", f"{L}/palm_leaf_b.color.png", alpha_test=100, double_sided=True, roughness=0.8),
-        bng.material("palm_dead", f"{L}/palm_dead_b.color.png", alpha_test=100, double_sided=True, roughness=0.95),
-        bng.material("palm_trunk", f"{L}/palm_trunk_b.color.png", f"{L}/palm_trunk_nm.normal.png", roughness=0.95),
-    ])
-    mb = bng.MeshBuilder()
-    allv = []
-    for mat, V, UV, N in model():
-        mb.add(mat, V, uvs=UV, normals=N)
-        allv.append(V)
-    mb.write_dae(os.path.join(d, f"{NAME}.dae"), name=NAME)
-    P = np.concatenate(allv)
-    return f"{L}/{NAME}.dae", P.min(0).tolist(), P.max(0).tolist()
+def add_materials(path):
+    """Add the palm materials to a materials.json (those already defined there stay as they are)."""
+    d = json.load(open(path)) if os.path.exists(path) else {}
+    new = {k: v for k, v in materials().items() if k not in d}
+    if new:
+        d.update(new)
+        tmp = path + ".tmp"
+        json.dump(d, open(tmp, "w"), indent=1)
+        os.replace(tmp, path)
+    return len(new)
 
 
 def candidates(x, y, z, h, d, lc):
@@ -192,3 +70,146 @@ def candidates(x, y, z, h, d, lc):
     out = np.zeros(len(x), bool)
     out[pick] = True
     return out
+
+
+def _place(lvl, spots, seed):
+    """Fan palms at [(x, y, z, height)] where no palm stands within 0.5 m yet; returns how many were added."""
+    have = []
+    for p in MODELS:
+        f = os.path.join(lvl, "forest", os.path.basename(p).replace(".dae", ".forest4.json"))
+        if os.path.exists(f):
+            have += [json.loads(l)["pos"][:2] for l in open(f) if l.strip()]
+    have = np.array(have).reshape(-1, 2)
+    rng = np.random.default_rng(seed)
+    add = {}
+    for i, (x, y, z, h) in enumerate(spots):
+        if len(have) and np.hypot(*(have - (x, y)).T).min() < 0.5:
+            continue
+        p = MODELS[i % len(MODELS)]
+        t = os.path.splitext(os.path.basename(p))[0]
+        yaw = rng.uniform(0, 2 * np.pi)
+        add.setdefault(t, []).append({"ctxid": 1, "pos": [round(float(x), 3), round(float(y), 3), round(float(z) - 0.15, 3)],
+                                      "rotationMatrix": bng.rot_local_x_to(yaw),
+                                      "scale": round(max(h / MODEL_H[p], SCALE_MIN), 4), "type": t})
+    for t, lst in add.items():
+        f = os.path.join(lvl, "forest", f"{t}.forest4.json")
+        with open(f, "a") as fo:
+            for it in lst:
+                fo.write(json.dumps(it, separators=(",", ":")) + "\n")
+    md = os.path.join(lvl, "art", "forest", "managedItemData.json")
+    managed = json.load(open(md))
+    changed = False
+    for p in MODELS:
+        t = os.path.splitext(os.path.basename(p))[0]
+        if t in add and t not in managed:
+            managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData", "persistentId": bng.pid(),
+                          "radius": 0.5, "shapeFile": p}
+            changed = True
+    if changed:
+        json.dump(managed, open(md + ".tmp", "w"), indent=1)
+        os.replace(md + ".tmp", md)
+    if add:
+        add_materials(os.path.join(lvl, "art", "forest", "main.materials.json"))
+    return sum(len(v) for v in add.values())
+
+
+def _hide(mat_file, names, tex_dir_rel):
+    """Make the drawn palms' materials invisible (cut-outs with a clear opacity map): the shapes of a built level
+    are .cdae, so the triangles stay (their collision too, where the new palm's trunk stands anyway)."""
+    d = json.load(open(mat_file))
+    lvl_dir = os.path.dirname(mat_file)
+    png = "t_hidden_o.data.png"
+    n = 0
+    for k in names:
+        m = d.get(k)
+        if not m:
+            continue
+        st = m.setdefault("Stages", [{}])[0]
+        if st.get("opacityMap", "").endswith(png):
+            continue
+        st["opacityMap"] = f"{tex_dir_rel}/{png}"
+        m["alphaTest"], m["alphaRef"] = True, 128
+        n += 1
+    if n:
+        from PIL import Image
+        f = os.path.join(lvl_dir, png)
+        if os.path.exists(f):
+            os.remove(f)
+        Image.new("L", (4, 4), 0).save(f)
+        json.dump(d, open(mat_file + ".tmp", "w"), indent=1)
+        os.replace(mat_file + ".tmp", mat_file)
+    return n
+
+
+def hand_made(root):
+    """The palms of the hand-made buildings that were drawn as meshes (Albergo Gardenia): fan palms instead."""
+    out = {}
+    import gardenia_caslano as gc
+    lvl = os.path.join(root, "levels", gc.LEVEL_NAME)
+    mf = os.path.join(lvl, "art", "shapes", gc.GROUP, f"{gc.GROUP}.materials.json")
+    if os.path.exists(mf):
+        out["gardenia_palms_added"] = _place(lvl, gc.palm_spots(root), SEED + 11)
+        out["gardenia_materials_hidden"] = _hide(mf, gc.DRAWN_PALM_MATERIALS,
+                                                 f"/levels/{gc.LEVEL_NAME}/art/shapes/{gc.GROUP}")
+    return out
+
+
+def vanilla_palms_step(root, report=None):
+    """Finish step: the drawn palms of a built level (v2.4 to v3.3) become Italy's fan palms, at the same place,
+    yaw and height; the old shape, its textures and materials go. Does nothing where there is no drawn palm."""
+    out = {"palms": 0}
+    for lvl in glob.glob(os.path.join(root, "levels", "*")):
+        ff = os.path.join(lvl, "forest", f"{OLD}.forest4.json")
+        if not os.path.exists(ff):
+            continue
+        name = os.path.basename(lvl)
+        items = [json.loads(l) for l in open(ff) if l.strip()]
+        rng = np.random.default_rng(SEED + 7)
+        new = {}
+        for it in items:
+            h = float(it["scale"]) * OLD_H
+            p = MODELS[int(rng.integers(len(MODELS)))]
+            t = os.path.splitext(os.path.basename(p))[0]
+            new.setdefault(t, []).append(dict(it, type=t, scale=round(max(h / MODEL_H[p], SCALE_MIN), 4)))
+        fdir = os.path.join(lvl, "forest")
+        for t, lst in new.items():
+            f = os.path.join(fdir, f"{t}.forest4.json")
+            old = [json.loads(l) for l in open(f) if l.strip()] if os.path.exists(f) else []
+            tmp = f + ".tmp"
+            with open(tmp, "w") as fo:
+                for it in old + lst:
+                    fo.write(json.dumps(it, separators=(",", ":")) + "\n")
+            os.replace(tmp, f)
+        os.remove(ff)
+        md = os.path.join(lvl, "art", "forest", "managedItemData.json")
+        managed = json.load(open(md))
+        managed.pop(OLD, None)
+        for p in MODELS:
+            t = os.path.splitext(os.path.basename(p))[0]
+            if t in new and t not in managed:
+                managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData", "persistentId": bng.pid(),
+                              "radius": 0.5, "shapeFile": p}
+        tmp = md + ".tmp"
+        json.dump(managed, open(tmp, "w"), indent=1)
+        os.replace(tmp, md)
+        out["materials_added"] = add_materials(os.path.join(lvl, "art", "forest", "main.materials.json"))
+        gone = []
+        d = os.path.join(lvl, "art", "shapes", "trees")
+        for f in glob.glob(os.path.join(d, f"{OLD}.*")) + glob.glob(os.path.join(d, "palm_*.png")) + \
+                [os.path.join(d, "palm.materials.json")]:
+            if os.path.exists(f):
+                os.remove(f)
+                gone.append(os.path.basename(f))
+        out["palms"] += len(items)
+        out["by_model"] = {t: len(v) for t, v in new.items()}
+        out["files_removed"] = gone
+        print(name, "vanilla palms:", out)
+    out.update(hand_made(root))
+    if report:
+        json.dump(out, open(report, "w"), indent=1)
+    return out
+
+
+if __name__ == "__main__":
+    import sys
+    print(vanilla_palms_step(sys.argv[1]))

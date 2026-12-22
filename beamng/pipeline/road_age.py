@@ -71,8 +71,9 @@ DRAIN_GAP = 4.0             # m: the least distance between two drains
 GRATE = 0.5                 # m, side of a gully's grate
 COVER = 0.62                # m, diameter of a manhole cover
 SNAP = 4.0                  # m: a drain of Mapillary farther from the asphalt is left out
-LIFT = {"mp_wear_age_new": 0.004, "mp_wear_age_old": 0.004, "mp_wear_patch": 0.005, "mp_wear_frayed": 0.011,
-        "mp_wear_joint": 0.013, "mp_wear_seam": 0.013, "mp_wear_drain_grate": 0.014, "mp_wear_drain_cover": 0.014}
+LIFT = {"mp_wear_age_new": 0.0055, "mp_wear_age_old": 0.0055, "mp_wear_patch": 0.0075, "mp_wear_frayed": 0.0155,
+        "mp_wear_joint": 0.0185, "mp_wear_seam": 0.0185, "mp_wear_drain_grate": 0.0195, "mp_wear_drain_cover": 0.0195}
+# (v3.2: spread with road_wear.LAYER against flicker up close: 2 mm between the wide layers, all under the paint)
 PER_M = {"mp_wear_age_new": 24.0, "mp_wear_age_old": 24.0, "mp_wear_patch": 6.0, "mp_wear_frayed": 12.0,
          "mp_wear_joint": 20.0, "mp_wear_seam": 20.0}  # m of road per repeat of the texture for a band 1 m wide (road_wear.LAYER)
 TEX = {"frayed": (128, 1024), "new": (256, 1024), "old": (256, 1024), "patch": (256, 512), "joint": (32, 512), "grate": (128, 128),

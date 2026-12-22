@@ -1,0 +1,5 @@
+benzinai 2026-12-20 run 1
+eni_tresa -5887 1379 70
+caslano_sud 379 -2736 70
+eni_manno 3809 4085 70
+migrolino_manno 4077 4600 70

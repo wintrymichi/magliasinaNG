@@ -159,7 +159,7 @@ SPECK_M2 = 400.0            # an opening in the wood smaller than this is no edg
 GAP_M = 9.0                 # forest floor with no trunk this near is a gap of the canopy (the measured trees stand a median
                             # 5.4 m from a floor vertex; beyond 9 m: about one floor vertex in ten, v3.0.40)
 GAP_WOOD_M = 30.0           # ... when a trunk stands within this (no measured trees at all: not a gap, unknown wood)
-NOT_CANOPY = ("bush", "hedge", "guardrail", "palm", "cypress")   # forest items that cast no canopy over the floor
+NOT_CANOPY = ("bush", "hedge", "guardrail", "palm", "cypress", "prop_")   # forest items that cast no canopy over the floor
 SOLID = ("roads/surfaces", "walls", "buildings", "railway")    # nothing grows through these
 STEP = 0.5                  # m between the samples of a face
 UNDER_MATS = "{lv}/art/shapes/groundcover/understory.materials.json"

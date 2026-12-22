@@ -695,5 +695,29 @@
    2.48,
    2.87
   ]
+ ],
+ "/levels/italy/art/shapes/trees/trees_italy/fanpalm_short.dae": [
+  [
+   -3.26,
+   -3.46,
+   -0.54
+  ],
+  [
+   3.22,
+   3.31,
+   10.11
+  ]
+ ],
+ "/levels/italy/art/shapes/trees/trees_italy/italy_palm_1_short.dae": [
+  [
+   -3.0,
+   -3.05,
+   -0.58
+  ],
+  [
+   3.29,
+   3.16,
+   11.16
+  ]
  ]
 }
