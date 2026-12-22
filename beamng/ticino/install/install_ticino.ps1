@@ -399,9 +399,33 @@ foreach ($o in $old) { Say "  old: $($o.Name) ($(GiB $o.Length))" }
 
 # Packs mode with a folder of the player's: the zones go there through the junction mods\ticino_zones.
 $packsLink = $null
+# A folder's real place: the target of a junction or link, else the folder itself (no trailing \, lower case).
+function Real-Dir([string]$path) {
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item) { return $null }
+    $real = $item.FullName
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -and $item.Target) { $real = "$(@($item.Target)[0])" }
+    $real = $real -replace '^\\(\?\?|\\\?)\\', ''
+    return $real.TrimEnd('\').ToLowerInvariant()
+}
 if (-not $serveMode -and $DataFolder) {
     $packsLink = Join-Path $mods 'ticino_zones'
-    if (-not $ListOnly) {
+    # a folder of mods that already leads to the data folder (the player's own junction: michi's PC had mods\ticino_d
+    # -> D:\ticino_mods, and the launcher's "Zones in" D:\ticino_mods made mods\ticino_zones beside it, so the game
+    # mounted every zone zip twice, 2026-12-21): use it, never a second link
+    $wantDir = $DataFolder.TrimEnd('\').ToLowerInvariant()
+    $same = @(Get-ChildItem -LiteralPath $mods -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -ne 'unpacked' -and $_.Name -ne 'ticino_zones' -and (Real-Dir $_.FullName) -eq $wantDir })
+    if ($same.Count) {
+        $packsLink = $same[0].FullName
+        Say "Zones in $DataFolder through the existing link $packsLink." 'Cyan'
+        $ours = Get-Item -LiteralPath (Join-Path $mods 'ticino_zones') -Force -ErrorAction SilentlyContinue
+        if ($ours -and ($ours.Attributes -band [IO.FileAttributes]::ReparsePoint) -and (Real-Dir $ours.FullName) -eq $wantDir) {
+            Say "  mods\ticino_zones leads to the same folder (every zone zip twice in the game): removed." 'Yellow'
+            if (-not $ListOnly -and -not $gameRunning) { cmd /c rmdir "$($ours.FullName)" | Out-Null }
+        }
+    }
+    if (-not $ListOnly -and -not $same.Count) {
         New-Item -ItemType Directory -Force -Path $DataFolder | Out-Null
         $li = Get-Item $packsLink -ErrorAction SilentlyContinue
         if ($li -and -not ($li.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
