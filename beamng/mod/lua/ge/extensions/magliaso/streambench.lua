@@ -15,6 +15,7 @@
 --   unhide    shown (the first draw alone)
 --   nearhide  hidden again, nearshow shown again (what setHidden costs)
 --   delete3
+--   makedyn   made with dynamic = true, deldyn; makenosh made with castShadows 0 (if the field exists), delnosh
 -- Results: <user folder>/streambench/<time>.csv (one row a frame) and a summary in the log and in the console
 -- (magliaso_streambench.summary()). At the end the streamer is turned on again.
 local M = {}
@@ -57,12 +58,16 @@ local R = nil   -- the run
 local B = nil   -- the bisect run
 local bisectUpdate
 
-local function make(e, shape, hidden)
+local function make(e, shape, hidden, opt)
   local o = createObject("TSStatic")
   o:setField("shapeName", 0, shape)
   if e.f then for k, v in pairs(e.f) do if not SKIP[k] then o:setField(k, 0, fieldStr(v)) end end end
   o:setField("collisionType", 0, "None")
-  o:setField("dynamic", 0, "false")
+  o:setField("dynamic", 0, opt == "dyn" and "true" or "false")
+  if opt == "noshadow" then
+    o:setField("castShadows", 0, "0")
+    R.castShadowsField = tostring(o:getField("castShadows", 0))
+  end
   o.canSave = false
   local p = e.p
   o:setPosition(vec3(p[1], p[2], p[3]))
@@ -111,6 +116,10 @@ local STEPS = {
   {"nearhide", function(e) for _, o in ipairs(objs(e.ids)) do o:setHidden(true) end end},
   {"nearshow", function(e) for _, o in ipairs(objs(e.ids)) do o:setHidden(false) end end},
   {"delete3", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+  {"makedyn", function(e) e.ids = {} for _, s in ipairs(e.s) do e.ids[#e.ids + 1] = make(e, s, false, "dyn") end end},
+  {"deldyn", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+  {"makenosh", function(e) e.ids = {} for _, s in ipairs(e.s) do e.ids[#e.ids + 1] = make(e, s, false, "noshadow") end end},
+  {"delnosh", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
 }
 
 local function pick(n)
@@ -201,6 +210,7 @@ local function finish()
     end
   end
   R.summaryLines = lines
+  lines[#lines + 1] = "castShadows field read back: " .. tostring(R.castShadowsField)
   for _, l in ipairs(lines) do log2(l) end
   local path = "/streambench/bench_" .. os.date("%Y%m%d_%H%M%S") .. (R.paused and "_paused" or "") .. ".csv"
   local out = {"frame,dt_ms,label,step,age,entry,lua_ms,pieces,shape,dist,lua_kb"}
@@ -260,9 +270,14 @@ end
 
 -- ------------------------------------------------------------------ bisect: which system makes a scene change cost
 -- magliaso_streambench.bisect(): 8 copies of far shapes made and deleted (dupfar/deldup) with the scene as it is, then
--- again after each system is taken out in turn (cumulative): DecalRoads with overObjects, all DecalRoads, GroundCover,
+-- again after each system is taken out in turn (cumulative): the sun's shadows, DecalRoads with overObjects, all DecalRoads, GroundCover,
 -- the Forest, the lights, the SFX emitters, the water, every other TSStatic. Load the level again afterwards (nothing is saved).
 local CUTS = {
+  {"shadows", function()
+      local sky = scenetree.findObject("sunsky")
+      if not sky then for _, n in ipairs(scenetree.findClassObjects("ScatterSky") or {}) do sky = scenetree.findObject(n) end end
+      if sky then sky:setField("castShadows", 0, "0") if sky.postApply then sky:postApply() end end
+    end},
   {"overroads", function() for _, n in ipairs(scenetree.findClassObjects("DecalRoad") or {}) do
       local o = scenetree.findObject(n) if o and tostring(o:getField("overObjects", 0)) == "1" then o:delete() end end end},
   {"allroads", function() for _, n in ipairs(scenetree.findClassObjects("DecalRoad") or {}) do
