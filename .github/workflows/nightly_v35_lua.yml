@@ -5,7 +5,7 @@
 # (rock_faces.piece_material: the v3.5 rock pieces were orange NO-MATERIAL), and uploads it. The _skin zip is not touched.
 # Runs when beamng/nightly/v35_lua_stamp.txt changes on this branch. The stamp's first word:
 #   "test"    -> the patched zip on the DRAFT release case-auto-test (an in-game test, not for players)
-#   "publish" -> replaces the zip on the public pre-release "nightly" (uploaded under a temporary name first, the old
+#   "publish <size>" -> takes the zip tested from case-auto-test (checked against <size> bytes) and replaces the zip on the public pre-release "nightly" (uploaded under a temporary name first, the old
 #                asset deleted only after the upload worked, then renamed: never a release without the map)
 name: nightly v3.5 lua
 
@@ -42,7 +42,21 @@ jobs:
           echo "MODE=$M" >> "$GITHUB_ENV"
           echo "mode: $M"
 
+      - name: Tested zip (publish takes the zip tested in game from case-auto-test, byte for byte)
+        if: env.MODE == 'publish'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/z"
+          ID=$(gh api "repos/$GH_REPO/releases?per_page=50" -q ".[] | select(.tag_name == \"case-auto-test\") | .assets[] | select(.name == \"$NAME.zip\") | .id" | head -1)
+          SIZE=$(awk 'NR==1{print $2}' beamng/nightly/v35_lua_stamp.txt)
+          gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$ID" > "$RUNNER_TEMP/z/$NAME.zip"
+          ls -l "$RUNNER_TEMP/z/$NAME.zip"
+          test "$(stat -c %s "$RUNNER_TEMP/z/$NAME.zip")" = "$SIZE"
+          unzip -p "$RUNNER_TEMP/z/$NAME.zip" lua/ge/extensions/magliaso/stream.lua | grep -c "^M.DYN_ALL = true"
+          unzip -p "$RUNNER_TEMP/z/$NAME.zip" levels/magliaso_pura/art/forest/main.materials.json | grep -c '"italy_rocksface"'
+
       - name: Download the nightly zip
+        if: env.MODE != 'publish'
         run: |
           mkdir -p "$RUNNER_TEMP/z"
           gh release download nightly --pattern "$NAME.zip" --dir "$RUNNER_TEMP/z"
@@ -50,6 +64,7 @@ jobs:
           unzip -l "$RUNNER_TEMP/z/$NAME.zip" 'lua/*' 'scripts/*'
 
       - name: Replace the mod's Lua
+        if: env.MODE != 'publish'
         run: |
           set -euo pipefail
           T="$RUNNER_TEMP/t"
@@ -67,6 +82,7 @@ jobs:
           test "$(stat -c %s "$Z")" -lt 2147000000
 
       - name: Rock pieces' material (italy_rocksface, rock_faces.piece_material)
+        if: env.MODE != 'publish'
         run: |
           set -euo pipefail
           pip install -q --progress-bar off numpy pyproj
