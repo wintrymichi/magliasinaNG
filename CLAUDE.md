@@ -1698,6 +1698,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   build. So BeamNG.Earth's terfast (cell scans) can save at most part of the ~30 ms, and texkeep (packed base
   textures) nothing. 594 "dont have required size of 512-512" lines per flight in beamng.log (base maps not 512 px).
 
+- Shadow redraw round (2026-12-22, thread of the "pari" bench, analysis ticino_pari/analisi_stream.md in the project
+  folder): in the r4 logs RenderShadows was ~20 ms in EVERY frame that made a static object, whatever it made (0 objects
+  and only far shapes 19.6 ms, 1 object 19.8, 2-3 20.6, 16+ 20.2, a near frame of ~95 objects 18-19; H/I with 2-3x the
+  burst 20.5 / 21.5): the cached sun shadow map is redrawn once per such frame. A burst frame = Lua ~24 (budget-bound,
+  the queue never empties in flight) + ~20 shadows + ~4 render; ~880 a flight. The two "dynamic is bad" results of
+  2026-10-30 (Lugano 14 fps all dynamic; SETTLE_MS "a flipped object stays costly") were both measured BEFORE the
+  empty material block fix (97c93a1, 23:10 that evening), with hundreds of draw calls per piece: they do not tell what
+  dynamic objects cost now. New switches, all off by default until the PC measures them (variants J-O in
+  tests/game/pari/varianti): objects.DYN_FLIP / settings dynFlip (non-colliding streamed objects made dynamic, turned
+  static by flip() in one gated frame every stream.FLIP_EVERY_MS once within SHADOW_RING 3 tiles: beyond 800 m a dynamic
+  object is in no cascade), FLIP_MODE remake, FAR_DYNAMIC / farDynamic, NO_SHADOW_GROUPS / noShadowGroups.
+  sim_stream without REALTIME showed only 2 flips in 120 s (FLIP_EVERY_MS is measured on the CPU clock, as the bursts):
+  judge any ms-timed rhythm with REALTIME=1 (there: 4,807 turned static, none left dynamic within the ring, same
+  throughput as the defaults, 11,335 vs 11,340 objects made). In that sim at 33 m/s with 5 ms a spawn the queue never
+  reached ring 4, so nearly every object is flipped within 2 s; buildings (r 6) stay dynamic only when the queue keeps up.
+
 ## Shapes compiled to .cdae (beamng/ticino/dae2cdae.py, 2026-10-29)
 
 - The zones' shapes are all bng.write_dae files (one node `<name>_a<size>` per detail level, one <triangles> per
