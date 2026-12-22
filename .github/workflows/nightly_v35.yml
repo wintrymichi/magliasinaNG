@@ -183,7 +183,7 @@ jobs:
       - name: "Reports (also on a failure)"
         if: always()
         run: |
-          gh release view nightly-v35-test > /dev/null 2>&1 || gh release create nightly-v35-test --draft --title nightly-v35-test --notes "Dry runs of nightly_v35.yml (reports only, not for players)."
+          gh release view nightly-v35-test > /dev/null 2>&1 || gh release create nightly-v35-test --draft --title nightly-v35-test --notes "Dry runs of nightly_v35.yml (reports only, not for players)." || true
           (cd "$RUNNER_TEMP/reports" && zip -q -r "$RUNNER_TEMP/nightly_reports.zip" .) || true
           gh release upload nightly-v35-test "$RUNNER_TEMP/nightly_reports.zip" --clobber || true
       - name: "Pack (both modes: the size check)"

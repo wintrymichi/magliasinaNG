@@ -10,8 +10,10 @@ import json
 import os
 import re
 import sys
+import xml.dom.minidom
 
 import numpy as np
+from PIL import Image
 
 import cdae
 from config import LEVEL_NAME
@@ -19,7 +21,9 @@ from config import LEVEL_NAME
 LIMITS = {"statics": (9000, 13000), "streamed": (4000, 8000), "forest_items": (1_800_000, 2_800_000),
           "always_loaded_mb": (1000, 2300), "streamed_mb": (3000, 6000), "collision_triangles": (15e6, 26e6),
           "roads": (400, 460), "races": (1, 200), "spawn_pictures": (33, 60)}
-LUA = ("lua/ge/extensions/magliaso/stream.lua", "scripts/magliaso_stream/modScript.lua")
+NEEDED = (f"levels/{LEVEL_NAME}/theTerrain.ter", f"levels/{LEVEL_NAME}/stream/index.json",
+          f"levels/{LEVEL_NAME}/art/forest/managedItemData.json", f"levels/{LEVEL_NAME}/info.json",
+          "lua/ge/extensions/magliaso/stream.lua", "scripts/magliaso_stream/modScript.lua")
 
 
 def check(root):
@@ -51,6 +55,15 @@ def check(root):
                                                     for m in d["meshes"] if m["type"] == 0)
             except Exception as e:                                      # any fault of a file is a finding
                 bad.append(f"unreadable {ref}: {e!r}")
+        elif p.lower().endswith(".dae") and not where.startswith("art"):   # a scene shape: compile_shapes leaves only
+            try:                                                           # the ones without triangles
+                with open(p, "rb") as h:
+                    b = h.read()
+                xml.dom.minidom.parseString(b)
+                if b"<triangles" in b:
+                    bad.append(f"not compiled {ref}")
+            except Exception as e:
+                bad.append(f"unreadable {ref}: {e!r}")
         return os.path.getsize(p) / 1e6
 
     for f in glob.glob(f"{lv}/main/**/items.level.json", recursive=True):
@@ -74,11 +87,28 @@ def check(root):
     if os.path.exists(races):
         with open(races, encoding="utf-8") as h:
             st["races"] = len(json.load(h)["races"])
-    for p in LUA:
-        if not os.path.exists(os.path.join(root, p)):
+    for p in NEEDED:
+        f = os.path.join(root, p)
+        if not os.path.exists(f) or not os.path.getsize(f):
             bad.append(f"missing {p}")
 
-    mats = set()
+    index = f"{lv}/stream/index.json"
+    if os.path.exists(index):
+        with open(index, encoding="utf-8") as h:
+            idx = json.load(h)
+        tiles = len(glob.glob(f"{lv}/stream/t_*.json"))
+        for k, have in (("objects", st["streamed"]), ("tiles", tiles)):
+            want = idx.get(k)
+            want = len(want) if isinstance(want, (list, dict)) else want
+            if want != have:
+                bad.append(f"stream/index.json says {want} {k}, the files hold {have}")
+    managed = f"{lv}/art/forest/managedItemData.json"
+    if os.path.exists(managed):
+        with open(managed, encoding="utf-8") as h:
+            for k, m in json.load(h).items():
+                shape(m.get("shapeFile", ""), "art/forest/managedItemData.json")
+
+    mats, pictures = set(), {}
     for f in glob.glob(f"{lv}/**/*materials.json", recursive=True):
         with open(f, encoding="utf-8") as h:
             for k, m in json.load(h).items():
@@ -87,8 +117,18 @@ def check(root):
                 ids[m.get("persistentId")] += 1
                 mats |= {k, m.get("name"), m.get("mapTo")}
                 for ref in re.findall(rf'"(/?levels/{LEVEL_NAME}/[^"]+\.(?:png|jpg|dds))"', json.dumps(m)):
-                    if not os.path.exists(os.path.join(root, ref.lstrip("/"))):
+                    f2 = os.path.join(root, ref.lstrip("/"))
+                    if f2 in pictures:
+                        continue
+                    pictures[f2] = k
+                    if not os.path.exists(f2):
                         bad.append(f"missing picture {ref} ({k})")
+                    elif not f2.endswith(".dds"):
+                        try:
+                            with Image.open(f2) as im:
+                                im.verify()
+                        except Exception as e:
+                            bad.append(f"broken picture {ref} ({k}): {e!r}")
     for m in sorted(used.keys() - mats):
         bad.append(f"material {m!r} is not defined ({len(used[m])} shapes, e.g. {min(used[m])})")
     bad += [f"persistentId {k} stands {n} times" for k, n in ids.items() if k and n > 1]
