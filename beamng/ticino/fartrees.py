@@ -39,8 +39,8 @@ import uuid
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import cdae  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "pipeline")]
+import cdae  # noqa: E402  (beamng/pipeline)
 
 DIR = "fartrees"
 MAT = "tc_far_trees"

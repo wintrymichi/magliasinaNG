@@ -31,13 +31,13 @@ jobs:
         run: |
           python -m pip install --progress-bar off numpy pyinstaller
           cd beamng/ticino/server
-          pyinstaller --onefile --name ticino_server --paths ../helper --paths .. \
+          pyinstaller --onefile --name ticino_server --paths ../helper --paths .. --paths ../../pipeline \
             --hidden-import dae2cdae --hidden-import cdae --hidden-import ticino_helper ticino_server.py
           ./dist/ticino_server.exe --help > /dev/null
       - name: Check the .cdae writer
         shell: bash
         run: |
-          cd beamng/ticino
+          cd beamng/pipeline
           python tests/test_cdae.py
       - name: Pack
         shell: bash

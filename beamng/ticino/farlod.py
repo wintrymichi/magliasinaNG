@@ -37,8 +37,8 @@ import zipfile
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import cdae  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "pipeline")]
+import cdae  # noqa: E402  (beamng/pipeline)
 
 LEVELS = (2, 3, 4, 5)
 K = 32                      # squares per far tile edge (blocks.write_far: cell 256 samples / far_step 8)

@@ -65,7 +65,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   at the first jump; there is no luajit in the cloud: `python tests/luajit.py <file.lua> args` (lupa). `REALTIME=1`
   runs the sim in real time, else a helper beside it never keeps up with simulated driving.
 - The perf csv of the sim is written 10 frames after a swap: a sim of 0.02 s writes none.
-- In-game test on DESKTOP-OUPOLOA (2026-10-30, camera flight from ti_0_0_spawn_manno north, 33 m/s, 10 km, 7 moves,
+- In-game test on the main PC (2026-10-30, camera flight from ti_0_0_spawn_manno north, 33 m/s, 10 km, 7 moves,
   4 runs): the helper works (every move helper=1, buildMs 0, 52-104 ms wait at a jump, a window 5-16 ms .ter +
   17-28 ms base map) but the game is NOT smoother: 28.1 vs 28.4 fps mean at 30 fps with warm caches. Without it the
   Lua made the window in 104-307 ms spread over 25-37 frames at its 4 ms budget, so no frame was long because of it.
@@ -183,10 +183,10 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - blocks.py hard-links the source level into the output and then wrote info.json over the linked file: the SOURCE
   v3.1.1 info.json got "Streaming test of the Ticino level:" once more per run (seen 4 times). Every write into the
   output goes through blocks.wopen (removes the path first). After a run, `find <src> -newer <zip>` must list nothing.
-- michi tests the Ticino mod on the Windows PC DESKTOP-OUPOLOA (2026-10-26, "questo qua è un pc windows usa questo"),
+- michi tests the Ticino mod on the Windows PC the main PC (2026-10-26, "questo qua è un pc windows usa questo"),
   not on the Linux PC: no Python there, so ticino_test.yml cuts and packs on GitHub (draft release ticino-test) and
   tests/game/run_test.ps1 runs the test (autotest.lua, as the v3.0.40 runner did).
-- First in-game look (2026-10-26, DESKTOP-OUPOLOA, 0.40.3): level ticino loads in 9 s, no missing material, streaming
+- First in-game look (2026-10-26, the main PC, 0.40.3): level ticino loads in 9 s, no missing material, streaming
   runs. Hitches: every tile change ended in be:reloadCollision and the physics rebuilt ALL static collision ("Loaded
   Static Collision" 0.3-1.5 s, 7.4 M triangles) once per 384 m; the window swap itself is 0.16-0.2 s. The first jump
   made all ~1,000 far tiles at once (7.8 s: the game converts every new DAE). Now far tiles come a few a frame, a
@@ -206,7 +206,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   railway stay exact; only the skin (to 7 %), houses, walls and props are simplified. A sim run whose clock is CPU
   time (tests/sim_stream.lua) never let a "150 ms after the swap" wait expire: count such waits in dtReal.
   Collision .cdae with real normals and tangents were 1.1 GB (563 MB zipped); with constant normals 228 MB zipped.
-- Laptop run 1 (2026-10-26, DESKTOP-EKDTIGL, 0.40.1, iGPU 512 MB): no crash, no Out of VRAM, load 48 s, peak 9.5 GB
+- Laptop run 1 (2026-10-26, the laptop, 0.40.1, iGPU 512 MB): no crash, no Out of VRAM, load 48 s, peak 9.5 GB
   private, ~10 fps. The car fell through the road during autotest's own reload test (cells radius -1 for 12 s with
   the physics running: no road collision under it) into a yard 1.6 m lower and was stuck for the whole drive. The test
   now pauses the physics and puts the car back. map.findClosestRoad(vec3(x, y, 1000)) found nothing with 20,810 nodes
@@ -571,7 +571,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   The two halves of a tube across a zone core edge matched to the cm (both zones build the whole tube): not the cause.
 - None of these can be fixed in region.py (it only reads the built zones): they need the zones rebuilt (stages ai,
   guardrails + finishing markings, tunnels). Only the materials went into the region of 2026-10-28 evening.
-- The first Magliaso region (ticino_region_1..5, 2026-10-28) opened West Coast USA on DESKTOP-OUPOLOA: region.py took
+- The first Magliaso region (ticino_region_1..5, 2026-10-28) opened West Coast USA on the main PC: region.py took
   the first zone's info.json as it was, with spawnPoints spawn_magliaso... (the region names them ti_0_m1_spawn_* )
   and a preview ti_0_m1_preview.jpg the copy skips (*.jpg). beamng.log: "Spawnpoint validation failed", 404 on the
   preview, and freeroamConfigurator.json kept west_coast_usa: the level was never requested. region.py now lists the
@@ -583,9 +583,9 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   tiles/t_10_0.forest.json, the streamer's row format). The tile files are now t_<cx>_<cy>.trees.json (region.py,
   forest.lua M.FILE). Never give a file of our own a name ending the game claims (.forest.json, .materials.json,
   items.level.json...). warmup_materials.json (region.py) broke the same rule: "loadJsonMaterialsFile| unable to
-  deserialize" at every load of all Ticino (2026-10-31); now warmup_mats.json. michi's zip 1 was rewritten by hand on DESKTOP-OUPOLOA (original in
+  deserialize" at every load of all Ticino (2026-10-31); now warmup_mats.json. michi's zip 1 was rewritten by hand on the main PC (original in
   %LOCALAPPDATA%\BeamNG\ticino_backup\ticino_region_1.orig.zip).
-- First region drive on DESKTOP-OUPOLOA (2026-10-28 evening, fixes tried there as user-folder overrides, then ported):
+- First region drive on the main PC (2026-10-28 evening, fixes tried there as user-folder overrides, then ported):
   - Shipping .dae: the game imports each COLLADA file on first use (~0.1 s, up to 46 s for bld_*/river_*) -> 30 s of
     stutter in every new zone (13,707 shapes, ~27 GB of XML). Ship .cdae or warm up once. A warm-up from the main menu
     writes grey stub main.materials.json next to the shapes in the user folder (level materials not loaded): run it
@@ -630,13 +630,13 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   Invoke-RestMethod straight (`return Invoke-RestMethod ...`): @(Api ...) had Count 1, the asset pages stopped after
   the first and the installer said "no ticino_base zip" (PC test 2026-10-30). Assign the result first (`$r = ...;
   return $r`). The pwsh parse check of ticino_tools.yml cannot see this: run -ListOnly in 5.1 after any change to Api.
-- Installer test on DESKTOP-OUPOLOA (2026-10-30, 12c25f3): 5 zips downloaded, 84 sha256 checked, overrides moved,
+- Installer test on the main PC (2026-10-30, 12c25f3): 5 zips downloaded, 84 sha256 checked, overrides moved,
   cache cleared, settings and shortcut written; the shortcut starts the game and the helper, which ends with the game
   (level 2.4 s, first jump swap 125 ms). One fault: ticino_tools.yml replaced helper_ticino.zip on the release while
   the installer ran (new asset id) and curl got 404 (error 22) six times on the old id. Get-Asset now reads the
   assets again after a failed try and takes the new one. Run from PowerShell with `*>&1`, curl's progress bar on
   stderr shows as NativeCommandError (not from the .bat): cosmetic, not changed.
-- Helper test on DESKTOP-OUPOLOA (2026-10-30, 4 flights Manno -> north at 33 m/s, warm cache): the helper works
+- Helper test on the main PC (2026-10-30, 4 flights Manno -> north at 33 m/s, warm cache): the helper works
   (window wait at a jump 62-72 ms) but changes nothing in the frames (28.1 vs 28.4 fps at the 30 cap). The real
   hitches: the terrain swap frame 207-256 ms at every window move (terrainFile ~105 ms + the frame after), the forest
   after a spawn (~75 frames of ~190 ms for ~100 s at PER_FRAME 250, the budget was looked at only every 64 items) and
@@ -733,7 +733,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - The proxy blocks `gh api --paginate` on a release's assets (it follows a repositories/<id> URL: 403): page by hand
   with `?per_page=100&page=N` (a draft release with 178 assets showed only 100).
 - `rm -rf zsrc/*` after a `cd` in the same command was blocked by the safety check (relative glob): use absolute paths.
-- Golden check against 43 .cdae the game wrote on DESKTOP-OUPOLOA (tests/test_dae2cdae.py --golden, 2026-10-30): the
+- Golden check against 43 .cdae the game wrote on the main PC (tests/test_dae2cdae.py --golden, 2026-10-30): the
   game TRUNCATES vertex colours (floor(c*255), our first writer rounded: off by 1), computes tangents in float32, skips
   triangles of zero uv area and falls back to (0,0,1) for a zero tangent (not orthogonalised); it orders the triangles of
   a primitive its own way (same set, same picture). After matching that: 33 comparable pairs identical in positions,

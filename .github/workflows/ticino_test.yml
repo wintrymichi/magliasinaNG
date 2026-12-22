@@ -67,7 +67,7 @@ jobs:
       - name: Blocks, checks, zip
         working-directory: beamng/ticino
         run: |
-          python tests/test_cdae.py
+          python ../pipeline/tests/test_cdae.py
           python blocks.py --zone zones/malcantone.json --src "$W/src" --out "$W/out" | tee "$W/blocks.log"
           python tests/check_blocks.py --zone zones/malcantone.json --src "$W/src" --out "$W/out" --n 6
           python tests/test_lua.py --out "$W/out"

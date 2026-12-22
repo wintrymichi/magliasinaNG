@@ -37,8 +37,8 @@ import uuid
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-import cdae  # noqa: E402
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "pipeline")]
+import cdae  # noqa: E402  (beamng/pipeline)
 
 DIR = "farbld"
 MAT = "tc_far_houses"            # white x vertex colours, no shadows (as the far ground: drawn beyond the shadows)

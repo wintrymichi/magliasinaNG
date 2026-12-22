@@ -148,7 +148,8 @@ STEPS = {
     "verge_grass": step(False),
     "edge_blend": step(False),
     "road_lips": step(False),
-    "forest_props": step(False),
+    "tunnels": step(False, after=["steep_skin", "vineyards_ground", "edge_blend", "road_lips"]),
+    "forest_props": step(False, after=["tunnels"]),
     "lod": step(False),
     "compile_shapes": step(False, after=["*", "game_paths"]),
     "roofs_two_sided": step(False, after=["*", "compile_shapes"]),
@@ -291,10 +292,12 @@ def plan(reg, names, force=False, steps=None):
     return warn
 
 
-def mark(reg, name, st, forced=False, seconds=None):
+def mark(reg, name, st, forced=False, seconds=None, note=None):
     line = {"step": name, "state": st, "at": now()}
     if forced:
         line["forced"] = True
     if seconds is not None:
         line["seconds"] = int(round(seconds))
+    if note:
+        line["note"] = note
     reg["history"].append(line)
