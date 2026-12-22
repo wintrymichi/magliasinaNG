@@ -135,6 +135,13 @@ class Out:
         self.tiles.setdefault(k, {}).setdefault(mat, []).append((tri, np.asarray(uv, float)))
 
 
+def _side(t, want):
+    """dot(cross(t1 - t0, t2 - t0), want) in plain numbers: np.cross on one triangle was half of this step's time."""
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = t.tolist()
+    ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+    return (uy * vz - uz * vy) * want[0] + (uz * vx - ux * vz) * want[1] + (ux * vy - uy * vx) * want[2]
+
+
 def box_faces(P0, ex, ey, n, d0, d1, uvf, keep="tblr"):
     """The faces of a box standing out of a wall: P0 its bottom-left corner on the wall plane, ex, ey the module's
     axes (3D vectors of its width and height), n out of the wall; from d0 to d1 along n. uvf(s, t): the atlas uv of the
@@ -160,7 +167,7 @@ def box_faces(P0, ex, ey, n, d0, d1, uvf, keep="tblr"):
         for i, j, k in ((0, 1, 2), (0, 2, 3)):
             t = np.array([q[i], q[j], q[k]])
             w = np.array([uvf(*s[i]), uvf(*s[j]), uvf(*s[k])])
-            if np.dot(np.cross(t[1] - t[0], t[2] - t[0]), want) < 0:
+            if _side(t, want) < 0:
                 t, w = t[::-1], w[::-1]
             tris.append(t)
             uvs.append(w)
@@ -326,7 +333,7 @@ def _quad(out, mat, P, want, L, kind="roof"):
     for i, j, k in ((0, 1, 2), (0, 2, 3)):
         t = np.array([P[i], P[j], P[k]])
         w = np.array([uvq[i], uvq[j], uvq[k]])
-        if np.dot(np.cross(t[1] - t[0], t[2] - t[0]), want) < 0:
+        if _side(t, want) < 0:
             t, w = t[::-1], w[::-1]
         out.add(mat, t, w, kind)
 

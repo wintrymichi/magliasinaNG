@@ -60,6 +60,7 @@ PREFIX = "auto"
 TILE = 128.0  # m: small, the game picks a detail level by the distance to the tile's middle (512 m tiles
               # put a house at the tile edge 360 m from it: never the near level)
 NEAR = 140.0             # m: the whole pieces up to here, then the far level without the metal
+BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (Ticino zones: Style)
 DRAW = 400.0             # m: the pieces are not drawn further off (the far level of the walls has its painted openings)
 SHOP_NEAR = 25.0         # m from a place of OSM to a house that may keep its shop windows
 DATI = os.path.join(PROJECT, "dati")
@@ -268,9 +269,13 @@ def vary(tone, key):
 class Style:
     """One house's colours and choices, drawn from the hand-made houses of its age."""
 
-    def __init__(self, P, per, key, photo=None):
+    def __init__(self, P, per, key, photo=None, block=False):
+        """block: a city block of a Ticino zone (BLOCK_AREA): none of the few strong tones, which are village houses."""
         self.key = key
         self.per = per
+        tones = tone_pool(P, per)
+        if block:
+            tones = [(t, w) for t, w in tones if max(t) - min(t) <= BLOCK_CHROMA * max(t)] or tones
 
         def pool(name):
             for k in ((per,) if per != "new" else ("new",)) + (None,):
@@ -279,7 +284,7 @@ class Style:
                     return v
             return DEFAULTS[None].get(name, [])
         self.pool = pool
-        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(tone_pool(P, per), per, key)
+        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(tones, per, key)
         self.tone = vary(self.tone, key)
         self.plinth = _pick(pool("plinth"), key, "plinth")
         self.blind = tuple(photo["blind"]) if photo and photo.get("blind") else _pick(pool("blind"), key, "blind")
@@ -704,7 +709,7 @@ def case_auto_step(root, report=None, only=None):
                     if poly.buffer(1.0).contains(shapely.Point(*ph["c"])):
                         photo = ph
                         rep["photo_colours"] += 1
-            s = Style(P, per, key, photo)
+            s = Style(P, per, key, photo, block=bool(ZONE) and poly.area > BLOCK_AREA)
             s.poly = poly
             s.shops = places.near(poly)
             s.n_open = 0
