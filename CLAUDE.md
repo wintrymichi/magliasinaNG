@@ -28,7 +28,8 @@ files when a new mistake costs time (see "Documenting errors" below).
 - Do not use the laptop for load tests. Names of michi's PCs, user folders and similar personal details stay out of
   the files in git: write "the main PC" / "the laptop". The mapping is in `docs/pc_locali.md`, which is in .gitignore
   (only on the machine that has it; ask the coordinator for it otherwise).
-- No Google or Street View anywhere in the repo's docs or root files (michi, 2026-12-20).
+- No mention of Google's panorama service anywhere: repo, site (9 languages), release notes (michi, 2026-12-20/22).
+  Google Analytics and AdSense stay. Say "street photos" / "panoramas".
 
 ## Limits of the cloud container
 

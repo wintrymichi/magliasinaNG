@@ -109,7 +109,7 @@
  "gallery.38": "<a href=\"https://github.com/wintrymichi/magliasinaNG/tree/main/beamng/verifica/screenshots\">Weitere Screenshots im Repository</a>",
  "making.1": "Wie sie entsteht",
  "making.2": "Es gibt keine von Hand bearbeitete Level-Datei. Eine Python-Pipeline baut die ganze Karte jedes Mal neu aus offenen Daten, und wenn ihre Prüfungen fehlschlagen, erscheint keine Version.",
- "making.3": "Panoramen von Google Street View dienten nur als Referenz: um eine Fassadenfarbe zu messen, zu sehen, ob eine Leitplanke da ist, oder zu erkennen, woraus eine Mauer besteht. Kein Street-View-Bild ist in der Karte oder im Repository.",
+ "making.3": "Straßenfotos (Mapillary, Panoramax, KartaView und eigene) dienten nur als Referenz: um eine Fassadenfarbe zu messen, zu sehen, ob eine Leitplanke da ist, oder zu erkennen, woraus eine Mauer besteht. Kein Foto ist in der Karte oder im Repository.",
  "making.4": "<strong>Das Gelände</strong> stammt aus dem LiDAR-Modell von swisstopo mit 1,5 m. Die Strassen sind 10 cm hineingeschnitten, damit der Boden nie durch den Asphalt sticht.",
  "making.5": "<strong>Die Strassen</strong> werden auf die vermessene Fahrbahn zentriert, und eine einzige Ausgleichsrechnung nach kleinsten Quadraten gibt dem ganzen Netz ein glattes Höhenprofil. Kreuzungen passen zusammen, und die Steigungen sind die echten.",
  "making.6": "<strong>Die Gebäude</strong> stammen aus swissBUILDINGS3D und der amtlichen Vermessung, mit gezeichneten Fassaden, Fensterläden, Türen und Schaufenstern. Das Gebäuderegister bestimmt ihr Alter und die Zahl der Geschosse.",

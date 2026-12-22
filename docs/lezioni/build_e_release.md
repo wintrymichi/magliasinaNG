@@ -53,6 +53,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (`gh api -X POST .../actions/runs/<id>/cancel`) or give such workflows only `workflow_dispatch`.
 - A force-push of a branch restarts every workflow whose push paths the branch touches: two rebases of the roofs
   branch reran roofs_pack.yml (it committed nothing new). Check `actions/runs?branch=` after a force-push.
+- Reusing a merged branch name (`git checkout -B <name> origin/main`, then push) diffs main against the old branch
+  tip: every path trigger main gained meanwhile fires. release.yml ran on the thread branch (2026-12-22, PR #179) and
+  stopped only because "v3.5 exists already". Use a fresh branch name after a merge.
 
 ## Nightly patches and comparing builds
 

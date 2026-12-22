@@ -109,7 +109,7 @@
  "gallery.38": "<a href=\"https://github.com/wintrymichi/magliasinaNG/tree/main/beamng/verifica/screenshots\">Więcej zrzutów w repozytorium</a>",
  "making.1": "Jak powstaje",
  "making.2": "Nie ma ręcznie edytowanego pliku poziomu. Potok w Pythonie za każdym razem buduje całą mapę od nowa z otwartych danych, a jeśli jego testy nie przejdą, żadna wersja nie wychodzi.",
- "making.3": "Panoramy Google Street View służyły tylko jako odniesienie: do zmierzenia koloru fasady, sprawdzenia, czy jest bariera, albo rozpoznania, z czego jest mur. Żaden obraz Street View nie trafił do mapy ani do repozytorium.",
+ "making.3": "Zdjęcia ulic (Mapillary, Panoramax, KartaView i moje własne) służyły tylko jako odniesienie: do zmierzenia koloru fasady, sprawdzenia, czy jest bariera, albo rozpoznania, z czego jest mur. Żadne zdjęcie nie trafiło do mapy ani do repozytorium.",
  "making.4": "<strong>Teren</strong> pochodzi z modelu LiDAR swisstopo o rozdzielczości 1,5 m. Drogi są w niego wcięte na 10 cm, więc grunt nigdy nie przebija przez asfalt.",
  "making.5": "<strong>Drogi</strong> są wyśrodkowane na zmierzonej jezdni, a jedno wyrównanie metodą najmniejszych kwadratów daje całej sieci gładki profil wysokości. Skrzyżowania się schodzą, a spadki są prawdziwe.",
  "making.6": "<strong>Budynki</strong> pochodzą z swissBUILDINGS3D i urzędowego katastru, z rysowanymi fasadami, okiennicami, drzwiami i witrynami. Rejestr budynków ustala ich wiek i liczbę pięter.",
