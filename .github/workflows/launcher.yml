@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -203,6 +203,88 @@ jobs:
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'leaderboard test: ok'
 
+      # The Online panel's BeamMP code: the parser with a canned reply of the server, the live official server (logged
+      # only: it may be off), and the BeamMP cache prepared from the installed zips (copies named <name>-<sha8>.zip, never
+      # hard links: the BeamMP Launcher rewrites a mismatching cache file in place). One installed zip has the size but
+      # not the sha256 of its "release" (left out), one cache entry starts as a hard link of an earlier 1.6.0 build.
+      # «Gioca online» in one click: the name check, the one-shot join request and our in-game mod (mods\db.json turned
+      # on), and BeamMP's launcher downloaded from BeamMP's update channel with its sha256, signature and certificate.
+      - name: Online (BeamMP) test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_online'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_online'
+          $mods = Join-Path $usr 'mods'
+          $cache = Join-Path $env:RUNNER_TEMP 'beammp/Resources'
+          New-Item -ItemType Directory -Force -Path $dir, $mods | Out-Null
+          $files = @()
+          foreach ($n in 'magliaso_pura_v9.9.zip', 'magliaso_pura_v9.9_skin.zip') {
+            $f = Join-Path $mods $n
+            [IO.File]::WriteAllText($f, "zip $n " + ('x' * 5000))
+            $files += [ordered]@{ Name = $n; Size = (Get-Item $f).Length; Sha256 = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() }
+          }
+          # damaged: same size as its release, other bytes
+          $f = Join-Path $mods 'magliaso_pura_v9.9_bad.zip'
+          [IO.File]::WriteAllText($f, 'y' * 5000)
+          $files += [ordered]@{ Name = 'magliaso_pura_v9.9_bad.zip'; Size = (Get-Item $f).Length; Sha256 = ('ab' * 32) }
+          # a hard link left by an earlier 1.6.0 build: must become a copy
+          New-Item -ItemType Directory -Force -Path $cache | Out-Null
+          $h = $files[0]
+          New-Item -ItemType HardLink -Path (Join-Path $cache ("{0}-{1}.zip" -f [IO.Path]::GetFileNameWithoutExtension($h.Name), $h.Sha256.Substring(0, 8))) -Target (Join-Path $mods $h.Name) | Out-Null
+          [ordered]@{ UserFolder = $usr; InstalledTag = 'v9.9'; InstalledName = 'v9.9'; InstalledChannel = 'stable'; InstalledFiles = $files } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          # «Gioca online» installs BeamMP's launcher from BeamMP's update channel: downloaded and checked here
+          $mpdir = Join-Path $env:RUNNER_TEMP 'BeamMP-Launcher-installed'
+          $env:MAGLIASINA_BEAMMP_INSTALL = $mpdir
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--online-test', $cache) -PassThru
+          if (-not $p.WaitForExit(180000)) { $p.Kill(); throw 'online test: timeout' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          Get-ChildItem $cache | Format-Table Name, Length
+          foreach ($f in $files | Select-Object -First 2) {
+            $c = Join-Path $cache ("{0}-{1}.zip" -f [IO.Path]::GetFileNameWithoutExtension($f.Name), $f.Sha256.Substring(0, 8))
+            if (-not (Test-Path $c)) { throw "not in the cache: $c" }
+            $links = @(fsutil hardlink list $c)
+            Write-Host "$c : $($links.Count) names"
+            if ($links.Count -ne 1) { throw "still a hard link: $c" }
+            if ((Get-Item (Join-Path $mods $f.Name)).Length -ne $f.Size) { throw "installed zip changed: $($f.Name)" }
+          }
+          if ($p.ExitCode -ne 0) { throw "online test: exit $($p.ExitCode)" }
+          # the installed BeamMP launcher: its signature as Windows sees it, and its help (it exits at once; log only)
+          $mpexe = Join-Path $mpdir 'BeamMP-Launcher.exe'
+          if (Test-Path $mpexe) {
+            $sig = Get-AuthenticodeSignature $mpexe
+            Write-Host "BeamMP-Launcher.exe: $((Get-Item $mpexe).Length) bytes, signature $($sig.Status), $($sig.SignerCertificate.Subject), version $((Get-Item $mpexe).VersionInfo.FileVersion)"
+            try {
+              $h = Start-Process -FilePath $mpexe -ArgumentList '--help' -WorkingDirectory $mpdir -PassThru -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'beammp_help.txt')
+              if (-not $h.WaitForExit(20000)) { $h.Kill(); Write-Host 'BeamMP-Launcher --help: no exit in 20 s' }
+              Get-Content (Join-Path $env:RUNNER_TEMP 'beammp_help.txt') -ErrorAction SilentlyContinue | Select-Object -First 30
+              Get-ChildItem $mpdir | Format-Table Name, Length
+            } catch { Write-Host "BeamMP-Launcher --help: $($_.Exception.Message)" }
+          } else { Write-Host 'BeamMP-Launcher.exe not installed (BeamMP not reached?)' }
+          # the official server straight from PowerShell too (log only)
+          try {
+            $t = [Net.Sockets.TcpClient]::new(); $sw = [Diagnostics.Stopwatch]::StartNew()
+            if (-not $t.ConnectAsync('server.wintrymichi.ch', 30814).Wait(5000)) { throw 'no answer in 5 s' }
+            $ms = $sw.ElapsedMilliseconds; $s = $t.GetStream(); $s.ReadTimeout = 5000
+            $s.WriteByte([byte][char]'I'); $buf = New-Object byte[] 65536; $got = 0
+            do { $n = $s.Read($buf, $got, $buf.Length - $got); $got += $n } while ($n -gt 0 -and ($got -lt 4 -or $got -lt 4 + [BitConverter]::ToInt32($buf, 0)))
+            Write-Host "server.wintrymichi.ch:30814 answered in $ms ms: $([Text.Encoding]::UTF8.GetString($buf, 4, $got - 4))"
+            $t.Close()
+          } catch { Write-Host "server.wintrymichi.ch:30814 not reached: $($_.Exception.Message)" }
+          Write-Host 'online test: ok'
+
+      # The in-game piece of «Gioca online» (beamng/launcher/Online/magliasinaOnline.lua) in LuaJIT 2.1 with made-up
+      # BeamMP extensions: one join per request, guest login only after BeamMP's terms, old or bad requests ignored.
+      - name: Online join extension (Lua) test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --progress-bar off -q lupa
+          python beamng/launcher/Online/test_online_lua.py
+          if ($LASTEXITCODE -ne 0) { throw "lua test: exit $LASTEXITCODE" }
+
       - name: Screenshots
         shell: pwsh
         run: |
@@ -229,9 +311,14 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,en' $null
-          Shoot 'installed' 'stable,playing,nightly,viewer,settings2' {
+          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en' $null
+          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same' {
             param($cfg, $usr)
+            # a made-up BeamMP Launcher: the Online panel finds it
+            $mp = Join-Path $env:RUNNER_TEMP 'BeamMP-Launcher'
+            New-Item -ItemType Directory -Force -Path $mp | Out-Null
+            Set-Content (Join-Path $mp 'BeamMP-Launcher.exe') 'x'
+            $cfg.BeamMPExe = (Join-Path $mp 'BeamMP-Launcher.exe')
             # a kept previous version and a test overlay: the "back to" and "turn off" links
             New-Item -ItemType Directory -Force -Path (Join-Path $usr 'magliasina_previous') | Out-Null
             fsutil file createnew (Join-Path $usr 'magliasina_previous/magliaso_pura_v3.2.zip') 4096 | Out-Null

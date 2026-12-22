@@ -51,6 +51,7 @@ namespace MagliasinaLauncher
             Locate();
             Render();
             StartBoardWatch();
+            StartCountWatch();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -131,6 +132,7 @@ namespace MagliasinaLauncher
             OpenModsButton.Content = T.Get("settings.openmods");
             RemoveButton.Content = T.Get("settings.remove");
             ApplyBoardTexts();
+            ApplyOnlineTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
@@ -460,6 +462,7 @@ namespace MagliasinaLauncher
             try
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
+                BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
                 var p = BeamNG.Start(s, game);
@@ -550,7 +553,7 @@ namespace MagliasinaLauncher
         public void ShowSettings(bool show)
         {
             SettingsPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (show) { ReportPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; }
+            if (show) { ReportPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; OnlinePanel.Visibility = Visibility.Collapsed; }
             SettingsMessage.Text = "";
             VerifyText.Text = "";
             RenderGfx();
@@ -869,7 +872,7 @@ namespace MagliasinaLauncher
         public void ShowReport(bool show)
         {
             ReportPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (show) { SettingsPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; }
+            if (show) { SettingsPanel.Visibility = Visibility.Collapsed; BoardPanel.Visibility = Visibility.Collapsed; OnlinePanel.Visibility = Visibility.Collapsed; }
         }
 
         void Report_Click(object sender, RoutedEventArgs e) => ShowReport(ReportPanel.Visibility != Visibility.Visible);

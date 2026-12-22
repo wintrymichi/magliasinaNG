@@ -225,6 +225,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │   │       ├── magliaso_traffic.lua          # In-game traffic test: the AI graph and how the traffic drives (v3.0.40)
 │   │       ├── magliaso_unpaved.lua          # In-game unpaved track check: views, drive probe, fps (v2.7)
 │   │       └── magliaso_validate.lua         # In-game validation screenshots at the panorama poses
+│   ├── beammp/server/                        # Self-updating tools for the public BeamMP server (map zips, BeamMP-Server)
 │   ├── dati/                                 # Small results pinned for the release builds
 │   │   ├── asset_bounds.json                 # Tree model sizes at scale 1, for builds without the game
 │   │   ├── attitude_convention.json          # Sign convention of the panorama pitch and roll

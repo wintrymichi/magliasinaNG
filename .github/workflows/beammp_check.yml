@@ -1,0 +1,47 @@
+# Checks the public BeamMP server server.wintrymichi.ch from a GitHub runner: DNS, TCP 30814 and BeamMP's info
+# reply. The cloud session cannot resolve names itself (proxy), so it pushes beamng/beammp/check_stamp.txt and
+# reads this job's log. The repo is public: the log shows only what the BeamMP server list shows anyway
+# (name, players, version, map), no whois, no other ports.
+name: BeamMP server check
+on:
+  push:
+    paths: [beamng/beammp/check_stamp.txt]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: DNS, port and info reply
+        run: |
+          H=server.wintrymichi.ch
+          echo "== dns"; dig +short A $H; dig +short AAAA $H; dig +short CNAME $H
+          echo "== tcp 30814"; timeout 8 bash -c "</dev/tcp/$H/30814" && echo "TCP 30814 OPEN" || echo "TCP 30814 CLOSED/TIMEOUT"
+          echo "== BeamMP info ('I' code)"; timeout 15 python3 - "$H" <<'PY' || true
+          import json, socket, struct, sys
+          try:
+              s = socket.create_connection((sys.argv[1], 30814), timeout=6)
+              s.settimeout(6)
+              s.sendall(b"I")
+              data = b""
+              while True:
+                  chunk = s.recv(65536)
+                  if not chunk:
+                      break
+                  data += chunk
+                  if len(data) >= 4 and len(data) >= 4 + struct.unpack("<i", data[:4])[0]:
+                      break
+          except Exception as e:
+              print("no reply:", type(e).__name__)
+              sys.exit(0)
+          if len(data) < 4 or struct.unpack("<i", data[:4])[0] <= 0:
+              print("empty reply (InformationPacket = false, or no heartbeat yet)")
+              sys.exit(0)
+          try:
+              info = json.loads(data[4:].decode("utf-8", "replace"))
+          except ValueError:
+              print("reply is not JSON (%d bytes)" % len(data))
+              sys.exit(0)
+          for k in ("name", "players", "version", "map"):
+              print("%s: %s" % (k, str(info.get(k, "?"))[:120]))
+          PY

@@ -21,6 +21,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --report &lt;folder&gt;               the problem report zip into the folder, no browser (launcher.yml)
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
+    /// MagliasinaNG.exe --online-test [cache folder]    the BeamMP reply parser, the live server (log only), the cache (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -51,7 +52,7 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test")) Stats.Off = true;
 
             if (args.Contains("--stats-check"))
             {
@@ -112,6 +113,7 @@ namespace MagliasinaLauncher
                 return;
             }
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
+            if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");
@@ -253,6 +255,166 @@ namespace MagliasinaLauncher
             }
             catch (Exception e) { Log.Write("headless update failed: " + e); }
             Application.Current.Shutdown(code);
+        }
+    }
+
+    /// <summary>`--online-test [cache folder]`: the parser of the BeamMP server's reply with a canned answer, the cache
+    /// names, the live official server (logged only: it may be off), and with a folder the BeamMP cache prepared from the
+    /// installed zips of launcher.json, twice. Exit code 0 = every check passed.</summary>
+    static class OnlineTest
+    {
+        public static async Task Run(Settings s, string cache)
+        {
+            var bad = new System.Collections.Generic.List<string>();
+            void Check(bool ok, string what) { if (!ok) bad.Add(what); }
+            try
+            {
+                var json = System.Text.Encoding.UTF8.GetBytes(MainWindow.SampleReply);
+                var reply = BitConverter.GetBytes(json.Length).Concat(json).ToArray();
+                var i = BeamMP.Parse(reply);
+                Check(i.Online && i.Name == "Wintry BeamMP Server", "name: " + i.Name);
+                Check(i.Players == 3 && i.MaxPlayers == 2000, $"players {i.Players}/{i.MaxPlayers}");
+                Check(string.Join(",", i.PlayerNames) == "michi,Pilota_Lugano,AgnoRacer", "player names: " + string.Join(",", i.PlayerNames));
+                Check(i.Mods.Count == 5 && i.Mods[0] == "G_Class_modland", "mods: " + string.Join(",", i.Mods));
+                Check(i.MapMods.Count == 1 && i.MapMods[0] == "magliaso_pura_v3.1.1", "map mods: " + string.Join(",", i.MapMods));
+                Check(i.MapVersion == "v3.1.1", "map version: " + i.MapVersion);
+                Check(i.Version == "3.9.3" && i.ModsTotalSize == 1824148806, $"version {i.Version} size {i.ModsTotalSize}");
+                var two = BeamMP.ParseJson("{\"modlist\":\"/magliaso_pura_v3.4;/magliaso_pura_v3.4_skin;\",\"players\":\"0\",\"playerslist\":\"\"}");
+                Check(two.MapVersion == "v3.4" && two.MapMods.Count == 2 && two.PlayerNames.Count == 0, "v3.4 + skin: " + two.MapVersion + " " + two.MapMods.Count);
+                Check(BeamMP.Parse(new byte[] { 0, 0, 0, 0 }).Online, "empty reply (information packet off)");
+                bool threw = false;
+                try { BeamMP.Parse(new byte[] { 50, 0, 0, 0, 123 }); } catch (FormatException) { threw = true; }
+                Check(threw, "a cut reply was not refused");
+                Check(BeamMP.CacheName("magliaso_pura_v3.4.zip", "ABCDEF0123456789") == "magliaso_pura_v3.4-abcdef01.zip", "cache name");
+                Log.Write("online test: parser " + (bad.Count == 0 ? "ok" : "FAILED"));
+
+                // the player's name
+                foreach (var good in new[] { "michi", "Pilota_Lugano", "Agno-Racer.7", "Zoë 42", "abc", new string('x', 20) })
+                    Check(BeamMP.NameProblem(good) == null, "name refused: " + good);
+                foreach (var nope in new[] { "", "   ", "ab", new string('x', 21), " michi", "michi ", "mi  chi", "mi;chi", "<b>", "a\"b", "x/y" })
+                    Check(BeamMP.NameProblem(nope) != null, "name accepted: [" + nope + "]");
+
+                // the join request and our in-game mod, in a made-up user folder
+                string usr = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mng_online_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                string mods2 = System.IO.Path.Combine(usr, "mods");
+                System.IO.Directory.CreateDirectory(mods2);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(mods2, "db.json"),
+                    "{\"header\":{\"version\":1},\"mods\":{\"magliasina_online\":{\"active\":false,\"dirname\":\"/mods/\",\"filename\":\"magliasina_online.zip\",\"modname\":\"magliasina_online\"},"
+                    + "\"multiplayermagliasina_online\":{\"active\":false,\"dirname\":\"/mods/multiplayer/\",\"filename\":\"magliasina_online.zip\"}}}");
+                BeamMP.PrepareJoin(usr, "Wintry BeamMP Server", "michi", true, "it");
+                string rq = BeamMP.RequestPath(usr);
+                Check(rq.EndsWith(@"settings\magliasina\online_request.json"), "request path: " + rq);
+                var d = System.IO.File.Exists(rq) ? Settings.Json.DeserializeObject(System.IO.File.ReadAllText(rq)) as System.Collections.Generic.Dictionary<string, object> : null;
+                Check(d != null, "no request written");
+                if (d != null)
+                {
+                    long age = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Convert.ToInt64(d["created"]);
+                    Check(Convert.ToInt32(d["version"]) == 1 && (string)d["host"] == BeamMP.Host && Convert.ToInt32(d["port"]) == BeamMP.Port
+                          && (string)d["player"] == "michi" && (bool)d["guest"] && (string)d["lang"] == "it" && age >= 0 && age < 60,
+                          "request content: " + System.IO.File.ReadAllText(rq));
+                }
+                string zip = System.IO.Path.Combine(mods2, BeamMP.JoinModZip);
+                using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                {
+                    var names = z.Entries.Select(x => x.FullName).OrderBy(x => x).ToList();
+                    Check(string.Join(",", names) == "lua/ge/extensions/magliasinaOnline.lua,scripts/magliasina_online/modScript.lua", "mod entries: " + string.Join(",", names));
+                    string lua = new System.IO.StreamReader(z.GetEntry("lua/ge/extensions/magliasinaOnline.lua").Open()).ReadToEnd();
+                    Check(lua.Contains("MPCoreNetwork.connectToServer(") && lua.Contains("/settings/magliasina/online_request.json"), "the Lua in the mod is not the join extension");
+                    string ms = new System.IO.StreamReader(z.GetEntry("scripts/magliasina_online/modScript.lua").Open()).ReadToEnd();
+                    Check(ms.Contains("load(\"magliasinaOnline\")"), "modScript does not load the extension");
+                }
+                string db = System.IO.File.ReadAllText(System.IO.Path.Combine(mods2, "db.json"));
+                Check(db.Contains("\"magliasina_online\":{\"active\":true"), "mod not turned on in db.json: " + db);
+                Check(db.Contains("\"multiplayermagliasina_online\":{\"active\":false"), "a BeamMP session copy was turned on: " + db);
+                var stamp = System.IO.File.GetLastWriteTimeUtc(zip);
+                System.Threading.Thread.Sleep(1100);
+                string again = BeamMP.PrepareJoinMod(mods2);
+                Check(again.StartsWith("zip unchanged") && again.EndsWith("already on") && System.IO.File.GetLastWriteTimeUtc(zip) == stamp, "second prepare: " + again);
+                // a normal «Play» removes a request that was never used
+                BeamMP.ClearJoinRequest(usr);
+                Check(!System.IO.File.Exists(rq), "request not removed");
+                try { System.IO.Directory.Delete(usr, true); } catch { /* temp */ }
+                Log.Write("online test: name, join request and mod " + (bad.Count == 0 ? "ok" : "FAILED"));
+
+                // files that are not BeamMP's launcher are refused (this unsigned exe, a text file)
+                string me = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                string why = BeamMP.CheckLauncherFile(me, null);
+                Check(why != null, "this launcher passed as BeamMP's");
+                Log.Write("online test: this exe as BeamMP's launcher: " + why);
+                string txt = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mng_not_an_exe.exe");
+                System.IO.File.WriteAllText(txt, new string('x', 300000));
+                Check(BeamMP.CheckLauncherFile(txt, null) != null, "a text file passed as BeamMP's launcher");
+                System.IO.File.Delete(txt);
+
+                // BeamMP's launcher from BeamMP's own update channel: downloaded and checked (sha256, signature, BeamMP's
+                // certificate). Not reached: logged only. Reached but refused: a failure.
+                if (Environment.GetEnvironmentVariable("MAGLIASINA_BEAMMP_INSTALL") is string idir && idir.Length > 0)
+                {
+                    try
+                    {
+                        long last = 0;
+                        string exe = await BeamMP.InstallLauncher(idir, (n, t) => last = n, CancellationToken.None);
+                        Check(System.IO.File.Exists(exe) && BeamMP.CheckLauncherFile(exe, null) == null, "installed launcher does not check: " + exe);
+                        Log.Write($"online test: BeamMP launcher installed from {BeamMP.OfficialExeUrl}: {exe}, {last} bytes");
+                    }
+                    catch (System.Net.Http.HttpRequestException x) { Log.Write("online test: BeamMP's site not reached (" + x.GetBaseException().Message + ")"); }
+                    catch (TaskCanceledException) { Log.Write("online test: BeamMP's site did not answer in time"); }
+                    catch (Exception x) { bad.Add("BeamMP launcher install: " + x.Message); }
+                }
+
+                // the live server: only logged (it may be off, or this PC may not reach it)
+                var live = await BeamMP.Query();
+                Log.Write(live.Online
+                    ? $"online test: live server {BeamMP.Address} online, {live.PingMs} ms, \"{live.Name}\", BeamMP-Server {live.Version}, players {live.Players}/{live.MaxPlayers} ({string.Join(", ", live.PlayerNames)}), mods {string.Join(", ", live.Mods)}, map {live.MapVersion ?? "none"}"
+                    : $"online test: live server {BeamMP.Address} offline ({live.Error})");
+
+                if (!string.IsNullOrEmpty(cache))
+                {
+                    string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
+                    string mods = BeamNG.Mods(user);
+                    var names = s.InstalledFiles.Select(f => System.IO.Path.GetFileNameWithoutExtension(f.Name)).ToList();
+                    // the zips whose bytes are the release's (the workflow installs one with a wrong sha256 on purpose)
+                    var good = s.InstalledFiles.Where(f => BeamMP.Sha256(System.IO.Path.Combine(mods, f.Name), CancellationToken.None) == f.Sha256).ToList();
+                    Check(good.Count > 0 && good.Count < names.Count, $"test data: {good.Count} intact zips of {names.Count}");
+                    // a stale version of the map in the cache goes, another mod with the same name pattern stays
+                    string stale = System.IO.Path.Combine(cache, "magliaso_pura_v0.1-deadbeef.zip");
+                    string other = System.IO.Path.Combine(cache, "othermod-12345678.zip");
+                    System.IO.Directory.CreateDirectory(cache);
+                    System.IO.File.WriteAllText(stale, "old");
+                    System.IO.File.WriteAllText(other, "other");
+                    var files = s.InstalledFiles.Select(f => new InstalledFile { Name = f.Name, Size = f.Size, Sha256 = f.Sha256 }).ToList();
+                    var r1 = BeamMP.PrepareCache(files, mods, cache, names.Concat(new[] { "magliaso_pura_v0.0" }), null, CancellationToken.None);
+                    Check(r1.Copied.Count == good.Count, $"first prepare: copied {r1.Copied.Count} of {good.Count} (already {r1.Already.Count})");
+                    Check(r1.Damaged.Count == names.Count - good.Count, $"damaged zips not left out: {string.Join(", ", r1.Damaged)}");
+                    Check(r1.Missing.Count == 1, "a version not installed was not left out");
+                    Check(!System.IO.File.Exists(stale) && r1.Removed.Contains("magliaso_pura_v0.1-deadbeef.zip"), "the stale map version was not removed");
+                    Check(System.IO.File.Exists(other), "another mod was removed");
+                    foreach (var f in s.InstalledFiles)
+                    {
+                        string c = System.IO.Path.Combine(cache, BeamMP.CacheName(f.Name, f.Sha256));
+                        var ci = new System.IO.FileInfo(c);
+                        if (good.Contains(f))
+                        {
+                            Check(ci.Exists && ci.Length == f.Size, "not in the cache: " + ci.Name);
+                            Check(BeamMP.LinkCount(c) == 1, "a hard link, not a copy: " + ci.Name);
+                        }
+                        else Check(!ci.Exists, "a damaged zip went into the cache: " + ci.Name);
+                    }
+                    var r2 = BeamMP.PrepareCache(files, mods, cache, names, null, CancellationToken.None);
+                    Check(r2.Already.Count == good.Count && r2.Copied.Count == 0, $"second prepare: already {r2.Already.Count}, copied {r2.Copied.Count}");
+                    // the cache copy is not the installed zip: writing into it leaves the installed one as it was
+                    var g = good[0];
+                    string gc = System.IO.Path.Combine(cache, BeamMP.CacheName(g.Name, g.Sha256));
+                    using (var w = new System.IO.FileStream(gc, System.IO.FileMode.Truncate)) w.WriteByte(1);
+                    Check(new System.IO.FileInfo(System.IO.Path.Combine(mods, g.Name)).Length == g.Size, "truncating the cached copy truncated the installed zip");
+                    var r3 = BeamMP.PrepareCache(files, mods, cache, names, null, CancellationToken.None);
+                    Check(r3.Copied.Contains(BeamMP.CacheName(g.Name, g.Sha256)), "a cut cache entry was not copied again");
+                }
+            }
+            catch (Exception x) { bad.Add("exception: " + x); }
+            foreach (var b in bad) Log.Write("online test FAIL: " + b);
+            Log.Write("online test: " + (bad.Count == 0 ? "ok" : bad.Count + " failures"));
+            Application.Current.Shutdown(bad.Count == 0 ? 0 : 1);
         }
     }
 }

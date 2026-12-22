@@ -584,6 +584,10 @@ namespace MagliasinaLauncher.Core
                 foreach (var key in mods.Keys.ToList())
                 {
                     if (!(mods[key] is Dictionary<string, object> e)) continue;
+                    // BeamMP's session copies (mods\multiplayer\magliaso_pura_vX.zip, key "multiplayermagliaso_pura_vX")
+                    // have our zips' file names: never turned on here, the map would load twice
+                    if ((e.TryGetValue("fullpath", out var fp) && fp is string fps && fps.IndexOf("/multiplayer/", StringComparison.OrdinalIgnoreCase) >= 0)
+                        || (e.TryGetValue("dirname", out var dn) && dn is string dns && dns.IndexOf("/multiplayer/", StringComparison.OrdinalIgnoreCase) >= 0)) continue;
                     string file = e.TryGetValue("filename", out var fn) && fn is string s && s.Length > 0 ? s : key + ".zip";
                     file = Path.GetFileName(file.Replace('/', '\\'));
                     if (gone.Contains(file) && !ours.Contains(file)) { mods.Remove(key); changed++; }

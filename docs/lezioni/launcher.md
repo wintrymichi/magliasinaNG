@@ -92,3 +92,196 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (2026-12-21). Since 1.5.2 the buttons first look for the game (Locate again, it may have been installed while the
   launcher was open) and otherwise show the NoGamePanel pop-up (Steam store link, pick the folder by hand). The footer
   line «BeamNG.drive non trovato» alone was not enough: people do not read the footer.
+
+## BeamMP / Online panel
+
+Launcher 1.6 (2026-12-22). Facts read in the BeamMP-Launcher sources (github.com/BeamMP/BeamMP-Launcher, commit 92f41b6
+of Nov 2026, src/Network/Resources.cpp; `git clone --depth 1` works from the cloud) and on the official server.
+
+- The official server is `server.wintrymichi.ch:30814`, run on the Ubuntu server by the systemd unit `beammp`
+  (beamng/beammp/server has its updater). Its map zips have the release's names (magliaso_pura_vX.Y[_skin].zip).
+- The BeamMP Launcher keeps server mods in its CachingDirectory (Launcher.cfg beside BeamMP-Launcher.exe, default
+  `./Resources`, RELATIVE TO THE WORKING FOLDER: start it with WorkingDirectory = its own folder) under
+  `<stem>-<first 8 hex of the server's sha256>.zip`. A cached file is used only when its FULL sha256 equals the
+  server's; then it is copied (`.tmp` + rename) into `<user>/mods/multiplayer` on every join, 2.5 GB each time.
+- On a hash mismatch it downloads the mod again INTO THE SAME PATH with
+  `std::ofstream OutFile(PathToSaveTo, std::ios::binary | std::ios::trunc)` (in place, no temporary name). The first
+  1.6.0 code hard-linked the installed zip into the cache after checking only its size: a damaged installed zip of the
+  right size would have been truncated and rewritten through the link, and a cut download (a client did disconnect with
+  "Broken pipe" while downloading a mod from the official server) would have left the player's installed zip broken.
+  Now the launcher hashes the installed zip against the release's sha256 (with progress), skips a damaged one, and
+  puts a COPY into the cache (a hard link left by an earlier build is replaced by a copy). Disk cost: the installed zip,
+  the cache copy and BeamMP's session copy in mods/multiplayer.
+- With its deleteDuplicateMods option the BeamMP Launcher drops only older cached copies of a name the server still
+  has; old Magliaso versions stay forever. The launcher removes cached `magliaso_pura*-xxxxxxxx.zip` whose name is not
+  one of the server's current mods (only our map's names, never other mods).
+- The BeamMP Launcher has no argument or URI to join a server directly. Since 1.6.0 «Gioca online» joins through our
+  own in-game extension (below); the panel still shows the address and a copy button for a join by hand.
+- During a session BeamMP deactivates the player's own mods (the Magliaso zip in mods too) and does not turn them back
+  on afterwards: «Play» in the launcher turns the map on again. Installer.FixDb ignores the db.json entries of
+  `/mods/multiplayer/` (BeamMP's session copies, keys like `multiplayermagliaso_pura_vX`), or it took them for the
+  player's map.
+- The server's state comes from a TCP connection that sends the byte `I`: the reply is a 4-byte little-endian length
+  and the JSON of the server's LAST HEARTBEAT to the BeamMP backend (players, playerslist "a;b;", modlist
+  "/name;/name2;" without .zip, ...). It can be ~30 s old (players joined since are missing), and it is an empty JSON
+  when the server's InformationPacket setting is false (the panel then shows only "online").
+- PrepareCache runs in Task.Run: it must not touch the Settings object (the first version set f.Sha256 and called
+  Save() on the worker thread, racing with the UI thread's saves). It now takes a copy of the list and returns the
+  computed hashes; the UI thread stores them. Async handlers of the panel (the 15 s timer, «Install this version»,
+  «Play online») catch and log everything and show a short message in the panel: an exception leaving an `async void`
+  handler only reached App.OnUnhandled's bare error box (raw .NET message), and every 15 s from the timer.
+
+### «Gioca online» in one click (1.6.0, 2026-12-22)
+
+Facts read in the sources (`git clone --depth 1`): github.com/BeamMP/BeamMP (the game mod) commit 3340273 of 15 Dec
+2026, BeamMP-Launcher 92f41b6 (Nov 2026), BeamMP-Server f55931d (Sep 2026). beammp.com, backend.beammp.com and
+auth.beammp.com answer proxy 403 from the cloud: nothing there could be tried from the container, only on the windows
+runner (backend) and in the game.
+
+- Installing BeamMP: beammp.com's download button could not be read (403). BeamMP-Launcher updates ITSELF from
+  `https://backend.beammp.com/builds/launcher?download=true&pk=&branch=default`, with the sha256 from
+  `.../sha/launcher?branch=default&pk=` (src/Startup.cpp CheckForUpdates; branch "default" is what a new Launcher.cfg
+  has, src/Config.cpp ConfigInit). Its own check of a download: WinVerifyTrust must answer CERT_E_UNTRUSTEDROOT (the
+  certificate is SELF-SIGNED, so Windows never answers "trusted"; VerifySignature) and the signer certificate's SHA-256
+  must be 937f055b...26da33 with public key SHA-256 2afad4a5...ffde99 (CheckThumbprint). The launcher downloads that exe
+  into %APPDATA%\BeamMP-Launcher (where BeamMP's installer puts it) and does the same checks (Core/BeamMPJoin.cs); no
+  silent-installer flag was needed. The exe updates itself at every start from the same URLs. First CI run (run
+  51040905141): BeamMP-Launcher 2.8.1, 8 349 640 bytes, all checks passed; Get-AuthenticodeSignature says "UnknownError"
+  with signer "CN=BeamMP Mod Team" for this GOOD exe (self-signed root): do not read that as tampering.
+- First screenshots of the one-click panel: «Gioca online» sat under the name, address and BeamMP blocks, below the
+  fold at 1000x700; the progress of the BeamMP download was below it too. The button and its message now come right
+  after the server card, then BeamMP's line (with the bar), the name, the address for a join by hand.
+- Licence: BeamMP-Launcher and the BeamMP mod are AGPL-3.0. Bundling the exe in ours would be allowed with its licence
+  and a source offer, but it would freeze an old launcher (BeamMP refuses old clients) and mix our CC BY-NC exe with
+  AGPL: we download it, never bundle it. Our Lua only calls BeamMP's public functions at runtime and copies none of its code.
+- The BeamMP Launcher passes every argument after `--` (or `--game`) to BeamNG.drive, joined with spaces WITHOUT
+  quoting (src/GameStart.cpp StartGame): a `-lua "<code with spaces>"` would break. Not used.
+- Login (BeamMP mod lua/ge/extensions/MPCoreNetwork.lua): when the game connects to the BeamMP Launcher
+  (onLauncherConnected) it sends `Nc` (autoLogin); the launcher answers `N{"Auth":0|1,...}` (src/Network/Core.cpp case
+  'N'), kept in MPCoreNetwork.getAuthResult(). A saved account key (file `key` beside the exe) logs in by itself
+  (src/Security/Login.cpp CheckLocalKey). The UI's guest button is `MPCoreNetwork.login()` with NO arguments
+  (ui/ui-vue/mods/BeamMP/shared/beammpState.js guestLogin), which posts an empty body to auth.beammp.com/userlogin.
+- Guest names cannot be chosen: the server takes the player's name from BeamMP's backend (`/pkToUser` with the
+  player's key, BeamMP-Server src/TNetwork.cpp Authentication; its tests show names like `guest8133569`). Login.cpp
+  still has a comment `"Guest":"Name"` but the current UI never sends it; using it would be working around BeamMP's
+  auth, so we do not. The name chosen in the launcher (launcher.json OnlineName) is only used in our in-game greeting;
+  the panel says that the server shows the BeamMP account's name, or guest….
+- Terms: BeamMP's UI sends the player to its terms page until they are accepted (localStorage tosAccepted, and
+  MPConfig.acceptTos writes `tos = true` into settings/BeamMP/config.json, readable from Lua with MPConfig.getConfig()).
+  The page has two boxes (Terms of Service, Multiplayer Rules) and Continue (views/BeamMPTOSView.vue proceed ->
+  acceptTos, then the login page). Accepting stays the player's own click: our extension never does it. Since the fix
+  below it does not join (and never logs in as a guest) before config.tos is true, even with an account logged in.
+- Joining: `MPCoreNetwork.connectToServer(ip, port, name, skipModWarning)` is what Direct Connect calls. A server with
+  mods makes the BeamMP Launcher ask "MODS_FOUND" (SecurityWarning in Core.cpp, NewSyncResources); the game's
+  MPCoreNetwork handleModWarning (packet 'W', MPCoreNetwork.lua ~l.586) triggers the UI event
+  `onBeamMPDownloadSecurityPrompt` unless skipModWarning or the game setting skipModSecurityWarning; the player's
+  «accept» calls MPCoreNetwork.approveModDownload (sends `WY`), «no» rejectModDownload (`WN`). Until build 573c283 we
+  passed skipModWarning = false (prompt kept); since the fix of the second test below we pass true for our own server
+  only (server.wintrymichi.ch), false for any other host.
+  The loading overlay of BeamMP's menu is set only by its JS connectToServer, so a join from Lua shows no overlay
+  until the map loads (the download progress is not drawn): our toast says to wait.
+- FAILED in the first real test (main PC, BeamNG 0.41, BeamMP mod 4.23.2, 2026-12-22): cache copy, start, auto login
+  with the player's account and connectToServer all worked; the BeamMP Launcher printed «Connected!» and got the mod
+  list, then waited forever. beamng.log: «Route not found: menu.beammp»; our toasts were not seen either. Causes, read
+  in BeamMP v4.23.2 (tag = commit 3340273):
+  1. `menu.beammp` IS the route's name (ui/ui-vue/mods/BeamMP/shared/constants.js BEAMMP_ROUTE_NAME; routes.js: path
+     `/menu/beammp`, child "" named menu.beammp redirecting to menu.beammp.launcher, also tos, login, servers,
+     direct...). It exists in the game's Lua router only after BeamMP's ui-vue mod ran its onLoad (index.js
+     registerRoutes -> `ui_router_routeManager.registerModRoutes`), which comes AFTER the BeamMP Launcher connects to
+     the game: we navigated too early, once. ui_router.navigate logs «Route not found» and raises no error, so the
+     ChangeState fallback never ran. The same early moment is why the first toast was not seen.
+  2. The UI listens to onBeamMPDownloadSecurityPrompt only after BeamMPMain.vue was mounted once
+     (`useBeamMPState(events)` -> ensureListeners in shared/beammpState.js; index.js calls useBeamMPState() WITHOUT
+     events) and draws the prompt (BeamMPModal) inside that layout. With the menu never opened the 'W' event went
+     nowhere: the BeamMP Launcher waited for a WY/WN that could never come. Opening the menu by hand later does not
+     bring the lost event back.
+  3. We called connectToServer while the terms were not accepted (the account was logged in, and we only looked at the
+     terms for a guest login).
+  Fix (same day): the extension opens BeamMP's menu only once the BeamMP Launcher is connected and retries every 4 s
+  (8 tries, alternating menu.beammp and menu.beammp.launcher, ChangeState when there is no ui_router; each try logged)
+  until it SEES the menu mounted: BeamMPMain.vue's onMounted calls `MPConfig.getFavorites()` and nothing else calls it,
+  so we wrap that function (it calls BeamMP's own and returns its result; put back when we are done). After 20 s
+  without the menu a toast asks to open it by hand (More… → BeamMP). Then it waits for config.tos (toast «Accetta i
+  termini di BeamMP, poi l'ingresso continua da solo», repeated every 2 min), then the login, and only then calls
+  connectToServer, so the prompt has its listener and the menu is on screen. A BeamMP without MPConfig.getFavorites
+  goes on 5 s after the first try (logged). Every message goes to toastrMsg (as BeamMP's own Lua does in 0.41:
+  MPConfig.lua, MPModManager.lua) and to ui_message, and is logged as «message to the player». The LuaJIT tests
+  model the UI (routes not registered yet, mount -> getFavorites) and fail on the old file (10 checks).
+- FAILED in the second real test (main PC, BeamNG 0.41, BeamMP 4.23.2, build 573c283, 2026-12-22):
+  1. Opening the menu: try 1 and 2 «Route not found», try 3 passed and our MPConfig.getFavorites wrapper said «BeamMP
+     menu is open», but about 1 s later the screen was BeamNG's main menu again: the game's own move to its main menu
+     after start won. getFavorites tells that BeamMPMain.vue was MOUNTED, not that it is still on screen: a false
+     positive. Do not trust it (nor any "it was mounted once" signal) for visibility.
+  2. Same version: it worked only because the player opened More… → BeamMP by hand to accept the terms BEFORE
+     connectToServer; then "Server Mods Detected", Download & Join, mods from the cache, map in ~125 s, 1/2000.
+  3. Version mismatch: connectToServer was called with the menu not on screen; when the player then opened the BeamMP
+     menu by hand, the BeamMP Launcher closed the pending connection in the same second ("Terminating TCP Socket"), 3
+     times out of 3; the stale prompt then gave "Connection Terminated!". Nothing was shown to the player. Cause, read in
+     the sources: BeamMPMain.vue onMounted (layouts/BeamMPMain.vue l.317-328: loadFavorites, refreshConnectionState,
+     then `if (state.loggedIn.value) await requestServerList()`) -> shared/beammpState.js l.480 requestServerList ->
+     `MPCoreNetwork.requestServerList` (lua/ge/extensions/MPCoreNetwork.lua l.253-261) sends `B` unless
+     `isMpSession` (set only by packet `L`, setMods l.278) -> BeamMP-Launcher src/Network/Core.cpp l.223-231 case 'B':
+     `NetReset(); Terminate = true; TCPTerminate = true;` -> src/Network/GlobalHandler.cpp l.101-122 NetReset kills the
+     game-server sockets ("Terminating TCP Socket"). So ANY server list request between `C` and `L` kills the join:
+     opening the menu, its Refresh button, BeamMPCurrentServerView, and (once the menu was mounted, so its listeners
+     exist) every onBeamMPLoggedIn / onBeamMPLoginState event (beammpState.js l.638-646), also the ones a later
+     isLoggedIn() or autoLogin answer causes. With the prompt waiting for the player, that window is long.
+  4. BeamNG's «Welcome» window (Launch, D3D12, Vulkan) appears every time the BeamMP Launcher starts the game: it starts
+     `BeamNG.drive.exe` (the game's own launcher stub), not Bin64\BeamNG.drive.x64.exe (src/GameStart.cpp l.155-165).
+     Arguments after `--` / `--game` go to the game (src/Options.cpp l.95-97, GameStart.cpp l.158-160, joined with
+     spaces, no quoting); BeamMP has no option of its own for the dialog. Our test notes say that BeamNG.drive.exe with
+     `-gfx dx12` skipped its dialog on the main PC but then failed ("There is no valid rendering device",
+     docs/lezioni/test_nel_gioco_pc.md), so a renderer argument could skip it but may pick a renderer the PC cannot
+     use: not done, the panel's message says to press «Launch».
+  Fix (launcher 1.6.0, same day):
+  - Our server: connectToServer(..., skipModWarning = true). MPCoreNetwork.handleModWarning (l.586-592) then answers
+    `WY` itself and everything after it runs in Lua without any UI: `L` -> setMods/status LoadingResources (l.609),
+    onUpdate polls `Ul` every 0.1 s (l.678-681), handleU -> UI.updateLoading (LoadingInfo text) and on «done»
+    MPModManager.loadServerMods -> requestMap (MPModManager.lua l.108-125) -> `M` -> loadLevel -> startFreeroam, then
+    runPostJoin hooks onBeamMPPostJoin (l.723-750). Nothing waits on BeamMPMain.vue (its loading overlay is set only by
+    its own JS connectToServer). The panel already showed the server and its mods, and the player pressed «Gioca
+    online» for it, so the prompt was redundant. Any other host keeps the prompt and needs the menu on screen.
+  - From our connectToServer until `L`, our wrapper of MPCoreNetwork.requestServerList answers with BeamMP's cached
+    list (sendBeamMPInfo, what BeamMP itself does in a session) and logs «BeamMP server list request held back while
+    joining». The UI calls it through the table (extensionInvocation looks up `MPCoreNetwork.requestServerList` at call
+    time), so the wrapper catches the menu's calls; BeamMP's own onLauncherConnected calls its local function (only
+    on a reconnect of the BeamMP Launcher). Put back at `L`, at the end, on unload and before a Lua reload.
+  - Progress: our wrapper of BeamMP's UI.updateLoading turns the loading text into toasts («Scarico le mod del server
+    (1/2): … %» every 15 s, «Preparo le mod…», «Mod pronte: carico la mappa…», any other text as «BeamMP: <text>»);
+    onBeamMPPostJoin -> «Sei nel server»; onBeamMPServerLeave during the join -> «Il collegamento al server si è
+    interrotto» with the address. No `L` within 45 s of connectToServer: MPCoreNetwork.leaveServer() (BeamMP's own
+    Cancel, `QS`) and one more try, then a toast with the address. The 10-minute give-up no longer applies once the
+    join started (a slow 2.5 GB download).
+  - Terms: still never accepted for the player. Accepted = config.tos OR the UI's localStorage tosAccepted (the UI's
+    router guard uses localStorage, index.js l.168-181). Only when they are not accepted, the menu is opened and its
+    VISIBILITY is checked in the page: `be:executeJS` runs a few lines that look for BeamMPMain.vue's root
+    `.beammp-route` (getClientRects().length > 0) and read localStorage, and call back `magliasinaOnline.uiProbe(...)`
+    through bngApi.engineLua (BeamMP uses both the same way). Every 2 s; the menu counts as open after two answers in a
+    row; when it disappears within 10 s of that (the game's move to its main menu) it is opened again (3 times at
+    most); after that the player who closed it is left alone and reminded by a toast every 2 min. The first probe
+    answer also tells that the UI page is up: the greeting waits for it (15 s at most), so the toasts are seen.
+  - The LuaJIT harness models the game's move to its main menu after our navigate, the menu mount asking for the
+    server list and the BeamMP Launcher killing a pending join on `B`, the join without UI to the map, the loading
+    texts, a dead join and the retry, and BeamMP leaving the server; 24 of its checks fail on the file of 573c283.
+- Mods turned off: BeamMP deactivates every non-server mod only when the session's mods are loaded
+  (MPModManager.loadServerMods -> checkAllMods), not at game start: our extension is loaded at start by its modScript
+  and has finished (connectToServer called) before that. BeamMP leaves our mod off; the launcher turns it on in
+  mods\db.json before each «Gioca online». Our zip is in mods\ (the BeamMP Launcher empties mods\multiplayer).
+- One join per click: the launcher writes settings\magliasina\online_request.json (version, host, port, created as
+  Unix seconds, guest, lang, player); the extension removes it as soon as it reads it (and does nothing if it cannot
+  remove it), ignores it when older than 20 minutes, keeps a request being served across a Lua reload
+  (onSerialize/onDeserialized) and gives up after 10 minutes of waiting with a toast that gives the address. «Gioca»
+  (single player) removes a request left over.
+- The Lua is tested in LuaJIT 2.1 with made-up BeamMP extensions (Online/test_online_lua.py, `pip install lupa`; also
+  in launcher.yml; `python test_online_lua.py other.lua` runs the checks on another copy of the file). The next test
+  in the game should check, in beamng.log (lines `magliasinaOnline`): with the terms accepted no «open BeamMP menu»
+  at all, «connectToServer …, try 1 (our server: BeamMP mod prompt skipped)», «BeamMP session started after N s»,
+  the toasts of the download and of the map, «joined: map loaded»; a «held back» line if the player opened BeamMP's
+  menu meanwhile, and no «Terminating TCP Socket» in the BeamMP Launcher's window; with the terms not accepted
+  «BeamMP menu on screen» staying, nothing joining before Continue; the next normal start does not join.
+
+- Third in-game test (2026-12-22, build 365fbcc): new player, one click, BeamMP menu never opened, same version: on the
+  server in ~2:10 (connect at 13.7 s, map loaded at 121.8 s, mods from the cache in 5 s). A different version downloads
+  the server's zips at ~127 Mbit/s with % toasts. In tests close BeamNG.drive.exe too (the game's launcher stub stays
+  open after a forced quit and «Gioca online» then refuses with «Close BeamNG.drive first»); a forced quit also makes the
+  launcher show «BeamNG.drive closed unexpectedly» at its next start.

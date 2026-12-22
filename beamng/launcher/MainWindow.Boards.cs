@@ -129,6 +129,7 @@ namespace MagliasinaLauncher
             if (!show) return;
             SettingsPanel.Visibility = Visibility.Collapsed;
             ReportPanel.Visibility = Visibility.Collapsed;
+            ShowOnline(false);
             RenderBoardForm();
             if (Leaderboard.Api == null)
             {

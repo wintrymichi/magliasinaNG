@@ -38,6 +38,7 @@ namespace MagliasinaLauncher
                     if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
                     w.ShowReport(shot == "report");
                     w.ShotBoards(shot == "boards" || shot == "boards_en");
+                    w.ShotOnline(shot.StartsWith("online"), shot == "online_same", shot == "online_install");
                     if (shot == "stable" || shot == "viewer") await Task.Delay(2500);   // the screenshots of the notes come from GitHub
                     w.ShotViewer(shot == "viewer");
                     if (shot == "viewer") await Task.Delay(2500);
@@ -56,6 +57,7 @@ namespace MagliasinaLauncher
                     w.ShowNoGame(false);
                     w.ShowReport(false);
                     w.ShotBoards(false);
+                    w.ShotOnline(false);
                     w.ShotViewer(false);
                 }
             }
