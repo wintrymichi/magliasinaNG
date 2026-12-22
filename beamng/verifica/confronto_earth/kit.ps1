@@ -27,7 +27,7 @@ function Assert-GameClosed {
 }
 
 function Write-Run([string]$map) {
-    $run = @{ only = $Only; frames = (-not $NoFrames); quit = $true; startDelay = 20 }
+    $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20 }
     $run | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $work "run.json")
     $out = Join-Path $work "out\$map"
     if (Test-Path (Join-Path $out "done.txt")) { Remove-Item (Join-Path $out "done.txt") -Force }
