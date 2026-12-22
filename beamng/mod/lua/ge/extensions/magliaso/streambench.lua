@@ -1,0 +1,262 @@
+-- MagliasinaNG: where the frame time of the loading in pieces goes (2026-12-22, for the stutter of the v3.5 nightly).
+-- A test tool, not part of the map: load it from the console with the car standing still,
+--   extensions.load("magliaso_streambench"); magliaso_streambench.run()        (or run(24) for 24 shapes)
+-- It turns the streamer off (every far copy shown, every near object deleted), waits, then on N near shapes round the
+-- camera, one at a time and with quiet frames between, does each step alone and records the next frames:
+--   nop       nothing (the frames after a step that does nothing)
+--   dupfar    a second copy of the FAR shape (already in memory): the cost of a scene change alone; deldup deletes it
+--   make      the near object made and shown (as the streamer does), cold
+--   hidefar   its far copy hidden
+--   showfar   the far copy shown again
+--   delete    the near object deleted
+--   remake    made again at once (is the shape still in memory?)
+--   delete2
+--   makehid   made HIDDEN (load and registration without drawing)
+--   unhide    shown (the first draw alone)
+--   nearhide  hidden again, nearshow shown again (what setHidden costs)
+--   delete3
+-- Results: <user folder>/streambench/<time>.csv (one row a frame) and a summary in the log and in the console
+-- (magliaso_streambench.summary()). At the end the streamer is turned on again.
+local M = {}
+local TAG = "magliaso_streambench"
+local DIR = "/levels/magliaso_pura/stream/"
+local AFTER = 6        -- frames recorded after a step
+local GAP = 10         -- quiet frames between steps
+local SETTLE = 150     -- frames after the streamer was turned off
+
+local SKIP = {class = true, persistentId = true, __parent = true, name = true, internalName = true, position = true,
+              rotationMatrix = true, scale = true, shapeName = true, collisionType = true, dynamic = true,
+              hidden = true, canSave = true}
+
+local function clockFn()
+  local hp = rawget(_G, "hptimer")
+  if hp then
+    local ok, t = pcall(hp)
+    if ok and t and t.stopAndReset then
+      local acc = 0
+      t:stopAndReset()
+      return function() acc = acc + t:stopAndReset() return acc end
+    end
+  end
+  return function() return os.clock() * 1000 end
+end
+local clock = clockFn()
+
+local function fieldStr(v)
+  if type(v) == "table" then
+    local p = {}
+    for i, x in ipairs(v) do p[i] = tostring(x) end
+    return table.concat(p, " ")
+  elseif type(v) == "boolean" then return v and "1" or "0" end
+  return tostring(v)
+end
+
+local quatOf = function(m) return extensions.magliaso_stream._quatOf(m) end
+
+local R = nil   -- the run
+
+local function make(e, shape, hidden)
+  local o = createObject("TSStatic")
+  o:setField("shapeName", 0, shape)
+  if e.f then for k, v in pairs(e.f) do if not SKIP[k] then o:setField(k, 0, fieldStr(v)) end end end
+  o:setField("collisionType", 0, "None")
+  o:setField("dynamic", 0, "false")
+  o.canSave = false
+  local p = e.p
+  o:setPosition(vec3(p[1], p[2], p[3]))
+  if hidden then o:setHidden(true) end
+  o:registerObject("")
+  if e.m then o:setPosRot(p[1], p[2], p[3], quatOf(e.m)) end
+  if e.k then o:setScale(vec3(e.k[1], e.k[2], e.k[3])) end
+  if hidden then o:setHidden(true) end
+  R.group:addObject(o)
+  return o:getID()
+end
+
+local function objs(ids) local t = {} for _, id in ipairs(ids or {}) do t[#t + 1] = scenetree.findObjectById(id) end return t end
+local function far(e) return e.n and scenetree.findObject(e.n) or nil end
+
+-- the steps, each a function(e) doing it; returns nothing
+local function dup(e)
+  local f = far(e)
+  if not f then return end
+  local o = createObject("TSStatic")
+  o:setField("shapeName", 0, f:getField("shapeName", 0))
+  o:setField("collisionType", 0, "None")
+  o:setField("dynamic", 0, "false")
+  o.canSave = false
+  local p = e.p
+  o:setPosition(vec3(p[1], p[2], p[3] + 0.02))
+  o:registerObject("")
+  if e.m then o:setPosRot(p[1], p[2], p[3] + 0.02, quatOf(e.m)) end
+  if e.k then o:setScale(vec3(e.k[1], e.k[2], e.k[3])) end
+  R.group:addObject(o)
+  e.dup = o:getID()
+end
+
+local STEPS = {
+  {"nop", function(e) end},
+  {"dupfar", dup},                                 -- a scene change with a shape already in memory (the far copy's)
+  {"deldup", function(e) local o = scenetree.findObjectById(e.dup or -1) if o then o:delete() end end},
+  {"make", function(e) e.ids = {} for _, s in ipairs(e.s) do e.ids[#e.ids + 1] = make(e, s, false) end end},
+  {"hidefar", function(e) local f = far(e) if f then f:setHidden(true) end end},
+  {"showfar", function(e) local f = far(e) if f then f:setHidden(false) end end},
+  {"delete", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+  {"remake", function(e) e.ids = {} for _, s in ipairs(e.s) do e.ids[#e.ids + 1] = make(e, s, false) end end},
+  {"delete2", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+  {"makehid", function(e) e.ids = {} for _, s in ipairs(e.s) do e.ids[#e.ids + 1] = make(e, s, true) end end},
+  {"unhide", function(e) for _, o in ipairs(objs(e.ids)) do o:setHidden(false) end end},
+  {"nearhide", function(e) for _, o in ipairs(objs(e.ids)) do o:setHidden(true) end end},
+  {"nearshow", function(e) for _, o in ipairs(objs(e.ids)) do o:setHidden(false) end end},
+  {"delete3", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+}
+
+local function pick(n)
+  local cam = core_camera.getPosition()
+  local fwd = core_camera.getForward and core_camera.getForward() or nil
+  local idx = jsonReadFile(DIR .. "index.json")
+  local all = {}
+  for key in pairs(idx.tiles) do
+    local list = jsonReadFile(DIR .. "t_" .. key .. ".json") or {}
+    for _, e in ipairs(list) do
+      if type(e.s) == "string" then e.s = {e.s} end
+      local dx, dy, dz = e.c[1] - cam.x, e.c[2] - cam.y, e.c[3] - cam.z
+      local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+      local ahead = fwd and (dx * fwd.x + dy * fwd.y) / math.max(d, 1) or 1
+      if d > 30 and d < 350 then all[#all + 1] = {e = e, d = d, ahead = ahead} end
+    end
+  end
+  -- in view first, then the nearest
+  table.sort(all, function(a, b)
+    local va, vb = a.ahead > 0.3, b.ahead > 0.3
+    if va ~= vb then return va end
+    return a.d < b.d
+  end)
+  local out = {}
+  for i = 1, math.min(n, #all) do out[i] = all[i].e out[i].dist = all[i].d end
+  return out
+end
+
+local function log2(s) log("I", TAG, s) print(TAG .. ": " .. s) end
+
+-- run(n, paused): n shapes; paused true: the game (physics) paused during the run
+function M.run(n, paused)
+  if R then log2("already running") return end
+  n = tonumber(n) or 16
+  if paused and simTimeAuthority and simTimeAuthority.pause then simTimeAuthority.pause(true) end
+  local wasOn = extensions.magliaso_stream and extensions.magliaso_stream.status().on
+  if extensions.magliaso_stream then extensions.magliaso_stream.setEnabled(false) end
+  local g = createObject("SimGroup")
+  g.canSave = false
+  g:registerObject("mgs_bench")
+  scenetree.MissionGroup:addObject(g)
+  R = {n = n, list = pick(n), i = 1, step = 0, wait = SETTLE, rows = {}, frame = 0, last = nil, label = "settle",
+       labelAge = 0, group = g, wasOn = wasOn, t0 = os.time(), paused = paused}
+  log2(string.format("%d shapes round the camera; about %d frames", #R.list, SETTLE + #R.list * #STEPS * (AFTER + GAP)))
+end
+
+local function median(t)
+  if #t == 0 then return 0 end
+  local c = {}
+  for i, v in ipairs(t) do c[i] = v end
+  table.sort(c)
+  return c[math.floor((#c + 1) / 2)]
+end
+
+local function finish()
+  local rows, base = R.rows, {}
+  for _, r in ipairs(rows) do if r.label == "quiet" then base[#base + 1] = r.dt end end
+  local b = median(base)
+  -- per step: the worst of its AFTER frames, the extra over the quiet median summed, and the Lua time of the step
+  local by = {}
+  for _, r in ipairs(rows) do
+    if r.step then
+      local s = by[r.step] or {worst = {}, extra = {}, lua = {}, cur = nil}
+      by[r.step] = s
+      if r.age == 0 then
+        s.cur = {w = 0, x = 0}
+        s.worst[#s.worst + 1] = s.cur
+        s.lua[#s.lua + 1] = r.lua or 0
+      end
+      if s.cur then
+        s.cur.w = math.max(s.cur.w, r.dt)
+        s.cur.x = s.cur.x + math.max(r.dt - b, 0)
+      end
+    end
+  end
+  local lines = {string.format("quiet frame median %.1f ms (%d frames)", b, #base),
+                 "step       lua_med  worst_med  worst_max  extra_med  extra_max  (ms; extra = over quiet, all " .. AFTER .. " frames)"}
+  for _, st in ipairs(STEPS) do
+    local s = by[st[1]]
+    if s then
+      local w, x = {}, {}
+      for i, c in ipairs(s.worst) do w[i], x[i] = c.w, c.x end
+      local mw, mx = 0, 0
+      for i = 1, #w do mw, mx = math.max(mw, w[i]), math.max(mx, x[i]) end
+      lines[#lines + 1] = string.format("%-10s %7.1f  %9.1f  %9.1f  %9.1f  %9.1f", st[1], median(s.lua), median(w), mw,
+                                        median(x), mx)
+    end
+  end
+  R.summaryLines = lines
+  for _, l in ipairs(lines) do log2(l) end
+  local path = "/streambench/bench_" .. os.date("%Y%m%d_%H%M%S") .. (R.paused and "_paused" or "") .. ".csv"
+  local out = {"frame,dt_ms,label,step,age,entry,lua_ms,pieces,shape,dist,lua_kb"}
+  for _, r in ipairs(rows) do
+    out[#out + 1] = string.format("%d,%.2f,%s,%s,%s,%s,%.2f,%s,%s,%.0f,%.0f", r.frame, r.dt, r.label, r.step or "",
+      r.age or "", r.entry or "", r.lua or 0, r.pieces or "", r.shape or "", r.dist or 0, r.kb or 0)
+  end
+  local t = table.concat(out, "\n") .. "\n# " .. table.concat(lines, "\n# ") .. "\n"
+  writeFile(path, t)
+  log2("written " .. path)
+  pcall(function() R.group:delete() end)
+  local on = R.wasOn
+  if R.paused and simTimeAuthority and simTimeAuthority.pause then simTimeAuthority.pause(false) end
+  M.last = R
+  R = nil
+  if on and extensions.magliaso_stream then extensions.magliaso_stream.setEnabled(true) end
+end
+
+local function onUpdate()
+  if not R then return end
+  local now = clock()
+  local dt = R.last and now - R.last or 0
+  R.last = now
+  R.frame = R.frame + 1
+  local cur = R.cur
+  if R.frame > 1 then
+    local row = {frame = R.frame, dt = dt, label = R.label, kb = collectgarbage("count")}
+    if cur and R.labelAge < AFTER then
+      row.step, row.age, row.entry, row.lua, row.pieces, row.shape, row.dist =
+        cur.step, R.labelAge, R.i, R.labelAge == 0 and cur.lua or nil, #cur.e.s, cur.e.s[1], cur.e.dist
+    end
+    R.rows[#R.rows + 1] = row
+  end
+  R.labelAge = R.labelAge + 1
+  if R.labelAge >= AFTER and R.label ~= "quiet" and R.label ~= "settle" then R.label, R.cur = "quiet", nil end
+  if R.wait > 0 then R.wait = R.wait - 1 return end
+  -- the next step
+  local e = R.list[R.i]
+  if not e then return finish() end
+  R.step = R.step + 1
+  local st = STEPS[R.step]
+  if not st then
+    R.i, R.step = R.i + 1, 0
+    R.wait = GAP
+    return
+  end
+  local t0 = clock()
+  local ok, err = pcall(st[2], e)
+  local lua = clock() - t0
+  if not ok then log("W", TAG, st[1] .. " failed on " .. tostring(e.s[1]) .. ": " .. tostring(err)) end
+  R.cur = {step = st[1], e = e, lua = lua}
+  R.label, R.labelAge = st[1], 0
+  R.wait = AFTER + GAP
+  R.last = clock()                     -- the step's own Lua time is in lua_ms, the frames after it in dt
+end
+
+function M.summary() return M.last and M.last.summaryLines or "no run yet" end
+function M.running() return R ~= nil end
+
+M.onUpdate = onUpdate
+M.onClientEndMission = function() if R then pcall(function() R.group:delete() end) R = nil end end
+return M
