@@ -32,7 +32,7 @@ public cantonal directives for the VSS norms; summary with the sources: verifica
 6. pedestrian crossings at the marked crossings of OSM: yellow bars square to the road across the whole
    carriageway (interrupted at an island), the lines stopping before them;
 7. arrows only where OSM turn:lanes say so; painted splitter islands of roundabouts hatched where the
-   mesh shows no physical island; 'ZONE 30' at the gates of the 30 zones;
+   mesh shows no physical island; 'ZONA 30' at the gates of the 30 zones;
 8. the cantonal road Magliaso - Pura: the same rules, with its layout of 2022 measured in the photos
    (dati/cantonale_paint_2022.json, from the v1.1 paint): centre and edge lines only where it had them,
    nothing on the stretches without paint, its red bands laid again smooth along the road.
@@ -944,6 +944,7 @@ GLYPHS = {
     "Z": [[(0, 1), (1, 1), (0, 0), (1, 0)]],
     "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]],
     "E": [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, .5), (.75, .5)]],
+    "A": [[(0, 0), (.5, 1), (1, 0)], [(.22, .42), (.78, .42)]],
     "3": [[(0, .85), (.2, 1), (.8, 1), (1, .85), (1, .62), (.8, .5), (.35, .5)], [(.8, .5), (1, .38), (1, .15), (.8, 0), (.2, 0), (0, .15)]],
     "0": [[(.25, 0), (.75, 0), (1, .15), (1, .85), (.75, 1), (.25, 1), (0, .85), (0, .15), (.25, 0)]],
 }
@@ -1519,7 +1520,8 @@ def zone_texts(roads, junc, paint, stats):
         zh = float(r.z[i]) - 0.1
         o = r.at(s1, t)
         polys = text_polys("30", o, fwd, R["zone_digit_h"], min(lane, 2.0), stroke=0.2, gap=0.3)
-        polys += text_polys("ZONE", o + fwd * (R["zone_digit_h"] + 0.8), fwd, R["zone_letter_h"], lane, stroke=0.16)
+        # Ticino: "ZONA" (the Italian of the Swiss marking; "ZONE" is the German and French one; in game 2026-12-21)
+        polys += text_polys("ZONA", o + fwd * (R["zone_digit_h"] + 0.8), fwd, R["zone_letter_h"], lane, stroke=0.16)
         for p in polys:
             paint.poly(np.asarray(p.exterior.coords)[:-1], zh, "white", "text")
         paint.add("zone30_text")

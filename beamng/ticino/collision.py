@@ -229,6 +229,25 @@ def write_cell(path, x0, y0, parts, types):
     return n_tri, n_piece
 
 
+def read_cell(data, x0, y0):
+    """The pieces of a cell file (write_cell's bytes) as [(ground type index, P (n, 3) world metres, T (m, 3)
+    counter-clockwise)]; x0, y0 the cell's corner."""
+    if data[:4] != b"TCC1":
+        raise ValueError("not a collision cell")
+    z0, n_piece = struct.unpack_from("<iH", data, 4)
+    pos, out = 10, []
+    for _ in range(n_piece):
+        g, nv, nt = struct.unpack_from("<BHH", data, pos)
+        pos += 5
+        V = np.frombuffer(data, "<u2", nv * 3, pos).reshape(-1, 3).astype(np.float64)
+        pos += nv * 6
+        T = np.frombuffer(data, "<u2", nt * 3, pos).reshape(-1, 3)[:, [0, 2, 1]].astype(np.int64)
+        pos += nt * 6
+        P = np.column_stack([(V[:, 0] - XY_OFF_CM) / 100 + x0, (V[:, 1] - XY_OFF_CM) / 100 + y0, (V[:, 2] + z0) / 100])
+        out.append((int(g), P, T))
+    return out
+
+
 def materials(types):
     """tc_col_<type>: the pieces' materials. Never drawn (the mod turns rendering off); fully transparent anyway."""
     out = {}
