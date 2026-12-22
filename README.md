@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.4](https://github.com/wintrymichi/magliasinaNG/releases/latest)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.4](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Nightly v3.5 (test build)](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -24,7 +24,7 @@ The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano
 
 Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Street-level photos (Mapillary, Panoramax, KartaView and my own photos) are used only as a **visual reference** (poses, measurements, comparisons): they also tell hedges from walls and show the village fountains. No photo is in the repository or in the map: everything you see in them (façades, shutters, signs, guardrails, walls) is redrawn with original textures, and only positions, measurements and votes taken from them are kept. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
 
-**Contents:** [Screenshots](#screenshots) · [Install](#install) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
+**Contents:** [Screenshots](#screenshots) · [Install](#install) · [Nightly v3.5](#nightly-v35-test-build) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
 
 ## Screenshots
 
@@ -81,11 +81,38 @@ To update the map later, do steps 7 to 9 again. To remove it, type `4` at step 9
 
 Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zips go to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes them by drag and drop).
 
+## Nightly v3.5 (test build)
+
+The [nightly v3.5](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) is a **test build, not a release**: the stable version is still v3.4. It loads the detailed shapes in tiles around the car while you drive (a simple copy is always there far away), draws far buildings with one small texture and has simpler collision shapes. It also slopes the asphalt edge down to the ground on the Magliaso - Pura hairpins (fewer punctures) and gives every spawn point a picture.
+
+Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, RTX 4070), the same 15-minute drive through six villages:
+
+| | v3.4 (stable) | Nightly v3.5 |
+|---|---|---|
+| Average frame rate | 70 fps | **92 fps** |
+| Frame rate in the worst seconds | 64 fps | **76 fps** |
+| Frames over 50 ms | 51 | **37** (almost all from the test's teleports) |
+| RAM in use, peak | 16.3 GB | **11.2 GB** |
+| Video memory, peak | 7.9 GB | **4.8 GB** |
+| Loading time | 140 s | **91 s** |
+
+To try it, choose *Nightly* in the launcher. By hand: put **both** zips of the nightly (`magliaso_pura_v3.5_nightly.zip` and `magliaso_pura_v3.5_nightly_skin.zip`) in `mods`, remove or disable every other Magliaso zip, and clear the game's cache once (delete `temp/levels/magliaso_pura/` in the game's user folder). Found a problem? Open an [issue](https://github.com/wintrymichi/magliasinaNG/issues) and say that it is the nightly.
+
+## Multiplayer (BeamMP)
+
+There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.4) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
+
+1. **Install BeamMP** from [beammp.com](https://beammp.com) (free; it needs BeamNG.drive from Steam) and start its launcher.
+2. In the game choose *Multiplayer*, then *Direct Connect*, and enter `server.wintrymichi.ch` and port `30814`.
+3. The first time, BeamMP downloads the map from the server (the two zips, about 2.5 GB). You do not need to install it in `mods` for this.
+
+Other players see the name of your BeamMP account. Without an account you join as a guest and BeamMP gives you an automatic name: to play with your own name, create a free account on [beammp.com](https://beammp.com) and log in once in the game.
+
 ## Requirements
 
 - **BeamNG.drive 0.41** and **32 GB of RAM** (16 GB with a large page file).
 - **About 2.5 GB of disk** for the two zips of v3.4 (the map and the cut slopes), more for the game's cache of the converted shapes.
-- **What to expect:** v3.4 was not measured again as a whole (it is v3.3 plus a second round of hand-made buildings, the map zip about the same size). v3.2, measured in its in-game test (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p): the first load takes 135 s with an empty cache, 20.7 GB of RAM in use at the peak (27.8 GB committed), 7.2 GB of video memory, 109-130 fps.
+- **What to expect:** v3.4, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070): 140 s to load, 16.3 GB of RAM in use at the peak, 7.9 GB of video memory, 70 fps on average. v3.2, measured in its in-game test (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p): the first load takes 135 s with an empty cache, 20.7 GB of RAM in use at the peak (27.8 GB committed), 7.2 GB of video memory, 109-130 fps.
 - The first load is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
 The requirements and measures of the older versions are in the [CHANGELOG](CHANGELOG.md).
