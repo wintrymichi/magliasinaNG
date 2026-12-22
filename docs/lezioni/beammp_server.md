@@ -30,3 +30,8 @@ Online panel is in docs/lezioni/launcher.md.
   and the run's log deleted (`gh api -X DELETE repos/.../actions/runs/<id>/logs`).
 - Restarts after a new map take minutes: BeamMP hashes 2.5 GB of new zips before opening the port
   (`verify_extra_s_new_map` 600 s).
+- The installer enables the timer and its first run starts at once: on 2026-12-22 it was a REAL update (v3.1.1 ->
+  v3.4 downloaded, server stopped and restarted at 0 players in ~1 min) before the planned `--dry-run`. Expect that,
+  or run `--dry-run` before enabling the timer. A `--dry-run` launched while the timer runs answers "another run is in
+  progress" (lock).
+- After an apply, status.json still showed `pending.map_staged: true` until the next run: now cleared when applied.

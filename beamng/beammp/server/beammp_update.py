@@ -1142,6 +1142,7 @@ class Updater:
                                                  for a in map_t["assets"]]}
                 self.status.get("hold", {}).pop("map", None)
                 log.info("map %s installed", map_t["tag"])
+                self.status.get("pending", {}).update({"map": None, "map_staged": False})
             else:
                 self.status.setdefault("failed", {})["map"] = map_fingerprint(map_t["assets"])
                 rc = 1
@@ -1161,6 +1162,7 @@ class Updater:
                     self.status["server"]["version"] = ".".join(map(str, bin_t["version"]))
                     os.remove(bin_staged)
                     log.info("BeamMP-Server %s installed", bin_t["tag"])
+                    self.status.get("pending", {}).update({"beammp": None, "beammp_staged": False})
                 else:
                     self.status.setdefault("failed", {})["beammp"] = bin_t["tag"]
                     rc = 1
