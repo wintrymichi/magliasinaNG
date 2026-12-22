@@ -544,6 +544,7 @@ def main():
         "baseSizeUnit": grid.cfg.get("base_size_unit", "samples"),
         "baseFlat": blocks.base_flat(wm, os.path.join(dst, "art", "terrains", "w")),
         "tiles": tiles, "forestTiles": ftiles, "forestTypes": plan["forestTypes"],
+        "forestNear": [i for i, t in enumerate(plan["forestTypes"]) if region.near_type(t)],
         "far": sorted(far_fine or far), "farRadius": int(grid.cfg.get("far_radius", 16)), "farLod": far_lod,
         "farFine": farlod.DIR + "/l0_%d_%d.cdae" if far_fine else None,
         "farTrees": far_trees,

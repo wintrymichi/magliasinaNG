@@ -84,7 +84,11 @@ _INPUT = re.compile(rb'<input semantic="(\w+)" source="#([^"]+)" offset="(\d+)"'
 
 def read_top(path):
     """Positions (n, 3), triangles (m, 3) and their material names (m,) of the first geometry of a DAE (the finest
-    detail level: the merged shapes' coarser levels are geometries g1, g2 ... after it). (None, None, None) if none."""
+    detail level: the merged shapes' coarser levels are geometries g1, g2 ... after it). (None, None, None) if none.
+    A compiled shape: its finest level, or its collision mesh (x_col.cdae)."""
+    if path.lower().endswith(".cdae"):
+        import cdae_cut
+        return cdae_cut.read_top(path)
     with open(path, "rb") as f:
         data = f.read()
     m = _GEOM.search(data)
@@ -273,6 +277,7 @@ def build(zone, tiles, level_dir, src_level, out_dir, workers=4, types=None, gty
         lo_i, lo_j = int(np.floor((bounds[0] - zone.x0) / CELL_M + 1e-9)), int(np.floor((bounds[1] - zone.y0) / CELL_M + 1e-9))
         hi_i, hi_j = int(np.ceil((bounds[2] - zone.x0) / CELL_M - 1e-9)) - 1, int(np.ceil((bounds[3] - zone.y0) / CELL_M - 1e-9)) - 1
     prefix = "/levels/ticino/"
+    import cdae_cut
     jobs, owners = [], []
     for objs in tiles.values():
         for e in objs:
@@ -284,7 +289,10 @@ def build(zone, tiles, level_dir, src_level, out_dir, workers=4, types=None, gty
             path = os.path.join(level_dir, *shape[len(prefix):].split("/"))
             if not os.path.exists(path):
                 continue
-            jobs.append((path, e["p"], e.get("q"), e.get("s"), reduction(e.get("g", "")), gtypes))
+            # a collision shape of its own (perf_collision, compile_shapes: x_col.cdae) is thinned already, within
+            # centimetres; thinned again by a share it would lose what the wheels and the walls need
+            red = 0.0 if cdae_cut.is_col_name(shape) else reduction(e.get("g", ""))
+            jobs.append((path, e["p"], e.get("q"), e.get("s"), red, gtypes))
             owners.append(e)
     log(len(jobs), "shapes of the level to read;", len(gtypes), "materials with a ground type")
     cells = {}

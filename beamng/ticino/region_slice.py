@@ -26,6 +26,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import blocks  # noqa: E402
+import cdae_cut  # noqa: E402
 import dae2cdae  # noqa: E402
 import region  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
@@ -57,6 +58,30 @@ def block_owners(grid, plan):
             for bx in range(-(-ox // B), (ox + n) // B):
                 owner.setdefault((bx, by), z)
     return owner
+
+
+def drop_collision_shapes(tiles, dst):
+    """The zone's collision shapes (x_col.cdae, compile_shapes / perf_collision) out of the tiles and the slice: their
+    triangles are in the collision cells now, and they draw nothing. One the cells did not take stays."""
+    n, pre = 0, f"/levels/{LEVEL}/"
+    gone, stay = set(), set()
+    for key, objs in tiles.items():
+        keep = []
+        for o in objs:
+            sh = str(o.get("shapeName", ""))
+            if sh.startswith(pre) and cdae_cut.is_col_name(sh):
+                if o.get("collisionType") == "None":
+                    n += 1
+                    gone.add(sh)
+                    continue
+                stay.add(sh)
+            keep.append(o)
+        tiles[key] = keep
+    for sh in gone - stay:
+        p = os.path.join(dst, *sh[len(pre):].split("/"))
+        if os.path.exists(p):
+            os.remove(p)
+    return n
 
 
 def main():
@@ -124,6 +149,7 @@ def main():
     keys, _, cstats = collision.build(grid, tiles, dst, LEVEL, os.path.join(dst, "col"), workers=a.workers,
                                       types=plan["groundTypes"], gtypes_dir=s.dir, bounds=s.core)
     os.remove(os.path.join(dst, "col", "col.materials.json"))           # the base's
+    stats["collision_shapes"] = drop_collision_shapes(tiles, dst)
     # the zone's shapes compiled to .cdae (dae2cdae.py), after the collision cells were read from the .dae: the game
     # loads them as it loads its own cache, with no Collada import while driving; the shared shapes the base compiles
     # by the same test (dae2cdae.compilable on the zone's copy)

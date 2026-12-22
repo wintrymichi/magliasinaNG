@@ -107,7 +107,7 @@ def trees(rows, types, x0, y0):
     crown radius, kind; None if there is none."""
     if not len(rows):
         return None
-    R = np.asarray(rows, np.float64).reshape(-1, 6)
+    R = np.asarray([r[:6] for r in rows], np.float64).reshape(-1, 6)       # (a leaning item has two angles more)
     t = R[:, 0].astype(np.int64)
     ok = (t >= 0) & (t < len(types.use))
     R, t = R[ok], t[ok]

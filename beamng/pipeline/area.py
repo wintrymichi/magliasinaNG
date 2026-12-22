@@ -43,6 +43,17 @@ def in_zone(x, y, margin=50.0):
     return (x >= x0 - margin) & (x <= x1 + margin) & (y >= y0 - margin) & (y <= y1 + margin)
 
 
+def here(x0, y0, x1=None, y1=None, r=100.0):
+    """True when a place built by hand (a point, or a box x0 y0 x1 y1) belongs in this build: always in the Malcantone
+    level; in a Ticino zone when it is within r metres of the zone's core square. Two zones that share a border both
+    build a place on it: the slicer cuts every zone at its core, so nothing is drawn twice."""
+    if not ZONE:
+        return True
+    x1, y1 = x0 if x1 is None else x1, y0 if y1 is None else y1
+    a0, b0, a1, b1 = ZONE["core_local"]
+    return bool(x1 >= a0 - r and x0 <= a1 + r and y1 >= b0 - r and y0 <= b1 + r)
+
+
 def boundary():
     """The quadrilateral drawn by the user (local coordinates); a zone's rectangle."""
     if ZONE:

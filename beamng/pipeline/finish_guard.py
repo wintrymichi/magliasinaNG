@@ -169,6 +169,7 @@ STEPS = {
     "perf_forest": step(False, after=["*", "perf_settings"]),
     "perf_stream": step(False, after=["*", "perf_forest"]),
     "perf_race": step(False, after=["*", "perf_stream"]),
+    "zone_names": step(True, after=["*", "perf_race"]),
 }
 
 

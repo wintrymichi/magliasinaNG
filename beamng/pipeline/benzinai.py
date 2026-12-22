@@ -33,6 +33,7 @@ import json, math, os, shutil, tempfile, time, zipfile, zlib
 import numpy as np
 from PIL import Image, ImageDraw
 import bng
+from area import here
 import optimize_level
 import da_renato as dr
 import fuel_stations as fs
@@ -468,30 +469,33 @@ def existing_pumps(ground):
     out = []
     # Coop Pronto (negozi_magliaso frame: O, T at 35.2 deg, N to the road); islands along u at v 1.2 / 8.0
     import negozi_magliaso as nm
-    P = []
-    for vv in (1.2, 8.0):
-        for uu in (91.0, 96.0):
-            z = ground.xy(*nm.W(uu, vv, 0)[:2])
-            for s in (1, -1):
-                P.append((nm.W(uu, vv + s * (0.28 + fs.PUMP_OFF), 0)[:2], nm.T.copy(), z))
-    zone = [nm.W(a, b, 0)[:2] for a, b in ((81.2, -2.85), (105.9, -2.85), (105.9, 11.39), (81.2, 11.39))]
-    out.append(("coop_pronto", "Coup Pronto Magliaso", P, zone))
+    if here(*nm.W(91.0, 1.2, 0)[:2]):
+        P = []
+        for vv in (1.2, 8.0):
+            for uu in (91.0, 96.0):
+                z = ground.xy(*nm.W(uu, vv, 0)[:2])
+                for s in (1, -1):
+                    P.append((nm.W(uu, vv + s * (0.28 + fs.PUMP_OFF), 0)[:2], nm.T.copy(), z))
+        zone = [nm.W(a, b, 0)[:2] for a, b in ((81.2, -2.85), (105.9, -2.85), (105.9, 11.39), (81.2, 11.39))]
+        out.append(("coop_pronto", "Coup Pronto Magliaso", P, zone))
     # SOKAR Bioggio (bioggio.SocarCanopy: dispensers at u 3.6 / 10.2, v 6.1, faces to -u / +u, islands along v)
     import bioggio
     F = bioggio.SocarCanopy.F
-    P = []
-    for uu in (3.6, 10.2):
-        z = ground.xy(*F.W(uu, 6.1, 0)[:2])
-        for s in (1, -1):
-            P.append((F.W(uu + s * (0.3 + fs.PUMP_OFF), 6.1, 0)[:2], F.N.copy(), z))
-    zone = [F.W(a, b, 0)[:2] for a, b in ((-0.5, -0.5), (14.3, -0.5), (14.3, 12.7), (-0.5, 12.7))]
-    out.append(("sokar_bioggio", "SOKAR Bioggio", P, zone))
+    if here(*F.W(3.6, 6.1, 0)[:2]):
+        P = []
+        for uu in (3.6, 10.2):
+            z = ground.xy(*F.W(uu, 6.1, 0)[:2])
+            for s in (1, -1):
+                P.append((F.W(uu + s * (0.3 + fs.PUMP_OFF), 6.1, 0)[:2], F.N.copy(), z))
+        zone = [F.W(a, b, 0)[:2] for a, b in ((-0.5, -0.5), (14.3, -0.5), (14.3, 12.7), (-0.5, 12.7))]
+        out.append(("sokar_bioggio", "SOKAR Bioggio", P, zone))
     # Garage BIVO at Curio (curio_bedigliora.FUEL_F: one dispenser at u -3.0, v 1.75, faces to -u / +u)
     import curio_bedigliora as cb
     F = cb.FUEL_F
-    P = [(F.W(-3.0 + s * (0.55 + fs.PUMP_OFF), 1.75, 0)[:2], F.N.copy(), cb.FUEL_ZG) for s in (1, -1)]
-    zone = [F.W(a, b, 0)[:2] for a, b in ((-6.5, -0.3), (0.5, -0.3), (0.5, 4.5), (-6.5, 4.5))]
-    out.append(("bivo_curio", "BIVO Curio", P, zone))
+    if here(*F.W(-3.0, 1.75, 0)[:2]):
+        P = [(F.W(-3.0 + s * (0.55 + fs.PUMP_OFF), 1.75, 0)[:2], F.N.copy(), cb.FUEL_ZG) for s in (1, -1)]
+        zone = [F.W(a, b, 0)[:2] for a, b in ((-6.5, -0.3), (0.5, -0.3), (0.5, 4.5), (-6.5, 4.5))]
+        out.append(("bivo_curio", "BIVO Curio", P, zone))
     return out
 
 
@@ -556,8 +560,9 @@ def benzinai_step(root, report=None):
     ground = Ground(root, lv)
     new_files, stats = {}, {"removed": {}}
     gone, drop = set(), {}
-    centres = [F.W(10, 0, 0)[:2] for _, F, _, _, _, _ in SITES]
-    rule = cut_rule_for(SITES, ground)
+    here_sites = [s for s in SITES if here(*s[1].W(10, 0, 0)[:2])]      # a Ticino zone: its own stations
+    centres = [F.W(10, 0, 0)[:2] for _, F, _, _, _, _ in here_sites]
+    rule = cut_rule_for(here_sites, ground)
     for f in zi.namelist():
         if not f.endswith("items.level.json") or not any(f"/MissionGroup/{g}/" in f for g in CUT_GROUPS):
             continue
@@ -594,7 +599,7 @@ def benzinai_step(root, report=None):
     roads = Roads(root, lv, centres)
     tmpd = tempfile.mkdtemp(prefix="benz_")
     items, built = [], []
-    for key, F, fn, title, rects, zone in SITES:
+    for key, F, fn, title, rects, zone in here_sites:
         st = Station(key, F, ground, A, roads)
         r = fn(st)
         extra = []

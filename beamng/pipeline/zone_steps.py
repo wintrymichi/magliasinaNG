@@ -1,2 +1,98 @@
-SKIP = {}
-def skip(name): return None
+"""Which finish steps run where: the Malcantone level (no MAGLIASO_ZONE) and the zones of the Ticino level (config.ZONE).
+
+One pipeline builds both, so a step written for the Malcantone runs in Ticino too unless it is listed here. A new step of
+build_level.FINISH needs nothing: it is generic and runs everywhere. Only these need an entry:
+
+ZONE_ONLY   steps for the Ticino zones, not (yet) for the Malcantone, with the reason.
+ZONE_SKIP   steps that must not run in a zone, with the reason (usually: the region's streamer or region_base.py does it).
+PLACES      steps that build places by hand: the boxes (x0, y0, x1, y1), local metres (the zones and the Malcantone share
+            one frame), where they build. A zone runs the step when a box touches its core + NEAR m (area.here); the
+            slicer (beamng/ticino/region_slice.py) cuts every zone at its core, so a place on a border is built by both
+            zones and drawn once. A step with places in several villages also filters its own list with area.here.
+
+tests/test_zone_steps.py checks that every name here is a finish step and that a step that writes hand-made places is in
+PLACES. docs/finish_steps.md, "Ticino zones".
+"""
+from area import here
+
+NEAR = 100.0
+
+ZONE_ONLY = {
+    "tunnels": "tunnels and galleries of the Ticino zones; the Malcantone level v3.5 has none and its look must not change",
+    "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
+}
+
+ZONE_SKIP = {
+    "races": "the time trials and their leaderboards belong to the Malcantone level",
+    "spawn_previews": "region_base.py names the spawn points of the whole region and moves them onto free lanes",
+    "perf_textures": "crops the pictures to what one level uses: the 87 zones share the pictures, a crop per zone would "
+                     "load many copies of each",
+    "perf_atlas": "as perf_textures: a sheet packed per zone cannot be shared by the zones",
+    "perf_forest": "makes pair shapes out of one level's own plants; the region's forest types are one fixed list "
+                   "(ticino_plan.json) shared by all zones",
+    "perf_stream": "the Malcantone's own streamer; the region's is region_slice.py + ticino/stream.lua",
+    "perf_race": "loads the shapes along the time trials (no races, no perf_stream)",
+}
+
+PLACES = {
+    "ponte_magliaso": [(765, -1103, 805, -1063)],
+    "da_renato": [(780, -1070, 821, -1029)],
+    "negozi_magliaso": [(1560, -790, 1700, -650)],
+    "distributori_magliaso": [(1311, -946, 1704, -634)],
+    "fila_renato": [(820, -1070, 890, -1000)],
+    "edifici_mcd": [(1600, -800, 1720, -690)],
+    "pura_cantonale": [(0, -780, 120, -660)],
+    "stazione_ponte_tresa": [(-700, -2490, -610, -2400)],
+    "tresa_bay": [(-600, -2480, -510, -2390)],
+    "lungolago_ponte_tresa": [(-700, -2650, -620, -2480)],
+    "hotel_sole": [(-1070, -2330, -990, -2250)],
+    "caslano_flp": [(550, -1630, 650, -1530)],
+    "coop_caslano": [(840, -2040, 940, -1940)],
+    "municipio_caslano": [(1090, -2350, 1200, -2250)],
+    "battello": [(1100, -2450, 1210, -2350)],
+    "gardenia_caslano": [(770, -2390, 850, -2310)],
+    "stazioni_flp": [(1207, -1092, 1686, -893)],
+    "golf_club": [(890, -1150, 990, -1050)],
+    "raiffeisen_agno": [(2330, 640, 2430, 740)],
+    "agno_flp": [(2400, 470, 2510, 570)],
+    "neggio_municipio": [(800, -550, 900, -450)],
+    "novaggio_centro": [(-1100, 1960, -1000, 2070)],
+    "ospedale_malcantonese": [(-2380, -40, -2270, 70)],
+    "breno": [(-170, 4480, -70, 4580)],
+    "croce_bedigliora": [(-1780, 1560, -1690, 1650)],
+    "caslano_giro2": [(85, -2258, 453, -1625)],
+    "scuole_paladina_agno": [(2331, 627, 2331, 627), (211, -826, 211, -826), (712, -1625, 712, -1625)],
+    "aranno": [(30, 2790, 110, 2870)],
+    "cademario": [(1219, 3287, 1659, 3521)],
+    "bioggio": [(3302, 2743, 3428, 2935)],
+    "curio_bedigliora": [(-1703, 1114, -487, 1566)],
+    "magliasina_caslano": [(700, -1150, 800, -1050)],
+    "colomba_tornanti": [(610, -1070, 710, -970)],
+    "salita_bosco": [(450, -1020, 550, -920)],
+    "pura_arrivo": [(17, -837, 118, -667)],
+    "dogana_ponte_tresa": [(-750, -2790, -650, -2690)],
+    "negozi_ovest": [(-3883, 818, -3883, 818), (-2904, 1000, -873, 3932)],
+    "negozi_d": [(1358, 2591, 4307, 6280)],
+    "negozi_novaggio": [(-1092, 1986, -909, 2117)],
+    "negozi_c": [(1500, -940, 1580, -880), (2320, 530, 2400, 680)],
+    "negozi_caslano": [(383, -2722, 1127, -1147)],
+    "benzinai": [(-5930, -1800, 4120, 4650)],
+    "ristoranti": [(-5060, -3480, 4190, 6260)],
+    "via_golf": [(820, -1360, 930, -1250)],
+    "radars": [(-3850, -2551, 3048, 2621)],
+}
+
+# the steps written for one place by hand; the test compares them with PLACES
+MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "radars")
+
+
+def skip(name):
+    """None when the finish step runs in this build, else why not."""
+    from config import ZONE
+    if not ZONE:
+        return "Ticino zones only: " + ZONE_ONLY[name] if name in ZONE_ONLY else None
+    if name in ZONE_SKIP:
+        return ZONE_SKIP[name]
+    if name in PLACES and not any(here(*b, r=NEAR) for b in PLACES[name]):
+        return "built by hand in the Malcantone, not in this zone"
+    return None

@@ -32,6 +32,7 @@ import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 import bng
+from area import here
 import parking
 from config import LEVEL_NAME
 from markings_net import read_items, shape_tris, up_faces
@@ -281,6 +282,7 @@ def radars_step(root, report=None):
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     sites = json.load(open(os.path.join(DATI, "radars.json"), encoding="utf-8"))["sites"]
+    sites = [s for s in sites if here(*s["anchor"][:2])]        # a Ticino zone: its own cameras
     law = json.load(open(os.path.join(DATI, "radar_law.json"), encoding="utf-8"))
     roads = [r for r in read_items(zi, f"{lv}/main/MissionGroup/AIRoads/items.level.json")
              if r.get("class") == "DecalRoad" and len(r.get("nodes", [])) > 1]

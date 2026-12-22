@@ -23,6 +23,7 @@ import json, math, os, time, zipfile
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 import bng
+from area import here
 import da_renato as dr
 import pura_cantonale as pc
 import scuole_paladina_agno as spa
@@ -185,12 +186,14 @@ def negozi_c_step(root, report=None, only=None):
     spec = json.load(open(SPEC))
     for name, ids, box in SITES:
         ids = [i for i in ids if not only or i in only]
-        if not ids:
+        if not ids or not here(*box):
             continue
         spa.load_road_tops(root, box)
         pc.pura_cantonale_step(root, report and report.replace(".json", f"_{name}.json"), ids, spec_path=SPEC,
                                group=GROUP, name=name, prefix="nc", house_cls=spa.House, pictures=_pictures,
                                keep_shapes=("house_pv",))
+    if not here(1500, -940, 1580, -880):
+        return 0
     g = pc.Ground(root, f"levels/{LEVEL_NAME}")
     spa.load_road_tops(root, (1500, -940, 1580, -880))
     n = add_props(root, props_items(g, spec))

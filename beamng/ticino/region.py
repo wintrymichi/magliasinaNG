@@ -34,6 +34,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import blocks  # noqa: E402
+import cdae_cut  # noqa: E402
 import region_net  # noqa: E402
 from blocks import LEVEL, STREAMED, log, wopen, link_or_copy, read_ndjson, scene_files, quat_conj_from_rows  # noqa: E402
 
@@ -52,6 +53,7 @@ VANILLA_REL = "art/shapes/props/vanilla.materials.json"
 # a streamed shape of a single object bigger than this is cut into squares of SPLIT_M (half a 384 m tile): michi's
 # wave, 2026-10-29 (stream.lua makes the near rings first, and a small piece costs a quarter of a big one)
 SPLIT_BYTES = 2_000_000
+SPLIT_BYTES_CDAE = 1_050_000    # the same shapes compiled: 0.53 of the .dae (ti_1_7: 951 -> 510 MB)
 SPLIT_M = 192.0
 WARM_MATERIALS = ("mp_ch_", "mp_fuel_")   # sign and fuel station materials (412 sign PNGs cooked while driving)
 
@@ -468,6 +470,19 @@ def _in_rect(c, rect):
 def clip_dae(src, dst, pos, q, scale, rect):
     """Writes src to dst with the triangles whose centre (in the world, the object at pos / q / scale) lies in rect
     (x0, y0, x1, y1). Returns the share kept (1.0: dst is a link to src; 0: nothing written)."""
+    if src.lower().endswith(".cdae"):
+        d, col, levels = cdae_cut.read(src)
+        cs = cdae_cut.centres(levels, pos, blocks_rot(q), scale)
+        masks = [_in_rect(c, rect) for c in cs]
+        total, kept = sum(map(len, masks)), sum(int(m.sum()) for m in masks)
+        if not kept:
+            return 0.0
+        if kept == total:
+            link_or_copy(src, dst)
+            return 1.0
+        cdae_cut.write_kept(d, col, levels, masks, dst, cs=cs, near=(np.clip(pos[0], rect[0], rect[2]),
+                                                                     np.clip(pos[1], rect[1], rect[3])))
+        return kept / total
     data = open(src, "rb").read()
     tris = _tri_blocks(data, pos, q, scale)
     masks = [_in_rect(c, rect) for _, _, _, c in tris]
@@ -484,36 +499,51 @@ def clip_dae(src, dst, pos, q, scale, rect):
 
 def split_dae(src, dst, pos, q, scale, rect, x0, y0, step):
     """The triangles of src in rect, cut into squares of step m from (x0, y0) by their centres: one file per square,
-    dst with _q<i>_<j> before .dae. Returns [((i, j), path, triangles)] ([] when nothing lies in rect), or the share
+    dst with _q<i>_<j> before .dae / .cdae. Returns [((i, j), path, triangles)] ([] when nothing lies in rect), or the share
     kept as clip_dae (dst written as clip_dae writes it) when the kept triangles reach less than a square across (a
     128 m skin tile: cutting it gains nothing)."""
-    data = open(src, "rb").read()
-    tris = _tri_blocks(data, pos, q, scale)
-    masks = [_in_rect(c, rect) for _, _, _, c in tris]
-    cs = [c[m] for (_, _, _, c), m in zip(tris, masks)]
+    compiled = src.lower().endswith(".cdae")
+    if compiled:
+        d, col, levels = cdae_cut.read(src)
+        centres = cdae_cut.centres(levels, pos, blocks_rot(q), scale)
+    else:
+        data = open(src, "rb").read()
+        tris = _tri_blocks(data, pos, q, scale)
+        centres = [c for _, _, _, c in tris]
+    masks = [_in_rect(c, rect) for c in centres]
+    cs = [c[m] for c, m in zip(centres, masks)]
     cs = np.concatenate(cs) if cs else np.zeros((0, 3))
     if len(cs) and (cs[:, :2].max(0) - cs[:, :2].min(0)).max() < step:
         total = sum(len(m) for m in masks)
         if len(cs) == total:
             link_or_copy(src, dst)
             return 1.0
-        _write_kept(data, tris, masks, dst)
+        if compiled:
+            cdae_cut.write_kept(d, col, levels, masks, dst, cs=centres, near=cs[0, :2])
+        else:
+            _write_kept(data, tris, masks, dst)
         return len(cs) / total
     lab = []
-    for _, _, _, c in tris:
+    for c in centres:
         i = np.floor((c[:, 0] - x0) / step).astype(np.int64)
         j = np.floor((c[:, 1] - y0) / step).astype(np.int64)
         i[~_in_rect(c, rect)] = np.iinfo(np.int64).min
         lab.append((i, j))
     keys = sorted({(int(a), int(b)) for i, j in lab for a, b in zip(i.tolist(), j.tolist())
                    if a != np.iinfo(np.int64).min})
-    base = dst[:-4] if dst.lower().endswith(".dae") else dst
+    base, ext = os.path.splitext(dst)
+    if ext.lower() not in (".dae", ".cdae"):
+        base, ext = dst, ".dae"
     out = []
     for a, b in keys:
         masks = [(i == a) & (j == b) for i, j in lab]
         n = sum(int(m.sum()) for m in masks)
-        path = f"{base}_q{a}_{b}.dae"
-        _write_kept(data, tris, masks, path, compact=True, near=(x0 + (a + 0.5) * step, y0 + (b + 0.5) * step))
+        path = f"{base}_q{a}_{b}{ext}"
+        mid = (x0 + (a + 0.5) * step, y0 + (b + 0.5) * step)
+        if compiled:
+            cdae_cut.write_kept(d, col, levels, masks, path, cs=centres, near=mid)
+        else:
+            _write_kept(data, tris, masks, path, compact=True, near=mid)
         out.append(((a, b), path, n))
     return out
 
@@ -538,6 +568,10 @@ def entry(o, rel, r, level_path):
     e["g"] = rel
     e["r"] = r
     return e
+
+
+def split_bytes(shape):
+    return SPLIT_BYTES_CDAE if shape.lower().endswith(".cdae") else SPLIT_BYTES
 
 
 def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
@@ -582,8 +616,14 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                 elif uses[shape] > 1:
                     if not s.in_core(x, y):
                         continue
-                    lp = f"/levels/{LEVEL}/{relp}"
-                elif shapes and os.path.getsize(s.path(shape)) > SPLIT_BYTES and isinstance(pieces := split_dae(
+                    # a model used by several objects (the speed camera box): the zone's own copy. As
+                    # /levels/ticino/<path> nothing wrote it: region_base.shared_wanted leaves out every shape the scene
+                    # names (no zone had such a model before the steps of v3.5)
+                    lp = f"/levels/{LEVEL}/z/{s.name}/{relp}"
+                    if shapes and shape not in own_shapes:
+                        link_or_copy(s.path(shape), os.path.join(dst, "z", s.name, *relp.split("/")))
+                        own_shapes.add(shape)
+                elif shapes and os.path.getsize(s.path(shape)) > split_bytes(shape) and isinstance(pieces := split_dae(
                         s.path(shape), os.path.join(dst, "z", s.name, *relp.split("/")), pos,
                         quat_conj_from_rows(o["rotationMatrix"]) if "rotationMatrix" in o else None, o.get("scale"),
                         s.core, grid.x0, grid.y0, SPLIT_M), list):
@@ -594,10 +634,10 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                     stats["split_pieces"] += len(pieces)
                     if pieces:
                         own_shapes.add(shape)
-                    base = relp[:-4] if relp.lower().endswith(".dae") else relp
+                    base, ext = os.path.splitext(relp)
                     for (a, b), _, _ in pieces:
                         cx, cy = s.core_cell(*grid.cell_of(grid.x0 + (a + 0.5) * SPLIT_M, grid.y0 + (b + 0.5) * SPLIT_M))
-                        e = entry(o, rel, r, f"/levels/{LEVEL}/z/{s.name}/{base}_q{a}_{b}.dae")
+                        e = entry(o, rel, r, f"/levels/{LEVEL}/z/{s.name}/{base}_q{a}_{b}{ext}")
                         if e.get("name"):
                             e["name"] = f"{e['name']}_q{a}_{b}"
                         tiles.setdefault((cx, cy), []).append(e)
@@ -873,8 +913,34 @@ def unify_water(kept, height=None, grid=WATER_GRID):
 
 
 # ------------------------------------------------------------------ forest
+def near_type(name):
+    """The verge grass (verge_grass.py: edge_tuft_*, edge_tall_*, edge_clump_*), drawn to 30-50 m: 279,000 of the
+    614,000 items of ti_m1_0, up to 11,800 in one 384 m tile. forest.lua makes it only round the car."""
+    return name.startswith("edge_")
+
+
+TILT_MIN = 0.3           # degrees off the vertical from which an item's lean is written into its row
+
+
+def forest_turn(R):
+    """A forest item's rotationMatrix (its rows are the item's axes in the world) as forest.lua sets it:
+    MatrixF:setFromEuler(x, y, -yaw), all in degrees -> (yaw, x, y); x = y = 0 for an upright one. Torque's matrix of
+    the angles (a, b, c), the item's axes in its columns: m12 = sin a, m02 = -cos a sin b, m22 = cos a cos b,
+    m10 = -cos a sin c, m11 = cos a cos c."""
+    if R[8] >= math.cos(math.radians(TILT_MIN)):
+        return math.degrees(math.atan2(R[1], R[0])), 0.0, 0.0
+    m02, m22, m12, m10, m11 = R[6], R[8], R[7], R[1], R[4]
+    a = math.asin(max(-1.0, min(1.0, m12)))
+    if abs(m12) > 0.99999:                      # on its side: b and c turn about the same line
+        b, c = 0.0, math.atan2(R[3], R[0])
+    else:
+        b, c = math.atan2(-m02, m22), math.atan2(-m10, m11)
+    return -math.degrees(c), math.degrees(a), math.degrees(b)
+
+
 def forest_zone(grid, s, types, tiles, item_data, fixed=False):
-    """The zone's forest items in its core into tiles {(cx, cy): [rows]}; rows [type, x, y, z, yaw deg, scale].
+    """The zone's forest items in its core into tiles {(cx, cy): [rows]}; rows [type, x, y, z, yaw deg, scale], and for
+    an item that leans (a verge clump or a guard rail along a slope, a rock face) the two angles more of forest_turn.
     fixed: types is the plan's list (region_plan.py) and a type not in it is an error, not a new index."""
     p = os.path.join(s.dir, "art", "forest", "managedItemData.json")
     if os.path.exists(p):
@@ -898,12 +964,12 @@ def forest_zone(grid, s, types, tiles, item_data, fixed=False):
                     raise KeyError(f"forest type {t} of {s.name} is not in the plan: run region_plan.py --add")
                 types[t] = len(types)
             R = it.get("rotationMatrix") or [1, 0, 0, 0, 1, 0, 0, 0, 1]
-            yaw = math.degrees(math.atan2(R[1], R[0]))
+            yaw, ex, ey = forest_turn(R)
             sc = it.get("scale", 1)
             sc = sc[0] if isinstance(sc, list) else sc
             cx, cy = grid.cell_of(x, y)
-            tiles.setdefault((cx, cy), []).append([types[t], round(x, 2), round(y, 2), round(z, 3), round(yaw, 1),
-                                                   round(float(sc), 3)])
+            row = [types[t], round(x, 2), round(y, 2), round(z, 3), round(yaw, 1), round(float(sc), 3)]
+            tiles.setdefault((cx, cy), []).append(row + [round(ex, 1), round(ey, 1)] if ex or ey else row)
             n += 1
     return n
 
@@ -1195,6 +1261,7 @@ def main():
         "tiles": {f"{cx}_{cy}": len(v) for (cx, cy), v in tiles.items()},
         "forestTiles": {f"{cx}_{cy}": len(v) for (cx, cy), v in ftiles.items()},
         "forestTypes": sorted(ftypes, key=ftypes.get),
+        "forestNear": [i for i, t in enumerate(sorted(ftypes, key=ftypes.get)) if near_type(t)],
         "far": far, "farRadius": int(grid.cfg.get("far_radius", 16)),
         "collisionRadius": int(grid.cfg.get("collision_radius", 1)),
         "colCell": blocks.collision_cell_m() if cells else None, "colCells": cells[0] if cells else [],

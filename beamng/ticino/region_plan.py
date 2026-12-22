@@ -12,6 +12,8 @@ The lists only grow (--add): a new zone's new layer goes to the end, so the slic
 z0 / maxHeight or the order of a list means building every slice again.
 
     python region_plan.py [--add] [--cache <folder>]       (reads the zone zips by HTTP range, about a minute)
+    python region_plan.py --level <level folder> ...       only grows the lists by what these built levels have (a zone,
+                                                           or the Malcantone: the pipeline that builds both), no download
 """
 import argparse
 import glob
@@ -54,8 +56,8 @@ def fetch(zone, asset_id, cache):
     return zone
 
 
-def scan(zone, cache):
-    ld = os.path.join(cache, zone, "levels", zone)
+def scan(zone, cache, ld=None):
+    ld = ld or os.path.join(cache, zone, "levels", zone)
     sc = blocks.scene_files(ld)
     tb = next(o for objs in sc.values() for o in objs if o.get("class") == "TerrainBlock")
     z0 = float(tb["position"][2])
@@ -76,11 +78,30 @@ def grow(lst, new):
             lst.append(v)
 
 
+def grow_from(plan, levels):
+    """The plan's lists grown by the layers, forest types and ground types of built levels. Not the pair shapes of
+    perf_forest (edge_tuft_pair_..., made out of one level's own plants: no zone has them, zone_steps.ZONE_SKIP)."""
+    for ld in levels:
+        r = scan(None, None, ld)
+        grow(plan["layers"], r["layers"])
+        grow(plan["forestTypes"], [t for t in r["forest"] if "_pair_" not in t])
+        grow(plan["groundTypes"], r["ground"])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--add", action="store_true", help="keep the plan's lists and append what is new")
     ap.add_argument("--cache", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "ticino_plan_cache"))
+    ap.add_argument("--level", nargs="+", help="level folders whose layers and types join the plan's lists")
     a = ap.parse_args()
+    if a.level:
+        plan = json.load(open(PLAN))
+        n = [len(plan[k]) for k in ("layers", "forestTypes", "groundTypes")]
+        grow_from(plan, a.level)
+        with open(PLAN, "w") as f:
+            json.dump(plan, f, indent=1)
+        print("layers, forest types, ground types:", n, "->", [len(plan[k]) for k in ("layers", "forestTypes", "groundTypes")])
+        return
     ids = zipremote.assets(TAG)
     zones = zone_names(ids)
     with ThreadPoolExecutor(8) as ex:

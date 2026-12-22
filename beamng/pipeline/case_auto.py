@@ -1060,6 +1060,7 @@ def case_auto_step(root, report=None, only=None):
     try:
         objs, ntri, ntri_far = [], 0, [0]
         for (tx, ty), mesh in sorted(tiles.items()):
+            mesh.parts = {k: v for k, v in mesh.parts.items() if v[0]}
             if not mesh.parts:
                 continue
             mesh.parts = {k.replace("mp_pura_", f"mp_{PREFIX}_"): v for k, v in mesh.parts.items()}

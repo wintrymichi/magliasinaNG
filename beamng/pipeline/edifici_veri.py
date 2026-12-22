@@ -26,6 +26,7 @@ import hashlib, json, math, os, re, sys, tempfile, time, zipfile
 import numpy as np
 import shapely
 import bng
+from area import here
 import optimize_level
 from config import LEVEL_NAME
 
@@ -574,7 +575,10 @@ def edifici_veri_step(root, report=None, spec_path=SPEC):
     import lamps as pl
     import poles as pr
     t0 = time.time()
-    spec = json.load(open(spec_path))["sites"]
+    spec = [s for s in json.load(open(spec_path))["sites"] if here(*s["outline"][0])]    # a Ticino zone: its own
+    if not spec:
+        print("edifici_veri: none of its buildings is in this zone", flush=True)
+        return {"sites": 0}
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     grp = f"{lv}/main/MissionGroup/buildings/items.level.json"

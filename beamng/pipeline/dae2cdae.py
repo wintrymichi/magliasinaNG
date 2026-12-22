@@ -147,6 +147,13 @@ def _mesh(geo, binds, mat_name, materials, mindex):
         if kinds[k][0] not in src:
             raise Unsupported("source " + kinds[k][0].decode())
     corners = np.concatenate(corner_rows)
+    # a wall with a corner "nan" in the Collada file (six wall tiles of ti_1_7) stopped its whole tile from being
+    # compiled ("cannot convert float NaN to integer"): that triangle goes, the game cannot draw it either
+    bad = ~np.isfinite(src[kinds[b"VERTEX"][0]][:, :3]).all(1) if kinds[b"VERTEX"][0] in src else None
+    if bad is not None and bad.any() and len(corners) and corners[:, 0].max() < len(bad):
+        ok = ~bad[corners[:, 0]].reshape(-1, 3).any(1)
+        corners = corners[np.repeat(ok, 3)]
+        tri_mat = [np.concatenate(tri_mat)[ok]]
     if not len(corners):
         raise Unsupported("no triangles")
     for j, k in enumerate(order):

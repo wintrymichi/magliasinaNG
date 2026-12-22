@@ -173,6 +173,8 @@ class Mesh:
     def builder(self, origin):
         mb = bng.MeshBuilder()
         for mat, (P, Nn, UV, C) in self.parts.items():
+            if not P:                           # a material asked for and never drawn on (a tile of a Ticino zone)
+                continue
             V = np.concatenate(P).reshape(-1, 3)
             mb.add(mat, V, uvs=np.concatenate(UV).reshape(-1, 2), normals=np.concatenate(Nn).reshape(-1, 3),
                    colors=np.concatenate(C).reshape(-1, 4))
