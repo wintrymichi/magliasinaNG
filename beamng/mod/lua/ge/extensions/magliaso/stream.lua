@@ -53,6 +53,10 @@ M.EVERY_LATE_MS = 40      -- while more than LATE are missing inside their own d
 M.LATE = 5
 M.READ_MS = 3             -- tile files read in a frame
 M.HIDE_FRAMES = 2
+-- true: the far copy is hidden in the frame the near object is made, and shown in the frame it is deleted. Every change
+-- of the scene costs the engine a frame of its own (v3.5 test, 2026-12-22: about 200 ms, nearly the same for one object
+-- or for 300), so the two layers swap in one frame instead of two or four.
+M.ATOMIC = true
 M.SHOW_MS = 50            -- the far copies of the next deletions are shown this long before the burst that may do them
 M.SHOW_N = 8              -- and only of so many: the others keep their near object alone until their turn
 M.JUMP_M = 300            -- the car farther than this from where it was CHECK_MS ago: a spawn or a teleport
@@ -301,7 +305,18 @@ local function add(e)
   if colour and not S.nightOf then S.nightOf, S.night = e, colour end
   if #e.ids < #e.s then return true end
   e.id, e.frame, e.out, e.fails = e.ids[#e.ids], S.frame, nil, nil
-  if e.n then S.toHide[#S.toHide + 1] = e end
+  if e.n then
+    if M.ATOMIC then
+      local far = farOf(e)
+      if far and not e.hid then
+        far:setHidden(true)
+        e.hid = true
+        S.hidden = S.hidden + 1
+      end
+    else
+      S.toHide[#S.toHide + 1] = e
+    end
+  end
   return true
 end
 
@@ -318,6 +333,7 @@ end
 
 -- the far copy of the first deletion is shown, but not yet long enough
 local function tooEarly()
+  if M.ATOMIC then return false end
   local e = S.dels[S.dpos]
   return e and e.ids[1] and not e.want and not (e.out and S.frame - e.out >= M.HIDE_FRAMES)
 end
@@ -325,6 +341,7 @@ end
 local function del(e)
   local n = #e.ids
   if n == 0 or e.want then return false end
+  if M.ATOMIC then showFar(e) end
   e.id, e.out = nil, nil
   e.t.live = e.t.live - 1
   S.live, S.deleted = S.live - n, S.deleted + n
@@ -701,7 +718,7 @@ local function jumpFrame(now)
   elseif S.apos <= #S.adds and S.adds[S.apos].key < M.JUMP_NEAR_M - 1e6 then
     near = true
   end
-  showNext(huge)
+  if not M.ATOMIC then showNext(huge) end
   if near and now - j.t0 < M.JUMP_MAX_MS then
     j.settle = M.HIDE_FRAMES + 1
     pauseGame()
@@ -786,7 +803,7 @@ local function update()
   if S.missing == 0 then S.rush = nil end
   local every = S.rush and 0 or S.missing > M.LATE and M.EVERY_LATE_MS or urgent and M.EVERY_BUSY_MS or M.EVERY_MS
   if now - S.lastBurst < every - M.SHOW_MS then return end
-  showNext(M.SHOW_N)
+  if not M.ATOMIC then showNext(M.SHOW_N) end
   if now - S.lastBurst < every or tooEarly() or not gateOpen(paused) then return end
   work(S.rush and M.RUSH_MS or urgent and M.BURST_MS or M.BURST_EASY_MS)
 end

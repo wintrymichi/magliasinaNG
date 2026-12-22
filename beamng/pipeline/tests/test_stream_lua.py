@@ -75,7 +75,7 @@ function Obj:setHidden(h)
   if h then
     assert(self.isFar, "only far copies are hidden")
     local n = W.nearOf(self)
-    assert(n and W.frame - n.born >= 2, "far copy hidden without its near object: " .. self.name)
+    assert(n and W.frame - n.born >= (W.atomic and 0 or 2), "far copy hidden without its near object: " .. self.name)
   elseif self.hidden then
     self.shownAt = W.frame
   end
@@ -86,7 +86,7 @@ function Obj:delete()
   if not W.objs[self.id] then return end
   if self.near then
     local f = W.farOf[self.f.shapeName]
-    assert(not (f and (f.hidden or f.shownAt and W.frame - f.shownAt < W.showFrames)), "near object gone too early")
+    assert(not (f and (f.hidden or f.shownAt and W.frame - f.shownAt < (W.atomic and 0 or W.showFrames))), "near object gone too early")
   end
   if self.kids then for _, k in pairs(self.kids) do k:delete() end end
   if self.group then self.group.kids[self.id] = nil end
@@ -186,6 +186,7 @@ class World:
     def load(self):
         with open(LUA, encoding="utf-8") as f:
             self.M = self.lua.execute(f.read())
+        self.W.atomic = bool(self.M.ATOMIC)         # the two layers swap in one frame (2026-12-22)
         self.M.onExtensionLoaded()
 
     def read(self, path):                            # jsonReadFile

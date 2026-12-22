@@ -122,7 +122,25 @@ local STEPS = {
   {"delnosh", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
 }
 
-local function pick(n)
+-- set "pieces" (run(n, false, "pieces")): what in a load costs. Shapes cut in pieces share their materials and
+-- textures: piece 1 alone, then piece 2 alone (its materials are in memory now), then a second object of piece 1's
+-- shape while the first is there (the whole resource in memory), then all deleted.
+local function mk1(k) return function(e)
+  e.ids = e.ids or {}
+  if e.s[k] then e.ids[#e.ids + 1] = make(e, e.s[k], false) end
+end end
+local STEPS_PIECES = {
+  {"nop", function(e) end},
+  {"piece1", function(e) e.ids = {} mk1(1)(e) end},
+  {"piece2", mk1(2)},
+  {"dupnear", mk1(1)},
+  {"piece3", mk1(3)},
+  {"delall", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+  {"again1", function(e) e.ids = {} mk1(1)(e) end},
+  {"delall2", function(e) for _, o in ipairs(objs(e.ids)) do o:delete() end e.ids = {} end},
+}
+
+local function pick(n, multi)
   local cam = core_camera.getPosition()
   local fwd = core_camera.getForward and core_camera.getForward() or nil
   local idx = jsonReadFile(DIR .. "index.json")
@@ -134,7 +152,7 @@ local function pick(n)
       local dx, dy, dz = e.c[1] - cam.x, e.c[2] - cam.y, e.c[3] - cam.z
       local d = math.sqrt(dx * dx + dy * dy + dz * dz)
       local ahead = fwd and (dx * fwd.x + dy * fwd.y) / math.max(d, 1) or 1
-      if d > 30 and d < 350 then all[#all + 1] = {e = e, d = d, ahead = ahead} end
+      if d > 30 and d < 350 and (not multi or #e.s >= 2) then all[#all + 1] = {e = e, d = d, ahead = ahead} end
     end
   end
   -- in view first, then the nearest
@@ -151,7 +169,7 @@ end
 local function log2(s) log("I", TAG, s) print(TAG .. ": " .. s) end
 
 -- run(n, paused): n shapes; paused true: the game (physics) paused during the run
-function M.run(n, paused)
+function M.run(n, paused, set)
   if R then log2("already running") return end
   n = tonumber(n) or 16
   if paused and simTimeAuthority and simTimeAuthority.pause then simTimeAuthority.pause(true) end
@@ -161,9 +179,9 @@ function M.run(n, paused)
   g.canSave = false
   g:registerObject("mgs_bench")
   scenetree.MissionGroup:addObject(g)
-  R = {n = n, list = pick(n), i = 1, step = 0, wait = SETTLE, rows = {}, frame = 0, last = nil, label = "settle",
+  R = {n = n, list = pick(n, set == "pieces"), steps = set == "pieces" and STEPS_PIECES or STEPS, i = 1, step = 0, wait = SETTLE, rows = {}, frame = 0, last = nil, label = "settle",
        labelAge = 0, group = g, wasOn = wasOn, t0 = os.time(), paused = paused}
-  log2(string.format("%d shapes round the camera; about %d frames", #R.list, SETTLE + #R.list * #STEPS * (AFTER + GAP)))
+  log2(string.format("%d shapes round the camera; about %d frames", #R.list, SETTLE + #R.list * #R.steps * (AFTER + GAP)))
 end
 
 local median
@@ -198,7 +216,7 @@ local function finish()
   end
   local lines = {string.format("quiet frame median %.1f ms (%d frames)", b, #base),
                  "step       lua_med  worst_med  worst_max  extra_med  extra_max  (ms; extra = over quiet, all " .. AFTER .. " frames)"}
-  for _, st in ipairs(STEPS) do
+  for _, st in ipairs(R.steps) do
     local s = by[st[1]]
     if s then
       local w, x = {}, {}
@@ -212,7 +230,7 @@ local function finish()
   R.summaryLines = lines
   lines[#lines + 1] = "castShadows field read back: " .. tostring(R.castShadowsField)
   for _, l in ipairs(lines) do log2(l) end
-  local path = "/streambench/bench_" .. os.date("%Y%m%d_%H%M%S") .. (R.paused and "_paused" or "") .. ".csv"
+  local path = "/streambench/bench_" .. os.date("%Y%m%d_%H%M%S") .. (R.paused and "_paused" or "") .. (R.steps == STEPS_PIECES and "_pieces" or "") .. ".csv"
   local out = {"frame,dt_ms,label,step,age,entry,lua_ms,pieces,shape,dist,lua_kb"}
   for _, r in ipairs(rows) do
     out[#out + 1] = string.format("%d,%.2f,%s,%s,%s,%s,%.2f,%s,%s,%.0f,%.0f", r.frame, r.dt, r.label, r.step or "",
@@ -252,7 +270,7 @@ local function onUpdate()
   local e = R.list[R.i]
   if not e then return finish() end
   R.step = R.step + 1
-  local st = STEPS[R.step]
+  local st = R.steps[R.step]
   if not st then
     R.i, R.step = R.i + 1, 0
     R.wait = GAP
