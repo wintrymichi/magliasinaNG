@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.4](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Nightly v3.5 (test build)](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.5](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -24,7 +24,7 @@ The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano
 
 Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Street-level photos (Mapillary, Panoramax, KartaView and my own photos) are used only as a **visual reference** (poses, measurements, comparisons): they also tell hedges from walls and show the village fountains. No photo is in the repository or in the map: everything you see in them (façades, shutters, signs, guardrails, walls) is redrawn with original textures, and only positions, measurements and votes taken from them are kept. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
 
-**Contents:** [Screenshots](#screenshots) · [Install](#install) · [Nightly v3.5](#nightly-v35-test-build) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
+**Contents:** [Screenshots](#screenshots) · [Install](#install) · [New in v3.5](#new-in-v35) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
 
 ## Screenshots
 
@@ -51,7 +51,7 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 
 ### Manual install
 
-1. **Download both zips** `magliaso_pura_v3.4.zip` (the map) and `magliaso_pura_v3.4_skin.zip` (the cut slopes) from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.2 the map comes in two zips because GitHub takes at most 2 GB per file: both are needed.
+1. **Download both zips** `magliaso_pura_v3.5.zip` (the map) and `magliaso_pura_v3.5_skin.zip` (the cut slopes) from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.2 the map comes in two zips because GitHub takes at most 2 GB per file: both are needed.
 2. **Install them:** copy both zips, without unpacking them, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
 3. **Remove older versions** of the map from the same folder (any other `magliaso_pura_v*.zip`, also `magliaso_pura_v3.0.zip`, and any nightly or test zip). Every version uses the same level name, `magliaso_pura`, so two zips in the folder conflict.
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
@@ -81,13 +81,13 @@ To update the map later, do steps 7 to 9 again. To remove it, type `4` at step 9
 
 Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zips go to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes them by drag and drop).
 
-## Nightly v3.5 (test build)
+## New in v3.5
 
-The [nightly v3.5](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) is a **test build, not a release**: the stable version is still v3.4. It loads the detailed shapes in tiles around the car while you drive (a simple copy is always there far away), draws far buildings with one small texture and has simpler collision shapes. It also slopes the asphalt edge down to the ground on the Magliaso - Pura hairpins (fewer punctures) and gives every spawn point a picture.
+v3.5 is the same map as v3.4, made much lighter ([release notes](docs/release/RELEASE_v3.5.md)). It loads the detailed shapes in tiles around the car while you drive (a simple copy is always there far away), draws far buildings with one small texture and has simpler collision shapes. It also slopes the asphalt edge down to the ground on the Magliaso - Pura hairpins (fewer punctures) and gives every spawn point a picture. Clear the game's cache once after installing it (delete `temp/levels/magliaso_pura/` in the game's user folder): some textures kept their name but changed.
 
 Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070), the same 15-minute drive through six villages, both with the same settings: **Low settings, 2560x1440, DLAA** (Direct3D 12, no frame rate cap). With higher settings expect lower frame rates and more video memory:
 
-| | v3.4 (stable) | Nightly v3.5 |
+| | v3.4 | v3.5 |
 |---|---|---|
 | Average frame rate | 70 fps | **92 fps** |
 | Frame rate in the worst seconds | 64 fps | **76 fps** |
@@ -96,11 +96,11 @@ Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D,
 | Video memory, peak | 7.9 GB | **4.8 GB** |
 | Loading time | 140 s | **91 s** |
 
-To try it, choose *Nightly* in the launcher. By hand: put **both** zips of the nightly (`magliaso_pura_v3.5_nightly.zip` and `magliaso_pura_v3.5_nightly_skin.zip`) in `mods`, remove or disable every other Magliaso zip, and clear the game's cache once (delete `temp/levels/magliaso_pura/` in the game's user folder). Found a problem? Open an [issue](https://github.com/wintrymichi/magliasinaNG/issues) and say that it is the nightly.
+The [nightly](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) (*Nightly* in the launcher) is where the next version is tried first: it is a test build, not a release.
 
 ## Multiplayer (BeamMP)
 
-There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.4) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
+There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.5) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
 
 **With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 2.5 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
 
@@ -108,15 +108,15 @@ There is an official [BeamMP](https://beammp.com) server for the map: **`server.
 
 1. **Install BeamMP** from [beammp.com](https://beammp.com) (free; it needs BeamNG.drive from Steam) and start its launcher.
 2. In the game choose *Multiplayer*, then *Direct Connect*, and enter `server.wintrymichi.ch` and port `30814`.
-3. The first time, BeamMP downloads the map from the server (the two zips, about 2.5 GB). You do not need to install it in `mods` for this.
+3. The first time, BeamMP downloads the map from the server (the two zips, about 2.6 GB). You do not need to install it in `mods` for this.
 
 Other players see the name of your BeamMP account. Without an account you join as a guest (the launcher does this by itself if you are not logged in) and BeamMP gives you an automatic name: to play with your own name, create a free account on [beammp.com](https://beammp.com) and log in once in the game.
 
 ## Requirements
 
-- **BeamNG.drive 0.41** and **32 GB of RAM** (16 GB with a large page file).
-- **About 2.5 GB of disk** for the two zips of v3.4 (the map and the cut slopes), more for the game's cache of the converted shapes.
-- **What to expect:** v3.4, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070, Low settings, 2560x1440, DLAA): 140 s to load, 16.3 GB of RAM in use at the peak, 7.9 GB of video memory, 70 fps on average. v3.2, measured in its in-game test (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p): the first load takes 135 s with an empty cache, 20.7 GB of RAM in use at the peak (27.8 GB committed), 7.2 GB of video memory, 109-130 fps.
+- **BeamNG.drive 0.41** and **16 GB of RAM** (32 GB is comfortable).
+- **About 2.6 GB of disk** for the two zips of v3.5 (the map and the cut slopes), more for the game's cache of the converted shapes.
+- **What to expect:** v3.5, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070, Low settings, 2560x1440, DLAA): 91 s to load, 11.2 GB of RAM in use at the peak, 4.8 GB of video memory, 92 fps on average. On High settings (same PC and resolution) 65-106 fps at ten places, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory.
 - The first load is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
 The requirements and measures of the older versions are in the [CHANGELOG](CHANGELOG.md).
@@ -170,8 +170,8 @@ AI traffic works on the whole road network, with one-way streets, roundabouts an
 
 | Problem | What to do |
 |---|---|
-| The game stalls after loading, or the whole PC lags | The map needs a lot of memory (v3.2: 20.7 GB of RAM in use at the peak, 7.2 GB of video memory). Close the browser, Discord and other programs before loading it, and give Windows a large page file if the PC has 16 GB. |
-| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (the two zips `magliaso_pura_v3.4.zip` and `magliaso_pura_v3.4_skin.zip`, no other `magliaso_pura_v*.zip`) and that the zips are still zipped. |
+| The game stalls after loading, or the whole PC lags | The map needs a lot of memory (v3.5: 11.2 GB of RAM in use at the peak on Low settings, about 13.5 GB on High, 4.8-7.7 GB of video memory). Close the browser, Discord and other programs before loading it, and give Windows a large page file if the PC has 16 GB. |
+| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (the two zips `magliaso_pura_v3.5.zip` and `magliaso_pura_v3.5_skin.zip`, no other `magliaso_pura_v*.zip`) and that the zips are still zipped. |
 | The map is missing from the Freeroam list after updating the game | The game switches every mod off after an update: enable the map in the mod manager. |
 | The first load is slow | That is normal: the game converts the shapes once (v3.2: 135 s with an empty cache in the test), then loads faster. |
 | After updating, parts of the map still look like the old version | The game may still show shapes it converted for the old zip. Delete the `temp/levels/magliaso_pura/` folder in the game's user folder (the one that holds `mods`) and load the level again. |
@@ -188,6 +188,7 @@ Each limitation has an issue where the details, the places and the possible fix 
 
 | Limitation | Issue |
 |---|---|
+| Black slits under some rock cuts along the roads (for example on the climb to Pura): the ground under the edge of the rock is too low. The fix comes in v3.6. | — |
 | Not yet reviewed in the game: the river water, the grip of the paving, the street lamp lights at night. | [#8](https://github.com/wintrymichi/magliasinaNG/issues/8) |
 | Palms, grass density and vineyard row spacing are estimates. Where OpenStreetMap gives no surface, swissTLM3D applies. | [#9](https://github.com/wintrymichi/magliasinaNG/issues/9) |
 | The plinth of a few houses blocks a trail (12 blocked trail points instead of 10, for example in an alley below Pura). | [#10](https://github.com/wintrymichi/magliasinaNG/issues/10) |

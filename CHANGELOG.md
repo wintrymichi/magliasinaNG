@@ -2,6 +2,18 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.5 (22 December 2026)
+
+**Requirements, as measured in the in-game test** (BeamNG.drive 0.41, Windows 11, Direct3D 12, Ryzen 7 7800X3D, 32 GB, RTX 4070, Low settings, 2560x1440, DLAA, the same 15-minute drive through six villages, 22 December 2026): 91 s to load (v3.4: 140 s), 11.2 GB of RAM in use at the peak (16.3 GB), 4.8 GB of video memory (7.9 GB), 92 fps on average (70), 76 fps in the worst 1 % (64), 37 frames over 50 ms (51). On High settings at ten places: 65-106 fps, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory. The two zips are 2.6 GB.
+
+For BeamNG.drive 0.41. Two zips, both needed: `magliaso_pura_v3.5.zip` and `magliaso_pura_v3.5_skin.zip`. They are the nightly v3.5 as tested in the game on 22 December 2026 (sha256 c631ac5a...f08f26a and d9f5c7af...9857473): the light map of PR #172 (`claude/v3.5-light-map`) with the Lua patch of `nightly_v35_lua.yml` (near objects dynamic, `DYN_ALL`, against the stutter; Italy's `italy_rocksface` material in the level against the orange rocks), release tag at `85b1615` of `claude/project-thread-lwsnlj`. The cache must be cleared once (some textures kept their name). AI traffic still not finished (#83); black slits under some rock cuts (in v3.4 too) are fixed in v3.6 (`skin_feet`).
+
+- **Loading in tiles** (`perf_stream`, Lua extension `magliaso_stream`): the detailed shapes load around the car while driving, a simple far copy stays; in a time trial only the race corridor loads in detail (`perf_race`). Near pieces are created as dynamic objects: a new static TSStatic cost about 200 ms at the first load of its shape, a dynamic one about 9 ms.
+- **Far view** (`perf_far`, `perf_view`, `perf_distance`): far buildings and roads drawn with one small blurred texture, lit at night.
+- **Lighter data** (`perf_collision`, `perf_clean`, `perf_hidden`, `perf_trim`, `perf_atlas`, `perf_textures`): simpler collision shapes; walls inside the roads, buried faces and duplicates removed; the empty parts of the texture sheets cropped (almost half of all texture pixels).
+- **Asphalt edge** (`road_lips`): the edge slopes down to the ground on the Magliaso - Pura hairpins (punctures).
+- **Rock faces and hedges** (`rock_faces`, `street_hedges`): rock on the cut rock, bushes instead of oversized cypress hedges; a picture and a readable name for every spawn point (`spawn_previews`).
+
 ## v3.4 (20 December 2026)
 
 **Size:** about the same map zip as v3.3; the two zips together are 2.5 GB.
