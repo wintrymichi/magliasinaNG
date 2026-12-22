@@ -1,4 +1,5 @@
 -- MagliasinaNG: where the frame time of the loading in pieces goes (2026-12-22, for the stutter of the v3.5 nightly).
+-- Test tool, NOT in the mod: copy it to <user folder>/lua/ge/extensions/magliaso/streambench.lua for a bench run.
 -- A test tool, not part of the map: load it from the console with the car standing still,
 --   extensions.load("magliaso_streambench"); magliaso_streambench.run()        (or run(24) for 24 shapes)
 -- It turns the streamer off (every far copy shown, every near object deleted), waits, then on N near shapes round the

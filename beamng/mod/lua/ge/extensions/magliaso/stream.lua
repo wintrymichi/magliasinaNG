@@ -64,10 +64,10 @@ M.ATOMIC = true
 M.DYN_SWAP = false
 M.SWAP_FRAMES = 3
 M.SWAP_N = 4
--- true: every near object stays dynamic. Measured (2026-12-22, Magliaso): a static one costs ~200 ms at its first load,
--- a dynamic one ~9-27 ms, and 40 dynamic shapes drew as fast as static ones standing still; on the Ticino dynamic objects
--- were drawn in every shadow cascade (14 vs 83 fps in Lugano), so it is measured while driving before it is the default.
-M.DYN_ALL = false
+-- true: every near object stays dynamic. Measured (2026-12-22, the main PC, 240 s lap Magliaso -> Agno): a static one
+-- costs ~200 ms at its first load, a dynamic one ~9 ms; frames over 50 ms static 313-422, dynamic 9; mean fps 63-70 ->
+-- 94, 1 % low 4 -> 34, RAM 18.6 -> 16.0 GB. (On the Ticino, 2026-10-30, dynamic objects cost fps in Lugano: not here.)
+M.DYN_ALL = true
 -- dynamic objects whose load distance "r" is at most this many metres cast no shadow (0: all cast). "r" is the distance of
 -- the shape's near level + 300 m, so small pieces (benches, signs, small houses) have the shortest.
 M.NOSHADOW_R = 0

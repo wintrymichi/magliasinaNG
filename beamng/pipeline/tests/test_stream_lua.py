@@ -31,7 +31,7 @@ KMH = 1 / 3.6
 
 FAKE = r"""
 local py = ...
-W = {ms = 0, frame = 0, objs = {}, names = {}, nextId = 100, made = 0, deleted = 0, spawnMs = 8, delMs = 0.5, showFrames = 2,
+W = {dynOk = true, ms = 0, frame = 0, objs = {}, names = {}, nextId = 100, made = 0, deleted = 0, spawnMs = 8, delMs = 0.5, showFrames = 2,
      logs = {}, paused = false, toggles = 0, wide = 0, createCalls = 0, reads = 0}
 function vec3(x, y, z) return {x = x, y = y, z = z} end
 function log(l, tag, msg) W.logs[#W.logs + 1] = l .. " " .. msg end
@@ -541,7 +541,7 @@ def test_fields_rotation_scale():
     w.settle()
     o = next(o for o in w.W.objs.values() if o.near)
     assert dict(o.f) == {"shapeName": "/levels/magliaso_pura/a.cdae", "instanceColor": "0 0 0 1", "nightEmissive": "1",
-                         "useInstanceRenderData": "1", "collisionType": "None", "dynamic": "false"}
+                         "useInstanceRenderData": "1", "collisionType": "None", "dynamic": "true"}
     assert (o.pos.x, o.pos.y, o.pos.z) == (1.5, 2, 3) and (o.scale.x, o.scale.y, o.scale.z) == (1, 2, 3)
     assert list(o.q.values()) == pytest.approx([0, 0, -math.sin(a / 2), math.cos(a / 2)])
     far = w.W.farBy["/levels/magliaso_pura/a.cdae"]
@@ -700,7 +700,6 @@ def _objs(w):
 def test_dyn_all():
     """DYN_ALL: every near object dynamic, the far copies follow as for static ones, nothing left at the end."""
     w = World()
-    w.W.dynOk = True
     w.M.DYN_ALL = True
     w.begin((-2500, 0, 0))
     w.settle()
@@ -722,6 +721,10 @@ def test_set_mode():
     w.W.dynOk = True
     w.begin((0, 0, 0))
     w.settle()
+    assert _objs(w) and all(o.f["dynamic"] == "true" for o in _objs(w))      # the default
+    w.M.setMode("static")
+    w.settle()
+    w.exact((0, 0, 0))
     assert all(o.f["dynamic"] == "false" for o in _objs(w))
     w.M.setMode("dynlow", 10 ** 9)
     w.settle()

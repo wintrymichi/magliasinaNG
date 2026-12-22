@@ -61,7 +61,7 @@ jobs:
           Z="$RUNNER_TEMP/z/$NAME.zip"
           (cd "$T" && zip -q -X "$Z" -@ < "$RUNNER_TEMP/list.txt")
           python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries')" "$Z"
-          unzip -p "$Z" lua/ge/extensions/magliaso/stream.lua | grep -c DYN_SWAP
+          unzip -p "$Z" lua/ge/extensions/magliaso/stream.lua | grep -c "^M.DYN_ALL = true"
           ls -l "$Z"
           test "$(stat -c %s "$Z")" -lt 2147000000
 
