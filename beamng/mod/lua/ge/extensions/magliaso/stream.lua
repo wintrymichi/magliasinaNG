@@ -57,6 +57,13 @@ M.HIDE_FRAMES = 2
 -- of the scene costs the engine a frame of its own (v3.5 test, 2026-12-22: about 200 ms, nearly the same for one object
 -- or for 300), so the two layers swap in one frame instead of two or four.
 M.ATOMIC = true
+-- true: a near object is made dynamic first and SWAP_FRAMES later replaced by a static one of the same shape. The
+-- engine loads a shape for a new static TSStatic in about 200 ms, for a dynamic one in about 27 ms, and a static one of a
+-- shape already in memory costs about 9 ms (v3.5 bench, 2026-12-22). Dynamic objects are drawn in every shadow cascade
+-- (the Ticino lag of 2026-10-30), so they are kept only for those few frames. SWAP_N: swaps a frame at most.
+M.DYN_SWAP = false
+M.SWAP_FRAMES = 3
+M.SWAP_N = 4
 M.SHOW_MS = 50            -- the far copies of the next deletions are shown this long before the burst that may do them
 M.SHOW_N = 8              -- and only of so many: the others keep their near object alone until their turn
 M.JUMP_M = 300            -- the car farther than this from where it was CHECK_MS ago: a spawn or a teleport
@@ -226,7 +233,7 @@ local function farColour(e)
 end
 
 -- one object: a shape, or a piece of one
-local function make(e, shape, colour)
+local function make(e, shape, colour, dyn)
   if FS and FS.fileExists and not FS:fileExists(shape) then error("no such file") end
   local g = group()
   local o = createObject("TSStatic")
@@ -240,7 +247,7 @@ local function make(e, shape, colour)
     end
     if colour then o:setField("instanceColor", 0, colour) end
     o:setField("collisionType", 0, "None")
-    o:setField("dynamic", 0, "false")
+    o:setField("dynamic", 0, dyn and "true" or "false")
     o.canSave = false
     local p = e.p
     o:setPosition(vec3(p[1], p[2], p[3]))
@@ -278,7 +285,8 @@ local function add(e)
   local okc, colour = pcall(farColour, e)
   colour = okc and colour or nil
   if #e.ids > 0 then colour = e.night end                   -- all pieces alike; nightSync() changes them together
-  local ok, o = pcall(make, e, shape, colour)
+  local dyn = M.DYN_SWAP
+  local ok, o = pcall(make, e, shape, colour, dyn)
   if S ~= s then                        -- the level ended inside the engine's call
     if ok then pcall(function() o:delete() end) end
     return true
@@ -300,6 +308,7 @@ local function add(e)
     return true
   end
   e.ids[#e.ids + 1] = o:getID()
+  if dyn then S.swaps[#S.swaps + 1] = {e = e, k = #e.ids, id = e.ids[#e.ids], at = S.frame + M.SWAP_FRAMES} end
   S.live, S.made = S.live + 1, S.made + 1
   if #e.ids == 1 then e.t.live, e.night = e.t.live + 1, colour end
   if colour and not S.nightOf then S.nightOf, S.night = e, colour end
@@ -378,6 +387,42 @@ local function whole(e)
     if not byId(id) then return false end
   end
   return true
+end
+
+-- The dynamic objects of DYN_SWAP replaced by static ones (oldest first, SWAP_N a frame). An object deleted meanwhile
+-- (its entry dropped) is skipped; a static one that cannot be made leaves the dynamic one where it is.
+local function swaps()
+  local q, n, keep = S.swaps, 0, 0
+  for i = 1, #q do
+    local w = q[i]
+    q[i] = nil
+    local e = w.e
+    if e.ids[w.k] ~= w.id then                              -- gone already
+    elseif S.frame < w.at or n >= M.SWAP_N then
+      keep = keep + 1
+      q[keep] = w
+    else
+      n = n + 1
+      local s = S
+      local ok, o = pcall(make, e, e.s[w.k], e.night, false)
+      if S ~= s then
+        if ok then pcall(function() o:delete() end) end
+        return
+      end
+      if ok then
+        local nid = o:getID()
+        e.ids[w.k] = nid
+        if e.id == w.id then e.id = nid end
+        S.swapped = S.swapped + 1
+        if not pcall(function() local d = byId(w.id) if d then d:delete() end end) then
+          warn("swap", "a dynamic object of " .. tostring(e.s[w.k]) .. " was not deleted")
+        end
+      else
+        S.swapFailed = S.swapFailed + 1
+        warn("swap", "static object not made, the dynamic one stays: " .. tostring(e.s[w.k]) .. ": " .. tostring(o))
+      end
+    end
+  end
 end
 
 local function hideFars()
@@ -621,6 +666,7 @@ local function start()
   end
   S = {cell = tonumber(idx.cell) or 384, margin = tonumber(idx.margin) or 300, tiles = {}, toRead = {}, entries = 0,
        adds = {}, apos = 1, dels = {}, dpos = 1, toHide = {}, missing = 0, retryAt = huge, warned = {},
+       swaps = {}, swapped = 0, swapFailed = 0,
        frame = 0, lastWork = -1e9, waited = 0, w1 = huge, w2 = huge, lastBurst = -1e9, lastCheck = -1e9, lastNight = 0,
        live = 0, hidden = 0, made = 0, deleted = 0, failed = 0, noFar = 0, badTiles = 0, badEntries = 0,
        madeMs = 0, slowMs = 0, slow30 = 0, retargets = 0, bursts = 0, jumps = 0}
@@ -775,6 +821,7 @@ local function update()
   end
   S.lastNow = now
   if #S.toHide > 0 then hideFars() end
+  if #S.swaps > 0 then swaps() end
   if now - S.lastCheck >= M.CHECK_MS then
     S.lastCheck = now
     local x, y = S.car and S.car[1], S.car and S.car[2]
@@ -838,7 +885,8 @@ function M.status()
           noFarCopy = S.noFar, badTiles = S.badTiles, badEntries = S.badEntries, bursts = S.bursts, jumps = S.jumps,
           pausedForJump = S.paused or false, msPerObject = S.made > 0 and S.madeMs / S.made or 0,
           race = S.along and S.raceId or nil, slowestMs = S.slowMs, slowestShape = S.slowShape, over30ms = S.slow30, viewScale = viewScale,
-          lines = S.lines or "unknown", meshDetail = S.quality or "unknown", following = #(S.at or {}) / 3}
+          lines = S.lines or "unknown", meshDetail = S.quality or "unknown", following = #(S.at or {}) / 3,
+          dynSwap = M.DYN_SWAP, swapped = S.swapped, swapFailed = S.swapFailed, swapsWaiting = #S.swaps}
 end
 
 function M.setEnabled(on)

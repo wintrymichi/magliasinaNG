@@ -64,7 +64,8 @@ function Obj:registerObject(name)
   W.objs[self.id] = self
   if name ~= "" then self.name = name; W.names[name] = self end
   if self.cls == "TSStatic" and not self.isFar then
-    assert(self.f.collisionType == "None" and self.f.dynamic == "false" and self.canSave == false)
+    assert(self.f.collisionType == "None" and self.canSave == false)
+    assert(self.f.dynamic == "false" or (W.dynOk and self.f.dynamic == "true"))
     W.ms = W.ms + W.spawnMs
     W.made = W.made + 1
     self.near = true
@@ -84,7 +85,7 @@ end
 function Obj:addObject(o) self.kids = self.kids or {}; self.kids[o.id] = o; o.group = self end
 function Obj:delete()
   if not W.objs[self.id] then return end
-  if self.near then
+  if self.near and not (W.dynOk and self.f.dynamic == "true") then  -- a dynamic one goes when its static one is there
     local f = W.farOf[self.f.shapeName]
     assert(not (f and (f.hidden or f.shownAt and W.frame - f.shownAt < (W.atomic and 0 or W.showFrames))), "near object gone too early")
   end
@@ -642,6 +643,49 @@ def test_pieces():
     w.settle()
     assert want(2499, 484) <= w.near() <= want(2499, 617)
     assert w.W.made > made0 and most == 1            # never two pieces of 25 ms in a frame
+    w.W.showFrames = 0
+    w.M.setEnabled(False)
+    assert not w.near() and w.W.check() == 0
+
+
+def _no_dynamic_left(w):
+    w.frame(10)
+    assert w.status()["swapsWaiting"] == 0
+    return [o.f.shapeName for o in w.W.objs.values() if o.near and o.f.dynamic == "true"]
+
+
+def test_dyn_swap():
+    """DYN_SWAP: every near object made dynamic, then replaced by a static one; none stays dynamic, none is lost."""
+    w = World()
+    w.W.dynOk = True
+    w.M.DYN_SWAP = True
+    w.begin((-2500, 0, 0))
+    w.settle()
+    assert not _no_dynamic_left(w)
+    w.exact((-2500, 0, 0))
+    worst = w.drive((-2500, 0, 0), (2500, 0, 0), 200)
+    assert worst == 0
+    w.settle()
+    assert not _no_dynamic_left(w)
+    w.exact((2500, 0, 0))
+    s = w.status()
+    assert s["swapped"] > 500 and s["swapFailed"] == 0
+    w.M.setEnabled(False)
+    assert not w.near()
+
+
+def test_dyn_swap_pieces():
+    w, want = _pieces_world()
+    w.W.dynOk = True
+    w.M.DYN_SWAP = True
+    w.begin((0, 0, 0))
+    w.settle()
+    for x in range(0, 2500, 2):
+        w.car((x, 0, 0))
+        w.frame()
+    w.settle()
+    assert not _no_dynamic_left(w)
+    assert want(2499, 484) <= w.near() <= want(2499, 617)
     w.W.showFrames = 0
     w.M.setEnabled(False)
     assert not w.near() and w.W.check() == 0
