@@ -2679,3 +2679,16 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   51 / 1404 / 37, mean fps 70.4 / 67.0 / 91.9, working set max 16.3 / 14.9 / 11.2 GB, VRAM 7.9 / 4.8 / 4.8 GB, load
   140 / 88 / 91 s. Published as the nightly by copying the zip tested in game from the draft case-auto-test
   (nightly_v35_lua.yml "publish <size>"), not by patching again: a second patch run gives other bytes (zip times).
+
+## Hill climb level (cronoscalata.py, thread "Creare il livello della cronoscalata Magliasina", 2026-12-22)
+
+- A second level, magliasina_cronoscalata, is cut out of a RELEASED map (time trial 001 + 1.2 km corridor, 4096 m
+  terrain window), not built: 32 s, 0.77 GB zip instead of 2.6 GB. Leaderboard sync needs only the same mission id
+  tail (`timeTrial/001-Magliaso_Pura`) and the same checkpoints: tempi.lua takes the route from the mission id and the
+  worker never checks the level. The mod's Lua is copied as mngcrono_* with LEVEL changed, so the main map's Lua
+  (active only on /magliaso_pura/) and the hill climb's never run twice.
+- The launcher lives only on main (beamng/launcher), the v3.5 pipeline only on the thread branches: launcher work for a
+  branch feature goes on its own branch from main (claude/project-thread-lohfft-launcher).
+- The workflow's first run died on `python -m pytest` (pytest is not on the runner): install it with numpy.
+- A fourth tab (Cronoscalata) left the settings button no room: its word was cut to "Im". The button is now the gear
+  alone with a tooltip. Look at every launcher screenshot after adding anything to the top bar.
