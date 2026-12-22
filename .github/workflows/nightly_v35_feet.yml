@@ -115,17 +115,27 @@ jobs:
           gh release upload case-auto-test "$RUNNER_TEMP/z/${NAME}_skin.zip" "$RUNNER_TEMP/z/skin_feet_report.json" --clobber
           gh release view case-auto-test --json assets -q '.assets[] | "\(.name) \(.size)"'
 
-      - name: Publish (pre-release nightly)
+      - name: Publish (pre-release nightly, as nightly v3.6)
         if: env.MODE == 'publish'
         run: |
           set -euo pipefail
-          TMP="$RUNNER_TEMP/upload_v35_skin.bin"
+          # michi 2026-12-22 17:01Z: the v3.5 nightly became the stable v3.5; this fix is the nightly v3.6. The map zip
+          # stays the same bytes (renamed), the _skin zip is replaced, title and notes are rewritten.
+          V="magliaso_pura_v3.6_nightly"
+          TMP="$RUNNER_TEMP/upload_v36_skin.bin"
           mv "$RUNNER_TEMP/z/${NAME}_skin.zip" "$TMP"
           gh release upload nightly "$TMP" --clobber
-          NEW=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q '.assets[] | select(.name == "upload_v35_skin.bin") | .id')
+          REL=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q .id)
+          A() { gh api "repos/$GH_REPO/releases/tags/nightly" -q ".assets[] | select(.name == \"$1\") | .id"; }
+          NEW=$(A upload_v36_skin.bin)
           SIZE=$(gh api "repos/$GH_REPO/releases/assets/$NEW" -q .size)
           test "$SIZE" = "$(stat -c %s "$TMP")"
-          OLD=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q ".assets[] | select(.name == \"${NAME}_skin.zip\") | .id")
-          if [ -n "$OLD" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$OLD"; fi
-          gh api -X PATCH "repos/$GH_REPO/releases/assets/$NEW" -f name="${NAME}_skin.zip" -q .name
-          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size)"'
+          for old in "${NAME}_skin.zip" "${V}_skin.zip"; do
+            OLD=$(A "$old"); if [ -n "$OLD" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$OLD"; fi
+          done
+          gh api -X PATCH "repos/$GH_REPO/releases/assets/$NEW" -f name="${V}_skin.zip" -q .name
+          MAP=$(A "${NAME}.zip")
+          if [ -n "$MAP" ]; then gh api -X PATCH "repos/$GH_REPO/releases/assets/$MAP" -f name="${V}.zip" -q .name; fi
+          gh api -X PATCH "repos/$GH_REPO/releases/$REL" -f name="Nightly v3.6 (2026-12-22)" \
+            -F body=@beamng/nightly/v36_notes.md -q .name
+          gh api "repos/$GH_REPO/releases/tags/nightly" -q '.name, (.assets[] | "\(.name) \(.size) \(.updated_at)")'

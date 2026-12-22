@@ -1,1 +1,1 @@
-hold (v3.6: wait for the v3.5 stable release; michi 2026-12-22 17:01Z)
+publish 748040350 (as nightly v3.6, after the v3.5 stable of 17:14Z)
