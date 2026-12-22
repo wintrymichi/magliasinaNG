@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "updated": "2026-12-22T21:58:27Z",
+ "sessions": [
+  {
+   "name": "Rendere il Ticino fluido come il Malcantone",
+   "session_id": "session_01FD2gfx9JoFc9hN8TfodUmv",
+   "status": "working",
+   "checklist": "✱ Leggere memoria, stato del branch ticino e misure di prestazioni\n○ Trovare cosa rende il Ticino più lento del Malcantone\n○ Correggere (più thread/agenti in parallelo)\n○ Render 3D di verifica sul PC più veloce\n○ Verifica finale estremamente severa\n○ Far partire il workflow ticino",
+   "task_summary": "Ticino matches Malcantone perf; working through checklist",
+   "context_used": null,
+   "context_max": 500000,
+   "rate_5h": 0.05,
+   "rate_7d": 0.58,
+   "rate_5h_resets": "2026-12-23T02:10:00Z",
+   "rate_7d_resets": "2026-12-26T01:00:00Z",
+   "now": "3 sub-agenti: Ticino streaming perf fixes, Fix Ticino city defects, Ticino base scene and installer; misura r0 sul PC in attesa del via di michi",
+   "read_at": "2026-12-22T21:54:15Z"
+  }
+ ],
+ "tasks": [],
+ "agents": [],
+ "totals": {
+  "tasks_total": 0,
+  "tasks_done": 0,
+  "tasks_failed": 0,
+  "tasks_running": 0,
+  "tokens_finished_agents": 0,
+  "finished_with_tokens": 0,
+  "finished_without_tokens": 0,
+  "tool_uses_finished_agents": 0
+ },
+ "events": [
+  {
+   "cmd": "note",
+   "text": "dashboard: primo test del reporter",
+   "ts": "2026-12-22T21:56:40Z"
+  }
+ ]
+}

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm MagliasinaNG</title>
+<style>
+:root{--bg:#0f1216;--card:#181d23;--line:#2a313a;--fg:#e6e9ee;--mut:#8b95a3;--ok:#3fb27f;--run:#4c8dff;--warn:#e0a63a;--bad:#e5534b}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--fg)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;padding:18px 22px;border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#age{color:var(--mut)}#age.stale{color:var(--warn)}main{padding:18px 22px;display:grid;gap:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile,.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.tile .v{font-size:28px;font-weight:650;font-variant-numeric:tabular-nums}.tile .l{color:var(--mut);font-size:12px}.tile .s{color:var(--mut);font-size:12px;margin-top:4px}
+.bar{height:8px;background:#232a33;border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--run)}
+.bar i.hi{background:var(--warn)}.bar i.max{background:var(--bad)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:12px}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.b{display:inline-block;padding:1px 8px;border-radius:9px;font-size:12px;border:1px solid}
+.b.done{color:var(--ok);border-color:var(--ok)}.b.started,.b.working{color:var(--run);border-color:var(--run)}
+.b.waiting,.b.blocked{color:var(--warn);border-color:var(--warn)}.b.failed{color:var(--bad);border-color:var(--bad)}.b.other{color:var(--mut);border-color:var(--mut)}
+.check{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:13px;margin-top:8px}
+.mut{color:var(--mut)}.ev{display:grid;grid-template-columns:70px 120px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:900px){.two{grid-template-columns:1fr}}
+.note{color:var(--mut);font-size:12px}
+</style></head><body>
+<header><h1>Swarm MagliasinaNG</h1><span id="age">caricamento…</span><span id="err" style="color:var(--bad)"></span></header>
+<main>
+<section class="tiles" id="tiles"></section>
+<section id="sessions"></section>
+<section class="two">
+ <div class="card"><h2>Agenti: cosa stanno facendo</h2><table><thead><tr><th>Agente</th><th>Stato</th><th>Cosa fa / ultimo task</th><th>Visto</th></tr></thead><tbody id="agents"></tbody></table></div>
+ <div class="card"><h2>Cronologia</h2><div id="events"></div></div>
+</section>
+<section class="card"><h2>Task</h2><table><thead><tr><th>Task</th><th>Stato</th><th>Inizio</th><th class="n">Durata</th><th class="n">Token</th><th class="n">Tool</th><th>Esito</th></tr></thead><tbody id="tasks"></tbody></table>
+<p class="note">Solo numeri veri: i token di un sub-agente arrivano quando finisce (blocco usage dello strumento Agent). Gli agenti ancora in corso e la sessione principale non hanno un totale leggibile: per la sessione principale si vede solo quanto contesto sta usando.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=String(text);return e}
+const fmt=n=>n==null?'—':Number(n).toLocaleString('it-CH');
+function tok(n){if(n==null)return'—';if(n>=1e6)return(n/1e6).toFixed(2)+' M';if(n>=1e3)return(n/1e3).toFixed(1)+' k';return String(n)}
+function t(ts){return ts?new Date(ts).toLocaleTimeString('it-CH',{hour:'2-digit',minute:'2-digit'}):'—'}
+function ago(ts){if(!ts)return'—';const s=(Date.now()-new Date(ts))/1000;if(s<90)return Math.round(s)+' s fa';if(s<5400)return Math.round(s/60)+' min fa';return(s/3600).toFixed(1)+' h fa'}
+function dur(ms){if(ms==null)return'—';const m=Math.round(ms/60000);return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}
+const stName={done:'fatto',failed:'fallito',started:'in corso',waiting:'in attesa',working:'al lavoro',blocked:'aspetta michi',completed:'finito',review_ready:'da rivedere'};
+function badge(s){const k=['done','failed','started','waiting','working','blocked'].includes(s)?s:'other';return el('span','b '+k,stName[s]||s||'—')}
+function tile(v,l,s,pct){const d=el('div','tile');d.append(el('div','v',v),el('div','l',l));if(pct!=null){const b=el('div','bar'),i=el('i',pct>=90?'max':pct>=70?'hi':'');i.style.width=Math.min(100,pct)+'%';b.append(i);d.append(b)}if(s)d.append(el('div','s',s));return d}
+function render(st){
+ const age=(Date.now()-new Date(st.updated))/60000;$('age').textContent='dati aggiornati '+ago(st.updated)+' ('+t(st.updated)+')';$('age').className=age>25?'stale':'';
+ const T=st.totals||{},S=(st.sessions||[])[0]||{};const tl=$('tiles');tl.replaceChildren();
+ tl.append(tile(fmt(T.tasks_done),'task completati',T.tasks_failed?T.tasks_failed+' falliti':null));
+ tl.append(tile(fmt(T.tasks_running),'task in corso'));
+ tl.append(tile(tok(T.tokens_finished_agents),'token dei sub-agenti finiti',(T.finished_with_tokens||0)+' agenti con numero'+(T.finished_without_tokens?', '+T.finished_without_tokens+' senza':'')));
+ tl.append(tile(fmt(T.tool_uses_finished_agents),'chiamate a strumenti (agenti finiti)'));
+ if(S.context_used!=null)tl.append(tile(tok(S.context_used),'contesto sessione principale','di '+tok(S.context_max),S.context_max?100*S.context_used/S.context_max:null));
+ if(S.rate_5h!=null)tl.append(tile(Math.round(S.rate_5h*100)+'%','uso piano, finestra 5 ore',S.rate_5h_resets?'si azzera alle '+t(S.rate_5h_resets):null,S.rate_5h*100));
+ if(S.rate_7d!=null)tl.append(tile(Math.round(S.rate_7d*100)+'%','uso piano, 7 giorni',S.rate_7d_resets?'si azzera '+new Date(S.rate_7d_resets).toLocaleString('it-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):null,S.rate_7d*100));
+ const ss=$('sessions');ss.replaceChildren();
+ for(const s of st.sessions||[]){const c=el('div','card');const h=el('h2',null,s.name);c.append(h);const r=el('div');r.append(badge(s.status),el('span','mut','  '+(s.task_summary||'')+'  ·  letto '+ago(s.read_at)));c.append(r);if(s.checklist)c.append(el('div','check',s.checklist));if(s.now)c.append(el('div','check mut','Adesso: '+s.now));ss.append(c)}
+ const ag=$('agents');ag.replaceChildren();
+ for(const a of st.agents||[]){const tr=el('tr');tr.append(el('td',null,a.name));const td=el('td');td.append(badge(a.state));tr.append(td,el('td',null,a.doing||a.task||''),el('td','n',ago(a.seen)));ag.append(tr)}
+ if(!(st.agents||[]).length)ag.append(Object.assign(el('tr'),{}).appendChild(el('td','mut','nessun agente ha ancora riportato')).parentNode);
+ const tb=$('tasks');tb.replaceChildren();
+ for(const k of [...(st.tasks||[])].reverse()){const tr=el('tr');tr.append(el('td',null,k.title));const td=el('td');td.append(badge(k.state));
+  const d=k.duration_ms!=null?k.duration_ms:(k.ended&&k.started?new Date(k.ended)-new Date(k.started):null);
+  tr.append(td,el('td',null,t(k.started)),el('td','n',dur(d)),el('td','n',k.tokens!=null?fmt(k.tokens):(k.state==='started'?'in corso':'—')),el('td','n',fmt(k.tool_uses)),el('td','mut',k.note||''));tb.append(tr)}
+ const ev=$('events');ev.replaceChildren();
+ for(const e of [...(st.events||[])].reverse().slice(0,60)){const r=el('div','ev');let what=e.cmd==='task'?(stName[e.state]||e.state)+': '+(e.title||e.id):e.text;if(e.tokens!=null)what+=' · '+fmt(e.tokens)+' token';r.append(el('span','mut',t(e.ts)),el('span','mut',e.agent||e.cmd),el('span',null,what));ev.append(r)}
+}
+async function load(){try{const r=await fetch('api/state',{cache:'no-store'});if(!r.ok)throw new Error(await r.text());render(await r.json());$('err').textContent=''}catch(e){$('err').textContent='errore: '+e.message}}
+load();setInterval(load,15000);setInterval(()=>{},1000);
+</script></body></html>
