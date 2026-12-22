@@ -280,3 +280,8 @@ runner (backend) and in the game.
   menu meanwhile, and no «Terminating TCP Socket» in the BeamMP Launcher's window; with the terms not accepted
   «BeamMP menu on screen» staying, nothing joining before Continue; the next normal start does not join.
 
+- Third in-game test (2026-12-22, build 365fbcc): new player, one click, BeamMP menu never opened, same version: on the
+  server in ~2:10 (connect at 13.7 s, map loaded at 121.8 s, mods from the cache in 5 s). A different version downloads
+  the server's zips at ~127 Mbit/s with % toasts. In tests close BeamNG.drive.exe too (the game's launcher stub stays
+  open after a forced quit and «Gioca online» then refuses with «Close BeamNG.drive first»); a forced quit also makes the
+  launcher show «BeamNG.drive closed unexpectedly» at its next start.
