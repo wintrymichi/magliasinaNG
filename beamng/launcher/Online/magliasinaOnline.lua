@@ -6,43 +6,66 @@
 --   * no request file (every normal game start): nothing happens;
 --   * a request older than 20 minutes or not valid: removed, nothing happens;
 --   * a fresh request: the file is removed at once (one join per click, also after a Lua reload), then we wait for
---     BeamMP's own extension MPCoreNetwork to be connected to the BeamMP Launcher and logged in, and call its
---     MPCoreNetwork.connectToServer(host, port, name, false), the function of BeamMP's own Direct Connect.
--- Login: a player logged in to a BeamMP account (or auto-logged in by the key the BeamMP Launcher keeps) joins with it.
--- A player not logged in is logged in as a guest with MPCoreNetwork.login(), the call of BeamMP's own «guest» button,
--- but only when the request allows it and the player accepted BeamMP's terms before (MPConfig config.tos); otherwise
--- BeamMP's menu shows its terms and login page and we join as soon as the player is logged in.
--- BeamMP's download security prompt is not skipped (skipModWarning = false). That prompt and BeamMP's terms page are
--- drawn by BeamMP's menu (ui-vue route menu.beammp, layout BeamMPMain.vue), whose UI listens to the prompt event
--- (onBeamMPDownloadSecurityPrompt) only after that layout was mounted once: so we open the menu, wait until it is really
--- there (it calls MPConfig.getFavorites() when it mounts, and only then), wait for the terms (config.tos) and the login,
--- and only then call connectToServer. First test in the game (2026-12-22): «Route not found: menu.beammp» when the
--- menu was opened at the moment the BeamMP Launcher connected (BeamMP's UI registers its routes later), the prompt
--- event was lost and the join stayed waiting; see docs/lezioni/launcher.md.
--- BeamMP turns this mod off when the session starts (MPModManager.checkAllMods: it is not a server mod); the launcher
+--     BeamMP's own extension MPCoreNetwork to be connected to the BeamMP Launcher and logged in, and call
+--     MPCoreNetwork.connectToServer(host, port, name, skipModWarning), the function of BeamMP's own Direct Connect.
+--
+-- How (second test in the game, 2026-12-22, and the BeamMP sources; details in docs/lezioni/launcher.md):
+--   * Our official server (server.wintrymichi.ch): skipModWarning = true. The launcher's panel already showed the
+--     server and its map, and the player pressed «Gioca online» for it. With the prompt skipped, BeamMP's Lua answers
+--     the BeamMP Launcher's 'W' itself (MPCoreNetwork handleModWarning sends 'WY') and the download, the server mods and
+--     the map load run in Lua (packets 'L', 'U', 'M'): no BeamMP menu is needed. Progress comes to the player through
+--     our toasts (we listen to BeamMP's UI.updateLoading, the 'LoadingInfo' text its menu would show).
+--   * BeamMP's terms: accepted by the player in BeamMP's menu only. When they are not accepted yet (config.tos, or the
+--     UI's localStorage tosAccepted) we open BeamMP's menu and CHECK in the page that its layout (.beammp-route of
+--     BeamMPMain.vue) is on screen; the game's own move to its main menu at start closes a menu opened too early, so we
+--     open it again until it stays. We never accept the terms for the player.
+--   * Opening BeamMP's menu (or its server list) asks the BeamMP Launcher for the server list: packet 'B', whose handler
+--     calls NetReset() and closes a connection still being set up (BeamMP-Launcher src/Network/Core.cpp case 'B').
+--     BeamMP's Lua guards this only once the session started (isMPSession, packet 'L'). From our connectToServer until
+--     then, our wrapper of MPCoreNetwork.requestServerList answers with BeamMP's cached list (sendBeamMPInfo), the same
+--     thing BeamMP does in a session. A join that still does not start within JOIN_WAIT is tried once more.
+-- BeamMP turns this mod off when the session's mods load (MPModManager.checkAllMods: not a server mod); the launcher
 -- turns it on again before the next «Gioca online».
--- Facts read in github.com/BeamMP/BeamMP (lua/ge/extensions/MPCoreNetwork.lua, MPConfig.lua, MPModManager.lua,
--- ui/ui-vue/mods/BeamMP/index.js, routes.js, shared/beammpState.js, layouts/BeamMPMain.vue; commit 3340273 = tag v4.23.2): see docs/lezioni/launcher.md.
+-- Facts read in github.com/BeamMP/BeamMP (tag v4.23.2 = commit 3340273) and BeamMP-Launcher (92f41b6).
 
 local M = {}
 
 local REQUEST = '/settings/magliasina/online_request.json'
+local OFFICIAL = 'server.wintrymichi.ch'  -- our server: the panel showed it, so BeamMP's mod prompt is skipped
 local MAX_AGE = 20 * 60          -- seconds between the click and the game reading the request
-local GIVE_UP = 10 * 60          -- seconds of waiting in the game (menu, terms, login) before giving up
-local MENU_RETRY = 4             -- seconds between two tries to open BeamMP's menu
-local MENU_TRIES = 8             -- tries before we only ask the player to open it by hand
+local GIVE_UP = 10 * 60          -- seconds of waiting in the game (BeamMP Launcher, terms, login) before giving up
+local SESSION_CAP = 60 * 60      -- after the join started (download, map): stop listening after an hour at most
+local JOIN_WAIT = 45             -- seconds from connectToServer to BeamMP's session start ('L') before one more try
+local PROBE_EVERY = 2            -- seconds between two looks at the game's UI
+local MENU_RETRY = 3             -- seconds between two tries to open BeamMP's menu
+local MENU_TRIES = 12            -- tries before we only ask the player to open it by hand
 local TAG = 'magliasinaOnline'
 -- BeamMP's ui-vue route names (ui/ui-vue/mods/BeamMP/shared/constants.js): menu.beammp redirects to its launcher page,
 -- then BeamMP's own router guard sends the player to the terms, the login or the server list.
 local ROUTES = { 'menu.beammp', 'menu.beammp.launcher' }
+-- Asks the UI page (where BeamMP's ui-vue runs; BeamMP itself uses be:executeJS there) whether BeamMP's menu layout is
+-- rendered and whether its terms are accepted in localStorage, and calls us back through bngApi.engineLua.
+local PROBE_JS = "(function(){try{var e=document.querySelector('.beammp-route');" ..
+  "var v=!!(e&&e.getClientRects().length>0);var t=false;try{t=localStorage.getItem('tosAccepted')==='true'}catch(x){}" ..
+  "bngApi.engineLua('if magliasinaOnline and magliasinaOnline.uiProbe then magliasinaOnline.uiProbe('+(v?'true':'false')+','+(t?'true':'false')+') end')" ..
+  "}catch(x){}})()"
 
 local req = nil                  -- the request being served, nil when there is nothing to do
-local state = 'idle'             -- idle | launcher | menu | auth | connect | done
+local state = 'idle'             -- idle | launcher | menu | auth | connect | joining | session | done
 local waited, tick, since = 0, 0, 0
 local guestTried, toldLogin, askedAuth = false, false, false
 local guestAt, tosToldAt = 0, nil
-local menuSeen, menuTries, menuNextAt, toldMenu = false, 0, 0, false
-local probeOrig, probeFn = nil, nil   -- MPConfig.getFavorites and our wrapper around it
+-- the UI: answers of our probe
+local uiAnswers, uiVisible, uiStable, uiTosLocal = 0, false, 0, false
+local probeAt, probeAsked = -100, 0
+local menuTries, menuNextAt, toldMenu, menuMissed = 0, 0, false, false
+local stableAt, reopens = -100, 0        -- when the menu was last seen staying; times it was opened again after that
+-- the join
+local joinTries, joinAt, ownLeave = 0, 0, false
+local official = false
+local listOrig, listFn = nil, nil         -- MPCoreNetwork.requestServerList and our wrapper
+local loadOrig, loadFn = nil, nil         -- UI.updateLoading and our wrapper
+local lastDl, lastDlAt, saidCopy, saidMap, saidLoading = nil, -100, false, false, {}
 
 local function say(it, en) return (req and req.lang == 'en') and en or it end
 
@@ -58,33 +81,100 @@ local function toast(kind, msg, ms)
   if ui_message then pcall(ui_message, msg, math.floor((ms or 9000) / 1000), TAG, kind == 'warning' and 'warning' or 'info') end
 end
 
---- MPConfig.getFavorites() is called by BeamMP's menu layout when it mounts (BeamMPMain.vue onMounted -> loadFavorites),
---- right after the layout registered its UI listeners: our marker that the menu is really there.
-local function removeProbe()
-  if probeFn and MPConfig and MPConfig.getFavorites == probeFn then MPConfig.getFavorites = probeOrig end
-  probeOrig, probeFn = nil, nil
+local function address() return req.host .. ':' .. req.port end
+
+-- ------------------------------------------------------------------------------------------- wrappers of BeamMP
+
+--- While our connection is being set up (connectToServer sent, BeamMP's session not started), a server list request
+--- would make the BeamMP Launcher close it (case 'B': NetReset). Answer it with BeamMP's cached list instead.
+local function pendingJoin()
+  return req ~= nil and state == 'joining' and not (MPCoreNetwork and MPCoreNetwork.isMPSession and MPCoreNetwork.isMPSession())
 end
 
-local function installProbe()
-  if not MPConfig or type(MPConfig.getFavorites) ~= 'function' then return false end
-  if MPConfig.getFavorites == probeFn then return true end
-  probeOrig = MPConfig.getFavorites           -- first time, or BeamMP's Lua was reloaded
-  local orig = probeOrig
-  probeFn = function(...)
-    if not menuSeen and req then log('I', TAG, 'BeamMP menu is open (it asked for its favourites)') end
-    menuSeen = true
+local function holdServerList()
+  if not MPCoreNetwork or type(MPCoreNetwork.requestServerList) ~= 'function' then return end
+  if MPCoreNetwork.requestServerList == listFn then return end
+  listOrig = MPCoreNetwork.requestServerList  -- first time, or BeamMP's Lua was reloaded
+  local orig = listOrig
+  listFn = function(...)
+    if pendingJoin() then
+      log('W', TAG, 'BeamMP server list request held back while joining (it would close the connection being set up)')
+      if MPCoreNetwork.sendBeamMPInfo then pcall(MPCoreNetwork.sendBeamMPInfo) end
+      return
+    end
     return orig(...)
   end
-  MPConfig.getFavorites = probeFn
-  return true
+  MPCoreNetwork.requestServerList = listFn
+end
+
+local function releaseServerList()
+  if listFn and MPCoreNetwork and MPCoreNetwork.requestServerList == listFn then MPCoreNetwork.requestServerList = listOrig end
+  listOrig, listFn = nil, nil
+end
+
+--- BeamMP's loading text (UI.updateLoading, from the BeamMP Launcher's 'U' answers): download progress, «done», errors.
+local function onLoadingText(data)
+  if not req or (state ~= 'joining' and state ~= 'session') or type(data) ~= 'string' then return end
+  if data:sub(1, 1) ~= 'l' then return end
+  local msg = data:sub(2)
+  if msg == '' or msg == 'start' or msg:match('^Loading%.*$') then return end
+  local n, name, pct = msg:match('^Downloading Resource (%d+/%d+): (.-) %((%d+)')
+  if n then
+    if name ~= lastDl or waited - lastDlAt >= 15 then
+      lastDl, lastDlAt = name, waited
+      toast('info', say('Scarico le mod del server (' .. n .. '): ' .. name .. ' ' .. pct .. ' %',
+                        'Downloading the server\'s mods (' .. n .. '): ' .. name .. ' ' .. pct .. ' %'), 16000)
+    end
+    return
+  end
+  if msg:match('^Loading Resource') then
+    if not saidCopy then
+      saidCopy = true
+      toast('info', say('Preparo le mod del server…', 'Preparing the server\'s mods…'), 10000)
+    end
+    return
+  end
+  if msg == 'done' then
+    if not saidMap then
+      saidMap = true
+      toast('info', say('Mod pronte: carico la mappa del server, ci vuole qualche minuto…',
+                        'Mods ready: loading the server\'s map, it takes a few minutes…'), 30000)
+    end
+    return
+  end
+  if not saidLoading[msg] then                  -- anything else is a message of BeamMP: a refusal, a kick, an error
+    saidLoading[msg] = true
+    toast('warning', 'BeamMP: ' .. msg, 20000)
+  end
+end
+
+local function listenLoading()
+  if not UI or type(UI.updateLoading) ~= 'function' then return end
+  if UI.updateLoading == loadFn then return end
+  loadOrig = UI.updateLoading
+  local orig = loadOrig
+  loadFn = function(data, ...)
+    local ok, err = pcall(onLoadingText, data)
+    if not ok then log('W', TAG, 'loading text: ' .. tostring(err)) end
+    return orig(data, ...)
+  end
+  UI.updateLoading = loadFn
+end
+
+local function stopListening()
+  if loadFn and UI and UI.updateLoading == loadFn then UI.updateLoading = loadOrig end
+  loadOrig, loadFn = nil, nil
 end
 
 local function finish(why)
   log('I', TAG, why)
-  removeProbe()
+  releaseServerList()
+  stopListening()
   req = nil
   state = 'done'
 end
+
+-- ------------------------------------------------------------------------------------------------- the request
 
 local function valid(r)
   if type(r) ~= 'table' or tonumber(r.version) ~= 1 then return false, 'unknown format' end
@@ -123,8 +213,32 @@ local function loggedIn()
 end
 
 local function tosAccepted()
+  if uiTosLocal then return true end           -- BeamMP's UI keeps its own copy (localStorage tosAccepted)
   local ok, c = pcall(function() return MPConfig and MPConfig.getConfig and MPConfig.getConfig() end)
   return ok and type(c) == 'table' and c.tos == true
+end
+
+-- ----------------------------------------------------------------------------------------------------- the UI
+
+--- Our look at the UI page; the answer comes back through M.uiProbe.
+local function probeUI()
+  if waited - probeAt < PROBE_EVERY then return end
+  probeAt = waited
+  probeAsked = probeAsked + 1
+  local ok, err = pcall(function() be:executeJS(PROBE_JS) end)
+  if not ok and probeAsked == 1 then log('W', TAG, 'cannot look at the UI (be:executeJS): ' .. tostring(err)) end
+end
+
+local function uiProbe(visible, tosLocal)
+  uiAnswers = uiAnswers + 1
+  if tosLocal == true and not uiTosLocal then
+    uiTosLocal = true
+    log('I', TAG, 'BeamMP terms accepted (UI localStorage)')
+  end
+  local was = uiVisible
+  uiVisible = visible == true
+  uiStable = uiVisible and uiStable + 1 or 0
+  if uiVisible ~= was and req then log('I', TAG, 'BeamMP menu ' .. (uiVisible and 'on screen' or 'not on screen')) end
 end
 
 --- One try to open BeamMP's menu; every try and its way are logged (the game's router logs «Route not found» itself
@@ -146,54 +260,92 @@ local function tryOpenMenu()
   log('I', TAG, 'open BeamMP menu, try ' .. menuTries .. ': ' .. how .. ' ' .. route .. (ok and '' or (' failed: ' .. tostring(err))))
 end
 
+--- BeamMP's menu is needed only for what the player must do there: its terms, or the mod prompt of another server.
+local function needMenu() return not official or not tosAccepted() end
+
 local function greet()
   local who = (type(req.player) == 'string' and #req.player > 0) and req.player or nil
   local server = req.name or req.host
   toast('info', who and say('Ciao ' .. who .. ', entro nel server ' .. server .. '…', 'Hi ' .. who .. ', joining the server ' .. server .. '…')
-                    or say('Entro nel server ' .. server .. '…', 'Joining the server ' .. server .. '…'), 6000)
+                    or say('Entro nel server ' .. server .. '…', 'Joining the server ' .. server .. '…'), 8000)
+end
+
+-- ------------------------------------------------------------------------------------------------------ steps
+
+local function connect()
+  joinTries = joinTries + 1
+  joinAt = waited
+  holdServerList()
+  listenLoading()
+  state = 'joining'
+  local skip = official
+  log('I', TAG, 'connectToServer ' .. address() .. ', try ' .. joinTries .. (skip and ' (our server: BeamMP mod prompt skipped)' or ' (BeamMP mod prompt kept)'))
+  MPCoreNetwork.connectToServer(req.host, req.port, req.name or req.host, skip)
+  if skip then
+    toast('info', say('Collegamento a ' .. address() .. '…', 'Connecting to ' .. address() .. '…'), 10000)
+  else
+    toast('info', say('Collegamento a ' .. address() .. '. BeamMP chiede di confermare il download delle mod del server: conferma nella sua finestra.',
+                      'Connecting to ' .. address() .. '. BeamMP asks to confirm the download of the server\'s mods: confirm in its window.'), 30000)
+  end
+end
+
+local function stepMenu()
+  probeUI()
+  if uiStable >= 2 then                       -- seen on screen twice in a row (~2 s): it stays
+    state, since, stableAt = 'auth', waited, waited
+    return
+  end
+  if uiAnswers == 0 and probeAsked >= 4 and not menuMissed then
+    menuMissed = true                         -- no answer from the UI page: we cannot see the menu
+    log('W', TAG, 'no answer from the UI page: cannot tell whether BeamMP menu is on screen')
+  end
+  if not uiVisible and menuTries < MENU_TRIES and waited >= menuNextAt then
+    menuNextAt = waited + MENU_RETRY
+    tryOpenMenu()
+  end
+  if not toldMenu and waited - since > 30 then
+    toldMenu = true
+    toast('warning', say('Apri il menu di BeamMP (Altro… → BeamMP) e accetta i suoi termini: poi l\'ingresso nel server continua da solo.',
+                         'Open BeamMP\'s menu (More… → BeamMP) and accept its terms: then joining the server goes on by itself.'), 30000)
+  end
+  if menuMissed and menuTries >= 2 then       -- blind: go on, the player is asked to open it by hand
+    state, since = 'auth', waited
+  end
 end
 
 local function step()
-  if MPCoreNetwork.isMPSession and (MPCoreNetwork.isMPSession() or MPCoreNetwork.isGoingMPSession()) then
-    return finish('already in a BeamMP session: nothing to do')
+  if state == 'launcher' or state == 'menu' or state == 'auth' or state == 'connect' then
+    if MPCoreNetwork.isMPSession and (MPCoreNetwork.isMPSession() or MPCoreNetwork.isGoingMPSession()) then
+      return finish('already in a BeamMP session: nothing to do')
+    end
   end
   if state == 'launcher' then
-    installProbe()                            -- the menu may be mounted before the BeamMP Launcher connects
+    probeUI()                                 -- the UI page answers once it is up: our toasts are seen from then on
     if not MPCoreNetwork.isLauncherConnected() then return end
+    if uiAnswers == 0 and waited - since < 15 then return end
     state, since, menuNextAt = 'menu', waited, waited
+    greet()
     return
   end
   if state == 'menu' then
-    local probing = installProbe()
-    if menuSeen and menuTries > 0 then        -- open it at least once: the player must see the terms and the prompt
-      state, since = 'auth', waited
-      greet()
-      return
-    end
-    if not probing and menuTries > 0 and waited - since > 5 then
-      -- no MPConfig.getFavorites (another BeamMP version): we cannot see the menu, carry on as before
-      log('W', TAG, 'cannot tell whether BeamMP menu is open (no MPConfig.getFavorites): going on')
-      menuSeen = true
-      return
-    end
-    if menuTries < MENU_TRIES and waited >= menuNextAt then
-      menuNextAt = waited + MENU_RETRY
-      tryOpenMenu()
-    end
-    if not toldMenu and waited - since > 20 then
-      toldMenu = true
-      toast('warning', say('Apri il menu di BeamMP (Altro… → BeamMP): poi l\'ingresso nel server continua da solo.',
-                           'Open BeamMP\'s menu (More… → BeamMP): then joining the server goes on by itself.'), 30000)
-    end
-    return
+    if not needMenu() then state, since = 'auth', waited; return end
+    return stepMenu()
   end
   if state == 'auth' then
+    if needMenu() then probeUI() end          -- a localStorage acceptance counts as well
     -- BeamMP's terms come first: the player ticks them in BeamMP's own page (we never accept them for the player)
     if not tosAccepted() then
+      -- closed again within 10 s of staying: the game's own move to its main menu, not the player: open it again
+      if needMenu() and not menuMissed and not uiVisible and waited - stableAt < 10 and reopens < 3 then
+        reopens = reopens + 1
+        log('I', TAG, 'BeamMP menu closed again ' .. math.floor(waited - stableAt) .. ' s after it stayed: opening it again')
+        state, since, uiStable, menuNextAt, menuTries = 'menu', waited, 0, waited, math.min(menuTries, MENU_TRIES - 3)
+        return
+      end
       if not tosToldAt or waited - tosToldAt > 120 then
         tosToldAt = waited
-        toast('info', say('Accetta i termini di BeamMP, poi l\'ingresso continua da solo.',
-                          'Accept BeamMP\'s terms, then joining goes on by itself.'), 30000)
+        toast('info', say('Accetta i termini di BeamMP nel suo menu (Altro… → BeamMP), poi l\'ingresso continua da solo.',
+                          'Accept BeamMP\'s terms in its menu (More… → BeamMP), then joining goes on by itself.'), 30000)
       end
       return
     end
@@ -222,12 +374,37 @@ local function step()
     return
   end
   if state == 'connect' then
-    if waited - since < 1.5 then return end    -- let BeamMP's menu take the login first
-    log('I', TAG, 'connectToServer ' .. req.host .. ':' .. req.port .. ' (BeamMP download prompt kept)')
-    MPCoreNetwork.connectToServer(req.host, req.port, req.name or req.host, false)
-    toast('info', say('Collegamento a ' .. req.host .. ':' .. req.port .. '. BeamMP chiede di confermare il download delle mod del server: conferma nella sua finestra (se non la vedi: Altro… → BeamMP).',
-                      'Connecting to ' .. req.host .. ':' .. req.port .. '. BeamMP asks to confirm the download of the server\'s mods: confirm in its window (if you do not see it: More… → BeamMP).'), 30000)
-    return finish('join requested')
+    if waited - since < 1.5 then return end    -- let BeamMP take the login first
+    return connect()
+  end
+  if state == 'joining' then
+    holdServerList()                          -- again after a reload of BeamMP's Lua
+    listenLoading()
+    if MPCoreNetwork.isMPSession() then       -- 'L': the BeamMP Launcher has the server's mod list, BeamMP guards 'B' now
+      releaseServerList()
+      state, since = 'session', waited
+      log('I', TAG, 'BeamMP session started after ' .. math.floor(waited - joinAt) .. ' s')
+      toast('info', say('Collegato al server: preparo le mod e la mappa…', 'Connected to the server: preparing the mods and the map…'), 10000)
+      return
+    end
+    -- with BeamMP's prompt kept (another server) the player may take a while to confirm it: no second try then
+    if waited - joinAt < (official and JOIN_WAIT or GIVE_UP) then return end
+    if official and joinTries < 2 then
+      log('W', TAG, 'the join did not start in ' .. JOIN_WAIT .. ' s: leaving and trying once more')
+      toast('warning', say('Il collegamento non è partito: riprovo…', 'The connection did not start: trying again…'), 10000)
+      ownLeave = true
+      pcall(MPCoreNetwork.leaveServer)          -- what BeamMP's own «Cancel» does: 'QS' to the BeamMP Launcher
+      ownLeave = false
+      state, since = 'connect', waited
+      return
+    end
+    toast('warning', say('Non sono riuscito a entrare nel server. Entra a mano: Altro… → BeamMP, Direct Connect, ' .. address(),
+                         'Could not join the server. Join by hand: More… → BeamMP, Direct Connect, ' .. address()), 30000)
+    return finish('the join did not start after ' .. joinTries .. ' tries')
+  end
+  if state == 'session' then
+    listenLoading()
+    if waited - since > SESSION_CAP then return finish('still loading after an hour: stop listening') end
   end
 end
 
@@ -237,9 +414,9 @@ local function onUpdate(dt)
   tick = tick + dt
   if tick < 0.5 then return end
   tick = 0
-  if waited > GIVE_UP then
-    toast('warning', say('Non sono riuscito a entrare da solo nel server. Entra a mano: Multiplayer, Direct Connect, ' .. req.host .. ':' .. req.port,
-                         'Could not join the server by myself. Join by hand: Multiplayer, Direct Connect, ' .. req.host .. ':' .. req.port), 30000)
+  if waited > GIVE_UP and state ~= 'joining' and state ~= 'session' then
+    toast('warning', say('Non sono riuscito a entrare da solo nel server. Entra a mano: Altro… → BeamMP, Direct Connect, ' .. address(),
+                         'Could not join the server by myself. Join by hand: More… → BeamMP, Direct Connect, ' .. address()), 30000)
     return finish('gave up after ' .. math.floor(waited) .. ' s in state ' .. state)
   end
   if not MPCoreNetwork then return end        -- BeamMP's extensions are not loaded (yet)
@@ -247,29 +424,51 @@ local function onUpdate(dt)
   if not ok then finish('error: ' .. tostring(err)) end
 end
 
+-- BeamMP's own hooks (MPCoreNetwork: extensions.hook('onBeamMPServerLeave') in leaveServer, 'onBeamMPPostJoin' in
+-- runPostJoin once the map is loaded)
+local function onBeamMPServerLeave()
+  if not req or ownLeave or (state ~= 'joining' and state ~= 'session') then return end
+  toast('warning', say('Il collegamento al server si è interrotto. Riprova con «Gioca online» o entra a mano: Altro… → BeamMP, Direct Connect, ' .. address(),
+                       'The connection to the server was closed. Try «Play online» again or join by hand: More… → BeamMP, Direct Connect, ' .. address()), 30000)
+  finish('BeamMP left the server in state ' .. state)
+end
+
+local function onBeamMPPostJoin()
+  if not req then return end
+  toast('info', say('Sei nel server ' .. (req.name or req.host) .. '. Buon divertimento!',
+                    'You are on the server ' .. (req.name or req.host) .. '. Have fun!'), 8000)
+  finish('joined: map loaded')
+end
+
 local function onExtensionLoaded()
   if req then return end                      -- a Lua reload: the state came back through onDeserialized
   req = readRequest()
   if req then
+    official = req.host:lower() == OFFICIAL
     state, waited, tick, since = 'launcher', 0, 0, 0
-    log('I', TAG, 'join request for ' .. req.host .. ':' .. req.port .. ', guest ' .. tostring(req.guest))
+    log('I', TAG, 'join request for ' .. address() .. ', guest ' .. tostring(req.guest) .. (official and ', our server' or ''))
   end
 end
 
 local function onExtensionUnloaded()
-  removeProbe()
+  if req and state ~= 'session' then log('W', TAG, 'unloaded in state ' .. state) end
+  releaseServerList()
+  stopListening()
 end
 
 local function onSerialize()
-  removeProbe()                               -- a new copy of this file installs its own
-  return { req = req, state = state, waited = waited, guestTried = guestTried, menuSeen = menuSeen }
+  releaseServerList()                         -- a new copy of this file installs its own
+  stopListening()
+  return { req = req, state = state, waited = waited, guestTried = guestTried, joinTries = joinTries,
+           joinAt = joinAt, tosLocal = uiTosLocal }
 end
 
 local function onDeserialized(d)
   if type(d) ~= 'table' or type(d.req) ~= 'table' or d.state == 'done' then return end
   req, state, waited, guestTried = d.req, d.state or 'launcher', tonumber(d.waited) or 0, d.guestTried == true
-  menuSeen = d.menuSeen == true
-  since, tick, menuNextAt = waited, 0, waited
+  official = type(req.host) == 'string' and req.host:lower() == OFFICIAL
+  joinTries, joinAt, uiTosLocal = tonumber(d.joinTries) or 0, tonumber(d.joinAt) or 0, d.tosLocal == true
+  since, tick, menuNextAt, probeAt = waited, 0, waited, -100
 end
 
 M.onUpdate = onUpdate
@@ -277,6 +476,9 @@ M.onExtensionLoaded = onExtensionLoaded
 M.onExtensionUnloaded = onExtensionUnloaded
 M.onSerialize = onSerialize
 M.onDeserialized = onDeserialized
+M.onBeamMPServerLeave = onBeamMPServerLeave
+M.onBeamMPPostJoin = onBeamMPPostJoin
+M.uiProbe = uiProbe                          -- called back by PROBE_JS from the UI page
 M.state = function() return state end        -- for the tests
 
 return M

@@ -15,9 +15,10 @@ of RAM), shows the screenshots of a version before you install it, prepares a pr
 **Online** (1.6): the state of the official BeamMP server (server.wintrymichi.ch:30814: how many players and who, map
 version against yours; the number of players is also on the «Online» button) and «Play online» in one click: it
 downloads [BeamMP](https://beammp.com)'s launcher from BeamMP if you do not have it (checked against BeamMP's signature),
-gives it the map you have installed so it does not download it again, starts the game, opens BeamMP's menu and joins
-the server by itself (as a guest if you are not logged in to BeamMP). The first time you accept BeamMP's terms there
-yourself, and BeamMP asks you to confirm the download of the server's mods. The address is there to join by hand.
+gives it the map you have installed so it does not download it again, starts the game and joins the server by itself
+(as a guest if you are not logged in to BeamMP), with its progress in the game's messages: no BeamMP menu to open.
+Only the first time, BeamMP's menu opens for you to accept BeamMP's terms yourself. If BeamNG shows its «Welcome»
+window, press «Launch». The address is there to join by hand.
 
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
