@@ -653,3 +653,36 @@ def test_systemd_commands_use_configured_sudo(tmp_path, monkeypatch):
         srv.stop()
     assert "sudo -n /usr/bin/systemctl stop beammp" in str(ei.value) and "password" in str(ei.value)
     assert calls == [["sudo", "-n", "/usr/bin/systemctl", "stop", "beammp"]]
+
+
+def test_follows_main_once_merged(tmp_path, monkeypatch):
+    """Installed from a work branch: when main has the updater, the config switches to main for good."""
+    script = tmp_path / "beammp_update.py"
+    shutil.copy(SCRIPT, script)
+    cfgp = tmp_path / "beammp_update.json"
+    cfgp.write_text(json.dumps({"server_dir": "/x", "self_update_branch": "claude/x", "channel": "stable"}))
+    seen = []
+    monkeypatch.setattr(bu, "fetch_bytes", lambda url: seen.append(url) or script.read_bytes())
+    cfg = bu.deep_merge(bu.DEFAULTS, json.loads(cfgp.read_text()))
+    cfg["_config_path"] = str(cfgp)
+    bu.self_update(cfg, str(script))
+    raw = json.loads(cfgp.read_text())
+    assert raw["self_update_branch"] == "main" and raw["channel"] == "stable" and "_config_path" not in raw
+    assert all("/main/" in u for u in seen)
+
+
+def test_stays_on_branch_while_main_lacks_it(tmp_path, monkeypatch):
+    script = tmp_path / "beammp_update.py"
+    shutil.copy(SCRIPT, script)
+    cfgp = tmp_path / "beammp_update.json"
+    cfgp.write_text(json.dumps({"server_dir": "/x", "self_update_branch": "claude/x"}))
+
+    def fetch(url):
+        if "/main/" in url:
+            raise OSError("404")
+        return script.read_bytes()
+    monkeypatch.setattr(bu, "fetch_bytes", fetch)
+    cfg = bu.deep_merge(bu.DEFAULTS, json.loads(cfgp.read_text()))
+    cfg["_config_path"] = str(cfgp)
+    bu.self_update(cfg, str(script))
+    assert json.loads(cfgp.read_text())["self_update_branch"] == "claude/x"

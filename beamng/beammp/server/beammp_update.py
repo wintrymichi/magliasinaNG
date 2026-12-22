@@ -1232,6 +1232,9 @@ def self_update(cfg: dict, script: str, up=None) -> None:
     if not cfg.get("self_update", True):
         return
     branch = cfg.get("self_update_branch") or "main"
+    if branch != "main" and not cfg.get("self_update_url") and cfg.get("_config_path"):
+        follow_main(cfg)
+        branch = cfg.get("self_update_branch") or "main"
     url = cfg.get("self_update_url") or SELF_URL.format(branch=urllib.parse.quote(branch, safe="/"))
     tmp = script + ".new"
     try:
@@ -1274,6 +1277,29 @@ def self_update(cfg: dict, script: str, up=None) -> None:
 
 # ----------------------------------------------------------------------------------------------- main
 
+def follow_main(cfg: dict) -> None:
+    """Installed from a work branch before its PR merged: once main has this updater, switch the config's
+    self_update_branch to main for good, so later fixes come from main. Never raises."""
+    path = cfg["_config_path"]
+    try:
+        if SCRIPT_ID.encode() not in fetch_bytes(SELF_URL.format(branch="main")):
+            return
+        with open(path, encoding="utf-8") as f:
+            raw = json.load(f)
+        old = raw.get("self_update_branch")
+        raw["self_update_branch"] = "main"
+        tmp = path + ".new"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(raw, f, indent=2)
+            f.write("\n")
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        os.replace(tmp, path)
+        cfg["self_update_branch"] = "main"
+        log.info("self-update: main has the updater now, switched from %s to main", old)
+    except Exception as e:  # noqa: BLE001 - main not merged yet (404) or no network: keep the branch
+        log.debug("self-update: main not usable yet (%r)", e)
+
+
 def load_config(path: str) -> dict:
     with open(path, encoding="utf-8") as f:
         cfg = deep_merge(DEFAULTS, json.load(f))
@@ -1310,6 +1336,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
 
     cfg = load_config(a.config)
+    cfg["_config_path"] = os.path.abspath(a.config)
     state_dir = os.path.abspath(cfg.get("state_dir") or here)
     os.makedirs(state_dir, exist_ok=True)
     setup_logging(state_dir, a.verbose)
