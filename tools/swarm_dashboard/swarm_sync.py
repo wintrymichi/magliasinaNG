@@ -16,6 +16,13 @@ REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO_DIR, "swarm_status", "state.json")
 
 
+def _sec(ts):
+    try:
+        return datetime.strptime(ts, "%Y-%m-%dT%H:%M:%SZ").timestamp()
+    except Exception:
+        return 0
+
+
 def _iso(sec):
     return datetime.fromtimestamp(sec, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if sec else None
 
@@ -76,6 +83,32 @@ def build(sessions):
         if t.get("ended"):
             events.append({"ts": t["ended"], "cmd": "task", "state": t["state"], "title": t.get("title"), "agent": "swarm"})
     events.sort(key=lambda e: e.get("ts", ""))
+    # tasks the swarm reported by hand (swarm_report.py) describe the same sub-agents: fold their note into the
+    # transcript task (keyword in the title first, then the one still running / ended closest in time)
+    rep = [t for t in tasks.values() if t["id"] not in usage["tasks"]]
+    pool = [tasks[i] for i in usage["tasks"] if tasks[i].get("state") != "failed"]
+    def take(r, cands):
+        if not cands:
+            return False
+        ts = r.get("ended") or r.get("started", "")
+        best = min(cands, key=lambda t: (t.get("state") not in ("started", "waiting"), abs(_sec(t.get("ended") or ts) - _sec(ts))))
+        for k in ("note", "duration_ms"):
+            if k in r:
+                best[k] = r[k]
+        if r.get("state") in ("done", "failed") and best.get("state") in ("started", "waiting"):
+            best["state"] = r["state"]; best["ended"] = r.get("ended")
+        pool.remove(best); del tasks[r["id"]]
+        return True
+    later = []
+    for r in rep:
+        key = (r.get("title") or r["id"]).lower()
+        if not take(r, [t for t in pool if key in t.get("title", "").lower() or t.get("title", "").lower() in key]):
+            later.append(r)
+    for r in later:
+        take(r, [t for t in pool if t.get("state") in ("started", "waiting") or t.get("ended")])
+    for tid, a in by_parent.items():
+        if tid in tasks and a["id"] in agents:
+            agents[a["id"]]["state"] = tasks[tid].get("state", "started")
     if "main" in agents:
         agents["main"].setdefault("state", "working")
     done = [t for t in tasks.values() if t.get("state") == "done"]
