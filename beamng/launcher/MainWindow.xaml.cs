@@ -51,6 +51,7 @@ namespace MagliasinaLauncher
             Locate();
             Render();
             StartBoardWatch();
+            StartCountWatch();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -461,6 +462,7 @@ namespace MagliasinaLauncher
             try
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
+                BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
                 var p = BeamNG.Start(s, game);

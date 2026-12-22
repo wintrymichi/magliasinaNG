@@ -288,6 +288,80 @@ namespace MagliasinaLauncher
                 Check(BeamMP.CacheName("magliaso_pura_v3.4.zip", "ABCDEF0123456789") == "magliaso_pura_v3.4-abcdef01.zip", "cache name");
                 Log.Write("online test: parser " + (bad.Count == 0 ? "ok" : "FAILED"));
 
+                // the player's name
+                foreach (var good in new[] { "michi", "Pilota_Lugano", "Agno-Racer.7", "Zoë 42", "abc", new string('x', 20) })
+                    Check(BeamMP.NameProblem(good) == null, "name refused: " + good);
+                foreach (var nope in new[] { "", "   ", "ab", new string('x', 21), " michi", "michi ", "mi  chi", "mi;chi", "<b>", "a\"b", "x/y" })
+                    Check(BeamMP.NameProblem(nope) != null, "name accepted: [" + nope + "]");
+
+                // the join request and our in-game mod, in a made-up user folder
+                string usr = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mng_online_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                string mods2 = System.IO.Path.Combine(usr, "mods");
+                System.IO.Directory.CreateDirectory(mods2);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(mods2, "db.json"),
+                    "{\"header\":{\"version\":1},\"mods\":{\"magliasina_online\":{\"active\":false,\"dirname\":\"/mods/\",\"filename\":\"magliasina_online.zip\",\"modname\":\"magliasina_online\"},"
+                    + "\"multiplayermagliasina_online\":{\"active\":false,\"dirname\":\"/mods/multiplayer/\",\"filename\":\"magliasina_online.zip\"}}}");
+                BeamMP.PrepareJoin(usr, "Wintry BeamMP Server", "michi", true, "it");
+                string rq = BeamMP.RequestPath(usr);
+                Check(rq.EndsWith(@"settings\magliasina\online_request.json"), "request path: " + rq);
+                var d = System.IO.File.Exists(rq) ? Settings.Json.DeserializeObject(System.IO.File.ReadAllText(rq)) as System.Collections.Generic.Dictionary<string, object> : null;
+                Check(d != null, "no request written");
+                if (d != null)
+                {
+                    long age = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - Convert.ToInt64(d["created"]);
+                    Check(Convert.ToInt32(d["version"]) == 1 && (string)d["host"] == BeamMP.Host && Convert.ToInt32(d["port"]) == BeamMP.Port
+                          && (string)d["player"] == "michi" && (bool)d["guest"] && (string)d["lang"] == "it" && age >= 0 && age < 60,
+                          "request content: " + System.IO.File.ReadAllText(rq));
+                }
+                string zip = System.IO.Path.Combine(mods2, BeamMP.JoinModZip);
+                using (var z = System.IO.Compression.ZipFile.OpenRead(zip))
+                {
+                    var names = z.Entries.Select(x => x.FullName).OrderBy(x => x).ToList();
+                    Check(string.Join(",", names) == "lua/ge/extensions/magliasinaOnline.lua,scripts/magliasina_online/modScript.lua", "mod entries: " + string.Join(",", names));
+                    string lua = new System.IO.StreamReader(z.GetEntry("lua/ge/extensions/magliasinaOnline.lua").Open()).ReadToEnd();
+                    Check(lua.Contains("MPCoreNetwork.connectToServer(") && lua.Contains("/settings/magliasina/online_request.json"), "the Lua in the mod is not the join extension");
+                    string ms = new System.IO.StreamReader(z.GetEntry("scripts/magliasina_online/modScript.lua").Open()).ReadToEnd();
+                    Check(ms.Contains("load(\"magliasinaOnline\")"), "modScript does not load the extension");
+                }
+                string db = System.IO.File.ReadAllText(System.IO.Path.Combine(mods2, "db.json"));
+                Check(db.Contains("\"magliasina_online\":{\"active\":true"), "mod not turned on in db.json: " + db);
+                Check(db.Contains("\"multiplayermagliasina_online\":{\"active\":false"), "a BeamMP session copy was turned on: " + db);
+                var stamp = System.IO.File.GetLastWriteTimeUtc(zip);
+                System.Threading.Thread.Sleep(1100);
+                string again = BeamMP.PrepareJoinMod(mods2);
+                Check(again.StartsWith("zip unchanged") && again.EndsWith("already on") && System.IO.File.GetLastWriteTimeUtc(zip) == stamp, "second prepare: " + again);
+                // a normal «Play» removes a request that was never used
+                BeamMP.ClearJoinRequest(usr);
+                Check(!System.IO.File.Exists(rq), "request not removed");
+                try { System.IO.Directory.Delete(usr, true); } catch { /* temp */ }
+                Log.Write("online test: name, join request and mod " + (bad.Count == 0 ? "ok" : "FAILED"));
+
+                // files that are not BeamMP's launcher are refused (this unsigned exe, a text file)
+                string me = System.Reflection.Assembly.GetExecutingAssembly().Location;
+                string why = BeamMP.CheckLauncherFile(me, null);
+                Check(why != null, "this launcher passed as BeamMP's");
+                Log.Write("online test: this exe as BeamMP's launcher: " + why);
+                string txt = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mng_not_an_exe.exe");
+                System.IO.File.WriteAllText(txt, new string('x', 300000));
+                Check(BeamMP.CheckLauncherFile(txt, null) != null, "a text file passed as BeamMP's launcher");
+                System.IO.File.Delete(txt);
+
+                // BeamMP's launcher from BeamMP's own update channel: downloaded and checked (sha256, signature, BeamMP's
+                // certificate). Not reached: logged only. Reached but refused: a failure.
+                if (Environment.GetEnvironmentVariable("MAGLIASINA_BEAMMP_INSTALL") is string idir && idir.Length > 0)
+                {
+                    try
+                    {
+                        long last = 0;
+                        string exe = await BeamMP.InstallLauncher(idir, (n, t) => last = n, CancellationToken.None);
+                        Check(System.IO.File.Exists(exe) && BeamMP.CheckLauncherFile(exe, null) == null, "installed launcher does not check: " + exe);
+                        Log.Write($"online test: BeamMP launcher installed from {BeamMP.OfficialExeUrl}: {exe}, {last} bytes");
+                    }
+                    catch (System.Net.Http.HttpRequestException x) { Log.Write("online test: BeamMP's site not reached (" + x.GetBaseException().Message + ")"); }
+                    catch (TaskCanceledException) { Log.Write("online test: BeamMP's site did not answer in time"); }
+                    catch (Exception x) { bad.Add("BeamMP launcher install: " + x.Message); }
+                }
+
                 // the live server: only logged (it may be off, or this PC may not reach it)
                 var live = await BeamMP.Query();
                 Log.Write(live.Online

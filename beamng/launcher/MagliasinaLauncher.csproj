@@ -46,4 +46,10 @@
     <Resource Include="Assets\Archivo-Bold.ttf" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- the in-game piece of «Gioca online», written into mods\magliasina_online.zip (Core/BeamMPJoin.cs) -->
+    <EmbeddedResource Include="Online\magliasinaOnline.lua" LogicalName="MagliasinaLauncher.Online.magliasinaOnline.lua" />
+    <EmbeddedResource Include="Online\modScript.lua" LogicalName="MagliasinaLauncher.Online.modScript.lua" />
+  </ItemGroup>
+
 </Project>

@@ -11,15 +11,19 @@ using MagliasinaLauncher.Core;
 namespace MagliasinaLauncher
 {
     /// <summary>The Online panel (launcher 1.6): the official BeamMP server's state (asked every 15 s while the panel is
-    /// open), its map version against the installed one, the BeamMP Launcher on this PC and «Play online», which first
-    /// puts the installed map into the BeamMP cache so the BeamMP Launcher does not download it again (Core/BeamMP.cs).</summary>
+    /// open, every 60 s for the count on the «Online» button), its map version against the installed one, the player's
+    /// name, BeamMP on this PC and «Play online» in one click: BeamMP downloaded from BeamMP when missing
+    /// (Core/BeamMPJoin.cs), the installed map put into the BeamMP cache so the BeamMP Launcher does not download it again
+    /// (Core/BeamMP.cs), a one-shot join request for our in-game extension (Online/magliasinaOnline.lua), then the BeamMP
+    /// Launcher, which starts the game.</summary>
     public partial class MainWindow
     {
         BeamMP.Info onlineInfo;
-        DispatcherTimer onlineTimer;
+        DispatcherTimer onlineTimer, countTimer;
         string onlineExe;
         bool onlineBusy;
-        int onlineAsk;
+        int onlineAsk, countAsk;
+        double? onlineInstallPart;     // BeamMP being downloaded: 0..1, -1 = size unknown, null = not
 
         void ApplyOnlineTexts()
         {
@@ -33,6 +37,10 @@ namespace MagliasinaLauncher
             OnlineCopy.Content = T.Get("online.copy");
             OnlineGetText.Text = T.Get("online.beammp.get");
             OnlinePickText.Text = T.Get("online.beammp.pick");
+            OnlineAutoText.Text = T.Get("online.beammp.auto");
+            OnlineNameLabel.Text = T.Get("online.name");
+            OnlineGuestBox.Content = T.Get("online.guest");
+            OnlineNameNote.Text = T.Get("online.name.note");
             OnlinePlay.Content = T.Get("online.play");
             OnlineNote.Text = T.Get("online.nomap");
             if (OnlinePanel.Visibility == Visibility.Visible) RenderOnline();
@@ -51,6 +59,7 @@ namespace MagliasinaLauncher
             BoardPanel.Visibility = Visibility.Collapsed;
             OnlineMsg(null);
             onlineExe = BeamMP.FindLauncher(s);
+            ShowOnlineName();
             Stats.Send(s, "online_open");
             RenderOnline();
             if (onlineTimer == null)
@@ -86,7 +95,89 @@ namespace MagliasinaLauncher
                 Log.Write(info.Online ? $"beammp server: online, {info.Players}/{info.MaxPlayers}, map {info.MapVersion ?? "?"}, {info.PingMs} ms"
                                       : "beammp server: offline (" + info.Error + ")");
             onlineInfo = info;
+            ShowCount(info);
             RenderOnline();
+        }
+
+        // ------------------------------------------------------------------------- the count on the «Online» button
+
+        /// <summary>Asks the server every 60 s while the launcher is open (not in the build's screenshots: canned there).</summary>
+        void StartCountWatch()
+        {
+            if (App.ShotMode) { ShowCount(BeamMP.ParseJson(SampleReply)); return; }   // canned: 3 players
+            countTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+            countTimer.Tick += async (o, e) => await AskCount();
+            countTimer.Start();
+            Dispatcher.BeginInvoke(new Action(async () => { await Task.Delay(2500); await AskCount(); }));
+        }
+
+        async Task AskCount()
+        {
+            try
+            {
+                if (OnlinePanel.Visibility == Visibility.Visible) return;   // the panel's own 15 s timer asks then
+                int n = ++countAsk;
+                var info = await BeamMP.Query();
+                if (n == countAsk) ShowCount(info);
+            }
+            catch (Exception x) { Log.Write("online count: " + x.Message); }
+        }
+
+        /// <summary>The number of players on the «Online» button: hidden when the server does not answer.</summary>
+        void ShowCount(BeamMP.Info i)
+        {
+            bool show = i != null && i.Online && (i.Players > 0 || i.MaxPlayers > 0);
+            OnlineCount.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            if (!show) { OnlineButton.ToolTip = null; return; }
+            OnlineCountText.Text = i.Players.ToString();
+            OnlineCount.Background = i.Players > 0 ? B("Green") : B("Grey");
+            OnlineButton.ToolTip = T.F("online.count.tip", i.Players);
+        }
+
+        // ------------------------------------------------------------------------- the player's name
+
+        void ShowOnlineName()
+        {
+            OnlineNameBox.Text = s.OnlineName ?? s.BoardNickname ?? "";
+            settingUp = true;
+            OnlineGuestBox.IsChecked = s.OnlineGuest;
+            settingUp = false;
+            OnlineNameState.Text = "";
+        }
+
+        /// <summary>Checks and saves the name; false (and the problem next to the box) when it is not good. Empty is fine.</summary>
+        bool SaveOnlineName(bool quiet = false)
+        {
+            string n = OnlineNameBox.Text ?? "";
+            if (n.Trim().Length == 0)
+            {
+                if (s.OnlineName != null) { s.OnlineName = null; s.Save(); }
+                OnlineNameState.Text = "";
+                return true;
+            }
+            string bad = BeamMP.NameProblem(n);
+            if (bad != null)
+            {
+                OnlineNameState.Text = T.Get(bad);
+                OnlineNameState.Foreground = B("Red");
+                return false;
+            }
+            if (s.OnlineName != n)
+            {
+                s.OnlineName = n;
+                s.Save();
+                if (!quiet) { OnlineNameState.Text = T.Get("online.name.saved"); OnlineNameState.Foreground = B("Green"); }
+            }
+            return true;
+        }
+
+        void OnlineName_LostFocus(object sender, RoutedEventArgs e) => SaveOnlineName();
+
+        void OnlineGuest_Changed(object sender, RoutedEventArgs e)
+        {
+            if (settingUp) return;
+            s.OnlineGuest = OnlineGuestBox.IsChecked == true;
+            s.Save();
         }
 
         /// <summary>The release whose map zips are the ones the server uses (by name), when GitHub was read.</summary>
@@ -118,13 +209,15 @@ namespace MagliasinaLauncher
             OnlineState.Foreground = colour == "Grey" ? B("Muted") : B(colour);
             if (i == null || !i.Online)
             {
+                OnlinePlayersNum.Text = "";
                 OnlinePlayers.Text = i == null ? "" : T.Get("online.off.text");
                 OnlineNames.Text = "";
             }
             else
             {
-                OnlinePlayers.Text = T.F("online.players", i.Players, i.MaxPlayers);
-                OnlineNames.Text = i.PlayerNames.Count > 0 ? string.Join(" · ", i.PlayerNames) : T.Get("online.players.none");
+                OnlinePlayersNum.Text = i.Players.ToString();
+                OnlinePlayers.Text = T.F(i.Players == 1 ? "online.players.one" : "online.players", i.MaxPlayers);
+                OnlineNames.Text = i.PlayerNames.Count > 0 ? string.Join("  ·  ", i.PlayerNames) : T.Get("online.players.none");
             }
 
             // the map: the server's version against the installed one
@@ -163,12 +256,16 @@ namespace MagliasinaLauncher
 
             // BeamMP on this PC
             bool mp = onlineExe != null;
-            OnlineMpMark.Text = mp ? "\uE73E" : "\uE7BA";
-            OnlineMpMark.Foreground = mp ? B("Green") : B("Orange");
+            OnlineMpMark.Text = mp ? "\uE73E" : onlineInstallPart != null ? "\uE896" : "\uE7BA";
+            OnlineMpMark.Foreground = mp ? B("Green") : onlineInstallPart != null ? B("Blue") : B("Orange");
             OnlineMpText.Text = mp ? T.Get("online.beammp.found") + "   " + onlineExe : T.Get("online.beammp.missing");
             OnlineMpText.Foreground = mp ? B("Muted") : B("Ink");
-            OnlineMpLinks.Visibility = mp ? Visibility.Collapsed : Visibility.Visible;
-            OnlinePlay.IsEnabled = mp && !onlineBusy;
+            OnlineMpLinks.Visibility = mp || onlineInstallPart != null ? Visibility.Collapsed : Visibility.Visible;
+            OnlineBar.Visibility = onlineInstallPart != null ? Visibility.Visible : Visibility.Collapsed;
+            OnlineBar.IsIndeterminate = onlineInstallPart < 0;
+            if (onlineInstallPart >= 0) OnlineBar.Value = onlineInstallPart.Value * 1000;
+            OnlineAuto.IsEnabled = !onlineBusy;
+            OnlinePlay.IsEnabled = !onlineBusy;
             OnlineHow.Text = T.F("online.how", !string.IsNullOrEmpty(i?.Name) ? i.Name : "Wintry BeamMP Server", BeamMP.Address);
         }
 
@@ -217,16 +314,70 @@ namespace MagliasinaLauncher
             }
         }
 
+        /// <summary>Downloads BeamMP from BeamMP (Core/BeamMPJoin.cs) with the progress in the panel. Null when it failed
+        /// (the message is in the panel).</summary>
+        async Task<string> InstallBeamMP()
+        {
+            onlineInstallPart = -1;
+            OnlineMsg(T.F("online.beammp.installing", ""));
+            RenderOnline();
+            try
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                string exe = await Task.Run(() => BeamMP.InstallLauncher(BeamMP.InstallDir, (done, total) =>
+                {
+                    if (sw.ElapsedMilliseconds < 150 && done != total) return;
+                    sw.Restart();
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (onlineInstallPart == null) return;
+                        onlineInstallPart = total > 0 ? Math.Min(1, done / (double)total) : -1;
+                        OnlineMsg(done == total ? T.Get("online.beammp.checking")
+                            : T.F("online.beammp.installing", total > 0 ? T.Size(done) + " / " + T.Size(total) : T.Size(done)));
+                        RenderOnline();
+                    }));
+                }, CancellationToken.None));
+                Stats.Send(s, "beammp_install");
+                OnlineMsg(T.Get("online.beammp.installed"));
+                return exe;
+            }
+            catch (Exception x)
+            {
+                Log.Write("beammp install failed: " + x);
+                OnlineMsg(T.F("online.beammp.failed", x.GetBaseException().Message), true);
+                return null;
+            }
+            finally
+            {
+                onlineInstallPart = null;
+                onlineExe = BeamMP.FindLauncher(s);
+                RenderOnline();
+            }
+        }
+
+        async void OnlineAuto_Click(object sender, RoutedEventArgs e)
+        {
+            if (onlineBusy) return;
+            onlineBusy = true;
+            try { await InstallBeamMP(); }
+            catch (Exception x) { Log.Write("online: install: " + x); }
+            finally { onlineBusy = false; RenderOnline(); }
+        }
+
+        /// <summary>«Play online» in one click: BeamMP when missing, the map into the BeamMP cache, the join request for our
+        /// in-game extension, then the BeamMP Launcher (it starts the game; the extension joins the server).</summary>
         async void OnlinePlay_Click(object sender, RoutedEventArgs e)
         {
+            if (onlineBusy) return;
             try
             {
                 OnlineMsg(null);
-                onlineExe = BeamMP.FindLauncher(s);
-                if (onlineExe == null) { RenderOnline(); return; }
+                if (!SaveOnlineName()) { OnlineNameBox.Focus(); return; }
+                if (!GameThere()) return;
                 if (BeamMP.Running()) { OnlineMsg(T.Get("online.running")); return; }
                 if (BeamNG.Running()) { OnlineMsg(T.Get("online.game.running"), true); return; }
-                Stats.Send(s, "online_play", new Dictionary<string, object> { ["same_map"] = SameMapAsServer(onlineInfo) ? 1 : 0 });
+                onlineExe = BeamMP.FindLauncher(s);
+                Stats.Send(s, "online_play", new Dictionary<string, object> { ["same_map"] = SameMapAsServer(onlineInfo) ? 1 : 0, ["beammp"] = onlineExe != null ? 1 : 0 });
             }
             catch (Exception x)
             {
@@ -238,6 +389,7 @@ namespace MagliasinaLauncher
             RenderOnline();
             try
             {
+                if (onlineExe == null && (onlineExe = await InstallBeamMP()) == null) return;
                 // the installed map into the BeamMP cache, when it is the server's: no 2.5 GB download from the server
                 string before = null;
                 bool failed = false;
@@ -273,6 +425,9 @@ namespace MagliasinaLauncher
                         failed = true;
                     }
                 }
+                // the one-shot join request and our in-game extension (a failure here leaves the join to the player)
+                try { BeamMP.PrepareJoin(user, onlineInfo?.Name, s.OnlineName, s.OnlineGuest, T.Lang); }
+                catch (Exception x) { Log.Write("online: join request: " + x); }
                 BeamMP.Start(onlineExe);
                 Log.Write("beammp launcher started: " + onlineExe);
                 OnlineMsg((before == null ? "" : before + " ") + T.Get("online.started"), failed);
@@ -289,10 +444,11 @@ namespace MagliasinaLauncher
             }
         }
 
-        /// <summary>For the build's screenshots: the panel with a made-up answer of the server (not the live one).</summary>
-        public void ShotOnline(bool on, bool same = false)
+        /// <summary>For the build's screenshots: the panel with a made-up answer of the server (not the live one);
+        /// installing: BeamMP being downloaded (62 %).</summary>
+        public void ShotOnline(bool on, bool same = false, bool installing = false)
         {
-            if (!on) { ShowOnline(false); onlineInfo = null; return; }
+            if (!on) { ShowOnline(false); onlineInfo = null; onlineInstallPart = null; return; }
             OnlinePanel.Visibility = Visibility.Visible;
             SettingsPanel.Visibility = Visibility.Collapsed;
             BoardPanel.Visibility = Visibility.Collapsed;
@@ -304,7 +460,15 @@ namespace MagliasinaLauncher
                 onlineInfo.Mods = onlineInfo.Mods.Where(m => !m.StartsWith("magliaso_pura", StringComparison.OrdinalIgnoreCase))
                     .Concat(s.InstalledFiles.Select(f => Path.GetFileNameWithoutExtension(f.Name))).ToList();
             onlineExe = BeamMP.FindLauncher(s);
+            ShowOnlineName();
+            ShowCount(onlineInfo);
             OnlineMsg(null);
+            if (installing)
+            {
+                onlineExe = null;
+                onlineInstallPart = 0.62;
+                OnlineMsg(T.F("online.beammp.installing", T.Size(6815744) + " / " + T.Size(10993664)));
+            }
             RenderOnline();
         }
 

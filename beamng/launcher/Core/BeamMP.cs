@@ -23,8 +23,8 @@ namespace MagliasinaLauncher.Core
     ///   in its CachingDirectory (Launcher.cfg beside the exe, default "./Resources", relative to the working folder) as
     ///   &lt;name&gt;-&lt;first 8 hex of sha256&gt;.zip; a file there whose full sha256 matches the server's is used and not
     ///   downloaded, then copied to &lt;user&gt;\mods\multiplayer for the session.
-    /// - It has no option to join a server: the player picks it in the game (Direct Connect, or the server list).</summary>
-    public static class BeamMP
+    /// - It has no option to join a server: «Gioca online» joins through a small in-game extension of ours (BeamMPJoin.cs).</summary>
+    public static partial class BeamMP
     {
         public const string Host = "server.wintrymichi.ch";
         public const int Port = 30814;

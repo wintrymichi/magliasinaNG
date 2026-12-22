@@ -67,6 +67,10 @@ namespace MagliasinaLauncher.Core
 
         /// <summary>BeamMP-Launcher.exe picked by hand in the Online panel (null: looked for, Core/BeamMP.cs).</summary>
         public string BeamMPExe { get; set; }
+        /// <summary>The name the player chose in the Online panel (BeamMP.NameProblem checks it).</summary>
+        public string OnlineName { get; set; }
+        /// <summary>«Gioca online» may log in to BeamMP as a guest when the player is not logged in (Online/magliasinaOnline.lua).</summary>
+        public bool OnlineGuest { get; set; } = true;
 
         public static string Dir =>
             Environment.GetEnvironmentVariable("MAGLIASINA_LAUNCHER_DIR") is string d && d.Length > 0
