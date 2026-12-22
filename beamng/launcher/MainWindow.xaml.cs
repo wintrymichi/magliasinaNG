@@ -45,7 +45,7 @@ namespace MagliasinaLauncher
             s = settings;
             InitializeComponent();
             settingUp = true;
-            (s.Channel == "nightly" ? NightlyTab : StableTab).IsChecked = true;
+            StableTab.IsChecked = true;
             settingUp = false;
             ApplyTexts();
             Locate();
@@ -60,7 +60,8 @@ namespace MagliasinaLauncher
         {
             T.Use(s.Language);
             Subtitle.Text = T.Get("subtitle");
-            StableTab.Content = T.Get("stable");
+            StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
+            NightlyBox.Content = T.Get("settings.nightly");
             NightlyTab.Content = T.Get("nightly");
             TicinoTab.Content = T.Get("ticino");
             CronoTab.Content = T.Get("crono");
@@ -144,6 +145,7 @@ namespace MagliasinaLauncher
             LangBox.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
+            NightlyBox.IsChecked = s.Channel == "nightly";
             StatsBox.IsChecked = s.Stats;
             KeepPrevBox.IsChecked = s.KeepPrevious;
             settingUp = false;
@@ -543,7 +545,7 @@ namespace MagliasinaLauncher
             if (settingUp) return;
             if (TicinoShown) { Message(null); Render(); _ = LoadTicino(); return; }
             if (CronoShown) { Message(null); Render(); _ = LoadCrono(); return; }
-            string ch = NightlyTab.IsChecked == true ? "nightly" : "stable";
+            string ch = s.Channel;      // the map tab shows the channel chosen in Settings
             if (ch == s.Channel) { Render(); return; }
             s.Channel = ch;
             s.Save();
@@ -973,9 +975,24 @@ namespace MagliasinaLauncher
         {
             s.Channel = ch;
             settingUp = true;
-            (ch == "nightly" ? NightlyTab : StableTab).IsChecked = true;
+            StableTab.IsChecked = true;
+            StableTab.Content = T.Get(ch == "nightly" ? "nightly" : "stable");
+            NightlyBox.IsChecked = ch == "nightly";
             settingUp = false;
             Render();
+        }
+
+        /// <summary>Settings: the nightly instead of the stable version (1.9: no tab of its own any more).</summary>
+        async void Nightly_Changed(object sender, RoutedEventArgs e)
+        {
+            if (settingUp) return;
+            string ch = NightlyBox.IsChecked == true ? "nightly" : "stable";
+            if (ch == s.Channel) return;
+            Log.Write("channel from Settings: " + ch);
+            SetChannel(ch);
+            s.Save();
+            Message(null);
+            await TryAdopt();
         }
 
         public void SetLanguage(string l)

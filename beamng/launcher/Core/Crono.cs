@@ -17,38 +17,69 @@ namespace MagliasinaLauncher.Core
     /// cronoscalata.yml). It sits in mods beside the map and never touches the map's zips: the map's installer only
     /// handles magliaso_pura*.zip. The time trial is the same route as the map's, so its times go to the same
     /// leaderboards (the level's own copy of tempi.lua writes them into the same settings\magliasina\tempi.json).</summary>
+    /// <summary>One time trial of the map as a level of its own (beamng/pipeline/cronoscalata.py RACES).</summary>
+    public sealed class CronoRace
+    {
+        public string Id, Level, NameIt, NameEn;
+        public string Name => T.Lang == "it" ? NameIt : NameEn;
+    }
+
     public static class Crono
     {
         public const string Tag = "cronoscalata";
-        public const string Level = "magliasina_cronoscalata";
-        public const string Spawn = "spawn_magliaso";      // the start of the hill climb, beside the time trial's marker
 
-        static bool IsZip(string name) =>
-            name.StartsWith(Level, StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+        /// <summary>Every level on the release, in the order of the map's time trials (michi 2026-12-22: "metti anche
+        /// le altre cronoscalate"). The level names must match cronoscalata.RACES; none is the start of another, so a
+        /// zip belongs to one level only.</summary>
+        public static readonly CronoRace[] Races =
+        {
+            new CronoRace { Id = "001-Magliaso_Pura", Level = "magliasina_cronoscalata", NameIt = "Cronoscalata Magliaso – Pura", NameEn = "Hill climb Magliaso – Pura" },
+            new CronoRace { Id = "002-Penudria", Level = "magliasina_crono_penudria", NameIt = "Cronoscalata della Penudria", NameEn = "Penudria hill climb" },
+            new CronoRace { Id = "003-Astano_Banco", Level = "magliasina_crono_astano", NameIt = "Tornanti Astano – Banco", NameEn = "Astano – Banco hairpins" },
+            new CronoRace { Id = "004-Giro_villaggi", Level = "magliasina_crono_villaggi", NameIt = "Giro dei villaggi Novaggio – Breno", NameEn = "Village loop Novaggio – Breno" },
+            new CronoRace { Id = "005-Prova_speciale_Aranno", Level = "magliasina_rally_aranno", NameIt = "Prova speciale rally Novaggio – Aranno", NameEn = "Rally stage Novaggio – Aranno" },
+        };
 
-        public static Asset Zip(Release r) => r?.Assets.Where(a => IsZip(a.Name)).OrderBy(a => a.Name.Length).FirstOrDefault();
+        public static CronoRace Find(string id) => Races.FirstOrDefault(r => r.Id == id) ?? Races[0];
+
+        static bool IsZip(CronoRace c, string name) =>
+            name.StartsWith(c.Level, StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+        public static Asset Zip(CronoRace c, Release r) => r?.Assets.Where(a => IsZip(c, a.Name)).OrderBy(a => a.Name.Length).FirstOrDefault();
 
         /// <summary>The level's zips in mods (whoever put them there).</summary>
-        public static List<FileInfo> Local(string mods)
+        public static List<FileInfo> Local(CronoRace c, string mods)
         {
-            try { return Directory.Exists(mods) ? new DirectoryInfo(mods).GetFiles("*.zip").Where(f => IsZip(f.Name)).ToList() : new List<FileInfo>(); }
+            try { return Directory.Exists(mods) ? new DirectoryInfo(mods).GetFiles("*.zip").Where(f => IsZip(c, f.Name)).ToList() : new List<FileInfo>(); }
             catch (Exception e) { Log.Write("crono: mods not read: " + e.Message); return new List<FileInfo>(); }
         }
 
-        /// <summary>The zip the launcher put in mods, still there with its size.</summary>
-        public static bool Installed(Settings s, string mods)
+        /// <summary>What the launcher installed of this level (CronoFile: the only level of launcher 1.8).</summary>
+        public static InstalledFile Owned(Settings s, CronoRace c) =>
+            s.CronoFiles.FirstOrDefault(f => IsZip(c, f.Name)) ?? (s.CronoFile != null && IsZip(c, s.CronoFile.Name) ? s.CronoFile : null);
+
+        static void SetFile(Settings s, CronoRace c, InstalledFile f)
         {
-            var f = s.CronoFile;
+            s.CronoFiles.RemoveAll(x => IsZip(c, x.Name));
+            if (s.CronoFile != null && IsZip(c, s.CronoFile.Name)) s.CronoFile = null;
+            if (f != null) s.CronoFiles.Add(f);
+            s.Save();
+        }
+
+        /// <summary>The zip the launcher put in mods, still there with its size.</summary>
+        public static bool Installed(Settings s, CronoRace c, string mods)
+        {
+            var f = Owned(s, c);
             if (f == null) return false;
             var fi = new FileInfo(Path.Combine(mods, f.Name));
             return fi.Exists && fi.Length == f.Size;
         }
 
         /// <summary>The installed zip is the release's (sha256, else name and size).</summary>
-        public static bool Current(Settings s, Release r)
+        public static bool Current(Settings s, CronoRace c, Release r)
         {
-            var a = Zip(r);
-            var f = s.CronoFile;
+            var a = Zip(c, r);
+            var f = Owned(s, c);
             if (a == null || f == null) return false;
             if (!string.Equals(a.Name, f.Name, StringComparison.OrdinalIgnoreCase) || a.Size != f.Size) return false;
             return a.Sha256 == null || f.Sha256 == null || a.Sha256 == f.Sha256;
@@ -58,10 +89,10 @@ namespace MagliasinaLauncher.Core
 
         /// <summary>Downloads the zip into mods (a .part file that goes on after a stop), checks its sha256, removes
         /// older zips of the level, turns it on in mods\db.json and clears the level's cache.</summary>
-        public static async Task Install(Settings s, string user, Release r, Action<long, long> report, CancellationToken ct)
+        public static async Task Install(Settings s, CronoRace c, string user, Release r, Action<long, long> report, CancellationToken ct)
         {
             if (BeamNG.Running()) throw new UserError(T.Get("game.running"));
-            var a = Zip(r) ?? throw new UserError(T.Get("crono.none"));
+            var a = Zip(c, r) ?? throw new UserError(T.Get("crono.none"));
             string mods = BeamNG.Mods(user);
             Directory.CreateDirectory(mods);
             string part = Part(mods, a);
@@ -109,30 +140,28 @@ namespace MagliasinaLauncher.Core
                 throw new UserError(T.Get("crono.bad"));
             }
             if (BeamNG.Running()) throw new UserError(T.Get("game.running"));
-            foreach (var f in Local(mods)) { f.Delete(); Log.Write("crono: old zip removed: " + f.FullName); }
+            foreach (var f in Local(c, mods)) { f.Delete(); Log.Write("crono: old zip removed: " + f.FullName); }
             File.Move(part, Path.Combine(mods, a.Name));
             TryDelete(info);
-            s.CronoFile = new InstalledFile { Name = a.Name, Size = a.Size, Sha256 = sha };
-            s.Save();
-            ClearCache(user);
+            SetFile(s, c, new InstalledFile { Name = a.Name, Size = a.Size, Sha256 = sha });
+            ClearCache(c, user);
             TurnOn(mods, a.Name);
             Log.Write($"crono: installed {a.Name} ({a.Size} bytes)");
         }
 
-        public static void Remove(Settings s, string user)
+        public static void Remove(Settings s, CronoRace c, string user)
         {
             if (BeamNG.Running()) throw new UserError(T.Get("game.running"));
             string mods = BeamNG.Mods(user);
-            foreach (var f in Local(mods)) { f.Delete(); Log.Write("crono: removed " + f.FullName); }
-            try { foreach (var f in Directory.GetFiles(mods, Level + "*.zip.part*")) File.Delete(f); } catch { /* in use */ }
-            ClearCache(user);
-            s.CronoFile = null;
-            s.Save();
+            foreach (var f in Local(c, mods)) { f.Delete(); Log.Write("crono: removed " + f.FullName); }
+            try { foreach (var f in Directory.GetFiles(mods, c.Level + "*.zip.part*")) File.Delete(f); } catch { /* in use */ }
+            ClearCache(c, user);
+            SetFile(s, c, null);
         }
 
-        static void ClearCache(string user)
+        static void ClearCache(CronoRace c, string user)
         {
-            string cache = Path.Combine(user, "temp", "levels", Level);
+            string cache = Path.Combine(user, "temp", "levels", c.Level);
             try { if (Directory.Exists(cache)) Directory.Delete(cache, true); }
             catch (Exception e) { Log.Write("crono: cache not cleared: " + e.Message); }
         }
@@ -163,13 +192,14 @@ namespace MagliasinaLauncher.Core
             catch (Exception e) { Log.Write("crono: mods\\db.json not changed: " + e.Message); }
         }
 
-        /// <summary>Starts the game straight into the level, the car at the start of the hill climb.</summary>
-        public static Process Start(Settings s, string game, string user)
+        /// <summary>Starts the game straight into the level. The level's default spawn point is on the start of its
+        /// race (spawn_start), so a spawn chosen earlier for it is taken back.</summary>
+        public static Process Start(Settings s, CronoRace c, string game, string user)
         {
             string exe = BeamNG.GameExe(game) ?? throw new UserError(T.Get("game.missing"));
-            TurnOn(BeamNG.Mods(user), s.CronoFile?.Name);
-            Spawns.Apply(user, Spawn, Level);
-            var psi = new ProcessStartInfo(exe) { WorkingDirectory = game, UseShellExecute = false, Arguments = "-level " + Level + "/main.level.json" };
+            TurnOn(BeamNG.Mods(user), Owned(s, c)?.Name);
+            Spawns.Apply(user, null, c.Level);
+            var psi = new ProcessStartInfo(exe) { WorkingDirectory = game, UseShellExecute = false, Arguments = "-level " + c.Level + "/main.level.json" };
             var p = Process.Start(psi);
             Log.Write($"crono: game started: {exe} {psi.Arguments}");
             return p;

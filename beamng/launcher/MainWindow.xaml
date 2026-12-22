@@ -79,7 +79,9 @@
         <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
-            <RadioButton x:Name="NightlyTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
+            <!-- 1.9 (michi): the nightly is no tab of its own any more, it is chosen in Settings (NightlyBox); the first tab
+                 is the map, called after its channel -->
+            <RadioButton x:Name="NightlyTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="CronoTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
           </StackPanel>
@@ -186,6 +188,11 @@
       <Border x:Name="CronoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
               CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
         <StackPanel>
+          <!-- which time trial (1.9: every time trial of the map is a level of its own) -->
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock x:Name="CronoRaceLabel" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox x:Name="CronoRaceBox" Width="360" FontSize="13.5" SelectionChanged="CronoRace_Changed"/>
+          </StackPanel>
           <DockPanel>
             <Border DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
               <StackPanel Orientation="Horizontal">
@@ -381,6 +388,7 @@
 
             <CheckBox x:Name="OpenMapBox" Margin="0,24,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="AutoUpdateBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <CheckBox x:Name="NightlyBox" Margin="0,12,0,0" Checked="Nightly_Changed" Unchecked="Nightly_Changed"/>
             <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
 
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>

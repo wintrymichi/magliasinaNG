@@ -20,6 +20,33 @@ namespace MagliasinaLauncher
         string cronoProgress;
 
         bool CronoShown => CronoTab.IsChecked == true;
+        CronoRace Race => Crono.Find(s.CronoRace);
+        bool cronoFilling;
+
+        void FillCronoRaces()
+        {
+            cronoFilling = true;
+            CronoRaceBox.Items.Clear();
+            foreach (var c in Crono.Races)
+            {
+                var a = Crono.Zip(c, cronoRel);
+                string name = c.Name + (Crono.Installed(s, c, inst.Mods) ? "  ✓" : "");
+                CronoRaceBox.Items.Add(new System.Windows.Controls.ComboBoxItem
+                    { Content = name, Tag = c, IsEnabled = a != null || cronoRel == null || Crono.Installed(s, c, inst.Mods) });
+            }
+            CronoRaceBox.SelectedIndex = Array.IndexOf(Crono.Races, Race);
+            cronoFilling = false;
+        }
+
+        void CronoRace_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (cronoFilling || !((CronoRaceBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag is CronoRace c)) return;
+            if (cronoDownload != null) { FillCronoRaces(); return; }      // not while a level downloads
+            s.CronoRace = c.Id;
+            s.Save();
+            CronoMsg(null);
+            RenderCrono();
+        }
 
         async Task LoadCrono(bool force = false)
         {
@@ -53,16 +80,19 @@ namespace MagliasinaLauncher
             TicinoCard.Visibility = Visibility.Collapsed;
             CronoCard.Visibility = Visibility.Visible;
             ChannelHint.Text = T.Get("crono.hint");
-            CronoTitle.Text = T.Get("crono.title");
+            var c = Race;
+            CronoRaceLabel.Text = T.Get("crono.race");
+            FillCronoRaces();
+            CronoTitle.Text = c.Name;
             CronoInfo.Text = T.Get("crono.info");
             CronoWeak.Text = T.Get("crono.weak");
             CronoRemoveText.Text = T.Get("crono.remove");
             CronoCancel.Content = T.Get("btn.cancel");
 
             var r = cronoRel;
-            var a = Crono.Zip(r);
+            var a = Crono.Zip(c, r);
             bool busy = cronoDownload != null;
-            bool installed = Crono.Installed(s, inst.Mods);
+            bool installed = Crono.Installed(s, c, inst.Mods);
             CronoRemoveLink.Visibility = installed && !busy ? Visibility.Visible : Visibility.Collapsed;
             CronoCancel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CronoBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -86,7 +116,7 @@ namespace MagliasinaLauncher
                 CronoSetState(T.Get("ticino.state.busy"), "Orange");
                 CronoPrimary.Content = T.Get("ticino.btn.busy");
             }
-            else if (installed && (r == null || Crono.Current(s, r)))
+            else if (installed && (r == null || Crono.Current(s, c, r)))
             {
                 CronoSetState(T.Get("state.ok"), "Green");
                 CronoPrimary.Content = T.Get("btn.play");
@@ -110,10 +140,11 @@ namespace MagliasinaLauncher
             if (cronoDownload != null) return;
             if (game == null) { ShowNoGame(true); return; }
             if (cronoRel == null) await LoadCrono(true);
-            bool installed = Crono.Installed(s, inst.Mods);
-            if (!installed || (cronoRel != null && !Crono.Current(s, cronoRel)))
+            var c = Race;
+            bool installed = Crono.Installed(s, c, inst.Mods);
+            if (!installed || (cronoRel != null && !Crono.Current(s, c, cronoRel)))
             {
-                if (cronoRel == null || Crono.Zip(cronoRel) == null) { CronoMsg(T.Get("crono.none"), true); return; }
+                if (cronoRel == null || Crono.Zip(c, cronoRel) == null) { CronoMsg(T.Get("crono.none"), true); return; }
                 if (!await CronoInstall()) return;
             }
             CronoPlay();
@@ -130,7 +161,7 @@ namespace MagliasinaLauncher
             var started = DateTime.UtcNow;
             try
             {
-                await Crono.Install(s, user, cronoRel, (done, total) => Dispatcher.BeginInvoke(new Action(() =>
+                await Crono.Install(s, Race, user, cronoRel, (done, total) => Dispatcher.BeginInvoke(new Action(() =>
                 {
                     cronoDone = total > 0 ? done / (double)total : 0;
                     cronoProgress = T.F("crono.progress", T.Size(done), T.Size(total));
@@ -138,7 +169,7 @@ namespace MagliasinaLauncher
                     CronoDetail.Text = cronoProgress;
                 })), cronoDownload.Token);
                 Stats.Send(s, "crono_install", new System.Collections.Generic.Dictionary<string, object>
-                    { ["minutes"] = Math.Round((DateTime.UtcNow - started).TotalMinutes, 1) });
+                    { ["minutes"] = Math.Round((DateTime.UtcNow - started).TotalMinutes, 1), ["race"] = Race.Id });
                 CronoMsg(T.Get("crono.done"));
                 return true;
             }
@@ -162,11 +193,11 @@ namespace MagliasinaLauncher
             {
                 if (BeamNG.Running()) { CronoMsg(T.Get("game.starting")); return; }
                 BeamMP.ClearJoinRequest(user);
-                var p = Crono.Start(s, game, user);
+                var p = Crono.Start(s, Race, game, user);
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Watch(p);
-                Stats.Send(s, "crono_start");
+                Stats.Send(s, "crono_start", new System.Collections.Generic.Dictionary<string, object> { ["race"] = Race.Id });
                 CronoMsg(T.Get("crono.starting"));
             }
             catch (Exception x)
@@ -180,8 +211,8 @@ namespace MagliasinaLauncher
 
         void CronoRemove_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(this, T.Get("crono.remove.ask"), T.Get("crono.title"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            try { Crono.Remove(s, user); CronoMsg(T.Get("crono.removed")); }
+            if (MessageBox.Show(this, T.Get("crono.remove.ask"), Race.Name, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            try { Crono.Remove(s, Race, user); CronoMsg(T.Get("crono.removed")); }
             catch (Exception x) { CronoMsg(x is UserError ? x.Message : x.Message, true); }
             RenderCrono();
         }
