@@ -49,6 +49,7 @@ namespace MagliasinaLauncher
         void RenderTicino()
         {
             MapCard.Visibility = Visibility.Collapsed;
+            CronoCard.Visibility = Visibility.Collapsed;
             TicinoCard.Visibility = Visibility.Visible;
             ChannelHint.Text = T.Get("ticino.hint");
             TicinoTitle.Text = T.Get("ticino");
@@ -112,6 +113,7 @@ namespace MagliasinaLauncher
         void ShowMapCard()
         {
             TicinoCard.Visibility = Visibility.Collapsed;
+            CronoCard.Visibility = Visibility.Collapsed;
             MapCard.Visibility = Visibility.Visible;
         }
 
