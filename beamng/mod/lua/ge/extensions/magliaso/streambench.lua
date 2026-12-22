@@ -54,6 +54,8 @@ end
 local quatOf = function(m) return extensions.magliaso_stream._quatOf(m) end
 
 local R = nil   -- the run
+local B = nil   -- the bisect run
+local bisectUpdate
 
 local function make(e, shape, hidden)
   local o = createObject("TSStatic")
@@ -155,7 +157,8 @@ function M.run(n, paused)
   log2(string.format("%d shapes round the camera; about %d frames", #R.list, SETTLE + #R.list * #STEPS * (AFTER + GAP)))
 end
 
-local function median(t)
+local median
+function median(t)
   if #t == 0 then return 0 end
   local c = {}
   for i, v in ipairs(t) do c[i] = v end
@@ -217,6 +220,7 @@ local function finish()
 end
 
 local function onUpdate()
+  if B then return bisectUpdate() end
   if not R then return end
   local now = clock()
   local dt = R.last and now - R.last or 0
@@ -252,6 +256,122 @@ local function onUpdate()
   R.label, R.labelAge = st[1], 0
   R.wait = AFTER + GAP
   R.last = clock()                     -- the step's own Lua time is in lua_ms, the frames after it in dt
+end
+
+-- ------------------------------------------------------------------ bisect: which system makes a scene change cost
+-- magliaso_streambench.bisect(): 8 copies of far shapes made and deleted (dupfar/deldup) with the scene as it is, then
+-- again after each system is taken out in turn (cumulative): DecalRoads with overObjects, all DecalRoads, GroundCover,
+-- the Forest, the lights, the SFX emitters, the water, every other TSStatic. Load the level again afterwards (nothing is saved).
+local CUTS = {
+  {"overroads", function() for _, n in ipairs(scenetree.findClassObjects("DecalRoad") or {}) do
+      local o = scenetree.findObject(n) if o and tostring(o:getField("overObjects", 0)) == "1" then o:delete() end end end},
+  {"allroads", function() for _, n in ipairs(scenetree.findClassObjects("DecalRoad") or {}) do
+      local o = scenetree.findObject(n) if o then o:delete() end end end},
+  {"groundcover", function() for _, n in ipairs(scenetree.findClassObjects("GroundCover") or {}) do
+      local o = scenetree.findObject(n) if o then o:delete() end end end},
+  {"forest", function() for _, n in ipairs(scenetree.findClassObjects("Forest") or {}) do
+      local o = scenetree.findObject(n) if o then o:setHidden(true) end end end},
+  {"lights", function() for _, c in ipairs({"SpotLight", "PointLight"}) do
+      for _, n in ipairs(scenetree.findClassObjects(c) or {}) do local o = scenetree.findObject(n) if o then o:delete() end end end end},
+  {"sfx", function() for _, n in ipairs(scenetree.findClassObjects("SFXEmitter") or {}) do
+      local o = scenetree.findObject(n) if o then o:delete() end end end},
+  {"water", function() for _, c in ipairs({"WaterBlock", "River", "WaterPlane"}) do
+      for _, n in ipairs(scenetree.findClassObjects(c) or {}) do local o = scenetree.findObject(n) if o then o:setHidden(true) end end end end},
+  -- last: every TSStatic of the level but the far copies the test copies (the collision goes with them: car standing)
+  {"statics", function()
+      local keep = {}
+      for _, e in ipairs(B.list) do keep[e.n] = true end
+      for _, n in ipairs(scenetree.findClassObjects("TSStatic") or {}) do
+        local o = scenetree.findObject(n)
+        if o and not keep[n] and not (o.getGroup and o:getGroup() and o:getGroup():getName() == "mgs_bench") then o:delete() end
+      end
+    end},
+}
+
+function M.bisect(n)
+  if R or B then log2("already running") return end
+  if extensions.magliaso_stream then extensions.magliaso_stream.setEnabled(false) end
+  local g = createObject("SimGroup")
+  g.canSave = false
+  g:registerObject("mgs_bench")
+  scenetree.MissionGroup:addObject(g)
+  local list = {}
+  for _, e in ipairs(pick(40)) do if e.n and #list < (tonumber(n) or 8) then list[#list + 1] = e end end
+  B = {list = list, stage = 0, i = 1, op = 0, wait = SETTLE, frame = 0, last = nil, rows = {}, group = g, cur = nil, age = 99}
+  R = nil
+  log2("bisect: " .. #list .. " shapes, " .. (#CUTS + 1) .. " stages")
+end
+
+local function bisectFinish()
+  local by, order = {}, {"base"}
+  for _, c in ipairs(CUTS) do order[#order + 1] = c[1] end
+  for _, r in ipairs(B.rows) do
+    if r.age and r.age < AFTER then
+      local k = r.stage .. "/" .. r.op
+      local t = by[k] or {}
+      by[k] = t
+      t[r.n] = math.max(t[r.n] or 0, r.dt)
+    end
+  end
+  local quiet = {}
+  for _, r in ipairs(B.rows) do if not r.age or r.age >= AFTER then quiet[#quiet + 1] = r.dt end end
+  local lines = {string.format("bisect: quiet frame median %.1f ms", median(quiet)),
+                 "stage (cumulative)   worst frame after: add median/max   delete median/max   (ms)"}
+  for _, st in ipairs(order) do
+    local a, d = {}, {}
+    for _, v in pairs(by[st .. "/add"] or {}) do a[#a + 1] = v end
+    for _, v in pairs(by[st .. "/del"] or {}) do d[#d + 1] = v end
+    local ma, md = 0, 0
+    for _, v in ipairs(a) do ma = math.max(ma, v) end
+    for _, v in ipairs(d) do md = math.max(md, v) end
+    lines[#lines + 1] = string.format("%-20s %8.1f %8.1f      %8.1f %8.1f", st, median(a), ma, median(d), md)
+  end
+  for _, l in ipairs(lines) do log2(l) end
+  local out = {"frame,dt_ms,stage,op,n,age"}
+  for _, r in ipairs(B.rows) do out[#out + 1] = string.format("%d,%.2f,%s,%s,%s,%s", r.frame, r.dt, r.stage or "",
+    r.op or "", r.n or "", r.age or "") end
+  local path = "/streambench/bisect_" .. os.date("%Y%m%d_%H%M%S") .. ".csv"
+  writeFile(path, table.concat(out, "\n") .. "\n# " .. table.concat(lines, "\n# ") .. "\n")
+  log2("written " .. path .. " -- load the level again now: roads, covers, lights were removed for the test")
+  pcall(function() B.group:delete() end)
+  M.lastBisect = lines
+  B = nil
+end
+
+function bisectUpdate()
+  local now = clock()
+  local dt = B.last and now - B.last or 0
+  B.last = now
+  B.frame = B.frame + 1
+  if B.frame > 1 then
+    local c = B.cur
+    B.rows[#B.rows + 1] = {frame = B.frame, dt = dt, stage = c and c.stage, op = c and c.op, n = c and c.n,
+                           age = c and B.age < AFTER and B.age or nil}
+  end
+  B.age = B.age + 1
+  if B.wait > 0 then B.wait = B.wait - 1 return end
+  local stageName = B.stage == 0 and "base" or CUTS[B.stage][1]
+  local e = B.list[B.i]
+  if not e then                                         -- next stage: take the next system out
+    B.stage, B.i = B.stage + 1, 1
+    local cut = CUTS[B.stage]
+    if not cut then return bisectFinish() end
+    local ok, err = pcall(cut[2])
+    log2("bisect: removed " .. cut[1] .. (ok and "" or (" (failed: " .. tostring(err) .. ")")))
+    B.cur, B.wait = nil, 60
+    return
+  end
+  R = {group = B.group}                                  -- dup() puts its object in R.group
+  if B.op == 0 then
+    pcall(dup, e)
+    B.cur, B.op = {stage = stageName, op = "add", n = B.i}, 1
+  else
+    pcall(function() local o = scenetree.findObjectById(e.dup or -1) if o then o:delete() end end)
+    B.cur, B.op, B.i = {stage = stageName, op = "del", n = B.i}, 0, B.i + 1
+  end
+  R = nil
+  B.age, B.wait = 0, AFTER + GAP
+  B.last = clock()
 end
 
 function M.summary() return M.last and M.last.summaryLines or "no run yet" end
