@@ -1,0 +1,27 @@
+# One-off (michi, 2026-12-22): rewrite the notes of releases v1.0-v2.8 without Google / Street View.
+# The originals are kept in the project files (streetview_pulizia/note_originali). Not for main.
+name: release notes without Street View
+on:
+  push:
+    branches: [claude/streetview-note-release]
+    paths: [beamng/release/note_senza_sv/stamp.txt]
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Edit the notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in beamng/release/note_senza_sv/v*.md; do
+            t=$(basename "$f" .md)
+            id=$(gh api repos/${{ github.repository }}/releases/tags/$t --jq .id)
+            jq -n --rawfile b "$f" '{body: $b}' | gh api -X PATCH repos/${{ github.repository }}/releases/$id --input - --jq '.tag_name'
+          done
+          for f in beamng/release/note_senza_sv/v*.md; do
+            t=$(basename "$f" .md)
+            gh api repos/${{ github.repository }}/releases/tags/$t --jq .body | grep -i -c -E 'google|street ?view' && exit 1 || true
+          done
