@@ -23,6 +23,15 @@ namespace MagliasinaLauncher
         public Brush ClassBrush { get; set; }
         public string DateText { get; set; }
         public bool Mine { get; set; }
+        // launcher 1.7: medals, avatars, the gap to the first, the podium
+        public Brush RankFore { get; set; }
+        public Visibility MedalVisible { get; set; }
+        public Brush AvatarBrush { get; set; }
+        public string Initial { get; set; }
+        public string GapText { get; set; }
+        public string Car { get; set; }
+        public double TimeSize { get; set; }
+        public double StepHeight { get; set; }
     }
 
     /// <summary>The Leaderboards panel (launcher 1.4): the boards of the map's time trials per route, direction and
@@ -56,6 +65,13 @@ namespace MagliasinaLauncher
             BoardNickLabel.Text = T.Get("board.nick");
             BoardNickSave.Content = T.Get("board.nick.save");
             BoardSendBox.Content = T.Get("board.send");
+            BoardColRank.Text = T.Get("board.col.rank");
+            BoardColDriver.Text = T.Get("board.col.driver");
+            BoardColTime.Text = T.Get("board.col.time");
+            BoardColGap.Text = T.Get("board.col.gap");
+            BoardColCar.Text = T.Get("board.col.car");
+            BoardColClass.Text = T.Get("board.col.class");
+            BoardColDate.Text = T.Get("board.col.date");
             boardFilling = true;
             int ci = BoardClassBox.SelectedIndex;
             BoardClassBox.Items.Clear();
@@ -133,7 +149,7 @@ namespace MagliasinaLauncher
             RenderBoardForm();
             if (Leaderboard.Api == null)
             {
-                BoardList.ItemsSource = null;
+                ClearBoard();
                 BoardEmptyText(T.Get("board.closed"));
                 return;
             }
@@ -231,26 +247,66 @@ namespace MagliasinaLauncher
             {
                 if (n != boardLoad) return;
                 Log.Write("leaderboard: board not read: " + e.GetBaseException().Message);
-                BoardList.ItemsSource = null;
+                ClearBoard();
                 BoardEmptyText(T.Get("board.offline"));
             }
         }
 
+        static readonly Brush[] Medals = { Hex("#D4A017"), Hex("#9AA3AD"), Hex("#B26B3A") };
+        static readonly string[] Avatars = { "#E4572E", "#17A398", "#F2A541", "#5B8DEF", "#C04CFD", "#29BF12", "#FF6392", "#00A6ED" };
+
+        /// <summary>The board: the first three on a podium (second, first, third), the rest in the table below, each
+        /// with its gap to the first (launcher 1.7).</summary>
         void ShowRows(List<Leaderboard.Row> rows)
         {
             string me = shotMe ?? s.BoardNickname ?? "";
-            BoardList.ItemsSource = rows.Select(x => new BoardItem
+            long best = rows.Count > 0 ? rows.Min(x => x.TimeMs) : 0;
+            var items = rows.Select(x =>
             {
-                RankText = x.Rank.ToString(T.Culture),
-                RankBrush = x.Rank == 1 ? Hex("#B8860B") : x.Rank == 2 ? Hex("#7D8288") : x.Rank == 3 ? Hex("#9C5B2E") : B("Muted"),
-                Nickname = x.Nickname,
-                TimeText = Leaderboard.Time(x.TimeMs),
-                Vehicle = x.Vehicle + (x.Recoveries > 0 ? "  " + T.F(x.Recoveries == 1 ? "board.recoveries1" : "board.recoveries", x.Recoveries) : ""),
-                Class = x.Class,
-                ClassBrush = ClassBrushes.TryGetValue(x.Class ?? "?", out var cb) ? cb : ClassBrushes["?"],
-                DateText = x.Driven.HasValue ? x.Driven.Value.ToLocalTime().ToString("d MMM yyyy", T.Culture) : "",
-                Mine = me.Length > 0 && string.Equals(x.Nickname, me, StringComparison.OrdinalIgnoreCase),
+                bool medal = x.Rank >= 1 && x.Rank <= 3;
+                string nick = x.Nickname ?? "";
+                int h = 0;
+                foreach (char c in nick) h = unchecked(h * 31 + char.ToLowerInvariant(c));
+                string t = nick.TrimStart('_', '-', '.', ' ');
+                return new BoardItem
+                {
+                    RankText = x.Rank.ToString(T.Culture),
+                    RankBrush = medal ? Medals[x.Rank - 1] : B("Muted"),
+                    RankFore = medal ? Brushes.White : B("Muted"),
+                    MedalVisible = medal ? Visibility.Visible : Visibility.Collapsed,
+                    Nickname = nick,
+                    Initial = t.Length > 0 ? char.ToUpperInvariant(t[0]).ToString() : "?",
+                    AvatarBrush = Hex(Avatars[(h & 0x7fffffff) % Avatars.Length]),
+                    TimeText = Leaderboard.Time(x.TimeMs),
+                    GapText = x.TimeMs > best ? "+" + Leaderboard.Time(x.TimeMs - best) : "",
+                    Car = x.Vehicle,
+                    Vehicle = x.Vehicle + (x.Recoveries > 0 ? "  " + T.F(x.Recoveries == 1 ? "board.recoveries1" : "board.recoveries", x.Recoveries) : ""),
+                    Class = x.Class,
+                    ClassBrush = ClassBrushes.TryGetValue(x.Class ?? "?", out var cb) ? cb : ClassBrushes["?"],
+                    DateText = x.Driven.HasValue ? x.Driven.Value.ToLocalTime().ToString("d MMM yyyy", T.Culture) : "",
+                    Mine = me.Length > 0 && string.Equals(nick, me, StringComparison.OrdinalIgnoreCase),
+                    TimeSize = x.Rank == 1 ? 22 : 18,
+                    StepHeight = x.Rank == 1 ? 46 : x.Rank == 2 ? 30 : 18,
+                };
             }).ToList();
+            var top = items.Take(3).Where(i => i.MedalVisible == Visibility.Visible).ToList();
+            foreach (var i in top) if (i.RankText == "1") i.GapText = "";
+            // second, first, third: the first in the middle
+            var podium = top.Count == 3 ? new List<BoardItem> { top[1], top[0], top[2] } : top.Count == 2 ? new List<BoardItem> { top[1], top[0] } : top;
+            BoardPodium.ItemsSource = podium;
+            BoardPodium.Visibility = podium.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            var rest = items.Skip(top.Count).ToList();
+            BoardList.ItemsSource = rest;
+            BoardTable.Visibility = podium.Count > 0 && rest.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>No board to show (loading, empty, offline): the podium away, the table with its message.</summary>
+        void ClearBoard()
+        {
+            BoardList.ItemsSource = null;
+            BoardPodium.ItemsSource = null;
+            BoardPodium.Visibility = Visibility.Collapsed;
+            BoardTable.Visibility = Visibility.Visible;
         }
 
         async void BoardFilter_Changed(object sender, SelectionChangedEventArgs e)
