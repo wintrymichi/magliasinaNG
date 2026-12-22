@@ -145,6 +145,7 @@ STEPS = {
     "radars": step(False),
     "props_off_road": step(False),
     "ai_graph": step(False),
+    "traffic_lights": step(True, after=["markings", "sidewalks", "ai_graph"]),
     "verge_grass": step(False),
     "edge_blend": step(False),
     "road_lips": step(False),

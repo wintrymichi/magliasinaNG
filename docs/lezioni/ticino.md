@@ -332,7 +332,9 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - Traffic lights (markings_rules, 2026-10-27): OSM highway=traffic_signals on an arm makes the junction signalled
   (3+ arms): every way in gets a stop line, an instance of a two-phase sequence (axes) and the stock boom
   /art/shapes/objects/s_trafficlight_boom_sn.dae on its kerb side, local +x to the kerb (as BeamNG.Earth places it,
-  tested by them in 0.40.3; not yet seen in our level). Controllers and instances share one id count.
+  tested by them in 0.40.3; not yet seen in our level). Controllers and instances share one id count. Replaced on
+  2026-12-22 by the step traffic_lights (the sequences had ids of their own from 1: every light always red, see
+  traffico_e_ai.md).
 - signs_net had `levels/magliaso_pura` written in (KeyError in a zone after 6 min of the signs step): grep the pipeline for
   the old level name, every reader must use LEVEL_NAME.
 - wintryserver OOM (2026-10-27, ti_1_0): the finishing step unpaved peaked at 12.95 GB RSS + 2 workers of 1.7 GB, and
@@ -471,7 +473,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   terrain and is the ONLY AI road of the Magliaso-Pura cantonale (swissTLM3D lines along it covered 0-13 %: the route
   replaced them, ai_roads main_zone). region_net.stale_cantonale drops it only from a zone where it reaches beyond the
   zone's terrain (the zones built before the fix of ai_roads.build).
-- signals.json of a zone: `sequences` is a LIST, ids of instances and controllers come from one counter, the stop and
+- signals.json of a zone: `sequences` is a LIST, ids of instances, controllers AND sequences must come from one counter, the stop and
   give-way controllers (ids 1, 2, isSimple) are in every zone. A light group (sequence) goes to the zone whose core holds
   the middle of its lights: by single position the lights of one junction on a core edge would split between zones.
 - A release zip of the draft release can be read in parts with HTTP range requests (zipfile over a seekable reader on

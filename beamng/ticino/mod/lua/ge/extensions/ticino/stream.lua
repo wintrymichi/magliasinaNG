@@ -1097,6 +1097,7 @@ local function onUpdate(dtReal)
       -- with that fixed, kept z 0 too and drove the AI a third as far, runs 5-7)
       if M.MAP_RESET_ON_JUMP and not st.aiDropped then
         local t0 = clock()
+        if ticino_lights then pcall(ticino_lights.beforeMapReset) end
         local ok = pcall(function() map.reset() end)
         if st.watch then st.watch.rec.mapResetMs = clock() - t0 end
         log('I', 'ticino', string.format('AI map read again at the jump: %.1f ms%s', clock() - t0, ok and '' or ' (failed)'))
@@ -1199,6 +1200,7 @@ local function onUpdate(dtReal)
     if st.mapResetIn <= 0 then
       st.mapResetIn = nil
       local t0 = clock()
+      if ticino_lights then pcall(ticino_lights.beforeMapReset) end
       local ok = pcall(function() map.reset() end)
       local ms = clock() - t0
       perfLine({ time = os.date('%H:%M:%S'), kind = 'mapreset', wx = st.window[1], wy = st.window[2], applyMs = ms })

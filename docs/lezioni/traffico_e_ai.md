@@ -41,6 +41,30 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Roundabout give-way points found on the OSM ways landed on the ring: move them onto the entry road's
   incoming lane (snap_ring_signals), or the game binds them to the ring.
 
+## Traffic lights (traffic_lights.py, 2026-12-22)
+
+- core/trafficSignals.lua keeps instances, controllers and sequences in ONE table by id (elementsById) and throws away the
+  second element with a number. The Ticino zones and region_net.merge_signals numbered the sequences from 1 again: every
+  sequence was dropped, `getSequence()` gave a controller, all lights fell to `defaultIndex` = red for good. Shown by
+  running the game's own Lua outside the game on zone ti_1_0: 242 lights of 242 always red. One count for all three lists.
+- Nobody had seen it because the "Map node could not be set" flood was taken for the whole problem. A file that the game
+  loads without an error is not a proof: run the game's Lua on it (tests/signals_game.lua has the stand-ins, the game's
+  file stays out of the repository: BEAMNG_TRAFFIC_SIGNALS_LUA=<path> python -m pytest beamng/pipeline/tests).
+- The game binds an instance to the NEAREST edge in 3D (gated roads too), not to the best aligned one. At a node every
+  edge that meets there is equally near: keep the point 0.1 m nearer to its own road than to any other (Graph.alone).
+  On a zone without ai_graph (autoJunction on) map.lua still moves nodes and 14 of 174 lights hung on the wrong road; with
+  autoJunction false none.
+- `getSignalObjects` walks all the TSStatics of the scene again for EVERY instance when no head is linked: a streamed level
+  must not leave it to the game (lights.lua hides them during setupSignals).
+- The last edge before a junction is often a kink round an island: the direction for poles, stop lines and phases is the
+  last 12 m of road, the instance's `dir` is the edge's.
+- "Parallel, so together" is wrong for a Y: two streets side by side into one road got green together. Same direction
+  counts only side by side on one road (6 m) or one behind the other.
+- OSM often has only the signalled CROSSINGS round a junction, not the lights: two or more on different roads make it one.
+- `rows = files.get(name) or read_items(...)`: a list emptied on purpose is falsy, the old rows came back from the disk
+  (found by the test, not by eye). Ask `name in files`.
+- Triangles of a mesh kept by the distance of their MIDDLE lose the long ones beside the point: use the corners too.
+
 ## Parking
 
 - Parking spots (city.sites.json) can reach over a pavement: a car spawned on a raised kerb jumps. The build keeps the

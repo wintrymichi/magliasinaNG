@@ -36,6 +36,7 @@ is not touched. `tests/test_config_paths.py` checks the path rules of `config.py
 | `test_ai_roads.py` | ai_roads, islands | `weld` (T junction, end to end, snap to a node, no weld onto an overpass or a road heading away, the other road's ends never move), `clean_nodes`, `smooth_widths`, `lanes`; `islands._ease` never moves a pinned end |
 | `test_races.py` | races | start orientation on north-south roads (where the v3.0.40 convention was wrong), the race path (start 15 m before the line, checkpoints, ids), `trim_ends`, `route_line` chaining the named pieces (`_g`, `_i`, not `_j`) and preferring the cantonal road |
 | `test_markings_rules.py` | markings_rules | interval helpers, `axis_of`, the rules dataset, `give_way_drivability` (a short piece of lower drivability, the road kept whole), `signals_json` |
+| `test_traffic_lights.py` | traffic_lights | a small level (crossroads, T, signalled crossing): every head faces its approach, off the carriageway, near its line, its instance bound to its own AI edge; phases, ids used once, idempotent, old lights out. `TRAFFIC_LIGHTS_LEVEL=<levels/name>` checks a real level, `BEAMNG_TRAFFIC_SIGNALS_LUA=<core/trafficSignals.lua>` runs the game's own Lua on it (`signals_game.lua`: the stand-ins) |
 
 ## Expected failures (xfail)
 
