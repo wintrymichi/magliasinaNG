@@ -17,6 +17,9 @@ piece may come within ROAD_CLEAR m of a road, pavement or yard surface over it, 
 The skin's own rock material under the pieces takes the game's t_dirt_rocky (the terrain's Rock layer) instead of the
 pale procedural rock texture: with the same vertex colours it comes out about as dark as the ground (121 against 180
 mean), so the gaps between the pieces read as rocky earth (steep_skin.materials writes the same for a new build).
+The coarser levels of a skin tile have one material (mp_steep_bank_far) and carry the rock only in their vertex colours,
+made for the pale texture: coarse_rock() brings those down by the same ratio, or every rock face would turn twice as
+bright (2.06 times on average over 1.24 km2 of rock, measured 2026-12-22) where the far copy takes over.
 
 After the placing, settle() goes over the pieces with the exact triangles: a piece with a part over a road, pavement,
 yard or footpath is left out, and so is one that is wholly under the terrain or behind the skin; one that touches
@@ -47,6 +50,9 @@ MODELS = {
 ROCK_MAT = "mp_steep_rock"
 ROCK_TEX = "/assets/materials/terrain/rock/t_dirt_rocky/t_dirt_rocky_b.png"      # the terrain's Rock layer
 ROCK_NM = "/assets/materials/terrain/rock/t_dirt_rocky/t_dirt_rocky_nm.png"
+ROCK_GAIN = 121 / 180         # mean sRGB of ROCK_TEX over that of the skin's textures (steep_skin.TEX_MEAN)
+ROCK_NEAR = 48                # finest triangles round a coarse vertex that give its share of rock
+MARK = "art/rock_faces.json"  # the coarse levels had their gain (a second one would darken them again)
 CELL = 0.75          # m, raster of the rock faces (area, mean normal and height per cell)
 SEED_M = 3.2         # m, one piece per square of this side with enough rock
 MIN_AREA = 3.0       # m2 of rock face in a seed square for a piece
@@ -552,6 +558,74 @@ def rock_material(lvl):
     return False
 
 
+def _rock_gain(X, mats, V):
+    """Gain (k,) of the coarse vertices V: ROCK_GAIN where the finest triangles X (n, 3, 3) round them are rock."""
+    from scipy.spatial import cKDTree
+    a = np.linalg.norm(np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]), axis=1) + 1e-9
+    _, i = cKDTree(X.mean(1)).query(V, k=min(ROCK_NEAR, len(X)))
+    i = i.reshape(len(V), -1)
+    share = (a[i] * (mats[i] == ROCK_MAT)).sum(1) / a[i].sum(1)
+    return 1 - (1 - ROCK_GAIN) * share
+
+
+def _coarse_cdae(path, gain):
+    import cdae
+    d = cdae.read(path)
+    n = 0
+    for _, nmesh, start, *_ in np.frombuffer(d["objects"][2], "<i4").reshape(-1, 6):
+        for m in d["meshes"][start + 1:start + nmesh]:
+            k, size, data = m.get("colors", (0, 0, b"")) if m["type"] == 0 else (0, 0, b"")
+            if not k:
+                continue
+            c = np.frombuffer(data, np.uint8).reshape(-1, 4).copy()
+            c[:, :3] = np.round(c[:, :3] * gain(cdae.mesh_arrays(m)["verts"].astype(np.float64))[:, None])
+            m["colors"] = (k, size, c.tobytes())
+            n += k
+    return cdae.encode_raw(d), n
+
+
+def _coarse_dae(path, gain):
+    s = open(path, encoding="utf-8").read()
+    n = 0
+    for gid in re.findall(r'<geometry id="([^"]+)"', s)[1:]:
+        V, C = (re.search(r'<float_array id="%s-%sa" count="\d+">([^<]*)</float_array>' % (re.escape(gid), k), s) for k in "pc")
+        if not V or not C:
+            continue
+        c = np.array(C.group(1).split(), np.float64).reshape(-1, 4)
+        c[:, :3] *= gain(np.array(V.group(1).split(), np.float64).reshape(-1, 3))[:, None]
+        s = s[:C.start(1)] + " ".join("%.4g" % v for v in c.ravel()) + s[C.end(1):]
+        n += len(c)
+    return s.encode("utf-8"), n
+
+
+def coarse_rock(lvl):
+    """The vertex colours of the skin's coarser levels where they are rock (see the module doc), once per level."""
+    mark = os.path.join(lvl, *MARK.split("/"))
+    st = {"tiles": 0, "vertices": 0}
+    if os.path.exists(mark):
+        return st
+    for p in sorted({_local(lvl, o["shapeName"]) or "" for o in _statics(lvl, "level_objects/terrain_skin")}):
+        if not p or "_col." in p:
+            continue
+        L = [(mat, T) for mat, T in shape_parts(p) if mat in (ROCK_MAT, "mp_steep_bank") and len(T)]
+        if not any(mat == ROCK_MAT for mat, _ in L):
+            continue
+        X, M = np.concatenate([T for _, T in L]), np.concatenate([np.full(len(T), mat) for mat, T in L])
+        data, n = (_coarse_cdae if p.lower().endswith(".cdae") else _coarse_dae)(p, lambda V: _rock_gain(X, M, V))
+        if not n:
+            continue
+        with open(p + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(p + ".tmp", p)
+        st["tiles"] += 1
+        st["vertices"] += int(n)
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    with open(mark + ".tmp", "w") as f:
+        json.dump(st, f)
+    os.replace(mark + ".tmp", mark)
+    return st
+
+
 def rock_faces_step(root, report=None, box=None):
     """Finish step (see the module doc). box: (x0, y0, x1, y1) to work on a part of the map only (previews)."""
     t0 = time.time()
@@ -569,6 +643,8 @@ def rock_faces_step(root, report=None, box=None):
     st.update(pst)
     st["items"] = write_items(lvl, pieces)
     st["rock_material"] = rock_material(lvl)
+    if st["rock_material"]:
+        st["coarse_rock"] = coarse_rock(lvl)
     st["seconds"] = round(time.time() - t0)
     print("rock_faces:", json.dumps(st), flush=True)
     if report:

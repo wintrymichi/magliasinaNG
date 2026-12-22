@@ -38,12 +38,12 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   (`gh api .../releases/tags/<tag>`, then the asset URL with `Accept: application/octet-stream`).
 - Cloud sessions cannot create, edit or delete releases or their assets (403 "not permitted for this session type",
   2026-10-23, publishing v3.1). Do it from michi's PC through Remote Control: gh is logged in on the Linux PC; on
-  Windows DESKTOP-OUPOLOA install gh with winget and let michi enter the device code. A nightly becomes a release
+  the main PC (Windows) install gh with winget and let michi enter the device code. A nightly becomes a release
   without re-upload: delete the old assets, rename the zip (PATCH releases/assets/<id>), `gh release edit --tag`.
   Read the asset id from the release itself: an id passed on between threads was wrong (669661675, real 669853164).
-  DESKTOP-OUPOLOA has no winget (gh zip from github.com/cli/cli/releases, in %LOCALAPPDATA%\Programs\GitHubCLI), and the
+  the main PC has no winget (gh zip from github.com/cli/cli/releases, in %LOCALAPPDATA%\Programs\GitHubCLI), and the
   RC safety filter blocked `gh auth login --web` ("Create Public Surface"): michi must log in himself or say yes in the thread.
-  With michi's "sì" in the thread it ran; gh is now logged in on DESKTOP-OUPOLOA (%LOCALAPPDATA%\Programs\GitHubCLI).
+  With michi's "sì" in the thread it ran; gh is now logged in on the main PC (%LOCALAPPDATA%\Programs\GitHubCLI).
   v3.1 was published this way (2026-10-23 23:16Z): the nightly release is gone (only its git tag is left), so the next
   nightly workflow has to create the release again.
 - pip can hang with no output in the cloud: run it with `timeout` and `--progress-bar off`, kill and retry.
@@ -71,7 +71,7 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   update `dati/game_paths_<version>.json` (finish step `game_paths`) against the installed game.
 - After a version update BeamNG disables every mod in `mods/db.json`, and a relaunch from Steam drops the launch
   options (`-level`, `-gfx dx11`): the game opened West Coast USA. Check both before every test.
-- Do not use the laptop DESKTOP-EKDTIGL (AMD iGPU, 512 MB video memory) for load tests on 0.40 (michi, 2026-10-20):
+- Do not use the laptop (AMD iGPU, 512 MB video memory) for load tests on 0.40 (michi, 2026-10-20):
   the released v3.0 took 12-15 min to load and crashed twice "Out of VRAM" while the game converted the sign PNGs.
   0.40 clears `temp/levels/<level>` at every start, so a relaunch converts them again (no warm cache).
 - On michi's PC the Remote Control permission check refused to move or even copy the installed mod zip out of `mods`
@@ -92,7 +92,7 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   lamps on with an orange sky, 0.5 full night, 0.85 morning) ("Video cinematico con pianoforte", 2026-10-21).
 - PowerShell again: script parameters $B/$T collided with variables $b/$t (names ignore case) and the first scripts sent
   the wrong Lua to the game.
-- On DESKTOP-OUPOLOA downloading code from raw.githubusercontent.com is blocked: test files (e.g. mngluci.lua) have to
+- On the main PC downloading code from raw.githubusercontent.com is blocked: test files (e.g. mngluci.lua) have to
   reach the PC through the thread's folder tools or the coordinator.
 - Wikimedia downloads from that PC: Invoke-WebRequest gets 429; curl.exe with a descriptive User-Agent works.
 - ETK 800 cockpit camera placed by hand: offset from the reference node forward -0.3, left 0.4, up 0.92 m (forward 0
@@ -106,9 +106,9 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
   updates on the next frame). tod 0.77 is already night-dark; the morning golden hour is at 0.80.
 - The PC's permission check (auto mode) blocked an RC session's curl download of a release zip because the order came
   from the thread, not from michi (2026-10-22): ask michi to write the download in his own words in the thread first.
-  DESKTOP-OUPOLOA has no gh, so a DRAFT release asset cannot reach it: put test zips on the public pre-release nightly.
+  the main PC has no gh, so a DRAFT release asset cannot reach it: put test zips on the public pre-release nightly.
 
-- v3.1 in-game test (2026-10-24, 0.40.3, DESKTOP-OUPOLOA): the driver camera in 0.40 is not called `driver`:
+- v3.1 in-game test (2026-10-24, 0.40.3, the main PC): the driver camera in 0.40 is not called `driver`:
   `core_camera.getDriverCameraNameById(vehId)` returns `occupant.FL`; set head yaw/pitch through
   `core_camera.getCameraDataById(id)['occupant.FL'].relativeYaw/relativePitch` about 2 s after teleporting (a teleport
   resets it). Asking for "driver" is why every v3.0.40 cockpit shot came out as a chase view.
@@ -124,7 +124,7 @@ Mistakes made in earlier sessions and what to do instead. Add to this list when 
 - v3.1 was published before its game test, with README captions written from cloud renders: the test (2026-10-24)
   found the hairpin caption "a straight top" false. Write captions of in-game screenshots only after the test.
 
-- Automatic in-game runs on Windows (v3.1 visual check, DESKTOP-OUPOLOA, 2026-10-24/25): start
+- Automatic in-game runs on Windows (v3.1 visual check, the main PC, 2026-10-24/25): start
   `Bin64\BeamNG.drive.x64.exe` from the game folder. `BeamNG.drive.exe` opens the launcher, and with `-gfx dx12` the
   game said "There is no valid rendering device".
 - `[System.Windows.Forms.Screen]::AllScreens` is cached inside a long-running PowerShell process: when the monitor went
@@ -1216,7 +1216,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   (a mean can sink under the terrain carved 10 cm under the road). Merged tiles with detail size 2 written by the late
   finishing steps are mostly single small objects, culled early anyway (size in px compares to their own radius).
 
-- In-game test of the patched v3.1.2 nightly (road_wear + season + lod, 2026-12-12, DESKTOP-OUPOLOA, D3D12): skin
+- In-game test of the patched v3.1.2 nightly (road_wear + season + lod, 2026-12-12, the main PC, D3D12): skin
   Collision Mesh works (10 raycasts on the Colmesh within 1 cm, terrain 0.06-0.77 m under), static collision 55.8 -> 49.8 M
   triangles, physics load 76 -> 43 s, FPS +9-12 over the live summer test at the same 6 spots; cold-cache load 581 s
   (objects 504 s) vs 488 s of the summer test. After a cleared cache 1.5 min after the load is not enough for the
@@ -1236,7 +1236,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   optimize_level.parse and never ended (40 min): parse takes the parts of EVERY geometry of a DAE with the vertices of
   the first, and after lod the road shapes have far levels, so it made triangles of hundreds of metres. Read one
   geometry with lod.parse_geom(s, "g") in anything that runs after the lod step.
-- In-game test of verge_grass (2026-12-12/13, DESKTOP-OUPOLOA): the RC session first started an OLD BeamNG 0.37.6 in
+- In-game test of verge_grass (2026-12-12/13, the main PC): the RC session first started an OLD BeamNG 0.37.6 in
   D:\steamm (michi never installed it knowingly): it showed NO TEXTURE everywhere, crashed on the level and rewrote
   settings.json (restored from the backup). The right game is G:\SteamLibrary\steamapps\common\BeamNG.drive\Bin64\
   BeamNG.drive.x64.exe (0.40.6): check the version in the window title / log before any test. A "zz_" override zip in
@@ -1244,7 +1244,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   at the zip when removing the folder). Hide the game UI (ui_visibility.set(false)) before screenshots.
   Result: no tufts on asphalt, short grass only 3-5 m from the edge (sparse), the 2-3 m next to it stays texture;
   -1 to -5 fps at Magliaso / Tresa / upper meadow vs B.
-- In-game test of verge_grass v2 (edge tufts as forest items, 2026-12-13, DESKTOP-OUPOLOA, 0.40.6): an unattended run
+- In-game test of verge_grass v2 (edge tufts as forest items, 2026-12-13, the main PC, 0.40.6): an unattended run
   works with `Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json -onLevelLoad_ext <ext>` (ext in the user
   folder's lua\ge\extensions, start the tour from onWorldReadyState(2) + 25 s; beamng/verifica/dettaglio/verge2/mngverge2.lua).
   The game runs several processes named BeamNG.drive.x64 (CEF): a RAM sampler that takes the first one reads ~90 MB;
@@ -1478,7 +1478,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   roads, walls, wear, relief, skin; the collision triangles match the gc geometry within 1e-5 m. Every reader of the
   level's meshes reads Collada only (check_level, render3d, all finishing steps): the step runs only with
   MAGLIASO_CDAE=1, after check_level and before package.py. Not yet loaded in the game (0.40.6).
-- In-game test of v3.1.2 / opt_A / opt_B (2026-12-17, DESKTOP-OUPOLOA; the game there is now 0.41.0, not 0.40.6; Normal,
+- In-game test of v3.1.2 / opt_A / opt_B (2026-12-17, the main PC; the game there is now 0.41.0, not 0.40.6; Normal,
   1080p, cold cache, one run each): load 611 / 559 / 128 s, fps mean 9 spots 109.5 / 119.1 / 107.3 (spot 01 of v3.1.2 was a
   texture stall: compare 02-09, 114.8 / 120.0 / 107.3), private RAM peak 31.1 / 26.4 / 26.2 GB, VRAM 8.3 / 7.7 / 7.5 GB.
   A has no visible difference. B (.cdae) loads 4-5x faster but draws ~7 % slower with worse 1 % lows, shows a raised road
@@ -2063,7 +2063,7 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   negative v (the blue parasol came out orange). Check min(v0) of every cell after adding to an atlas.
 - A wall sign placed at the plane's lowest foot (z0) sat on the ground where the foot runs down a slope: take the
   ground under the sign. With no open photos (Hotel Novaggio, municipio) the outlines come from the survey blocks.
-- Joint in-game test (2026-12-18, DESKTOP-OUPOLOA, nightly v3.2 + zz_mng_case_mano, load 2 min 14 s, no NO-MATERIAL):
+- Joint in-game test (2026-12-18, the main PC, nightly v3.2 + zz_mng_case_mano, load 2 min 14 s, no NO-MATERIAL):
   21 of 22 groups loaded. The cross of Bedigliora was missing: its TSStatic had "name": "croce_bedigliora", the name
   of its own SimGroup, and the game drops an object whose name another object already has ("identical name ...
   expected classname TSStatic"). Never name a TSStatic like its group. Look-alike marks still read as the real ones
@@ -2609,5 +2609,11 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   simTimeAuthority.pushPauseRequest, not pause(), or a menu's own pause is cancelled.
 - Faces buried 0.30 m can still show from afar where the game draws the terrain coarser: perf_hidden checks grids 2, 4
   and 8 times as wide.
+- perf_joints took half of the sides of 241 tall faces (bridge piers): their upper edge lies under the deck, like a joint
+  between two pieces. A wall taller than 0.8 m stays now. Only a check of the finished level against the old one found it.
+- rock_faces changes the picture of the near rock; the far skin levels carry the rock in their vertex colours and came out
+  twice as bright: coarse_rock() darkens them once.
+- `foto_*.yml` start on every new branch that is not in their branches-ignore list: add a new branch there first.
+- level_check.py looks at the finished level in the nightly before it is packed; a fault stops the run before publishing.
 - perf_wear (road wear cut into smaller tiles) was built and left out: 16 % fewer wear triangles in view for more draw calls, and
   the wear materials write depth, so pieces that overlap can show holes. perf_view sorts by layer and cannot show that.

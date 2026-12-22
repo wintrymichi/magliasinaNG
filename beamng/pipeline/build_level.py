@@ -1063,6 +1063,7 @@ FINISH = [
     ("perf_distance", "perf_distance", "distance_step", {"report": True}),   # sizes at which small things stop being drawn
     ("perf_far", "perf_far", "far_step", {"report": True}),   # far buildings and roads on one blurred material
     ("perf_textures", "perf_textures", "textures_step", {"report": True}),   # textures cropped to the part in use
+    ("perf_atlas", "perf_atlas", "atlas_step", {"report": True}),   # the scattered building atlases packed into smaller sheets
     ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
     ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
     ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)

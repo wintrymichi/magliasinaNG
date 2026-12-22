@@ -118,6 +118,7 @@ jobs:
         perf_distance:perf_distance:distance_step
         perf_far:perf_far:far_step
         perf_textures:perf_textures:textures_step
+        perf_atlas:perf_atlas:atlas_step
         perf_settings:perf_settings:settings_step
         perf_forest:perf_forest:forest_step
         perf_stream:perf_stream:stream_step
@@ -141,7 +142,7 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation fonts-freefont-ttf fonts-stix > /dev/null
-          pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 rasterio==1.4.4 pillow==12.3.0 opencv-python-headless==5.0.0.93 scikit-image==0.26.0 meshoptimizer==0.2.30a0 libigl==2.6.3 numba
+          pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 rasterio==1.4.4 pillow==12.3.0 opencv-python-headless==5.0.0.93 scikit-image==0.26.0 meshoptimizer==0.2.30a0 libigl==2.6.3
       - name: Download and unpack v3.1.2
         run: |
           mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level"
@@ -174,6 +175,11 @@ jobs:
             test "${PIPESTATUS[0]}" = 0
           done
           du -sh "$RUNNER_TEMP/level"; df -h .
+      - name: Check of the finished level (a fault stops here, nothing is published)
+        working-directory: beamng/pipeline
+        run: |
+          python level_check.py "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/level_check.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+          test "${PIPESTATUS[0]}" = 0
       - name: "Reports (also on a failure)"
         if: always()
         run: |

@@ -103,5 +103,43 @@ def test_clear_bushes(tmp_path, ext):
     assert out[1][:5] == near[:5] and vp.BUSH_MIN_S <= out[1][5] < s and out[1][5] * vp.BUSH_R <= 2.0
 
 
+@pytest.mark.parametrize("ext", ["cdae", "dae"])
+def test_coarse_rock(tmp_path, ext):
+    """The coarse level is darkened where the finest is rock, only there and only once; the finest stays as it was."""
+    lvl = _level(tmp_path)
+    _shape(lvl, ext, "level_objects/terrain_skin", "terrain_skin", "mp_steep_bank", _quad(0, 0, 1, 1, 0))
+    fine = [(rf.ROCK_MAT, _quad(x, y, x + 1, y + 1, 5)) for x in range(20) for y in range(20)]
+    fine += [("mp_steep_bank", _quad(x, y, x + 1, y + 1, 5)) for x in range(20, 60) for y in range(20)]
+    p = os.path.join(lvl, "art", "shapes", "terrain_skin", "terrain_skin." + ext)
+    far = np.array(_quad(5, 5, 15, 15, 5) + _quad(45, 5, 55, 15, 5), float).reshape(-1, 3)
+    mb, mbk = bng.MeshBuilder(), bng.MeshBuilder()
+    for m, q in fine:
+        mb.add(m, np.array(q, float).reshape(-1, 3), colors=np.full((6, 4), [0.8, 0.8, 0.8, 1.0]))
+    mbk.add("mp_steep_bank_far", far, colors=np.full((12, 4), [0.8, 0.8, 0.8, 1.0]))
+    dae = os.path.join(str(tmp_path), "s.dae")
+    mb.write_dae(dae, name="s", detail=100, weld=False, lods=[(10, mbk)])
+    if ext == "dae":
+        os.replace(dae, p)
+    else:
+        import dae2cdae
+        dae2cdae.convert(dae, p)
+
+    def colours():
+        if ext == "cdae":
+            d = cdae.read(p)
+            return [np.frombuffer(m["colors"][2], np.uint8).reshape(-1, 4) / 255 for m in d["meshes"]]
+        import re
+        return [np.array(c.split(), float).reshape(-1, 4)
+                for c in re.findall(r'-ca" count="\d+">([^<]*)<', open(p, encoding="utf-8").read())]
+
+    before = colours()
+    assert rf.coarse_rock(lvl) == {"tiles": 1, "vertices": len(before[1])}
+    after = colours()
+    assert (after[0] == before[0]).all() and (after[1][:, 3] == 1).all()
+    got = np.unique(after[1][:, 0].round(2))
+    assert np.allclose(got, [round(0.8 * rf.ROCK_GAIN, 2), 0.8], atol=0.011), got
+    assert rf.coarse_rock(lvl)["tiles"] == 0 and all((a == b).all() for a, b in zip(after, colours()))
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))

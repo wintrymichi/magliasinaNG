@@ -9,6 +9,7 @@ A vertical face goes only when, all along it (every STEP m, and at both ends):
 - on its one side the piece it hangs from, on its other side another paved face, both present TOUCH m from the edge
   (a joint open by more than that keeps its wall: it closes the hairline crack);
 - that other face goes on for WIDE m: past a sliver one could look at the wall;
+- the wall itself is at most DEEP m high (a bridge pier ends under the deck and stays);
 - that other face is at most DOWN m lower than the piece and the wall's own top (a lower one shows the wall as a step)
   and at most UP m higher.
 Only the finest level is cleaned: in the coarser one these walls are 2-4 % of the triangles and rays found some in view.
@@ -35,7 +36,8 @@ TOUCH = 0.001                # m: both pieces reach this near to the edge
 BESIDE = 0.01                # m: and are still there a little farther out
 WIDE = (0.05, 0.3)           # m: the neighbour goes on this far, so it is no sliver one can look past
 DOWN, UP = 0.002, 0.10       # m: the neighbour against the piece the wall hangs from
-DEEP = 0.8                   # m: a wall reaches at most this far under its piece
+DEEP = 0.8                   # m: a wall reaches at most this far under its piece, and is no taller: the side of a bridge
+#                              pier has its upper edge under the deck too, and half of it went (found 2026-12-22)
 KEEP = ("mp_bridge_parapet",)
 MIN_GAIN = 50                # triangles: fewer in a tile are not worth a new file
 MARK = "art/perf_joints.json"
@@ -82,7 +84,8 @@ def in_joint(P, T, keep, cover):
     # a wall leans a little at most: its plan line through the middle of its corners
     base = c - al * (c * al).sum(1)[:, None]
     lean = np.abs(np.einsum("kij,kj->ki", w[:, :, :2] - c[:, None], nh)).max(1)
-    ok = (wid > 1e-3) & (lean < TOUCH / 2)
+    tall = ln[v] / np.maximum(wid, 1e-9)                                 # its upright height, whatever its slope
+    ok = (wid > 1e-3) & (lean < TOUCH / 2) & (tall <= DEEP)
     k = np.clip(np.ceil(wid / STEP).astype(np.int64), 4, 400) + 1
     row = np.repeat(np.arange(len(v)), np.where(ok, k, 0))
     first = np.cumsum(np.where(ok, k, 0)) - np.where(ok, k, 0)

@@ -34,6 +34,20 @@ def _pieces(boxes):
                 normals=np.array(N, float), uvs=np.zeros((n, 2)), colors=np.full((n, 4), 255, np.uint8))
 
 
+def test_pier_stays():
+    """The sides of a pier whose head is under the deck are no joint; a skirt at the same place, on a slope too, is."""
+    def wall(top, height, rise=0.0):
+        P = np.array([(-9, -9, 0), (9, -9, 9 * rise), (9, 9, 9 * rise), (-9, 9, 0),
+                      (0, -2, top - height), (0, 2, top - height), (0, 2, top), (0, -2, top)], float)
+        P[:, 2] = np.where(np.arange(8) < 4, P[:, 1] * rise, P[:, 2] + P[:, 1] * rise)
+        T = np.array([[0, 1, 2], [0, 2, 3], [4, 5, 6], [4, 6, 7]])
+        return perf_joints.in_joint(P, T, np.zeros(4, bool), np.ones(4, bool))[2:].tolist()
+    assert wall(-0.0005, 0.5) == [True, True]
+    assert wall(-0.0005, 0.5, 0.3) == [True, True]
+    assert wall(-0.6, 20.0) == [False, False]
+    assert wall(-0.0005, 3.0) == [False, False]
+
+
 def _walls(p, level, x):
     """How many triangles stand on the plane at x."""
     d = cdae.read(p)
