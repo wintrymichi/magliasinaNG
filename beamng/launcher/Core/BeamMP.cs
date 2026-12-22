@@ -101,12 +101,16 @@ namespace MagliasinaLauncher.Core
         /// <summary>Asks the server (TCP, the 'I' packet). Never throws: an unreachable server comes back Online=false.</summary>
         public static async Task<Info> Query(string host = Host, int port = Port, int timeoutMs = 5000)
         {
-            var sw = Stopwatch.StartNew();
             try
             {
-                using (var c = new TcpClient())
+                // the name first: the ping is the TCP connection alone
+                var resolve = System.Net.Dns.GetHostAddressesAsync(host);
+                if (await Task.WhenAny(resolve, Task.Delay(timeoutMs)) != resolve) throw new TimeoutException("name not resolved in " + timeoutMs / 1000 + " s");
+                var addr = (await resolve).FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork) ?? (await resolve).First();
+                using (var c = new TcpClient(addr.AddressFamily))
                 {
-                    var connect = c.ConnectAsync(host, port);
+                    var sw = Stopwatch.StartNew();
+                    var connect = c.ConnectAsync(addr, port);
                     if (await Task.WhenAny(connect, Task.Delay(timeoutMs)) != connect) throw new TimeoutException("no answer in " + timeoutMs / 1000 + " s");
                     await connect;
                     int ping = (int)sw.ElapsedMilliseconds;

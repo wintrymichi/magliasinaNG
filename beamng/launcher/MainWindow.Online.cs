@@ -134,8 +134,11 @@ namespace MagliasinaLauncher
                 else
                 {
                     var r = ServerRelease(i);
-                    long size = r?.MapSize ?? i.ModsTotalSize;
-                    OnlineMapText.Text = T.F("online.map.diff", i.MapVersion, mine, T.Size(size));
+                    // the server's map zips when GitHub has its release, else every mod of the server
+                    string size = T.Size(r?.MapSize ?? i.ModsTotalSize);
+                    OnlineMapText.Text = !installed ? T.F("online.map.notyet", i.MapVersion, size)
+                        : r != null ? T.F("online.map.diff", i.MapVersion, mine, size)
+                        : T.F("online.map.diff2", i.MapVersion, mine, size);
                     OnlineMapText.Foreground = B("Orange");
                     // the server's version is the stable one: installing it here makes the online map the player's own
                     if (r != null && releases != null && r == GitHub.Pick(releases, "stable") && download == null)
