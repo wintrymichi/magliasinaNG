@@ -3,7 +3,7 @@
 You need **BeamNG.drive** itself (bought on [Steam](https://store.steampowered.com/app/284160/BeamNGdrive/)): the map is a mod for it, not a game of its own. When the game is not on the PC, the launcher says so and links the Steam page.
 
 1. Download **MagliasinaNG.exe** below and open it (nothing to install; put it wherever you like, e.g. on the Desktop).
-2. Choose **Stable** (the tested version, recommended) or **Nightly** (the newest test build).
+2. The **Stable** version (tested, recommended) is the first tab; the **Nightly** (newest test build) is turned on in Settings.
 3. Press **Install**. The launcher downloads the map from GitHub into BeamNG's `mods` folder, removes older Magliaso
    zips and turns the map on in the game's mod list.
 4. Press **Play**: BeamNG.drive starts straight into the map.
@@ -20,11 +20,11 @@ gives it the map you have installed so it does not download it again, starts the
 Only the first time, BeamMP's menu opens for you to accept BeamMP's terms yourself. If BeamNG shows its «Welcome»
 window, press «Launch». The address is there to join by hand.
 
-**Hill climb** (1.8): the tab «Cronoscalata» installs a small level of its own with only the road from Magliaso up to
+**Hill climb** (1.8): the tab «Cronoscalate» installs a small level of its own with only the road from Magliaso up to
 Pura and the Magliasina valley (a few hundred MB, beside the map) and starts the game in it, the car at the start of
 the time trial. Same road and checkpoints as the full map: the times go to the same leaderboards. Since 1.9 every time
 trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
-Aranno too), chosen in the tab; the leaderboards have a «Refresh» button.
+Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The nightly is no longer a tab: turn it on in Settings.
 
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".

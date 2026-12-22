@@ -202,6 +202,8 @@ namespace MagliasinaLauncher.Core
             ["gfx.restored"] = new[] { "Grafica di prima ripristinata.", "Your graphics settings are back." },
             ["gfx.failed"] = new[] { "Non riesco a cambiare la grafica: {0}", "The graphics could not be changed: {0}" },
             ["game.running.graphics"] = new[] { "Chiudi BeamNG.drive prima di cambiare la grafica.", "Close BeamNG.drive before changing the graphics." },
+            ["settings.nightly"] = new[] { "Usa la nightly: le novità prima di tutti, non ancora provate (può avere errori)",
+                                           "Use the nightly: the news first, not tested yet (it may have bugs)" },
             ["settings.autoupdate"] = new[] { "Scarica da solo le nuove versioni quando apro il launcher",
                                               "Download new versions by itself when I open the launcher" },
             ["settings.openmods"] = new[] { "Apri la cartella mods", "Open the mods folder" },
