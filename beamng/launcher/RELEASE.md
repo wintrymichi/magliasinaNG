@@ -22,7 +22,9 @@ window, press «Launch». The address is there to join by hand.
 
 **Hill climb** (1.8): the tab «Cronoscalata» installs a small level of its own with only the road from Magliaso up to
 Pura and the Magliasina valley (a few hundred MB, beside the map) and starts the game in it, the car at the start of
-the time trial. Same road and checkpoints as the full map: the times go to the same leaderboards.
+the time trial. Same road and checkpoints as the full map: the times go to the same leaderboards. Since 1.9 every time
+trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
+Aranno too), chosen in the tab; the leaderboards have a «Refresh» button.
 
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
