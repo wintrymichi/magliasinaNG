@@ -64,6 +64,13 @@ M.ATOMIC = true
 M.DYN_SWAP = false
 M.SWAP_FRAMES = 3
 M.SWAP_N = 4
+-- true: every near object stays dynamic. Measured (2026-12-22, Magliaso): a static one costs ~200 ms at its first load,
+-- a dynamic one ~9-27 ms, and 40 dynamic shapes drew as fast as static ones standing still; on the Ticino dynamic objects
+-- were drawn in every shadow cascade (14 vs 83 fps in Lugano), so it is measured while driving before it is the default.
+M.DYN_ALL = false
+-- dynamic objects whose load distance "r" is at most this many metres cast no shadow (0: all cast). "r" is the distance of
+-- the shape's near level + 300 m, so small pieces (benches, signs, small houses) have the shortest.
+M.NOSHADOW_R = 0
 M.SHOW_MS = 50            -- the far copies of the next deletions are shown this long before the burst that may do them
 M.SHOW_N = 8              -- and only of so many: the others keep their near object alone until their turn
 M.JUMP_M = 300            -- the car farther than this from where it was CHECK_MS ago: a spawn or a teleport
@@ -248,6 +255,7 @@ local function make(e, shape, colour, dyn)
     if colour then o:setField("instanceColor", 0, colour) end
     o:setField("collisionType", 0, "None")
     o:setField("dynamic", 0, dyn and "true" or "false")
+    if dyn and M.NOSHADOW_R > 0 and (e.r or 0) <= M.NOSHADOW_R then o:setField("castShadows", 0, "false") end
     o.canSave = false
     local p = e.p
     o:setPosition(vec3(p[1], p[2], p[3]))
@@ -285,7 +293,7 @@ local function add(e)
   local okc, colour = pcall(farColour, e)
   colour = okc and colour or nil
   if #e.ids > 0 then colour = e.night end                   -- all pieces alike; nightSync() changes them together
-  local dyn = M.DYN_SWAP
+  local dyn = M.DYN_SWAP or M.DYN_ALL
   local ok, o = pcall(make, e, shape, colour, dyn)
   if S ~= s then                        -- the level ended inside the engine's call
     if ok then pcall(function() o:delete() end) end
@@ -308,7 +316,7 @@ local function add(e)
     return true
   end
   e.ids[#e.ids + 1] = o:getID()
-  if dyn then S.swaps[#S.swaps + 1] = {e = e, k = #e.ids, id = e.ids[#e.ids], at = S.frame + M.SWAP_FRAMES} end
+  if M.DYN_SWAP then S.swaps[#S.swaps + 1] = {e = e, k = #e.ids, id = e.ids[#e.ids], at = S.frame + M.SWAP_FRAMES} end
   S.live, S.made = S.live + 1, S.made + 1
   if #e.ids == 1 then e.t.live, e.night = e.t.live + 1, colour end
   if colour and not S.nightOf then S.nightOf, S.night = e, colour end
@@ -886,7 +894,7 @@ function M.status()
           pausedForJump = S.paused or false, msPerObject = S.made > 0 and S.madeMs / S.made or 0,
           race = S.along and S.raceId or nil, slowestMs = S.slowMs, slowestShape = S.slowShape, over30ms = S.slow30, viewScale = viewScale,
           lines = S.lines or "unknown", meshDetail = S.quality or "unknown", following = #(S.at or {}) / 3,
-          dynSwap = M.DYN_SWAP, swapped = S.swapped, swapFailed = S.swapFailed, swapsWaiting = #S.swaps}
+          dynSwap = M.DYN_SWAP, dynAll = M.DYN_ALL, noShadowR = M.NOSHADOW_R, swapped = S.swapped, swapFailed = S.swapFailed, swapsWaiting = #S.swaps}
 end
 
 function M.setEnabled(on)
@@ -896,6 +904,16 @@ function M.setEnabled(on)
   elseif not S then
     onLevel(getMissionFilename and getMissionFilename() or nil)
   end
+  return M.status()
+end
+
+-- For A/B laps: "static", "dyn" (all dynamic) or "dynlow" (all dynamic, no shadows from objects with r <= noShadowR,
+-- default 600). Every near object is made again in the new way (a restart: wait until toMake is 0 before measuring).
+function M.setMode(mode, noShadowR)
+  M.DYN_SWAP = false
+  M.DYN_ALL = mode == "dyn" or mode == "dynlow"
+  M.NOSHADOW_R = mode == "dynlow" and (tonumber(noShadowR) or 600) or 0
+  if S then start() end
   return M.status()
 end
 

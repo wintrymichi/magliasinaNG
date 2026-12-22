@@ -85,7 +85,7 @@ end
 function Obj:addObject(o) self.kids = self.kids or {}; self.kids[o.id] = o; o.group = self end
 function Obj:delete()
   if not W.objs[self.id] then return end
-  if self.near and not (W.dynOk and self.f.dynamic == "true") then  -- a dynamic one goes when its static one is there
+  if self.near and not (W.dynLate and self.f.dynamic == "true") then  -- a dynamic one goes when its static one is there
     local f = W.farOf[self.f.shapeName]
     assert(not (f and (f.hidden or f.shownAt and W.frame - f.shownAt < (W.atomic and 0 or W.showFrames))), "near object gone too early")
   end
@@ -658,6 +658,7 @@ def test_dyn_swap():
     """DYN_SWAP: every near object made dynamic, then replaced by a static one; none stays dynamic, none is lost."""
     w = World()
     w.W.dynOk = True
+    w.W.dynLate = True
     w.M.DYN_SWAP = True
     w.begin((-2500, 0, 0))
     w.settle()
@@ -677,6 +678,7 @@ def test_dyn_swap():
 def test_dyn_swap_pieces():
     w, want = _pieces_world()
     w.W.dynOk = True
+    w.W.dynLate = True
     w.M.DYN_SWAP = True
     w.begin((0, 0, 0))
     w.settle()
@@ -689,6 +691,51 @@ def test_dyn_swap_pieces():
     w.W.showFrames = 0
     w.M.setEnabled(False)
     assert not w.near() and w.W.check() == 0
+
+
+def _objs(w):
+    return [o for o in w.W.objs.values() if o.near]
+
+
+def test_dyn_all():
+    """DYN_ALL: every near object dynamic, the far copies follow as for static ones, nothing left at the end."""
+    w = World()
+    w.W.dynOk = True
+    w.M.DYN_ALL = True
+    w.begin((-2500, 0, 0))
+    w.settle()
+    w.exact((-2500, 0, 0))
+    assert all(o.f["dynamic"] == "true" and o.f["castShadows"] is None for o in _objs(w))
+    worst = w.drive((-2500, 0, 0), (2500, 0, 0), 200)
+    assert worst == 0
+    w.settle()
+    w.exact((2500, 0, 0))
+    s = w.status()
+    assert s["dynAll"] and s["swapped"] == 0 and s["swapsWaiting"] == 0
+    w.M.setEnabled(False)
+    assert not w.near()
+
+
+def test_set_mode():
+    """setMode remakes every near object the new way; dynlow takes the shadows of the short-distance ones only."""
+    w = World()
+    w.W.dynOk = True
+    w.begin((0, 0, 0))
+    w.settle()
+    assert all(o.f["dynamic"] == "false" for o in _objs(w))
+    w.M.setMode("dynlow", 10 ** 9)
+    w.settle()
+    w.exact((0, 0, 0))
+    assert _objs(w) and all(o.f["dynamic"] == "true" and o.f["castShadows"] == "false" for o in _objs(w))
+    w.M.setMode("dynlow", 1)
+    w.settle()
+    assert all(o.f["castShadows"] is None for o in _objs(w))
+    w.M.setMode("static")
+    w.settle()
+    w.exact((0, 0, 0))
+    assert all(o.f["dynamic"] == "false" for o in _objs(w))
+    w.M.setEnabled(False)
+    assert not w.near()
 
 
 def test_a_piece_that_is_missing():
