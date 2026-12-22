@@ -19,3 +19,14 @@ corners, max 96 cm, 174 shapes, 409 s.
 2026-10-25 16:35 UTC: skin_blend (steep_skin 1a08824, thread "Rendere omogenee le scarpate", asked by michi): homogeneous,
 sharper cut slopes. Tried by that thread on the 15:18Z zip: 6.5 min, 1338 skin DAEs + 5 PNGs + 2 materials files, +9 % skin
 triangles, nothing deleted, a no-op on a level that has the fringe.
+2026-12-12 19:30 UTC: v3.1.2 nightly patched with road_wear (blotches, repairs, cracks every 90 m), season (summer
+meadows and sky) and lod (far levels, cull distances, skin collision mesh), thread "Aumentare molto il dettaglio del
+Malcantone", michi's ok on the card. Tried in the cloud on the unpacked nightly first: road_wear 266 s, lod 242 s.
+2026-12-12 22:30 UTC: TEST zip (not the nightly): season (calmer grass texture) + verge_grass on the v3.2-patched nightly, uploaded as magliaso_verge_test.zip for the in-game test.
+2026-12-13 00:00 UTC: TEST zip 2: season + verge_grass with the edge tufts (forest items along the asphalt edge) and the denser edge GroundCover, uploaded as magliaso_verge_test2.zip (michi: grass right up to the asphalt).
+2026-12-13 11:xx UTC: TEST zip 3: verge_grass v3 (meadow layer to the edge, no gravel strip, tufts of the meadow's own grass), as magliaso_verge_test3.zip.
+2026-12-13 12:35 UTC: NIGHTLY patch (michi's ok): season + verge_grass v3 on magliaso_pura_v3.1.2_nightly.zip.
+2026-12-13 14:56 UTC: NIGHTLY patch (michi's ok): road_wear (layers 2 mm apart) + yard_wear + season (gardens = meadow grass) + verge_grass + lod, parse first geometry only.
+2026-12-13 15:10 UTC: road_wear, yard_wear, season, verge_lawn, shopfronts, facade_relief, bare_paved, lod (michi's ok in the thread, buildings included)
+2026-12-13 16:45 UTC: rerun on the re-uploaded zip (d6009cbb) with the 2 GB split, + wall_teeth
+2026-12-13 17:17 UTC: join map + skin into one zip, deflate -9 (michi: fai tutto in una zip)

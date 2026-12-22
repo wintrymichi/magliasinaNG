@@ -136,7 +136,7 @@ class Forest:
         self.managed = json.load(open(md)) if os.path.exists(md) else {}
         self.objs = {}
         for f in sorted(glob.glob(os.path.join(lv, "forest", "*.forest4.json"))):
-            if guardrail_mesh.is_module(f):                 # v2.8: the guard rails, not plants
+            if guardrail_mesh.is_module(f) or os.path.basename(f).startswith("prop_"):   # guard rails, street objects (forest_props)
                 continue
             self.objs[os.path.basename(f)[:-len(".forest4.json")]] = pr.items(f)
         self.types = sorted(self.objs)

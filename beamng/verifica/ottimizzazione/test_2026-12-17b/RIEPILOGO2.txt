@@ -1,0 +1,48 @@
+MagliasinaNG - secondo test in-game ottimizzazione (zip nuovi della release optimization-test), 2026-12-17 pomeriggio
+DESKTOP-OUPOLOA (RTX 4070 12 GB), game 0.41.0.0.332972, D3D12. Procedura identica al test di stamattina (test_2026-12-17):
+preset Normal (Lighting risulta High), 1920x1080 finestra, vsync off, fps limit off, audio master 0, AA 4, mngbench.lua invariato.
+Ogni run a freddo (temp\levels\magliaso_pura cancellata), solo il set testato presente in mods e attivo in db.json.
+RAM: processo BeamNG.drive.x64 con working set maggiore, ogni 5 s; VRAM = nvidia-smi memory.used (tutta la GPU).
+v3.1.2 = numeri di stamattina (non rimisurato).
+Zip: opt_A 1,975,920,093 B, opt_B 1,392,736,273 B, opt_B_skin 1,051,848,125 B.
+
+                            v3.1.2 (mattina)  opt A nuovo     opt B nuovo (+B_skin)
+load (report, ext->ready)   611 s             555 s           129 s
+load (wall, start->ready)   ~633 s            ~584 s          ~166 s
+COLLADA importati           5501              5525            40
+TSStatic                    21027             6271            7608
+forest items                2738539           1734255         1734255
+fps media 9 punti           109.5             118.5           117.1
+fps media punti 02-09       114.8             119.3           117.9
+RAM picco WS / private      22155/31057 MB    21791/27842 MB  19598/26248 MB
+RAM fine WS / private       16114/25535 MB    15924/23228 MB  15625/22615 MB
+VRAM picco                  8338 MB           7687 MB         7437 MB
+log: Failed to load         0                 0               0
+log: NO-MATERIAL            0                 0               0
+log: ForestItemData/.cdae   0                 0               0
+log: annotation 'PROP'      0                 0  (era 22)     0  (era 22)
+log: TextureCooker (I)      -                 786 righe info, 0 E/W   786 righe info, 0 E/W
+log: altri E                Steam             Steam + 1 job error modmanager.lua:1511 'stat' nil (*)   idem
+
+(*) causato dal mio db.json di test scritto senza il campo "stat" per le voci; non tocca la mappa. Il livello carica normalmente.
+
+fps per punto (media / 1% low / frame max ms):
+punto                  v3.1.2              A nuovo             B nuovo
+01_magliaso_paese      67.1 /  5.1 / 321   112.2 / 87.2 / 11   110.9 / 86.0 / 12
+02_rotonda_magliaso   124.1 / 80.4 / 12    127.8 / 83.3 / 12   125.1 / 82.1 / 12
+03_prato_ovest        108.9 / 86.0 / 12    113.6 / 89.6 / 11   111.9 / 88.4 / 11
+04_prato_sudovest     111.2 / 73.7 / 14    115.4 / 76.5 / 13   114.2 / 76.3 / 13
+05_piana_tresa        114.8 / 80.7 / 12    118.9 / 84.0 / 12   118.0 / 83.3 / 12
+06_prato_alto         112.0 / 82.3 / 12    116.8 / 85.7 / 12   115.7 / 84.5 / 12
+07_tornante_pura      103.2 / 90.0 / 11    107.7 / 93.4 / 11   106.7 / 92.2 / 11
+08_pura               125.6 / 98.8 / 10    130.7 /101.6 / 10   129.2 /100.2 / 10
+09_aereo_magliaso     118.6 / 88.8 / 11    123.4 / 90.9 / 11   122.2 / 89.8 / 11
+(v3.1.2 punto 01: stallo da streaming, primo punto misurato -> confronto piu' giusto su 02-09)
+
+Controllo visivo (cmp2_*.jpg = v3.1.2 mattina | A nuovo | B nuovo):
+- 01_magliaso_paese B: la lastra di strada sollevata/stirata NON c'e' piu'. Immagine identica ad A e v3.1.2
+  (la leggera giunzione trasversale nell'asfalto c'e' anche in v3.1.2 e A).
+- 02 e 07 B: asfalto ora dello stesso colore di A e v3.1.2. Luminosita' media della strada (zona bassa dell'immagine):
+  02: v3.1.2 43.8 / A 43.8 / B 43.8 (B di stamattina 56.6);  07: 79.0 / 78.7 / 78.7 (B di stamattina 97.9).
+- Tutti i 9 punti: nessun NO MATERIAL, erba presente, nessun oggetto mancante visibile; A e B praticamente identici a v3.1.2.
+- B rispetto a stamattina: fps media 107.3 -> 117.1 (ora solo ~1.2% sotto A).

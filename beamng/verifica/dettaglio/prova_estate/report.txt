@@ -1,0 +1,23 @@
+MagliasinaNG summer test 2026-12-12 19:18:06
+variant spot fps
+# A_ora
+A_ora 1_prato_ovest 55.7
+A_ora 2_prato_nord 91.0
+A_ora 3_prato_sudovest 56.2
+A_ora 4_magliaso 59.1
+A_ora 5_prato_alto 76.7
+A_ora 6_piana_tresa 73.8
+# B_prati
+B_prati 1_prato_ovest 54.4
+B_prati 2_prato_nord 87.3
+B_prati 3_prato_sudovest 55.2
+B_prati 4_magliaso 58.5
+B_prati 5_prato_alto 74.3
+B_prati 6_piana_tresa 73.1
+# C_estate
+C_estate 1_prato_ovest 54.2
+C_estate 2_prato_nord 78.2
+C_estate 3_prato_sudovest 55.5
+C_estate 4_magliaso 58.3
+C_estate 5_prato_alto 72.4
+C_estate 6_piana_tresa 72.9

@@ -1,0 +1,208 @@
+{
+ "A_rotonda_magliaso": {
+  "cars": 12,
+  "samples": 14640,
+  "teleports": 19,
+  "sharp": 0,
+  "uturn": 3,
+  "reverse": 13,
+  "zigzag": 0,
+  "wrongway": 19,
+  "stopped20": 12,
+  "offroad": 0,
+  "crash": 13,
+  "vicolo": 0,
+  "moving_share": 26.3,
+  "circling": 1,
+  "oneway_samples": 1249,
+  "moving_every_30s": "12/12 10/12 4/12 6/12 3/12 0/12 0/12 0/12",
+  "final_damage": {
+   "34585": 5012.0,
+   "34829": 144.0,
+   "34849": 6208.0,
+   "34924": 1668.0,
+   "34949": 2830.0,
+   "35026": 3.0,
+   "35048": 2860.0,
+   "35165": 454.0,
+   "35240": 4132.0,
+   "35247": 12104.0,
+   "35322": 8.0
+  },
+  "top_roads": [
+   [
+    "tlm",
+    13766
+   ],
+   [
+    "strada_cantonale_i",
+    352
+   ],
+   [
+    "tlm_49_j",
+    346
+   ],
+   [
+    "",
+    44
+   ],
+   [
+    "tlm_1072_j",
+    30
+   ],
+   [
+    "strada_cantonale",
+    28
+   ]
+  ]
+ },
+ "B_cantonale_vicolo": {
+  "cars": 12,
+  "samples": 14640,
+  "teleports": 8,
+  "sharp": 0,
+  "uturn": 2,
+  "reverse": 12,
+  "zigzag": 0,
+  "wrongway": 13,
+  "stopped20": 12,
+  "offroad": 0,
+  "crash": 5,
+  "vicolo": 1,
+  "moving_share": 16.9,
+  "circling": 1,
+  "oneway_samples": 3701,
+  "moving_every_30s": "10/12 5/12 5/12 1/12 1/12 0/12 0/12 0/12",
+  "final_damage": {
+   "34585": 3978.0,
+   "34924": 808.0,
+   "34949": 19.0,
+   "35026": 4184.0,
+   "35048": 5179.0,
+   "35165": 1.0,
+   "35240": 4132.0,
+   "35247": 12105.0,
+   "35322": 521.0
+  },
+  "top_roads": [
+   [
+    "tlm",
+    13589
+   ],
+   [
+    "strada_cantonale_i",
+    692
+   ],
+   [
+    "tlm_49_j",
+    159
+   ],
+   [
+    "tlm_157_i",
+    72
+   ],
+   [
+    "tlm_157_j",
+    54
+   ],
+   [
+    "",
+    34
+   ]
+  ]
+ },
+ "C_agno_centro": {
+  "cars": 12,
+  "samples": 14676,
+  "teleports": 170,
+  "sharp": 0,
+  "uturn": 2,
+  "reverse": 0,
+  "zigzag": 0,
+  "wrongway": 0,
+  "stopped20": 5,
+  "offroad": 0,
+  "crash": 14,
+  "vicolo": 0,
+  "moving_share": 69.4,
+  "circling": 1,
+  "oneway_samples": 321,
+  "moving_every_30s": "10/12 7/12 10/12 9/12 9/12 7/12 10/12 7/12",
+  "final_damage": {
+   "35026": 1058.0,
+   "35048": 5179.0,
+   "35240": 4132.0
+  },
+  "top_roads": [
+   [
+    "tlm",
+    14620
+   ],
+   [
+    "strada_cantonale_i",
+    21
+   ],
+   [
+    "tlm_202_j",
+    15
+   ],
+   [
+    "tlm_1061_j",
+    7
+   ],
+   [
+    "",
+    7
+   ],
+   [
+    "strada_cantonale",
+    6
+   ]
+  ]
+ },
+ "D_tornanti": {
+  "cars": 12,
+  "samples": 14652,
+  "teleports": 10,
+  "sharp": 0,
+  "uturn": 0,
+  "reverse": 0,
+  "zigzag": 0,
+  "wrongway": 0,
+  "stopped20": 13,
+  "offroad": 0,
+  "crash": 12,
+  "vicolo": 0,
+  "moving_share": 12.2,
+  "oneway_samples": 0,
+  "moving_every_30s": "10/12 7/12 2/12 0/12 0/12 0/12 0/12 0/12",
+  "final_damage": {
+   "34585": 6657.0,
+   "34829": 9.0,
+   "34849": 6073.0,
+   "34924": 4241.0,
+   "34949": 59.0,
+   "35026": 3108.0,
+   "35048": 5179.0,
+   "35158": 42.0,
+   "35165": 13.0,
+   "35240": 4132.0,
+   "35247": 1449.0,
+   "35322": 14.0
+  },
+  "top_roads": [
+   [
+    "strada_cantonale",
+    11854
+   ],
+   [
+    "tlm",
+    2442
+   ],
+   [
+    "strada_cantonale_i",
+    356
+   ]
+  ]
+ }
+}

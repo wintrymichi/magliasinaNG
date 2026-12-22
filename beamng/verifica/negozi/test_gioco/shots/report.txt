@@ -1,0 +1,17 @@
+MagliasinaNG negozi test 2026-12-17 16:18:11  game 0.41.0.0.332972
+level: /levels/magliaso_pura/main.level.json
+negozi TSStatic: 2 /levels/magliaso_pura/art/shapes/negozi_magliaso/negozi.cdae, /levels/magliaso_pura/art/shapes/negozi_magliaso/negozi_decor.cdae
+shot f07
+shot f13
+shot f14
+shot f15
+shot f17
+shot f19
+shot f20
+shot f21
+shot f22
+shot air_w
+shot air_e
+shot xmcd
+shot xden
+done

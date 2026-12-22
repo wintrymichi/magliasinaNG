@@ -1,0 +1,67 @@
+# Plaster colours of the houses from the open Mapillary 360 panoramas (CC BY-SA 4.0), for the procedural houses
+# (case_auto.py, 2026-12-21): mly_facades.py on the released v3.1.2 level, commits only the numbers
+# (beamng/dati/case_auto_colori.json) to the branch. The photos stay on the runner. Started by a change of
+# beamng/verifica/case_auto/stamp.txt (first word "area" = whole map, else x0,y0,x1,y1 of a test box).
+name: case_auto colours (Mapillary)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-4y3e3u]
+    paths:
+      - beamng/verifica/case_auto/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  colours:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencies
+        run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q fonts-dejavu-core fonts-dejavu-extra > /dev/null
+          pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 shapely==2.1.2 pyproj==3.7.2 rasterio==1.4.4 pillow==12.3.0 opencv-python-headless==5.0.0.93 requests==2.33.1
+      - name: Download the level (buildings and terrain only)
+        run: |
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level"
+          gh release download v3.1.2 --pattern "magliaso_pura_v3.1.2.zip" --dir "$RUNNER_TEMP/z"
+          unzip -q "$RUNNER_TEMP/z/magliaso_pura_v3.1.2.zip" "levels/magliaso_pura/art/shapes/buildings/*" \
+            "levels/magliaso_pura/main/*" "levels/magliaso_pura/theTerrain.ter" "levels/magliaso_pura/*.json" -d "$RUNNER_TEMP/level"
+          rm "$RUNNER_TEMP/z/magliaso_pura_v3.1.2.zip"
+      - name: Measure
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          BOX=$(head -1 ../verifica/case_auto/stamp.txt | awk '{print $1}')
+          if [ "$BOX" = "area" ]; then BOX=""; fi
+          CASE_AUTO_DEBUG_DIR="$RUNNER_TEMP/dbg" python mly_facades.py "$RUNNER_TEMP/level" ../dati/case_auto_colori.json $BOX
+          (cd "$RUNNER_TEMP" && zip -qr case_auto_dbg.zip dbg && ls -la case_auto_dbg.zip)
+      - name: Debug crops on the DRAFT release foto-case-auto (CC BY-SA photos, never in git)
+        run: |
+          gh release view foto-case-auto >/dev/null 2>&1 || gh release create foto-case-auto --draft --target "$GITHUB_SHA" \
+            --title "foto-case-auto (checks only, not public)" --notes "Crops of Mapillary panoramas, CC BY-SA 4.0."
+          gh release upload foto-case-auto "$RUNNER_TEMP/case_auto_dbg.zip" --clobber
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add beamng/dati/case_auto_colori.json
+          git commit -m "case_auto: house colours from the Mapillary panoramas (numbers only)" || exit 0
+          for k in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep 10; done

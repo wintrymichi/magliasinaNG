@@ -185,6 +185,9 @@ def base_color_maps(colors, layers):
     return out
 
 
+from season import CALM_GRASS_LAYERS, CALM_GRASS   # v3.2: calmer grass detail (see season.py)
+
+
 def terrain_materials(level, base_tex):
     """TerrainMaterial dicts. base_tex: {material: path of its base colour texture (level art)}."""
     mats = {}
@@ -214,6 +217,8 @@ def terrain_materials(level, base_tex):
         }
         if name in SIDE_PROJECTED:
             m["useSideProjection"] = True
+        if name in CALM_GRASS_LAYERS:
+            m.update(CALM_GRASS)
         mats[f"{name}-{m['persistentId']}"] = m
     mats["TextureSet"] = {"name": f"{level}TerrainMaterialTextureSet", "class": "TerrainMaterialTextureSet",
                           "baseTexSize": [BASE_TEX, BASE_TEX], "detailTexSize": [1024, 1024], "macroTexSize": [1024, 1024]}

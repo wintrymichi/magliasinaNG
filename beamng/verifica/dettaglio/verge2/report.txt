@@ -1,0 +1,19 @@
+MagliasinaNG verge_grass v2 test 2026-12-13 01:21:14  game 0.40.6.0.312033
+level: /levels/magliaso_pura/main.level.json
+grass_edge cover: true
+base fov: 65.000106948441
+fps 1_prato_ovest 64.6
+fps 8_bordo_prato_ovest 61.2
+fps 3_prato_sudovest 63.7
+fps 4_magliaso 65.1
+fps 6_piana_tresa 80.2
+fps 7_bordo_magliaso 67.5
+fps 5_prato_alto 78.6
+forest items: 2193867, tufts: 1363002
+tuft/edge item types: cypress_hedge_3m=1281, edge_tuft_a=455560, edge_tuft_b=454573, edge_tuft_c=452869
+tufts 8_bordo_prato_ovest r=40m: 618, on a mesh (asphalt/kerb) 34, floating >8cm 0, sunk >8cm 31, dz min -2.61 med 0.01 max 0.04; asphalt within 0.25m 54, 0.5m 276, 1m 109, 2m 179, 4m 0, farther 0
+tufts 4_magliaso r=40m: 1165, on a mesh (asphalt/kerb) 36, floating >8cm 0, sunk >8cm 17, dz min -2.96 med 0.00 max 0.04; asphalt within 0.25m 99, 0.5m 542, 1m 213, 2m 311, 4m 0, farther 0
+tufts 7_bordo_magliaso r=40m: 1165, on a mesh (asphalt/kerb) 36, floating >8cm 0, sunk >8cm 17, dz min -2.96 med 0.00 max 0.04; asphalt within 0.25m 99, 0.5m 542, 1m 213, 2m 311, 4m 0, farther 0
+close 8_bordo_prato_ovest: tuft edge_tuft_c at -1423.9 560.7 576.50 (1.5 m from the aim point)
+close 7_bordo_magliaso: tuft edge_tuft_c at 1178.4 -719.9 315.05 (1.9 m from the aim point)
+done

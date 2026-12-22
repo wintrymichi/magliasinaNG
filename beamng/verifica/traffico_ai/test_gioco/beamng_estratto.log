@@ -1,0 +1,127 @@
+  0.00291|D|logging| -- Log started - v 0.41.0.0 - x64 - build 332972 - 2026-12-18 11:05:46 +0100 -----
+  0.00292|D|logging| -- buildbot 332972 on GitLab
+  0.00292|D|logging| -- Log Format: Time since startup | Message level: D(ebug), I(nfo), W(arning), E(rror), A(lways) | Message
+  1.22748|E|OnlineServiceProvider| Could not initialize online service provider: Steam - Error code 1
+  1.87375|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal core_vehicle_manager: 144.84 ms
+  1.88660|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal core_camera: 179.71 ms
+  2.26527|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal career_career: 64.39 ms
+  2.38575|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal gameplay_markerInteraction: 66.40 ms
+  2.38576|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal gameplay_missions_missionScreen: 72.01 ms
+  2.49636|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_vehicleSelector_general: 66.64 ms
+  2.56414|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_gameplaySelector_tiles: 55.24 ms
+  2.56415|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_gameplaySelector_general: 61.81 ms
+  2.60337|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_gridSelector: 179.50 ms
+  2.84014|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_router: 177.29 ms
+  2.86769|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal ui_uiStateManager: 211.24 ms
+  4.14849|W|d3d12| swap chain init: hwnd client extent 2542x1322 differs from target extent 1280x720, using client extent
+ 17.07406|W|GELua.ui_apps.| getUIAppsData() took too long: 403 ms. This probably needs optimization.
+ 45.77521|W|bindless| material cbv array exhausted (8192 slots), using raw material loads for overflow blocks
+115.34608|W|GELua.core_vehicles.| Warning: vehicle folder does not contain any jbeam files: /vehicles/outlaw. Ignored.
+115.55754|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal util_screenshotCreator_currentConfigThumbnail: 61.39 ms
+115.55756|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal core_vehicle_thumbnail: 66.22 ms
+115.56368|W|GELua.| [This extension is quite slow and should be optimized] extensionLoadInternal core_vehicle_partmgmt: 91.03 ms
+117.40125|W|bindless| primitive cbv array exhausted (8191 slots), using raw primitive loads
+118.55657|W|GELua.gameplay_achievement.startup| no online platform mapped; achievements inactive
+118.57121|D|GELua.core_trafficSignals.trafficSignals| Waiting for navgraph to load before finalizing traffic signals system
+136.92521|D|GELua.core_trafficSignals.trafficSignals| Navgraph loaded successfully, traffic signals are now active
+138.89096|W|libbeamng.:33066| [This extension is quite slow and should be optimized] onExtensionLoaded gameplayInterface: 79.67 ms
+140.87806|I|GELua.trafficotest.traffico_test| world ready, attendo 25 s
+165.87960|I|GELua.trafficotest.traffico_test| settings set: master 0, fps 30 (orig {
+166.86338|D|GELua.core_trafficSignals.trafficSignals| Navgraph loaded successfully, traffic signals are now active
+168.61059|I|GELua.trafficotest.traffico_test| spawn_agno 2472.6,728.1,276.0 -> node tlm_2041 2475.6,730.1
+168.62008|I|GELua.trafficotest.traffico_test| setupTraffic 12
+169.15593|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (1 / 12)
+169.32242|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+169.71407|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (2 / 12)
+169.82133|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+170.08022|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (3 / 12)
+170.12263|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+170.40758|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (4 / 12)
+170.51711|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+170.81013|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (5 / 12)
+170.85828|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+171.14863|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (6 / 12)
+171.18834|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+171.46097|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (7 / 12)
+171.52947|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+171.89683|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (8 / 12)
+171.93894|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+172.19709|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (9 / 12)
+172.23499|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+172.60780|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (10 / 12)
+172.65111|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+172.88961|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (11 / 12)
+172.92914|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+173.19242|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning in progress (12 / 12)
+173.28985|W|GELua.core_licensePlateDesign.licensePlateDesign| could not find vehicles/common/licenseplates/magliaso_pura/licensePlate-default.sktemplate.json
+173.58218|I|GELua.core_multiSpawn.multiSpawn| Vehicle group spawning completed: autoTraffic
+173.62649|I|GELua.gameplay_traffic.traffic| Traffic system started with 12 active / 12 total vehicles
+174.21424|I|GELua.trafficotest.traffico_test| traffic state on after 4 s, ai 12
+177.21493|I|GELua.trafficotest.traffico_test| punto A_rotonda_magliaso
+177.22506|I|GELua.trafficotest.traffico_test| no place for 35240
+177.22508|I|GELua.trafficotest.traffico_test| no place for 35247
+177.22515|I|GELua.trafficotest.traffico_test| no place for 35322
+177.22516|I|GELua.trafficotest.traffico_test| placed 9 cars near 772,-1125 (13 candidate links)
+181.31722|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=2 moving 12/12
+211.85442|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=32 moving 10/12
+242.48809|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=62 moving 4/12
+272.92185|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=92 moving 3/12
+303.49200|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=122 moving 1/12
+333.96251|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=152 moving 0/12
+364.56392|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=182 moving 0/12
+395.10322|I|GELua.trafficotest.traffico_test| A_rotonda_magliaso t=212 moving 0/12
+423.64272|I|GELua.trafficotest.traffico_test| punto B_cantonale_vicolo
+423.65463|I|GELua.trafficotest.traffico_test| no place for 35240
+423.65464|I|GELua.trafficotest.traffico_test| no place for 35247
+423.65465|I|GELua.trafficotest.traffico_test| no place for 35322
+423.65466|I|GELua.trafficotest.traffico_test| placed 9 cars near 684,-1021 (16 candidate links)
+427.67437|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=2 moving 10/12
+458.17487|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=32 moving 4/12
+488.64770|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=62 moving 4/12
+519.14854|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=92 moving 2/12
+549.65207|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=122 moving 1/12
+580.22319|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=152 moving 0/12
+610.86096|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=182 moving 0/12
+641.33189|I|GELua.trafficotest.traffico_test| B_cantonale_vicolo t=212 moving 0/12
+669.70573|I|GELua.trafficotest.traffico_test| punto C_agno_centro
+669.71168|I|GELua.trafficotest.traffico_test| no place for 34849
+669.71170|I|GELua.trafficotest.traffico_test| no place for 34924
+669.71171|I|GELua.trafficotest.traffico_test| no place for 34949
+669.71172|I|GELua.trafficotest.traffico_test| no place for 35026
+669.71175|I|GELua.trafficotest.traffico_test| no place for 35048
+669.71176|I|GELua.trafficotest.traffico_test| no place for 35158
+669.71176|I|GELua.trafficotest.traffico_test| no place for 35165
+669.71177|I|GELua.trafficotest.traffico_test| no place for 35240
+669.71178|I|GELua.trafficotest.traffico_test| no place for 35247
+669.71179|I|GELua.trafficotest.traffico_test| no place for 35322
+669.71180|I|GELua.trafficotest.traffico_test| placed 2 cars near 2476,730 (2 candidate links)
+673.80386|I|GELua.trafficotest.traffico_test| C_agno_centro t=2 moving 9/12
+704.37126|I|GELua.trafficotest.traffico_test| C_agno_centro t=32 moving 6/12
+734.87583|I|GELua.trafficotest.traffico_test| C_agno_centro t=62 moving 10/12
+765.37615|I|GELua.trafficotest.traffico_test| C_agno_centro t=92 moving 8/12
+795.94309|I|GELua.trafficotest.traffico_test| C_agno_centro t=122 moving 9/12
+826.57682|I|GELua.trafficotest.traffico_test| C_agno_centro t=152 moving 6/12
+857.21032|I|GELua.trafficotest.traffico_test| C_agno_centro t=182 moving 8/12
+887.84416|I|GELua.trafficotest.traffico_test| C_agno_centro t=212 moving 8/12
+916.38071|I|GELua.trafficotest.traffico_test| punto D_tornanti
+916.38560|I|GELua.trafficotest.traffico_test| no place for 34849
+916.38562|I|GELua.trafficotest.traffico_test| no place for 34924
+916.38563|I|GELua.trafficotest.traffico_test| no place for 34949
+916.38564|I|GELua.trafficotest.traffico_test| no place for 35026
+916.38565|I|GELua.trafficotest.traffico_test| no place for 35048
+916.38566|I|GELua.trafficotest.traffico_test| no place for 35158
+916.38566|I|GELua.trafficotest.traffico_test| no place for 35165
+916.38567|I|GELua.trafficotest.traffico_test| no place for 35240
+916.38568|I|GELua.trafficotest.traffico_test| no place for 35247
+916.38569|I|GELua.trafficotest.traffico_test| no place for 35322
+916.38570|I|GELua.trafficotest.traffico_test| placed 2 cars near -206,-220 (2 candidate links)
+920.44572|I|GELua.trafficotest.traffico_test| D_tornanti t=2 moving 10/12
+951.07906|I|GELua.trafficotest.traffico_test| D_tornanti t=32 moving 5/12
+981.51277|I|GELua.trafficotest.traffico_test| D_tornanti t=62 moving 1/12
+1011.94632|I|GELua.trafficotest.traffico_test| D_tornanti t=92 moving 0/12
+1042.51326|I|GELua.trafficotest.traffico_test| D_tornanti t=122 moving 0/12
+1073.01754|I|GELua.trafficotest.traffico_test| D_tornanti t=152 moving 0/12
+1103.48427|I|GELua.trafficotest.traffico_test| D_tornanti t=182 moving 0/12
+1134.08474|I|GELua.trafficotest.traffico_test| D_tornanti t=212 moving 0/12
+1162.75193|I|GELua.trafficotest.traffico_test| fine tour, ripristino impostazioni
+1165.75367|I|GELua.trafficotest.traffico_test| DONE

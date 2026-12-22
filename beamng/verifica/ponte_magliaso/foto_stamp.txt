@@ -1,0 +1,3 @@
+Photos + swisstopo window of the Magliasina bridges by Da Renato (foto_ponte.yml). Line 2: X Y RADIUS
+786 -1082 90
+2

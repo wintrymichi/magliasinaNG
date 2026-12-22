@@ -103,12 +103,28 @@ FLOAT_MAX = 0.10             # m: a triangle of a band this high over the road s
                              # (the band would hang over the lower side like a sheet): left out
 SHAPE = re.compile(r"art/shapes/roads/road_wear_[-+]\d+_[-+]\d+\.dae$")
 # material: (lift m over the road, m of road per repeat of the texture for a band 1 m wide)
-LAYER = {"mp_wear_variation": (0.006, 112.0 / 6.0), "mp_wear_cracks": (0.008, 16.0 / 4.0),
-         "mp_wear_track": (0.010, 4.0), "mp_wear_edge": (0.012, None)}
+# v3.2 (michi 2026-12-13: road textures flickered up close): the blotches at 3 mm lay 1 mm under the age layers (4 mm)
+# and the repairs (5 mm) 1 mm over them, over the whole width: layers 1 mm apart fought for the depth test. The wide
+# layers are now 2 mm apart, all under the paint (markings_net.LIFT 0.02, which keeps its height).
+LAYER = {"mp_wear_variation": (0.0095, 112.0 / 6.0), "mp_wear_cracks": (0.0115, 16.0 / 4.0),
+         "mp_wear_track": (0.0135, 4.0), "mp_wear_edge": (0.0170, None)}
 LAYER.update({m: (road_age.LIFT[m], road_age.PER_M.get(m)) for m in road_age.LIFT})   # v3.1: road_age.py
+# v3.2 (michi 2026-12-12: "più differenze nell'asfalto, più irregolarità"): in game the carriageways still read as one
+# even grey between the tracks (the overlays of v3.0-v3.1 are bands a few metres long or faint). Two more layers:
+# - mp_wear_blotch, the lowest: blotches of 2-8 m over the whole width, darker (damp, oil, bitumen bled up in the heat)
+#   and lighter (faded, dusty), a little browner or bluer, drawn here (BLOTCH_PX) over BLOTCH_PER_M m of road per m of
+#   width (on a 6 m road one repeat every 48 m);
+# - repairs: rectangles of newer asphalt (road_age's mp_wear_patch) of REPAIR_L x REPAIR_W m, in a wheel track or across
+#   a lane, one about every REPAIR_EVERY m of road that is not new.
+LAYER["mp_wear_blotch"] = (0.003, 8.0)
+BLOTCH_PER_M = 8.0
+BLOTCH_PX = (256, 2048)
+REPAIR_EVERY = 70.0          # m of road per repair patch, on average
+REPAIR_L = (2.0, 7.0)        # m along the road
+REPAIR_W = (0.9, 2.6)        # m across
 KERB = ("mp_sidewalk", "mp_island")      # (mp_sidewalk_kerb, the stone faces of sidewalks.py, are not tops)        # beyond an edge: a kerb holds the asphalt (no crumbled edge there)
 CRACK_LEN = (15.0, 45.0)     # m, length of a cracked stretch
-CRACK_EVERY = 160.0          # m of road per cracked stretch, on average
+CRACK_EVERY = 90.0           # m of road per cracked stretch, on average (v3.2: 160 -> 90, michi: "più irregolarità")
 CRACK_W = 4.0                # m, width of a cracked stretch (Italy's), narrower on narrow roads
 
 
@@ -130,6 +146,31 @@ def textures(dst):
     col *= (1 + 0.10 * speck + 0.04 * along)[..., None]
     Image.fromarray(to8(col)).save(os.path.join(dst, "t_wear_edge_b.color.png"))
     Image.fromarray(to8(a)).save(os.path.join(dst, "t_wear_edge_o.data.png"))
+    blotch_texture(dst)
+
+
+def blotch_texture(dst):
+    """v3.2: t_wear_blotch (colour + opacity), u across the whole carriageway, v along BLOTCH_PER_M m per m of width.
+    Dark blotches (damp, oil, bled bitumen), light ones (faded, dusty) and a slow change of hue; tiles both ways."""
+    rng = np.random.default_rng(77)
+    w, h = BLOTCH_PX
+    px = h / BLOTCH_PER_M                                             # px per metre of a 1 m wide band, along it
+    pw = w                                                            # px per metre across it
+    big = aniso_noise(h, w, 0.40 * px, 0.14 * pw, rng)               # blotches of 2-8 m on a 6 m road
+    mid = aniso_noise(h, w, 0.10 * px, 0.04 * pw, rng)               # ragged outlines
+    big2 = aniso_noise(h, w, 0.7 * px, 0.25 * pw, rng)
+    hue = aniso_noise(h, w, 1.2 * px, 0.4 * pw, rng)
+    fine = aniso_noise(h, w, 1.2, 1.2, rng)
+    dark = np.clip((big + 0.55 * mid - 0.45) / 0.6, 0, 1)
+    light = np.clip((big2 - 0.55 * mid - 0.75) / 0.6, 0, 1) * (1 - dark)
+    col_d = np.array([0.11, 0.11, 0.12])
+    col_l = np.array([0.52, 0.50, 0.47])
+    col = col_d * dark[..., None] + col_l * light[..., None] + np.array([0.3, 0.3, 0.3]) * (1 - dark - light)[..., None]
+    tint = 1 + 0.06 * np.clip(hue, -2, 2)[..., None] * np.array([1.0, 0.3, -0.8])   # browner or bluer
+    col = col * tint * (1 + 0.05 * fine)[..., None]
+    a = np.clip(0.42 * dark ** 0.8 + 0.30 * light ** 0.8 + 0.04 * np.abs(hue), 0, 0.5) * np.clip(0.85 + 0.15 * fine, 0, 1)
+    Image.fromarray(to8(col)).save(os.path.join(dst, "t_wear_blotch_b.color.png"))
+    Image.fromarray(to8(a)).save(os.path.join(dst, "t_wear_blotch_o.data.png"))
 
 
 def materials():
@@ -137,7 +178,9 @@ def materials():
     t = f"/levels/{LEVEL_NAME}/art/shapes/roads"
     edge = bng.material("mp_wear_edge", f"{t}/t_wear_edge_b.color.png", roughness=0.95, extra=it.OVERLAY)
     edge["Stages"][0]["opacityMap"] = f"{t}/t_wear_edge_o.data.png"
-    return [edge, it.material("mp_wear_track", "m_asphalt_trackwear", overlay=True),
+    blotch = bng.material("mp_wear_blotch", f"{t}/t_wear_blotch_b.color.png", roughness=0.9, extra=it.OVERLAY)
+    blotch["Stages"][0]["opacityMap"] = f"{t}/t_wear_blotch_o.data.png"
+    return [edge, blotch, it.material("mp_wear_track", "m_asphalt_trackwear", overlay=True),
             it.material("mp_wear_variation", "italy_asphalt_overlay_light", overlay=True),
             it.material("mp_wear_cracks", "italy_road_cracks", overlay=True)]
 
@@ -907,7 +950,7 @@ def lane_bands(road, k, Sa, cw, junc, rb, rng, stats, survey=None):
     zc = np.where(np.isfinite(za), za, zd)
     out = []
 
-    def lay(mat, off, width, inside):
+    def lay(mat, off, width, inside, mp=None):
         lift, per_m = LAYER[mat]
         C = Pd + Nl * np.nan_to_num(off)[:, None]
         zq = Sa.height(C[:, 0], C[:, 1], "near", zhint=zc)
@@ -915,7 +958,7 @@ def lane_bands(road, k, Sa, cw, junc, rb, rng, stats, survey=None):
         if not inside.any():
             return
         t, uv, length = strip(C, width, zq, Nl, Sa, inside, lift, per_m * float(np.nanmedian(width[inside])), sd,
-                              min_piece)
+                              mp or min_piece)
         if len(t):
             out.append((mat, t, uv))
             stats[mat[8:] + "_m"] = stats.get(mat[8:] + "_m", 0.0) + length
@@ -949,8 +992,25 @@ def lane_bands(road, k, Sa, cw, junc, rb, rng, stats, survey=None):
                 continue
             c = 0.5 * (Pd[i] + Pd[i + 1])
             out.extend(joint_line(c, T[i], Nl[i], oc, wc, zc[i], Sa, stats))
+    # v3.2: blotches over the whole width (also on new asphalt: it darkens and bleeds too)
+    lay("mp_wear_blotch", mid, full, keep & np.isfinite(Ws))
     # patches over the carriageway, 0.4 m in from both edges (not on new asphalt)
     lay("mp_wear_variation", mid, np.maximum(Ws - 0.8, 1.6), keep & np.isfinite(Ws) & ~new)
+    # v3.2: repairs, rectangles of newer asphalt in a wheel track or across a lane (not on new asphalt)
+    r3 = np.random.default_rng(3000 + k)
+    s0 = r3.exponential(REPAIR_EVERY)
+    while s0 < sd[-1]:
+        s1 = s0 + r3.uniform(*REPAIR_L)
+        span = keep & (sd >= s0) & (sd <= s1) & ~new & np.isfinite(Ws)
+        if span.sum() >= 2:
+            i0 = int(np.flatnonzero(span)[0])
+            wr = float(min(r3.uniform(*REPAIR_W), Ws[i0] - 1.0))
+            if wr >= 0.8:
+                room = max(float(Ws[i0]) - wr - 0.6, 0.0)
+                o = -dr_s + 0.3 + wr / 2 + r3.uniform(0, room)
+                lay("mp_wear_patch", np.where(span, o, np.nan), np.full(len(sd), wr), span & np.isfinite(o), mp=2)
+                stats["repairs"] = stats.get("repairs", 0) + 1
+        s0 = s1 + r3.exponential(REPAIR_EVERY)
     # tyre tracks: a pair in the middle of every lane (one pair in the middle of a narrow road)
     n = lanes if lanes > 0 and Wm >= NARROW else (1 if Wm < NARROW else 2)
     lw = Ws / n
@@ -1076,7 +1136,8 @@ def road_wear_step(root, report=None):
             new_files[f"{lv}/{rel}"] = (out or text).encode("utf-8")
             objs.append(bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False, decal=False))
         textures(tmp)
-        for name in ["t_wear_edge_b.color.png", "t_wear_edge_o.data.png"] + road_age.textures(tmp):
+        for name in ["t_wear_edge_b.color.png", "t_wear_edge_o.data.png", "t_wear_blotch_b.color.png",
+                     "t_wear_blotch_o.data.png"] + road_age.textures(tmp):
             new_files[f"{lv}/art/shapes/roads/{name}"] = open(os.path.join(tmp, name), "rb").read()
         mats_name = f"{lv}/art/shapes/roads/main.materials.json"
         mats = json.loads(zi.read(mats_name))

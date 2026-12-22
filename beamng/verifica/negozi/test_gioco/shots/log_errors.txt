@@ -1,0 +1,7 @@
+beamng.log del test negozi 2026-12-17 (opt_B + negozi_overlay unpacked)
+Righe E/W che citano negozi, veri, bld_+06_-03, relief_, shop_, NO-MATERIAL o 'Failed to load': 0
+
+Tutte le righe |E| del log (1):
+  0.28479|E|OnlineServiceProvider| Could not initialize online service provider: Steam - Error code 1
+
+Righe |W| totali nel log: 6

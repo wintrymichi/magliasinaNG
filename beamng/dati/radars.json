@@ -1,0 +1,13 @@
+{
+ "_about": "Speed cameras of the level (radars.py). Each site: an id, the village, an anchor point in level coordinates (x, y: usually the village's spawn point), the speed limit the radar is set up for (km/h; the AI road's own limit there must match), how far from the anchor it may stand (m) and the zone of the Swiss rules (localita = inside a village incl. 30 zones, fuori = outside, autostrada). The step finds the straight stretch of the main road there and puts the box on its right edge, measuring the traffic that comes towards it. The Swiss police do not publish where their radars stand; these are the villages where the Polizia cantonale lists speed checks most weeks (Magliaso, Agno, Ponte Tresa, Bioggio, Caslano, Monteggio) and two stretches outside the villages.",
+ "sites": [
+  {"id": "magliaso",   "village": "Magliaso",               "anchor": [1530, -888],  "limit": 50, "zone": "localita", "reach": 250},
+  {"id": "caslano",    "village": "Caslano",                "anchor": [1141, -2328], "limit": 50, "zone": "localita", "reach": 250},
+  {"id": "agno",       "village": "Agno",                   "anchor": [2473, 728],   "limit": 50, "zone": "localita", "reach": 600},
+  {"id": "ponte_tresa","village": "Ponte Tresa",            "anchor": [-732, -2436], "limit": 50, "zone": "localita", "reach": 250},
+  {"id": "bioggio",    "village": "Bioggio",                "anchor": [3023, 2587],  "limit": 50, "zone": "localita", "reach": 250},
+  {"id": "molinazzo",  "village": "Molinazzo di Monteggio", "anchor": [-3850, -253], "limit": 50, "zone": "localita", "reach": 250},
+  {"id": "tresa_80",   "village": "Ponte Tresa",            "anchor": [-732, -2436], "limit": 80, "zone": "fuori",    "reach": 500},
+  {"id": "agno_80",    "village": "Cassina d'Agno",         "anchor": [1812, -13],   "limit": 80, "zone": "fuori",    "reach": 500}
+ ]
+}

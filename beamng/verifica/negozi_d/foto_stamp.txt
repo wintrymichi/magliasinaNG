@@ -1,0 +1,10 @@
+2026-12-20 shops group D (Bioggio, Manno, Gravesano, Cademario, Alto Malcantone): one site a line (name X Y RADIUS)
+bioggio_centro 3020 2592 120
+manno_creale 3631 3441 90
+manno_brico 4195 4527 100
+manno_tromeco 4093 4646 90
+manno_schlup 4133 4841 90
+manno_motomix 4299 5095 90
+gravesano 4077 5707 120
+cademario_dorf 1356 3405 90
+maff 2119 6280 90

@@ -1,5 +1,6 @@
 """Zip the built level as a BeamNG mod: <ROOT>/dist/<name>.zip with levels/magliaso_pura/... and the level's
-missions (v3.0.40, races.py): gameplay/missions/magliaso_pura/... beside the level folder.
+missions (v3.0.40, races.py): gameplay/missions/magliaso_pura/... beside the level folder, and (v3.2, radars.py) the
+mod's Lua: lua/ge/extensions/magliaso/*.lua and scripts/magliaso_*/modScript.lua.
 
 Development files of the validation tour are left out. The archive goes into the user's
 mods folder (or is installed from the zip).
@@ -51,7 +52,7 @@ def main(name):
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, name + ".zip")
     n = size = 0
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for root, _, files in os.walk(LEVEL_DIR):
             for f in files:
                 if f in SKIP:
@@ -62,7 +63,18 @@ def main(name):
                 ctype = zipfile.ZIP_STORED if f.lower().endswith((".jpg", ".png", ".dds")) else zipfile.ZIP_DEFLATED
                 add(z, src, arc, ctype, when)
                 n += 1; size += os.path.getsize(src)
-        missions = os.path.join(os.path.dirname(os.path.dirname(LEVEL_DIR)), "gameplay", "missions", LEVEL_NAME)
+        base = os.path.dirname(os.path.dirname(LEVEL_DIR))
+        # v3.2: the mod's own Lua beside levels/ (radars.py: lua/ge/extensions/magliaso, scripts/magliaso_radar)
+        for top in ("lua", "scripts"):
+            for root, _, files in os.walk(os.path.join(base, top)):
+                for f in sorted(files):
+                    src = os.path.join(root, f)
+                    rel = os.path.relpath(src, base).replace("\\", "/")
+                    if not (rel.startswith("lua/ge/extensions/magliaso/") or rel.startswith("scripts/magliaso_")):
+                        continue                         # only the mod's own files, never a test script left there
+                    add(z, src, rel, zipfile.ZIP_DEFLATED, when)
+                    n += 1; size += os.path.getsize(src)
+        missions = os.path.join(base, "gameplay", "missions", LEVEL_NAME)
         for root, _, files in os.walk(missions):
             for f in sorted(files):
                 src = os.path.join(root, f)

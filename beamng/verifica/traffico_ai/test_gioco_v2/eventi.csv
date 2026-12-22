@@ -1,0 +1,211 @@
+point,kind,id,t,x,y,speed,road,n1,n2,note
+A_rotonda_magliaso,retromarcia,34587,106.8,790.0,-1087.6,1.3,tlm,tlm_391,tlm_393,2.2 s
+A_rotonda_magliaso,retromarcia,34587,111.0,791.6,-1083.7,1.2,tlm,tlm_2383,tlm_391,4.2 s
+A_rotonda_magliaso,retromarcia,34587,116.6,793.0,-1077.2,1.1,tlm,tlm_2382,tlm_2383,3.8 s
+A_rotonda_magliaso,retromarcia,34587,128.2,792.3,-1078.1,1.1,tlm,tlm_2382,tlm_2383,4.0 s
+A_rotonda_magliaso,gira_su_se_stessa,34587,124.6,795.5,-1076.7,1.9,tlm,tlm_1096,tlm_2382,273 gradi di rotazione in 15 s entro 13 m
+A_rotonda_magliaso,ferma_20s,34587,165.6,787.6,-1090.8,0.1,tlm,tlm_393,tlm_394,84 s ferma
+A_rotonda_magliaso,urto,34587,164.4,788.9,-1088.9,4.4,tlm,tlm_391,tlm_393,"danno 0 -> 4758 a 10.7 m/s; con auto 34832 a 3.1 m, laterale (62 gradi)"
+A_rotonda_magliaso,inversione,34832,117.2,790.8,-1091.3,1.9,tlm,tlm_391,tlm_393,ripassa in senso opposto dopo 29.4 s
+A_rotonda_magliaso,inversione,34832,137.2,785.2,-1090.6,1.8,tlm,tlm_393,tlm_394,ripassa in senso opposto dopo 19.2 s
+A_rotonda_magliaso,retromarcia,34832,121.4,789.0,-1093.7,1.3,tlm,tlm_393,tlm_394,7.4 s
+A_rotonda_magliaso,retromarcia,34832,130.0,782.4,-1089.5,1.3,tlm,tlm_393,tlm_394,2.6 s
+A_rotonda_magliaso,retromarcia,34832,142.2,790.4,-1089.1,1.1,tlm,tlm_391,tlm_393,4.4 s
+A_rotonda_magliaso,gira_su_se_stessa,34832,103.4,788.0,-1092.0,1.4,tlm,tlm_393,tlm_394,273 gradi di rotazione in 15 s entro 9 m
+A_rotonda_magliaso,gira_su_se_stessa,34832,118.4,789.2,-1092.9,1.9,tlm,tlm_393,tlm_394,275 gradi di rotazione in 15 s entro 8 m
+A_rotonda_magliaso,contromano,34832,55.5,772.1,-1137.1,6.1,tlm,tlm_2835,tlm_10722,6.7 s
+A_rotonda_magliaso,ferma_20s,34832,175.0,783.2,-1094.8,0.3,tlm,tlm_394,tlm_421_1,75 s ferma
+A_rotonda_magliaso,urto,34832,91.0,793.2,-1091.8,2.5,tlm,tlm_391,tlm_393,"danno 7 -> 10506 a 2.5 m/s; con auto 35261 a 4.3 m, tamponamento (4 gradi)"
+A_rotonda_magliaso,urto,34832,164.4,786.0,-1089.8,3.0,tlm,tlm_393,tlm_394,"danno 10510 -> 11468 a 3.0 m/s; con auto 34587 a 3.1 m, laterale (62 gradi)"
+A_rotonda_magliaso,ferma_20s,34839,108.4,762.3,-1151.1,0.3,tlm_49_j,tlm_49_j19,tlm_49_j114,56 s ferma
+A_rotonda_magliaso,ferma_20s,34839,202.6,764.9,-1141.8,0.1,tlm_49_j,tlm_49_j117,tlm_49_j118,47 s ferma
+A_rotonda_magliaso,urto,34839,108.0,762.5,-1151.0,1.4,tlm_49_j,tlm_49_j19,tlm_49_j114,"danno 20 -> 3778 a 7.7 m/s; con auto 35147 a 6.9 m, tamponamento (0 gradi)"
+A_rotonda_magliaso,contromano,34931,92.8,757.3,-1134.7,7.3,tlm,tlm_491,tlm_492,1.4 s
+A_rotonda_magliaso,contromano,34931,95.0,772.4,-1137.0,7.4,tlm,tlm_2835,tlm_10722,1.2 s
+A_rotonda_magliaso,ferma_20s,34931,103.8,785.1,-1097.8,0.1,tlm,tlm_394,tlm_421_1,146 s ferma
+A_rotonda_magliaso,urto,34931,103.4,784.8,-1098.0,2.5,tlm,tlm_394,tlm_421_1,"danno 1 -> 5031 a 5.5 m/s; con auto 35261 a 3.2 m, laterale (49 gradi)"
+A_rotonda_magliaso,retromarcia,34966,75.4,771.8,-1108.1,1.1,tlm,tlm_429_1,tlm_2811_1,10.7 s
+A_rotonda_magliaso,gira_su_se_stessa,34966,109.2,757.1,-1129.5,2.2,tlm,tlm_2845,tlm_2847,305 gradi di rotazione in 15 s entro 14 m
+A_rotonda_magliaso,contromano,34966,90.6,761.5,-1108.5,6.4,tlm_1061_j,tlm_1061_j11,tlm_1061_j12,1.4 s
+A_rotonda_magliaso,contromano,34966,95.2,755.7,-1134.7,6.1,tlm,tlm_492,tlm_493,1.8 s
+A_rotonda_magliaso,contromano,34966,106.8,761.2,-1126.9,1.8,tlm,tlm_2845,tlm_2847,1.4 s
+A_rotonda_magliaso,retromarcia,34966,176.6,775.3,-1134.4,1.4,tlm,tlm_2835,tlm_10722,7.8 s
+A_rotonda_magliaso,contromano,34966,168.2,757.0,-1134.7,7.0,tlm,tlm_491,tlm_492,2.2 s
+A_rotonda_magliaso,contromano,34966,172.6,771.7,-1138.2,4.1,tlm,tlm_10722,tlm_10723,1.6 s
+A_rotonda_magliaso,contromano,34966,176.6,775.3,-1134.4,1.4,tlm,tlm_2835,tlm_10722,6.4 s
+A_rotonda_magliaso,retromarcia,35054,12.7,800.8,-1080.1,1.3,tlm,tlm_2382,tlm_2383,10.3 s
+A_rotonda_magliaso,retromarcia,35054,90.6,798.4,-1083.2,1.6,tlm,tlm_2383,tlm_391,2.4 s
+A_rotonda_magliaso,retromarcia,35054,98.2,801.3,-1080.3,1.2,tlm,tlm_2382,tlm_2383,2.4 s
+A_rotonda_magliaso,retromarcia,35054,116.8,798.9,-1083.9,1.5,tlm,tlm_2383,tlm_391,3.2 s
+A_rotonda_magliaso,retromarcia,35054,125.4,801.8,-1079.0,1.7,tlm,tlm_1096,tlm_2382,2.6 s
+A_rotonda_magliaso,retromarcia,35054,148.6,798.3,-1083.6,1.3,tlm,tlm_2383,tlm_391,3.0 s
+A_rotonda_magliaso,retromarcia,35054,157.2,801.5,-1080.0,1.0,tlm,tlm_2382,tlm_2383,2.4 s
+A_rotonda_magliaso,retromarcia,35054,177.0,798.9,-1083.7,1.1,tlm,tlm_2383,tlm_391,3.4 s
+A_rotonda_magliaso,retromarcia,35054,185.6,801.8,-1078.9,1.7,tlm,tlm_1096,tlm_2382,2.8 s
+A_rotonda_magliaso,ferma_20s,35054,33.9,798.7,-1082.5,0.5,tlm,tlm_2383,tlm_391,56 s ferma
+A_rotonda_magliaso,ferma_20s,35054,188.6,796.9,-1086.0,0.5,tlm,tlm_2383,tlm_391,61 s ferma
+A_rotonda_magliaso,urto,35054,124.0,799.5,-1081.4,6.3,tlm,tlm_2382,tlm_2383,"danno 19 -> 122 a 8.1 m/s; con auto 34587 a 6.5 m, frontale (156 gradi)"
+A_rotonda_magliaso,urto,35054,185.2,802.0,-1078.7,0.8,tlm,tlm_1096,tlm_2382,danno 752 -> 3384 a 8.2 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+A_rotonda_magliaso,ferma_20s,35061,20.1,776.7,-983.4,0.3,tlm,tlm_10467,tlm_10469,229 s ferma
+A_rotonda_magliaso,retromarcia,35147,106.0,765.3,-1140.5,1.4,tlm_49_j,tlm_49_j118,tlm_49_j119,2.2 s
+A_rotonda_magliaso,contromano,35147,112.6,772.5,-1136.5,6.1,tlm,tlm_2835,tlm_10722,1.0 s
+A_rotonda_magliaso,ferma_20s,35147,120.2,778.7,-1104.4,0.1,tlm,tlm_423_1,tlm_428_1,129 s ferma
+A_rotonda_magliaso,ferma_20s,35172,130.8,749.5,-1166.3,0.5,tlm_49_j,tlm_49_j11,tlm_49_j12,70 s ferma
+A_rotonda_magliaso,ferma_20s,35172,203.6,755.3,-1162.1,0.2,tlm_49_j,tlm_49_j16,tlm_49_j17,46 s ferma
+A_rotonda_magliaso,retromarcia,35261,93.8,789.6,-1094.6,1.3,tlm,tlm_393,tlm_394,4.4 s
+A_rotonda_magliaso,ferma_20s,35261,106.8,788.1,-1099.0,0.3,tlm,tlm_394,tlm_421_1,143 s ferma
+A_rotonda_magliaso,urto,35261,90.8,789.6,-1094.7,3.8,tlm,tlm_393,tlm_394,"danno 0 -> 312 a 7.6 m/s; con auto 34832 a 4.1 m, tamponamento (4 gradi)"
+A_rotonda_magliaso,ferma_20s,35268,123.6,755.2,-1161.6,0.1,tlm_49_j,tlm_49_j16,tlm_49_j17,42 s ferma
+A_rotonda_magliaso,ferma_20s,35268,203.0,760.2,-1152.5,0.2,tlm_49_j,tlm_49_j19,tlm_49_j114,30 s ferma
+A_rotonda_magliaso,inversione,35345,105.4,803.7,-1075.3,5.2,tlm,tlm_1093,tlm_1096,ripassa in senso opposto dopo 13.8 s
+A_rotonda_magliaso,retromarcia,35345,95.6,794.9,-1078.6,1.3,tlm,tlm_2382,tlm_2383,4.0 s
+A_rotonda_magliaso,ferma_20s,35345,137.2,749.2,-1174.9,0.2,tlm,tlm_49_j11,tlm_49_g103,64 s ferma
+A_rotonda_magliaso,ferma_20s,35345,204.2,749.9,-1168.7,0.1,tlm,tlm_49_j11,tlm_49_g103,45 s ferma
+B_cantonale_vicolo,ferma_20s,34587,4.0,683.2,-1012.4,0.2,tlm,tlm_105211,tlm_105214,240 s ferma
+B_cantonale_vicolo,urto,34587,2.6,682.6,-1013.4,1.0,tlm,tlm_105211,tlm_105214,danno 7 -> 1592 a 2.0 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+B_cantonale_vicolo,inversione,34832,55.0,777.3,-1111.0,4.8,tlm,tlm_429_1,tlm_2811_1,ripassa in senso opposto dopo 22.2 s
+B_cantonale_vicolo,retromarcia,34832,50.0,781.2,-1111.8,1.4,tlm,tlm_2827,tlm_2811_1,2.2 s
+B_cantonale_vicolo,contromano,34832,32.0,771.9,-1109.4,3.0,tlm,tlm_2812_1,tlm_2814_1,2.2 s
+B_cantonale_vicolo,contromano,34832,37.6,775.2,-1115.2,1.5,tlm,tlm_2827,tlm_2811_1,3.0 s
+B_cantonale_vicolo,contromano,34832,57.6,761.5,-1108.9,7.6,tlm_1061_j,tlm_1061_j11,tlm_1061_j12,1.0 s
+B_cantonale_vicolo,contromano,34832,61.6,756.6,-1134.0,7.2,tlm,tlm_491,tlm_492,2.4 s
+B_cantonale_vicolo,contromano,34832,66.2,771.7,-1138.0,4.0,tlm,tlm_10722,tlm_10723,1.0 s
+B_cantonale_vicolo,contromano,34832,72.0,774.4,-1135.6,1.2,tlm,tlm_2835,tlm_10722,1.2 s
+B_cantonale_vicolo,ferma_20s,34832,77.8,776.5,-1109.8,0.3,tlm,tlm_429_1,tlm_2811_1,167 s ferma
+B_cantonale_vicolo,contromano,34839,24.0,757.9,-1134.8,4.8,tlm,tlm_491,tlm_492,2.6 s
+B_cantonale_vicolo,contromano,34839,31.4,772.4,-1136.8,4.4,tlm,tlm_2835,tlm_10722,1.4 s
+B_cantonale_vicolo,ferma_20s,34839,47.4,792.2,-1093.9,0.3,tlm,tlm_391,tlm_393,197 s ferma
+B_cantonale_vicolo,urto,34931,3.6,631.2,-1085.9,4.7,,tlm_43611_1,strada_cantonale_i1_0_32,danno 0 -> 106 a 5.9 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+B_cantonale_vicolo,contromano,34931,52.8,771.4,-1138.0,5.9,tlm,tlm_10722,tlm_10723,1.6 s
+B_cantonale_vicolo,ferma_20s,34931,60.2,779.1,-1103.3,0.2,tlm,tlm_423_1,tlm_428_1,184 s ferma
+B_cantonale_vicolo,urto,34931,46.4,764.0,-1146.1,0.7,tlm_49_j,tlm_49_j114,tlm_49_j116,"danno 0 -> 219 a 7.6 m/s; con auto 35147 a 3.9 m, laterale (59 gradi)"
+B_cantonale_vicolo,retromarcia,34966,44.0,768.9,-1128.1,1.1,tlm,tlm_2834,tlm_2835,2.2 s
+B_cantonale_vicolo,contromano,34966,19.8,756.0,-1134.0,6.6,tlm,tlm_492,tlm_493,2.4 s
+B_cantonale_vicolo,contromano,34966,24.4,771.3,-1138.4,4.1,tlm,tlm_10722,tlm_10723,1.8 s
+B_cantonale_vicolo,ferma_20s,34966,54.2,770.1,-1129.5,0.3,tlm,tlm_2834,tlm_2835,190 s ferma
+B_cantonale_vicolo,retromarcia,35054,18.0,787.9,-1096.0,1.3,tlm,tlm_394,tlm_421_1,4.6 s
+B_cantonale_vicolo,retromarcia,35054,35.6,787.5,-1103.8,1.5,tlm,tlm_394,tlm_421_1,3.4 s
+B_cantonale_vicolo,contromano,35054,5.2,757.8,-1134.6,7.5,tlm,tlm_491,tlm_492,1.2 s
+B_cantonale_vicolo,contromano,35054,7.4,773.0,-1136.5,7.3,tlm,tlm_2835,tlm_10722,1.0 s
+B_cantonale_vicolo,ferma_20s,35054,39.2,788.8,-1109.1,0.4,tlm,tlm_394,tlm_421_1,205 s ferma
+B_cantonale_vicolo,fuori_strada,35054,38.0,788.4,-1107.6,1.3,tlm,tlm_394,tlm_421_1,"11.6 m dal grafo, 206.4 s"
+B_cantonale_vicolo,urto,35054,15.2,787.0,-1096.8,4.5,tlm,tlm_394,tlm_421_1,"danno 1 -> 3072 a 7.2 m/s; con auto 35172 a 3.9 m, laterale (90 gradi)"
+B_cantonale_vicolo,retromarcia,35061,1.8,801.1,-1079.7,1.4,tlm,tlm_2382,tlm_2383,2.6 s
+B_cantonale_vicolo,retromarcia,35061,24.8,798.2,-1083.4,1.3,tlm,tlm_2383,tlm_391,3.6 s
+B_cantonale_vicolo,retromarcia,35061,33.8,800.5,-1080.5,1.0,tlm,tlm_2382,tlm_2383,2.2 s
+B_cantonale_vicolo,retromarcia,35061,53.0,798.4,-1083.4,1.1,tlm,tlm_2383,tlm_391,3.2 s
+B_cantonale_vicolo,retromarcia,35061,61.4,800.0,-1081.0,1.1,tlm,tlm_2382,tlm_2383,2.0 s
+B_cantonale_vicolo,retromarcia,35061,81.4,798.3,-1083.4,1.4,tlm,tlm_2383,tlm_391,3.0 s
+B_cantonale_vicolo,retromarcia,35061,89.8,800.0,-1081.0,1.1,tlm,tlm_2382,tlm_2383,2.0 s
+B_cantonale_vicolo,retromarcia,35061,110.4,798.2,-1083.5,1.5,tlm,tlm_2383,tlm_391,3.2 s
+B_cantonale_vicolo,retromarcia,35061,119.2,800.3,-1080.8,1.2,tlm,tlm_2382,tlm_2383,2.2 s
+B_cantonale_vicolo,retromarcia,35061,136.0,798.2,-1083.4,1.3,tlm,tlm_2383,tlm_391,3.0 s
+B_cantonale_vicolo,retromarcia,35061,144.2,799.7,-1081.2,1.1,tlm,tlm_2382,tlm_2383,1.8 s
+B_cantonale_vicolo,retromarcia,35061,168.4,798.2,-1083.2,1.2,tlm,tlm_2383,tlm_391,3.4 s
+B_cantonale_vicolo,retromarcia,35061,177.2,800.2,-1080.9,1.1,tlm,tlm_2382,tlm_2383,2.2 s
+B_cantonale_vicolo,retromarcia,35061,198.6,798.3,-1083.5,1.2,tlm,tlm_2383,tlm_391,3.4 s
+B_cantonale_vicolo,retromarcia,35061,207.4,800.2,-1080.9,1.2,tlm,tlm_2382,tlm_2383,2.0 s
+B_cantonale_vicolo,retromarcia,35061,227.4,798.3,-1083.4,1.2,tlm,tlm_2383,tlm_391,3.4 s
+B_cantonale_vicolo,retromarcia,35061,236.2,800.1,-1081.0,1.2,tlm,tlm_2382,tlm_2383,2.0 s
+B_cantonale_vicolo,inversione,35147,52.2,762.3,-1133.7,4.0,tlm,tlm_2848,tlm_491,ripassa in senso opposto dopo 21.4 s
+B_cantonale_vicolo,retromarcia,35147,18.8,771.6,-1107.6,1.4,tlm,tlm_429_1,tlm_2811_1,2.4 s
+B_cantonale_vicolo,retromarcia,35147,42.6,766.4,-1133.8,1.6,tlm,tlm_491,tlm_2833,3.6 s
+B_cantonale_vicolo,contromano,35147,25.6,761.5,-1108.6,7.2,tlm_1061_j,tlm_1061_j11,tlm_1061_j12,1.2 s
+B_cantonale_vicolo,contromano,35147,30.2,755.7,-1134.5,5.4,tlm,tlm_492,tlm_493,2.0 s
+B_cantonale_vicolo,contromano,35147,50.8,765.2,-1136.9,3.1,tlm,tlm_491,tlm_2833,2.4 s
+B_cantonale_vicolo,ferma_20s,35147,98.8,459.7,-959.9,0.5,strada_cantonale_i,strada_cantonale_i1_0_43,strada_cantonale_i1_0_44,21 s ferma
+B_cantonale_vicolo,urto,35147,98.0,459.4,-961.3,3.2,strada_cantonale_i,strada_cantonale_i1_0_42,strada_cantonale_i1_0_43,danno 0 -> 4536 a 8.4 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+B_cantonale_vicolo,ferma_20s,35147,145.6,780.6,-1130.4,0.3,tlm,tlm_2835,tlm_2823_1,99 s ferma
+B_cantonale_vicolo,inversione,35172,22.6,787.5,-1095.7,1.7,tlm,tlm_394,tlm_421_1,ripassa in senso opposto dopo 15.2 s
+B_cantonale_vicolo,retromarcia,35172,11.8,792.0,-1092.6,1.2,tlm,tlm_391,tlm_393,3.6 s
+B_cantonale_vicolo,retromarcia,35172,27.2,785.2,-1098.1,1.0,tlm,tlm_394,tlm_421_1,15.8 s
+B_cantonale_vicolo,gira_su_se_stessa,35172,24.4,785.2,-1097.8,1.8,tlm,tlm_394,tlm_421_1,271 gradi di rotazione in 15 s entro 9 m
+B_cantonale_vicolo,gira_su_se_stessa,35172,39.6,784.8,-1098.4,1.7,tlm,tlm_394,tlm_421_1,342 gradi di rotazione in 15 s entro 7 m
+B_cantonale_vicolo,gira_su_se_stessa,35172,54.6,783.4,-1102.7,0.0,tlm,tlm_394,tlm_421_1,284 gradi di rotazione in 15 s entro 6 m
+B_cantonale_vicolo,contromano,35172,0.2,772.6,-1136.5,6.9,tlm,tlm_2835,tlm_10722,1.0 s
+B_cantonale_vicolo,ferma_20s,35172,51.8,783.4,-1102.7,0.3,tlm,tlm_394,tlm_421_1,193 s ferma
+B_cantonale_vicolo,urto,35172,15.2,790.8,-1097.5,1.9,tlm,tlm_393,tlm_394,"danno 1 -> 8335 a 1.9 m/s; con auto 35054 a 3.9 m, laterale (90 gradi)"
+B_cantonale_vicolo,retromarcia,35261,38.2,792.0,-1094.6,1.0,tlm,tlm_393,tlm_394,12.2 s
+B_cantonale_vicolo,retromarcia,35261,70.0,787.3,-1091.9,1.1,tlm,tlm_393,tlm_394,5.2 s
+B_cantonale_vicolo,retromarcia,35261,76.2,779.6,-1092.7,1.2,tlm,tlm_394,tlm_421_1,11.6 s
+B_cantonale_vicolo,retromarcia,35261,102.6,779.9,-1093.0,1.4,tlm,tlm_394,tlm_421_1,11.4 s
+B_cantonale_vicolo,retromarcia,35261,129.2,780.3,-1092.6,1.4,tlm,tlm_394,tlm_421_1,11.4 s
+B_cantonale_vicolo,retromarcia,35261,155.6,780.9,-1092.6,1.5,tlm,tlm_394,tlm_421_1,11.4 s
+B_cantonale_vicolo,retromarcia,35261,182.4,781.1,-1092.2,1.4,tlm,tlm_394,tlm_421_1,12.0 s
+B_cantonale_vicolo,retromarcia,35261,209.6,781.5,-1092.0,1.1,tlm,tlm_394,tlm_421_1,12.6 s
+B_cantonale_vicolo,retromarcia,35261,238.2,781.8,-1091.7,1.5,tlm,tlm_394,tlm_421_1,6.2 s
+B_cantonale_vicolo,gira_su_se_stessa,35261,48.0,794.9,-1086.2,2.1,tlm,tlm_2383,tlm_391,273 gradi di rotazione in 15 s entro 11 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,63.0,788.1,-1093.3,0.6,tlm,tlm_393,tlm_394,291 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,86.6,771.8,-1088.3,1.8,tlm,tlm_22577,tlm_22531,289 gradi di rotazione in 15 s entro 15 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,101.6,779.9,-1092.6,0.0,tlm,tlm_394,tlm_421_1,293 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,116.6,772.4,-1088.8,2.0,tlm,tlm_22531,tlm_22532,283 gradi di rotazione in 15 s entro 9 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,131.6,778.6,-1096.9,2.1,tlm,tlm_422_1,tlm_423_1,309 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,146.6,771.6,-1096.2,2.2,tlm,tlm_423_1,tlm_428_1,307 gradi di rotazione in 15 s entro 9 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,161.6,773.1,-1097.0,1.5,tlm,tlm_422_1,tlm_423_1,314 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,176.8,779.3,-1098.1,2.1,tlm,tlm_422_1,tlm_423_1,308 gradi di rotazione in 15 s entro 8 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,191.8,772.2,-1093.0,1.8,tlm,tlm_422_1,tlm_423_1,301 gradi di rotazione in 15 s entro 9 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,206.8,781.9,-1093.3,1.8,tlm,tlm_394,tlm_421_1,319 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,221.8,774.5,-1090.3,1.9,tlm,tlm_422_1,tlm_423_1,286 gradi di rotazione in 15 s entro 9 m
+B_cantonale_vicolo,gira_su_se_stessa,35261,236.8,781.5,-1091.3,0.1,tlm,tlm_394,tlm_421_1,295 gradi di rotazione in 15 s entro 10 m
+B_cantonale_vicolo,contromano,35261,18.4,757.0,-1134.6,7.3,tlm,tlm_491,tlm_492,1.4 s
+B_cantonale_vicolo,contromano,35261,20.6,772.0,-1137.3,7.2,tlm,tlm_2835,tlm_10722,1.4 s
+B_cantonale_vicolo,fuori_strada,35261,83.2,770.3,-1093.7,1.8,tlm,tlm_422_1,tlm_423_1,"11.5 m dal grafo, 2.2 s"
+B_cantonale_vicolo,fuori_strada,35261,88.0,774.1,-1087.3,0.8,tlm,tlm_22531,tlm_22532,"10.2 m dal grafo, 1.2 s"
+B_cantonale_vicolo,fuori_strada,35261,92.2,770.4,-1090.0,2.2,tlm,tlm_22577,tlm_22531,"11.6 m dal grafo, 1.8 s"
+B_cantonale_vicolo,fuori_strada,35261,109.8,770.7,-1093.5,1.8,tlm,tlm_422_1,tlm_423_1,"11.5 m dal grafo, 9.4 s"
+B_cantonale_vicolo,fuori_strada,35261,137.4,771.0,-1093.0,1.8,tlm,tlm_422_1,tlm_423_1,"11.4 m dal grafo, 7.8 s"
+B_cantonale_vicolo,fuori_strada,35261,164.6,771.8,-1092.4,1.8,tlm,tlm_422_1,tlm_423_1,"11.8 m dal grafo, 6.4 s"
+B_cantonale_vicolo,fuori_strada,35261,192.4,772.6,-1092.0,1.8,tlm,tlm_422_1,tlm_423_1,"11.3 m dal grafo, 5.2 s"
+B_cantonale_vicolo,fuori_strada,35261,220.8,773.3,-1091.6,1.8,tlm,tlm_422_1,tlm_423_1,"10.9 m dal grafo, 4.6 s"
+B_cantonale_vicolo,ferma_20s,35268,22.2,738.7,-917.2,0.0,tlm,tlm_104624,tlm_104629,222 s ferma
+B_cantonale_vicolo,urto,35268,8.4,735.6,-913.7,0.4,tlm,tlm_51892,tlm_51893,danno 0 -> 304 a 2.6 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+B_cantonale_vicolo,urto,35268,34.0,738.6,-917.2,0.2,tlm,tlm_104624,tlm_104629,danno 400 -> 903 a 0.3 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+B_cantonale_vicolo,contromano,35345,111.0,757.5,-1134.9,7.4,tlm,tlm_491,tlm_492,1.2 s
+B_cantonale_vicolo,contromano,35345,113.2,772.7,-1136.9,7.3,tlm,tlm_2835,tlm_10722,1.2 s
+B_cantonale_vicolo,ferma_20s,35345,117.0,781.6,-1117.9,0.4,tlm,tlm_2825,tlm_2827,127 s ferma
+C_agno_centro,ferma_20s,34587,163.8,2341.3,620.1,0.2,tlm,tlm_601,tlm_604,80 s ferma
+C_agno_centro,retromarcia,34832,14.2,2307.8,650.2,1.1,tlm,tlm_536,tlm_537,1.6 s
+C_agno_centro,ferma_20s,34832,22.8,2290.7,632.5,0.2,tlm,tlm_15763,tlm_15766,221 s ferma
+C_agno_centro,urto,34832,21.6,2289.9,633.3,2.5,tlm,tlm_15763,tlm_15766,danno 23 -> 761 a 8.1 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+C_agno_centro,ferma_20s,34839,84.4,2357.8,643.8,0.2,tlm,tlm_236,tlm_238,160 s ferma
+C_agno_centro,ferma_20s,34931,55.0,2375.9,659.1,0.2,tlm,tlm_2311,tlm_2313,189 s ferma
+C_agno_centro,ferma_20s,34966,24.2,2489.8,574.6,0.2,tlm,tlm_427510,tlm_427511,220 s ferma
+C_agno_centro,retromarcia,35054,49.2,2278.3,817.5,1.1,tlm,tlm_88345,tlm_88346,3.0 s
+C_agno_centro,retromarcia,35054,86.4,2307.6,650.3,1.2,tlm,tlm_536,tlm_537,1.6 s
+C_agno_centro,ferma_20s,35054,93.0,2298.4,637.9,0.4,tlm,tlm_15763,tlm_15766,151 s ferma
+C_agno_centro,ferma_20s,35061,51.4,2382.6,663.1,0.1,tlm,tlm_15181,tlm_15183,193 s ferma
+C_agno_centro,retromarcia,35147,14.4,2500.3,583.4,1.1,tlm,tlm_427513,tlm_427516,3.6 s
+C_agno_centro,ferma_20s,35147,19.0,2498.9,576.6,0.1,tlm,tlm_427513,tlm_427516,225 s ferma
+C_agno_centro,ferma_20s,35172,91.2,2350.3,635.7,0.1,tlm,tlm_233,tlm_235,153 s ferma
+C_agno_centro,contromano,35261,111.6,2275.2,815.8,1.9,tlm_881_j,tlm_881_j12,tlm_881_j17,2.2 s
+C_agno_centro,ferma_20s,35261,159.6,2344.7,628.8,0.1,tlm,tlm_601,tlm_233,84 s ferma
+C_agno_centro,inversione,35268,28.0,2463.9,555.9,3.7,tlm,tlm_42751,tlm_63045_1,ripassa in senso opposto dopo 16.4 s
+C_agno_centro,retromarcia,35268,22.4,2466.3,553.2,1.3,tlm,tlm_42751,tlm_63045_1,2.8 s
+C_agno_centro,contromano,35268,28.2,2463.2,555.6,3.8,tlm,tlm_58965_1,tlm_42751,5.0 s
+C_agno_centro,ferma_20s,35268,76.8,2364.8,650.0,0.1,tlm,tlm_238,tlm_2311,167 s ferma
+C_agno_centro,retromarcia,35345,60.6,2251.5,183.8,1.1,tlm,tlm_9301,tlm_9306,7.4 s
+C_agno_centro,retromarcia,35345,86.2,2237.7,224.2,1.0,tlm,tlm_93016,tlm_93017,3.0 s
+C_agno_centro,ferma_20s,35345,211.2,2339.6,611.7,0.2,tlm,tlm_604,tlm_606,33 s ferma
+D_tornanti,urto,34587,7.6,-299.3,8.6,3.9,strada_cantonale,strada_cantonale_169,strada_cantonale_170,danno 0 -> 2582 a 5.8 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,urto,34587,13.4,-295.3,9.9,0.5,strada_cantonale,strada_cantonale_168,strada_cantonale_169,"danno 13904 -> 14526 a 1.5 m/s; con auto 34966 a 6.2 m, tamponamento (18 gradi)"
+D_tornanti,ferma_20s,34587,138.2,-201.1,-229.7,0.2,strada_cantonale,strada_cantonale_11,strada_cantonale_12,106 s ferma
+D_tornanti,ferma_20s,34832,2.4,-169.2,-128.2,0.1,strada_cantonale,strada_cantonale_128,strada_cantonale_131,242 s ferma
+D_tornanti,urto,34832,0.4,-174.3,-124.3,5.2,strada_cantonale,strada_cantonale_132,strada_cantonale_133,danno 6 -> 10885 a 8.2 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,ferma_20s,34839,47.6,-268.4,-5.8,0.3,strada_cantonale,strada_cantonale_161,strada_cantonale_163,197 s ferma
+D_tornanti,urto,34839,32.8,-258.2,-10.4,1.3,strada_cantonale,strada_cantonale_159,strada_cantonale_161,"danno 1 -> 9280 a 6.0 m/s; con auto 35172 a 5.5 m, laterale (101 gradi)"
+D_tornanti,ferma_20s,34931,48.8,-256.0,-10.9,0.2,strada_cantonale,strada_cantonale_159,strada_cantonale_161,195 s ferma
+D_tornanti,urto,34931,48.2,-256.3,-10.8,1.4,strada_cantonale,strada_cantonale_159,strada_cantonale_161,"danno 1 -> 660 a 4.2 m/s; con auto 35172 a 5.5 m, laterale (109 gradi)"
+D_tornanti,ferma_20s,34966,12.8,-300.5,13.3,0.3,strada_cantonale,strada_cantonale_169,strada_cantonale_170,21 s ferma
+D_tornanti,urto,34966,10.4,-302.7,12.7,3.1,strada_cantonale,strada_cantonale_170,strada_cantonale_171,danno 46 -> 1166 a 6.1 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,ferma_20s,34966,54.8,-206.2,-220.2,0.2,strada_cantonale,strada_cantonale_13,strada_cantonale_14,189 s ferma
+D_tornanti,urto,34966,53.4,-205.7,-223.2,4.8,strada_cantonale,strada_cantonale_13,strada_cantonale_14,danno 16 -> 919 a 9.2 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,ferma_20s,35054,3.2,-150.0,-169.9,0.5,strada_cantonale,strada_cantonale_120,strada_cantonale_121,241 s ferma
+D_tornanti,urto,35054,1.0,-149.0,-158.2,9.0,strada_cantonale,strada_cantonale_122,strada_cantonale_123,danno 0 -> 2983 a 10.1 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,ferma_20s,35061,17.8,-195.4,-104.4,0.2,strada_cantonale,strada_cantonale_137,strada_cantonale_138,226 s ferma
+D_tornanti,ferma_20s,35147,16.4,-177.9,-123.1,0.1,strada_cantonale,strada_cantonale_132,strada_cantonale_133,228 s ferma
+D_tornanti,retromarcia,35172,28.0,-257.1,-12.5,3.9,strada_cantonale,strada_cantonale_159,strada_cantonale_161,2.0 s
+D_tornanti,ferma_20s,35172,30.6,-258.4,-16.0,0.4,strada_cantonale,strada_cantonale_159,strada_cantonale_161,214 s ferma
+D_tornanti,urto,35172,27.8,-256.6,-11.9,4.2,strada_cantonale,strada_cantonale_159,strada_cantonale_161,danno 0 -> 3297 a 9.7 m/s; nessuna auto entro 8 m (muro/ostacolo?)
+D_tornanti,ferma_20s,35261,17.0,-187.4,-115.4,0.1,strada_cantonale,strada_cantonale_135,strada_cantonale_136,227 s ferma
+D_tornanti,ferma_20s,35268,21.6,-207.2,-87.5,0.1,strada_cantonale,strada_cantonale_140,strada_cantonale_142,223 s ferma
+D_tornanti,ferma_20s,35345,19.6,-200.6,-96.1,0.2,strada_cantonale,strada_cantonale_138,strada_cantonale_140,225 s ferma

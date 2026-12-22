@@ -1,0 +1,59 @@
+MagliasinaNG grass test 2026-12-13 00:27:29
+grass_edge cover: true
+# terrain detail textures in the game: 48
+/assets/materials/terrain/concrete/macro_concrete/t_macro_concrete_b.png
+/assets/materials/terrain/concrete/concrete/t_concrete_damaged_b.png
+/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_b.png
+/assets/materials/terrain/asphalt/macro_asphalt/t_macro_asphalt_02_b.png
+/assets/materials/terrain/asphalt/macro_asphalt/t_sm_macro_asphalt_b.png
+/assets/materials/terrain/asphalt/t_asphalt_03/t_asphalt_03_b.png
+/assets/materials/terrain/asphalt/t_asphalt_02/t_asphalt_02_b.png
+/assets/materials/terrain/asphalt/t_asphalt_02/t_sm_asphalt_02_b.png
+/assets/materials/terrain/asphalt/m_asphalt/t_terrain_base_asphalt_b.png
+/assets/materials/terrain/asphalt/m_asphalt/t_sm_terrain_base_asphalt_b.png
+/assets/materials/terrain/asphalt/asphalt/t_asphalt_b.png
+/assets/materials/terrain/forest/t_macro_dirt_forest/t_macro_dirt_forest_b.png
+/assets/materials/terrain/forest/t_forest_ground_02/t_forest_ground_02_b.png
+/assets/materials/terrain/forest/t_forest_ground_02/t_forest_ground_03_b.png
+/assets/materials/terrain/forest/t_forest_ground/t_forest_ground_b.png
+/assets/materials/terrain/forest/t_macro_forest/t_macro_forest_b.png
+/assets/materials/terrain/forest/t_macro_forest/t_macro_forest_02_b.png
+/assets/materials/terrain/forest/t_moss/t_moss_b.png
+/assets/materials/terrain/grass/macro_dry_grass_02/t_macro_dry_grass_02_b.png
+/assets/materials/terrain/grass/t_macro_dry_grass/t_macro_dry_grass_b.png
+/assets/materials/terrain/grass/t_macro_dry_grass/t_macro_dry_grass_02_b.png
+/assets/materials/terrain/grass/t_dirt_vegetation/t_dirt_vegetation_b.png
+/assets/materials/terrain/grass/t_dirt_dry_grass/t_dirt_dry_grass_b.png
+/assets/materials/terrain/grass/dirt_dry_grassy/t_dirt_dry_grassy_b.png
+/assets/materials/terrain/grass/t_macro_grass/t_macro_grass_b.png
+/assets/materials/terrain/grass/macro_grass/t_macro_grass_b.png
+/assets/materials/terrain/grass/ind_grass_2/t_ind_grass_2_b.png
+/assets/materials/terrain/grass/t_grass_02/t_grass_02_b.png
+/assets/materials/terrain/grass/t_grass_01/t_grass_01_b.png
+/assets/materials/terrain/grass/ind_grass/t_ind_grass_b.png
+/assets/materials/terrain/soil/t_dirt_dry_grassy/t_dirt_dry_grassy_b.png
+/assets/materials/terrain/soil/dirt_loose_dusty/t_dirt_loose_dusty_b.png
+/assets/materials/terrain/soil/t_macro_flows/t_macro_flows_b.png
+/assets/materials/terrain/soil/macro_clumply/t_macro_clumpy_b.png
+/assets/materials/terrain/soil/t_dirt_sandy/t_dirt_sandy_b.png
+/assets/materials/terrain/soil/dirt_crumbly/t_dirt_crumbly_b.png
+/assets/materials/terrain/soil/macro_holes/t_macro_holes_b.png
+/assets/materials/terrain/soil/t_gravels/t_gravels_b.png
+/assets/materials/terrain/soil/t_gravel/t_gravel_b.png
+/assets/materials/terrain/sand/m_terrain_dirt/t_macro_sand_b.png
+/assets/materials/terrain/sand/t_macro_sand/t_macro_sand_b.png
+/assets/materials/terrain/sand/t_sand/t_sand_b.png
+/assets/materials/terrain/rock/terrain_dirt_rocky_large/t_dirt_rocks_large_b.png
+/assets/materials/terrain/rock/m_terrain_dirt/t_dirt_rocky_b.png
+/assets/materials/terrain/rock/t_dirt_rocky/t_dirt_rocky_b.png
+/assets/materials/terrain/rock/macro_rocky/t_macro_rocky_b.png
+/assets/materials/terrain/rock/t_pebbles/t_pebbles_b.png
+/assets/materials/terrain/mud/mud/t_mud_b.png
+# D_bordo
+D_bordo 1_prato_ovest 64.1
+D_bordo 8_bordo_prato_ovest 63.3
+D_bordo 3_prato_sudovest 65.1
+D_bordo 4_magliaso 63.6
+D_bordo 6_piana_tresa 78.6
+D_bordo 7_bordo_magliaso 66.5
+D_bordo 5_prato_alto 76.4

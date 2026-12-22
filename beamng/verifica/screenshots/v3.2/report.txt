@@ -1,0 +1,22 @@
+MagliasinaNG v3.2 nightly - misura in gioco (2026-12-17, DESKTOP-OUPOLOA, BeamNG 0.41.0.0.332972, D3D12, RTX 4070)
+Zip: magliaso_pura_v3.2_nightly.zip (1,448,837,098 B) + magliaso_pura_v3.2_nightly_skin.zip (1,051,848,125 B), solo queste attive.
+Impostazioni: Normal (mesh/texture/ombre Normal, luci High), 1920x1080 finestra, AA 4, vsync off, audio 0, limiti fps off durante la misura.
+Strumento: mngbench.lua ridotto (4 punti, 1 giro di 15 s per punto dopo un giro di riscaldamento di 8 s).
+
+Caricamento (estensione caricata -> mondo pronto): run 1 a cache fredda 135 s, run 2 132 s (opt_B: 129 s)
+Oggetti: TSStatic 7404, SpotLight 2190, DecalRoad 3451, SFXEmitter 174, forest items 2,354,189 (opt_B 1,734,255)
+
+FPS (run 2, finestra del gioco in primo piano)   media   1% low    | opt_B test 2
+  01_magliaso_paese                               112.6    83.5     | 110.9 / 86.0
+  02_rotonda_magliaso                             123.1    86.6     | 125.1 / 82.1
+  07_tornante_pura                                109.3    91.7     | 106.7 / 92.2
+  08_pura                                         129.5    97.5     | 129.2 / 100.2
+  media dei 4 punti                               118.6             | 118.0 (media 9 punti opt_B 117.1)
+Run 1 FPS non validi: ~4 fps (250 ms costanti) perche la finestra del gioco era dietro al desktop in uso di michi
+(sul display virtuale dei test precedenti non succedeva). Il run 2 tiene la finestra in primo piano.
+
+Picco RAM processo BeamNG.drive.x64: private 27.8 GB, working set 20.7 GB (opt_B: private 26.2 GB)
+Picco VRAM dedicata: 7.2 GB (opt_B: 7.4 GB)
+Errori del livello in beamng.log: NO-MATERIAL 0, Failed to load 0, ForestItemData not found 0
+Altri |E| solo del gioco: Steam online provider, "Ignoring ffbId ... mismatch". Warning "bindless cbv array exhausted" come in opt_B.
+Screenshot: non fatti (michi: usare quelli gia fatti oggi).

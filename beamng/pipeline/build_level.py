@@ -652,6 +652,7 @@ def stage_props(scene, ctx):
 
 
 def stage_sky(scene, ctx):
+    import season                       # v3.2: summer by default (season.SKY), October as a preset
     g = "MissionGroup/level_objects/sky_and_sun"
     scene.add(g, {"name": "sunsky", "class": "ScatterSky", "persistentId": bng.pid(),
                   "position": [0, 0, 400], "ambientScale": [1, 0.894, 0.78, 1],
@@ -665,18 +666,20 @@ def stage_sky(scene, ctx):
                   "nightFogGradientFile": "art/sky_gradients/default/gradient_fog.png",
                   "shadowDistance": 800, "skyBrightness": 40,
                   "sunScale": [0.996, 0.831, 0.729, 1],
-                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png"})
+                  "sunScaleGradientFile": "art/sky_gradients/default/gradient_sunscale.png",
+                  **season.sky("sunsky")})
     # panorama capture: October 2022, late morning
     scene.add(g, {"name": "tod", "class": "TimeOfDay", "persistentId": bng.pid(), "position": [0, 0, 400],
                   "axisTilt": 23.44, "day": 280, "dstRule": "eu", "latitude": 45.9917, "longitude": 8.8690,
-                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2})
+                  "utcOffset": "1", "play": False, "startTime": 0.07, "time": 0.07, "version": 2,
+                  **season.sky("tod")})
     # v2.4: a little more haze, kept lower over the lake valley (density 1.1e-4 -> 1.3e-4, height
     # 1200 -> 1000 m, a touch bluer): the slopes across the lake fade with the distance as on hazy days
     scene.add(g, {"name": "theLevelInfo", "class": "LevelInfo", "persistentId": bng.pid(),
                   "canvasClearColor": [1, 1, 1, 255], "enabled": "1", "fogAtmosphereHeight": 1000,
                   "fogColor": [0.76, 0.80, 0.86, 1], "fogDensity": 1.3e-04,
                   "globalEnviromentMap": "BNG_Sky_02_cubemap", "gravity": -9.81, "visibleDistance": 12000,
-                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12]})
+                  "temperatureCurveC": [0, 12, 0.25, 11, 0.5, 18, 0.75, 14, 1, 12], **season.sky("theLevelInfo")})
     scene.add(g, {"name": "clouds", "class": "CloudLayer", "persistentId": bng.pid(), "position": [0, 0, 0],
                   "Textures": [{"texDirection": None, "texScale": None, "texSpeed": 0.002},
                                {"texDirection": [0.8, 0.2], "texScale": 2, "texSpeed": 0.025},
@@ -684,7 +687,8 @@ def stage_sky(scene, ctx):
                   # hazy, mostly overcast sky of the capture day (exposure 0 renders no clouds;
                   # vanilla Utah/Italy use 1.4-1.5 with coverage 1.23)
                   "baseColor": [0.93, 0.93, 0.94, 0.996], "coverage": 1.1, "exposure": 1.4, "height": 7,
-                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03})
+                  "texture": "levels/Utah/art/skies/clouds_fluffy.dds", "windSpeed": 0.03,
+                  **season.sky("clouds")})
 
 
 def stage_water(scene, ctx):
@@ -934,6 +938,7 @@ STAGES = ["roads", "walls", "water", "terrain", "railway", "sky", "backdrop", "b
 FINISH = [
     ("optimize", "optimize_level", "level_step", {}),            # v2.5: fewer, lighter shapes
     ("bare_concrete", "bare_concrete", "bare_concrete_step", {"report": True}),   # v3.1 review: no bare Concrete layer
+    ("bare_paved", "bare_paved", "bare_paved_step", {"report": True}),   # v3.2: no bare Asphalt blobs by the houses
     ("grass", "groundcover", "grass_step", {}),                  # v2.6: the game's grass
     ("unpaved", "network_mesh", "unpaved_step", {}),             # v2.7: tracks flush with the ground
     ("markings", "markings_rules", "markings_rules_step", {"report": True}),   # v3.0: the road paint by the Swiss rules
@@ -947,6 +952,8 @@ FINISH = [
     ("wall_doubles", "walls", "double_faces_step", {"report": True}),    # no wall face drawn twice
     ("wall_feet", "walls", "wall_feet_step", {"report": True}),          # v3.0: no wall foot over the ground
     ("wall_gaps", "walls", "wall_gaps_step", {"report": True}),          # v3.0.40: no groove between two walls
+    ("wall_teeth", "wall_teeth", "wall_teeth_step", {"report": True}),   # v3.2: no terrain teeth in front of the walls
+    ("wall_textures", "wall_textures", "wall_textures_step", {"report": True}),   # v3.2: grey gneiss walls from the photos
     ("understory", "understory", "understory_step", {"report": True}),
     ("lamps", "lamps", "lamps_step", {"report": True}),           # then what stands on it
     ("roadside", "poles", "roadside_step", {"report": True}),
@@ -960,6 +967,8 @@ FINISH = [
     ("roof_details", "roof_details", "roof_details_step", {"report": True}),   # v3.1: roof rims, ridge caps
     ("fuel_stations", "fuel_stations", "fuel_stations_step", {"report": True}),   # v3.0: canopies, pumps, totems
     ("roof_posts", "roof_posts", "roof_posts_step", {"report": True}),   # v3.1: posts under the roofs nothing holds
+    ("facade_relief", "facade_relief", "facade_relief_step", {"report": True}),  # v3.2: 3D frames, sills, shutters, parapets, post cladding
+    ("tall_posts", "roof_posts", "tall_posts_step", {"report": True}),   # v3.4: no posts over 7.5 m (portal frames at Agno)
     ("street_life", "street_life", "street_life_step", {"report": True}),   # v3.0: bins, hydrants, terraces, mirrors
     ("shopfronts", "shopfronts", "shopfronts_step", {"report": True}),      # v3.0: parody shop signs, awnings, props
     ("parking", "parking", "parking_step", {"report": True}),        # v3.0 review: parking spots for the game's parked cars
@@ -972,13 +981,97 @@ FINISH = [
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
     ("skin_blend", "steep_skin", "skin_blend_step", {"report": True}),   # v3.1.3: one look for the banks (a no-op after a build)
+    ("skin_rock", "skin_rock", "skin_rock_step", {"report": True}),   # v3.2: the rock in the ground's colour, broken up
+    ("terrain_spikes", "terrain_spikes", "terrain_spikes_step", {"report": True}),   # v3.4: lone terrain spikes, notches round the roundabout setts
     ("forest_mosaic", "forest_mosaic", "forest_mosaic_step", {"report": True}),   # v3.1: the forest floor as a mosaic
     ("forest_grass", "forest_mosaic", "grass_step", {"report": True}),   # v3.1.1: grass under the crowns too
+    ("season", "season", "season_step", {"report": True}),   # v3.2: summer meadows and sky (October as a preset)
     ("vineyards_ground", "vineyards", "ground_step", {"report": True}),   # v3.0: vine rows on the final terrain
+    ("ponte_magliaso", "ponte_magliaso", "ponte_magliaso_step", {"report": True}),   # v3.2: Magliasina bridges from the photos (railings, lattice truss)
+    ("photo_details", "photo_details", "photo_details_step", {"report": True}),   # v3.2: hiking signposts, main road lamps, less clutter (street photos)
+    ("da_renato", "da_renato", "da_renato_step", {"report": True}),   # v3.2: Ristorante Da Renato from michi's photos
+    ("negozi_magliaso", "negozi_magliaso", "negozi_magliaso_step", {"report": True}),   # v3.2: McDonald's, Denner, Coop Pronto by hand
+    ("distributori_magliaso", "distributori_magliaso", "distributori_magliaso_step", {"report": True}),   # v3.2: AVIA, Eni, ANFRA/Planet Gomme by hand
+    ("fila_renato", "fila_renato", "fila_renato_step", {"report": True}),   # v3.3: the houses round Da Renato by hand
+    ("edifici_mcd", "edifici_mcd", "edifici_mcd_step", {"report": True}),   # v3.2: the buildings round the McDonald's by hand (Coop, ...)
+    ("pura_cantonale", "pura_cantonale", "pura_cantonale_step", {"report": True}),   # v3.3: the Cantonale houses of Pura by hand
+    ("stazione_ponte_tresa", "stazione_ponte_tresa", "stazione_ponte_tresa_step", {"report": True}),   # v3.3: FLP terminus under its deck by hand
+    ("tresa_bay", "tresa_bay", "tresa_bay_step", {"report": True}),   # v3.3: Tresa Bay Hotel at Ponte Tresa by hand
+    ("lungolago_ponte_tresa", "lungolago_ponte_tresa", "lungolago_step", {"report": True}),   # v3.2: Ponte Tresa lakefront facades by hand
+    ("hotel_sole", "hotel_sole", "hotel_sole_step", {"report": True}),   # v3.3: Hotel Villa del Sole (Ponte Tresa) by hand
+    ("caslano_flp", "caslano_flp", "caslano_flp_step", {"report": True}),   # v3.3: Caslano FLP stop, Migros, Posta by hand
+    ("coop_caslano", "coop_caslano", "coop_caslano_step", {"report": True}),   # v3.3: Coop, Raiffeisen, Posta of Caslano by hand
+    ("municipio_caslano", "municipio_caslano", "municipio_caslano_step", {"report": True}),   # v3.2: Municipio of Caslano, its square and Piazza Lago
+    ("battello", "battello", "battello_step", {"report": True}),   # v3.2: Osteria del Battello and the lake front row at Caslano
+    ("gardenia_caslano", "gardenia_caslano", "gardenia_caslano_step", {"report": True}),   # v3.2: Albergo Gardenia, Caslano, by hand
+    ("stazioni_flp", "stazioni_flp", "stazioni_flp_step", {"report": True}),   # v3.2: FLP Magliaso + Magliaso Paese by hand
+    ("golf_club", "golf_club", "golf_club_step", {"report": True}),   # v3.2: Golf Club Lugano club house by hand
+    ("raiffeisen_agno", "raiffeisen_agno", "raiffeisen_agno_step", {"report": True}),   # v3.2: Raiffeisen bank on the Agno square by hand
+    ("agno_flp", "agno_flp", "agno_flp_step", {"report": True}),   # v3.3: Agno FLP station by hand from Commons photos
+    ("neggio_municipio", "neggio_municipio", "neggio_municipio_step", {"report": True}),   # v3.3: Neggio town hall by hand
+    ("novaggio_centro", "novaggio_centro", "novaggio_centro_step", {"report": True}),   # v3.3: Novaggio centre by hand
+    ("ospedale_malcantonese", "ospedale_malcantonese", "ospedale_malcantonese_step", {"report": True}),   # v3.2: Ospedale Malcantonese (Castelrotto) restyled by hand
+    ("breno", "breno", "breno_step", {"report": True}),   # v3.2: municipio + Crai of Breno by hand
+    ("croce_bedigliora", "croce_bedigliora", "croce_bedigliora_step", {"report": True}),   # v3.3: wayside cross, junction below the Bedigliora scuola media
+    ("caslano_giro2", "caslano_giro2", "caslano_giro2_step", {"report": True}),   # v3.4: Caslano Piccadilly + car wash, Quickservice, Denner, scuola media by hand
+    ("scuole_paladina_agno", "scuole_paladina_agno", "scuole_paladina_agno_step", {"report": True}),   # v3.4: Agno old square, Casa Paladina, Caslano primary school by hand
+    ("aranno", "aranno", "aranno_step", {"report": True}),   # v3.3: municipio of Aranno by hand
+    ("cademario", "cademario", "cademario_step", {"report": True}),   # v3.3: Kurhaus Cademario + Hotel Cacciatori
+    ("bioggio", "bioggio", "bioggio_step", {"report": True}),   # v3.3: Migros, SOCAR, Coop, Aldi of Bioggio
+    ("curio_bedigliora", "curio_bedigliora", "curio_bedigliora_step", {"report": True}),   # v3.4: Curio municipio, Osteria, fuel station; Bedigliora scuola media
+    ("magliasina_caslano", "magliasina_caslano", "magliasina_caslano_step", {"report": True}),   # v3.4: Magliasina bridge rails + signs, pastry shop, pink house, rustico, site fence, bus stop (michi's moto photos 1-3)
+    ("colomba_tornanti", "colomba_tornanti", "colomba_tornanti_step", {"report": True}),   # v3.4: Osteria OC Colomba, hairpin banners, yellow house (michi's motorbike photos 4-6)
+    ("salita_bosco", "salita_bosco", "salita_bosco_step", {"report": True}),   # v3.4: Cantonale Magliaso-Pura climb (orange house, Ronchetti wall + fences, ferns)
+    ("pura_arrivo", "pura_arrivo", "pura_arrivo_step", {"report": True}),   # v3.4: way into Pura and the San Martino square dressed from michi's photos 10-12
+    ("dogana_ponte_tresa", "dogana_ponte_tresa", "dogana_step", {"report": True}),   # v3.4.1: the Swiss customs of Ponte Tresa by hand (canopy, office on the lake, booth)
+    ("negozi_ovest", "negozi_ovest", "negozi_ovest_step", {"report": True}),   # v3.4.1: shops of Sessa, Lema villages and Bedigliora by hand
+    ("negozi_d", "negozi_d", "negozi_d_step", {"report": True}),   # v3.4.1: shops of Bioggio, Manno, Gravesano, Cademario, Mugena by hand
+    ("negozi_novaggio", "negozi_novaggio", "negozi_novaggio_step", {"report": True}),   # v3.4.1: the 12 shops, post office and bank of Novaggio by hand
+    ("negozi_c", "negozi_c", "negozi_c_step", {"report": True}),   # v3.4.1: shops of Magliaso and Agno by hand (Panetteria Magliasino, Spartana Bike, ACCONCIATURE, istampo)
+    ("negozi_caslano", "negozi_caslano", "negozi_caslano_step", {"report": True}),   # v3.5: the shops of Caslano by hand (pharmacies, salons, florist, KRAI, MDM, the Nautica boathouse)
+    ("benzinai", "benzinai", "benzinai_step", {"report": True}),   # v3.4: the other petrol stations by hand (Italy's pumps) + refuel points of the hand-made ones
+    ("ristoranti", "ristoranti", "ristoranti_step", {"report": True}),   # v3.4.1: the restaurants, grottos and bars by hand (dati/ristoranti.json)
+    ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
+    ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
+    ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
+    ("benzinai_auto", "benzinai_auto", "benzinai_auto_step", {"report": True}),   # v3.5: the petrol stations no hand step built, from the hand-made kit
+    ("vanilla_plants", "vanilla_plants", "vanilla_plants_step", {"report": True}),   # v3.4.1: BeamNG's own hedges, bushes, trees and ferns in place of the drawn ones
+    ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
+    ("tall_hedges", "vanilla_plants", "tall_hedges_step", {"report": True}),   # v3.4.1: photo hedges over 2.2 m as Italy's bushes
+    ("rock_faces", "rock_faces", "rock_faces_step", {"report": True}),   # v3.4.1: the cut rock as Italy's rockface meshes, as the game's cliffs
+    ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
+    ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
+    ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
+    ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
+    ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
+    ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
+    ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
+    ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)
+    ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
+    ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
     ("game_paths", "game_paths", "game_paths_step", {"report": True}),   # v3.0.40: the game's files where 0.40 keeps them
+    ("compile_shapes", "compile_shapes", "compile_shapes_step", {"report": True}),   # v3.2: .cdae (MAGLIASO_CDAE=1 only)
+    ("roofs_two_sided", "roofs_two_sided", "roofs_two_sided_step", {"report": True}),   # v3.4: roofs drawn from below too (last: the houses write materials)
+    # v3.5, the light map: these need the compiled .cdae shapes, in this order
+    ("spawn_previews", "spawn_previews", "spawn_previews_step", {"report": True}),   # a picture and a name for every spawn point
+    ("perf_clean", "perf_clean", "clean_step", {"report": True}),   # duplicates, things off the map, unused materials
+    ("perf_collision", "perf_collision", "collision_step", {"report": True}),   # own light collision shapes (reads the finest drawn level: before what coarsens it)
+    ("perf_joints", "perf_joints", "joints_step", {"report": True}),   # no walls between two paved pieces (after road_lips)
+    ("perf_trim", "perf_trim", "trim_step", {"report": True}),   # building trim nobody can see, coarser rails
+    ("perf_hidden", "perf_hidden", "hidden_step", {"report": True}),   # faces buried in walls, roofs and ground
+    ("perf_edges", "perf_edges", "edges_step", {"report": True}),   # atlas borders, loose props to the forest (after perf_trim)
+    ("perf_models", "perf_models", "models_step", {"report": True}),   # second detail level for heavy models
+    ("perf_distance", "perf_distance", "distance_step", {"report": True}),   # sizes at which small things stop being drawn
+    ("perf_far", "perf_far", "far_step", {"report": True}),   # far buildings and roads on one blurred material
+    ("perf_textures", "perf_textures", "textures_step", {"report": True}),   # textures cropped to the part in use
+    ("perf_atlas", "perf_atlas", "atlas_step", {"report": True}),   # the scattered building atlases packed into smaller sheets
+    ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
+    ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
+    ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
+    ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
 ]
 
 

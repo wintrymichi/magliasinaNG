@@ -1,0 +1,14 @@
+2026-12-19 second round of hand-made buildings (12, four threads): one site a line (name X Y RADIUS)
+piccadilly_caslano 96 -1977 120
+denner_caslano 430 -1625 120
+bioggio 3370 2860 220
+cademario_kurhaus 1658 3290 180
+cademario_cacciatori 1224 3505 120
+scuola_media_caslano 414 -2252 150
+elementari_caslano 970 -1599 130
+casa_paladina_pura 212 -1312 130
+agno_piazza 2345 605 120
+aranno_municipio 72 2831 110
+curio_municipio -560 1130 130
+curio_distributore -831 1386 100
+bedigliora_scuola_media -1725 1543 150
