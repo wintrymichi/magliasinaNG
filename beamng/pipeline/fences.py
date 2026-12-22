@@ -13,7 +13,7 @@ import json, os
 import numpy as np
 import shapely
 from scipy.ndimage import binary_closing, label
-from config import WORK
+from config import WORK, ZONE
 import walls, photo_votes
 
 FENCE, RAIL = 3, 4
@@ -176,9 +176,13 @@ def rebase(items, feet, ground):
 def build(level_dir, level_name, scene, feet=None, ground=None):
     import bng, guardrail_mesh
     f = os.path.join(WORK, "fences.json")
-    if not os.path.exists(f):
+    if ZONE:                                       # dati's are the Malcantone's; a Ticino zone: OpenStreetMap's
+        import zone_data
+        items = zone_data.fences()
+    elif not os.path.exists(f):
         return
-    items = json.load(open(f))
+    else:
+        items = json.load(open(f))
     if ground is not None:
         items = rebase(items, feet, ground)
     bng.write_materials(os.path.join(level_dir, "art", "shapes", "fences", "main.materials.json"), [

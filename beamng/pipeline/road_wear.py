@@ -48,7 +48,7 @@ from scipy.spatial import cKDTree
 import bng
 import optimize_level
 import road_age
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 from bld_textures import aniso_noise, to8
 from markings_net import read_items, shape_tris, up_faces
 from road_mesh import TriSurface
@@ -1115,7 +1115,11 @@ def road_wear_step(root, report=None):
     print("road wear: edges %.1f km (%.0f s)" % (stats["edge_m"] / 1000, time.time() - t0), flush=True)
     roads = read_items(zi, f"{lv}/main/MissionGroup/AIRoads/items.level.json")
     # v3.1: what the photos say about the asphalt (road_age.py)
-    survey = road_age.Survey(roads)
+    if ZONE:                                       # dati's strips are the Malcantone's roads: measured here, for the zone
+        import zone_data
+        survey = road_age.Survey(roads, zone_data.asphalt(root))
+    else:
+        survey = road_age.Survey(roads)
     survey = survey if survey.ok else None
     kerb = [up_faces(t) for m, t in surf.items() if m in KERB]
     Sk = TriSurface(np.concatenate(kerb) if kerb else np.zeros((0, 3, 3)))

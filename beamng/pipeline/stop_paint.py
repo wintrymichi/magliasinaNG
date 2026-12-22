@@ -34,7 +34,7 @@ import gzip, json, os, sys, tempfile, time
 import numpy as np
 import shapely
 import bng
-from config import LEVEL_NAME, lv95_to_local, local_to_lv95
+from config import LEVEL_NAME, ZONE, lv95_to_local, local_to_lv95
 from markings_net import read_items, shape_tris, tops_of
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -237,19 +237,23 @@ def zebras(bars):
     return out, single
 
 
-def measure():
+def saved_crops():
+    """(name, RGB image, (x0, y1) local of its top left corner) of every crop of luoghi_ref.py gialli."""
     from PIL import Image
-    pts = {p["name"]: p for p in json.load(open(POINTS))}
-    polys, stats = [], {"crops": 0, "bar": 0, "strip": 0, "zigzag": 0, "mark": 0, "crossings": 0}
-    for name, p in sorted(pts.items()):
+    for name, p in sorted({p["name"]: p for p in json.load(open(POINTS))}.items()):
         f = os.path.join(CROPS, name + ".jpg")
         if not os.path.exists(f):
             continue
-        img = np.asarray(Image.open(f).convert("RGB"))
-        stats["crops"] += 1
         # the crop: side m round the point in LV95, north up
         e, n = local_to_lv95(p["x"], p["y"])
-        x0, y1 = lv95_to_local(e - p["side"] / 2, n + p["side"] / 2)
+        yield name, np.asarray(Image.open(f).convert("RGB")), lv95_to_local(e - p["side"] / 2, n + p["side"] / 2)
+
+
+def measure(crops=None, out=DATI):
+    """crops: as saved_crops gives them (zone_data.stop_paint: read from the orthophoto during a zone's build)."""
+    polys, stats = [], {"crops": 0, "bar": 0, "strip": 0, "zigzag": 0, "mark": 0, "crossings": 0}
+    for name, img, (x0, y1) in crops or saved_crops():
+        stats["crops"] += 1
         bars = []
         for kind, g in blobs(img, x0, y1):
             stats[kind] += 1
@@ -298,7 +302,7 @@ def measure():
         tree_g.append(g)
         keep.append(q)
     stats["polygons"] = len(keep)
-    with gzip.open(DATI, "wt") as fo:
+    with gzip.open(out, "wt") as fo:
         json.dump({"polygons": keep, "stats": stats}, fo, separators=(",", ":"))
     print("stop paint measured:", stats, flush=True)
     return stats
@@ -309,10 +313,14 @@ def stop_paint_step(root, report=None):
     from road_mesh import TriSurface
     from scipy.spatial import cKDTree
     t0 = time.time()
-    if not os.path.exists(DATI):
-        print("stop paint: no", DATI, flush=True)
+    path = DATI
+    if ZONE:                                       # dati's paint is the Malcantone's: measured here, for the zone
+        import zone_data
+        path = zone_data.stop_paint()
+    if path is None or not os.path.exists(path):
+        print("stop paint: no", path, flush=True)
         return {}
-    d = json.load(gzip.open(DATI, "rt"))
+    d = json.load(gzip.open(path, "rt"))
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     L = f"/levels/{LEVEL_NAME}"

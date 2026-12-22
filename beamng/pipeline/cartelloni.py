@@ -25,6 +25,7 @@ import catene
 import lamps as pl
 import shopfronts as sf
 import sidewalks
+from config import ZONE
 
 LEVEL_NAME = ca.LEVEL_NAME
 GROUP = "cartelloni"
@@ -222,10 +223,18 @@ def cartelloni_step(root, report=None):
     if gi in zi.NameToInfo:
         print("cartelloni: the level has the billboards already, nothing done", flush=True)
         return 0
-    if not os.path.exists(POINTS):
+    if ZONE:
+        import zone_data
+        pts = zone_data.billboards()
+        if not pts:
+            print("cartelloni: no billboard of Mapillary in the zone (dati/ticino_mly.json.gz, mly_points.py --ticino)",
+                  flush=True)
+            return 0
+    elif not os.path.exists(POINTS):
         print("cartelloni: no", POINTS, "(run mly_points.py), nothing done", flush=True)
         return 0
-    pts = json.load(open(POINTS))
+    else:
+        pts = json.load(open(POINTS))
     # Mapillary's object--billboard is empty here: every ad is an object--sign--advertisement, which also takes
     # the shop signs on facades. A free-standing board is one whose point lies FREE_M from any wall.
     P = np.array([[o["x"], o["y"]] for o in pts if o["v"] in ("billboard", "advertisement")], float).reshape(-1, 2)

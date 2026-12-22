@@ -15,7 +15,7 @@ paved edge are moved back from it (up to 1.5 m), or dropped (clearance.py).
 """
 import json, os
 import numpy as np
-from config import WORK
+from config import WORK, ZONE
 import asset_bounds
 import bng
 
@@ -320,13 +320,17 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
         items.setdefault((name, p), []).append((x[i], y[i], z[i] - 0.15, yaw, s[k], None, kind))
     # shrubs and hedges along the route (understory.py)
     us_f = os.path.join(WORK, "understory.npz")
-    if os.path.exists(us_f):
+    if ZONE or os.path.exists(us_f):
         # v3.0.40: the hedges the street photos saw (understory.photo_hedges), here as well: the build takes
         # understory.npz from dati as it is (prepare_work.py) and never runs understory.py; applied twice it
         # drops and adds nothing more
         import understory, vanilla_plants
         from geo import Grid
-        u = understory.photo_hedges(dict(np.load(us_f)), Grid.load(os.path.join(WORK, "dtm05.npz")))
+        if ZONE:                                    # a Ticino zone: from its own surface model (dati's is the route's)
+            import zone_data
+            u = zone_data.hedges()
+        else:
+            u = understory.photo_hedges(dict(np.load(us_f)), Grid.load(os.path.join(WORK, "dtm05.npz")))
         bush_models = [p for p in MODELS["bush"] if p in dims] + [T + "trees_aspen/tree_aspen_small_a.dae"]
         bush_models = [p for p in bush_models if p in dims or p in asset_bounds.cached([p])]
         dims.update({p: (np.array(asset_bounds.cached([p])[p][1])[2] - max(np.array(asset_bounds.cached([p])[p][0])[2], -0.5),
@@ -349,7 +353,7 @@ def build(level_dir, level_name, scene, rng_seed=7, drivable=None, net_xy=None):
                                                        float(np.clip(h_ / H0[k], 0.4, 2.5)), None, "bush"))
         # shrubs the photos show and the game lacked (missing_veg.py, full-dataset comparison)
         ps_f = os.path.join(WORK, "photo_shrubs.npz")
-        if os.path.exists(ps_f):
+        if not ZONE and os.path.exists(ps_f):
             ps = np.load(ps_f)
             H0 = np.array([dims[p][0] for p in bush_models])
             for x_, y_, z_, h_ in zip(ps["x"], ps["y"], ps["z"], ps["h"]):

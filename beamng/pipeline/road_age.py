@@ -32,7 +32,7 @@ from PIL import Image
 from scipy.ndimage import label, median_filter, uniform_filter1d
 from scipy.spatial import cKDTree
 import bng
-from config import LEVEL_NAME, local_to_lv95
+from config import LEVEL_NAME, ZONE, local_to_lv95
 from bld_textures import aniso_noise, noise, to8
 
 DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
@@ -115,7 +115,7 @@ class Survey:
     """The asphalt of the photos along the AI roads: age per station and half (NEW, OLD, 0), the patches."""
 
     def __init__(self, roads, path=ORTHO):
-        self.ok = os.path.exists(path)
+        self.ok = path is not None and os.path.exists(path)
         self.patches = []
         if not self.ok:
             return
@@ -279,6 +279,9 @@ class Survey:
 
 # ------------------------------------------------------------------ drains of the photos
 def mapillary_drains():
+    if ZONE:
+        import zone_data
+        return zone_data.drains()
     if not os.path.exists(DRAINS):
         return []
     return json.load(open(DRAINS))

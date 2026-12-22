@@ -31,7 +31,7 @@ LEVEL_NAME = ca.LEVEL_NAME
 GROUP = "catene"
 D = "art/shapes/buildings/catene"
 CHAINS = {"coop", "coop_pronto", "migros", "migrolino", "denner", "lidl", "aldi", "volg", "spar", "crai", "manor",
-          "jumbo"}
+          "jumbo", "coop_city", "voi", "otto", "landi", "topcc", "aligro", "obi", "interdiscount", "fust"}
 NEAR = 18.0                   # m from the OSM point to the building's walls
 BAND_MIN_WALL = 3.5           # m of wall under the eaves for a fascia
 PROUD = 0.08
