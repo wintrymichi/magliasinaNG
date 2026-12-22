@@ -392,6 +392,10 @@ def main():
     info["title"] = "Ticino"
     info["description"] = "All of Canton Ticino streamed round the car (%d zones)." % len(zones)
     info["size"] = [grid.W, grid.W]
+    # the zones' info.json is the Malcantone's (2026-12-22: "12 x 12 km, 13 villages", Lake Lugano biome)
+    info["features"] = "Real 1:1 scale, LiDAR terrain, all of Canton Ticino (%d zones) streamed round the car" % len(zones)
+    info["biome"] = "Ticino: lakes, valleys, chestnut and beech woods, Alpine passes"
+    info["roads"] = "Motorways, cantonal and village roads, mountain passes, forest roads"
     if sp:
         info["defaultSpawnPointName"] = sp["name"]
     # the spawn points by their real places (swissNAMES3D), sorted by name: every zone called its route points
