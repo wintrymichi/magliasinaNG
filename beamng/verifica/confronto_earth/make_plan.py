@@ -115,6 +115,10 @@ class Roads:
             end_node = nodes[-1]
 
 
+def is_wgs(p):
+    return 40.0 < p[0] < 50.0 and 5.0 < p[1] < 12.0
+
+
 def pt(x, y, agl):
     lat, lon = local_to_wgs(x, y)
     return [round(lat, 8), round(lon, 8), round(x, 2), round(y, 2), agl]
@@ -122,9 +126,9 @@ def pt(x, y, agl):
 
 def drive(R, name, title, start, toward, names=None, kmh=50.0, eye=1.3, lane=1.7, ahead=28.0, fov=65.0):
     """start, toward: (x, y) of the level or (lat, lon) if a float < 90 comes first."""
-    if abs(start[0]) < 90:
+    if is_wgs(start):
         start = wgs_to_local(*start)
-    if abs(toward[0]) < 90:
+    if is_wgs(toward):
         toward = wgs_to_local(*toward)
     d, wid, i, t = R.snap(start[0], start[1], names)
     speed = kmh / 3.6
@@ -172,7 +176,7 @@ def drive(R, name, title, start, toward, names=None, kmh=50.0, eye=1.3, lane=1.7
 
 
 def orbit(name, title, target, dist, az0, az1, el, fov=55.0):
-    if abs(target[0]) < 90:
+    if is_wgs(target):
         target = wgs_to_local(*target)
     tx, ty = target
     n = FPS * SECONDS
@@ -201,7 +205,7 @@ def main(out):
         drive(R, "salita_bosco", "The climb to Pura through the wood",
               (560.0, -985.0), (300.0, -950.0), names=["Cantonale"], kmh=40.0),
         drive(R, "pura_paese", "Pura, the Cantonale through the village",
-              (45.99379, 8.86519), (45.99511, 8.86451), kmh=40.0),
+              (66.0, -780.0), (30.0, -660.0), names=["Cantonale"], kmh=40.0),
         drive(R, "ponte_tresa_lago", "Ponte Tresa, the lakefront to the customs",
               (-560.0, -2420.0), (-662.0, -2560.0), names=["Lugano", "Lungolago"], kmh=40.0),
         drive(R, "caslano_piazza", "Caslano, Via Chiesa down to Piazza Lago",
@@ -213,7 +217,7 @@ def main(out):
         drive(R, "passo_arosio", "The forest pass above Gravesano towards Arosio",
               (46.04242, 8.91074), (46.04256, 8.91093), kmh=40.0),
         orbit("drone_magliaso", "Magliaso and Lake Lugano from a drone", (45.9807, 8.8850), 520.0, 200.0, 214.0, 24.0, 50.0),
-        orbit("drone_ponte_tresa", "Ponte Tresa from a drone", (45.9678, 8.8570), 320.0, 225.0, 239.0, 26.0, 50.0),
+        orbit("drone_ponte_tresa", "Ponte Tresa from a drone", (45.9678, 8.8570), 420.0, 60.0, 74.0, 28.0, 50.0),
         orbit("alto_malcantone", "The whole Malcantone from high above (where Earth wins: the world goes on)",
               (45.995, 8.870), 3200.0, 140.0, 147.0, 17.0, 55.0),
     ]
