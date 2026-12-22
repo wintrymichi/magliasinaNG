@@ -109,7 +109,7 @@
  "gallery.38": "<a href=\"https://github.com/wintrymichi/magliasinaNG/tree/main/beamng/verifica/screenshots\">Plus de captures dans le dépôt</a>",
  "making.1": "Comment elle est faite",
  "making.2": "Il n'y a pas de fichier de niveau retouché à la main. Une chaîne de traitement en Python reconstruit toute la carte à chaque fois à partir de données ouvertes, et si ses contrôles échouent, aucune version ne sort.",
- "making.3": "Les panoramas de Google Street View n'ont servi que de référence : pour mesurer la couleur d'une façade, voir s'il y a une glissière, ou savoir de quoi est fait un mur. Aucune image de Street View n'est dans la carte ni dans le dépôt.",
+ "making.3": "Les photos de rue (Mapillary, Panoramax, KartaView et les miennes) n'ont servi que de référence : pour mesurer la couleur d'une façade, voir s'il y a une glissière, ou savoir de quoi est fait un mur. Aucune photo n'est dans la carte ni dans le dépôt.",
  "making.4": "<strong>Le terrain</strong> vient du modèle LiDAR de swisstopo à 1,5 m. Les routes y sont creusées de 10 cm, pour que le sol ne perce jamais l'asphalte.",
  "making.5": "<strong>Les routes</strong> sont recentrées sur la chaussée mesurée, et un seul ajustement par moindres carrés donne à tout le réseau un profil en long régulier. Les carrefours se rejoignent, et les pentes sont les vraies.",
  "making.6": "<strong>Les bâtiments</strong> viennent de swissBUILDINGS3D et de la mensuration officielle, habillés de façades dessinées, de volets, de portes et de vitrines. Le registre des bâtiments fixe leur âge et leur nombre d'étages.",

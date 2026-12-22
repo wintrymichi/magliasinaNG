@@ -8,7 +8,7 @@ Every v2.8 change was checked on its own, on the v2.7 zip, with the 3D renderer 
    .\run_v28_screenshots.ps1 -Zip D:\beamng_magliaso\dist\magliaso_pura_v2.7.zip -Tag v27
    .\run_v28_screenshots.ps1 -Zip D:\beamng_magliaso\dist\magliaso_pura_v2.8.zip -Tag v28
    ```
-   Each run puts that zip alone in `mods` (the other `magliaso_pura` zips go to `mods_aside` and come back), shows the 42 views of the nine checks (the `sites.json` here: 38 by day, then the 4 street views of the lamps at night) and writes `beamng/verifica/screenshots/v2.8/<topic>_<tag>_<site>.jpg` and `test_<tag>.json` (the zip's MD5, the load time, the frame rate of every view, the game's peak memory, the level errors of the log).
+   Each run puts that zip alone in `mods` (the other `magliaso_pura` zips go to `mods_aside` and come back), shows the 42 views of the nine checks (the `sites.json` here: 38 by day, then the 4 street shots of the lamps at night) and writes `beamng/verifica/screenshots/v2.8/<topic>_<tag>_<site>.jpg` and `test_<tag>.json` (the zip's MD5, the load time, the frame rate of every view, the game's peak memory, the level errors of the log).
 3. **Look and drive**, with the lists of the nine checks (the section *Test in BeamNG.drive 0.39* of each `README.md` here). Above all:
    - the feet of the lamps, delineators, wooden poles and signs on the ground beside the roads (they are placed on the ground the paved edges raised: `build/check.json`);
    - nothing standing in another: a lamp, a delineator, a pole, a sign or a catenary mast on another one, on a carriageway, on the ballast or in a wall; a lamp column through a gutter, a wooden pole's cable through a lamp or a roof (`build/README.md` lists what the automatic check covers and what it found);

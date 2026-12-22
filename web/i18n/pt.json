@@ -109,7 +109,7 @@
  "gallery.38": "<a href=\"https://github.com/wintrymichi/magliasinaNG/tree/main/beamng/verifica/screenshots\">Mais capturas no repositório</a>",
  "making.1": "Como é feito",
  "making.2": "Não há nenhum arquivo do nível editado à mão. Um pipeline em Python reconstrói o mapa inteiro a cada vez a partir de dados abertos, e se as verificações falharem, nenhuma versão é lançada.",
- "making.3": "As panorâmicas do Google Street View foram usadas só como referência: para medir a cor de uma fachada, ver se há um guard-rail ou saber de que é feito um muro. Nenhuma imagem do Street View está no mapa ou no repositório.",
+ "making.3": "As fotos de rua (Mapillary, Panoramax, KartaView e minhas) foram usadas só como referência: para medir a cor de uma fachada, ver se há um guard-rail ou saber de que é feito um muro. Nenhuma foto está no mapa ou no repositório.",
  "making.4": "<strong>O terreno</strong> vem do modelo LiDAR da swisstopo a 1,5 m. As estradas são escavadas 10 cm nele, para que o chão nunca atravesse o asfalto.",
  "making.5": "<strong>As estradas</strong> são recentralizadas na pista medida, e um único ajuste por mínimos quadrados dá à rede inteira um perfil de altura suave. Os cruzamentos se encontram, e as inclinações são as reais.",
  "making.6": "<strong>Os edifícios</strong> vêm do swissBUILDINGS3D e da medição cadastral oficial, vestidos com fachadas desenhadas, venezianas, portas e vitrines. O registro de edifícios define a idade e o número de andares.",
