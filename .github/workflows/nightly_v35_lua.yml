@@ -1,0 +1,89 @@
+# The v3.5 nightly map zip with the mod's Lua of this branch (stream.lua, the streamer that loads the near shapes),
+# without building the map again: the stutter fix of 2026-12-22 changes only Lua. Downloads
+# magliaso_pura_v3.5_nightly.zip from the pre-release "nightly", replaces lua/ge/extensions/magliaso/*.lua and
+# scripts/magliaso_*/ with beamng/mod's, and uploads it. The _skin zip is not touched.
+# Runs when beamng/nightly/v35_lua_stamp.txt changes on this branch. The stamp's first word:
+#   "test"    -> the patched zip on the DRAFT release case-auto-test (an in-game test, not for players)
+#   "publish" -> replaces the zip on the public pre-release "nightly" (uploaded under a temporary name first, the old
+#                asset deleted only after the upload worked, then renamed: never a release without the map)
+name: nightly v3.5 lua
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lwsnlj]
+    paths: [beamng/nightly/v35_lua_stamp.txt]
+
+concurrency:
+  group: nightly-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  lua:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      NAME: magliaso_pura_v3.5_nightly
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mode
+        run: |
+          M=$(awk 'NR==1{print $1}' beamng/nightly/v35_lua_stamp.txt)
+          echo "MODE=$M" >> "$GITHUB_ENV"
+          echo "mode: $M"
+
+      - name: Download the nightly zip
+        run: |
+          mkdir -p "$RUNNER_TEMP/z"
+          gh release download nightly --pattern "$NAME.zip" --dir "$RUNNER_TEMP/z"
+          ls -l "$RUNNER_TEMP/z"
+          unzip -l "$RUNNER_TEMP/z/$NAME.zip" 'lua/*' 'scripts/*'
+
+      - name: Replace the mod's Lua
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/t"
+          mkdir -p "$T"
+          (cd beamng/mod && find lua/ge/extensions/magliaso scripts -type f \
+             \( -path 'lua/ge/extensions/magliaso/*' -o -path 'scripts/magliaso_*' \) -print) > "$RUNNER_TEMP/list.txt"
+          cat "$RUNNER_TEMP/list.txt"
+          (cd beamng/mod && cpio -pdm "$T" < "$RUNNER_TEMP/list.txt")
+          for f in $(cat "$RUNNER_TEMP/list.txt"); do luac -p "$T/$f" 2>/dev/null || true; done
+          Z="$RUNNER_TEMP/z/$NAME.zip"
+          (cd "$T" && zip -q -X "$Z" -@ < "$RUNNER_TEMP/list.txt")
+          python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries')" "$Z"
+          unzip -p "$Z" lua/ge/extensions/magliaso/stream.lua | grep -c DYN_SWAP
+          ls -l "$Z"
+          test "$(stat -c %s "$Z")" -lt 2147000000
+
+      - name: Test zip (draft release case-auto-test)
+        if: env.MODE == 'test'
+        run: |
+          gh release view case-auto-test > /dev/null 2>&1 || gh release create case-auto-test --draft \
+            --title case-auto-test --notes "Test builds (not for players)."
+          gh release upload case-auto-test "$RUNNER_TEMP/z/$NAME.zip" --clobber
+          gh release view case-auto-test --json assets -q '.assets[] | "\(.name) \(.size)"'
+
+      - name: Publish (pre-release nightly)
+        if: env.MODE == 'publish'
+        run: |
+          set -euo pipefail
+          TMP="$RUNNER_TEMP/upload_v35.bin"
+          mv "$RUNNER_TEMP/z/$NAME.zip" "$TMP"
+          gh release upload nightly "$TMP" --clobber
+          NEW=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q '.assets[] | select(.name == "upload_v35.bin") | .id')
+          SIZE=$(gh api "repos/$GH_REPO/releases/assets/$NEW" -q .size)
+          test "$SIZE" = "$(stat -c %s "$TMP")"
+          OLD=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q ".assets[] | select(.name == \"$NAME.zip\") | .id")
+          if [ -n "$OLD" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$OLD"; fi
+          gh api -X PATCH "repos/$GH_REPO/releases/assets/$NEW" -f name="$NAME.zip" -q .name
+          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size)"'
