@@ -285,3 +285,16 @@ runner (backend) and in the game.
   the server's zips at ~127 Mbit/s with % toasts. In tests close BeamNG.drive.exe too (the game's launcher stub stays
   open after a forced quit and «Gioca online» then refuses with «Close BeamNG.drive first»); a forced quit also makes the
   launcher show «BeamNG.drive closed unexpectedly» at its next start.
+
+## Look of launcher 1.7 (2026-12-22)
+
+- michi wanted «Online» more visible and nicer leaderboards. The first idea, a server card above the release notes,
+  would have left only ~60 px of notes at the default 1000x720 (the notes area is what shrinks): the live server card
+  went on the photo of the left column instead, which had empty space between the logo and «Malcantone».
+- Text inside an element with a DropShadowEffect is drawn through a bitmap and loses ClearType: the new cards have no
+  shadows; the dark cards use a photo (ImageBrush of Assets/hero.jpg) under a semi-transparent veil instead.
+- On the dark Online card the old state colours (Green #2E7D32, Red, Muted) were unreadable: RenderOnline uses light
+  ones (#4ADE80, #FF9B8F, #CFD8E3) there.
+- The podium shows ranks 1-3 in the order 2, 1, 3; the table below starts at rank 4 and is hidden when the board has 3
+  drivers or fewer. ShowRows/ClearBoard handle both; any new code that empties the board must call ClearBoard (the
+  podium kept the old route's names otherwise).

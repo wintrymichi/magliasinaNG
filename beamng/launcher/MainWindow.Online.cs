@@ -5,11 +5,36 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using MagliasinaLauncher.Core;
 
 namespace MagliasinaLauncher
 {
+    /// <summary>A player on the official server, as a chip with a coloured initial in the Online panel (launcher 1.7).</summary>
+    public sealed class PlayerChip
+    {
+        public string Name { get; set; }
+        public string Initial { get; set; }
+        public Brush Colour { get; set; }
+
+        static readonly string[] Colours = { "#E4572E", "#17A398", "#F2A541", "#5B8DEF", "#C04CFD", "#29BF12", "#FF6392", "#00A6ED" };
+
+        public static PlayerChip Of(string name)
+        {
+            name = name ?? "?";
+            int h = 0;
+            foreach (char c in name) h = unchecked(h * 31 + char.ToLowerInvariant(c));   // the same colour for the same name
+            var t = name.TrimStart('_', '-', '.', ' ');
+            return new PlayerChip
+            {
+                Name = name,
+                Initial = t.Length > 0 ? char.ToUpperInvariant(t[0]).ToString() : "?",
+                Colour = new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colours[(h & 0x7fffffff) % Colours.Length])),
+            };
+        }
+    }
+
     /// <summary>The Online panel (launcher 1.6): the official BeamMP server's state (asked every 15 s while the panel is
     /// open, every 60 s for the count on the «Online» button), its map version against the installed one, the player's
     /// name, BeamMP on this PC and «Play online» in one click: BeamMP downloaded from BeamMP when missing
@@ -43,6 +68,7 @@ namespace MagliasinaLauncher
             OnlineNameNote.Text = T.Get("online.name.note");
             OnlinePlay.Content = T.Get("online.play");
             OnlineNote.Text = T.Get("online.nomap");
+            RenderStrip();
             if (OnlinePanel.Visibility == Visibility.Visible) RenderOnline();
         }
 
@@ -84,6 +110,7 @@ namespace MagliasinaLauncher
 
         void Online_Click(object sender, RoutedEventArgs e) => ShowOnline(OnlinePanel.Visibility != Visibility.Visible);
         void OnlineClose_Click(object sender, RoutedEventArgs e) => ShowOnline(false);
+        void OnlineStrip_Click(object sender, RoutedEventArgs e) => ShowOnline(true);
 
         async Task AskServer()
         {
@@ -126,12 +153,38 @@ namespace MagliasinaLauncher
         /// <summary>The number of players on the «Online» button: hidden when the server does not answer.</summary>
         void ShowCount(BeamMP.Info i)
         {
+            countInfo = i;
+            RenderStrip();
             bool show = i != null && i.Online && (i.Players > 0 || i.MaxPlayers > 0);
             OnlineCount.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
             if (!show) { OnlineButton.ToolTip = null; return; }
             OnlineCountText.Text = i.Players.ToString();
-            OnlineCount.Background = i.Players > 0 ? B("Green") : B("Grey");
+            OnlineCountText.Foreground = i.Players > 0 ? B("LiveDark") : B("Grey");
             OnlineButton.ToolTip = T.F("online.count.tip", i.Players);
+        }
+
+        BeamMP.Info countInfo;
+
+        /// <summary>The card of the official server on the photo of the main screen (launcher 1.7): live state, players,
+        /// a way in. It opens the Online panel, where «Gioca online» checks the name, BeamMP and the map first.</summary>
+        void RenderStrip()
+        {
+            var i = countInfo;
+            OnlineStripGoText.Text = T.Get("online.strip.go");
+            bool on = i != null && i.Online;
+            OnlineStripDot.Fill = i == null ? Hex("#CFD8E3") : on ? Hex("#4ADE80") : Hex("#FF9B8F");
+            OnlineStripKicker.Foreground = OnlineStripDot.Fill;
+            OnlineStripKicker.Text = (i == null ? T.Get("online.strip.asking") : on ? T.Get("online.strip.live") : T.Get("online.strip.off")).ToUpper(T.Culture);
+            if (on && i.Players > 0)
+            {
+                OnlineStripTitle.Text = T.F(i.Players == 1 ? "online.strip.players1" : "online.strip.players", i.Players);
+                OnlineStripText.Text = string.Join(" · ", i.PlayerNames.Take(4)) + (i.PlayerNames.Count > 4 ? " …" : "");
+            }
+            else
+            {
+                OnlineStripTitle.Text = T.Get("online.strip.title");
+                OnlineStripText.Text = on ? T.Get("online.strip.empty") : T.Get("online.strip.sub");
+            }
         }
 
         // ------------------------------------------------------------------------- the player's name
@@ -203,10 +256,12 @@ namespace MagliasinaLauncher
             // the server
             OnlineName.Text = !string.IsNullOrEmpty(i?.Name) ? i.Name : BeamMP.Host;
             OnlineTags.Text = i?.Online == true && !string.IsNullOrEmpty(i.Tags) ? i.Tags.Replace(",", " · ") + (string.IsNullOrEmpty(i.Version) ? "" : "   ·   BeamMP-Server " + i.Version) : "";
-            string colour = i == null ? "Grey" : i.Online ? "Green" : "Red";
+            // light colours: the card is dark blue (launcher 1.7)
+            var light = i == null ? Hex("#CFD8E3") : i.Online ? Hex("#4ADE80") : Hex("#FF9B8F");
             OnlineState.Text = i == null ? T.Get("online.checking") : i.Online ? T.F("online.on", i.PingMs) : T.Get("online.off");
-            OnlineDot.Fill = B(colour);
-            OnlineState.Foreground = colour == "Grey" ? B("Muted") : B(colour);
+            OnlineDot.Fill = light;
+            OnlineState.Foreground = light;
+            OnlineChips.ItemsSource = null;
             if (i == null || !i.Online)
             {
                 OnlinePlayersNum.Text = "";
@@ -217,8 +272,10 @@ namespace MagliasinaLauncher
             {
                 OnlinePlayersNum.Text = i.Players.ToString();
                 OnlinePlayers.Text = T.F(i.Players == 1 ? "online.players.one" : "online.players", i.MaxPlayers);
-                OnlineNames.Text = i.PlayerNames.Count > 0 ? string.Join("  ·  ", i.PlayerNames) : T.Get("online.players.none");
+                OnlineChips.ItemsSource = i.PlayerNames.Select(PlayerChip.Of).ToList();
+                OnlineNames.Text = i.PlayerNames.Count > 0 ? "" : T.Get("online.players.none");
             }
+            OnlineNames.Visibility = OnlineNames.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // the map: the server's version against the installed one
             bool installed = inst != null && inst.HasInstalled();
