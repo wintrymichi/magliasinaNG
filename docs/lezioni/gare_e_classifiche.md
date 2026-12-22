@@ -66,7 +66,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `missionManager.allowMissionInteraction` also refuses non-freeroam states, but nothing calls it (commented out).
   Read in the installed game's lua folder on the main PC (folder tools, read only) and in github.com/BeamMP/BeamMP
   v4.23.2; a guess that "BeamMP turns missions off on purpose" would have sent the search into BeamMP's code.
-- Fix: extension magliaso_multiplayer (beamng/mod), in a BeamMP session on magliaso_pura / magliasina_cronoscalata
+- Fix: extension magliaso_multiplayer (beamng/mod), in a BeamMP session on magliaso_pura and every magliasina_* race level
   only: adds "multiplayer" to validPlaymodeMarkersStates and, because a mission that ends sets the state back to
   freeroam/freeroam (missionManager taskStopFadeStep), gives BeamMP its state back the frame after (else BeamMP's
   chat/players layout would be gone). Tests: beamng/mod/tests/test_multiplayer_lua.py (LuaJIT via lupa).
@@ -75,3 +75,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   not a way to test it online. The updater moves only magliaso_pura*.zip, so a server zip needs another name.
 - Not yet seen in the game (2026-12-22): whether a time trial in BeamMP has other problems (the mission's vehicle
   swap, pausing, other players' cars on the route).
+- The first version knew only magliasina_cronoscalata; launcher 1.9 gives every race its own level
+  (magliasina_crono_*, magliasina_rally_*). Match level folders by the magliasina_ prefix, not by a list of names.
+  The zip put on the server on 2026-12-22 19:03Z is that first version.

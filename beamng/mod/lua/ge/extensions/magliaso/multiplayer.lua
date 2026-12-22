@@ -8,7 +8,7 @@
 --     states of gameplay_playmodeMarkers.validPlaymodeMarkersStates = {freeroam, career}
 --     (isStateWithPlaymodeMarkers, used by markerInteraction, missionScreen, bigMapPoiProvider and the minimap).
 --     BeamMP itself has no code about missions: nothing else turns them off.
--- What this does, only in a BeamMP session on our levels:
+-- What this does, only in a BeamMP session on our levels (magliaso_pura, magliasina_*):
 --   * adds "multiplayer" to validPlaymodeMarkersStates (the table's own comment: "this can be adjusted to allow other
 --     states to have playmode markers"), so the start markers, the mission screen and the big map entries come back;
 --   * when a mission ends the game sets the state back to freeroam (missionManager taskStopFadeStep:
@@ -17,7 +17,9 @@
 -- The table entry is taken out again when the session or the level ends, so other maps and single player are as before.
 local M = {}
 
-local LEVELS = { "magliaso_pura", "magliasina_cronoscalata" }
+-- the full map and every race level cut out of it (launcher 1.9: magliasina_cronoscalata, magliasina_crono_*,
+-- magliasina_rally_*): all their folder names start with magliasina_
+local LEVELS = { "^/?levels/magliaso_pura/", "^/?levels/magliasina_[%w_]+/" }
 local TAG = "magliaso_multiplayer"
 local CHECK_S = 1                -- seconds between two checks that the table entry is still there (a Lua reload)
 
@@ -35,7 +37,7 @@ local function ourLevel()
   local f = getMissionFilename and getMissionFilename() or ""
   if type(f) ~= "string" then return false end
   for _, l in ipairs(LEVELS) do
-    if f:find("/" .. l .. "/", 1, true) then return true end
+    if f:find(l) then return true end
   end
   return false
 end

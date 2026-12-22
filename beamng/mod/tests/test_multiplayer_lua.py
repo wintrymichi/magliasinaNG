@@ -108,6 +108,22 @@ def test_hill_climb_level():
     assert ev(lua, "markersOn()") is True
 
 
+def test_race_levels():
+    for lvl in ("magliasina_crono_penudria", "magliasina_crono_astano", "magliasina_crono_villaggi",
+                "magliasina_rally_aranno", "magliasina_cronoscalata"):
+        lua = fresh()
+        lua.execute("mission = 'levels/%s/main.level.json'; join(); frames(2)" % lvl)
+        assert ev(lua, "markersOn()") is True, lvl
+
+
+def test_similar_names_untouched():
+    for path in ("/levels/italy_magliasina_x/main.level.json", "/levels/magliaso_pura_old/main.level.json",
+                 "/mods/levels/magliasina_x/main.level.json"):
+        lua = fresh()
+        lua.execute("mission = '%s'; join(); frames(2)" % path)
+        assert ev(lua, "markersOn()") is False, path
+
+
 def test_reloaded_markers_table():
     lua = fresh()
     lua.execute("join(); frames(2); reloadMarkers()")
