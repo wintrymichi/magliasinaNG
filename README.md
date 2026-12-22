@@ -85,7 +85,7 @@ Something went wrong? If the script says it did not find the mods folder, do ste
 
 The [nightly v3.5](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) is a **test build, not a release**: the stable version is still v3.4. It loads the detailed shapes in tiles around the car while you drive (a simple copy is always there far away), draws far buildings with one small texture and has simpler collision shapes. It also slopes the asphalt edge down to the ground on the Magliaso - Pura hairpins (fewer punctures) and gives every spawn point a picture.
 
-Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, RTX 4070), the same 15-minute drive through six villages:
+Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070), the same 15-minute drive through six villages, both with the same settings: **Low settings, 2560x1440, DLAA** (Direct3D 12, no frame rate cap). With higher settings expect lower frame rates and more video memory:
 
 | | v3.4 (stable) | Nightly v3.5 |
 |---|---|---|
@@ -102,17 +102,21 @@ To try it, choose *Nightly* in the launcher. By hand: put **both** zips of the n
 
 There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.4) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
 
+**With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 2.5 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
+
+**By hand:**
+
 1. **Install BeamMP** from [beammp.com](https://beammp.com) (free; it needs BeamNG.drive from Steam) and start its launcher.
 2. In the game choose *Multiplayer*, then *Direct Connect*, and enter `server.wintrymichi.ch` and port `30814`.
 3. The first time, BeamMP downloads the map from the server (the two zips, about 2.5 GB). You do not need to install it in `mods` for this.
 
-Other players see the name of your BeamMP account. Without an account you join as a guest and BeamMP gives you an automatic name: to play with your own name, create a free account on [beammp.com](https://beammp.com) and log in once in the game.
+Other players see the name of your BeamMP account. Without an account you join as a guest (the launcher does this by itself if you are not logged in) and BeamMP gives you an automatic name: to play with your own name, create a free account on [beammp.com](https://beammp.com) and log in once in the game.
 
 ## Requirements
 
 - **BeamNG.drive 0.41** and **32 GB of RAM** (16 GB with a large page file).
 - **About 2.5 GB of disk** for the two zips of v3.4 (the map and the cut slopes), more for the game's cache of the converted shapes.
-- **What to expect:** v3.4, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070): 140 s to load, 16.3 GB of RAM in use at the peak, 7.9 GB of video memory, 70 fps on average. v3.2, measured in its in-game test (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p): the first load takes 135 s with an empty cache, 20.7 GB of RAM in use at the peak (27.8 GB committed), 7.2 GB of video memory, 109-130 fps.
+- **What to expect:** v3.4, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070, Low settings, 2560x1440, DLAA): 140 s to load, 16.3 GB of RAM in use at the peak, 7.9 GB of video memory, 70 fps on average. v3.2, measured in its in-game test (BeamNG.drive 0.41.0, Windows 11, Direct3D 12, RTX 4070, Normal, 1080p): the first load takes 135 s with an empty cache, 20.7 GB of RAM in use at the peak (27.8 GB committed), 7.2 GB of video memory, 109-130 fps.
 - The first load is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
 The requirements and measures of the older versions are in the [CHANGELOG](CHANGELOG.md).
