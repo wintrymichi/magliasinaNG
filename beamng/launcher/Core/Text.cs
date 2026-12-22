@@ -310,6 +310,7 @@ namespace MagliasinaLauncher.Core
             ["board.col.car"] = new[] { "AUTO", "CAR" },
             ["board.col.class"] = new[] { "CL.", "CL." },
             ["board.col.date"] = new[] { "DATA", "DATE" },
+            ["board.refresh"] = new[] { "Aggiorna", "Refresh" },
             ["board.route"] = new[] { "Percorso", "Route" },
             ["board.class"] = new[] { "Classe dell'auto", "Car class" },
             ["board.class.all"] = new[] { "Tutte le classi", "All classes" },

@@ -442,6 +442,13 @@
             <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardsClose_Click" VerticalAlignment="Center">
               <TextBlock x:Name="BoardCloseText"/>
             </Button>
+            <!-- sends new times at once and reloads the board (michi 2026-12-22) -->
+            <Button x:Name="BoardRefresh" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="BoardRefresh_Click" VerticalAlignment="Center" Margin="0,0,8,0">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                <TextBlock x:Name="BoardRefreshText" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Grid DockPanel.Dock="Left" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center">
               <Ellipse Fill="#FBF0CF"/>
               <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{StaticResource Gold}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
