@@ -29,7 +29,7 @@ function Assert-GameClosed {
 function Write-Run([string]$map) {
     $run = @{ only = $Only; frames = (-not $NoFrames); measure = (-not $NoFrames); quit = $true; startDelay = 20; presetLua = $PresetLua }
     # no byte order mark (Set-Content -Encoding UTF8 of PowerShell 5.1 writes one)
-    [System.IO.File]::WriteAllText((Join-Path $work "run.json"), ($run | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
+    [System.IO.File]::WriteAllText((Join-Path $work "run.json"), (($run | ConvertTo-Json) -replace '\\u0027', "'" -replace '\\u003c', '<' -replace '\\u003e', '>' -replace '\\u0026', '&'), (New-Object System.Text.UTF8Encoding $false))
     $out = Join-Path $work "out\$map"
     New-Item -ItemType Directory -Force $out | Out-Null
     if (Test-Path (Join-Path $out "done.txt")) { Remove-Item (Join-Path $out "done.txt") -Force }

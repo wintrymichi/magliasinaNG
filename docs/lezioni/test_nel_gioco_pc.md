@@ -106,3 +106,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The night of 25.10 the clocks go back (03:00 -> 02:00 CEST -> CET): log timestamps run backwards for an hour.
 - v3.1 was published before its game test, with README captions written from cloud renders: the test (2026-10-24)
   found the hairpin caption "a straight top" false. Write captions of in-game screenshots only after the test.
+
+## Windows PowerShell 5.1 ConvertTo-Json escapes ' < > & as \uXXXX (2026-12-22)
+
+- The Earth comparison kit passed `settings.setState({GraphicOverallQuality = 'High'})` to the game in run.json.
+  PS 5.1 `ConvertTo-Json` wrote the quotes as `\u0027`; BeamNG's Lua jsonDecode does not decode `\uXXXX` and read
+  `u0027High`, so nothing was applied and no error showed. Fix: replace `\u0027 \u003c \u003e \u0026` back after
+  ConvertTo-Json (kit.ps1 Write-Run), or use Lua long strings `[[High]]`. Check settings.json after a preset change.
