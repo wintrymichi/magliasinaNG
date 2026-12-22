@@ -55,3 +55,23 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   launcher.yml now also triggers on deployed.json, but the bot's commit of it does not start it; push something.
 - worker/test/run.mjs counted the routes by hand (8 = 4 x 2): adding route 005 failed the deploy's test step and the
   worker was not deployed (2026-12-21). Update the count with every new route.
+
+## Time trials in BeamMP (magliaso_multiplayer, 2026-12-22)
+
+- michi: "le cronoscalate sono disattivate con BeamMP". BeamMP has no code about missions at all: the cause is the game
+  state. Once the map is loaded BeamMP's runPostJoin sets `core_gamestate.setGameState('multiplayer', 'beammp',
+  'multiplayer')`, and the game (0.41) draws mission markers, opens the mission screen and lists missions on the big
+  map only in the states of `gameplay_playmodeMarkers.validPlaymodeMarkersStates` = {freeroam, career}
+  (isStateWithPlaymodeMarkers, used by markerInteraction, missionScreen, bigMapPoiProvider, minimap).
+  `missionManager.allowMissionInteraction` also refuses non-freeroam states, but nothing calls it (commented out).
+  Read in the installed game's lua folder on the main PC (folder tools, read only) and in github.com/BeamMP/BeamMP
+  v4.23.2; a guess that "BeamMP turns missions off on purpose" would have sent the search into BeamMP's code.
+- Fix: extension magliaso_multiplayer (beamng/mod), in a BeamMP session on magliaso_pura / magliasina_cronoscalata
+  only: adds "multiplayer" to validPlaymodeMarkersStates and, because a mission that ends sets the state back to
+  freeroam/freeroam (missionManager taskStopFadeStep), gives BeamMP its state back the frame after (else BeamMP's
+  chat/players layout would be gone). Tests: beamng/mod/tests/test_multiplayer_lua.py (LuaJIT via lupa).
+- A mod that is not on the server is switched off by BeamMP when the session's mods load (MPModManager): the fix
+  works only inside the map zip or as a zip in the server's Resources/Client. A player's own overlay zip in mods is
+  not a way to test it online. The updater moves only magliaso_pura*.zip, so a server zip needs another name.
+- Not yet seen in the game (2026-12-22): whether a time trial in BeamMP has other problems (the mission's vehicle
+  swap, pausing, other players' cars on the route).
