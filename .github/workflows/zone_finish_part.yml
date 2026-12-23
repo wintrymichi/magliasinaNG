@@ -1,5 +1,5 @@
-# One part of the finishing steps of a Ticino zone (called by zone_finish.yml, up to four times one after the other): the
-# steps of build_level.py FINISH that the level's record does not have yet, for four hours at most. With steps left it
+# One part of the finishing steps of a Ticino zone (called by zone_finish.yml, up to six times one after the other): the
+# steps of build_level.py FINISH that the level's record does not have yet, for about two hours. With steps left it
 # keeps the build as the artifact root-<zone>-<next part>; with none left it packages the zone.
 name: ticino zone finish, one part
 
@@ -102,15 +102,24 @@ jobs:
         working-directory: beamng/pipeline
         run: |
           # memory every minute: a runner shut down for memory leaves no traceback (ti_0_6)
-          ( while sleep 60; do echo "[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)"; done ) &
+          # and kept on the release every 5 minutes: GitHub keeps no log of a runner it lost (Lugano, ti_1_0)
+          LIVE="$RUNNER_TEMP/${Z}_live.txt"; mkdir -p "$MAGLIASO_ROOT/logs"
+          ( n=0; while sleep 60; do
+              m="[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)"
+              echo "$m"; echo "$(date -u +%H:%M) $m" >> "$RUNNER_TEMP/mem.txt"; n=$((n + 1))
+              if [ $((n % 5)) = 0 ]; then
+                { echo "part $PART"; tail -n 60 "$MAGLIASO_ROOT/logs/5_finish_$PART.log" | cut -c1-300; tail -n 90 "$RUNNER_TEMP/mem.txt"; df -h . ; } > "$LIVE" 2>&1 || true
+                timeout 60 gh release upload "$ZT" "$LIVE" --clobber > /dev/null 2>&1 || true
+              fi
+            done ) &
           # a failed step left the loop running and the job hung until the 6 h limit (ti_0_m1)
           MEM=$!; trap 'kill $MEM 2>/dev/null || true' EXIT
-          # --rest: what the level's record (finish_steps.json) does not have yet; no step starts after 240 minutes (the
-          # longest ones take 20 to 40), what is left goes to the next part
-          /usr/bin/time -v python build_level.py --finish --rest --minutes=240 2>&1 | tee "$MAGLIASO_ROOT/logs/5_finish_$PART.log"
+          # --rest: what the level's record (finish_steps.json) does not have yet; no step starts after 95 minutes (the
+          # longest ones take 20 to 40), what is left goes to the next part: a lost runner costs one part, not all of it
+          /usr/bin/time -v python build_level.py --finish --rest --minutes=95 2>&1 | tee "$MAGLIASO_ROOT/logs/5_finish_$PART.log"
           if grep -q '^finish: .* steps left for the next run' "$MAGLIASO_ROOT/logs/5_finish_$PART.log"; then
             echo "left=yes" >> "$GITHUB_OUTPUT"
-            if [ "$PART" = 4 ]; then echo "steps left after the last part: add one in zone_finish.yml"; exit 1; fi
+            if [ "$PART" = 6 ]; then echo "steps left after the last part: add one in zone_finish.yml"; exit 1; fi
           else
             echo "left=no" >> "$GITHUB_OUTPUT"
           fi

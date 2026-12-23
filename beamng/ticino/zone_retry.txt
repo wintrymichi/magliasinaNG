@@ -1,2 +1,2 @@
-# Manno-Agno (ti_0_0): again on the stages of run 51257543427 after the fix of steep_skin.clip (no point left in a tile)
-ti_0_0
+# Lugano (ti_1_0): again on the stages of run 51257543427, GitHub lost the runner after 113 minutes of finishing steps
+ti_1_0
