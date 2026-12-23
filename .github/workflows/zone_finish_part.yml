@@ -5,7 +5,8 @@
 #   part 2-6 go on from the artifact root-<zone>-<part> of the part before
 # When a finishing step fails, build_level.py puts the level back as it was before that step and the build is kept as the
 # artifact root-<zone>-failed: "[zone finish <run id>]" goes on from there with the code of its commit (a mended step), and
-# from the stages when nothing failed or with "[from stages]" in the message.
+# from the stages when nothing failed or with "[from stages]" in the message (then <run id> is the run that made the
+# stages: a run of finishing steps alone keeps no root-<zone>).
 # The finishing steps: those of build_level.py FINISH that the level's record does not have yet. With steps left when the
 # time of the job is up it keeps the build for the next part; with none left it packages the zone.
 # The jobs of the public repository have 4 cores, 16 GB of RAM and 145 GB of disk (100 GB used at most: the preinstalled
@@ -216,12 +217,13 @@ jobs:
           MAGLIASO_CDAE: "1"              # compiled shapes: the perf_* steps and the slicer (cdae_cut.py) read them
         run: |
           # memory every minute: a runner shut down for memory leaves no traceback (ti_0_6)
-          # and kept on the release every 5 minutes: GitHub keeps no log of a runner it lost (Lugano, ti_1_0)
+          # and kept on the release every 10 minutes: GitHub keeps no log of a runner it lost (Lugano, ti_1_0). Not more
+          # often: 20 zones at once share the 1000 requests an hour of the repository's token
           LIVE="$RUNNER_TEMP/${Z}_live.txt"; mkdir -p "$MAGLIASO_ROOT/logs"
           ( n=0; while sleep 60; do
               m="[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)"
               echo "$m"; echo "$(date -u +%H:%M) $m" >> "$RUNNER_TEMP/mem.txt"; n=$((n + 1))
-              if [ $((n % 5)) = 0 ]; then
+              if [ $((n % 10)) = 0 ]; then
                 { echo "part $PART"; tail -n 60 "$MAGLIASO_ROOT/logs/5_finish_$PART.log" | cut -c1-300; tail -n 90 "$RUNNER_TEMP/mem.txt"; df -h . ; } > "$LIVE" 2>&1 || true
                 timeout 60 gh release upload "$ZT" "$LIVE" --clobber > /dev/null 2>&1 || true
               fi
@@ -276,7 +278,14 @@ jobs:
             gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
           done
           for f in "$MAGLIASO_ROOT/dist/$Z.zip" "$MAGLIASO_ROOT/dist/${Z}"_part*.zip; do
-            if [ -f "$f" ]; then gh release upload "$ZT" "$f" --clobber; fi
+            if [ -f "$f" ]; then
+              # again after a pause: a refused request (the limit of the token) is no reason to lose the zone
+              for t in 60 300 900 0; do
+                if gh release upload "$ZT" "$f" --clobber; then break; fi
+                if [ $t = 0 ]; then exit 1; fi
+                sleep $t
+              done
+            fi
           done
 
       # a fault of a late step costs a run of that step and what follows, not the hours before it (ti_0_0, 2026-12-23)

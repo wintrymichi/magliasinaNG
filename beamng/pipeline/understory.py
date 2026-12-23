@@ -187,6 +187,8 @@ def face_cells(zi, lv, n, groups=SOLID):
                 continue
             items.append((sn, o.get("position", [0, 0, 0])))
 
+    batch = 4_000_000 // tilepool.level_workers(zi)       # points at a time, of all the workers together
+
     def of_shape(item):
         """The squares under one shape: row * (n - 1) + column."""
         sn, pos = item
@@ -201,7 +203,7 @@ def face_cells(zi, lv, n, groups=SOLID):
             m = i + j <= kk
             a, b = i[m] / kk, j[m] / kk
             sel = t[k == kk]
-            per = max(1, 4_000_000 // tilepool.workers() // len(a))       # triangles per batch
+            per = max(1, batch // len(a))       # triangles per batch
             for s0 in range(0, len(sel), per):
                 tt = sel[s0:s0 + per]
                 P = (tt[:, None, 0] * (1 - a - b)[None, :, None] + tt[:, None, 1] * a[None, :, None]

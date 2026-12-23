@@ -74,6 +74,10 @@ def test_the_zip_is_the_same_byte_for_byte(tmp_path):
         f = tmp_path / f"f{k}.{'png' if k % 5 == 0 else 'dae'}"
         f.write_bytes(bytes(rng.integers(0, 9, int(rng.integers(0, 200000)), np.uint8)))
         items.append((str(f), "levels/x/" + f.name, zipfile.ZIP_STORED if k % 5 == 0 else zipfile.ZIP_DEFLATED))
+    # numbers as in a real shape: noise packs the same at every level of the deflate
+    f = tmp_path / "numbers.dae"
+    f.write_text(" ".join(f"{x:.3f}" for x in np.cumsum(rng.normal(0, 0.5, 200000))))
+    items.append((str(f), "levels/x/numbers.dae", zipfile.ZIP_DEFLATED))
     when = (2026, 12, 23, 8, 0, 0)
     out = []
     for n in (1, 4):

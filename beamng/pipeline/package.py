@@ -13,7 +13,7 @@ from config import LEVEL_DIR, LEVEL_NAME, ROOT, ZONE
 # a file of a GitHub release stays under 2 GiB: a dense Ticino zone (Lugano) goes over it. A zone's compiled shapes are
 # packed last and go on in <name>_part2.zip from here on; all the rest is in the first zip, which region_base.py reads.
 PART = 2_000_000_000
-LEVEL = 9                      # of the deflate
+LEVEL = 6                      # of the deflate: zipfile's own; 9 takes three times as long for 1 % less
 # the files are deflated in threads (zlib lets go of the GIL), ZIP_WORKERS of them, and written in the same order as by
 # one thread: the zip is byte for byte the same (tests/test_package.py)
 WORKERS = max(1, int(os.environ.get("ZIP_WORKERS", min(4, os.cpu_count() or 1))))
