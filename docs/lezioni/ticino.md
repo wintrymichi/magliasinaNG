@@ -1842,3 +1842,7 @@ Mistakes of the comparison itself, to not repeat:
   houses and reliefs have 2 vertices a triangle, separate quads already at their least. Tangents are 23-29 % of the bytes; whether
   the game can do without them is not known.
 - VIEW_K does not lower the time spent making objects either (3: 47 s against 42 by the same count): it is for the frame at rest.
+- **The same shapes are slow on every lap (Lugano, three flights):** road_m3_+12_+05_q62_35_f_q124_70 101 and 106 ms, bld_m3_+13_-01_q64_21
+  69 ms three times, lugano_lac_decor 27-29 ms six times. The first two are 0.7 and 0.1 MB, so it is not their size. Guess: a
+  shared texture nobody else holds then (bld_roof_coppi, 160 shapes; t_steep_bank). KEEP_MORE (Y_tieni) tests it.
+- With X_tutto the collision rebuild is the largest group: 48 of 160 frames, Lua 21 ms + physics 8, one engine call.
