@@ -41,5 +41,20 @@ the first second of the Lugano flight (the jump to the free camera), none over 1
 Two flights of one variant differ by about 5 % over 20 and 33 ms. The mean fps and the frames over 50 ms look better than
 the Malcantone's while four times as many frames are over 33 ms: that is the stutter one sees.
 
+Frames that are not the terrain swap (2026-12-23, not flown yet; the reading of the numbers is in docs/lezioni/ticino.md,
+"Long frames with no work of the streamer"):
+
+| file | what it tests |
+|---|---|
+| R_letture_prima.json / R_letture_nuove.json | tile files decoded whole in one frame, the old tree parser, no DDS in the warm-up / the new defaults |
+| S_castelli_prima.json / S_castelli_scaldati.json | first view of the castles of Bellinzona / the same with their seven shapes drawn at the start (texwarm.SHAPES) |
+| S_castelli_senza_dds.json | the same first view without the DDS materials in the warm-up |
+
 Read per run: mean fps, frames over 50 / 100 ms, the slow-frame lines by streamer act (burst / flip / near objects /
 terrain swap) with their mean RenderShadows and Lua, the `dynamic N (M to turn static ...)` part of the counts lines.
+
+The terrain window (2026-12-23, not flown yet): `T_finestra` today's block; `T_finestra_senza_ombre` the same without its
+shadows; `T_finestra_512` a block of 768 m; `T_pezzi256` the ground drawn by 5 x 5 small blocks, one placed a frame, the
+car on the hidden 1024 block; `T_pezzi256_insieme` / `T_pezzi512_insieme` a row placed in one frame (5 of 256 or 3 of 512
+samples) with a hidden 512 block. Before a flight in the pieces modes: drop the car on the ground, drive 100 m, and look
+at the ground's colours and the grass.

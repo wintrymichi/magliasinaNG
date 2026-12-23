@@ -148,7 +148,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Dependencies
-        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 pillow==12.3.0 fast_simplification==0.2.0
+        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 pillow==12.3.0 fast_simplification==0.2.0 etcpak==0.9.15
       - name: Base
         working-directory: beamng/ticino
         run: |

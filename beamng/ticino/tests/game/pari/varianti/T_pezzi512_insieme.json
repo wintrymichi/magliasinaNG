@@ -1,0 +1,1 @@
+{"stream": {"SLOW_FRAME_MS": 45, "TER_MODE": "pieces"}, "pieces": {"BATCH": 3, "SIZE": 512}, "level": {"window": 512}}

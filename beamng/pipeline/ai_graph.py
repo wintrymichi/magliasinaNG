@@ -1088,6 +1088,11 @@ def lane_clear(roads, P, rep, keep=(), orig=None):
 def ai_graph(roads, rep, obstacles=None):
     """The roads (AIRoads items, replaced in place) made explicit for map.lua, and the traffic roads chosen.
     obstacles: points of what stands beside the roads (obstacle_points), for lane_clear; None skips it."""
+    # a road of a single node is no link in map.lua and no line for the steps below (Locarno, ti_m1_2)
+    short = [o["name"] for o in roads if len(o["nodes"]) < 2]
+    if short:
+        rep["one_node_roads_dropped"] = short
+        roads[:] = [o for o in roads if len(o["nodes"]) > 1]
     coincident(roads, rep)
     one_way_joints(roads, rep)
     for _ in range(4):                                 # a ring is found once its kinks are gone, and the

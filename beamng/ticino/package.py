@@ -16,7 +16,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.join(HERE, "mod")
 # already compressed or small gain: stored
-STORED = (".png", ".jpg", ".dds", ".ogg", ".zip")
+STORED = (".png", ".jpg", ".ogg", ".zip")          # .dds: an atlas of 4096 px goes from 22 MB to about 1 MB
 
 
 def entries(out):

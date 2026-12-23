@@ -48,6 +48,7 @@ import shapely
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import area
 import lamps as pl
 import facade_relief as fr
 import pura_cantonale as pc
@@ -61,7 +62,7 @@ PREFIX = "auto"
 TILE = 128.0  # m: small, the game picks a detail level by the distance to the tile's middle (512 m tiles
               # put a house at the tile edge 360 m from it: never the near level)
 NEAR = 140.0             # m: the whole pieces up to here, then the far level without the metal
-BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (Ticino zones: Style)
+BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (outside the Malcantone: is_block)
 DRAW = 400.0             # m: the pieces are not drawn further off (the far level of the walls has its painted openings)
 SHOP_NEAR = 25.0         # m from a place of OSM to a house that may keep its shop windows
 DATI = os.path.join(PROJECT, "dati")
@@ -104,6 +105,22 @@ def period(gbaup):
     if gbaup <= 8019:
         return "late"
     return "new"
+
+
+TIES = ("new", "old", "mid", "late")    # a house with as many entries of one period as of another: the first of these. The
+# order the released Malcantone has (v3.5: 135 of 136 such houses); max(set(...)) took them in the order of Python's
+# string hash, which another PYTHONHASHSEED changes: the zones (seed 0) had another one
+
+
+def main_period(pers):
+    """The period most of a house's register entries have (None: no entry with a date)."""
+    return max((p for p in TIES if p in pers), key=pers.count, default=None)
+
+
+def is_block(poly):
+    """A city block of a Ticino zone (more than BLOCK_AREA on plan). Never a house of the Malcantone level: a zone
+    builds those too, and they keep the colours they have there."""
+    return bool(ZONE) and poly.area > BLOCK_AREA and not area.malcantone().intersects(shapely.box(*poly.bounds))
 
 
 class Gwr:
@@ -162,7 +179,7 @@ def palette(record=None):
         c = r.centroid
         reg = gwr.inside(r, (c.x, c.y), 60.0)
         pers = [period(b.get("gbaup")) for b in reg if b.get("gbaup")]
-        per = (max(set(pers), key=pers.count) if pers else None) if ages is None else ages.get(h["id"])
+        per = main_period(pers) if ages is None else ages.get(h["id"])
         if record is not None:
             record[h["id"]] = per
         add(per, "tone", tuple(_rgb(h.get("tone", "white"))))
@@ -817,7 +834,7 @@ def case_auto_step(root, report=None, only=None):
                 return None
             reg = gwr.inside(poly.buffer(1.0), (cen.x, cen.y), 80.0)
             pers = [period(b.get("gbaup")) for b in reg if b.get("gbaup")]
-            per = max(set(pers), key=pers.count) if pers else None
+            per = main_period(pers)
             key = f"{round(cen.x, 1)}:{round(cen.y, 1)}"
             photo = None
             if ptree is not None:
@@ -827,7 +844,7 @@ def case_auto_step(root, report=None, only=None):
                     if poly.buffer(1.0).contains(shapely.Point(*ph["c"])):
                         photo = ph
                         rep["photo_colours"] += 1
-            s = Style(P, per, key, photo, block=bool(ZONE) and poly.area > BLOCK_AREA)
+            s = Style(P, per, key, photo, block=is_block(poly))
             s.poly = poly
             s.shops = places.near(poly)
             s.n_open = 0

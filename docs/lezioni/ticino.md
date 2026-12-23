@@ -745,6 +745,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - First full .cdae build (run 41095920457): slice ti_1_m2 stopped in compile_level (min of an empty array): a shape whose
   <triangles> blocks are all empty. parse now refuses it (stays .dae), and any other error of one shape keeps that
   shape as .dae (listed in cdae.kept) instead of stopping the slice.
+
 ## Ticino server (thread "Studiare la mod tutta nel server", 2026-10-29)
 
 - With the 88 Ticino packs in mods the game spends 75-81 s at EVERY start in initDB (beamng.log: the last
@@ -1045,7 +1046,6 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   for a cover, dropped, timed out), collision cells, distinct shapes seen in the session, forest items, Lua heap. Read
   what grows next to the fps before guessing. extensions.ticino_stream.farSets(treeKm, bldKm) sets the far sets' reach
   at run time (0: none) for an A/B standing still.
-
 
 ## Far houses and the free camera (farbld.py, objects.lua far sets, stream.lua followFreeCamera, 2026-11-01)
 
@@ -1473,8 +1473,126 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - **2026-12-23, Lugano (ti_1_0): GitHub lost the runner after 113 minutes of finishing steps** ("The hosted runner lost
   communication with the server"), with no log at all (404) and everything done so far lost. The cause is not known:
   memory is the first suspect (dense zone, 16 GB + 16 GB of swap), not proven. Since then a part of the finishing steps
-  stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 5 minutes the last
+  stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 10 minutes the last
   lines and the memory go to the zones' release as `<zone>_live.txt`: read that one when a job has no log.
+
+- **2026-12-23, the loading screen stayed for ever on the first v3.6 base** (~13,000 errors "kdtreebox2d.lua:219: attempt
+  to compare nil with number", one a frame). facilities/facilities.facilities.json was copied like a shared file, the
+  first zone's copy for the whole region: it listed three gas stations whose pumps lay in the next zone's core (Eni,
+  Anfro, Grancia: no such objects in the base) and none of the other zones' stations. Now `region_net.merge_facilities`
+  joins the files of all zones and keeps only the pumps that are in the scene. Any per-zone file that names scene objects
+  needs a merge of its own, never `copy_shared`. Frame rates measured behind the loading screen are not valid: check
+  one screenshot of every run before reading its numbers.
+
+- **2026-12-23, forest.POOL_WARM 48 checked in the game** (27 km flight, same as with 24): frames over 100 ms 21 -> 3,
+  over 200 ms 13 -> 1 (the first jump), no "new Forest" on the way; it costs 5 s of loading (24.8 -> 29.9 s) and no
+  memory. Frames over 33 ms (~587) and 50 ms (~169) stay: they are the terrain swap and the collision cells.
+
+- **2026-12-23, the ~250 ms frames near the houses made by hand were their PNG atlases** (coop_caslano, tresa_bay,
+  caslano_flp, the fuel stations...: 10 frames over 200 ms in a lap of 5.6 km, the v3.5 none). An 18 KB shape took
+  200 ms: the game decodes a 4096 px colour PNG, with no line in the log, in the frame of the first object that uses it,
+  and again after the last one had gone (cg2_piccadilly twice in a lap). It cooks only the names with .color/.data/
+  .normal to DDS (temp/levels/...), the atlases are called t_<x>_atlas.png. In the Malcantone all is loaded with the
+  level. Now `pipeline/textures_dds.py` writes the base's textures as DDS as the game's own (BC7_UNORM_SRGB, BC4, BC5, all
+  the mipmaps) and region_base.py runs it on the whole base; .dds files are deflated in the zips.
+  The zones' level steps that split the atlases (`_p2`, `_p3` in the v3.5) do not run in a zone.
+- `etcpak.decompress_bc7` crashes Python (0.9.15): read a DDS back with PIL.
+
+- **2026-12-23, Locarno (ti_m1_2): ai_graph stopped after 3 h 40 of finishing steps** ("point array must contain 0 or >1
+  elements"): one AI road of the zone had a single node. ai_graph now leaves such roads out (rep one_node_roads_dropped).
+  The whole job was lost: since then a finishing step that fails leaves the build of before it as `root-<zone>-failed`
+  and `[zone finish <run id>] [zone retry]` goes on from there (taken from the faster zone builds, 9259a964).
+
+- **2026-12-23, textures as DDS in the game** (same lap of 5.6 km, PNG -> DDS): frames over 200 ms 10 -> 2 (both the first
+  jump), over 100 ms 14 -> 4-6, over 50 ms 44 -> 30-33, private memory 11.5 -> 10.9 GB, VRAM 6.6 -> 5.7 GB, playable 4.7 s
+  earlier, no visible difference in 11 views. A 4096 px atlas still cost 48-78 ms at its first house: region_base.py
+  now writes keep_mats.json and texwarm.keepStart keeps those textures loaded (~0.76 GB; setting texKeep).
+  What is left over 100 ms: the terrain swap, 111-206 ms, 6-7 a lap (engine: first draw of the moved block).
+- **The minimap without roads**: `type(td) == 'table'` in minimap.lua, but the game's td is a userdata, so the stock function
+  drew its empty map with no error. The test had a table as td. Give the stubs of engine objects as userdata (newproxy).
+- A probe wrapped round ui_apps_minimap_roads.drawRoads made a stack overflow in every frame: the mod hooks that
+  function again at every update. Never wrap what the mod hooks again; read its state (minimapStatus()).
+- A camera placed at raycast ground + h lands on roofs and canopies: take the z of the nearest AI node + 1.7 m. The
+  origins of the castle shapes are not their centres: aim at the middle of the bounding box.
+
+## First full build of Mendrisio, ti_1_m2 (2026-12-23)
+
+Found on the zone's zips with render3d and audits; the fixes have unit tests on made-up data
+(`tests/test_mendrisio_fixes.py`) and still have to be seen in a rebuilt zone.
+- A footpath under the railway (10295, -15685) went 410 m under the ground and stood 26 m over it at its other end:
+  its DTM data were on the embankment, the reweighting of `network_surface.solve` rejected them and the line ran on
+  along the slope of the few kept. Only pieces that lost ALL their data were caught. Now a line more than 10 m from its
+  data takes the swissTLM3D heights (`runaway`; the build prints "ran away").
+- `tunnels.mound` laid up to 2.8 m of ground over the road beside a portal (11383, -15420): it spared the terrain
+  vertices under a road, not those one square beside it, and the terrain is flat between vertices.
+- A chain-link on a wall came out in trapezes with gaps (9000, -12965; 9013, -12762; 9069, -12897): `fences.rebase`
+  looked for a wall VERTEX within 0.8 m, but they are 1-2 m apart, and between two the fence went down to the ground.
+  It reads the outline every 0.4 m now. The Malcantone uses the same code.
+- A new petrol canopy stood on a 7.4 m bank behind the forecourt (5780, -14103); the other five have at most 0.84 m of
+  fall. `new_canopy` takes at most 2 m now, and none where the survey has a roof.
+- `walls.roadside_runs` built six walls of the Malcantone in the zone, outside its terrain, with NaN heights (they were
+  the shapes the compiler refused). Data measured on the Malcantone's route need `area.in_zone` in every reader.
+- Shop signs: KFC, AXA and CASA kept their real name (`parody_name` leaves words under 4 letters and common words as
+  they are), Peugeot, Lexus and Honda stood inside a longer one. Chains need a row in `shopfronts.BRANDS`: list the
+  names of `reports/shopfronts.json` after the first build of a zone.
+
+## Long frames with no work of the streamer (branch swarm-frame, 2026-12-23)
+
+- **The tag of a slow frame says what the streamer was at, not what the frame paid for.** "prefetch" was the tag of every
+  frame in which the streamer had nothing to do, read or not; "gate" and "wait burst" are frames in which it waited. In
+  the PC logs of rounds r3/r4 (2026-12-21) the "gate" frames of 84-103 ms had Lua 0-2 ms and were TextureCooker +
+  Ticking: PNG textures cooked, then reloaded ("reloadResource File changed"), for objects made a few frames before, and
+  only in the first run with a cold temp cache. So a tag alone proves nothing: read `lua`, `engine` and what follows.
+- New in the slow-frame line: `last work: <act> N ms before`, `N first-time shapes M ms before (last <file>)`, `sign
+  plates loaded N`, `tile files decoded N (M at once)`, `collision pieces deleted N`; the acts `prefetch objects`,
+  `prefetch trees` and `nothing to do` instead of `prefetch`; `none/<act>` in the counts line.
+- Proven in the code: a tile file (up to 52 kB in Bellinzona) was decoded whole in one frame, and read ahead only when the
+  queue was empty. In the sim over Bellinzona the queue never was (0 calls in 140 s), so the frame of the tile change
+  decoded a whole row. Now sliced (objects.PARSE_MS) and also in the frames that wait for a burst (PREFETCH_WAIT_MS):
+  that frame's Lua 13.1 -> 9.0 ms mean, 23.4 -> 15.6 worst (luajit, sim_stream). It does not explain 190 ms by itself.
+- Proven in the code: the texture warm-up of the start looked for `.png`. When the base's textures became DDS it lost 214 of
+  its 396 materials (43 of them kept loaded by keep_mats.json), with no error. A filter on a file extension must be looked
+  for whenever a format changes. `texWarmDds`.
+- Not proven: the 644 ms at the first view of the castles. Their seven shapes are small (3.2 MB in all, the largest 1.3 MB; a
+  14 MB railway piece is made without such a frame), and their stone is one of three double-sided materials with a detail
+  map: a shader made at the first draw fits better than a large shape. The warm-up draws that stone on a quad already, so if
+  it is the shader it is the one for shapes; the roofs, openings and plinths of the same shapes were among the 214. `texwarm.SHAPES` draws the real shapes at the start to tell.
+- In-game check (kit `tests/game/pari`, variants R_* and S_*): each variant in a fresh game, second lap; compare the slow
+  lines by act, and frames.csv over 33 / 50 / 100 ms. For the castles delete nothing between runs but start each from a
+  fresh game: a driver's shader cache may hide the effect after the first run, so fly `prima` first and once more last.
+
+- **2026-12-23, drawn terrain in pieces (`terMode` "pieces", terpieces.lua; outside the game only)**:
+  - A TerrainBlock of N samples has N - 1 squares (BeamNG.Earth lattice.lua, P1): blocks laid side by side at N samples
+    leave a slit of 1.5 m along every seam. The first version did; the audit counted N squares and passed it. Pieces now
+    overlap by 4 samples. The one window has the same slit on its north and east sides, over the far tile's skirt.
+  - With that overlap the pieces no longer end on tile edges: the far tiles at the grid's rim are under the real ground in
+    part, from ~330 m off the car. They are drawn 2.5 m lower there (objects.FAR_SINK_M).
+  - Known from BeamNG.Earth's notes (Linux 0.39/0.40), to be checked on Windows 0.41: only the first block collides;
+    a second one created with a vehicle in the world dropped the vehicle through the ground (`pieces.CREATE` "start");
+    `setRenderEnabled(false)` keeps the collision, `disableCollision()` also stops the drawing; base, detail and macro
+    textures start at each block's corner; any block's change empties the GroundCover of the whole level.
+  - A 512 window was called impossible in the study of 2026-12-21 ("at least 4 tiles"): with 2 tiles the places
+    FOLLOW_LO..HI have no answer (lo 1 > hi 0), but following the car in metres works (stream.lua followAt).
+  - tests/sim_stream.lua: SIMCLOCK=1 gives the streamer the sim's time, so bursts, waits and the gate run as in the game
+    without REALTIME; CHECK=1 audits the terrain in every frame (ter_check.lua).
+  - tests/test_helper.py says DIFFERENT since the 1024 window (the helper's --once makes the built 2048 one, the Lua
+    1024): already so before this change, not fixed here.
+
+## What one terrain change costs, measured in the game (0.41, Windows, 2026-12-23)
+
+Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The frame includes the call itself.
+- Same .ter under a new name: drawn 67 ms (Lua 28 + terrain shadows 35), hidden 35 ms (28 + 7): no draw, no shadow cost.
+- Moving a drawn block: 128 samples 39-50 ms, 256 38-54, 512 36-45, 1024 67-72. The shadows cost about 35 ms at any
+  size, the Lua call grows with the area (1.7 / 3 / 8 / 27.5 ms). Making a block: 67-91 ms.
+- Collision comes from one block only. A hidden main block still collides; a second block made later never does. But
+  after `be:reloadCollision()` with the main one HIDDEN (setHidden) the physics takes the second block and the car falls
+  through beside it. The streamer calls reloadCollision for the objects: the physics block must not be `hidden`.
+- Four 512 blocks in place of the window: heights, seams, shadows and grass right, base colours wrong (each block lays
+  the whole window's base map from its own corner): every piece needs its own base map.
+- Mistakes of the test: deleting the .ter the block still used ("cannot read"); a .ter cut outside the window is too
+  short and crashes the game natively; the first numbers left out the time of the call (measure the frame that
+  contains it); a high camera with an absolute z under the ground gave a grey picture; `isEnabled` of a light is a
+  field, not a method.
 
 ## Faster zone builds (2026-12-23, branch claude/project-thread-tuz09r)
 
@@ -1503,7 +1621,22 @@ same to the byte: every changed step was run with the old and the new code on th
   (`.before_step`, hard links), puts it back on an error, and the job keeps the build as `root-<zone>-failed` for 2 days;
   `[zone finish <run>]` goes on from there with the code of its commit.
 
+- **What a killed process leaves** (found by a review, 2026-12-23): when the OOM killer took the process of a step, its
+  workers waited for ever with the log's pipe open, and the job with them until the 6 h limit. run_one gives every step a
+  process group of its own and kills what is left of it. A plain `multiprocessing.Pool` hangs in the same way: use
+  tilepool.pmap. A perf_* step that loses a worker runs again with one process (before, the zone went on without it).
+- When the build itself is killed, `.before_step` stays: `--finish --rest` starts again from it.
+- `zipfile.open(ZipInfo)` ignores the compresslevel of the archive: the zips were always packed at level 6, the threads
+  packed at 9, three times as slow for 1 % less. A test on random bytes did not show it (they pack the same at every level).
+- The live log goes up every 10 minutes: 20 zones at once share the 1000 requests an hour of the repository's token.
+- Python loops that look for near things are worth more than the cores: `road_seams` scanned all the faces for each shape,
+  `verge_grass` read every road shape twice, `rock_faces` made 25 dictionary lookups per point.
+- 9 wall shapes of Lugano west (`walls/rwalls_*`, e.g. `rwalls_-02_-01`) have NaN heights: not from this work, kept as it
+  was, to be looked at.
+
 Mistakes of the comparison itself, to not repeat:
+- Several threads comparing dense levels filled the disk three times (3 to 6 GB a pair): a full disk shows up as "files
+  differ". Keep the hashes of the old result and delete it before the new run.
 - One canopy of 375 missing: not the new code, the test had rewritten `dati/buildings_diff.json` of one of the two copies.
   Give the two builds the same `dati` and `work` before blaming the code.
 - A checkpoint per stage (1.5 GB each) filled the disk and stopped both builds: one rolling checkpoint is enough.

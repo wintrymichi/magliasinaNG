@@ -1,0 +1,75 @@
+-- The street lamps' lights of the streamed level at night (stream.lua calls update()). The zones carry them as the
+-- Malcantone does: SpotLights with nightLight "1" and isEnabled false. The game's core/environment/nightLights lists such
+-- lights ONCE, when the level starts, and switches that list at dusk and dawn: in the Ticino level nothing is streamed yet
+-- then (every log: "Registered 0 night lights"; the Malcantone 2,182), so no lamp was ever lit. Here the live ones
+-- (objects.nightLights) are switched, only the MAX nearest within RADIUS_M of the camera; none casts a shadow.
+--
+-- Settings (/settings/ticino.json): "nightLamps": false leaves them off.   Console: require('ticino/lamps').stats()
+
+local M = {}
+
+M.ON = true
+M.RADIUS_M = 600           -- the lights are in the scene for 2 tiles (at least 768 m)
+M.HYST_M = 40              -- a lit one goes off only this far beyond
+M.MAX = 200                -- lit at once at most (Bellinzona has up to 260 within 600 m)
+M.EVERY_S = 0.5
+M.PER_ROUND = 60           -- switched in one round at most, the nearest first
+M.DUSK, M.DAWN = 0.28, 0.78 -- time of day (0 noon, 0.5 midnight): in the Malcantone's videos lit at 0.29, not at 0.27
+
+local lit, nLit, live, since = {}, 0, 0, math.huge
+
+function M.isNight()
+  local env = rawget(_G, 'core_environment')
+  local tod = env and env.getTimeOfDay and env.getTimeOfDay()
+  local t = type(tod) == 'table' and tod.time
+  return type(t) == 'number' and t >= M.DUSK and t < M.DAWN
+end
+
+local function switch(id, on)
+  local o = scenetree.findObjectById(id)
+  if not o then return end
+  if not pcall(function() o:setLightEnabled(on) end) then o:setField('isEnabled', 0, on and '1' or '0') end
+end
+
+function M.reset() lit, nLit, live, since = {}, 0, 0, math.huge end
+
+-- lights: id -> { x, y } of the live ones; (x, y): the camera or the car
+function M.update(dt, lights, x, y)
+  since = since + (dt or 0)
+  if since < M.EVERY_S then return end
+  since = 0
+  for id in pairs(lit) do                       -- deleted by the streamer
+    if not lights[id] then lit[id] = nil; nLit = nLit - 1 end
+  end
+  local near = {}
+  live = 0
+  local night = M.ON and M.isNight()
+  if night or nLit > 0 then
+    for id, p in pairs(lights) do
+      live = live + 1
+      local d = math.sqrt((p[1] - x) ^ 2 + (p[2] - y) ^ 2) - (lit[id] and M.HYST_M or 0)
+      if night and d <= M.RADIUS_M then near[#near + 1] = { d, id } end
+    end
+  end
+  table.sort(near, function(a, b) if a[1] ~= b[1] then return a[1] < b[1] end return a[2] < b[2] end)
+  local want = {}
+  for i = 1, math.min(#near, M.MAX) do want[near[i][2]] = true end
+  local budget = M.PER_ROUND
+  for id in pairs(lit) do
+    if budget <= 0 then return end
+    if not want[id] then switch(id, false); lit[id] = nil; nLit = nLit - 1; budget = budget - 1 end
+  end
+  for i = 1, math.min(#near, M.MAX) do
+    if budget <= 0 then return end
+    local id = near[i][2]
+    if not lit[id] then switch(id, true); lit[id] = true; nLit = nLit + 1; budget = budget - 1 end
+  end
+end
+
+function M.stats()
+  local s = { night = M.isNight(), live = live, lit = nLit }
+  if rawget(_G, 'dump') then dump(s) end
+  return s
+end
+
+return M

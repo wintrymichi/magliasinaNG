@@ -56,7 +56,8 @@ SOUNDS_FILE = "sounds.json"    # the ambient sound emitters, out of the scene: b
 SOUND_RADIUS = 600             # m: base.lua RADIUS_M (stored in sounds.json)
 SOUND_FIELDS = ("useTrackDescriptionOnly", "is3D", "isLooping")   # set on every emitter (base.lua: play()); volume per point
 SMALL = ("theTerrain.terrain.json", "info.json", "art/forest/managedItemData.json", "signals.json",
-         "signalControllerDefinitions.json", "city.sites.json", "facilities.sites.json", "main.decals.json")
+         "signalControllerDefinitions.json", "city.sites.json", "facilities.sites.json", "main.decals.json",
+         "facilities/facilities.facilities.json", "facilities/fuel.jpg")
 
 
 # ------------------------------------------------------------------ the slices
@@ -387,7 +388,8 @@ def main():
         json.dump(item_data, f, indent=1)
 
     region.copy_shared(srcs, dst, {})
-    report.update(region.write_spots(srcs, dst))
+    report.update(region.write_spots(
+        srcs, dst, {o.get("name") for kept in kept_by_zone for objs in kept.values() for o in objs}))
     with wopen(os.path.join(a.out, "region_report.json"), "w") as f:
         json.dump(report, f, indent=1)
     with wopen(os.path.join(dst, "col", "col.materials.json"), "w") as f:
@@ -571,6 +573,13 @@ def main():
     log("base of %d zones: %d spawn points, %d tiles, %d forest tiles, %d far cells, %d collision cells, %d warm-up "
         "shapes in %.0f s" % (len(zones), len(spawns), len(tiles), len(ftiles), len(far), len(cells), len(shp),
                               time.time() - t0))
+    # the houses' textures as DDS: a 4096 px PNG atlas cost ~250 ms in the frame its first house was made
+    import textures_dds
+    textures_dds.convert_level(dst, LEVEL, log=log)
+    keep, keep_b = textures_dds.keep_materials(dst, LEVEL)
+    with wopen(os.path.join(dst, "keep_mats.json"), "w") as f:
+        json.dump(keep, f)
+    log("large textures kept loaded: %d materials, %.0f MB" % (len(keep), keep_b / 1e6))
     if a.dist:
         import package
         import pack_region

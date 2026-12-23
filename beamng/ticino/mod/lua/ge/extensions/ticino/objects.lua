@@ -68,6 +68,13 @@ M.GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shop
 M.COL_LAZY = 0             -- 1 tried: 25 cells of 128 m were 1.1 M triangles, a rebuild 170-250 ms in Lugano
 M.SLOW_SPAWN_MS = 40       -- an object (or far tile) that takes longer to make is logged with its shape
 M.CACHE_TILES = 400
+-- Tile files are read ahead (prefetch) for at most this many ms of Lua a frame, an entry at a time, instead of one
+-- jsonDecode of the whole file (up to 52 kB in Bellinzona) in one frame. 0: whole files, as before 2026-12-23.
+M.PARSE_MS = 2
+-- A tile still within reach of the car (maxRadius + 1) never leaves the cache: first in, first out dropped tiles in use
+-- after ~12 tiles of a straight drive (2 with the light preset), and the next retarget() decoded them again in its one
+-- frame. false: as before.
+M.CACHE_KEEP_NEAR = true
 M.FAR_SHAPE = '/levels/%s/far/f_%d_%d.cdae'
 -- The base's own far tiles (stream.json farFine, farlod.build_fine: the slices' far tiles made again with the far
 -- ground's normals; the slices' lean 45 degrees at every border, a line of shade along every tile edge seen from the
@@ -113,7 +120,10 @@ local function numSet(keys)
   return set, n
 end
 
+M.nightLights = {}         -- id -> { x, y } of the live street lamp lights: lamps.lua switches them (the game does not)
+
 function M.init(cfg, level, group)
+  M.nightLights = {}
   S = { cfg = cfg, level = level, group = group, tiles = {}, tileOrder = {}, live = {}, farLive = {},
         queue = {}, qpos = 1, colDirty = false, maxR = 0,
         stats = { created = 0, deleted = 0, failed = 0, tilesRead = 0 }, fresh = {} }
@@ -139,7 +149,63 @@ function M.init(cfg, level, group)
   cfg.colCells = nil
 end
 
-local function tile(cx, cy)
+-- The end of the JSON object that starts at s:sub(p, p) == '{' (the place of its closing brace), or nil
+local function objectEnd(s, p)
+  local find, byte = string.find, string.byte
+  local depth, q = 0, p
+  while true do
+    q = find(s, '[{}"]', q)
+    if not q then return nil end
+    local c = byte(s, q)
+    if c == 123 then depth = depth + 1
+    elseif c == 125 then
+      depth = depth - 1
+      if depth == 0 then return q end
+    else                                     -- a string: its closing quote, over the escapes
+      while true do
+        q = find(s, '["\\]', q + 1)
+        if not q then return nil end
+        if byte(s, q) == 34 then break end
+        q = q + 1
+      end
+    end
+    q = q + 1
+  end
+end
+
+-- An entry of a tile as the streamer keeps it
+local function addEntry(t, e)
+  local i = #t + 1
+  t[i] = e
+  local cap = e.g and M.GROUP_R[e.g]
+  if cap and (e.r or 0) > cap then e.r = cap end
+  if e.g == M.FAR_BLD_GROUP then          -- the houses' indices (bldMade)
+    t.bld = t.bld or {}
+    t.bld[#t.bld + 1] = i
+  end
+end
+
+local function remember(key, t)
+  S.tiles[key] = t
+  S.tileOrder[#S.tileOrder + 1] = key
+  S.stats.tilesRead = S.stats.tilesRead + 1
+  local c, R = M.CACHE_KEEP_NEAR and S.centre, S.maxR + 1
+  local tries = #S.tileOrder
+  while #S.tileOrder > M.CACHE_TILES and tries > 0 do
+    tries = tries - 1
+    local old = table.remove(S.tileOrder, 1)
+    local x, y = old:match('^(%-?%d+)_(%-?%d+)$')
+    if c and math.max(math.abs(tonumber(x) - c[1]), math.abs(tonumber(y) - c[2])) <= R then
+      S.tileOrder[#S.tileOrder + 1] = old
+    else
+      S.tiles[old] = nil
+    end
+  end
+end
+
+-- The entries of tile (cx, cy), its file read and decoded if need be; clock and budgetMs: at most that long in this
+-- call (then nil, and the next call goes on; prefetch), without them to the end.
+local function tile(cx, cy, clock, budgetMs)
   local key = cx .. '_' .. cy
   local t = S.tiles[key]
   if t ~= nil then return t or nil end
@@ -148,26 +214,48 @@ local function tile(cx, cy)
     return nil
   end
   if not files.near(key) then return nil end          -- served and not there yet: asked again at refresh()
-  local ok, data = pcall(jsonDecode, readFile(files.map(string.format(M.TILE_FILE, S.level, cx, cy))) or '')
-  t = (ok and type(data) == 'table') and data or false
-  if t then
-    for i, e in ipairs(t) do
-      local cap = e.g and M.GROUP_R[e.g]
-      if cap and (e.r or 0) > cap then e.r = cap end
-      if e.g == M.FAR_BLD_GROUP then          -- the houses' indices (bldMade)
-        t.bld = t.bld or {}
-        t.bld[#t.bld + 1] = i
+  local sliced = (M.PARSE_MS or 0) > 0
+  local ps = S.parsing
+  local t0 = clock and clock()
+  if not ps or ps.key ~= key then
+    ps = { key = key, cx = cx, cy = cy, txt = readFile(files.map(string.format(M.TILE_FILE, S.level, cx, cy))) or '',
+           t = {}, pos = 2 }
+    if sliced and ps.txt:sub(1, 1) ~= '[' then sliced = false end
+  end
+  if not budgetMs then S.stats.tilesSync = (S.stats.tilesSync or 0) + 1 end
+  local ok = false
+  if sliced then
+    local txt = ps.txt
+    ok = true
+    while true do
+      local p = txt:find('[^%s,]', ps.pos)
+      if not p or txt:byte(p) == 93 then ok = p ~= nil; break end      -- the closing bracket: done
+      local e = txt:byte(p) == 123 and objectEnd(txt, p)
+      local good, v = false, nil
+      if e then good, v = pcall(jsonDecode, txt:sub(p, e)) end
+      if not good or type(v) ~= 'table' then ok = false; break end
+      addEntry(ps.t, v)
+      ps.pos = e + 1
+      if budgetMs and clock() - t0 > budgetMs then
+        S.parsing = ps
+        return nil
       end
     end
+    t = ok and ps.t
   end
-  S.tiles[key] = t
-  S.tileOrder[#S.tileOrder + 1] = key
-  S.stats.tilesRead = S.stats.tilesRead + 1
-  while #S.tileOrder > M.CACHE_TILES do
-    S.tiles[table.remove(S.tileOrder, 1)] = nil
+  if S.parsing and S.parsing.key == key then S.parsing = nil end
+  if not ok then                                      -- the whole file at once (PARSE_MS 0, or nothing we can cut)
+    local good, data = pcall(jsonDecode, ps.txt)
+    t = false
+    if good and type(data) == 'table' then
+      t = {}
+      for _, e in ipairs(data) do addEntry(t, e) end
+    end
   end
+  remember(key, t)
   return t or nil
 end
+M._tile = function(cx, cy, clock, budgetMs) return tile(cx, cy, clock, budgetMs) end      -- (tests)
 
 -- The shape file to load: the zones' shapes are compiled to .cdae at build time (dae2cdae.py: no Collada import while
 -- driving). Should a tile name a .cdae that is not installed (an older zone zip beside a newer one) the .dae is
@@ -219,6 +307,7 @@ local function seen(name)
   if S.seen[name] then return end
   S.seen[name] = true
   S.nSeen = (S.nSeen or 0) + 1
+  S.lastSeen = name
 end
 
 -- the fresh dynamic objects turned static in one frame: true when it did (stream.lua calls it every frame)
@@ -276,6 +365,7 @@ local function spawn(e, col, dyn)
   if e.s then o:setScale(vec3(e.s[1], e.s[2], e.s[3])) end
   S.group:addObject(o)
   if e.class == 'TSStatic' and not dyn then fresh(o:getID()) end
+  if e.nightLight and e.class ~= 'TSStatic' then M.nightLights[o:getID()] = { p[1], p[2] } end
   return o:getID()
 end
 M._spawn = spawn
@@ -288,6 +378,7 @@ local function flipWanted(key, rec)
 end
 
 local function delete(id)
+  M.nightLights[id] = nil
   local o = scenetree.findObjectById(id)
   if o then o:delete() end
 end
@@ -337,6 +428,7 @@ end
 -- Returns the number of operations queued.
 function M.retarget(cx, cy)
   local old, new = S.cell, { cx, cy }
+  S.centre = new                    -- the tiles round it stay in the cache (remember)
   local colR = S.cfg.collisionRadius or 1
   local R = S.maxR
   local dels, cols, adds = {}, {}, {}
@@ -532,22 +624,29 @@ function M.stepDels(clock, budgetMs)
 end
 
 -- Read (at most n) tile files the next move may need, one ring beyond the largest radius, so that retarget finds them
--- read. Returns the number read.
-function M.prefetch(n)
+-- read; with a clock for at most budgetMs (PARSE_MS) of Lua, the rest of the file in the next calls. Returns the
+-- number worked on (0: all are read).
+function M.prefetch(n, clock, budgetMs)
   local c = S.cell
-  if not c then return 0 end
+  if not c or S.readAhead == c then return 0 end
+  if clock and (M.PARSE_MS or 0) > 0 then budgetMs = budgetMs or M.PARSE_MS else clock, budgetMs = nil, nil end
+  if S.parsing and files.ready(S.parsing.key) then
+    tile(S.parsing.cx, S.parsing.cy, clock, budgetMs)
+    return 1
+  end
   local R = S.maxR + 1
   local done = 0
   for ty = c[2] - R, c[2] + R do
     for tx = c[1] - R, c[1] + R do
       local key = tx .. '_' .. ty
       if S.has[key] and S.tiles[key] == nil and files.ready(key) then
-        tile(tx, ty)
+        tile(tx, ty, clock, budgetMs)
         done = done + 1
         if done >= n then return done end
       end
     end
   end
+  if done == 0 and not files.serving() then S.readAhead = c end    -- no more looking until the car's tile changes
   return done
 end
 
@@ -596,6 +695,7 @@ function M.updateCols(x, y, force)
   for k, ids in pairs(C.live) do
     if not want[k] then
       for _, id in ipairs(ids) do delete(id) end
+      C.deleted = (C.deleted or 0) + #ids
       C.live[k] = nil
       C.tris = (C.tris or 0) - ((C.liveTris or {})[k] or 0)
       if C.liveTris then C.liveTris[k] = nil end
@@ -907,10 +1007,24 @@ function M.updateFar(cx, cy, wcx, wcy, n)
   return deleted + M.updateFarTrees(cx, cy) + M.updateFarBld(cx, cy)
 end
 
+-- The terrain pieces (terpieces.lua) set farCover(x0, y0, x1, y1): is the square of far tiles under drawn terrain, and is
+-- a far tile under it in part (then it is drawn FAR_SINK_M lower: its 12 m squares would stick out of the real ground;
+-- as BeamNG.Earth's sunk ring at its block's edge)? nil: the terrain window says it.
+M.farCover = nil
+M.FAR_SINK_M = 2.5
+
 function M._farHide(f)
   local w = S.farWin
   if not w then return end
-  if f.k == 0 then
+  if M.farCover then
+    local sink
+    f.win, sink = M.farCover(farSquare(f))
+    if sink ~= (f.sunk or false) then
+      f.sunk = sink
+      local o, tm = scenetree.findObjectById(f.id), S.cfg.cell * S.cfg.square
+      if o then o:setPosition(vec3(S.cfg.origin[1] + f.cx * tm, S.cfg.origin[2] + f.cy * tm, sink and -M.FAR_SINK_M or 0)) end
+    end
+  elseif f.k == 0 then
     f.win = f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] or false
   else
     -- a coarse tile is never wanted over the window, but an old one (a jump) may still be there: hidden under the
@@ -919,6 +1033,12 @@ function M._farHide(f)
     f.win = x0 < w[1] + w[3] and w[1] <= x1 and y0 < w[2] + w[3] and w[2] <= y1 or false
   end
   farApplyHidden(f)
+end
+
+-- The tiles under drawn terrain changed (a terrain piece placed)
+function M.refreshFarHide()
+  if not S then return end
+  for _, f in pairs(S.farLive or {}) do M._farHide(f) end
 end
 
 -- Is every wanted entry over the square of f made (or with no file at all)?
@@ -1944,7 +2064,9 @@ function M.counts()
               far = S.stats.farMade or 0, farDel = S.stats.farDropped or 0,
               ft = S.stats.farTrees or 0, ftDel = S.ft and S.ft.removed or 0,
               fb = S.stats.farBld or 0, fbDel = S.fb and S.fb.removed or 0,
-              flipped = S.stats.flipped or 0, dynMade = S.stats.dynMade or 0 }
+              flipped = S.stats.flipped or 0, dynMade = S.stats.dynMade or 0,
+              seen = S.nSeen or 0, lastSeen = S.lastSeen, tiles = S.stats.tilesRead, tilesSync = S.stats.tilesSync or 0,
+              colDel = S.col.deleted or 0 }
   S.stats.maxSpawn, S.stats.maxShape, S.stats.spawnMs = 0, nil, 0
   return c
 end

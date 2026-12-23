@@ -29,6 +29,7 @@ import shapely
 from shapely.geometry import Polygon, MultiPolygon
 from scipy.ndimage import minimum_filter, maximum_filter, map_coordinates
 from scipy.spatial import cKDTree
+import area
 from config import WORK, NO_PHOTO
 from geo import Grid
 import bng
@@ -873,6 +874,9 @@ def roadside_runs(runs=None):
     from scipy.ndimage import median_filter, gaussian_filter1d
     if runs is None:
         runs = json.load(open(os.path.join(WORK, "roadside_walls.json")))
+    # measured along the route of the Malcantone: a Ticino zone gets the same file, its walls stood outside the zone's
+    # terrain with NaN heights (Mendrisio 2026-12-23)
+    runs = [r for r in runs if r["pts"] and area.in_zone(*np.array(r["pts"], float)[:, :2].T).all()]
     runs = sorted((r for r in runs if len(r["pts"]) > 1), key=lambda r: (r["side"], r["s0"]))
     joined = []
     for r in runs:

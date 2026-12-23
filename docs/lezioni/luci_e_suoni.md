@@ -20,6 +20,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - In a night view from above, the big white cone was the player car's headlights, not a lamp: turn them off first.
 - Spot lumen barely changed the picture (3000 vs 6000 alike); range and cone width did.
 - fuel_stations.LIGHT (the canopy lights) is defined but never placed: the v3.0.40 zip has no light but the lamps'.
+- The Ticino's towns were dark at midnight (Bellinzona, 2026-12-23) with every lamp in place: 28 posts and 28 SpotLights
+  within 200 m of the crossing (11689, 23081) in the slice, about 21 lights per km of town road in ti_1_3, ti_m1_0 and
+  ti_0_m1 alike, and the same density as v3.5 where the two overlap. The game lists the nightLight objects ONCE, at the
+  start of the level ("Registered N night lights" in beamng.log: 2,182 in the Malcantone, 0 in every Ticino log), and
+  switches only that list; streamed lights come later with isEnabled false and stay off. ticino/lamps.lua switches the
+  live ones now (the 200 nearest within 600 m, no shadows, settings "nightLamps"). Whatever the game registers at level
+  start must be done by the streamer for streamed objects: the houses' windows (nightEmissive, also 0 registered) are
+  still dark in the Ticino.
+- Caslano is in zone ti_0_m1 (x -3390..4290, y -8571..-891), not in ti_m1_0.
 
 ## Sounds
 

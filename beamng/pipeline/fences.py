@@ -144,20 +144,38 @@ def fence_mesh(mb, P):
     mb.add("mp_fence_post", V, uvs=V[:, :2], normals=bng.flat_normals_soup(V))
 
 
+TOP_STEP = 0.4           # m between the points of a wall's top looked up
 CREST_R = 0.8            # m: a fence point this near a wall stands on its top
+
+
+def wall_tops(feet):
+    """Points (x, y) along the outlines of the walls at most TOP_STEP m apart, and the height of the top there. The
+    vertices alone are 1-2 m apart: between two of them a fence point found no wall within CREST_R and went down to the
+    ground, a chain-link in trapezes with gaps between (Mendrisio 2026-12-23, 9000, -12965)."""
+    P, Z = [], []
+    for poly, V, _, zt, _ in feet:
+        W, zw = np.roll(V, -1, 0), np.roll(zt, -1)
+        # V holds the rings one after the other: from the last vertex of one to the first of the next is no edge
+        side = shapely.distance(poly.boundary, shapely.points((V + W) / 2)) < 0.05
+        P.append(V)
+        Z.append(zt)
+        for a, b, za, zb in zip(V[side], W[side], zt[side], zw[side]):
+            t = np.linspace(0, 1, int(np.ceil(np.hypot(*(b - a)) / TOP_STEP)) + 1)[1:-1]
+            P.append(a + (b - a) * t[:, None])
+            Z.append(za + (zb - za) * t)
+    return np.concatenate(P), np.concatenate(Z)
 
 
 def rebase(items, feet, ground):
     """v3.0: the fences on the walls as built. fences.json holds the crests measured on the walls of v1.x; the walls
     were measured again since (another top, the smoothed survey), and the chain-link stood in the wall or over it,
-    or half in the ground. Every point goes onto the top of the nearest wall within CREST_R m (its highest vertex
+    or half in the ground. Every point goes onto the top of the nearest wall within CREST_R m (its highest point
     there), else onto the ground; a fence along another one (two crest lines of one wall) is laid once."""
     import guardrail_mesh
     from scipy.spatial import cKDTree
     if feet:
-        P = np.concatenate([f[1] for f in feet])
-        Z = np.concatenate([f[3] for f in feet])
-        tree = cKDTree(P[:, :2])
+        P, Z = wall_tops(feet)
+        tree = cKDTree(P)
     out = []
     for it in items:
         Q = np.array(it["pts"], float)

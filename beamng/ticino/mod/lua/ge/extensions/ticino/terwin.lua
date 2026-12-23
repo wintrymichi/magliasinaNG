@@ -1,6 +1,6 @@
 -- Ticino streaming: the terrain window and its base colour maps, put together from the zone's blocks.
 -- No game API except file reading (io.open in the game resolves level paths, also inside the mod's zip):
--- tests/test_lua.sh runs it outside the game and compares the result with blocks.window_ter.
+-- tests/test_lua.py runs it outside the game and compares the result with blocks.window_ter.
 --
 -- Blocks (beamng/ticino/blocks.py): blocks/terrain/t_<bx>_<by>.bin = B*B uint16 heights then B*B uint8 layers, rows
 -- from the south; blocks/base/<key>_<bx>_<by>.rgb = (B/P)^2 RGB pixels, rows from the south. The window: W*W samples
@@ -11,6 +11,8 @@ local png = require('ticino/png')
 local M = {}
 
 local sub, rep, concat = string.sub, string.rep, table.concat
+local byte, char = string.byte, string.char
+local unpack = unpack or table.unpack
 
 M.CACHE_BLOCKS = 16          -- blocks kept in memory (heights + layers, 4.9 MB each at 1280)
 
@@ -106,6 +108,158 @@ end
 
 function M.basePng(cache, cfg, key, wx, wy, yield)
   return concat(M.basePngParts(cache, cfg, key, wx, wy, yield))
+end
+
+-- A block cache that gives the frame back (yieldFn) after every block it had to read: a 4.9 MB terrain block took
+-- 20-50 ms, a move read 2-4 of them in one frame (150-230 ms frames in the highway test)
+function M.yieldingCache(cache, yieldFn)
+  return { get = function(_, name)
+    local misses = cache.misses
+    local d = cache:get(name)
+    if cache.misses ~= misses then yieldFn() end
+    return d
+  end }
+end
+
+-- Only the layer rows of a window, at the places terParts gives them (parts[W + 3 + row from the south])
+function M.layerParts(cache, cfg, wx, wy, yield)
+  local B, W = cfg.block, cfg.window
+  local parts = {}
+  for r, s in ipairs(windowRows(cache, 't_', B, W, wx, wy, 1, 2 * B * B, '\0', 'south', yield)) do parts[W + 2 + r] = s end
+  return parts
+end
+
+-- One map whose every pixel comes from the base map of the material under its centre sample (layers: terParts or
+-- layerParts of the same window). layerKey: terrain material -> its streamed map. A material without a streamed map
+-- (the forest floors, concrete, banks: tiling textures) gives its pixels its own colour (stream.json baseFlat: the mean
+-- of its texture); up to 2026-11-01 they took the first map, the asphalt's light grey: white patches over every wood
+-- from San Salvatore. A base without baseFlat keeps that old way. Rows from the north, cfg.window / cfg.basePx pixels.
+function M.combinedRows(cache, cfg, layerKey, layers, wx, wy, yieldFn)
+  local P, W = cfg.basePx, cfg.window
+  local Wp = W / P
+  local half = math.floor(P / 2)
+  local ycache = M.yieldingCache(cache, yieldFn)
+  local keyRows, keyIdx = {}, {}
+  for i, key in ipairs(cfg.baseTextures) do
+    keyRows[i] = windowRows(ycache, key .. '_', cfg.block / P, Wp, wx / P, wy / P, 3, 0, '\128\128\128', 'north', yieldFn)
+    keyIdx[key] = i
+  end
+  local lk, flat = {}, {}
+  local bf = cfg.baseFlat or {}
+  for li, name in ipairs(cfg.materials or {}) do
+    local key = layerKey[name]
+    local c = bf[name]
+    if key and keyIdx[key] then lk[li - 1] = keyIdx[key]
+    elseif c then flat[li - 1] = string.char(c[1], c[2], c[3])
+    else lk[li - 1] = 1 end
+  end
+  local out = {}
+  for i = 0, Wp - 1 do
+    local rs = Wp - 1 - i
+    local lrow = layers[W + 3 + rs * P + half]
+    local buf = {}
+    for x = 0, Wp - 1 do
+      local l = lrow:byte(x * P + half + 1)
+      local f = flat[l]
+      if f then
+        buf[x + 1] = f
+      else
+        local src = keyRows[lk[l] or 1][i + 1]
+        buf[x + 1] = src:sub(3 * x + 1, 3 * x + 3)
+      end
+    end
+    out[i + 1] = concat(buf)
+    if i % 32 == 31 then yieldFn() end
+  end
+  return out
+end
+
+-- An image of n x n RGB pixels with a border of one more pixel (rows: n + 2 strings of (n + 2) * 3 bytes) drawn f times
+-- larger, bilinear between the pixel centres: n * f rows of n * f pixels. The border makes two maps side by side meet
+-- without a step.
+function M.enlarge(rows, n, f, yieldFn)
+  local out, N = {}, n * f
+  local cols = {}                                    -- source column (0-based, in the bordered image) and weight
+  for o = 0, N - 1 do
+    local p = (o + 0.5) / f + 0.5
+    local i = math.floor(p)
+    cols[o] = { i, p - i }
+  end
+  local dec = {}
+  local function row(i)
+    local d = dec[i]
+    if not d then
+      d = { byte(rows[i + 1], 1, -1) }
+      dec[i], dec[i - 2] = d, nil
+    end
+    return d
+  end
+  local mix, buf = {}, {}
+  for o = 0, N - 1 do
+    local i, w = cols[o][1], cols[o][2]
+    local a, b = row(i), row(i + 1)
+    for k = 1, (n + 2) * 3 do mix[k] = a[k] + (b[k] - a[k]) * w end
+    local parts, m = {}, 0
+    for x = 0, N - 1 do
+      local c, v = cols[x][1] * 3, cols[x][2]
+      for k = 1, 3 do
+        m = m + 1
+        buf[m] = math.floor(mix[c + k] + (mix[c + 3 + k] - mix[c + k]) * v + 0.5)
+      end
+      if m >= 192 or x == N - 1 then                 -- string.char takes a few hundred arguments at most
+        parts[#parts + 1] = char(unpack(buf, 1, m))
+        m = 0
+      end
+    end
+    out[o + 1] = concat(parts)
+    if yieldFn and o % 16 == 15 then yieldFn() end
+  end
+  return out
+end
+
+-- The combined base map of a window drawn at `px` pixels a side (the texture set's base slot; the engine wants every base
+-- map that size): enlarged when the window has fewer. Returns the rows from the north and their number.
+function M.baseAt(tcache, bcache, cfg, layerKey, wx, wy, px, yieldFn)
+  local P, n = cfg.basePx, cfg.window / cfg.basePx
+  local f = math.floor((px or 0) / n)
+  if f <= 1 then
+    return M.combinedRows(bcache, cfg, layerKey, M.layerParts(M.yieldingCache(tcache, yieldFn), cfg, wx, wy, yieldFn),
+      wx, wy, yieldFn), n
+  end
+  local c = setmetatable({ window = cfg.window + 2 * P }, { __index = cfg })
+  local layers = M.layerParts(M.yieldingCache(tcache, yieldFn), c, wx - P, wy - P, yieldFn)
+  return M.enlarge(M.combinedRows(bcache, c, layerKey, layers, wx - P, wy - P, yieldFn), n, f, yieldFn), n * f
+end
+
+-- The .ter parts of a small block with only the materials it uses: a block binds the textures of every material its
+-- file lists. rename(name) gives the material's name in the file. Layer 255 (a hole) stays.
+function M.leanTerParts(cache, cfg, wx, wy, rename, yieldFn)
+  local W = cfg.window
+  local parts = M.terParts(cache, cfg, wx, wy, yieldFn)
+  local used, mats, map, same = {}, {}, {}, true
+  for li = 0, #cfg.materials - 1 do
+    local ch = char(li)
+    for r = W + 3, 2 * W + 2 do
+      if parts[r]:find(ch, 1, true) then used[li] = true break end
+    end
+    if used[li] then
+      mats[#mats + 1] = rename(cfg.materials[li + 1])
+      map[ch] = char(#mats - 1)
+      same = same and #mats - 1 == li
+    end
+  end
+  if yieldFn then yieldFn() end
+  if not same then
+    for r = W + 3, 2 * W + 2 do
+      parts[r] = parts[r]:gsub('.', map)
+      if yieldFn and r % 32 == 0 then yieldFn() end
+    end
+  end
+  if #mats == 0 then mats[1] = rename(cfg.materials[1]) end      -- a block of holes only
+  for i = #parts, 2 * W + 3, -1 do parts[i] = nil end
+  parts[#parts + 1] = char(#mats % 256, math.floor(#mats / 256), 0, 0)
+  for _, m in ipairs(mats) do parts[#parts + 1] = char(#m) .. m end
+  return parts, mats
 end
 
 function M.writeFile(path, data)

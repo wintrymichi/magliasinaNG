@@ -54,6 +54,21 @@ def here(x0, y0, x1=None, y1=None, r=100.0):
     return bool(x1 >= a0 - r and x0 <= a1 + r and y1 >= b0 - r and y0 <= b1 + r)
 
 
+def malcantone():
+    """The area of the Malcantone level + 100 m (extract_buildings.MARGIN: the houses it has), in every build. In a
+    Ticino zone: where the released level already shows what the zone builds, and both must look the same."""
+    global ZONE, _cache
+    if "malcantone" not in _cache:
+        zone, mine = ZONE, _cache
+        ZONE, _cache = None, {}
+        try:
+            g = _polygon(corridors=True)
+        finally:
+            ZONE, _cache = zone, mine
+        _cache["malcantone"] = g.buffer(100.0)
+    return _cache["malcantone"]
+
+
 def boundary():
     """The quadrilateral drawn by the user (local coordinates); a zone's rectangle."""
     if ZONE:

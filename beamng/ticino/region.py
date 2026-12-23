@@ -43,7 +43,7 @@ ZONE_DIR = os.path.join(HERE, "zones", "ti")
 DROP_GROUPS = ("level_objects/backdrop",)     # each zone's far backdrop: the far ground tiles stand for it
 FOREST_ROW_DIGITS = 2
 SKIP_FILES = ("theTerrain.ter", "theTerrain.terrain.json", "signals.json", "signalControllerDefinitions.json",
-              "city.sites.json", "facilities.sites.json", "main.decals.json")
+              "city.sites.json", "facilities.sites.json", "main.decals.json", "facilities/facilities.facilities.json")
 # the marks the pipeline's perf_* steps leave in a level (perf_clean: art/clean.txt)
 SKIP_MARKS = ("art/perf_", "art/clean.txt", "finish_steps.json")
 # the game's street lamps, benches and delineators: the zones built before carryover.zone_materials have no definition
@@ -1124,10 +1124,10 @@ def net_report(srcs, roads):
     return rep
 
 
-def write_spots(srcs, dst):
-    """The signals, the sites files and main.decals.json of the region, each spot from its zone's core. The signals go to
-    ai/signals.json, not where the game loads them by itself: without an AI map (the default) it logged "Map node could
-    not be set" for every one of the 8,000 instances and drove no lamp. lights.lua makes and switches the heads of
+def write_spots(srcs, dst, names):
+    """The signals, the sites files and main.decals.json of the region, each spot from its zone's core, and the gas
+    stations whose pumps are among the scene's object names. The signals go to ai/signals.json, not where the game loads
+    them by itself: without an AI map (the default) it logged "Map node could not be set" for every one of the 8,000 instances and drove no lamp. lights.lua makes and switches the heads of
     lights.json and gives the game the signals round the camera when there is an AI map."""
     rep = {}
     sig, rep["signals"] = region_net.merge_signals(srcs)
@@ -1146,10 +1146,17 @@ def write_spots(srcs, dst):
         if d is not None:
             with wopen(os.path.join(dst, fn), "w", encoding="utf-8") as f:
                 json.dump(d, f, indent=1)
+    fac, rep["facilities"] = region_net.merge_facilities(srcs, names)
+    if fac:
+        with wopen(os.path.join(dst, "facilities", "facilities.facilities.json"), "w", encoding="utf-8") as f:
+            json.dump(fac, f, indent=1)
+        pic = next((p for p in (os.path.join(s.dir, "facilities", "fuel.jpg") for s in srcs) if os.path.exists(p)), None)
+        if pic:
+            link_or_copy(pic, os.path.join(dst, "facilities", "fuel.jpg"))
     dec, rep["decals"] = region_net.merge_decals(srcs)
     with wopen(os.path.join(dst, "main.decals.json"), "w") as f:
         json.dump(dec, f)
-    for k in ("signals", "city.sites.json", "facilities.sites.json", "decals"):
+    for k in ("signals", "city.sites.json", "facilities.sites.json", "facilities", "decals"):
         log(k, rep[k])
     return rep
 
@@ -1198,7 +1205,8 @@ def main():
     log("forest items:", nf, "in", len(ftiles), "tiles,", len(ftypes), "types")
 
     copy_shared(srcs, dst, own)
-    report.update(write_spots(srcs, dst))
+    report.update(write_spots(
+        srcs, dst, {o.get("name") for kept in kept_by_zone for objs in kept.values() for o in objs}))
     with wopen(os.path.join(a.out, "region_report.json"), "w") as f:
         json.dump(report, f, indent=1)
     cells = None

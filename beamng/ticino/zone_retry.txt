@@ -1,3 +1,2 @@
-# test of the faster builds (thread tuz09r): goes to ticino-prova-velocita, not for a merge
-ti_0_m1
-ti_m1_0
+# Locarno (ti_m1_2): again on the stages of run 51273607246, ai_graph stopped at a road of one node
+ti_m1_2
