@@ -179,6 +179,13 @@ namespace MagliasinaLauncher
 
         public async Task ShotExtras(string shot)
         {
+            if (shot.StartsWith("photos")) { await ShowPhotos(true); if (shot == "photos_viewer") OpenPhoto(1); return; }
+            if (shot.StartsWith("beaten"))
+            {
+                ShowBeaten(new List<Notices.Beaten> { new Notices.Beaten { Nickname = "AgnoRacer", TimeMs = 172_310, MineMs = 174_880,
+                    Route = new Leaderboard.Route { Id = "001-Magliaso_Pura", Dir = "fwd", Name = "Cronoscalata Magliaso - Pura" } } });
+                return;
+            }
             if (!shot.StartsWith("advice")) return;
             await LoadAdvice();
             if (shot.StartsWith("advice_settings")) { UpdateLayout(); GfxLabel.BringIntoView(new Rect(0, 0, 10, 520)); }

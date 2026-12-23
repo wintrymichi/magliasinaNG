@@ -126,6 +126,21 @@
           <TextBlock x:Name="StatsText" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
         </DockPanel>
       </Border>
+      <!-- somebody beat one of the player's times (Core/Notices.cs) -->
+      <Border x:Name="BeatenNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="7" Visibility="Collapsed"
+              Background="{StaticResource Ink}" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Left" Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{StaticResource Gold}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+          <Button x:Name="BeatenSee" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" MinHeight="0" Height="Auto" FontSize="14" Padding="18,8" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="BeatenSee_Click"/>
+          <Button x:Name="BeatenClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Foreground="#C9C6BC" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="BeatenClose_Click"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="BeatenTitle" Foreground="White" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock x:Name="BeatenText" Foreground="#D8D5CB" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
       <!-- the graphics are set heavier than this PC should take (Core/Advice.cs), once -->
       <Border x:Name="AdviceNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="4" Visibility="Collapsed"
               Background="{StaticResource BlueSoft}" BorderBrush="#B9D0E4" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
@@ -335,6 +350,13 @@
               <TextBlock x:Name="NewsPageText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
+          <!-- the player's own screenshots (MainWindow.Photos.cs) -->
+          <Button x:Name="PhotosLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Photos_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="PhotosText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
           <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
           <TextBlock x:Name="NewsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="18"/>
         </DockPanel>
@@ -422,6 +444,10 @@
             <CheckBox x:Name="AutoUpdateBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="NightlyBox" Margin="0,12,0,0" Checked="Nightly_Changed" Unchecked="Nightly_Changed"/>
             <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+
+            <CheckBox x:Name="NotifyBeatenBox" Margin="0,24,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
+            <CheckBox x:Name="NotifyOnlineBox" Margin="0,12,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
+            <TextBlock x:Name="NotifyHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
 
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
             <!-- the preset for this PC, by its graphics card and RAM (Core/Advice.cs) -->
@@ -815,6 +841,28 @@
         </ScrollViewer>
       </Border>
 
+      <!-- the player's own photos, over the rest of the right side -->
+      <Border x:Name="PhotoPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="PhotoClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="PhotoCloseText"/>
+            </Button>
+            <Button x:Name="PhotoFolder" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="0,0,10,0" Click="PhotoFolder_Click" VerticalAlignment="Center"/>
+            <TextBlock x:Name="PhotoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="PhotoHint" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <WrapPanel x:Name="PhotoGrid"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
       <!-- report a problem, over the rest of the right side -->
       <Border x:Name="ReportPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -846,6 +894,7 @@
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Image x:Name="ViewerImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
         <DockPanel Grid.Row="1" Margin="0,14,0,0">
@@ -853,6 +902,14 @@
           <Button x:Name="ViewerPrev" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x2039;" FontSize="20" Width="44" Click="ViewerPrev_Click"/>
           <TextBlock x:Name="ViewerCaption" Foreground="#F4F1E9" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
         </DockPanel>
+        <!-- only for the player's own photos -->
+        <WrapPanel x:Name="PhotoActions" Grid.Row="2" Margin="0,12,0,0" Visibility="Collapsed">
+          <Button x:Name="ViewerCopy" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerCopy_Click"/>
+          <Button x:Name="ViewerPost" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerPost_Click"/>
+          <Button x:Name="ViewerStory" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerStory_Click"/>
+          <Button x:Name="ViewerShow" Style="{StaticResource Secondary}" Margin="0,0,14,0" Click="ViewerShow_Click"/>
+          <TextBlock x:Name="ViewerMessage" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
+        </WrapPanel>
       </Grid>
     </Border>
 

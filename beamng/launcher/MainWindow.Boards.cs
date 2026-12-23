@@ -43,6 +43,7 @@ namespace MagliasinaLauncher
         DispatcherTimer boardTimer;
         DateTime boardFileTime;
         int boardLoad;
+        string boardWant;                  // the route a notice opens the panel on
         string shotMe;                     // the screenshots' made-up nickname (never saved)
 
         static readonly string[] ClassOrder = { "D", "C", "B", "A", "S", "X" };
@@ -215,7 +216,8 @@ namespace MagliasinaLauncher
         {
             if (boardRoutes == null) return;
             boardFilling = true;
-            string keep = (BoardRouteBox.SelectedItem as ComboBoxItem)?.Tag is Leaderboard.Route k ? k.Id + k.Dir : null;
+            string keep = boardWant ?? ((BoardRouteBox.SelectedItem as ComboBoxItem)?.Tag is Leaderboard.Route k ? k.Id + k.Dir : null);
+            boardWant = null;
             BoardRouteBox.Items.Clear();
             int at = 0;
             foreach (var r in boardRoutes)

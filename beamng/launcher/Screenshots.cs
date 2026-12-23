@@ -62,6 +62,8 @@ namespace MagliasinaLauncher
                     w.ShowCrashNotice(false);
                     w.ShowNoGame(false);
                     w.ShowAdvice(false);
+                    w.BeatenHide();
+                    await w.ShowPhotos(false);
                     w.ShowReport(false);
                     w.ShotBoards(false);
                     w.ShotOnline(false);

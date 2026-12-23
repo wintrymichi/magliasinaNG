@@ -30,6 +30,7 @@ namespace MagliasinaLauncher
         string galleryFor;
         List<KeyValuePair<string, string>> pictures = new List<KeyValuePair<string, string>>();
         int viewerAt;
+        List<KeyValuePair<string, string>> viewerPhotos;     // the player's photos in the viewer, null: those of the notes
         Report.Result lastReport;
 
         public const string Site = "https://wintrymichi.ch";
@@ -52,6 +53,8 @@ namespace MagliasinaLauncher
             Render();
             StartBoardWatch();
             StartCountWatch();
+            StartBeatenWatch();
+            LinkPanels();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -136,6 +139,7 @@ namespace MagliasinaLauncher
             ApplyBoardTexts();
             ApplyOnlineTexts();
             ApplyExtraTexts();
+            ApplyPhotoTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
@@ -831,7 +835,7 @@ namespace MagliasinaLauncher
                     ClipToBounds = true,
                 };
                 b.Clip = new RectangleGeometry(new Rect(0, 0, 136, 77), 6, 6);
-                b.MouseLeftButtonUp += (o, e) => OpenViewer(at);
+                b.MouseLeftButtonUp += (o, e) => { viewerPhotos = null; OpenViewer(at); };
                 Gallery.Children.Add(b);
             }
         }
@@ -844,9 +848,12 @@ namespace MagliasinaLauncher
 
         void OpenViewer(int at)
         {
-            if (pictures.Count == 0) return;
-            viewerAt = (at % pictures.Count + pictures.Count) % pictures.Count;
-            var p = pictures[viewerAt];
+            var list = viewerPhotos ?? pictures;
+            if (list.Count == 0) return;
+            viewerAt = (at % list.Count + list.Count) % list.Count;
+            var p = list[viewerAt];
+            ViewerSay(null);
+            PhotoActions.Visibility = viewerPhotos != null ? Visibility.Visible : Visibility.Collapsed;
             try
             {
                 var bi = new BitmapImage();
@@ -859,7 +866,7 @@ namespace MagliasinaLauncher
                 ViewerImage.Source = bi;
             }
             catch (Exception e) { Log.Write("picture not loaded: " + e.Message); return; }
-            ViewerCaption.Text = (viewerAt + 1) + " / " + pictures.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
+            ViewerCaption.Text = (viewerAt + 1) + " / " + list.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
             Viewer.Visibility = Visibility.Visible;
         }
 
@@ -1022,7 +1029,7 @@ namespace MagliasinaLauncher
 
         public void ScrollSettingsEnd() => (SettingsPanel.Child as ScrollViewer)?.ScrollToEnd();
 
-        public void ShotViewer(bool on) { if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
+        public void ShotViewer(bool on) { viewerPhotos = null; if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
         public const string Instagram = "https://www.instagram.com/beamng.ticino/";

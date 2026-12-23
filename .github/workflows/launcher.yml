@@ -210,6 +210,18 @@ jobs:
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'fast start test: ok'
 
+      - name: Photo test
+        shell: pwsh
+        run: |
+          $env:MAGLIASINA_LAUNCHER_DIR = Join-Path $env:RUNNER_TEMP 'app_photo'
+          $env:MAGLIASINA_PHOTO_DIR = Join-Path $PWD 'shots/photo'
+          $src = Get-ChildItem beamng/verifica/screenshots/v3.1.1/*.jpg | Select-Object -First 1
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--photo-card', $src.FullName -PassThru -Wait
+          Get-Content (Join-Path $env:MAGLIASINA_LAUNCHER_DIR 'launcher.log')
+          Add-Type -AssemblyName System.Drawing
+          $sizes = @(Get-ChildItem $env:MAGLIASINA_PHOTO_DIR | Sort-Object Name | ForEach-Object { $i = [Drawing.Image]::FromFile($_.FullName); "$($i.Width)x$($i.Height)"; $i.Dispose() }) -join ' '
+          if ($p.ExitCode -ne 0 -or $sizes -ne '1080x1350 1080x1920') { throw "photo test: exit $($p.ExitCode), $sizes" }
+
       # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
       - name: Rollback test
         shell: pwsh
@@ -279,6 +291,19 @@ jobs:
           if (-not ($b.rows | Where-Object { $_.nickname -eq 'CI_Pilota' -and $_.time_ms -eq 192400 })) { $bad += 'run not on the board' }
           $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
           if ($cfg.BoardSent.Count -ne 4 -or -not $cfg.BoardKey) { $bad += 'launcher.json: sent ids or key missing' }
+          # somebody faster: the first look only remembers, the next one says it, once
+          $rival = Join-Path $env:RUNNER_TEMP 'app_rival'; $rusr = Join-Path $env:RUNNER_TEMP 'user_rival'
+          New-Item -ItemType Directory -Force -Path $rival | Out-Null
+          [ordered]@{ UserFolder = $rusr } | ConvertTo-Json | Set-Content (Join-Path $rival 'launcher.json') -Encoding UTF8
+          node beamng/classifiche/worker/test/make_times.mjs $rusr 188.1
+          function Beaten { Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--beaten-check' -Wait; (Get-Content (Join-Path $dir 'launcher.log') | Select-String 'beaten check: (\d+)' | Select-Object -Last 1).Matches.Groups[1].Value }
+          $first = Beaten
+          $env:MAGLIASINA_LAUNCHER_DIR = $rival
+          Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Rivale' -Wait
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $second = Beaten; $third = Beaten
+          Get-Content (Join-Path $dir 'launcher.log') | Select-String 'beaten'
+          if ("$first $second $third" -ne '0 1 0') { $bad += "beaten notices: $first $second $third, wanted 0 1 0" }
           Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
           Get-Process workerd -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Remove-Item beamng/classifiche/worker/.dev.vars -ErrorAction SilentlyContinue
@@ -395,13 +420,16 @@ jobs:
           }
           Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
-          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en' {
+          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,settings' {
             param($cfg, $usr)
             # two other mods (fast start) and the game on Ultra (the recommended graphics)
             New-Item -ItemType Directory -Force -Path (Join-Path $usr 'settings') | Out-Null
             Set-Content (Join-Path $usr 'settings/settings.json') '{"GraphicOverallQuality":"Ultra"}'
             Set-Content (Join-Path $usr 'mods/db.json') '{"header":{"version":1.1},"mods":{"a":{"active":true,"dirname":"/mods/repo/","filename":"a.zip","fullpath":"/mods/repo/a.zip"},"b":{"active":true,"dirname":"/mods/repo/","filename":"b.zip","fullpath":"/mods/repo/b.zip"}}}'
             $cfg.FastStart = $true
+            # photos of the player's
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'screenshots/2026-12') | Out-Null
+            Copy-Item beamng/verifica/screenshots/v3.1.1/*.jpg (Join-Path $usr 'screenshots/2026-12')
             # a made-up BeamMP Launcher: the Online panel finds it
             $mp = Join-Path $env:RUNNER_TEMP 'BeamMP-Launcher'
             New-Item -ItemType Directory -Force -Path $mp | Out-Null

@@ -154,6 +154,7 @@ namespace MagliasinaLauncher
         void ShowCount(BeamMP.Info i)
         {
             countInfo = i;
+            NoticeOnline(i);
             RenderStrip();
             bool show = i != null && i.Online && (i.Players > 0 || i.MaxPlayers > 0);
             OnlineCount.Visibility = show ? Visibility.Visible : Visibility.Collapsed;

@@ -464,6 +464,28 @@ namespace MagliasinaLauncher.Core
             ["fast.box"] = new[] { "Avvio veloce: spegni le altre mod mentre giochi ({0})", "Fast start: turn the other mods off while you play ({0})" },
             ["fast.hint"] = new[] { "Tornano accese da sole quando chiudi il gioco. Non avrai le auto che arrivano da altre mod.", "They come back on by themselves when you close the game. Cars from other mods are not there meanwhile." },
             ["fast.note"] = new[] { " Altre mod spente fino a quando chiudi il gioco: {0}.", " Other mods off until you close the game: {0}." },
+
+            // 1.13: the player's photos, notices
+            ["photo.link"] = new[] { "Le tue foto", "Your photos" },
+            ["photo.title"] = new[] { "Le tue foto", "Your photos" },
+            ["photo.hint"] = new[] { "Gli screenshot che hai fatto nel gioco, i più nuovi per primi. Aprine uno per copiarlo o prepararlo per Instagram.", "The screenshots you took in the game, newest first. Open one to copy it or make it ready for Instagram." },
+            ["photo.none"] = new[] { "Qui trovi gli screenshot che fai nel gioco. Per ora non ce ne sono.\n{0}", "The screenshots you take in the game show up here. There are none yet.\n{0}" },
+            ["photo.folder"] = new[] { "Apri la cartella", "Open the folder" },
+            ["photo.copy"] = new[] { "Copia", "Copy" },
+            ["photo.post"] = new[] { "Per un post", "For a post" },
+            ["photo.story"] = new[] { "Per una storia", "For a story" },
+            ["photo.show"] = new[] { "Mostra il file", "Show the file" },
+            ["photo.copied"] = new[] { "Copiata: incollala dove vuoi.", "Copied: paste it wherever you like." },
+            ["photo.saved"] = new[] { "Salvata in Immagini, MagliasinaNG: {0}", "Saved in Pictures, MagliasinaNG: {0}" },
+            ["photo.failed"] = new[] { "Non riuscito: {0}", "That did not work: {0}" },
+            ["notice.beaten.box"] = new[] { "Avvisami quando qualcuno batte un mio tempo", "Tell me when somebody beats one of my times" },
+            ["notice.online.box"] = new[] { "Avvisami quando qualcuno entra nel server online", "Tell me when somebody joins the online server" },
+            ["notice.hint"] = new[] { "Gli avvisi arrivano mentre il launcher è aperto, anche ridotto a icona, mai mentre giochi.", "Notices come while the launcher is open, also minimised, never while you play." },
+            ["notice.see"] = new[] { "Vedi la classifica", "See the leaderboard" },
+            ["notice.beaten.title"] = new[] { "{0} ti ha battuto il tempo", "{0} beat your time" },
+            ["notice.beaten.text"] = new[] { "{0}: {1}, il tuo è {2}.", "{0}: {1}, yours is {2}." },
+            ["notice.beaten.more"] = new[] { "E altri tempi superati: {0}.", "More times beaten: {0}." },
+            ["notice.online.text"] = new[] { "Premi qui per entrare anche tu.", "Click here to join them." },
         };
     }
 }

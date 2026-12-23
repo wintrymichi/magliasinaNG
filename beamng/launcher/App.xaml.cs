@@ -28,6 +28,8 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --fast-play                     the map with the other mods off, as «Play» with fast start (launcher.yml)
     /// MagliasinaNG.exe --mods-watch &lt;pid&gt;              waits for that game to end, turns those mods on again (FastStart.cs)
     /// MagliasinaNG.exe --mods-restore                  turns them on again, as at every start (launcher.yml)
+    /// MagliasinaNG.exe --beaten-check                  logs who beat the player's times since the last look (launcher.yml)
+    /// MagliasinaNG.exe --photo-card &lt;picture&gt;          the pictures for Instagram (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -58,7 +60,8 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--mods-")) || args.Contains("--fast-play")) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--mods-")) || args.Contains("--fast-play")
+                || args.Contains("--beaten-check") || Arg("--photo-card") != null) Stats.Off = true;
 
             if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
             {
@@ -127,6 +130,25 @@ namespace MagliasinaLauncher
                 }
                 catch (Exception x) { Log.Write("graphics " + g + " failed: " + x); code = 1; }
                 Shutdown(code);
+                return;
+            }
+            if (Arg("--photo-card") is string pic)
+            {
+                int code = 0;
+                try { Photos.ForInstagram(pic, 1350); Photos.ForInstagram(pic, 1920); }
+                catch (Exception x) { Log.Write("photo card failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
+            if (args.Contains("--beaten-check"))
+            {
+                _ = Task.Run(async () =>
+                {
+                    int code = 0;
+                    try { Log.Write("beaten check: " + (await Notices.Check(settings, BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings)))).Count); }
+                    catch (Exception x) { Log.Write("beaten check failed: " + x); code = 1; }
+                    Dispatcher.Invoke(() => Shutdown(code));
+                });
                 return;
             }
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }

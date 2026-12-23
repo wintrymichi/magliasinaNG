@@ -40,6 +40,11 @@ namespace MagliasinaLauncher.Core
         public bool FastStart { get; set; }                   // the other mods off while playing (Core/FastStart.cs)
         public bool AdviceSeen { get; set; }                  // the notice of the recommended graphics was answered
 
+        public bool NotifyBeaten { get; set; } = true;        // notices (MainWindow.Photos.cs)
+        public bool NotifyOnline { get; set; } = true;
+        /// <summary>"route|dir" -> the drivers ahead of the player at the last look (Core/Notices.cs).</summary>
+        public Dictionary<string, List<string>> BoardAhead { get; set; } = new Dictionary<string, List<string>>();
+
         // what is installed in mods (the files the launcher put there)
         public string InstalledTag { get; set; }
         public string InstalledName { get; set; }
@@ -107,6 +112,7 @@ namespace MagliasinaLauncher.Core
                         if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
                         if (s.PreviousFiles == null) s.PreviousFiles = new List<InstalledFile>();
                         if (s.BoardSent == null) s.BoardSent = new List<string>();
+                        if (s.BoardAhead == null) s.BoardAhead = new Dictionary<string, List<string>>();
                         if (s.CronoFiles == null) s.CronoFiles = new List<InstalledFile>();
                         if (s.Channel != "nightly") s.Channel = "stable";
                         return s;
