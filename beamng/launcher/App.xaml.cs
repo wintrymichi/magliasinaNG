@@ -52,7 +52,7 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null || args.Contains("--online-test")) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test") || Arg("--ticino-install") != null) Stats.Off = true;
 
             if (args.Contains("--stats-check"))
             {
@@ -114,6 +114,7 @@ namespace MagliasinaLauncher
             }
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
             if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
+            if (Arg("--ticino-install") is string stop) { _ = Headless.TicinoInstall(settings, stop); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");
@@ -171,7 +172,12 @@ namespace MagliasinaLauncher
                 w.ShowSelfUpdate(T.F("self.updating", upd.Item1.ToString(3)));
                 try
                 {
-                    if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None))
+                    var speed = new Speed();
+                    if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None, progress: (done, total) =>
+                        {
+                            speed.Track(done);
+                            w.ShowSelfUpdateProgress(done, total, speed);
+                        }))
                     {
                         Current.Shutdown();
                         return;
@@ -241,6 +247,37 @@ namespace MagliasinaLauncher
                 Log.Write($"headless install: {(code == 0 ? "done" : "NOT installed")}");
             }
             catch (Exception e) { Log.Write("headless install failed: " + e); }
+            Application.Current.Shutdown(code);
+        }
+
+        /// <summary>`--ticino-install 0|seconds`: the Ticino's installer without a window, stopped after that many
+        /// seconds (0: to its end). Exit code 0 done, 5 stopped.</summary>
+        public static async Task TicinoInstall(Settings s, string stopAfter)
+        {
+            int code = 1;
+            try
+            {
+                string game = BeamNG.FindGame(s), user = BeamNG.FindUserFolder(s, game);
+                var gh = new GitHub(s.Repo);
+                var r = await gh.ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                string ps1 = await Ticino.FetchInstaller(gh, r, CancellationToken.None);
+                var run = new TicinoInstall(user, s.TicinoFolder, r);
+                var stop = new CancellationTokenSource();
+                if (int.TryParse(stopAfter, out int sec) && sec > 0) stop.CancelAfter(TimeSpan.FromSeconds(sec));
+                string last = "";
+                int tick = 0;
+                await run.Run(ps1, game, s.TicinoFolder, false, p =>
+                {
+                    string key = p.Phase + p.File;
+                    if (key == last && ++tick % 5 != 0) return;
+                    last = key;
+                    Log.Write($"ticino progress: {p.Phase} {p.File}/{p.Files} {p.FileName} {p.Done}/{p.Total} left {p.Left} | {Speed.Text(p.BytesPerSecond, p.Mean, p.Left)}");
+                }, stop.Token);
+                Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r)}");
+                code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r) ? 0 : 2;
+            }
+            catch (OperationCanceledException) { code = 5; }
+            catch (Exception e) { Log.Write("headless ticino failed: " + e); }
             Application.Current.Shutdown(code);
         }
 

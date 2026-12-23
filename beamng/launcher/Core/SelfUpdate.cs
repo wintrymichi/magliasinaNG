@@ -45,7 +45,8 @@ namespace MagliasinaLauncher.Core
 
         /// <summary>Downloads and puts the new exe in place, then starts it. True: this process must close now.
         /// <paramref name="args"/>: what the new one is started with ("--after-update --exit" closes it at once: headless).</summary>
-        public static async Task<bool> Apply(Settings s, Asset exe, CancellationToken ct, string args = "--after-update")
+        public static async Task<bool> Apply(Settings s, Asset exe, CancellationToken ct, string args = "--after-update",
+            Action<long, long> progress = null)
         {
             string me = Process.GetCurrentProcess().MainModule.FileName;
             string dir = Path.GetDirectoryName(me);
@@ -54,7 +55,17 @@ namespace MagliasinaLauncher.Core
             using (var r = await new GitHub(s.Repo).Open(exe, 0, ct))
             using (var src = await r.Content.ReadAsStreamAsync())
             using (var dst = File.Create(fresh))
-                await src.CopyToAsync(dst, 1 << 16, ct);
+            {
+                var buf = new byte[1 << 16];
+                long done = 0;
+                int n;
+                while ((n = await src.ReadAsync(buf, 0, buf.Length, ct)) > 0)
+                {
+                    await dst.WriteAsync(buf, 0, n, ct);
+                    done += n;
+                    progress?.Invoke(done, exe.Size);
+                }
+            }
             if (exe.Sha256 != null)
             {
                 string got;

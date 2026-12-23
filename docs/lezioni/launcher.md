@@ -86,6 +86,20 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
 
+## Ticino installer without a window, time left (1.10.0, 2026-12-23)
+
+- The Ticino's install_ticino.ps1 runs hidden (CreateNoWindow, stdout and stderr read all the time: curl draws its bar on
+  stderr and a full pipe would stop it). No change to the script was needed: its `[i/n] name (size)` lines say which zip
+  it is at, the size of `<user>\ticino_download\<zip>.part` gives the bytes. Changing the wording of those lines in
+  install_ticino.ps1 breaks the bar: keep them, or change Core/TicinoInstall.cs too.
+- Without a window the player cannot close it any more, and killing powershell.exe leaves its curl.exe downloading: both
+  are in a job object (Core/Job.cs) that ends them when the player cancels or the launcher closes or dies. In the last
+  step (db.json, helper, install.json) the job no longer kills.
+- The time left of the Ticino comes from the mean of the last 3 minutes, sha256 checks included; the speed shown from
+  the last 10 seconds. A part of an earlier try or a zip already there must not count as speed (Speed.Rebase).
+- Testing 52 GB on the runner: sparse files of the right size plus the installer's own checked.json (key
+  `sha|size|LastWriteTimeUtc.Ticks`) make it take every zip but two as checked.
+
 ## Players without the game
 
 - Players without BeamNG.drive pressed «Install», downloaded 2+ GB that could not run and asked michi on Instagram

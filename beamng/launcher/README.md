@@ -43,13 +43,16 @@ installs, updates and starts the Malcantone map.
   on the website.
 - **Ticino (experimental)** (1.5; tab hidden since 1.5.1, michi: the Ticino did not start from it): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
-  in a console window of its own (resumable, sha256 checked); «Zones in» passes `-DataFolder` (another disk: the
+  without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
+  (`Core/TicinoInstall.cs`: the installer's lines + the size of the .part), «Cancel» stops it and its curl; «Zones in» passes `-DataFolder` (another disk: the
   installer links it into `mods` with a junction). State from `<user>\ticino_tools\install.json` (its base zip's
   sha256 against the release); «Play» runs `<user>\ticino_tools\start_ticino.ps1`; «Remove» runs the installer with
   `-Uninstall`. The Malcantone install is never touched (the Ticino zips are `ticino_*.zip`).
 - **No BeamNG.drive on the PC** (1.5.2): «Install» / «Play» look for the game again; when it is still not found a
   pop-up says the map needs BeamNG.drive, bought on Steam, with a button to the Steam store page and «I have the game:
   choose its folder». Nothing is downloaded. Statistics event `no_game`.
+- **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
+  from one class (`Core/Speed.cs`).
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
@@ -70,7 +73,8 @@ launcher that should reach the players.
 
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
-`--spawn <id>|last`, `--report <folder>`, `--others-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--spawn <id>|last`, `--report <folder>`, `--others-off`,
+`--ticino-install 0|<seconds until it is stopped>`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
