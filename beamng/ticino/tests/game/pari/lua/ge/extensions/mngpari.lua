@@ -92,9 +92,10 @@ local function ready()
   return scenetree.findObject('theLevelInfo') ~= nil
 end
 
--- dtReal is smoothed by the game and hides every spike: the frame time is dtRaw. But the engine reads that clock between
--- the Lua and the render of a frame: a frame of 31 ms of Lua and 80 of render is two rows, 40 and 80. wall_ms (the time
--- from this onUpdate to the last one) holds both.
+-- dtReal is smoothed by the game and hides every spike: the frame time is dtRaw. But this onUpdate runs after the
+-- streamer's in the same frame, so a clock read here falls between the streamer's Lua and the render of that frame: a frame
+-- of 32 + 40 ms is two rows. wall_ms in the Ticino is the streamer's own frame (ticino_stream.frameMs, read before its
+-- work: one row late); in the Malcantone, or with an older mod, the time from this onUpdate to the last one.
 local wallClock, wallLast = nil, nil
 local function wallMs()
   if wallClock == nil then
@@ -102,7 +103,9 @@ local function wallMs()
     wallClock = ok and h or false
     return 0
   end
-  return wallClock and wallClock:stopAndReset() or 0
+  local own = wallClock and wallClock:stopAndReset() or 0
+  local s = rawget(_G, 'ticino_stream')
+  return type(s) == 'table' and s.frameMs or own
 end
 local function onUpdate(dtReal, dtSim, dtRaw)
   local dt = dtRaw or dtReal or 0

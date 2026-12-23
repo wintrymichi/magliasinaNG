@@ -514,6 +514,7 @@ local function frameStats()
     return
   end
   local d = now - f.last
+  M.frameMs = d      -- the whole frame that ends now, its Lua and its render (tests/game/pari: any later clock cuts it in two)
   f.last = now
   f.n = f.n + 1
   -- the frames of the next window's files by the wall clock, start of onUpdate to start of onUpdate: a frame's Lua and its

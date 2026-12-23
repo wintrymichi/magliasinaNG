@@ -1816,3 +1816,10 @@ Mistakes of the comparison itself, to not repeat:
   (today's): 1024 samples = 768 m a move; 768 samples = 384 m, twice the moves, and a move cannot cost less than half (~24 ms do
   not follow the area); 512 at m ~96 m = three times the moves (flown: 1044 ms a lap against 396). 2048 would make fewer moves,
   but each ~2.5 times longer. 1024 stays. A shorter m would save moves too, but the coarse far ground would come nearer the car.
+- **The bench's wall_ms still cut a terrain move in two (rows of ~40 and ~45 ms).** mngpari.onUpdate runs after the streamer's
+  in the same frame, so its stamp falls between the streamer's Lua and that frame's render: any clock read there does it.
+  The streamer stamps the start of its own update (`ticino_stream.frameMs`), before its work: start to start holds the whole frame.
+  The bench uses that in the Ticino. Older counts have a move as two rows over 33 ms.
+- The 123 ms frame of the Magliaso lap at (1130, -2309), Render 106, streamer still: that is the shore at Caslano's Piazza Lago. Of
+  the materials of the zone's shapes, the tile there brings one new (0.3 MB): it is not a texture that arrives with
+  the tile. Guess: the route turns there, so a whole new view is drawn for the first time in one frame.
