@@ -300,7 +300,7 @@ def _normals(V, V2, F, old):
 
 
 def _fmt(A):
-    return bng._TRIM_DOT.sub("", bng._TRIM_ZEROS.sub(r"\1", " ".join(f"{v:.4f}" for v in A.ravel())))
+    return bng.fmt(A, 4)
 
 
 def _replace_array(text, aid, A):

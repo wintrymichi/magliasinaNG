@@ -636,11 +636,20 @@ def run(lv, verbose=True, record=None):
     tree_kd = cKDTree(np.column_stack([F.x[tree_ids], F.y[tree_ids]]))
     tx_all, ty_all = np.floor(F.x / TILE).astype(int), np.floor(F.y / TILE).astype(int)
     tiles = sorted(set(zip(tx_all.tolist(), ty_all.tolist())))
-    for n_tile, (tx, ty) in enumerate(tiles):
+    order = np.lexsort((ty_all, tx_all))                 # the items of a tile, in their order (lexsort is stable)
+    cut = np.r_[0, np.flatnonzero((np.diff(tx_all[order]) != 0) | (np.diff(ty_all[order]) != 0)) + 1, len(order)]
+    items_of = {(int(tx_all[order[a]]), int(ty_all[order[a]])): order[a:b] for a, b in zip(cut[:-1], cut[1:]) if b > a}
+
+    def tile(key):
+        """The plants of a tile, on F: (counts, changes, the trees looked at for the room of a moved trunk)."""
+        tx, ty = key
+        stats = {k: [0, 0, 0] if isinstance(v, list) else 0 for k, v in counted.items()}
+        changes, looked = [], set()
         moved_to = []                                     # trunks placed in this tile
-        items = np.flatnonzero((tx_all == tx) & (ty_all == ty) & ~bad)
+        items = items_of[key]
+        items = items[~bad[items]]
         if not len(roads.near(tx, ty)) and not len(solids.near(tx, ty)):
-            continue
+            return stats, changes, looked
         T = TileRasters(tx, ty, roads, solids, props, water)
         for i in items:
             kind = kinds[i]
@@ -675,7 +684,7 @@ def run(lv, verbose=True, record=None):
             limit = MOVE if tree else SHRUB_MOVE
             x_old, y_old, t_old, s_old = F.x[i], F.y[i], F.t[i], F.s[i]
             done = _fix(F, T, ground, (tree_kd, tree_ids), moved_to, i, kind, ux, uy, limit, fam if tree else None,
-                        sink[i], stats)
+                        sink[i], stats, looked)
             why = CLASS_NAMES[k] if over > 0 else ("tronco in un oggetto solido" if in_solid else "tronco a bordo strada")
             if done is None:
                 F.alive[i] = False
@@ -688,10 +697,47 @@ def run(lv, verbose=True, record=None):
                     stats["trunks_in_solids_moved"] += 1
                 what = "sostituito" if F.t[i] != t_old else ("ridotto" if F.s[i] != s_old else "spostato")
                 changes.append([round(float(x_old), 1), round(float(y_old), 1), what, why])
+        return stats, changes, looked
+
+    # the tiles in forked workers (TILE_WORKERS), every one on the forest as it stood before the first tile. What a tile
+    # needs to know of the others is which trees within TRUNK_GAP of it an earlier tile removed: a tile that looked at
+    # one of those is done again here, in its turn, so the result is that of one tile after the other
+    import tilepool
+    counted = {k: v for k, v in stats.items() if k not in ("items", "floating_before", "buried_before", "no_ground_removed")}
+    cols = (F.x, F.y, F.z, F.t, F.s, F.alive)
+
+    def job(key):
+        ids = items_of[key]
+        old = [c[ids].copy() for c in cols]
+        res = tile(key)
+        new = [c[ids].copy() for c in cols]
+        for c, v in zip(cols, old):                       # the worker's next tile starts from the same forest
+            c[ids] = v
+        hit = np.flatnonzero(np.any([(a != b) & ~((a != a) & (b != b)) for a, b in zip(old, new)], axis=0))
+        return res, ids[hit], [v[hit] for v in new]
+    nw = tilepool.workers()
+    results = tilepool.pmap(job, tiles, nw, chunksize=4, label="canopy tiles") if nw > 1 else None
+    again = 0
+    for n_tile, key in enumerate(tiles):
+        if results is None:
+            res = tile(key)
+        else:
+            res, ids, new = next(results)
+            if any(not F.alive[j] and not bad[j] for j in res[2] if (tx_all[j], ty_all[j]) != key):
+                res = tile(key)
+                again += 1
+            else:
+                for c, v in zip(cols, new):
+                    c[ids] = v
+        for k, v in res[0].items():
+            stats[k] = [a + b for a, b in zip(stats[k], v)] if isinstance(v, list) else stats[k] + v
+        changes += res[1]
         if verbose and n_tile % 100 == 0:
             print("  tile %d/%d, moved %d, swapped %d, scaled %d, removed %d (%.0f s)" %
                   (n_tile + 1, len(tiles), stats["moved"], stats["swapped"], stats["scaled"], stats["removed"],
                    time.time() - t0), flush=True)
+    if again:
+        print("canopy: %d tiles done again (a tree beside them was removed)" % again, flush=True)
     counts = F.write()
     if record:
         json.dump(changes, open(record, "w"))
@@ -702,7 +748,7 @@ def run(lv, verbose=True, record=None):
     return stats
 
 
-def _fix(F, T, ground, trees, moved_to, i, kind, ux, uy, limit, fam, sink, stats):
+def _fix(F, T, ground, trees, moved_to, i, kind, ux, uy, limit, fam, sink, stats, looked):
     """Move, swap, scale down: the first option that clears the crown and puts the trunk on free
     ground, the least change first; None when none does. Updates F in place."""
     tree_kd, tree_ids = trees
@@ -739,6 +785,7 @@ def _fix(F, T, ground, trees, moved_to, i, kind, ux, uy, limit, fam, sink, stats
                         continue
                     if tree:
                         near = tree_ids[tree_kd.query_ball_point([x, y], TRUNK_GAP)]
+                        looked.update(near.tolist())
                         if any(j != i and F.alive[j] for j in near):
                             continue
                         if any(np.hypot(x - mx, y - my) < TRUNK_GAP for mx, my in moved_to):

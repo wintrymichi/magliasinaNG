@@ -463,11 +463,16 @@ def stage_roads(scene, ctx):
     bridges.save_records(recs)
     print("chunk seams stitched:", stitch_chunks(builders), flush=True)
     ntri = 0
-    for (tx, ty), mb in sorted(builders.items()):
+
+    def write(key, mb):
+        tx, ty = key
         rel = f"art/shapes/roads/road_{tx:+03d}_{ty:+03d}.dae"
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(level_path(rel), name=f"road_{tx}_{ty}", origin=origin)
-        ntri += mb.triangle_count()
+        return rel, origin, mb.triangle_count()
+    import tilepool
+    for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
+        ntri += n
         scene.add("MissionGroup/roads/surfaces", bng.tsstatic(f"{L}/{rel}", origin, collision=True, decal=True))
     m = np.isfinite(ov)
     ctx["terrain_override"] = (np.nan_to_num(ov), m, None)

@@ -632,11 +632,16 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         feet.append((poly, allv, zlo, ztop, np.minimum(w["zhi"], ztop)))
         nwall += 1
     ntri = 0
-    for (tx, ty), mb in sorted(builders.items()):
+
+    def write(key, mb):
+        tx, ty = key
         rel = f"art/shapes/walls/walls_{tx:+03d}_{ty:+03d}.dae"
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(os.path.join(level_dir, rel), name="walls", origin=origin, orient=True)
-        ntri += mb.triangle_count()
+        return rel, origin, mb.triangle_count()
+    import tilepool
+    for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
+        ntri += n
         scene.add("MissionGroup/walls", bng.tsstatic(f"/levels/{level_name}/{rel}", origin, collision=True,
                                                      decal=False))
     if ntex:

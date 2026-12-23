@@ -58,8 +58,9 @@ def smooth_curves(av):
     new = smooth_geom.smooth_partition(geoms, [c == "edificio" for c, _ in items])
     for (c, k), g in zip(items, new):
         av["LCSF"][c][k] = (g, av["LCSF"][c][k][1])
-    av["SOSF"]["muro"] = [(smooth_geom.smooth_polygon(g), p) for g, p in av["SOSF"].get("muro", [])]
-    av["SOLI"]["muro"] = [(smooth_geom.smooth_line(g), p) for g, p in av["SOLI"].get("muro", [])]
+    for layer, fn in (("SOSF", smooth_geom.smooth_polygon), ("SOLI", smooth_geom.smooth_line)):
+        walls = av[layer].get("muro", [])
+        av[layer]["muro"] = list(zip(smooth_geom.smooth_all(fn, [g for g, _ in walls]), [p for _, p in walls]))
     print("survey curves smoothed: %d land cover polygons, %d + %d walls"
           % (len(geoms), len(av["SOSF"]["muro"]), len(av["SOLI"]["muro"])), flush=True)
 

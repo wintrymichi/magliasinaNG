@@ -327,7 +327,7 @@ def skin_dae(data, pos, move):
         V[mv, 2] += dz[mv]
         moved_at.append(V[mv, :2] + pos[:2])
         pieces.append(s[last:m.start(3)])
-        pieces.append(bng._TRIM_DOT.sub("", bng._TRIM_ZEROS.sub(r"\1", " ".join(f"{v:.3f}" for v in V.ravel()))))
+        pieces.append(bng.fmt(V, 3))
         last = m.end(3)
     if not moved:
         return None, 0
@@ -362,7 +362,7 @@ def skin_dae(data, pos, move):
         vi = T[touch].ravel()
         N[ni] = Nn[vi]
         old = re.search(r'<float_array id="%s-na" count="\d+">[^<]*</float_array>' % re.escape(gid), s)
-        txt = bng._TRIM_DOT.sub("", bng._TRIM_ZEROS.sub(r"\1", " ".join(f"{v:.3f}" for v in N.ravel())))
+        txt = bng.fmt(N, 3)
         s = s[:old.start()] + f'<float_array id="{gid}-na" count="{N.size}">{txt}</float_array>' + s[old.end():]
     return s.encode("utf-8"), moved
 

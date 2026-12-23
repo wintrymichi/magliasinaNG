@@ -5,12 +5,19 @@ mod's Lua: lua/ge/extensions/magliaso/*.lua and scripts/magliaso_*/modScript.lua
 Development files of the validation tour are left out. The archive goes into the user's
 mods folder (or is installed from the zip).
 """
-import hashlib, os, re, shutil, sys, zipfile
+import hashlib, os, re, shutil, sys, zipfile, zlib
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from config import LEVEL_DIR, LEVEL_NAME, ROOT, ZONE
 
 # a file of a GitHub release stays under 2 GiB: a dense Ticino zone (Lugano) goes over it. A zone's compiled shapes are
 # packed last and go on in <name>_part2.zip from here on; all the rest is in the first zip, which region_base.py reads.
 PART = 2_000_000_000
+LEVEL = 9                      # of the deflate
+# the files are deflated in threads (zlib lets go of the GIL), ZIP_WORKERS of them, and written in the same order as by
+# one thread: the zip is byte for byte the same (tests/test_package.py)
+WORKERS = max(1, int(os.environ.get("ZIP_WORKERS", min(4, os.cpu_count() or 1))))
+IN_FLIGHT = 1 << 30            # bytes of files read and deflated ahead of the writer, at most (one file over it alone)
 SKIP = {"validation_views.json", "validation_route.json"}
 
 
@@ -36,29 +43,81 @@ def digest(path):
     return len(rows), h.hexdigest()
 
 
-def add(z, src, arc, ctype, when):
+class _Ready:
+    """A compressor whose output is ready: nothing while the data is written (zipfile takes its size and CRC-32), the
+    whole deflate stream at the flush."""
+    def __init__(self, comp):
+        self.comp = comp
+
+    def compress(self, data):
+        return b""
+
+    def flush(self):
+        return self.comp
+
+
+def deflate(src):
+    with open(src, "rb") as f:
+        data = f.read()
+    c = zlib.compressobj(LEVEL, zlib.DEFLATED, -15)
+    return data, c.compress(data) + c.flush()
+
+
+def deflated(items, workers=None):
+    """items (src, arc, ctype) in their order, each with (data, deflated data) made ahead in threads; None in its place
+    for the files stored as they are and with one worker (add() reads and deflates them)."""
+    workers = WORKERS if workers is None else workers
+    if workers <= 1:
+        for item in items:
+            yield (*item, None)
+        return
+    items, ahead, held = iter(items), deque(), 0
+    with ThreadPoolExecutor(workers) as pool:
+        more = True
+        while more or ahead:
+            while more and (not ahead or held < IN_FLIGHT):
+                item = next(items, None)
+                if item is None:
+                    more = False
+                    break
+                size = os.path.getsize(item[0]) if item[2] == zipfile.ZIP_DEFLATED else 0
+                ahead.append((item, pool.submit(deflate, item[0]) if item[2] == zipfile.ZIP_DEFLATED else None, size))
+                held += size
+            if ahead:
+                item, job, size = ahead.popleft()
+                yield (*item, job.result() if job is not None else None)
+                held -= size
+
+
+def add(z, src, arc, ctype, when, ready=None):
     """src into z as arc, dated `when` (the packaging time), not the file's own time: the game keeps compiled shapes
     (.cdae) and uses one as long as it is newer than its .dae, so a .dae changed by a later build or patch but dated
     by an earlier step lost to a cache made from the version before (v3.1 test: the island poles of the previous
-    nightly, beacon and reflector included, 30 missing materials each)."""
+    nightly, beacon and reflector included, 30 missing materials each).
+    ready: (data, deflated data) of deflate(), the bytes zipfile's own compressor would write."""
     zi = zipfile.ZipInfo.from_file(src, arc)
     zi.date_time = when
     zi.compress_type = ctype
-    with open(src, "rb") as f, z.open(zi, "w", force_zip64=True) as w:
-        shutil.copyfileobj(f, w, 1 << 22)
+    with z.open(zi, "w", force_zip64=True) as w:
+        if ready is not None:
+            w._compressor = _Ready(ready[1])
+            w.write(ready[0])
+            return
+        with open(src, "rb") as f:
+            shutil.copyfileobj(f, w, 1 << 22)
 
 
 def pack_parts(z, out, later, when):
     """The files `later` [(path, name in the zip)] into the open zip z until PART bytes, the others into
     <out>_part2.zip, _part3.zip...; returns those extra zips."""
     outs, cur = [], z
-    for src, arc in later:
+    for src, arc, ctype, ready in deflated((s, a, zipfile.ZIP_DEFLATED) for s, a in later):
         if cur.start_dir > PART:
             if cur is not z:
                 cur.close()
             outs.append(f"{out[:-4]}_part{len(outs) + 2}.zip")
-            cur = zipfile.ZipFile(outs[-1], "w", zipfile.ZIP_DEFLATED, compresslevel=9)
-        add(cur, src, arc, zipfile.ZIP_DEFLATED, when)
+            cur = zipfile.ZipFile(outs[-1], "w", zipfile.ZIP_DEFLATED, compresslevel=LEVEL)
+        add(cur, src, arc, ctype, when, ready)
     if cur is not z:
         cur.close()
     return outs
@@ -71,8 +130,8 @@ def main(name):
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, name + ".zip")
     n = size = 0
-    later = []
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+    items, later = [], []
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=LEVEL) as z:
         for root, _, files in os.walk(LEVEL_DIR):
             for f in files:
                 if f in SKIP:
@@ -85,7 +144,7 @@ def main(name):
                     continue
                 # already compressed formats are stored
                 ctype = zipfile.ZIP_STORED if f.lower().endswith((".jpg", ".png", ".dds")) else zipfile.ZIP_DEFLATED
-                add(z, src, arc, ctype, when)
+                items.append((src, arc, ctype))
         base = os.path.dirname(os.path.dirname(LEVEL_DIR))
         # v3.2: the mod's own Lua beside levels/ (radars.py: lua/ge/extensions/magliaso, scripts/magliaso_radar)
         for top in ("lua", "scripts"):
@@ -95,7 +154,7 @@ def main(name):
                     rel = os.path.relpath(src, base).replace("\\", "/")
                     if not (rel.startswith("lua/ge/extensions/magliaso/") or rel.startswith("scripts/magliaso_")):
                         continue                         # only the mod's own files, never a test script left there
-                    add(z, src, rel, zipfile.ZIP_DEFLATED, when)
+                    items.append((src, rel, zipfile.ZIP_DEFLATED))
                     n += 1; size += os.path.getsize(src)
         missions = os.path.join(base, "gameplay", "missions", LEVEL_NAME)
         for root, _, files in os.walk(missions):
@@ -103,8 +162,10 @@ def main(name):
                 src = os.path.join(root, f)
                 arc = os.path.join("gameplay", "missions", LEVEL_NAME, os.path.relpath(src, missions)).replace("\\", "/")
                 ctype = zipfile.ZIP_STORED if f.lower().endswith((".jpg", ".png")) else zipfile.ZIP_DEFLATED
-                add(z, src, arc, ctype, when)
+                items.append((src, arc, ctype))
                 n += 1; size += os.path.getsize(src)
+        for src, arc, ctype, ready in deflated(items):
+            add(z, src, arc, ctype, when, ready)
         outs = pack_parts(z, out, sorted(later), when)
     for extra in outs:
         print(extra, "%.0f MB" % (os.path.getsize(extra) / 2**20))
