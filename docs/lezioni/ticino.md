@@ -1829,3 +1829,10 @@ Mistakes of the comparison itself, to not repeat:
   250 km/h and 45 fps. A test of streaming needs the real cost per piece and the real gate.
 - The 123 ms frame at (1130, -2309) was the test route's own U-turn, the camera turned in one frame: a test artefact.
 - The simulator's luajit pays 9-15 ms collector steps the game does not log: `{"stream":{"GC_PACE":false}}` for before/after runs.
+- **Lugano is slow because of its objects (PC flight 2026-12-23, 244 frames over 33 ms, 160 with objects made).** The slowest object of
+  a slow frame took 1.8 ms + 5.1 ms per MB of its .cdae (111 frames, wide scatter: correlation 0.12 with the outliers of
+  69 and 84 ms in); inflating is 2.5 ms per MB in the cloud. 52 of 117 such frames had two or more costly objects.
+- **Wrong first reading: "two objects in three are too far to be drawn".** It took the detail sizes at their planned distance
+  (PIX_K 1000). In game they are drawn 5.6 to 7.9 times farther (perf_stream.py), so most of them may well be drawn. What holds:
+  half are kept beyond the distance they were made for. VIEW_K (off) cuts that; it lowers the objects alive, not the
+  number made, and the MB made while driving go up.

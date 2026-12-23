@@ -65,6 +65,11 @@ M.NO_SHADOW_GROUPS = {}
 -- the 5,640 objects round a dense tile, each a draw call for something a few pixels high (render CPU-bound, 2026-10-30)
 M.GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shopfronts'] = 1,
               ['props/osm/furniture'] = 1, ['roads/markings'] = 2 }
+-- VIEW_K: an object's radius no larger than VIEW_K times the distance its shape was planned to be drawn at (tile field "v",
+-- m, view_dist.py). 0: the group's radius alone. Lugano, counted from the slice along the PC's lap: 8,249 objects alive on
+-- average, 5,070 with 2, 5,940 with 3; as many made as before. The game draws them farther than planned (view_dist.py), so
+-- a flight must tell whether something is seen going.
+M.VIEW_K = 0
 M.COL_LAZY = 0             -- 1 tried: 25 cells of 128 m were 1.1 M triangles, a rebuild 170-250 ms in Lugano
 M.SLOW_SPAWN_MS = 40       -- an object (or far tile) that takes longer to make is logged with its shape
 M.CACHE_TILES = 400
@@ -210,6 +215,9 @@ local function addEntry(t, e)
   t[i] = e
   local cap = e.g and M.GROUP_R[e.g]
   if cap and (e.r or 0) > cap then e.r = cap end
+  if M.VIEW_K > 0 and e.v and e.r then      -- never under 1: the tiles next to the car's
+    e.r = math.min(e.r, math.max(1, math.ceil(e.v * M.VIEW_K / (S.cfg.cell * S.cfg.square))))
+  end
   if e.g == M.FAR_BLD_GROUP then          -- the houses' indices (bldMade)
     t.bld = t.bld or {}
     t.bld[#t.bld + 1] = i
