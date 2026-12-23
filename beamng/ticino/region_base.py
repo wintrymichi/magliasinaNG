@@ -573,6 +573,9 @@ def main():
     log("base of %d zones: %d spawn points, %d tiles, %d forest tiles, %d far cells, %d collision cells, %d warm-up "
         "shapes in %.0f s" % (len(zones), len(spawns), len(tiles), len(ftiles), len(far), len(cells), len(shp),
                               time.time() - t0))
+    # the houses' textures as DDS: a 4096 px PNG atlas cost ~250 ms in the frame its first house was made
+    import textures_dds
+    textures_dds.convert_level(dst, LEVEL, log=log)
     if a.dist:
         import package
         import pack_region

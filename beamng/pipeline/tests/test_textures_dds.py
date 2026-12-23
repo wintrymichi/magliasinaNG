@@ -1,0 +1,45 @@
+"""textures_dds: the maps keep their colours and channels, the materials name the new files."""
+import io
+import json
+import struct
+
+import numpy as np
+import pytest
+
+pytest.importorskip("etcpak")
+import textures_dds as td
+
+
+def smooth(n):
+    y, x = np.mgrid[0:n, 0:n] * 255 // (n - 1)
+    return np.dstack([x, y, 255 - x, np.full_like(x, 255)]).astype(np.uint8)
+
+
+def test_header_mipmaps_and_channels():
+    a = smooth(64)
+    b = td.dds(a, "bc7s")
+    assert struct.unpack("<II", b[12:20]) == (64, 64) and struct.unpack("<I", b[28:32])[0] == 7
+    assert b[84:88] == b"DX10" and struct.unpack("<I", b[128:132])[0] == 99
+    assert len(b) == 148 + sum(max(1, k // 4) ** 2 * 16 for k in (64, 32, 16, 8, 4, 2, 1))
+    from PIL import Image  # not etcpak.decompress_bc7: it crashed Python (0.9.15)
+    got = np.asarray(Image.open(io.BytesIO(b)).convert("RGBA")).astype(int)
+    assert np.abs(got - a).mean() < 4
+
+
+def test_level(tmp_path):
+    from PIL import Image
+    d = tmp_path / "art" / "shapes" / "h"
+    d.mkdir(parents=True)
+    Image.fromarray(smooth(512)).save(d / "t_a.png")
+    Image.fromarray(smooth(512)[..., 0]).save(d / "t_a_o.data.png")
+    Image.fromarray(smooth(64)).save(d / "t_small.png")
+    L = "/levels/x/art/shapes/h/"
+    (d / "h.materials.json").write_text(json.dumps({"m": {"Stages": [
+        {"baseColorMap": L + "t_a.png", "opacityMap": L + "t_a_o.data.png"}, {"baseColorMap": L + "t_small.png"},
+        {"baseColorMap": "/levels/italy/art/t.png"}]}}))
+    n = td.convert_level(str(tmp_path), "x", workers=1, log=lambda *a: None)
+    st = json.loads((d / "h.materials.json").read_text())["m"]["Stages"]
+    assert n["textures"] == 2
+    assert st[0] == {"baseColorMap": L + "t_a.dds", "opacityMap": L + "t_a_o.data.dds"}
+    assert st[1]["baseColorMap"].endswith("t_small.png") and st[2]["baseColorMap"].endswith("t.png")
+    assert sorted(p.name for p in d.iterdir()) == ["h.materials.json", "t_a.dds", "t_a_o.data.dds", "t_small.png"]

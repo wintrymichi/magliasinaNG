@@ -1487,3 +1487,13 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - **2026-12-23, forest.POOL_WARM 48 checked in the game** (27 km flight, same as with 24): frames over 100 ms 21 -> 3,
   over 200 ms 13 -> 1 (the first jump), no "new Forest" on the way; it costs 5 s of loading (24.8 -> 29.9 s) and no
   memory. Frames over 33 ms (~587) and 50 ms (~169) stay: they are the terrain swap and the collision cells.
+
+- **2026-12-23, the ~250 ms frames near the houses made by hand were their PNG atlases** (coop_caslano, tresa_bay,
+  caslano_flp, the fuel stations...: 10 frames over 200 ms in a lap of 5.6 km, the v3.5 none). An 18 KB shape took
+  200 ms: the game decodes a 4096 px colour PNG, with no line in the log, in the frame of the first object that uses it,
+  and again after the last one had gone (cg2_piccadilly twice in a lap). It cooks only the names with .color/.data/
+  .normal to DDS (temp/levels/...), the atlases are called t_<x>_atlas.png. In the Malcantone all is loaded with the
+  level. Now `pipeline/textures_dds.py` writes the base's textures as DDS as the game's own (BC7_UNORM_SRGB, BC4, BC5, all
+  the mipmaps) and region_base.py runs it on the whole base; .dds files are deflated in the zips.
+  The zones' level steps that split the atlases (`_p2`, `_p3` in the v3.5) do not run in a zone.
+- `etcpak.decompress_bc7` crashes Python (0.9.15): read a DDS back with PIL.
