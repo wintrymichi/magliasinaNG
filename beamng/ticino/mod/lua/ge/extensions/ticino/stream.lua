@@ -104,6 +104,10 @@ M.BASE_COMBINED = true     -- one base colour map for all the streamed materials
                            -- under it): the game re-packs one texture at a move instead of 7 (~45 ms each)
 M.SIGN_WARM = true         -- sign plates warmed a few a frame before their shape is made (texwarm.roll; "signWarm")
 M.TEX_WARM = true          -- cook the level art's textures before the first object (texwarm.lua; settings "texWarm")
+M.PREFETCH_MS = 3          -- Lua a frame for reading the next ring's tile files ahead, when nothing else is to do ...
+M.PREFETCH_WAIT_MS = 1     -- ... and in the frames that wait for the next burst (0: not there, as before 2026-12-23): in
+                           -- flight the queue is seldom empty, and the tiles not read ahead are all decoded in the one
+                           -- frame of the tile change (retarget)
 M.AI_MAP = false           -- no AI map at all (michi 2026-11-01, "disattivala completamente"): the 57k AI DecalRoads are
                            -- deleted at the start and the map read empty, never again at a jump (the 1.1 GB AI map was
                            -- the live Lua heap every garbage collection walked: the LuaGC frames). Settings "aiMap": true
@@ -382,7 +386,7 @@ local function frameTags(o, f, o0, f0)
   if (o.ft or 0) > (o0.ft or 0) or (o.ftDel or 0) > (o0.ftDel or 0) then t[#t + 1] = 'farTrees' end
   if (o.fb or 0) > (o0.fb or 0) or (o.fbDel or 0) > (o0.fbDel or 0) then t[#t + 1] = 'farHouses' end
   if (o.flipped or 0) > (o0.flipped or 0) then t[#t + 1] = 'flip' end
-  if #t == 0 then return st.act == 'terrain swap' and 'swap' or 'none' end
+  if #t == 0 then return st.act == 'terrain swap' and 'swap' or 'none/' .. tostring(st.act) end
   return table.concat(t, '+')
 end
 
@@ -406,7 +410,30 @@ local function frameWork(o, f)
   -- 120-460 ms adding 2-8 objects whose spawns took 10 ms at most)
   if st.luaMs then s = s .. string.format(', lua %.0f ms', st.luaMs) end
   if f.touched > f0.touched then s = s .. ' (tile ' .. tostring(f.lastKey) .. ')' end
+  -- what a frame of no work ("gate", "wait burst", "nothing to do") may still be paying for: the engine cooks a texture,
+  -- reloads it or draws a new shape in the frames after the one that asked (PC rounds r3/r4 of 2026-12-21: "gate" 84-103
+  -- ms with lua 0-2, all Ticking and TextureCooker)
+  if (o.tiles or 0) > (o0.tiles or 0) then
+    s = s .. string.format(', tile files decoded %d (%d at once)', o.tiles - o0.tiles, o.tilesSync - o0.tilesSync)
+  end
+  if (o.colDel or 0) > (o0.colDel or 0) then s = s .. string.format(', collision pieces deleted %d', o.colDel - o0.colDel) end
+  if (st.quadsNow or 0) > 0 then s = s .. string.format(', sign plates loaded %d', st.quadsNow) end
+  local w = st.lastWork
+  if w then s = s .. string.format(', last work: %s %.0f ms before', w.act, st.frameT0 - w.t) end
+  local n = st.newShapes
+  if n and st.frameT0 - n.t < 1500 then
+    s = s .. string.format(', %d first-time shapes %.0f ms before (last %s)', n.n, st.frameT0 - n.t, tostring(n.name))
+  end
   return s
+end
+
+-- once a frame, after its line: what the frame did is what the next ones may pay for
+local function noteWork(o, now)
+  local o0 = st.snapO
+  if st.act and st.gate and st.gate.workedNow then st.lastWork = { act = st.act, t = st.frameT0 or now } end
+  if o and o0 and (o.seen or 0) > (o0.seen or 0) then
+    st.newShapes = { n = o.seen - o0.seen, name = o.lastSeen, t = st.frameT0 or now }
+  end
 end
 
 -- frame times: every FRAMES_EVERY_MS one line of fps, the worst frame, frames over 50 and 100 ms, moves and rebuilds
@@ -422,6 +449,7 @@ local function frameStats()
   f.last = now
   f.n = f.n + 1
   local oc, fc = objects.counts(), forest.counts()
+  st.frameT0 = st.frameT0 or now                 -- when the frame that ends now began
   local tags = d > 50 and frameTags(oc, fc, st.snapO, st.snapF) or nil
   if d > M.SLOW_FRAME_MS then          -- what the streamer did in that frame (st.act, set by onUpdate)
     local eng = (M.ENGINE_TOP or 0) > 0 and pace.engineTop(M.ENGINE_TOP) or ''
@@ -435,6 +463,8 @@ local function frameStats()
       if #sl < 3000 then sl[#sl + 1] = string.format('%.1f s, %.0f %.0f: %s', now / 1000, st.lastXY and st.lastXY[1] or 0, st.lastXY and st.lastXY[2] or 0, line) end
     end
   end
+  noteWork(oc, now)
+  st.frameT0, st.quadsNow = now, 0
   st.act = 'idle'
   st.snapO, st.snapF, st.reloadsAt = oc, fc, st.reloads
   -- a line of counts every COUNTS_EVERY_MS: what lives and what waits next to the fps of those seconds (the far trees
@@ -817,7 +847,8 @@ end
 -- override stream.json (numbers only, e.g. farRadius).
 local function applyFields(over, cfg, what)
   if type(over) ~= 'table' then return end
-  for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace }) do
+  for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace,
+                              texwarm = texwarm }) do
     for k, v in pairs(type(over[name]) == 'table' and over[name] or {}) do
       if mod[k] ~= nil and type(mod[k]) == type(v) then
         mod[k] = v
@@ -875,6 +906,7 @@ local function readSettings(cfg)
   if type(s.texWarm) == 'boolean' then M.TEX_WARM = s.texWarm end
   if type(s.signWarm) == 'boolean' then M.SIGN_WARM = s.signWarm end
   if type(s.texKeep) == 'boolean' then texwarm.KEEP = s.texKeep end
+  if type(s.texWarmDds) == 'boolean' then texwarm.DDS = s.texWarmDds end
   if type(s.frameGate) == 'boolean' then M.GATE = s.frameGate end
   if type(s.terrainShadows) == 'boolean' then M.TERRAIN_SHADOWS = s.terrainShadows end
   if type(s.viewKm) == 'number' and s.viewKm >= 0 then M.VIEW_KM = s.viewKm end
@@ -1070,6 +1102,19 @@ local function burstPart(clock)
 end
 
 
+-- Read the next ring's tile files ahead for ms of Lua: the objects' first, then the trees'. True when it did something.
+local function readAhead(cx, cy, ms)
+  if objects.prefetch(1, clock, objects.PARSE_MS > 0 and ms or nil) > 0 then
+    st.act = 'prefetch objects'
+    return true
+  end
+  if forest.prefetch(cx, cy, 1, clock, ms) > 0 then
+    st.act = 'prefetch trees'
+    return true
+  end
+  return false
+end
+
 local function onUpdate(dtReal)
   if not st then return end
   frameStats()
@@ -1082,7 +1127,7 @@ local function onUpdate(dtReal)
   end
   M.retryEmptyMap()
   -- the sign plates of the shapes held in the queue, a few a frame (texwarm.lua rolling warm-up)
-  if M.SIGN_WARM then texwarm.roll() end
+  if M.SIGN_WARM then st.quadsNow = texwarm.roll() end
   do
     local now, s = clock(), sta()
     st.gate:beginFrame(st.gateT and (now - st.gateT) or nil, s and s.getPause and s.getPause() or false)
@@ -1366,7 +1411,10 @@ local function onUpdate(dtReal)
     -- waiting and the motorway without them (PC flight 2026-10-30)
     local nq = objects.addsQueued()
     if nq > M.BURST_QUEUE_REF then every = math.max(M.BURST_EVERY_SLOW_MS, every * M.BURST_QUEUE_REF / nq) end
-    if clock() - (st.lastBurst or -1e9) < every then st.act = 'wait burst'; return end
+    if clock() - (st.lastBurst or -1e9) < every then
+      if M.PREFETCH_WAIT_MS <= 0 or not readAhead(cx, cy, M.PREFETCH_WAIT_MS) then st.act = 'wait burst' end
+      return
+    end
     if not mayChange() then return end
     changed()
     st.lastBurst = clock()
@@ -1442,8 +1490,8 @@ local function onUpdate(dtReal)
       changed()
       return
     end
-    st.act = 'prefetch'
-    if objects.prefetch(1) == 0 then forest.prefetch(cx, cy, 1, clock) end
+    -- (a slow frame of "nothing to do" is not the streamer's: up to 2026-12-23 it read "prefetch" too)
+    if not readAhead(cx, cy, M.PREFETCH_MS) then st.act = 'nothing to do' end
   else
     st.act = 'far'
     objects.stepFar(clock, M.FAR_BUDGET_MS)

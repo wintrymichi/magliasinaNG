@@ -97,6 +97,90 @@ end
 -- decode of a 100-300 kB tile took ~170 ms of Lua in one frame (PC 2026-11-01: "near forest" frames of 185-205 ms
 -- that added 7 trees). M.PARSE_MS of parsing a frame at most when budgeted; whole while paused.
 M.PARSE_MS = 6
+-- The rows kept as doubles (ffi) that a garbage collection does not walk, and their numbers read digit by digit. The 400
+-- tiles of Bellinzona in luajit: 542 ms instead of 2,968, 82 MB kept instead of 120, a full collection 39 ms instead of
+-- 57; the same numbers bit for bit (tests/parse_ahead.lua). false: the parser before 2026-12-23.
+M.FAST_ROWS = true
+local hasFfi, ffi = pcall(require, 'ffi')
+local P10 = { [0] = 1 }
+for i = 1, 15 do P10[i] = P10[i - 1] * 10 end
+
+-- The number of txt that starts at p: its value and the place after it. Up to 15 digits are one exact integer over one
+-- exact power of ten: the quotient is rounded once, as tonumber's; anything else goes to tonumber.
+local function number(txt, p)
+  local byte = string.byte
+  local q, neg, m, digits, dec = p, false, 0, 0, -1
+  local c = byte(txt, q)
+  if c == 45 then neg = true; q = q + 1; c = byte(txt, q) end
+  while c do
+    if c >= 48 and c <= 57 then
+      m = m * 10 + (c - 48)
+      digits = digits + 1
+      if dec >= 0 then dec = dec + 1 end
+    elseif c == 46 and dec < 0 then dec = 0
+    else break end
+    q = q + 1
+    c = byte(txt, q)
+  end
+  if digits == 0 or digits > 15 or c == 101 or c == 69 then
+    local e = string.find(txt, '[,%]%s]', p) or #txt + 1
+    return tonumber(string.sub(txt, p, e - 1)), e
+  end
+  if dec > 0 then m = m / P10[dec] end
+  if neg then m = -m end
+  return m, q
+end
+
+-- parseRows' work with FAST_ROWS: true when the text is done
+local function fastRows(ps, clock, t0, budgetMs)
+  local txt, rows, byte, find = ps.txt, ps.rows, string.byte, string.find
+  local d, cap, n, p = rows.d, rows.cap, rows.n, ps.pos
+  while true do
+    local a = find(txt, '%[%s*[^%[%s]', p)              -- the bracket of a row, not the outer one
+    if not a then break end
+    if (n + 1) * 6 >= cap then
+      local c2 = cap * 2
+      local d2 = ffi.new('double[?]', c2)
+      ffi.copy(d2, d, cap * 8)
+      d, cap = d2, c2
+      rows.d, rows.cap = d, cap
+    end
+    local o, k = n * 6, 0
+    local q = a + 1
+    while true do
+      local c = byte(txt, q)
+      if not c then break
+      elseif c == 93 then q = q + 1 break
+      elseif c == 44 or c <= 32 then q = q + 1
+      else
+        local v
+        v, q = number(txt, q)
+        k = k + 1
+        if k <= 6 then d[o + k] = v or 0
+        elseif k <= 8 then                    -- a leaning item's two angles: beside the flat array, few have them
+          rows.lean = rows.lean or {}
+          rows.lean[2 * n + k - 6] = v
+        end
+      end
+    end
+    p = q
+    if k >= 4 then
+      if k < 5 then d[o + 5] = 0 end
+      if k < 6 then d[o + 6] = 1 end
+      n = n + 1
+      rows.n = n
+    end
+    if budgetMs and n % 64 == 0 and clock() - t0 > budgetMs then
+      ps.pos = p
+      return false
+    end
+  end
+  -- to its size: a cached tile keeps no slack
+  local fit = ffi.new('double[?]', n * 6 + 1)
+  ffi.copy(fit, d, (n * 6 + 1) * 8)
+  rows.d, rows.cap = fit, n * 6 + 1
+  return true
+end
 local function remember(key, r)
   S.rows[key] = r
   S.rowOrder[#S.rowOrder + 1] = key
@@ -117,7 +201,23 @@ local function parseRows(key, clock, budgetMs)
     local txt = readFile(files.map(string.format(M.FILE, S.level, tonumber(cx), tonumber(cy))))
     if type(txt) ~= 'string' then remember(key, false); return nil end
     ps = { key = key, txt = txt, pos = 1, rows = { n = 0 }, ms = t0 and (clock() - t0) or 0 }
+    if M.FAST_ROWS and hasFfi then              -- room for rows of 24 characters: it seldom has to grow
+      ps.rows.cap = 6 * (math.floor(#txt / 24) + 16)
+      ps.rows.d = ffi.new('double[?]', ps.rows.cap)
+    end
     S.parsing = ps
+  end
+  if ps.rows.d then
+    local t0 = clock and clock()
+    if not fastRows(ps, clock, t0, budgetMs) then
+      ps.ms = ps.ms + clock() - t0
+      return nil
+    end
+    S.parsing = nil
+    S.stats.parsed = (S.stats.parsed or 0) + 1
+    S.stats.parseMs = (S.stats.parseMs or 0) + ps.ms + (t0 and clock() - t0 or 0)
+    remember(key, ps.rows)
+    return ps.rows
   end
   local txt, rows, find, sub, tonum = ps.txt, ps.rows, string.find, string.sub, tonumber
   local t0 = clock and clock()
@@ -334,7 +434,7 @@ function M.retarget(cx, cy)
     end
     passes = out
   end
-  S.queue, S.qpos = {}, 1
+  S.queue, S.qpos, S.aheadX = {}, 1, nil
   for _, p in ipairs(passes) do
     S.queue[#S.queue + 1] = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0,
                               nearTypes = want[p[1]].near }
@@ -371,6 +471,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     end
     rows = rows or { n = 0 }
     local nrows = rows.n
+    local vals = rows.d or rows       -- (the same places in both: FAST_ROWS)
     if op.pos == 1 then
       t.dirty = true
       if (t.solid or op.solid) and S.markDirty then S.markDirty() end
@@ -379,13 +480,13 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     local i = op.pos
     while i <= nrows and left > 0 do
       local want = shown(i, op.share)
-      if want and not op.nearTypes and S.nearType[rows[(i - 1) * 6 + 1]] then want = false end
+      if want and not op.nearTypes and S.nearType[vals[(i - 1) * 6 + 1]] then want = false end
       local it = t.items[i]
       if it and (not want or t.itemSolid[i] ~= op.solid) then
         fd = fd or forestOf(t, op.key):getData()
         pcall(function() fd:removeItem(it) end)
         if not t.itemSolid[i] then
-          local ti = rows[(i - 1) * 6 + 1]
+          local ti = vals[(i - 1) * 6 + 1]
           if ti and S.pop[ti] then S.pop[ti] = S.pop[ti] - 1 end
         end
         t.items[i], t.n = nil, t.n - 1
@@ -396,7 +497,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
       end
       if want and not it then
         local o = (i - 1) * 6
-        local ti = rows[o + 1]
+        local ti = vals[o + 1]
         local v = variantOf(op.key)
         if v > 0 and (M.SPLIT_ITEMS or 0) > 0 then v = math.min(v, math.floor((S.pop[ti] or 0) / M.SPLIT_ITEMS)) end
         local d = itemType(ti, op.solid, v)
@@ -405,10 +506,10 @@ function M.step(clock, budgetMs, perFrame, burstMs)
           local m = MatrixF(true)
           local lean = rows.lean
           m:setFromEuler(vec3(math.rad(lean and lean[2 * i - 1] or 0), math.rad(lean and lean[2 * i] or 0),
-                              -math.rad(rows[o + 5])))
-          m:setPosition(vec3(rows[o + 2], rows[o + 3], rows[o + 4]))
+                              -math.rad(vals[o + 5])))
+          m:setPosition(vec3(vals[o + 2], vals[o + 3], vals[o + 4]))
           local tc = clock()
-          local ok, made = pcall(function() return fd:createNewItem(d, m, rows[o + 6]) end)
+          local ok, made = pcall(function() return fd:createNewItem(d, m, vals[o + 6]) end)
           tc = clock() - tc
           if tc > S.tm.slowest then S.tm.slowest = tc end
           if ok and made then
@@ -498,7 +599,7 @@ function M.nearPending() return S and S.qpos <= #S.queue and S.queue[S.qpos].nea
 -- Read (at most n) tree files of the ring just beyond RADIUS before the car gets there (a tile's JSON was read in
 -- the frame its first item was made). Returns the number read.
 function M.prefetch(cx, cy, n, clock, budgetMs)
-  if not S then return 0 end
+  if not S or (S.aheadX == cx and S.aheadY == cy) then return 0 end
   budgetMs = budgetMs or M.PARSE_MS
   -- a tile being parsed first, then the tiles of the queue, then the ring just beyond RADIUS
   if S.parsing then
@@ -523,6 +624,7 @@ function M.prefetch(cx, cy, n, clock, budgetMs)
       end
     end
   end
+  if done == 0 and not files.serving() then S.aheadX, S.aheadY = cx, cy end   -- no more looking until the tile changes
   return done
 end
 

@@ -155,6 +155,18 @@ def test_forest_lua_rows():
     if "No module named 'lupa'" in r.stderr:
         pytest.skip("lupa is not installed")
     assert r.returncode == 0 and "forest rows ok" in r.stdout, r.stdout + r.stderr
+    old = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "forest_rows.lua"), "old"],
+                         capture_output=True, text=True)
+    assert old.returncode == 0 and "forest rows ok" in old.stdout, old.stdout + old.stderr
+
+
+def test_tile_files_read_ahead():
+    """parse_ahead.lua: slices of a tile file give what the whole file gives, and the tile change decodes nothing."""
+    r = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "parse_ahead.lua")],
+                       capture_output=True, text=True)
+    if "No module named 'lupa'" in r.stderr:
+        pytest.skip("lupa is not installed")
+    assert r.returncode == 0 and "parse ahead ok" in r.stdout, r.stdout + r.stderr
 
 
 def test_wall_teeth_once(tmp_path):

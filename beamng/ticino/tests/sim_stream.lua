@@ -161,7 +161,14 @@ while t < seconds do
     print(string.format("t %.1f queued %d live %d far %d (coarse %d, hidden %d+%d coarse, doomed %d, queued %d) farTrees %d+%d farBld %d+%d held %d forest %s", t, q.objects.queued, q.objects.live, q.objects.far, q.objects.farLod or 0, (q.objects.farHidden or 0) - (q.objects.farLodHidden or 0), q.objects.farLodHidden or 0, q.objects.farDoomed or 0, q.objects.farQueued or 0, q.objects.farTrees or 0, q.objects.farTrees2 or 0, q.objects.farBld or 0, q.objects.farBld2 or 0, q.objects.bldHeld or 0, tostring(q.forest and (q.forest.queued or q.forest.items))))
   end
   if frames > 3 then worstLua = math.max(worstLua, ms) end
-  if os.getenv("SLOW") and frames > 3 and ms > 10 then print(string.format("frame %d: %.1f ms", frames, ms)) end
+  if os.getenv("SLOW") and frames > 3 then            -- SLOW: Lua frames over this many ms, and the worst of each act
+    local act = tostring(stream.status().act)
+    ACTS = ACTS or {}
+    local w = ACTS[act] or { n = 0, ms = 0, sum = 0 }
+    ACTS[act] = w
+    w.n, w.ms, w.sum = w.n + 1, math.max(w.ms, ms), w.sum + ms
+    if ms > math.max(10, tonumber(os.getenv("SLOW")) or 10) then print(string.format("frame %d: %.1f ms (%s)", frames, ms, act)) end
+  end
   if not paused then car.x, car.y = car.x + dir[1] * v * dt, car.y + dir[2] * v * dt; t = t + dt end
   wt = wt + dt
   if fc then
@@ -192,6 +199,7 @@ end
 local s = stream.status()
 if FARPROF then print(FARPROF()) end   -- a PROF file's own summary (its counters)
 if os.getenv("SLOW") then print(string.format("car at %.0f, %.0f", car.x, car.y)) end
+for act, w in pairs(ACTS or {}) do print(string.format("  %-18s %6d frames, worst %.1f ms, mean %.2f", act, w.n, w.ms, w.sum / w.n)) end
 local live = 0
 for _ in pairs(objs) do live = live + 1 end
 print(string.format('drove %.1f km in %.0f s: %d window swaps, %d collision rebuilds, objects made %d deleted %d, in scene %d (%d colliders, %d far)',

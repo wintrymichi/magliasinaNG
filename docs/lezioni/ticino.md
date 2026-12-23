@@ -1514,3 +1514,28 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   function again at every update. Never wrap what the mod hooks again; read its state (minimapStatus()).
 - A camera placed at raycast ground + h lands on roofs and canopies: take the z of the nearest AI node + 1.7 m. The
   origins of the castle shapes are not their centres: aim at the middle of the bounding box.
+
+## Long frames with no work of the streamer (branch swarm-frame, 2026-12-23)
+
+- **The tag of a slow frame says what the streamer was at, not what the frame paid for.** "prefetch" was the tag of every
+  frame in which the streamer had nothing to do, read or not; "gate" and "wait burst" are frames in which it waited. In
+  the PC logs of rounds r3/r4 (2026-12-21) the "gate" frames of 84-103 ms had Lua 0-2 ms and were TextureCooker +
+  Ticking: PNG textures cooked, then reloaded ("reloadResource File changed"), for objects made a few frames before, and
+  only in the first run with a cold temp cache. So a tag alone proves nothing: read `lua`, `engine` and what follows.
+- New in the slow-frame line: `last work: <act> N ms before`, `N first-time shapes M ms before (last <file>)`, `sign
+  plates loaded N`, `tile files decoded N (M at once)`, `collision pieces deleted N`; the acts `prefetch objects`,
+  `prefetch trees` and `nothing to do` instead of `prefetch`; `none/<act>` in the counts line.
+- Proven in the code: a tile file (up to 52 kB in Bellinzona) was decoded whole in one frame, and read ahead only when the
+  queue was empty. In the sim over Bellinzona the queue never was (0 calls in 140 s), so the frame of the tile change
+  decoded a whole row. Now sliced (objects.PARSE_MS) and also in the frames that wait for a burst (PREFETCH_WAIT_MS):
+  that frame's Lua 13.1 -> 9.0 ms mean, 23.4 -> 15.6 worst (luajit, sim_stream). It does not explain 190 ms by itself.
+- Proven in the code: the texture warm-up of the start looked for `.png`. When the base's textures became DDS it lost 214 of
+  its 396 materials (43 of them kept loaded by keep_mats.json), with no error. A filter on a file extension must be looked
+  for whenever a format changes. `texWarmDds`.
+- Not proven: the 644 ms at the first view of the castles. Their seven shapes are small (3.2 MB in all, the largest 1.3 MB; a
+  14 MB railway piece is made without such a frame), and their stone is one of three double-sided materials with a detail
+  map: a shader made at the first draw fits better than a large shape. The warm-up draws that stone on a quad already, so if
+  it is the shader it is the one for shapes; the roofs, openings and plinths of the same shapes were among the 214. `texwarm.SHAPES` draws the real shapes at the start to tell.
+- In-game check (kit `tests/game/pari`, variants R_* and S_*): each variant in a fresh game, second lap; compare the slow
+  lines by act, and frames.csv over 33 / 50 / 100 ms. For the castles delete nothing between runs but start each from a
+  fresh game: a driver's shader cache may hide the effect after the first run, so fly `prima` first and once more last.

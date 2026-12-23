@@ -29,6 +29,7 @@ function createObject() return object('') end
 scenetree = { findObject = function(n) return objects[n] end, findObjectById = function(o) return o end }
 for _, n in ipairs({ 'oak', 'edge_tuft_a', 'rock' }) do objects[n] = object(n) end
 local forest = require('ticino/forest')
+if arg and arg[1] == 'old' then forest.FAST_ROWS = false end
 forest.POOL_WARM = 0
 local function clock() return 0 end
 local function run(cx)
