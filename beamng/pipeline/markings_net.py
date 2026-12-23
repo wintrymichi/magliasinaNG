@@ -89,14 +89,15 @@ def road_tops(level_dir, mats=ROAD_MATS):
     so it works while the level is being built (the scene files are written at the end)."""
     import glob, re
     import patch_release as pr
-    out = []
-    for f in glob.glob(os.path.join(level_dir, "art", "shapes", "roads", "road_*.dae")):
+
+    def tops(f):
         m = re.search(r"road_([+-]\d+)_([+-]\d+)\.dae$", f)
         if not m:
-            continue
+            return []
         origin = np.array([(int(m.group(1)) + 0.5) * CHUNK, (int(m.group(2)) + 0.5) * CHUNK, 0.0])
         V, N, T, C, parts = pr.read_dae(f)
         Vw = V + origin
+        out = []
         for mat, idx in parts:
             if mat not in mats:
                 continue
@@ -104,6 +105,11 @@ def road_tops(level_dir, mats=ROAD_MATS):
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             up = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5
             out.append(t[up])
+        return out
+    out = []
+    for t in tilepool.pmap(tops, glob.glob(os.path.join(level_dir, "art", "shapes", "roads", "road_*.dae")),
+                           tilepool.workers(), chunksize=8, label="road tops"):
+        out += t
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
