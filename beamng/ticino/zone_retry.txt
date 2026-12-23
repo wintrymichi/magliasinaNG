@@ -1,2 +1,2 @@
-# Mendrisio: finishing steps on the stages of run 51273607246 (Bellinzona and Locarno: 51288938647)
-ti_1_m2
+# Manno-Agno (ti_0_0): again on the stages of run 51257543427 after the fix of steep_skin.clip (no point left in a tile)
+ti_0_0

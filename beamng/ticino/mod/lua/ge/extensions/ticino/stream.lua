@@ -92,6 +92,7 @@ M.SWAP_QUIET_MS = 150      -- took the block before its heights were in (BeamNG.
 M.FOLLOW_LO = 2            -- the car's tile may be the 3rd to the 6th of the window's 8 (0-based 2..5): the car is at
 M.FOLLOW_HI = 5            -- least 2 tiles (768 m) from its edge, a straight drive moves the window every 4 tiles
 M.FRAMES_FILE = '/ticino_frames.csv'
+M.SLOW_FILE = '/ticino_slow.txt'  -- diagnostics: the slow-frame lines, with the time and the place
 M.FRAMES_EVERY_MS = 5000
 M.SLOW_FRAME_MS = 120      -- a frame longer than this is logged with what the streamer did in it
 M.TB_BASE_TEX_SIZE = 0     -- > 0: the TerrainBlock's baseTexSize (the level has 1024), set at the start (tests)
@@ -424,8 +425,15 @@ local function frameStats()
   local tags = d > 50 and frameTags(oc, fc, st.snapO, st.snapF) or nil
   if d > M.SLOW_FRAME_MS then          -- what the streamer did in that frame (st.act, set by onUpdate)
     local eng = (M.ENGINE_TOP or 0) > 0 and pace.engineTop(M.ENGINE_TOP) or ''
-    log('W', 'ticino', string.format('slow frame %.0f ms, streamer: %s%s%s', d, tostring(st.act), frameWork(oc, fc),
-      eng ~= '' and (' | engine ' .. eng) or ''))
+    local line = string.format('slow frame %.0f ms, streamer: %s%s%s', d, tostring(st.act), frameWork(oc, fc),
+      eng ~= '' and (' | engine ' .. eng) or '')
+    log('W', 'ticino', line)
+    -- the game's log stops at 15,000 lines and lost the middle of the long flights: with diagnostics a file of its own
+    if M.DIAG then
+      local sl = f.slow or {}
+      f.slow = sl
+      if #sl < 3000 then sl[#sl + 1] = string.format('%.1f s, %.0f %.0f: %s', now / 1000, st.lastXY and st.lastXY[1] or 0, st.lastXY and st.lastXY[2] or 0, line) end
+    end
   end
   st.act = 'idle'
   st.snapO, st.snapF, st.reloadsAt = oc, fc, st.reloads
@@ -469,7 +477,10 @@ local function frameStats()
   f.lines[#f.lines + 1] = string.format('%s,%.1f,%.1f,%.0f,%d,%d,%d,%d', os.date('%H:%M:%S'), span / 1000,
     f.n * 1000 / span, f.worst, f.over50, f.over100, st.moves - f.moves, st.reloads - f.reloads)
   if #f.lines > 2000 then table.remove(f.lines, 2) end
-  if M.DIAG then pcall(writeFile, M.FRAMES_FILE, table.concat(f.lines, '\n') .. '\n') end
+  if M.DIAG then
+    pcall(writeFile, M.FRAMES_FILE, table.concat(f.lines, '\n') .. '\n')
+    if f.slow then pcall(writeFile, M.SLOW_FILE, table.concat(f.slow, '\n') .. '\n') end
+  end
   f.t0, f.n, f.worst, f.over50, f.over100, f.moves, f.reloads = now, 0, 0, 0, 0, st.moves, st.reloads
 end
 

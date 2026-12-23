@@ -682,6 +682,7 @@ def clip(P, N, col, T, f):
     s = f[T] >= 0
     keep = T[s.all(1)]
     mixed = T[s.any(1) & ~s.all(1)]
+    nc = np.shape(col)[1]
     P, N, col = list(P), list(N), list(col)
     out = [keep]
     cache = {}
@@ -709,7 +710,9 @@ def clip(P, N, col, T, f):
             new.append((poly[0], poly[e], poly[e + 1]))
     if new:
         out.append(np.array(new, np.int64))
-    return np.array(P), np.array(N), np.array(col), np.concatenate(out)
+    # no point left (a tile wholly under a road, after clip_road): arrays of no rows, not 1-D (zone ti_0_0, 2026-12-23)
+    return (np.array(P).reshape(-1, 3), np.array(N).reshape(-1, 3), np.array(col).reshape(len(P), nc),
+            np.concatenate(out))
 
 
 def clip_road(P, N, col, T, RS, iters=8):

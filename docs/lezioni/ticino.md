@@ -1462,3 +1462,6 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - mly_points.py --ticino fetched 117 zones one square after the other: over 5 h without a word, close to the job's 340 min,
   and nothing would have been saved. Now 8 zones at a time, a time budget, and a failed zone keeps its old points. Any job
   that fetches for the whole canton needs these three from the start.
+- The ~200 ms frames of the long flight (Maroggia - Mendrisio, always the same 15 seconds of the flight, none on the way
+  back, none in a flight that starts at Maroggia) are not the collision: with level.colRadius -1 they stay, while the
+  frames over 33 ms halve (573 -> 265). With diagnostics the slow-frame lines now go to /ticino_slow.txt too.
