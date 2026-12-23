@@ -1,0 +1,60 @@
+# Freely licensed photos (Wikimedia Commons, Mapillary, Panoramax, KartaView) and a SWISSIMAGE crop of the places of Lugano
+# to model by hand (2026-12-23): foto_libere.py, one job a place, one zip a place on the DRAFT release "foto-lugano"
+# (not public, never in git). Started by beamng/verifica/lugano/foto_stamp.txt.
+name: foto lugano (free photos)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-7kbk29]
+    paths:
+      - beamng/verifica/lugano/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release view foto-lugano >/dev/null 2>&1 || gh release create foto-lugano --draft --target "$GITHUB_SHA" \
+            --title "foto-lugano (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: lac, x: 6084, y: 957, r: 170, h: 150, cats: '"LAC Lugano Arte e Cultura" "Santa Maria degli Angioli (Lugano)" "Piazza Bernardino Luini (Lugano)"'}
+          - {name: stazione, x: 6006, y: 1595, r: 190, h: 200, cats: '"Lugano railway station" "Lugano train station" "Bahnhof Lugano"'}
+          - {name: riforma, x: 6342, y: 1446, r: 130, h: 110, cats: '"Piazza della Riforma (Lugano)" "Piazza Riforma (Lugano)" "Palazzo Civico (Lugano)" "City hall of Lugano"'}
+          - {name: lungolago_nord, x: 6594, y: 1456, r: 220, h: 220, cats: '"Lungolago (Lugano)" "Riva Albertolli (Lugano)"'}
+          - {name: lungolago_sud, x: 6227, y: 1205, r: 220, h: 220, cats: '"Riva Vela (Lugano)" "Riva Vincenzo Vela (Lugano)"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
+      - name: To the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload foto-lugano "$RUNNER_TEMP"/foto_*.zip --clobber

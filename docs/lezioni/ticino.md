@@ -1407,3 +1407,30 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - The clean-up after r1 wrote `mods/db.json` with a UTF-8 BOM (PowerShell 5.1 `-Encoding utf8`): the game could not read it
   ("unable to decode JSON: mods/db.json"), made a new one with EVERY mod on, and r2 ran with three more mods active. Write
   it without BOM (`[IO.File]::WriteAllText`) and grep the log for that line.
+
+## The five stations by hand (stazioni_ticino.py, stazioni_kit.py, 2026-12-23)
+
+- One shape pair per station through case_kit.run_step; the shared pieces (walls with real openings, mouldings, canopies,
+  platforms, signs) are in stazioni_kit.py. Frame: u along the building, -v the square, +v the tracks; a `Side(a, b)` has its
+  outside on the right of a -> b. The railway's name on the signs is a parody ("SBR CIF FFZ").
+- **Cut-outs drawn as solid sheets** (balustrades, iron girders, the clock without a face): materials 1.5 ignore the alpha of
+  the colour map. The mask goes in a picture of its own (`*_o.data.png`) set as opacityMap.
+- **`area.here` is True everywhere in the Malcantone** (it means "build it"): a step for places of Ticino must return early
+  when `area.ZONE` is empty, or it builds Lugano's station in the Malcantone level.
+- **White spikes on the square of Locarno**: the cut takes a triangle when its centroid is between ZLO and ZHI, and the old
+  walls go below the ground: with ZLO at the ground their lower triangles stayed. Put ZLO 2 to 3 m under the ground.
+- **A house that is not there**: the zone had a white two-storey house before Locarno's arcade; the survey (DSM) and the
+  orthophoto show an open square. Compare the level with the DSM round a place before modelling it.
+- The rails follow the terrain's bumps (0.1 to 0.5 m along a platform): take the platform's top above the highest rail head
+  beside it (survey plus 0.3 m), not one height for the whole station.
+- Tinted plaster under the renderer's sun looks more saturated than the photo: start from a paler colour. Pass
+  `reveal_col` where a stone frame stands on a coloured wall, or the reveals take the wall's colour.
+- Overpass answered nothing for two of five jobs ("no Overpass server answered"): rerun the failed jobs once the whole run has
+  finished (before that GitHub refuses with 403).
+- Six renders of render3d at the same time ran the 16 GB container out of memory (a process was killed): at most three.
+- ruff_check.py without ruff installed prints "no new findings (0 in the baseline)" and a list of "fixed": that is not a pass.
+  Install requirements-dev.txt first.
+- Not modelled: the funicular and the FLP station of Lugano, the underpasses (the stair heads are pictures), the bus
+  canopies south of Bellinzona's square.
+- Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
+  `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.

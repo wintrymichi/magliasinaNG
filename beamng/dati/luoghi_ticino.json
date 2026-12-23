@@ -1,5 +1,5 @@
 {
- "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle; windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22.",
+ "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle; windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses.",
  "places": [
   {
    "name": "castelgrande",
@@ -23,6 +23,42 @@
    "kind": "castle",
    "where": "Bellinzona, the square castle alone on the hill over the other two",
    "poly": [[11988, 22056], [11992, 22078], [12004, 22090], [12020, 22100], [12050, 22103], [12068, 22088], [12058, 22066], [12040, 22046], [12010, 22043]]
+  },
+  {
+   "name": "palazzo_civico",
+   "kind": "lugano",
+   "where": "Lugano, the town hall on Piazza della Riforma",
+   "poly": [[6320, 1434], [6343, 1387], [6376, 1400], [6356, 1450]]
+  },
+  {
+   "name": "riforma_nord",
+   "kind": "lugano",
+   "where": "Lugano, the houses north of Piazza della Riforma and the bank with the arcade",
+   "poly": [[6294, 1466], [6318, 1470], [6318, 1481], [6348, 1485], [6348, 1502], [6294, 1502]]
+  },
+  {
+   "name": "riforma_ovest",
+   "kind": "lugano",
+   "where": "Lugano, the houses between the square and Via Nassa",
+   "poly": [[6278, 1451], [6306, 1447], [6309, 1450], [6299, 1465], [6293.4, 1462], [6291.5, 1472], [6277, 1470]]
+  },
+  {
+   "name": "riforma_est",
+   "kind": "lugano",
+   "where": "Lugano, the houses east of the square",
+   "poly": [[6354.5, 1499], [6357.5, 1473], [6371, 1476.5], [6382, 1453], [6399, 1463], [6378, 1501]]
+  },
+  {
+   "name": "riva_albertolli",
+   "kind": "lugano",
+   "where": "Lugano, the houses with the arcades on the lake road",
+   "poly": [[6499, 1449], [6529, 1449], [6537, 1448.5], [6623, 1462.5], [6619, 1486], [6499, 1474]]
+  },
+  {
+   "name": "lac",
+   "kind": "lugano",
+   "where": "Lugano, the arts centre LAC and the former Hotel Palace",
+   "poly": [[6085, 1034], [6105, 915], [6192, 934], [6176, 948], [6138, 940], [6130, 966], [6202, 982.5], [6202, 1033], [6180, 1028], [6186, 997], [6128, 984], [6116, 1040]]
   }
  ]
 }
