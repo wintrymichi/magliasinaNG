@@ -147,3 +147,5 @@ Look for things going or coming at 400-1,500 m. `../zip_store.py`: the same slic
 Flown 2026-12-23: no gain, closed.
 - `Y_tieni`: the textures of roads, houses, walls and wear held from the start (texwarm.KEEP_MORE, 73 materials, 150 MB that we know
   plus 36 textures of the game's). For the single shapes that take 27-106 ms at the same place on every lap at Lugano.
+
+`T_piu_X_tieni`: Y_piu_X and Y_tieni together. Fly it with the Lua of col_leak (2026-12-23, late), beside a Y_piu_X of the same Lua.

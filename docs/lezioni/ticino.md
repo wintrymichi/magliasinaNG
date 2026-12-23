@@ -1860,3 +1860,11 @@ Mistakes of the comparison itself, to not repeat:
   from the inflating time in the cloud and a fit with much scatter: a cost that grows with the size of the file need not be
   the reading of it. Do not make the zips three times larger for this.
 - Flown, one flight each: X_tutto at Lugano 151 frames over 33 ms against 277, at Magliaso 29 against 49. X_burst_diviso 236 against 277.
+- **Collision pieces were left behind for good (bug since 2026-10-26, on by default too).** A cell half made when the car's set of cells
+  changed stayed the job AND went into the queue: it was made twice, and nobody knew the first set of pieces any more. They
+  stayed in the physics, invisible, at the right place, in every later rebuild. Replay of the Lugano lap at 33 m/s: 152 pieces in the
+  scene, 122 known. Fixed (_setCols, stepCols); tests/col_leak.lua compares the scene with what the streamer knows.
+- **COL_HURRY_M 40 cost more than it was worth**: 70 rebuilds in the replay against 41 without; flown, 71 slow frames were rebuilds against 48
+  (Y_piu_X, X_tutto). 28 gives 49 rebuilds and the car never closer than 26 m to a missing cell, at 20 and at 33 m/s.
+- Count the causes by the `streamer:` word of the slow-frame line. In Y_piu_X 71 of the 132 lines after the start say reload and 26
+  made an object; a first summary had said 92 objects, 8 collision. The csv's colcell rows miss the rebuilds of a hurry.
