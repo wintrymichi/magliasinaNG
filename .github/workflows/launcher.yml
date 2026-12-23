@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -311,7 +311,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en' $null
+          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
           Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same' {
             param($cfg, $usr)
             # a made-up BeamMP Launcher: the Online panel finds it
@@ -336,6 +336,62 @@ jobs:
             $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
           }
+
+      # The Ticino's own installer without a window, the real release: every zip but two is a sparse file of the right size
+      # the installer takes as checked (checked.json), so only those two (the smallest and the largest, ~2 GB) are downloaded. Stopped after a few
+      # seconds (no powershell or curl of ours may be left), then run to its end from the .part.
+      - name: Ticino install test (no window)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_ticino'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_ticino'
+          $mods = Join-Path $usr 'mods'; $work = Join-Path $usr 'ticino_download'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $work | Out-Null
+          $rel = gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json
+          $zips = @($rel.assets | Where-Object { $_.name -like 'ticino_*.zip' })
+          $real = @($zips | Where-Object { $_.name -notlike 'ticino_base_*' } | Sort-Object size | Select-Object -First 1 -Last 1)
+          $checked = [ordered]@{}
+          foreach ($a in $zips | Where-Object { $_.name -notin $real.name }) {
+            $f = Join-Path $mods $a.name
+            New-Item -ItemType File $f | Out-Null
+            fsutil sparse setflag $f | Out-Null
+            $fs = [IO.File]::OpenWrite($f); $fs.SetLength($a.size); $fs.Close()
+            $checked[$a.name] = "$($a.digest.Substring(7).ToLower())|$($a.size)|$((Get-Item $f).LastWriteTimeUtc.Ticks)"
+          }
+          $checked | ConvertTo-Json | Set-Content (Join-Path $work 'checked.json') -Encoding ascii
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function Ours { @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'powershell.exe', 'curl.exe' -and $_.CommandLine -match 'install_ticino|ticino_download' }) }
+          # stopped as soon as the first .part grows
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--ticino-install', '12' -PassThru
+          $seen = $false
+          while (-not $p.HasExited) {
+            if (Ours | Where-Object Name -eq 'curl.exe') { $seen = $true }
+            if (Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { $bad += 'a PowerShell window is on the screen' }
+            Start-Sleep -Milliseconds 200
+          }
+          $first = $p.ExitCode
+          Start-Sleep 1
+          Write-Host "first run: exit $first, curl seen: $seen"
+          if ($first -notin 0, 5) { $bad += "first run: exit $first" }
+          if ($first -eq 5) { Get-ChildItem $work -Filter '*.part' | Format-Table Name, Length }
+          if (Ours) { Ours | Format-List Name, CommandLine; $bad += 'the stopped installer left a program running' }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--ticino-install', '0' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); $bad += 'second run: timeout' }
+          $log = Get-Content (Join-Path $dir 'launcher.log') -Encoding UTF8
+          $log | Where-Object { $_ -notmatch ' in place' }
+          if ($p.ExitCode -ne 0) { $bad += "second run: exit $($p.ExitCode)" }
+          foreach ($a in $real) {
+            $f = Join-Path $mods $a.name
+            if (-not (Test-Path $f) -or (Get-FileHash $f).Hash.ToLower() -ne $a.digest.Substring(7)) { $bad += "$($a.name) missing or wrong" }
+          }
+          if (-not ($log -match 'ticino progress: download .*/s ')) { $bad += 'no speed and time left in the progress' }
+          if (-not ($log -match 'ticino progress: finish .* left 0 ')) { $bad += 'the progress did not reach its end' }
+          Remove-Item $usr -Recurse -Force
+          if ($bad) { $bad | Select-Object -Unique | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino install test: ok'
 
       # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
       # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is

@@ -16,6 +16,7 @@ namespace MagliasinaLauncher.Core
         public string Phase = "";       // download | verify | finish
         public long Done, Total;
         public double BytesPerSecond;
+        internal readonly Speed Speed = new Speed();
         public int File, Files;
         public string FileName = "";
     }
@@ -436,7 +437,7 @@ namespace MagliasinaLauncher.Core
                         while ((n = await f.ReadAsync(buf, 0, buf.Length, ct)) > 0) sha.TransformBlock(buf, 0, n, null, 0);
                     }
 
-                var window = new Queue<KeyValuePair<DateTime, long>>();
+                p.Speed.Rebase(before + have);
                 DateTime lastReport = DateTime.MinValue;
                 for (int attempt = 0; have < a.Size; attempt++)
                 {
@@ -461,14 +462,11 @@ namespace MagliasinaLauncher.Core
                                     sha.TransformBlock(buf, 0, n, null, 0);
                                     have += n;
                                     var now = DateTime.UtcNow;
-                                    window.Enqueue(new KeyValuePair<DateTime, long>(now, have));
-                                    while (window.Count > 2 && (now - window.Peek().Key).TotalSeconds > 4) window.Dequeue();
+                                    p.Speed.Track(before + have);
                                     if ((now - lastReport).TotalMilliseconds > 150)
                                     {
                                         lastReport = now;
-                                        var first = window.Peek();
-                                        double s = (now - first.Key).TotalSeconds;
-                                        p.BytesPerSecond = s > 0.5 ? (have - first.Value) / s : p.BytesPerSecond;
+                                        p.BytesPerSecond = p.Speed.BytesPerSecond;
                                         p.Done = before + have;
                                         report(p);
                                     }
@@ -482,6 +480,7 @@ namespace MagliasinaLauncher.Core
                         Log.Write($"{a.Name}: {e.Message}, try {attempt + 2} at {have}");
                         await Task.Delay(TimeSpan.FromSeconds(2 + attempt * 3), ct);
                         have = File.Exists(part) ? new FileInfo(part).Length : 0;
+                        p.Speed.Rebase(before + have);
                         // the hash must follow the file: hash the part again
                         sha.Initialize();
                         if (have > 0)

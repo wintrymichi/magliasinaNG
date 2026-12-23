@@ -26,6 +26,8 @@ the time trial. Same road and checkpoints as the full map: the times go to the s
 trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
 Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The nightly is no longer a tab: turn it on in Settings.
 
+Every download shows its speed and the time left (1.10).
+
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 

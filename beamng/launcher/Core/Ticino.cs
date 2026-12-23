@@ -12,7 +12,7 @@ namespace MagliasinaLauncher.Core
     /// <summary>Ticino (experimental): all of Canton Ticino as one streamed level, the public pre-release
     /// "ticino-nightly" (ticino_publish.yml on branch ticino). Its own installer (installer_ticino.zip of that release:
     /// install_ticino.ps1, ~89 zips, ~52 GB, resumable, sha256 checked, helper, settings, desktop shortcut) does the
-    /// work in a console window of its own; the launcher fetches it, starts it, and reads what it left in
+    /// work without a window (TicinoInstall.cs shows its progress); the launcher fetches it, starts it, and reads what it left in
     /// &lt;user&gt;\ticino_tools\install.json. Nothing of the Malcantone install is touched: the Ticino zips are ticino_*.zip.</summary>
     public static class Ticino
     {
@@ -82,30 +82,6 @@ namespace MagliasinaLauncher.Core
             return ps1;
         }
 
-        static string Q(string v) => "'" + v.Replace("'", "''") + "'";
-
-        /// <summary>Runs the installer in a console window of its own (it shows its own progress and can be stopped and
-        /// started again: it goes on where it stopped). The window waits for Enter at the end so the player can read it.</summary>
-        public static Process RunInstaller(string ps1, string user, string game, string folder, bool uninstall)
-        {
-            var args = new List<string> { "-Tag", Q(Tag), "-UserFolder", Q(user) };
-            if (!string.IsNullOrEmpty(game)) { args.Add("-GameFolder"); args.Add(Q(game)); }
-            if (uninstall) args.Add("-Uninstall");
-            else
-            {
-                args.Add("-Mode"); args.Add("packs");
-                if (!string.IsNullOrEmpty(folder)) { args.Add("-DataFolder"); args.Add(Q(folder)); }
-            }
-            string end = T.Get("ticino.console.end").Replace("'", "''");
-            string cmd = "$host.UI.RawUI.WindowTitle = 'Ticino (experimental)'; try { & " + Q(ps1) + " " + string.Join(" ", args) +
-                         " } catch { Write-Host $_ -ForegroundColor Red }; Write-Host ''; Read-Host '" + end + "'";
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -Command \"" + cmd.Replace("\"", "\\\"") + "\"")
-            { UseShellExecute = false, CreateNoWindow = false, WorkingDirectory = Path.GetDirectoryName(ps1) };
-            Log.Write("ticino installer started: " + psi.Arguments);
-            return Process.Start(psi);
-        }
-
         /// <summary>The game in the Ticino with its streaming helper: the start_ticino.ps1 the installer put in
         /// &lt;user&gt;\ticino_tools (the same as the desktop shortcut "Start Ticino").</summary>
         public static Process Start(string user)
@@ -114,6 +90,7 @@ namespace MagliasinaLauncher.Core
             if (!File.Exists(ps1)) throw new UserError(T.Get("ticino.nostart"));
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ps1 + "\"")
             { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Tools(user) };
+            psi.EnvironmentVariables.Remove("PSModulePath");      // as in TicinoInstall.cs
             Log.Write("ticino started: " + ps1);
             return Process.Start(psi);
         }

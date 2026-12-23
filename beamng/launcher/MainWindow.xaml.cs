@@ -526,9 +526,7 @@ namespace MagliasinaLauncher
             else
             {
                 ProgressText.Text = T.F("dl.progress", T.Size(p.Done), T.Size(p.Total));
-                ProgressSpeed.Text = p.BytesPerSecond > 1
-                    ? T.F("dl.speed", T.Size((long)p.BytesPerSecond), T.Duration(TimeSpan.FromSeconds((p.Total - p.Done) / p.BytesPerSecond)))
-                    : "";
+                ProgressSpeed.Text = Speed.Text(p.BytesPerSecond, p.BytesPerSecond, p.Total - p.Done);
             }
             ProgressFile.Text = p.Files > 0 ? T.F("dl.file", p.File, p.Files, p.FileName) : "";
         }
@@ -933,11 +931,22 @@ namespace MagliasinaLauncher
         {
             SelfUpdateText.Text = text;
             SelfUpdatePanel.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+            SelfUpdateBar.IsIndeterminate = true;
+            SelfUpdateLeft.Text = "";
+        }
+
+        /// <summary>The launcher's own download: the bar and the time left.</summary>
+        public void ShowSelfUpdateProgress(long done, long total, Speed speed)
+        {
+            SelfUpdateBar.IsIndeterminate = total <= 0;
+            SelfUpdateBar.Value = total > 0 ? 1000.0 * done / total : 0;
+            SelfUpdateLeft.Text = T.F("dl.progress", T.Size(done), T.Size(total)) + (done < total ? "  ·  " + speed.Text(total - done) : "");
         }
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             download?.Cancel();
+            ticinoStop?.Cancel();
             base.OnClosing(e);
         }
 

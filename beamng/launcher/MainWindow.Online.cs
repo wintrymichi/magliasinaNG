@@ -381,16 +381,19 @@ namespace MagliasinaLauncher
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
+                var speed = new Speed();
                 string exe = await Task.Run(() => BeamMP.InstallLauncher(BeamMP.InstallDir, (done, total) =>
                 {
+                    speed.Track(done);
                     if (sw.ElapsedMilliseconds < 150 && done != total) return;
                     sw.Restart();
+                    string left = total > 0 ? "  ·  " + speed.Text(total - done) : "";
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (onlineInstallPart == null) return;
                         onlineInstallPart = total > 0 ? Math.Min(1, done / (double)total) : -1;
                         OnlineMsg(done == total ? T.Get("online.beammp.checking")
-                            : T.F("online.beammp.installing", total > 0 ? T.Size(done) + " / " + T.Size(total) : T.Size(done)));
+                            : T.F("online.beammp.installing", total > 0 ? T.Size(done) + " / " + T.Size(total) + left : T.Size(done)));
                         RenderOnline();
                     }));
                 }, CancellationToken.None));
@@ -524,7 +527,7 @@ namespace MagliasinaLauncher
             {
                 onlineExe = null;
                 onlineInstallPart = 0.62;
-                OnlineMsg(T.F("online.beammp.installing", T.Size(6815744) + " / " + T.Size(10993664)));
+                OnlineMsg(T.F("online.beammp.installing", T.Size(6815744) + " / " + T.Size(10993664) + "  ·  " + Speed.Text(4 << 20, 4 << 20, 4177920)));
             }
             RenderOnline();
         }

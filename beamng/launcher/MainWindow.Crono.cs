@@ -159,12 +159,14 @@ namespace MagliasinaLauncher
             CronoMsg(null);
             RenderCrono();
             var started = DateTime.UtcNow;
+            var speed = new Speed();
             try
             {
                 await Crono.Install(s, Race, user, cronoRel, (done, total) => Dispatcher.BeginInvoke(new Action(() =>
                 {
                     cronoDone = total > 0 ? done / (double)total : 0;
-                    cronoProgress = T.F("crono.progress", T.Size(done), T.Size(total));
+                    speed.Track(done);
+                    cronoProgress = done < total ? T.F("crono.progress", T.Size(done), T.Size(total)) + "  ·  " + speed.Text(total - done) : T.Get("dl.verify");
                     CronoBar.Value = cronoDone;
                     CronoDetail.Text = cronoProgress;
                 })), cronoDownload.Token);
@@ -223,6 +225,16 @@ namespace MagliasinaLauncher
             CronoTab.IsChecked = true;
             for (int i = 0; i < 100 && cronoLoading; i++) await Task.Delay(100);
             if (cronoRel == null) await LoadCrono(true);
+        }
+
+        /// <summary>Screenshots: a level in the middle of its download, with made-up numbers.</summary>
+        public void ShotCronoProgress(bool on)
+        {
+            long total = Crono.Zip(Race, cronoRel)?.Size ?? 700_000_000;
+            cronoDownload = on ? new CancellationTokenSource() : null;
+            cronoDone = 0.37;
+            cronoProgress = T.F("crono.progress", T.Size((long)(total * 0.37)), T.Size(total)) + "  ·  " + Speed.Text(21.4 * (1 << 20), 21.4 * (1 << 20), (long)(total * 0.63));
+            if (CronoShown) RenderCrono();
         }
     }
 }
