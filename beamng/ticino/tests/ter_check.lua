@@ -92,7 +92,7 @@ return function(E)
     local nd = 0
     for _, o in ipairs(changed) do if drawn(o) then nd = nd + 1 end; if o.name ~= 'theTerrain' then places = places + 1 end end
     if n > 1 then maxDrawn = math.max(maxDrawn, nd) end
-    if nd > 1 and n > 1 then fail(nd .. ' drawn blocks changed in one frame') end
+    if nd > (tonumber(os.getenv('MAXDRAWN') or '') or 1) and n > 1 then fail(nd .. ' drawn blocks changed in one frame') end
     changed = {}
     local ter, phys = {}, nil
     for _, o in pairs(objs) do

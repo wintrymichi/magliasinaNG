@@ -70,6 +70,10 @@ CASES = [
     ("pieces 512", {"terMode": "pieces", "terPiece": 512}, {}, 60, r"physics block drawn in 0$"),
     ("pieces 128", {"terMode": "pieces", "terPiece": 128}, {}, 60, r"physics block drawn in 0$"),
     ("pieces 128, teleports", {"terMode": "pieces", "terPiece": 128}, TELE, 26, None),
+    ("pieces 256, five in a frame", {"terMode": "pieces", "pieces": {"BATCH": 5}}, {"MAXDRAWN": "5"}, 60,
+     r"physics block drawn in 0$"),
+    ("pieces 256, five in a frame, teleports", {"terMode": "pieces", "pieces": {"BATCH": 5}}, dict(TELE, MAXDRAWN="5"), 26,
+     None),
     # a missing piece counts as near from 720 m: every scroll draws the physics block again, and no hole
     ("pieces 256, the grid behind the car", {"terMode": "pieces", "pieces": {"NEAR_M": 720}}, FAST, 30,
      r"physics block drawn in [1-9]"),

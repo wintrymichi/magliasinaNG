@@ -728,7 +728,7 @@ local function stepPieces(budgetMs, gate)
   st.act = 'terrain piece'
   if gate then st.gate:worked() end
   local rec = { time = os.date('%H:%M:%S'), kind = r.created and 'piece made' or 'piece', wx = r.wx, wy = r.wy,
-                buildMs = r.buildMs, buildFrames = r.frames, applyMs = r.ms }
+                buildMs = r.buildMs, buildFrames = r.frames, applyMs = r.ms, pieces = r.n }
   local flush = rawget(_G, 'flushGroundCoverGrids')   -- (any block's change empties the grass of the whole level)
   if flush then
     local t0 = clock()

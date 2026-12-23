@@ -35,6 +35,9 @@ M.NEAR_M = 300             -- a piece missing this near the car: the physics blo
 M.FAR_LAG = 2              -- frames both the far ground (or the physics block) and a new piece are drawn
 M.AHEAD_S = 2              -- the missing pieces are taken nearest first to where the car is in this many seconds
 M.BUDGET_MS = 3            -- Lua a frame for a piece's files
+M.BATCH = 1                -- pieces placed in the same frame: the terrain's shadows are drawn again once a frame whatever
+                           -- changed (35 ms at any size, PC 2026-12-23), so 5 pieces together may cost little more than
+                           -- one; they are placed sooner when nothing else is missing or a near piece is
 M.JUMP_WAIT_FRAMES = 200   -- a jump holds the pause until the grid stands, at most this many frames
 M.MAX_FAILS = 3            -- pieces that failed before the mode turns itself off (back to the "window" mode)
 
@@ -233,14 +236,20 @@ local function placed(px, py)
   return p and p.px == px and p.py == py and p or nil
 end
 
+-- prepared and waiting for the others of its batch
+local function isReady(px, py)
+  for _, j in ipairs(S.ready) do if j.px == px and j.py == py then return true end end
+  return false
+end
+
 -- the missing piece to make next: the nearest to where the car will be
-local function nextMissing()
+local function nextMissing(but)
   local c, m = S.cfg, S.stepM
   local x, y = S.x + (S.vx or 0) * M.AHEAD_S, S.y + (S.vy or 0) * M.AHEAD_S
   local best, bd
   for py = S.centre[2] - S.R, S.centre[2] + S.R do
     for px = S.centre[1] - S.R, S.centre[1] + S.R do
-      if not placed(px, py) then
+      if not placed(px, py) and not isReady(px, py) and not (but and but.px == px and but.py == py) then
         local dx, dy = c.origin[1] + (px + 0.5) * m - x, c.origin[2] + (py + 0.5) * m - y
         local d = dx * dx + dy * dy
         if not bd or d < bd then best, bd = { px, py }, d end
@@ -361,7 +370,7 @@ function M.init(o)
   S.R = max(1, floor(M.GRID_M / S.stepM + 0.5))
   S.side = 2 * S.R + 1                               -- pieces a side
   S.count = S.side * S.side
-  S.pool, S.copies, S.madeMats, S.flat = {}, {}, {}, {}
+  S.pool, S.copies, S.madeMats, S.flat, S.ready = {}, {}, {}, {}, {}
   S.frame, S.serial, S.moves, S.fails, S.nMats, S.nPlaced, S.physShown = 0, 0, 0, 0, 0, 0, 0
   S.physOn = true
   S.px, S.mats = M.slotPx(o.level)
@@ -439,15 +448,24 @@ end
 -- The files of the next missing piece, for budgetMs (nil: to the end). Returns true when a piece waits for commit().
 function M.prepare(budgetMs)
   if not S then return false end
+  local keep = {}
+  for _, j in ipairs(S.ready) do
+    if wanted(j.px, j.py) then keep[#keep + 1] = j else removeFiles(j.files) end
+  end
+  S.ready = keep
   local job = S.job
+  if job and job.done and #S.ready < M.BATCH - 1 and not S.nearMiss and nextMissing(job) then
+    S.ready[#S.ready + 1] = job
+    job, S.job = nil, nil
+  end
   if job and not wanted(job.px, job.py) then removeFiles(job.files); job, S.job = nil, nil end
   if not job then
     local n = nextMissing()
-    if not n then return false end
+    if not n then return #S.ready > 0 end
     job = makeJob(n[1], n[2])
     S.job = job
   end
-  if job.done then return true end
+  if job.done then return true end           -- (its batch is full, or nothing else is missing)
   local t0 = S.clock()
   job.t0, job.budget = t0, budgetMs
   local ok, err = coroutine.resume(job.co, function()
@@ -461,14 +479,11 @@ function M.prepare(budgetMs)
     return false
   end
   job.done = coroutine.status(job.co) == 'dead'
-  return job.done
+  return job.done and (#S.ready >= M.BATCH - 1 or S.nearMiss or not nextMissing(job))
 end
 
--- The prepared piece onto its block: one TerrainBlock made or placed. Returns { ms, buildMs, frames, wx, wy, created }.
-function M.commit()
-  local job = S and S.job
-  if not job or not job.done then return nil end
-  S.job = nil
+-- One prepared piece onto its block: one TerrainBlock made or placed.
+local function commitOne(job)
   local cfg, t0 = S.cfg, S.clock()
   local old = S.pool[job.k]
   local obj = old and old.obj or scenetree.findObject(pieceName(job.k)) or nil
@@ -489,9 +504,30 @@ function M.commit()
   S.pool[job.k] = { obj = res, px = job.px, py = job.py, at = S.frame, files = job.files, oldFiles = old and old.files }
   S.nPlaced, S.moves = S.nPlaced + 1, S.moves + 1
   S.lastAt, S.lagAt = S.frame, S.frame
-  -- the far ground of the tiles this piece left is shown in this frame
-  S.onCover()
   return { ms = S.clock() - t0, buildMs = job.ms, frames = job.frames, wx = wx, wy = wy, created = created }
+end
+
+-- The prepared pieces (BATCH) onto their blocks, all in this frame. Returns { ms, buildMs, frames, wx, wy, created, n }.
+function M.commit()
+  if not S then return nil end
+  local jobs = S.ready
+  S.ready = {}
+  if S.job and S.job.done then jobs[#jobs + 1] = S.job; S.job = nil end
+  local all
+  for _, job in ipairs(jobs) do
+    local r = S and commitOne(job)                    -- (S is nil once the mode turned itself off)
+    if not S then removeFiles(job.files) end
+    if r and all then
+      all.ms, all.buildMs, all.frames, all.n = all.ms + r.ms, all.buildMs + r.buildMs, all.frames + r.frames, all.n + 1
+      all.created = all.created or r.created
+    elseif r then
+      all = r
+      all.n = 1
+    end
+  end
+  -- the far ground of the tiles these pieces left is shown in this frame
+  if all and S then S.onCover() end
+  return all
 end
 
 -- CREATE 'start': the whole pool now, round (x, y)
@@ -505,6 +541,7 @@ end
 function M.clear()
   if not S then return end
   if S.job then removeFiles(S.job.files) end
+  for _, j in ipairs(S.ready) do removeFiles(j.files) end
   if not S.physOn then S.physOn = true; pcall(drawPhysics, S.tb, true) end
   for _, p in pairs(S.pool) do
     pcall(function() p.obj:delete() end)
