@@ -859,10 +859,20 @@ function M._setCols(want, i, j)
   local order = {}
   for k, ab in pairs(want) do
     if not C.live[k] and not (C.job and C.job.key == k) then
-      order[#order + 1] = { k, math.max(math.abs(ab[1] - i), math.abs(ab[2] - j)) }
+      local d = 0                     -- (cells along the way: by the distance from the car, there are several to a ring)
+      if M.COL_AHEAD_M > 0 and S.colXY then
+        local ox, oy, size = S.cfg.origin[1], S.cfg.origin[2], C.size
+        d = (ox + (ab[1] + 0.5) * size - S.colXY[1]) ^ 2 + (oy + (ab[2] + 0.5) * size - S.colXY[2]) ^ 2
+      end
+      order[#order + 1] = { k, math.max(math.abs(ab[1] - i), math.abs(ab[2] - j)), d }
     end
   end
-  table.sort(order, function(a, b) return a[2] < b[2] end)
+  -- the key last: pairs() gives another order in every session, and equal cells came in any order
+  table.sort(order, function(a, b)
+    if a[2] ~= b[2] then return a[2] < b[2] end
+    if a[3] ~= b[3] then return a[3] < b[3] end
+    return a[1] < b[1]
+  end)
   for _, o in ipairs(order) do q[#q + 1] = o[1] end
   C.queue, C.want = q, want
   if #order > 0 then changed = true end
