@@ -143,6 +143,13 @@ class Side:
             if cell:
                 self.fill(m, A, cell, g, -reveal)
 
+    def joints(self, m, z0, z1, step, col, holes=None, s0=0.0, s1=None, w=0.045):
+        """The horizontal joints of a rusticated plaster: thin dark lines on the wall, open at the `holes`."""
+        s1 = self.L if s1 is None else s1
+        for z in np.arange(z0 + step, z1 - 0.05, step):
+            g = shapely.box(s0, z - w / 2, s1, z + w / 2)
+            self.panel(m, PLASTER, g.difference(holes) if holes is not None else g, col, 0.012)
+
     # -------------------------------------------------------------- stone work
     def frame(self, m, s, z0, w, h, col, b=0.2, o=0.09, sill=True, cornice=False, pediment=None, ears=0.0):
         """The surround of a rectangular window; cornice: a straight hood; pediment 'seg' / 'tri' over it."""
@@ -332,6 +339,79 @@ def canopy(m, d, P, zt, th, columns, zp, col=(92, 84, 78), top=(112, 104, 98), s
     for v in lamps:
         for u in np.arange(u0 + 2.2, u1 - 1.5, 4.5):
             d.box(METAL, u - 0.75, u + 0.75, v - 0.07, v + 0.07, zs - 0.13, zs - 0.03, (250, 250, 240), skip=("+z",))
+
+
+def profile_roof(m, u0, u1, top, th, col_top, col_edge, soffit, mat_top=METAL):
+    """A canopy slab whose cross section is the line `top` [(v, z)...] (v rising), th thick, from u0 to u1."""
+    F = m.F
+    for (v0, z0), (v1, z1) in zip(top[:-1], top[1:]):
+        k = math.hypot(v1 - v0, z1 - z0)
+        n = (0, -(z1 - z0) / k, (v1 - v0) / k)
+        m.face(mat_top, (u0, v0, z0), (u1, v0, z0), (u1, v1, z1), (u0, v1, z1), n, col_top)
+        m.face(RIB, (u0, v0, z0 - th), (u1, v0, z0 - th), (u1, v1, z1 - th), (u0, v1, z1 - th), (0, -n[1], -n[2]), soffit,
+               uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        for u, q in ((u0, -1), (u1, 1)):
+            m.face(METAL, (u, v0, z0 - th), (u, v1, z1 - th), (u, v1, z1), (u, v0, z0), (q, 0, 0), col_edge)
+    for (v, z), q in ((top[0], -1), (top[-1], 1)):
+        m.face(METAL, (u0, v, z - th), (u1, v, z - th), (u1, v, z), (u0, v, z), (0, q, 0), col_edge)
+
+
+def girder(d, A, cell, a, b, z0, z1):
+    """A pierced steel girder (a cut-out picture on both faces) from a to b."""
+    g = shapely.box(0, z0, float(np.hypot(b[0] - a[0], b[1] - a[1])), z1)
+    Side(a, b).fill(d, A, cell, g, 0.02, CUT)
+    s = Side(b, a)
+    u0, v0, u1, v1 = A.uv(cell)[0] + A.uv(cell)[2]
+    s.panel(d, CUT, g, WHITE, 0.02, uvs=lambda x, z: (u1 + (x / s.L) * (u0 - u1), v0 + (z - z0) / (z1 - z0) * (v1 - v0)))
+
+
+def girder_picture(w, h, kind, col=(58, 74, 84), n=9):
+    """'arch': an arched girder, deep at both ends; 'beam': straight; 'arm': a bracket, deep at its left end. Round holes."""
+    im = Image.new("RGBA", (w, h), col + (0,))
+    d = ImageDraw.Draw(im)
+    x = np.linspace(0, w, 40)
+    t = x / w
+    if kind == "arch":
+        lo, hi = h * (0.42 + 0.56 * (2 * t - 1) ** 2), h * (0.02 + 0.16 * (2 * t - 1) ** 2)
+    elif kind == "arm":
+        lo, hi = h * (0.98 - 0.62 * t ** 0.7), h * (0.55 - 0.52 * t)
+    else:
+        lo, hi = np.full(40, h * 0.96), np.full(40, h * 0.04)
+    d.polygon(list(zip(x, hi)) + list(zip(x[::-1], lo[::-1])), fill=col + (255,))
+    for k in range(n):
+        q = (k + 0.5) / n
+        a, b = np.interp(q, t, hi), np.interp(q, t, lo)
+        r = min((b - a) * 0.3, w / n * 0.34)
+        d.ellipse([q * w - r, (a + b) / 2 - r, q * w + r, (a + b) / 2 + r], fill=col + (0,))
+    li = tuple(min(255, c + 34) for c in col) + (255,)
+    d.line(list(zip(x, hi + 3)), fill=li, width=5)
+    d.line(list(zip(x, lo - 3)), fill=li, width=5)
+    return im
+
+
+def umbrella(m, u, v, z, r=2.0, col=(92, 92, 96)):
+    W = m.F.W
+    m.tube(METAL, [W(u, v, z), W(u, v, z + 2.9)], 0.035, (180, 182, 184), 6)
+    c = [(u - r, v - r), (u + r, v - r), (u + r, v + r), (u - r, v + r)]
+    for i in range(4):
+        a, b = W(*c[i], z + 2.35), W(*c[(i + 1) % 4], z + 2.35)
+        t = W(u, v, z + 2.95)
+        n = np.cross(b - a, t - a)
+        n = n if n[2] > 0 else -n
+        for q in (1, -1):
+            m.tri(METAL, [a, b, t], q * n, [(0, 0)] * 3, col)
+
+
+def bollard(m, u, v, z, r=0.34, col=(176, 172, 164)):
+    """A granite post with a round head."""
+    W, k = m.F.W, 10
+    prof = [(r, 0), (r, r * 1.0), (r * 0.87, r * 1.5), (r * 0.5, r * 1.87), (0, r * 2)]
+    for (r0, z0), (r1, z1) in zip(prof[:-1], prof[1:]):
+        for i in range(k):
+            a, b = 2 * math.pi * i / k, 2 * math.pi * (i + 1) / k
+            P = [W(u + rr * math.cos(t), v + rr * math.sin(t), z + zz) for rr, zz, t in ((r0, z0, a), (r0, z0, b), (r1, z1, b), (r1, z1, a))]
+            n = np.mean(P, 0) - W(u, v, z + r * 0.6)
+            m.quad(STONE_M, P, n, [(0, 0)] * 4, col)
 
 
 def two_faced(m, d, A, cell, u, v, z0, w, h, axis="u", th=0.1, col=SIGN_BLUE, back=None, mat=ATLAS):
@@ -528,8 +608,21 @@ def rib_tile(n=128):
     return Image.fromarray(np.repeat(np.repeat(g[:, None], n, 1)[..., None], 3, -1))
 
 
+def files_of(A, rng):
+    """The texture files of a station: the kit's small ones, the ribs, the opacity of the cut-out pictures (the game's
+    materials take the opacity from opacityMap only, never from the colour map's alpha)."""
+    files = ck.base_files(rng)
+    files["rib"] = rib_tile()
+    files["atlas_o.data"] = A.im.getchannel("A")
+    return files
+
+
 def materials(group, rel):
     import bng
     from config import LEVEL_NAME
-    t = f"/levels/{LEVEL_NAME}/{rel}/t_{group}_rib.png"
-    return ck.materials(group, rel) + [bng.material(f"mp_{group}_rib", color_map=t, roughness=0.6, vert_color=True, ground_type="METAL")]
+    t = f"/levels/{LEVEL_NAME}/{rel}/t_{group}_"
+    out = ck.materials(group, rel)
+    for x in out:
+        if x["name"] == f"mp_{group}_cut":
+            x["Stages"][0]["opacityMap"] = t + "atlas_o.data.png"
+    return out + [bng.material(f"mp_{group}_rib", color_map=t + "rib.png", roughness=0.6, vert_color=True, ground_type="METAL")]
