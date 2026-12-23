@@ -1007,10 +1007,24 @@ function M.updateFar(cx, cy, wcx, wcy, n)
   return deleted + M.updateFarTrees(cx, cy) + M.updateFarBld(cx, cy)
 end
 
+-- The terrain pieces (terpieces.lua) set farCover(x0, y0, x1, y1): is the square of far tiles under drawn terrain, and is
+-- a far tile under it in part (then it is drawn FAR_SINK_M lower: its 12 m squares would stick out of the real ground;
+-- as BeamNG.Earth's sunk ring at its block's edge)? nil: the terrain window says it.
+M.farCover = nil
+M.FAR_SINK_M = 2.5
+
 function M._farHide(f)
   local w = S.farWin
   if not w then return end
-  if f.k == 0 then
+  if M.farCover then
+    local sink
+    f.win, sink = M.farCover(farSquare(f))
+    if sink ~= (f.sunk or false) then
+      f.sunk = sink
+      local o, tm = scenetree.findObjectById(f.id), S.cfg.cell * S.cfg.square
+      if o then o:setPosition(vec3(S.cfg.origin[1] + f.cx * tm, S.cfg.origin[2] + f.cy * tm, sink and -M.FAR_SINK_M or 0)) end
+    end
+  elseif f.k == 0 then
     f.win = f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] or false
   else
     -- a coarse tile is never wanted over the window, but an old one (a jump) may still be there: hidden under the
@@ -1019,6 +1033,12 @@ function M._farHide(f)
     f.win = x0 < w[1] + w[3] and w[1] <= x1 and y0 < w[2] + w[3] and w[2] <= y1 or false
   end
   farApplyHidden(f)
+end
+
+-- The tiles under drawn terrain changed (a terrain piece placed)
+function M.refreshFarHide()
+  if not S then return end
+  for _, f in pairs(S.farLive or {}) do M._farHide(f) end
 end
 
 -- Is every wanted entry over the square of f made (or with no file at all)?

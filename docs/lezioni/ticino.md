@@ -745,6 +745,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - First full .cdae build (run 41095920457): slice ti_1_m2 stopped in compile_level (min of an empty array): a shape whose
   <triangles> blocks are all empty. parse now refuses it (stays .dae), and any other error of one shape keeps that
   shape as .dae (listed in cdae.kept) instead of stopping the slice.
+
 ## Ticino server (thread "Studiare la mod tutta nel server", 2026-10-29)
 
 - With the 88 Ticino packs in mods the game spends 75-81 s at EVERY start in initDB (beamng.log: the last
@@ -1045,7 +1046,6 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   for a cover, dropped, timed out), collision cells, distinct shapes seen in the session, forest items, Lua heap. Read
   what grows next to the fps before guessing. extensions.ticino_stream.farSets(treeKm, bldKm) sets the far sets' reach
   at run time (0: none) for an A/B standing still.
-
 
 ## Far houses and the free camera (farbld.py, objects.lua far sets, stream.lua followFreeCamera, 2026-11-01)
 
@@ -1535,6 +1535,7 @@ Found on the zone's zips with render3d and audits; the fixes have unit tests on 
 - Shop signs: KFC, AXA and CASA kept their real name (`parody_name` leaves words under 4 letters and common words as
   they are), Peugeot, Lexus and Honda stood inside a longer one. Chains need a row in `shopfronts.BRANDS`: list the
   names of `reports/shopfronts.json` after the first build of a zone.
+
 ## Long frames with no work of the streamer (branch swarm-frame, 2026-12-23)
 
 - **The tag of a slow frame says what the streamer was at, not what the frame paid for.** "prefetch" was the tag of every
@@ -1559,3 +1560,36 @@ Found on the zone's zips with render3d and audits; the fixes have unit tests on 
 - In-game check (kit `tests/game/pari`, variants R_* and S_*): each variant in a fresh game, second lap; compare the slow
   lines by act, and frames.csv over 33 / 50 / 100 ms. For the castles delete nothing between runs but start each from a
   fresh game: a driver's shader cache may hide the effect after the first run, so fly `prima` first and once more last.
+
+- **2026-12-23, drawn terrain in pieces (`terMode` "pieces", terpieces.lua; outside the game only)**:
+  - A TerrainBlock of N samples has N - 1 squares (BeamNG.Earth lattice.lua, P1): blocks laid side by side at N samples
+    leave a slit of 1.5 m along every seam. The first version did; the audit counted N squares and passed it. Pieces now
+    overlap by 4 samples. The one window has the same slit on its north and east sides, over the far tile's skirt.
+  - With that overlap the pieces no longer end on tile edges: the far tiles at the grid's rim are under the real ground in
+    part, from ~330 m off the car. They are drawn 2.5 m lower there (objects.FAR_SINK_M).
+  - Known from BeamNG.Earth's notes (Linux 0.39/0.40), to be checked on Windows 0.41: only the first block collides;
+    a second one created with a vehicle in the world dropped the vehicle through the ground (`pieces.CREATE` "start");
+    `setRenderEnabled(false)` keeps the collision, `disableCollision()` also stops the drawing; base, detail and macro
+    textures start at each block's corner; any block's change empties the GroundCover of the whole level.
+  - A 512 window was called impossible in the study of 2026-12-21 ("at least 4 tiles"): with 2 tiles the places
+    FOLLOW_LO..HI have no answer (lo 1 > hi 0), but following the car in metres works (stream.lua followAt).
+  - tests/sim_stream.lua: SIMCLOCK=1 gives the streamer the sim's time, so bursts, waits and the gate run as in the game
+    without REALTIME; CHECK=1 audits the terrain in every frame (ter_check.lua).
+  - tests/test_helper.py says DIFFERENT since the 1024 window (the helper's --once makes the built 2048 one, the Lua
+    1024): already so before this change, not fixed here.
+
+## What one terrain change costs, measured in the game (0.41, Windows, 2026-12-23)
+
+Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The frame includes the call itself.
+- Same .ter under a new name: drawn 67 ms (Lua 28 + terrain shadows 35), hidden 35 ms (28 + 7): no draw, no shadow cost.
+- Moving a drawn block: 128 samples 39-50 ms, 256 38-54, 512 36-45, 1024 67-72. The shadows cost about 35 ms at any
+  size, the Lua call grows with the area (1.7 / 3 / 8 / 27.5 ms). Making a block: 67-91 ms.
+- Collision comes from one block only. A hidden main block still collides; a second block made later never does. But
+  after `be:reloadCollision()` with the main one HIDDEN (setHidden) the physics takes the second block and the car falls
+  through beside it. The streamer calls reloadCollision for the objects: the physics block must not be `hidden`.
+- Four 512 blocks in place of the window: heights, seams, shadows and grass right, base colours wrong (each block lays
+  the whole window's base map from its own corner): every piece needs its own base map.
+- Mistakes of the test: deleting the .ter the block still used ("cannot read"); a .ter cut outside the window is too
+  short and crashes the game natively; the first numbers left out the time of the call (measure the frame that
+  contains it); a high camera with an absolute z under the ground gave a grey picture; `isEnabled` of a light is a
+  field, not a method.
