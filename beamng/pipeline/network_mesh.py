@@ -997,7 +997,6 @@ def block(args):
     U = np.isfinite(hu)
     if not U.any():
         return None
-    ha = ALL.height(FX.ravel(), FY.ravel(), "low").reshape(FX.shape)
     # aim of every vertex: the nearest unpaved sample (distance from the vertex)
     d, (ir, ic) = ndi.distance_transform_edt(~U, sampling=f, return_indices=True)
     vr = np.clip(np.arange(nr) * SUB - 1, 0, U.shape[0] - 1)       # a sample next to every vertex
@@ -1028,9 +1027,11 @@ def block(args):
         return None
     # the constraints: samples on a face, in a square with a corner that moved
     sqm = moved[:-1, :-1] | moved[:-1, 1:] | moved[1:, :-1] | moved[1:, 1:]
-    near = np.repeat(np.repeat(sqm, SUB, 0), SUB, 1) & np.isfinite(ha)
-    sr, sc = np.nonzero(near)
-    lim = ha[sr, sc] - np.where(U[sr, sc] & (np.abs(hu[sr, sc] - ha[sr, sc]) < 1e-6), EPS, EPS_PAVED)
+    sr, sc = np.nonzero(np.repeat(np.repeat(sqm, SUB, 0), SUB, 1))
+    ha = ALL.height(FX[sr, sc], FY[sr, sc], "low")
+    on = np.isfinite(ha)
+    sr, sc, ha = sr[on], sc[on], ha[on]
+    lim = ha - np.where(U[sr, sc] & (np.abs(hu[sr, sc] - ha) < 1e-6), EPS, EPS_PAVED)
     qr, qc = sr // SUB, sc // SUB                                 # square of every sample
     u = (sc % SUB + 0.5) / SUB
     v = (sr % SUB + 0.5) / SUB
@@ -1039,14 +1040,18 @@ def block(args):
     splits = []
     for idx, wt in corner_weights(u, v):
         vid = np.stack([np.choose(idx[:, j], corners) for j in range(3)], 1)
-        splits.append((vid, wt))
+        splits.append((vid, wt, lim))
     Z = aim.ravel().copy()
     Hf = H.ravel()
 
     def excess():
-        for vid, wt in splits:
-            ex = (Z[vid] * wt).sum(1) - lim
-            bad = (ex > 0) & (Z[vid] > Hf[vid] + 1e-6).any(1)     # a square as it was is safe
+        for k, (vid, wt, top) in enumerate(splits):
+            ex = (Z[vid] * wt).sum(1) - top
+            bad = ex > 0
+            bad[bad] = (Z[vid[bad]] > Hf[vid[bad]] + 1e-6).any(1)     # a square as it was is safe
+            # the corners only go down and the weights are >= 0: a sample in order stays so, only the others are looked
+            # at again
+            splits[k] = vid[bad], wt[bad], top[bad]
             yield vid[bad], wt[bad], ex[bad]
     for p in range(PASSES):                     # least change of the corners for every sample
         drop = np.zeros_like(Z)

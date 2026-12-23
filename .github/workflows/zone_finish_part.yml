@@ -60,6 +60,8 @@ jobs:
           sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
           free -g
           df -h .
+          # numpy rounds the last bit by the processor: two builds of a zone may differ in a line at a threshold
+          lscpu | grep "Model name" | tee "$RUNNER_TEMP/cpu.txt"
 
       - uses: actions/checkout@v4
 
@@ -300,5 +302,6 @@ jobs:
         if: always()
         run: |
           free -g; df -h . || true
+          cp "$RUNNER_TEMP/cpu.txt" "$MAGLIASO_ROOT/logs/cpu_$PART.txt" || true
           (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/${Z}_logs_$((PART + 1)).zip" logs work/reports 2>/dev/null) || true
           gh release upload "$ZT" "$RUNNER_TEMP/${Z}_logs_$((PART + 1)).zip" --clobber || true

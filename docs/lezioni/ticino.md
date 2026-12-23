@@ -1512,3 +1512,9 @@ Mistakes of the comparison itself, to not repeat:
   both roots.
 - A file copied into the pipeline of a running build is imported lazily and mixes two versions: never sync the code while a
   build uses it.
+- **The same code on two runners gives two slightly different zones.** ti_m1_0 built twice differed in 47 files: zeros with
+  another sign, one texture a step apart in 6 pixels (and so another name for it in its materials), 28 m of edge line more on
+  two roads exactly 4.5 m wide (`W >= edge_w` in markings_rules.edge_lines). numpy and OpenBLAS pick their code by the
+  processor and round the last bit differently. Seen by running one step twice on one machine, the second time with
+  `NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL AVX512_SPR" OPENBLAS_CORETYPE=Haswell`. Compare old and new code on one
+  machine; the runner's processor is in the zone's logs (logs/cpu_<part>.txt).
