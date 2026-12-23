@@ -15,7 +15,7 @@ local root, seconds = arg[1], tonumber(arg[2] or '120')
 local function mapPath(p) return (p:gsub('^/levels/', root .. '/levels/'):gsub('^/temp/', root .. '/temp/'):gsub('^/settings/', root .. '/settings/')) end
 local realOpen = io.open
 io.open = function(p, mode) return realOpen(mapPath(p), mode) end
-function readFile(p) if p == '/settings/ticino.json' and os.getenv('SETTINGS') then return os.getenv('SETTINGS') end local f = io.open(p, 'rb'); if not f then return nil end; local s = f:read('*a'); f:close(); return s end
+function readFile(p) if p == '/ticino_stream_cfg.json' then return os.getenv('CFG') end if p == '/settings/ticino.json' and os.getenv('SETTINGS') then return os.getenv('SETTINGS') end local f = io.open(p, 'rb'); if not f then return nil end; local s = f:read('*a'); f:close(); return s end
 function writeFile(p, s) local f = io.open(p:sub(1, 1) == '/' and p:gsub('^/', '/temp/') or p, 'wb'); if f then f:write(s); f:close() end; return true end
 -- a small JSON decoder (enough for stream.json and the tile files)
 function jsonDecode(s)

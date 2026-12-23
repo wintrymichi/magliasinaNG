@@ -197,3 +197,16 @@ def test_failed_write():
       local ok = pcall(t.put, 'x.png', { 'a', 'b' }, 'whole data')
       return ok, next(disk) ~= nil end""")()
     assert (ok, left) == (False, False)
+
+
+@pytest.mark.parametrize("name", ["W_cache", "W_cache_tenute", "W_cache_512", "W_cache_512_tenute"])
+def test_variants(tmp_path, name):
+    """The variant files as the PC kit gives them (ticino_stream_cfg.json, not settings/ticino.json) switch the thing on."""
+    pytest.importorskip("lupa")
+    tp.make_level(str(tmp_path))
+    cfg = open(os.path.join(HERE, "game/pari/varianti", name + ".json")).read()
+    r = tp.run(str(tmp_path), {"helper": False}, {"CFG": cfg, "LOGI": "1", "PROF": os.path.join(HERE, "cache_probe.lua")}, 40)
+    assert r.returncode == 0, r.stderr[-1500:]
+    assert "terrain move: base map cache, textures kept %s" % str("tenute" in name).lower() in r.stdout
+    moves, good = map(int, re.search(r"cache probe: (\d+) moves, (\d+) good", r.stdout).groups())
+    assert moves >= (5 if "512" in name else 2) and good == moves
