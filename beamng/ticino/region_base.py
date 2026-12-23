@@ -120,18 +120,24 @@ def fetch_small(zone, asset_id, cache):
 def shared_wanted(zones, invs, shapes):
     """{zone: [zip names]}: the files of the level copied once (copy_shared), each from the first zone of the plan that
     has it; the zones' shapes, scene, forest, terrain and per-zone files are not."""
-    seen, out = set(), collections.defaultdict(list)
+    seen, out = {}, collections.defaultdict(list)
+    other = collections.defaultdict(list)
     for z in zones:
         pre = f"levels/{z}/"
-        for n, _, _ in invs[z]:
+        for n, _, crc in invs[z]:
             rel = n[len(pre):]
             if (rel.startswith(("main/", "forest/", "art/terrains/")) or "/" + rel in shapes[z] or rel in SMALL
-                    or rel in region.SKIP_FILES or rel.endswith((".ter", ".jpg", "materials.json"))):
+                    or rel in region.SKIP_FILES or rel.endswith((".ter", ".jpg", "materials.json"))
+                    or rel.startswith(region.SKIP_MARKS)):
                 continue
             if rel in seen:
+                if seen[rel] != crc and rel.endswith((".png", ".dds")):
+                    other[rel].append(z)
                 continue
-            seen.add(rel)
+            seen[rel] = crc
             out[z].append(n)
+    for rel, zs in sorted(other.items()):        # zone_names.py gives what a zone draws itself a name of its content
+        log("warning: picture", rel, "is another one in", " ".join(zs[:6]), f"({len(zs)} zones): drawn as in the first")
     return out
 
 

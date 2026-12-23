@@ -13,8 +13,6 @@
  "calibrate_attitude.py|F401|`camera.rot_z` imported but unused": 1,
  "calibrate_attitude.py|F401|`sys` imported but unused": 1,
  "camera.py|F401|`config.lv95_to_local` imported but unused": 1,
- "carryover.py|F401|`bng` imported but unused": 1,
- "carryover.py|F401|`json` imported but unused": 1,
  "cartelloni.py|F401|`PIL.Image` imported but unused": 1,
  "cartelloni.py|F401|`shapely` imported but unused": 1,
  "case_kit.py|F401|`breno.Frame` imported but unused": 1,

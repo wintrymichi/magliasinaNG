@@ -6,8 +6,11 @@ Development files of the validation tour are left out. The archive goes into the
 mods folder (or is installed from the zip).
 """
 import hashlib, os, re, shutil, sys, zipfile
-from config import LEVEL_DIR, LEVEL_NAME, ROOT
+from config import LEVEL_DIR, LEVEL_NAME, ROOT, ZONE
 
+# a file of a GitHub release stays under 2 GiB: a dense Ticino zone (Lugano) goes over it. A zone's compiled shapes are
+# packed last and go on in <name>_part2.zip from here on; all the rest is in the first zip, which region_base.py reads.
+PART = 2_000_000_000
 SKIP = {"validation_views.json", "validation_route.json"}
 
 
@@ -45,6 +48,22 @@ def add(z, src, arc, ctype, when):
         shutil.copyfileobj(f, w, 1 << 22)
 
 
+def pack_parts(z, out, later, when):
+    """The files `later` [(path, name in the zip)] into the open zip z until PART bytes, the others into
+    <out>_part2.zip, _part3.zip...; returns those extra zips."""
+    outs, cur = [], z
+    for src, arc in later:
+        if cur.start_dir > PART:
+            if cur is not z:
+                cur.close()
+            outs.append(f"{out[:-4]}_part{len(outs) + 2}.zip")
+            cur = zipfile.ZipFile(outs[-1], "w", zipfile.ZIP_DEFLATED, compresslevel=9)
+        add(cur, src, arc, zipfile.ZIP_DEFLATED, when)
+    if cur is not z:
+        cur.close()
+    return outs
+
+
 def main(name):
     import time
     when = time.localtime()[:6]
@@ -52,6 +71,7 @@ def main(name):
     os.makedirs(out_dir, exist_ok=True)
     out = os.path.join(out_dir, name + ".zip")
     n = size = 0
+    later = []
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for root, _, files in os.walk(LEVEL_DIR):
             for f in files:
@@ -59,10 +79,13 @@ def main(name):
                     continue
                 src = os.path.join(root, f)
                 arc = os.path.join("levels", LEVEL_NAME, os.path.relpath(src, LEVEL_DIR)).replace("\\", "/")
+                n += 1; size += os.path.getsize(src)
+                if ZONE and f.endswith(".cdae"):
+                    later.append((src, arc))
+                    continue
                 # already compressed formats are stored
                 ctype = zipfile.ZIP_STORED if f.lower().endswith((".jpg", ".png", ".dds")) else zipfile.ZIP_DEFLATED
                 add(z, src, arc, ctype, when)
-                n += 1; size += os.path.getsize(src)
         base = os.path.dirname(os.path.dirname(LEVEL_DIR))
         # v3.2: the mod's own Lua beside levels/ (radars.py: lua/ge/extensions/magliaso, scripts/magliaso_radar)
         for top in ("lua", "scripts"):
@@ -82,6 +105,9 @@ def main(name):
                 ctype = zipfile.ZIP_STORED if f.lower().endswith((".jpg", ".png")) else zipfile.ZIP_DEFLATED
                 add(z, src, arc, ctype, when)
                 n += 1; size += os.path.getsize(src)
+        outs = pack_parts(z, out, sorted(later), when)
+    for extra in outs:
+        print(extra, "%.0f MB" % (os.path.getsize(extra) / 2**20))
     print(out, n, "files, %.0f MB level -> %.0f MB zip" % (size / 2**20, os.path.getsize(out) / 2**20))
     print("%s: %d entries, digest %s" % ((os.path.basename(out),) + digest(out)), flush=True)
 

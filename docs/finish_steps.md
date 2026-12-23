@@ -152,7 +152,7 @@ SystemExit when it finds its own group in the level.
 | `verge_grass` | verge_grass.verge_grass_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `edge_blend` | edge_blend.edge_blend_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `road_lips` | road_lips.road_lips_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
-| `tunnels` | tunnels.tunnels_step | TLM/OSM tunnel lines, theTerrain.ter, MG terrain_skin, walls, fences, roads | theTerrain.ter (holes), tunnel shapes, the pieces over a tube dropped from those groups | no | steep_skin, vineyards_ground, edge_blend, road_lips | Ticino zones only (zone_steps.ZONE_ONLY). Cuts the final terrain. |
+| `tunnels` | tunnels.tunnels_step | data/tlm (tunnel lines) or beamng/ticino/dati/tunnels_tlm.json.gz, the terrain, skin, walls, fences, roads, AI roads | the tubes, portals and lights, holes in the .ter (layer 255), triangles and forest items in the way taken out, AI roads through the tubes | no | steep_skin, vineyards_ground, edge_blend, road_lips | Ticino zones only (zone_steps.ZONE_ONLY). Before forest_props: the terrain it cuts is the final one. |
 | `forest_props` | forest_props.forest_props_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `lod` | lod.lod_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `compile_shapes` | compile_shapes.compile_shapes_step | not reviewed | not reviewed | no | *, game_paths | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
@@ -173,7 +173,34 @@ SystemExit when it finds its own group in the level.
 | `perf_forest` | perf_forest.forest_step | not reviewed | not reviewed | no | *, perf_settings | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_stream` | perf_stream.stream_step | not reviewed | not reviewed | no | *, perf_forest | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_race` | perf_race.race_step | not reviewed | not reviewed | no | *, perf_stream | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
-| `zone_names` | zone_names.zone_names_step | every materials file, picture and shape of the zone | the same files, names made of the content | yes | *, perf_race | Ticino zones only (zone_steps.ZONE_ONLY): the region merges the zones by name. A name that ends in a hash stays. |
+| `zone_names` | zone_names.zone_names_step | every materials.json, the pictures they name, all shapes | the names of the materials and pictures the zone made itself (x -> x__<hash of the content>), in the shapes too | yes | *, perf_race | Ticino zones only: the region merges the zones' materials and pictures by name. A name that ends in a hash stays. |
+
+## Ticino zones (zone_steps.py, 2026-12-22)
+
+One pipeline builds the Malcantone level and the 87 zones of the Ticino level (`MAGLIASO_ZONE`, `config.ZONE`; the same
+frame of coordinates). **A new step is generic and runs in every zone unless `beamng/pipeline/zone_steps.py` says
+otherwise**, so what is improved in the Malcantone comes to Ticino with the zones' next build. `finish()` asks
+`zone_steps.skip(name)` before every step and writes `skipped` with the reason into the record.
+
+| In a zone | Steps |
+|---|---|
+| only in zones | `tunnels`, `zone_names` |
+| left out (`ZONE_SKIP`) | `races`, `perf_race` (time trials: Malcantone), `spawn_previews` (region_base.py names the spawns), `perf_stream` (the region has its own streamer), `perf_textures`, `perf_atlas` (they make pictures of one level's own, the zones share theirs), `perf_forest` (pair shapes of one level's own plants; the region's forest types are one fixed list) |
+| only where the place is (`PLACES`) | the steps made by hand for one place (`ponte_magliaso`, `coop_caslano`, `bioggio`, `ristoranti`...): in the zones whose core touches the place's box + 100 m. A step with places in several villages also filters its own list with `area.here(x, y)` |
+| everywhere | all the others, with `MAGLIASO_CDAE=1`: `compile_shapes` and the `perf_*` steps work on the zone's `.cdae`, which the slicer cuts (beamng/ticino/cdae_cut.py) |
+
+**A new step made by hand for one place** needs its box in `zone_steps.PLACES`: without it, it would build that place in
+all 87 zones or stop there (`tests/test_zone_steps.py` finds the usual forms of such constants, not all). **A step with
+new materials or pictures** needs nothing (`zone_names`). **A step with new forest item types** needs them in the
+region's plan: `python beamng/ticino/region_plan.py --level <level folder that has them>` (the lists only grow; a type
+that is not in the plan stops the zone's slice).
+
+- A generic step that finds nothing to work on in a sparse zone (empty arrays) is left out, with a `::warning` in the
+  log and on the page of the GitHub run, and a note in the record. Read them: a real error can look the same (case_auto
+  lost every house of a zone that way).
+- A `perf_*` step that stops for any reason is left out as well, and the level is put back as it was before it.
+- `--finish --rest` runs the steps the record does not have yet; `--minutes=<n>` starts no step after n minutes and
+  prints what is left. zone_finish.yml chains up to three jobs with them.
 
 ## Checks (2026-12-21)
 
