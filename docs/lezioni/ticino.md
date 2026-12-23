@@ -1846,3 +1846,9 @@ Mistakes of the comparison itself, to not repeat:
   69 ms three times, lugano_lac_decor 27-29 ms six times. The first two are 0.7 and 0.1 MB, so it is not their size. Guess: a
   shared texture nobody else holds then (bld_roof_coppi, 160 shapes; t_steep_bank). KEEP_MORE (Y_tieni) tests it.
 - With X_tutto the collision rebuild is the largest group: 48 of 160 frames, Lua 21 ms + physics 8, one engine call.
+- "window files" frames of 20-56 ms at Lugano (budget 4): with an older helper the mod cooks the base map itself and read a whole
+  terrain block (4.9 MB out of the zip) in one go only for its layers. Now the layers come from the helper's own .ter
+  (`terwin.terLayers`), and without a helper a block is read in pieces of 256 kB. test_longest_step gives the blocks the PC's reading
+  speed (11 ms a MB): a sim with a fast disk never showed it. The swap line now names the longest frame and its stage.
+- A check made for a test must not run in the timed flights: listing the ~1000 files of the game's cache at each move did
+  (`CACHE_CHECK`, off now).

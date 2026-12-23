@@ -97,9 +97,7 @@ def test_helper_dds():
     assert same.mean() > 0.97, same.mean()
 
 
-@pytest.mark.parametrize("window", [1024, 512])
-@pytest.mark.parametrize("mode", ["lua", "helper", "old helper"])
-def test_drive(tmp_path, mode, window):
+def _drive(tmp_path, mode, window, prof="cache_probe.lua", extra=None):
     """The simulated drive: at every move the cooked map stands in the cache under the material's own name, newer than
     its PNG; nothing is left there but the last windows'."""
     pytest.importorskip("lupa")
@@ -108,7 +106,8 @@ def test_drive(tmp_path, mode, window):
     root = str(tmp_path)
     tp.make_level(root)
     env = {"REALTIME": "1", "SIMCLOCK": ""} if mode != "lua" else {}
-    env["PROF"] = os.path.join(HERE, "cache_probe.lua")
+    env["PROF"] = os.path.join(HERE, prof)
+    env.update(extra or {})
     if mode == "lua":
         env.pop("REALTIME", None)
     s = {"baseCache": True, "helper": mode != "lua", "level": {"window": window}}
@@ -133,6 +132,13 @@ def test_drive(tmp_path, mode, window):
     print(mode, window, m.group(0))
     assert moves >= 2 and good == moves and left <= 5
     assert (helped >= 2) == (mode != "lua"), out if p else ""
+    return r.stdout
+
+
+@pytest.mark.parametrize("window", [1024, 512])
+@pytest.mark.parametrize("mode", ["lua", "helper", "old helper"])
+def test_drive(tmp_path, mode, window):
+    _drive(tmp_path, mode, window)
 
 
 def test_level_files():
@@ -210,3 +216,34 @@ def test_variants(tmp_path, name):
     assert "terrain move: base map cache, textures kept %s" % str("tenute" in name).lower() in r.stdout
     moves, good = map(int, re.search(r"cache probe: (\d+) moves, (\d+) good", r.stdout).groups())
     assert moves >= (5 if "512" in name else 2) and good == moves
+
+
+@pytest.mark.parametrize("mode", ["lua", "old helper"])
+def test_longest_step(tmp_path, mode):
+    """Blocks as slow as out of a zip on the PC: no frame of the window's files is far over its budget (4 ms)."""
+    out = _drive(tmp_path, mode, 1024, "slow_blocks.lua", {"LOGI": "1"})
+    steps = re.findall(r"move: window .*?longest ([\d.]+): (.*?)\)", out)
+    print(mode, steps)
+    assert len(steps) >= 2
+    assert max(float(ms) for ms, _ in steps) < 12, steps
+
+
+def test_layers_of_ter(tmp_path):
+    """The base map cooked from the helper's .ter has the same pixels as the helper's own."""
+    lupa = pytest.importorskip("lupa.luajit21")
+    root = str(tmp_path)
+    tp.make_level(root)
+    w = th.Windows(th.LevelFiles(root))
+    w.W = 1024
+    ter, layers = w.ter(1536, 1280)
+    (tmp_path / "w.ter").write_bytes(ter)
+    lua = lupa.LuaRuntime(encoding=None)
+    lua.execute(b"package.path = '" + os.path.join(HERE, "../mod/lua/ge/extensions/?.lua").encode() + b";' .. package.path")
+    f = lua.eval(b"""function(ter, dir, mats, keys, flat)
+      local t = require('ticino/terwin')
+      local cfg = { window = 1024, basePx = 4, block = 1280, materials = { 'Grass', 'Asphalt', 'Concrete', 'Rock' },
+        baseTextures = { 't_nat', 't_rock' }, baseFlat = { Grass = { 0, 90, 60 }, Asphalt = { 40, 90, 60 }, Concrete = { 80, 90, 60 }, Rock = { 120, 90, 60 } } }
+      return table.concat(t.combinedRows(t.newCache(dir, 99), cfg, { Grass = 't_nat', Rock = 't_rock' }, t.terLayers(ter, cfg), 1536, 1280, function() end))
+    end""")
+    got = f(str(tmp_path / "w.ter").encode(), (root + "/levels/ticino/blocks/base/").encode())
+    assert got == w.base_rgb(1536, 1280, layers).tobytes()
