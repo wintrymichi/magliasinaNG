@@ -1,2 +1,2 @@
-# Lugano (ti_1_0): again on the stages of run 51257543427, GitHub lost the runner after 113 minutes of finishing steps
-ti_1_0
+# Locarno (ti_m1_2): again on the stages of run 51273607246, ai_graph stopped at a road of one node
+ti_m1_2

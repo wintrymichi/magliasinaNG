@@ -1,6 +1,9 @@
 # One part of the finishing steps of a Ticino zone (called by zone_finish.yml, up to six times one after the other): the
 # steps of build_level.py FINISH that the level's record does not have yet, for about two hours. With steps left it
 # keeps the build as the artifact root-<zone>-<next part>; with none left it packages the zone.
+# When a finishing step fails, build_level.py puts the level back as it was before that step and the build is kept as the
+# artifact root-<zone>-failed: "[zone finish <run id>]" goes on from there with the code of its commit (a mended step), and
+# from the stages when nothing failed or with "[from stages]" in the message.
 name: ticino zone finish, one part
 
 on:
@@ -9,6 +12,7 @@ on:
       zone: {type: string, required: true}
       part: {type: string, required: true}
       from_run: {type: string, default: ""}
+      from_stages: {type: string, default: ""}    # "yes": all the finishing steps again, also of a zone that failed
     outputs:
       left:
         value: ${{ jobs.part.outputs.left }}
@@ -71,9 +75,24 @@ jobs:
           sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation fonts-freefont-ttf \
             fonts-stix
 
+      - name: Which build
+        env:
+          FROM: ${{ inputs.from_run }}
+        run: |
+          FROM=${FROM:-$GITHUB_RUN_ID}
+          A=root-$Z
+          if [ "$PART" != 1 ]; then
+            A=root-$Z-$PART
+          elif [ "${{ inputs.from_stages }}" != yes ] && [ "$(gh api \
+              "repos/$GH_REPO/actions/runs/$FROM/artifacts?name=root-$Z-failed" --jq '[.artifacts[] | select(.expired | not)] | length')" != 0 ]; then
+            A=root-$Z-failed
+          fi
+          echo "from $A" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "BUILD=$A" >> "$GITHUB_ENV"
+
       - uses: actions/download-artifact@v4
         with:
-          name: root-${{ inputs.zone }}${{ inputs.part != '1' && format('-{0}', inputs.part) || '' }}
+          name: ${{ env.BUILD }}
           path: ${{ runner.temp }}
           run-id: ${{ inputs.part == '1' && inputs.from_run || github.run_id }}
           github-token: ${{ github.token }}
@@ -143,6 +162,7 @@ jobs:
           retention-days: 2
 
       - name: Package
+        id: package
         if: steps.steps.outputs.left == 'no'
         working-directory: beamng/pipeline
         run: |
@@ -160,6 +180,25 @@ jobs:
           for f in "$MAGLIASO_ROOT/dist/$Z.zip" "$MAGLIASO_ROOT/dist/${Z}"_part*.zip; do
             if [ -f "$f" ]; then gh release upload "$ZT" "$f" --clobber; fi
           done
+
+      # a fault of a late step costs a run of that step and what follows, not the hours before it (ti_0_0, 2026-12-23)
+      - name: Pack the build before the step that failed
+        id: failed
+        if: failure() && (steps.steps.outcome == 'failure' || steps.package.outcome == 'failure')
+        run: |
+          cd "$MAGLIASO_ROOT"
+          tar -cf - --exclude='*.osm.pbf' --exclude=dist . | zstd -T0 -3 > "$RUNNER_TEMP/root.tar.zst"
+          ls -la "$RUNNER_TEMP/root.tar.zst"
+          echo "::warning title=$Z::kept before the step that failed; go on with [zone finish $GITHUB_RUN_ID]"
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.failed.outcome == 'success'
+        with:
+          name: root-${{ inputs.zone }}-failed
+          path: ${{ runner.temp }}/root.tar.zst
+          compression-level: 0
+          retention-days: 2
+          overwrite: true
 
       - name: Logs (also when a step failed)
         if: always()

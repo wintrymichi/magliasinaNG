@@ -8,6 +8,7 @@ on:
     inputs:
       zone: {type: string, required: true}
       from_run: {type: string, default: ""}     # the stages of an earlier run ("[zone finish <run id>]")
+      from_stages: {type: string, default: ""}
 
 permissions:
   contents: write
@@ -16,7 +17,7 @@ permissions:
 jobs:
   part1:
     uses: ./.github/workflows/zone_finish_part.yml
-    with: {zone: "${{ inputs.zone }}", part: "1", from_run: "${{ inputs.from_run }}"}
+    with: {zone: "${{ inputs.zone }}", part: "1", from_run: "${{ inputs.from_run }}", from_stages: "${{ inputs.from_stages }}"}
   part2:
     needs: part1
     if: needs.part1.outputs.left == 'yes'

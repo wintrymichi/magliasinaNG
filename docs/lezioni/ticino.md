@@ -1497,3 +1497,8 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   the mipmaps) and region_base.py runs it on the whole base; .dds files are deflated in the zips.
   The zones' level steps that split the atlases (`_p2`, `_p3` in the v3.5) do not run in a zone.
 - `etcpak.decompress_bc7` crashes Python (0.9.15): read a DDS back with PIL.
+
+- **2026-12-23, Locarno (ti_m1_2): ai_graph stopped after 3 h 40 of finishing steps** ("point array must contain 0 or >1
+  elements"): one AI road of the zone had a single node. ai_graph now leaves such roads out (rep one_node_roads_dropped).
+  The whole job was lost: since then a finishing step that fails leaves the build of before it as `root-<zone>-failed`
+  and `[zone finish <run id>] [zone retry]` goes on from there (taken from the faster zone builds, 9259a964).
