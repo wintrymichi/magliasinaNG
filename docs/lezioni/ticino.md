@@ -1789,3 +1789,26 @@ Mistakes of the comparison itself, to not repeat:
 - The ~31 ms of `terrainFile` are one engine call that Lua cannot split: it rebuilds the block's cell tree and scans each leaf of 64 x 64
   samples three times (Earth measured ~80 % of the call there, the reading of the file ~1 ms). It follows the number of
   leaves (1024: 256, 512: 64), not the materials nor the file's place or format. Only a smaller window lowers it.
+
+## Every other long frame, from the logs we already had (2026-12-23, no game used)
+
+- **A collision rebuild is paid by the number of rebuilds, and we asked for one every 64 m.** 191 rebuilds of the r4 flights against
+  the triangles of the 9 live cells (read from the zones' col files): 7.2 ms + 0.21 ms per 1,000 triangles, R2 0.90. The square of
+  3 x 3 cells changes at every cell side crossed. `objects.COL_AHEAD_M` 160 (off until flown) keeps the cells along the way and
+  changes them only when one within 56 m is missing: 71 -> 28 rebuilds in 124 s of sim_stream from Manno, 124 -> 73 on a winding
+  road, same nearest missing cell (50 m against 54; tests/col_ahead.lua). Bigger squares (COL_LAZY 1, radius 2) are the wrong
+  way: fewer rebuilds, each three times as long.
+- The trees are not what a rebuild pays for: in 1,182 rebuilds of the r3/r4 logs the 1,000 to 14,000 "instances" of
+  collisionCache add nothing once the triangles are counted. The log lines between "Physics collision reloading" and "Loaded Static
+  Collision" give the time of each part (terrain and cells 10 ms, instances 1.5, static load 5.6 in those flights).
+- WRONG GUESS: the frames in which dynamic objects turn static (62 in 124 s, up to 400 objects each) as the source of the frames
+  over 33 ms. The flights P and Q (no flips at all) of 2026-12-23 have the same count: 52 and 54. X_flip_raro checks it once.
+- The r3/r4 flights have 4 to 12 frames over 45 ms each in which the streamer did nothing (Lua 0-2 ms) and RenderShadows took 25-68
+  ms, at about the same places of the route: the engine redraws its shadows also without us. The sun stands still (TimeOfDay play false).
+- At a terrain move and at a tile change the wanted far trees and houses were worked out twice for the same tile (3 to 10 ms of
+  Lua in the frame of the move, `farMs` in ticino_perf.csv): `objects.FAR_ONCE`.
+- burstSplit was rejected when every frame that made something also redrew the shadows (~20 ms). A verdict from before
+  dynFlip must be measured again: the reason for it is gone.
+- A forest pass cut smaller is not a free gain (8 ms gives MORE frames over 33 in the model above): it was in the first X_ variants
+  and was taken out, so that they change one thing at a time.
+- The simulator under load (tests running beside it) counts more long Lua frames: compare variants started together only.

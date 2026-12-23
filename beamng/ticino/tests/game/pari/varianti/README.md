@@ -113,8 +113,8 @@ session, second flight of each. Best in a town (Lugano) and on the Magliaso lap.
 |---|---|---|
 | X_default.json | the defaults, with the 33 ms log | 48 collision rebuilds, 221 frames over 8 ms of Lua, 38 over 12 |
 | X_collisione.json | objects.COL_AHEAD_M 160: collision cells along the way instead of the 3 x 3 square; FAR_ONCE: the far trees and houses are not worked out again at a terrain move | 20 rebuilds |
-| X_passi_piccoli.json | smaller steps, a little more often: bursts of 4 ms every 34 ms, near objects 6 ms, forest 8 ms, grass 5 ms | 32 frames over 8 ms, 7 over 12; 8 % fewer objects made in the same time (look at the queue in the counts lines) |
-| X_tutto.json | both | 22 rebuilds, 31 frames over 8 ms, 6 over 12 |
+| X_passi_piccoli.json | smaller steps, a little more often: bursts of 4 ms every 34 ms, near objects 6 ms (the forest stays at 15 ms: every frame that touches it pays the engine again) | about 70 % fewer frames over 8 ms, half of those over 12; 8 % fewer objects made in the same time (look at the queue in the counts lines) |
+| X_tutto.json | both | 22 rebuilds, the frames of X_passi_piccoli |
 | X_senza_collisione.json | no collision cells at all: NOT for driving, only the most that X_collisione could ever give | |
 | X_burst_diviso.json | BURST_SPLIT again: rejected on 2026-12-21, when every frame that made something also redrew the shadows (~20 ms); with dynamic objects it no longer does | 144 frames over 8 ms |
 | X_flip_raro.json | objects turned static every 8 s instead of 2: is the flip frame (up to 400 objects and a shadow redraw) one of the long ones? | 12 flip frames instead of 45 |
