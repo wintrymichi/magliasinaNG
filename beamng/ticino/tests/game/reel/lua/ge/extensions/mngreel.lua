@@ -4,6 +4,8 @@
 -- cfg.mode "frames": one picture at each of seconds * fps positions, screenshots/mngreel/<id>/00001.jpg: smooth at any
 --                    frame rate, no window to record; water and clouds run too fast.
 -- cfg.mode "live":   real time, for a screen recorder outside; /mngreel/out.txt has "SHOT <id> start/end".
+-- cfg.zones: the zones mounted; a shot whose "needs" names another one is left out (it would look into the void).
+-- cfg.only (optional): the ids to film, to repeat a few.
 -- cfg.scout true:    only the first, middle and last picture of every shot.
 -- Shot: { "id", "seconds", "fov", "cam": [[x, y, z], ...], "look": [[x, y, z], ...] }, level metres (z = m a.s.l.).
 -- Drive: { "id", "seconds", "drive": <route of /mngreel/drives.json, make_drive.py>, "camera": "orbit" or "driver" }: the
@@ -132,6 +134,16 @@ local function run(dt, dtS)
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngreel/cfg.json')
     if not cfg or not cfg.shots or not cfg.shots[1] then out('no shots in cfg.json'); phase = 'done'; return end
+    local has, only, keep = {}, {}, {}
+    for _, z in ipairs(cfg.zones or {}) do has[z] = true end
+    for _, id in ipairs(cfg.only or {}) do only[id] = true end
+    for _, shot in ipairs(cfg.shots) do
+      local miss = cfg.only and not only[shot.id] and 'not in "only"'
+      for _, z in ipairs(shot.needs or {}) do if not has[z] then miss = z .. ' not mounted' end end
+      if miss then out('LEFT OUT ' .. shot.id .. ': ' .. miss) else keep[#keep + 1] = shot end
+    end
+    cfg.shots = keep
+    if not keep[1] then out('nothing to film'); phase = 'done'; return end
     local ok, err = pcall(function() return freeroam_freeroam.startFreeroamByName(cfg.level, cfg.spawn) end)
     out(string.format('start %s: %s %s', cfg.level, tostring(ok), tostring(err)))
     phase, t = 'loading', 0

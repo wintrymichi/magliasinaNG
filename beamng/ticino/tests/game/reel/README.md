@@ -10,12 +10,17 @@ Films Mendrisio, Lugano, Bellinzona and Locarno with the free camera (no car vie
 
 ## Steps
 
+0. In `cfg.json` write the mounted zones in `"zones"`: the shots that need another one are left out by themselves
+   (`LEFT OUT` in `out.txt`). `"only": ["id", ...]` films just those.
 1. Copy `lua/` and `scripts/` to `<user>\mods\unpacked\mngreel\`, `cfg.json` and `drives.json` to `<user>\mngreel\`.
    Save `settings.json` first: the window becomes 1080x1920 borderless ("video") and the game keeps that.
 2. `<user>\settings\ticino.json`: save it, then `"preset": "aerial"` (view 80 km, far trees and houses in detail).
 3. SCOUT, about 45 min: `"scout": true`. Three pictures a shot in `<user>\screenshots\mngreel\<id>\`. Look at every one:
    nothing under the ground, no hole beyond the installed zones, no car in the flights, nothing half loaded. Only the
    stations, the castles, the A2 and the Lugano places come from the pipeline's data; the other points are estimates.
+   One sheet to look at: ffmpeg does not glob on Windows, so list the files in `list.txt`
+   (`file 'path'` lines, in the order of `cfg.json`) and `ffmpeg -f concat -safe 0 -i list.txt -vf "scale=270:-1,tile=9x8" -frames:v 1
+   -update 1 sheet.jpg`.
    Correct `cfg.json` here in the repo and scout only the shots that changed.
 4. FILM, about 50 min and more if saving is slow: `"scout": false`. 30 pictures a second of film, 3,750 in all, whatever
    the frame rate. `<user>\mngreel\out.txt` follows it and ends with `DONE`; a line `MISSING` is a picture not saved.
