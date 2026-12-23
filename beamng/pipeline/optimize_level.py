@@ -70,7 +70,7 @@ def parse(s):
     body = s[:end] if end > 0 else s
     for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', body, re.S):
         nin = m.group(2).count("<input")
-        parts.append((m.group(1), np.array(m.group(3).split(), np.int64).reshape(-1, nin)))
+        parts.append((m.group(1), np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)))
     node = re.search(r'<node id="([^"]+)" name="[^"]+" type="NODE"><instance_geometry', s).group(1)
     return V, N, T, C, parts, node
 

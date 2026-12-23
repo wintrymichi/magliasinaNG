@@ -2463,7 +2463,7 @@ def shopfronts_step(root, report=None, area=None):
             for inf in zi.infolist():
                 if inf.filename in new_files or old.match(inf.filename):
                     continue
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
             for name, data in sorted(new_files.items()):
                 zo.writestr(name, data, compress_type=zipfile.ZIP_STORED if name.endswith(".png") else zipfile.ZIP_DEFLATED)
     finally:

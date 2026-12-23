@@ -89,3 +89,20 @@ def test_the_zip_is_the_same_byte_for_byte(tmp_path):
 def test_the_biggest_zones_start_first():
     sizes = [("ti_1_0.zip", 1900), ("ti_1_0_part2.zip", 800), ("ti_0_0.zip", 2000), ("ti_m1_0.zip", 500), ("ti_1_0_logs_1.zip", 9)]
     assert zone_order.order(["ti_m1_0", "ti_0_0", "ti_1_0", "ti_m3_12"], sizes) == ["ti_m3_12", "ti_1_0", "ti_0_0", "ti_m1_0"]
+
+
+def test_keep_leaves_a_file_without_reading_it(tmp_path, monkeypatch):
+    lev = tmp_path / "levels" / "x"
+    lev.mkdir(parents=True)
+    for n in ("a.txt", "b.txt", "c.txt"):
+        (lev / n).write_text(n)
+    zi = bng.LevelFiles(str(tmp_path))
+    monkeypatch.setattr(zi, "read", lambda *a: pytest.fail("a kept file was read"))
+    with bng.LevelWriter(zi) as zo:
+        for i in zi.infolist():
+            if i.filename.endswith("a.txt"):
+                zo.keep(i)
+            elif i.filename.endswith("b.txt"):
+                zo.writestr(i, "longer than before")
+    assert sorted(p.name for p in lev.iterdir()) == ["a.txt", "b.txt"]          # c.txt neither kept nor written: gone
+    assert (lev / "a.txt").read_text() == "a.txt" and (lev / "b.txt").read_text() == "longer than before"

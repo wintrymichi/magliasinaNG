@@ -1273,7 +1273,7 @@ def steep_skin_step(root, report=None):
                     ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                     zo.writestr(ni, files.pop(nm))
                 else:
-                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                    zo.keep(i)
             for nm, b in files.items():
                 zo.writestr(zipfile.ZipInfo(nm, now), b, compress_type=zipfile.ZIP_DEFLATED)
     rep["seconds"] = round(time.time() - t0)
@@ -1383,7 +1383,10 @@ def steep_yards_step(root, report=None):
         with zi.writer() as zo:
             for i in zi.infolist():
                 nm = i.filename
-                zo.writestr(i, files.pop(nm) if nm in files else zi.read(i), compress_type=i.compress_type)
+                if nm in files:
+                    zo.writestr(i, files.pop(nm), compress_type=i.compress_type)
+                else:
+                    zo.keep(i)
     rep["seconds"] = round(time.time() - t0)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
@@ -1593,7 +1596,7 @@ def skin_grass_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, files.pop(nm))
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, b in files.items():
             zo.writestr(zipfile.ZipInfo(nm, now), b, compress_type=zipfile.ZIP_DEFLATED)
     tot = rep["removed_triangles"] + rep["kept_triangles"]
@@ -1692,7 +1695,10 @@ def skin_blend_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             nm = i.filename
-            zo.writestr(i, files.pop(nm) if nm in files else zi.read(i), compress_type=i.compress_type)
+            if nm in files:
+                zo.writestr(i, files.pop(nm), compress_type=i.compress_type)
+            else:
+                zo.keep(i)
         for nm, b in files.items():
             zo.writestr(zipfile.ZipInfo(nm, time.localtime()[:6]), b, compress_type=zipfile.ZIP_DEFLATED)
     rep["fringe_share"] = round(rep["fringe_triangles"] / max(rep["triangles"], 1), 3)

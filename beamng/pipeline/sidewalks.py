@@ -560,7 +560,7 @@ def sidewalks_step(root, report=None):
                 zo.writestr(i, "\n".join(json.dumps(o, separators=(",", ":")) for o in items
                                          if o.get("shapeName") not in gone) + "\n")
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for n, data in sorted(files.items()):
             zo.writestr(n, data)
     rep["shapes_rewritten"] = len(new_dae)

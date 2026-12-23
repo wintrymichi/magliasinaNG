@@ -1337,7 +1337,7 @@ def unpaved_step(root, mats=None, edge_drop=EDGE_DROP, keep_out=None, keep_out_l
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_ter if i.filename == ter_name else shapes[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     shutil.rmtree(tmp, ignore_errors=True)
 
 

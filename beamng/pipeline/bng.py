@@ -574,6 +574,11 @@ class LevelWriter:
             f.write(data)
         self.new.add(name)
 
+    def keep(self, info):
+        """The file as it is, without reading it. A step used to write what it read, writestr(i, zi.read(i)), and that
+        read the whole level twice for every step: 100 s a step in Lugano, whatever the step did (2026-12-23)."""
+        self.kept.add(getattr(info, "filename", info))
+
     def close(self):
         import shutil
         for name in list(self.files.NameToInfo):

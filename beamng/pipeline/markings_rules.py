@@ -2219,7 +2219,7 @@ def markings_rules_step(root, report=None):
             with zi.writer() as zo:
                 for i in zi.infolist():
                     if i.filename not in new_files:
-                        zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                        zo.keep(i)
                 for n, data in sorted(new_files.items()):
                     zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         return 0
@@ -2283,7 +2283,7 @@ def markings_rules_step(root, report=None):
                 n = i.filename
                 if n in new_files or NET_SHAPE.search(n) or OLD_SHAPE.search(n):
                     continue
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
             for n, data in sorted(new_files.items()):
                 zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         stats["meshes"] = len(builders)

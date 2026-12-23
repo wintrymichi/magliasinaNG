@@ -1121,7 +1121,7 @@ def fuel_stations_step(root, report=None):
             nm = i.filename
             if nm in files or SHAPE.search(nm):
                 continue
-            zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+            zo.keep(i)
         for n, data in sorted(files.items()):
             zo.writestr(zipfile.ZipInfo(n, now), data, compress_type=zipfile.ZIP_DEFLATED)
     rep["seconds"] = round(time.time() - t0)

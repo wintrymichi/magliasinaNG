@@ -386,7 +386,7 @@ def house_extras_step(root, report=None):
             for inf in zi.infolist():
                 if inf.filename in new_files or SHAPE.search(inf.filename):
                     continue
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
             for name, data in sorted(new_files.items()):
                 zo.writestr(name, data, compress_type=zipfile.ZIP_STORED if name.endswith(".png") else zipfile.ZIP_DEFLATED)
     finally:

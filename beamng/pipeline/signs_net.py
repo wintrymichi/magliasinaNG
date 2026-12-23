@@ -549,7 +549,7 @@ def read_dae(data):
     parts = []
     for m in _TRI.finditer(data):
         nin = m.group(2).count(b"<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         parts.append((m.group(1).decode(), idx))
     return V, N, T, C, parts
 

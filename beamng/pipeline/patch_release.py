@@ -63,7 +63,7 @@ def read_dae(path):
     parts = []
     for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', s):
         nin = m.group(2).count("<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         parts.append((m.group(1), idx))
     return V, N, T, C, parts
 

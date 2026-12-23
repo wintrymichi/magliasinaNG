@@ -203,7 +203,7 @@ that is not in the plan stops the zone's slice).
   lost every house of a zone that way).
 - A `perf_*` step that stops for any reason is left out as well, and the level is put back as it was before it.
 - `--finish --rest` runs the steps the record does not have yet; `--minutes=<n>` starts no step after n minutes and
-  prints what is left. zone_finish.yml chains up to four jobs with them.
+  prints what is left. zone_finish.yml chains up to four jobs with them, the first one right after the stages.
 
 ## Checks (2026-12-21)
 

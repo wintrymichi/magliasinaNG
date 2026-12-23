@@ -1727,7 +1727,10 @@ def clear_props(root, C):
     if new:
         with zi.writer() as zo:
             for inf in zi.infolist():
-                zo.writestr(inf, new[inf.filename] if inf.filename in new else zi.read(inf))
+                if inf.filename in new:
+                    zo.writestr(inf, new[inf.filename])
+                else:
+                    zo.keep(inf)
     print(f"stazione_{C.NAME}: {n} old props inside it dropped", flush=True)
 
 

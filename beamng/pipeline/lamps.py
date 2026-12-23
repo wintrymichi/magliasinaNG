@@ -436,7 +436,7 @@ def lamps_step(root, village_lights=True, report=None):
                             "persistentId": bng.pid(), "__parent": "props"}, separators=(",", ":")) + "\n").encode(),
                             compress_type=inf.compress_type)
             else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
         if fresh:
             zo.writestr(lights_f, data)
     print("written in %.0f s: %d lamps (%d new), %d lights" % (time.time() - t0, len(old_lamps) + len(new),

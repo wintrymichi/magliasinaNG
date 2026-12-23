@@ -772,7 +772,7 @@ def facade_relief_step(root, report=None, only=None):
             for inf in zi.infolist():
                 if inf.filename in new_files or stale.search(inf.filename):
                     continue
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
             now = time.localtime()[:6]
             for name, data in sorted(new_files.items()):
                 ni = zipfile.ZipInfo(name, now)

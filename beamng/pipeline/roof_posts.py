@@ -367,7 +367,7 @@ def roof_posts_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     res["inner_courts_skipped"] = L.walled
     res["unheld_m2"] = round(res["unheld_m2"])
@@ -547,7 +547,7 @@ def tall_posts_step(root, report=None, only=None):
                     ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                     zo.writestr(ni, new_dae[i.filename])
                 else:
-                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                    zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     res["slab_m2"] = round(res["slab_m2"])
     res["seconds"] = round(time.time() - t0)

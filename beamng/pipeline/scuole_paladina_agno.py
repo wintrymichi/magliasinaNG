@@ -750,7 +750,10 @@ def unpaint(root, polys):
         return 0
     with zi.writer() as zo:
         for inf in zi.infolist():
-            zo.writestr(inf, new.pop(inf.filename) if inf.filename in new else zi.read(inf))
+            if inf.filename in new:
+                zo.writestr(inf, new.pop(inf.filename))
+            else:
+                zo.keep(inf)
     print("scuole_paladina_agno: %d old paint triangles removed under the hand-laid paint" % n, flush=True)
     return n
 

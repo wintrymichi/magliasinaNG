@@ -738,7 +738,7 @@ def hotel_sole_step(root, report=None):
             elif inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)
     print("hotel_sole: %s; %d + %d triangles, written in %.0f s" % (

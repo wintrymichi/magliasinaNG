@@ -399,8 +399,10 @@ def ring_smooth(rings, z, r=TOP_ALONG):
     return out
 
 
-def wall_geometry(ctx=None):
-    """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc)."""
+def wall_geometry(ctx=None, each=None):
+    """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc). each: a function of a
+    wall whose result is yielded in its place; the walls, every one on its own, are then measured and handed to it in
+    forked workers (TILE_WORKERS), and come back in the same order."""
     ctx = ctx or _context()
     dtm = ctx["dtm"]
     k = ctx["k"]
@@ -424,9 +426,11 @@ def wall_geometry(ctx=None):
     gone_tree = shapely.STRtree(seen["remove"]) if seen["remove"] else None
     flush_tree = shapely.STRtree(seen["flush"]) if seen["flush"] else None
     decks = ctx.get("decks")
-    for wi, (g, kind, props) in enumerate(wall_footprints(ctx["av"], ctx["mauer"], ctx["rw_zone"])):
+
+    def pieces(wi, g):
+        """The walls of one footprint of the survey."""
         if not on_dtm.contains(g):
-            continue
+            return
         if decks is not None and decks.intersects(g):
             # v3.0: no survey wall on a bridge deck: the deck has its parapets (bridges.py), and the survey's
             # parapets beside them, its walls across the deck and the abutments under its edge stood in and over
@@ -434,10 +438,10 @@ def wall_geometry(ctx=None):
             g = g.difference(decks)
             g = [q for q in polygons(g) if q.area >= MIN_PIECE_AREA and not q.buffer(-MIN_PIECE_WIDTH).is_empty]
             if not g:
-                continue
+                return
             g = g[0] if len(g) == 1 else MultiPolygon(g)
         if gone_tree is not None and len(gone_tree.query(g, predicate="dwithin", distance=0.05)):
-            continue                                      # no longer there (markings_state.removed_walls)
+            return                                        # no longer there (markings_state.removed_walls)
         flush = flush_tree is not None and len(flush_tree.query(g, predicate="dwithin", distance=0.05)) > 0
         if ctx.get("near") is not None:
             c = g.representative_point()
@@ -446,7 +450,7 @@ def wall_geometry(ctx=None):
                 d, j = tree.query([c.x, c.y])
                 dist[kind] = d - hw[j]
             if all(dist[k] > NEAR[k] for k in dist):
-                continue
+                return
             fine = any(dist[k] < FINE[k] for k in dist) or g.distance(road) < 60
         else:
             fine = g.distance(road) < 60
@@ -528,6 +532,16 @@ def wall_geometry(ctx=None):
                 if part.area >= 0.05 and _length(part) >= CUT_MIN_LEN:
                     yield measure(part, f"w{wi}_{pj}_{pq}")
 
+    items = list(enumerate(g for g, _, _ in wall_footprints(ctx["av"], ctx["mauer"], ctx["rw_zone"])))
+    if each is None:
+        for item in items:
+            yield from pieces(*item)
+        return
+    import tilepool
+    for res in tilepool.pmap(lambda item: [each(w) for w in pieces(*item)], items, tilepool.workers(), chunksize=50,
+                             label="walls"):
+        yield from res
+
 
 def add_photo_pieces(mb, atlas, prefix, tex, T6, U6, u_lo, u_hi, z_lo, z_hi):
     """Map ribbon quads (T6: (n, 6, 3) vertices, U6: (n, 6) arc length) onto the photo
@@ -564,6 +578,15 @@ def exterior_ribbon(w):
 DECK_CLEAR = 0.45         # m around a bridge deck: no survey wall (its parapets stand on the deck's edge)
 
 
+class _Adds:
+    """Records the calls of MeshBuilder.add, made later on the builder of the chunk."""
+    def __init__(self):
+        self.calls = []
+
+    def add(self, *args, **kw):
+        self.calls.append((args, kw))
+
+
 def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, decks=None):
     """free: polygons no wall may stand in (drive_free); decks: the footprints of the bridge decks (bridges.py)."""
     import cv2
@@ -578,13 +601,15 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
     if decks:
         ctx["decks"] = shapely.union_all([d.buffer(DECK_CLEAR) for d in decks])
         shapely.prepare(ctx["decks"])
-    for w in wall_geometry(ctx):
+
+    def shape(w):
+        """What a wall adds: (its chunk, the calls of MeshBuilder.add, its rows for the carve and the feet, photo)."""
+        adds = _Adds()
         poly, rings, allv, zbot, ztop, zlo = w["poly"], w["rings"], w["allv"], w["zbot"], w["ztop"], w["zlo"]
         samp, dmax = w["samp"], w["dmax"]
         key = {tuple(np.round(v, 3)): (b, t) for v, b, t in zip(allv, zbot, ztop)}
         cx, cy = poly.centroid.x, poly.centroid.y
         ck = (int(np.floor(cx / CHUNK)), int(np.floor(cy / CHUNK)))
-        mb = builders.setdefault(ck, bng.MeshBuilder())
         tex = None
         wmat, wcol = wall_material(poly.representative_point().x, poly.representative_point().y, material)
         tf = os.path.join(WORK, "wall_tex", f"{w['key']}.npz")
@@ -592,7 +617,6 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
             d = np.load(tf)
             if "img" in d:
                 tex = (d["img"], float(d["L"]), float(d["v0"]), float(d["vlen"]))
-                ntex += 1
         off = 0
         for ri, ring in enumerate(rings):
             n = len(ring)
@@ -610,11 +634,11 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
             u1 = u0 + seg
             U = np.stack([u0, u0, u1, u0, u1, u1], 1).ravel()
             if tex is not None and ri == 0:
-                add_photo_pieces(mb, atlas, "mp_wall_photo", tex, tris.reshape(n, 6, 3), U.reshape(n, 6), u0, u1,
+                add_photo_pieces(adds, atlas, "mp_wall_photo", tex, tris.reshape(n, 6, 3), U.reshape(n, 6), u0, u1,
                                  np.minimum(zb[a], zb[b]), np.maximum(zt[a], zt[b]))
             else:
-                mb.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
-                       normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
+                adds.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
+                         normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
         tri = shapely.constrained_delaunay_triangles(poly)
         top = []
         for t in tri.geoms:
@@ -627,10 +651,21 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         if top:
             top = np.concatenate(top)
             tmat = "mp_wall_concrete_top" if wmat == "mp_wall_plaster" else wmat + "_top"
-            mb.add(tmat, top, uvs=top[:, :2] / WALL_TILE.get(tmat, 1.6), normals=bng.flat_normals_soup(top))
-        carve.append(np.column_stack([allv, zlo, ztop]))
-        feet.append((poly, allv, zlo, ztop, np.minimum(w["zhi"], ztop)))
+            adds.add(tmat, top, uvs=top[:, :2] / WALL_TILE.get(tmat, 1.6), normals=bng.flat_normals_soup(top))
+        return (ck, adds.calls, np.column_stack([allv, zlo, ztop]), (poly, allv, zlo, ztop, np.minimum(w["zhi"], ztop)),
+                tex is not None)
+    if NO_PHOTO or not os.path.isdir(os.path.join(WORK, "wall_tex")):
+        made = wall_geometry(ctx, each=shape)
+    else:                                                   # the photo walls share the pages of the atlas
+        made = map(shape, wall_geometry(ctx))
+    for ck, calls, row, foot, photo in made:
+        mb = builders.setdefault(ck, bng.MeshBuilder())
+        for args, kw in calls:
+            mb.add(*args, **kw)
+        carve.append(row)
+        feet.append(foot)
         nwall += 1
+        ntex += photo
     ntri = 0
 
     def write(key, mb):
@@ -1118,7 +1153,7 @@ def wall_fill_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", nm) and os.path.exists(LEVEL_README):
                 zo.writestr(i, open(LEVEL_README, "rb").read(), compress_type=i.compress_type)
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     print("written in %.0f s" % (time.time() - t0), flush=True)
     if report:
         res = {"backfill_shapes": 0, "wall_squares": int(wcells.sum()), "grass_tall_m": GRASS_TALL,
@@ -1363,7 +1398,7 @@ def double_faces_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[nm])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     print("shapes rewritten: %d, written in %.0f s" % (len(new_dae), time.time() - t0), flush=True)
     if report:
@@ -1533,7 +1568,7 @@ def wall_feet_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["seconds"] = round(time.time() - t0)
     print("wall feet:", res, flush=True)
     if report:
@@ -1791,7 +1826,7 @@ def wall_gaps_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     res["lid_m2"], res["lid_m"] = round(res["lid_m2"], 1), round(res["lid_m"])
     if rises:

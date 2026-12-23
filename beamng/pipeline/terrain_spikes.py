@@ -636,7 +636,7 @@ def terrain_spikes_step(root, report=None):
             elif nm in files:
                 continue
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, b in sorted(files.items()):
             zo.writestr(nm, b)
     stats["seconds"] = round(time.time() - t0)

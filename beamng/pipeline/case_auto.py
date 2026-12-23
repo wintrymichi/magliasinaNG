@@ -1125,7 +1125,7 @@ def case_auto_step(root, report=None, only=None):
             for inf in zi.infolist():
                 if inf.filename in new_files:
                     continue
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
             now = time.localtime()[:6]
             for name, data in sorted(new_files.items()):
                 zo.writestr(zipfile.ZipInfo(name, now), data)

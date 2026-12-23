@@ -343,7 +343,7 @@ def understory_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", i.filename) and os.path.exists(pw.LEVEL_README):
                 zo.writestr(i, open(pw.LEVEL_README, "rb").read(), compress_type=i.compress_type)
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for f in sorted(set(new) - set(zi.NameToInfo)):                    # v3.1: the undergrowth materials
             zo.writestr(f, new[f], compress_type=zipfile.ZIP_DEFLATED)
     print("written in %.0f s" % (time.time() - t0), flush=True)

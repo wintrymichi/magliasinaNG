@@ -1627,7 +1627,7 @@ def house_details_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", inf.filename) and os.path.exists(pw.LEVEL_README):
                 zo.writestr(inf, open(pw.LEVEL_README, "rb").read(), compress_type=inf.compress_type)
             else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             ni = zipfile.ZipInfo(name, now)

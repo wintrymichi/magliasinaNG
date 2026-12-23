@@ -494,6 +494,6 @@ def forest_mosaic_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     print("forest_mosaic: written in %.0f s" % (time.time() - t0), flush=True)
     return 0

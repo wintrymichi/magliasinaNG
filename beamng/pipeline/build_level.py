@@ -407,13 +407,9 @@ def stage_roads(scene, ctx):
     # so the level is the same as with one process
     global _NET_JOB
     _NET_JOB = (net, dtm, xs, ys, surface_parts, tiles)
-    nw = int(os.environ.get("NET_WORKERS", "1"))
-    if nw > 1:
-        import multiprocessing as mp
-        pool = mp.get_context("fork").Pool(nw)
-        results = pool.imap(_mesh_tile_job, range(len(tiles)))
-    else:
-        pool, results = None, map(_mesh_tile_job, range(len(tiles)))
+    import tilepool
+    results = tilepool.pmap(_mesh_tile_job, range(len(tiles)), int(os.environ.get("NET_WORKERS", "1")),
+                            label="network tiles")
     for k, (n, ops, tt) in enumerate(results):
         ntri += n
         for tx, ty, parts in ops:
@@ -422,8 +418,6 @@ def stage_roads(scene, ctx):
             on_tops(cx, cy, tri)
         if k % 25 == 0:
             print("  network tiles %d/%d, %d triangles, %.0f s" % (k + 1, len(tiles), ntri, time.time() - t0), flush=True)
-    if pool is not None:
-        pool.close(); pool.join()
     _NET_JOB = None
     # the carve once all the meshes exist (a vertex at a tile edge sees the meshes on both sides)
     per = int(round(network_mesh.TILE / CHUNK))
@@ -470,7 +464,6 @@ def stage_roads(scene, ctx):
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(level_path(rel), name=f"road_{tx}_{ty}", origin=origin)
         return rel, origin, mb.triangle_count()
-    import tilepool
     for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
         ntri += n
         scene.add("MissionGroup/roads/surfaces", bng.tsstatic(f"{L}/{rel}", origin, collision=True, decal=True))

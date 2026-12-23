@@ -182,7 +182,7 @@ All builds run on GitHub Actions (the cloud sessions cannot reach swisstopo), on
 
 | Workflow | Started by (push of) | Does |
 |---|---|---|
-| `zone_build.yml` | `zone_stamp.txt` (zones in `zone_list.txt`) | the full pipeline of the Malcantone level (beamng/pipeline) for each zone (`MAGLIASO_ZONE`): a job for the stages, then `zone_finish.yml` with up to four jobs for the finishing steps (which steps run in a zone: docs/finish_steps.md, "Ticino zones"); zips on the draft `ticino-zones`, a zone over 2 GB in two (`ti_1_0.zip`, `ti_1_0_part2.zip`) |
+| `zone_build.yml` | `zone_stamp.txt` (zones in `zone_list.txt`) | the full pipeline of the Malcantone level (beamng/pipeline) for each zone (`MAGLIASO_ZONE`): every zone goes on by itself in `zone_finish.yml`, one job for the downloads, the stages and the finishing steps, up to three more for the steps that do not fit in it (which steps run in a zone: docs/finish_steps.md, "Ticino zones"); the big zones start first (`zone_order.py`); zips on the draft of `zones_release.txt`, a zone over 2 GB in two (`ti_1_0.zip`, `ti_1_0_part2.zip`) |
 | `ticino_all.yml` | `all_stamp.txt` (zones in `all_list.txt`; `[all base]` in the commit message: base only) | per zone `region_slice.py` -> `ticino_<zone>_<n>.zip`, then `region_base.py` -> `ticino_base_<n>.zip` (scene, welded AI roads, signals, at most 6,000 parking spots, materials, info.json with every spawn, stream.json), on the draft `ticino-all` |
 | `ticino_tools.yml` | `install/**`, `helper/**`, `tools_release.txt` | `helper_ticino.zip` (exe) and `installer_ticino.zip` on the release named in `tools_release.txt` |
 | `ticino_helper.yml` | `helper/**` | test pack of the helper with the Lua as user-folder override, draft `ticino-helper` |

@@ -230,7 +230,10 @@ def skin_rock_step(root, report=None, only=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             nm = i.filename
-            zo.writestr(i, files.pop(nm) if nm in files else zi.read(i), compress_type=i.compress_type)
+            if nm in files:
+                zo.writestr(i, files.pop(nm), compress_type=i.compress_type)
+            else:
+                zo.keep(i)
     stats["seconds"] = round(time.time() - t0)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
