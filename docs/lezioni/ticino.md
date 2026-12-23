@@ -1868,3 +1868,10 @@ Mistakes of the comparison itself, to not repeat:
   (Y_piu_X, X_tutto). 28 gives 49 rebuilds and the car never closer than 26 m to a missing cell, at 20 and at 33 m/s.
 - Count the causes by the `streamer:` word of the slow-frame line. In Y_piu_X 71 of the 132 lines after the start say reload and 26
   made an object; a first summary had said 92 objects, 8 collision. The csv's colcell rows miss the rebuilds of a hurry.
+- **A cheaper single collision rebuild: what is left (Lugano, counted, not flown).** By the fit 7.2 ms are fixed, and the physics adds 8-12 ms
+  to the frame, so even an empty rebuild makes a frame of about 30 ms: the number of rebuilds counts more than their
+  triangles. COL_AHEAD_M 96 to 288, COL_NEED_M 32 to 56, COL_SIDE_M 40 to 75 replayed along the lap: 49 is the fewest; 128 / 56 / 60
+  has 51 and slightly smaller ones. Merging flat neighbours would take away 31 % of the triangles at the very most (60 cells;
+  1.1 degrees; asphalt 36 %), some 3 ms of 20, needs new slices and once left holes in the roads. Double triangles: 0.4 %.
+- Y_tieni flown: the shapes it holds are gone from the slow lines, 0.02 GB more video memory, but 283 frames over 33 ms against
+  234 (something else ran on the PC during the flight): not decided.

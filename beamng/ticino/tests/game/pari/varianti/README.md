@@ -149,3 +149,4 @@ Flown 2026-12-23: no gain, closed.
   plus 36 textures of the game's). For the single shapes that take 27-106 ms at the same place on every lap at Lugano.
 
 `T_piu_X_tieni`: Y_piu_X and Y_tieni together. Fly it with the Lua of col_leak (2026-12-23, late), beside a Y_piu_X of the same Lua.
+`T_avanti128`: the same with COL_AHEAD_M 128: in the replay 51 rebuilds of 21.6 ms against 49 of 23.2. Only if there is time.
