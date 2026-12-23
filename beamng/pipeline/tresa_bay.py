@@ -975,7 +975,7 @@ def tresa_bay_step(root, report=None):
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)

@@ -277,7 +277,7 @@ def croce_bedigliora_step(root, report=None):
             if inf.filename in new:
                 zo.writestr(inf, new.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)

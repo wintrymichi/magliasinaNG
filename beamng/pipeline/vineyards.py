@@ -36,6 +36,7 @@ The terrain is changed after this stage by some finishing steps (tracks flush wi
 finishing step ground_step moves the rows by the change of the terrain under them.
 """
 import json, os
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import shapely
 from scipy import ndimage as ndi
@@ -255,8 +256,11 @@ def measure(out_path=ROWS):
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     out = []
     polys = vineyards(av, np.column_stack([st["x"], st["y"]]))
-    for k, p in enumerate(polys):
-        ang, coh = row_direction(p, dtm, ortho10.sample)
+    ortho10.tile_index()                      # once, before the threads
+    # threads: the time goes by waiting for the windows of the photo (438 vineyards of Mendrisio one by one: 316 s)
+    with ThreadPoolExecutor(8) as ex:
+        found = ex.map(lambda p: row_direction(p, dtm, ortho10.sample), polys)
+    for k, (p, (ang, coh)) in enumerate(zip(polys, found)):
         c = p.representative_point()
         out.append([round(c.x, 2), round(c.y, 2), round(ang, 4), round(coh, 3)])
         if k % 50 == 0:
@@ -656,7 +660,7 @@ def reseat(text, pos, delta):
     moved = [0.0]
 
     def fix(m):
-        V = np.array(m.group(3).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(3), np.float64, sep=" ").reshape(-1, 3)
         dz = delta(V[:, 0] + pos[0], V[:, 1] + pos[1])
         if np.abs(dz).max() < 0.01:
             return m.group(0)
@@ -687,15 +691,15 @@ def ground_step(root, report=None):
                 pos[o["shapeName"].lstrip("/")] = np.asarray(o["position"], np.float64)
     with zi.writer() as zo:
         for i in zi.infolist():
-            data = zi.read(i)
-            if i.filename in pos:
-                text, mv = reseat(data.decode("utf-8"), pos[i.filename], delta)
-                out["shapes"] += 1
-                if mv > 0:
-                    out["moved"] += 1
-                    out["max_move_m"] = round(max(out["max_move_m"], mv), 3)
-                data = text.encode("utf-8")
-            zo.writestr(i, data)
+            if i.filename not in pos:
+                zo.keep(i)
+                continue
+            text, mv = reseat(zi.read(i).decode("utf-8"), pos[i.filename], delta)
+            out["shapes"] += 1
+            if mv > 0:
+                out["moved"] += 1
+                out["max_move_m"] = round(max(out["max_move_m"], mv), 3)
+            zo.writestr(i, text.encode("utf-8"))
     print("vineyards on the terrain:", out)
     if report:
         json.dump(out, open(report, "w"), indent=1)

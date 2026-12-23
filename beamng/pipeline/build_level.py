@@ -23,11 +23,12 @@ The level keeps the record of the finish steps it had in levels/<name>/finish_st
 a step that is not idempotent does not run a second time on one level without --force, and a FINISH order that
 breaks a dependency stops the build before the first stage (finish_guard.py, docs/finish_steps.md).
 """
-import glob, json, math, os, re, shutil, sys, time
+import glob, json, math, os, re, shutil, signal, sys, time
 import numpy as np
 from PIL import Image
 from config import WORK, ZONE, LEVEL_DIR, LEVEL_NAME, TER_SIZE, TER_SQUARE, TER_X0, TER_Y0
 import bng
+import tilepool
 import zone_steps
 
 L = f"/levels/{LEVEL_NAME}"
@@ -407,13 +408,9 @@ def stage_roads(scene, ctx):
     # so the level is the same as with one process
     global _NET_JOB
     _NET_JOB = (net, dtm, xs, ys, surface_parts, tiles)
-    nw = int(os.environ.get("NET_WORKERS", "1"))
-    if nw > 1:
-        import multiprocessing as mp
-        pool = mp.get_context("fork").Pool(nw)
-        results = pool.imap(_mesh_tile_job, range(len(tiles)))
-    else:
-        pool, results = None, map(_mesh_tile_job, range(len(tiles)))
+    import tilepool
+    results = tilepool.pmap(_mesh_tile_job, range(len(tiles)), int(os.environ.get("NET_WORKERS", "1")),
+                            label="network tiles")
     for k, (n, ops, tt) in enumerate(results):
         ntri += n
         for tx, ty, parts in ops:
@@ -422,8 +419,6 @@ def stage_roads(scene, ctx):
             on_tops(cx, cy, tri)
         if k % 25 == 0:
             print("  network tiles %d/%d, %d triangles, %.0f s" % (k + 1, len(tiles), ntri, time.time() - t0), flush=True)
-    if pool is not None:
-        pool.close(); pool.join()
     _NET_JOB = None
     # the carve once all the meshes exist (a vertex at a tile edge sees the meshes on both sides)
     per = int(round(network_mesh.TILE / CHUNK))
@@ -463,11 +458,15 @@ def stage_roads(scene, ctx):
     bridges.save_records(recs)
     print("chunk seams stitched:", stitch_chunks(builders), flush=True)
     ntri = 0
-    for (tx, ty), mb in sorted(builders.items()):
+
+    def write(key, mb):
+        tx, ty = key
         rel = f"art/shapes/roads/road_{tx:+03d}_{ty:+03d}.dae"
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(level_path(rel), name=f"road_{tx}_{ty}", origin=origin)
-        ntri += mb.triangle_count()
+        return rel, origin, mb.triangle_count()
+    for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
+        ntri += n
         scene.add("MissionGroup/roads/surfaces", bng.tsstatic(f"{L}/{rel}", origin, collision=True, decal=True))
     m = np.isfinite(ov)
     ctx["terrain_override"] = (np.nan_to_num(ov), m, None)
@@ -1229,20 +1228,33 @@ class Before:
 
     def __init__(self):
         self.at = os.path.join(os.path.dirname(os.path.dirname(LEVEL_DIR)), ".before_step")   # same disk, not in levels/
-        self.linked = {}
+        self.linked = {}                             # {path in self.at: (size, time)}
         self.drop()
+        part = self.at + ".part"                     # self.at is there only while it is whole (left_behind)
 
         def copy(src, dst):
             if src.lower().endswith(LINKED):
                 os.link(src, dst)
                 st = os.stat(dst)
-                self.linked[dst] = (st.st_size, st.st_mtime_ns)
+                self.linked[self.at + dst[len(part):]] = (st.st_size, st.st_mtime_ns)
             else:
                 shutil.copy2(src, dst)
-        shutil.copytree(LEVEL_DIR, self.at, copy_function=copy)
+        shutil.copytree(LEVEL_DIR, part, copy_function=copy)
+        os.rename(part, self.at)
 
     def drop(self):
-        shutil.rmtree(self.at, ignore_errors=True)
+        shutil.rmtree(self.at + ".part", ignore_errors=True)
+        if os.path.isdir(self.at):
+            os.rename(self.at, self.at + ".part")
+            shutil.rmtree(self.at + ".part", ignore_errors=True)
+
+    @classmethod
+    def left_behind(cls):
+        """The copy an interrupted build left (the build itself was killed in the middle of a step), or None."""
+        self = cls.__new__(cls)
+        self.at = os.path.join(os.path.dirname(os.path.dirname(LEVEL_DIR)), ".before_step")
+        self.linked = {}
+        return self if os.path.isdir(self.at) else None
 
     def put_back(self):
         """The level is the one before the step again. Returns the linked files the step wrote into (none, or the level
@@ -1263,6 +1275,17 @@ def run_step(root, name, mod, fn, kw, reg=None):
     before = Before()
     try:
         note = run_one(root, name, mod, fn, kw)
+        if note and name.startswith("perf_") and "BrokenProcessPool" in note and tilepool.workers() > 1:
+            # a worker killed for memory: once more with one process, not a zone without this step
+            print(f"finish: {name} {note}; again with one process", flush=True)
+            before.put_back()
+            before = Before()
+            many = os.environ["TILE_WORKERS"]
+            os.environ["TILE_WORKERS"] = "1"
+            try:
+                note = run_one(root, name, mod, fn, kw)
+            finally:
+                os.environ["TILE_WORKERS"] = many
     except BaseException:
         bad = before.put_back()
         for d in glob.glob(os.path.join(root, ".level_step_*")):       # what a killed step had made (bng.LevelWriter)
@@ -1278,7 +1301,9 @@ def run_step(root, name, mod, fn, kw, reg=None):
             print(f"finish: the level is again the one before {name}", flush=True)
         raise
     if note and name.startswith("perf_"):
-        before.put_back()
+        bad = before.put_back()
+        if bad:
+            print(f"finish: {name} wrote into {len(bad)} files of the level before it: {' '.join(bad[:5])}", flush=True)
     else:
         before.drop()
     return note
@@ -1317,6 +1342,7 @@ def run_one(root, name, mod, fn, kw):
     if pid == 0:
         code = 0
         try:
+            os.setpgid(0, 0)                         # with its workers in a group of its own
             os.close(r)
             getattr(importlib.import_module(mod), fn)(root, **kw)
         except BaseException as e:
@@ -1328,9 +1354,17 @@ def run_one(root, name, mod, fn, kw):
         sys.stderr.flush()
         os._exit(code)
     os.close(w)
-    with os.fdopen(r, "rb") as f:
+    try:
+        status = os.waitpid(pid, 0)[1]
+    finally:
+        # the workers of a step that was killed (out of memory) wait for ever with the log's pipe open, and the job with
+        # them until its 6 h limit
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+    with os.fdopen(r, "rb") as f:                    # at most 2000 bytes: they fit in the pipe
         note = f.read().decode("utf-8", "replace")
-    status = os.waitpid(pid, 0)[1]
     if os.WIFEXITED(status) and os.WEXITSTATUS(status) == 3:
         return note or "nothing there"
     if status:
@@ -1359,6 +1393,13 @@ def finish(names=None, force=False, after=None, rest=False, minutes=None):
             sys.exit(f"build_level.py: no finish step {after} (see --help)")
         todo = todo[order.index(after) + 1:]
     reg = fg.load(LEVEL_DIR)
+    if rest and reg and reg["history"] and reg["history"][-1].get("state") == "started":
+        before = Before.left_behind()
+        if before:
+            before.put_back()
+            reg = fg.load(LEVEL_DIR)
+            print(f"finish: the level is again the one before {reg['history'].pop()['step']}", flush=True)
+            fg.save(LEVEL_DIR, reg)
     if rest:
         todo = [f for f in todo if fg.state(reg, f[0]) not in ("done", "skipped")]
     try:

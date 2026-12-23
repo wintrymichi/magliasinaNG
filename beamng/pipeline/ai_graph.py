@@ -856,7 +856,7 @@ def _shape_points(path):
     m = re.search(r'<float_array id="[^"]*-(?:pa|positions?|position-array)"[^>]*>([^<]*)</float_array>', s)
     if not m:
         return np.zeros((0, 3))
-    return np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+    return np.fromstring(m.group(1), np.float64, sep=" ").reshape(-1, 3)
 
 
 def obstacle_points(lv, roads, labels=None):

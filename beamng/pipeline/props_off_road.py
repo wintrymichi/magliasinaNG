@@ -173,7 +173,10 @@ def props_off_road_step(root, report=None):
     if out:
         with zi.writer() as zo:
             for inf in zi.infolist():
-                zo.writestr(inf, out[inf.filename] if inf.filename in out else zi.read(inf))
+                if inf.filename in out:
+                    zo.writestr(inf, out[inf.filename])
+                else:
+                    zo.keep(inf)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump({"candidates": len(cands), "on_road": len(on), "moved": moved, "dropped": dropped,

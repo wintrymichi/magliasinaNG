@@ -44,12 +44,12 @@ import bng
 import optimize_level
 import osm_surface
 import road_mesh
-from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
+import tilepool
+from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE, ZONE_FILE
 import argparse, json, os, sys, zipfile
 import lamps as pl
 import network_mesh as pu
 import walls as pw
-from config import LEVEL_NAME
 
 TILE = 512.0
 MARGIN = 24.0
@@ -893,7 +893,7 @@ def top_faces(zi, objs, mats=None):
     """(faces of the materials `mats` (default UNPAVED), all) top faces (k, 3, 3) of the TSStatic shapes
     `objs` of the zip."""
     mats = UNPAVED if mats is None else mats
-    un, al = [], []
+    items = []
     for o in objs:
         sn = o.get("shapeName", "")
         if o.get("class") != "TSStatic" or not sn.startswith("/levels/"):
@@ -901,12 +901,21 @@ def top_faces(zi, objs, mats=None):
         name = sn.lstrip("/")
         if name not in zi.NameToInfo:
             continue
+        items.append((name, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        name, pos = item
         V, _, _, _, parts, _ = optimize_level.parse(zi.read(name).decode("utf-8"))
-        V = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        V = V + np.asarray(pos, np.float64)
+        res = []
         for mat, idx in parts:
             t = V[idx[:, 0]].reshape(-1, 3, 3)
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-            t = t[n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5]
+            res.append((mat, t[n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5]))
+        return res
+    un, al = [], []
+    for res in tilepool.pmap(read, items, tilepool.level_workers(zi), chunksize=2, label="top faces"):
+        for mat, t in res:
             al.append(t)
             if mat in mats:
                 un.append(t)
@@ -988,7 +997,6 @@ def block(args):
     U = np.isfinite(hu)
     if not U.any():
         return None
-    ha = ALL.height(FX.ravel(), FY.ravel(), "low").reshape(FX.shape)
     # aim of every vertex: the nearest unpaved sample (distance from the vertex)
     d, (ir, ic) = ndi.distance_transform_edt(~U, sampling=f, return_indices=True)
     vr = np.clip(np.arange(nr) * SUB - 1, 0, U.shape[0] - 1)       # a sample next to every vertex
@@ -1019,9 +1027,11 @@ def block(args):
         return None
     # the constraints: samples on a face, in a square with a corner that moved
     sqm = moved[:-1, :-1] | moved[:-1, 1:] | moved[1:, :-1] | moved[1:, 1:]
-    near = np.repeat(np.repeat(sqm, SUB, 0), SUB, 1) & np.isfinite(ha)
-    sr, sc = np.nonzero(near)
-    lim = ha[sr, sc] - np.where(U[sr, sc] & (np.abs(hu[sr, sc] - ha[sr, sc]) < 1e-6), EPS, EPS_PAVED)
+    sr, sc = np.nonzero(np.repeat(np.repeat(sqm, SUB, 0), SUB, 1))
+    ha = ALL.height(FX[sr, sc], FY[sr, sc], "low")
+    on = np.isfinite(ha)
+    sr, sc, ha = sr[on], sc[on], ha[on]
+    lim = ha - np.where(U[sr, sc] & (np.abs(hu[sr, sc] - ha) < 1e-6), EPS, EPS_PAVED)
     qr, qc = sr // SUB, sc // SUB                                 # square of every sample
     u = (sc % SUB + 0.5) / SUB
     v = (sr % SUB + 0.5) / SUB
@@ -1030,14 +1040,18 @@ def block(args):
     splits = []
     for idx, wt in corner_weights(u, v):
         vid = np.stack([np.choose(idx[:, j], corners) for j in range(3)], 1)
-        splits.append((vid, wt))
+        splits.append((vid, wt, lim))
     Z = aim.ravel().copy()
     Hf = H.ravel()
 
     def excess():
-        for vid, wt in splits:
-            ex = (Z[vid] * wt).sum(1) - lim
-            bad = (ex > 0) & (Z[vid] > Hf[vid] + 1e-6).any(1)     # a square as it was is safe
+        for k, (vid, wt, top) in enumerate(splits):
+            ex = (Z[vid] * wt).sum(1) - top
+            bad = ex > 0
+            bad[bad] = (Z[vid[bad]] > Hf[vid[bad]] + 1e-6).any(1)     # a square as it was is safe
+            # the corners only go down and the weights are >= 0: a sample in order stays so, only the others are looked
+            # at again
+            splits[k] = vid[bad], wt[bad], top[bad]
             yield vid[bad], wt[bad], ex[bad]
     for p in range(PASSES):                     # least change of the corners for every sample
         drop = np.zeros_like(Z)
@@ -1337,7 +1351,7 @@ def unpaved_step(root, mats=None, edge_drop=EDGE_DROP, keep_out=None, keep_out_l
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_ter if i.filename == ter_name else shapes[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     shutil.rmtree(tmp, ignore_errors=True)
 
 
@@ -1414,12 +1428,17 @@ def outline_samples(t):
 def keep_out_cells(zi, lv, points=None):
     """Sorted 1 m cell ids (network_mesh.cell_ids) within KEEP_OUT m of what marks a road's edge. points: a dict
     that gets the outline samples of those things, every HOLD_GRID m (xy, "buildings" and "other")."""
-    ids = []
+    ids, items = [], []
+
+    def kind(g):
+        return "buildings" if g == "buildings" else "other"
+
+    def grid(P):
+        return np.unique(np.round(P[:, :2] / HOLD_GRID).astype(np.int64), axis=0)
 
     def keep_points(g, P):
         if points is not None:
-            k = "buildings" if g == "buildings" else "other"
-            points.setdefault(k, []).append(np.unique(np.round(P[:, :2] / HOLD_GRID).astype(np.int64), axis=0))
+            points.setdefault(kind(g), []).append(grid(P))
     for g in KEEP_GROUPS:
         f = f"{lv}/main/MissionGroup/{g}/items.level.json"
         if f not in zi.NameToInfo:
@@ -1428,12 +1447,20 @@ def keep_out_cells(zi, lv, points=None):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
                 continue
-            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 3)
-            P = outline_samples(t)
-            ids.append(np.unique(pu.cell_ids(P[:, 0], P[:, 1])))
-            keep_points(g, P)
+            items.append((g, sn, o.get("position", [0, 0, 0])))
+
+    def samples(item):
+        g, sn, pos = item
+        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        W = V + np.asarray(pos, np.float64)
+        t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 3)
+        P = outline_samples(t)
+        return np.unique(pu.cell_ids(P[:, 0], P[:, 1])), grid(P) if points is not None else None
+    for (g, _, _), (cells, pts) in zip(items, tilepool.pmap(samples, items, tilepool.level_workers(zi), chunksize=2,
+                                                            label="keep-out")):
+        ids.append(cells)
+        if pts is not None:
+            points.setdefault(kind(g), []).append(pts)
     import guardrail_mesh
     gr = guardrail_mesh.module_faces(zi)                # v2.8: the guard rails are forest items
     if len(gr):
@@ -1519,7 +1546,7 @@ def paved_edges_step(root, report=None):
     def hold(x, y, d):
         s = things.query(np.column_stack([x, y]), distance_upper_bound=KEEP_OUT + BLEND + HOLD)[0]
         return s > np.maximum(d, 0.0) + HOLD
-    before = measure(zi, keep)
+    before = None if ZONE_FILE else measure(zi, keep)    # for the report only: a zone has none and saves the minutes
     print("before:", before, flush=True)
     q0 = pw.read_ter(zi.read(f"{lv}/theTerrain.ter"))[1].copy()
     pu.unpaved_step(root, mats=PAVED, edge_drop=PAVED_EDGE_DROP, keep_out=keep, keep_out_lift=KEEP_OUT_LIFT, hold=hold)

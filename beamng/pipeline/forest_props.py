@@ -122,7 +122,7 @@ def forest_props_step(root, report=None):
         with zi.writer() as zo:
             for i in zi.infolist():
                 if i.filename not in new:
-                    zo.writestr(i, zi.read(i))
+                    zo.keep(i)
             for nm, data in sorted(new.items()):
                 zo.writestr(zipfile.ZipInfo(nm, now), data)
     rep["moved_total"] = sum(rep["moved"].values())

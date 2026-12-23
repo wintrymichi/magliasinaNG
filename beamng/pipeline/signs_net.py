@@ -542,14 +542,14 @@ _TRI = re.compile(rb'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]
 def read_dae(data):
     """(V, N, parts) of a pipeline COLLADA: positions, normals, [(material, vertex index (k, 3))]."""
     arr = {m.group(1): m.group(2) for m in _FA.finditer(data)}
-    V = np.array(arr[b"g-pa"].split(), np.float64).reshape(-1, 3)
-    N = np.array(arr[b"g-na"].split(), np.float64).reshape(-1, 3)
-    T = np.array(arr[b"g-ta"].split(), np.float64).reshape(-1, 2)
-    C = np.array(arr[b"g-ca"].split(), np.float64).reshape(-1, 4) if b"g-ca" in arr else None
+    V = np.fromstring(arr[b"g-pa"], np.float64, sep=" ").reshape(-1, 3)
+    N = np.fromstring(arr[b"g-na"], np.float64, sep=" ").reshape(-1, 3)
+    T = np.fromstring(arr[b"g-ta"], np.float64, sep=" ").reshape(-1, 2)
+    C = np.fromstring(arr[b"g-ca"], np.float64, sep=" ").reshape(-1, 4) if b"g-ca" in arr else None
     parts = []
     for m in _TRI.finditer(data):
         nin = m.group(2).count(b"<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         parts.append((m.group(1).decode(), idx))
     return V, N, T, C, parts
 
@@ -1145,6 +1145,9 @@ def signs_step(root, report=None):
                 # converts again only a file newer than that copy, so with the old date it showed v2.6
                 zo.writestr(zipfile.ZipInfo(n, date_time=time.localtime()[:6]), files.pop(n),
                             compress_type=i.compress_type)
+                continue
+            if n.endswith(".dae") or "/art/shapes/" not in n and n.endswith((".png", ".ter", ".cs")):
+                zo.keep(i)
                 continue
             data = zi.read(i)
             if n == group_file:

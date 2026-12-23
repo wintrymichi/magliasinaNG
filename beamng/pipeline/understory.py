@@ -26,6 +26,7 @@ from PIL import Image
 import bng
 import groundcover
 import optimize_level
+import tilepool
 import walls as pw
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 
@@ -175,7 +176,7 @@ def write_items(objs):
 
 def face_cells(zi, lv, n, groups=SOLID):
     """(n - 1, n - 1) bool: the terrain squares under a face of the groups (SOLID; every face sampled every STEP m)."""
-    cells = np.zeros((n - 1, n - 1), bool)
+    items = []
     for g in groups:
         f = f"{lv}/main/MissionGroup/{g}/items.level.json"
         if f not in zi.NameToInfo:
@@ -184,25 +185,37 @@ def face_cells(zi, lv, n, groups=SOLID):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
                 continue
-            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            W = (V + np.asarray(o.get("position", [0, 0, 0]), np.float64))[:, :2]
-            t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 2)
-            e = np.stack([np.linalg.norm(t[:, a] - t[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
-            k = np.maximum(np.ceil(e.max(1) / STEP).astype(np.int64), 1)
-            for kk in np.unique(k):                     # barycentric points on a grid of kk steps per side
-                i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
-                m = i + j <= kk
-                a, b = i[m] / kk, j[m] / kk
-                sel = t[k == kk]
-                per = max(1, 4_000_000 // len(a))       # triangles per batch
-                for s0 in range(0, len(sel), per):
-                    tt = sel[s0:s0 + per]
-                    P = (tt[:, None, 0] * (1 - a - b)[None, :, None] + tt[:, None, 1] * a[None, :, None]
-                         + tt[:, None, 2] * b[None, :, None]).reshape(-1, 2)
-                    c = np.floor((P[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
-                    r = np.floor((P[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
-                    ok = (r >= 0) & (r < n - 1) & (c >= 0) & (c < n - 1)
-                    cells[r[ok], c[ok]] = True
+            items.append((sn, o.get("position", [0, 0, 0])))
+
+    batch = 4_000_000 // tilepool.level_workers(zi)       # points at a time, of all the workers together
+
+    def of_shape(item):
+        """The squares under one shape: row * (n - 1) + column."""
+        sn, pos = item
+        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        W = (V + np.asarray(pos, np.float64))[:, :2]
+        t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 2)
+        e = np.stack([np.linalg.norm(t[:, a] - t[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
+        k = np.maximum(np.ceil(e.max(1) / STEP).astype(np.int64), 1)
+        out = [np.zeros(0, np.int64)]
+        for kk in np.unique(k):                     # barycentric points on a grid of kk steps per side
+            i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
+            m = i + j <= kk
+            a, b = i[m] / kk, j[m] / kk
+            sel = t[k == kk]
+            per = max(1, batch // len(a))       # triangles per batch
+            for s0 in range(0, len(sel), per):
+                tt = sel[s0:s0 + per]
+                P = (tt[:, None, 0] * (1 - a - b)[None, :, None] + tt[:, None, 1] * a[None, :, None]
+                     + tt[:, None, 2] * b[None, :, None]).reshape(-1, 2)
+                c = np.floor((P[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
+                r = np.floor((P[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
+                ok = (r >= 0) & (r < n - 1) & (c >= 0) & (c < n - 1)
+                out.append(np.unique(r[ok] * (n - 1) + c[ok]))
+        return np.unique(np.concatenate(out))
+    cells = np.zeros((n - 1, n - 1), bool)
+    for got in tilepool.pmap(of_shape, items, tilepool.level_workers(zi), chunksize=4, label="squares under the shapes"):
+        cells.reshape(-1)[got] = True
     return cells
 
 
@@ -343,7 +356,7 @@ def understory_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", i.filename) and os.path.exists(pw.LEVEL_README):
                 zo.writestr(i, open(pw.LEVEL_README, "rb").read(), compress_type=i.compress_type)
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for f in sorted(set(new) - set(zi.NameToInfo)):                    # v3.1: the undergrowth materials
             zo.writestr(f, new[f], compress_type=zipfile.ZIP_DEFLATED)
     print("written in %.0f s" % (time.time() - t0), flush=True)

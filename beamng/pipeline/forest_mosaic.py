@@ -47,6 +47,7 @@ from scipy import ndimage as ndi
 from scipy.special import ndtr
 import bng
 import groundcover
+import tilepool
 import understory
 import walls as pw
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
@@ -142,12 +143,13 @@ def _field(shape, sigma_m, rng):
     out = np.zeros(shape, np.float32)
     for s, wgt in ((sigma_m, 1.0), (sigma_m / 3, 0.55)):
         a = rng.standard_normal(shape, dtype=np.float32)
-        ndi.gaussian_filter(a, s / TER_SQUARE, output=a, mode="reflect", truncate=3.0)
+        tilepool.gaussian_filter(a, s / TER_SQUARE, output=a, mode="reflect", truncate=3.0)
         a *= wgt / max(float(a[::7, ::7].std()), 1e-6)
         out += a
         del a
     out /= max(float(out[::7, ::7].std()), 1e-6)
-    return ndtr(out).astype(np.float32)
+    tilepool.by_rows(lambda o: ndtr(o, out=o), 256, out)
+    return out
 
 
 def _smoothstep(a, lo, hi):
@@ -157,7 +159,7 @@ def _smoothstep(a, lo, hi):
 
 def sun_and_slope(H):
     """(heat index -1..1, slope in degrees) of every vertex, float32 (n, n); H the heights (n, n) in m."""
-    Hs = ndi.gaussian_filter(H.astype(np.float32), SMOOTH_M / TER_SQUARE / 2, mode="nearest")
+    Hs = tilepool.gaussian_filter(H.astype(np.float32), SMOOTH_M / TER_SQUARE / 2, mode="nearest")
     gy, gx = np.gradient(Hs, TER_SQUARE)             # rows run north (understory.trunks: r = (y - Y0) / square)
     del Hs
     az, el = np.radians(SUN_AZ), np.radians(SUN_EL)
@@ -372,16 +374,18 @@ def skin_cells(zi, lv, n):
     f = f"{lv}/main/MissionGroup/{SKIN}/items.level.json"
     if f not in zi.NameToInfo:
         return out
-    for o in understory.read_items(zi, f):
-        sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
-            continue
-        V = optimize_level._arr(zi.read(sn).decode("utf-8"), "g-pa").reshape(-1, 3)[:, :2]
-        V = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)[:2]
+    items = [(o["shapeName"].lstrip("/"), o.get("position", [0, 0, 0])) for o in understory.read_items(zi, f)
+             if o.get("class") == "TSStatic" and o.get("shapeName", "").lstrip("/") in zi.NameToInfo]
+
+    def cells(item):
+        V = optimize_level._arr(zi.read(item[0]).decode("utf-8"), "g-pa").reshape(-1, 3)[:, :2]
+        V = V + np.asarray(item[1], np.float64)[:2]
         c = np.round((V[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
         r = np.round((V[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
         ok = (r >= 0) & (r < n) & (c >= 0) & (c < n)
-        out[r[ok], c[ok]] = True
+        return np.unique(r[ok] * n + c[ok])
+    for got in tilepool.pmap(cells, items, tilepool.level_workers(zi), chunksize=4, label="cells of the skin"):
+        out.reshape(-1)[got] = True
     return out
 
 
@@ -494,6 +498,6 @@ def forest_mosaic_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     print("forest_mosaic: written in %.0f s" % (time.time() - t0), flush=True)
     return 0

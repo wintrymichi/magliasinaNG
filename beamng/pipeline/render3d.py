@@ -350,7 +350,7 @@ def _read_dae_parts(path):
 
     def arr(i):
         m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-        return np.array(m.group(1).split(), np.float64) if m else None
+        return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
     V = arr("g-pa")
     if V is None:
         return []
@@ -362,7 +362,7 @@ def _read_dae_parts(path):
     out = []
     for m in _TRIANGLES.finditer(s):
         nin = m.group(2).count("<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         t = V[idx[:, 0]].reshape(-1, 3, 3)
         uv = TC[idx[:, 2]].reshape(-1, 3, 2) if TC is not None and nin > 2 else None
         col = C[idx[:, 3], :3].reshape(-1, 3, 3) if C is not None and nin > 3 else None
@@ -380,7 +380,7 @@ def _read_dae(path, factors=None):
 
     def arr(i):
         m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-        return np.array(m.group(1).split(), np.float64) if m else None
+        return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
     V = arr("g-pa")
     empty = (np.zeros((0, 3, 3), np.float32), np.zeros((0, 3, 3), np.float32), np.zeros((0, 3, 3), np.float32),
              np.zeros(0, object))
@@ -394,7 +394,7 @@ def _read_dae(path, factors=None):
     tris, cols, nrms, mats = [], [], [], []
     for m in _TRIANGLES.finditer(s):
         nin = m.group(2).count("<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         t = V[idx[:, 0]].reshape(-1, 3, 3)
         base = np.array(mat_color(m.group(1), factors.get(m.group(1))))
         if C is not None and nin > 3:

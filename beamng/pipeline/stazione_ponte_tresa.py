@@ -883,7 +883,7 @@ def stazione_ponte_tresa_step(root, report=None):
                 zo.writestr(zipfile.ZipInfo(inf.filename, now) if inf.filename.endswith(".dae") or inf.filename.endswith(".ter")
                             else inf, data)
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)
     print("stazione_ponte_tresa: %d + %d triangles, %s, written in %.0f s" % (

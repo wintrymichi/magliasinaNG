@@ -1489,7 +1489,7 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - **2026-12-23, Lugano (ti_1_0): GitHub lost the runner after 113 minutes of finishing steps** ("The hosted runner lost
   communication with the server"), with no log at all (404) and everything done so far lost. The cause is not known:
   memory is the first suspect (dense zone, 16 GB + 16 GB of swap), not proven. Since then a part of the finishing steps
-  stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 5 minutes the last
+  stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 10 minutes the last
   lines and the memory go to the zones' release as `<zone>_live.txt`: read that one when a job has no log.
 
 - **2026-12-23, the loading screen stayed for ever on the first v3.6 base** (~13,000 errors "kdtreebox2d.lua:219: attempt
@@ -1673,3 +1673,65 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - `powershell -File kit.ps1 -Steps '"key": value'` loses the quotes and breaks ticino.json; a key given twice wins with
   the first value. The kit takes key=value now and replaces the key.
 - Names base_N repeat from one run to the next: compare files of the same run only.
+
+
+## Faster zone builds (2026-12-23, branch claude/project-thread-tuz09r)
+
+What made a zone slow, measured on Lugano west (ti_1_0) and on the two pilot zones, and what was done. The map stays the
+same to the byte: every changed step was run with the old and the new code on the same level and compared file by file.
+
+- **The workflow waited for the slowest zone**: all the stages of a run, then all the finishing steps. Now every zone goes
+  on by itself (zone_finish.yml), the biggest first, and the finishing steps follow the stages in the same job: no packing,
+  uploading and downloading of 5 to 13 GB between the two.
+- **One core of four in use**: most stages and steps read or write hundreds of shapes one after the other. They now go
+  through `tilepool.pmap` (forked workers, results in order). Write a new step that way from the start: a function per
+  shape that returns what it adds and its counts, `tilepool.merge_report` for the counts, never a write into the step's own
+  arrays inside the function (a forked worker's writes are lost, without an error).
+- Random draws stay in the parent, in the old order (road_wear: the draws first, then the roads in the workers).
+- Results that go into a grid with "lowest wins" or "or" do not depend on the order; sums of floats in a report do, in the
+  last digit.
+- `tilepool.gaussian_filter` and `by_rows`: the filters over the whole 8192 terrain in threads, equal to scipy's.
+- `LevelWriter.keep` hard-links the files a step does not change instead of reading and writing them: no step may read a
+  file only to write it back.
+- `np.fromstring(text, sep=" ")` reads the arrays of a .dae four times faster than `np.array(text.split(), float)`, same
+  bits.
+- Work done only for the log goes: paved_edges measured the edges before AND after (a zone now only after).
+- **Memory** is the limit of the workers: PATCH_WORKERS 3 in paved_edges peaked at 11.2 GB on Lugano west (runner: 16 GB and
+  16 GB of swap). Measure the PSS of the whole process tree on a dense zone, not the RSS of the parent.
+- **A failed step costs only itself**: build_level.py takes a snapshot of the level before every finishing step
+  (`.before_step`, hard links), puts it back on an error, and the job keeps the build as `root-<zone>-failed` for 2 days;
+  `[zone finish <run>]` goes on from there with the code of its commit.
+
+- **What a killed process leaves** (found by a review, 2026-12-23): when the OOM killer took the process of a step, its
+  workers waited for ever with the log's pipe open, and the job with them until the 6 h limit. run_one gives every step a
+  process group of its own and kills what is left of it. A plain `multiprocessing.Pool` hangs in the same way: use
+  tilepool.pmap. A perf_* step that loses a worker runs again with one process (before, the zone went on without it).
+- When the build itself is killed, `.before_step` stays: `--finish --rest` starts again from it.
+- `zipfile.open(ZipInfo)` ignores the compresslevel of the archive: the zips were always packed at level 6, the threads
+  packed at 9, three times as slow for 1 % less. A test on random bytes did not show it (they pack the same at every level).
+- The live log goes up every 10 minutes: 20 zones at once share the 1000 requests an hour of the repository's token.
+- Python loops that look for near things are worth more than the cores: `road_seams` scanned all the faces for each shape,
+  `verge_grass` read every road shape twice, `rock_faces` made 25 dictionary lookups per point.
+- 9 wall shapes of Lugano west (`walls/rwalls_*`, e.g. `rwalls_-02_-01`) have NaN heights: walls of the
+  Malcantone outside the zone's terrain, mended on ticino in walls.roadside_runs (a3b49f6).
+
+Mistakes of the comparison itself, to not repeat:
+- Several threads comparing dense levels filled the disk three times (3 to 6 GB a pair): a full disk shows up as "files
+  differ". Keep the hashes of the old result and delete it before the new run.
+- One canopy of 375 missing: not the new code, the test had rewritten `dati/buildings_diff.json` of one of the two copies.
+  Give the two builds the same `dati` and `work` before blaming the code.
+- A checkpoint per stage (1.5 GB each) filled the disk and stopped both builds: one rolling checkpoint is enough.
+- Two builds side by side swapped 8 GB and their times meant nothing: compare times on GitHub, contents locally.
+- swisstopo is blocked in the cloud container: vineyards retries every vineyard. Put the same `zone_vineyard_rows.json` in
+  both roots.
+- A file copied into the pipeline of a running build is imported lazily and mixes two versions: never sync the code while a
+  build uses it.
+- **The same code on two runners gives two slightly different zones.** ti_m1_0 built twice differed in 47 files: zeros with
+  another sign, one texture a step apart in 6 pixels (and so another name for it in its materials), 28 m of edge line more on
+  two roads exactly 4.5 m wide (`W >= edge_w` in markings_rules.edge_lines). numpy and OpenBLAS pick their code by the
+  processor and round the last bit differently. Seen by running one step twice on one machine, the second time with
+  `NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL AVX512_SPR" OPENBLAS_CORETYPE=Haswell`. Compare old and new code on one
+  machine; the runner's processor is in the zone's logs (logs/cpu_<part>.txt).
+- Proof on ti_0_m1 (2026-12-23): the new code gave 139 of 5,704 files different from the old on an EPYC 7763 (no AVX512: the
+  wear texture, some edge lines, up to 58 m of one), and none on three other machines (EPYC 9V45, 9V74, 9V45). To tell a fault
+  from the processor, run the same commit on several runners and compare digests of the files.

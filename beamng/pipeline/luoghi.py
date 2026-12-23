@@ -433,7 +433,10 @@ def luoghi_step(root, report=None):
         new_files[gi] = ("\n".join(json.dumps(o, separators=(",", ":")) for o in items) + "\n").encode("utf-8")
         with zi.writer() as zo:
             for inf in zi.infolist():
-                zo.writestr(inf, new_files.pop(inf.filename) if inf.filename in new_files else zi.read(inf))
+                if inf.filename in new_files:
+                    zo.writestr(inf, new_files.pop(inf.filename))
+                else:
+                    zo.keep(inf)
             now = time.localtime()[:6]
             for name, data in sorted(new_files.items()):
                 zo.writestr(zipfile.ZipInfo(name, now), data)
