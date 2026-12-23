@@ -326,6 +326,8 @@ def plaster_of(s, pos, polys, area):
                     rest.append((t, col))
                 continue
             h = np.array([-nrm[i, 1], nrm[i, 0]])
+            if not np.linalg.norm(h) > 1e-9:            # corners on one upright line (a zone's facade): nothing to see
+                continue
             h /= np.linalg.norm(h)
             o = t[0, :2]
             st = Polygon([(float(np.dot(p[:2] - o, h)), float(p[2])) for p in t])
