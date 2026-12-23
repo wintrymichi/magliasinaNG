@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.11.0</Version>
+    <Version>1.11.5</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -50,6 +50,9 @@
     <!-- the in-game piece of «Gioca online», written into mods\magliasina_online.zip (Core/BeamMPJoin.cs) -->
     <EmbeddedResource Include="Online\magliasinaOnline.lua" LogicalName="MagliasinaLauncher.Online.magliasinaOnline.lua" />
     <EmbeddedResource Include="Online\modScript.lua" LogicalName="MagliasinaLauncher.Online.modScript.lua" />
+    <!-- the measurement of the anonymous performance data, written into mods\magliasina_perf.zip after a yes (Core/Perf.cs) -->
+    <EmbeddedResource Include="Online\magliasinaPerf.lua" LogicalName="MagliasinaLauncher.Online.magliasinaPerf.lua" />
+    <EmbeddedResource Include="Online\modScriptPerf.lua" LogicalName="MagliasinaLauncher.Online.modScriptPerf.lua" />
   </ItemGroup>
 
 </Project>

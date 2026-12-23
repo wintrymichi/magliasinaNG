@@ -52,6 +52,7 @@ namespace MagliasinaLauncher
             Render();
             StartBoardWatch();
             StartCountWatch();
+            StartPerfWatch();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -87,6 +88,7 @@ namespace MagliasinaLauncher
             OpenMapBox.Content = T.Get("settings.openmap");
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
             StatsBox.Content = T.Get("settings.stats");
+            ApplyPerfTexts();
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
@@ -147,6 +149,7 @@ namespace MagliasinaLauncher
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";
             StatsBox.IsChecked = s.Stats;
+            PerfBox.IsChecked = s.PerfSend;
             KeepPrevBox.IsChecked = s.KeepPrevious;
             settingUp = false;
             spawnsFor = null;   // the labels are translated
@@ -473,6 +476,7 @@ namespace MagliasinaLauncher
                 inst.FixDb();
                 TicinoMods.Off(user);
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
+                Perf.Started(s, user, s.OpenMap ? BeamNG.Level : null);
                 var p = BeamNG.Start(s, game);
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
@@ -1047,6 +1051,7 @@ namespace MagliasinaLauncher
                     Log.Write($"game ended after {ran.TotalMinutes:0.0} min, exit code {code}");
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
+                        s.PerfExitCode = code;
                         string report = Crash.Since(user, game, started);
                         if (report != null) Log.Write("crash report: " + report);
                         CrashSeen(code != 0 && ran.TotalSeconds > 5 || report != null);

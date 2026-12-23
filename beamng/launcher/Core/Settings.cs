@@ -34,6 +34,11 @@ namespace MagliasinaLauncher.Core
         public bool Stats { get; set; } = true;               // anonymous usage counts (Core/Stats.cs), off in Settings
         public string StatsId { get; set; }                   // random, made at the first event
         public bool StatsNoticeSeen { get; set; }             // the notice of the first start was closed
+        public bool PerfSend { get; set; }                    // anonymous performance data (Core/Perf.cs): only after a yes
+        public bool PerfAsked { get; set; }                   // the question of the first start was answered
+        public DateTime? PerfStartedAt { get; set; }          // the launcher started the game (UTC), for the time to the map
+        public string PerfLevel { get; set; }                 // the level it was started into
+        public int? PerfExitCode { get; set; }                // how that game ended, when the launcher saw it
         public DateTime? GameStartedAt { get; set; }          // the launcher started the game (UTC): a crash is looked for
         public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 

@@ -25,6 +25,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --ticino-play                   the Ticino with its mods on, as the tab's Play (launcher.yml)
     /// MagliasinaNG.exe --ticino-watch &lt;pid&gt;            waits for that game to end, turns the Ticino mods off (TicinoMods.cs)
     /// MagliasinaNG.exe --ticino-off                    the Ticino mods off, as at every start (launcher.yml)
+    /// MagliasinaNG.exe --perf-sync | --perf-off        the performance data: the mod in place and what waits sent; the no (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -55,7 +56,7 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-"))) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--perf-"))) Stats.Off = true;
 
             if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
             {
@@ -131,6 +132,7 @@ namespace MagliasinaLauncher
                 return;
             }
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
+            if (args.Contains("--perf-sync") || args.Contains("--perf-off")) { _ = PerfRun(settings, args.Contains("--perf-off")); return; }
             if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
             if (Arg("--ticino-install") is string stop) { _ = Headless.TicinoInstall(settings, stop); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
@@ -157,6 +159,26 @@ namespace MagliasinaLauncher
             }
             w.Show();
             _ = Start(w, settings);
+        }
+
+        /// <summary>`--perf-sync`: the mod in place, the sessions of the game's file sent, as the window's timer does;
+        /// `--perf-off`: what a no does. Exit code 0 = nothing left to send.</summary>
+        async Task PerfRun(Settings settings, bool off)
+        {
+            int code = 0;
+            try
+            {
+                string game = BeamNG.FindGame(settings), user = BeamNG.FindUserFolder(settings, game);
+                if (off) Perf.Answer(settings, user, false);
+                else
+                {
+                    Perf.Prepare(settings, user);
+                    Perf.Collect(settings, user, game);
+                    code = await Perf.Send(settings) ? 0 : 3;
+                }
+            }
+            catch (Exception x) { Log.Write("perf run failed: " + x); code = 1; }
+            Shutdown(code);
         }
 
         /// <summary>First the launcher's own update (a few hundred KB, then a restart), then the map.</summary>
@@ -212,6 +234,7 @@ namespace MagliasinaLauncher
             Stats.Send(s, "launcher_open");
             if (s.Stats && !s.StatsNoticeSeen) w.ShowStatsNotice(true);
             w.CheckCrashAtStart();
+            w.AskPerf();
             await w.Refresh(afterStart: true);
         }
 

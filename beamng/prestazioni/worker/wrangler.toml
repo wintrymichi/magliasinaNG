@@ -1,0 +1,26 @@
+# MagliasinaNG anonymous performance data. Deployed by .github/workflows/prestazioni_deploy.yml, which fills
+# database_id (it creates the D1 database "magliasina-prestazioni" the first time) and sets the secret ADMIN_TOKEN.
+# A worker and a database of its own, apart from the leaderboards: those hold nicknames, these must not meet them.
+name = "magliasina-prestazioni"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "magliasina-prestazioni"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Cloudflare counts the requests of an address by itself, for a minute: the worker stores no address, not even hashed
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "2612"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+# once a week: what is older than a year is deleted
+[triggers]
+crons = ["17 4 * * 1"]

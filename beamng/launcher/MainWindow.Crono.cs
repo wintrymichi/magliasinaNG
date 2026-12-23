@@ -196,6 +196,7 @@ namespace MagliasinaLauncher
                 if (BeamNG.Running()) { CronoMsg(T.Get("game.starting")); return; }
                 BeamMP.ClearJoinRequest(user);
                 TicinoMods.Off(user);
+                Perf.Started(s, user, Race.Level);
                 var p = Crono.Start(s, Race, game, user);
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();

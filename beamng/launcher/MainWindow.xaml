@@ -402,6 +402,8 @@
             <CheckBox x:Name="AutoUpdateBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="NightlyBox" Margin="0,12,0,0" Checked="Nightly_Changed" Unchecked="Nightly_Changed"/>
             <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
+            <CheckBox x:Name="PerfBox" Margin="0,12,0,0" Checked="Perf_Changed" Unchecked="Perf_Changed"/>
+            <Button x:Name="PerfWhat" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="26,4,0,0" Click="PerfWhat_Click"/>
 
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
             <TextBlock x:Name="GfxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -840,6 +842,31 @@
             <Button x:Name="NoGameBrowse" Style="{StaticResource Link}" Click="NoGameBrowse_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock x:Name="NoGameMessage" FontSize="13" Foreground="{StaticResource Red}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- the question about the anonymous performance data (Core/Perf.cs), and from Settings what is sent -->
+    <Border x:Name="PerfPanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="14">
+      <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,26" Width="600"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock x:Name="PerfTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="23" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PerfText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
+          <TextBlock x:Name="PerfYesList" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="18"/>
+          <TextBlock x:Name="PerfNoList" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+          <Button x:Name="PerfShow" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="PerfShow_Click"/>
+          <StackPanel x:Name="PerfData" Visibility="Collapsed" Margin="0,8,0,0">
+            <TextBlock x:Name="PerfDataLabel" FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <TextBox x:Name="PerfJson" IsReadOnly="True" FontFamily="Consolas" FontSize="12" Height="170" Padding="10"
+                     Background="{StaticResource Paper}" BorderBrush="{StaticResource Rule}" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+          </StackPanel>
+          <TextBlock x:Name="PerfChange" FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+          <UniformGrid Columns="2" Margin="0,18,0,0">
+            <Button x:Name="PerfNo" Style="{StaticResource Secondary}" Height="46" FontSize="15" Margin="0,0,6,0" Click="PerfNo_Click"/>
+            <Button x:Name="PerfYes" Style="{StaticResource Primary}" MinWidth="0" Height="46" FontSize="15" Margin="6,0,0,0" Click="PerfYes_Click"/>
+          </UniformGrid>
         </StackPanel>
       </Border>
     </Border>
