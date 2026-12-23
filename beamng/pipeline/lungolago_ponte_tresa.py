@@ -106,12 +106,12 @@ def wall_tris(zi, shapes):
             continue
         G, gid = gm.group(0), gm.group(1)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         for b in re.finditer(r'<triangles material="([^"]+)-mat" count="(\d+)">(.*?)<p>([^<]*)</p>', G, re.S):
             if b.group(1) not in WALL_MATS:
                 continue
             st = len(re.findall(r'<input ', b.group(3)))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, st)[:, :, 0]
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, st)[:, :, 0]
             T = V[idx]
             c = T.mean(1)
             k = np.hypot(c[:, 0] - CENTRE[0], c[:, 1] - CENTRE[1]) < REACH
@@ -133,12 +133,12 @@ def ground_tris(zi, shapes):
             continue
         G, gid = gm.group(0), gm.group(1)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         for b in re.finditer(r'<triangles material="([^"]+)-mat" count="(\d+)">(.*?)<p>([^<]*)</p>', G, re.S):
             if not re.match(r"mp_(road|hard|sidewalk|path)_", b.group(1) + "_"):
                 continue
             st = len(re.findall(r'<input ', b.group(3)))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, st)[:, :, 0]
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, st)[:, :, 0]
             T = V[idx]
             c = T.mean(1)
             out.append(T[np.hypot(c[:, 0] - CENTRE[0], c[:, 1] - CENTRE[1]) < REACH])
@@ -934,14 +934,14 @@ def rewrite_dae(s, pos, rule, keep_walls):
         gid = gm.group(1)
         G = gm.group(0)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         Gs, lastg = [], 0
         for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
             mat, body = b.group(1), b.group(3)
             if keep_walls and mat.startswith(KEEP):
                 continue
             stride = len(re.findall(r'<input ', body))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             kill = rule(V[idx[:, :, 0]].mean(1))
             if not kill.any():
                 continue
@@ -993,13 +993,13 @@ def retag_dae(s, pos, src, dst, rule):
         if src + "-mat" not in blocks or dst + "-mat" not in blocks:
             continue
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         bs, bd = blocks[src + "-mat"], blocks[dst + "-mat"]
         if len(re.findall(r'<input ', bs.group(3))) != len(re.findall(r'<input ', bd.group(3))):
             continue
         k = len(re.findall(r'<input ', bs.group(3)))
-        Is = np.array(bs.group(4).split(), np.int64).reshape(-1, 3, k)
-        Id = np.array(bd.group(4).split(), np.int64).reshape(-1, 3, k)
+        Is = np.fromstring(bs.group(4), np.int64, sep=" ").reshape(-1, 3, k)
+        Id = np.fromstring(bd.group(4), np.int64, sep=" ").reshape(-1, 3, k)
         mv = rule(V[Is[:, :, 0]].mean(1))
         if not mv.any():
             continue
@@ -1055,7 +1055,7 @@ def lungolago_step(root, report=None):
             pa = re.search(r'<float_array id="[^"]+-pa"[^>]*>([^<]*)</float_array>', s)
             if not pa:
                 continue
-            V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3)[::7] + pos
+            V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3)[::7] + pos
             if not (np.hypot(V[:, 0] - CENTRE[0], V[:, 1] - CENTRE[1]) < REACH).any():
                 continue
             if is_b:

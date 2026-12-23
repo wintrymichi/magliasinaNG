@@ -542,10 +542,10 @@ _TRI = re.compile(rb'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]
 def read_dae(data):
     """(V, N, parts) of a pipeline COLLADA: positions, normals, [(material, vertex index (k, 3))]."""
     arr = {m.group(1): m.group(2) for m in _FA.finditer(data)}
-    V = np.array(arr[b"g-pa"].split(), np.float64).reshape(-1, 3)
-    N = np.array(arr[b"g-na"].split(), np.float64).reshape(-1, 3)
-    T = np.array(arr[b"g-ta"].split(), np.float64).reshape(-1, 2)
-    C = np.array(arr[b"g-ca"].split(), np.float64).reshape(-1, 4) if b"g-ca" in arr else None
+    V = np.fromstring(arr[b"g-pa"], np.float64, sep=" ").reshape(-1, 3)
+    N = np.fromstring(arr[b"g-na"], np.float64, sep=" ").reshape(-1, 3)
+    T = np.fromstring(arr[b"g-ta"], np.float64, sep=" ").reshape(-1, 2)
+    C = np.fromstring(arr[b"g-ca"], np.float64, sep=" ").reshape(-1, 4) if b"g-ca" in arr else None
     parts = []
     for m in _TRI.finditer(data):
         nin = m.group(2).count(b"<input")

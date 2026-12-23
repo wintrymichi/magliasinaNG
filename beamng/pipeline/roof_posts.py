@@ -35,6 +35,7 @@ import shapely
 import bng
 import optimize_level
 import road_mesh
+import tilepool
 from config import LEVEL_NAME
 from lamps import read_items, faces
 
@@ -123,6 +124,27 @@ class Level:
         self.shapes = []                # (shape name, position, roof faces (k, 3, 3)) of the buildings group
         roofs, held, posts = [], [], []
         pc = post_color(zi, lv)
+
+        def read(item):
+            """The roof faces, the tall faces and the faces of canopy posts of a shape."""
+            sn, pos = item
+            V, _, _, C, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+            W = V + pos
+            r, h, ps = [], [], []
+            for mat, idx in parts:
+                t = W[idx[:, 0]].reshape(-1, 3, 3)
+                if mat.startswith("bld_roof"):
+                    r.append(t)
+                    continue
+                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                vert = np.abs(n[:, 2]) < 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+                tall = (t[:, :, 2].max(1) - t[:, :, 2].min(1)) >= TALL
+                h.append(t[vert & tall])
+                if mat == "bld_plaster" and C is not None and idx.shape[1] > 3:     # the posts of the canopies
+                    k = (np.abs(C[idx[:, 3]] - pc).max(1) < 0.02).reshape(-1, 3).all(1)
+                    ps.append(t[k].mean(1)[:, :2])
+            return np.concatenate(r) if r else np.zeros((0, 3, 3)), h, ps
+        items = []
         for g in ("buildings", "buildings/details", "buildings/extras"):
             f = f"{lv}/main/MissionGroup/{g}/items.level.json"
             if f not in zi.NameToInfo:
@@ -131,26 +153,14 @@ class Level:
                 sn = o.get("shapeName", "").lstrip("/")
                 if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
                     continue
-                pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-                V, _, _, C, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-                W = V + pos
-                r = []
-                for mat, idx in parts:
-                    t = W[idx[:, 0]].reshape(-1, 3, 3)
-                    if mat.startswith("bld_roof"):
-                        r.append(t)
-                        continue
-                    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-                    vert = np.abs(n[:, 2]) < 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
-                    tall = (t[:, :, 2].max(1) - t[:, :, 2].min(1)) >= TALL
-                    held.append(t[vert & tall])
-                    if mat == "bld_plaster" and C is not None and idx.shape[1] > 3:     # the posts of the canopies
-                        k = (np.abs(C[idx[:, 3]] - pc).max(1) < 0.02).reshape(-1, 3).all(1)
-                        posts.append(t[k].mean(1)[:, :2])
-                r = np.concatenate(r) if r else np.zeros((0, 3, 3))
-                roofs.append(r)
-                if g == "buildings":
-                    self.shapes.append((sn, pos, r))
+                items.append((g, sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+        for (g, sn, pos), (r, h, ps) in zip(items, tilepool.pmap(read, [i[1:] for i in items], tilepool.workers(),
+                                                                 chunksize=4, label="roof posts, shapes")):
+            held += h
+            posts += ps
+            roofs.append(r)
+            if g == "buildings":
+                self.shapes.append((sn, pos, r))
         self.R = np.concatenate(roofs) if roofs else np.zeros((0, 3, 3))
         self.H = np.concatenate(held) if held else np.zeros((0, 3, 3))
         P = np.concatenate(posts) if posts else np.zeros((0, 2))
@@ -314,16 +324,21 @@ def roof_posts_step(root, report=None):
            "unheld_m2": 0.0, "places": []}
     new_dae = {}
     tmp = tempfile.mkdtemp()
-    for sn, pos, roofs in L.shapes:
-        if not len(roofs):
-            continue
+
+    def one(item):
+        """The posts of a shape: (what it adds to the report, the inner courts, its new DAE or None)."""
+        sn, pos, roofs = item
+        res = {"roofs_unheld": 0, "roofs_with_posts": 0, "roofs_without_posts": 0, "posts": 0, "posts_snapped": 0,
+               "posts_near_road": 0, "posts_on_soft": 0, "depth_hist_m": {}, "places": []}
+        areas = []                                          # summed in the order of the shapes, as one loop would
         add = []
+        L.walled = 0
         for piece, part, eave, near, depth in unheld(L, roofs):
             P = np.asarray(piece.exterior.coords)
             if eave - float(L.ground(P[:, 0], P[:, 1]).max()) < POST_MIN:       # a roof on the ground
                 continue
             res["roofs_unheld"] += 1
-            res["unheld_m2"] += piece.area
+            areas.append(piece.area)
             posts, snapped = posts_for(L, piece, part, near)
             c = piece.centroid
             res["places"].append({"x": round(c.x, 1), "y": round(c.y, 1), "m2": round(piece.area, 1),
@@ -342,7 +357,7 @@ def roof_posts_step(root, report=None):
             else:
                 res["roofs_without_posts"] += 1
         if not add:
-            continue
+            return res, areas, L.walled, None
         text = zi.read(sn).decode("utf-8")
         V, N, UV, C, parts, node = optimize_level.parse(text)
         mb = bng.MeshBuilder()
@@ -354,10 +369,28 @@ def roof_posts_step(root, report=None):
         mb.add("bld_plaster", W, uvs=np.column_stack([W[:, 0] + W[:, 1], W[:, 2]]) / 5.0,
                normals=bng.flat_normals_soup(W), colors=col)
         base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
-        path = os.path.join(tmp, "s.dae")
+        path = os.path.join(tmp, "s%d.dae" % os.getpid())
         mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-        new_dae[sn] = open(path, "rb").read()
+        with open(path, "rb") as f:
+            data = f.read()
         os.remove(path)
+        return res, areas, L.walled, data
+    todo = [s for s in L.shapes if len(s[2])]
+    walled = 0
+    for (sn, _, _), (part, areas, w, data) in zip(todo, tilepool.pmap(one, todo, tilepool.workers(), chunksize=2,
+                                                                      label="roof posts")):
+        for k, v in part.items():
+            if k == "depth_hist_m":
+                for d, n in v.items():
+                    res[k][d] = res[k].get(d, 0) + n
+            else:
+                res[k] += v
+        for a in areas:
+            res["unheld_m2"] += a
+        walled += w
+        if data is not None:
+            new_dae[sn] = data
+    L.walled = walled
     os.rmdir(tmp)
     with zi.writer() as zo:
         now = time.localtime()[:6]

@@ -216,7 +216,7 @@ def _geom0(s):
     out = []
     for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>', G, re.S):
         st = len(re.findall(r'<input ', b.group(3)))
-        out.append((b.group(1), np.array(b.group(4).split(), np.int64).reshape(-1, 3, st)[:, :, 0]))
+        out.append((b.group(1), np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, st)[:, :, 0]))
     return V, out
 
 

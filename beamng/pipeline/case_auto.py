@@ -991,7 +991,7 @@ def case_auto_step(root, report=None, only=None):
         def rewrite(mt):
             mat = mt.group(1)
             nin = mt.group(2).count("<input")
-            idx = np.array(mt.group(3).split(), np.int64).reshape(-1, 3 * nin)
+            idx = np.fromstring(mt.group(3), np.int64, sep=" ").reshape(-1, 3 * nin)
             o0 = seen_n.get(mat, 0)
             seen_n[mat] = o0 + len(idx)
             ks = tri_kill.get(mat)
@@ -1011,8 +1011,8 @@ def case_auto_step(root, report=None, only=None):
             mf = re.search(r'<float_array id="gf-pa" count="\d+">([^<]*)</float_array>', rest)
             mc = re.search(r'<float_array id="gf-ca" count="\d+">([^<]*)</float_array>', rest)
             if mf and mc:
-                Vf = np.array(mf.group(1).split(), float).reshape(-1, 3) + pos
-                Cf = np.array(mc.group(1).split(), float).reshape(-1, 4)
+                Vf = np.fromstring(mf.group(1), float, sep=" ").reshape(-1, 3) + pos
+                Cf = np.fromstring(mc.group(1), float, sep=" ").reshape(-1, 4)
                 for poly, ratio in far_tint:
                     b = poly.bounds
                     cand = np.flatnonzero((Vf[:, 0] > b[0]) & (Vf[:, 0] < b[2]) & (Vf[:, 1] > b[1]) & (Vf[:, 1] < b[3]))
@@ -1043,14 +1043,14 @@ def case_auto_step(root, report=None, only=None):
                 text = zi.read(sn).decode("utf-8")
                 end = text.find("</geometry>")
                 mpa = re.search(r'<float_array id="g-pa" count="\d+">([^<]*)</float_array>', text)
-                Vr = np.array(mpa.group(1).split(), float).reshape(-1, 3) + pos
+                Vr = np.fromstring(mpa.group(1), float, sep=" ").reshape(-1, 3) + pos
 
                 def rw(mt):
                     nonlocal nrel
                     if mt.start() > end:
                         return mt.group(0)
                     nin = mt.group(2).count("<input")
-                    idx = np.array(mt.group(3).split(), np.int64).reshape(-1, 3 * nin)
+                    idx = np.fromstring(mt.group(3), np.int64, sep=" ").reshape(-1, 3 * nin)
                     Cn = Vr[idx[:, ::nin]].mean(1)
                     keep = np.ones(len(idx), bool)
                     for i, ks in enumerate(qtree.query_ball_point(Cn[:, :2], 2.0)):

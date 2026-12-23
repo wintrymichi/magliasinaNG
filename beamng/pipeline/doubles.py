@@ -41,7 +41,7 @@ class Files:
 
 def read_dae(data):
     arr = {m.group(1): m.group(2) for m in _FA.finditer(data)}
-    V = np.array(arr[b"g-pa"].split(), np.float64).reshape(-1, 3)
+    V = np.fromstring(arr[b"g-pa"], np.float64, sep=" ").reshape(-1, 3)
     parts = []
     for m in _TRI.finditer(data):
         nin = m.group(2).count(b"<input")

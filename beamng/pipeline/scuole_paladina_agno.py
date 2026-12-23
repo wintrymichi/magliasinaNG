@@ -679,14 +679,14 @@ def load_road_tops(root, box):
             m = re.search(r'-pa"[^>]*>([^<]*)<', s)
             if not m:
                 continue
-            V = np.array(m.group(1).split(), float).reshape(-1, 3) + np.array(o.get("position", [0, 0, 0]))
+            V = np.fromstring(m.group(1), float, sep=" ").reshape(-1, 3) + np.array(o.get("position", [0, 0, 0]))
             if not ((V[:, 0] > box[0]) & (V[:, 0] < box[2]) & (V[:, 1] > box[1]) & (V[:, 1] < box[3])).any():
                 continue
             for t in re.finditer(r'<triangles material="([^"]*)" count="\d+">(.*?)<p>([^<]*)</p>', s, re.S):
                 if "wall" in t.group(1) or "skirt" in t.group(1):
                     continue
                 st = len(re.findall(r"<input ", t.group(2)))
-                T = V[np.array(t.group(3).split(), int).reshape(-1, 3, st)[:, :, 0]]
+                T = V[np.fromstring(t.group(3), int, sep=" ").reshape(-1, 3, st)[:, :, 0]]
                 n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
                 A = np.linalg.norm(n, axis=1) + 1e-12
                 C = T.mean(1)
@@ -725,7 +725,7 @@ def unpaint(root, polys):
             parts, lg = [], 0
             for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
                 st = len(re.findall(r"<input ", b.group(3)))
-                idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, st)
+                idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, st)
                 C = V[idx[:, :, 0]].mean(1)
                 kill = shapely.contains_xy(P, C[:, 0], C[:, 1])
                 parts.append(G[lg:b.start()])

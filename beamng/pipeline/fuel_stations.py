@@ -263,7 +263,7 @@ def drop_triangles(text, drop):
         if pi not in drop:
             continue
         nin = m.group(3).count("<input")
-        idx = np.array(m.group(4).split(), np.int64).reshape(-1, 3 * nin)
+        idx = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, 3 * nin)
         keep = np.ones(len(idx), bool)
         keep[sorted(drop[pi])] = False
         out.append(text[last:m.start()])

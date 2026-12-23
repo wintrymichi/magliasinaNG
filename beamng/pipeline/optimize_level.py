@@ -53,7 +53,7 @@ LEVEL_README = os.path.join(os.path.dirname(os.path.abspath(__file__)), "README_
 
 def _arr(s, i):
     m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-    return np.array(m.group(1).split(), np.float64) if m else None
+    return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
 
 
 def parse(s):

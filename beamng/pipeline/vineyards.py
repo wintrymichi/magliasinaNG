@@ -656,7 +656,7 @@ def reseat(text, pos, delta):
     moved = [0.0]
 
     def fix(m):
-        V = np.array(m.group(3).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(3), np.float64, sep=" ").reshape(-1, 3)
         dz = delta(V[:, 0] + pos[0], V[:, 1] + pos[1])
         if np.abs(dz).max() < 0.01:
             return m.group(0)

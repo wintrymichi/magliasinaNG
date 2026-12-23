@@ -117,11 +117,11 @@ def _dae_parts(path):
     m = re.search(r'<float_array id="[^"]*-pa" count="\d+">([^<]*)</float_array>', g)
     if not m:
         return []
-    V = np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+    V = np.fromstring(m.group(1), np.float64, sep=" ").reshape(-1, 3)
     out = []
     for t in _TRI.finditer(g):
         nin = t.group(2).count("<input")
-        idx = np.array(t.group(3).split(), np.int64).reshape(-1, nin)[:, 0].reshape(-1, 3)
+        idx = np.fromstring(t.group(3), np.int64, sep=" ").reshape(-1, nin)[:, 0].reshape(-1, 3)
         out.append((t.group(1), V[idx]))
     return out
 
@@ -626,8 +626,8 @@ def _coarse_dae(path, gain):
         V, C = (re.search(r'<float_array id="%s-%sa" count="\d+">([^<]*)</float_array>' % (re.escape(gid), k), s) for k in "pc")
         if not V or not C:
             continue
-        c = np.array(C.group(1).split(), np.float64).reshape(-1, 4)
-        c[:, :3] *= gain(np.array(V.group(1).split(), np.float64).reshape(-1, 3))[:, None]
+        c = np.fromstring(C.group(1), np.float64, sep=" ").reshape(-1, 4)
+        c[:, :3] *= gain(np.fromstring(V.group(1), np.float64, sep=" ").reshape(-1, 3))[:, None]
         s = s[:C.start(1)] + " ".join("%.4g" % v for v in c.ravel()) + s[C.end(1):]
         n += len(c)
     return s.encode("utf-8"), n

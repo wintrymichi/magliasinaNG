@@ -476,7 +476,7 @@ def sidewalks_step(root, report=None):
             m = re.search(r'(<float_array id="g-pa" count="\d+">)([^<]*)(</float_array>)', text)
             if not m:
                 continue
-            V = np.array(m.group(2).split(), np.float64).reshape(-1, 3)
+            V = np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, 3)
             W = V + np.asarray(pos, np.float64)
             dz_v, z0_v = lift(W[:, :2], old=True)
             if not (dz_v > 0.005).any():

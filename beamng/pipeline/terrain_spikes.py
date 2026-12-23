@@ -318,7 +318,7 @@ def skin_dae(data, pos, move):
     moved_at = []
     pieces, last = [], 0
     for m in _FA.finditer(s):
-        V = np.array(m.group(3).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(3), np.float64, sep=" ").reshape(-1, 3)
         dz = move(V[:, 0] + pos[0], V[:, 1] + pos[1], V[:, 2] + pos[2]) - pos[2] - V[:, 2]
         mv = np.abs(dz) > SKIN_MOVE
         if not mv.any():
@@ -345,7 +345,7 @@ def skin_dae(data, pos, move):
         idx_all = []
         for t in re.finditer(r'<triangles material="[^"]*" count="\d+">(.*?)<p>([^<]*)</p></triangles>', b, re.S):
             nin = t.group(1).count("<input")
-            idx_all.append(np.array(t.group(2).split(), np.int64).reshape(-1, nin)[:, :2])
+            idx_all.append(np.fromstring(t.group(2), np.int64, sep=" ").reshape(-1, nin)[:, :2])
         if not idx_all:
             continue
         idx = np.concatenate(idx_all)

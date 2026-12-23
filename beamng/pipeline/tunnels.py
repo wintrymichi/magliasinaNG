@@ -273,11 +273,11 @@ def dae_triangles(text):
         m = _ARR.search(body)
         if not m:
             continue
-        V = np.array(m.group(2).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, 3)
         parts = []
         for t in _TRIS.finditer(body):
             nin = t.group(5).count("<input")
-            idx = np.array(t.group(7).split(), np.int64).reshape(-1, 3, nin)
+            idx = np.fromstring(t.group(7), np.int64, sep=" ").reshape(-1, 3, nin)
             parts.append((t.group(2), V[idx[:, :, 0]]))
         out[g.group(1)] = parts
     return out
@@ -292,11 +292,11 @@ def dae_drop(text, drop):
         m = _ARR.search(body)
         if not m:
             continue
-        V = np.array(m.group(2).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, 3)
         pieces, bpos = [], 0
         for t in _TRIS.finditer(body):
             nin = t.group(5).count("<input")
-            idx = np.array(t.group(7).split(), np.int64).reshape(-1, 3, nin)
+            idx = np.fromstring(t.group(7), np.int64, sep=" ").reshape(-1, 3, nin)
             d = drop(t.group(2), V[idx[:, :, 0]])
             if not d.any():
                 continue
@@ -1096,15 +1096,22 @@ def cut_meshes(lv, tubes, ter, hole_sq):
     for tb in tubes:
         e = tb.hw_out + HEAD_W + APPROACH + 2
         boxes.append((tb.P[:, 0].min() - e, tb.P[:, 1].min() - e, tb.P[:, 0].max() + e, tb.P[:, 1].max() + e))
-    total = 0
     near = cKDTree(np.concatenate([tb.P[:, :2] for tb in tubes]))
+    places = {}                                          # {shape: where it stands}
     for _, o, path in find_shapes(lv, CUT_GROUPS):
         if not os.path.exists(path):
             continue
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
         if pos.any() and near.query(pos[:2], distance_upper_bound=SHAPE_REACH)[0] == np.inf:
             continue
-        text = open(path, encoding="utf-8").read()
+        places.setdefault(path, []).append(pos)
+
+    def cut(path):
+        return sum(cut_at(path, pos) for pos in places[path])
+
+    def cut_at(path, pos):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
         skin = "terrain_skin" in path
 
         def drop(mat, T, pos=pos, skin=skin):
@@ -1126,10 +1133,12 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         new, n = dae_drop(text, drop)
         if n:
             tmp = path + ".part"
-            open(tmp, "w", encoding="utf-8").write(new)
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(new)
             os.replace(tmp, path)
-            total += n
-    return total
+        return n
+    import tilepool
+    return sum(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
 
 
 def cut_forest(lv, tubes, ter):

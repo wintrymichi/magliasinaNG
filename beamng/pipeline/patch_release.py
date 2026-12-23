@@ -54,7 +54,7 @@ def read_dae(path):
 
     def arr(i):
         m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-        return np.array(m.group(1).split(), np.float64) if m else None
+        return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
     V = arr("g-pa").reshape(-1, 3)
     N = arr("g-na").reshape(-1, 3)
     T = arr("g-ta").reshape(-1, 2)

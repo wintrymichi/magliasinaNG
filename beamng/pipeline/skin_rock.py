@@ -49,7 +49,7 @@ def _geom(txt, gid):
 
 def _arr(geom, gid, k, w):
     m = re.search(_ARR % f"{gid}-{k}a", geom)
-    return None if m is None else np.array(m.group(2).split(), np.float64).reshape(-1, w)
+    return None if m is None else np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, w)
 
 
 def _set(geom, gid, k, a, d):
@@ -63,7 +63,7 @@ def _tris(geom):
     out = {}
     for m in _TRI.finditer(geom):
         nin = m.group(3).count("<input")
-        I = np.array(m.group(4).split(), np.int64).reshape(-1, nin)
+        I = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, nin)
         out[m.group(1)] = I[:, 0].reshape(-1, 3)
     return out
 

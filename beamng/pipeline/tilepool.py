@@ -16,7 +16,8 @@ _FN = None
 
 
 def workers(default=1):
-    if not hasattr(os, "fork"):
+    import multiprocessing
+    if not hasattr(os, "fork") or multiprocessing.parent_process() is not None:     # a worker starts no workers
         return 1
     n = os.environ.get("TILE_WORKERS")
     try:

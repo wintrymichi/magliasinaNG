@@ -718,14 +718,14 @@ def rewrite_dae(s, pos, cut, retag=None):
         gid = gm.group(1)
         G = gm.group(0)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         blocks = list(re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S))
         newblocks = {}
         extra = {}
         for b in blocks:
             mat, body = b.group(1), b.group(3)
             stride = len(re.findall(r'<input ', body))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             C = V[idx[:, :, 0]].mean(1)
             kill = cut(C)
             removed += int(kill.sum())

@@ -44,6 +44,7 @@ import bng
 import optimize_level
 import osm_surface
 import road_mesh
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 import argparse, json, os, sys, zipfile
 import lamps as pl
@@ -889,11 +890,16 @@ def read_items(zi, name):
     return [json.loads(l) for l in zi.read(name).decode("utf-8").splitlines() if l.strip()]
 
 
+def level_workers(zi):
+    """tilepool.workers() for the shapes of a level in a folder; 1 for an open zip, which forks cannot share."""
+    return tilepool.workers() if isinstance(zi, bng.LevelFiles) else 1
+
+
 def top_faces(zi, objs, mats=None):
     """(faces of the materials `mats` (default UNPAVED), all) top faces (k, 3, 3) of the TSStatic shapes
     `objs` of the zip."""
     mats = UNPAVED if mats is None else mats
-    un, al = [], []
+    items = []
     for o in objs:
         sn = o.get("shapeName", "")
         if o.get("class") != "TSStatic" or not sn.startswith("/levels/"):
@@ -901,12 +907,21 @@ def top_faces(zi, objs, mats=None):
         name = sn.lstrip("/")
         if name not in zi.NameToInfo:
             continue
+        items.append((name, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        name, pos = item
         V, _, _, _, parts, _ = optimize_level.parse(zi.read(name).decode("utf-8"))
-        V = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        V = V + np.asarray(pos, np.float64)
+        res = []
         for mat, idx in parts:
             t = V[idx[:, 0]].reshape(-1, 3, 3)
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-            t = t[n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5]
+            res.append((mat, t[n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5]))
+        return res
+    un, al = [], []
+    for res in tilepool.pmap(read, items, level_workers(zi), chunksize=2, label="top faces"):
+        for mat, t in res:
             al.append(t)
             if mat in mats:
                 un.append(t)
@@ -1414,12 +1429,17 @@ def outline_samples(t):
 def keep_out_cells(zi, lv, points=None):
     """Sorted 1 m cell ids (network_mesh.cell_ids) within KEEP_OUT m of what marks a road's edge. points: a dict
     that gets the outline samples of those things, every HOLD_GRID m (xy, "buildings" and "other")."""
-    ids = []
+    ids, items = [], []
+
+    def kind(g):
+        return "buildings" if g == "buildings" else "other"
+
+    def grid(P):
+        return np.unique(np.round(P[:, :2] / HOLD_GRID).astype(np.int64), axis=0)
 
     def keep_points(g, P):
         if points is not None:
-            k = "buildings" if g == "buildings" else "other"
-            points.setdefault(k, []).append(np.unique(np.round(P[:, :2] / HOLD_GRID).astype(np.int64), axis=0))
+            points.setdefault(kind(g), []).append(grid(P))
     for g in KEEP_GROUPS:
         f = f"{lv}/main/MissionGroup/{g}/items.level.json"
         if f not in zi.NameToInfo:
@@ -1428,12 +1448,20 @@ def keep_out_cells(zi, lv, points=None):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
                 continue
-            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 3)
-            P = outline_samples(t)
-            ids.append(np.unique(pu.cell_ids(P[:, 0], P[:, 1])))
-            keep_points(g, P)
+            items.append((g, sn, o.get("position", [0, 0, 0])))
+
+    def samples(item):
+        g, sn, pos = item
+        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        W = V + np.asarray(pos, np.float64)
+        t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 3)
+        P = outline_samples(t)
+        return np.unique(pu.cell_ids(P[:, 0], P[:, 1])), grid(P) if points is not None else None
+    for (g, _, _), (cells, pts) in zip(items, tilepool.pmap(samples, items, level_workers(zi), chunksize=2,
+                                                            label="keep-out")):
+        ids.append(cells)
+        if pts is not None:
+            points.setdefault(kind(g), []).append(pts)
     import guardrail_mesh
     gr = guardrail_mesh.module_faces(zi)                # v2.8: the guard rails are forest items
     if len(gr):

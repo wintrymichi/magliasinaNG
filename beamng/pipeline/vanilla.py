@@ -51,14 +51,14 @@ def wall_colors():
 
             def arr(i):
                 m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-                return np.array(m.group(1).split(), np.float64) if m else None
+                return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
             V, C = arr("g-pa"), arr("g-ca")
             if V is None or C is None:
                 continue
             V, C = V.reshape(-1, 3) + pos, C.reshape(-1, 4)[:, :3]
             for m in re.finditer(r'<triangles material="bld_plaster-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', s, re.S):
                 nin = m.group(1).count("<input")
-                idx = np.array(m.group(2).split(), np.int64).reshape(-1, nin)
+                idx = np.fromstring(m.group(2), np.int64, sep=" ").reshape(-1, nin)
                 vi, ci = idx[:, 0], idx[:, 3] if nin > 3 else None
                 if ci is None:
                     continue

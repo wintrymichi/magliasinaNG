@@ -1422,10 +1422,10 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
         lists = {m.group(1): m for m in _TRI.finditer(geom)}
         if mat not in lists:
             continue
-        V = np.array(mp.group(2).split(), np.float64).reshape(-1, 3) + origin[None]
+        V = np.fromstring(mp.group(2), np.float64, sep=" ").reshape(-1, 3) + origin[None]
         m = lists[mat]
         nin = m.group(3).count("<input")
-        I = np.array(m.group(4).split(), np.int64).reshape(-1, nin)[:, 0].reshape(-1, 3)
+        I = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, nin)[:, 0].reshape(-1, 3)
         R_, C_ = (V[:, 1] - Y0) / sq, (V[:, 0] - X0) / sq
         pad = int(4 * GRASS_BLUR) + 2
         r0, r1 = max(int(R_.min()) - pad, 0), min(int(R_.max()) + pad + 2, n)
@@ -1446,7 +1446,7 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
             keep_v[I[~cut].ravel()] = True
             for k, o in lists.items():
                 if k != mat:
-                    keep_v[np.array(o.group(4).split(), np.int64).reshape(-1, o.group(3).count("<input"))[:, 0]] = True
+                    keep_v[np.fromstring(o.group(4), np.int64, sep=" ").reshape(-1, o.group(3).count("<input"))[:, 0]] = True
             edge = np.zeros(len(V), bool)
             edge[I[cut].ravel()] = True
             edge &= keep_v
@@ -1623,7 +1623,7 @@ def read_skin_dae(txt):
         parts = {}
         for m in _TRI.finditer(geom):
             nin = m.group(3).count("<input")
-            I = np.array(m.group(4).split(), np.int64).reshape(-1, nin)[:, 0]
+            I = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, nin)[:, 0]
             used, inv = np.unique(I, return_inverse=True)
             parts[m.group(1)] = [V[used], N[used], C[used].copy(), inv.reshape(-1, 3)]
         out.append((nm, parts))

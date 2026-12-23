@@ -694,12 +694,12 @@ def rewrite_dae(s, pos, cut):
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
         if not pa:
             continue
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         Gs, lastg = [], 0
         for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
             mat, body = b.group(1), b.group(3)
             stride = len(re.findall(r'<input ', body))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             kill = cut(V[idx[:, :, 0]], mat[:-4] if mat.endswith("-mat") else mat)
             removed += int(kill.sum())
             keep = idx[~kill]

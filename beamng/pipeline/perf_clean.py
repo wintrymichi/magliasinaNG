@@ -381,7 +381,7 @@ def heights(lv):
             lo, hi = box[s]
         elif os.path.exists(own) and own.endswith(".dae"):
             with open(own) as f:
-                a = [np.array(x.split(), float).reshape(-1, 3) for x in
+                a = [np.fromstring(x, float, sep=" ").reshape(-1, 3) for x in
                      re.findall(r'<float_array id="[^"]*(?:-pa|position)[^"]*"[^>]*>([^<]*)<', f.read())]
             if not a:
                 continue

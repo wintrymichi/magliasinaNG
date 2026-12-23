@@ -72,7 +72,7 @@ def _geom_block(s, gid):
 
 def _arr(block, name):
     m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % re.escape(name), block)
-    return np.array(m.group(1).split(), np.float64) if m else None
+    return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
 
 
 def parse_geom(s, gid="g"):
@@ -86,7 +86,7 @@ def parse_geom(s, gid="g"):
     out = []
     for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', b, re.S):
         nin = m.group(2).count("<input")
-        idx = np.array(m.group(3).split(), np.int64).reshape(-1, nin)
+        idx = np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)
         P = V[idx[:, 0]].reshape(-1, 3, 3)
         out.append((m.group(1), P, T[idx[:, 2]].reshape(-1, 3, 2), N[idx[:, 1]].reshape(-1, 3, 3),
                     C[idx[:, 3]].reshape(-1, 3, 4) if (C is not None and nin > 3) else None))
