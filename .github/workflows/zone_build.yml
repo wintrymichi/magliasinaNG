@@ -1,5 +1,5 @@
 # Ticino a blocchi: the full pipeline build of Ticino zones (beamng/ticino/zones.py): per zone a job for the stages, then up
-# to three for the finishing steps (zone_finish.yml: GitHub stops a job after 6 h), each with
+# to four for the finishing steps (zone_finish.yml: GitHub stops a job after 6 h), each with
 # MAGLIASO_ZONE set (config.py: the zone's area, terrain block and level name; without it the build is the Malcantone
 # level as before). The zones are listed in beamng/ticino/zone_list.txt (one zone file name a line); a change of
 # beamng/ticino/zone_stamp.txt on a push starts the run. Each zone's zip and build log go to the DRAFT release

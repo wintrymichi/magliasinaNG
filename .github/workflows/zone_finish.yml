@@ -1,5 +1,5 @@
 # The finishing steps of one Ticino zone (called by zone_build.yml for every zone): GitHub stops a job after 6 h and the
-# chain of the Malcantone's v3.5 takes longer in a dense zone (Lugano), so it goes over up to three jobs, one after the
+# chain of the Malcantone's v3.5 takes longer in a dense zone (Lugano), so it goes over up to four jobs, one after the
 # other. A zone done in the first one skips the others.
 name: ticino zone finish
 
@@ -27,3 +27,8 @@ jobs:
     if: needs.part2.outputs.left == 'yes'
     uses: ./.github/workflows/zone_finish_part.yml
     with: {zone: "${{ inputs.zone }}", part: "3"}
+  part4:
+    needs: part3
+    if: needs.part3.outputs.left == 'yes'
+    uses: ./.github/workflows/zone_finish_part.yml
+    with: {zone: "${{ inputs.zone }}", part: "4"}
