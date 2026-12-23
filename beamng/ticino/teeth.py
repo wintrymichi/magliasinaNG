@@ -26,6 +26,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+import cdae_cut
 import collision
 
 SAMPLE = 0.25
@@ -119,7 +120,7 @@ def _shape_objects(s, groups):
             if o.get("class") != "TSStatic":
                 continue
             f = s.path(str(o.get("shapeName", "")))
-            if f and os.path.isfile(f):
+            if f and os.path.isfile(f) and not cdae_cut.is_col_name(f):      # (the light collision shape beside it)
                 out.append((g, f, [float(v) for v in o.get("position", [0, 0, 0])]))
     return out
 
@@ -374,9 +375,16 @@ def saw(ter, P, band=BAND, tile=512):
     return ids[o], vals[o]
 
 
+def feet_done(s):
+    """Was the pipeline's own wall_teeth step run on this zone (its record, finish_guard.py)? Zones since 2026-12-22."""
+    import finish_guard
+    return finish_guard.state(finish_guard.load(s.dir), "wall_teeth") == "done"
+
+
 def fix(s, workers=4):
     """The zone's heights with no teeth in front of its walls: (uint16 array n x n, or None when nothing moved,
-    stats, (ids, metres) of the lowered vertices)."""
+    stats, (ids, metres) of the lowered vertices). A zone whose pipeline ran wall_teeth gets only the saw pass: a second
+    run of the first one lowers more and more ground behind the walls (wall_teeth.py: not idempotent)."""
     t0 = time.time()
     ter = Terrain(s.H, s.z0, s.maxh, float(s.tb["position"][0]), float(s.tb["position"][1]), s.grid.sq)
     P, O = wall_feet(s, workers)
@@ -384,7 +392,7 @@ def fix(s, workers=4):
     stats = {"foot_samples": int(len(P))}
     if not len(P):
         return None, stats, None
-    ids_t, ub_t = solve(ter, P, O)
+    ids_t, ub_t = (np.zeros(0, np.int64), np.zeros(0)) if feet_done(s) else solve(ter, P, O)
     ids_s, ub_s = saw(ter, P)
     ids = np.union1d(ids_t, ids_s)
     ub = np.full(len(ids), np.inf)

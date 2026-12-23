@@ -1333,3 +1333,7 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   faces between two paved pieces (perf_joints); seen from above nothing is lost (0.01 ha, replaced by hand-made pieces)
   and 4 ha are gained (road_lips). Compare what is covered from above, not the area of the triangles.
 - The zones get bigger: ti_0_m1 0.91 -> 1.44 GB (zone zip), its slice 1.42 -> 1.96 GB unpacked, mostly the dressed houses.
+- **A step of the pipeline that the slicer already did**: teeth.py is wall_teeth ported to the slice, for zones built
+  without it. The new zones have wall_teeth itself, which is not idempotent: the slicer lowered 102,660 more vertices of
+  ti_0_m1 on top. It now reads the zone's record (finish_steps.json, `teeth.feet_done`) and does only the saw pass (42,861).
+  When a step goes into the pipeline, look for its double in beamng/ticino.

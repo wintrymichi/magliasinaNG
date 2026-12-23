@@ -155,3 +155,18 @@ def test_forest_lua_rows():
     if "No module named 'lupa'" in r.stderr:
         pytest.skip("lupa is not installed")
     assert r.returncode == 0 and "forest rows ok" in r.stdout, r.stdout + r.stderr
+
+
+def test_wall_teeth_once(tmp_path):
+    """A zone built with the pipeline's wall_teeth step does not get the slicer's first pass on top of it."""
+    import types
+
+    import teeth
+    s = types.SimpleNamespace(dir=str(tmp_path))
+    assert not teeth.feet_done(s)                           # an October zone: no record
+    hist = [{"step": "wall_teeth", "state": "started"}]
+    (tmp_path / "finish_steps.json").write_text(json.dumps({"format": 1, "history": hist}))
+    assert not teeth.feet_done(s)
+    hist.append({"step": "wall_teeth", "state": "done"})
+    (tmp_path / "finish_steps.json").write_text(json.dumps({"format": 1, "history": hist}))
+    assert teeth.feet_done(s)
