@@ -110,6 +110,7 @@ jobs:
       - name: Dependencies
         run: |
           pip install --progress-bar off -r beamng/pipeline/requirements.txt osmium
+          sudo apt-get update -q
           sudo apt-get install -y -q osmium-tool
           mkdir -p "$MAGLIASO_ROOT/logs"
           cat "$MAGLIASO_ZONE"

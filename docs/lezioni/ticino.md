@@ -1398,3 +1398,6 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   starts. The commits that are meant to start something are pushed afterwards, on their own.
 - The zones built with the v3.5 pipeline go to a draft release of their own (`beamng/ticino/zones_release.txt`): the
   October zips stay as they were until the new ones are proven.
+- The first pilot run of the v3.6 zones (51241709177) died after 3 minutes in all four jobs: `apt-get install osmium-tool`
+  without `apt-get update` asked for a package version Ubuntu had replaced (404). It was seen only 95 minutes later:
+  look at a new run again 5 to 10 minutes after starting it, not only when it should be done.
