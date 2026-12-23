@@ -27,7 +27,7 @@ import lamps as pl
 import shopfronts as sf
 import sidewalks
 
-LEVEL_NAME = ca.LEVEL_NAME
+LEVEL_NAME, ZONE = ca.LEVEL_NAME, ca.ZONE
 GROUP = "catene"
 D = "art/shapes/buildings/catene"
 CHAINS = {"coop", "coop_pronto", "migros", "migrolino", "denner", "lidl", "aldi", "volg", "spar", "crai", "manor",
@@ -36,6 +36,7 @@ NEAR = 18.0                   # m from the OSM point to the building's walls
 BAND_MIN_WALL = 3.5           # m of wall under the eaves for a fascia
 PROUD = 0.08
 PYLON_H = 6.0
+TOWN_H = 16.0                 # m: a taller building is not the store's own (Ticino zones)
 PANEL = (1.6, 1.1)            # m, the name panel on the pylon
 DARK = (52, 54, 56)
 CONCRETE = (182, 180, 174)
@@ -225,6 +226,11 @@ def catene_step(root, report=None):
         best_share, ztop = max(share)
         # ... and no gable rising over the eaves
         flat = best_share >= 0.4 * lens.sum() and float(np.percentile(pts[:, 2], 99.5)) - ztop < 0.8
+        if ZONE and (not flat or ztop - foot > TOWN_H):
+            # the towns of Ticino: a store on the ground floor of an old house or of a block of flats has its shop
+            # front only (shopfronts.py), no fascia round the seventh floor and no pylon in the lane
+            rep["skipped"]["ground floor of a town house"] = rep["skipped"].get("ground floor of a town house", 0) + 1
+            continue
         S = Shape((hull.centroid.x, hull.centroid.y, foot))
         # the side towards the road: the longest edge whose middle is closest to a road
         best, bi = None, None

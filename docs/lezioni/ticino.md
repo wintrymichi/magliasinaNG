@@ -1302,3 +1302,8 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   wall. `false_above` in dati/luoghi_ticino.json names the places where what rises over the walk is dropped.
 - facade_relief and case_auto take minutes per 100 building shapes in a city zone (325 shapes in Lugano, against 20 in
   ti_1_9): plan the finish job of ti_1_0 with hours to spare.
+- catene built a fascia round the roof and a pylon for every chain store: right for a supermarket of its own, but in Lugano
+  21 of 32 are the ground floor of an old house or a block of flats (a fascia 27 m up, a pylon in a lane). In a zone those
+  keep only their shop front (TOWN_H).
+- 22 of the 29 petrol stations of ti_1_0 have no canopy in the survey: they get neither pumps nor totem (fuel_stations and
+  benzinai_auto build only what the survey shows). Open: a small island without a canopy for them.
