@@ -32,7 +32,7 @@ from area import here
 import optimize_level
 import da_renato as dr
 import curio_bedigliora as cb
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 
 GROUP = "ristoranti"
 DATI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati")
@@ -347,6 +347,13 @@ def textures(places):
     spk = rng.random((n, n))
     gr[spk < 0.05] *= 0.45
     gr[spk > 0.97] = [238, 236, 232]
+    if ZONE:                    # the slab edges (kit of curio_bedigliora: t_cb_concrete); see materials()
+        cr = np.random.default_rng(13)
+        cc = np.array([178, 177, 172], np.float32) + cb._noise(512, 64, 9, 11)[..., None] + \
+            cb._noise(512, 8, 4, 12)[..., None] + cr.normal(0, 3, (512, 512, 1))
+        for k in range(0, 512, 128):
+            cc[k:k + 2] *= 0.9
+        files["t_rst_concrete.png"] = Image.fromarray(np.clip(cc, 0, 255).astype(np.uint8))
     files["t_rst_granite.png"] = Image.fromarray(np.clip(gr, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))
     wd = np.array([150, 112, 80], np.float32) + cb._noise(n, 16, 14, 5)[..., None] * np.array([1, 1, 1])
     wd += (np.sin(np.arange(n) / 3.0)[None, :, None] * 6)
@@ -356,7 +363,10 @@ def textures(places):
 
 def materials(rel):
     Lp = f"/levels/{LEVEL_NAME}/{rel}"
-    return [
+    # nobody defined mp_rst_concrete: the Malcantone gets it in perf_textures (MISSING), which the zones leave out
+    more = [bng.material("mp_rst_concrete", color_map=f"{Lp}/t_rst_concrete.png", roughness=0.85, vert_color=True,
+                         ground_type="ROCK")] if ZONE else []
+    return more + [
         bng.material("mp_rst_granite", color_map=f"{Lp}/t_rst_granite.png", roughness=0.6, vert_color=True, ground_type="ROCK"),
         bng.material("mp_rst_white", color_map=f"{Lp}/t_rst_white.png", roughness=0.5, metallic=0.3, vert_color=True,
                      ground_type="METAL"),
