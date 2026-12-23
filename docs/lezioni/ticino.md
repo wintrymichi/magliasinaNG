@@ -1401,3 +1401,9 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - The first pilot run of the v3.6 zones (51241709177) died after 3 minutes in all four jobs: `apt-get install osmium-tool`
   without `apt-get update` asked for a package version Ubuntu had replaced (404). It was seen only 95 minutes later:
   look at a new run again 5 to 10 minutes after starting it, not only when it should be done.
+- Round r2 (same flight): variant P (dynamic objects + bursts of 6 ms every 50 ms) has 52 frames over 33 ms against 595 of
+  the old defaults and 145 of the Malcantone v3.5; Lugano 69 against 1,048. Default since 2026-12-23. The two changes only
+  work together: dynamic objects alone (K) left 392.
+- The clean-up after r1 wrote `mods/db.json` with a UTF-8 BOM (PowerShell 5.1 `-Encoding utf8`): the game could not read it
+  ("unable to decode JSON: mods/db.json"), made a new one with EVERY mod on, and r2 ran with three more mods active. Write
+  it without BOM (`[IO.File]::WriteAllText`) and grep the log for that line.

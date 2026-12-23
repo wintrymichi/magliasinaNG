@@ -40,9 +40,13 @@ local gcpace = require('ticino/gcpace')
 local M = {}
 
 M.LEVEL = 'ticino'
+-- The burst times below are variant P of the "pari" bench (tests/game/pari/varianti, PC 2026-12-23): with the objects
+-- made dynamic first (objects.DYN_FLIP) a frame that makes some no longer redraws the sun's shadow map, so the work can
+-- be spread thin: 6 ms every 50 ms instead of 20 every 200. Frames over 33 ms of the 205 s flight 595 -> 52 (the
+-- Malcantone v3.5: 145), 89 -> 98 fps, and no longer a queue. With static objects small bursts are the wrong way.
 M.BUDGET_MS = 4            -- Lua time a frame for the next window's files
 M.OBJ_BUDGET_MS = 3        -- and for the objects' queue
-M.NEAR_BURST_MS = 40       -- for the objects of the near rings, in one frame (no one-heavy-object break)
+M.NEAR_BURST_MS = 12       -- for the objects of the near rings, in one frame (no one-heavy-object break)
 M.NEAR_RINGS = 1           -- the objects of the tiles this near the car's (Chebyshev) come before the window's files
 M.FAR_BUDGET_MS = 2        -- and for the far ground tiles
 M.FOREST_BUDGET_MS = 3     -- and for the forest items (forest.lua, also at most forest.PER_FRAME items)
@@ -52,29 +56,29 @@ M.OBJ_JUMP_MS = 1500       -- objects of rings 1..NEAR_RINGS made at a jump (rin
 M.FAR_EVERY_MS = 1         -- far ground made each frame beside the objects' queue (it came only when all was idle)
 M.FAR_BLD_JUMP_MS = 300    -- far houses made at a jump after the near rings: the town round the new place stands at once
                            -- (rings 2-6 as far houses, objects.lua F.fill) while its streamed houses come over a minute
-M.FAR_BLD_BURST_MS = 2     -- of each burst, for the far houses first: behind a long queue (a jump, a fast free camera)
+M.FAR_BLD_BURST_MS = 1     -- of each burst, for the far houses first: behind a long queue (a jump, a fast free camera)
                            -- they got only what the objects left, i.e. nothing
-M.FAR_BURST_MS = 6         -- of each burst, for the far ground and (in objects.stepFar) the far trees: they too got only
+M.FAR_BURST_MS = 2         -- of each burst, for the far ground and (in objects.stepFar) the far trees: they too got only
                            -- what the objects and the forest left, so after the jump's FAR_JUMP_MS no far level and no
                            -- far tree came while objects were queued (PC 2026-11-01 from San Salvatore: the ground ended
                            -- ~6 km out; sim with 3 ms a shape: 166 far tiles for a whole 150 s flight)
-M.FAR_TREES_BURST_MS = 2   -- of each burst, for the far trees after the far houses: with only their minimum in turn
+M.FAR_TREES_BURST_MS = 1   -- of each burst, for the far trees after the far houses: with only their minimum in turn
                            -- inside stepFar they made ~2 shapes a second, under the ~3 a 33 m/s flight needs, and the
                            -- coarse blocks never came (PC l_A of 1860ef2: 0 coarse after 250 s)
 M.COUNTS_EVERY_MS = 10000  -- a line of counts in the log this often (0: none): what lives and waits, next to the fps
 M.NO_DYNAMIC_CUBEMAP = false  -- turn off dynamicCubemap on the level's materials at the start (PC test 2026-10-30)
 M.BURST_EVERY_MS = 1000    -- > 0: the far objects, trees and far ground come in bursts of BURST_MS once every this
-M.BURST_MS = 20            -- many ms, not a few ms in every frame (each frame that changes the scene costs the engine:
+M.BURST_MS = 6             -- many ms, not a few ms in every frame (each frame that changes the scene costs the engine:
                            -- PC test 2026-10-30, Lugano flight 47 fps with 3 ms a frame, 94 with 40 ms bursts a second;
                            -- 2026-10-31 flight: 40 ms 80.0 fps, 1,030 frames over 50 ms; 20 ms 86.3 fps, 672)
-M.BURST_DEL_MS = 4         -- of each burst, for the deletions of objects out of range (the tail of the queue)
+M.BURST_DEL_MS = 2         -- of each burst, for the deletions of objects out of range (the tail of the queue)
 M.BURST_SPLIT = false      -- true: a burst's parts (deletions, far drops, far houses, far trees, far ground, objects,
                            -- forest) each get a gated frame of their own instead of one frame for all (settings
                            -- "burstSplit"). PC round 2 (2026-12-21): ~450 frames of 50-100 ms a flight once the far
                            -- trees and houses joined the bursts; BeamNG.Earth's governor runs one heavy step a frame
-M.BURST_SLOW_MS = 20       -- a burst's objects budget while the car is slower than SLOW_MPS (settings "burstSlowMs"):
+M.BURST_SLOW_MS = 6        -- a burst's objects budget while the car is slower than SLOW_MPS (settings "burstSlowMs"):
                            -- standing in a town at 30 fps the queue went at ~15 objects a second (4,400 queued at Lugano)
-M.BURST_EVERY_SLOW_MS = 200  -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
+M.BURST_EVERY_SLOW_MS = 50   -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
 M.SLOW_MPS = 4               -- new place, ~8 ms an object in the game, took minutes at one burst a second)
 M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time between bursts in proportion
 -- objects.DYN_FLIP (settings "dynFlip"): the dynamic objects that came within objects.SHADOW_RING are turned static in

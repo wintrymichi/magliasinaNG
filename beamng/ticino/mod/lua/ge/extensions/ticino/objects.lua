@@ -48,14 +48,14 @@ M.SETTLE_MS = 0
 -- one is a new object of the (now loaded) shape and the dynamic one is deleted, in case setField at runtime does not
 -- take (the SETTLE_MS test of 2026-10-30 said a flipped object stayed costly; setDynamic(false) on all live said it
 -- worked: both before the material block fix, so neither is sure).
-M.DYN_FLIP = false
+M.DYN_FLIP = true
 M.SHADOW_RING = 3
 M.FLIP_MODE = 'flip'
 M.FLIP_MAX = 400           -- objects turned static in one flip() call at most (the rest in the next one)
 -- FAR_DYNAMIC (settings "farDynamic"): the far ground, far trees and far houses made dynamic and left so: they lie
 -- beyond the terrain window (far ground >= 384 m, most beyond the 800 m of the shadows) and are simple meshes, while
 -- each one made static redrew the shadow map (27 bursts a flight made only far shapes and still had RenderShadows 19 ms)
-M.FAR_DYNAMIC = false
+M.FAR_DYNAMIC = true
 -- NO_SHADOW_GROUPS (settings "noShadowGroups"): groups whose objects cast no shadow (castShadows false). Only for flat
 -- things lying on something that casts the same shadow (road markings on the road), to measure what the shadow
 -- casters of a redraw cost; terrain_skin (the cut slopes, 1,520 pieces / 1.9 GB in ti_0_0+ti_0_1, the heaviest group)

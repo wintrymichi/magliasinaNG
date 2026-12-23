@@ -84,8 +84,8 @@ when the level starts:
 | `stream`, `objects`, `forest`, `pace` | objects of fields | advanced: any constant of `stream.lua`, `objects.lua`, `forest.lua`, `pace.lua` of the same type, e.g. `{"forest": {"RADIUS": 5}}` |
 | `level` | object of numbers | advanced: numbers of the level's `stream.json`, e.g. `{"level": {"farRadius": 20}}` |
 | `dynamicObjects` | `false` (default), `true` | create the streamed objects dynamic, as BeamNG.Earth does: costs about 5x the frame time standing in a town (each one is drawn into every shadow cascade); for tests only |
-| `dynFlip` | `false` (default), `true` | for tests (to be measured on the PC): the streamed objects that do not collide are made dynamic (no redraw of the sun's shadow map, ~20 ms in every frame that adds a static object) and turned static in one frame every `flipEveryMs` (2000) once they are within `shadowRing` (3) tiles of the car, where their shadows are drawn. Nothing is drawn differently. `flipMode` `remake` makes a new static object instead of changing the field |
-| `farDynamic` | `false` (default), `true` | for tests: the far ground, far trees and far houses are made dynamic and stay so (each one made static redrew the shadow map) |
+| `dynFlip` | `true` (default), `false` | the streamed objects that do not collide are made dynamic (no redraw of the sun's shadow map, ~20 ms in every frame that adds a static object) and turned static in one frame every `flipEveryMs` (2000) once they are within `shadowRing` (3) tiles of the car, where their shadows are drawn. Nothing is drawn differently. `flipMode` `remake` makes a new static object instead of changing the field |
+| `farDynamic` | `true` (default), `false` | the far ground, far trees and far houses are made dynamic and stay so (each one made static redrew the shadow map) |
 | `noShadowGroups` | `[]` (default) | for tests: groups of streamed objects that cast no shadow, e.g. `["roads/markings"]` |
 | `pacing` | `false` (default), `true` | even frame pacing (from BeamNG.Earth): a frame shorter than the recent frames' 70th percentile waits the rest, so the frames come evenly and the game speed stays steady; costs a few fps; off below 30 fps. Off by default: the PC flights of 2026-11-01 showed no measurable difference |
 | `frameGate` | `true` (default), `false` | a frame that changes the scene (objects, trees, collision, a terrain move) runs only after two calm frames that changed nothing: each such frame stays a lone spike, which the game's smoothed clock drops instead of slowing down and catching up (the "scatti") |
@@ -108,10 +108,10 @@ Advanced fields that were measured on the PC (October 2026), with their defaults
 | `forest.RADIUS` | 4 | tiles (384 m) round the car with trees |
 | `forest.SHAPE_VARIANTS`, `forest.SPLIT_ITEMS` | 4, 2000 | a tree shape with many live items gets up to 4 spellings of its path (`dir/./name`), a new one only per 2,000 items, so a Forest change touches a quarter of the population (BeamNG.Earth); 1 = off |
 | `gcPace` (top level) | `true` | the game's full Lua garbage collections (100-300 ms) are paced away in small steps while driving and done while paused (BeamNG.Earth `gcpace.lua`) |
-| `stream.BURST_EVERY_MS`, `stream.BURST_MS` | 1000, 20 | objects, trees and far ground come in bursts of 20 ms once a second (every frame that changes the scene costs the engine, so few small changes beat many) |
-| `stream.BURST_DEL_MS` | 4 | of each burst, for removing the objects the car left behind |
-| `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 200, 4 | a burst every 200 ms while the car is slower than 4 m/s (a new place fills in ~2 min) |
-| `stream.BURST_QUEUE_REF` | 300 | more than this many objects waiting shortens the time between bursts (down to 200 ms) |
+| `stream.BURST_EVERY_MS`, `stream.BURST_MS` | 1000, 6 | objects, trees and far ground come in bursts of 6 ms, once a second with a short queue, every 50 ms with a long one (measured with `dynFlip`: without it use 20 and 200) |
+| `stream.BURST_DEL_MS` | 2 | of each burst, for removing the objects the car left behind |
+| `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 50, 4 | a burst every 50 ms while the car is slower than 4 m/s |
+| `stream.BURST_QUEUE_REF` | 300 | more than this many objects waiting shortens the time between bursts (down to 50 ms) |
 
 A file that is not valid JSON is ignored (the log says so). Tables indexed from 0 (`forest.SHARE`) cannot be set from
 JSON. `ticino_stream_cfg.json` in the user folder root still overrides everything (tests only).

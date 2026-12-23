@@ -30,6 +30,13 @@ Results of 2026-12-23 (frames.csv with dtRaw, second flight; frames over 20 / 33
 | J | 1861 / 470 / 25, 18.3 s, 89 | 1646 / 541 / 25, 20.7 s, 86 |
 | K | 1137 / 392 / 22, 15.4 s, 92 | 1141 / 515 / 38, 20.4 s, 84 (one frame of 653 ms) |
 | M | 1175 / 467 / 46, 18.9 s, 90 | 1199 / 551 / 67, 21.8 s, 83 |
+| N (r2) | 1352 / 150 / 27, 6.9 s, 93 | 1402 / 145 / 40, 7.3 s, 85 |
+| P (r2) | 419 / 52 / 13, 2.6 s, 98 | 654 / 69 / 16, 3.7 s, 88 |
+| Q (r2) | 416 / 54 / 15, 2.7 s, 98 | 812 / 90 / 13, 4.5 s, 85 |
+
+P is the default since 2026-12-23 (E_base.json now spells the old defaults out; the files J to O were written against them). In r2 its queue was shorter than E's, and
+three pairs of screenshots showed the same objects. Every variant with dynamic objects has one frame of 330 to 810 ms in
+the first second of the Lugano flight (the jump to the free camera), none over 130 ms after it.
 
 Two flights of one variant differ by about 5 % over 20 and 33 ms. The mean fps and the frames over 50 ms look better than
 the Malcantone's while four times as many frames are over 33 ms: that is the stutter one sees.
