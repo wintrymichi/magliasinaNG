@@ -1767,3 +1767,13 @@ Mistakes of the comparison itself, to not repeat:
 - The W_* variants did nothing in their first flight: `baseCache` and `terKeep` were read only from settings/ticino.json, the kit
   puts a variant in ticino_stream_cfg.json. Both files count now, the log says `terrain move: base map cache, ...` at the
   start, and test_variants runs the variant files themselves. A new variant: test the file, not the setting.
+
+## Installing only some zones (2026-12-23)
+
+- `install_ticino.ps1 -Zones "ti_1_0,ti_1_m2"`: the base and those zones only; zones already there stay.
+- The base has no terrain blocks and no far ground: both are in the zones' zips. A window over a zone that is not installed
+  is filled with height 0 (the bottom of the height range) and the first material: a pit with a cliff at the border, and no
+  far ground to look at. So a town needs its neighbours too.
+- Zones of the towns: Lugano ti_1_0, Locarno and Ascona ti_m1_2 (Tenero ti_0_2), Bellinzona ti_1_3 (Arbedo
+  ti_2_3, Giubiasco ti_1_2), Mendrisio and Stabio ti_1_m2 (Chiasso ti_2_m3), Agno and Magliaso ti_0_0, Ponte Tresa ti_0_m1.
+  A core is 7.7 km wide; check a place against `area_lv95` in zones/ti/<zone>.json.
