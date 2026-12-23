@@ -192,6 +192,11 @@
               <TextBlock x:Name="TicinoWarn" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
             </DockPanel>
           </Border>
+          <StackPanel x:Name="TicinoTownsPanel" Margin="0,0,0,16" Visibility="Collapsed">
+            <TextBlock x:Name="TicinoTownsTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="TicinoTownsList" Margin="0,8,0,0"/>
+            <TextBlock x:Name="TicinoTownsNote" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="TicinoPrimary" Style="{StaticResource Primary}" Click="TicinoPrimary_Click"/>
             <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Margin="18,0,0,0" Click="TicinoInstall_Click" Visibility="Collapsed" VerticalAlignment="Center">

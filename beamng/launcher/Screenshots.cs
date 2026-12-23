@@ -47,6 +47,7 @@ namespace MagliasinaLauncher
                     w.ShotViewer(shot == "viewer");
                     if (shot == "viewer") await Task.Delay(2500);
                     w.FakeDownload(shot == "progress");
+                    w.ShotTicinoTowns(shot.StartsWith("ticino_towns"));
                     w.ShotTicinoProgress(shot.StartsWith("ticino_progress"));
                     w.ShotCronoProgress(shot.StartsWith("crono_progress"));
                     w.ShowStatsNotice(shot == "stats");
@@ -60,6 +61,7 @@ namespace MagliasinaLauncher
                     Save(w, Path.Combine(folder, file + ".png"));
                     w.ShotMessage(null);
                     w.FakeDownload(false);
+                    w.ShotTicinoTowns(false);
                     w.ShotTicinoProgress(false);
                     w.ShotCronoProgress(false);
                     w.ShowStatsNotice(false);

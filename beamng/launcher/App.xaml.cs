@@ -201,6 +201,7 @@ namespace MagliasinaLauncher
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
             if (args.Contains("--perf-sync") || args.Contains("--perf-off")) { _ = PerfRun(settings, args.Contains("--perf-off")); return; }
             if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
+            if (Arg("--ticino-zones") is string towns) { _ = Headless.TicinoZones(settings, towns); return; }
             if (Arg("--ticino-install") is string stop) { _ = Headless.TicinoInstall(settings, stop); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
@@ -359,6 +360,25 @@ namespace MagliasinaLauncher
             Application.Current.Shutdown(code);
         }
 
+        /// <summary>`--ticino-zones lugano,locarno`: which zones and how many bytes that choice is, in the log.</summary>
+        public static async Task TicinoZones(Settings s, string towns)
+        {
+            int code = 1;
+            try
+            {
+                string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
+                var r = await new GitHub(s.Repo).ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                var places = Ticino.Places(user, s.TicinoFolder);
+                var zones = Ticino.ZonesFor(r, towns, places);
+                var zips = Ticino.Zips(r, zones);
+                Log.Write($"ticino zones: {(zones == null ? "all" : string.Join(",", zones))}");
+                Log.Write($"ticino zips: {zips.Count}, {zips.Sum(a => a.Size)} bytes, missing {zips.Where(a => !Ticino.There(places, a.Name, a.Size)).Sum(a => a.Size)}");
+                code = 0;
+            }
+            catch (Exception e) { Log.Write("ticino zones: " + e.Message); }
+            Application.Current.Shutdown(code);
+        }
+
         /// <summary>`--ticino-install 0|seconds`: the Ticino's installer without a window, stopped after that many
         /// seconds (0: to its end). Exit code 0 done, 5 stopped.</summary>
         public static async Task TicinoInstall(Settings s, string stopAfter)
@@ -370,7 +390,8 @@ namespace MagliasinaLauncher
                 var gh = new GitHub(s.Repo);
                 var r = await gh.ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
                 string ps1 = await Ticino.FetchInstaller(gh, r, CancellationToken.None);
-                var run = new TicinoInstall(user, s.TicinoFolder, r);
+                var run = new TicinoInstall(user, s.TicinoFolder, r,
+                    Ticino.CanChoose(ps1) ? Ticino.ZonesFor(r, s.TicinoTowns, Ticino.Places(user, s.TicinoFolder)) : null);
                 var stop = new CancellationTokenSource();
                 if (int.TryParse(stopAfter, out int sec) && sec > 0) stop.CancelAfter(TimeSpan.FromSeconds(sec));
                 string last = "";
