@@ -347,6 +347,12 @@ def _edge_points(t):
     return np.concatenate(out)
 
 
+def _once(k):
+    """np.unique of integers by sorting (its hash table took 30 s for the wall points of Lugano west)."""
+    k = np.sort(k)
+    return k[np.r_[True, k[1:] != k[:-1]][:len(k)]]
+
+
 def _wall_of(state, o):
     """One wall shape for wall_scan: the keys of its points, the squares it touches, those with a height that is no
     number."""
@@ -355,7 +361,7 @@ def _wall_of(state, o):
     t = t + np.asarray(o.get("position", [0, 0, 0]), np.float64)
     q = np.round(_edge_points(t[:, :, :2]) / 0.05).astype(np.int64)
     none = np.zeros(0, np.int64)
-    keys = np.unique((q[:, 0] << 32) + q[:, 1])
+    keys = _once((q[:, 0] << 32) + q[:, 1])
     if n is None:
         return keys, none, none
     P = _edge_points(t)
@@ -363,7 +369,7 @@ def _wall_of(state, o):
     r = np.floor((P[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
     ok = (r >= 0) & (r < n - 1) & (c >= 0) & (c < n - 1)
     nan = np.isnan(P[:, 2])
-    return keys, np.unique((r * (n - 1) + c)[ok & ~nan]), np.unique((r * (n - 1) + c)[ok & nan])
+    return keys, _once((r * (n - 1) + c)[ok & ~nan]), _once((r * (n - 1) + c)[ok & nan])
 
 
 def wall_scan(zi, lv, n=None):
@@ -382,7 +388,7 @@ def wall_scan(zi, lv, n=None):
             sq.reshape(-1)[cells] = True
     if n is not None:
         sq.reshape(-1)[np.concatenate(nans)] = False
-    k = np.unique(np.concatenate(keys))
+    k = _once(np.concatenate(keys))
     y = ((k + (1 << 31)) & 0xFFFFFFFF) - (1 << 31)               # the signed low half
     return np.column_stack([(k - y) >> 32, y]) * 0.05, sq
 
