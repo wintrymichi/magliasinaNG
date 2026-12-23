@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 import bng
 import case_kit as ck
 import stazioni_kit as sk
-from breno import Frame
+from breno import Frame, ROOF_TILE
 from config import LEVEL_NAME
 from stazioni_kit import (Side, arch, rect, pl, band, cornice, modillions, moulding, box_outline, hip, platform, canopy,
                           two_faced, hangers, clock, bench, bins, machine, rail, stair_well, m_flat, METAL, STONE_M, ATLAS,
@@ -877,7 +877,790 @@ def bellinzona_textures():
     return sk.files_of(A, rng), A
 
 
-STATIONS = [(Lugano, lugano_textures), (Bellinzona, bellinzona_textures)]
+# ================================================================== Locarno
+PALE = (222, 217, 207)            # the walls since the repainting of about 2020 (pink before)
+PALE_LOW = (206, 200, 189)
+
+
+class Locarno(Station):
+    """The terminus in Muralto: two risalits with their open top floor, the arcade between them, the low wings with
+    balustrades, the pavilion and the tall canopy towards the street, platform 1 and the island of tracks 2 and 3."""
+    NAME = "locarno"
+    CENTRE = (-5593.0, 19977.0)
+    F = Frame((-5609.86, 19968.86), (-5576.73, 19967.27))
+    ZLO, ZHI = 201.0, 223.0
+    G = 204.6
+    CUTS = ((-35.0, -12.2, -15.0, 21.5), (-18.0, -4.2, 43.5, 21.0), (3.0, -16.0, 42.0, -1.0), "w1076526699", "w1076526700", "w1076526701", "w1076526702")
+
+    def build(self, A, g):
+        m, d, self.g = self.m, self.d, g
+        self.w, self.st = pl((244, 241, 234)), pl((186, 180, 170))
+        self.risalit(m, d, A, 0.0, 8.65)
+        self.risalit(m, d, A, 24.45, 33.25)
+        self.centre(m, d, A)
+        self.wing(m, d, A, 33.25, 42.8, 1.9, 13.9, (0, 1, 2), 3)
+        self.wing(m, d, A, -16.1, 0.0, 2.3, 13.6, (0, 2, 3), 5)
+        self.veranda(m, d, A)
+        self.pavilion(m, d, A)
+        self.tracks(m, d, A)
+
+    def zones(self, z1):
+        G = self.G
+        return [(G - 1.4, G + min(5.7, z1), PALE_LOW)] + ([(G + 5.7, G + z1, PALE)] if z1 > 5.7 else [])
+
+    def base(self, m, P, skip=()):
+        G = self.G
+        moulding(m, P, [(0.1, G - 1.4), (0.1, G + 0.7), (0.03, G + 0.78), (0, G + 0.78)], self.st, skip=skip)
+        band(m, P, G + 4.0, G + 4.17, 0.07, self.w, skip=skip)
+        cornice(m, P, G + 5.3, G + 5.95, 0.42, self.w, skip=skip)
+        band(m, P, G + 6.75, G + 6.92, 0.08, self.w, skip=skip)
+
+    def hood(self, m, sd, s, w, h, z0, seg=False):
+        """A first-floor window: broad flat surround, breast on brackets, hood on consoles."""
+        sd.frame(m, s, z0, w, h, self.w, b=0.27, o=0.07, cornice=not seg, pediment="seg" if seg else None)
+        for q in (-1, 1):
+            x = s + q * (w / 2 + 0.16)
+            sd.box(m, x - 0.11, x + 0.11, z0 + h + 0.02, z0 + h + 0.46, self.w, 0.24)
+            sd.box(m, x - 0.1, x + 0.1, z0 - 0.62, z0 - 0.16, self.w, 0.12)
+
+    def risalit(self, m, d, A, u0, u1):
+        G, w, top = self.G, self.w, 15.2
+        v0, v1 = -1.2, 15.2
+        P = box_outline(u0, u1, v0, v1)
+        inner = 1 if u0 < 5 else 3                                    # the side towards the centre
+        for i in range(4):
+            sd = Side(P[i], P[(i + 1) % 4])
+            L, ops, hoods, tops = sd.L, [], [], []
+            if i in (0, 2):
+                c = L / 2
+                ops.append((rect(c + (1.6 if u0 > 5 else -1.6) * (i == 0), G + 0.62, 1.2, 2.9), "door"))
+                ops.append((rect(c, G + 7.3, 1.75, 2.35), "pair"))
+                hoods, tops = [(c, 1.75, True)], [c]
+            else:
+                cs = [3.4, 8.2, 13.0]
+                if i != inner:
+                    tops = cs
+                    for s in cs:
+                        ops.append((rect(s, G + 7.3, 1.1, 2.3), "win" if s == cs[1] else "louvre"))
+                        hoods.append((s, 1.1, False))
+                else:
+                    tops = []
+            for s in tops:
+                ops.append((rect(s, G + 11.35, 1.9, 1.95), "pair"))
+            sd.wall(m, d, A, self.zones(top), ops, reveal=0.26)
+            for s, ww, seg in hoods:
+                self.hood(m, sd, s, ww, 2.35 if seg else 2.3, G + 7.3, seg)
+                if seg:
+                    sd.box(m, s - 0.13, s + 0.13, G + 7.3, G + 9.65, w, 0.03, -0.2)
+            for s in tops:                                             # the open top floor: posts with small capitals
+                for q in (-1.07, 0, 1.07):
+                    sd.box(m, s + q - 0.13, s + q + 0.13, G + 11.35, G + 13.3, w, 0.07, -0.2)
+                    sd.box(m, s + q - 0.18, s + q + 0.18, G + 13.08, G + 13.3, w, 0.12, -0.2)
+            if i == 0:                                                 # the clock on the east risalit, a sconce on the other
+                x = sd.uv(1.9 if u0 > 5 else L - 1.9, 0.1)
+                if u0 > 5:
+                    clock(m, d, A, x[0], x[1], G + 4.75, 0.55, axis="v")
+        self.base(m, P)
+        band(m, P, G + 11.05, G + 11.25, 0.08, w)
+        band(m, P, G + 13.35, G + 13.6, 0.1, w)
+        moulding(m, P, [(0, G + 13.9), (0.12, G + 13.9), (0.12, G + 14.05), (0.05, G + 14.1)], w)
+        modillions(m, P, G + 14.12, G + 14.75, 0.0, 0.5, w, 0.66, 0.2)
+        moulding(m, P, [(0, G + 14.75), (0.62, G + 14.75), (0.62, G + 14.9), (0.85, G + 15.05), (0.85, G + top), (0, G + top + 0.02)], w)
+        hip(m, u0, u1, v0, v1, G + top, G + top + 1.15, (98, 84, 76), 1.05, trim=(226, 222, 212))
+        u, v = u0 + 2.0, 11.0
+        m.box(ck.PLASTER, u - 0.4, u + 0.4, v - 0.4, v + 0.4, G + top + 0.2, G + top + 1.9, pl((170, 150, 134)), skip=("-z",))
+        m.box(STONE_M, u - 0.52, u + 0.52, v - 0.52, v + 0.52, G + top + 1.9, G + top + 2.0, (120, 110, 104))
+
+    def centre(self, m, d, A):
+        G, w, top = self.G, self.w, 11.0
+        u0, u1 = 8.65, 24.45
+        for a, b, front in (((u0, 0.8), (u1, 0.8), True), ((u1, 15.0), (u0, 15.0), False)):
+            sd = Side(a, b)
+            p = sd.L / 5
+            cs = [p * (j + 0.5) for j in range(5)]
+            aw, ah = 2.2, 4.55
+            ops = [(arch(s, G + 0.62, aw, ah), "arch_door") for s in cs]
+            ops += [(rect(s, G + 7.3, 1.05, 2.2), "louvre" if j % 2 == 0 else "win") for j, s in enumerate(cs)]
+            sd.wall(m, d, A, self.zones(top), ops, reveal=0.5)
+            for s in cs:
+                sd.archivolt(m, s, G + 0.62, aw, ah, w, 0.3, 0.1, key=False)
+                zc = G + 0.62 + ah
+                sd.plate(m, shapely.Polygon([(s - 0.16, zc - 0.05), (s + 0.16, zc - 0.05), (s + 0.24, zc + 0.36), (s - 0.24, zc + 0.36)]), w, 0, 0.26)
+                self.hood(m, sd, s, 1.05, 2.2, G + 7.3)
+            for a0, b0 in zip([0] + [s + aw / 2 for s in cs], [s - aw / 2 for s in cs] + [sd.L]):       # the stone piers
+                sd.rustic(m, a0, b0, G + 0.62, G + 3.85, w, 0.1, 0.46)
+                sd.box(m, max(0, a0 - 0.05), min(sd.L, b0 + 0.05), G + 3.85, G + 4.1, w, 0.18)
+            Q = [a, b]
+            cornice(m, Q, G + 5.5, G + 5.98, 0.42, w, closed=False)
+            band(m, Q, G + 6.75, G + 6.92, 0.08, w, closed=False)
+            moulding(m, Q, [(0, G + 10.1), (0.08, G + 10.1), (0.08, G + 10.35), (0.5, G + 10.6), (0.62, G + 10.85), (0.62, G + top), (0, G + top + 0.02)], w, closed=False)
+        # the attic behind the cornice and its flat roof
+        m_flat(m, ck.FLAT_MAT, shapely.box(u0, 0.8, u1, 15.0), G + top, sk.tint((150, 146, 140), ck.FLAT_MEAN), 4.0)
+        for a, b in (((u0, 3.2), (u1, 3.2)), ((u1, 13.4), (u0, 13.4))):
+            sd = Side(a, b)
+            sd.wall(m, d, A, [(G + top, G + 13.6, PALE)], [(rect(sd.L * (k + 0.5) / 5, G + 11.7, 1.4, 1.0), "pair") for k in range(5)], reveal=0.15)
+            band(m, [a, b], G + 13.35, G + 13.65, 0.18, w, closed=False)
+        m_flat(m, ck.FLAT_MAT, shapely.box(u0, 3.2, u1, 13.4), G + 13.62, sk.tint((150, 146, 140), ck.FLAT_MEAN), 4.0)
+        # the flight of steps along the front
+        for k in range(4):
+            m.box(STONE_M, u0 + 0.1, u1 - 0.1, -0.9 + 0.36 * k, 0.8, G - 1.0, G + 0.155 * (k + 1), (176, 172, 164), skip=("-z",))
+        m.box(METAL, 13.6, 19.5, 0.5, 0.62, G + 6.08, G + 6.62, (196, 26, 32))
+        d.picture(ATLAS, 16.55, 0.5, G + 6.08, 5.9, 0.54, "-v", A, "operator", off=0.015)
+
+    def wing(self, m, d, A, u0, u1, v0, v1, edges, n):
+        """A low wing: tall windows between flat pilasters, a stone balustrade on the roof."""
+        G, w, top = self.G, self.w, 5.95
+        P = box_outline(u0, u1, v0, v1)
+        skip = tuple(i for i in range(4) if i not in edges)
+        for i in edges:
+            sd = Side(P[i], P[(i + 1) % 4])
+            k = n if i in (0, 2) else 3
+            p = sd.L / k
+            ops = [(rect(p * (j + 0.5), G + 0.62, 1.7, 3.95), "win_tall") for j in range(k)]
+            sd.wall(m, d, A, self.zones(top), ops)
+            for j in range(k):
+                s = p * (j + 0.5)
+                f = shapely.box(s - 1.0, G + 0.5, s + 1.0, G + 4.72).difference(rect(s, G + 0.4, 1.7, 4.17))
+                sd.plate(m, f, w, 0, 0.06)
+            r = max(2, int(round(sd.L / 3.2)))
+            for j in range(r + 1):                                     # posts, rail and the pierced panels between them
+                s = min(max(j * sd.L / r, 0.2), sd.L - 0.2)
+                sd.box(m, s - 0.2, s + 0.2, G + 5.95, G + 6.95, self.st, 0.05, -0.32)
+                if j < r:
+                    a, b = s + 0.2, min((j + 1) * sd.L / r, sd.L - 0.2) - 0.2
+                    for nn in (0, 1):
+                        q = Side(sd.uv(a, -0.1), sd.uv(b, -0.1)) if nn == 0 else Side(sd.uv(b, -0.16), sd.uv(a, -0.16))
+                        q.fill(d, A, "balus", shapely.box(0, G + 6.05, q.L, G + 6.76), 0.0, CUT)
+            sd.box(m, 0, sd.L, G + 6.76, G + 6.92, self.st, 0.03, -0.3)
+        moulding(m, P, [(0.1, G - 1.4), (0.1, G + 0.5), (0, G + 0.55)], self.st, skip=skip)
+        cornice(m, P, G + 5.3, G + top, 0.45, w, skip=skip)
+        m_flat(m, ck.FLAT_MAT, shapely.box(u0, v0, u1, v1), G + top, sk.tint((158, 152, 144), ck.FLAT_MEAN), 4.0)
+
+    def veranda(self, m, d, A):
+        """The glazed veranda of the restaurant in front of the west wing."""
+        G = self.G
+        P = box_outline(-15.6, -1.0, -3.2, 2.2)
+        for i in (0, 1, 3):
+            sd = Side(P[i], P[(i + 1) % 4])
+            k = max(2, int(round(sd.L / 1.5)))
+            for j in range(k):
+                a, b = j * sd.L / k, (j + 1) * sd.L / k
+                g = shapely.box(a + 0.05, G + 0.5, b - 0.05, G + 3.1)
+                sd.panel(m, METAL, shapely.box(a, G - 0.8, b, G + 3.3).difference(g), (54, 58, 62), 0.03)
+                sd.fill(m, A, "shop1", g, 0.0)
+        m.box(METAL, -15.9, -0.8, -3.6, 2.3, G + 3.3, G + 3.5, (86, 90, 92))
+
+    def pavilion(self, m, d, A):
+        """The flat pavilion of kiosks and the tall steel canopy towards Viale Cattori."""
+        G = 204.0
+        steel = (72, 78, 84)
+        P = [(-34.2, -11.45), (-26.45, -11.5), (-26.4, 0.6), (-19.95, 0.6), (-19.9, 12.3), (-34.1, 12.4)]
+        for i in range(6):
+            sd = Side(P[i], P[(i + 1) % 6])
+            k = max(2, int(round(sd.L / 2.9)))
+            p = sd.L / k
+            ops = [(rect((j + 0.5) * p, G + 0.95, p - 0.3, 2.2), "shop%d" % ((i + j) % 3)) for j in range(k)]
+            sd.wall(m, d, A, [(G - 1.5, G + 4.2, (176, 172, 164))], ops, reveal=0.15)
+            sd.box(m, 0, sd.L, G + 3.3, G + 3.52, (80, 160, 72), 0.05, 0.0, METAL)
+        band(m, P, G + 3.75, G + 4.25, 0.25, pl((150, 148, 144)))
+        m_flat(m, ck.FLAT_MAT, shapely.Polygon(P), G + 4.22, sk.tint((150, 148, 142), ck.FLAT_MEAN), 4.0)
+        sd = Side(P[5], P[0])
+        sd.fill(d, A, "operator", shapely.box(9.0, G + 4.55, 13.5, G + 5.15), 0.3)
+        sd.box(m, 9.0, 13.5, G + 4.55, G + 5.15, (196, 26, 32), 0.28, 0.2, METAL)
+        roof = [(-41.35, -19.3), (-34.1, -19.3), (-34.1, 22.6), (-41.3, 22.6)]
+        zt = 210.4
+        m_flat(m, METAL, shapely.Polygon(roof), zt, (196, 190, 182))
+        m.ring(METAL, roof, zt - 0.32, zt, (92, 96, 100))
+        m_flat(m, sk.RIB, shapely.Polygon(roof), zt - 0.3, (176, 178, 178), up=False)
+        W = m.F.W
+        for v in np.arange(-17.5, 22.0, 4.35):
+            for u in (-39.9, -35.4):
+                b = self.g(*W(u, v, 0)[:2])
+                m.tube(METAL, [W(u, v, b - 0.1), W(u, v, zt - 0.6)], 0.09, steel, 8)
+            m.box(METAL, -41.0, -34.4, v - 0.07, v + 0.07, zt - 0.62, zt - 0.3, steel, skip=("+z",))
+        for u in (-39.9, -35.4):
+            m.box(METAL, u - 0.06, u + 0.06, -18.9, 22.2, zt - 0.5, zt - 0.3, steel, skip=("+z",))
+
+    zp1, zp2 = 205.62, 205.88
+
+    def tracks(self, m, d, A):
+        far = lambda lo, hi: shapely.box(-400, lo, 400, hi)
+        zp = self.zp1
+        q = shapely.Polygon(self.osm("r14330581")).buffer(0).intersection(shapely.box(-40, 12, 172, 30)).difference(shapely.box(95, 19.0, 200, 22))
+        q = max(sk._polys(q), key=lambda x: x.area)
+        platform(m, np.array(q.exterior.coords)[:-1], zp, 203.6, edge=far(16.8, 25))
+        q = shapely.Polygon(self.osm("w238368698")).buffer(0).intersection(shapely.box(-40, 12, 230, 40))
+        platform(m, np.array(q.exterior.coords)[:-1], self.zp2, 204.2)
+        # the plaza behind the buffers, up to platform 1
+        m.face(STONE_M, (-34.0, 12.4, zp), (-17.9, 12.4, zp), (-17.9, 20.8, zp), (-34.0, 20.8, zp), (0, 0, 1), (164, 160, 154))
+        lo = 204.72
+        m.face(STONE_M, (-42.0, 12.4, lo), (-34.0, 12.4, zp), (-34.0, 20.8, zp), (-42.0, 20.8, lo), (0, 0, 1), (164, 160, 154))
+        m.face(STONE_M, (-34.0, 20.8, zp), (-17.9, 20.8, zp), (-17.9, 25.4, lo), (-34.0, 25.4, lo), (0, 0, 1), (164, 160, 154))
+        zt = 209.85
+        us = np.arange(-31.0, 138.0, 6.76)
+        canopy(m, d, [(-34.0, 12.45), (-18.0, 13.2), (-10.7, 15.2), (43.0, 15.1), (43.0, 13.9), (119.7, 14.0), (119.7, 16.2), (139.4, 16.2), (139.4, 19.3), (123.7, 20.2), (-34.0, 21.0)],
+               zt, 0.24, [(u, 19.0 if u < 95 else 18.4) for u in us], zp, col=(120, 118, 112), top=(74, 76, 80), soffit=(206, 198, 182), arm=3.9, lamps=(17.4,), purlin=(16.4,))
+        self.track_furniture(m, d, A, us, 17.9, zp, zt - 0.24, (1, 1))
+        us = np.arange(-6.0, 152.0, 9.2)
+        canopy(m, d, self.osm("w1076526699"), 209.9, 0.34, [(u, 30.75 - 0.0055 * u) for u in us], self.zp2, col=(140, 138, 132), top=(176, 174, 166), soffit=(208, 206, 198), arm=2.7, lamps=(29.3, 32.0), purlin=(28.6, 32.9))
+        self.track_furniture(m, d, A, us, 30.6, self.zp2, 209.56, (2, 3), w=1.5)
+        # the bus stops' canopy, in a wide bend beside the buffers
+        P = self.osm("w1076526702")
+        q = shapely.Polygon(P).buffer(0)
+        zb = 208.75
+        steel = (72, 78, 84)
+        m_flat(m, METAL, q, zb, (92, 96, 100))
+        m.ring(METAL, np.array(shapely.geometry.polygon.orient(q).exterior.coords)[:-1], zb - 0.24, zb, (92, 96, 100))
+        m_flat(m, sk.RIB, q, zb - 0.22, (190, 190, 186), up=False)
+        L = shapely.LineString([(-30.0, 21.8), (8.0, 43.0), (13.0, 45.0), (31.0, 45.1)])
+        for t in np.arange(1.0, L.length, 5.2):
+            c = np.array(L.interpolate(t).coords[0])
+            z = self.g(*m.F.W(*c, 0)[:2])
+            m.tube(METAL, [m.F.W(*c, z - 0.1), m.F.W(*c, zb - 0.2)], 0.1, steel, 8)
+            e = np.array(L.interpolate(t + 0.5).coords[0]) - c
+            e /= np.hypot(*e)
+            n = np.array([-e[1], e[0]]) * 1.9
+            Side(c - n, c + n).box(m, 0, 3.8, zb - 0.42, zb - 0.22, steel, 0.05, -0.05, METAL)
+
+
+def locarno_textures():
+    rng = np.random.default_rng(1874 + 7)
+    A = ck.dr.Atlas(2048)
+    gl = sk.glazing
+    A.put("arch_door", gl(240, 480, rng, frame=(58, 62, 66), cols=2, rows=(0.27, 0.34), base=(44, 50, 56), bar=9, light=0.6))
+    A.put("win_tall", gl(200, 440, rng, frame=(70, 74, 78), cols=1, rows=(0.27, 0.4), base=(50, 56, 62), bar=9))
+    A.put("pair", gl(260, 280, rng, frame=(66, 62, 58), cols=4, rows=(0.3,), base=(46, 52, 58)))
+    A.put("win", gl(150, 300, rng, frame=(78, 72, 66), cols=2, rows=(0.3, 0.65), base=(48, 52, 58)))
+    A.put("louvre", sk.louvre(150, 300, (190, 184, 172)))
+    A.put("door", gl(170, 380, rng, frame=(62, 66, 70), cols=1, rows=(0.22,), base=(58, 62, 66), bar=12))
+    for k in range(3):
+        A.put(f"shop{k}", ck.curtain_cell(300, 290, rng, frame=(56, 58, 62), mull=2, trans=0.2, inside=ck.shop_inside if k != 1 else ck.office_inside))
+    im = Image.new("RGBA", (700, 170), (188, 182, 172, 0))              # a pierced panel: rings and crosses in stone
+    dd = ImageDraw.Draw(im)
+    c = (188, 182, 172, 255)
+    for k in range(5):
+        x = 70 + 140 * k
+        if k % 2 == 0:
+            dd.ellipse([x - 66, 19, x + 66, 151], outline=c, width=26)
+            dd.ellipse([x - 20, 65, x + 20, 105], fill=c)
+        else:
+            dd.line([(x - 66, 12), (x + 66, 158)], fill=c, width=24)
+            dd.line([(x - 66, 158), (x + 66, 12)], fill=c, width=24)
+    dd.rectangle([0, 0, 700, 14], fill=c)
+    dd.rectangle([0, 156, 700, 170], fill=c)
+    A.put("balus", im)
+    sk.rail_pictures(A, rng, "Locarno", (1, 2, 3), "ABC")
+    return sk.files_of(A, rng), A
+
+
+# ================================================================== Chiasso
+PINK_CH = (222, 184, 164)
+GREENISH = (222, 222, 184)        # the platform side and the head towards Italy
+GREY_CH = (182, 179, 172)
+ROOF_CH = (104, 88, 78)
+
+
+def roof_faces(m, planes, col=ROOF_CH):
+    """Tile planes [[(u, v, z) x 3 or 4], ...], uvs along the eaves and down the fall line as Frame hips."""
+    for P in planes:
+        Q = [np.asarray(m.F.W(*p), float) for p in P]
+        n = np.cross(Q[1] - Q[0], Q[2] - Q[0])
+        n = n if n[2] > 0 else -n
+        down = n[:2] / max(np.linalg.norm(n[:2]), 1e-9)
+        c = max(n[2] / np.linalg.norm(n), 0.3)
+        uv = lambda q: (float(q[:2] @ (-down[1], down[0])) / ROOF_TILE, float(q[:2] @ down) / c / ROOF_TILE)
+        for t in [[Q[0], Q[k], Q[k + 1]] for k in range(1, len(Q) - 1)]:
+            m.tri(ck.ROOF, t, n, [uv(q) for q in t], sk.tint(col, ck.TEGOLE_MEAN))
+
+
+class Chiasso(Station):
+    """The border station of 1932: the granite portico with three tall windows and its deep canopy, the two-storey body
+    beside it, the long low wings, the canopies of platform 1 and of the wide island platform."""
+    NAME = "chiasso"
+    CENTRE = (12965.0, -17492.0)
+    F = Frame((13034.89, -17516.68), (12905.89, -17444.08))
+    ZLO, ZHI = 233.0, 256.0
+    G = 235.85
+    CUTS = ((-1.5, -7.6, 153.0, 30.0), "w1006121109", "w1088349916")
+    V1 = 22.6                                                     # the platform wall
+
+    def build(self, A, g):
+        m, d, self.g = self.m, self.d, g
+        self.st = pl(GREY_CH)
+        self.lt = pl((198, 195, 188))
+        self.wing(m, d, A, 0.0, 76.3, 1)
+        self.wing(m, d, A, 120.0, 148.3, -1)
+        self.body(m, d, A)
+        self.portico(m, d, A)
+        self.tracks(m, d, A)
+        # the low link to the next building
+        m.box(ck.PLASTER, 148.3, 152.8, 7.0, 22.6, 234.5, 243.0, pl(GREENISH), skip=("-z", "-u"))
+        band(m, box_outline(148.3, 152.8, 7.0, 22.6), 242.8, 243.15, 0.2, self.st)
+
+    def bay_front(self, m, sd, s, ops, up=False):
+        """One bay of the street side: a granite frame from the plinth to the frieze, the tall window, the spandrel."""
+        G = self.G
+        ops.append((rect(s, G + 1.75, 1.7, 3.0), "tall"))
+        top = G + (9.25 if up else 6.45)
+        holes = [rect(s, G + 1.75, 1.7, 3.0)]
+        z2 = G + (6.95 if up else 5.2)
+        h2 = 1.75 if up else 1.0
+        ops.append((rect(s, z2, 1.7, h2), "pair" if up else "transom"))
+        holes.append(rect(s, z2, 1.7, h2))
+        f = shapely.box(s - 1.28, G + 1.2, s + 1.28, top).difference(shapely.unary_union(holes))
+        sd.plate(m, f, self.st, 0, 0.1)
+        sd.box(m, s - 1.1, s + 1.1, G + 1.55, G + 1.75, self.lt, 0.2)
+        if up:
+            sd.box(m, s - 1.45, s + 1.45, G + 5.35, G + 5.55, self.lt, 0.3)
+            sd.box(m, s - 1.3, s + 1.3, G + 5.15, G + 5.35, self.lt, 0.18)
+            sd.box(m, s - 1.1, s + 1.1, G + 6.78, G + 6.95, self.lt, 0.18)
+            sd.panel(m, sk.PLASTER, shapely.box(s - 0.75, G + 5.8, s + 0.75, G + 6.6), pl((162, 160, 154)), 0.115)
+
+    def wing(self, m, d, A, u0, u1, end):
+        """A low wing. end +1: its hipped head is at u0 (towards Italy), -1: at u1; the other end meets the body."""
+        G, top, v0, v1, st = self.G, 7.4, -0.2, self.V1, self.st
+        P = box_outline(u0, u1, v0, v1)
+        n = int(round((u1 - u0) / 3.95))
+        p = (u1 - u0) / n
+        cs = [p * (j + 0.5) for j in range(n)]
+        sd = Side(P[0], P[1])
+        ops = []
+        shop = n - 1 if end == 1 else -1
+        for j, s in enumerate(cs):
+            if j != shop:
+                self.bay_front(m, sd, s, ops)
+        if shop >= 0:
+            ops.append((rect(cs[shop], G + 0.85, 3.0, 3.3), "shop"))
+        sd.wall(m, d, A, [(G - 1.4, G + top, PINK_CH)], ops, reveal=0.3, reveal_col=GREY_CH)
+        for j in range(3, n - 1, 5):                                       # the downpipes
+            u, v = sd.uv(j * p, 0.16)
+            m.tube(METAL, [m.F.W(u, v, G + 0.2), m.F.W(u, v, G + 6.9)], 0.055, (96, 66, 50), 6)
+        if shop >= 0:                                                  # the shop at the end: black canopy, steps, sign
+            s = cs[shop]
+            m.box(METAL, u0 + s - 2.6, u0 + s + 1.9, -3.4, v0, G + 4.35, G + 4.75, (34, 36, 40))
+            for k in range(5):
+                m.box(STONE_M, u0 + s - 1.9, u0 + s + 1.9, -2.6 + 0.4 * k, v0 + 0.02, G - 0.6, G + 0.17 * (k + 1), (164, 162, 156), skip=("-z",))
+            d.picture(CUT, u0 + s - 0.35, -3.42, G + 4.55, 3.3, 0.8, "-v", A, "shopsign", off=0.02)
+        # the platform side: pilastered frames with arched windows and doors, from the platform up
+        z = self.zp1
+        sd = Side(P[2], P[3])
+        ops = [(arch(s, z + (0.05 if j % 3 == 0 else 0.95), 1.55, 3.75 if j % 3 == 0 else 2.85), "archdoor" if j % 3 == 0 else "archwin") for j, s in enumerate(cs)]
+        sd.wall(m, d, A, [(z - 1.0, G + top, GREENISH)], ops, reveal=0.3, reveal_col=(172, 176, 156))
+        pil = pl((172, 176, 156))
+        for s, (g, _) in zip(cs, ops):
+            f = shapely.box(s - 1.3, z + 0.02, s + 1.3, z + 4.75).difference(g)
+            sd.plate(m, f, pil, 0, 0.09)
+        # the head
+        i = 3 if end == 1 else 1
+        sd = Side(P[i], P[(i + 1) % 4])
+        L = sd.L
+        z = G + (0.55 if end == 1 else 0.2)
+        cc = [2.4, 7.0, 13.2, 17.4]
+        ops = [(rect(s, z + (1.5 if j in (0, 3) else 0.05), 1.45, 1.9 if j in (0, 3) else 3.35), "pair" if j in (0, 3) else "portal") for j, s in enumerate(cc)]
+        sd.wall(m, d, A, [(G - 1.4, G + top, GREENISH if end == 1 else PINK_CH)], ops, reveal=0.45, reveal_col=GREY_CH)
+        for s, (g, _) in zip(cc, ops):
+            b = g.bounds
+            sd.plate(m, shapely.box(b[0] - 0.42, b[1] - (0.9 if b[1] > z + 1 else 0), b[2] + 0.42, z + 4.1).difference(g), st, 0, 0.1)
+        for a, b in ((0, 0.9), (L - 0.9, L), (10.0, 10.9)):
+            sd.box(m, a, b, G + 0.4, G + 6.4, self.lt, 0.08)
+        skip = (1,) if end == 1 else (3,)
+        moulding(m, P, [(0.12, G - 1.4), (0.12, G + 1.1), (0.04, G + 1.2), (0, G + 1.2)], st, skip=skip + (2,))
+        moulding(m, P, [(0, G + 6.45), (0.1, G + 6.45), (0.1, G + 7.0), (0.32, G + 7.12), (0.32, G + 7.2), (0.55, G + 7.32), (0.55, G + top + 0.04), (0, G + top + 0.06)], st, skip=skip)
+        o, e, r = 0.75, G + top + 0.05, 247.85
+        vm, h = (v0 + v1) / 2, (v1 - v0) / 2 + o
+        a, b = (u0 - o, u1) if end == 1 else (u1 + o, u0)
+        k = a + h * end
+        roof_faces(m, [[(a, v0 - o, e), (b, v0 - o, e), (b, vm, r), (k, vm, r)], [(a, v1 + o, e), (b, v1 + o, e), (b, vm, r), (k, vm, r)],
+                       [(a, v0 - o, e), (a, v1 + o, e), (k, vm, r)]])
+        lo, hi = min(a, b), max(a, b)
+        for q in ([(lo, v0 - o), (hi, v0 - o)], [(hi, v1 + o), (lo, v1 + o)], [(a, v1 + o), (a, v0 - o)] if end == 1 else [(a, v0 - o), (a, v1 + o)]):
+            x = Side(*q)
+            x.panel(m, METAL, shapely.box(0, e - 0.16, x.L, e), (104, 74, 58))
+        m_flat(m, ck.PLASTER, shapely.box(lo, v0 - o, hi, v1 + o).difference(shapely.box(lo + (o if end == 1 else 0), v0, hi - (o if end == -1 else 0), v1)), e - 0.15, self.st, up=False)
+        for u in ((18.0, 44.0) if end == 1 else (134.0,)):              # chimneys and skylights
+            m.box(ck.PLASTER, u - 0.45, u + 0.45, vm - 2.4, vm - 1.5, r - 1.8, r + 0.9, pl((176, 150, 130)), skip=("-z",))
+            m.box(STONE_M, u - 0.58, u + 0.58, vm - 2.53, vm - 1.37, r + 0.9, r + 1.02, (120, 112, 106))
+            t = (r - e) / h
+            z = e + t * (h - 4.0)
+            m.face(ck.FLAT_MAT, (u + 6, vm - 5.2, z - 1.2 * t + 0.12), (u + 9, vm - 5.2, z - 1.2 * t + 0.12), (u + 9, vm - 2.8, z + 1.2 * t + 0.12), (u + 6, vm - 2.8, z + 1.2 * t + 0.12),
+                   (0, -t, 1), (120, 140, 166))
+
+    def body(self, m, d, A):
+        G, st, u0, u1, v0, v1 = self.G, self.st, 76.3, 120.0, -0.25, 21.9
+        top = 11.3
+        for a, b, n in ((u0, 85.5, 2), (105.7, u1, 3)):
+            sd = Side((a, v0), (b, v0))
+            p = sd.L / n
+            ops = []
+            for j in range(n):
+                self.bay_front(m, sd, p * (j + 0.5), ops, up=True)
+            sd.wall(m, d, A, [(G - 1.4, G + top, PINK_CH)], ops, reveal=0.3, reveal_col=GREY_CH)
+            for j in range(n + 1):
+                s = min(max(j * p, 0.42), sd.L - 0.42)
+                sd.box(m, s - 0.42, s + 0.42, G + 1.2, G + 8.95, st, 0.14)
+                sd.box(m, s - 0.52, s + 0.52, G + 8.95, G + 9.3, self.lt, 0.22)
+            Q = [(a, v0), (b, v0)]
+            moulding(m, Q, [(0.16, G - 1.4), (0.16, G + 1.1), (0.04, G + 1.2), (0, G + 1.2)], st, closed=False)
+        P = box_outline(u0, u1, v0, v1)
+        prof = [(v0 - 0.75, G + top + 0.08), (5.3, 250.05), (9.6, 248.3), (v1 + 0.9, 246.15)]
+        gable = [(v0, G + 6.0), (v1, G + 6.0), (v1, 246.0), (9.6, 248.2), (5.3, 249.95), (v0, G + top)]
+        for i, u in ((3, u0), (1, u1)):                                # the gable walls over the wings' roofs
+            sd = Side(P[i], P[(i + 1) % 4])
+            sd.panel(m, sk.PLASTER, shapely.Polygon([((v1 - v) if i == 3 else (v - v0), z) for v, z in gable]), pl(PINK_CH))
+        for Q in ([(u0, v0 + 7), (u0, v0), (85.5, v0)], [(105.7, v0), (u1, v0), (u1, v0 + 7)]):
+            moulding(m, Q, [(0, G + 9.3), (0.12, G + 9.3), (0.12, G + 9.6), (0.06, G + 9.65), (0.06, G + 10.5), (0.3, G + 10.65), (0.3, G + 10.8), (0.62, G + 10.95), (0.62, G + top + 0.05), (0, G + top + 0.1)], st, closed=False)
+            modillions(m, Q, G + 10.65, G + 10.93, 0.06, 0.56, st, 0.75, 0.22, closed=False)
+        roof_faces(m, [[(u0 - 0.6, a[0], a[1]), (u1 + 0.6, a[0], a[1]), (u1 + 0.6, b[0], b[1]), (u0 - 0.6, b[0], b[1])] for a, b in zip(prof[:-1], prof[1:])])
+        # the upper storey over the platform canopy
+        sd = Side((u1, v1), (u0, v1))
+        cs = [sd.L * (j + 0.5) / 14 + q for j in range(14) for q in (-0.62, 0.62)]
+        sd.wall(m, d, A, [(242.0, 246.1, (232, 222, 196))], [(rect(s, 243.75, 0.95, 1.35), "win" if k % 5 else "louvre") for k, s in enumerate(cs)], reveal=0.18)
+        band(m, [(u1, v1), (u0, v1)], 243.5, 243.72, 0.08, self.lt, closed=False)
+        x = Side((u1 + 0.6, v1 + 0.9), (u0 - 0.6, v1 + 0.9))
+        x.panel(m, METAL, shapely.box(0, 245.95, x.L, 246.16), (150, 150, 146))
+        m.face(ck.PLASTER, (u0 - 0.6, v1, 246.05), (u1 + 0.6, v1, 246.05), (u1 + 0.6, v1 + 0.9, 246.0), (u0 - 0.6, v1 + 0.9, 246.0), (0, 0, -1), pl((226, 222, 212)))
+        # its ground floor on platform 1
+        z = self.zp1
+        sd = Side((u1, self.V1), (u0, self.V1))
+        n = 11
+        cs = [sd.L * (j + 0.5) / n for j in range(n)]
+        ops = [(arch(s, z + 0.05, 1.9, 3.9), "archdoor") for s in cs]
+        sd.wall(m, d, A, [(z - 1.0, 242.6, GREENISH)], ops, reveal=0.35, reveal_col=(172, 176, 156))
+        for s, (g, _) in zip(cs, ops):
+            sd.plate(m, shapely.box(s - 1.5, z + 0.02, s + 1.5, z + 4.8).difference(g), pl((172, 176, 156)), 0, 0.09)
+        m_flat(m, ck.FLAT_MAT, shapely.box(u0, v1, u1, self.V1), 242.58, (140, 138, 134))
+
+    def portico(self, m, d, A):
+        G, st, lt, u0, u1, v0 = self.G, self.st, self.lt, 85.5, 105.7, -2.5
+        sd = Side((u0, v0), (u1, v0))
+        fl = G + 0.9
+        big, side = [6.3, 10.1, 13.9], [2.35, 17.85]
+        ops = [(rect(s, G + 4.75, 2.55, 4.45), "big") for s in big] + [(rect(s, fl, 2.5, 3.0), "door") for s in big]
+        for s in side:
+            ops += [(rect(s, G + 1.75, 1.75, 3.0), "tall"), (rect(s, G + 6.95, 1.75, 1.8), "pair")]
+        sd.wall(m, d, A, [(G - 1.4, G + 13.0, GREY_CH)], ops, reveal=0.38)
+        sd.joints(m, G + 1.4, G + 9.2, 0.78, pl((136, 134, 130)), shapely.unary_union([g.buffer(0.3) for g, _ in ops]))
+        for s in big:
+            sd.frame(m, s, G + 4.75, 2.55, 4.45, lt, b=0.3, o=0.1, sill=False)
+        for s in side:
+            sd.frame(m, s, G + 1.75, 1.75, 3.0, lt, b=0.24, o=0.09)
+            sd.frame(m, s, G + 6.95, 1.75, 1.8, lt, b=0.24, o=0.09)
+            sd.box(m, s - 1.45, s + 1.45, G + 5.4, G + 5.62, lt, 0.34)
+            sd.box(m, s - 1.25, s + 1.25, G + 5.18, G + 5.4, lt, 0.2)
+        for s in (0.55, 4.25, 15.95, 19.65):                            # the pilasters
+            sd.box(m, s - 0.55, s + 0.55, G + 1.2, G + 8.95, lt, 0.17)
+            sd.box(m, s - 0.66, s + 0.66, G + 8.95, G + 9.4, lt, 0.27)
+            sd.box(m, s - 0.64, s + 0.64, G + 1.2, G + 1.5, lt, 0.24)
+        for e in ((u0, 0.0), (u1, v0)):                                 # the returns
+            q = Side(e, (e[0], v0 if e[1] == 0 else 0.0))
+            q.wall(m, d, A, [(G - 1.4, G + 13.0, GREY_CH)], [])
+        Q = [(u0, 0.4), (u0, v0), (u1, v0), (u1, 0.4)]
+        moulding(m, Q, [(0.16, G - 1.4), (0.16, G + 1.1), (0.04, G + 1.2), (0, G + 1.2)], st, closed=False)
+        moulding(m, Q, [(0, G + 9.4), (0.14, G + 9.4), (0.14, G + 9.62), (0.2, G + 9.66), (0.2, G + 9.9), (0.06, G + 9.95), (0.06, G + 10.75), (0.35, G + 10.9), (0.35, G + 11.05),
+                        (0.95, G + 11.25), (0.95, G + 11.55), (0, G + 11.6)], lt, closed=False)
+        modillions(m, Q, G + 10.95, G + 11.22, 0.06, 0.86, lt, 0.72, 0.26, closed=False)
+        # the attic with its little arched tablet
+        sd.box(m, 0.0, sd.L, G + 12.85, G + 13.05, lt, 0.12, -0.5)
+        sd.box(m, 7.5, 12.7, G + 11.6, G + 13.25, lt, 0.1, -0.5)
+        g = arch(10.1, G + 11.6, 3.2, 2.35, rise=1.0)
+        sd.plate(m, g, lt, -0.5, 0.18)
+        sd.plate(m, g.difference(shapely.affinity.scale(g, 0.72, 0.8, origin=(10.1, G + 11.6))), st, 0.18, 0.27)
+        m_flat(m, ck.FLAT_MAT, shapely.box(u0, v0, u1, 0.8), G + 13.0, (150, 148, 142))
+        m.face(ck.PLASTER, (u1, 0.8, G + 11), (u0, 0.8, G + 11), (u0, 0.8, G + 13.05), (u1, 0.8, G + 13.05), (0, 1, 0), st)
+        # the canopy on its two big consoles, the steps
+        a, b, w0 = u0 + 3.7, u1 - 3.7, v0 - 4.6
+        m.box(STONE_M, a, b, w0, v0, G + 4.2, G + 4.5, (128, 126, 120))
+        m.box(STONE_M, a - 0.15, b + 0.15, w0 - 0.15, v0, G + 4.5, G + 4.68, (142, 140, 134))
+        for u in np.linspace(a + 0.4, b - 0.4, 7):
+            m.box(STONE_M, u - 0.13, u + 0.13, w0 + 0.3, v0, G + 3.95, G + 4.2, (118, 116, 112), skip=("+z",))
+        for u in (a + 0.45, b - 0.45):
+            for q in (-1, 1):
+                m.face(STONE_M, (u + 0.25 * q, v0, G + 3.0), (u + 0.25 * q, v0 - 2.6, G + 4.0), (u + 0.25 * q, v0 - 2.6, G + 4.2), (u + 0.25 * q, v0, G + 4.2), (q, 0, 0), (132, 130, 124))
+            m.face(STONE_M, (u - 0.25, v0, G + 3.0), (u + 0.25, v0, G + 3.0), (u + 0.25, v0 - 2.6, G + 4.0), (u - 0.25, v0 - 2.6, G + 4.0), (0, -0.4, -1), (120, 118, 112))
+            d.box(METAL, u - 0.17, u + 0.17, v0 - 0.75, v0 - 0.41, G + 2.75, G + 3.1, (250, 248, 238))
+        for k in range(5):
+            m.box(STONE_M, a - 0.6 + 0.12 * k, b + 0.6 - 0.12 * k, v0 - 2.6 + 0.36 * k, v0 + 0.03, G - 0.7, G + 0.18 * (k + 1), (160, 158, 152), skip=("-z",))
+        m.box(METAL, 91.8, 99.4, w0 - 0.1, w0 + 0.1, G + 4.72, G + 5.52, (250, 250, 248))
+        d.picture(ATLAS, 95.6, w0 - 0.1, G + 4.72, 5.25, 0.8, "-v", A, "operator", off=0.02)
+        for u, q in ((u0 + 1.0, -1), (u1 - 1.0, 1)):
+            m.box(METAL, u - 0.05, u + 0.05, v0 - 0.5, v0 - 0.1, G + 5.95, G + 6.05, (70, 72, 76))
+            clock(m, d, A, u, v0 - 1.0, G + 6.0, 0.55, axis="u")
+        for u in (92.0, 99.2):                                          # the two flag poles on the attic
+            m.tube(METAL, [m.F.W(u, 0.3, G + 13.0), m.F.W(u, 0.3, G + 18.5)], 0.05, (214, 214, 210), 6)
+
+    zp1, zp2 = 237.3, 237.32
+
+    def tracks(self, m, d, A):
+        q = shapely.Polygon(self.osm("w77800014")).buffer(0).union(shapely.box(-0.5, 22.4, 152.0, 25.0)).intersection(shapely.box(-122, 20, 200, 40))
+        platform(m, np.array(max(sk._polys(q), key=lambda x: x.area).exterior.coords)[:-1], self.zp1, 235.6, edge=shapely.box(-400, 27.0, 400, 60))
+        q = shapely.Polygon(self.osm("r8475058")).buffer(0).intersection(shapely.box(-122, 40, 194.8, 70))
+        platform(m, np.array(max(sk._polys(q), key=lambda x: x.area).exterior.coords)[:-1], self.zp2, 235.9)
+        white, dark = (222, 222, 218), (74, 78, 82)
+        zt = 242.5
+        us = np.arange(-4.0, 196.0, 9.8)
+        P = [(-8.5, 22.4), (196.8, 22.4), (196.8, 29.4), (-8.5, 29.4)]
+        canopy(m, d, P, zt, 0.3, [(u, 26.9) for u in us], self.zp1, col=(120, 122, 122), top=(150, 150, 148), soffit=white, arm=3.4, lamps=(25.6,), steel=dark, purlin=(24.2, 28.6))
+        self.track_furniture(m, d, A, us, 26.9, self.zp1, zt - 0.3, (1, 1))
+        us = np.arange(-31.0, 192.0, 10.4)
+        canopy(m, d, self.osm("w1006121109"), zt, 0.3, [(u, 52.4) for u in us], self.zp2, col=(120, 122, 122), top=(150, 150, 148), soffit=white, arm=5.2, lamps=(49.2, 56.4), steel=dark, purlin=(48.2, 57.2))
+        self.track_furniture(m, d, A, us, 52.4, self.zp2, zt - 0.3, (4, 5), w=2.8, keep=((-36.0, 23.0), (104.0, 113.0)))
+        for k in ("w1088356322", "w1088356324"):                         # the timber waiting rooms and the stair heads
+            P = self.osm(k)
+            P = np.array(shapely.geometry.polygon.orient(shapely.Polygon(P)).exterior.coords)[:-1]
+            for i in range(len(P)):
+                sd = Side(P[i], P[(i + 1) % len(P)])
+                n = max(1, int(sd.L // 4.4))
+                p = sd.L / n
+                sd.wall(m, d, A, [(self.zp2 - 0.2, zt - 0.34, (150, 92, 58))], [(rect(p * (j + 0.5), self.zp2 + 0.75, min(p - 1.0, 2.8), 1.9), "wait") for j in range(n)] if sd.L > 3 else [], reveal=0.1)
+
+
+def chiasso_textures():
+    rng = np.random.default_rng(1932)
+    A = ck.dr.Atlas(2048)
+    gl = sk.glazing
+    dk = (48, 44, 42)
+    A.put("big", gl(260, 460, rng, frame=dk, cols=4, rows=(0.14, 0.32, 0.5, 0.68, 0.86), base=(66, 64, 62), bar=6))
+    A.put("tall", gl(190, 330, rng, frame=dk, cols=3, rows=(0.25, 0.62), base=(54, 58, 62), bar=6, light=0.3))
+    A.put("transom", gl(190, 110, rng, frame=dk, cols=2, rows=(), base=(58, 62, 66), bar=6))
+    A.put("pair", gl(200, 200, rng, frame=(76, 82, 88), cols=2, rows=(0.55, 0.65, 0.75), base=(62, 76, 92), bar=4))
+    A.put("door", gl(280, 330, rng, frame=dk, cols=4, rows=(0.24,), base=(46, 46, 48), bar=8, light=1.0))
+    A.put("portal", gl(150, 340, rng, frame=(62, 60, 56), cols=1, rows=(0.2,), base=(66, 66, 58), bar=12))
+    A.put("archdoor", gl(180, 440, rng, frame=(92, 82, 72), cols=2, rows=(0.27, 0.34, 0.7), base=(70, 82, 90), bar=8, light=0.4))
+    A.put("archwin", gl(180, 340, rng, frame=(92, 82, 72), cols=2, rows=(0.34, 0.44), base=(74, 86, 94), bar=8))
+    A.put("win", gl(120, 180, rng, frame=(104, 84, 66), cols=2, rows=(), base=(58, 62, 66)))
+    A.put("louvre", sk.louvre(120, 180, (198, 192, 178)))
+    A.put("wait", gl(300, 200, rng, frame=(70, 66, 62), cols=3, rows=(), base=(72, 84, 88), bar=6, light=0.6))
+    A.put("shop", ck.curtain_cell(300, 330, rng, frame=(36, 38, 42), mull=2, trans=0.2, inside=ck.shop_inside))
+    A.put("shopsign", ck.letters("migrusino", 640, 156, (244, 130, 30, 255), WHITE + (255,), sk.INTER_B, 104))
+    sk.rail_pictures(A, rng, "Chiasso", (1, 4, 5), "EBC")
+    return sk.files_of(A, rng), A
+
+
+# ================================================================== Mendrisio
+YELLOW = (238, 196, 98)
+ASHLAR = (208, 204, 194)
+CONCRETE = (206, 203, 194)
+
+
+class Mendrisio(Station):
+    """The yellow station with its two hipped towers and the glazed top floor between them, the lean annexes under the
+    long platform canopy, the two island platforms and the concrete canopy of the bus station (2021)."""
+    NAME = "mendrisio"
+    CENTRE = (8772.0, -13468.0)
+    F = Frame((8757.1, -13487.89), (8763.74, -13479.96))
+    ZLO, ZHI = 326.5, 345.0
+    G = 328.5
+    CUTS = ((-15.6, -1.0, 31.8, 15.4), "w315225832", "w611764006", "w611764008", "w1216054934")
+
+    def build(self, A, g):
+        m, d, self.g = self.m, self.d, g
+        self.w = pl((196, 192, 182))
+        self.tower(m, d, A, 0.0, 10.3, 0.0)
+        self.tower(m, d, A, 21.8, 30.6, 0.5)
+        self.middle(m, d, A)
+        self.annex(m, d, A)
+        self.tracks(m, d, A)
+        self.buses(m, d, A)
+
+    def zones(self, z0, z1):
+        G = self.G
+        return [(z0, G + 3.0, ASHLAR), (G + 3.0, G + z1, YELLOW)]
+
+    def ground(self, m, sd, ops, z0):
+        """Ashlar blocks with their joints, grooves in the plaster above, the string course."""
+        G = self.G
+        holes = shapely.unary_union([g.buffer(0.22) for g, _ in ops]) if ops else None
+        sd.joints(m, z0 + 0.55, G + 2.95, 0.55, pl((150, 146, 138)), holes)
+        sd.joints(m, G + 3.35, G + 4.85, 0.36, pl((196, 156, 74)), holes)
+        for k, z in enumerate(np.arange(z0 + 0.55, G + 2.9, 0.55)):    # the upright joints
+            for x in np.arange(0.5 + 0.55 * (k % 2), sd.L - 0.2, 1.1):
+                p = shapely.box(x - 0.02, z, x + 0.02, z + 0.55)
+                if holes is None or not p.intersects(holes):
+                    sd.panel(m, sk.PLASTER, p, pl((158, 154, 146)), 0.012)
+
+    def string(self, m, P, skip=(), closed=True):
+        G = self.G
+        moulding(m, P, [(0, G + 4.88), (0.1, G + 4.88), (0.16, G + 5.0), (0.16, G + 5.18), (0.08, G + 5.24), (0.08, G + 5.42), (0, G + 5.46)], self.w, skip=skip, closed=closed)
+
+    def tower(self, m, d, A, u0, u1, v0):
+        G, top, v1 = self.G, 12.75, 15.2
+        P = box_outline(u0, u1, v0, v1)
+        south = u0 < 5
+        inner = 1 if south else 3
+        for i in range(4):
+            sd = Side(P[i], P[(i + 1) % 4])
+            z0 = G - 1.3
+            if i == 0:
+                cs, gr = [sd.L / 2], [(rect(sd.L / 2, G + 0.02, 1.5, 2.75), "door")]
+            elif i == inner:
+                cs, gr = [], []
+            elif i == 2:
+                z0 = self.zp1 - 0.6
+                cs = [sd.L * 0.28, sd.L * 0.72]
+                gr = [(rect(cs[0], z0 + 0.62, 1.2, 2.5), "door"), (rect(cs[1], z0 + 1.5, 1.3, 1.6), "win")]
+            else:
+                cs = [sd.L * (j + 0.5) / 4 for j in range(4)]
+                gr = [(rect(s, G + 0.05, 1.35, 2.7), "door" if j % 2 else "shop") for j, s in enumerate(cs)]
+                if south:                                              # the annex stands before the rear half
+                    gr = [gr[k] for k in range(4) if cs[k] > sd.L - 4.0] if i == 3 else gr
+            ops = list(gr)
+            for s in cs:
+                ops += [(rect(s, G + 6.1, 1.05, 1.95), "win"), (rect(s, G + 9.45, 1.05, 1.75), "win")]
+            sd.wall(m, d, A, self.zones(z0, top), ops, reveal=0.24, reveal_col=ASHLAR)
+            self.ground(m, sd, gr, z0)
+            for s in cs:
+                sd.frame(m, s, G + 6.1, 1.05, 1.95, self.w, b=0.24, o=0.05)
+                sd.frame(m, s, G + 9.45, 1.05, 1.75, self.w, b=0.24, o=0.05)
+            for g, _ in gr:
+                b = g.bounds
+                sd.frame(m, (b[0] + b[2]) / 2, b[1], b[2] - b[0], b[3] - b[1], self.w, b=0.2, o=0.05, sill=False)
+        self.string(m, P)
+        o = 1.15                                                       # the white coved eaves
+        moulding(m, P, [(0, G + top - 0.55), (0.12, G + top - 0.5), (0.5, G + top - 0.2), (o - 0.03, G + top - 0.02), (0, G + top)], pl((240, 238, 230)))
+        hip(m, u0, u1, v0, v1, G + top + 0.12, G + top + 1.55, (104, 84, 74), o, trim=(104, 78, 64))
+
+    def middle(self, m, d, A):
+        G, u0, u1, v0, v1 = self.G, 10.3, 21.8, 3.2, 15.2
+        sd = Side((u0, v0), (u1, v0))
+        cs = [sd.L / 2 + k * 3.3 for k in (-1, 0, 1)]
+        gr = [(rect(s, G + 0.03, 2.2, 2.85), "entry" if k == 1 else "shop") for k, s in enumerate(cs)]
+        ops = gr + [(rect(s, G + 6.05, 1.5, 1.9), "pair") for s in cs] + [(shapely.box(0.25, G + 9.25, sd.L - 0.25, G + 10.3), "band")]
+        sd.wall(m, d, A, self.zones(G - 1.3, 10.35), ops, reveal=0.24, reveal_col=ASHLAR)
+        self.ground(m, sd, gr, G - 1.3)
+        for g, _ in gr:
+            sd.frame(m, g.centroid.x, G + 0.03, 2.2, 2.85, self.w, b=0.16, o=0.05, sill=False)
+        for s in cs:
+            sd.frame(m, s, G + 6.05, 1.5, 1.9, self.w, b=0.2, o=0.05)
+        self.string(m, [(u0, v0), (u1, v0)], closed=False)
+        clock(m, d, A, (u0 + u1) / 2, v0 - 0.12, G + 8.72, 0.4, axis="v")
+        m.box(METAL, 14.0, 18.1, v0 - 0.16, v0, G + 3.45, G + 4.05, (196, 26, 32))
+        d.picture(ATLAS, 16.05, v0 - 0.16, G + 3.47, 3.8, 0.56, "-v", A, "operator", off=0.015)
+        z0 = self.zp1 - 0.6
+        sd = Side((u1, v1), (u0, v1))
+        cs = [sd.L * (j + 0.5) / 4 for j in range(4)]
+        gr = [(rect(s, z0 + 0.62, 1.6, 2.6), "entry" if j == 2 else "shop") for j, s in enumerate(cs)]
+        sd.wall(m, d, A, self.zones(z0, 9.0), gr + [(rect(s, G + 6.1, 1.05, 1.9), "win") for s in cs], reveal=0.24, reveal_col=ASHLAR)
+        self.ground(m, sd, gr, z0)
+        for s in cs:
+            sd.frame(m, s, G + 6.1, 1.05, 1.9, self.w, b=0.24, o=0.05)
+        self.string(m, [(u1, v1), (u0, v1)], closed=False)
+        roof_faces(m, [[(u0, v0 - 0.9, G + 10.5), (u1, v0 - 0.9, G + 10.5), (u1, 9.8, 340.3), (u0, 9.8, 340.3)],
+                       [(u0, v1 + 0.8, G + 9.05), (u1, v1 + 0.8, G + 9.05), (u1, 9.8, 340.3), (u0, 9.8, 340.3)]], (104, 84, 74))
+        m.box(METAL, u0, u1, v0 - 0.95, v0 - 0.85, G + 10.33, G + 10.53, (104, 78, 64))
+        m.box(METAL, u0, u1, v1 + 0.75, v1 + 0.85, G + 8.88, G + 9.08, (104, 78, 64))
+        m.box(ck.PLASTER, u0, u1, v0 - 0.9, v0 + 0.05, G + 10.34, G + 10.4, pl((240, 238, 230)))
+        m.box(ck.PLASTER, u0, u1, v1 - 0.05, v1 + 0.8, G + 8.9, G + 8.96, pl((240, 238, 230)))
+        for u in (13.2, 19.0):
+            m.box(ck.PLASTER, u - 0.4, u + 0.4, 10.8, 11.6, 339.0, 341.4, pl((190, 130, 100)), skip=("-z",))
+            m.box(STONE_M, u - 0.5, u + 0.5, 10.7, 11.7, 341.4, 341.5, (120, 112, 106))
+
+    def annex(self, m, d, A):
+        """The low house against the south tower and the white cube with the automatic door."""
+        G = self.G
+        P = box_outline(-8.2, 0.0, 4.0, 15.2)
+        for i in (0, 2, 3):
+            sd = Side(P[i], P[(i + 1) % 4])
+            z0 = G - 1.0 if i != 2 else self.zp1 - 0.6
+            ops = [(rect(sd.L * f, G + 1.0, 1.1, 1.6), "win") for f in (0.32, 0.72)] if i != 3 else []
+            sd.wall(m, d, A, [(z0, G + 2.5, ASHLAR), (G + 2.5, 333.2, (226, 226, 218))], ops, reveal=0.26)
+            holes = shapely.unary_union([g.buffer(0.1) for g, _ in ops]) if ops else None
+            sd.joints(m, z0 + 0.55, G + 2.45, 0.5, pl((150, 146, 138)), holes)
+        m.box(ck.PLASTER, -14.6, -8.2, 6.2, 14.4, G - 1.0, G + 3.3, pl((238, 238, 236)), skip=("-z", "+u"))
+        d.picture(ATLAS, -11.3, 6.2, G + 0.12, 2.0, 2.5, "-v", A, "entry", off=0.02)
+        d.picture(ATLAS, -11.3, 6.2, G + 2.72, 2.4, 0.37, "-v", A, "operator", off=0.02)
+        machine(m, d, A, -13.5, 5.8, G + 0.05, "-v")
+        # the timber store on the other side
+        P = box_outline(33.0, 40.5, 13.4, 16.4)
+        for i in range(4):
+            sd = Side(P[i], P[(i + 1) % 4])
+            sd.panel(m, METAL, shapely.box(0, G - 0.4, sd.L, G + 3.1), (190, 134, 82))
+            for z in np.arange(G + 0.2, G + 3.0, 0.3):
+                sd.panel(m, METAL, shapely.box(0, z, sd.L, z + 0.03), (120, 80, 46), 0.01)
+        m_flat(m, METAL, shapely.box(33.0, 13.4, 40.5, 16.4), G + 3.1, (150, 104, 62))
+
+    zp1, zp2, zp4 = 329.0, 329.12, 329.05
+
+    def tracks(self, m, d, A):
+        G = self.G
+        steel, light = (92, 108, 116), (214, 214, 208)
+        far = lambda lo, hi: shapely.box(-400, lo, 400, hi)
+        q = shapely.Polygon(self.osm("w173912815")).buffer(0)
+        platform(m, np.array(q.exterior.coords)[:-1], self.zp1, 327.6, edge=far(20.6, 30))
+        # from the squares beside the station up to the platform
+        for a, b, v in ((-58.0, -21.3, 15.3), (-21.3, -14.7, 14.7), (30.6, 47.8, 15.4), (47.8, 67.5, 17.7)):
+            m.face(ASPHALT, (a, v - 4.2, G + 0.04), (b, v - 4.2, G + 0.04), (b, v + 0.2, self.zp1), (a, v + 0.2, self.zp1), (0, 0, 1), WHITE, 4.0)
+        zt = 333.75
+        cols = [(u, 18.6) for u in np.arange(-56.0, 62.0, 7.9)] + [(u, 14.6) for u in (47.0, 54.9, 61.0)] + [(-19.6, 3.0), (-19.6, 10.0)]
+        cols = [(u, v) for u, v in cols if v > 18 or not 32 < u < 41]
+        canopy(m, d, self.osm("w315225832"), zt, 0.32, cols, G, col=(150, 154, 154), top=(150, 146, 140), soffit=light, arm=3.2, lamps=(17.2, 20.2), steel=steel, purlin=(16.1, 21.2))
+        us = np.arange(-56.0, 62.0, 7.9)
+        self.track_furniture(m, d, A, us, 18.6, self.zp1, zt - 0.32, (1, 1))
+        for u in (5.2, 8.0, 24.0):
+            machine(m, d, A, u, 15.75, self.zp1, "+v")
+        two_faced(m, d, A, "name", -57.9, 19.0, zt - 1.2, 3.0, 0.5, axis="v")
+        two_faced(m, d, A, "name", 62.6, 17.6, zt - 1.2, 3.0, 0.5, axis="v")
+        us = np.arange(-43.0, 73.0, 8.4)
+        for key, pk, vm, z, tr, base in (("w611764008", "r8482450", 32.9, self.zp2, (2, 3), 327.6), ("w611764006", "r8482451", 46.8, self.zp4, (4, 5), 327.6)):
+            q = shapely.Polygon(self.osm(pk)).buffer(0)
+            q = max(sk._polys(q), key=lambda x: x.area)
+            platform(m, np.array(q.exterior.coords)[:-1], z, base)
+            canopy(m, d, self.osm(key), 333.55, 0.34, [(u, vm) for u in us], z, col=(196, 190, 172), top=(168, 164, 156), soffit=(226, 220, 200), arm=2.9, lamps=(vm - 1.5, vm + 1.5), steel=(104, 108, 110), purlin=(vm - 2.2, vm + 2.2))
+            self.track_furniture(m, d, A, us, vm, z, 333.2, tr, keep=((-2.0, 9.0), (30.0, 40.0)))
+            for a, b in ((-1.0, 8.0),):                                  # the stairs to the underpass
+                stair_well(m, d, A, a, b, vm - 1.25, vm + 1.25, z)
+
+    def buses(self, m, d, A):
+        """The bus station: a concrete slab with ribs under its edges on pairs of columns made of thin fins."""
+        u0, u1, v0, v1, zt = 55.6, 166.7, 3.0, 11.3, 333.6
+        P = box_outline(u0, u1, v0, v1)
+        c, c2 = CONCRETE, (192, 189, 180)
+        m.ring(STONE_M, P, zt - 0.85, zt, c)
+        m_flat(m, STONE_M, shapely.box(u0, v0, u1, v1), zt, (188, 186, 180), 2.0)
+        m_flat(m, STONE_M, shapely.box(u0, v0, u1, v1).difference(shapely.box(u0 + 0.2, 5.35, u1 - 0.2, 8.95)), zt - 0.6, c2, 2.0, up=False)
+        m.box(STONE_M, u0, u1, 5.35, 8.95, zt - 1.05, zt - 0.5, c2, skip=("+z",))
+        m.face(STONE_M, (u0, v0, zt - 0.85), (u0, v0 + 0.25, zt - 0.85), (u1, v0 + 0.25, zt - 0.85), (u1, v0, zt - 0.85), (0, 0, -1), c2)
+        m.face(STONE_M, (u0, v1, zt - 0.85), (u0, v1 - 0.25, zt - 0.85), (u1, v1 - 0.25, zt - 0.85), (u1, v1, zt - 0.85), (0, 0, -1), c2)
+        n = int((u1 - u0) / 1.12)
+        for k in range(n + 1):
+            u = u0 + 0.1 + (u1 - u0 - 0.2) * k / n
+            for a, b in ((v0 + 0.05, 5.35), (v1 - 0.05, 8.95)):
+                for q in (-1, 1):
+                    m.face(STONE_M, (u + 0.08 * q, a, zt - 0.86), (u + 0.08 * q, b, zt - 1.05), (u + 0.08 * q, b, zt - 0.6), (u + 0.08 * q, a, zt - 0.6), (q, 0, 0), c)
+                m.face(STONE_M, (u - 0.08, a, zt - 0.86), (u + 0.08, a, zt - 0.86), (u + 0.08, b, zt - 1.05), (u - 0.08, b, zt - 1.05), (0, 0, -1), c)
+        g = 328.32
+        isl = shapely.box(u0 + 1.0, 4.3, u1 - 1.0, 10.1).buffer(-1.4).buffer(1.4)
+        m.ring(STONE_M, np.array(shapely.geometry.polygon.orient(isl).exterior.coords)[:-1], 327.3, g, (150, 150, 146))
+        m_flat(m, STONE_M, isl, g, (186, 184, 178), 2.0)
+        for i, u in enumerate(np.arange(u0 + 4.2, u1 - 2, 9.35)):
+            for v in (5.75, 8.55):
+                for k in range(4):
+                    a = u - 0.85 + 0.46 * k
+                    m.box(STONE_M, a, a + 0.24, v - 0.55, v + 0.55, g, zt - 1.04, c, skip=("-z", "+z"))
+                m.box(STONE_M, u - 0.8, u + 0.7, v - 0.3, v + 0.3, g, zt - 1.04, c2, skip=("-z", "+z"))
+            if i % 2 == 0:
+                bench(m, u + 4.6, 7.2, g, col=(176, 172, 164))
+            else:
+                two_faced(m, d, A, "timetable", u + 3.0, 7.2, g + 0.7, 1.0, 1.42, axis="v")
+            for v in (6.4, 7.9):
+                d.box(METAL, u + 2.0, u + 2.3, v - 0.15, v + 0.15, zt - 1.09, zt - 1.05, (252, 250, 238), skip=("+z",))
+
+
+def mendrisio_textures():
+    rng = np.random.default_rng(1874 + 21)
+    A = ck.dr.Atlas(2048)
+    gl = sk.glazing
+    A.put("door", gl(170, 320, rng, frame=(64, 84, 92), cols=2, rows=(0.2,), base=(52, 72, 80), bar=9))
+    A.put("win", gl(150, 270, rng, frame=(70, 78, 82), cols=2, rows=(), base=(48, 58, 64), bar=6))
+    A.put("pair", gl(200, 250, rng, frame=(70, 78, 82), cols=2, rows=(), base=(48, 58, 64), bar=6))
+    A.put("band", gl(1000, 100, rng, frame=(60, 66, 70), cols=11, rows=(), base=(52, 72, 80), bar=6))
+    A.put("entry", gl(260, 330, rng, frame=(196, 200, 202), cols=2, rows=(0.18,), base=(78, 92, 96), bar=9, light=0.8))
+    A.put("shop", ck.curtain_cell(280, 330, rng, frame=(196, 200, 202), mull=1, trans=0.18, inside=ck.shop_inside))
+    sk.rail_pictures(A, rng, "Mendrisio", (1, 2, 3, 4, 5), "CBCBA")
+    return sk.files_of(A, rng), A
+
+
+STATIONS = [(Lugano, lugano_textures), (Bellinzona, bellinzona_textures), (Locarno, locarno_textures), (Chiasso, chiasso_textures),
+            (Mendrisio, mendrisio_textures)]
 
 
 def here(zone_area=None):
