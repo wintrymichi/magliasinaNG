@@ -38,12 +38,13 @@ import fartrees  # noqa: E402
 import worldmap  # noqa: E402
 import region  # noqa: E402
 import region_net  # noqa: E402
+import region_plan  # noqa: E402
 import spawns as spawn_fix  # noqa: E402
 import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
-ZONES_TAG, SLICES_TAG = "ticino-zones", os.environ.get("TICINO_ALL_TAG") or "ticino-all"
+ZONES_TAG, SLICES_TAG = region_plan.TAG, os.environ.get("TICINO_ALL_TAG") or "ticino-all"
 START_ZONE = "ti_0_m1"                  # Magliaso: the level starts at its default spawn point
 # The streamer's default terrain window (stream.lua M.WINDOW, samples; tests/test_region_base.py keeps them equal): its
 # base colour map is STREAM_WINDOW / basePx pixels a side, and the texture set's base slot must be that size, or the

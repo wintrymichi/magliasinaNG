@@ -29,7 +29,18 @@ import blocks  # noqa: E402
 import zipremote  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
-TAG = "ticino-zones"
+def zones_tag():
+    """The draft release with the zone zips: zones_release.txt, the file the workflows read too."""
+    path = os.path.join(HERE, "zones_release.txt")
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            for line in fh:
+                if line.strip() and not line.lstrip().startswith("#"):
+                    return line.split()[0]
+    return "ticino-zones"
+
+
+TAG = zones_tag()
 # Lake Maggiore lies at 193 m and Lake Lugano at 271: a lake bed under 150 m is clipped there (out of sight under the
 # water). Two zones carve far lower (ti_1_2 -116 m, ti_m3_9 -704 m: not real ground). The zones' terrains reach the
 # peaks round the canton (3,633 m): 150 + 3,500 m. One step is 5.3 cm (the Malcantone level alone had 1 cm).

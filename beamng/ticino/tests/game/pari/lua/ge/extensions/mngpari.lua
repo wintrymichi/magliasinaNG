@@ -92,8 +92,9 @@ local function ready()
   return scenetree.findObject('theLevelInfo') ~= nil
 end
 
-local function onUpdate(dtReal)
-  local dt = dtReal or 0
+-- dtReal is smoothed by the game and hides every spike: the frame time is dtRaw
+local function onUpdate(dtReal, dtSim, dtRaw)
+  local dt = dtRaw or dtReal or 0
   t = t + dt
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngpari/cfg.json')

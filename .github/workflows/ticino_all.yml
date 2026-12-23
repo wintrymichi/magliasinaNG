@@ -1,5 +1,5 @@
 # Ticino: every zone of beamng/ticino/zones/ticino_plan.json (built by zone_build.yml, zips on the DRAFT release
-# "ticino-zones") as one streaming level `ticino`, on the DRAFT release "ticino-all" (not public):
+# of zones_release.txt) as one streaming level `ticino`, on the DRAFT release "ticino-all" (not public):
 #   slice   one job per zone (region_slice.py): its terrain blocks, far ground, clipped shapes, tiles, forest and
 #           collision cells -> ticino_<zone>_<n>.zip. The jobs never see each other: the plan fixes what they share.
 #   base    after them (region_base.py): the scene with the welded AI roads, signals, sites, materials, info.json and
@@ -93,7 +93,8 @@ jobs:
       - name: Zone zip
         run: |
           mkdir -p "$W/src" "$W/out" "$W/dist"
-          id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '.[] | select(.tag_name == "ticino-zones") | .id')
+          ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq ".[] | select(.tag_name == \"$ZT\") | .id")
           # <zone>.zip, and <zone>_part2.zip... of a dense zone (GitHub: under 2 GiB a file)
           aids=$(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^${Z}(_part[0-9]+)?\\\\.zip$\")) | .id")
           [ -n "$aids" ] || { echo "no zip for $Z"; exit 1; }

@@ -183,7 +183,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - blocks.py hard-links the source level into the output and then wrote info.json over the linked file: the SOURCE
   v3.1.1 info.json got "Streaming test of the Ticino level:" once more per run (seen 4 times). Every write into the
   output goes through blocks.wopen (removes the path first). After a run, `find <src> -newer <zip>` must list nothing.
-- michi tests the Ticino mod on the Windows PC the main PC (2026-10-26, "questo qua è un pc windows usa questo"),
+- michi tests the Ticino mod on the main PC (Windows) (2026-10-26, "questo qua è un pc windows usa questo"),
   not on the Linux PC: no Python there, so ticino_test.yml cuts and packs on GitHub (draft release ticino-test) and
   tests/game/run_test.ps1 runs the test (autotest.lua, as the v3.0.40 runner did).
 - First in-game look (2026-10-26, the main PC, 0.40.3): level ticino loads in 9 s, no missing material, streaming
@@ -1371,3 +1371,28 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   without it. The new zones have wall_teeth itself, which is not idempotent: the slicer lowered 102,660 more vertices of
   ti_0_m1 on top. It now reads the zone's record (finish_steps.json, `teeth.feet_done`) and does only the saw pass (42,861).
   When a step goes into the pipeline, look for its double in beamng/ticino.
+
+## Same flight on both levels (bench kit `tests/game/pari`, 2026-12-22/23, the main PC, 0.41, Ultra 2560x1440)
+
+- The kit timed frames with `onUpdate(dtReal)`: the game smooths it, so every spike vanished (worst frame 28 ms while
+  the streamer logged hundreds of 45 ms frames) and both levels showed "0 frames over 50 ms". The frame time is the
+  third argument, `dtRaw`. Six flights were thrown away. When two meters disagree, find out why before reporting either.
+- With `dtRaw`, Manno - Agno - Magliaso at 33 m/s, second flight: Malcantone v3.5 61.0 fps, 41 frames over 50 ms (3.0 s),
+  21.9 GB private; Ticino (nightly of 2026-12-21) 89.0 fps, 25 frames (1.6 s), 10.1 GB. The Ticino still had about 3,500
+  objects in its queue during the flight: part of the lead is detail not there yet, and its zones had October's detail.
+- A count of frames over 50 ms alone hides the streamer's burst frames (about 930 a flight, 45 to 48 ms: just under the
+  limit). Count the frames over 33 and 40 ms and the time spent in them as well.
+- Two flights of the same variant differ by up to 15 frames over 50 ms: differences of that size between variants
+  (E 28, J 25, K 22) are noise.
+- The launcher had taken `ticino_base_*.zip` and the zone links out of `mods`: check what is installed before a test.
+- Bringing the game to the front with a synthetic Alt key resets Windows' idle counter, which the test used to tell
+  whether the owner is at the PC.
+
+## Merging main into `ticino` (2026-12-23)
+
+- Main had taken the zone support out of `beamng/pipeline` (2fa0ebbd), so a plain merge would have deleted it: the
+  pipeline of main was taken whole and the zone changes put back on top as a patch.
+- A push of such a merge changes the stamp files of a dozen workflows: with `[skip ci]` in the head commit's message none
+  starts. The commits that are meant to start something are pushed afterwards, on their own.
+- The zones built with the v3.5 pipeline go to a draft release of their own (`beamng/ticino/zones_release.txt`): the
+  October zips stay as they were until the new ones are proven.

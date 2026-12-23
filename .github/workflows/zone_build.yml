@@ -3,7 +3,7 @@
 # MAGLIASO_ZONE set (config.py: the zone's area, terrain block and level name; without it the build is the Malcantone
 # level as before). The zones are listed in beamng/ticino/zone_list.txt (one zone file name a line); a change of
 # beamng/ticino/zone_stamp.txt on a push starts the run. Each zone's zip and build log go to the DRAFT release
-# "ticino-zones" (not public). The cloud session cannot dispatch a workflow off the default branch (hence the stamp).
+# of beamng/ticino/zones_release.txt (not public). The cloud session cannot dispatch a workflow off the default branch (hence the stamp).
 name: ticino zone build
 
 on:
@@ -51,8 +51,9 @@ jobs:
           echo "from_run=$F" >> "$GITHUB_OUTPUT"
           echo "finishing steps only, on the stages of run: ${F:-no}"
           echo "$Z"
-          gh release view ticino-zones >/dev/null 2>&1 || \
-            gh release create ticino-zones --draft --target "$GITHUB_SHA" --title "Ticino zones (draft, not a release)" \
+          ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          gh release view "$ZT" >/dev/null 2>&1 || \
+            gh release create "$ZT" --draft --target "$GITHUB_SHA" --title "Ticino zones (draft, not a release)" \
               --notes "Pipeline builds of Ticino zones (beamng/ticino/zones.py) of branch $GITHUB_REF_NAME. Not a release."
 
   stages:
@@ -93,6 +94,11 @@ jobs:
           df -h .
 
       - uses: actions/checkout@v4
+
+      - name: Release the zones go to
+        run: |
+          ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          echo "ZT=$ZT" >> "$GITHUB_ENV"
 
       - uses: actions/setup-python@v5
         with:
@@ -162,7 +168,7 @@ jobs:
           # the cloud session cannot reach swisstopo: it runs build_level on these to find the faults of a zone fast
           cd "$MAGLIASO_ROOT"
           tar -cf - --exclude='*.osm.pbf' data work | zstd -T0 -3 | split -b 1900M - "$RUNNER_TEMP/${Z}_data.tar.zst.part"
-          for f in "$RUNNER_TEMP/${Z}_data.tar.zst.part"*; do gh release upload ticino-zones "$f" --clobber; done
+          for f in "$RUNNER_TEMP/${Z}_data.tar.zst.part"*; do gh release upload "$ZT" "$f" --clobber; done
 
       - name: Level, the stages (build_level.py, finishing steps in the next jobs)
         working-directory: beamng/pipeline
@@ -190,7 +196,7 @@ jobs:
         run: |
           free -g; df -h . || true
           (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/${Z}_logs_1.zip" logs work/reports 2>/dev/null) || true
-          gh release upload ticino-zones "$RUNNER_TEMP/${Z}_logs_1.zip" --clobber || true
+          gh release upload "$ZT" "$RUNNER_TEMP/${Z}_logs_1.zip" --clobber || true
 
   finish:
     needs: [setup, stages]

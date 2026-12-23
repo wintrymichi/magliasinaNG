@@ -54,6 +54,11 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      - name: Release the zones go to
+        run: |
+          ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
+          echo "ZT=$ZT" >> "$GITHUB_ENV"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -139,12 +144,12 @@ jobs:
           python package.py "$Z" 2>&1 | tee "$MAGLIASO_ROOT/logs/6_package.log"
           ls -la "$MAGLIASO_ROOT/dist"
           # a dense zone comes in parts (GitHub: under 2 GiB a file); the parts of an earlier build first
-          id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq '.[] | select(.tag_name == "ticino-zones") | .id' | head -1)
+          id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq ".[] | select(.tag_name == \"$ZT\") | .id" | head -1)
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^${Z}_part[0-9]+\\\\.zip$\")) | .id"); do
             gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
           done
           for f in "$MAGLIASO_ROOT/dist/$Z.zip" "$MAGLIASO_ROOT/dist/${Z}"_part*.zip; do
-            if [ -f "$f" ]; then gh release upload ticino-zones "$f" --clobber; fi
+            if [ -f "$f" ]; then gh release upload "$ZT" "$f" --clobber; fi
           done
 
       - name: Logs (also when a step failed)
@@ -152,4 +157,4 @@ jobs:
         run: |
           free -g; df -h . || true
           (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/${Z}_logs_$((PART + 1)).zip" logs work/reports 2>/dev/null) || true
-          gh release upload ticino-zones "$RUNNER_TEMP/${Z}_logs_$((PART + 1)).zip" --clobber || true
+          gh release upload "$ZT" "$RUNNER_TEMP/${Z}_logs_$((PART + 1)).zip" --clobber || true
