@@ -1,4 +1,4 @@
-# Does geodienste.ch answer from a GitHub runner? One request a service (WFS capabilities, STAC, export page), no data.
+# Does geodienste.ch answer from a GitHub runner? One request (WFS capabilities), no data.
 # Started by a change of beamng/ticino/av/probe_stamp.txt.
 name: av probe
 
@@ -16,16 +16,5 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          for u in "https://geodienste.ch/db/av_0/ita?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities" \
-                   "https://geodienste.ch/stac" "https://geodienste.ch/stac/collections?limit=500" \
-                   "https://geodienste.ch/services/av" "https://geodienste.ch/terms-of-use" "https://geodienste.ch/robots.txt"; do
-            echo "== $u"
-            curl -sSL --max-time 60 -o /tmp/o -w '%{http_code} %{content_type} %{size_download}\n' "$u" || true
-            head -c 1500 /tmp/o; echo
-            sleep 5
-          done
-          echo "== collections with av"
-          curl -sSL --max-time 60 "https://geodienste.ch/stac/collections?limit=500" | python3 -c '
-          import json, sys
-          for c in json.load(sys.stdin).get("collections", []):
-              if "av" in c["id"].lower() or "vermess" in c.get("title", "").lower(): print(c["id"], c.get("title"), [(l["rel"], l["href"]) for l in c.get("links", [])])' || true
+          curl -sSL --max-time 60 -o /tmp/o -w '%{http_code} %{content_type}\n' "https://geodienste.ch/db/av_0/ita?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities"
+          head -c 300 /tmp/o

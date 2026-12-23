@@ -1861,3 +1861,15 @@ Mistakes of the comparison itself, to not repeat:
   queue broke its ties that way, in the game too. Ties now go by the distance from the car, then by the key: 8 runs, one
   output. Sort anything filled by pairs() with a last key that is never equal.
 - Dense cells at 250 km/h stay out of reach in that model with or without COL_AHEAD_M (3,874 against 3,879 frames of 5,100 in a missing cell).
+
+## geodienste.ch refuses the GitHub runners (403, evening of 2026-12-23)
+
+- The three neighbour zones (ti_1_2, ti_0_2, ti_1_m1) stopped after 3 minutes in download_av.py: `403 Forbidden` from
+  geodienste.ch. A probe (av_probe.yml, one more runner) got 403 on every page of the site, robots.txt included: it is
+  a fair-use refusal of the address range, not a wrong request. Do not go round it from another address.
+- Mistake: three zones at once, no pause between requests and six tries after a 403, on top of the zones of the day.
+  Now: 1 s between requests and the step stops at the first 403. Before a round of zones change
+  beamng/ticino/av/probe_stamp.txt (one request) and start only when it answers 200, one or two new zones at a time.
+- Zones that stay on a saved stage (`[from stages]`, `[zone finish <run id>]`) do not need geodienste.ch.
+- For the ~80 other zones the survey should be downloaded once (the export files the site offers for offline use) and
+  kept in a draft release, instead of asking the WFS again at each build. Not done yet.
