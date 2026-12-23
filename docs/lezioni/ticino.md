@@ -1434,6 +1434,22 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   canopies south of Bellinzona's square.
 - Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
   `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.
+- **Old ground and slabs through the new platforms** (Mendrisio, platform 1, seen in the game 2026-12-23): the step laid
+  floors and lowered nothing under them. Measured on the finished ti_1_m2: terrain up to 0.28 m over the lower half of the
+  ramps (drawn at one height, G + 0.04, while the yard is up to 0.41 m higher), yards up to 0.38 m over the ramps and the bus
+  island, the walls of the old platform edges up to 0.42 m over all three platforms. stazioni_sotto.py now lowers the
+  terrain and clips paving, paint, skin and low walls along every floor. A new floor in a station must be declared:
+  `platform` and `sk.ramp` do it, a floor drawn with m_flat or m.face needs `sk.deck(m, outline, z)`.
+- Some of the "holes" were the station's own: the OSM outlines of Mendrisio's platform 1 and Lugano's platform 4 have notches
+  (stairs), and the canopy's columns and benches stood over them. The outlines are filled; a test checks every column.
+- **The foot of a footbridge** (Bellinzona, u -92): cutting all paving up to 0.8 m over a platform took the last metres of its
+  stairs. Connected steep faces that climb over 1.6 m inside a floor stay (`landings`). Render a second station before
+  trusting a rule found on the first.
+- Two floors side by side: the face that closes a step must not be built towards the other floor, or it stands alone in it.
+- A finished zone can take the fix without a build: `stazioni_ticino.py <root> --refit` (30 s) makes the stations again and
+  edits the .cdae and the .ter in place. Slices (region_slice) and the far tiles made from the zone must be made again.
+- Still open: at Bellinzona (u -12) a path of the survey crosses the tracks and the platforms on a "bridge" at rail level with
+  parapets 1 m high (an underpass drawn as a bridge?); it was there before and is not the station's.
 
 ## Round r3 with the new streamer defaults, and stopping a zone run (2026-12-23)
 
