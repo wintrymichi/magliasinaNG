@@ -3,7 +3,7 @@
 -- numpy, on another core, before the streamer needs them. Files only, in /temp/ticino/helper/ (the user folder):
 --   alive.json        written by the helper every second; the helper is used only while it is fresh (ALIVE_S)
 --   req.json          written here every REQ_EVERY_MS: the car, the window, the follow places, a jump window
---   r_<wx>_<wy>.json  a ready window: {"ter": path, "base": path}; take() deletes it, the streamer later the files
+--   r_<wx>_<wy>.json  a ready window: {"ter": path, "base": path, "dds": path if asked}; take() deletes it, the streamer later the files
 -- Without the helper (not started, stopped, too slow) everything stays as before: stream.lua makes the files itself.
 
 local M = {}
@@ -12,6 +12,7 @@ M.DIR = '/temp/ticino/helper/'
 M.ALIVE_S = 4              -- alive.json older than this: no helper
 M.CHECK_EVERY_MS = 1000    -- how often alive.json is read
 M.REQ_EVERY_MS = 250
+M.DDS = false              -- ask for the base map cooked too (stream.lua BASE_FORMAT 'cache'): "dds" in the manifest
 
 local S = nil
 
@@ -80,6 +81,7 @@ function M.request(x, y, window, lo, hi, n, jumpWindow)
     .. '"ox":%.3f,"oy":%.3f,"square":%.4f%s}', x, y, vx, vy, window[1], window[2], c.cell, n, lo, hi,
     c.origin[1], c.origin[2], c.square,
     jumpWindow and string.format(',"jump":[%d,%d]', jumpWindow[1], jumpWindow[2]) or '')
+  if M.DDS then s = s:sub(1, -2) .. ',"dds":true}' end
   local f = io.open(M.DIR .. 'req.json', 'wb')
   if f then f:write(s); f:close() end
 end

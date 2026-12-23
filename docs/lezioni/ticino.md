@@ -1673,3 +1673,30 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - `powershell -File kit.ps1 -Steps '"key": value'` loses the quotes and breaks ticino.json; a key given twice wins with
   the first value. The kit takes key=value now and replaces the key.
 - Names base_N repeat from one run to the next: compare files of the same run only.
+
+## The game's terrain cache: the base map given already cooked (2026-12-23, code ready, not flown yet)
+
+- The engine never reads a DDS as the source of a terrain material: a `.dds` in baseColorBaseTex is the black ground above. It
+  reads `/temp/art/terrainMaterialCache/<HASH>.dds` when that file is there, newer than its sources and of the texture
+  set's size. HASH = XXH64 (seed 0, 16 digits, upper case in the log, lower case on disk) of the source paths as written in the material, joined: colour x3 + ao for
+  a colour file (DXGI 99), roughness + height + normal + normal for the other (DXGI 98). 36 of 36 names in our logs fit.
+  Rule from BeamNG.Earth (MIT), server/terraincache.py. So: keep the PNG in the material, write the PNG first, then the cache file
+  (`tercache.lua`, setting `baseCache`). The ao path is part of the name: read it from the material, never write it in the code.
+- With the helper on (the default) the .png is the helper's: it makes the .dds too when req.json says `"dds": true`; with an older
+  helper the mod cooks the map itself, spread over the frames before the move.
+- The game never deletes a cache file: ours go with their window's files.
+- WRONG CONCLUSION of 2026-12-21, "a new base map is free, keeping textures saves nothing": it came from a level whose
+  baseTexSize (512) was not the map's size (256), so every run cooked everything anyway. Check the TextureCooker
+  lines of a run before reading its times.
+- At every `terrainFile` the game reads the ~41 packed files of all 21 terrain materials again (4 of them ~19 ms, the
+  others 1-4 ms each); a material whose files another has just loaded takes 0.3 ms. Hence `terkeep.lua` (setting
+  `terKeep`), a guess to be proven. Listing in the .ter only the materials in use does NOT help: of 81 windows of the
+  Manno zone each uses 13-21 of the 21 (19 on average) and 7-11 of the 11 looks.
+- The "38 ms frame before the swap" is most likely the Lua half of the swap frame: the engine reads the clock of `dtRaw` between
+  the Lua and the render, so one frame of 31 + 80 ms is two rows of the csv. Counts of frames over 50 ms made with dtRaw are
+  too low for such frames, in all our earlier flights: use the `wall_ms` column.
+- A test of a file format against the game's cache needs the cache folder: `FS:directoryCreate` is an empty stub in sim_stream.lua
+  and the first runs of test_tercache.py wrote nothing (cache_probe.lua makes the folder).
+- First check of "did the game take it" compared our file with what we had written: it stays intact also when the game looks for
+  another name and cooks its own. The check now looks for NEW files in the cache folder (found by a review, not by a test).
+- A half-written cache file is newer than its PNG and has a good header: remove it when a write fails.
