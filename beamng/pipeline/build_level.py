@@ -1140,6 +1140,7 @@ FINISH = [
     ("ristoranti", "ristoranti", "ristoranti_step", {"report": True}),   # v3.4.1: the restaurants, grottos and bars by hand (dati/ristoranti.json)
     ("luoghi", "luoghi", "luoghi_step", {"report": True}),   # Ticino zones: the castles of Bellinzona (dati/luoghi_ticino.json)
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
+    ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads

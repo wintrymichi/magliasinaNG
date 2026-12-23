@@ -78,12 +78,14 @@ PLACES = {
     "negozi_caslano": [(383, -2722, 1127, -1147)],
     "benzinai": [(-5930, -1800, 4120, 4650)],
     "ristoranti": [(-5060, -3480, 4190, 6260)],
+    "stazioni_ticino": [(5946, 1516, 6035, 1725), (11884, 22770, 12063, 22962), (-5653, 19950, -5453, 20017), (12835, -17586, 13044, -17435),
+                        (8688, -13524, 8862, -13351)],
     "via_golf": [(820, -1360, 930, -1250)],
     "lugano": [(6080, 890, 6700, 1510)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
-MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti")
+MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "stazioni_ticino")
 
 
 def skip(name):
