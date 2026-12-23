@@ -89,7 +89,7 @@ namespace MagliasinaLauncher
                 if (thumb == null) { photos.Remove(f); continue; }
                 var b = new Border
                 {
-                    Width = 180, Height = 101, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
+                    Width = 176, Height = 99, Margin = new Thickness(0, 0, 10, 10), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand,
                     Background = new ImageBrush(thumb) { Stretch = Stretch.UniformToFill }, ToolTip = f.LastWriteTime.ToString("g", T.Culture),
                 };
                 b.MouseLeftButtonUp += (o, e) => OpenPhoto(photos.IndexOf(f));

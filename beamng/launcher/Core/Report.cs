@@ -170,7 +170,7 @@ namespace MagliasinaLauncher.Core
             new[] { "Virtual", "Basic Display", "Basic Render", "Indirect", "Parsec", "Remote" }
                 .Any(w => name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
 
-        static List<string> Gpus()
+        internal static List<string> Gpus()
         {
             var list = new List<string>();
             try

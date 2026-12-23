@@ -50,6 +50,9 @@
     <!-- the in-game piece of «Gioca online», written into mods\magliasina_online.zip (Core/BeamMPJoin.cs) -->
     <EmbeddedResource Include="Online\magliasinaOnline.lua" LogicalName="MagliasinaLauncher.Online.magliasinaOnline.lua" />
     <EmbeddedResource Include="Online\modScript.lua" LogicalName="MagliasinaLauncher.Online.modScript.lua" />
+    <!-- the measurement of the anonymous performance data, written into mods\magliasina_perf.zip after a yes (Core/Perf.cs) -->
+    <EmbeddedResource Include="Online\magliasinaPerf.lua" LogicalName="MagliasinaLauncher.Online.magliasinaPerf.lua" />
+    <EmbeddedResource Include="Online\modScriptPerf.lua" LogicalName="MagliasinaLauncher.Online.modScriptPerf.lua" />
   </ItemGroup>
 
 </Project>

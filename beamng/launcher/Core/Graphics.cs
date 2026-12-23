@@ -196,7 +196,7 @@ namespace MagliasinaLauncher.Core
         }
 
         /// <summary>One key per line, as the game writes the file (JavaScriptSerializer writes one long line).</summary>
-        static string Pretty(string json)
+        internal static string Pretty(string json)
         {
             var sb = new StringBuilder();
             int depth = 0;

@@ -111,6 +111,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/traffico_e_ai.md | AI roads, lanes, islands, give way, parking |
 | docs/lezioni/gare_e_classifiche.md | Time trials and leaderboards |
 | docs/lezioni/launcher.md | The Windows launcher |
+| docs/lezioni/dati_prestazioni.md | Anonymous performance data: what is measured, sent and kept, the Cloudflare worker and its overview page |
 | docs/lezioni/beammp_server.md | The official BeamMP server and its self-updater |
 | docs/lezioni/mac.md | The map on a Mac with BeamMac, the install script beamng/mac/install_mac.sh |
 | docs/lezioni/sito.md | The website (web/) |

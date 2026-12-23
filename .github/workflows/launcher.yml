@@ -8,11 +8,12 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-ulij00]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
       - beamng/classifiche/deployed.json
+      - beamng/prestazioni/deployed.json
 
 permissions:
   contents: write
@@ -51,6 +52,13 @@ jobs:
               Set-Content beamng/launcher/Core/BoardApi.cs -Encoding UTF8
             Write-Host "leaderboard server: $u"
           } else { Write-Host 'leaderboard server: not deployed yet' }
+          # the server of the anonymous performance data; none: the launcher does not ask
+          if (Test-Path beamng/prestazioni/deployed.json) {
+            $u = ((Get-Content beamng/prestazioni/deployed.json -Raw | ConvertFrom-Json).url -replace '[^A-Za-z0-9:/._\-]', '')
+            (Get-Content beamng/launcher/Core/PerfApi.cs -Raw) -replace 'Url = ""', ('Url = "' + $u + '"') |
+              Set-Content beamng/launcher/Core/PerfApi.cs -Encoding UTF8
+            Write-Host "performance data server: $u"
+          }
           dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem out | Format-Table Name, Length
@@ -391,6 +399,72 @@ jobs:
           python -m pip install --progress-bar off -q lupa
           python beamng/launcher/Online/test_online_lua.py
           if ($LASTEXITCODE -ne 0) { throw "lua test: exit $LASTEXITCODE" }
+          python beamng/launcher/Online/test_perf_lua.py "$env:RUNNER_TEMP/perf_lua"
+          if ($LASTEXITCODE -ne 0) { throw "perf lua test: exit $LASTEXITCODE" }
+
+      # The performance data: the worker with a local database, the file the game's Lua wrote in the test above, a log with
+      # errors and a user name in it. Without a yes nothing is put in place or sent; after it the two sessions arrive,
+      # without the name; a server that is away leaves them waiting; a crash at the start is told; a no removes everything.
+      - name: Performance data test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location beamng/prestazioni/worker
+          npm install --no-audit --no-fund --progress=false
+          npx wrangler d1 migrations apply magliasina-prestazioni --local
+          Set-Content .dev.vars "ADMIN_TOKEN=test-admin"
+          $env:WRANGLER_SEND_METRICS = 'false'
+          $dev = Start-Process -FilePath (Get-Command npx.cmd).Source -ArgumentList 'wrangler','dev','--local','--port','8788' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/perf_wr.log" -RedirectStandardError "$env:RUNNER_TEMP/perf_wr.err"
+          Pop-Location
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-WebRequest http://127.0.0.1:8788/ -UseBasicParsing | Out-Null; $up = $true } catch { Start-Sleep 2 } }
+          if (-not $up) { Get-Content "$env:RUNNER_TEMP/perf_wr.log", "$env:RUNNER_TEMP/perf_wr.err"; throw 'worker did not start' }
+          $usr = Join-Path $env:RUNNER_TEMP 'user_perf'; $dir = Join-Path $env:RUNNER_TEMP 'app_perf'
+          $mods = Join-Path $usr 'mods'; $set = Join-Path $usr 'settings/magliasina'; $mod = Join-Path $mods 'magliasina_perf.zip'
+          $file = Join-Path $set 'prestazioni.json'; $cfgf = Join-Path $dir 'launcher.json'; $keep = Join-Path $dir 'prestazioni'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $set | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          $log = "  0.004|D|x| user path: C:\Users\mario\AppData`n 46.6|E|MaterialList| [NO-MATERIAL] Unable to find C:\Users\mario\a`n 50.1|E|GELua| C:/Users/mario/mods/lua/ge/extensions/magliaso/tempi.lua:120: attempt to index a nil value`n 60.0|I|engine| engine::MainLoop::shutdown`n"
+          [IO.File]::WriteAllText((Join-Path $usr 'beamng.log'), $log)
+          [ordered]@{ UserFolder = $usr; Channel = 'stable'; InstalledFiles = @(); InstalledTag = 'v3.5'; PerfSend = $false } | ConvertTo-Json | Set-Content $cfgf -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function Run([string]$arg) { (Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList $arg -PassThru -Wait).ExitCode }
+          function Conf($change) { $c = Get-Content $cfgf -Raw | ConvertFrom-Json; foreach ($k in $change.Keys) { $c | Add-Member -Force $k $change[$k] }; $c | ConvertTo-Json -Depth 5 | Set-Content $cfgf -Encoding UTF8 }
+          function Rows { (Invoke-RestMethod http://127.0.0.1:8788/api/sessions -Headers @{ authorization = 'Bearer test-admin' }).sessions }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:8788'
+          if ((Run '--perf-sync') -ne 0 -or @(Rows).Count -ne 0 -or (Test-Path $mod)) { $bad += 'something done without a yes' }
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          Conf @{ PerfSend = $true; PerfAsked = $true }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:9'
+          if ((Run '--perf-sync') -ne 3 -or @(Get-ChildItem $keep -Filter 'pending_*.json').Count -ne 2 -or (Test-Path $file)) { $bad += 'server away: the sessions do not wait' }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:8788'
+          if ((Run '--perf-sync') -ne 0) { $bad += 'not sent' }
+          $rows = @(Rows)
+          $rows | ConvertTo-Json -Depth 8 -Compress
+          $m = $rows | Where-Object level -eq 'magliaso_pura'; $t = $rows | Where-Object level -eq 'ticino'
+          if ($rows.Count -ne 2) { $bad += "$($rows.Count) sessions arrived, wanted 2" }
+          if ($m.end -ne 'clean' -or $m.map_version -ne 'v3.5' -or $m.load_s -ne 135 -or $m.drive.over100 -ne 20 -or $m.pc.gpu -ne 'NVIDIA GeForce RTX 4070' -or $m.pc.windows -notlike 'Windows 1*') { $bad += 'the Malcantone session differs' }
+          if ($t.log.errors -ne 2 -or $t.log.codes.no_material -ne 1 -or $t.log.codes.lua_error -ne 1 -or $t.log.lua[0] -ne 'magliaso/tempi.lua:120') { $bad += 'the errors of the log differ' }
+          $all = (@(Get-ChildItem $keep | Get-Content -Raw) -join '') + ($rows | ConvertTo-Json -Depth 8)
+          if ($all -match 'mario' -or $all -match [regex]::Escape($env:USERNAME) -or $all -match [regex]::Escape($env:COMPUTERNAME) -or $all -match 'ready_at') { $bad += 'a name or a time was sent' }
+          $names = & { $z = [IO.Compression.ZipFile]::OpenRead($mod); $z.Entries.FullName; $z.Dispose() }
+          if (($names -join ',') -ne 'lua/ge/extensions/magliasinaPerf.lua,scripts/magliasina_perf/modScript.lua') { $bad += "mod: $($names -join ',')" }
+          # the game ended with an error before the level began to load
+          Conf @{ PerfStartedAt = (Get-Date).ToUniversalTime().AddMinutes(-2).ToString('o'); PerfLevel = 'magliaso_pura'; PerfExitCode = -1073741819 }
+          if ((Run '--perf-sync') -ne 0) { $bad += 'crash at the start not sent' }
+          $c = @(Rows) | Where-Object phase -eq 'starting'
+          if (@(Rows).Count -ne 3 -or $c.end -ne 'crash' -or $c.exit_code -ne -1073741819 -or -not $c.pc.ram_gb) { $bad += 'crash at the start differs' }
+          if ((Run '--perf-sync') -ne 0 -or @(Rows).Count -ne 3) { $bad += 'the crash was sent twice' }
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          if ((Run '--perf-off') -ne 0 -or (Test-Path $mod) -or (Test-Path $file)) { $bad += 'left in place after a no' }
+          if ((Get-Content $cfgf -Raw | ConvertFrom-Json).PerfSend) { $bad += 'still on after a no' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          $env:MAGLIASINA_PERF_API = ''
+          Get-CimInstance Win32_Process -Filter "ParentProcessId=$($dev.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'performance data test: ok'
 
       - name: Screenshots
         shell: pwsh
@@ -418,9 +492,9 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
+          Shoot 'new' 'perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
-          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,settings' {
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en' {
             param($cfg, $usr)
             # two other mods (fast start) and the game on Ultra (the recommended graphics)
             New-Item -ItemType Directory -Force -Path (Join-Path $usr 'settings') | Out-Null

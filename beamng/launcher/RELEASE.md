@@ -35,6 +35,10 @@ when you close the game.
 **Your photos** (1.13): your screenshots of the game in one place, ready for an Instagram post or story. **Notices**
 (1.13): the launcher tells you when somebody beats one of your times and when somebody joins the online server.
 
+**Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
+memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
+launcher, and the switch is in Settings.
+
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 
