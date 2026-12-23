@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prestazioni MagliasinaNG</title>
+<style>
+:root{color-scheme:light;--page:#f4f1e9;--card:#fff;--ink:#191919;--muted:#666;--rule:#e4e0d5;--bar:#257de0;--bad:#dc3c3d;--good:#0aac23;--warn:#fbb315;
+--q0:#cce3fd;--q1:#9dc8f7;--q2:#519ced;--q3:#1b64be;--q4:#0e3d7e}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#111;--card:#191919;--ink:#efefef;--muted:#9c9c9c;--rule:#333;--bar:#338ced;
+--q0:#0e3d7e;--q1:#1757ac;--q2:#257de0;--q3:#6aabf1;--q4:#cce3fd}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0}
+h2{font-size:17px;margin:0 0 2px}
+.note{color:var(--muted);font-size:13px;margin:0 0 14px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:8px 12px}
+button{cursor:pointer;font-weight:600}
+button.main{background:#1b64be;border-color:#1b64be;color:#fff}
+.card{background:var(--card);border-radius:12px;padding:18px 20px;margin-top:16px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.tile{background:var(--card);border-radius:12px;padding:14px 16px}
+.tile b{display:block;font-size:28px;font-weight:650;line-height:1.2}
+.tile span{color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:grid;grid-template-columns:minmax(120px,230px) 1fr;gap:8px 12px;align-items:center;font-size:13.5px}
+.bars .track{display:flex;align-items:center;gap:8px}
+.bars i{display:block;height:16px;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.bars small{color:var(--muted)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);border-radius:8px;padding:8px 10px;font-size:13px;white-space:pre-line;display:none;z-index:9;max-width:280px}
+.key{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;margin-top:10px;flex-wrap:wrap}
+.key i{width:22px;height:12px;border-radius:3px;display:inline-block}
+.crash::before{content:"✕ ";color:var(--bad);font-weight:700}
+.clean::before{content:"✓ ";color:var(--good);font-weight:700}
+.unknown::before{content:"? ";color:var(--muted);font-weight:700}
+#login{max-width:420px;margin:12vh auto 0}
+#login input{width:100%;margin:14px 0 10px}
+#err{color:var(--bad);font-size:13.5px;min-height:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<form id="login" class="card" hidden>
+  <h1>Prestazioni MagliasinaNG</h1>
+  <p class="note">La panoramica dei computer che hanno detto sì all'invio.</p>
+  <label for="pw">Password</label>
+  <input id="pw" type="password" autocomplete="current-password">
+  <button class="main">Entra</button>
+  <div id="err" role="alert"></div>
+</form>
+<div id="app" hidden>
+  <header>
+    <div><h1>Prestazioni MagliasinaNG</h1><p class="note" id="span"></p></div>
+    <div class="row"><button class="main" id="save">Scarica per Claude (JSON)</button><button id="out">Esci</button></div>
+  </header>
+  <div class="row" id="filters">
+    <select id="fLevel" aria-label="Mappa"></select>
+    <select id="fVer" aria-label="Versione"></select>
+    <select id="fDays" aria-label="Periodo"><option value="0">Da sempre</option><option value="7">Ultimi 7 giorni</option><option value="30">Ultimi 30 giorni</option><option value="90">Ultimi 90 giorni</option></select>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <section class="card"><h2>FPS per scheda video</h2><p class="note">Valore mediano delle partite, dalla scheda più lenta. Una partita con il limite di FPS o il V-Sync può valere di più di quanto si vede.</p><div class="bars" id="gpu"></div></section>
+  <section class="card"><h2>Per memoria del PC</h2><p class="note">Dove la RAM non basta, si vede dai crash e dalla RAM rimasta libera.</p><div class="scroll"><table id="ram"></table></div></section>
+  <div class="two">
+    <section class="card"><h2>Dove la mappa rallenta</h2><p class="note" id="mapNote"></p><div id="map"></div>
+      <div class="key">meno lento <i style="background:var(--q0)"></i><i style="background:var(--q1)"></i><i style="background:var(--q2)"></i><i style="background:var(--q3)"></i><i style="background:var(--q4)"></i> più lento</div></section>
+    <section class="card"><h2>I dieci punti più lenti</h2><p class="note">Coordinate del gioco, al centro del quadrato di 500 m.</p><div class="scroll"><table id="cells"></table></div></section>
+  </div>
+  <section class="card"><h2>Errori visti nel registro del gioco</h2><p class="note">In quante partite compare ogni tipo di errore.</p><div class="scroll"><table id="codes"></table></div></section>
+  <section class="card"><h2>Ultime partite</h2><p class="note">Le 200 più recenti. Non si sa di chi sono, né se due partite vengono dallo stesso PC.</p><div class="scroll"><table id="last"></table></div></section>
+</div>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const LEVELS = {magliaso_pura: "Malcantone", ticino: "Ticino"};
+const CODES = {no_material: "Materiale mancante", no_texture: "Texture mancante", no_shape: "Modello mancante", lua_error: "Errore in uno script",
+  out_of_memory: "Memoria esaurita", gpu_lost: "Scheda video bloccata", shader_error: "Errore negli shader"};
+const PHASE = {starting: "avvio", loading: "caricamento", driving: "guida"};
+const END = {clean: "chiuso bene", crash: "crash", unknown: "non si sa"};
+let all = [];
+
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined && text !== null) e.textContent = text; if (cls) e.className = cls; return e; };
+const median = (a) => { a = a.filter((x) => typeof x === "number").sort((x, y) => x - y); const n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
+const f = (v, d = 0, unit = "") => (v === null || v === undefined ? "–" : v.toLocaleString("it-CH", {minimumFractionDigits: d, maximumFractionDigits: d}) + unit);
+const pct = (a, b) => (b ? f(100 * a / b, 0, " %") : "–");
+const shortGpu = (g) => (g || "sconosciuta").replace(/^(NVIDIA|AMD) /, "").replace(/\((R|TM)\)/gi, "");
+const level = (l) => LEVELS[l] || l.replace(/^magliasina_/, "").replace(/_/g, " ");
+const by = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
+
+function table(node, head, rows) {
+  node.replaceChildren();
+  const tr = el("tr");
+  for (const [t, n] of head) tr.append(el("th", t, n ? "n" : ""));
+  const h = el("thead"); h.append(tr); node.append(h);
+  const b = el("tbody");
+  for (const r of rows) { const t = el("tr"); r.forEach((c, k) => { t.append(c instanceof Node ? c : el("td", c, head[k][1] ? "n" : "")); }); b.append(t); }
+  if (!rows.length) { const t = el("tr"), d = el("td", "Ancora nessun dato."); d.colSpan = head.length; t.append(d); b.append(t); }
+  node.append(b);
+}
+function tip(node, text) {
+  const show = (x, y) => { const t = $("tip"); t.textContent = text; t.style.display = "block"; t.style.left = Math.min(x + 14, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = Math.min(y + 14, innerHeight - t.offsetHeight - 8) + "px"; };
+  node.addEventListener("pointermove", (e) => show(e.clientX, e.clientY));
+  node.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+}
+
+function shown() {
+  const l = $("fLevel").value, v = $("fVer").value, days = Number($("fDays").value);
+  const from = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : "";
+  return all.filter((s) => (!l || s.level === l) && (!v || s.map_version === v) && s.day >= from);
+}
+const crashes = (a) => a.filter((s) => s.end === "crash").length;
+
+function render() {
+  const s = shown(), drive = s.filter((x) => x.drive && x.drive.seconds >= 30);
+  $("span").textContent = s.length ? `${f(s.length)} partite, dal ${s.map((x) => x.day).reduce((a, b) => (a < b ? a : b))} al ${s.map((x) => x.day).reduce((a, b) => (a > b ? a : b))}` : "Ancora nessuna partita.";
+  const tiles = [
+    [f(median(drive.map((x) => x.drive.fps))), "FPS mediani"],
+    [pct(drive.filter((x) => x.drive.fps < 30).length, drive.length), "partite sotto i 30 FPS"],
+    [f(median(drive.map((x) => x.drive.over100 / x.drive.seconds * 60)), 1), "scatti oltre 100 ms al minuto"],
+    [f(median(s.map((x) => x.load_s)), 0, " s"), "caricamento mediano"],
+    [pct(crashes(s), s.length), "partite finite in crash"],
+    [pct(s.filter((x) => x.end === "crash" && x.phase !== "driving").length, s.length), "crash già durante il caricamento"],
+  ];
+  $("tiles").replaceChildren(...tiles.map(([v, t]) => { const d = el("div", null, "tile"); d.append(el("b", v), el("span", t)); return d; }));
+
+  const g = [...by(drive, (x) => x.pc.gpu || "")].map(([k, a]) => ({k, a, fps: median(a.map((x) => x.drive.fps))})).sort((a, b) => a.fps - b.fps);
+  const max = Math.max(60, ...g.map((x) => x.fps));
+  $("gpu").replaceChildren(...g.flatMap((x) => {
+    const name = el("div", shortGpu(x.k)); name.append(" ", el("small", "· " + x.a.length));
+    const t = el("div", null, "track"), i = el("i"); i.style.width = (x.fps / max * 85) + "%"; t.append(i, el("span", f(x.fps)));
+    const every = s.filter((y) => (y.pc.gpu || "") === x.k);
+    tip(t, `${x.k}\n${x.a.length} partite, ${f(x.fps)} FPS mediani\n99 % dei fotogrammi sotto ${f(median(x.a.map((y) => y.drive.p99_ms)), 0, " ms")}\nCPU ${f(median(x.a.map((y) => y.drive.cpu_ms)), 1, " ms")}, scheda video ${f(median(x.a.map((y) => y.drive.gpu_ms)), 1, " ms")}\nmemoria video usata ${f(median(x.a.map((y) => y.memory.game_vram_gb)), 1, " GB")} su ${f(median(x.a.map((y) => y.pc.vram_gb)), 0, " GB")}\ncrash ${pct(crashes(every), every.length)}`);
+    return [name, t];
+  }));
+  if (!g.length) $("gpu").append(el("span", "Ancora nessun dato."));
+
+  const tiers = [["fino a 12 GB", 0, 12.5], ["16 GB", 12.5, 20], ["24 – 32 GB", 20, 34], ["più di 32 GB", 34, 1e9]];
+  table($("ram"), [["RAM"], ["Partite", 1], ["FPS", 1], ["Caricamento", 1], ["RAM del gioco", 1], ["RAM libera", 1], ["Crash", 1]], tiers.map(([t, lo, hi]) => {
+    const a = s.filter((x) => x.pc.ram_gb > lo && x.pc.ram_gb <= hi);
+    return [t, f(a.length), f(median(a.map((x) => x.drive && x.drive.fps))), f(median(a.map((x) => x.load_s)), 0, " s"), f(median(a.map((x) => x.memory.game_ram_gb)), 1, " GB"), f(median(a.map((x) => x.memory.free_ram_gb)), 1, " GB"), pct(crashes(a), a.length)];
+  }));
+
+  // the squares are compared with the same session's own average: a slow PC does not make a place slow
+  const lv = $("fLevel").value || "magliaso_pura";
+  const squares = [...by(drive.filter((x) => x.level === lv).flatMap((x) => (x.cells || []).map((c) => ({...c, rel: c.fps / x.drive.fps}))), (c) => c.x + "_" + c.y)]
+    .map(([, a]) => { const sec = a.reduce((t, c) => t + c.seconds, 0); return {x: a[0].x, y: a[0].y, n: a.length, sec, rel: median(a.map((c) => c.rel)), over: a.reduce((t, c) => t + c.over100, 0) / sec * 60}; })
+    .filter((c) => c.sec >= 30);
+  $("mapNote").textContent = `${level(lv)}: quadrati di 500 m, nord in alto. Il colore dice di quanto scendono gli FPS rispetto alla media della stessa partita.`;
+  drawMap(squares);
+  const slow = (c) => f(100 * (1 - c.rel), 0, " %");
+  table($("cells"), [["Punto (x, y)"], ["FPS in meno", 1], ["Scatti al minuto", 1], ["Partite", 1]], [...squares].sort((a, b) => a.rel - b.rel).slice(0, 10)
+    .map((c) => [`${c.x * 500 + 250}, ${c.y * 500 + 250}`, slow(c), f(c.over, 1), f(c.n)]));
+
+  const codes = Object.entries(CODES).map(([k, t]) => { const a = s.filter((x) => x.log.codes[k]); return [t, a]; }).filter(([, a]) => a.length)
+    .concat([...by(s.flatMap((x) => (x.log.lua || []).map((l) => ({...x, l}))), (x) => x.l)].map(([k, a]) => ["Script " + k, a])).sort((a, b) => b[1].length - a[1].length);
+  table($("codes"), [["Errore"], ["Partite", 1], ["Quota", 1], ["Finite in crash", 1]], codes.map(([t, a]) => [t, f(a.length), pct(a.length, s.length), pct(crashes(a), a.length)]));
+
+  table($("last"), [["Giorno"], ["Mappa"], ["Versione"], ["Scheda video"], ["RAM", 1], ["Qualità"], ["FPS", 1], ["Scatti/min", 1], ["Caricamento", 1], ["Fine"]], [...s].reverse().slice(0, 200).map((x) => {
+    const end = el("td", END[x.end] + (x.end === "crash" ? " (" + PHASE[x.phase] + ")" : ""), x.end);
+    return [x.day, level(x.level), x.map_version || "–", shortGpu(x.pc.gpu), f(x.pc.ram_gb, 0, " GB"), x.gfx.GraphicOverallQuality || "–", f(x.drive && x.drive.fps), f(x.drive && x.drive.seconds ? x.drive.over100 / x.drive.seconds * 60 : null, 1), f(x.load_s, 0, " s"), end];
+  }));
+}
+
+function drawMap(sq) {
+  const box = $("map"); box.replaceChildren();
+  if (!sq.length) { box.append(el("p", "Ancora nessun dato.", "note")); return; }
+  const xs = sq.map((c) => c.x), ys = sq.map((c) => c.y), x0 = Math.min(...xs), y1 = Math.max(...ys), w = Math.max(...xs) - x0 + 1, h = y1 - Math.min(...ys) + 1;
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w * 20} ${h * 20}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", "Mappa dei punti lenti");
+  svg.style.cssText = `width:100%;max-width:${w * 48}px;max-height:460px;display:block`;
+  for (const c of sq) {
+    const r = document.createElementNS(NS, "rect"), drop = 1 - c.rel;
+    r.setAttribute("x", (c.x - x0) * 20 + 1); r.setAttribute("y", (y1 - c.y) * 20 + 1); r.setAttribute("width", 18); r.setAttribute("height", 18); r.setAttribute("rx", 3);
+    r.style.fill = `var(--q${drop < 0.05 ? 0 : drop < 0.12 ? 1 : drop < 0.22 ? 2 : drop < 0.35 ? 3 : 4})`;
+    tip(r, `x ${c.x * 500 + 250}, y ${c.y * 500 + 250}\nFPS ${drop >= 0 ? f(100 * drop, 0, " % in meno") : f(-100 * drop, 0, " % in più")} della media\n${f(c.over, 1)} scatti al minuto\n${c.n} partite, ${f(c.sec / 60, 0, " min")}`);
+    svg.append(r);
+  }
+  box.append(svg);
+}
+
+function fill(select, first, values, name) {
+  select.replaceChildren(new Option(first, ""), ...values.map((v) => new Option(name(v), v)));
+}
+
+async function load(token) {
+  const got = [];
+  for (let after = 0; after !== null;) {
+    const r = await fetch("/api/sessions?after=" + after, {headers: {authorization: "Bearer " + token}});
+    if (r.status === 403) throw new Error("Password sbagliata.");
+    if (r.status === 429) throw new Error("Troppi tentativi: riprova tra un minuto.");
+    if (!r.ok) throw new Error("Il server non risponde (" + r.status + ").");
+    const d = await r.json();
+    got.push(...d.sessions);
+    after = d.next;
+  }
+  return got;
+}
+async function enter(token) {
+  try {
+    all = await load(token);
+    sessionStorage.setItem("mng", token);
+    fill($("fLevel"), "Tutte le mappe", [...new Set(all.map((s) => s.level))].sort(), level);
+    fill($("fVer"), "Tutte le versioni", [...new Set(all.map((s) => s.map_version).filter(Boolean))].sort().reverse(), (v) => v);
+    $("login").hidden = true; $("app").hidden = false;
+    render();
+  } catch (e) {
+    sessionStorage.removeItem("mng");
+    $("login").hidden = false; $("app").hidden = true; $("err").textContent = e.message; $("pw").focus();
+  }
+}
+$("login").addEventListener("submit", (e) => { e.preventDefault(); $("err").textContent = ""; enter($("pw").value); });
+$("filters").addEventListener("change", render);
+$("out").addEventListener("click", () => { sessionStorage.removeItem("mng"); location.reload(); });
+$("save").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({made: new Date().toISOString().slice(0, 10), sessions: shown()})], {type: "application/json"}));
+  a.download = "prestazioni_magliasinang_" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+const saved = sessionStorage.getItem("mng");
+if (saved) enter(saved); else { $("login").hidden = false; $("pw").focus(); }
+</script>
+</body>
+</html>

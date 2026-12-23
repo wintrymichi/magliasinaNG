@@ -108,6 +108,13 @@ namespace MagliasinaLauncher.Core
             return g;
         }
 
+        /// <summary>The preset the game is set to ("Ultra", "Custom"...), null when its settings file has none.</summary>
+        public static string Current(string user)
+        {
+            try { return Read(File(user)).TryGetValue("GraphicOverallQuality", out var v) ? v as string : null; }
+            catch (Exception e) { Log.Write("graphics settings not read: " + e.Message); return null; }
+        }
+
         /// <summary>Sets the lowest values (kept for the crash notice and the build's test).</summary>
         public static void SetLowest(string user, string game = null) => Apply(user, game, "Lowest");
 
@@ -189,7 +196,7 @@ namespace MagliasinaLauncher.Core
         }
 
         /// <summary>One key per line, as the game writes the file (JavaScriptSerializer writes one long line).</summary>
-        static string Pretty(string json)
+        internal static string Pretty(string json)
         {
             var sb = new StringBuilder();
             int depth = 0;

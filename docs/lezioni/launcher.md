@@ -328,3 +328,14 @@ runner (backend) and in the game.
 - The podium shows ranks 1-3 in the order 2, 1, 3; the table below starts at rank 4 and is hidden when the board has 3
   drivers or fewer. ShowRows/ClearBoard handle both; any new code that empties the board must call ClearBoard (the
   podium kept the old route's names otherwise).
+
+## Recommended graphics and fast start (1.12, 2026-12-23)
+
+- `Win32_VideoController.AdapterRAM` is 32 bit: every card with 4 GB or more says 4 GB. The real size is
+  `HardwareInformation.qwMemorySize` in the driver's key under `Control\Class\{4d36e968-...}\00NN`; keys of cards no longer
+  in the PC stay there, so only the names WMI lists count.
+- Three processes may write `mods\db.json` (window, `--ticino-watch`, `--mods-watch`): every change goes through
+  `ModsDb.Edit` (named mutex, file replaced whole). Write what must be undone (`mods_off.json`) before changing db.json.
+- The .NET Framework `csc.exe` takes an argument such as `d:\a\_temp\app/g.cs` apart at the slash (CS1504, it looked for
+  `d:\a\_temp\g.cs`): backslashes only. Check $LASTEXITCODE after building a made-up game: the first run went on
+  without it, and the launcher then started "through Steam".

@@ -1,0 +1,71 @@
+# MagliasinaNG anonymous performance data (beamng/prestazioni/worker): tests the Cloudflare Worker, then deploys it with
+# its own D1 database "magliasina-prestazioni" on michi's Cloudflare account. Branches only test; main deploys.
+# Secrets: CLOUDFLARE_API_TOKEN (Workers Scripts Edit, D1 Edit) and CLOUDFLARE_ACCOUNT_ID as for the leaderboards;
+# PRESTAZIONI_PASSWORD is the password of the overview page (without it CLASSIFICHE_ADMIN_TOKEN opens it).
+# The address is known before (the account's workers.dev subdomain): beamng/prestazioni/deployed.json holds it, the
+# launcher's build reads it there, and this workflow fails when the worker got another one.
+name: prestazioni
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-1aakog]
+    paths:
+      - beamng/prestazioni/**
+      - .github/workflows/prestazioni_deploy.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prestazioni
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    defaults:
+      run:
+        working-directory: beamng/prestazioni/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Worker tests (local D1)
+        run: |
+          npm install --no-audit --no-fund --progress=false
+          npx wrangler d1 migrations apply magliasina-prestazioni --local
+          printf 'ADMIN_TOKEN=test-admin\n' > .dev.vars
+          (npx wrangler dev --local --port 8788 > dev.log 2>&1 &)
+          for i in $(seq 60); do curl -sf -o /dev/null localhost:8788/ && break; sleep 2; done
+          BASE=http://127.0.0.1:8788 ADMIN_TOKEN=test-admin node test/run.mjs || { tail -40 dev.log; exit 1; }
+          rm -f .dev.vars
+
+      - name: Deploy
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PASSWORD: ${{ secrets.PRESTAZIONI_PASSWORD || secrets.CLASSIFICHE_ADMIN_TOKEN }}
+        run: |
+          set -o pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" && test -n "$CLOUDFLARE_ACCOUNT_ID" && test -n "$PASSWORD" || { echo "::error::a secret is missing"; exit 1; }
+          find_db() { npx wrangler d1 list --json | jq -r '.[] | select(.name == "magliasina-prestazioni") | .uuid'; }
+          DB_ID=$(find_db)
+          if [ -z "$DB_ID" ]; then npx wrangler d1 create magliasina-prestazioni; DB_ID=$(find_db); fi
+          test -n "$DB_ID"
+          sed -i "s/^database_id = .*/database_id = \"$DB_ID\"/" wrangler.toml
+          npx wrangler d1 migrations apply magliasina-prestazioni --remote
+          npx wrangler deploy | tee deploy.log
+          printf '%s' "$PASSWORD" | npx wrangler secret put ADMIN_TOKEN
+          URL=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' deploy.log | head -1)
+          WANT=$(jq -r .url ../deployed.json)
+          [ "$URL" = "$WANT" ] || { echo "::error::deployed at $URL, the launcher sends to $WANT"; exit 1; }
+          for i in $(seq 60); do code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/sessions"); [ "$code" = 403 ] && break; echo "try $i: $code"; sleep 10; done
+          [ "$code" = 403 ]          # it answers, and gives nothing without the password
+          curl -sf "$URL/" | grep -q 'Prestazioni MagliasinaNG'
+          echo "worker: $URL" >> "$GITHUB_STEP_SUMMARY"

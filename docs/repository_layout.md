@@ -29,6 +29,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 │       ├── launcher.yml                      # Builds and tests the Windows launcher
 │       ├── nightly_build.yml                 # Nightly build from scratch to the pre-release "nightly" (v3.0.40)
 │       ├── nightly_patch.yml                 # Patches the nightly zip in place with a finishing step
+│       ├── prestazioni_deploy.yml            # Tests and deploys the performance data worker
 │       ├── pages.yml                         # Uploads web/ to the website when web/ changes on main
 │       ├── release.yml                       # Publishes a release from beamng/release/<version>.json
 │       ├── release_notes.yml                 # Updates the notes of a published release from docs/release/RELEASE_<tag>.md

@@ -56,8 +56,22 @@ installs, updates and starts the Malcantone map.
   `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
   included); off again at the launcher's start and before every other map. The tab is shown only on a PC that has the
   Ticino installed.
+- **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
+  WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
+  heavier than that. Rules: under 3.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
+  from 10 GB with 28 GB of RAM Ultra; else Medium. It knows the memory, not the speed of the card.
+- **Fast start** (1.12, `Core/FastStart.cs`, off by default): a box under «Play», shown when other mods are on. «Play»
+  and the hill climbs turn those off in `mods\db.json`, keep their paths in `mods_off.json`, and `--mods-watch`, a
+  process without a window, turns exactly those on again when the game ends (crash and closed launcher included; after
+  a PC switched off, the next start of the launcher). Mods the player had off stay off; the map, the Ticino, BeamMP and
+  `mods\multiplayer` are never touched. Not used by «Play online»: BeamMP turns mods off and on by itself.
 - **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
   from one class (`Core/Speed.cs`).
+- **Anonymous performance data** (`Core/Perf.cs`, `Online/magliasinaPerf.lua`): one question at the start, off until the
+  player says yes, switch in Settings, the exact text can be read there. After a yes the launcher adds the small mod
+  `magliasina_perf.zip`, which measures sessions on the project's maps; with the game closed the launcher sends one
+  record per session. After a no the mod is taken out and unsent records are deleted. Server
+  and overview page: `beamng/prestazioni`. Rules: docs/lezioni/dati_prestazioni.md.
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
@@ -77,9 +91,10 @@ release `launcher-test` from a branch, the release `launcher` from main. Raise `
 launcher that should reach the players.
 
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
-`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
+`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
-`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`,
+`--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
