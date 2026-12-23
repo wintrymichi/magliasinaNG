@@ -45,7 +45,7 @@ import optimize_level
 import osm_surface
 import road_mesh
 import tilepool
-from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
+from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE, ZONE_FILE
 import argparse, json, os, sys, zipfile
 import lamps as pl
 import network_mesh as pu
@@ -1541,7 +1541,7 @@ def paved_edges_step(root, report=None):
     def hold(x, y, d):
         s = things.query(np.column_stack([x, y]), distance_upper_bound=KEEP_OUT + BLEND + HOLD)[0]
         return s > np.maximum(d, 0.0) + HOLD
-    before = measure(zi, keep)
+    before = None if ZONE_FILE else measure(zi, keep)    # for the report only: a zone has none and saves the minutes
     print("before:", before, flush=True)
     q0 = pw.read_ter(zi.read(f"{lv}/theTerrain.ter"))[1].copy()
     pu.unpaved_step(root, mats=PAVED, edge_drop=PAVED_EDGE_DROP, keep_out=keep, keep_out_lift=KEEP_OUT_LIFT, hold=hold)

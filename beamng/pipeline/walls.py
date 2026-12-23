@@ -1512,15 +1512,21 @@ def wall_feet_step(root, report=None):
     rtree, rz = _road_ground(zi, lv)
     new, res = {}, {"shapes": 0, "feet_lowered": 0, "feet_on_road": 0, "lowered_m_p50": 0.0, "lowered_m_max": 0.0}
     drops = []
+    todo = []
     for o in items:
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
             continue
+        todo.append((sn, o.get("position", [0, 0, 0])))
+
+    def feet(item):
+        """(the new text or None, how much each foot went down, feet on a road) of one wall shape."""
+        sn, pos = item
         text = zi.read(sn).decode("utf-8")
         if "<triangles" not in text:
-            continue
+            return None, None, 0
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        W = V + np.asarray(pos, np.float64)
         key = np.round(W[:, :2] * 100).astype(np.int64)
         _, g = np.unique(key[:, 0] * 10_000_019 + key[:, 1], return_inverse=True)
         top = np.full(g.max() + 1, -np.inf)
@@ -1539,6 +1545,7 @@ def wall_feet_step(root, report=None):
         on_crest = np.zeros(gz.max() + 1, bool)
         on_crest[gz[crest]] = True
         foot &= ~on_crest[gz]
+        on_road = 0
         aim = _ter_min(Q, z0, maxh, W[:, 0], W[:, 1]) - FOOT_DEPTH
         # v3.0.40: on something else only when over the highest terrain vertex around by FOOT_MAX: measured from the
         # lowest, the feet on steep slopes and beside a ditch were taken for walls on a bridge and left in the air
@@ -1555,9 +1562,9 @@ def wall_feet_step(root, report=None):
             # under the road surface, and under the terrain where that is near enough for the rule above
             aim[fi] = np.where(low[fi], np.minimum(aim[fi], road - FOOT_DEPTH), road - FOOT_DEPTH)
             low[fi] = True
-            res["feet_on_road"] += int(len(fi))
+            on_road = int(len(fi))
         if not low.any():
-            continue
+            return None, None, on_road
         dz = np.where(low, aim - W[:, 2], 0.0)
         # texture coordinates: v follows the height on the side faces (v = z / tile, either sign): move the v of the
         # corners at the lowered vertices by dz times the slope dv/dz of their face
@@ -1581,10 +1588,16 @@ def wall_feet_step(root, report=None):
         V2[:, 2] += dz
         text = _set_arr(text, "g-pa", V2, "%.3f")
         text = _set_arr(text, "g-ta", UV2, "%.4f")
-        new[sn] = text.encode("utf-8")
-        drops.append(-dz[low])
+        return text.encode("utf-8"), -dz[low], on_road
+    for (sn, _), (data, down, on_road) in zip(todo, tilepool.pmap(feet, todo, tilepool.level_workers(zi), chunksize=4,
+                                                                  label="wall feet")):
+        res["feet_on_road"] += on_road
+        if data is None:
+            continue
+        new[sn] = data
+        drops.append(down)
         res["shapes"] += 1
-        res["feet_lowered"] += int(low.sum())
+        res["feet_lowered"] += len(down)
     if drops:
         d = np.concatenate(drops)
         res["lowered_m_p50"], res["lowered_m_max"] = round(float(np.median(d)), 3), round(float(d.max()), 2)
@@ -1684,15 +1697,20 @@ def wall_gaps_step(root, report=None):
     rtree, rz = _road_ground(zi, lv)
     shapes = []
     tops, top_of, sides, side_of = [], [], [], []
+    todo = []
     for o in read_items(zi, f"{lv}/main/MissionGroup/walls/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae") or "backfill" in sn:
             continue
-        text = zi.read(sn).decode("utf-8")
-        if "<triangles" not in text:
+        todo.append((sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+
+    def read(item):
+        text = zi.read(item[0]).decode("utf-8")
+        return optimize_level.parse(text) if "<triangles" in text else None
+    for (sn, pos), got in zip(todo, tilepool.pmap(read, todo, tilepool.level_workers(zi), chunksize=4, label="walls")):
+        if got is None:
             continue
-        V, N, UV, C, parts, node = optimize_level.parse(text)
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        V, N, UV, C, parts, node = got
         si = len(shapes)
         shapes.append(dict(name=sn, V=V, N=N, UV=UV, C=C, parts=parts, node=node, pos=pos))
         for mat, idx in parts:
@@ -1716,12 +1734,6 @@ def wall_gaps_step(root, report=None):
     tree = shapely.STRtree(polys)
     S = np.concatenate(sides) if sides else np.zeros((0, 3))
     stree = cKDTree(S[:, :2]) if len(S) else None
-    add = {}                                         # shape -> {material: ([triangles (k, 3, 3) world], [colors])}
-
-    def put(si, mat, tri, col=(1.0, 1.0, 1.0, 1.0)):
-        a = add.setdefault(si, {}).setdefault(mat, ([], []))
-        a[0].append(tri)
-        a[1].append(np.tile(col, (len(tri) * 3, 1)))
 
     def top_z(x, y):
         """The height of the wall tops at (x, y): the lowest of those within 1 cm, else the nearest; and its
@@ -1748,8 +1760,15 @@ def wall_gaps_step(root, report=None):
         return z
 
     cen = T[:, :, :2].mean(1)
-    rises = []
-    for kx, ky in np.unique(np.floor(cen / GAP_CELL).astype(np.int64), axis=0):
+
+    def cell(key):
+        """The lids and end faces of one cell of GAP_CELL m, in order [(shape, material, triangles, colour)], how much
+        its lids rise and its counts."""
+        kx, ky = key
+        puts, rises, res = [], [], dict.fromkeys(counts, 0)
+
+        def put(si, mat, tri, col=(1.0, 1.0, 1.0, 1.0)):
+            puts.append((si, mat, tri, col))
         box = shapely.box(kx * GAP_CELL, ky * GAP_CELL, (kx + 1) * GAP_CELL, (ky + 1) * GAP_CELL)
         ii = tree.query(box.buffer(2 * GAP_MAX))
         U = shapely.union_all(polys[ii], grid_size=0.0005)
@@ -1821,10 +1840,20 @@ def wall_gaps_step(root, report=None):
                             smat, col = side_of[j][1], side_of[j][2]
                     put(si, smat, F, col)
                     res["end_faces"] += 1
-    new_dae = {}
-    tmp = tempfile.mkdtemp()
-    for si, mats in add.items():
-        s = shapes[si]
+        return puts, rises, res
+    add, rises, counts = {}, [], [k for k in res if k != "shapes_rewritten"]
+    cells = [tuple(k) for k in np.unique(np.floor(cen / GAP_CELL).astype(np.int64), axis=0)]
+    for puts, up, part in tilepool.pmap(cell, cells, tilepool.level_workers(zi), chunksize=2, label="wall gaps"):
+        tilepool.merge_report(res, part)
+        rises += up
+        for si, mat, tri, col in puts:               # add: shape -> {material: ([triangles (k, 3, 3) world], [colors])}
+            a = add.setdefault(si, {}).setdefault(mat, ([], []))
+            a[0].append(tri)
+            a[1].append(np.tile(col, (len(tri) * 3, 1)))
+
+    def rewrite(item):
+        """The shape file with its lids and faces."""
+        s, mats = shapes[item[0]], item[1]
         mb = bng.MeshBuilder()
         for mat, idx in s["parts"]:
             col = s["C"][idx[:, 3]] if s["C"] is not None and idx.shape[1] > 3 else None
@@ -1841,11 +1870,12 @@ def wall_gaps_step(root, report=None):
                 uv = np.column_stack([u, W[:, 2]]) / tile
             mb.add(mat, W - s["pos"], uvs=uv, normals=bng.flat_normals_soup(W), colors=np.concatenate(cols))
         base, detail = re.match(r"(.*)_a(\d+)$", s["node"]).groups()
-        path = os.path.join(tmp, "s.dae")
-        mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-        new_dae[s["name"]] = open(path, "rb").read()
-        os.remove(path)
-    os.rmdir(tmp)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.dae")
+            mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
+            return open(path, "rb").read()
+    new_dae = {shapes[si]["name"]: d for si, d in zip(add, tilepool.pmap(
+        rewrite, list(add.items()), tilepool.level_workers(zi), chunksize=2, label="wall gaps, shapes"))}
     with zi.writer() as zo:
         now = time.localtime()[:6]
         for i in zi.infolist():

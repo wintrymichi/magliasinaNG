@@ -1332,16 +1332,21 @@ def steep_yards_step(root, report=None):
     X0, Y0, sq = float(blk["position"][0]), float(blk["position"][1]), float(blk.get("squareSize", 1.0))
     n, _, lay, names = pw.read_ter(zi.read(f"{lv}/theTerrain.ter"))
     colours = BaseColours(zi, lv, names, n)
-    files = {}
+    files, todo = {}, []
     for o in read_items(zi, f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
             continue
+        todo.append((sn, o.get("position", [0, 0, 0])))
+
+    def one(item):
+        """(faces, m2, the new file) of one road shape, None when it has no steep yard."""
+        sn, pos = item
         text = zi.read(sn).decode("utf-8")
         if not any(f'material="{m}-mat"' in text for m in YARD_MATS) or f'material="{YARD_MAT}-mat"' in text:
-            continue
+            return None
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        pos = np.asarray(pos, np.float64)
         mb = bng.MeshBuilder()
         moved = []
         for mat, idx in parts:
@@ -1357,7 +1362,7 @@ def steep_yards_step(root, report=None):
             mb.add(mat, V[idx[:, 0]], uvs=UV[idx[:, 2]], normals=N[idx[:, 1]],
                    tris=np.arange(len(idx)).reshape(-1, 3), colors=col)
         if not moved:
-            continue
+            return None
         idx = np.concatenate(moved)
         P, Nm = V[idx[:, 0]], N[idx[:, 1]]
         W = P + pos
@@ -1374,14 +1379,18 @@ def steep_yards_step(root, report=None):
         col = np.column_stack([earth, np.ones(len(P))])
         add_projected(mb, YARD_MAT, P, Nm, col, np.arange(len(P)).reshape(-1, 3))
         F = P.reshape(-1, 3, 3)
-        rep["shapes"] += 1
-        rep["faces"] += len(F)
-        rep["m2"] += float(np.linalg.norm(np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]), axis=1).sum() / 2)
+        m2 = float(np.linalg.norm(np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]), axis=1).sum() / 2)
         base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "s.dae")
             mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-            files[sn] = open(path, "rb").read()
+            return len(F), m2, open(path, "rb").read()
+    for (sn, _), got in zip(todo, tilepool.pmap(one, todo, tilepool.level_workers(zi), chunksize=2, label="steep yards")):
+        if got is not None:
+            rep["shapes"] += 1
+            rep["faces"] += got[0]
+            rep["m2"] += got[1]
+            files[sn] = got[2]
     rep["m2"] = round(rep["m2"])
     print("steep yards: %s" % rep, flush=True)
     if files:

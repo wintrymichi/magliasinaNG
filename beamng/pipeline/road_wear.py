@@ -48,6 +48,7 @@ from scipy.spatial import cKDTree
 import bng
 import optimize_level
 import road_age
+import tilepool
 from config import LEVEL_NAME, ZONE
 from bld_textures import aniso_noise, to8
 from markings_net import read_items, shape_tris, up_faces
@@ -889,10 +890,11 @@ def strip(C, width, zc, Nl, Sa, keep, lift, v_tile, s, min_piece=None):
     return np.concatenate(tris), np.concatenate(uvs), length
 
 
-def lane_bands(road, k, Sa, cw, junc, rb, rng, stats, survey=None):
-    """[(material, triangles, uvs)] of the tracks, patches and cracks of the AI road k (as joined)."""
+def lane_bands(road, k, Sa, cw, junc, rb, bands, stats, survey=None):
+    """[(material, triangles, uvs)] of the tracks, patches and cracks of the AI road k (as joined); bands: its
+    road_bands()."""
     import shapely
-    nodes, lanes, spans, crack_shift = road_bands(road, rng)
+    nodes, lanes, spans, crack_shift = bands
     P = nodes[:, :2]
     seg = np.hypot(*np.diff(P, axis=0).T)
     s = np.r_[0, np.cumsum(seg)]
@@ -1137,10 +1139,15 @@ def road_wear_step(root, report=None):
     junc = cw.junctions()
     rng = np.random.default_rng(23)
     stats["joined"] = len(links)
-    for k, road in enumerate(runs):
-        if len(road.get("nodes", [])) < 2:
-            continue
-        bl = lane_bands(road, k, Sa, cw, junc, rb, rng, stats, survey)
+    # the draws one road after the other, the roads on their own (tilepool)
+    todo = [(k, road, road_bands(road, rng)) for k, road in enumerate(runs) if len(road.get("nodes", [])) >= 2]
+
+    def lanes(item):
+        k, road, bands = item
+        st = dict.fromkeys(stats, 0)
+        return lane_bands(road, k, Sa, cw, junc, rb, bands, st, survey), st
+    for bl, st in tilepool.pmap(lanes, todo, tilepool.workers(), chunksize=8, label="road wear"):
+        tilepool.merge_report(stats, st)
         if bl:
             stats["roads"] += 1
         for mat, t, uv in bl:
@@ -1159,14 +1166,19 @@ def road_wear_step(root, report=None):
     try:
         new_files = {}
         objs = []
-        for (tx, ty), mb in sorted(builders.items()):
+
+        def shape(item):
+            (tx, ty), mb = item
             rel = f"art/shapes/roads/road_wear_{tx:+03d}_{ty:+03d}.dae"
             origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
             f = os.path.join(tmp, os.path.basename(rel))
             mb.write_dae(f, name=f"road_wear_{tx}_{ty}", origin=origin)
             text = open(f, encoding="utf-8").read()
             out, _ = optimize_level.optimize_dae([(text, np.zeros(3))], rel.split("art/shapes/", 1)[1])
-            new_files[f"{lv}/{rel}"] = (out or text).encode("utf-8")
+            return rel, origin, (out or text).encode("utf-8")
+        for rel, origin, data in tilepool.pmap(shape, sorted(builders.items(), key=lambda b: b[0]), tilepool.workers(),
+                                               chunksize=2, label="road wear, shapes"):
+            new_files[f"{lv}/{rel}"] = data
             objs.append(bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False, decal=False))
         textures(tmp)
         for name in ["t_wear_edge_b.color.png", "t_wear_edge_o.data.png", "t_wear_blotch_b.color.png",

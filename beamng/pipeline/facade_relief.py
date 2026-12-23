@@ -31,6 +31,7 @@ import optimize_level
 import bld_textures as bt
 import lamps as pl
 import road_mesh
+import tilepool
 from house_extras import outward
 from config import LEVEL_NAME
 
@@ -632,6 +633,7 @@ def facade_relief_step(root, report=None, only=None):
     out = Out()
     from roof_posts import post_color
     pc = post_color(zi, lv)
+    shapes = []
     for o in pl.read_items(zi, f"{lv}/main/MissionGroup/buildings/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/buildings/bld_" not in sn:
@@ -639,9 +641,14 @@ def facade_relief_step(root, report=None, only=None):
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
         if only is not None and not only(pos[0], pos[1]):
             continue
+        shapes.append((sn, pos))
+
+    def relief(shape):
+        """The parts of one building shape and their counts."""
+        sn, pos = shape
+        out, rep = Out(), dict.fromkeys(empty, 0)
         V, N, T, C, parts, _ = parse_near(zi.read(sn).decode("utf-8"))
         W = V + pos
-        rep["shapes"] += 1
         pm = {}
         for m, ix in parts:
             pm.setdefault(m, []).append(ix)
@@ -721,6 +728,15 @@ def facade_relief_step(root, report=None, only=None):
                     return float(wz[k].min()) if k else -1e9
                 flat_roof_parts(out, F[flat], sn, rep, ground)
                 terrace_fronts(out, wall_tris, F[flat], np.array(ocs).reshape(-1, 3), sn, specs, rects, AW, AH, rep)
+        return out.tiles, rep
+    # every shape on its own (tilepool), its triangles put in the tiles in the order of the shapes
+    empty = [k for k in rep if k != "shapes"]
+    for tiles, part in tilepool.pmap(relief, shapes, tilepool.level_workers(zi), chunksize=2, label="facade relief"):
+        for k, mats in tiles.items():
+            for m, lst in mats.items():
+                out.tiles.setdefault(k, {}).setdefault(m, []).extend(lst)
+        rep["shapes"] += 1
+        tilepool.merge_report(rep, part)
         if rep["shapes"] % 50 == 0:
             print("facade relief: %d shapes, %.0f s" % (rep["shapes"], time.time() - t0), flush=True)
     rep["parapet_m"] = round(rep["parapet_m"])
