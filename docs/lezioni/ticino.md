@@ -1475,3 +1475,40 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   memory is the first suspect (dense zone, 16 GB + 16 GB of swap), not proven. Since then a part of the finishing steps
   stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 5 minutes the last
   lines and the memory go to the zones' release as `<zone>_live.txt`: read that one when a job has no log.
+
+## Faster zone builds (2026-12-23, branch claude/project-thread-tuz09r)
+
+What made a zone slow, measured on Lugano west (ti_1_0) and on the two pilot zones, and what was done. The map stays the
+same to the byte: every changed step was run with the old and the new code on the same level and compared file by file.
+
+- **The workflow waited for the slowest zone**: all the stages of a run, then all the finishing steps. Now every zone goes
+  on by itself (zone_finish.yml), the biggest first, and the finishing steps follow the stages in the same job: no packing,
+  uploading and downloading of 5 to 13 GB between the two.
+- **One core of four in use**: most stages and steps read or write hundreds of shapes one after the other. They now go
+  through `tilepool.pmap` (forked workers, results in order). Write a new step that way from the start: a function per
+  shape that returns what it adds and its counts, `tilepool.merge_report` for the counts, never a write into the step's own
+  arrays inside the function (a forked worker's writes are lost, without an error).
+- Random draws stay in the parent, in the old order (road_wear: the draws first, then the roads in the workers).
+- Results that go into a grid with "lowest wins" or "or" do not depend on the order; sums of floats in a report do, in the
+  last digit.
+- `tilepool.gaussian_filter` and `by_rows`: the filters over the whole 8192 terrain in threads, equal to scipy's.
+- `LevelWriter.keep` hard-links the files a step does not change instead of reading and writing them: no step may read a
+  file only to write it back.
+- `np.fromstring(text, sep=" ")` reads the arrays of a .dae four times faster than `np.array(text.split(), float)`, same
+  bits.
+- Work done only for the log goes: paved_edges measured the edges before AND after (a zone now only after).
+- **Memory** is the limit of the workers: PATCH_WORKERS 3 in paved_edges peaked at 11.2 GB on Lugano west (runner: 16 GB and
+  16 GB of swap). Measure the PSS of the whole process tree on a dense zone, not the RSS of the parent.
+- **A failed step costs only itself**: build_level.py takes a snapshot of the level before every finishing step
+  (`.before_step`, hard links), puts it back on an error, and the job keeps the build as `root-<zone>-failed` for 2 days;
+  `[zone finish <run>]` goes on from there with the code of its commit.
+
+Mistakes of the comparison itself, to not repeat:
+- One canopy of 375 missing: not the new code, the test had rewritten `dati/buildings_diff.json` of one of the two copies.
+  Give the two builds the same `dati` and `work` before blaming the code.
+- A checkpoint per stage (1.5 GB each) filled the disk and stopped both builds: one rolling checkpoint is enough.
+- Two builds side by side swapped 8 GB and their times meant nothing: compare times on GitHub, contents locally.
+- swisstopo is blocked in the cloud container: vineyards retries every vineyard. Put the same `zone_vineyard_rows.json` in
+  both roots.
+- A file copied into the pipeline of a running build is imported lazily and mixes two versions: never sync the code while a
+  build uses it.
