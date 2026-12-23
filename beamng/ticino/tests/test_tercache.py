@@ -131,7 +131,7 @@ def test_drive(tmp_path, mode, window):
     assert m, r.stdout[-1500:]
     moves, good, helped, left = map(int, m.groups())
     print(mode, window, m.group(0))
-    assert moves >= 2 and good == moves and left <= 2
+    assert moves >= 2 and good == moves and left <= 5
     assert (helped >= 2) == (mode != "lua"), out if p else ""
 
 

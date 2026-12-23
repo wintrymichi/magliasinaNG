@@ -1,9 +1,10 @@
--- Ticino streaming: the terrain's cooked textures kept loaded between two moves of the window (test, off: stream.lua
+-- Ticino streaming: the terrain's cooked textures kept loaded between two moves of the window (stream.lua
 -- TER_KEEP). At every terrainFile the game lets go of the texture arrays of all terrain materials and reads their ~41
 -- files of terrainMaterialCache again in the frame that draws the block, ~35 ms. A texture that something else still uses
 -- comes from memory: in the logs of 2026-12-23 the materials that share files with one already done take 0.3 ms, the
 -- others 1-19 ms. So each file gets a small quad whose material names it, drawn a moment at the camera and then parked
--- far under the ground. Not proven: whether the game shares the texture between a Material and the terrain. The file is
+-- far under the ground. The game does share the texture between a Material and the terrain: a move 81 -> 66 ms, shadows in
+-- its frame 39 -> 24, no more video memory (PC flight 2026-12-23). The file is
 -- given to three maps of the material because a texture is shared only among uses of the same kind (sRGB, normal, linear).
 local tercache = require('ticino/tercache')
 
