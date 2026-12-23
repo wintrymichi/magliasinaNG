@@ -121,3 +121,15 @@ session, second flight of each. Best in a town (Lugano) and on the Magliaso lap.
 | X_flip_raro.json | objects turned static every 8 s instead of 2: is the flip frame (up to 400 objects and a shadow redraw) one of the long ones? | 12 flip frames instead of 45 |
 
 Before X_collisione becomes the default: drive (not fly) over a bridge, along a wall and into a house, and turn round on the spot.
+
+## Y_: work prepared or split over frames (2026-12-23, second round, simulator only)
+
+Compare with X_default, same session, SLOW_FRAME_MS 33 in all.
+
+- `Y_preparati`: everything below but the warm-up. Fly this one first; if it is better, the single ones say which part does it.
+- `Y_bosco_pronto`: forest.PREPARE, the forest's tables and matrices made in quiet frames; the pass only makes the items.
+- `Y_riquadro_diviso`: objects.SPLIT_MS, the work of a tile change in slices of 2 ms.
+- `Y_scalda`: three ways of drawing (static shapes, forest items, water) shown once at the start. Fresh game session; look for
+  "warm-up PATH_" in the log. A warm lap at Lugano was no better than a cold one, so expect little.
+
+COL_AHEAD_M in X_collisione / X_tutto was flown without COL_HURRY_M: at 33 m/s and more the car could reach a cell not made yet.

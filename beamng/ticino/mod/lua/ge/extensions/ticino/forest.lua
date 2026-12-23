@@ -87,6 +87,22 @@ M.NEAR_MOVE_M = 8                     -- the cells are looked at again once the 
 -- The verge grass never made again to collide: its shapes hold no collision mesh, but the car's tile was removed and
 -- made again whole at every tile change, grass and all. false: as before. (With NEAR_SPLIT > 0 it is so anyway.)
 M.NEAR_SOFT = true
+-- The Lua of a pass prepared in the frames before it (false: all of it in the pass, as before 2026-12-23). A frame that
+-- changes a Forest pays a rebuild of the engine whatever it holds, so passes must get shorter, not more. What needs no
+-- Forest (reading and parsing the tile, looking through its rows, the grass sorted into its cells, a matrix an item) is
+-- done PREPARE_MS at a time in quiet frames: in nearPending / grassPending, asked by stream.lua in every frame that
+-- comes to the forest, gate open or not, and in prefetch. The pass then only makes and removes the items, in the same
+-- order. One that is not ready yet changes nothing in that frame.
+-- With its items counted before, the work of a Forest is shared out evenly: ceil(items / PASS_ITEMS) passes of the same
+-- size instead of full ones and a rest. PASS_ITEMS / GRASS_ITEMS are what PASS_MAX_MS 15 / NEAR_PASS_MS 10 held on the
+-- PC (~4,500 items in 30 ms, 2026-12-23), so there should be no more passes than before; both caps still hold. An item
+-- removed counts a third of one made: too light only means a longer pass, up to the cap; too heavy means more passes
+-- (counted alike: 489 passes instead of 438 along 6 km of real tiles).
+-- Measured outside the game only: tests/forest_steps.lua.
+M.PREPARE = false
+M.PREPARE_MS = 2                      -- under pace.lua's calm margin (2-3 ms), or the gate would wait for these frames
+M.PASS_ITEMS = 2250
+M.GRASS_ITEMS = 1500
 
 local S = nil
 
@@ -106,6 +122,7 @@ function M.init(cfg, level, markDirty)
   S.nearType = {}
   for _, i in ipairs(cfg.forestNear or {}) do S.nearType[i] = true; S.hasNear = true end
   S.gcells, S.gqueue, S.gpos, S.gn = {}, {}, 1, 0
+  S.gprep, S.typeBy = {}, {}
   local tm = (cfg.cell or 0) * (cfg.square or 0)
   if (M.NEAR_SPLIT or 0) > 0 and S.hasNear and tm > 0 and cfg.origin then
     S.g = { k = M.NEAR_SPLIT, tm = tm, c = tm / M.NEAR_SPLIT, ox = cfg.origin[1], oy = cfg.origin[2] }
@@ -462,10 +479,17 @@ function M.retarget(cx, cy)
     end
     passes = out
   end
+  local planned = {}              -- PREPARE: the plans of the last queue, half done or not started
+  for i = S.qpos, #S.queue do
+    local o = S.queue[i]
+    if o.plan then planned[o.key] = o end
+  end
   S.queue, S.qpos, S.aheadX = {}, 1, nil
   for _, p in ipairs(passes) do
-    S.queue[#S.queue + 1] = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0,
-                              nearTypes = want[p[1]].near }
+    local op = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0, nearTypes = want[p[1]].near }
+    local o = planned[op.key]     -- the same pass asked again: its plan goes on (only its own pass changes a tile)
+    if o and o.share == op.share and o.solid == op.solid and o.nearTypes == op.nearTypes then op.plan = o.plan end
+    S.queue[#S.queue + 1] = op
   end
   return #S.queue
 end
@@ -500,12 +524,262 @@ local function make(fd, rows, vals, i, solid, key, clock)
   return made
 end
 
+-- ---- PREPARE: a pass in two halves
+-- (ahead of its pass only a tile's one pass can be planned: without ONE_FOREST a tile may have two in the queue)
+local function prepares() return M.PREPARE and M.ONE_FOREST end
+
+local LOAD = { 1, 3, 4 }          -- of an entry to remove, to make, to do both (PASS_ITEMS)
+
+local function createItem(fd, d, m, s) return fd:createNewItem(d, m, s) end
+local function removeItem(fd, it) fd:removeItem(it) end
+
+local function matrixOf(rows, vals, i)
+  local o, lean, rad = (i - 1) * 6, rows.lean, math.rad
+  local m = MatrixF(true)
+  m:setFromEuler(vec3(rad(lean and lean[2 * i - 1] or 0), rad(lean and lean[2 * i] or 0), -rad(vals[o + 5])))
+  m:setPosition(vec3(vals[o + 2], vals[o + 3], vals[o + 4]))
+  return m
+end
+
+-- make() with the matrix at hand (m; nil: made here), the tile's variant (tv) worked out once, no closure and no
+-- string an item. The spelling is chosen here, not before: it follows the live items, which other passes change.
+local function makeReady(fd, rows, vals, i, solid, tv, m)
+  local ti, v = vals[(i - 1) * 6 + 1], tv
+  if v > 0 and (M.SPLIT_ITEMS or 0) > 0 then v = math.min(v, math.floor((S.pop[ti] or 0) / M.SPLIT_ITEMS)) end
+  if solid then v = 0 end
+  local k = (ti * 64 + v) * 2 + (solid and 1 or 0)
+  local d = S.typeBy[k]
+  if d == nil then
+    d = itemType(ti, solid, v) or false
+    S.typeBy[k] = d
+  end
+  if not d then return nil end
+  local ok, made = pcall(createItem, fd(), d, m or matrixOf(rows, vals, i), vals[(i - 1) * 6 + 6])
+  if not (ok and made) then
+    S.stats.failed = S.stats.failed + 1
+    return nil
+  end
+  if not solid then S.pop[ti] = (S.pop[ti] or 0) + 1 end
+  S.stats.made = S.stats.made + 1
+  return made
+end
+
+-- The rows of a pass that change, in order: plan.e[1..n] = row * 4 + 1 (to remove) + 2 (to make); plan.m: the matrices,
+-- plan.load: what is still to do, 3 an item to make and 1 to remove.
+-- untilMs: the clock's time to stop at (nil: never). True when the plan is whole.
+local function planOp(op, clock, untilMs)
+  local p = op.plan
+  if p and p.done then return true end
+  if not p then
+    local rows = S.rows[op.key]
+    if rows == nil then
+      rows = parseRows(op.key, clock, untilMs and math.max(0.5, untilMs - clock()) or nil)
+      if rows == nil and S.rows[op.key] == nil then return false end
+    end
+    rows = rows or { n = 0 }
+    p = { rows = rows, vals = rows.d or rows, row = 1, e = {}, n = 0, at = 1, m = {}, mat = 0, load = 0 }
+    op.plan = p
+  end
+  local t = S.tiles[op.key]
+  local items, itemSolid = t and t.items or {}, t and t.itemSolid or {}
+  local vals, near, e, n, share = p.vals, S.nearType, p.e, p.n, op.share
+  for i = p.row, p.rows.n do
+    local ti = vals[(i - 1) * 6 + 1]
+    local want = shown(i, share) and (op.nearTypes or not near[ti])
+    local it = items[i]
+    local c = 0
+    if it and (not want or itemSolid[i] ~= (op.solid and not soft(ti))) then c, it = 1, nil end
+    if want and not it then c = c + 2 end
+    if c > 0 then
+      n = n + 1
+      e[n] = i * 4 + c
+      p.load = p.load + LOAD[c]
+    end
+    if untilMs and i % 256 == 0 and clock() > untilMs then
+      p.row, p.n = i + 1, n
+      return false
+    end
+  end
+  p.n, p.done = n, true
+  return true
+end
+
+-- The passes from place j of the queue on that go to one Forest: the last one's place
+local function groupEnd(j)
+  local q = S.queue
+  local bk = blockOf(q[j].key)
+  while bk and q[j + 1] and blockOf(q[j + 1].key) == bk do j = j + 1 end
+  return j
+end
+
+-- How much of load n this pass takes: an even share of the passes of at most `most` items made that n needs
+local function evenShare(n, most) return math.ceil(n / math.max(1, math.ceil(n / (3 * most)))) end
+
+-- Plan the passes of the Forest at place from of the queue and make the matrices of its next pass, until untilMs.
+-- Returns the load of that pass once it is ready (0: nothing to change), nil while not; then the place of the next
+-- Forest, nil when this one needs more passes.
+local function prepareTrees(clock, untilMs, from)
+  local q, last, n = S.queue, groupEnd(from), 0
+  for j = from, last do
+    if not planOp(q[j], clock, untilMs) then return nil end
+    n = n + q[j].plan.load
+  end
+  local quota = evenShare(n, M.PASS_ITEMS)
+  local left = quota
+  for j = from, last do
+    local p = q[j].plan
+    for k = p.at, p.n do
+      if left <= 0 then break end
+      local c = p.e[k]
+      left = left - LOAD[c % 4]
+      if k > p.mat then
+        if c % 4 >= 2 then p.m[k] = matrixOf(p.rows, p.vals, math.floor(c / 4)) end
+        p.mat = k
+        if k % 32 == 0 and clock() > untilMs then return nil end
+      end
+    end
+    if left <= 0 then break end
+  end
+  return quota, quota == n and last + 1 or nil
+end
+
+-- A tile's pass is over: an empty tile gives its place in the Forest back
+local function release(t, key)
+  if t.n > 0 then return end
+  local b = t.block and S.blocks[t.block]
+  if b then
+    b.tiles = b.tiles - 1
+    if b.tiles <= 0 then S.pool[#S.pool + 1] = b.id; S.blocks[t.block] = nil end
+  elseif t.forestId then
+    S.pool[#S.pool + 1] = t.forestId
+  end
+  S.tiles[key] = nil
+end
+
+-- When this frame's forest work began, and the time its preparing may go on to: nearPending / grassPending have just
+-- spent PREPARE_MS when the gate was open in the frame that asked them
+local function passStart(clock)
+  local now = clock()
+  if S.prepTo and now - S.prepTo < 1 then return S.prepFrom, S.prepFrom + M.PREPARE_MS end
+  return now, now + M.PREPARE_MS
+end
+
+-- M.step with PREPARE. passCap nil (paused, or no cap): planned and made here, whole.
+local function stepPrepared(clock, budgetMs, burstMs, passCap, left)
+  local t0, prepTo = passStart(clock)
+  S.tm, S.clk = { parse = 0, new = 0, slowest = 0 }, clock
+  local q, touchedAny = S.queue, false
+  while S.qpos <= #q do
+    local last, quota = groupEnd(S.qpos), math.huge
+    if passCap then
+      quota = prepareTrees(clock, prepTo, S.qpos)
+      if not quota then return false end
+    end
+    local fid
+    while S.qpos <= last do
+      local op = q[S.qpos]
+      planOp(op, clock)
+      local p, t = op.plan, S.tiles[op.key]
+      if fid and p.at <= p.n and (quota <= 0 or left <= 0) then      -- the rest of the Forest in its next pass
+        S.stats.touched = (S.stats.touched or 0) + 1
+        return false
+      end
+      if not t then
+        t = { share = 0, solid = op.solid, near = op.nearTypes, items = {}, itemSolid = {}, n = 0 }
+        S.tiles[op.key] = t
+      end
+      if not p.begun then
+        p.begun, t.dirty = true, true
+        if (t.solid or op.solid) and S.markDirty then S.markDirty() end
+      end
+      local fd
+      local function data()
+        fd = fd or forestOf(t, op.key):getData()
+        return fd
+      end
+      local rows, vals, e, mats, tv, k, tc = p.rows, p.vals, p.e, p.m, variantOf(op.key), p.at, clock()
+      local stop = false
+      while k <= p.n do
+        if left <= 0 or quota <= 0 then stop = true break end
+        local c = e[k]
+        local i = math.floor(c / 4)
+        c = c - i * 4
+        local ti = vals[(i - 1) * 6 + 1]
+        if c % 2 == 1 then
+          pcall(removeItem, data(), t.items[i])
+          if not t.itemSolid[i] and S.pop[ti] then S.pop[ti] = S.pop[ti] - 1 end
+          t.items[i], t.n = nil, t.n - 1
+          S.fn[t.forestId] = (S.fn[t.forestId] or 1) - 1
+          S.stats.removed = S.stats.removed + 1
+          left, quota, p.load = left - 1, quota - 1, p.load - 1
+        end
+        if c >= 2 then
+          local solid = op.solid and not soft(ti)
+          local made = makeReady(data, rows, vals, i, solid, tv, mats[k])
+          mats[k] = nil
+          if made then
+            t.items[i], t.n = made, t.n + 1
+            S.fn[t.forestId] = (S.fn[t.forestId] or 0) + 1
+            t.itemSolid[i] = solid
+          end
+          left, quota, p.load = left - 1, quota - 3, p.load - 3
+        end
+        k = k + 1
+        if k % M.CHECK_EVERY == 0 then
+          local now = clock()
+          if now - tc > S.tm.slowest then S.tm.slowest = now - tc end   -- (of CHECK_EVERY items)
+          tc = now
+          if passCap and now - t0 > passCap then stop = k <= p.n break end
+        end
+      end
+      p.at = k
+      if fd then
+        fid, touchedAny = t.forestId, true
+        S.stats.lastKey = string.format('%s, %d in its Forest; step %.0f ms: prepared, new Forest %.0f, '
+          .. 'slowest %d items %.1f', op.key, S.fn[fid] or 0, clock() - t0, S.tm.new, M.CHECK_EVERY, S.tm.slowest)
+      end
+      if stop then
+        if fid then S.stats.touched = (S.stats.touched or 0) + 1 end
+        return false
+      end
+      t.share, t.solid, t.near, t.dirty = op.share, op.solid, op.nearTypes, nil
+      release(t, op.key)
+      S.qpos = S.qpos + 1
+      if passCap and clock() - t0 > passCap then break end
+    end
+    if fid then S.stats.touched = (S.stats.touched or 0) + 1 end
+    if fid and budgetMs and budgetMs < 1000 then break end        -- one Forest a frame
+    local limit = burstMs or budgetMs
+    if limit and clock() - t0 > limit then break end
+  end
+  return S.qpos > #q
+end
+
+-- PREPARE: the next pass of the trees made ready in a frame without one, for at most ms. True when it had work. Past
+-- the near rings a burst goes on to the next Forests while it has time: those too, up to half a pass of items.
+local function prepareAhead(ms)
+  local clock = S.clk
+  if not clock or not prepares() or M.PASS_MAX_MS <= 0 or S.qpos > #S.queue then return false end
+  local op = S.queue[S.qpos]
+  if op.plan and op.readyAt == op.plan.at then return false end
+  local t0 = clock()
+  local at, n, quota = S.qpos, 0, nil
+  repeat
+    quota, at = prepareTrees(clock, t0 + ms, at)
+    n = n + (quota or 0)
+  until not at or op.near or at > #S.queue or n >= 3 * M.PASS_ITEMS / 2
+  if quota then op.readyAt = op.plan.at end
+  S.prepFrom, S.prepTo = t0, clock()
+  return true
+end
+
 -- Work on the queue: at most perFrame items made or removed (nil: PER_FRAME) and budgetMs (nil: no limit).
 function M.step(clock, budgetMs, perFrame, burstMs)
   if not S then return true end
   local t0 = clock()
   local passCap = M.PASS_MAX_MS > 0 and ((budgetMs and budgetMs < 1000) or burstMs) and M.PASS_MAX_MS or nil
   local left = perFrame or M.PER_FRAME
+  if prepares() then return stepPrepared(clock, budgetMs, burstMs, passCap, left) end
   local q = S.queue
   local forests, ids = 0, {}
   S.tm, S.clk = { parse = 0, new = 0, slowest = 0 }, clock
@@ -579,16 +853,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     local touched = fd ~= nil
     t.share, t.solid, t.near, t.dirty = op.share, op.solid, op.nearTypes, nil
     local fid = t.forestId
-    if t.n == 0 then
-      local b = t.block and S.blocks[t.block]
-      if b then
-        b.tiles = b.tiles - 1
-        if b.tiles <= 0 then S.pool[#S.pool + 1] = b.id; S.blocks[t.block] = nil end
-      elseif t.forestId then
-        S.pool[#S.pool + 1] = t.forestId
-      end
-      S.tiles[op.key] = nil
-    end
+    release(t, op.key)
     S.qpos = S.qpos + 1
     if touched and not ids[fid] then
       ids[fid] = true
@@ -623,14 +888,15 @@ end
 function M.pending() return S and S.qpos <= #S.queue end
 
 -- ---- The verge grass in cells (NEAR_SPLIT)
--- the grass rows of a tile by its cells: { [cell of the tile 0..k*k-1] = { row, row, ... } }
-local function grassOf(key, rows)
+-- the grass rows of a tile by its cells: { [cell of the tile 0..k*k-1] = { row, row, ... } }; with untilMs (PREPARE)
+-- nil when the clock got there first: the next call goes on
+local function grassOf(key, rows, clock, untilMs)
   if rows.grass then return rows.grass end
   local g, vals, near = S.g, rows.d or rows, S.nearType
   local tx, ty = key:match('^(%-?%d+)_(%-?%d+)$')
   local x0, y0 = g.ox + tonumber(tx) * g.tm, g.oy + tonumber(ty) * g.tm
-  local out = {}
-  for i = 1, rows.n do
+  local out = rows.sorted or {}
+  for i = rows.sortAt or 1, rows.n do
     local o = (i - 1) * 6
     if near[vals[o + 1]] then
       local a = math.max(0, math.min(g.k - 1, math.floor((vals[o + 2] - x0) / g.c)))
@@ -639,17 +905,23 @@ local function grassOf(key, rows)
       if not l then l = {}; out[b * g.k + a] = l end
       l[#l + 1] = i
     end
+    if untilMs and i % 256 == 0 and clock() > untilMs then
+      rows.sorted, rows.sortAt = out, i + 1
+      return nil
+    end
   end
-  rows.grass = out
+  rows.grass, rows.sorted, rows.sortAt = out, nil, nil
   return out
 end
+
+local function grassQueued() return S ~= nil and S.gpos <= #S.gqueue end
 
 -- The camera is at (x, y): the cells of grass to make (nearest first) and to remove. Returns the number queued.
 function M.updateGrass(x, y, now)
   local g = S and S.g
   if not g then return 0 end
   local l = g.at
-  if l and not now and (x - l[1]) ^ 2 + (y - l[2]) ^ 2 < M.NEAR_MOVE_M ^ 2 then return M.grassPending() and 1 or 0 end
+  if l and not now and (x - l[1]) ^ 2 + (y - l[2]) ^ 2 < M.NEAR_MOVE_M ^ 2 then return grassQueued() and 1 or 0 end
   g.at = { x, y }
   local R, c = M.NEAR_M, g.c
   local function far2(a, b)              -- distance squared from (x, y) to the cell's square
@@ -680,19 +952,89 @@ function M.updateGrass(x, y, now)
     if p.d ~= r.d then return p.d < r.d end
     return p.ck < r.ck
   end)
-  S.gqueue, S.gpos = q, 1
+  S.gqueue, S.gpos, S.gready = q, 1, nil
+  for ck in pairs(S.gprep) do                      -- (PREPARE: cells passed by before they were made)
+    if not want[ck] then S.gprep[ck] = nil end
+  end
   return #q
 end
 
-function M.grassPending() return S ~= nil and S.gpos <= #S.gqueue end
+-- PREPARE: count the grass of the queue (its tiles parsed and sorted into cells) and make the matrices of the next
+-- pass, until untilMs. Returns the load of that pass once it is ready, nil while not.
+local function prepareGrass(clock, untilMs)
+  local q, n = S.gqueue, 0
+  for j = S.gpos, #q do
+    local op = q[j]
+    local cell = S.gcells[op.ck]
+    if not op.add then
+      n = n + (cell and cell.n or 0)
+    else
+      local g = S.gprep[op.ck]
+      if not g then
+        local rows = S.rows[op.key]
+        if rows == nil then
+          rows = parseRows(op.key, clock, math.max(0.5, untilMs - clock()))
+          if rows == nil and S.rows[op.key] == nil then return nil end
+        end
+        local cells = rows and grassOf(op.key, rows, clock, untilMs) or {}
+        if rows and not rows.grass then return nil end
+        g = { rows = rows, list = cells[op.at] or {}, m = {} }
+        S.gprep[op.ck] = g
+        if clock() > untilMs then return nil end
+      end
+      n = n + 3 * (#g.list - (cell and cell.pos or 0))
+    end
+  end
+  local quota = evenShare(n, M.GRASS_ITEMS)
+  local left = quota
+  for j = S.gpos, #q do
+    local op = q[j]
+    local cell = S.gcells[op.ck]
+    if not op.add then
+      left = left - (cell and cell.n or 0)
+    else
+      local g = S.gprep[op.ck]
+      local from = (cell and cell.pos or 0) + 1
+      local to = math.min(#g.list, from + math.ceil(left / 3) - 1)
+      for k = from, to do
+        if not g.m[k] then g.m[k] = matrixOf(g.rows, g.rows.d or g.rows, g.list[k]) end
+        if k % 32 == 0 and clock() > untilMs then return nil end
+      end
+      left = left - 3 * (to - from + 1)
+    end
+    if left <= 0 then break end
+  end
+  return quota
+end
+
+-- (PREPARE: asked in the frames that wait for the gate too, so the next pass is made ready here)
+function M.grassPending()
+  if not grassQueued() then return false end
+  local clock = S.clk
+  if M.PREPARE and clock and S.gready ~= S.gpos then
+    local t0 = clock()
+    if prepareGrass(clock, t0 + M.PREPARE_MS) then S.gready = S.gpos end
+    S.prepFrom, S.prepTo = t0, clock()
+  end
+  return true
+end
 
 -- Make and remove grass for at most budgetMs (nil: all). True when nothing is left.
 function M.stepGrass(clock, budgetMs)
-  if not M.grassPending() then return true end
-  local t0 = clock()
+  if not grassQueued() then return true end
+  local t0, prepTo = clock(), nil
+  local quota, did = nil, 0
+  if M.PREPARE then
+    if budgetMs and budgetMs < 1000 then
+      t0, prepTo = passStart(clock)
+      quota = prepareGrass(clock, prepTo)
+      if not quota then return false end
+    end
+    S.gready = nil
+  end
   S.tm, S.clk = { parse = 0, new = 0, slowest = 0 }, clock
   local touched, key = false, nil
-  local function over() return budgetMs and clock() - t0 > budgetMs end
+  local function over() return budgetMs and (clock() - t0 > budgetMs or quota and did >= quota) end
   while S.gpos <= #S.gqueue do
     local op = S.gqueue[S.gpos]
     local cell = S.gcells[op.ck]
@@ -725,9 +1067,17 @@ function M.stepGrass(clock, budgetMs)
         fd = f:getData()
         return fd
       end
+      local prep, tv = M.PREPARE, M.PREPARE and variantOf(op.key)
+      local mats = prep and S.gprep[op.ck] and S.gprep[op.ck].m or {}
       while i <= #list do
         local r = list[i]
-        local made = make(data, rows, vals, r, false, op.key, clock)
+        local made
+        if prep then
+          made = makeReady(data, rows, vals, r, false, tv, mats[i])
+          mats[i], did = nil, did + 3
+        else
+          made = make(data, rows, vals, r, false, op.key, clock)
+        end
         if made then
           cell.n = cell.n + 1
           cell.items[cell.n], cell.types[cell.n], cell.at[cell.n] = made, vals[(r - 1) * 6 + 1], i
@@ -739,14 +1089,16 @@ function M.stepGrass(clock, budgetMs)
         if i % M.CHECK_EVERY == 0 and over() then break end
       end
       if i <= #list then break end
-      cell.done = true
+      cell.done, S.gprep[op.ck] = true, nil
     elseif cell then
       cell.done = nil
       local f = cell.forestId and scenetree.findObjectById(cell.forestId)
       local fd = f and f:getData()
       while cell.n > 0 do
         local it, ti = cell.items[cell.n], cell.types[cell.n]
-        if fd then pcall(function() fd:removeItem(it) end) end
+        if fd and M.PREPARE then pcall(removeItem, fd, it)
+        elseif fd then pcall(function() fd:removeItem(it) end) end
+        did = did + 1
         cell.items[cell.n], cell.types[cell.n], cell.at[cell.n] = nil, nil, nil
         cell.n = cell.n - 1
         S.gn = S.gn - 1
@@ -773,7 +1125,7 @@ function M.stepGrass(clock, budgetMs)
     S.stats.lastKey = string.format('%s grass, %d live; step %.0f ms: parse %.0f, new Forest %.0f, slowest item %.1f', key,
       S.gn, clock() - t0, S.tm.parse, S.tm.new, S.tm.slowest)
   end
-  return not M.grassPending()
+  return not grassQueued()
 end
 
 -- Does the Forest show tile key (made, no pass of it left in the queue)? (objects.lua: far trees drop then)
@@ -791,13 +1143,19 @@ function M.counts()
   return { made = S.stats.made, removed = S.stats.removed, touched = S.stats.touched or 0, lastKey = S.stats.lastKey }
 end
 -- Are trees of the near rings (WAVE_NEAR) still queued?
-function M.nearPending() return S and S.qpos <= #S.queue and S.queue[S.qpos].near or false end
+-- (PREPARE: asked in the frames that wait for the gate too, so the next pass is made ready here)
+function M.nearPending()
+  local near = S and S.qpos <= #S.queue and S.queue[S.qpos].near or false
+  if near and M.PREPARE then prepareAhead(M.PREPARE_MS) end
+  return near
+end
 
 -- Read (at most n) tree files of the ring just beyond RADIUS before the car gets there (a tile's JSON was read in
 -- the frame its first item was made). Returns the number read.
 function M.prefetch(cx, cy, n, clock, budgetMs)
-  if not S or (S.aheadX == cx and S.aheadY == cy) then return 0 end
+  if not S or (S.aheadX == cx and S.aheadY == cy and not (M.PREPARE and S.qpos <= #S.queue)) then return 0 end
   budgetMs = budgetMs or M.PARSE_MS
+  if M.PREPARE and clock and prepareAhead(math.min(budgetMs, M.PREPARE_MS)) then return 1 end
   -- a tile being parsed first, then the tiles of the queue, then the ring just beyond RADIUS
   if S.parsing then
     parseRows(S.parsing.key, clock, clock and budgetMs or nil)
@@ -843,7 +1201,7 @@ function M.clear()
     if fd then for k = 1, cell.n do pcall(function() fd:removeItem(cell.items[k]) end); n = n + 1 end end
     if f and not seen[cell.forestId] then seen[cell.forestId] = true; S.pool[#S.pool + 1] = cell.forestId end
   end
-  S.gcells, S.gqueue, S.gpos, S.gn = {}, {}, 1, 0
+  S.gcells, S.gqueue, S.gpos, S.gn, S.gprep, S.gready = {}, {}, 1, 0, {}, nil
   if S.g then S.g.at = nil end
   S.tiles, S.queue, S.qpos, S.blocks, S.fn, S.pop = {}, {}, 1, {}, {}, {}
   S.stats.removed = S.stats.removed + n

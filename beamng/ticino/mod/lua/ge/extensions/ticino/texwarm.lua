@@ -24,24 +24,36 @@ M.SHAPE_DIST = 250
 -- Settings "kindWarm".
 M.KINDS = true
 M.KIND_DIST = 7
+-- The same kinds the other ways the game draws them, in PATH_FRAMES frames of their own after the quads. Audit of
+-- 2026-12-23: the 82 kinds of the level's art are all in warm_shapes.json, in both vertex formats of the zones' shapes,
+-- but as dynamic TSStatics without useInstanceRenderData; the streamer sets that field and turns its objects static;
+-- the trees are Forest items (instanced, with wind) and the lakes WaterBlocks. That each needs shaders of its own
+-- is a guess, so all three are off until flown. Fields of ticino_stream_cfg.json ("texwarm").
+M.PATH_STATIC = false       -- the shapes of warm_shapes.json with useInstanceRenderData, dynamic and static
+M.PATH_FOREST = false       -- one item of every forest type, near and far (its detail levels have other materials)
+M.PATH_WATER = false        -- a small copy of the level's first lake (all have the same look)
+M.PATH_FRAMES = 60
+-- More textures kept loaded, by the first letters of their materials' names (the names end in a hash that changes with
+-- the textures): region_base.py stops at 1000 MB, so most of 5.6 MB and less are out ('mp_steep_': 20 MB). {}: none.
+M.KEEP_MORE = {}
 
-local S
+local S, X
 
 local function skip(p)
   for _, s in ipairs(M.SKIP) do if p:find(s, 1, true) then return true end end
   return false
 end
 
--- the names of the level's materials with a map to read (PNG, or DDS with M.DDS)
-function M.list(level)
+-- the names of the level's materials with a map to read (PNG, or DDS with M.DDS); pick(name): its choice, SKIP or not
+function M.list(level, pick)
   local out, files = {}, {}
   pcall(function() files = FS:findFiles('/levels/' .. level .. '/art/', '*.materials.json', -1, true, false) or {} end)
   for _, f in ipairs(files) do
-    if not skip(f) then
+    if pick or not skip(f) then
       local ok, d = pcall(jsonReadFile, f)
       if ok and type(d) == 'table' then
         for name, m in pairs(d) do
-          if type(m) == 'table' and m.class == 'Material' then
+          if type(m) == 'table' and m.class == 'Material' and (not pick or pick(name)) then
             local png = false
             for _, st in ipairs(type(m.Stages) == 'table' and m.Stages or {}) do
               for _, v in pairs(st) do
@@ -136,6 +148,14 @@ function M.keepStart(level)
   local ok, s = pcall(readFile, '/levels/' .. level .. '/keep_mats.json')
   local ok2, list = false, nil
   if ok and s then ok2, list = pcall(jsonDecode, s) end
+  if #M.KEEP_MORE > 0 then
+    local has = {}
+    if not (ok2 and type(list) == 'table') then ok2, list = true, {} end
+    for _, name in ipairs(list) do has[name] = true end
+    for _, name in ipairs(M.list(level, function(n)
+      for _, q in ipairs(M.KEEP_MORE) do if n:sub(1, #q) == q then return not has[n] end end
+    end)) do list[#list + 1] = name end
+  end
   if not (ok2 and type(list) == 'table' and #list > 0) then return end
   K = { ids = {}, shapes = shapes, kinds = kinds, frames = 0 }
   for k, name in ipairs(list) do
@@ -188,11 +208,137 @@ end
 
 function M.keepStats() return K and { n = #K.ids, parked = K.parked or false } end
 
+-- ---- the other ways of drawing (PATH_STATIC, PATH_FOREST, PATH_WATER): made after the quads, gone after PATH_FRAMES
+local WATER = { 'baseColor', 'clarity', 'cubemap', 'depthGradientMax', 'depthGradientTex', 'foamTex', 'rippleTex',
+                'fresnelBias', 'fresnelPower', 'fullReflect', 'overallRippleMagnitude', 'overallWaveMagnitude',
+                'reflectivity', 'specularPower', 'waterFogDensity', 'wetDarkening', 'wetDepth' }
+local WATER3 = { 'rippleDir', 'rippleMagnitude', 'rippleSpeed', 'rippleTexScale',
+                 'waveDir', 'waveMagnitude', 'waveSpeed' }
+local FOREST = { 'shapeFile', 'radius', 'mass', 'rigidity', 'tightnessCoefficient', 'dampingCoefficient', 'windScale',
+                 'trunkBendScale', 'branchAmp', 'detailAmp', 'detailFreq', 'annotation' }
+
+local function copyFields(from, to, fields, last)
+  for _, f in ipairs(fields) do
+    for i = 0, last do
+      local v = from:getField(f, i)
+      if v and v ~= '' then to:setField(f, i, v) end
+    end
+  end
+end
+
+local function pathStatic(level, at)
+  local paths = jsonDecode(readFile('/levels/' .. level .. '/warm_shapes.json'))
+  for k, path in ipairs(paths) do
+    for d = 0, 1 do                         -- side by side, the static ones above
+      local o = createObject('TSStatic')
+      o:setField('shapeName', 0, path)
+      o:setField('collisionType', 0, 'None')
+      o:setField('decalType', 0, 'None')
+      o:setField('useInstanceRenderData', 0, 'true')
+      o:setField('dynamic', 0, d == 0 and 'true' or 'false')
+      o.canSave = false
+      o:setPosition(at(M.KIND_DIST, (k - (#paths + 1) / 2) * 2.6, (d - 0.5) * 2.6))
+      o:registerObject('')
+      X.ids[#X.ids + 1] = o:getID()
+      X.n = X.n + 1
+    end
+  end
+end
+
+-- Twins of the types that collide with nothing, and the Forest emptied, not deleted, as in forest.lua: deleting one
+-- whose items were in the static collision hung the game.
+local function pathForest(at)
+  local names = {}
+  for _, n in ipairs(scenetree.findClassObjects('TSForestItemData') or {}) do
+    if not n:find('_tc[nw]') then names[#names + 1] = n end
+  end
+  table.sort(names)
+  local f = scenetree.findObject('ticino_forest_warm')
+  if not f then
+    f = createObject('Forest')
+    f.canSave = false
+    f:registerObject('ticino_forest_warm')
+    if scenetree.MissionGroup then scenetree.MissionGroup:addObject(f) end
+  end
+  X.forest, X.items = f:getID(), {}
+  local fd = f:getData()
+  for k, n in ipairs(names) do
+    pcall(function()                        -- one type that fails does not stop the others
+      local d = scenetree.findObject(n .. '_tcw')
+      if not d then
+        local api = worldEditorCppApi
+        d = api and api.createObject and api.createObject('TSForestItemData') or createObject('TSForestItemData')
+        copyFields(scenetree.findObject(n), d, FOREST, 0)
+        d:setField('collidable', 0, '0')
+        d:registerObject(n .. '_tcw')
+        if Sim and Sim.getDataBlockSet then Sim.getDataBlockSet():addObject(d) end
+      end
+      local c, r = (k - 1) % 12, math.floor((k - 1) / 12)
+      for _, dist in ipairs({ 40, 400 }) do
+        local m = MatrixF(true)
+        m:setFromEuler(vec3(0, 0, 0))
+        m:setPosition(at(dist + r * 6, (c - 5.5) * dist / 12, -2))
+        local it = fd:createNewItem(d, m, 1)
+        if it then X.items[#X.items + 1] = it; X.n = X.n + 1 end
+      end
+    end)
+  end
+end
+
+local function pathWater(at)
+  local src
+  for _, n in ipairs(scenetree.findClassObjects('WaterBlock') or {}) do src = src or scenetree.findObject(n) end
+  if not src then return end
+  local o = createObject('WaterBlock')
+  copyFields(src, o, WATER, 0)
+  copyFields(src, o, WATER3, 2)
+  o:setField('gridElementSize', 0, '5')
+  o.canSave = false
+  o:setPosition(at(30, 0, -4))              -- the camera stays outside it
+  o:setScale(vec3(20, 20, 1))
+  o:registerObject('')
+  X.ids[#X.ids + 1] = o:getID()
+  X.n = X.n + 1
+end
+
+local function pathsStart(level)
+  if not (M.PATH_STATIC or M.PATH_FOREST or M.PATH_WATER) then return end
+  X = { ids = {}, n = 0, frames = 0 }
+  local p, fwd = core_camera.getPosition(), core_camera.getForward()
+  fwd = vec3(fwd.x, fwd.y, 0):normalized()
+  local right = fwd:cross(vec3(0, 0, 1)):normalized()
+  local function at(d, r, u) return p + fwd * d + right * r + vec3(0, 0, u) end
+  for _, w in ipairs({ { 'PATH_STATIC', function() pathStatic(level, at) end },
+                       { 'PATH_FOREST', function() pathForest(at) end },
+                       { 'PATH_WATER', function() pathWater(at) end } }) do
+    if M[w[1]] then
+      local n = X.n
+      local ok, err = pcall(w[2])
+      log(ok and 'I' or 'W', 'ticino', string.format('warm-up %s: %d objects%s', w[1], X.n - n,
+        ok and '' or ', stopped: ' .. tostring(err)))
+    end
+  end
+end
+
+local function pathsClear()
+  if not X then return end
+  for _, id in ipairs(X.ids) do
+    local o = scenetree.findObjectById(id)
+    if o then o:delete() end
+  end
+  local f = X.forest and scenetree.findObjectById(X.forest)
+  if f then
+    local fd = f:getData()
+    for _, it in ipairs(X.items) do pcall(function() fd:removeItem(it) end) end
+  end
+  X = nil
+end
+
 function M.start(level)
   M.clear()
   M.keepStart(level)
   local mats = M.list(level)
-  S = { ids = {}, frames = 0, failed = 0, n = #mats }
+  S = { ids = {}, frames = 0, failed = 0, n = #mats, level = level }
   for k, name in ipairs(mats) do
     local id = quad('ticino_texwarm_' .. k, name, 0.1)
     if id then S.ids[#S.ids + 1] = id else S.failed = S.failed + 1 end
@@ -204,17 +350,27 @@ end
 
 -- each frame while it runs (true: still running)
 function M.step()
+  if X then
+    X.frames = X.frames + 1
+    if X.frames < M.PATH_FRAMES then return true end
+    pathsClear()
+    return false
+  end
   if not S then return false end
   pcall(place)
   pcall(keepPlace)
   S.frames = S.frames + 1
   if S.frames < M.FRAMES then return true end
   log('I', 'ticino', string.format('texture warm-up done: %d quads for %d frames', #S.ids, S.frames))
+  local level = S.level
   M.clear()
-  return false
+  local ok, err = pcall(pathsStart, level)
+  if not ok then log('W', 'ticino', 'warm-up of the other ways of drawing: ' .. tostring(err)); pathsClear() end
+  return X ~= nil
 end
 
 function M.clear()
+  pathsClear()
   if not S then return end
   for _, id in ipairs(S.ids) do
     local o = scenetree.findObjectById(id)
@@ -223,7 +379,7 @@ function M.clear()
   S = nil
 end
 
-function M.running() return S ~= nil end
+function M.running() return S ~= nil or X ~= nil end
 
 -- ---- Rolling warm-up of the sign plates while driving (PC flight j_A 2026-11-01, 76c3d7e, warm cache: the first spawn
 -- of direction_signs.cdae took 195 ms and of props_signs 230 ms in zone ti_0_1, one frame each: a shape lists 45-77

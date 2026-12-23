@@ -93,10 +93,26 @@ M.COL_HYST_M = 16          -- the car's collision cell changes only this far pas
 M.COL_AHEAD_M = 0
 M.COL_NEED_M = 56          -- what the square guarantees: a cell (64 m) minus its hysteresis (8 m)
 M.COL_SIDE_M = 60
+-- A new set is up to 12 cells instead of 3, made a few pieces every third frame, and the rebuild waited for the last of
+-- them: the car caught up with the missing cells (tests/col_ahead_edge.lua). When a cell this near is made and not yet in
+-- the physics, and no other one this near is still to make, the rebuild comes before the farther ones.
+M.COL_HURRY_M = 40
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
 -- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
 M.FAR_ONCE = false
+-- SPLIT_MS > 0: the work of a tile change in slices of about this many ms of Lua, one a frame, instead of all of it in
+-- the frame in which the car enters the tile (simulator, 2026-12-23, Manno - Agno, 5 tile changes: 10-25 ms of Lua in
+-- that frame: the tiles' objects compared 1-3 ms, the queue's order 3-4, the far houses worked out twice 1-2 each, the
+-- far ground 1, the far trees 0.6; with 2: 3-5.5 ms). The slices run from settle(), which stream.lua calls first in
+-- every frame. Until the last one no streamed object is made or deleted (far shapes out of reach go in their slice,
+-- not gated, as before) and the queue says "near objects pending", so stream.lua waits with everything behind them,
+-- and its call for them (step) works on one more slice: the scene the slices compare with stands still, and the queues
+-- they leave are the same as in one frame (tests/retarget_split.lua). The collision cells do not wait. A tile change
+-- of more than SPLIT_TILES from the last finished one, a jump, setCollision() and the like do all of it at once, as
+-- before. 0: as before.
+M.SPLIT_MS = 0
+M.SPLIT_TILES = 2
 M.WAVE_DEL_AT = 99         -- objects that went out of range (and only drew) are deleted after every new one is made:
                            -- at 33 m/s the deletions took their share of the bursts while 2,776 objects waited (PC
                            -- flight 2026-10-30, 1,620 live of ~3,400); was 1.5 (after the rings 0 and 1)
@@ -327,6 +343,7 @@ end
 
 -- the fresh dynamic objects turned static in one frame: true when it did (stream.lua calls it every frame)
 function M.settle(clock)
+  if S and (M.SPLIT_MS > 0 or S.split or (S.sliceMs or 0) > 0) then M.stepSplit(clock) end
   local f = S and S.fresh
   if not f or #f == 0 then return false end
   local t = clock()
@@ -447,77 +464,67 @@ local function thresholds(t)
   return th
 end
 
--- The car is in tile (cx, cy): queue the changes of every tile whose distance crossed one of its thresholds.
--- Returns the number of operations queued.
-function M.retarget(cx, cy)
-  local old, new = S.cell, { cx, cy }
-  S.centre = new                    -- the tiles round it stay in the cache (remember)
+-- The changes of the objects of tile (tx, ty) = tk (its entries t) when its distance goes from d0 to d1, added to the
+-- lists dels, cols (collision changes) and adds
+local function tileOps(t, tk, tx, ty, d0, d1, dels, cols, adds)
   local colR = S.cfg.collisionRadius or 1
-  local R = S.maxR
-  local dels, cols, adds = {}, {}, {}
-  local seen = {}
-  local function visit(tx, ty)
-    local tk = tx .. '_' .. ty
-    if seen[tk] then return end
-    seen[tk] = true
-    local d0, d1 = dist(tx, ty, old), dist(tx, ty, new)
-    if d0 == d1 or not S.has[tk] then return end
-    local t = tile(tx, ty)
-    if not t then return end
-    local lo, hi = math.min(d0, d1), math.max(d0, d1)
-    local cross = false
-    for _, r in ipairs(thresholds(t)) do
-      if lo <= r and r < hi then cross = true; break end
+  local lo, hi = math.min(d0, d1), math.max(d0, d1)
+  local cross = false
+  for _, r in ipairs(thresholds(t)) do
+    if lo <= r and r < hi then cross = true; break end
+  end
+  if not cross then return end
+  for i, e in ipairs(t) do
+    local w1 = d1 <= (e.r or 0)
+    local c1 = w1 and canCollide(e) and d1 <= colR
+    local key = tk .. '#' .. i
+    local l = S.live[key]
+    if not w1 then
+      if l then dels[#dels + 1] = { key, e, tx, ty } end
+    elseif not l then
+      local op = { key, e, tx, ty }
+      if c1 then cols[#cols + 1] = op else adds[#adds + 1] = op end
+    elseif l.col ~= c1 then
+      cols[#cols + 1] = { key, e, tx, ty }
     end
-    if not cross then return end
-    for i, e in ipairs(t) do
-      local r = e.r or 0
-      local w0, w1 = d0 <= r, d1 <= r
-      local c1 = w1 and canCollide(e) and d1 <= colR
-      local key = tk .. '#' .. i
-      local l = S.live[key]
-      if not w1 then
-        if l then dels[#dels + 1] = { key, e, tx, ty } end
-      elseif not l then
-        local op = { key, e, tx, ty }
-        if c1 then cols[#cols + 1] = op else adds[#adds + 1] = op end
-      elseif l.col ~= c1 then
-        cols[#cols + 1] = { key, e, tx, ty }
+  end
+end
+
+-- visit(tx, ty, tk, d0, d1) for every tile there is whose distance changes from the car's tile old to new, each once
+local function eachMoved(old, new, visit)
+  local R, seen = S.maxR, {}
+  for _, c in ipairs({ new, old }) do
+    for ty = c[2] - R, c[2] + R do
+      for tx = c[1] - R, c[1] + R do
+        local tk = tx .. '_' .. ty
+        if not seen[tk] then
+          seen[tk] = true
+          local d0, d1 = dist(tx, ty, old), dist(tx, ty, new)
+          if d0 ~= d1 and S.has[tk] then visit(tx, ty, tk, d0, d1) end
+        end
       end
     end
   end
-  for ty = cy - R, cy + R do
-    for tx = cx - R, cx + R do visit(tx, ty) end
-  end
-  if old then
-    for ty = old[2] - R, old[2] + R do
-      for tx = old[1] - R, old[1] + R do visit(tx, ty) end
-    end
-  end
-  -- the order of the wave (michi, 2026-10-29: "prima le cose vicine, poi quelle lontane a onda"): the colliders and
-  -- the deletions of colliders first (physics), then the drawn objects tile ring by tile ring from the car outwards,
-  -- the deletions of the objects that only drew after the rings up to WAVE_DEL_AT, the outer rings last. What was
-  -- still queued for the last tile is sorted in again by its distance from the new one.
-  -- An entry's place: -1 when its collision changes, WAVE_DEL_AT when it only goes, else its tile's ring
-  local function prio(op)
-    local e, d = op[2], dist(op[3], op[4], new)
-    local want = d <= (e.r or 0)
-    local c1 = want and canCollide(e) and d <= colR
-    local l = S.live[op[1]]
-    if (l and l.col or false) ~= c1 then return -1 end
-    if not want then return M.WAVE_DEL_AT end
-    return d
-  end
-  local q = {}
-  for _, list in ipairs({ dels, cols, adds }) do
-    for _, op in ipairs(list) do q[#q + 1] = op end
-  end
-  for i = S.qpos, #S.queue do q[#q + 1] = S.queue[i] end
-  for i, op in ipairs(q) do op[5], op[6] = prio(op), i end
-  table.sort(q, function(a, b)
-    if a[5] ~= b[5] then return a[5] < b[5] end
-    return a[6] < b[6]
-  end)
+end
+
+-- the order of the wave (michi, 2026-10-29: "prima le cose vicine, poi quelle lontane a onda"): the colliders and
+-- the deletions of colliders first (physics), then the drawn objects tile ring by tile ring from the car outwards,
+-- the deletions of the objects that only drew after the rings up to WAVE_DEL_AT, the outer rings last. What was
+-- still queued for the last tile is sorted in again by its distance from the new one.
+-- An entry's place: -1 when its collision changes, WAVE_DEL_AT when it only goes, else its tile's ring
+local function prio(op, new)
+  local e, d = op[2], dist(op[3], op[4], new)
+  local colR = S.cfg.collisionRadius or 1
+  local want = d <= (e.r or 0)
+  local c1 = want and canCollide(e) and d <= colR
+  local l = S.live[op[1]]
+  if (l and l.col or false) ~= c1 then return -1 end
+  if not want then return M.WAVE_DEL_AT end
+  return d
+end
+
+-- q, sorted by prio, becomes the queue of the car's tile new
+local function setQueue(q, new)
   local nCol = 0
   while nCol < #q and q[nCol + 1][5] < 0 do nCol = nCol + 1 end
   local dFrom = #q + 1        -- the deletions of drawn objects are the tail of the queue (stepDels takes them from there)
@@ -531,6 +538,33 @@ function M.retarget(cx, cy)
       if not rec.q and dist(rec[1], rec[2], new) <= M.SHADOW_RING then flipWanted(key, rec) end
     end
   end
+end
+
+local startSplit, finishSplit, splitFar, slice      -- (SPLIT_MS, below)
+
+-- The car is in tile (cx, cy): queue the changes of every tile whose distance crossed one of its thresholds.
+-- Returns the number of operations queued.
+function M.retarget(cx, cy)
+  if startSplit(cx, cy) then return #S.queue - S.qpos + 1 end
+  finishSplit()
+  local old, new = S.cell, { cx, cy }
+  S.centre = new                    -- the tiles round it stay in the cache (remember)
+  local dels, cols, adds = {}, {}, {}
+  eachMoved(old, new, function(tx, ty, tk, d0, d1)
+    local t = tile(tx, ty)
+    if t then tileOps(t, tk, tx, ty, d0, d1, dels, cols, adds) end
+  end)
+  local q = {}
+  for _, list in ipairs({ dels, cols, adds }) do
+    for _, op in ipairs(list) do q[#q + 1] = op end
+  end
+  for i = S.qpos, #S.queue do q[#q + 1] = S.queue[i] end
+  for i, op in ipairs(q) do op[5], op[6] = prio(op, new), i end
+  table.sort(q, function(a, b)
+    if a[5] ~= b[5] then return a[5] < b[5] end
+    return a[6] < b[6]
+  end)
+  setQueue(q, new)
   -- the far houses again with the new tile read: inner tiles whose houses are still to make get their far ones
   if S.fb and S.fb.any then
     M.updateFarBld(cx, cy)
@@ -595,6 +629,11 @@ end
 -- Work through the queue for at most budgetMs (clock: ms function; nil: all of it, or up to the ring untilRing).
 -- Returns true when the queue is empty.
 function M.step(clock, budgetMs, untilRing)
+  if S.split then                    -- (SPLIT_MS) with a budget one more slice, without one the caller needs it now
+    if budgetMs then slice(clock) else finishSplit() end
+    if S.split then return false end
+  end
+  if budgetMs and (S.sliceMs or 0) > 0 then budgetMs = math.max(1, budgetMs - S.sliceMs) end
   clock_ = clock
   local t0 = clock()
   local q = S.queue
@@ -636,6 +675,7 @@ end
 -- behind every new object (WAVE_DEL_AT), and at 33 m/s with one burst a second they never came (PC flight B
 -- 2026-10-31: 10,649 live objects and 45,524 queued after 5 min). Returns the number done.
 function M.stepDels(clock, budgetMs)
+  if S.split then return 0 end
   clock_ = clock
   local t0, n = clock(), 0
   local q = S.queue
@@ -682,6 +722,11 @@ function M.reloadCollisionIfDirty(clock)
   local t0 = clock()
   if M.reloadWith then M.reloadWith(function() be:reloadCollision() end) else be:reloadCollision() end
   S.colDirty, S.colUrgent = false, false
+  if M.COL_AHEAD_M > 0 then         -- (updateColsAhead: which cells the physics has)
+    S.col.hurry, S.col.phys = false, {}
+    S.colUrgent = M.colsPending()   -- (a rebuild in a hurry: the rest of the cells asks for its own)
+    for k in pairs(S.col.live) do S.col.phys[k] = true end
+  end
   return clock() - t0
 end
 
@@ -724,12 +769,13 @@ end
 function M.updateColsAhead(x, y, force)
   local C, cfg = S.col, S.cfg
   local ox, oy, size = cfg.origin[1], cfg.origin[2], C.size
+  S.colXY = { x, y }                -- (every time: refresh() asks again for the cells of this place)
   local last = C.lastXY
   if last and not force and (x - last[1]) ^ 2 + (y - last[2]) ^ 2 < 4 then return false end   -- (2 m)
   C.lastXY = { x, y }
   -- the way the car goes: from its place at least 6 m back (nothing after a jump)
   local tr = C.trail
-  if not tr or force then C.trail, C.way = { x, y }, not force and C.way or nil
+  if not tr then C.trail = { x, y }
   else
     local dx, dy = x - tr[1], y - tr[2]
     local d = math.sqrt(dx * dx + dy * dy)
@@ -757,13 +803,22 @@ function M.updateColsAhead(x, y, force)
   for k in pairs(want) do
     if not missing and not C.want[k] then missing = true end
   end
+  -- a cell near the car is made and not in the physics yet, and no other near one is still to make: rebuild now
+  local near, made = {}, false
+  within(near, x, y, M.COL_HURRY_M)
+  for k in pairs(near) do
+    if C.want and C.want[k] then
+      if not C.live[k] then made = false; break end
+      if not (C.phys and C.phys[k]) then made = true end
+    end
+  end
+  C.hurry = made and S.colDirty or false
   if not missing then return false end
   if C.way then
     for s = size / 4, M.COL_AHEAD_M, size / 4 do within(want, x + C.way[1] * s, y + C.way[2] * s, M.COL_SIDE_M) end
   end
   local i, j = math.floor((x - ox) / size), math.floor((y - oy) / size)
   C.cell = { i, j }
-  S.colXY = { x, y }
   return M._setCols(want, i, j)
 end
 
@@ -922,7 +977,7 @@ end
 
 function M.colsPending()
   local C = S and S.col
-  return C and (C.job ~= nil or #(C.queue or {}) > 0) or false
+  return C and not C.hurry and (C.job ~= nil or #(C.queue or {}) > 0) or false
 end
 
 -- Collision cells round the car: radius in cells (-1: none), for tests.
@@ -1048,18 +1103,10 @@ local function farApplyHidden(f)
   end
 end
 
-function M.updateFar(cx, cy, wcx, wcy, n)
+-- The far ground wanted round the car's tile: what goes, what is queued, what the terrain window hides. Returns the
+-- number deleted.
+local function updateFarGround(cx, cy)
   local deleted = 0
-  local was = S.farArgs
-  S.farArgs = { cx, cy, wcx, wcy, n }
-  if S.farNext and S.farNext[1] == wcx and S.farNext[2] == wcy then S.farNext = nil end   -- (the window came)
-  S.farWin = { wcx, wcy, n }
-  -- the window moved and the car is still in its tile: everything wanted stays (not in refresh, whose window is the same)
-  if M.FAR_ONCE and was and was[1] == cx and was[2] == cy and (was[3] ~= wcx or was[4] ~= wcy)
-    and S.farSame and S.ft.cell and S.ft.cell[1] == cx and S.ft.cell[2] == cy then
-    for _, f in pairs(S.farLive) do M._farHide(f) end
-    return 0
-  end
   S.farSame = true
   local want = {}
   if lodSetup() then
@@ -1094,6 +1141,23 @@ function M.updateFar(cx, cy, wcx, wcy, n)
   table.sort(q, function(a, b) if a[5] ~= b[5] then return a[5] < b[5] end return a[1] < b[1] end)
   S.farQueue, S.farPos = q, 1
   for _, f in pairs(S.farLive) do M._farHide(f) end
+  return deleted
+end
+
+function M.updateFar(cx, cy, wcx, wcy, n)
+  if S.split and splitFar(cx, cy, wcx, wcy, n) then return 0 end
+  finishSplit()
+  local was = S.farArgs
+  S.farArgs = { cx, cy, wcx, wcy, n }
+  if S.farNext and S.farNext[1] == wcx and S.farNext[2] == wcy then S.farNext = nil end   -- (the window came)
+  S.farWin = { wcx, wcy, n }
+  -- the window moved and the car is still in its tile: everything wanted stays (not in refresh, whose window is the same)
+  if M.FAR_ONCE and was and was[1] == cx and was[2] == cy and (was[3] ~= wcx or was[4] ~= wcy)
+    and S.farSame and S.ft.cell and S.ft.cell[1] == cx and S.ft.cell[2] == cy then
+    for _, f in pairs(S.farLive) do M._farHide(f) end
+    return 0
+  end
+  local deleted = updateFarGround(cx, cy)
   local bld = S.bldFor
   S.bldFor = nil
   if not (M.FAR_ONCE and bld and bld[1] == cx and bld[2] == cy) then deleted = deleted + M.updateFarBld(cx, cy) end
@@ -1952,10 +2016,147 @@ function M.farPending()
 end
 function M.farGroundPending() return S ~= nil and S.farPos <= #S.farQueue end
 
+-- ------------------------------------------------------------------ the work of a tile change in slices (SPLIT_MS)
+-- S.split: old (the last tile whose queue was finished), new, far (updateFar was asked for), i (the stage), tiles, the
+-- lists of retarget(), by (prio -> its operations). S.cell is the new tile from the start, as after a retarget().
+local splitClock = nil              -- the clock of the slice at work (nil: all at once)
+local splitEnd = 0
+local function sliceOver() return splitClock ~= nil and splitClock() >= splitEnd end
+
+-- The stages, in order; each returns true when it is done, false when it goes on in the next frame.
+local SPLIT = {
+  function(sp)                      -- 1: the objects of the tiles whose distance changes
+    while sp.ti <= #sp.tiles do
+      local w = sp.tiles[sp.ti]
+      local t = tile(w[1], w[2], splitClock, splitClock and math.max(0.2, splitEnd - splitClock()) or nil)
+      if not t and S.tiles[w[3]] == nil and S.parsing and S.parsing.key == w[3] then return false end   -- (half read)
+      sp.ti = sp.ti + 1
+      if t then tileOps(t, w[3], w[1], w[2], w[4], w[5], sp.lists[1], sp.lists[2], sp.lists[3]) end
+      if sliceOver() then return false end
+    end
+    sp.lists[4], sp.from = S.queue, { 1, 1, 1, S.qpos }
+    return true
+  end,
+  function(sp)                      -- 2: their order: a list for each prio, equals in the order retarget() has them
+    local by, n = sp.by, 0
+    for k = 1, 4 do
+      local list = sp.lists[k]
+      for i = sp.from[k], #list do
+        local op = list[i]
+        local p = prio(op, sp.new)
+        local b = by[p]
+        if not b then b = {}; by[p] = b end
+        sp.n = sp.n + 1
+        op[5], op[6] = p, sp.n
+        b[#b + 1] = op
+        n = n + 1
+        if n % 128 == 0 and sliceOver() then sp.from[k] = i + 1; return false end
+      end
+      sp.from[k] = #list + 1
+    end
+    return true
+  end,
+  function(sp)                      -- 3: the far houses, once for retarget() and updateFar()
+    if sp.far or (S.fb and S.fb.any) then M.updateFarBld(sp.new[1], sp.new[2]) end
+    S.bldFor = not sp.far and S.fb and S.fb.any and sp.new or nil       -- (as retarget(): FAR_ONCE)
+    return true
+  end,
+  function(sp)                      -- 4: the far ground
+    if sp.far then updateFarGround(sp.far[1], sp.far[2]) end
+    return true
+  end,
+  function(sp)                      -- 5: the far trees
+    if sp.far then M.updateFarTrees(sp.far[1], sp.far[2]) end
+    return true
+  end,
+  function(sp)                      -- 6: the queue
+    local order, q = {}, {}
+    for p in pairs(sp.by) do order[#order + 1] = p end
+    table.sort(order)
+    for _, p in ipairs(order) do
+      for _, op in ipairs(sp.by[p]) do q[#q + 1] = op end
+    end
+    setQueue(q, sp.new)
+    return true
+  end,
+}
+local SPLIT_BLD = 3                 -- the stages from here on are one piece each (0.6 to 2 ms)
+
+-- The stages for ms (nil: to the end). S.split is away while they run: an error in one drops the split, as an error in
+-- retarget() ended that call, instead of coming again at every frame.
+local function runSplit(clock, ms)
+  local sp = S.split
+  S.split = nil
+  splitClock = clock
+  splitEnd = clock and clock() + ms or 0
+  local half = splitEnd - (ms or 0) / 2
+  local first = true
+  while SPLIT[sp.i] do
+    if clock and not first and clock() >= (sp.i >= SPLIT_BLD and half or splitEnd) then break end
+    first = false
+    if not SPLIT[sp.i](sp) then break end
+    sp.i = sp.i + 1
+  end
+  splitClock = nil
+  if SPLIT[sp.i] then S.split = sp end
+end
+
+-- One slice; its time comes off what step() may take in the same frame (sliceMs)
+slice = function(clock)
+  local t0 = clock()
+  runSplit(clock, math.max(0.5, M.SPLIT_MS))
+  S.sliceMs = (S.sliceMs or 0) + clock() - t0
+end
+
+-- All that is left of a split, now
+finishSplit = function() if S.split then runSplit(nil, nil) end end
+
+-- retarget() in slices from here on? Not without a frame clock (settle), nor for a first place or a long way.
+startSplit = function(cx, cy)
+  local clock, sp = S.clock, S.split
+  if M.SPLIT_MS <= 0 or not clock or not S.cell then return false end
+  if sp and sp.new[1] == cx and sp.new[2] == cy then return true end
+  -- a second tile change before the first one was finished: nothing was made meanwhile, so it starts again from the
+  -- last finished tile, as if the car had come here straight
+  local old, new = sp and sp.old or S.cell, { cx, cy }
+  if dist(cx, cy, old) > M.SPLIT_TILES or dist(cx, cy, old) == 0 and not sp then return false end
+  S.centre, S.cell = new, new
+  sp = { old = old, new = new, far = sp and sp.far or nil, i = 1, ti = 1, tiles = {}, lists = { {}, {}, {} }, by = {},
+         n = 0 }
+  eachMoved(old, new, function(tx, ty, tk, d0, d1) sp.tiles[#sp.tiles + 1] = { tx, ty, tk, d0, d1 } end)
+  S.split = sp
+  slice(clock)
+  S.stats.splits = (S.stats.splits or 0) + 1
+  return true
+end
+
+-- updateFar() while a split is under way for the same tile: its stages do it; what the window hides changes at once
+-- (the terrain moves in this frame). false: not for this tile.
+splitFar = function(cx, cy, wcx, wcy, n)
+  local sp, w = S.split, S.farWin
+  if sp.new[1] ~= cx or sp.new[2] ~= cy then return false end
+  S.farArgs = { cx, cy, wcx, wcy, n }
+  local next_ = S.farNext
+  if next_ and next_[1] == wcx and next_[2] == wcy then S.farNext = nil end
+  S.farWin = { wcx, wcy, n }
+  sp.far = S.farArgs
+  if sp.i > SPLIT_BLD then sp.i = SPLIT_BLD end
+  if not w or w[1] ~= wcx or w[2] ~= wcy or w[3] ~= n or next_ ~= S.farNext then M.refreshFarHide() end
+  return true
+end
+
+-- The slice of this frame (settle)
+function M.stepSplit(clock)
+  S.clock, S.sliceMs = clock, 0
+  if S.split then slice(clock) end
+end
+function M.splitPending() return S ~= nil and S.split ~= nil end
+
 -- The Ticino server finished tiles that were skipped (files.lua): queue what the car's tile wants of them, the
 -- collision cells and the far ground again. Objects already made are left as they are.
 function M.refresh(cols)
   if not S or not S.cell then return 0 end
+  finishSplit()
   local c = S.cell
   S.cell = nil
   local q = M.retarget(c[1], c[2])
@@ -1965,12 +2166,14 @@ function M.refresh(cols)
 end
 
 function M.refreshFar()
+  if S then S.bldFor = nil end      -- (FAR_ONCE: a jump leaves it set, and its houses were not worked out again)
   if S and S.farArgs then M.updateFar(unpack(S.farArgs)) end
 end
 
 -- Collision settings at run time (tests): the collision radius in tiles and the groups that never collide. Every
 -- object of the tiles around is checked again through the queue.
 function M.setCollision(radius, groupsOff)
+  finishSplit()
   if radius then S.cfg.collisionRadius = radius end
   S.noCol = {}
   for _, g in ipairs(groupsOff or {}) do S.noCol[g] = true end
@@ -1984,6 +2187,7 @@ end
 
 function M.clear()
   if not S then return end
+  S.split = nil
   for _, l in pairs(S.live) do delete(l.id) end
   for _, f in pairs(S.farLive) do delete(f.id) end
   for _, ids in pairs(S.col.live) do for _, id in ipairs(ids) do delete(id) end end
@@ -1993,6 +2197,7 @@ function M.clear()
   S.dynLive, S.flipQ = {}, {}
   S.farQueue, S.farPos, S.farDoomed, S.farWant = {}, 1, nil, nil
   S.col.want, S.col.lastXY, S.col.trail, S.col.way, S.farSame, S.bldFor = nil, nil, nil, nil, nil, nil
+  S.col.phys, S.col.hurry = nil, nil
   for _, F in ipairs({ S.ft, S.fb }) do
     for _, k in ipairs(F.all) do
       for _, f in pairs(F.liveK[k]) do delete(f.id) end
@@ -2008,6 +2213,7 @@ end
 -- after the new ones. Returns the number deleted.
 function M.dropAll()
   if not S then return 0 end
+  finishSplit()                      -- (its far ground, trees and houses stay)
   local n = 0
   for _, l in pairs(S.live) do delete(l.id); n = n + 1 end
   if n > 0 then S.colDirty = true end
@@ -2151,14 +2357,14 @@ function M.countsLine()
 end
 
 local function warmWaiting() return S.waitWarm ~= nil and #S.waitWarm > 0 end
-function M.pending() return S and (S.qpos <= #S.queue or warmWaiting()) end
+function M.pending() return S and (S.split ~= nil or S.qpos <= #S.queue or warmWaiting()) end
 function M.queued() return S and (#S.queue - S.qpos + 1) or 0 end
 -- objects still to make (the queue without its tail of deletions)
 function M.addsQueued()
   if not S then return 0 end
   return math.max(0, math.min(S.delFrom or #S.queue + 1, #S.queue + 1) - S.qpos)
 end
-function M.delsPending() return S and #S.queue >= math.max(S.delFrom or #S.queue + 1, S.qpos) end
+function M.delsPending() return S and not S.split and #S.queue >= math.max(S.delFrom or #S.queue + 1, S.qpos) end
 -- Counters for the slow-frame log (cheap: no walk over the live objects). The slowest spawn since the last call.
 function M.counts()
   if not S then return nil end
@@ -2176,10 +2382,11 @@ function M.counts()
 end
 -- Are objects of the rings up to d (tiles from the car's) still queued? (the queue is sorted by ring: the head tells)
 function M.nearPending(d)
+  if S and S.split then return true end          -- (not known yet: everything behind the near objects waits)
   if not S or S.qpos > #S.queue then return false end
   return (S.queue[S.qpos][5] or 0) <= d
 end
 -- Are colliders (and deletions) of the last retarget still queued? (they come first in the queue)
-function M.collidersPending() return S and S.qpos <= (S.colQEnd or 0) end
+function M.collidersPending() return S and (S.split ~= nil or S.qpos <= (S.colQEnd or 0)) end
 
 return M

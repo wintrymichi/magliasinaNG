@@ -1823,3 +1823,9 @@ Mistakes of the comparison itself, to not repeat:
 - The 123 ms frame of the Magliaso lap at (1130, -2309), Render 106, streamer still: that is the shore at Caslano's Piazza Lago. Of
   the materials of the zone's shapes, the tile there brings one new (0.3 MB): it is not a texture that arrives with
   the tile. Guess: the route turns there, so a whole new view is drawn for the first time in one frame.
+- **COL_AHEAD_M as first committed was unsafe at speed**: a new set is up to 12 cells and the rebuild waited for the last one. With
+  the real cells, 250 km/h at 85 fps put the car inside a missing cell for 63 frames. The first test missed it: one-triangle pieces,
+  one every frame, no gate. Fix: COL_HURRY_M 40 (rebuild once the near cells are made). The plain square is not safe either at
+  250 km/h and 45 fps. A test of streaming needs the real cost per piece and the real gate.
+- The 123 ms frame at (1130, -2309) was the test route's own U-turn, the camera turned in one frame: a test artefact.
+- The simulator's luajit pays 9-15 ms collector steps the game does not log: `{"stream":{"GC_PACE":false}}` for before/after runs.

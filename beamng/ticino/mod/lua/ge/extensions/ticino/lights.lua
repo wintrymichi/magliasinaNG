@@ -15,6 +15,7 @@
 -- Console:  ticino_lights.stats()   ticino_lights.near(5)   ticino_lights.register()
 
 local base = require('ticino/base')       -- index() and plan(): the grid and the ring of base.lua's sounds
+local pace = require('ticino/pace')      -- pace.busy: this frame changed the scene already (set by stream.lua)
 
 local M = {}
 
@@ -27,6 +28,9 @@ M.HYST_M = 150
 M.MOVE_M = 50
 M.CELL_M = 500
 M.PER_FRAME = 4            -- heads made or dropped a frame at most
+M.SKIP_BUSY = false        -- true: no head is made or dropped in a frame in which the streamer changed the scene (at
+                           -- most 18 heads come with one MOVE_M, and they come 600 m away: some frames later is not
+                           -- seen). The lamps are never held back: all the heads switch in the same frame.
 M.TICK_S = 0.1             -- the lamps are looked at this often
 M.AI_RADIUS_M = 1500
 M.AI_MOVE_M = 500
@@ -174,7 +178,7 @@ local function stepHeads(x, y)
     queue = base.plan(L.heads, L.grid, M.CELL_M, live, x, y, M.RADIUS_M, M.HYST_M)
     queue.ai, queue.di = 1, 1
   end
-  if not queue then return end
+  if not queue or (M.SKIP_BUSY and pace.busy) then return end
   local budget = M.PER_FRAME
   while budget > 0 and queue.di <= #queue.drop do
     local i = queue.drop[queue.di]

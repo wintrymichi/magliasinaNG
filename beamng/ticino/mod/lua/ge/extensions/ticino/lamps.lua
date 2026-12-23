@@ -11,6 +11,7 @@
 -- Settings (/settings/ticino.json): "nightLamps": false leaves them off.   Console: require('ticino/lamps').stats()
 
 local M = {}
+local pace = require('ticino/pace')      -- pace.busy: this frame changed the scene already (set by stream.lua)
 
 M.ON = true
 M.RADIUS_M = 600           -- the lights are in the scene for 2 tiles (at least 768 m)
@@ -19,9 +20,14 @@ M.MAX = 200                -- lit at once at most (Bellinzona has up to 260 with
 M.EVERY_S = 0.5
 M.PER_ROUND = 60           -- switched in one round at most, the nearest first
 M.WINDOWS_PER_ROUND = 40
+M.PER_FRAME = 0            -- more than 0: a round's lights are switched this many a frame, the nearest first, instead
+                           -- of all (up to PER_ROUND) in one frame; the next round waits for the last of them. The same
+                           -- lights end up lit
+M.SKIP_BUSY = false        -- true, with PER_FRAME: none in a frame in which the streamer changed the scene (pace.busy)
 M.DUSK, M.DAWN = 0.25, 0.75 -- time of day (0 noon, 0.5 midnight) when the game does not tell the sun's own (below)
 
 local lit, nLit, live, since = {}, 0, 0, math.huge
+local queue, qi = {}, 1       -- PER_FRAME: { id, on } still to switch, from qi on
 local stale = {}             -- id -> true: live windows that still have the colour of before dusk or dawn
 
 function M.isNight()
@@ -46,7 +52,15 @@ local function switch(id, on)
   if not pcall(function() o:setLightEnabled(on) end) then o:setField('isEnabled', 0, on and '1' or '0') end
 end
 
-function M.reset() lit, nLit, live, since, stale = {}, 0, 0, math.huge, {} end
+function M.reset()
+  queue, qi = {}, 1
+  lit, nLit, live, since, stale = {}, 0, 0, math.huge, {}
+end
+
+-- now, or in the next frames (PER_FRAME)
+local function order(id, on)
+  if M.PER_FRAME > 0 then queue[#queue + 1] = { id, on } else switch(id, on) end
+end
 
 -- objects: its nightWindows (id -> night colour) and night flag
 local function windows(objects, night)
@@ -73,6 +87,17 @@ end
 -- lights: id -> { x, y } of the live ones; (x, y): the camera or the car
 function M.update(dt, lights, x, y, objects)
   since = since + (dt or 0)
+  if queue[qi] then
+    if M.SKIP_BUSY and pace.busy then return end
+    for _ = 1, math.max(1, M.PER_FRAME) do
+      local q = queue[qi]
+      if not q then break end
+      qi = qi + 1
+      switch(q[1], q[2])
+    end
+    if queue[qi] then return end
+    queue, qi = {}, 1
+  end
   if since < M.EVERY_S then return end
   since = 0
   if objects then windows(objects, M.ON and M.isNight()) end
@@ -95,12 +120,12 @@ function M.update(dt, lights, x, y, objects)
   local budget = M.PER_ROUND
   for id in pairs(lit) do
     if budget <= 0 then return end
-    if not want[id] then switch(id, false); lit[id] = nil; nLit = nLit - 1; budget = budget - 1 end
+    if not want[id] then order(id, false); lit[id] = nil; nLit = nLit - 1; budget = budget - 1 end
   end
   for i = 1, math.min(#near, M.MAX) do
     if budget <= 0 then return end
     local id = near[i][2]
-    if not lit[id] then switch(id, true); lit[id] = true; nLit = nLit + 1; budget = budget - 1 end
+    if not lit[id] then order(id, true); lit[id] = true; nLit = nLit + 1; budget = budget - 1 end
   end
 end
 
