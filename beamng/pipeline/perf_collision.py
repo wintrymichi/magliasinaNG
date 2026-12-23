@@ -34,6 +34,7 @@ import numpy as np
 import cdae
 import lite
 import tilepool
+from lod import unique_rows
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 
 MARK = "art/perf_collision.json"
@@ -69,8 +70,8 @@ DIST = TOP = UP = GTYPE = None        # shared with the workers by fork
 
 def weld(P, T, q=1e-4):
     """Vertices at the same place (q m) made one, triangles collapsed by it dropped: (P, T, kept triangle mask)."""
-    _, first, inv = np.unique(np.round(P / q).astype(np.int64), axis=0, return_index=True, return_inverse=True)
-    G = inv.reshape(-1)[T]
+    first, inv = unique_rows(np.round(P / q).astype(np.int64))
+    G = inv[T]
     ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2])
     return P[first], G[ok], ok
 
@@ -124,6 +125,12 @@ def _ranges(start, cnt):
 def _cross(a, b):
     return np.stack([a[:, 1] * b[:, 2] - a[:, 2] * b[:, 1], a[:, 2] * b[:, 0] - a[:, 0] * b[:, 2],
                      a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]], 1)
+
+
+def _dot(a, b=None):
+    """(a * b).sum(1) of rows of three, to the last bit (numpy adds up short rows one by one: ten times slower)."""
+    b = a if b is None else b
+    return a[:, 0] * b[:, 0] + a[:, 1] * b[:, 1] + a[:, 2] * b[:, 2]
 
 
 def decimate(P, T, G, tol, btol=None, min_cos=0.8, side=1.0, only=None, rounds=60):
@@ -193,32 +200,33 @@ def decimate(P, T, G, tol, btol=None, min_cos=0.8, side=1.0, only=None, rounds=6
         A.data[:] = 1
         i = np.flatnonzero(good)
         common = np.asarray(A[v[i]].multiply(A[u[i]]).sum(1)).ravel()
-        good[i[common != np.where(i < nk, 2, common)]] = False
+        ok = (i >= nk) | (common == 2)
+        good[i[~ok]] = False
         # (on a border line the shared triangles are counted below)
-        i = np.flatnonzero(good)
+        i, common = i[ok], common[ok]
         if not len(i):
             break
         el, row = _ranges(ptr[v[i]], cnt[v[i]])
         tri = tri_of[el]
         c = T[tri]
         U, V = u[i][row], v[i][row]
-        shared = (c == U[:, None]).any(1)
+        shared = (c[:, 0] == U) | (c[:, 1] == U) | (c[:, 2] == U)
         if len(k2):
             ns = np.bincount(row[shared], minlength=len(i))
-            cm = np.asarray(A[v[i]].multiply(A[u[i]]).sum(1)).ravel()
-            good[i[ns != cm]] = False
+            good[i[ns != common]] = False
         r, tr, c, U, V = row[~shared], tri[~shared], c[~shared], U[~shared], V[~shared]
         nc = np.where(c == V[:, None], U[:, None], c)
         p0, p1, p2 = P[c[:, 0]], P[c[:, 1]], P[c[:, 2]]
         n0 = _cross(p1 - p0, p2 - p0)
         q0, q1, q2 = P[nc[:, 0]], P[nc[:, 1]], P[nc[:, 2]]
         n1 = _cross(q1 - q0, q2 - q0)
-        l0, l1 = np.sqrt((n0 * n0).sum(1)), np.sqrt((n1 * n1).sum(1))
-        long2 = np.maximum(np.maximum(((q1 - q0) ** 2).sum(1), ((q2 - q1) ** 2).sum(1)), ((q0 - q2) ** 2).sum(1))
-        h = np.abs(((P[V] - q0) * n1).sum(1)) / np.maximum(l1, 1e-12) + E[tr]
-        lim = tol[V] if only is not None else np.minimum(tol[nc].min(1), tol[V])
+        l0, l1 = np.sqrt(_dot(n0)), np.sqrt(_dot(n1))
+        long2 = np.maximum(np.maximum(_dot(q1 - q0), _dot(q2 - q1)), _dot(q0 - q2))
+        h = np.abs(_dot(P[V] - q0, n1)) / np.maximum(l1, 1e-12) + E[tr]
+        lim = tol[V] if only is not None else np.minimum(np.minimum(np.minimum(tol[nc[:, 0]], tol[nc[:, 1]]),
+                                                                    tol[nc[:, 2]]), tol[V])
         lim = np.where(np.abs(n0[:, 2]) < VERTICAL * l0, lim * side, lim)
-        bad = (l1 < 1e-5) | (l1 < 0.02 * long2) | ((n0 * n1).sum(1) < min_cos * l0 * l1) | (h > lim)
+        bad = (l1 < 1e-5) | (l1 < 0.02 * long2) | (_dot(n0, n1) < min_cos * l0 * l1) | (h > lim)
         # a sliver may stay a sliver, never become a worse one
         good[i[np.unique(r[bad])]] = False
         np.maximum.at(cost, i[r], h / lim)
@@ -450,24 +458,26 @@ def point_mesh(q, A, limit):
     c = np.floor(q[:, :2] / CELL).astype(np.int64)
     kq = (c[:, 0] + M // 2) * M + c[:, 1] + M // 2
     a, b = np.searchsorted(k, kq), np.searchsorted(k, kq, side="right")
+    alo, ahi = A.min(1) - limit - 1e-6, A.max(1) + limit + 1e-6
+    An = _cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
+    An /= np.maximum(np.sqrt(_dot(An)), 1e-12)[:, None]
     for s in range(0, len(q), 5000):
         el, r = _ranges(a[s:s + 5000], (b - a)[s:s + 5000])
         if not len(el):
             continue
-        t, p = A[row[el]], q[s:s + 5000][r]
-        z = (t[:, :, 2].min(1) - limit <= p[:, 2]) & (t[:, :, 2].max(1) + limit >= p[:, 2])
-        t, p, r = t[z], p[z], r[z]
-        n = _cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-        n /= np.maximum(np.sqrt((n * n).sum(1)), 1e-12)[:, None]
-        h = ((p - t[:, 0]) * n).sum(1)
+        j, p = row[el], q[s:s + 5000][r]
+        z = ((p >= alo[j]) & (p <= ahi[j]))
+        z = np.flatnonzero(z[:, 0] & z[:, 1] & z[:, 2])
+        j, p, r = j[z], p[z], r[z]
+        t, n = A[j], An[j]
+        h = _dot(p - t[:, 0], n)
         inside = np.ones(len(p), bool)
         d2 = np.full(len(p), np.inf)
         for i in range(3):
             e, f = t[:, (i + 1) % 3] - t[:, i], p - t[:, i]
-            inside &= (_cross(e, f) * n).sum(1) >= 0
-            u = np.clip((e * f).sum(1) / np.maximum((e * e).sum(1), 1e-12), 0, 1)
-            g = f - e * u[:, None]
-            d2 = np.minimum(d2, (g * g).sum(1))
+            inside &= _dot(_cross(e, f), n) >= 0
+            u = np.clip(_dot(e, f) / np.maximum(_dot(e), 1e-12), 0, 1)
+            d2 = np.minimum(d2, _dot(f - e * u[:, None]))
         np.minimum.at(out, s + r, np.where(inside, np.abs(h), np.sqrt(d2)))
     return np.where(out <= limit, out, np.inf)
 
@@ -591,28 +601,40 @@ def prepare(lv, statics):
             for k, m in json.load(h).items():
                 if isinstance(m, dict):
                     GTYPE[m.get("mapTo") or m.get("name") or k] = m.get("groundType")
-    tri = []
     TOP = lite.H.copy()
     size = int(np.ceil(lite.H.shape[0] * TER_SQUARE / GRID)) + 1
     R = np.zeros((size, size), bool)
-    for o in statics:
-        r = lite.rel_shape(o)
-        if not r or not re.match(GROUND, r) or r.endswith("_col.cdae") or o.get("collisionType") == "None":
-            continue
-        P, T, _, _ = tile_mesh(f"{lv}/art/shapes/{r}")
+
+    def ground(o):
+        """(up faces, their highest point per terrain corner, the cells they cover) of one shape."""
+        P, T, _, _ = tile_mesh(f"{lv}/art/shapes/{lite.rel_shape(o)}")
         W = (P + np.asarray(o.get("position", [0, 0, 0]), np.float64))[T]
         W = W[lite.face_normals(P, T)[:, 2] < -VERTICAL]          # stored clockwise: up is negative
         if not len(W):
-            continue
-        tri.append(W.astype(np.float32))
+            return None
         p, _ = _samples(W)
-        np.maximum.at(TOP, (np.clip(np.rint((p[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64), 0, n - 1),
-                            np.clip(np.rint((p[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64), 0, n - 1)),
-                      p[:, 2].astype(np.float32))
-        R[np.clip(((p[:, 1] - TER_Y0) / GRID).astype(np.int64), 0, size - 1),
-          np.clip(((p[:, 0] - TER_X0) / GRID).astype(np.int64), 0, size - 1)] = True
+        k = (np.clip(np.rint((p[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64), 0, n - 1) * n
+             + np.clip(np.rint((p[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64), 0, n - 1))
+        z = p[:, 2].astype(np.float32)
+        o = np.lexsort((z, k))
+        o = o[np.r_[k[o][1:] != k[o][:-1], True]]
+        return W.astype(np.float32), k[o], z[o], np.unique(
+            np.clip(((p[:, 1] - TER_Y0) / GRID).astype(np.int64), 0, size - 1) * size
+            + np.clip(((p[:, 0] - TER_X0) / GRID).astype(np.int64), 0, size - 1))
+    shapes = [o for o in statics for r in [lite.rel_shape(o)] if r and re.match(GROUND, r) and not r.endswith("_col.cdae")
+              and o.get("collisionType") != "None"]
+    tri = []
+    for got in tilepool.pmap(ground, shapes, tilepool.workers(), chunksize=2, label="ground"):
+        if got:
+            tri.append(got[0])
+            TOP.ravel()[got[1]] = np.maximum(TOP.ravel()[got[1]], got[2])
+            R.ravel()[got[3]] = True
     UP = UpFaces(np.concatenate(tri))
-    TOP = ndi.maximum_filter(TOP, size=9)
+    # the highest within 4 squares, along the columns, then along the rows of that, in threads
+    T1, top = np.empty_like(TOP), np.empty_like(TOP)
+    tilepool.by_rows(lambda x, y: ndi.maximum_filter1d(x, 9, 1, output=y), 512, TOP.T, T1.T)
+    tilepool.by_rows(lambda x, y: ndi.maximum_filter1d(x, 9, 1, output=y), 512, T1, top)
+    TOP = top
     DIST = (ndi.distance_transform_edt(~R) * GRID).astype(np.float32)
 
 

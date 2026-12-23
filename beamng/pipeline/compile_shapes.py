@@ -25,11 +25,11 @@ patched zip as its last step. A finishing step of build_level.py (FINISH), last;
 alone: MAGLIASO_CDAE=1 python build_level.py --finish compile_shapes
 """
 import json, os, re, time
-from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import bng
 import cdae
 import dae2cdae
+import tilepool
 from config import LEVEL_NAME
 
 COL_NODE = "Colmesh-1"
@@ -102,21 +102,21 @@ def compile_shapes_step(root, report=None, workers=None):
             kept.append(n)
         else:
             jobs.append(n)
-    workers = workers or int(os.environ.get("PATCH_WORKERS", "2"))
+    workers = workers or max(int(os.environ.get("PATCH_WORKERS", "2")), tilepool.workers())
     done, split = {}, set()
-    with ProcessPoolExecutor(max(1, workers)) as ex:
-        for k, (src, nb, ncol, err) in enumerate(ex.map(compile_one, [zi.path(n) for n in jobs], chunksize=4)):
-            n = jobs[k]
-            if nb is None:
-                rep["refused"][err] = rep["refused"].get(err, 0) + 1
-                kept.append(n)
-                continue
-            done[game(n).lower()] = game(n)[:-4] + ".cdae"
-            rep["bytes_cdae"] += nb + ncol
-            if ncol:
-                split.add(game(n).lower())
-            if (k + 1) % 1000 == 0:
-                print(f"compile shapes: {k + 1} of {len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
+    for k, (src, nb, ncol, err) in enumerate(tilepool.pmap(compile_one, [zi.path(n) for n in jobs], workers, chunksize=4,
+                                                           label="compile shapes", pickled=True)):
+        n = jobs[k]
+        if nb is None:
+            rep["refused"][err] = rep["refused"].get(err, 0) + 1
+            kept.append(n)
+            continue
+        done[game(n).lower()] = game(n)[:-4] + ".cdae"
+        rep["bytes_cdae"] += nb + ncol
+        if ncol:
+            split.add(game(n).lower())
+        if (k + 1) % 1000 == 0:
+            print(f"compile shapes: {k + 1} of {len(jobs)} ({time.time() - t0:.0f} s)", flush=True)
     rep["compiled"], rep["with_collision"], rep["kept"] = len(done), len(split), len(kept)
     rep["kept_shapes"] = sorted(kept)[:50]
     # the level's json: the compiled shapes' references, and the skin's collision under a second TSStatic
@@ -125,9 +125,10 @@ def compile_shapes_step(root, report=None, workers=None):
         if not (n.startswith(lv + "/") and n.endswith(".json")):
             continue
         text = zi.read(n).decode("utf-8")
-        if ".dae" not in text.lower():
+        low = text.lower()
+        if ".dae" not in low:
             continue
-        if n.endswith("items.level.json") and any(k in text.lower() for k in split):
+        if n.endswith("items.level.json") and any(k in low for k in split):
             lines, changed = [], False
             for line in text.splitlines():
                 if not line.strip():
