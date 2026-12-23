@@ -68,6 +68,8 @@ SLAB, FASCIA_H, FASCIA_DROP, FASCIA_T = 0.2, 0.8, 0.06, 0.1   # m
 STRIP_M = FASCIA_H * 1024 / 128  # m of fascia the logo strip of the atlas covers (6.4)
 CONTENT_M = 4.4                 # m of it the logo and name take, in the middle
 NEW_CANOPY = ((14.0, 9.0), (12.0, 8.5), (10.0, 8.0))   # m: along the road, across, of a canopy built new
+CANOPY_FALL = 2.0               # m the ground under a new canopy may fall (its ceiling is level)
+ROOF_SHARE = 0.1                # of a new canopy under a roof of the survey: more, there is a canopy already
 PAVED_SHARE = 0.5               # of the ground under a new canopy paved at least
 ROW_PITCH = 7.0                 # m between the rows of islands
 ISLAND_W, ISLAND_H = 1.2, 0.15  # m
@@ -904,8 +906,21 @@ def materials(sid_keys):
     return m
 
 
-def new_canopy(ground, roads, p):
-    """A canopy built new on the paved ground beside the road nearest the station's point, or None."""
+def under_roof(M, poly):
+    """True where a roof of the survey stands over the rectangle of a new canopy (one find_canopies left out for its
+    height, size or walls)."""
+    x0, y0, x1, y1 = poly.bounds
+    lo, hi = M.t[:, :, :2].min(1), M.t[:, :, :2].max(1)
+    k = np.flatnonzero((M.nz > 0.3) & (lo[:, 0] < x1) & (hi[:, 0] > x0) & (lo[:, 1] < y1) & (hi[:, 1] > y0))
+    over = [shapely.Polygon(t[:, :2]).intersection(poly) for t in M.t[k]]
+    return bool(over) and shapely.union_all(over).area > ROOF_SHARE * poly.area      # an eave over its edge is none
+
+
+def new_canopy(ground, roads, p, M=None):
+    """A canopy built new on the paved ground beside the road nearest the station's point, or None. Never on ground that
+    falls more than CANOPY_FALL (Mendrisio 2026-12-23, station at 5780, -14103: the canopy stood on the bank behind the
+    forecourt, 7.4 m from top to foot, its ceiling 12.6 m over the low end). None too where a roof of the survey (the
+    meshes M) stands there already: the station keeps that one, without pumps."""
     d, k = roads.tree.query(p)
     a = roads.T[k]
     v = p - roads.P[k]
@@ -920,8 +935,8 @@ def new_canopy(ground, roads, p):
                 if ground.blocked(poly, carriage=True) is None:
                     G = grid_in(poly, 1.0)
                     paved = np.isfinite(ground.site.paved.height(G[:, 0], G[:, 1], "high"))
-                    if paved.mean() >= PAVED_SHARE:
-                        return poly
+                    if paved.mean() >= PAVED_SHARE and np.ptp(ground.height(G[:, 0], G[:, 1])) <= CANOPY_FALL:
+                        return None if M is not None and under_roof(M, poly) else poly
     return None
 
 
@@ -1017,7 +1032,7 @@ def fuel_stations_step(root, report=None):
             rep["chargers_without_canopy"] = rep.get("chargers_without_canopy", 0) + 1
             continue
         else:
-            rect = new_canopy(ground, roads, p)
+            rect = new_canopy(ground, roads, p, M)
             if rect is None:
                 rep["no_canopy"] += 1
                 continue

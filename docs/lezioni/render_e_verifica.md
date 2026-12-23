@@ -33,3 +33,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   change by new files, so the original level is not touched.
 - render3d draws grey terrain rising in front of the roadside walls of the Cantonale that the game does not show
   (seen in every view of them, before and after): do not read it as a wall fault.
+- render3d on a compiled zone (`.cdae`, 2026-12-23): it reads only `.dae`. An adapter on `cdae.read` works if it reverses
+  the triangles (the .cdae winding is the other way round: without it no windows and no roads are drawn) and takes
+  1 - v. The coarse far terrain fills the cuts: lower it (25 m), then a thin strip floating on the horizon is the skin
+  of far slopes, not a fault.
+- A raster of triangle samples misses big triangles: two "missing" motorway decks were there. Check with an exact
+  section before calling something a hole.
