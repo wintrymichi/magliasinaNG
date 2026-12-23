@@ -37,3 +37,5 @@ page at `/`), `.github/workflows/prestazioni_deploy.yml` (branches test, main de
 - `wrangler dev` from the cloud container: works, also the rate limit binding (`[[ratelimits]]`, wrangler 4.36 or newer).
   Its dev.log lands in the worker folder and was committed once: it is in .gitignore now.
 - `node test/sample.mjs http://127.0.0.1:8788 160` fills the local database with made-up sessions to look at the page.
+- First deploy from main (run 51407438263, 2026-12-23): red although the worker was up. `curl | grep -q` under `pipefail`:
+  grep stops at the first match, curl cannot write the rest and ends with 23. Save the page first, then grep the file.
