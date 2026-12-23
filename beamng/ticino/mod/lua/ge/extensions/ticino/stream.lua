@@ -50,7 +50,8 @@ M.LEVEL = 'ticino'
 -- be spread thin: 6 ms every 50 ms instead of 20 every 200. Frames over 33 ms of the 205 s flight 595 -> 52 (the
 -- Malcantone v3.5: 145), 89 -> 98 fps, and no longer a queue. With static objects small bursts are the wrong way.
 -- Then variant P_pronte (Lugano, 2026-12-23): 4 ms every 34 ms, the work prepared ahead or split
--- (objects.COL_AHEAD_M, COL_PREPARE, SPLIT_MS, forest.PREPARE ...): 227 -> 136 frames over 33 ms, 67 -> 70 fps. The old values: D_prima.json.
+-- (objects.COL_AHEAD_M, COL_PREPARE, SPLIT_MS, forest.PREPARE ...): 227 -> 136 frames over 33 ms, 67 -> 70 fps.
+-- The old values: D_prima.json.
 M.BUDGET_MS = 4            -- Lua time a frame for the next window's files
 M.OBJ_BUDGET_MS = 3        -- and for the objects' queue
 M.NEAR_BURST_MS = 6        -- for the objects of the near rings, in one frame (no one-heavy-object break)
