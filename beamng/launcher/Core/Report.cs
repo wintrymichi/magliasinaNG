@@ -166,7 +166,7 @@ namespace MagliasinaLauncher.Core
         }
 
         /// <summary>Virtual and remote displays (virtual display drivers, Parsec, Microsoft Basic Display) are no GPU.</summary>
-        static bool IsVirtual(string name) =>
+        internal static bool IsVirtual(string name) =>
             new[] { "Virtual", "Basic Display", "Basic Render", "Indirect", "Parsec", "Remote" }
                 .Any(w => name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
 

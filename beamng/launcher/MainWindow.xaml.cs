@@ -110,8 +110,7 @@ namespace MagliasinaLauncher
             GfxNormalButton.Content = T.Get("gfx.p.normal");
             GfxUltraButton.Content = T.Get("gfx.p.ultra");
             GfxRam16Button.Content = T.Get("gfx.p.ram16");
-            long ram = Report.TotalRam();
-            GfxRamHint.Text = T.Get("gfx.ramhint") + (ram > 0 && ram < (20L << 30) ? T.F("gfx.ramhint.pc", Math.Round(ram / (double)(1L << 30)) + " GB") : "");
+            GfxRamHint.Text = T.Get("gfx.ramhint");
             SpawnLabel.Text = T.Get("spawn.label");
             VerLabel.Text = T.Get("ver.label");
             PrevButton.Content = T.Get("ver.prev.button");
@@ -136,6 +135,7 @@ namespace MagliasinaLauncher
             RemoveButton.Content = T.Get("settings.remove");
             ApplyBoardTexts();
             ApplyOnlineTexts();
+            ApplyExtraTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
@@ -163,6 +163,7 @@ namespace MagliasinaLauncher
             inst.Prune();
             // hidden since 1.5.1 for who does not have the Ticino; who has it starts it from here (its mods are off otherwise)
             if (TicinoMods.Installed(user)) TicinoTab.Visibility = Visibility.Visible;
+            CountFast();
             _ = FindOthers();
         }
 
@@ -303,6 +304,7 @@ namespace MagliasinaLauncher
             SubRow.Visibility = RollbackLink.Visibility == Visibility.Visible || OthersLink.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
             if (installed) _ = LoadSpawns();
+            FastPanel.Visibility = Visibility.Collapsed;
             SpawnPanel.Visibility = Visibility.Collapsed;
 
             if (download != null)
@@ -369,6 +371,7 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.ok"), "Green");
                 PrimaryButton.Content = T.Get("btn.play");
+                ShowFast();
                 SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
@@ -473,12 +476,13 @@ namespace MagliasinaLauncher
                 inst.FixDb();
                 TicinoMods.Off(user);
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
-                var p = BeamNG.Start(s, game);
+                int off = FastOff();
+                var p = StartFast(off, () => BeamNG.Start(s, game));
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Watch(p);
-                Stats.Send(s, "game_start");
-                Message(T.Get("game.starting"));
+                Stats.Send(s, "game_start", new Dictionary<string, object> { ["fast"] = off > 0 ? 1 : 0 });
+                Message(T.Get("game.starting") + FastNote(off));
             }
             catch (Exception x)
             {
@@ -1062,6 +1066,8 @@ namespace MagliasinaLauncher
         {
             if (BeamNG.Running()) return;
             if (!TicinoMods.Watching()) TicinoMods.Off(user);
+            FastStart.RestoreIfIdle();
+            CountFast();
             var since = s.GameStartedAt ?? s.CrashCheckedAt ?? DateTime.UtcNow.AddDays(-1);
             string r = Crash.Since(user, game, since);
             if (r != null) Log.Write("crash since " + since.ToString("u") + ": " + r);
@@ -1130,7 +1136,11 @@ namespace MagliasinaLauncher
             }
         }
 
-        void RenderGfx() => GfxRestoreButton.Visibility = Graphics.HasBackup ? Visibility.Visible : Visibility.Collapsed;
+        void RenderGfx()
+        {
+            GfxRestoreButton.Visibility = Graphics.HasBackup ? Visibility.Visible : Visibility.Collapsed;
+            _ = LoadAdvice();
+        }
 
         public void ShowStatsNotice(bool show) => StatsNotice.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 

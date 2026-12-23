@@ -264,7 +264,6 @@ namespace MagliasinaLauncher.Core
             ["gfx.p.ram16"] = new[] { "PC con 16 GB di RAM", "PC with 16 GB of RAM" },
             ["gfx.ramhint"] = new[] { "«PC con 16 GB di RAM»: grafica bassa, oggetti lontani più semplici, niente erba, meno auto nel traffico (3 in giro, 6 parcheggiate) e i modelli semplici del traffico. Chiudi browser e altri programmi prima di giocare.",
                                       "«PC with 16 GB of RAM»: low graphics, simpler far objects, no grass, less traffic (3 driving, 6 parked) and the game's simple traffic models. Close the browser and other programs before playing." },
-            ["gfx.ramhint.pc"] = new[] { " Questo PC ha {0} di RAM: è il preset consigliato.", " This PC has {0} of RAM: this is the preset to use." },
             ["gfx.preset.done"] = new[] { "Grafica «{0}» impostata. Vale dal prossimo avvio del gioco.", "Graphics «{0}» set. It applies from the next start of the game." },
 
             ["ver.label"] = new[] { "Versioni della mappa", "Map versions" },
@@ -448,6 +447,23 @@ namespace MagliasinaLauncher.Core
             ["online.start.failed"] = new[] { "Il BeamMP Launcher non è partito: {0}", "The BeamMP Launcher did not start: {0}" },
             ["online.nomap"] = new[] { "Nota: mentre giochi online BeamMP spegne le mod che il server non usa, anche la mappa nella tua cartella mods. «Gioca» qui nel launcher la riaccende.",
                                        "Note: while you play online BeamMP turns off the mods the server does not use, the map in your mods folder too. «Play» here in the launcher turns it back on." },
+
+            // 1.12: the graphics for this PC, fast start
+            ["advice.title"] = new[] { "Grafica consigliata per questo PC: {0}", "Recommended graphics for this PC: {0}" },
+            ["advice.pc"] = new[] { "{0} con {1} di memoria, {2} di RAM.", "{0} with {1} of memory, {2} of RAM." },
+            ["advice.why.lowest"] = new[] { "La scheda video ha poca memoria: partire dal minimo è la scelta più sicura.", "The graphics card has little memory: starting from the lowest is the safest choice." },
+            ["advice.why.ram16"] = new[] { "La mappa usa molta RAM: questa impostazione ne chiede meno, anche con meno traffico.", "The map uses a lot of RAM: this setting asks for less of it, with less traffic too." },
+            ["advice.why.low"] = new[] { "Più in alto la mappa può riempire la memoria della scheda video.", "Any higher and the map may fill the graphics card's memory." },
+            ["advice.why.normal"] = new[] { "Un buon equilibrio. Se va liscio puoi provare Ultra.", "A good balance. If it runs well you can try Ultra." },
+            ["advice.why.ultra"] = new[] { "C'è memoria per tutti i dettagli. Se va a scatti, scendi a Medio.", "There is memory for every detail. If it stutters, go down to Medium." },
+            ["advice.use"] = new[] { "Usa questa", "Use it" },
+            ["advice.is"] = new[] { "Già impostata", "Already set" },
+            ["advice.none"] = new[] { "Non riesco a leggere la scheda video di questo PC: scegli tu dai preset qui sotto.", "The graphics card of this PC could not be read: choose one of the presets below." },
+            ["advice.notice"] = new[] { "Il gioco è impostato su {0}, che per questo PC può essere troppo. {1}", "The game is set to {0}, which may be too much for this PC. {1}" },
+            ["advice.close"] = new[] { "Lascia così", "Leave it" },
+            ["fast.box"] = new[] { "Avvio veloce: spegni le altre mod mentre giochi ({0})", "Fast start: turn the other mods off while you play ({0})" },
+            ["fast.hint"] = new[] { "Tornano accese da sole quando chiudi il gioco. Non avrai le auto che arrivano da altre mod.", "They come back on by themselves when you close the game. Cars from other mods are not there meanwhile." },
+            ["fast.note"] = new[] { " Altre mod spente fino a quando chiudi il gioco: {0}.", " Other mods off until you close the game: {0}." },
         };
     }
 }

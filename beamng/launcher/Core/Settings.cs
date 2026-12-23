@@ -37,6 +37,9 @@ namespace MagliasinaLauncher.Core
         public DateTime? GameStartedAt { get; set; }          // the launcher started the game (UTC): a crash is looked for
         public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 
+        public bool FastStart { get; set; }                   // the other mods off while playing (Core/FastStart.cs)
+        public bool AdviceSeen { get; set; }                  // the notice of the recommended graphics was answered
+
         // what is installed in mods (the files the launcher put there)
         public string InstalledTag { get; set; }
         public string InstalledName { get; set; }

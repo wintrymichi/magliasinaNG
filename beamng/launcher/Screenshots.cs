@@ -35,7 +35,7 @@ namespace MagliasinaLauncher
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
                     if (shot.StartsWith("ticino")) await w.ShotTicino();   // the Ticino nightly comes from GitHub
                     if (shot.StartsWith("crono")) await w.ShotCrono();     // the hill climb release comes from GitHub
-                    w.ShowSettings(shot == "settings" || shot == "settings2");
+                    w.ShowSettings(shot == "settings" || shot == "settings2" || shot.StartsWith("advice_settings"));
                     if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
                     w.ShowReport(shot == "report");
                     w.ShotBoards(shot == "boards" || shot == "boards_en");
@@ -49,6 +49,7 @@ namespace MagliasinaLauncher
                     w.ShowStatsNotice(shot == "stats");
                     w.ShowCrashNotice(shot == "crash");
                     w.ShowNoGame(shot == "nogame" || shot == "nogame_en");
+                    await w.ShotExtras(shot);
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
@@ -60,6 +61,7 @@ namespace MagliasinaLauncher
                     w.ShowStatsNotice(false);
                     w.ShowCrashNotice(false);
                     w.ShowNoGame(false);
+                    w.ShowAdvice(false);
                     w.ShowReport(false);
                     w.ShotBoards(false);
                     w.ShotOnline(false);

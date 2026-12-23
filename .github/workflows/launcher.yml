@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-ulij00]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -127,6 +127,87 @@ jobs:
           Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 4
           if ((Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json).AutoUpdate -ne $false) { throw 'AutoUpdate turned off by the player was turned on again' }
           Write-Host 'graphics test: ok'
+
+      # The preset recommended for made-up PCs, then for the runner itself (its own card, or none: only logged)
+      - name: Recommended graphics test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_adv'; $usr = Join-Path $env:RUNNER_TEMP 'user_adv'
+          New-Item -ItemType Directory -Force -Path $dir, (Join-Path $usr 'settings') | Out-Null
+          $file = Join-Path $usr 'settings/settings.json'
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          foreach ($c in @(@('RTX 4070|12|64', 'Ultra'), @('RTX 4070|12|16', 'Custom'), @('RTX 3070|8|32', 'Normal'), @('RX 6800|16|24', 'Normal'),
+                           @('RTX 4050|6|32', 'Low'), @('GTX 1650|4|15.9', 'Custom'), @('Intel UHD|0.125|16', 'Lowest'), @('?|0|16', ''))) {
+            [IO.File]::WriteAllText($file, '{"AudioMasterVol":0.8}')
+            $env:MAGLIASINA_PRETEND_PC = $c[0]
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'recommended') -PassThru -Wait
+            $q = "$((Get-Content $file -Raw | ConvertFrom-Json).GraphicOverallQuality)"
+            Write-Host "$($c[0]): '$q', exit $($p.ExitCode)"
+            if ($q -ne $c[1] -or ($p.ExitCode -eq 0) -ne ($c[1] -ne '')) { $bad += $c[0] }
+          }
+          Remove-Item Env:MAGLIASINA_PRETEND_PC
+          Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'recommended') -Wait
+          Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
+          if ($bad) { throw "wrong for: $($bad -join ', ')" }
+
+      # Fast start: the other mods off while a made-up game runs, on again after it (killed, launcher closed), also when
+      # the process that waits is gone (PC switched off). A mod the player had off, BeamMP and the map stay as they were.
+      - name: Fast start test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_fast'; $usr = Join-Path $env:RUNNER_TEMP 'user_fast'; $game = Join-Path $env:RUNNER_TEMP 'game_fast'
+          $mods = Join-Path $usr 'mods'; $db = Join-Path $mods 'db.json'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, (Join-Path $game 'Bin64') | Out-Null
+          Set-Content (Join-Path $dir 'g.cs') 'class P { static void Main() { System.Threading.Thread.Sleep(300000); } }'
+          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo "/out:$game/Bin64/BeamNG.drive.x64.exe" "$dir/g.cs"
+          function E([string]$d, [string]$n, [bool]$on) { [ordered]@{ active = $on; dateAdded = 1765900000.5; dirname = $d; filename = $n; fullpath = "$d$n"; stat = @{ filesize = 1829203834 } } }
+          [ordered]@{ header = @{ version = 1.1 }; mods = [ordered]@{
+            map = (E '/mods/' 'magliaso_pura_v3.5.zip' $true); car = (E '/mods/repo/' 'Car.zip' $true); other = (E '/mods/' 'other.zip' $true)
+            unp = (E '/mods/unpacked/' 'mine' $true); offcar = (E '/mods/repo/' 'OffCar.zip' $false)
+            beam = (E '/mods/multiplayer/' 'BeamMP.zip' $true); tic = (E '/mods/' 'ticino_base_1.zip' $false) } } |
+            ConvertTo-Json -Depth 6 | Set-Content $db -Encoding ascii
+          [ordered]@{ UserFolder = $usr; GameFolder = $game } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function State { $m = (Get-Content $db -Raw | ConvertFrom-Json).mods; (@($m.PSObject.Properties | Where-Object { $_.Value.active } | ForEach-Object Name | Sort-Object) -join ' ') }
+          function Launch([string]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
+          function Expect([string]$what, [string]$want, [int]$within) {
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ((State) -ne $want -and $t.Elapsed.TotalSeconds -lt $within) { Start-Sleep -Milliseconds 500 }
+            Write-Host ("{0}: {1} after {2:0} s" -f $what, (State), $t.Elapsed.TotalSeconds)
+            if ((State) -ne $want) { $script:bad += $what }
+          }
+          $all = 'beam car map other unp'; $few = 'beam map'
+          try {
+            if ((Launch '--fast-play') -ne 0) { $bad += 'play: exit code' }
+            Expect 'others off' $few 1
+            if (-not (Game)) { $bad += 'the made-up game did not start' }
+            Launch '--mods-restore' | Out-Null
+            Expect 'still off while the game runs' $few 1
+            Game | Stop-Process -Force
+            Expect 'on again after the game' $all 45
+            Launch '--fast-play' | Out-Null
+            Expect 'off, second time' $few 1
+            Start-Sleep 2
+            Get-Process MagliasinaNG | Stop-Process -Force
+            Game | Stop-Process -Force
+            Start-Sleep 2
+            Expect 'left off by a PC switched off' $few 1
+            Launch '--mods-restore' | Out-Null
+            Expect 'on again at the next start of the launcher' $all 1
+          } finally { Game | Stop-Process -Force }
+          if (Get-ChildItem $mods -Filter '*.mng_tmp') { $bad += 'temporary file left' }
+          if (Test-Path (Join-Path $dir 'mods_off.json')) { $bad += 'mods_off.json left' }
+          $j = Get-Content $db -Raw | ConvertFrom-Json
+          if ($j.header.version -ne 1.1 -or $j.mods.car.dateAdded -ne 1765900000.5 -or $j.mods.car.stat.filesize -ne 1829203834) { $bad += 'values changed' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'fast start test: ok'
 
       # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
       - name: Rollback test
@@ -312,8 +393,14 @@ jobs:
             Get-ChildItem $out | Format-Table Name, Length
           }
           Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
-          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same' {
+          $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
+          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en' {
             param($cfg, $usr)
+            # two other mods (fast start) and the game on Ultra (the recommended graphics)
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'settings') | Out-Null
+            Set-Content (Join-Path $usr 'settings/settings.json') '{"GraphicOverallQuality":"Ultra"}'
+            Set-Content (Join-Path $usr 'mods/db.json') '{"header":{"version":1.1},"mods":{"a":{"active":true,"dirname":"/mods/repo/","filename":"a.zip","fullpath":"/mods/repo/a.zip"},"b":{"active":true,"dirname":"/mods/repo/","filename":"b.zip","fullpath":"/mods/repo/b.zip"}}}'
+            $cfg.FastStart = $true
             # a made-up BeamMP Launcher: the Online panel finds it
             $mp = Join-Path $env:RUNNER_TEMP 'BeamMP-Launcher'
             New-Item -ItemType Directory -Force -Path $mp | Out-Null

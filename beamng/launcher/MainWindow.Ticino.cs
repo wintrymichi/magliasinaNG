@@ -146,6 +146,7 @@ namespace MagliasinaLauncher
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
                 BeamMP.ClearJoinRequest(user);
+                FastStart.RestoreIfIdle();
                 TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
