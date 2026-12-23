@@ -1708,3 +1708,6 @@ Mistakes of the comparison itself, to not repeat:
   processor and round the last bit differently. Seen by running one step twice on one machine, the second time with
   `NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL AVX512_SPR" OPENBLAS_CORETYPE=Haswell`. Compare old and new code on one
   machine; the runner's processor is in the zone's logs (logs/cpu_<part>.txt).
+- Proof on ti_0_m1 (2026-12-23): the new code gave 139 of 5,704 files different from the old on an EPYC 7763 (no AVX512: the
+  wear texture, some edge lines, up to 58 m of one), and none on three other machines (EPYC 9V45, 9V74, 9V45). To tell a fault
+  from the processor, run the same commit on several runners and compare digests of the files.
