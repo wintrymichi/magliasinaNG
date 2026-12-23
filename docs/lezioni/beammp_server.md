@@ -35,3 +35,16 @@ Online panel is in docs/lezioni/launcher.md.
   or run `--dry-run` before enabling the timer. A `--dry-run` launched while the timer runs answers "another run is in
   progress" (lock).
 - After an apply, status.json still showed `pending.map_staged: true` until the next run: now cleared when applied.
+
+## "Socket Closed Code 3" for everyone: BeamJoyCore hung (2026-12-23)
+
+- Players got "Disconnected: Socket Closed Code 3" (launcher VehicleEvent.cpp TCPRcv: the connection closed while waiting for
+  a packet header). Server.log: at 15:54 UTC "'BJConVehicleSpawn' in 'BeamJoyCore' is taking very long", then from 16:07
+  every join stopped at "Identifying new ClientConnection..." + "'BJConPlayerAuth' ... is taking very long", never
+  "Identification success"; after 16:54 no log line at all, two threads at 100 % CPU. The server waits for the
+  onPlayerAuth handlers without a limit (TNetwork::Authentication, WaitForAll), so one hung Lua plugin (BeamJoyCore
+  2.0.8) blocks every join. What made BeamJoy hang is not known.
+- systemd still says "active" and the port still accepts connections: neither shows this fault. Look in Server.log for the
+  last "Identification success" and for "is taking very long". Only a restart of beammp clears it.
+- The server list kept showing 2 players although one had left at 15:58 UTC: do not read it as "people are playing".
+- BeamMP's status page showed slow auth/backend the same afternoon: a red herring, both answered at once when checked.
