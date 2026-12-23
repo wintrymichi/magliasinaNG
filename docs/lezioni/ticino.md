@@ -1434,3 +1434,20 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   canopies south of Bellinzona's square.
 - Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
   `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.
+
+## Round r3 with the new streamer defaults, and stopping a zone run (2026-12-23)
+
+- The defaults of 9e07d3d0 (variant P) on the comparison flight, old zones: 97 fps, 91-100 frames over 33 ms (P in r2: 52/59), 14 over
+  50 ms, 10.1 GB private. The ~40 frames more than in r2 are not the minimap: with worldmap MINIMAP = false 85-101.
+- Standing 6 minutes in Lugano: 13 frames over 33 ms (old defaults 360), queue empty after ~115-120 s (old ~150 s), 81.5 fps at
+  the end in both.
+- Long flight, 15 min / 27 km Manno - Lugano - Mendrisio and back: 97.3 fps, 617 frames over 33 ms, 200 over 50, 20 over 100.
+  Memory follows the place (10.0-11.4 GB), no growth. 15 frames of 199-207 ms between Maroggia and Mendrisio did NOT come
+  back in a flight that started at Maroggia (285 s, one frame over 100 ms: the first). Cause open.
+- Terrain swap: one every 20-30 s at 30 m/s, 71-82 ms (bench): RenderShadows 61-70 + Lua 34-39. The streamer's log says
+  106-118 ms for the same frame.
+- BeamNG's log stops at 15,000 lines: the slow-frame lines of the middle of a long flight were cut. Raise SLOW_FRAME_MS
+  (150) for a long flight.
+- Cancelling a zone run did not stop it: the finishing jobs had `if: always()`, so they started on stages that did not
+  exist, and the next run of the group stayed pending behind it. `POST runs/<id>/force-cancel` ended it; the job now has
+  `!cancelled()`.
