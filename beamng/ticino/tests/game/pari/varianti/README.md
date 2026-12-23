@@ -18,6 +18,21 @@ turned static M" and the tag `flip` in the counts lines).
 | M_tutto_dinamico.json | every streamed object dynamic for good (the Malcantone's DYN_ALL): the 14 fps of Lugano (2026-10-30) were measured before the empty material blocks fix, so measure it again |
 | N_dynflip_far_burst_piccoli.json | K with smaller, more frequent bursts (12 ms every 120 ms): once a burst no longer redraws the shadows, its own Lua is the frame |
 | O_dynflip_far_segnaletica.json | K + road markings cast no shadow (flat paint on the road: nothing visible should change; check a screenshot) |
+| P_dynflip_far_burst_minimi.json | K with bursts of 6 ms every 50 ms (near objects 12 ms): the same work a second, spread until no frame stands out |
+| Q_dinamico_burst_minimi.json | the bursts of P with every object dynamic (M) |
+
+Results of 2026-12-23 (frames.csv with dtRaw, second flight; frames over 20 / 33 / 50 ms, seconds over 33 ms, fps):
+
+| variant | Manno - Agno - Magliaso (205 s) | Lugano (220 s) |
+|---|---|---|
+| Malcantone v3.5 | 694 / 145 / 41, 6.8 s, 61 | |
+| E | 2331 / 617 / 28, 23.6 s, 89 | 2317 / 991 / 35, 37.5 s, 84 |
+| J | 1861 / 470 / 25, 18.3 s, 89 | 1646 / 541 / 25, 20.7 s, 86 |
+| K | 1137 / 392 / 22, 15.4 s, 92 | 1141 / 515 / 38, 20.4 s, 84 (one frame of 653 ms) |
+| M | 1175 / 467 / 46, 18.9 s, 90 | 1199 / 551 / 67, 21.8 s, 83 |
+
+Two flights of one variant differ by about 5 % over 20 and 33 ms. The mean fps and the frames over 50 ms look better than
+the Malcantone's while four times as many frames are over 33 ms: that is the stutter one sees.
 
 Read per run: mean fps, frames over 50 / 100 ms, the slow-frame lines by streamer act (burst / flip / near objects /
 terrain swap) with their mean RenderShadows and Lua, the `dynamic N (M to turn static ...)` part of the counts lines.

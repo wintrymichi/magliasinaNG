@@ -1,0 +1,1 @@
+{"stream": {"SLOW_FRAME_MS": 25, "BURST_MS": 6, "BURST_EVERY_SLOW_MS": 50, "FAR_BURST_MS": 2, "FAR_BLD_BURST_MS": 1, "FAR_TREES_BURST_MS": 1, "BURST_DEL_MS": 2, "NEAR_BURST_MS": 12}, "objects": {"DYN_FLIP": true, "FAR_DYNAMIC": true}}

@@ -1380,10 +1380,12 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - With `dtRaw`, Manno - Agno - Magliaso at 33 m/s, second flight: Malcantone v3.5 61.0 fps, 41 frames over 50 ms (3.0 s),
   21.9 GB private; Ticino (nightly of 2026-12-21) 89.0 fps, 25 frames (1.6 s), 10.1 GB. The Ticino still had about 3,500
   objects in its queue during the flight: part of the lead is detail not there yet, and its zones had October's detail.
-- A count of frames over 50 ms alone hides the streamer's burst frames (about 930 a flight, 45 to 48 ms: just under the
-  limit). Count the frames over 33 and 40 ms and the time spent in them as well.
-- Two flights of the same variant differ by up to 15 frames over 50 ms: differences of that size between variants
-  (E 28, J 25, K 22) are noise.
+- The mean fps and the frames over 50 ms said "level with the Malcantone", and that was wrong: over 33 ms the Ticino had
+  627 frames against 145 (24 s of the flight against 7 s), over 20 ms 2,338 against 694. The streamer's bursts end at 25
+  to 40 ms, just under the limit that was counted. Compare the whole tail (20 / 33 / 50 ms, p95, p99). All variants:
+  `tests/game/pari/varianti/README.md`.
+- The "slow frame" lines of stream.lua (45 to 48 ms, about 930 a flight) are not frames over 45 ms by `dtRaw` (70 to 116
+  a flight): compare variants with frames.csv, use the lines only to see what the streamer was doing.
 - The launcher had taken `ticino_base_*.zip` and the zone links out of `mods`: check what is installed before a test.
 - Bringing the game to the front with a synthetic Alt key resets Windows' idle counter, which the test used to tell
   whether the owner is at the PC.
