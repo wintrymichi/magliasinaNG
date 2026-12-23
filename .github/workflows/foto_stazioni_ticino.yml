@@ -1,0 +1,68 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the five railway stations of Ticino
+# modelled by hand (2026-12-23): zips on the DRAFT release "foto-stazioni-ticino" (not public, never in git). The photos of
+# Lugano are on "foto-lugano". Started by beamng/verifica/stazioni/foto_stamp.txt.
+name: foto stazioni ticino (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-i4flik]
+    paths:
+      - beamng/verifica/stazioni/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-stazioni-ticino >/dev/null 2>&1 || gh release create foto-stazioni-ticino --draft --target "$GITHUB_SHA" \
+            --title "foto-stazioni-ticino (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  site:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [survey, photos]
+        site:
+          - {name: bellinzona, x: 11974, y: 22879, r: 230, h: 200, cats: '"Bellinzona railway station" "Bellinzona train station" "Bahnhof Bellinzona" "Bellinzona station"'}
+          - {name: lugano, x: 6000, y: 1610, r: 230, h: 200, cats: ''}
+          - {name: chiasso, x: 12934, y: -17483, r: 230, h: 200, cats: '"Chiasso railway station" "Chiasso train station" "Bahnhof Chiasso" "Chiasso station"'}
+          - {name: mendrisio, x: 8759, y: -13432, r: 230, h: 200, cats: '"Mendrisio railway station" "Mendrisio train station" "Bahnhof Mendrisio" "Mendrisio station"'}
+          - {name: locarno, x: -5625, y: 19994, r: 230, h: 200, cats: '"Locarno railway station" "Locarno train station" "Bahnhof Locarno" "Muralto railway station" "Locarno station"'}
+        exclude:
+          - {what: photos, site: {name: lugano}}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        if: matrix.what == 'survey'
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_${{ matrix.site.name }}" ${{ matrix.site.x }} ${{ matrix.site.y }} 450 450
+          cd "$RUNNER_TEMP" && zip -qr "dati_${{ matrix.site.name }}.zip" "dati_${{ matrix.site.name }}"
+          gh release upload foto-stazioni-ticino "dati_${{ matrix.site.name }}.zip" --clobber
+      - name: Photos
+        if: matrix.what == 'photos'
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.site.name }}" ${{ matrix.site.x }} ${{ matrix.site.y }} ${{ matrix.site.r }} ${{ matrix.site.h }} ${{ matrix.site.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_${{ matrix.site.name }}.zip" "${{ matrix.site.name }}"
+          gh release upload foto-stazioni-ticino "foto_${{ matrix.site.name }}.zip" --clobber

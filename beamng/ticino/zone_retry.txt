@@ -1,5 +1,2 @@
-# pilot of the v3.6 zones (v3.5 pipeline): Magliaso, Manno-Agno, Lugano, and a small one
-ti_m1_0
-ti_0_m1
-ti_0_0
-ti_1_0
+# Mendrisio: finishing steps on the stages of run 51273607246 (Bellinzona and Locarno: 51288938647)
+ti_1_m2

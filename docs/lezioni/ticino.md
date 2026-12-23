@@ -1407,3 +1407,58 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - The clean-up after r1 wrote `mods/db.json` with a UTF-8 BOM (PowerShell 5.1 `-Encoding utf8`): the game could not read it
   ("unable to decode JSON: mods/db.json"), made a new one with EVERY mod on, and r2 ran with three more mods active. Write
   it without BOM (`[IO.File]::WriteAllText`) and grep the log for that line.
+
+## The five stations by hand (stazioni_ticino.py, stazioni_kit.py, 2026-12-23)
+
+- One shape pair per station through case_kit.run_step; the shared pieces (walls with real openings, mouldings, canopies,
+  platforms, signs) are in stazioni_kit.py. Frame: u along the building, -v the square, +v the tracks; a `Side(a, b)` has its
+  outside on the right of a -> b. The railway's name on the signs is a parody ("SBR CIF FFZ").
+- **Cut-outs drawn as solid sheets** (balustrades, iron girders, the clock without a face): materials 1.5 ignore the alpha of
+  the colour map. The mask goes in a picture of its own (`*_o.data.png`) set as opacityMap.
+- **`area.here` is True everywhere in the Malcantone** (it means "build it"): a step for places of Ticino must return early
+  when `area.ZONE` is empty, or it builds Lugano's station in the Malcantone level.
+- **White spikes on the square of Locarno**: the cut takes a triangle when its centroid is between ZLO and ZHI, and the old
+  walls go below the ground: with ZLO at the ground their lower triangles stayed. Put ZLO 2 to 3 m under the ground.
+- **A house that is not there**: the zone had a white two-storey house before Locarno's arcade; the survey (DSM) and the
+  orthophoto show an open square. Compare the level with the DSM round a place before modelling it.
+- The rails follow the terrain's bumps (0.1 to 0.5 m along a platform): take the platform's top above the highest rail head
+  beside it (survey plus 0.3 m), not one height for the whole station.
+- Tinted plaster under the renderer's sun looks more saturated than the photo: start from a paler colour. Pass
+  `reveal_col` where a stone frame stands on a coloured wall, or the reveals take the wall's colour.
+- Overpass answered nothing for two of five jobs ("no Overpass server answered"): rerun the failed jobs once the whole run has
+  finished (before that GitHub refuses with 403).
+- Six renders of render3d at the same time ran the 16 GB container out of memory (a process was killed): at most three.
+- ruff_check.py without ruff installed prints "no new findings (0 in the baseline)" and a list of "fixed": that is not a pass.
+  Install requirements-dev.txt first.
+- Not modelled: the funicular and the FLP station of Lugano, the underpasses (the stair heads are pictures), the bus
+  canopies south of Bellinzona's square.
+- Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
+  `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.
+
+## Round r3 with the new streamer defaults, and stopping a zone run (2026-12-23)
+
+- The defaults of 9e07d3d0 (variant P) on the comparison flight, old zones: 97 fps, 91-100 frames over 33 ms (P in r2: 52/59), 14 over
+  50 ms, 10.1 GB private. The ~40 frames more than in r2 are not the code: the exact Lua and cfg of r2 flown again gave 86, minimap
+  off 85-101, BURST_SLOW_MS 20 88. It is the day (in r2 every mod was active by a db.json with a BOM; nothing else found). So
+  compare only flights of the same session: fly the Malcantone again beside the final Ticino, do not reuse its 145.
+- Standing 6 minutes in Lugano: 13 frames over 33 ms (old defaults 360), queue empty after ~115-120 s (old ~150 s), 81.5 fps at
+  the end in both.
+- Long flight, 15 min / 27 km Manno - Lugano - Mendrisio and back: 97.3 fps, 617 frames over 33 ms, 200 over 50, 20 over 100.
+  Memory follows the place (10.0-11.4 GB), no growth. 15 frames of 199-207 ms between Maroggia and Mendrisio did NOT come
+  back in a flight that started at Maroggia (285 s, one frame over 100 ms: the first). Cause open.
+- Terrain swap: one every 20-30 s at 30 m/s, 71-82 ms (bench): RenderShadows 61-70 + Lua 34-39. The streamer's log says
+  106-118 ms for the same frame.
+- BeamNG's log stops at 15,000 lines: the slow-frame lines of the middle of a long flight were cut. Raise SLOW_FRAME_MS
+  (150) for a long flight.
+- Cancelling a zone run did not stop it: the finishing jobs had `if: always()`, so they started on stages that did not
+  exist, and the next run of the group stayed pending behind it. `POST runs/<id>/force-cancel` ended it; the job now has
+  `!cancelled()`.
+- Two traps of the bench: wrapping the global log() of GE Lua in an extension recurses (stack overflow at every log call, the
+  flight never started); a queued script copied with sed kept the old wait condition, started at once and changed the
+  override files under the running flight. A chain that aborts must not touch the override. For long flights use the
+  streamer's own perf file (setting diagnostics true) instead of the game's log.
+- A white rectangle on the mountain beyond the lake (Lugano from above, 15 s after coming back from Paradiso) did not show
+  in 7 cases with a settled queue nor in 12 shots after a jump from the square: it belongs to the reload, cause open.
+- mly_points.py --ticino fetched 117 zones one square after the other: over 5 h without a word, close to the job's 340 min,
+  and nothing would have been saved. Now 8 zones at a time, a time budget, and a failed zone keeps its old points. Any job
+  that fetches for the whole canton needs these three from the start.

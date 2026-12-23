@@ -66,25 +66,49 @@ def fetch(bbox, token, values=VALUES):
     return out
 
 
-def ticino(token):
-    """The points of every zone of the Ticino grid, zone by zone (a rectangle of the whole canton is half Italy)."""
+def ticino(token, workers=8, budget_s=300 * 60):
+    """The points of every zone of the Ticino grid, zone by zone (a rectangle of the whole canton is half Italy).
+    Several zones at a time (one after the other the ~7,700 squares took over 5 h, near the job's limit); a zone that
+    fails, or is not begun within budget_s, is named and left out: its points stay as the file on disk had them."""
     import glob, gzip
-    from config import lv95_to_wgs
-    seen, out = set(), []
-    for f in sorted(glob.glob(os.path.join(os.path.dirname(DATI), "ticino", "zones", "ti", "ti_*.json"))):
+    from concurrent.futures import ThreadPoolExecutor
+    from config import lv95_to_wgs, lv95_to_local
+    t0 = time.time()
+    files = sorted(glob.glob(os.path.join(os.path.dirname(DATI), "ticino", "zones", "ti", "ti_*.json")))
+
+    def zone(f):
+        if time.time() - t0 > budget_s:
+            return f, None
         e0, n0, e1, n1 = json.load(open(f))["area_lv95"]
         ll = [lv95_to_wgs(e, n) for e in (e0, e1) for n in (n0, n1)]
-        got = fetch((min(p[1] for p in ll), min(p[0] for p in ll), max(p[1] for p in ll), max(p[0] for p in ll)), token,
-                    TICINO_VALUES)
-        new = [p for p in got if p["id"] not in seen]
-        seen.update(p["id"] for p in new)
-        out += [{k: p[k] for k in ("v", "x", "y")} for p in new]
-        print(os.path.basename(f), len(got), "points", flush=True)
+        try:
+            got = fetch((min(p[1] for p in ll), min(p[0] for p in ll), max(p[1] for p in ll), max(p[0] for p in ll)),
+                        token, TICINO_VALUES)
+        except RuntimeError as e:
+            print(os.path.basename(f), e, flush=True)
+            return f, None
+        print(os.path.basename(f), len(got), "points", int(time.time() - t0), "s", flush=True)
+        return f, got
+
+    with ThreadPoolExecutor(workers) as ex:
+        res = list(ex.map(zone, files))
+    old = json.load(gzip.open(TICINO, "rt")) if os.path.exists(TICINO) else []
+    seen, out, missing = set(), [], []
+    for f, got in res:
+        if got is None:
+            missing.append(os.path.basename(f)[:-5])
+            e0, n0, e1, n1 = json.load(open(f))["area_lv95"]
+            (x0, y0), (x1, y1) = lv95_to_local(e0, n0), lv95_to_local(e1, n1)
+            got = [dict(p, id=(p["v"], p["x"], p["y"])) for p in old if x0 <= p["x"] <= x1 and y0 <= p["y"] <= y1]
+        for p in got:
+            if p["id"] not in seen and (p["v"], p["x"], p["y"]) not in seen:
+                seen.update((p["id"], (p["v"], p["x"], p["y"])))
+                out.append({k: p[k] for k in ("v", "x", "y")})
     out.sort(key=lambda p: (p["v"], p["x"], p["y"]))
     with gzip.open(TICINO, "wt") as fo:
         json.dump(out, fo, separators=(",", ":"))
     from collections import Counter
-    print("mapillary points of Ticino:", dict(Counter(p["v"] for p in out)))
+    print("mapillary points of Ticino:", dict(Counter(p["v"] for p in out)), "zones without an answer:", missing or "none")
 
 
 if __name__ == "__main__":

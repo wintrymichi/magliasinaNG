@@ -465,9 +465,11 @@ class Places:
 
 
 def skip_regions():
-    """Plan polygons of houses this step leaves alone (edifici_veri's houses, the places of luoghi.py)."""
+    """Plan polygons of houses this step leaves alone (edifici_veri's houses, the places of luoghi.py, the stations of
+    stazioni_ticino.py)."""
     import luoghi
-    out = luoghi.areas()
+    import stazioni_ticino
+    out = luoghi.areas() + stazioni_ticino.areas()
     p = os.path.join(DATI, "edifici_veri.json")
     if os.path.exists(p):
         for s in json.load(open(p)).get("sites", []):

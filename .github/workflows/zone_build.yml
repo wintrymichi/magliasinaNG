@@ -201,7 +201,7 @@ jobs:
 
   finish:
     needs: [setup, stages]
-    if: always() && needs.setup.result == 'success'
+    if: ${{ !cancelled() && needs.setup.result == 'success' }}   # not always(): a cancelled run went on with the finishing jobs
     strategy:
       fail-fast: false
       max-parallel: 20
