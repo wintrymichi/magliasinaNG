@@ -1,2 +1,4 @@
-# Lugano: finishing steps on the stages of run 51257543427, with the centre and the station (the other pilots: 51277148122)
-ti_1_0
+# Bellinzona and Locarno: finishing steps on the stages of run 51273607246, without waiting for Mendrisio (ti_1_m2)
+ti_1_3
+ti_m1_2
+ti_2_3
