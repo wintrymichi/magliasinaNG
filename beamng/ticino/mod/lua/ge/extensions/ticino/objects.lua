@@ -120,10 +120,12 @@ local function numSet(keys)
   return set, n
 end
 
+M.nightWindows = {}        -- id -> the night colour of the live nightEmissive shapes (lit windows, signs): lamps.lua too
+M.night = false            -- is it night? (lamps.lua): a nightEmissive shape is made with the colour of now
 M.nightLights = {}         -- id -> { x, y } of the live street lamp lights: lamps.lua switches them (the game does not)
 
 function M.init(cfg, level, group)
-  M.nightLights = {}
+  M.nightLights, M.nightWindows = {}, {}
   S = { cfg = cfg, level = level, group = group, tiles = {}, tileOrder = {}, live = {}, farLive = {},
         queue = {}, qpos = 1, colDirty = false, maxR = 0,
         stats = { created = 0, deleted = 0, failed = 0, tilesRead = 0 }, fresh = {} }
@@ -341,6 +343,12 @@ local function castsNoShadow(g)
   return g ~= nil and noShadow[g] == true
 end
 
+-- "255 214 160" (nightEmissiveColor) as the instance colour the material's glow is multiplied with
+local function nightColour(e)
+  local r, g, b = tostring(e.nightEmissiveColor or ''):match('([%d.]+)%s+([%d.]+)%s+([%d.]+)')
+  return string.format('%.3f %.3f %.3f 1', (r or 255) / 255, (g or 255) / 255, (b or 255) / 255)
+end
+
 -- dyn: made dynamic (DYN_FLIP); nil: as wantDynamic()
 local function spawn(e, col, dyn)
   local o = createObject(e.class)
@@ -355,6 +363,7 @@ local function spawn(e, col, dyn)
   if e.class == 'TSStatic' then
     o:setField('collisionType', 0, col and (e.collisionType or 'Visible Mesh Final') or 'None')
     o:setField('dynamic', 0, (dyn or wantDynamic()) and 'true' or 'false')
+    if e.nightEmissive then o:setField('instanceColor', 0, M.night and nightColour(e) or '0 0 0 1') end
     if castsNoShadow(e.g) then o:setField('castShadows', 0, 'false') end
   end
   o.canSave = false
@@ -365,6 +374,7 @@ local function spawn(e, col, dyn)
   if e.s then o:setScale(vec3(e.s[1], e.s[2], e.s[3])) end
   S.group:addObject(o)
   if e.class == 'TSStatic' and not dyn then fresh(o:getID()) end
+  if e.nightEmissive and e.class == 'TSStatic' then M.nightWindows[o:getID()] = nightColour(e) end
   if e.nightLight and e.class ~= 'TSStatic' then M.nightLights[o:getID()] = { p[1], p[2] } end
   return o:getID()
 end
@@ -378,7 +388,7 @@ local function flipWanted(key, rec)
 end
 
 local function delete(id)
-  M.nightLights[id] = nil
+  M.nightLights[id], M.nightWindows[id] = nil, nil
   local o = scenetree.findObjectById(id)
   if o then o:delete() end
 end

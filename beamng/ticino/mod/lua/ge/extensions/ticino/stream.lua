@@ -1363,7 +1363,7 @@ local function onUpdate(dtReal)
     pieces.focus(x, y, (x - st.lastXY[1]) / dtReal, (y - st.lastXY[2]) / dtReal)
   end
   st.lastXY = { x, y }
-  lamps.update(dtReal, objects.nightLights, x, y)
+  lamps.update(dtReal, objects.nightLights, x, y, objects)
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
   if useHelper() then
