@@ -1666,3 +1666,10 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - baseTexSize 256, lightMapSize 64, screenError 32 and a 512 window do not lower the cost of a move.
 - In the same day's flights the grass in 128 m squares and the forest passes of 15 ms took the frames over 33 ms from
   140 to 27 a lap (Malcantone v3.5: 60).
+- First flight with `BASE_FORMAT = "dds"`: no more TextureCooker lines, but the ground's base colour is BLACK from afar
+  (green within the detail textures' distance): the game does not take the .dds into its texture array, without a word in
+  the log. A photo from 1.7 m does not show it: judge a base map from above. BASE_MODE "split" gains nothing (one
+  combined texture, cooked at the first material).
+- `powershell -File kit.ps1 -Steps '"key": value'` loses the quotes and breaks ticino.json; a key given twice wins with
+  the first value. The kit takes key=value now and replaces the key.
+- Names base_N repeat from one run to the next: compare files of the same run only.
