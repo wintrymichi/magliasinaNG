@@ -1,4 +1,2 @@
-# Bellinzona and Locarno: finishing steps on the stages of run 51273607246, without waiting for Mendrisio (ti_1_m2)
-ti_1_3
-ti_m1_2
-ti_2_3
+# Mendrisio: finishing steps on the stages of run 51273607246 (Bellinzona and Locarno: 51288938647)
+ti_1_m2
