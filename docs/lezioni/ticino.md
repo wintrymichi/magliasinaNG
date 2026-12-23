@@ -1916,3 +1916,10 @@ Mistakes of the comparison itself, to not repeat:
 - The same test found a real hole: a move INSIDE the window (map, F7 with the camera nearer than 500 m, a script) paused nothing, and the cells
   came a few ms a frame while the car stood on none. HOP_M (40 m between two frames, on by default) pauses it as a jump does,
   without reading the AI map again. Not tried in the game yet.
+- **Single shapes of the game in a frame of a drive:** the zones place only eight .DAE of the game as objects (read from the tiles of the
+  12 zone zips of draft ticino-pilota): the bar umbrella (1,979 times), six pieces of the petrol station, the rubbish bags. The first
+  umbrella took 96 and 124 ms in one frame, the pump's base 39 ms on every lap. texwarm.GAME_SHAPES loads them at the start and keeps one of
+  each under the ground. Not flown. The street furniture of the October zones was objects too, now it is Forest items.
+- **VIEW_K 2 against 3 at Lugano, what goes** (14 places, mean, 932 objects of about 7,000): house details of case_auto 324 (from 1.15 km
+  on), retaining walls 180, facade reliefs 141, wear and markings 77, pavements 65, roads 59, chimneys and the like 36 (from 0.4 km on).
+  The radius counts tiles, so the real distance is up to one tile (384 m) shorter or longer.

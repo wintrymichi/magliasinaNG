@@ -82,6 +82,7 @@ local function count(class)
 end
 local function nItems() local k = 0; for _ in pairs(items) do k = k + 1 end return k end
 local tw = require('ticino/texwarm')
+tw.GAME_SHAPES = {}
 local before = count()
 
 -- off: the frames of the quads only, the objects of before (2 kinds, 1 kept quad)
