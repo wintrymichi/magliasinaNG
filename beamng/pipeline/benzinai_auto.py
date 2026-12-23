@@ -30,7 +30,7 @@ import facade_relief as fr
 import fuel_stations as fs
 import lamps as pl
 from distributori_magliaso import Frame, Ground
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 
 GROUP = "benzinai_auto"
 REL = f"art/shapes/{GROUP}"
@@ -40,6 +40,7 @@ CANOPY_HAG = (3.0, 7.5)        # m: the median height of a canopy piece over the
 FLAT_SHARE = 0.6               # of its area within 18 deg of level
 MIN_W = 4.5                    # m: a narrower roof is an eave or a lean-to, not a canopy over islands
 WALL_AREA = 15.0               # m2 of wall standing under it: a building, not a canopy
+EDGE_WALLS = 0.3               # share of the outline with a wall under it: a house (Ticino zones, fuel_stations.wall_share)
 HAND_R = 45.0                  # m from a refuel point already in the level: the station is done
 WHITE = (242, 242, 238)
 # brand -> letters cell, totem cell, fascia colour, bands [(z0, z1, colour)] from the fascia's bottom, post colour,
@@ -160,6 +161,13 @@ def canopy_of(p, roofs, walls, ground):
             foot = np.array([walls[i, :, 2].min() - ground.xy(*wc[i, :2]) for i in ins])
             if len(ins) and wa[ins[foot < 1.0]].sum() > WALL_AREA:
                 why = "walls under it"
+                continue
+        if ZONE and len(wc):
+            # walls along the edge, standing on the ground: a house with a flat roof (Lugano: 12 of 17 "canopies" were)
+            near_ = np.flatnonzero(shapely.dwithin(poly.exterior, shapely.points(wc[:, :2]), 0.8))
+            foot = np.array([walls[i, :, 2].min() - ground.xy(*wc[i, :2]) for i in near_])
+            if len(near_) and wa[near_[foot < 1.0]].sum() > EDGE_WALLS * poly.exterior.length * hag:
+                why = "walls round it"
                 continue
         mr = np.asarray(poly.minimum_rotated_rectangle.exterior.coords)
         if min(np.hypot(*(mr[1] - mr[0])), np.hypot(*(mr[2] - mr[1]))) < MIN_W:

@@ -34,7 +34,7 @@ from scipy.spatial import cKDTree
 import bng
 from area import here
 import parking
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 from markings_net import read_items, shape_tris, up_faces
 from road_mesh import TriSurface
 
@@ -200,10 +200,14 @@ def place_site(site, roads, ax, carr, ground, obst, props, spots, placed, side=N
     a pavement where there is one: Ground reads roads/surfaces only, and since v3.1 the raised pavements are in
     roads/sidewalks); level: 2 only on a pavement, 1 also on other paved ground (a yard's edge), 0 also on the verge."""
     anchor = np.asarray(site["anchor"], float)
-    lim = float(site["limit"])
     near = ax.tree.query_ball_point(anchor, float(site.get("reach", 250)))
     if not near:
         return None, "no road"
+    if site["limit"] is None:                      # an OpenStreetMap camera without a limit: that of the main road there
+        main = max(near, key=lambda i: (round(float(roads[ax.R[i]].get("drivability", 0)), 2), -np.hypot(*(ax.P[i] - anchor))))
+        site["limit"] = round(float(roads[ax.R[main]].get("speedLimit", 50 / 3.6)) * 3.6)
+    lim = float(site["limit"])
+    site.setdefault("zone", "localita" if lim <= 50 else "autostrada" if lim >= 100 else "fuori")
     near = np.asarray(near)
     ok = np.array([round(float(roads[ax.R[i]].get("speedLimit", 0)) * 3.6) == lim
                    and float(roads[ax.R[i]].get("drivability", 0)) >= MIN_DRIVE
@@ -282,7 +286,14 @@ def radars_step(root, report=None):
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     sites = json.load(open(os.path.join(DATI, "radars.json"), encoding="utf-8"))["sites"]
-    sites = [s for s in sites if here(*s["anchor"][:2])]        # a Ticino zone: its own cameras
+    if ZONE:                                       # the hand-checked cameras in this zone, then OpenStreetMap's others
+        import zone_data
+        sites = [s for s in sites if here(*s["anchor"][:2])]
+        sites += [s for s in zone_data.radars()
+                  if all(np.hypot(s["anchor"][0] - q["anchor"][0], s["anchor"][1] - q["anchor"][1]) > 60.0 for q in sites)]
+        if not sites:
+            print("radars: no speed camera in the zone, nothing done", flush=True)
+            return {"sites": 0}
     law = json.load(open(os.path.join(DATI, "radar_law.json"), encoding="utf-8"))
     roads = [r for r in read_items(zi, f"{lv}/main/MissionGroup/AIRoads/items.level.json")
              if r.get("class") == "DecalRoad" and len(r.get("nodes", [])) > 1]

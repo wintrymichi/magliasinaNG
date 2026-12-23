@@ -79,11 +79,10 @@ PLACES = {
     "benzinai": [(-5930, -1800, 4120, 4650)],
     "ristoranti": [(-5060, -3480, 4190, 6260)],
     "via_golf": [(820, -1360, 930, -1250)],
-    "radars": [(-3850, -2551, 3048, 2621)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
-MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "radars")
+MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti")
 
 
 def skip(name):

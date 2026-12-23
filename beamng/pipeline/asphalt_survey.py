@@ -81,7 +81,7 @@ def strip(road):
         np.clip(np.round(BR), -127, 127).astype(np.int8)
 
 
-def ortho(src):
+def ortho(src, out=OUT, years_out=YEARS):
     import ortho10
     roads = [r for r in ai_roads(src) if float(np.median(np.asarray(r["nodes"])[:, 3])) >= MIN_W]
     print("asphalt survey: %d AI roads" % len(roads), flush=True)
@@ -104,12 +104,12 @@ def ortho(src):
                 print("  %d / %d roads (%.0f s)" % (j, len(roads), time.time() - t0), flush=True)
     names = np.array([r.get("name", "") for r in roads])
     start = np.r_[0, np.cumsum([len(r[0]) for r in res])].astype(np.int64)
-    np.savez_compressed(OUT, names=names, start=start, xy=np.concatenate([r[0] for r in res]),
+    np.savez_compressed(out, names=names, start=start, xy=np.concatenate([r[0] for r in res]),
                         L=np.concatenate([r[1] for r in res]), BR=np.concatenate([r[2] for r in res]),
                         step=STEP, cell=CELL)
     years = {t: (re.findall(r"_(\d{4})_", os.path.basename(u)) or [""])[0] for t, u in idx.items()}
-    json.dump(years, open(YEARS, "w"), indent=0, sort_keys=True)
-    print("asphalt survey: %d stations, %.1f MB, %.0f s" % (start[-1], os.path.getsize(OUT) / 1e6, time.time() - t0))
+    json.dump(years, open(years_out, "w"), indent=0, sort_keys=True)
+    print("asphalt survey: %d stations, %.1f MB, %.0f s" % (start[-1], os.path.getsize(out) / 1e6, time.time() - t0))
 
 
 def mapillary(src):

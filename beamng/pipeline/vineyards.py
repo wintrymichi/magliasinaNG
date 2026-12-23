@@ -243,7 +243,7 @@ def survey_walls(av):
     return (shapely.STRtree(g), g) if g else None
 
 
-def measure():
+def measure(out_path=ROWS):
     """Row directions on the orthophoto -> dati/vineyard_rows.json [[x, y, angle, coherence], ...]."""
     import pickle
     import network
@@ -261,7 +261,7 @@ def measure():
         out.append([round(c.x, 2), round(c.y, 2), round(ang, 4), round(coh, 3)])
         if k % 50 == 0:
             print("  %d/%d" % (k + 1, len(polys)), flush=True)
-    json.dump({"source": "SWISSIMAGE 10 cm (stripes only, no image)", "rows": out}, open(ROWS, "w"),
+    json.dump({"source": "SWISSIMAGE 10 cm (stripes only, no image)", "rows": out}, open(out_path, "w"),
               separators=(",", ":"))
     print("vineyards measured", len(out), "clear stripes", sum(r[3] >= MIN_COHERENCE for r in out))
 
@@ -549,7 +549,7 @@ def build(level_dir, level_name, scene, av, net_lines, drivable, group=GROUP, gr
     """Rows of every vineyard near a road or path; returns statistics. ground: (x, y) -> terrain height
     (default: terrain_sampler(), the terrain block as stage_terrain wrote it)."""
     from geo import Grid
-    from config import WORK
+    from config import WORK, ZONE
     from scipy.spatial import cKDTree
     if ground is None:
         if os.path.exists(os.path.join(WORK, "terrain_heights.npy")):
@@ -557,7 +557,11 @@ def build(level_dir, level_name, scene, av, net_lines, drivable, group=GROUP, gr
         else:
             dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
             ground = lambda x, y: dtm.sample(np.asarray(x), np.asarray(y))
-    meas = json.load(open(ROWS))["rows"] if os.path.exists(ROWS) else []
+    rows_f = ROWS
+    if ZONE:                                       # dati's rows are the Malcantone's: measured here, for the zone
+        import zone_data
+        rows_f = zone_data.vine_rows()
+    meas = json.load(open(rows_f))["rows"] if rows_f and os.path.exists(rows_f) else []
     mk = cKDTree(np.array([[r[0], r[1]] for r in meas])) if meas else None
     polys = vineyards(av, net_lines)
     polys.sort(key=lambda p: (round(p.representative_point().x, 1), round(p.representative_point().y, 1)))

@@ -135,7 +135,8 @@ SystemExit when it finds its own group in the level.
 | `negozi_caslano` | negozi_caslano.negozi_caslano_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `benzinai` | benzinai.benzinai_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `ristoranti` | ristoranti.ristoranti_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
-| `case_auto` | case_auto.case_auto_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `luoghi` | luoghi.luoghi_step | dati/luoghi_ticino.json, building shapes, the material mp_wall_stone | art/shapes/luoghi/*, MG/buildings/luoghi, the same pieces dropped from the building shapes | no | wall_textures, facade_relief, house_details, house_extras, roof_details | Ticino zones with a place of the file (the castles of Bellinzona: ti_1_3); a no-op elsewhere and always for the Malcantone. Self-guard: "the level has the places already". |
+| `case_auto` | case_auto.case_auto_step | not reviewed | not reviewed | no | luoghi | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `catene` | catene.catene_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `cartelloni` | cartelloni.cartelloni_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `benzinai_auto` | benzinai_auto.benzinai_auto_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
@@ -145,7 +146,7 @@ SystemExit when it finds its own group in the level.
 | `rock_faces` | rock_faces.rock_faces_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `opacity_maps` | opacity_maps.opacity_maps_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `via_golf` | via_golf.via_golf_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
-| `radars` | radars.radars_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `radars` | radars.radars_step | dati/radars.json, radar_law.json; in a Ticino zone also OpenStreetMap's speed cameras (zone_data.radars) | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `props_off_road` | props_off_road.props_off_road_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `ai_graph` | ai_graph.ai_graph_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `verge_grass` | verge_grass.verge_grass_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
@@ -185,7 +186,7 @@ otherwise**, so what is improved in the Malcantone comes to Ticino with the zone
 |---|---|
 | only in zones | `tunnels`, `zone_names` |
 | left out (`ZONE_SKIP`) | `races`, `perf_race` (time trials: Malcantone), `spawn_previews` (region_base.py names the spawns), `perf_stream` (the region has its own streamer), `perf_textures`, `perf_atlas` (they make pictures of one level's own, the zones share theirs), `perf_forest` (pair shapes of one level's own plants; the region's forest types are one fixed list) |
-| only where the place is (`PLACES`) | the steps made by hand for one place (`ponte_magliaso`, `coop_caslano`, `bioggio`, `ristoranti`, `radars`...): in the zones whose core touches the place's box + 100 m. A step with places in several villages also filters its own list with `area.here(x, y)` |
+| only where the place is (`PLACES`) | the steps made by hand for one place (`ponte_magliaso`, `coop_caslano`, `bioggio`, `ristoranti`...): in the zones whose core touches the place's box + 100 m. A step with places in several villages also filters its own list with `area.here(x, y)` |
 | everywhere | all the others, with `MAGLIASO_CDAE=1`: `compile_shapes` and the `perf_*` steps work on the zone's `.cdae`, which the slicer cuts (beamng/ticino/cdae_cut.py) |
 
 **A new step made by hand for one place** needs its box in `zone_steps.PLACES`: without it, it would build that place in

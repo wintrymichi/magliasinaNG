@@ -48,7 +48,7 @@ import road_mesh
 import street_life
 from lamps import read_items
 from signs_ch import _font
-from config import LEVEL_NAME, TER_X0, TER_X1, TER_Y0, TER_Y1
+from config import LEVEL_NAME, ZONE, TER_X0, TER_X1, TER_Y0, TER_Y1
 
 D = "art/shapes/props/fuel"
 SHAPE = re.compile(r"art/shapes/props/fuel/[^/]+$")
@@ -105,7 +105,15 @@ BRANDS = {
     "coup": (r"\bcoop\b", "Coup Pronto", (255, 255, 255), (235, 95, 0), (35, 35, 35), "c"),
     "piccadolly": (r"piccadilly", "Piccadolly", (20, 45, 110), (255, 205, 30), (215, 30, 40), "p"),
     "quik": (r"quick ?service", "QuikServis", (0, 120, 60), (255, 255, 255), (255, 210, 0), "bolt"),
-    "local": (None, "Benzina Malcantone", (30, 85, 55), (255, 255, 255), (240, 190, 40), "drop"),
+    # the stations of the rest of Ticino (2026-12-22): none of these in the Malcantone
+    "tamuil": (r"\btamoil\b", "Tamuil", (255, 255, 255), (0, 65, 145), (225, 30, 45), "t"),
+    "shall": (r"\bshell\b", "Shall", (255, 210, 0), (215, 25, 30), (215, 25, 30), "s"),
+    "pb": (r"\bbp\b", "PB", (0, 130, 60), (255, 255, 255), (255, 220, 0), "bolt"),
+    "erk": (r"\berg\b", "ERK", (255, 255, 255), (0, 90, 170), (120, 190, 230), "e"),
+    "agrula": (r"\bagrola\b", "Agrula", (0, 75, 150), (255, 255, 255), (255, 205, 0), "drop"),
+    "rusel": (r"ruedi r[uü]ssel", "Ruedi Rüssal", (255, 215, 0), (200, 20, 30), (200, 20, 30), "r"),
+    "citty": (r"\bcity\b", "Citty", (255, 255, 255), (200, 30, 40), (30, 80, 160), "c"),
+    "local": (None, "Benzina Ticino" if ZONE else "Benzina Malcantone", (30, 85, 55), (255, 255, 255), (240, 190, 40), "drop"),
 }
 # the texture atlas of a station (px of a 1024 x 1024 image, x0 y0 x1 y1, y down)
 ATLAS = 1024

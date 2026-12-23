@@ -52,7 +52,7 @@ import lamps as pl
 import facade_relief as fr
 import pura_cantonale as pc
 import da_renato as dr
-from config import LEVEL_NAME, PROJECT, wgs_to_local
+from config import LEVEL_NAME, PROJECT, ZONE, wgs_to_local
 
 GROUP = "case_auto"
 D = "art/shapes/buildings/case_auto"
@@ -60,10 +60,12 @@ PREFIX = "auto"
 TILE = 128.0  # m: small, the game picks a detail level by the distance to the tile's middle (512 m tiles
               # put a house at the tile edge 360 m from it: never the near level)
 NEAR = 140.0             # m: the whole pieces up to here, then the far level without the metal
+BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (Ticino zones: Style)
 DRAW = 400.0             # m: the pieces are not drawn further off (the far level of the walls has its painted openings)
 SHOP_NEAR = 25.0         # m from a place of OSM to a house that may keep its shop windows
 DATI = os.path.join(PROJECT, "dati")
 HAND_SPECS = ("pura_cantonale.json", "negozi_c.json", "negozi_caslano.json", "scuole_paladina_agno.json")
+AGES = os.path.join(DATI, "case_mano_eta.json")     # the age of every hand-made house (python case_auto.py eta)
 COLORS = os.path.join(DATI, "case_auto_colori.json")
 WALL_MATS = ("bld_plaster", "bld_stone")
 OPEN_MATS = ("bld_openings", "bld_openings_lit")
@@ -136,14 +138,18 @@ def _shutter_class(c):
     return "wood" if l > 0.36 else "brown"
 
 
-def palette():
+def palette(record=None):
     """What the hand-made houses look like, by age (None: all of them): tones, shutter colours by class, blind colours,
-    plinth colours, the shares of shutter states, the blinds' heights, the railings, downpipes and corner stones."""
+    plinth colours, the shares of shutter states, the blinds' heights, the railings, downpipes and corner stones. record: a dict
+    that takes the age of every hand-made house."""
     houses = []
     for f in HAND_SPECS:
         p = os.path.join(DATI, f)
         if os.path.exists(p):
             houses += json.load(open(p))["houses"]
+    # a Ticino zone's register does not hold the hand-made houses: their ages were written down (without them every
+    # zone house drew from one pool, a 1700 house and a 2015 one alike)
+    ages = json.load(open(AGES)) if ZONE and os.path.exists(AGES) else None
     gwr = Gwr()
     P = {}
 
@@ -155,7 +161,9 @@ def palette():
         c = r.centroid
         reg = gwr.inside(r, (c.x, c.y), 60.0)
         pers = [period(b.get("gbaup")) for b in reg if b.get("gbaup")]
-        per = max(set(pers), key=pers.count) if pers else None
+        per = (max(set(pers), key=pers.count) if pers else None) if ages is None else ages.get(h["id"])
+        if record is not None:
+            record[h["id"]] = per
         add(per, "tone", tuple(_rgb(h.get("tone", "white"))))
         pl_ = h.get("plinth", {})
         if pl_.get("col"):
@@ -261,9 +269,13 @@ def vary(tone, key):
 class Style:
     """One house's colours and choices, drawn from the hand-made houses of its age."""
 
-    def __init__(self, P, per, key, photo=None):
+    def __init__(self, P, per, key, photo=None, block=False):
+        """block: a city block of a Ticino zone (BLOCK_AREA): none of the few strong tones, which are village houses."""
         self.key = key
         self.per = per
+        tones = tone_pool(P, per)
+        if block:
+            tones = [(t, w) for t, w in tones if max(t) - min(t) <= BLOCK_CHROMA * max(t)] or tones
 
         def pool(name):
             for k in ((per,) if per != "new" else ("new",)) + (None,):
@@ -272,7 +284,7 @@ class Style:
                     return v
             return DEFAULTS[None].get(name, [])
         self.pool = pool
-        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(tone_pool(P, per), per, key)
+        self.tone = tuple(photo["tone"]) if photo and photo.get("tone") else _pick_tone(tones, per, key)
         self.tone = vary(self.tone, key)
         self.plinth = _pick(pool("plinth"), key, "plinth")
         self.blind = tuple(photo["blind"]) if photo and photo.get("blind") else _pick(pool("blind"), key, "blind")
@@ -453,8 +465,9 @@ class Places:
 
 
 def skip_regions():
-    """Plan polygons of houses this step leaves alone (edifici_veri's houses)."""
-    out = []
+    """Plan polygons of houses this step leaves alone (edifici_veri's houses, the places of luoghi.py)."""
+    import luoghi
+    out = luoghi.areas()
     p = os.path.join(DATI, "edifici_veri.json")
     if os.path.exists(p):
         for s in json.load(open(p)).get("sites", []):
@@ -696,7 +709,7 @@ def case_auto_step(root, report=None, only=None):
                     if poly.buffer(1.0).contains(shapely.Point(*ph["c"])):
                         photo = ph
                         rep["photo_colours"] += 1
-            s = Style(P, per, key, photo)
+            s = Style(P, per, key, photo, block=bool(ZONE) and poly.area > BLOCK_AREA)
             s.poly = poly
             s.shops = places.near(poly)
             s.n_open = 0
@@ -1144,6 +1157,11 @@ def _plaster_mean(zi, lv):
 
 if __name__ == "__main__":
     import sys
+    if sys.argv[1] == "eta":                       # after a change of the hand-made houses (test_zone_data.py checks it)
+        ages_ = {}
+        palette(ages_)
+        json.dump(ages_, open(AGES, "w"), indent=0, sort_keys=True)
+        sys.exit()
     box = None
     if len(sys.argv) > 2:
         x0, y0, x1, y1 = map(float, sys.argv[2].split(","))

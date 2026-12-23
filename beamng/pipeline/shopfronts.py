@@ -56,7 +56,7 @@ import facades as fc
 import lamps as pl
 import street_life
 from buildings_mesh import NIGHT
-from config import LEVEL_NAME, wgs_to_local
+from config import LEVEL_NAME, ZONE, wgs_to_local
 
 SEED = 83
 D = "art/shapes/props/shopfronts"
@@ -138,7 +138,19 @@ SHOP_KIND = {"supermarket": "supermarket", "convenience": "convenience", "deli":
              "electronics": "electronics", "computer": "electronics", "mobile_phone": "electronics", "sports": "sports",
              "pet": "pet", "gift": "shop", "art": "shop", "games": "shop", "power_tools": "shop", "paint": "shop",
              "tool_hire": "shop", "yes": "shop", "travel_agency": "shop", "gas": "shop", "boat": "shop",
-             "hardware": "shop", "toys": "shop"}
+             "hardware": "shop", "toys": "shop",
+             # the kinds the towns of Ticino add (2026-12-22; the Malcantone has none of them, vacant shops stay without)
+             "department_store": "mall", "variety_store": "shop", "watches": "clothes", "fashion_accessories": "clothes",
+             "fashion": "clothes", "leather": "clothes", "fabric": "clothes", "tailor": "clothes", "chocolate": "bakery",
+             "tea": "cafe", "telecommunication": "electronics", "hifi": "electronics", "video_games": "electronics",
+             "music": "shop", "musical_instrument": "shop", "tyres": "garage", "car_parts": "garage", "motorcycle_repair":
+             "garage", "laundry": "shop", "dry_cleaning": "shop", "houseware": "furniture", "kitchen": "furniture",
+             "curtain": "furniture", "carpet": "furniture", "lighting": "furniture", "tiles": "furniture", "bed": "furniture",
+             "antiques": "shop", "second_hand": "shop", "copyshop": "shop", "photo": "shop", "frame": "shop",
+             "chemist": "beauty", "outdoor": "sports", "hearing_aids": "optician", "medical_supply": "pharmacy",
+             "nutrition_supplements": "pharmacy", "dairy": "convenience", "cheese": "convenience", "farm": "convenience",
+             "health_food": "convenience", "seafood": "convenience", "pasta": "convenience", "agrarian": "garden",
+             "wholesale": "supermarket", "trade": "furniture"}
 AMENITY_KIND = {"restaurant": "restaurant", "bar": "bar", "pub": "bar", "cafe": "cafe", "ice_cream": "ice_cream",
                 "fast_food": "fast_food", "pharmacy": "pharmacy", "bank": "bank", "post_office": "post",
                 "veterinary": "shop"}
@@ -147,9 +159,12 @@ OFFICES = {"insurance", "estate_agent", "travel_agent", "notary", "architect", "
 # the chains as parodies: what they are found by (in the brand, name or operator of OSM), their parody's name and
 # second line, colours as seen (sRGB): board, letters, accent; lettering; logo (drawn by sign_logo, never theirs)
 BRANDS = {
+    "coop_city": (r"coop ?city", "Coup City", "", (255, 255, 255), (232, 96, 22), (232, 96, 22), "sans", "bar"),
     "coop_pronto": (r"coop ?pronto", "Coup", "Pronto", (255, 255, 255), (232, 96, 22), (20, 70, 150), "sans", None),
     "coop": (r"^coop\b", "Coup", "", (255, 255, 255), (232, 96, 22), (232, 96, 22), "sans", "bar"),
     "migrolino": (r"migrolino", "migrulino", "", (255, 255, 255), (255, 110, 10), (90, 170, 60), "sans", "dot"),
+    "migrosbank": (r"migros ?bank|banca migros", "Banca MIGRUS", "", (0, 90, 60), (255, 255, 255), (255, 255, 255), "sans", None),
+    "voi": (r"^voi\b", "VUI", "", (255, 102, 0), (255, 255, 255), (255, 255, 255), "sans", None),
     "migros": (r"^migros", "MIGRUS", "", (255, 255, 255), (255, 102, 0), (255, 102, 0), "sans", "M"),
     "denner": (r"denner", "DINNER", "", (210, 16, 30), (255, 255, 255), (255, 206, 0), "sans_it", "swoosh"),
     "lidl": (r"lidl", "LIDAL", "", (0, 72, 160), (255, 214, 0), (226, 0, 26), "sans", "ring"),
@@ -186,6 +201,43 @@ BRANDS = {
     "porsche": (r"porsche", "PORSHE", "Centro", (20, 20, 20), (215, 175, 90), (215, 175, 90), "serif", None),
     "jeep": (r"\bjeep\b", "Jeepp", "4x4", (50, 70, 45), (255, 255, 255), (255, 255, 255), "sans", "car"),
     "toyota": (r"toyota", "TOYODA", "", (235, 10, 30), (255, 255, 255), (255, 255, 255), "sans", "oval"),
+    # the chains of the rest of Ticino (2026-12-22), in OpenStreetMap there and none of them in the Malcantone
+    "otto": (r"otto'?s\b", "OTTU'S", "", (215, 20, 30), (255, 255, 255), (255, 220, 0), "sans_it", None),
+    "landi": (r"\blandi\b", "LENDI", "", (0, 105, 60), (255, 255, 255), (255, 210, 0), "sans", None),
+    "topcc": (r"top ?cc", "TopCiCi", "", (0, 80, 160), (255, 255, 255), (230, 40, 40), "sans", None),
+    "aligro": (r"aligro", "Aligru", "", (200, 20, 30), (255, 255, 255), (255, 255, 255), "sans", None),
+    "obi": (r"^obi\b", "UBI", "", (255, 110, 0), (255, 255, 255), (255, 255, 255), "sans", None),
+    "interdiscount": (r"interdiscount", "Interdiscaunt", "", (230, 0, 30), (255, 255, 255), (255, 255, 255), "sans", None),
+    "fust": (r"^(dipl\.? ing\.? )?fust\b", "FUSTO", "", (225, 0, 25), (255, 255, 255), (255, 255, 255), "sans", None),
+    "swisscom": (r"swisscom", "Swisskam", "", (255, 255, 255), (17, 40, 120), (220, 0, 40), "sans", None),
+    "sunrise": (r"^sunrise", "Sunroise", "", (225, 20, 40), (255, 255, 255), (255, 255, 255), "sans", None),
+    "mobilezone": (r"mobilezone", "mobilozone", "", (255, 255, 255), (230, 0, 60), (230, 0, 60), "sans", None),
+    "intersport": (r"intersport", "INTERSPURT", "", (0, 60, 140), (255, 255, 255), (230, 0, 30), "sans_it", None),
+    "ochsner": (r"ochsner", "OXNER", "", (255, 255, 255), (225, 0, 25), (225, 0, 25), "sans", None),
+    "dosenbach": (r"dosenbach", "Dosenbak", "", (0, 90, 60), (255, 255, 255), (255, 255, 255), "sans", None),
+    "ca": (r"^c&a", "C&E", "", (255, 255, 255), (0, 80, 160), (220, 0, 30), "serif", None),
+    "kkiosk": (r"^k kiosk", "k kiusk", "", (255, 220, 0), (20, 20, 20), (20, 20, 20), "sans", "paper"),
+    "burgerking": (r"burger king", "Burger Kong", "", (120, 40, 20), (255, 190, 40), (220, 40, 30), "sans", None),
+    "starbucks": (r"starbucks", "Starbocks", "", (0, 100, 65), (255, 255, 255), (255, 255, 255), "sans", "cup"),
+    "subway": (r"^subway", "Subwoy", "", (0, 120, 60), (255, 205, 0), (255, 255, 255), "sans_it", None),
+    "amavita": (r"amavita", "Amavito", "Farmacia", (255, 255, 255), (0, 140, 65), (0, 140, 65), "sans", "cross"),
+    "sunstore": (r"sun ?store", "Sun Stare", "Farmacia", (255, 255, 255), (0, 140, 65), (255, 190, 0), "sans", "cross"),
+    "fielmann": (r"fielmann", "Fielmunn", "", (0, 110, 70), (255, 255, 255), (255, 255, 255), "sans", "glasses"),
+    "visilab": (r"visilab", "Visilub", "", (255, 255, 255), (0, 90, 170), (0, 90, 170), "sans", "glasses"),
+    "maxizoo": (r"maxi ?zoo|fressnapf", "Maxi Zuu", "", (215, 15, 30), (255, 255, 255), (255, 255, 255), "sans", "paw"),
+    "corner": (r"corn[eè]r", "Cornar Banca", "", (255, 255, 255), (0, 70, 60), (0, 70, 60), "serif", None),
+    "bps": (r"popolare di sondrio|\bbps\b", "Banca Popolare di Sundrio", "", (255, 255, 255), (0, 80, 150), (0, 80, 150), "sans", None),
+    "creditsuisse": (r"credit suisse", "Credit Souisse", "", (255, 255, 255), (0, 50, 100), (0, 50, 100), "sans", None),
+    "ibis": (r"^ibis", "ibiz", "HOTEL", (200, 20, 30), (255, 255, 255), (255, 255, 255), "sans", None),
+    "novotel": (r"novotel", "NOVUTEL", "HOTEL", (0, 60, 140), (255, 255, 255), (255, 255, 255), "sans", None),
+    "volkswagen": (r"volkswagen|^vw\b", "Volkswogen", "Garage", (0, 30, 80), (255, 255, 255), (255, 255, 255), "sans", "car"),
+    "audi": (r"^audi\b", "Audy", "Garage", (20, 20, 20), (255, 255, 255), (220, 0, 40), "sans", "car"),
+    "skoda": (r"[sš]koda", "Skuda", "Garage", (0, 90, 50), (255, 255, 255), (120, 220, 120), "sans", "car"),
+    "renault": (r"renault", "Renoult", "Garage", (255, 210, 0), (20, 20, 20), (20, 20, 20), "sans", "car"),
+    "fiat": (r"^fiat\b", "Fiot", "Garage", (150, 20, 35), (255, 255, 255), (255, 255, 255), "sans", "car"),
+    "ford": (r"^ford\b", "Furd", "Garage", (0, 50, 130), (255, 255, 255), (255, 255, 255), "sans", "car"),
+    "honda": (r"^honda\b", "Hondo", "Garage", (255, 255, 255), (210, 0, 20), (210, 0, 20), "sans", "car"),
+    "volvo": (r"^volvo\b", "Volvu", "Garage", (20, 40, 90), (255, 255, 255), (255, 255, 255), "serif", "car"),
 }
 OPERATOR_KINDS = {"post", "bank"}              # an operator names the chain only for these
 # coffee, beer and ice cream as parodies, on the umbrellas: (name, canopy, second panel colour, print letters)
@@ -427,7 +479,8 @@ def load_places(swiss):
             why["no shop front"] = why.get("no shop front", 0) + 1
             continue
         x, y = wgs_to_local(c["lat"], c["lon"])
-        if swiss is None or not swiss.contains(shapely.Point(float(x), float(y))):
+        # a Ticino zone whose extract has no communes: every place is taken (signs_more.py does the same)
+        if (swiss is None and not ZONE) or (swiss is not None and not swiss.contains(shapely.Point(float(x), float(y)))):
             why["Italy"] = why.get("Italy", 0) + 1
             continue
         oid = f"{e['type'][0]}{e['id']}"
