@@ -24,6 +24,21 @@ M.SHAPE_DIST = 250
 -- Settings "kindWarm".
 M.KINDS = true
 M.KIND_DIST = 7
+-- The shapes of the game itself that the zones place as objects, all eight (12 zone zips of draft ticino-pilota, 2026-12-23:
+-- the other street furniture is Forest items). They are .DAE, slower to load than our .cdae: the umbrella took 96 and
+-- 124 ms in one frame of a drive, the pump's base 39 ms on every lap, as a shape goes with its last object. Drawn
+-- GAME_DIST in front of the camera in the same frames and kept under the ground till the level ends. {}: none.
+M.GAME_SHAPES = {
+  '/levels/italy/art/shapes/buildings/italy_clutter_bar_umbrella.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_pump_a.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_pump_b.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_pump_c.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_POS.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_fireext.DAE',
+  '/levels/italy/art/shapes/buildings/italy_petrolstation_concrete_base.DAE',
+  '/art/shapes/objects/s_trashbag_pile_01.dae',
+}
+M.GAME_DIST = 25
 -- The same kinds the other ways the game draws them, in PATH_FRAMES frames of their own after the quads. Audit of
 -- 2026-12-23: the 82 kinds of the level's art are all in warm_shapes.json, in both vertex formats of the zones' shapes,
 -- but as dynamic TSStatics without useInstanceRenderData; the streamer sets that field and turns its objects static;
@@ -136,14 +151,14 @@ end
 
 function M.keepStart(level)
   M.keepClear()
-  local shapes, kinds = shapesStart(M.SHAPES), {}
+  local shapes, kinds, game = shapesStart(M.SHAPES), {}, shapesStart(M.GAME_SHAPES)
   if M.KINDS then
     local okr, txt = pcall(readFile, '/levels/' .. level .. '/warm_shapes.json')
     local okj, paths = false, nil
     if okr and txt then okj, paths = pcall(jsonDecode, txt) end
     if okj and type(paths) == 'table' then kinds = shapesStart(paths) end
   end
-  if #shapes + #kinds > 0 then K = { ids = {}, shapes = shapes, kinds = kinds, frames = 0 } end
+  if #shapes + #kinds + #game > 0 then K = { ids = {}, shapes = shapes, kinds = kinds, game = game, frames = 0 } end
   if not M.KEEP then return end
   local ok, s = pcall(readFile, '/levels/' .. level .. '/keep_mats.json')
   local ok2, list = false, nil
@@ -157,7 +172,7 @@ function M.keepStart(level)
     end)) do list[#list + 1] = name end
   end
   if not (ok2 and type(list) == 'table' and #list > 0) then return end
-  K = { ids = {}, shapes = shapes, kinds = kinds, frames = 0 }
+  K = { ids = {}, shapes = shapes, kinds = kinds, game = game, frames = 0 }
   for k, name in ipairs(list) do
     local id = quad('ticino_texkeep_' .. k, name, 0.1)
     if id then K.ids[#K.ids + 1] = id end
@@ -188,6 +203,13 @@ local function keepPlace()
       o:setPosition(park and at or p + vec3(fwd.x, fwd.y, fwd.z):normalized() * M.KIND_DIST + vec3(0, 0, (k - 1.5) * 2.5))
     end
   end
+  for k, id in ipairs(K.game) do            -- one above the other too
+    local o = scenetree.findObjectById(id)
+    if o then
+      o:setPosition(park and at or p + vec3(fwd.x, fwd.y, fwd.z):normalized() * M.GAME_DIST
+        + vec3(0, 0, (k - (#K.game + 1) / 2) * 3))
+    end
+  end
   K.parked = park
 end
 
@@ -197,7 +219,7 @@ function M.keepClear()
     local o = scenetree.findObjectById(id)
     if o then o:delete() end
   end
-  for _, l in ipairs({ K.shapes, K.kinds }) do
+  for _, l in ipairs({ K.shapes, K.kinds, K.game }) do
     for _, id in ipairs(l) do
       local o = scenetree.findObjectById(id)
       if o then o:delete() end
