@@ -1438,7 +1438,9 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 ## Round r3 with the new streamer defaults, and stopping a zone run (2026-12-23)
 
 - The defaults of 9e07d3d0 (variant P) on the comparison flight, old zones: 97 fps, 91-100 frames over 33 ms (P in r2: 52/59), 14 over
-  50 ms, 10.1 GB private. The ~40 frames more than in r2 are not the minimap: with worldmap MINIMAP = false 85-101.
+  50 ms, 10.1 GB private. The ~40 frames more than in r2 are not the code: the exact Lua and cfg of r2 flown again gave 86, minimap
+  off 85-101, BURST_SLOW_MS 20 88. It is the day (in r2 every mod was active by a db.json with a BOM; nothing else found). So
+  compare only flights of the same session: fly the Malcantone again beside the final Ticino, do not reuse its 145.
 - Standing 6 minutes in Lugano: 13 frames over 33 ms (old defaults 360), queue empty after ~115-120 s (old ~150 s), 81.5 fps at
   the end in both.
 - Long flight, 15 min / 27 km Manno - Lugano - Mendrisio and back: 97.3 fps, 617 frames over 33 ms, 200 over 50, 20 over 100.
@@ -1451,3 +1453,9 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - Cancelling a zone run did not stop it: the finishing jobs had `if: always()`, so they started on stages that did not
   exist, and the next run of the group stayed pending behind it. `POST runs/<id>/force-cancel` ended it; the job now has
   `!cancelled()`.
+- Two traps of the bench: wrapping the global log() of GE Lua in an extension recurses (stack overflow at every log call, the
+  flight never started); a queued script copied with sed kept the old wait condition, started at once and changed the
+  override files under the running flight. A chain that aborts must not touch the override. For long flights use the
+  streamer's own perf file (setting diagnostics true) instead of the game's log.
+- A white rectangle on the mountain beyond the lake (Lugano from above, 15 s after coming back from Paradiso) did not show
+  in 7 cases with a settled queue nor in 12 shots after a jump from the square: it belongs to the reload, cause open.
