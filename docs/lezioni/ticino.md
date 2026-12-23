@@ -1688,8 +1688,8 @@ same to the byte: every changed step was run with the old and the new code on th
 - The live log goes up every 10 minutes: 20 zones at once share the 1000 requests an hour of the repository's token.
 - Python loops that look for near things are worth more than the cores: `road_seams` scanned all the faces for each shape,
   `verge_grass` read every road shape twice, `rock_faces` made 25 dictionary lookups per point.
-- 9 wall shapes of Lugano west (`walls/rwalls_*`, e.g. `rwalls_-02_-01`) have NaN heights: not from this work, kept as it
-  was, to be looked at.
+- 9 wall shapes of Lugano west (`walls/rwalls_*`, e.g. `rwalls_-02_-01`) have NaN heights: walls of the
+  Malcantone outside the zone's terrain, mended on ticino in walls.roadside_runs (a3b49f6).
 
 Mistakes of the comparison itself, to not repeat:
 - Several threads comparing dense levels filled the disk three times (3 to 6 GB a pair): a full disk shows up as "files
