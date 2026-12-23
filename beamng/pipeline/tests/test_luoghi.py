@@ -64,3 +64,56 @@ def test_ages_of_the_hand_made_houses_are_up_to_date():
     now = {}
     case_auto.palette(now)
     assert set(now) == set(json.load(open(case_auto.AGES)))
+
+
+def wall(x0, y0, x1, y1, z0, z1):
+    a, b, c, d = (x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)
+    return np.array([[a, b, c], [a, c, d]], float)
+
+
+def test_the_walls_that_go_on_outside_the_polygon():
+    poly = shapely.box(0, -1, 10, 3)
+    walls = np.concatenate([
+        wall(0, 0, 9, 0, 0, 8), wall(9, 0, 30, 0, 0, 8), wall(9, 1.5, 30, 1.5, 0, 8), wall(30, 0, 30, 1.5, 0, 8),    # one wall
+        wall(30, 1.5, 30, 20, 0, 8),                                                      # and on, round a corner
+        wall(5, 3.1, 5, 12, 0, 8), wall(5, 12, 15, 12, 0, 8),                             # a house against the castle
+        wall(40, 0, 60, 0, 0, 8),                                                         # after a gap
+        wall(20, 1.6, 20, 9, 7.8, 8)])                                                    # the rim of a roof
+    walls = np.concatenate([walls, wall(5, 0, 5, 3.1, 0, 8)])
+    house = np.array([[8.0, 12.0]])                                                       # its window
+    g = luoghi.follow(poly, walls, house)
+    has = [g.contains(shapely.Point(*p)) for p in ((20, 0), (20, 0.75), (30, 15), (10, 12), (50, 0), (20, 6))]
+    assert has == [True, True, True, False, False, False]
+    assert luoghi.follow(poly, walls[2:4], house).equals(poly)                            # nothing of the castle there
+
+
+def test_a_slab_over_a_walk_that_climbs_goes():
+    slab = np.array([[[0, 1, 5], [10, 1, 5], [10, 1, 40]]], float)
+    walk = np.array([[[0, 0, 3], [10, 0, 6], [10, 2, 6]], [[0, 0, 3], [10, 2, 6], [0, 2, 3]]], float)
+    place = {"name": "x", "poly": [[-1, -1], [11, -1], [11, 3], [-1, 3]], "false_above": [[[-1, -1], [11, -1], [11, 3], [-1, 3]]]}
+    soup = {"bld_plaster": [(slab, np.zeros((1, 3, 2)), np.ones((1, 3, 4)))],
+            "bld_roof_tegole": [(walk, np.zeros((2, 3, 2)), np.ones((2, 3, 4)))]}
+    assert luoghi.castle(place, soup)[1]["false_dropped"] == 1
+
+
+def test_a_house_of_the_malcantone_keeps_its_colour_in_a_zone(monkeypatch):
+    """The block beside the Coop of Caslano: pale yellow in v3.5, salmon in ti_0_m1 (2026-12-23)."""
+    import area
+    import case_auto
+    coop, lugano = shapely.box(876, -2030.5, 896, -2010), shapely.box(6300, 1400, 6330, 1430)
+    assert not case_auto.is_block(coop)
+    want = area.malcantone().area
+    monkeypatch.setattr(case_auto, "ZONE", {"name": "ti_0_m1"})
+    monkeypatch.setattr(area, "ZONE", {"name": "ti_0_m1"})
+    monkeypatch.setattr(area, "_cache", {})
+    assert abs(area.malcantone().area - want) < 1 and area.ZONE
+    assert not case_auto.is_block(coop) and case_auto.is_block(lugano)
+    tone = case_auto.Style(case_auto.palette(), "new", "886.3:-2020.4", block=case_auto.is_block(coop)).tone
+    assert tone == (239, 222, 170)
+
+
+def test_the_period_of_a_house_does_not_hang_on_the_hash_seed():
+    import case_auto
+    assert case_auto.main_period(["late", "new"]) == case_auto.main_period(["new", "late"]) == "new"
+    assert case_auto.main_period(["mid", "old", "mid"]) == "mid" and case_auto.main_period([]) is None
+    assert case_auto.main_period(["mid", "old"]) == "old"
