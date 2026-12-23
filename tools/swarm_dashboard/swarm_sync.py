@@ -11,7 +11,8 @@ import argparse, glob, json, os, subprocess
 from datetime import datetime, timezone
 
 EVENTS = "/mnt/project-files/swarm_status/events"
-USAGE = "/mnt/project-files/swarm_status/usage.json"
+USAGE = "/mnt/project-files/swarm_status/usage*.json"  # usage.json = Ticino, usage_<key>.json = other sessions
+MAIN_NAMES = {"": "Ticino", "terreno": "scatti del terreno"}
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO_DIR, "swarm_status", "state.json")
 
@@ -25,6 +26,25 @@ def _sec(ts):
 
 def _iso(sec):
     return datetime.fromtimestamp(sec, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if sec else None
+
+
+def load_usage():
+    """All the sessions in one: agent and task ids are unique, only "main" needs the session's key."""
+    out = {"agents": {}, "tasks": {}, "rate": None, "first_ts": None, "last_ts": None}
+    for f in sorted(glob.glob(USAGE)):
+        key = os.path.basename(f)[len("usage"):-len(".json")].lstrip("_")
+        u = json.load(open(f))
+        for aid, a in u["agents"].items():
+            if aid == "main":
+                a["id"] = aid = "main:" + key
+                a["desc"] = "principale: " + MAIN_NAMES.get(key, key)
+            out["agents"][aid] = a
+        out["tasks"].update(u["tasks"])
+        if u.get("rate") and (not out["rate"] or u["rate"]["ts"] > out["rate"]["ts"]):
+            out["rate"] = u["rate"]
+        for k, fn in (("first_ts", min), ("last_ts", max)):
+            out[k] = fn(x for x in (out[k], u.get(k)) if x) if (out[k] or u.get(k)) else None
+    return out
 
 
 def build(sessions):
@@ -54,11 +74,11 @@ def build(sessions):
             a = agents.setdefault(e["agent"], {"name": e["agent"]})
             a.update(doing=e["text"], seen=e["ts"])
     # transcript totals (swarm_events.py): real API usage of every message, per agent
-    usage = json.load(open(USAGE)) if os.path.exists(USAGE) else {"agents": {}, "tasks": {}}
+    usage = load_usage()
     by_parent = {a.get("parent_tool_use_id"): a for a in usage["agents"].values() if a.get("parent_tool_use_id")}
     for a in usage["agents"].values():
         a["total"] = a["input"] + a["cache_write"] + a["cache_read"]  # input side only: output counts are not in the log
-        name = "sessione principale" if a["id"] == "main" else (a.get("desc") or a["id"])
+        name = a.get("desc") or a["id"]
         g = agents.setdefault(a["id"], {"name": name})
         g.update(name=name, tokens=a["total"], cache_read=a["cache_read"], output=a["output"], fresh=a["input"] + a["cache_write"],
                  tool_uses=a["tool_uses"], messages=a["messages"], model=a.get("model"))
@@ -105,12 +125,18 @@ def build(sessions):
         if not take(r, [t for t in pool if key in t.get("title", "").lower() or t.get("title", "").lower() in key]):
             later.append(r)
     for r in later:
-        take(r, [t for t in pool if t.get("state") in ("started", "waiting") or t.get("ended")])
+        # no matching title: only a task that ended within 5 minutes; otherwise the report stays in the timeline
+        if not take(r, [t for t in pool if t.get("ended") and abs(_sec(t["ended"]) - _sec(r.get("ended") or "")) < 300]) \
+                and usage["tasks"]:
+            del tasks[r["id"]]
     for tid, a in by_parent.items():
         if tid in tasks and a["id"] in agents:
             agents[a["id"]]["state"] = tasks[tid].get("state", "started")
-    if "main" in agents:
-        agents["main"].setdefault("state", "working")
+    if usage["agents"]:  # hand-reported aliases of agents that the transcript already shows
+        agents = {k: v for k, v in agents.items() if k in usage["agents"]}
+    for aid in agents:
+        if aid.startswith("main:"):
+            agents[aid]["state"] = next((x["status"] for x in sessions if x.get("key", "") == aid[5:]), "other")
     done = [t for t in tasks.values() if t.get("state") == "done"]
     with_tokens = [t for t in tasks.values() if t.get("state") in ("done", "failed") and "tokens" in t]
     totals = {
@@ -139,7 +165,7 @@ def build(sessions):
     return {"schema": 1, "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "sessions": sessions, "tasks": sorted(tasks.values(), key=lambda t: t.get("started", "")),
             "agents": sorted(sorted(agents.values(), key=lambda a: a.get("seen", ""), reverse=True),
-                             key=lambda a: a.get("name") != "sessione principale"),
+                             key=lambda a: not a.get("name", "").startswith("principale: ")),
             "totals": totals, "events": events[-300:]}
 
 

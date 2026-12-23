@@ -33,7 +33,7 @@ td.name{width:16%}
 <section class="card"><h2>Task (sub-agenti lanciati)</h2><table><thead><tr><th>Task</th><th>Stato</th><th>Inizio</th><th class="n">Durata</th><th class="n">Token</th><th class="n">Tool</th><th>Esito</th></tr></thead><tbody id="tasks"></tbody></table>
 </section>
 <section class="card"><h2>Cronologia</h2><div id="events"></div>
-<p class="note">Solo numeri veri, letti dal registro della sessione: per ogni messaggio dell'IA il registro dice quanti token sono entrati (nuovi e riletti dalla cache). I totali in alto (entrata, uscita, costo) sono quelli ufficiali della sessione; per agente e per task si vedono solo i token in entrata, perché il registro per messaggio non ha il conteggio finale dell'uscita. I dati arrivano ogni 10 minuti circa.</p></section>
+<p class="note">Solo numeri veri, letti dal registro della sessione: per ogni messaggio dell'IA il registro dice quanti token sono entrati (nuovi e riletti dalla cache). I totali in alto (entrata, uscita, costo) sono quelli ufficiali delle sessioni; per agente e per task si vedono solo i token in entrata, perché il registro per messaggio non ha il conteggio finale dell'uscita. Una sessione appena partita ha i totali ufficiali solo dopo il primo turno. L'ora dei dati è in alto.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -48,16 +48,16 @@ function badge(s){const k=['done','failed','started','waiting','working','blocke
 function tile(v,l,s,pct){const d=el('div','tile');d.append(el('div','v',v),el('div','l',l));if(pct!=null){const b=el('div','bar'),i=el('i',pct>=90?'max':pct>=70?'hi':'');i.style.width=Math.min(100,pct)+'%';b.append(i);d.append(b)}if(s)d.append(el('div','s',s));return d}
 function render(st){
  const age=(Date.now()-new Date(st.updated))/60000;$('age').textContent='dati aggiornati '+ago(st.updated)+' ('+t(st.updated)+')';$('age').className=age>25?'stale':'';
- const T=st.totals||{},S=(st.sessions||[])[0]||{};const tl=$('tiles');tl.replaceChildren();
+ const T=st.totals||{},SS=st.sessions||[],S=SS[0]||{};const tl=$('tiles');tl.replaceChildren();
  tl.append(tile(fmt(T.tasks_done),'task completati',(T.tasks_failed?T.tasks_failed+' falliti':'')));
  tl.append(tile(fmt(T.tasks_running),'task in corso'));
- const U=S.usage;
+ const us=SS.map(s=>s.usage).filter(Boolean);const U=us.length?us.reduce((a,u)=>{for(const k of ['input','cache_write','cache_read','output','cost_usd'])a[k]=(a[k]||0)+(u[k]||0);return a},{}):null;
  if(U){tl.append(tile(tok(U.input+U.cache_write+U.cache_read),'token in entrata (totale ufficiale)','di cui '+tok(U.cache_read)+' riletti dalla cache'));
   tl.append(tile(tok(U.output),'token in uscita (totale ufficiale)'));
   if(U.cost_usd!=null)tl.append(tile('$ '+U.cost_usd.toFixed(2),'costo equivalente a prezzi API','nel piano è compreso, è solo un metro'));}
  else tl.append(tile(tok(T.tokens_all),'token in entrata, tutto lo swarm','di cui '+tok(T.tokens_cache_read)+' riletti dalla cache, '+tok(T.tokens_fresh_input)+' nuovi'));
  tl.append(tile(fmt(T.tool_uses_all),'chiamate a strumenti'));
- if(S.context_used!=null)tl.append(tile(tok(S.context_used),'contesto sessione principale','di '+tok(S.context_max),S.context_max?100*S.context_used/S.context_max:null));
+ for(const s of SS)if(s.context_used)tl.append(tile(tok(s.context_used),'contesto: '+(s.short||s.name),'di '+tok(s.context_max),s.context_max?100*s.context_used/s.context_max:null));
  if(S.rate_5h!=null)tl.append(tile(Math.round(S.rate_5h*100)+'%','uso piano, finestra 5 ore',S.rate_5h_resets?'si azzera alle '+t(S.rate_5h_resets):null,S.rate_5h*100));
  if(S.rate_7d!=null)tl.append(tile(Math.round(S.rate_7d*100)+'%','uso piano, 7 giorni',S.rate_7d_resets?'si azzera '+new Date(S.rate_7d_resets).toLocaleString('it-CH',{weekday:'short',hour:'2-digit',minute:'2-digit'}):null,S.rate_7d*100));
  const ss=$('sessions');ss.replaceChildren();
@@ -70,7 +70,7 @@ function render(st){
   const d=k.duration_ms!=null?k.duration_ms:(k.started?(k.ended?new Date(k.ended):new Date())-new Date(k.started):null);
   tr.append(td,el('td',null,t(k.started)),el('td','n',dur(d)),el('td','n',k.tokens!=null?tok(k.tokens):'—'),el('td','n',fmt(k.tool_uses)),el('td','mut',k.note||''));tb.append(tr)}
  const ev=$('events');ev.replaceChildren();
- for(const e of [...(st.events||[])].reverse().slice(0,60)){const r=el('div','ev');let what=e.cmd==='task'?(stName[e.state]||e.state)+': '+(e.title||e.id):e.text;if(e.tokens!=null)what+=' · '+fmt(e.tokens)+' token';r.append(el('span','mut',t(e.ts)),el('span','mut',e.agent||e.cmd),el('span',null,what));ev.append(r)}
+ for(const e of [...(st.events||[])].reverse().slice(0,60)){const r=el('div','ev');let what=e.cmd==='task'?(stName[e.state]||e.state)+': '+(e.title||e.id):e.text;if(e.note)what+=': '+e.note;if(e.tokens!=null)what+=' · '+fmt(e.tokens)+' token';r.append(el('span','mut',t(e.ts)),el('span','mut',e.agent||e.cmd),el('span',null,what));ev.append(r)}
 }
 async function load(){try{const r=await fetch('api/state',{cache:'no-store'});if(!r.ok)throw new Error(await r.text());render(await r.json());$('err').textContent=''}catch(e){$('err').textContent='errore: '+e.message}}
 load();setInterval(load,15000);setInterval(()=>{},1000);
