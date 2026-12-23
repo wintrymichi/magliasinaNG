@@ -1323,3 +1323,13 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   `perf_forest` (pairs of tufts as one item, -30 % items: take the pair shapes of the Malcantone level as shared files,
   add their types to the plan and let the zones only choose among them). The radar boxes stand in Ticino but do not flash:
   the Malcantone's radar.lua looks for its own level name; the region would need the zones' radars.json merged.
+- **Run on two zones with places of the Malcantone** (the whole new chain on the October zips of ti_0_0 and ti_0_m1, in the
+  cloud): negozi_novaggio stopped on a facade triangle whose corners lie on one upright line (a zero vector normalised:
+  NaN ring). The Malcantone's houses never had one: a hand-made step is not proven for a zone by its run in the Malcantone.
+- **A step left out in the zones may carry a repair**: perf_textures also defines mp_rst_concrete, which ristoranti never
+  defined ("no material" on the slab edges). Zones do not run perf_textures: ristoranti.py defines it in a zone. Before
+  adding a step to ZONE_SKIP read its header for what it does besides its job; `level_check.py` finds such a material.
+- ti_0_m1 sliced from the new zone against the October one: the road surfaces have 14 ha less area, all of it upright
+  faces between two paved pieces (perf_joints); seen from above nothing is lost (0.01 ha, replaced by hand-made pieces)
+  and 4 ha are gained (road_lips). Compare what is covered from above, not the area of the triangles.
+- The zones get bigger: ti_0_m1 0.91 -> 1.44 GB (zone zip), its slice 1.42 -> 1.96 GB unpacked, mostly the dressed houses.
