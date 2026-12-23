@@ -1,2 +1,3 @@
-# Bellinzona again on the stages of run 51273607246: castle walls, station
-ti_1_3
+# Magliaso and Caslano again on the stages of run 51257543427: house colours
+ti_m1_0
+ti_0_m1
