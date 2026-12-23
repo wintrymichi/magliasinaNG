@@ -1604,9 +1604,11 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
   after `be:reloadCollision()` with the main one HIDDEN (setHidden) the physics takes the second block and the car falls
   through beside it. The streamer calls reloadCollision for the objects: `terpieces.reloadWith` shows the physics block
   for the call alone.
-- With 25 drawn pieces in the level the car fell through at 6 of 9 points whatever the physics block was (hidden by
-  setHidden or setRenderEnabled, remade last, even drawn), before and after a reload: the collision had gone to a piece.
-  `reloadWith` therefore hides every piece for the call. (Being drawn first or made first does not decide it.)
+- **`terMode: "pieces"` is a dead end for collision (0.41).** With 25 pieces in the level the car fell through at 200 m and
+  more from the spawn whatever was done: physics block hidden, drawn, remade last; every piece hidden for
+  reloadCollision; theTerrain shown for its own postApply. Any postApply on any block can take the collision away. It
+  drove 1.1 km and fell at the second window change. Drops under the car prove nothing (the objects' collision cells
+  hold it there): drop the car at least 200 m away. The code stays, off by default.
 - 25 pieces of 256 samples with their own base maps: 7.6 GB of video memory against 5.9 GB of the one window.
 - terrainShadows false gives no fewer long frames in flight: RenderShadows 1.4 ms, Render about 80 ms. The engine
   rebuilds the changed block at its first draw, in whichever pass comes first.
