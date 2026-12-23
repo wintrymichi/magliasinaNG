@@ -29,3 +29,4 @@
 2026-12-23T09:41:16Z Magliaso (ti_0_m1)
 2026-12-23T10:47:02Z gas stations of every zone, only with pumps in the scene
 2026-12-23T11:05:51Z Bellinzona (ti_1_3)
+2026-12-23T11:43:59Z Giubiasco (ti_2_3)
