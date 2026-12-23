@@ -339,3 +339,5 @@ runner (backend) and in the game.
 - The .NET Framework `csc.exe` takes an argument such as `d:\a\_temp\app/g.cs` apart at the slash (CS1504, it looked for
   `d:\a\_temp\g.cs`): backslashes only. Check $LASTEXITCODE after building a made-up game: the first run went on
   without it, and the launcher then started "through Steam".
+- The first rules for the recommended graphics used the numbers of v3.2 (7.2 GB of video memory at Medium); the current map,
+  v3.5, uses 4.8 GB at Low in 1440p, more than a 4 GB card has. Take the numbers from the newest release notes.

@@ -58,13 +58,20 @@ installs, updates and starts the Malcantone map.
   Ticino installed.
 - **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
   WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
-  heavier than that. Rules: under 3.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
+  heavier than that. Rules: under 4.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
   from 10 GB with 28 GB of RAM Ultra; else Medium. It knows the memory, not the speed of the card.
 - **Fast start** (1.12, `Core/FastStart.cs`, off by default): a box under «Play», shown when other mods are on. «Play»
   and the hill climbs turn those off in `mods\db.json`, keep their paths in `mods_off.json`, and `--mods-watch`, a
   process without a window, turns exactly those on again when the game ends (crash and closed launcher included; after
   a PC switched off, the next start of the launcher). Mods the player had off stay off; the map, the Ticino, BeamMP and
   `mods\multiplayer` are never touched. Not used by «Play online»: BeamMP turns mods off and on by itself.
+- **Your photos** (1.13, `Core/Photos.cs`): the newest 60 screenshots of `<user>\screenshots`; one opens big with «Copy»,
+  «For a post» (1080x1350) and «For a story» (1080x1920): the whole photo over a blurred copy of itself with the
+  MagliasinaNG sign, saved in Pictures\MagliasinaNG. Nothing is uploaded.
+- **Notices** (1.13, `Core/Notices.cs`): on the time trials where the player is on the board, the drivers ahead are
+  remembered (`BoardAhead`) and a new one is announced (12 s after the start, then every 10 minutes); the first players on
+  the empty BeamMP server give a Windows notice when the launcher is behind other windows. Only while the launcher is
+  open, never while the game runs; two boxes in Settings turn them off.
 - **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
   from one class (`Core/Speed.cs`).
 - Links in the footer: website, PayPal donation, Instagram.
@@ -89,7 +96,7 @@ Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,pr
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
 `--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`,
-`--fast-play`, `--mods-watch <pid>`, `--mods-restore`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.

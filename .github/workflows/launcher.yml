@@ -140,7 +140,7 @@ jobs:
           $env:MAGLIASINA_LAUNCHER_DIR = $dir
           $bad = @()
           foreach ($c in @(@('RTX 4070|12|64', 'Ultra'), @('RTX 4070|12|16', 'Custom'), @('RTX 3070|8|32', 'Normal'), @('RX 6800|16|24', 'Normal'),
-                           @('RTX 4050|6|32', 'Low'), @('GTX 1650|4|15.9', 'Custom'), @('Intel UHD|0.125|16', 'Lowest'), @('?|0|16', ''))) {
+                           @('RTX 4050|6|32', 'Low'), @('GTX 1650|4|15.9', 'Lowest'), @('Intel UHD|0.125|16', 'Lowest'), @('?|0|16', ''))) {
             [IO.File]::WriteAllText($file, '{"AudioMasterVol":0.8}')
             $env:MAGLIASINA_PRETEND_PC = $c[0]
             $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'recommended') -PassThru -Wait
