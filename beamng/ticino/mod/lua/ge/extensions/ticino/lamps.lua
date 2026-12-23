@@ -19,7 +19,7 @@ M.MAX = 200                -- lit at once at most (Bellinzona has up to 260 with
 M.EVERY_S = 0.5
 M.PER_ROUND = 60           -- switched in one round at most, the nearest first
 M.WINDOWS_PER_ROUND = 40
-M.DUSK, M.DAWN = 0.28, 0.78 -- time of day (0 noon, 0.5 midnight): in the Malcantone's videos lit at 0.29, not at 0.27
+M.DUSK, M.DAWN = 0.25, 0.75 -- time of day (0 noon, 0.5 midnight) when the game does not tell the sun's own (below)
 
 local lit, nLit, live, since = {}, 0, 0, math.huge
 local stale = {}             -- id -> true: live windows that still have the colour of before dusk or dawn
@@ -28,7 +28,16 @@ function M.isNight()
   local env = rawget(_G, 'core_environment')
   local tod = env and env.getTimeOfDay and env.getTimeOfDay()
   local t = type(tod) == 'table' and tod.time
-  return type(t) == 'number' and t >= M.DUSK and t < M.DAWN
+  if type(t) ~= 'number' then return false end
+  -- core/environment.lua's rule (0.41): sunset and sunrise of the level's latitude and date, else 0.25 / 0.75
+  local dusk, dawn = M.DUSK, M.DAWN
+  local sun = rawget(_G, 'core_solarTimeOfDay')
+  if sun and sun.getSolarNightWindow then
+    local ok, a, b = pcall(sun.getSolarNightWindow, tod)
+    if ok and type(a) == 'number' and type(b) == 'number' then dusk, dawn = a, b end
+  end
+  if dusk > dawn then return t > dusk or t < dawn end
+  return t >= dusk and t < dawn
 end
 
 local function switch(id, on)
@@ -54,6 +63,7 @@ local function windows(objects, night)
     local o = c and scenetree.findObjectById(id)
     if o then
       o:setField('instanceColor', 0, night and c or '0 0 0 1')
+      pcall(function() o:updateInstanceRenderData() end)     -- (as core/environment.lua does)
       n = n + 1
       if n >= M.WINDOWS_PER_ROUND then return end
     end
