@@ -42,6 +42,9 @@ PAIR = 6.0                  # m: Mapillary points closer than this are one group
 FREE_M = 4.0               # m: an advertisement point nearer a wall is a shop sign, not a board
 BLD_GAP = 0.6               # m from any wall point
 TILE = 512.0
+NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
+    "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
+}
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)
 POST_COL = (120, 122, 124)
@@ -215,6 +218,11 @@ def place(c0, ai, aitree, wtree, wpts, n_boards):
     return None
 
 
+def in_square(c, zone):
+    """Whether a board at c (level x, y) stands in a square without billboards (NO_BOARDS)."""
+    return any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in NO_BOARDS.get(zone, ()))
+
+
 def cartelloni_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
@@ -268,6 +276,9 @@ def cartelloni_step(root, report=None):
             rep["skipped_far" if d > SNAP else "skipped_no_room"] += 1
             continue
         c, t, f, width = r
+        if in_square(c, LEVEL_NAME):
+            rep["skipped_square"] = rep.get("skipped_square", 0) + 1
+            continue
         rep.setdefault("where", []).append([round(float(c[0]), 1), round(float(c[1]), 1), round(float(f[0]), 3),
                                             round(float(f[1]), 3), nb])
         key = (int(math.floor(c[0] / TILE)), int(math.floor(c[1] / TILE)))
