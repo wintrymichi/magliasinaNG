@@ -230,6 +230,55 @@ jobs:
           $sizes = @(Get-ChildItem $env:MAGLIASINA_PHOTO_DIR | Sort-Object Name | ForEach-Object { $i = [Drawing.Image]::FromFile($_.FullName); "$($i.Width)x$($i.Height)"; $i.Dispose() }) -join ' '
           if ($p.ExitCode -ne 0 -or $sizes -ne '1080x1350 1080x1920') { throw "photo test: exit $($p.ExitCode), $sizes" }
 
+      # The clean-up: what it lists, that it deletes only what is asked, that a link inside a folder keeps its target, that
+      # the mods, saves and settings of an old game version stay; the check before playing with made-up numbers.
+      - name: Clean-up test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_clean'; $usr = Join-Path $env:RUNNER_TEMP 'user_clean'; $far = Join-Path $env:RUNNER_TEMP 'far'
+          $mods = Join-Path $usr 'mods'; $old = Join-Path $env:LOCALAPPDATA 'BeamNG.drive/0.36'
+          $levels = Join-Path $usr 'temp/levels/magliaso_pura'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $far, $levels, "$usr/magliasina_previous", "$old/temp/x", "$old/mods" | Out-Null
+          function F([string]$path, [int]$size) { [IO.File]::WriteAllBytes($path, [byte[]]::new($size)) }
+          F "$mods/magliaso_pura_v3.5.zip" 1000; F "$mods/magliaso_pura_v3.1.zip" 2000; F "$mods/car.zip" 50
+          F "$mods/magliaso_pura_v3.6.zip.part" 3000; F "$mods/other.zip.part" 60
+          F "$levels/a.dds" 4000; F "$far/keep.txt" 70; F "$usr/magliasina_previous/magliaso_pura_v3.2.zip" 5000
+          F "$old/temp/x/b.bin" 6000; F "$old/mods/mine.zip" 80
+          New-Item -ItemType Junction -Path "$levels/link" -Target $far | Out-Null
+          Set-Content "$mods/db.json" '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1":{"active":true,"filename":"magliaso_pura_v3.1.zip"},"car":{"active":true,"filename":"car.zip"}}}'
+          [ordered]@{ UserFolder = $usr; InstalledTag = 'v3.5'; InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.5.zip'; Size = 1000 })
+            PreviousTag = 'v3.2'; PreviousName = 'v3.2'; PreviousFiles = @([ordered]@{ Name = 'magliaso_pura_v3.2.zip'; Size = 5000 }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 3060|12|32'
+          $log = Join-Path $dir 'launcher.log'
+          function Launch([string]$keys) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--cleanup', $keys -PassThru -Wait; if ($p.ExitCode) { Get-Content $log; throw "--cleanup ${keys}: exit $($p.ExitCode)" } }
+          $bad = @()
+          $env:MAGLIASINA_PRETEND_FREE = '3|4|30|900'
+          Launch 'list'
+          $text = Get-Content $log -Raw
+          foreach ($want in 'old: 2000 bytes, suggested', 'parts: 3000 bytes, suggested', 'cache: 4000 bytes, suggested', 'oldgame: 6000 bytes, suggested', 'prev: 5000 bytes', 'check: disk, serious', 'check: ram, serious', 'check: driver') {
+            if (-not $text.Contains($want)) { $bad += "not in the list: $want" }
+          }
+          if ($text.Contains('prev: 5000 bytes, suggested')) { $bad += 'the previous version is ticked' }
+          if (-not (Test-Path "$levels/a.dds")) { $bad += 'the list deleted something' }
+          $env:MAGLIASINA_PRETEND_FREE = '100|20|40|30'
+          Remove-Item $log
+          Launch 'old,parts,cache,oldgame'
+          $text = Get-Content $log -Raw
+          if ($text -match 'check: ') { $bad += 'a problem on a good PC' }
+          foreach ($f in "$mods/magliaso_pura_v3.1.zip", "$mods/magliaso_pura_v3.6.zip.part", "$levels/a.dds", "$old/temp/x/b.bin") { if (Test-Path $f) { $bad += "still there: $f" } }
+          foreach ($f in "$mods/magliaso_pura_v3.5.zip", "$mods/car.zip", "$mods/other.zip.part", "$far/keep.txt", "$old/mods/mine.zip", "$usr/magliasina_previous/magliaso_pura_v3.2.zip") { if (-not (Test-Path $f)) { $bad += "gone: $f" } }
+          $j = Get-Content "$mods/db.json" -Raw | ConvertFrom-Json
+          if ($j.mods.'magliaso_pura_v3.1' -or -not $j.mods.car.active) { $bad += 'db.json' }
+          Launch 'prev'
+          if (Test-Path "$usr/magliasina_previous/magliaso_pura_v3.2.zip") { $bad += 'the previous version is still there' }
+          Get-Content $log
+          Remove-Item -Recurse -Force $old
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'clean-up test: ok'
+
       # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
       - name: Rollback test
         shell: pwsh
@@ -522,8 +571,8 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en' $installed
-          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru' $installed
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup' $installed
+          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
             fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null

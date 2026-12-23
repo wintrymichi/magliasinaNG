@@ -43,6 +43,7 @@ namespace MagliasinaLauncher.Core
         public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 
         public bool FastStart { get; set; }                   // the other mods off while playing (Core/FastStart.cs)
+        public string DriverSeen { get; set; }                // the old driver whose notice was closed (Core/Checks.cs)
         public bool AdviceSeen { get; set; }                  // the notice of the recommended graphics was answered
 
         public bool NotifyBeaten { get; set; } = true;        // notices (MainWindow.Photos.cs)

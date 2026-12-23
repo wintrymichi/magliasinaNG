@@ -62,7 +62,7 @@ namespace MagliasinaLauncher
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
                 || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--mods-") || a.StartsWith("--perf-")) || args.Contains("--fast-play")
-                || args.Contains("--beaten-check") || Arg("--photo-card") != null) Stats.Off = true;
+                || args.Contains("--beaten-check") || Arg("--photo-card") != null || Arg("--cleanup") != null) Stats.Off = true;
 
             if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
             {
@@ -130,6 +130,23 @@ namespace MagliasinaLauncher
                     else throw new ArgumentException("unknown preset " + g);
                 }
                 catch (Exception x) { Log.Write("graphics " + g + " failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
+            // `--cleanup list|<keys with commas>`: what the clean-up finds, or deletes those (the build's test)
+            if (Arg("--cleanup") is string keys)
+            {
+                int code = 0;
+                try
+                {
+                    string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                    var inst = new Installer(settings, user);
+                    var found = Cleanup.Find(settings, inst, user, false);
+                    foreach (var i in found) Log.Write($"clean-up found {i.Key}: {i.Size} bytes{(i.Suggested ? ", suggested" : "")}");
+                    if (keys != "list") Log.Write($"clean-up freed {Cleanup.Delete(found.Where(i => keys.Split(',').Contains(i.Key)), settings, inst, user)} bytes");
+                    foreach (var p in Checks.Run(settings, Pc.Read(), user)) Log.Write($"check: {p.Key}{(p.Serious ? ", serious" : "")}: {p.Text}");
+                }
+                catch (Exception x) { Log.Write("clean-up failed: " + x); code = 1; }
                 Shutdown(code);
                 return;
             }

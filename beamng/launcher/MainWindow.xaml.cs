@@ -56,6 +56,7 @@ namespace MagliasinaLauncher
             StartBeatenWatch();
             LinkPanels();
             StartPerfWatch();
+            StartChecks();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -145,6 +146,7 @@ namespace MagliasinaLauncher
             ApplyOnlineTexts();
             ApplyExtraTexts();
             ApplyPhotoTexts();
+            ApplyCareTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
@@ -313,7 +315,7 @@ namespace MagliasinaLauncher
             SubRow.Visibility = RollbackLink.Visibility == Visibility.Visible || OthersLink.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
             if (installed) _ = LoadSpawns();
-            FastPanel.Visibility = Visibility.Collapsed;
+            FastPanel.Visibility = CheckRows.Visibility = Visibility.Collapsed;
             SpawnPanel.Visibility = Visibility.Collapsed;
 
             if (download != null)
@@ -381,6 +383,7 @@ namespace MagliasinaLauncher
                 SetState(T.Get("state.ok"), "Green");
                 PrimaryButton.Content = T.Get("btn.play");
                 ShowFast();
+                ShowChecks();
                 SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
@@ -416,15 +419,15 @@ namespace MagliasinaLauncher
             var r = Selected;
             if (r == null)
             {
-                if (inst.HasInstalled()) { Play(); return; }
+                if (inst.HasInstalled()) { if (ReadyToPlay()) Play(); return; }
                 await Refresh();
                 return;
             }
-            if (inst.Matches(r)) { Play(); return; }
+            if (inst.Matches(r)) { if (ReadyToPlay()) Play(); return; }
             await Install(r);
         }
 
-        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere()) Play(); }
+        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere() && ReadyToPlay()) Play(); }
 
         // ------------------------------------------------------------------------------------------------ no game
 

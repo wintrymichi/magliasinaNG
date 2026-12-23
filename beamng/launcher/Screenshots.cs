@@ -69,6 +69,7 @@ namespace MagliasinaLauncher
                     w.ShowAdvice(false);
                     w.BeatenHide();
                     await w.ShowPhotos(false);
+                    w.CareHide();
                     w.ShowReport(false);
                     w.ShotBoards(false);
                     w.ShotOnline(false);

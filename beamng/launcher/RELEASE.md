@@ -38,6 +38,10 @@ when you close the game.
 **9 languages** (1.14): English, Italian, German, French, Spanish, Portuguese, Polish, Russian and Ukrainian, as on the
 website. It follows Windows; you can choose another one in Settings.
 
+**Free some space** (1.15): Settings shows how much old versions, half downloads and temporary files take, and deletes the
+ones you tick. **Check before playing** (1.15): a line under «Play» tells you when the disk is nearly full, too little
+memory is free or the graphics driver is old.
+
 **Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
 memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
 launcher, and the switch is in Settings.

@@ -450,6 +450,8 @@ namespace MagliasinaLauncher
             RenderOnline();
             try
             {
+                if (!await Checks.BeamMPAnswers()
+                    && MessageBox.Show(this, T.Get("check.beammp"), T.Get("online.title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 if (onlineExe == null && (onlineExe = await InstallBeamMP()) == null) return;
                 // the installed map into the BeamMP cache, when it is the server's: no 2.5 GB download from the server
                 string before = null;

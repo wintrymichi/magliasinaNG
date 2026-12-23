@@ -295,6 +295,9 @@
             </Button>
           </StackPanel>
 
+          <!-- what the check before playing found (Core/Checks.cs), one line each -->
+          <StackPanel x:Name="CheckRows" Margin="0,12,0,0" Visibility="Collapsed"/>
+
           <!-- the player's other mods off while playing (Core/FastStart.cs); shown when there are any -->
           <StackPanel x:Name="FastPanel" Margin="0,12,0,0" Visibility="Collapsed">
             <CheckBox x:Name="FastBox" Checked="Fast_Changed" Unchecked="Fast_Changed"/>
@@ -473,6 +476,11 @@
             </WrapPanel>
             <TextBlock x:Name="GfxRamHint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <Button x:Name="GfxRestoreButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="GfxRestore_Click"/>
+
+            <!-- what can be deleted from the disk (Core/Cleanup.cs) -->
+            <TextBlock x:Name="CleanLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <TextBlock x:Name="CleanHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="CleanOpen" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="CleanOpen_Click"/>
 
             <!-- versions: keep the previous one, go back, install any other, check the files -->
             <TextBlock x:Name="VerLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,6"/>
@@ -862,6 +870,32 @@
           <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <WrapPanel x:Name="PhotoGrid"/>
           </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- free some space, over the rest of the right side: one row per kind of file, nothing goes before the button -->
+      <Border x:Name="CleanPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="CleanClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="CleanCloseText"/>
+            </Button>
+            <TextBlock x:Name="CleanTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="CleanFree" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="CleanRows"/>
+          </ScrollViewer>
+          <DockPanel Grid.Row="3" Margin="0,14,0,4">
+            <Button x:Name="CleanGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="22,0" Margin="16,0,0,0" Click="CleanGo_Click"/>
+            <TextBlock x:Name="CleanMessage" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
         </Grid>
       </Border>
 

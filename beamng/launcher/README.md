@@ -72,6 +72,12 @@ installs, updates and starts the Malcantone map.
   remembered (`BoardAhead`) and a new one is announced (12 s after the start, then every 10 minutes); the first players on
   the empty BeamMP server give a Windows notice when the launcher is behind other windows. Only while the launcher is
   open, never while the game runs; two boxes in Settings turn them off.
+- **Free some space** (1.15, `Core/Cleanup.cs`, from Settings): old map zips, half downloads, the game's temporary copies (also
+  of old game versions, only their `temp`), the kept previous version, the BeamMP copy of the map, the time trial levels,
+  the Ticino, each with its size. Nothing goes before a click and a yes; links to other folders are not followed.
+- **Check before playing** (1.15, `Core/Checks.cs`): less than 5 GB on the disk, less than 6 GB of free RAM or 11 GB with the
+  page file, a graphics driver older than 18 months (shown under «Play»; the serious ones ask once when it is pressed);
+  «Play online» asks when BeamMP's own servers do not answer.
 - **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
   from one class (`Core/Speed.cs`).
 - **Anonymous performance data** (`Core/Perf.cs`, `Online/magliasinaPerf.lua`): one question at the start, off until the
@@ -102,7 +108,7 @@ Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,pr
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
 `--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`,
-`--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
