@@ -38,6 +38,7 @@ from scipy.spatial import cKDTree
 import guardrail_mesh
 import osm_surface
 import patch_release as pr
+import tilepool
 from road_mesh import TriSurface
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -214,24 +215,34 @@ def level_faces(lv):
     """Triangles of the level: drivable top faces and their class, solid faces a trunk may not stand
     in, the ground mesh behind the walls, and the vanilla props (points)."""
     tops, cls, solid, fill, props, sgrp = [], [], [], [], [], []
-    for o, path in _mesh_items(lv, "roads/surfaces") + _mesh_items(lv, "railway"):
+
+    def road(o, path):
+        """The faces of a road or railway shape: [(list, triangles, class or group)]."""
         V, N, T, C, parts = pr.read_dae(path)
         Vw = V + np.array(o["position"], float)
+        out = []
         for mat, idx in parts:
             t = Vw[idx[:, 0].reshape(-1, 3)]
             if mat in SOLID_ROAD_MATS:
-                solid.append(t)
-                sgrp.append(np.full(len(t), 0, np.int8))
+                out.append(("solid", t, 0))
                 continue
             if mat == "mp_hard_bank":                   # v3.1.1: the steep yard faces are ground (steep_skin.YARD_MAT)
-                fill.append(t)
+                out.append(("fill", t, 0))
                 continue
             if mat not in SURFACE_CLASS:
                 continue
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             up = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5
-            tops.append(t[up])
-            cls.append(np.full(int(up.sum()), SURFACE_CLASS[mat], np.int8))
+            out.append(("tops", t[up], SURFACE_CLASS[mat]))
+        return out
+
+    def thing(o, path, gi):
+        """The faces of a shape of SOLID_GROUPS[gi], as road()."""
+        V, N, T, C, parts = pr.read_dae(path)
+        Vw = V * np.array(o.get("scale", [1, 1, 1]), float) + np.array(o.get("position", [0, 0, 0]), float)
+        return [("fill" if mat.startswith("mp_fill_") else "solid", Vw[idx[:, 0].reshape(-1, 3)], gi + 1)
+                for mat, idx in parts]
+    jobs = [(road, o, path) for o, path in _mesh_items(lv, "roads/surfaces") + _mesh_items(lv, "railway")]
     for gi, g in enumerate(SOLID_GROUPS):
         for o, path in _mesh_items(lv, g):
             if path is None or not os.path.exists(path):
@@ -240,15 +251,17 @@ def level_faces(lv):
                 continue
             if o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1]) != [1, 0, 0, 0, 1, 0, 0, 0, 1]:
                 continue
-            V, N, T, C, parts = pr.read_dae(path)
-            Vw = V * np.array(o.get("scale", [1, 1, 1]), float) + np.array(o.get("position", [0, 0, 0]), float)
-            for mat, idx in parts:
-                t = Vw[idx[:, 0].reshape(-1, 3)]
-                if mat.startswith("mp_fill_"):
-                    fill.append(t)
-                else:
-                    solid.append(t)
-                    sgrp.append(np.full(len(t), gi + 1, np.int8))
+            jobs.append((thing, o, path, gi))
+    for got in tilepool.pmap(lambda j: j[0](*j[1:]), jobs, tilepool.workers(), chunksize=4, label="level faces"):
+        for kind, t, k in got:
+            if kind == "fill":
+                fill.append(t)
+            elif kind == "solid":
+                solid.append(t)
+                sgrp.append(np.full(len(t), k, np.int8))
+            else:
+                tops.append(t)
+                cls.append(np.full(len(t), k, np.int8))
     gr = guardrail_mesh.module_faces(lv)                # v2.8: the guard rails are forest items
     if len(gr):
         solid.append(gr)

@@ -36,6 +36,7 @@ The terrain is changed after this stage by some finishing steps (tracks flush wi
 finishing step ground_step moves the rows by the change of the terrain under them.
 """
 import json, os
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import shapely
 from scipy import ndimage as ndi
@@ -255,8 +256,11 @@ def measure(out_path=ROWS):
     dtm = Grid.load(os.path.join(WORK, "dtm05.npz"))
     out = []
     polys = vineyards(av, np.column_stack([st["x"], st["y"]]))
-    for k, p in enumerate(polys):
-        ang, coh = row_direction(p, dtm, ortho10.sample)
+    ortho10.tile_index()                      # once, before the threads
+    # threads: the time goes by waiting for the windows of the photo (438 vineyards of Mendrisio one by one: 316 s)
+    with ThreadPoolExecutor(8) as ex:
+        found = ex.map(lambda p: row_direction(p, dtm, ortho10.sample), polys)
+    for k, (p, (ang, coh)) in enumerate(zip(polys, found)):
         c = p.representative_point()
         out.append([round(c.x, 2), round(c.y, 2), round(ang, 4), round(coh, 3)])
         if k % 50 == 0:
