@@ -90,6 +90,7 @@ namespace MagliasinaLauncher.Core
             if (!File.Exists(ps1)) throw new UserError(T.Get("ticino.nostart"));
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + ps1 + "\"")
             { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Tools(user) };
+            psi.EnvironmentVariables.Remove("PSModulePath");      // as in TicinoInstall.cs
             Log.Write("ticino started: " + ps1);
             return Process.Start(psi);
         }

@@ -16,6 +16,14 @@ namespace MagliasinaLauncher.Core
 
         public void Rebase(long done) { last = done; Sample(); }
 
+        /// <summary>Measures from here on: the time before (a check, a pause) does not count.</summary>
+        public void Restart(long done)
+        {
+            samples.Clear();
+            lastSample = DateTime.MinValue;
+            Rebase(done);
+        }
+
         public void Track(long done)
         {
             if (last >= 0 && done > last) got += done - last;
@@ -47,12 +55,13 @@ namespace MagliasinaLauncher.Core
         /// <summary>"38 MB/s · 2 min left", or "working out the time left…" while there is no speed yet.</summary>
         public string Text(long left) => Text(BytesPerSecond, BytesPerSecond, left);
 
-        /// <param name="shown">the speed to show</param>
+        /// <param name="shown">the speed to show (0, not measured yet: the mean)</param>
         /// <param name="mean">the speed the time left comes from</param>
         /// <param name="left">bytes still to download</param>
         public static string Text(double shown, double mean, long left)
         {
             if (mean < 1024) return T.Get("dl.estimating");
+            if (shown < 1024) shown = mean;
             double s = Math.Min(Math.Max(0, left) / mean, 359999);
             return T.F("dl.speed", T.Size((long)shown), T.Duration(TimeSpan.FromSeconds(s)));
         }

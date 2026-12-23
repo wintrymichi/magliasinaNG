@@ -97,6 +97,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   step (db.json, helper, install.json) the job no longer kills.
 - The time left of the Ticino comes from the mean of the last 3 minutes, sha256 checks included; the speed shown from
   the last 10 seconds. A part of an earlier try or a zip already there must not count as speed (Speed.Rebase).
+- First CI run: "Get-FileHash is not recognized". Windows PowerShell 5.1 started under PowerShell 7 inherits its
+  PSModulePath and loads the wrong modules: the launcher removes that variable for its powershell.exe.
+- Same run: the first seconds showed "477 KB/s, 50 min left", because the installer's checks before the download were in
+  the measured window: Speed.Restart when a download starts.
 - Testing 52 GB on the runner: sparse files of the right size plus the installer's own checked.json (key
   `sha|size|LastWriteTimeUtc.Ticks`) make it take every zip but two as checked.
 

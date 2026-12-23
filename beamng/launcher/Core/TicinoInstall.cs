@@ -43,7 +43,7 @@ namespace MagliasinaLauncher.Core
         readonly string user, work;
         readonly string[] places;
         string current;
-        bool finishing;
+        bool finishing, started;
 
         public TicinoInstall(string user, string folder, Release r)
         {
@@ -113,6 +113,10 @@ namespace MagliasinaLauncher.Core
                     // a zip of the right size that did not pass its check is downloaded again
                     if (!left.ContainsKey(current)) left[current] = size.TryGetValue(current, out var b) ? b : 0;
                     st.Phase = "download";
+                    Count();
+                    now.Restart(st.Done);                           // the check of the zip before is not slow download
+                    if (!started) mean.Restart(st.Done);
+                    started = true;
                 }
                 else if (line.StartsWith("  checking the sha256 of ")) st.Phase = "check";
                 else if (current == null) { }
@@ -152,7 +156,7 @@ namespace MagliasinaLauncher.Core
                 Count();
                 now.Track(st.Done);
                 mean.Track(st.Done);
-                st.BytesPerSecond = now.BytesPerSecond;
+                st.BytesPerSecond = st.Phase == "verify" ? 0 : now.BytesPerSecond;
                 st.Mean = mean.BytesPerSecond;
                 return new State
                 {
@@ -185,6 +189,7 @@ namespace MagliasinaLauncher.Core
                 UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(ps1),
                 RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8,
             };
+            psi.EnvironmentVariables.Remove("PSModulePath");      // PowerShell 7's, when the launcher was started from it: no Get-FileHash in 5.1
             using (var job = uninstall ? null : new Job())
             using (var p = new Process { StartInfo = psi })
             {
