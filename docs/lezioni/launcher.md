@@ -104,6 +104,18 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Testing 52 GB on the runner: sparse files of the right size plus the installer's own checked.json (key
   `sha|size|LastWriteTimeUtc.Ticks`) make it take every zip but two as checked.
 
+## Ticino mods off by default (1.11, 2026-12-23)
+
+- michi: the game "takes forever" to start with the Ticino in mods. Measured in the main PC's beamng.log (0.41): 86 of
+  the 93 s before the menu are the mount of the ~90 zips and the notice of their 692,811 files (modmanager.lua initDB). A mod
+  with `active: false` in mods\db.json is neither mounted nor announced, only its file list is read.
+- The game reads db.json once at its start and writes it from memory at every mod change: turn mods on before the start
+  and off only when the game has ended. A zip that is not in db.json is taken as new and ACTIVE: an entry with the
+  game's own key (path inside mods, lower case, no slashes, no .zip) has to be added to keep it off.
+- The start_ticino.ps1 installed until December 2026 does not turn the mods on: with them off, the desktop shortcut
+  «Start Ticino» finds no level. The one on branch `ticino` (Enable-TicinoMods) does. In-game tests that start the game
+  with `-level ticino` must turn the mods on first (`MagliasinaNG.exe --ticino-play`, or db.json).
+
 ## Players without the game
 
 - Players without BeamNG.drive pressed «Install», downloaded 2+ GB that could not run and asked michi on Instagram

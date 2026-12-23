@@ -51,6 +51,11 @@ installs, updates and starts the Malcantone map.
 - **No BeamNG.drive on the PC** (1.5.2): «Install» / «Play» look for the game again; when it is still not found a
   pop-up says the map needs BeamNG.drive, bought on Steam, with a button to the Steam store page and «I have the game:
   choose its folder». Nothing is downloaded. Statistics event `no_game`.
+- **Ticino mods only when needed** (1.11, `Core/TicinoMods.cs`): the ~90 Ticino zips are off in `mods\db.json` by
+  default (with them on every start of the game waits about 85 s). «Play» in the Ticino tab turns them on;
+  `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
+  included); off again at the launcher's start and before every other map. The tab is shown only on a PC that has the
+  Ticino installed.
 - **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
   from one class (`Core/Speed.cs`).
 - Links in the footer: website, PayPal donation, Instagram.
@@ -74,7 +79,7 @@ launcher that should reach the players.
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
-`--ticino-install 0|<seconds until it is stopped>`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
