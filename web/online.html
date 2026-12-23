@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en" data-page="online">
+<head>
+<!-- The «Join the server» button of the launcher's Discord status opens this page; it calls magliasinang://online, which
+     opens the launcher's Online panel (beamng/launcher/Core/Link.cs). No analytics, no ads, not in the search engines. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Join the server · MagliasinaNG</title>
+<link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css?v=3.1.2-3">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f4f0e6; color: #1d1f1b; font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 30rem; padding: 2rem; }
+  h1 { font: 700 1.9rem/1.2 Archivo, "Segoe UI", sans-serif; margin: 1.5rem 0 .6rem; }
+  a.go { display: inline-block; background: #00549b; color: #fff; padding: .8rem 1.4rem; border-radius: 8px; text-decoration: none; font-weight: 600; margin: .8rem 0; }
+  a { color: #00549b; } p { margin: .6rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <img src="img/logo/logo_cartello.svg" alt="MagliasinaNG" width="203" height="48">
+  <h1 id="t">Join the server</h1>
+  <p id="a">The MagliasinaNG launcher opens on its Online panel: press “Play online” there.</p>
+  <p><a class="go" id="b" href="magliasinang://online">Open the launcher</a></p>
+  <p id="c">You do not have it? <a href="download.html">Download it</a>: it is free and installs the map for you. You need Windows and BeamNG.drive.</p>
+</main>
+<script>
+var TEXTS = {
+  it: ["Entra nel server", "Si apre il launcher di MagliasinaNG sulla pagina Online: lì premi «Gioca online».", "Apri il launcher", "Non ce l'hai? <a href=\"download.html\">Scaricalo</a>: è gratis e installa la mappa da solo. Servono Windows e BeamNG.drive."],
+  de: ["Dem Server beitreten", "Der MagliasinaNG-Launcher öffnet sich auf der Online-Seite: klick dort auf «Online spielen».", "Launcher öffnen", "Du hast ihn nicht? <a href=\"download.html\">Lade ihn herunter</a>: er ist gratis und installiert die Karte selbst. Du brauchst Windows und BeamNG.drive."],
+  fr: ["Rejoindre le serveur", "Le launcher MagliasinaNG s'ouvre sur sa page En ligne : clique là sur « Jouer en ligne ».", "Ouvrir le launcher", "Tu ne l'as pas ? <a href=\"download.html\">Télécharge-le</a> : il est gratuit et installe la carte tout seul. Il faut Windows et BeamNG.drive."],
+  es: ["Entrar en el servidor", "El launcher de MagliasinaNG se abre en su página Online: pulsa allí «Jugar online».", "Abrir el launcher", "¿No lo tienes? <a href=\"download.html\">Descárgalo</a>: es gratis e instala el mapa solo. Necesitas Windows y BeamNG.drive."],
+  pt: ["Entrar no servidor", "O launcher do MagliasinaNG abre na página Online: clique lá em «Jogar online».", "Abrir o launcher", "Você não tem? <a href=\"download.html\">Baixe aqui</a>: é grátis e instala o mapa sozinho. É preciso Windows e BeamNG.drive."],
+  pl: ["Wejdź na serwer", "Launcher MagliasinaNG otworzy się na stronie Online: kliknij tam «Graj online».", "Otwórz launcher", "Nie masz go? <a href=\"download.html\">Pobierz</a>: jest darmowy i sam instaluje mapę. Potrzebujesz Windows i BeamNG.drive."],
+  ru: ["Войти на сервер", "Лаунчер MagliasinaNG откроется на странице «Онлайн»: нажми там «Играть онлайн».", "Открыть лаунчер", "Его нет? <a href=\"download.html\">Скачай</a>: он бесплатный и сам устанавливает карту. Нужны Windows и BeamNG.drive."],
+  uk: ["Увійти на сервер", "Лаунчер MagliasinaNG відкриється на сторінці «Онлайн»: натисни там «Грати онлайн».", "Відкрити лаунчер", "Його немає? <a href=\"download.html\">Завантаж</a>: він безкоштовний і сам встановлює карту. Потрібні Windows і BeamNG.drive."]
+};
+var lang = (new URLSearchParams(location.search).get("lang") || navigator.language || "en").slice(0, 2).toLowerCase(), t = TEXTS[lang];
+if (t) {
+  document.documentElement.lang = lang;
+  document.title = t[0] + " · MagliasinaNG";
+  ["t", "a", "b", "c"].forEach(function (id, k) { document.getElementById(id).innerHTML = t[k]; });
+}
+if (/Windows/.test(navigator.userAgent)) setTimeout(function () { location.href = "magliasinang://online"; }, 400);
+</script>
+</body>
+</html>

@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.15.0</Version>
+    <Version>1.16.0</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -54,6 +54,8 @@
     <!-- the measurement of the anonymous performance data, written into mods\magliasina_perf.zip after a yes (Core/Perf.cs) -->
     <EmbeddedResource Include="Online\magliasinaPerf.lua" LogicalName="MagliasinaLauncher.Online.magliasinaPerf.lua" />
     <EmbeddedResource Include="Online\modScriptPerf.lua" LogicalName="MagliasinaLauncher.Online.modScriptPerf.lua" />
+    <EmbeddedResource Include="Online\magliasinaDiario.lua" LogicalName="MagliasinaLauncher.Online.magliasinaDiario.lua" />
+    <EmbeddedResource Include="Online\modScriptDiario.lua" LogicalName="MagliasinaLauncher.Online.modScriptDiario.lua" />
   </ItemGroup>
 
 </Project>

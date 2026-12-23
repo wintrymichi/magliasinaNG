@@ -43,6 +43,9 @@ namespace MagliasinaLauncher.Core
         public DateTime? GameStartedAt { get; set; }          // the launcher started the game (UTC): a crash is looked for
         public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 
+        public bool Diary { get; set; } = true;               // the driver's diary mod (Core/Diary.cs): stays on this PC
+        public bool DiscordStatus { get; set; } = true;       // the status on the player's Discord (Core/Discord.cs)
+        public DateTime? MarksSeen { get; set; }              // the diary was opened (UTC): later defects are new
         public bool FastStart { get; set; }                   // the other mods off while playing (Core/FastStart.cs)
         public string DriverSeen { get; set; }                // the old driver whose notice was closed (Core/Checks.cs)
         public bool AdviceSeen { get; set; }                  // the notice of the recommended graphics was answered

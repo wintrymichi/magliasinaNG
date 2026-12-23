@@ -22,7 +22,7 @@ namespace MagliasinaLauncher
         List<FileInfo> photos = new List<FileInfo>();
         int photoLoad;
 
-        Border[] Panels => new[] { SettingsPanel, ReportPanel, BoardPanel, OnlinePanel, PhotoPanel, CleanPanel };
+        Border[] Panels => new[] { SettingsPanel, ReportPanel, BoardPanel, OnlinePanel, PhotoPanel, CleanPanel, DiaryPanel };
 
         /// <summary>One panel over the right side at a time, whoever opens it.</summary>
         void LinkPanels()

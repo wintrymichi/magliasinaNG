@@ -358,15 +358,21 @@
               <TextBlock x:Name="NewsPageText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <!-- the player's own screenshots (MainWindow.Photos.cs) -->
+          <!-- the driver's diary (MainWindow.Diary.cs) and the player's own screenshots (MainWindow.Photos.cs) -->
+          <Button x:Name="DiaryLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Diary_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="DiaryText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
           <Button x:Name="PhotosLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Photos_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
               <TextBlock x:Name="PhotosText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" TextWrapping="NoWrap" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
-          <TextBlock x:Name="NewsTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="18"/>
+          <!-- the title's tooltip says that the notes are in English: with three links there is no room for it in the line -->
+          <TextBlock x:Name="NewsTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="18" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <!-- the screenshots of the release notes, before installing -->
         <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
@@ -454,6 +460,11 @@
             <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="PerfBox" Margin="0,12,0,0" Checked="Perf_Changed" Unchecked="Perf_Changed"/>
             <Button x:Name="PerfWhat" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="26,4,0,0" Click="PerfWhat_Click"/>
+
+            <CheckBox x:Name="DiaryBox" Margin="0,24,0,0" Checked="Diary_Changed" Unchecked="Diary_Changed"/>
+            <TextBlock x:Name="DiaryBoxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
+            <CheckBox x:Name="DiscordBox" Margin="0,12,0,0" Checked="Diary_Changed" Unchecked="Diary_Changed"/>
+            <TextBlock x:Name="DiscordHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
 
             <CheckBox x:Name="NotifyBeatenBox" Margin="0,24,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
             <CheckBox x:Name="NotifyOnlineBox" Margin="0,12,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
@@ -902,6 +913,22 @@
             <TextBlock x:Name="CleanMessage" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
         </Grid>
+      </Border>
+
+      <!-- the driver's diary: statistics, best times, defects marked in the game (MainWindow.Diary.cs) -->
+      <Border x:Name="DiaryPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,4,0,14">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="DiaryClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="DiaryCloseText"/>
+            </Button>
+            <TextBlock x:Name="DiaryTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="DiaryMessage" DockPanel.Dock="Bottom" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="DiaryRows" Margin="0,0,10,10"/>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
 
       <!-- report a problem, over the rest of the right side -->

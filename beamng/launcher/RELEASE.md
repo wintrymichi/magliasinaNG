@@ -50,3 +50,10 @@ The launcher updates itself and tells you when a new version of the map is out. 
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 
 This release holds only the launcher; the map itself is in the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest).
+
+**Your diary** (1.16): hours, kilometres, top speed and your best times on our maps, counted by a small mod the launcher
+puts beside the map. See something wrong while driving? **Ctrl+Shift+D** keeps a picture and the exact place; you find it
+in the diary and decide whether to report it on GitHub. All of it stays on your PC and can be turned off in Settings.
+
+**Ticino by towns** (1.16): download only the towns you want, with the area around them, instead of all the canton
+(as soon as the Ticino release has the new installer).

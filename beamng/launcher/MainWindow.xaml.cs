@@ -56,6 +56,7 @@ namespace MagliasinaLauncher
             StartBeatenWatch();
             LinkPanels();
             StartPerfWatch();
+            StartDiaryWatch();
             StartChecks();
         }
 
@@ -76,7 +77,7 @@ namespace MagliasinaLauncher
             SettingsText.Text = T.Get("settings");
             SettingsButton.ToolTip = T.Get("settings");
             NewsTitle.Text = T.Get("news");
-            NewsNote.Text = T.Get("news.english");
+            NewsTitle.ToolTip = T.Get("news.english") is string note && note.Length > 0 ? note : null;
             CancelButton.Content = T.Get("btn.cancel");
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
             AuthorText.Text = T.Get("author");
@@ -96,6 +97,7 @@ namespace MagliasinaLauncher
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
             StatsBox.Content = T.Get("settings.stats");
             ApplyPerfTexts();
+            ApplyDiaryTexts();
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");

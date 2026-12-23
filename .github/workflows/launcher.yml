@@ -232,6 +232,58 @@ jobs:
 
       # The clean-up: what it lists, that it deletes only what is asked, that a link inside a folder keeps its target, that
       # the mods, saves and settings of an old game version stay; the check before playing with made-up numbers.
+      # The driver's diary: its mod in place, what the launcher reads from the game's files, the status as Discord gets it
+      # (this step plays Discord on a pipe of its own), a mark deleted with its picture; and the zones of a Ticino choice.
+      - name: Diary, Discord and Ticino towns test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_diary'; $usr = Join-Path $env:RUNNER_TEMP 'user_diary'; $own = Join-Path $usr 'settings/magliasina'
+          New-Item -ItemType Directory -Force -Path $dir, "$usr/mods", "$own/difetti" | Out-Null
+          [ordered]@{ UserFolder = $usr; Language = 'en' } | ConvertTo-Json | Set-Content "$dir/launcher.json" -Encoding UTF8
+          $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); $day = Get-Date -Format 'yyyy-MM-dd'
+          Set-Content "$own/stato.json" "{`"version`":1,`"at`":$now,`"driving`":true,`"level`":`"magliaso_pura`",`"place`":`"spawn_pura`",`"name`":`"Pura (0.4 km N)`"}"
+          Set-Content "$own/statistiche.json" "{`"version`":1,`"levels`":{`"magliaso_pura`":{`"seconds`":3600.5,`"metres`":52000,`"top_kmh`":141},`"ticino`":{`"seconds`":100,`"metres`":10,`"top_kmh`":20}},`"days`":{`"$day`":{`"seconds`":600,`"metres`":9000}}}"
+          Set-Content "$own/difetti.json" "{`"version`":1,`"marks`":[{`"id`":`"a`",`"at`":$now,`"level`":`"magliaso_pura`",`"name`":`"Pura`",`"picture`":`"a.jpg`",`"car`":{`"x`":1.5,`"y`":-2,`"z`":300},`"camera`":{`"x`":1,`"y`":2,`"z`":3},`"rotation`":{`"x`":0,`"y`":0,`"z`":0,`"w`":1}}]}"
+          Set-Content "$own/difetti/a.jpg" 'x'
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_DISCORD_ID = '123'; $env:MAGLIASINA_DISCORD_PIPE = 'mng-test-'
+          $fake = Start-ThreadJob {
+            $p = [IO.Pipes.NamedPipeServerStream]::new('mng-test-0', 'InOut', 1, 'Byte', 'Asynchronous')
+            $p.WaitForConnection()
+            function Take([int]$n) { $b = [byte[]]::new($n); $at = 0; while ($at -lt $n) { $k = $p.Read($b, $at, $n - $at); if ($k -eq 0) { throw 'closed' }; $at += $k }; , $b }
+            function Give([int]$op, [string]$text) { $d = [Text.Encoding]::UTF8.GetBytes($text); $f = [BitConverter]::GetBytes($op) + [BitConverter]::GetBytes($d.Length) + $d; $p.Write($f, 0, $f.Length); $p.Flush() }
+            foreach ($answer in '{"cmd":"DISPATCH","evt":"READY","data":{}}', '{"cmd":"SET_ACTIVITY","evt":null}', '{"cmd":"SET_ACTIVITY","evt":null}') {
+              $h = Take 8
+              "$([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4))))
+              if ($answer -match 'READY') { Give 3 'ping' ; Give 1 $answer; $h = Take 8; "pong $([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))) } else { Give 1 $answer }
+            }
+          }
+          Start-Sleep 2
+          $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--diary-check' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'diary check: timeout' }
+          $log = Get-Content "$dir/launcher.log" -Raw; $log
+          $bad = @()
+          $frames = @(Wait-Job $fake -Timeout 5 | Receive-Job); $frames
+          if ($p.ExitCode) { $bad += "exit $($p.ExitCode)" }
+          foreach ($want in 'diary now: magliaso_pura, Pura', 'diary totals: 3700 s, 52010 m, 141 km/h, 1 days, today 600 s', 'diary mark a: picture True', 'Car: 1.50, -2.00, 300.00', 'diary marks left: 0', 'discord: connected') {
+            if (-not $log.Contains($want)) { $bad += "not in the log: $want" }
+          }
+          if ($frames.Count -ne 4 -or $frames[0] -notmatch '^0 .*"client_id":"123"' -or $frames[1] -ne 'pong 4 ping' -or $frames[2] -notmatch '^1 .*SET_ACTIVITY.*near Pura".*online\.html' -or $frames[3] -notmatch 'near Pura 2"') { $bad += 'what Discord got' }
+          if (Test-Path "$own/difetti/a.jpg") { $bad += 'the picture is still there' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead("$usr/mods/magliasina_diario.zip"); $names = $z.Entries.FullName -join ' '; $z.Dispose()
+          if ($names -ne 'lua/ge/extensions/magliasinaDiario.lua scripts/magliasina_diario/modScript.lua') { $bad += "the mod: $names" }
+          $env:MAGLIASINA_DISCORD_ID = ''
+          foreach ($towns in 'lugano', 'nowhere') { Start-Process out/MagliasinaNG.exe -ArgumentList '--ticino-zones', $towns -Wait }
+          $log = Get-Content "$dir/launcher.log" -Encoding UTF8 | Select-String 'ticino z'; $log
+          if (-not ($log -match 'ticino zones: ti_0_0,ti_0_1,ti_0_m1,ti_1_0,ti_1_1,ti_1_m1,ti_2_0,ti_2_1,ti_2_m1$')) { $bad += 'the zones of Lugano' }
+          if (-not ($log -match 'ticino zones: all$')) { $bad += 'an unknown town is not everything' }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'diary test: ok'
+
       - name: Clean-up test
         shell: pwsh
         run: |
@@ -452,6 +504,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "lua test: exit $LASTEXITCODE" }
           python beamng/launcher/Online/test_perf_lua.py "$env:RUNNER_TEMP/perf_lua"
           if ($LASTEXITCODE -ne 0) { throw "perf lua test: exit $LASTEXITCODE" }
+          python beamng/launcher/Online/test_diario_lua.py
+          if ($LASTEXITCODE -ne 0) { throw "diary lua test: exit $LASTEXITCODE" }
 
       # The performance data: the worker with a local database, the file the game's Lua wrote in the test above, a log with
       # errors and a user name in it. Without a yes nothing is put in place or sent; after it the two sessions arrive,
@@ -543,7 +597,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
+          Shoot 'new' 'perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)
@@ -571,8 +625,8 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup' $installed
-          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk' $installed
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en' $installed
+          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
             fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null

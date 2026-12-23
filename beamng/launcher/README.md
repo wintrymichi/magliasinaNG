@@ -91,6 +91,14 @@ installs, updates and starts the Malcantone map.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
   at start a newer version of the installed channel is downloaded and installed, unless the game is running or the
   player went back to a version on purpose. Off in Settings.
+- **The driver's diary** (1.16, `Core/Diary.cs`, `Online/magliasinaDiario.lua`): the mod `magliasina_diario.zip` writes place,
+  hours, kilometres and marked defects (Ctrl+Shift+D while driving) on our levels to `settings\magliasina`; the panel shows
+  them, and a defect becomes a GitHub issue only when the player sends it. Nothing else leaves the PC.
+- **Discord status** (1.16, `Core/Discord.cs`): the nearest village and a «Join the server» button, through Discord's local
+  pipe while the launcher is open. Hidden until `AppId` has the id of the Discord application. The button opens
+  `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
+- **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
+  has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
 - 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in
   `Lang/<code>.txt`, checked by `python3 beamng/launcher/Lang/check.py`: a new text needs a line in each file. Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
 

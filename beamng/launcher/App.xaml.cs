@@ -62,7 +62,7 @@ namespace MagliasinaLauncher
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
                 || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--mods-") || a.StartsWith("--perf-")) || args.Contains("--fast-play")
-                || args.Contains("--beaten-check") || Arg("--photo-card") != null || Arg("--cleanup") != null) Stats.Off = true;
+                || args.Contains("--beaten-check") || args.Contains("--diary-check") || Arg("--photo-card") != null || Arg("--cleanup") != null) Stats.Off = true;
 
             if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
             {
@@ -169,6 +169,7 @@ namespace MagliasinaLauncher
                 });
                 return;
             }
+            if (args.Contains("--diary-check")) { _ = DiaryCheck(settings); return; }
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }
             if (args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off"))
             {
@@ -210,6 +211,12 @@ namespace MagliasinaLauncher
             if (!ShotMode)
             {
                 single = new Mutex(true, @"Local\MagliasinaNG.Launcher", out bool first);
+                if (!first && args.Any(Link.Is))
+                {
+                    Link.ToRunning();
+                    Shutdown();
+                    return;
+                }
                 if (!first)
                 {
                     MessageBox.Show(T.Get("already.open"), "MagliasinaNG", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -226,6 +233,9 @@ namespace MagliasinaLauncher
                 return;
             }
             w.Show();
+            Link.Register();
+            Link.Listen(() => Dispatcher.BeginInvoke(new Action(w.OpenOnline)));
+            if (args.Any(Link.Is)) w.OpenOnline();
             _ = Start(w, settings);
         }
 
@@ -246,6 +256,37 @@ namespace MagliasinaLauncher
                 }
             }
             catch (Exception x) { Log.Write("perf run failed: " + x); code = 1; }
+            Shutdown(code);
+        }
+
+        /// <summary>`--diary-check`: what the diary of the user folder says, in the log, and the Discord status it gives, for
+        /// 2 seconds (the build's test plays Discord).</summary>
+        async Task DiaryCheck(Settings settings)
+        {
+            int code = 0;
+            try
+            {
+                string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                Diary.Prepare(settings, user);
+                var now = Diary.Driving(user);
+                Log.Write("diary now: " + (now == null ? "nothing" : now.Level + ", " + now.Place));
+                var t = Diary.Statistics(user, DateTime.Today);
+                Log.Write($"diary totals: {t.Seconds:0} s, {t.Metres:0} m, {t.TopKmh:0} km/h, {t.Days} days, today {t.Last[13] * 3600:0} s");
+                foreach (var m in Diary.Marks(user))
+                {
+                    Log.Write($"diary mark {m.Id}: picture {m.Picture != null}, link {Diary.IssueUrl(settings, m, "test").Length} characters");
+                    Log.Write(Diary.Facts(settings, m));
+                }
+                if (now != null && settings.DiscordStatus)
+                    using (var d = new Discord())
+                    {
+                        await d.Show(T.F("discord.near", now.Place), "Malcantone, Ticino", DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place + " 2"), "Malcantone, Ticino", DateTime.UtcNow);
+                        await Task.Delay(500);
+                    }
+                if (Diary.Marks(user).FirstOrDefault() is Diary.Mark last) { Diary.Remove(user, last); Log.Write("diary marks left: " + Diary.Marks(user).Count); }
+            }
+            catch (Exception x) { Log.Write("diary check failed: " + x); code = 1; }
             Shutdown(code);
         }
 

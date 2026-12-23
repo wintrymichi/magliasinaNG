@@ -353,3 +353,19 @@ runner (backend) and in the game.
   "{0} players".
 - The leaderboard server knows only the Italian name of a race: the launcher shows its own text by the number at the
   start of the race id (`Route.Title`).
+
+## 1.15 and 1.16: clean-up, diary, Discord, Ticino towns (2026-12-23)
+
+- The screenshots in all the languages found what the Italian ones hid: the title «Neuheiten» / «Nouveautés» broke in two
+  lines beside the two links and the note, and a Russian checkbox was cut. A title in a DockPanel with things docked at
+  its right needs `TextWrapping="NoWrap"`; look at German, French and Russian after every change to a row of texts.
+- `magliasinaDiario.lua` writes only on our levels, every 10 s (place) and 60 s (totals). A step longer than 60 m in a
+  quarter of a second is a reset, not kilometres. The defect key is the launcher's (`RegisterHotKey`, only while one of
+  our levels is driven), not an input action of the game: the launcher writes a request file, the Lua looks for it.
+- Discord: opcode and length are little-endian 4-byte integers before the JSON; it may send a ping (opcode 3) at any time
+  and expects a pong (4) with the same bytes. The player does not see the button on their own status, only others do.
+  BeamNG has its own status (Options, User interface): with both on the player has two.
+- `NamedPipeClientStream.ReadAsync` in .NET Framework ignores a cancellation once it waits: dispose the pipe instead.
+- `magliasinang://` opens only the Online panel, whatever follows: any web page can call that address.
+- A Ticino zone that is not installed is a hole (ground and far view are in the zone's own zips): a town is downloaded with
+  the 8 zones round it. Zones already on the disk stay in the choice, or an update would leave them behind the base.

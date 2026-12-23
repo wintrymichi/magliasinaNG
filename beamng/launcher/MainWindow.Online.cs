@@ -72,6 +72,14 @@ namespace MagliasinaLauncher
             if (OnlinePanel.Visibility == Visibility.Visible) RenderOnline();
         }
 
+        /// <summary>From the «Join the server» link on Discord (Core/Link.cs): the panel only, the player presses Play.</summary>
+        public void OpenOnline()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            ShowOnline(true);
+        }
+
         public void ShowOnline(bool show)
         {
             OnlinePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
