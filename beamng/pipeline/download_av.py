@@ -17,6 +17,7 @@ LAYERS = ["LCSF", "SOSF", "SOLI", "SOPT"]
 TILE = 1024.0
 MARGIN = 100.0
 COUNT = 5000
+PAUSE = 1.0   # s between requests: geodienste.ch refuses (403) addresses that ask too much
 
 
 def fetch(layer, bbox, start=0):
@@ -26,7 +27,10 @@ def fetch(layer, bbox, start=0):
                   COUNT=str(COUNT), STARTINDEX=str(start))
     for attempt in range(6):
         try:
+            time.sleep(PAUSE)
             r = requests.get(WFS, params=params, timeout=300)
+            if r.status_code == 403:   # fair-use ban of this address: more requests only make it longer
+                raise SystemExit("geodienste.ch refuses this address (403, fair use): try again some hours later")
             r.raise_for_status()
             return r.json()["features"]
         except Exception as e:

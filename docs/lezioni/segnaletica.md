@@ -49,3 +49,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   build, so it cannot be rerun on a released level: check it by evaluating `props_osm.steep` on the final ground.
 - OSM ways run where the level has no road (Italy, beyond the corridors): a prop placed along an OSM road must
   first check the carriageway mesh is there (87 of 295 junction poles were in fields).
+- Billboards (step cartelloni, zone ti_1_0, 2026-12-23): Mapillary's advertisement points also lie in pedestrian squares, and
+  the step snaps them to the nearest AI road: four roadside boards stood in Piazza Riforma. `cartelloni.NO_BOARDS` holds the
+  squares without boards, per zone; look at the renders of each town square and add a box when one shows up.
+- Too many billboards in the towns (1,009 in ti_1_0, 2.2 per km of AI road, the Malcantone v3.5 87 and 0.34): Mapillary has no
+  object--billboard here, only object--sign--advertisement, which takes shop signs and posters too, and it triangulates one
+  sign more than once; a quarter of Lugano's points even lie on the carriageway. `cartelloni.thin` keeps 20 m between
+  boards facing the same way, 10 m between any two and at most 8 spots within 400 m. Recomputed on the built levels:
+  ti_1_0 876 -> 371, Malcantone 78 -> 64 boards (the recount has a few boards fewer than the builds: other wall points).
+  A minimum distance alone was no answer: the one that thins Lugano enough (60 m) halves the Malcantone's.
+- Counting with the `.cdae` of a released level: v3.5 keeps the near houses as `bld_*.cdae` / `*_near.cdae` outside the
+  items file (only `_far` and `_col` are items), and materials end in `__<hash>`: a count by item or exact name finds none.

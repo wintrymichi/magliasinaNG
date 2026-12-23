@@ -40,8 +40,14 @@ FRAME = 0.06
 FOOT = 1.0                  # m: poster bottom over the ground
 PAIR = 6.0                  # m: Mapillary points closer than this are one group of two boards
 FREE_M = 4.0               # m: an advertisement point nearer a wall is a shop sign, not a board
+SAME_SIDE = 20.0            # m: two boards facing the same way stand at least this far apart, else one was seen twice
+ANY_SIDE = 10.0             # m: and any two boards
+AREA_R, AREA_MAX = 400.0, 8  # at most this many spots within AREA_R of one another (thin())
 BLD_GAP = 0.6               # m from any wall point
 TILE = 512.0
+NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
+    "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
+}
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)
 POST_COL = (120, 122, 124)
@@ -215,6 +221,31 @@ def place(c0, ai, aitree, wtree, wpts, n_boards):
     return None
 
 
+def thin(spots):
+    """The indices, in order, of the spots that stay; spots: [(centre (2,), facing (2,), Mapillary points)].
+    object--sign--advertisement takes every sign with an ad on it, so in a town the points are ten times as dense as
+    billboards are (Lugano 2026-12-23: 1.9 boards per km of road, the Malcantone 0.3), many a few metres apart: the same
+    board triangulated twice, shop signs on a post, posters on a wall. The spots seen most often are taken first."""
+    keep = []
+    for i in sorted(range(len(spots)), key=lambda i: -spots[i][2]):
+        c, f, _ = spots[i]
+        near = 0
+        for j in keep:
+            d = float(np.hypot(*(c - spots[j][0])))
+            if d < (SAME_SIDE if f @ spots[j][1] > 0.5 else ANY_SIDE):
+                break
+            near += d < AREA_R
+        else:
+            if near < AREA_MAX:
+                keep.append(i)
+    return sorted(keep)
+
+
+def in_square(c, zone):
+    """Whether a board at c (level x, y) stands in a square without billboards (NO_BOARDS)."""
+    return any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in NO_BOARDS.get(zone, ()))
+
+
 def cartelloni_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
@@ -256,6 +287,7 @@ def cartelloni_step(root, report=None):
     atlas = A.image()
     tiles = {}
     rng = np.random.default_rng(1221)
+    spots = []
     for c0, cnt in groups(P):
         rep["groups"] += 1
         nb = 2 if cnt >= 2 else 1
@@ -267,7 +299,13 @@ def cartelloni_step(root, report=None):
             d, _ = aitree.query(c0)
             rep["skipped_far" if d > SNAP else "skipped_no_room"] += 1
             continue
-        c, t, f, width = r
+        if in_square(r[0], LEVEL_NAME):
+            rep["skipped_square"] = rep.get("skipped_square", 0) + 1
+            continue
+        spots.append((cnt, nb, r))
+    kept = thin([(r[0], r[2], cnt) for cnt, _, r in spots])
+    rep["spots"], rep["too_dense"] = len(kept), len(spots) - len(kept)
+    for _, nb, (c, t, f, width) in (spots[i] for i in kept):
         rep.setdefault("where", []).append([round(float(c[0]), 1), round(float(c[1]), 1), round(float(f[0]), 3),
                                             round(float(f[1]), 3), nb])
         key = (int(math.floor(c[0] / TILE)), int(math.floor(c[1] / TILE)))

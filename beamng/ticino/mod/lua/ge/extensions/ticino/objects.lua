@@ -102,6 +102,10 @@ M.COL_SIDE_M = 60
 -- them: the car caught up with the missing cells (tests/col_ahead_edge.lua). When a cell this near is made and not yet in
 -- the physics, and no other one this near is still to make, the rebuild comes before the farther ones.
 M.COL_HURRY_M = 28         -- 40 asked for 70 rebuilds along the Lugano lap (flown: 71 slow ones), 28 for 49, 0 for 41
+-- COL_HURRY_S: that distance is no more than the car drives in so many seconds (speed: stream.lua, m/s). 0: COL_HURRY_M always
+M.COL_HURRY_S = 0
+M.speed = nil
+M.COL_PREPARE = false      -- pieces read in the frames that wait for the gate (prepareCols)
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
 -- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
@@ -813,7 +817,9 @@ function M.updateColsAhead(x, y, force)
   end
   -- a cell near the car is made and not in the physics yet, and no other near one is still to make: rebuild now
   local near, made = {}, false
-  within(near, x, y, M.COL_HURRY_M)
+  local hurry = M.COL_HURRY_M
+  if M.COL_HURRY_S > 0 and M.speed then hurry = math.min(hurry, math.max(12, M.speed * M.COL_HURRY_S)) end
+  within(near, x, y, hurry)
   for k in pairs(near) do
     if C.want and C.want[k] then
       if not C.live[k] then made = false; break end
@@ -883,7 +889,8 @@ end
 
 -- One collision piece of a cell file (collision.py: TCC1) as a ProceduralMesh, not drawn
 local hasFfi, ffi = pcall(require, 'ffi')
-local function colPiece(C, job)
+-- The next piece of the job read into the tables createMesh takes: { ground type, vertices, faces, triangles }
+local function decodePiece(C, job)
   local s, i = job.data, job.pos
   local gt, nv, nt = s:byte(i), s:byte(i + 1) + 256 * s:byte(i + 2), s:byte(i + 3) + 256 * s:byte(i + 4)
   i = i + 5
@@ -929,6 +936,13 @@ local function colPiece(C, job)
     end
   end
   job.pos = i
+  return { gt, verts, faces, nt }
+end
+
+local function colPiece(C, job)
+  local d = job.ready or decodePiece(C, job)
+  job.ready = nil
+  local gt, verts, faces, nt = d[1], d[2], d[3], d[4]
   local o = createObject('ProceduralMesh')
   if not o then return nil end
   job.n = job.n + 1
@@ -947,28 +961,45 @@ end
 
 -- Make queued collision cells for at most budgetMs (nil: all); one ProceduralMesh piece at a time. A finished cell
 -- marks the collision dirty. Returns true when nothing is queued any more.
+-- The first cell of the queue read into C.job; false when the queue is empty
+local function openCell(C)
+  local k = table.remove(C.queue or {}, 1)
+  if not k then return false end
+  local ab = not C.live[k] and C.want and C.want[k]
+  local data = ab and readFile(files.map(string.format(M.COL_FILE, S.level, ab[1], ab[2])))
+  if data and data:sub(1, 4) == 'TCC1' then
+    local b1, b2, b3, b4 = data:byte(5, 8)
+    local z0 = b1 + 256 * b2 + 65536 * b3 + 16777216 * b4
+    if z0 >= 2147483648 then z0 = z0 - 4294967296 end
+    local cfg = S.cfg
+    C.job = { key = k, data = data, pos = 11, left = data:byte(9) + 256 * data:byte(10), n = 0, ids = {},
+              x0 = cfg.origin[1] + ab[1] * C.size, y0 = cfg.origin[2] + ab[2] * C.size, z0 = z0 * 0.01 }
+  elseif ab then
+    log('W', 'ticino', 'collision cell not readable: ' .. k)
+  end
+  return true
+end
+
+-- COL_PREPARE: a frame that waits for the gate reads the next cell or piece (nothing in the scene changes): the gated frame
+-- only makes it. One piece ahead. pcall: a piece that cannot be read is colPiece's to report.
+function M.prepareCols()
+  local C = S.col
+  if not M.COL_PREPARE or not C then return end
+  if not C.job then openCell(C); return end
+  local job = C.job
+  if job.left > 0 and not job.ready then
+    local pos = job.pos
+    local ok, d = pcall(decodePiece, C, job)
+    if ok then job.ready = d else job.pos = pos end
+  end
+end
+
 function M.stepCols(clock, budgetMs)
   local C = S.col
   local t0 = clock()
   while true do
+    if not C.job and not openCell(C) then return true end
     local job = C.job
-    if not job then
-      local k = table.remove(C.queue or {}, 1)
-      if not k then return true end
-      local ab = not C.live[k] and C.want and C.want[k]
-      local data = ab and readFile(files.map(string.format(M.COL_FILE, S.level, ab[1], ab[2])))
-      if data and data:sub(1, 4) == 'TCC1' then
-        local b1, b2, b3, b4 = data:byte(5, 8)
-        local z0 = b1 + 256 * b2 + 65536 * b3 + 16777216 * b4
-        if z0 >= 2147483648 then z0 = z0 - 4294967296 end
-        local cfg = S.cfg
-        job = { key = k, data = data, pos = 11, left = data:byte(9) + 256 * data:byte(10), n = 0, ids = {},
-                x0 = cfg.origin[1] + ab[1] * C.size, y0 = cfg.origin[2] + ab[2] * C.size, z0 = z0 * 0.01 }
-        C.job = job
-      elseif ab then
-        log('W', 'ticino', 'collision cell not readable: ' .. k)
-      end
-    end
     if job then
       if job.left > 0 then
         local ok, id = pcall(colPiece, C, job)

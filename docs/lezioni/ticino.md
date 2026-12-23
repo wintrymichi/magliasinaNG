@@ -1846,6 +1846,12 @@ Mistakes of the comparison itself, to not repeat:
   69 ms three times, lugano_lac_decor 27-29 ms six times. The first two are 0.7 and 0.1 MB, so it is not their size. Guess: a
   shared texture nobody else holds then (bld_roof_coppi, 160 shapes; t_steep_bank). KEEP_MORE (Y_tieni) tests it.
 - With X_tutto the collision rebuild is the largest group: 48 of 160 frames, Lua 21 ms + physics 8, one engine call.
+- "window files" frames of 20-56 ms at Lugano (budget 4): with an older helper the mod cooks the base map itself and read a whole
+  terrain block (4.9 MB out of the zip) in one go only for its layers. Now the layers come from the helper's own .ter
+  (`terwin.terLayers`), and without a helper a block is read in pieces of 256 kB. test_longest_step gives the blocks the PC's reading
+  speed (11 ms a MB): a sim with a fast disk never showed it. The swap line now names the longest frame and its stage.
+- A check made for a test must not run in the timed flights: listing the ~1000 files of the game's cache at each move did
+  (`CACHE_CHECK`, off now).
 - **There is little to take out of Lugano's collision** (the 247 cells round the PC's lap, 1.26 M triangles; the 9 cells round the car hold
   47,000 on average, 100,000 at most). Asphalt is 36 %, concrete 23, rock 15. Over 6 m above the terrain 6 %, under it 1 %,
   smaller than 0.01 m2 3 %: about a tenth in all, 1 ms of 17. Fewer rebuilds (COL_AHEAD_M) is the way that pays.
@@ -1855,6 +1861,21 @@ Mistakes of the comparison itself, to not repeat:
   queue broke its ties that way, in the game too. Ties now go by the distance from the car, then by the key: 8 runs, one
   output. Sort anything filled by pairs() with a last key that is never equal.
 - Dense cells at 250 km/h stay out of reach in that model with or without COL_AHEAD_M (3,874 against 3,879 frames of 5,100 in a missing cell).
+
+## geodienste.ch refuses the GitHub runners (403, evening of 2026-12-23)
+
+- The three neighbour zones (ti_1_2, ti_0_2, ti_1_m1) stopped after 3 minutes in download_av.py: `403 Forbidden` from
+  geodienste.ch. A probe (av_probe.yml, one more runner) got 403 on every page of the site, robots.txt included: it is
+  a fair-use refusal of the address range, not a wrong request. Do not go round it from another address.
+- Mistake: three zones at once, no pause between requests and six tries after a 403, on top of the zones of the day.
+  Now: 1 s between requests and the step stops at the first 403. Before a round of zones change
+  beamng/ticino/av/probe_stamp.txt (one request) and start only when it answers 200, one or two new zones at a time.
+- Zones that stay on a saved stage (`[from stages]`, `[zone finish <run id>]`) do not need geodienste.ch.
+- For the ~80 other zones the survey should be downloaded once (the export files the site offers for offline use) and
+  kept in a draft release, instead of asking the WFS again at each build. Not done yet.
+- "Failed to create resource" after the deletions were moved 15 s later: 7 -> 1 at Lugano, so those 6 were the deleted files. The one left, 93AF29EE...,
+  is the map of h1_8448_2816, the window of the first jump. Cause open: with diagnostics on the log says now when each cache
+  file is written and deleted. A hash in the log becomes a name again by hashing the helper's names h<gen>_<wx>_<wy> (seconds).
 - **Shapes stored instead of deflated in the zone zips (zip_store.py): flown at Lugano, no gain, closed.** 63.9 fps, 313 frames over 33 ms
   against 66.9 and 234 (one flight each, the new files perhaps cold on the disk). My estimate of a third less per object came
   from the inflating time in the cloud and a fit with much scatter: a cost that grows with the size of the file need not be
@@ -1875,3 +1896,11 @@ Mistakes of the comparison itself, to not repeat:
   1.1 degrees; asphalt 36 %), some 3 ms of 20, needs new slices and once left holes in the roads. Double triangles: 0.4 %.
 - Y_tieni flown: the shapes it holds are gone from the slow lines, 0.02 GB more video memory, but 283 frames over 33 ms against
   234 (something else ran on the PC during the flight): not decided.
+- The cause of that last line (log of Lugano): the jump's map was deleted 15 s after the second move, 52 s after its last use, and 0.2 s later
+  the engine tried to read it again: it holds the first window's texture for good, and the deletion wakes its file watch. Harmless.
+  A longer wait only moves the line; the cache files now stay until the level ends (at most 200, 17 MB).
+- **The csv showed 36 rebuilds where the log had 71 slow ones:** a second rebuild for the same cells had no row, and one within 90 frames of
+  the last threw the last row away. Every rebuild has a row now (kinds colcell and colagain).
+- COL_PREPARE (off): pieces read and decoded in the frames that wait for the gate, only made in the gated one. Replay of the Lugano lap: 668
+  frames making pieces against 1,340, the longest 6 ms against 9.6, 43 rebuilds with COL_HURRY_S 1 against 49, and the car never
+  nearer than 34 m to a missing cell (26). Not flown.

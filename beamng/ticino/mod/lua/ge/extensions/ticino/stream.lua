@@ -109,8 +109,12 @@ M.BASE_FORMAT = 'cache'    -- the combined map's file. 'cache': the PNG and, coo
                            -- at the move, 130 -> 81 ms on average (PC flight 2026-12-23). 'png': the game cooks it in the frame
                            -- of the move. 'dds' (the material names a .dds): that ground is BLACK, only for comparisons
 M.TER_KEEP = true          -- the terrain's cooked textures kept loaded between two moves (terkeep.lua): a move 81 -> 66 ms
+M.CACHE_CHECK = false      -- tests: list the game's cache folder (~1000 files) before and after each move, to log what the
+                           -- game cooked; it costs a long frame itself
 M.OLD_FILES_MS = 15000     -- the files of a window left behind are deleted this long after: the game keeps a texture some
                            -- seconds more and logs "Failed to create resource" when its file goes meanwhile
+M.OLD_CACHE_MAX = 200      -- the cache files of left windows (87 kB each) stay till the level ends, at most this many: the game
+                           -- keeps the first window's texture for good and complains when its file goes
 M.CACHE_AGE_MS = 250       -- a cache file just written is given to the terrain only after this long (not at a jump)
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
@@ -623,11 +627,16 @@ end
 -- job's files grow by it. An error costs only the gain: the game cooks the PNG itself
 local function putCache(job, p, data)
   local ok, res = pcall(function()
-    return tercache.put(p, aoMaps(), type(data) == 'function' and data() or data)
+    local d = type(data) == 'function' and data() or data
+    job.stage = 'cache file'
+    return tercache.put(p, aoMaps(), d)
   end)
   if ok then
     job.cache, job.cacheAt = res, clock()
-    if M.DIAG then job.cacheSeen = tercache.names() end
+    if M.DIAG then
+      for _, c in ipairs(res) do log('I', 'ticino', string.format('cache file written: %s for window (%d, %d), %s', tercache.name(c), job.wx, job.wy, p)) end
+    end
+    if M.CACHE_CHECK then job.cacheSeen = tercache.names() end
   elseif not st.cacheErr then
     st.cacheErr = true
     log('W', 'ticino', 'terrain cache file not written, the game cooks the map itself: ' .. tostring(res))
@@ -652,7 +661,12 @@ local function makeJob(wx, wy)
       if data or not files.serving() then
         putCache(job, h.base, data or function()
           local Wp = st.cfg.window / st.cfg.basePx
-          return table.concat(bc7.parts(terwin.baseAt(st.tcache, st.bcache, st.cfg, st.layerKey, wx, wy, Wp, yieldFn), Wp, yieldFn))
+          job.stage = 'layers of the .ter'
+          local layers = terwin.terLayers(h.ter, st.cfg, yieldFn)
+          job.stage = 'base map'
+          local rows = terwin.combinedRows(st.bcache, st.cfg, st.layerKey, layers, wx, wy, yieldFn)
+          job.stage = 'cooking'
+          return table.concat(bc7.parts(rows, Wp, yieldFn))
         end)
       end
       return true
@@ -660,10 +674,12 @@ local function makeJob(wx, wy)
     return job
   end
   job.co = coroutine.create(function(yieldFn)
+    job.stage = 'blocks'
     local parts = terwin.terParts(terwin.yieldingCache(st.tcache, yieldFn), st.cfg, wx, wy, yieldFn)
+    job.stage = '.ter'
     job.ter = M.TEMP .. 'w' .. serial .. '.ter'
     assert(terwin.writeParts(job.ter, parts, yieldFn))
-    job.base = {}
+    job.base, job.stage = {}, 'base map'
     if M.BASE_COMBINED and st.layerKey then
       local ok, err = pcall(function()
         local Wp, rows = st.cfg.window / st.cfg.basePx, nil
@@ -674,7 +690,7 @@ local function makeJob(wx, wy)
         local p = M.TEMP .. 'base_' .. serial .. (dds and '.dds' or '.png')
         assert(terwin.writeParts(p, dds and bc7.parts(rows, Wp, yieldFn) or png.parts(rows, Wp, Wp, yieldFn), yieldFn))
         job.base.combined = p
-        if M.BASE_FORMAT == 'cache' then putCache(job, p, function() return table.concat(bc7.parts(rows, Wp, yieldFn)) end) end
+        if M.BASE_FORMAT == 'cache' then putCache(job, p, function() job.stage = 'cooking'; return table.concat(bc7.parts(rows, Wp, yieldFn)) end) end
       end)
       if not ok then
         log('E', 'ticino', 'combined base map failed, back to one map a material: ' .. tostring(err))
@@ -700,8 +716,12 @@ local function runJob(job, budgetMs)
   -- the coroutine keeps the yield function of its first resume: it reads this frame's start and budget from the job
   job.t0, job.budget = t0, budgetMs
   local yieldFn = function() if job.budget and clock() - job.t0 > job.budget then coroutine.yield() end end
+  local stage = job.stage or 'start'
   local ok, err = coroutine.resume(job.co, yieldFn)
-  job.ms = job.ms + (clock() - t0)
+  local ms = clock() - t0
+  job.ms = job.ms + ms
+  -- the longest frame and what it did (with a budget the yields should keep it near BUDGET_MS)
+  if ms > (job.stepMs or 0) then job.stepMs, job.stepAt = ms, stage .. (job.stage ~= stage and ' to ' .. tostring(job.stage) or '') end
   job.frames = job.frames + 1
   if not ok then
     log('E', 'ticino', 'window files failed: ' .. tostring(err))
@@ -718,7 +738,13 @@ local function removeFiles(job)
   for _, p in ipairs(job.cache or {}) do fs[#fs + 1] = p end
   for _, p in ipairs(job.extra or {}) do fs[#fs + 1] = p end
   for _, p in ipairs(fs) do
-    if p and FS:fileExists(p) then pcall(function() FS:removeFile(p) end) end
+    if p and FS:fileExists(p) then
+      pcall(function() FS:removeFile(p) end)
+      if M.DIAG and job.cache and p == job.cache[1] then
+        log('I', 'ticino', string.format('cache file deleted: %s of window (%d, %d)%s', tercache.name(p), job.wx, job.wy,
+          FS:fileExists(p) and ', but it is still there' or ''))
+      end
+    end
   end
 end
 
@@ -728,7 +754,14 @@ local function removeLater(job)
 end
 local function removeOld(all)
   while st.old and st.old[1] and (all or clock() - st.old[1].t >= M.OLD_FILES_MS) do
-    removeFiles(table.remove(st.old, 1).job)
+    local job = table.remove(st.old, 1).job
+    if job.cache and not all then
+      st.oldCache = st.oldCache or {}
+      st.oldCache[#st.oldCache + 1] = { cache = job.cache, wx = job.wx, wy = job.wy }
+      job.cache = nil
+      if #st.oldCache > M.OLD_CACHE_MAX then removeFiles(table.remove(st.oldCache, 1)) end
+    end
+    removeFiles(job)
     if not all then return end
   end
 end
@@ -807,9 +840,9 @@ local function apply(job, kind)
     baseMs = tBase, posMs = tPos, terMs = tTer, postMs = tPost, helper = job.helper and 1 or 0, helperWaitMs = job.waitMs } }
   st.afterSwap = { rec = st.watch.rec, n = 0 }
   if job.cacheSeen and mode ~= 'jump' then st.cacheCheck = { job = job, frames = 60 } end
-  log('I', 'ticino', string.format('%s: window at (%d, %d): files %.0f ms in %d frames' .. (job.helper and ' (helper)' or '') .. ', swap %.1f ms (base %.1f, '
+  log('I', 'ticino', string.format('%s: window at (%d, %d): files %.0f ms in %d frames (longest %.1f: %s)' .. (job.helper and ' (helper)' or '') .. ', swap %.1f ms (base %.1f, '
     .. 'position %.1f, terrainFile %.1f, postApply %.1f), grass %.1f ms', kind, job.wx, job.wy, job.ms, job.frames,
-    tApply, tBase, tPos, tTer, tPost, tGrass))
+    job.stepMs or 0, job.stepAt or '', tApply, tBase, tPos, tTer, tPost, tGrass))
   if job.endMs then
     log('I', 'ticino', string.format('window files: last frame %.1f ms (lua %.1f; engine %s), longest %.1f ms, swap %d '
       .. 'frames after it', job.endMs, job.endLua, job.endEngine, job.maxMs, st.gate.frame - job.endFrame))
@@ -918,6 +951,16 @@ local function tryReload(rec)
   end
   local ms = objects.reloadCollisionIfDirty(clock)
   if ms > 0 then st.reloads = st.reloads + 1 end
+  -- every rebuild has its row in the csv: one more for the same cells (objects.COL_HURRY_M), and one that comes while the
+  -- frames after the last are still watched (its row was lost until 2026-12-23: 36 rows, 71 slow frames)
+  if ms > 0 and not rec then
+    rec = { time = os.date('%H:%M:%S'), kind = 'colagain', wx = st.window[1], wy = st.window[2], objsQueued = 0 }
+  end
+  if rec and st.rwatch then
+    local w = st.rwatch
+    w.rec.afterReloadWorstMs, w.rec.afterReloadSlowFrames = w.worst, w.slow
+    perfLine(w.rec)
+  end
   if rec then
     rec.reloadMs = ms
     local s = objects.stats()
@@ -1167,6 +1210,7 @@ local function stop()
   objects.clear()
   forest.clear()
   removeOld(true)
+  for _, j in ipairs(st.oldCache or {}) do removeFiles(j) end
   removeFiles(st.prevJob)
   removeFiles(st.curJob)
   if st.job then removeFiles(st.job) end
@@ -1489,6 +1533,7 @@ local function onUpdate(dtReal)
   if st.lastXY and dtReal and dtReal > 0 then        -- the car's speed, smoothed over ~1 s
     local v = math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) / dtReal
     st.speed = (st.speed or v) + (v - (st.speed or v)) * math.min(1, dtReal)
+    objects.speed = st.speed
   end
   if st.lastXY and dtReal and dtReal > 0 then
     pieces.focus(x, y, (x - st.lastXY[1]) / dtReal, (y - st.lastXY[2]) / dtReal)
@@ -1537,7 +1582,7 @@ local function onUpdate(dtReal)
   end
   -- the collision cells round the car (ProceduralMesh pieces, a few ms a frame)
   if objects.colsPending() then
-    if not mayChange() then return end
+    if not mayChange() then objects.prepareCols(); return end
     st.act = 'cols'
     objects.stepCols(clock, M.COL_BUDGET_MS)
     changed()

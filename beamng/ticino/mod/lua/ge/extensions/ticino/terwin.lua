@@ -16,10 +16,23 @@ local unpack = unpack or table.unpack
 
 M.CACHE_BLOCKS = 16          -- blocks kept in memory (heights + layers, 4.9 MB each at 1280)
 
-local function readAll(path)
+M.READ_BYTES = 262144        -- a block is read in pieces of this size, the frame given back between them: ~3 ms each out of
+                             -- a zip (4.9 MB in one go: 20-56 ms, Lugano 2026-12-23)
+
+local function readAll(path, yieldFn)
   local f = io.open(path, 'rb')
   if not f then return nil end
-  local s = f:read('*a')
+  local s
+  if yieldFn then
+    local t = {}
+    while true do
+      yieldFn()
+      local p = f:read(M.READ_BYTES)
+      if not p then break end
+      t[#t + 1] = p
+    end
+    s = concat(t)
+  else s = f:read('*a') end
   f:close()
   return s
 end
@@ -33,11 +46,12 @@ function M.newCache(dir, max)
   return setmetatable({ dir = dir, max = max or M.CACHE_BLOCKS, data = {}, order = {}, misses = 0 }, Cache)
 end
 
-function Cache:get(name)
+function Cache:get(name, yieldFn)
   local d = self.data[name]
   if d ~= nil then return d or nil end
   self.misses = self.misses + 1
-  d = readAll(self.dir .. name) or false
+  d = readAll(self.dir .. name, yieldFn) or false
+  if self.data[name] ~= nil then return self.data[name] or nil end    -- read by someone else in the frames between
   self.data[name] = d
   self.order[#self.order + 1] = name
   while #self.order > self.max do
@@ -115,7 +129,7 @@ end
 function M.yieldingCache(cache, yieldFn)
   return { get = function(_, name)
     local misses = cache.misses
-    local d = cache:get(name)
+    local d = cache:get(name, yieldFn)
     if cache.misses ~= misses then yieldFn() end
     return d
   end }
@@ -126,6 +140,23 @@ function M.layerParts(cache, cfg, wx, wy, yield)
   local B, W = cfg.block, cfg.window
   local parts = {}
   for r, s in ipairs(windowRows(cache, 't_', B, W, wx, wy, 1, 2 * B * B, '\0', 'south', yield)) do parts[W + 2 + r] = s end
+  return parts
+end
+
+-- The same out of a finished .ter of that window (the helper's, a loose file): no block to read. Only the rows that
+-- combinedRows looks at, one every basePx.
+function M.terLayers(path, cfg, yieldFn)
+  local W, P = cfg.window, cfg.basePx
+  local f = assert(io.open(path, 'rb'))
+  local parts = {}
+  f:seek('set', 5 + 2 * W * W)
+  for r = 0, W - 1 do
+    local s = f:read(W)
+    if not s or #s ~= W then f:close() error('short .ter: ' .. path) end
+    if r % P == math.floor(P / 2) then parts[W + 3 + r] = s end
+    if yieldFn and r % 128 == 127 then yieldFn() end
+  end
+  f:close()
   return parts
 end
 

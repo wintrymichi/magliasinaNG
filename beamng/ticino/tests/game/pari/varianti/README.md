@@ -94,7 +94,7 @@ at every `terrainFile`, ~31 Lua (mostly `terrainFile` itself, which grows with t
 
 | file | what it tests | proof in beamng.log | expected |
 |---|---|---|---|
-| W_cache.json | the cooked map put in the game's own cache under its own name (tercache.lua), works with the helper on, old or new | with `"diagnostics": true` the line `terrain cache: nothing cooked by the game at this move`; no `Texture added for packing` line within a second of a move | ~130 -> ~80 ms, same picture |
+| W_cache.json | the cooked map put in the game's own cache under its own name (tercache.lua), works with the helper on, old or new | with `"diagnostics": true` the line `terrain cache: nothing cooked by the game at this move` (only with `"stream": {"CACHE_CHECK": true}`: it lists the cache folder twice a move, not for timed flights); no `Texture added for packing` line within a second of a move | ~130 -> ~80 ms, same picture |
 | W_cache_tenute.json | and the other terrain textures kept loaded by parked quads (terkeep.lua) | `terrain textures kept loaded: N of N files`; the swap's times against W_cache; the video memory (~170 MB more if nothing is shared) | up to 35 ms less, or nothing: not proven |
 | W_cache_512.json | and a 512 window: rejected before only because each of its moves cooked a map too; the car at least ~96 m from the edge | as above | ~20 ms less a move, three times as many moves |
 | W_cache_512_tenute.json | all three, only if the two above both help | | |
@@ -150,3 +150,5 @@ Flown 2026-12-23: no gain, closed.
 
 `T_piu_X_tieni`: Y_piu_X and Y_tieni together. Fly it with the Lua of col_leak (2026-12-23, late), beside a Y_piu_X of the same Lua.
 `T_avanti128`: the same with COL_AHEAD_M 128: in the replay 51 rebuilds of 21.6 ms against 49 of 23.2. Only if there is time.
+`P_pronte`: Y_piu_X with objects.COL_PREPARE (collision pieces read in the frames that wait for the gate) and COL_HURRY_S 1.
+`P_pronte_tieni`: the same with the textures of Y_tieni. Fly the one that matches the better of Y_piu_X and T_piu_X_tieni.

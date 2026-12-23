@@ -1,0 +1,20 @@
+# Does geodienste.ch answer from a GitHub runner? One request (WFS capabilities), no data.
+# Started by a change of beamng/ticino/av/probe_stamp.txt.
+name: av probe
+
+on:
+  push:
+    paths:
+      - beamng/ticino/av/probe_stamp.txt
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          curl -sSL --max-time 60 -o /tmp/o -w '%{http_code} %{content_type}\n' "https://geodienste.ch/db/av_0/ita?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities"
+          head -c 300 /tmp/o

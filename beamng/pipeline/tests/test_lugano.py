@@ -3,6 +3,7 @@ import json, math
 import numpy as np
 import shapely
 import bng
+import cartelloni
 import case_kit
 import facciate
 import lugano
@@ -89,3 +90,11 @@ def test_old_walls_in_front_of_a_facade_go_back_to_its_line(tmp_path):
     assert n == 3 and np.allclose(y, [0, 0, 0, .5, .5, .5])           # the neighbour's wall stays
     assert np.allclose(V[parts["bld_roof_coppi"][:, 0]], roof)        # and so do the eaves
     assert case_kit.push_back(s, np.zeros(3), [b]) == (s, 0)
+
+
+def test_no_billboard_in_piazza_riforma():
+    # the four boards of the build of 2026-12-23 in the square go, those on the road along the lake stay
+    for c in ((6308, 1452), (6316, 1460), (6362, 1464), (6368, 1468)):
+        assert cartelloni.in_square(c, "ti_1_0") and not cartelloni.in_square(c, "magliaso_pura")
+    for c in ((6352, 1388), (6400, 1420), (6432, 1460), (6362, 1530)):
+        assert not cartelloni.in_square(c, "ti_1_0")
