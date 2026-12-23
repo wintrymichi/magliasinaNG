@@ -631,6 +631,9 @@ local function putCache(job, p, data)
   end)
   if ok then
     job.cache, job.cacheAt = res, clock()
+    if M.DIAG then
+      for _, c in ipairs(res) do log('I', 'ticino', string.format('cache file written: %s for window (%d, %d), %s', tercache.name(c), job.wx, job.wy, p)) end
+    end
     if M.CACHE_CHECK then job.cacheSeen = tercache.names() end
   elseif not st.cacheErr then
     st.cacheErr = true
@@ -733,7 +736,13 @@ local function removeFiles(job)
   for _, p in ipairs(job.cache or {}) do fs[#fs + 1] = p end
   for _, p in ipairs(job.extra or {}) do fs[#fs + 1] = p end
   for _, p in ipairs(fs) do
-    if p and FS:fileExists(p) then pcall(function() FS:removeFile(p) end) end
+    if p and FS:fileExists(p) then
+      pcall(function() FS:removeFile(p) end)
+      if M.DIAG and job.cache and p == job.cache[1] then
+        log('I', 'ticino', string.format('cache file deleted: %s of window (%d, %d)%s', tercache.name(p), job.wx, job.wy,
+          FS:fileExists(p) and ', but it is still there' or ''))
+      end
+    end
   end
 end
 

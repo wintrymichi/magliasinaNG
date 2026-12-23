@@ -1873,3 +1873,6 @@ Mistakes of the comparison itself, to not repeat:
 - Zones that stay on a saved stage (`[from stages]`, `[zone finish <run id>]`) do not need geodienste.ch.
 - For the ~80 other zones the survey should be downloaded once (the export files the site offers for offline use) and
   kept in a draft release, instead of asking the WFS again at each build. Not done yet.
+- "Failed to create resource" after the deletions were moved 15 s later: 7 -> 1 at Lugano, so those 6 were the deleted files. The one left, 93AF29EE...,
+  is the map of h1_8448_2816, the window of the first jump. Cause open: with diagnostics on the log says now when each cache
+  file is written and deleted. A hash in the log becomes a name again by hashing the helper's names h<gen>_<wx>_<wy> (seconds).
