@@ -38,6 +38,7 @@ import optimize_level
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 from terrain import VERGE
 import network
+import tilepool
 
 CHUNK = 128.0
 R_SEARCH = 1.2
@@ -537,7 +538,6 @@ def wall_geometry(ctx=None, each=None):
         for item in items:
             yield from pieces(*item)
         return
-    import tilepool
     for res in tilepool.pmap(lambda item: [each(w) for w in pieces(*item)], items, tilepool.workers(), chunksize=50,
                              label="walls"):
         yield from res
@@ -674,7 +674,6 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(os.path.join(level_dir, rel), name="walls", origin=origin, orient=True)
         return rel, origin, mb.triangle_count()
-    import tilepool
     for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
         ntri += n
         scene.add("MissionGroup/walls", bng.tsstatic(f"/levels/{level_name}/{rel}", origin, collision=True,
@@ -1256,18 +1255,25 @@ def _inside(p, n, fs, cand):
 def covered(T, Nn, fs, before=None):
     """Mask of the triangles T (k, 3, 3), normals Nn, lying whole in faces of fs; before: for each triangle the
     number of first triangles of fs it may lie in (a set against itself: only earlier ones, still there)."""
-    out = np.zeros(len(T), bool)
-    for k in range(len(T)):
-        ok = True
+    def one(k):
         for p in _samples(T[k]):
             cand = fs.near(p)
             if before is not None:
                 cand = [j for j in cand if j < before[k]]
             if not _inside(p, Nn[k], fs, cand):
-                ok = False
-                break
-        out[k] = ok
-        if before is not None and ok:
+                return False
+        return True
+    out = np.zeros(len(T), bool)
+    todo, nw = range(len(T)), tilepool.workers()
+    if nw > 1 and len(T) > 200:
+        out[:] = list(tilepool.pmap(one, todo, nw, chunksize=200, label="wall faces"))
+        if before is None:
+            return out
+        # against itself: what does not lie in the whole set lies in no part of it; the others once more, in order
+        todo = np.flatnonzero(out)
+    for k in todo:
+        out[k] = one(k)
+        if before is not None and out[k]:
             fs.alive[before[k]] = False                  # the set against itself: this one is gone
     return out
 
@@ -1276,7 +1282,7 @@ def double_faces_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
-    shapes = []
+    shapes, items = [], []
     for group, kind in (("walls", "wall"), ("roads/surfaces", "road")):
         f = f"{lv}/main/MissionGroup/{group}/items.level.json"
         if f not in zi.NameToInfo:
@@ -1285,12 +1291,17 @@ def double_faces_step(root, report=None):
             sn = o.get("shapeName", "")
             if o.get("class") != "TSStatic" or not sn.endswith(".dae") or "backfill" in sn:
                 continue
-            text = zi.read(sn.lstrip("/")).decode("utf-8")
-            if "<triangles" not in text:
-                continue
-            V, N, UV, C, parts, node = optimize_level.parse(text)
-            shapes.append(dict(name=sn.lstrip("/"), kind=kind, V=V, N=N, UV=UV, C=C, parts=parts, node=node,
-                               W=V + np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+            items.append((sn.lstrip("/"), kind, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        text = zi.read(item[0]).decode("utf-8")
+        return optimize_level.parse(text) if "<triangles" in text else None
+    for (name, kind, pos), got in zip(items, tilepool.pmap(read, items, tilepool.workers(), chunksize=2,
+                                                           label="wall doubles")):
+        if got is not None:
+            V, N, UV, C, parts, node = got
+            shapes.append(dict(name=name, kind=kind, V=V, N=N, UV=UV, C=C, parts=parts, node=node,
+                               W=V + np.asarray(pos, np.float64)))
     # every steep face triangle: (shape, part, triangle) and its corners
     keys, tris, nrms = {"wall": [], "road": []}, {"wall": [], "road": []}, {"wall": [], "road": []}
     for si, s in enumerate(shapes):

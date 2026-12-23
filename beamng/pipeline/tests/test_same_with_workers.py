@@ -106,3 +106,25 @@ def test_keep_leaves_a_file_without_reading_it(tmp_path, monkeypatch):
                 zo.writestr(i, "longer than before")
     assert sorted(p.name for p in lev.iterdir()) == ["a.txt", "b.txt"]          # c.txt neither kept nor written: gone
     assert (lev / "a.txt").read_text() == "a.txt" and (lev / "b.txt").read_text() == "longer than before"
+
+
+@needs_fork
+def test_wall_faces_in_other_faces_with_workers(monkeypatch):
+    import walls
+    rng = np.random.default_rng(5)
+    base = rng.uniform(0, 12, (260, 2))
+    T = []
+    for x, y in base:                                   # upright faces along x, many of them in the plane of another
+        y = np.round(y)
+        w, h = rng.uniform(0.5, 4, 2)
+        T += [[[x, y, 0], [x + w, y, 0], [x + w, y, h]], [[x, y, 0], [x + w, y, h], [x, y, h]]]
+    T = np.array(T, float)
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    res = {}
+    for n in ("1", "3"):
+        monkeypatch.setenv("TILE_WORKERS", n)
+        fs = walls.FaceSet(T, N)
+        res[n] = (walls.covered(T, N, fs), walls.covered(T, N, fs, before=np.arange(len(T))), fs.alive.copy())
+    assert all(np.array_equal(a, b) for a, b in zip(res["1"], res["3"]))
+    assert 0 < res["1"][1].sum() < len(T)

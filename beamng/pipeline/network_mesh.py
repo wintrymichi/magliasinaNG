@@ -50,7 +50,6 @@ import argparse, json, os, sys, zipfile
 import lamps as pl
 import network_mesh as pu
 import walls as pw
-from config import LEVEL_NAME
 
 TILE = 512.0
 MARGIN = 24.0

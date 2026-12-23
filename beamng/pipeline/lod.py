@@ -351,6 +351,9 @@ def lod_step(root, report=None, workers=None):
             if n in new:
                 zo.writestr(i, new[n], compress_type=i.compress_type)
                 continue
+            if n not in skin_items and n not in nocol:
+                zo.keep(i)
+                continue
             data = zi.read(i)
             if n in skin_items or (n in nocol and any(r.split("/")[-1] in data.decode("utf-8") for r in NO_COLLISION)):
                 objs = [json.loads(l) for l in data.decode("utf-8").splitlines() if l.strip()]

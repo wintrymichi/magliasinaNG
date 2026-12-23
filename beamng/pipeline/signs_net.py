@@ -1146,6 +1146,9 @@ def signs_step(root, report=None):
                 zo.writestr(zipfile.ZipInfo(n, date_time=time.localtime()[:6]), files.pop(n),
                             compress_type=i.compress_type)
                 continue
+            if n.endswith(".dae") or "/art/shapes/" not in n and n.endswith((".png", ".ter", ".cs")):
+                zo.keep(i)
+                continue
             data = zi.read(i)
             if n == group_file:
                 lines = [l for l in data.decode("utf-8").splitlines() if l.strip() and "props_signs.dae" not in l]

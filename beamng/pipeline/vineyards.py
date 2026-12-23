@@ -687,15 +687,15 @@ def ground_step(root, report=None):
                 pos[o["shapeName"].lstrip("/")] = np.asarray(o["position"], np.float64)
     with zi.writer() as zo:
         for i in zi.infolist():
-            data = zi.read(i)
-            if i.filename in pos:
-                text, mv = reseat(data.decode("utf-8"), pos[i.filename], delta)
-                out["shapes"] += 1
-                if mv > 0:
-                    out["moved"] += 1
-                    out["max_move_m"] = round(max(out["max_move_m"], mv), 3)
-                data = text.encode("utf-8")
-            zo.writestr(i, data)
+            if i.filename not in pos:
+                zo.keep(i)
+                continue
+            text, mv = reseat(zi.read(i).decode("utf-8"), pos[i.filename], delta)
+            out["shapes"] += 1
+            if mv > 0:
+                out["moved"] += 1
+                out["max_move_m"] = round(max(out["max_move_m"], mv), 3)
+            zo.writestr(i, text.encode("utf-8"))
     print("vineyards on the terrain:", out)
     if report:
         json.dump(out, open(report, "w"), indent=1)

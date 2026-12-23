@@ -32,6 +32,7 @@ import shapely
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import tilepool
 import osm_surface
 from config import LEVEL_NAME
 from markings_net import read_items
@@ -218,24 +219,23 @@ def sidewalks_step(root, report=None):
     items_name = f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"
     items = read_items(zi, items_name)
     new_dae, tops, top_uv, top_n = {}, [], [], []
-    for o in items:
-        sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
-            continue
+
+    def without_tops(item):
+        """(the new DAE of a road shape without its pavement tops, None when nothing is left, [(tops, uv, normals)]);
+        None for a shape with no pavement."""
+        sn, pos = item
         text = zi.read(sn).decode("utf-8")
         if f'material="{SIDEWALK}-mat"' not in text:
-            continue
+            return None
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        mb = bng.MeshBuilder()
+        pos = np.asarray(pos, np.float64)
+        mb, got = bng.MeshBuilder(), []
         for mat, idx in parts:
             col = C[idx[:, 3]] if C is not None and idx.shape[1] > 3 else None
             if mat == SIDEWALK:
                 F = (V[idx[:, 0]] + pos).reshape(-1, 3, 3)
                 u = up(F)
-                tops.append(F[u])
-                top_uv.append(UV[idx[:, 2]].reshape(-1, 3, 2)[u])
-                top_n.append(N[idx[:, 1]].reshape(-1, 3, 3)[u])
+                got.append((F[u], UV[idx[:, 2]].reshape(-1, 3, 2)[u], N[idx[:, 1]].reshape(-1, 3, 3)[u]))
                 keep = np.repeat(~u, 3)            # the skirts stay
                 if not keep.any():
                     continue
@@ -244,13 +244,23 @@ def sidewalks_step(root, report=None):
             mb.add(mat, V[idx[:, 0]], uvs=UV[idx[:, 2]], normals=N[idx[:, 1]],
                    tris=np.arange(len(idx)).reshape(-1, 3), colors=col)
         if mb.empty():
-            new_dae[sn] = None
-            continue
+            return None, got
         base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "s.dae")
             mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-            new_dae[sn] = open(path, "rb").read()
+            with open(path, "rb") as f:
+                return f.read(), got
+    roads = [(o.get("shapeName", "").lstrip("/"), o.get("position", [0, 0, 0])) for o in items
+             if o.get("class") == "TSStatic" and o.get("shapeName", "").lstrip("/") in zi.NameToInfo]
+    for (sn, _), res in zip(roads, tilepool.pmap(without_tops, roads, tilepool.workers(), label="sidewalks")):
+        if res is None:
+            continue
+        new_dae[sn] = res[0]
+        for t, uv, nr in res[1]:
+            tops.append(t)
+            top_uv.append(uv)
+            top_n.append(nr)
     rep = {"sidewalk_faces": 0, "sidewalk_m2": 0, "kerb_m": {}, "lowered_m": 0, "kerb_lowered_m": 0, "crossings": 0, "objects_raised": 0,
            "forest_raised": 0}
     if not tops:

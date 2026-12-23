@@ -18,6 +18,7 @@ from config import WORK, LEVEL_NAME
 from road_mesh import TriSurface
 import json, os, re, shutil, sys, tempfile, zipfile
 import optimize_level
+import tilepool
 from config import LEVEL_NAME
 
 TILE = 512.0
@@ -259,7 +260,7 @@ def read_items(zi, name):
 
 def shape_tris(zi, lv, objs, keep=None):
     """{material: (k, 3, 3) world triangles} of the TSStatic shapes `objs` of the zip."""
-    out = {}
+    items = []
     for o in objs:
         sn = o.get("shapeName", "")
         if o.get("class") != "TSStatic" or not sn.startswith("/levels/") or keep is not None and not keep(sn):
@@ -267,10 +268,17 @@ def shape_tris(zi, lv, objs, keep=None):
         name = sn.lstrip("/")
         if name not in zi.NameToInfo:
             continue
-        V, N, T, C, parts, _ = optimize_level.parse(zi.read(name).decode("utf-8"))
-        Vw = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        for mat, idx in parts:
-            out.setdefault(mat, []).append(Vw[idx[:, 0]].reshape(-1, 3, 3))
+        items.append((name, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        V, N, T, C, parts, _ = optimize_level.parse(zi.read(item[0]).decode("utf-8"))
+        Vw = V + np.asarray(item[1], np.float64)
+        return [(mat, Vw[idx[:, 0]].reshape(-1, 3, 3)) for mat, idx in parts]
+    out = {}
+    nw = tilepool.workers() if isinstance(zi, bng.LevelFiles) else 1        # an open zip cannot be shared by forks
+    for res in tilepool.pmap(read, items, nw, chunksize=2, label="shapes"):
+        for mat, t in res:
+            out.setdefault(mat, []).append(t)
     return {m: np.concatenate(v) for m, v in out.items()}
 
 
@@ -335,8 +343,10 @@ def markings_step(root):
                 n = i.filename
                 if NET_SHAPE.search(n):
                     continue
-                data = items if n == mk_items else zi.read(i)
-                zo.writestr(i, data, compress_type=i.compress_type)
+                if n == mk_items:
+                    zo.writestr(i, items, compress_type=i.compress_type)
+                else:
+                    zo.keep(i)
             for n, data in sorted(new_files.items()):
                 zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         print("%d network paint shapes (were %d)" % (len(new_files), n_old))
