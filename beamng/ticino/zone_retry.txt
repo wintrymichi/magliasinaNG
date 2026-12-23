@@ -1,4 +1,2 @@
-# pilot of the v3.6 zones: finishing steps of the three whose stages are ready (run 51257543427); Lugano (ti_1_0) follows
+# Manno-Agno (ti_0_0): again on the stages of run 51257543427 after the fix of steep_skin.clip (no point left in a tile)
 ti_0_0
-ti_0_m1
-ti_m1_0
