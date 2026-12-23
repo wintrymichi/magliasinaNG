@@ -1459,3 +1459,6 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   streamer's own perf file (setting diagnostics true) instead of the game's log.
 - A white rectangle on the mountain beyond the lake (Lugano from above, 15 s after coming back from Paradiso) did not show
   in 7 cases with a settled queue nor in 12 shots after a jump from the square: it belongs to the reload, cause open.
+- mly_points.py --ticino fetched 117 zones one square after the other: over 5 h without a word, close to the job's 340 min,
+  and nothing would have been saved. Now 8 zones at a time, a time budget, and a failed zone keeps its old points. Any job
+  that fetches for the whole canton needs these three from the start.
