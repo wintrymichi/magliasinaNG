@@ -228,11 +228,12 @@ def _rejoin(roads, outs, ins, mid):
             P = [float(v) for v in (nb(ry, iy) + nb(rx, ix)) / 2]
             for r, i in ((ry, iy), (rx, ix)):
                 N = roads[r]["nodes"]
-                w = N[i][3]
+                # a road with both its ends here may be down to two nodes, and shorter than i: only its end moves then
+                w, cut = N[0 if i == 0 else -1][3], 2 if len(N) >= 3 else 1
                 if i == 0:
-                    roads[r]["nodes"] = [P + [w]] + N[2:]
+                    roads[r]["nodes"] = [P + [w]] + N[cut:]
                 else:
-                    roads[r]["nodes"] = N[:-2] + [P + [w]]
+                    roads[r]["nodes"] = N[:-cut] + [P + [w]]
                 roads[r]["position"] = roads[r]["nodes"][0][:3]
         return
     for r, i in outs + ins:

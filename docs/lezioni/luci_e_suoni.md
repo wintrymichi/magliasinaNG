@@ -26,8 +26,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   start of the level ("Registered N night lights" in beamng.log: 2,182 in the Malcantone, 0 in every Ticino log), and
   switches only that list; streamed lights come later with isEnabled false and stay off. ticino/lamps.lua switches the
   live ones now (the 200 nearest within 600 m, no shadows, settings "nightLamps"). Whatever the game registers at level
-  start must be done by the streamer for streamed objects: the houses' windows (nightEmissive, also 0 registered) are
-  still dark in the Ticino.
+  start must be done by the streamer for streamed objects. Seen lit in the game (Caslano 112, Bellinzona 200, no fps lost).
+  The windows and signs (nightEmissive, also 0 registered) get their instance colour from objects.lua and lamps.lua.
 - Caslano is in zone ti_0_m1 (x -3390..4290, y -8571..-891), not in ti_m1_0.
 
 ## Sounds

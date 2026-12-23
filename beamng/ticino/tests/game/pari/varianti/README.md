@@ -76,3 +76,6 @@ at least 3 km away): at a spawn in the town the pieces come behind the pause. Re
 
 `T_lontano_separato`: the far tiles that the window leaves are shown 3 frames before the swap, those it covers hidden 3
 frames after it (against `T_finestra`): is the 80-106 ms of the swap frame the terrain, or the far tiles that change with it?
+
+`V_mappa_dds`: the window's base colour map given as a finished BC7 DDS (bc7.lua) instead of a PNG that the game cooks
+in the frame of the swap (43-48 ms, TextureCooker lines in beamng.log), against the defaults. Same colours to the eye?

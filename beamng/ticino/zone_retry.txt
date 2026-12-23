@@ -1,2 +1,2 @@
-# Mendrisio built again whole: path spike, tunnel portal, fences, station
-ti_1_m2
+# Locarno goes on from the failed ai_graph (artifact root-ti_m1_2-failed of run 51333299764)
+ti_m1_2

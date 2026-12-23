@@ -31,6 +31,7 @@ local terwin = require('ticino/terwin')
 local objects = require('ticino/objects')
 local forest = require('ticino/forest')
 local png = require('ticino/png')
+local bc7 = require('ticino/bc7')
 local helper = require('ticino/helper')
 local files = require('ticino/files')
 local pace = require('ticino/pace')
@@ -101,6 +102,8 @@ M.TB_BASE_TEX_SIZE = 0     -- > 0: the TerrainBlock's baseTexSize (the level has
 M.FAR_APART = 0            -- frames between the swap of the terrain and the far tiles' showing (before it) and hiding (after
                            -- it): in flight the swap frame costs 80-106 ms of shadows whatever the block's size, standing
                            -- 35, and about 16 far tiles change in it (a test, 2026-12-23). 0: all in the swap's frame
+M.BASE_FORMAT = 'png'      -- the combined map's file: 'png' (the game cooks it into a BC7 DDS in the frame of the swap, 43-48 ms)
+                           -- or 'dds', cooked here in the frames before (bc7.lua, ~13 ms in all); not with the helper's
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
                            -- then terrainFile: checked after the swap, back to setPosition if the block did not move)
@@ -609,8 +612,9 @@ local function makeJob(wx, wy)
         if st.slotPx and st.slotPx > Wp then  -- a 512 window: its map at the texture set's size
           rows, Wp = terwin.baseAt(st.tcache, st.bcache, st.cfg, st.layerKey, wx, wy, st.slotPx, yieldFn)
         else rows = terwin.combinedRows(st.bcache, st.cfg, st.layerKey, parts, wx, wy, yieldFn) end
-        local p = M.TEMP .. 'base_' .. serial .. '.png'
-        assert(terwin.writeParts(p, png.parts(rows, Wp, Wp, yieldFn), yieldFn))
+        local dds = M.BASE_FORMAT == 'dds'
+        local p = M.TEMP .. 'base_' .. serial .. (dds and '.dds' or '.png')
+        assert(terwin.writeParts(p, dds and bc7.parts(rows, Wp, yieldFn) or png.parts(rows, Wp, Wp, yieldFn), yieldFn))
         job.base.combined = p
       end)
       if not ok then
@@ -1363,7 +1367,7 @@ local function onUpdate(dtReal)
     pieces.focus(x, y, (x - st.lastXY[1]) / dtReal, (y - st.lastXY[2]) / dtReal)
   end
   st.lastXY = { x, y }
-  lamps.update(dtReal, objects.nightLights, x, y)
+  lamps.update(dtReal, objects.nightLights, x, y, objects)
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
   if useHelper() then
