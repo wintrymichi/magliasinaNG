@@ -1653,3 +1653,16 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - Locarno's ai_graph failed a second time on a road of one node, made inside the step: `_rejoin` trims both ends of a
   road that leaves the source AND arrives at the sink, and checked its length only once. A check at the entry of a step
   (the first fix) does not cover what its own passes make.
+
+## Why the terrain swap costs twice as much in flight (2026-12-23)
+
+- Standing, a real move of the block costs 70 ms: Lua 29 + shadows 34. Moving it by two cells, the far tiles that change
+  with it (FAR_APART 3: no gain) and the camera's motion add nothing. In flight the shadows are 80-106.
+- The rest is the base colour map: the game cooks every new PNG into a BC7 DDS inside the frame that draws the terrain
+  first (beamng.log at each move: "TerrainCellMaterial| Texture added for packing, because cache outdated", "TextureCooker|
+  ... imported in 0.043 secs"). One file a move in temp/art/terrainMaterialCache, never deleted (857 of ours).
+- `bc7.lua` makes such a file in Lua in the frames before the move (256 px, 9 mipmaps, 13 ms in all, 48 dB):
+  `BASE_FORMAT = "dds"`. Whether the game takes it without cooking it again: see varianti/README.md (V_mappa_dds).
+- baseTexSize 256, lightMapSize 64, screenError 32 and a 512 window do not lower the cost of a move.
+- In the same day's flights the grass in 128 m squares and the forest passes of 15 ms took the frames over 33 ms from
+  140 to 27 a lap (Malcantone v3.5: 60).

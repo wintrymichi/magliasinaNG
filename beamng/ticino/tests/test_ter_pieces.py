@@ -61,6 +61,7 @@ def make_level(root):
 FAST, TELE = {"SPEED": "250"}, {"TELEPORT": "500,500,8,900,650,14,-5800,-3400,20"}
 CASES = [
     ("window 1024 (the default)", {}, {}, 60, r"^terrain: 0 placements"),
+    ("window 1024, base map as dds", {"stream": {"BASE_FORMAT": "dds"}}, {}, 60, None),
     ("window 1024, far tiles apart", {"stream": {"FAR_APART": 3}}, {}, 60, None),
     ("window 1024, far tiles apart, 250 km/h", {"stream": {"FAR_APART": 3}}, FAST, 40, None),
     ("window 1024, far tiles apart, teleports", {"stream": {"FAR_APART": 3}}, TELE, 26, None),
