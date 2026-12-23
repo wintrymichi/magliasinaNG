@@ -1462,3 +1462,7 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - mly_points.py --ticino fetched 117 zones one square after the other: over 5 h without a word, close to the job's 340 min,
   and nothing would have been saved. Now 8 zones at a time, a time budget, and a failed zone keeps its old points. Any job
   that fetches for the whole canton needs these three from the start.
+- Camera and object heights in the level `ticino` are metres above sea level (lake of Lugano 271, of Locarno 193). `z0` 150 of
+  zones/ticino_plan.json is only the terrain block's offset: the camera plan of the reel (2026-12-23) had taken 150 m off
+  every height and would have filmed from under the ground. Check a new plan against the heights of the AI roads
+  (main/MissionGroup/AIRoads of ticino_base_1.zip, read with zipremote.py).

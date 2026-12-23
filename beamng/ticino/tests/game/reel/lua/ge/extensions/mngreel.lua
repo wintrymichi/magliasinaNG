@@ -5,13 +5,15 @@
 --                    "SHOT <id> start/end" with the time of day, to cut the recording.
 -- cfg.mode "frames": the camera stands still at each of seconds * fps positions and the game saves one picture each
 --                    (screenshots/mngreel/<id>/00001.jpg): smooth at any frame rate; water and clouds run too fast.
--- Shot: { "id", "seconds", "fov", "cam": [[x, y, z], ...], "look": [[x, y, z], ...] }, level metres (z = m a.s.l. - 150).
+-- Shot: { "id", "seconds", "fov", "cam": [[x, y, z], ...], "look": [[x, y, z], ...] }, level metres (z = m a.s.l.).
+-- Drive: { "id", "seconds", "drive": <route of /mngreel/drives.json, make_drive.py>, "camera": "orbit" or "driver" }: the
+-- car follows the points by itself (scriptai, no AI road map needed), always in real time, also in mode "frames".
 -- The camera never goes lower than cfg.clear metres over the ground or a roof.
 local M = {}
 
 local cfg, phase, t = nil, 'menu', 0
-local iShot, iFrame, quiet, lastLine = 1, 0, 0, nil
-local lines = {}
+local iShot, iFrame, quiet, lastLine, begun = 1, 0, 0, nil, false
+local lines, drives = {}, nil
 
 local function out(s)
   lines[#lines + 1] = os.date('%H:%M:%S') .. ' ' .. s
@@ -53,6 +55,25 @@ local function place(shot, u)
   core_camera.setFOV(0, shot.fov or 55)
 end
 
+-- The car at the start of the route, looking along it
+local function carToStart(shot)
+  local route = drives and drives[shot.drive]
+  local veh = getPlayerVehicle(0)
+  if not route or not veh then return false end
+  local p, q = route[1], route[2]
+  local rot = quatFromDir(-vec3(q[1] - p[1], q[2] - p[2], 0):normalized(), vec3(0, 0, 1))
+  veh:setPositionRotation(p[1], p[2], p[3] + 0.5, rot.x, rot.y, rot.z, rot.w)
+  return true
+end
+
+local function carGo(shot)
+  local parts = {}
+  for i, r in ipairs(drives[shot.drive]) do
+    parts[i] = string.format('{x=%.2f,y=%.2f,z=%.2f,t=%.2f}', r[1], r[2], r[3], r[4] + 3)
+  end
+  getPlayerVehicle(0):queueLuaCommand('ai.startFollowing({path={' .. table.concat(parts, ',') .. '}})')
+end
+
 local function streamer()
   local s = rawget(_G, 'ticino_stream') and ticino_stream.status and ticino_stream.status()
   return type(s) == 'table' and s or nil
@@ -67,7 +88,7 @@ end
 
 local function nextShot()
   iShot = iShot + 1
-  phase, t, quiet, lastLine = 'wait', 0, 0, nil
+  phase, t, quiet, lastLine, begun = 'wait', 0, 0, nil, false
   if not cfg.shots[iShot] then out('DONE'); phase = 'done' end
 end
 
@@ -87,19 +108,39 @@ local function run(dt)
   elseif phase == 'settle' and t > (cfg.settle or 20) then
     commands.setFreeCamera()
     if extensions.ui_visibility then extensions.ui_visibility.setCef(false) end
+    if cfg.car then pcall(function() core_vehicles.replaceVehicle(cfg.car, {}) end) end
+    drives = jsonReadFile('/mngreel/drives.json')
     if cfg.tod then core_environment.setTimeOfDay({ time = cfg.tod, play = false }) end
-    ticino_stream.followCamera(true)
     phase, t = 'wait', 0
   elseif phase == 'wait' then
     local shot = cfg.shots[iShot]
-    place(shot, 0)
+    if not begun then
+      begun = true
+      if shot.drive then
+        if not carToStart(shot) then out('SHOT ' .. shot.id .. ' no route or no car, skipped'); nextShot(); return end
+        ticino_stream.followCamera(false)
+        commands.setGameCamera()
+        core_camera.setByName(0, shot.camera or 'orbit')
+      else
+        commands.setFreeCamera()
+        ticino_stream.followCamera(true)
+      end
+    end
+    if not shot.drive then place(shot, 0) end
     local l = countsLine()
     if l ~= lastLine then lastLine, quiet = l, 0 else quiet = quiet + dt end
     local late = t > (cfg.maxWait or 240)
     if t > (cfg.minWait or 20) and (quiet > (cfg.quiet or 6) or late) then
       if late then out('SHOT ' .. shot.id .. ' the streamer never got quiet: check the picture') end
+      if shot.drive then carToStart(shot); carGo(shot) end
       out('SHOT ' .. shot.id .. ' start')
-      phase, t, iFrame = cfg.mode == 'frames' and 'frames' or 'live', 0, 0
+      phase, t, iFrame = shot.drive and 'drive' or cfg.mode == 'frames' and 'frames' or 'live', 0, 0
+    end
+  elseif phase == 'drive' then
+    local shot = cfg.shots[iShot]
+    if t > shot.seconds + 0.5 then
+      getPlayerVehicle(0):queueLuaCommand('ai.stopFollowing()')
+      out('SHOT ' .. shot.id .. ' end'); nextShot()
     end
   elseif phase == 'live' then
     local shot = cfg.shots[iShot]
