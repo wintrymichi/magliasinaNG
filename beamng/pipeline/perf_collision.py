@@ -33,6 +33,7 @@ import multiprocessing as mp
 import numpy as np
 import cdae
 import lite
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 
 MARK = "art/perf_collision.json"
@@ -615,7 +616,8 @@ def prepare(lv, statics):
     DIST = (ndi.distance_transform_edt(~R) * GRID).astype(np.float32)
 
 
-def collision_step(root, report=None, workers=1):
+def collision_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = os.path.join(root, "levels", LEVEL_NAME)
     if os.path.exists(f"{lv}/{MARK}"):

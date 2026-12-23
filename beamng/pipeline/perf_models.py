@@ -36,6 +36,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import cdae
 import lite
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SIZE, TER_SQUARE
 
 PIX_K = 1000.0               # px of 1 m at 1 m (optimize_level.PIX_K)
@@ -514,7 +515,8 @@ def _init(h, near):
     lite.H, NEAR_R = h, near
 
 
-def models_step(root, report=None, workers=1):
+def models_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = os.path.join(root, "levels", LEVEL_NAME)
     if os.path.exists(f"{lv}/{MARK}"):

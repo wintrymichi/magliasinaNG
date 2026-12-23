@@ -24,6 +24,7 @@ Idempotent: art/perf_joints.json marks a level that had it. Alone: python perf_j
 import glob, json, os, re, struct, sys, time
 import numpy as np
 import cdae
+import tilepool
 from config import LEVEL_NAME
 from perf_far import _write, read_materials
 from road_seams import Faces
@@ -194,7 +195,8 @@ def _each(paths, M, workers):
         yield from pool.imap_unordered(_tile, jobs)
 
 
-def joints_step(root, report=None, workers=1):
+def joints_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = root if os.path.isdir(os.path.join(root, "main")) else os.path.join(root, "levels", LEVEL_NAME)
     if os.path.exists(os.path.join(lv, MARK)):
