@@ -30,11 +30,11 @@ skin's three, the vineyards, the far trees, imposters) are only given the collis
 
 A finishing step of build_level.py (FINISH), last but the texture steps; alone: python build_level.py --finish lod
 """
-import json, os, re, time, zipfile
-from multiprocessing import Pool
+import json, os, re, time
 import numpy as np
 import bng
 import optimize_level
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_X1, TER_Y1
 
 PIX_K = optimize_level.PIX_K
@@ -66,8 +66,9 @@ NO_COLLISION = (r"buildings/relief/relief_r_",)
 
 
 def _geom_block(s, gid):
-    m = re.search(r'<geometry id="%s" .*?</geometry>' % re.escape(gid), s, re.S)
-    return m.group(0) if m else None
+    a = s.find(f'<geometry id="{gid}" ')
+    b = s.find("</geometry>", a)
+    return s[a:b + 11] if a >= 0 and b >= 0 else None
 
 
 def _arr(block, name):
@@ -93,12 +94,35 @@ def parse_geom(s, gid="g"):
     return out
 
 
+def unique_rows(K):
+    """np.unique(K, axis=0): the first row and the number of every row of integers, the columns packed into as few
+    64-bit numbers as they need (six times faster than comparing rows)."""
+    keys, k, size = [], None, 1
+    for c in K.T:
+        lo = int(c.min())
+        n = int(c.max()) - lo + 1
+        if k is not None and size * n < 2 ** 63:
+            k, size = k * n + (c - lo), size * n
+            continue
+        if k is not None:
+            keys.append(k)
+        k, size = c - lo, n
+    keys.append(k)
+    o = np.argsort(k, kind="stable") if len(keys) == 1 else np.lexsort(keys[::-1])
+    new = np.zeros(len(o), bool)
+    new[0] = True
+    for k in keys:
+        s = k[o]
+        new[1:] |= s[1:] != s[:-1]
+    inv = np.empty(len(o), np.int64)
+    inv[o] = np.cumsum(new) - 1
+    return o[new], inv
+
+
 def border_corners(parts):
     """(n_corners,) bool: the corners on a border edge of the mesh (an edge of one triangle), all materials together."""
     P = np.concatenate([p[1] for p in parts]).reshape(-1, 3)
-    key = np.round(P * 1000).astype(np.int64)
-    _, vid = np.unique(key, axis=0, return_inverse=True)
-    vid = vid.ravel()
+    vid = unique_rows(np.round(P * 1000).astype(np.int64))[1]
     tri = vid.reshape(-1, 3)
     E = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     E.sort(1)
@@ -126,8 +150,7 @@ def cluster(parts, cell, keep, zmax=False):
     exact = np.round(P * 1000).astype(np.int64)
     key = np.where(keep[:, None], exact, g)
     key = np.column_stack([key, keep.astype(np.int64)])
-    _, cid = np.unique(key, axis=0, return_inverse=True)
-    cid = cid.ravel()
+    cid = unique_rows(key)[1]
     n = int(cid.max()) + 1
     cnt = np.bincount(cid, minlength=n)
     rep = np.column_stack([np.bincount(cid, P[:, j], n) for j in range(3)]) / np.maximum(cnt, 1)[:, None]
@@ -143,9 +166,7 @@ def cluster(parts, cell, keep, zmax=False):
         ok = (G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 0] != G[:, 2])
         idx = np.flatnonzero(ok)
         if len(idx):
-            s = np.sort(G[idx], 1)
-            _, first = np.unique(s, axis=0, return_index=True)
-            idx = idx[np.sort(first)]
+            idx = idx[np.sort(unique_rows(np.sort(G[idx], 1))[0])]
         if not len(idx):
             continue
         out.append((mat, rep[G[idx]], U[idx], Nm[idx], C[idx] if C is not None else None))
@@ -268,12 +289,7 @@ def process(args):
     return name, s, {"kind": "far", "tri": ntri(parts), "far": ntri(far), "near_size": dh, "far_size": d0}
 
 
-PAVED = None
-
-
-def _init(paved):
-    global PAVED
-    PAVED = paved
+PAVED = None                 # shared with the workers by the fork
 
 
 def items_index(zi, lv):
@@ -296,60 +312,60 @@ def paved_raster(zi, index):
     nx = int((TER_X1 - TER_X0) / GRID) + 2
     ny = int((TER_Y1 - TER_Y0) / GRID) + 2
     R = np.zeros((ny, nx), bool)
-    for n, (_, pos) in index.items():
-        rel = n.split("/art/shapes/", 1)[-1]
-        if not any(re.match(p, rel) for p in PAVED_SHAPES) or n not in zi.NameToInfo:
-            continue
-        s = zi.read(n).decode("utf-8")
-        for gid in ("g",):
-            b = _geom_block(s, gid)
-            if b is None:
-                continue
-            V = _arr(b, f"{gid}-pa").reshape(-1, 3) + np.asarray(pos, np.float64)
-            ix = ((V[:, 0] - TER_X0) / GRID).astype(np.int64)
-            iy = ((V[:, 1] - TER_Y0) / GRID).astype(np.int64)
-            ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
-            R[iy[ok], ix[ok]] = True
+
+    def cells(item):
+        n, (_, pos) = item
+        b = _geom_block(zi.read(n).decode("utf-8"), "g")
+        if b is None:
+            return np.zeros(0, np.int64)
+        V = _arr(b, "g-pa").reshape(-1, 3) + np.asarray(pos, np.float64)
+        ix = ((V[:, 0] - TER_X0) / GRID).astype(np.int64)
+        iy = ((V[:, 1] - TER_Y0) / GRID).astype(np.int64)
+        ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
+        return np.unique(iy[ok] * nx + ix[ok])
+    shapes = [i for i in index.items() if i[0] in zi.NameToInfo
+              and any(re.match(p, i[0].split("/art/shapes/", 1)[-1]) for p in PAVED_SHAPES)]
+    for c in tilepool.pmap(cells, shapes, tilepool.level_workers(zi), chunksize=4, label="paved raster"):
+        R.ravel()[c] = True
     r = int(np.ceil(ROAD_KEEP / GRID))
     yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
     return binary_dilation(R, structure=(xx * xx + yy * yy) <= r * r + 0.5) | R
 
 
 def lod_step(root, report=None, workers=None):
+    global PAVED
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     index = items_index(zi, lv)
-    paved = paved_raster(zi, index)
-    print("lod: paved raster %.1f %% of the map (%.0f s)" % (100 * paved.mean(), time.time() - t0), flush=True)
+    PAVED = paved_raster(zi, index)
+    print("lod: paved raster %.1f %% of the map (%.0f s)" % (100 * PAVED.mean(), time.time() - t0), flush=True)
     names = [n for n in zi.namelist() if n.startswith(f"{lv}/art/shapes/") and n.endswith(".dae")]
-    workers = workers or int(os.environ.get("PATCH_WORKERS", "2"))
-    new, stats = {}, {}
-
-    def jobs():
-        for n in names:
-            pos = np.asarray(index.get(n, (None, [0, 0, 0]))[1], np.float64)
-            yield n, zi.read(n).decode("utf-8"), pos
-    with Pool(workers, initializer=_init, initargs=(paved,)) as pool:
-        for n, s, st in pool.imap_unordered(process, jobs(), chunksize=4):
-            if s is not None:
-                new[n] = s.encode("utf-8")
-            if st:
-                k = st["kind"]
-                a = stats.setdefault(k, {"shapes": 0, "tri": 0, "far": 0, "col": 0})
-                a["shapes"] += 1
-                a["tri"] += st.get("tri", 0)
-                a["far"] += st.get("far", 0)
-                a["col"] += st.get("col", 0)
-    # the skin's TSStatics collide with their collision mesh; the unreachable shapes do not collide
-    skin_items = {index[n][0] for n in new if re.search(SKIN, n) and n in index}
+    workers = workers or max(int(os.environ.get("PATCH_WORKERS", "2")), tilepool.workers())
+    new, stats = set(), {}
     nocol = {f for f, _ in index.values()}
     ncol_off = 0
     with zi.writer() as zo:
+        def one(n):
+            """The worker reads and writes its shape itself: 5 GB of text went through this process twice."""
+            _, s, st = process((n, zi.read(n).decode("utf-8"), np.asarray(index.get(n, (None, [0, 0, 0]))[1], np.float64)))
+            if s is not None:
+                zo.writestr(n, s)
+            return s is not None, n in zo.new, st
+        for n, (changed, written, st) in zip(names, tilepool.pmap(one, names, workers, chunksize=4, label="lod")):
+            if changed:
+                new.add(n)
+                (zo.new if written else zo.kept).add(n)
+            if st:
+                a = stats.setdefault(st["kind"], {"shapes": 0, "tri": 0, "far": 0, "col": 0})
+                a["shapes"] += 1
+                for k in ("tri", "far", "col"):
+                    a[k] += st.get(k, 0)
+        # the skin's TSStatics collide with their collision mesh; the unreachable shapes do not collide
+        skin_items = {index[n][0] for n in new if re.search(SKIN, n) and n in index}
         for i in zi.infolist():
             n = i.filename
             if n in new:
-                zo.writestr(i, new[n], compress_type=i.compress_type)
                 continue
             if n not in skin_items and n not in nocol:
                 zo.keep(i)
