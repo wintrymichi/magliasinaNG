@@ -16,6 +16,7 @@ files (tests/test_dae2cdae.py).
 """
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -40,7 +41,8 @@ _NODE = re.compile(rb'<node id="[^"]*" name="([^"]*)"[^>]*>\s*<instance_geometry
                    rb'</instance_geometry>', re.S)
 _BIND = re.compile(rb'<instance_material symbol="([^"]+)" target="#([^"]+)"')
 _MAT = re.compile(rb'<material id="([^"]+)" name="([^"]*)"')
-_GEOM = re.compile(rb'<geometry id="([^"]+)"[^>]*>(.*?)</geometry>', re.S)
+# the text of the numbers is skipped in one go: with (.*?) every character of it was a step of the engine
+_GEOM = re.compile(rb'<geometry id="([^"]+)"[^>]*>((?:[^<]++|<(?!/geometry>))*+)</geometry>')
 _SRC = re.compile(rb'<source id="([^"]+)">\s*<float_array id="[^"]*" count="(\d+)">([^<]*)</float_array>\s*'
                   rb'<technique_common>\s*<accessor source="[^"]*" count="(\d+)" stride="(\d+)"', re.S)
 _VERTS = re.compile(rb'<vertices id="([^"]+)">\s*<input semantic="POSITION" source="#([^"]+)"/>\s*</vertices>')
@@ -61,8 +63,9 @@ def _floats(text, count):
 
 def parse(data):
     """(materials [name], details [(size, mesh dict)], object name) of a bng.write_dae shape."""
+    tags = re.sub(rb">[^<a-z]{99,}<", b"><", data)              # without the numbers: ten searches through 1 % of the text
     for bad in _REFUSE:
-        if bad in data:
+        if bad in tags:
             raise Unsupported(bad.decode())
     if b"<up_axis>Z_UP</up_axis>" not in data or not re.search(rb'<unit [^>]*meter="1"', data):
         raise Unsupported("not metres / Z up")
@@ -160,7 +163,12 @@ def _mesh(geo, binds, mat_name, materials, mindex):
         if corners[:, j].min() < 0 or corners[:, j].max() >= len(src[kinds[k][0]]):
             raise Unsupported("index out of range")
     # one vertex per distinct corner tuple (the importer's vertex tuples); the writer numbers them by first use
-    uniq, inv = np.unique(corners, axis=0, return_inverse=True)
+    n = (corners.max(0) + 1).tolist()
+    if math.prod(n) < 2 ** 63:            # the tuple as one number: the same order, much faster than comparing rows
+        _, first, inv = np.unique(np.ravel_multi_index(corners.T, n), return_index=True, return_inverse=True)
+        uniq = corners[first]
+    else:
+        uniq, inv = np.unique(corners, axis=0, return_inverse=True)
     inv = inv.reshape(-1)
     col = {k: uniq[:, j] for j, k in enumerate(order)}
     mesh = {"positions": src[kinds[b"VERTEX"][0]][col[b"VERTEX"]][:, :3],

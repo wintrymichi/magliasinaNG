@@ -963,7 +963,7 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             if i.filename not in files and i.filename not in gone:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, data in sorted(files.items()):
             if isinstance(data, list):
                 data = "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in data).encode("utf-8")

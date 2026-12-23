@@ -430,6 +430,9 @@ def grass_step(root):
             n = i.filename
             if "/art/shapes/groundcover/gc_atlas" in n:
                 continue
+            if not n.endswith((".json", ".md")):
+                zo.keep(i)
+                continue
             data = zi.read(i)
             if re.fullmatch(r"levels/[^/]+/README\.md", n):
                 data = open(LEVEL_README, "rb").read()

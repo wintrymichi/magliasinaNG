@@ -1,7 +1,10 @@
 """A finishing step that fails in a Ticino zone leaves the level and its record as they were before it (build_level.py)."""
 import json
 import os
+import signal
+import subprocess
 import sys
+import time
 import types
 
 import pytest
@@ -64,3 +67,59 @@ def test_a_file_written_into_is_told(level, monkeypatch, capfd):
         build_level.finish(rest=True)
     assert "is not the one before grass" in capfd.readouterr().out
     assert fg.state(fg.load(str(level)), "grass") == "started"
+
+
+def test_the_workers_of_a_killed_step_go_with_it(level, monkeypatch):
+    """The OOM killer takes the step's own process: a worker that stayed held the log's pipe and the job for hours."""
+    def two(root):
+        child = subprocess.Popen(["sleep", "60"])
+        with open(os.path.join(root, "pid"), "w") as f:
+            f.write(str(child.pid))
+        os.kill(os.getpid(), signal.SIGKILL)
+    steps(monkeypatch, two)
+    t0 = time.time()
+    with pytest.raises(SystemExit):
+        build_level.finish(rest=True)
+    assert time.time() - t0 < 20
+    pid = (level.parent.parent / "pid").read_text()
+    for _ in range(50):
+        try:
+            if open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[0] == "Z":
+                break
+        except OSError:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail("the worker is still there")
+    assert fg.state(fg.load(str(level)), "grass") is None
+
+
+def test_a_build_killed_in_a_step_goes_on_before_it(level, monkeypatch):
+    seen = []
+    steps(monkeypatch, lambda root: seen.append((level / "items.level.json").read_text()))
+    build_level.finish(["optimize"])
+    reg = fg.load(str(level))
+    fg.mark(reg, "grass", "started")
+    fg.save(str(level), reg)
+    build_level.Before()                                                    # and then the build is killed
+    (level / "items.level.json").write_text("half writ")
+    monkeypatch.setattr(build_level, "STEP_FORK", False)
+    build_level.finish(rest=True)
+    assert seen == ['{"a": 1}\n']
+    assert [r["state"] for r in fg.load(str(level))["history"] if r["step"] == "grass"] == ["started", "done"]
+
+
+def test_an_optimisation_that_lost_a_worker_runs_again_with_one(level, monkeypatch):
+    from concurrent.futures.process import BrokenProcessPool
+
+    def two(root):
+        with open(level / "items.level.json", "a") as f:
+            f.write(os.environ["TILE_WORKERS"])
+        if os.environ["TILE_WORKERS"] != "1":
+            raise BrokenProcessPool("a worker died")
+    steps(monkeypatch, two)
+    monkeypatch.setenv("TILE_WORKERS", "4")
+    monkeypatch.setattr(build_level, "FINISH", [("perf_clean", "fake_steps", "two", {})])
+    build_level.finish(rest=True)
+    assert (level / "items.level.json").read_text() == '{"a": 1}\n1' and os.environ["TILE_WORKERS"] == "4"
+    assert "note" not in fg.load(str(level))["history"][-1]

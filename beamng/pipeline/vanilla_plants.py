@@ -54,11 +54,11 @@ def _geoms(s):
     for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
         G = gm.group(0)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gm.group(1)), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3)
         blocks = []
         for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
             stride = len(re.findall(r"<input ", b.group(3)))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             blocks.append((b, b.group(1)[:-4] if b.group(1).endswith("-mat") else b.group(1), idx))
         out.append((gm, V, blocks))
     return out

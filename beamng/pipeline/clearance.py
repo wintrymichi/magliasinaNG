@@ -162,34 +162,50 @@ def clear_network(entries, drv):
     for kind, clear in (("road", ROAD_CLEAR), ("path", PATH_CLEAR)):
         d, _, _ = drv.dist_dir(kind, X, Y)
         need[kind] = d
-    for i, e in enumerate(entries):
-        low = e["kind"] != "tree" or e.get("h", 99.0) < LOW_TREE
-        reach = (e["r"] + e.get("L", 0.0) - EDGE_OVERHANG) if low else 0.0
-        req = {"road": max(ROAD_CLEAR, reach), "path": max(PATH_CLEAR, reach)}
-        if need["road"][i] >= req["road"] and need["path"][i] >= req["path"]:
-            out[i] = (e["x"], e["y"])
-            continue
-        limit = MOVE_TREE if e["kind"] == "tree" else MAX_SHIFT
-        x, y, moved = e["x"], e["y"], 0.0
-        for _ in range(4):
-            worst, step, ux, uy = None, 0.0, 0.0, 0.0
-            for kind in ("road", "path"):
-                if e["kind"] == "hedge":
-                    t = np.linspace(-e["L"], e["L"], max(3, int(np.ceil(2 * e["L"] / 0.5)) + 1))
-                    px, py = x + np.cos(e["theta"]) * t, y + np.sin(e["theta"]) * t
-                    reqk = max(PATH_CLEAR if kind == "path" else ROAD_CLEAR, e["r"] - EDGE_OVERHANG)
-                else:
-                    px, py = np.array([x]), np.array([y])
-                    reqk = req[kind]
-                d, vx, vy = drv.dist_dir(kind, px, py)
-                j = int(np.argmin(d))
-                if reqk - d[j] > step:
-                    step, ux, uy = reqk - d[j], vx[j], vy[j]
-            if step <= 0:
-                out[i] = (x, y)
-                break
-            moved += step + 0.05
-            if moved > limit:
-                break
-            x, y = x + ux * (step + 0.05), y + uy * (step + 0.05)
+    # by TILE_D tile, the tiles in forked workers (TILE_WORKERS): Drivable keeps 64 tiles, and the entries in the
+    # order of their model asked for the ~600 of a Ticino zone over and over (Lugano: 15 min, most of it the same
+    # unions made again). Every entry on its own: the order changes nothing
+    import tilepool
+    key = np.column_stack([np.floor(X / TILE_D), np.floor(Y / TILE_D)]).astype(np.int64)
+    order = np.lexsort((key[:, 1], key[:, 0]))
+    cuts = np.flatnonzero((np.diff(key[order], axis=0) != 0).any(1)) + 1
+    groups = np.split(order, cuts)
+
+    def tile(ids):
+        return [_clear_one(entries[i], need["road"][i], need["path"][i], drv) for i in ids]
+    for ids, res in zip(groups, tilepool.pmap(tile, groups, tilepool.workers(), label="clear_network")):
+        for i, r in zip(ids, res):
+            out[i] = r
     return out
+
+
+def _clear_one(e, d_road, d_path, drv):
+    """clear_network for one entry, d_road and d_path m from the surfaces: None (dropped) or the (x, y) to use."""
+    low = e["kind"] != "tree" or e.get("h", 99.0) < LOW_TREE
+    reach = (e["r"] + e.get("L", 0.0) - EDGE_OVERHANG) if low else 0.0
+    req = {"road": max(ROAD_CLEAR, reach), "path": max(PATH_CLEAR, reach)}
+    if d_road >= req["road"] and d_path >= req["path"]:
+        return e["x"], e["y"]
+    limit = MOVE_TREE if e["kind"] == "tree" else MAX_SHIFT
+    x, y, moved = e["x"], e["y"], 0.0
+    for _ in range(4):
+        step, ux, uy = 0.0, 0.0, 0.0
+        for kind in ("road", "path"):
+            if e["kind"] == "hedge":
+                t = np.linspace(-e["L"], e["L"], max(3, int(np.ceil(2 * e["L"] / 0.5)) + 1))
+                px, py = x + np.cos(e["theta"]) * t, y + np.sin(e["theta"]) * t
+                reqk = max(PATH_CLEAR if kind == "path" else ROAD_CLEAR, e["r"] - EDGE_OVERHANG)
+            else:
+                px, py = np.array([x]), np.array([y])
+                reqk = req[kind]
+            d, vx, vy = drv.dist_dir(kind, px, py)
+            j = int(np.argmin(d))
+            if reqk - d[j] > step:
+                step, ux, uy = reqk - d[j], vx[j], vy[j]
+        if step <= 0:
+            return x, y
+        moved += step + 0.05
+        if moved > limit:
+            return None
+        x, y = x + ux * (step + 0.05), y + uy * (step + 0.05)
+    return None

@@ -59,7 +59,7 @@ def same_textures_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             if i.filename not in new_files and i.filename not in gone:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, text in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(nm, now), text.encode("utf-8"), compress_type=zipfile.ZIP_DEFLATED)
     rep = {"textures": len(first) + len(dup), "copies": len(dup), "removed": len(gone), "kept_named_elsewhere": len(keep),

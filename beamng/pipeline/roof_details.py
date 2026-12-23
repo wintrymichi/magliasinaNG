@@ -22,6 +22,7 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import tilepool
 from bld_textures import ROOF_TILE
 from config import LEVEL_NAME
 from lamps import read_items
@@ -286,20 +287,22 @@ def roof_details_step(root, report=None):
     lv = f"levels/{LEVEL_NAME}"
     res = {"shapes": 0, "shapes_rewritten": 0, "triangles_before": 0, "triangles_added": 0, "by_material": {}}
     new_dae = {}
-    tmp = tempfile.mkdtemp()
+    shapes = []
     for o in read_items(zi, f"{lv}/main/MissionGroup/buildings/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
-            continue
+        if o.get("class") == "TSStatic" and sn in zi.NameToInfo and sn.endswith(".dae"):
+            shapes.append(sn)
+
+    def one(sn):
+        """(triangles before, [(material, triangles added)], the new file or None); None: no roof in the shape."""
         text = zi.read(sn).decode("utf-8")
         if "<triangles" not in text or "bld_roof_" not in text:
-            continue
+            return None
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        res["shapes"] += 1
-        res["triangles_before"] += sum(len(idx) // 3 for _, idx in parts)
+        before = sum(len(idx) // 3 for _, idx in parts)
         add = shape_details(V, UV, C, parts)
         if not add:
-            continue
+            return before, [], None
         mb = bng.MeshBuilder()
         for mat, idx in parts:
             col = C[idx[:, 3]] if C is not None and idx.shape[1] > 3 else None
@@ -307,16 +310,25 @@ def roof_details_step(root, report=None):
         for mat, (T, uv, col) in add.items():
             W = T.reshape(-1, 3)
             mb.add(mat, W, uvs=uv, normals=bng.flat_normals_soup(W), colors=col)
-            res["triangles_added"] += len(T)
-            res["by_material"][mat] = res["by_material"].get(mat, 0) + len(T)
         base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
-        path = os.path.join(tmp, "s.dae")
-        mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-        new_dae[sn] = open(path, "rb").read()
-        os.remove(path)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.dae")
+            mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
+            data = open(path, "rb").read()
+        return before, [(mat, len(T)) for mat, (T, _, _) in add.items()], data
+    for sn, got in zip(shapes, tilepool.pmap(one, shapes, tilepool.level_workers(zi), chunksize=2, label="roof details")):
+        if got is None:
+            continue
+        before, added, data = got
+        res["shapes"] += 1
+        res["triangles_before"] += before
+        for mat, k in added:
+            res["triangles_added"] += k
+            res["by_material"][mat] = res["by_material"].get(mat, 0) + k
+        if data is not None:
+            new_dae[sn] = data
         if res["shapes"] % 50 == 0:
             print("roof details: %d shapes, %.0f s" % (res["shapes"], time.time() - t0), flush=True)
-    os.rmdir(tmp)
     with zi.writer() as zo:
         now = time.localtime()[:6]
         for i in zi.infolist():
@@ -325,7 +337,7 @@ def roof_details_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     res["seconds"] = round(time.time() - t0)
     print("roof details:", res, flush=True)

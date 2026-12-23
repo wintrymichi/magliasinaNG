@@ -543,13 +543,12 @@ def signs_more_step(root, report=None):
             n = i.filename
             if n in files:
                 raise SystemExit(f"{n} is already in the level: the v2.8 signs are placed once")
-            data = z.read(i)
             if n == group_file:
-                lines = [l for l in data.decode("utf-8").splitlines() if l.strip()]
+                lines = [l for l in z.read(i).decode("utf-8").splitlines() if l.strip()]
                 data = ("\n".join(lines + [json.dumps(obj, separators=(",", ":"))]) + "\n").encode("utf-8")
                 zo.writestr(zipfile.ZipInfo(n, date_time=now), data, compress_type=i.compress_type)
-                continue
-            zo.writestr(i, data, compress_type=i.compress_type)
+            else:
+                zo.keep(i)
         for n, data in sorted(files.items()):
             # PNGs stored (signs_net.signs_step: a deflated PNG can come out its own size and the game misreads it)
             zo.writestr(zipfile.ZipInfo(n, date_time=now), data,

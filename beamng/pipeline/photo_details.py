@@ -545,7 +545,7 @@ def photo_details_step(root, report=None):
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename), compress_type=inf.compress_type)
             else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             ni = zipfile.ZipInfo(name, now)

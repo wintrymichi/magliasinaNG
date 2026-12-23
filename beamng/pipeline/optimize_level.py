@@ -53,7 +53,7 @@ LEVEL_README = os.path.join(os.path.dirname(os.path.abspath(__file__)), "README_
 
 def _arr(s, i):
     m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)
-    return np.array(m.group(1).split(), np.float64) if m else None
+    return np.fromstring(m.group(1), np.float64, sep=" ") if m else None
 
 
 def parse(s):
@@ -70,7 +70,7 @@ def parse(s):
     body = s[:end] if end > 0 else s
     for m in re.finditer(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', body, re.S):
         nin = m.group(2).count("<input")
-        parts.append((m.group(1), np.array(m.group(3).split(), np.int64).reshape(-1, nin)))
+        parts.append((m.group(1), np.fromstring(m.group(3), np.int64, sep=" ").reshape(-1, nin)))
     node = re.search(r'<node id="([^"]+)" name="[^"]+" type="NODE"><instance_geometry', s).group(1)
     return V, N, T, C, parts, node
 

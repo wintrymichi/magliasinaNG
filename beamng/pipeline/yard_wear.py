@@ -212,7 +212,7 @@ def yard_wear_step(root, report=None):
             for i in zi.infolist():
                 if i.filename in new_files or SHAPE.search(i.filename):
                     continue
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
             for n, data in sorted(new_files.items()):
                 zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
     finally:

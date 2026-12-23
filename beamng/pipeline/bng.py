@@ -4,7 +4,6 @@
 Formats follow the vanilla levels shipped with BeamNG.drive 0.39
 (content/levels/template.zip, italy.zip).
 """
-import re
 import json, os, struct, uuid
 from xml.sax.saxutils import escape
 import numpy as np
@@ -170,8 +169,18 @@ def write_materials(path, mats):
 
 
 # ------------------------------------------------------------------ meshes
-_TRIM_ZEROS = re.compile(r"(\.\d*?)0+\b")     # 2.500 -> 2.5, 3.000 -> 3.
-_TRIM_DOT = re.compile(r"\.(?= |$)")            # 3. -> 3
+def fmt(a, d):
+    """The numbers of an array as text with d decimals, without their trailing zeros (2.500 -> 2.5, 3.000 -> 3), a blank
+    between them: the shortest text that keeps mm positions (a v2.0 map has gigabytes of these). Up to
+    2026-12-23 two regular expressions over f"{v:.3f}" did it: the same text in three times the time."""
+    v = np.asarray(a, np.float64).ravel().tolist()
+    if not v:
+        return ""
+    s = ("%%.%df " % d * len(v)) % tuple(v)
+    s = s.replace("." + "0" * d + " ", "# ")          # whole numbers: marked, so that 100 keeps its zeros
+    for k in range(d - 1, 0, -1):
+        s = s.replace("0" * k + " ", " ")
+    return s.replace("# ", " ")[:-1]
 
 
 NORMAL_STEP = 0.25     # corners whose normals round to the same 0.25 steps are welded (about 10 degrees)
@@ -420,21 +429,20 @@ class MeshBuilder:
             Ns.append(np.concatenate(p[1]))
             Ts.append(np.concatenate(p[2]))
             Cs.append(np.concatenate(p[5]))
-            idx = np.repeat(I.ravel()[:, None], nin, 1).ravel()
+            one = " ".join(["%d"] * nin)
             m = escape(mat)
             col_in = f'<input semantic="COLOR" source="#{gid}-c" offset="3" set="0"/>' if use_col else ""
             prims.append(f'<triangles material="{m}-mat" count="{len(I)}">'
                          f'<input semantic="VERTEX" source="#{gid}-v" offset="0"/>'
                          f'<input semantic="NORMAL" source="#{gid}-n" offset="1"/>'
                          f'<input semantic="TEXCOORD" source="#{gid}-t" offset="2" set="0"/>{col_in}'
-                         f'<p>{" ".join(map(str, idx))}</p></triangles>')
+                         f'<p>{" ".join([one % ((i,) * nin) for i in I.ravel().tolist()])}</p></triangles>')
             binds.append(f'<instance_material symbol="{m}-mat" target="#{m}-mat">'
                          f'<bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material>')
             off += len(V)
         V, N, T, Cc = np.concatenate(Vs), np.concatenate(Ns), np.concatenate(Ts), np.concatenate(Cs)
-        # shortest text that keeps mm positions and 1e-4 texture coordinates (a v2.0 map has
-        # gigabytes of these); tiling texture coordinates far from 0 are moved by whole tiles
-        fl = lambda a, d: _TRIM_DOT.sub("", _TRIM_ZEROS.sub(r"\1", " ".join(f"{v:.{d}f}" for v in np.asarray(a).ravel())))
+        # tiling texture coordinates far from 0 are moved by whole tiles
+        fl = fmt
         if len(T) and np.abs(T.mean(0)).max() > 2.0:
             T = T - np.floor(T.mean(0))
         col_src = (f'<source id="{gid}-c"><float_array id="{gid}-ca" count="{Cc.size}">{fl(Cc, 3)}</float_array>'
@@ -567,6 +575,11 @@ class LevelWriter:
         with open(p, "wb") as f:
             f.write(data)
         self.new.add(name)
+
+    def keep(self, info):
+        """The file as it is, without reading it. A step used to write what it read, writestr(i, zi.read(i)), and that
+        read the whole level twice for every step: 100 s a step in Lugano, whatever the step did (2026-12-23)."""
+        self.kept.add(getattr(info, "filename", info))
 
     def close(self):
         import shutil

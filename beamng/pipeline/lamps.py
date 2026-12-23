@@ -24,6 +24,7 @@ import network_mesh as pu
 import walls as pw
 import props
 import road_mesh
+import tilepool
 from config import LEVEL_NAME
 
 SL = 44
@@ -212,7 +213,7 @@ def read_items(zi, name):
 
 def faces(zi, lv, groups, keep=None):
     """{material: top faces (k, 3, 3)} of the pipeline shapes of the groups (faces turned up only)."""
-    out = {}
+    items = []
     for g in groups:
         f = f"{lv}/main/MissionGroup/{g}/items.level.json"
         if f not in zi.NameToInfo:
@@ -221,13 +222,23 @@ def faces(zi, lv, groups, keep=None):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or (keep and not keep(sn)):
                 continue
-            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            for mat, idx in parts:
-                t = W[idx[:, 0]].reshape(-1, 3, 3)
-                n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-                up = n[:, 2] > 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
-                out.setdefault(mat, []).append(t[up])
+            items.append((sn, o.get("position", [0, 0, 0])))
+
+    def up_faces(item):
+        sn, pos = item
+        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        W = V + np.asarray(pos, np.float64)
+        res = []
+        for mat, idx in parts:
+            t = W[idx[:, 0]].reshape(-1, 3, 3)
+            n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+            up = n[:, 2] > 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)
+            res.append((mat, t[up]))
+        return res
+    out = {}
+    for res in tilepool.pmap(up_faces, items, tilepool.level_workers(zi), chunksize=2, label="faces"):
+        for mat, t in res:
+            out.setdefault(mat, []).append(t)
     return {m: np.concatenate(v) for m, v in out.items()}
 
 
@@ -436,7 +447,7 @@ def lamps_step(root, village_lights=True, report=None):
                             "persistentId": bng.pid(), "__parent": "props"}, separators=(",", ":")) + "\n").encode(),
                             compress_type=inf.compress_type)
             else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
         if fresh:
             zo.writestr(lights_f, data)
     print("written in %.0f s: %d lamps (%d new), %d lights" % (time.time() - t0, len(old_lamps) + len(new),

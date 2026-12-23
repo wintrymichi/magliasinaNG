@@ -116,15 +116,15 @@ def surfaces(av, lake_boxes, at_grade, crossings, road_z):
     fill = gaps.intersection(shapely.union_all(crossings)) if crossings and not gaps.is_empty else shapely.Polygon()
     # the corridor's surfaces at the level of the water are fords: no water there
     low = []
+    water = river.union(fill)
     for c in crossings:
-        x = c.intersection(river.union(fill))
+        x = c.intersection(water)
         if x.is_empty or x.area < 0.5:
             continue
         q = x.representative_point()
         zr = road_z(np.array([q.x]), np.array([q.y]))[0]
         if np.isfinite(zr) and zr - water_z(np.array([q.x]), np.array([q.y]))[0] < FORD:
             low.append(c)
-    water = river.union(fill)
     ground = at_grade + low
     cut = [shapely.union_all(lake_boxes).buffer(5.0)] if lake_boxes else []
     k0 = len(cut)

@@ -381,7 +381,7 @@ def radars_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             if i.filename not in files:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, data in sorted(files.items()):
             zo.writestr(zipfile.ZipInfo(nm, now), data, compress_type=zipfile.ZIP_DEFLATED)
     # the game's Lua, beside levels/ (package.py zips lua/ and scripts/ with the level)
