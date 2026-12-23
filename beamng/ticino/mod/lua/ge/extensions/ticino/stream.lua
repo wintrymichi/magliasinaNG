@@ -104,10 +104,10 @@ M.TB_BASE_TEX_SIZE = 0     -- > 0: the TerrainBlock's baseTexSize (the level has
 M.FAR_APART = 0            -- frames between the swap of the terrain and the far tiles' showing (before it) and hiding (after
                            -- it): in flight the swap frame costs 80-106 ms of shadows whatever the block's size, standing
                            -- 35, and about 16 far tiles change in it (a test, 2026-12-23). 0: all in the swap's frame
-M.BASE_FORMAT = 'png'      -- the combined map's file: 'png' (the game cooks it into a BC7 DDS in the frame of the swap, 43-48 ms)
-                           -- or 'cache': the PNG and, cooked in the frames before (bc7.lua ~13 ms in all, or the helper),
-                           -- the file the game would make of it in its own cache (tercache.lua): nothing to cook at the move.
-                           -- 'dds' (the material names a .dds): the game draws that ground BLACK, only for comparisons
+M.BASE_FORMAT = 'cache'    -- the combined map's file. 'cache': the PNG and, cooked in the frames before (bc7.lua ~13 ms in all, or
+                           -- the helper), the file the game would make of it in its own cache (tercache.lua): nothing to cook
+                           -- at the move, 130 -> 81 ms on average (PC flight 2026-12-23). 'png': the game cooks it in the frame
+                           -- of the move. 'dds' (the material names a .dds): that ground is BLACK, only for comparisons
 M.TER_KEEP = false         -- the terrain's cooked textures kept loaded between two moves (terkeep.lua; not flown yet)
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,

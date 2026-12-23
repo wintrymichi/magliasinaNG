@@ -80,7 +80,11 @@ frames after it (against `T_finestra`): is the 80-106 ms of the swap frame the t
 `V_mappa_dds`: the window's base colour map given as a finished BC7 DDS (bc7.lua) instead of a PNG that the game cooks
 in the frame of the swap (43-48 ms, TextureCooker lines in beamng.log), against the defaults. Same colours to the eye?
 
-## The terrain move without the hitch (2026-12-23, not flown yet)
+## The terrain move without the hitch (2026-12-23)
+
+`W_cache` flown at Magliaso (helper on, old exe, wall_ms, same session): the 6 moves 118-164 ms, mean 130 -> 73-105, mean 81;
+shadows in that frame 87 -> 39, Lua 32 both; files cooked by the game 8 -> 0; same colours, also from above; fps, memory and
+video memory the same. DEFAULT since then: `W_cache_spenta.json` is the old way. The other W_ variants are not flown yet.
 
 Where the ~130 ms of a move go: 43-48 the base colour map cooked by the game, ~35 the ~41 other terrain textures read again
 at every `terrainFile`, ~31 Lua (mostly `terrainFile` itself, which grows with the window's area). One variant for each part:

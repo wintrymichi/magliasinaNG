@@ -95,7 +95,7 @@ when the level starts:
 | `grassCells` | `true` (default), `false` | `true`: the verge grass (three quarters of the forest's items, drawn to 30-50 m) is made in squares of 128 m within 160 m of the camera; `false`: in whole tiles of 384 m round the car's |
 | `forestPassMs` | number, default `15` | milliseconds of Lua a frame may spend on trees (30 up to 2026-12-23) |
 | `signHoldMb` | number, default `400` | the shop signs' large textures are loaded one at a time before their shop front appears and kept, up to this many MB (counted by material: about half of it in memory); `0`: all in the frame of the shop front |
-| `baseCache` | `true` / `false`, default `false` | (test) the ground's colour map of the next terrain window is given to the game already cooked, in the game's own texture cache, instead of being cooked in the frame of the move |
+| `baseCache` | `true` / `false`, default `true` | the ground's colour map of the next terrain window is given to the game already cooked, in the game's own texture cache; `false`: the game cooks it in the frame of the move (~50 ms more) |
 | `terKeep` | `true` / `false`, default `false` | (test) the other terrain textures stay loaded between two moves of the terrain window |
 | `kindWarm` | `true` (default), `false` | `true`: one material of every kind of the level's art is drawn behind the start's pause |
 | `texWarmDds` | `true` (default), `false` | `true`: the materials of the level's art whose textures are DDS are drawn once behind the start's pause too, so their first draw does not come while driving; `false`: only those with a PNG (as on 2026-12-23) |

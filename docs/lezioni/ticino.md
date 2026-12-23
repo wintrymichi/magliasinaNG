@@ -1736,7 +1736,7 @@ Mistakes of the comparison itself, to not repeat:
   wear texture, some edge lines, up to 58 m of one), and none on three other machines (EPYC 9V45, 9V74, 9V45). To tell a fault
   from the processor, run the same commit on several runners and compare digests of the files.
 
-## The game's terrain cache: the base map given already cooked (2026-12-23, code ready, not flown yet)
+## The game's terrain cache: the base map given already cooked (2026-12-23, flown, default)
 
 - The engine never reads a DDS as the source of a terrain material: a `.dds` in baseColorBaseTex is the black ground above. It
   reads `/temp/art/terrainMaterialCache/<HASH>.dds` when that file is there, newer than its sources and of the texture
@@ -1777,3 +1777,7 @@ Mistakes of the comparison itself, to not repeat:
 - Zones of the towns: Lugano ti_1_0, Locarno and Ascona ti_m1_2 (Tenero ti_0_2), Bellinzona ti_1_3 (Arbedo
   ti_2_3, Giubiasco ti_1_2), Mendrisio and Stabio ti_1_m2 (Chiasso ti_2_m3), Agno and Magliaso ti_0_0, Ponte Tresa ti_0_m1.
   A core is 7.7 km wide; check a place against `area_lv95` in zones/ti/<zone>.json.
+
+- Flown at Magliaso with the helper on: a move 130 -> 81 ms on average, nothing cooked by the game in 8 moves, same colours. Left in
+  the frame: 32 ms of Lua (terrainFile) and 39 of first draw. The laps' counts of long frames hardly change (over 50 ms 13 ->
+  10): 6 moves a lap are few among them, so judge a change of the move by the frames of the moves, not by the lap.
