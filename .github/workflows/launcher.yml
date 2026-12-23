@@ -163,7 +163,8 @@ jobs:
           $mods = Join-Path $usr 'mods'; $db = Join-Path $mods 'db.json'
           New-Item -ItemType Directory -Force -Path $dir, $mods, (Join-Path $game 'Bin64') | Out-Null
           Set-Content (Join-Path $dir 'g.cs') 'class P { static void Main() { System.Threading.Thread.Sleep(300000); } }'
-          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo "/out:$game/Bin64/BeamNG.drive.x64.exe" "$dir/g.cs"
+          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo "/out:$game\Bin64\BeamNG.drive.x64.exe" "$dir\g.cs"
+          if ($LASTEXITCODE) { throw "the made-up game was not built" }
           function E([string]$d, [string]$n, [bool]$on) { [ordered]@{ active = $on; dateAdded = 1765900000.5; dirname = $d; filename = $n; fullpath = "$d$n"; stat = @{ filesize = 1829203834 } } }
           [ordered]@{ header = @{ version = 1.1 }; mods = [ordered]@{
             map = (E '/mods/' 'magliaso_pura_v3.5.zip' $true); car = (E '/mods/repo/' 'Car.zip' $true); other = (E '/mods/' 'other.zip' $true)

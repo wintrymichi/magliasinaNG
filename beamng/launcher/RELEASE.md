@@ -28,6 +28,10 @@ Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The 
 
 Every download shows its speed and the time left (1.10).
 
+**Recommended graphics** (1.12): the launcher reads your graphics card and RAM and proposes the right preset, one click
+in Settings. **Fast start** (1.12): a box under «Play» turns your other mods off while you play the map and on again
+when you close the game.
+
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 
