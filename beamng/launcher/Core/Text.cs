@@ -537,7 +537,7 @@ namespace MagliasinaLauncher.Core
             ["diary.kmh"] = new[] { "{0} km/h", "{0} km/h" },
             ["diary.last14"] = new[] { "Ore al giorno, ultimi 14 giorni", "Hours a day, last 14 days" },
             ["diary.races"] = new[] { "I tuoi tempi migliori", "Your best times" },
-            ["diary.runs"] = new[] { "{0} giri", "{0} runs" },
+            ["diary.runs"] = new[] { "Giri: {0}", "Runs: {0}" },
             ["diary.better"] = new[] { "{0} in meno del primo", "{0} faster than the first" },
             ["mark.title"] = new[] { "Difetti segnati", "Marked defects" },
             ["mark.how"] = new[] { "Vedi qualcosa di sbagliato mentre guidi? Premi Ctrl+Maiusc+D, con il launcher aperto: salva una foto e il punto esatto. Non parte niente finché non lo mandi tu.", "See something wrong while driving? Press Ctrl+Shift+D with the launcher open: it saves a picture and the exact place. Nothing leaves until you send it." },
