@@ -1,2 +1,3 @@
 # test of the faster builds (thread tuz09r): goes to ticino-prova-velocita, not for a merge
+ti_0_m1
 ti_m1_0
