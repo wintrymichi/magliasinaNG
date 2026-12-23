@@ -219,6 +219,14 @@ M.FREE_FAR_M = 1500        -- any camera this far from the car takes the streami
 -- teleport (more than CAR_JUMP_M in a frame): at the start the camera stood where the level put it, 6.2 km from the car
 -- at Manno, and the streaming jumped there, paused the game and jumped back to the car (a 7.7 s frame; PC 2026-11-01)
 M.CAR_JUMP_M = 150
+-- A car put elsewhere inside the window (more than HOP_M between two frames: 40 m is 720 km/h at 5 fps) is no jump: its
+-- collision cells came a few ms a frame while the game went on, and on a bridge or a wall it fell through. Now the game is
+-- paused, the cells are made at once and it goes on after the rebuild, as at a jump. 0: off.
+M.HOP_M = 40
+-- After a jump or a hop, before the game goes on: a car under the terrain with no floor within FLOOR_M below it is put on
+-- the terrain. A place read from the AI map outside the window has z 0, and the car falls for ever from there. A car in a
+-- tunnel has the tunnel's floor under it and stays. 0: off.
+M.FLOOR_M = 60
 
 local st = nil
 
@@ -874,6 +882,47 @@ local function stepPieces(budgetMs, gate)
 end
 
 -- ------------------------------------------------------------------ jump (spawn, teleport)
+-- The car on the terrain if it stands under it with nothing below (FLOOR_M). After the collision rebuild, still paused.
+local function carToFloor()
+  if M.FLOOR_M <= 0 or st.away or st.focus or st.useCamera then return end
+  local veh, ter = getPlayerVehicle and getPlayerVehicle(0), rawget(_G, 'core_terrain')
+  if not veh or not ter or not ter.getTerrainHeight or not castRayStatic then return end
+  local ok, err = pcall(function()
+    local p = veh:getPosition()
+    local h = ter.getTerrainHeight(vec3(p.x, p.y, 0))
+    if type(h) ~= 'number' or p.z > h - 2 then return end
+    local d = castRayStatic(vec3(p.x, p.y, p.z + 1), vec3(0, 0, -1), M.FLOOR_M)
+    if type(d) ~= 'number' or d < M.FLOOR_M then return end
+    local v = veh:getDirectionVector()                    -- (vehicles face -Y)
+    local q = quatFromDir(vec3(-v.x, -v.y, 0), vec3(0, 0, 1))
+    veh:setPositionRotation(p.x, p.y, h + 1, q.x, q.y, q.z, q.w)
+    log('W', 'ticino', string.format('the car was put at (%.0f, %.0f) at z %.1f, %.1f m under the terrain with no floor '
+      .. 'below: now on the terrain', p.x, p.y, p.z, h - p.z))
+  end)
+  if not ok then log('W', 'ticino', 'car under the terrain not checked: ' .. tostring(err)) end
+end
+
+-- The car put elsewhere inside the window (HOP_M): paused till its tile and its collision cells are in the physics
+local function hop(x, y, d)
+  if not st.holdUntil then pause(true) end      -- (in the hold after a map.reset the game is paused already)
+  local cx, cy = cellHyst(x, y)
+  if st.cell[1] ~= cx or st.cell[2] ~= cy then
+    st.cell = { cx, cy }
+    objects.retarget(cx, cy)
+    forest.retarget(cx, cy)
+    local c = st.cfg.cell
+    objects.updateFar(cx, cy, st.window[1] / c, st.window[2] / c, st.cfg.window / c)
+  end
+  local t0 = clock()
+  objects.step(clock, nil, 0)
+  objects.updateCols(x, y, true)
+  objects.stepCols(clock, nil)
+  st.hopReload = true
+  st.resumeIn = M.SWAP_QUIET_FRAMES + 2
+  log('I', 'ticino', string.format('the car moved %.0f m at once, to (%.0f, %.0f): paused till its ground is there (%.0f ms)',
+    d, x, y, clock() - t0))
+end
+
 local function jump(x, y)
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
@@ -1404,6 +1453,11 @@ local function onUpdate(dtReal)
       return
     end
     st.pieceWait = nil
+    if st.resumeIn == 2 and st.hopReload and not st.jumpReload then
+      if objects.reloadCollisionIfDirty(clock) > 0 then st.reloads = st.reloads + 1 end
+      st.quiet = nil
+    end
+    if st.resumeIn == 2 then st.hopReload = nil end
     if st.resumeIn == 2 and st.jumpReload then
       st.jumpReload = nil
       st.quiet = nil
@@ -1432,6 +1486,7 @@ local function onUpdate(dtReal)
     st.resumeIn = st.resumeIn - 1
     if st.resumeIn <= 0 then
       st.resumeIn = nil
+      carToFloor()
       if not st.holdUntil then pause(false) end
     end
     return
@@ -1530,7 +1585,11 @@ local function onUpdate(dtReal)
   if not x then return end
   st.away = away or nil
   holdCar()
-  if st.lastXY and dtReal and dtReal > 0 then        -- the car's speed, smoothed over ~1 s
+  -- (not when the streaming passes from the car to the free camera or back: holdCar has that pause)
+  local moved = st.lastXY and not st.away and not st.lastAway and not st.carHold and not st.focus and not st.useCamera
+    and math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) or 0
+  -- the car's speed, smoothed over ~1 s
+  if st.lastXY and dtReal and dtReal > 0 and not (M.HOP_M > 0 and moved > M.HOP_M) then
     local v = math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) / dtReal
     st.speed = (st.speed or v) + (v - (st.speed or v)) * math.min(1, dtReal)
     objects.speed = st.speed
@@ -1538,6 +1597,7 @@ local function onUpdate(dtReal)
   if st.lastXY and dtReal and dtReal > 0 then
     pieces.focus(x, y, (x - st.lastXY[1]) / dtReal, (y - st.lastXY[2]) / dtReal)
   end
+  st.lastAway = st.away
   st.lastXY = { x, y }
   lamps.update(dtReal, objects.nightLights, x, y, objects)
   local cfg = st.cfg
@@ -1563,6 +1623,11 @@ local function onUpdate(dtReal)
     st.started = nil
     st.act = 'jump'
     jump(x, y)
+    return
+  end
+  if M.HOP_M > 0 and moved > M.HOP_M then
+    st.act = 'hop'
+    hop(x, y, moved)
     return
   end
   cx, cy = cellHyst(x, y)

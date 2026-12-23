@@ -1042,6 +1042,7 @@ end
 function M.colDirty() return S and S.colDirty end
 function M.markColDirty() if S then S.colDirty = true end end
 function M.colCell() return S and S.col.cell end
+function M._colLive() return S and S.col.live or {} end      -- (tests: the cells that are made)
 
 -- Far ground. Without far levels (stream.json farLod, farlod.py): the far tiles within farRadius of (cx, cy), deleted
 -- 2 beyond it. With them (FAR_LOD): a quadtree as BeamNG.Earth's far field (farfield.lua, MIT licence): a level k tile

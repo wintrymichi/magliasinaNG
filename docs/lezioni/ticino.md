@@ -1908,3 +1908,11 @@ Mistakes of the comparison itself, to not repeat:
   (COL_PREPARE, COL_HURRY_S). The last three are within the noise of one flight: about half of the start is what these remedies
   give. KEEP_MORE stays out (more frames over 50 ms, slower terrain moves). The replay foretold the rebuilds (43, flown
   44) but not a gain in slow frames: fewer and better spread jobs of ours are no longer what the frame waits for.
+- **A car put elsewhere (P_pronte drive, 2026-12-23: put 2 km away on an AI node, it fell to z -548).** At a jump (out of the window) the
+  game is already paused until terrain and cells are in the physics, also in the simulator (tests/test_hop.py: no frame driven
+  with a cell missing). Likely cause, not proven: AI nodes outside the window the map was read with have z 0 (terrain there about 300 m
+  higher), so the car was put under the ground. Now, before the game goes on, a car more than 2 m under the terrain with no
+  floor within FLOOR_M (60) below comes up on it; in a tunnel the floor holds it back. A test must take the height after the jump.
+- The same test found a real hole: a move INSIDE the window (map, F7 with the camera nearer than 500 m, a script) paused nothing, and the cells
+  came a few ms a frame while the car stood on none. HOP_M (40 m between two frames, on by default) pauses it as a jump does,
+  without reading the AI map again. Not tried in the game yet.
