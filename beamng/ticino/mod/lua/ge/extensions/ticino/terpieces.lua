@@ -418,13 +418,18 @@ function M.physicsMoved(wx, wy)
   S.coverDirty = true
 end
 
--- be:reloadCollision (fn) takes the first block that is not hidden: the physics block is shown for the call alone, in
--- the middle of the frame's Lua, so it is not drawn.
+-- be:reloadCollision (fn) gives the collision to one block that is not hidden, and with drawn pieces in the level that
+-- was a piece even when the physics block was drawn too (PC 2026-12-23: the car stood on one piece and fell through
+-- beside it). So the physics block is the only one shown for the call, in the middle of the frame's Lua: nothing of it
+-- is drawn.
 function M.reloadWith(fn)
-  if not S or S.physOn or M.PHYS_HIDE ~= 'hidden' then return fn() end
-  S.tb:setHidden(false)
+  if not S then return fn() end
+  local hide = M.PHYS_HIDE == 'hidden' and not S.physOn
+  for _, p in pairs(S.pool) do p.obj:setHidden(true) end
+  if hide then S.tb:setHidden(false) end
   local ok, err = pcall(fn)
-  S.tb:setHidden(true)
+  if hide then S.tb:setHidden(true) end
+  for _, p in pairs(S.pool) do p.obj:setHidden(false) end
   if not ok then error(err, 0) end
 end
 

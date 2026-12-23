@@ -131,8 +131,12 @@ scenetree = { MissionGroup = tb, findObject = function(n)
 local objects = require('ticino/objects')
 be = { reloadCollision = function()
   counts.reload = counts.reload + 1
-  -- the engine takes the first block that is not hidden (PC 2026-12-23): the car's block must be shown at the call
-  assert(not tb.hidden, 'reloadCollision with the physics block hidden')
+  -- the engine takes one block that is not hidden (PC 2026-12-23): the car's block must be the only one shown
+  for _, o in pairs(objs) do
+    if o.cls == 'TerrainBlock' then
+      assert((o.name == 'theTerrain') == not o.hidden, 'reloadCollision with ' .. o.name .. (o.hidden and ' hidden' or ' shown'))
+    end
+  end
 end }
 FS = { directoryExists = function() return true end, directoryCreate = function() end,
        fileExists = function(_, p) local f = realOpen(mapPath(p)); if f then f:close() return true end return false end,
