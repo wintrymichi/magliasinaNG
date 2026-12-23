@@ -48,3 +48,8 @@ Online panel is in docs/lezioni/launcher.md.
   last "Identification success" and for "is taking very long". Only a restart of beammp clears it.
 - The server list kept showing 2 players although one had left at 15:58 UTC: do not read it as "people are playing".
 - BeamMP's status page showed slow auth/backend the same afternoon: a red herring, both answered at once when checked.
+- BeamJoy was taken off the server the same day (michi: "togli beamJOY"): its three folders in Resources/Server moved to a
+  backup outside Resources with the server stopped, nothing else depended on it, joins worked again 5 minutes later. The
+  first event that never returned was its vehicle spawn handler; its code shows no endless loop, and BeamMP does not log
+  which vehicle was spawned. Guess, not proven: its Lua JSON reader on a huge or malformed vehicle config.
+- Save Server.log before restarting: BeamMP starts a new one.
