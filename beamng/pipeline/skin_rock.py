@@ -15,12 +15,14 @@ The step, per skin tile, on the near detail level:
 - the far detail levels take the same colour change from the nearest near point. The collision mesh is left alone.
 """
 import json, os, re, time
+from itertools import chain
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy import ndimage as ndi
 import bng
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
-from steep_skin import vnoise3, MAT, MAT_ROCK, D, read_items
+from steep_skin import vnoise3, MAT, MAT_ROCK, read_items, put, note
 
 EARTH_R = 8.0          # m: the earth whose colour the rock takes
 ROCK_LIFT = 1.06       # the rock a little lighter than the earth (bare stone), not 1.6 times
@@ -34,10 +36,6 @@ FADE_M = 1.8           # m from the rock's border over which the breaks grow
 ROAD_CLEAR = 3.0       # m (horizontal) from a road surface: no breaks nearer, full ones ROAD_CLEAR + 1.5 m out
 _ARR = r'<float_array id="%s" count="(\d+)">([^<]*)</float_array>'
 _TRI = re.compile(r'<triangles material="([^"]+)-mat" count="(\d+)">((?:<input[^>]*/>)+)<p>([^<]*)</p></triangles>')
-
-
-def _fmt(a, d):
-    return re.sub(r"\.?0+(?= |$)", "", " ".join(f"{v:.{d}f}" for v in np.asarray(a).ravel()))
 
 
 def _geom(txt, gid):
@@ -55,7 +53,7 @@ def _arr(geom, gid, k, w):
 def _set(geom, gid, k, a, d):
     pat = re.compile(_ARR % f"{gid}-{k}a")
     m = pat.search(geom)
-    return geom[:m.start(2)] + _fmt(a, d) + geom[m.end(2):]
+    return geom[:m.start(2)] + bng.fmt(a, d) + geom[m.end(2):]
 
 
 def _tris(geom):
@@ -72,8 +70,8 @@ def ridged(P, s, seed):
     return 1.0 - np.abs(2.0 * vnoise3(P, (s, s, s), seed) - 1.0)
 
 
-def road_distance(zi, lv, n):
-    """(n, n) float32: m from the nearest road top face (its corners, rasterised on the terrain grid), horizontally."""
+def road_vertices(zi, lv, n):
+    """(n, n) bool: the terrain vertices nearest to a corner or the middle of a road top face."""
     import network_mesh
     _, top = network_mesh.top_faces(zi, read_items(zi, f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"))
     m = np.zeros((n, n), bool)
@@ -82,10 +80,35 @@ def road_distance(zi, lv, n):
         r = np.round((t[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
         ok = (r >= 0) & (r < n) & (c >= 0) & (c < n)
         m[r[ok], c[ok]] = True
-    return (ndi.distance_transform_edt(~m) * TER_SQUARE).astype(np.float32)
+    return m
 
 
-def tile(txt, origin, droad, n, stats):
+def road_distance(road, r, c):
+    """float32: m from the terrain vertices r, c to the nearest road vertex, horizontally; right up to the distance the
+    breaks ask for (ROAD_CLEAR + 1.5), any larger number beyond it: measured in the window of the vertices only."""
+    k = int(np.ceil((ROAD_CLEAR + 1.5) / TER_SQUARE)) + 2
+    r0, c0 = max(int(r.min()) - k, 0), max(int(c.min()) - k, 0)
+    w = road[r0:int(r.max()) + k + 1, c0:int(c.max()) + k + 1]
+    if not w.any():
+        return np.full(len(r), 1e3, np.float32)
+    return (ndi.distance_transform_edt(~w) * TER_SQUARE).astype(np.float32)[r - r0, c - c0]
+
+
+def earth_mean(kd, C, P):
+    """Mean of the colours C (one per point of the tree kd) within EARTH_R m of every point P; nan where none is."""
+    out = np.empty((len(P), 3))
+    for a in range(0, len(P), 4096):
+        nb = kd.query_ball_point(P[a:a + 4096], EARTH_R)
+        cnt = np.array([len(b) for b in nb])
+        i = np.fromiter(chain.from_iterable(nb), np.int64, cnt.sum())
+        g = np.repeat(np.arange(len(nb)), cnt)
+        with np.errstate(invalid="ignore"):
+            for k in range(3):                    # added up in the order of the points, as mean() of each group does
+                out[a:a + 4096, k] = np.bincount(g, C[i, k], len(nb)) / cnt
+    return out
+
+
+def tile(txt, origin, road, n, stats):
     g0, g1 = _geom(txt, "g")
     geom = txt[g0:g1]
     V, Nn, C = _arr(geom, "g", "p", 3), _arr(geom, "g", "n", 3), _arr(geom, "g", "c", 4)
@@ -104,8 +127,7 @@ def tile(txt, origin, droad, n, stats):
     C0 = C.copy()
     if len(ei):
         kd = cKDTree(W[ei])
-        nb = kd.query_ball_point(W[ri], EARTH_R)
-        earth = np.array([C0[ei[b], :3].mean(0) if len(b) else np.nan * np.ones(3) for b in nb])
+        earth = earth_mean(kd, C0[ei, :3], W[ri])
         miss = np.isnan(earth[:, 0])
         if miss.any():
             earth[miss] = C0[ei[kd.query(W[ri[miss]])[1]], :3]
@@ -150,7 +172,7 @@ def tile(txt, origin, droad, n, stats):
     dist = cKDTree(stop).query(Pw)[0] if len(stop) else np.full(len(Pw), 99.0)
     c = np.clip(np.round((Pw[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64), 0, n - 1)
     r = np.clip(np.round((Pw[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64), 0, n - 1)
-    dr = droad[r, c]
+    dr = road_distance(road, r, c)
     f = np.clip((dist - 0.3) / FADE_M, 0, 1) * np.clip((dr - ROAD_CLEAR) / 1.5, 0, 1)
     b = 0.65 * ridged(Pw, BREAK_M, 11) + 0.35 * ridged(Pw, BREAK2_M, 12)
     out = BREAK_OUT * np.clip((b - 0.35) / 0.65, 0, 1) ** 1.5 * f
@@ -211,29 +233,34 @@ def skin_rock_step(root, report=None, only=None):
     blk = next(o for o in read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
                if o.get("class") == "TerrainBlock")
     n = int(np.frombuffer(zi.read(f"{lv}/theTerrain.ter")[1:5], "<u4")[0])
-    droad = road_distance(zi, lv, n)
+    road = road_vertices(zi, lv, n)
     print("skin rock: roads read (%.0f s)" % (time.time() - t0), flush=True)
     stats = {"files": 0, "rock_points": 0, "moved_points": 0, "out_max_m": 0.0, "lum_before": [], "lum_after": [],
              "lum_earth": []}
-    files = {}
+    todo = []
     for o in read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain_skin/items.level.json"):
         f = o.get("shapeName", "").lstrip("/")
         if not f or f not in zi.NameToInfo or (only and not any(s in f for s in only)):
             continue
-        new = tile(zi.read(f).decode("utf-8"), np.asarray(o["position"], np.float64), droad, n, stats)
-        if new is not None:
-            files[f] = new.encode("utf-8")
-            stats["files"] += 1
+        todo.append((f, np.asarray(o["position"], np.float64)))
+    with zi.writer() as zo:
+        def one(item):
+            """(the file as written, its counts) of one skin tile, None when it has no rock."""
+            f, origin = item
+            part = {"files": 1, "rock_points": 0, "moved_points": 0, "out_max_m": 0.0, "lum_before": [], "lum_after": [],
+                    "lum_earth": []}
+            new = tile(zi.read(f).decode("utf-8"), origin, road, n, part)
+            return None if new is None else (put(zo, f, new.encode("utf-8")), part)
+        for got in tilepool.pmap(one, todo, tilepool.level_workers(zi), chunksize=2, label="skin rock"):
+            if got is not None:
+                note(zo, got[0])
+                tilepool.merge_report(stats, got[1])
+        for i in zi.infolist():
+            if i.filename not in zo.new:
+                zo.keep(i)
     for k in ("lum_before", "lum_after", "lum_earth"):
         stats[k] = round(float(np.mean(stats[k])), 3) if stats[k] else None
     print("skin rock: %s (%.0f s)" % (stats, time.time() - t0), flush=True)
-    with zi.writer() as zo:
-        for i in zi.infolist():
-            nm = i.filename
-            if nm in files:
-                zo.writestr(i, files.pop(nm), compress_type=i.compress_type)
-            else:
-                zo.keep(i)
     stats["seconds"] = round(time.time() - t0)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
