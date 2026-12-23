@@ -99,3 +99,20 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   inside the AI widths): moving houses is wrong, the AI width would be the thing to narrow. "Sunk" buildings checked
   (0341, 0403) are low sheds and houses built into the slope; telling a raised terrain from a hillside house needs the
   DTM, which the cloud cannot download.
+
+## Town facades in relief from photos (facciate.py, lugano_*.py, 2026-12-23)
+
+- Commons, Mapillary, Openverse and Flickr answer 403 in the cloud container: `foto_libere.py` runs in
+  `foto_lugano.yml` and puts zips with author and licence of every photo on a draft release, which curl can fetch.
+- A front laid on a kept building (KEEP_WALLS) covers the wall, not what the shell itself has in front of it: the Hotel
+  Palace kept its concrete balconies and the arcades some window frames. `facciate.building(..., balconies=True)`
+  (`shell_outline()` in case_kit) cuts what stands more than 5 cm out of the wall.
+- Letters and iron railings look like black boards in render3d until `opacity_maps` has run: run it on the copy before
+  judging (it is a later FINISH step, the build is right).
+- `Mesh.blob` is a lumpy shrub: for globes and boats pass a generator without noise (`lugano_lago.Smooth`).
+- `case_kit.run_step` parses every building shape of the zone (60-80 s): a group that cuts nothing passes `near=0` (10 s).
+- The edge of the quay from a terrain contour (271.5 m) lay up to 2.5 m out in the water: under the lake walls the terrain
+  slopes. Take the crest (the last point before it falls 0.3 m), or railing and benches sink out of sight.
+- Tree rows measured on the orthophoto fell on the level's carriageway: its AI road is up to 4 m nearer the lake
+  than on the picture. Place rows by their distance from the quay and test them against the AI road widths.
+- Forest files of a `cp -al` copy must be replaced (tmp + os.replace), never appended to: appending writes into the original.

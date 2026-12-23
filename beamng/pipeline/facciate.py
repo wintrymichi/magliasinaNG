@@ -244,7 +244,7 @@ class Front:
 
 def building(name, a, b, z0, z1, draw, keep_above=0.35, balconies=False):
     """The kit's building class of one facade. draw(front) puts everything on it. balconies: the
-    level's wall has balconies in the shell itself, take them off."""
+    level's wall has balconies or window frames in the shell itself, take them off."""
     a, b = np.asarray(a, float), np.asarray(b, float)
     L = float(np.hypot(*(b - a)))
 
@@ -260,7 +260,7 @@ def building(name, a, b, z0, z1, draw, keep_above=0.35, balconies=False):
             draw(Front(self.m, self.d, A, L, z0, z1))
 
     if balconies:
-        Facade.shell_outline = lambda self: box(-0.1, 0.12, L + 0.1, 2.4)
+        Facade.shell_outline = lambda self: box(-0.1, 0.05, L + 0.1, 2.4)
     Facade.__name__ = name
     return Facade
 
