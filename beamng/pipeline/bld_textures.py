@@ -1031,19 +1031,17 @@ def walls(dst):
 ROOF_TILE = {"coppi": 4.0, "tegole": 4.0, "piode": 3.0, "flat": 4.0, "metal": 4.0}
 
 
+PARTS = (roof_coppi, roof_tegole, roof_metal, openings_atlas, stone_wall, plaster, roof_piode, roof_flat,
+         plinth)                         # the slowest first (35, 24, 20, 17 s of the 110 s on one core)
+
+
 def build(dst):
     """All the textures of the buildings in dst; returns the openings index and the mean colour of
-    every tiling texture (the vertex colour that gives a wall or roof a measured tone divides by it)."""
+    every tiling texture (the vertex colour that gives a wall or roof a measured tone divides by it).
+    Every texture on its own, in TILE_WORKERS forked processes (tilepool)."""
+    import tilepool
     os.makedirs(dst, exist_ok=True)
-    plaster(dst)
-    stone_wall(dst)
-    plinth(dst)
-    roof_coppi(dst)
-    roof_tegole(dst)
-    roof_piode(dst)
-    roof_flat(dst)
-    roof_metal(dst)
-    idx = openings_atlas(dst)
+    idx = list(tilepool.pmap(lambda f: f(dst), PARTS, tilepool.workers(), label="textures"))[PARTS.index(openings_atlas)]
     means = {}
     for name in ("t_bld_plaster", "t_bld_stone", "t_bld_plinth", "t_roof_coppi", "t_roof_tegole", "t_roof_piode",
                  "t_roof_flat", "t_roof_metal"):

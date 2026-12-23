@@ -4,6 +4,9 @@
 -- env: SPEED (km/h, 0 stands still), SPAWN_MS (engine cost of a shape to emulate; FAR_SPAWN_MS for the far shapes),
 -- EVERY (frames between status lines),
 -- START="x,y", DIR="dx,dy", TELEPORT="x,y,s", FREECAM="x,y,t0,t1[,v]" (the free camera, below), CAMSTART="x,y,s"
+-- SETTINGS='{..}' (instead of settings/ticino.json), SIMCLOCK=k (the streamer's clock is the sim's time plus the Lua's CPU
+-- time of the frame x k, not the CPU time alone: bursts, waits and gates as in the game without REALTIME), TELEPORT may
+-- hold several places: "x,y,s,x,y,s", CHECK=1 (terrain audit, ter_check.lua; the run fails on a hole), FOREST=1 (trees too, below)
 local here = arg[0]:gsub('[^/]*$', '')
 package.path = here .. '../mod/lua/ge/extensions/?.lua;' .. package.path
 local root, seconds = arg[1], tonumber(arg[2] or '120')
@@ -12,7 +15,7 @@ local root, seconds = arg[1], tonumber(arg[2] or '120')
 local function mapPath(p) return (p:gsub('^/levels/', root .. '/levels/'):gsub('^/temp/', root .. '/temp/'):gsub('^/settings/', root .. '/settings/')) end
 local realOpen = io.open
 io.open = function(p, mode) return realOpen(mapPath(p), mode) end
-function readFile(p) local f = io.open(p, 'rb'); if not f then return nil end; local s = f:read('*a'); f:close(); return s end
+function readFile(p) if p == '/ticino_stream_cfg.json' then return os.getenv('CFG') end if p == '/settings/ticino.json' and os.getenv('SETTINGS') then return os.getenv('SETTINGS') end local f = io.open(p, 'rb'); if not f then return nil end; local s = f:read('*a'); f:close(); return s end
 function writeFile(p, s) local f = io.open(p:sub(1, 1) == '/' and p:gsub('^/', '/temp/') or p, 'wb'); if f then f:write(s); f:close() end; return true end
 -- a small JSON decoder (enough for stream.json and the tile files)
 function jsonDecode(s)
@@ -79,7 +82,9 @@ local function spawnCost(shape)
     or shape:find('/farbld/', 1, true)
   return tonumber(far and os.getenv('FAR_SPAWN_MS') or os.getenv('SPAWN_MS') or '0') / 1000
 end
-function Obj:registerObject(name) self.name = name; local w = self.f.shapeName and spawnCost(self.f.shapeName) or 0; if w > 0 then local c = os.clock(); while os.clock() - c < w do end end end
+TER_EARLY = {}                                 -- the blocks made before the audit starts
+TER_CHANGED = function(o) TER_EARLY[#TER_EARLY + 1] = o end
+function Obj:registerObject(name) self.name = name; if self.cls == 'TerrainBlock' then TER_CHANGED(self, 'make') end; local w = self.f.shapeName and spawnCost(self.f.shapeName) or 0; if w > 0 then local c = os.clock(); while os.clock() - c < w do end end end
 function Obj:getID() return self.id end
 function Obj:delete() objs[self.id] = nil; counts.deleted = counts.deleted + 1 end
 function Obj:setHidden(h) self.hidden = h end
@@ -92,16 +97,59 @@ function Obj:createMesh(meshes)
   counts.colTris = (counts.colTris or 0) + #m.faces / 3
   self.mesh = m
 end
-function Obj:postApply() counts.swaps = counts.swaps + 1 end
+function Obj:postApply()
+  if self.cls == 'TerrainBlock' then if self.name == 'theTerrain' then counts.swaps = counts.swaps + 1 end; TER_CHANGED(self, 'move') end
+end
 function createObject(cls) local o = setmetatable({ id = nextId, cls = cls, f = {} }, Obj); objs[nextId] = o; nextId = nextId + 1; counts.made = counts.made + 1; return o end
+-- FOREST=1: the forest's item types exist and its items are counted (without it no tree is made)
+local forestData, forestTypes = {}, {}
+function Obj:getData()
+  local d = forestData[self.id]
+  if not d then
+    d = { createNewItem = function() counts.items = (counts.items or 0) + 1; return {} end,
+          removeItem = function() counts.items = counts.items - 1 end }
+    forestData[self.id] = d
+  end
+  return d
+end
+function MatrixF() return { setFromEuler = function() end, setPosition = function() end } end
+local typeList
+function FOREST_TYPE(n)
+  typeList = typeList or readFile('/levels/ticino/stream.json'):match('"forestTypes":%s*%[(.-)%]') or ''
+  if not typeList:find('"' .. n .. '"', 1, true) then return nil end
+  if not forestTypes[n] then forestTypes[n] = createObject('TSForestItemData'); forestTypes[n].f.shapeFile = '/a/' .. n .. '.dae' end
+  return forestTypes[n]
+end
 local tb = createObject('TerrainBlock')
-scenetree = { MissionGroup = tb, findObject = function(n) if n == 'theTerrain' then return tb end
-  if n:find('-') then return createObject('TerrainMaterial') end return nil end,
+tb.name = 'theTerrain'
+tb.f.squareSize, tb.f.materialTextureSet = '1.5', 'ticinoTerrainMaterialTextureSet'
+scenetree = { MissionGroup = tb, findObject = function(n)
+  if n == 'theTerrain' or n:find('^ticinoTer') then for _, o in pairs(objs) do if o.name == n then return o end end return nil end
+  if n:find('-') then return createObject('TerrainMaterial') end
+  if os.getenv('FOREST') and not n:find('_tcn') then return FOREST_TYPE(n) end return nil end,
   findObjectById = function(id) return objs[id] end, findClassObjects = function() return {} end }
-be = { reloadCollision = function() counts.reload = counts.reload + 1 end }
+local objects = require('ticino/objects')
+be = { reloadCollision = function()
+  counts.reload = counts.reload + 1
+  -- the engine takes one block that is not hidden (PC 2026-12-23): the car's block must be the only one shown
+  for _, o in pairs(objs) do
+    if o.cls == 'TerrainBlock' then
+      assert((o.name == 'theTerrain') == not o.hidden, 'reloadCollision with ' .. o.name .. (o.hidden and ' hidden' or ' shown'))
+    end
+  end
+end }
 FS = { directoryExists = function() return true end, directoryCreate = function() end,
        fileExists = function(_, p) local f = realOpen(mapPath(p)); if f then f:close() return true end return false end,
        removeFile = function(_, p) os.remove(mapPath(p)) end }
+local simNow = { t = 0, c = os.clock() }
+if os.getenv('SIMCLOCK') then
+  local k = tonumber(os.getenv('SIMCLOCK'))
+  local function now() return simNow.t * 1000 + (os.clock() - simNow.c) * 1000 * k end
+  hptimer = function()
+    local last = now()
+    return { stopAndReset = function() local n = now(); local d = math.max(0, n - last); last = n; return d end }
+  end
+end
 os.execute('mkdir -p "' .. root .. '/temp/ticino"')
 local car = { x = 0, y = 0 }
 function getPlayerVehicle() return { getPosition = function() return vec3(car.x, car.y, 0) end } end
@@ -149,9 +197,14 @@ if fc or cs then
   end }
 end
 local frames = 0
+local audit = os.getenv('CHECK') and dofile(here .. 'ter_check.lua')({ root = root, objs = objs, vec3 = vec3, car = car,
+  paused = function() return paused end, stream = stream })
 while t < seconds do
   local c0 = os.clock()
+  simNow.t, simNow.c = wt, c0
   if NAV_HOOK then NAV_HOOK = NAV_HOOK - 1; if NAV_HOOK <= 0 then NAV_HOOK = nil; stream.onNavgraphReloaded() end end
+  -- (the audit's level has no colliders: ask for a rebuild every 50 frames, or reloadCollision would never run)
+  if audit and os.getenv('RELOADS') ~= '0' then simFrame = (simFrame or 0) + 1; if simFrame % 50 == 0 then objects.markColDirty(); objects.reloadCollisionIfDirty(os.clock) end end
   stream.onUpdate(dt, dt)
   local ms = (os.clock() - c0) * 1000
   if os.getenv('REALTIME') then while os.clock() - c0 < dt do end end   -- real time (helper tests: it runs beside)
@@ -160,8 +213,16 @@ while t < seconds do
     local q = stream.status()
     print(string.format("t %.1f queued %d live %d far %d (coarse %d, hidden %d+%d coarse, doomed %d, queued %d) farTrees %d+%d farBld %d+%d held %d forest %s", t, q.objects.queued, q.objects.live, q.objects.far, q.objects.farLod or 0, (q.objects.farHidden or 0) - (q.objects.farLodHidden or 0), q.objects.farLodHidden or 0, q.objects.farDoomed or 0, q.objects.farQueued or 0, q.objects.farTrees or 0, q.objects.farTrees2 or 0, q.objects.farBld or 0, q.objects.farBld2 or 0, q.objects.bldHeld or 0, tostring(q.forest and (q.forest.queued or q.forest.items))))
   end
+  if audit then audit.frame(frames, t) end
   if frames > 3 then worstLua = math.max(worstLua, ms) end
-  if os.getenv("SLOW") and frames > 3 and ms > 10 then print(string.format("frame %d: %.1f ms", frames, ms)) end
+  if os.getenv("SLOW") and frames > 3 then            -- SLOW: Lua frames over this many ms, and the worst of each act
+    local act = tostring(stream.status().act)
+    ACTS = ACTS or {}
+    local w = ACTS[act] or { n = 0, ms = 0, sum = 0 }
+    ACTS[act] = w
+    w.n, w.ms, w.sum = w.n + 1, math.max(w.ms, ms), w.sum + ms
+    if ms > math.max(10, tonumber(os.getenv("SLOW")) or 10) then print(string.format("frame %d: %.1f ms (%s)", frames, ms, act)) end
+  end
   if not paused then car.x, car.y = car.x + dir[1] * v * dt, car.y + dir[2] * v * dt; t = t + dt end
   wt = wt + dt
   if fc then
@@ -186,12 +247,15 @@ while t < seconds do
   if tele and t >= tele[3] then
     car.x, car.y = tele[1], tele[2]
     print(string.format('teleport to %.0f, %.0f at %.1f s', car.x, car.y, t))
-    tele = nil
+    for _ = 1, 3 do table.remove(tele, 1) end
+    if not tele[1] then tele = nil end
   end
 end
+if audit then audit.done() end
 local s = stream.status()
 if FARPROF then print(FARPROF()) end   -- a PROF file's own summary (its counters)
 if os.getenv("SLOW") then print(string.format("car at %.0f, %.0f", car.x, car.y)) end
+for act, w in pairs(ACTS or {}) do print(string.format("  %-18s %6d frames, worst %.1f ms, mean %.2f", act, w.n, w.ms, w.sum / w.n)) end
 local live = 0
 for _ in pairs(objs) do live = live + 1 end
 print(string.format('drove %.1f km in %.0f s: %d window swaps, %d collision rebuilds, objects made %d deleted %d, in scene %d (%d colliders, %d far)',
@@ -210,6 +274,10 @@ do  -- the dynamic TSStatics left in the scene (objects.DYN_FLIP, FAR_DYNAMIC: s
   local lost, queued = ob.dynNear()
   print(string.format('dynamic TSStatics %d (streamed dynamic %d, turned static %d, near ones not queued %d, queued %d), '
     .. 'no shadow %d', dyn, s.objects.dynLive or 0, s.objects.flipped or 0, lost, queued, noShadow))
+end
+if s.forest and os.getenv('FOREST') then
+  print(string.format('forest: %d items live (%d grass; counted %d), made %d, removed %d, queued %d, Forests %d', s.forest.items,
+    s.forest.grass or 0, counts.items or 0, s.forest.made, s.forest.removed, s.forest.queued, s.forest.forests))
 end
 print(string.format('collision pieces made: %d triangles, cells live %d', counts.colTris or 0, s.objects.colCells or -1))
 print(string.format('worst Lua frame after the start %.1f ms (luajit CPU; budget %d + %d ms); window now at tile (%d, %d), car tile (%d, %d)',

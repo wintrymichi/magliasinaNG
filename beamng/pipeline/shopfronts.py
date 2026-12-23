@@ -236,7 +236,12 @@ BRANDS = {
     "renault": (r"renault", "Renoult", "Garage", (255, 210, 0), (20, 20, 20), (20, 20, 20), "sans", "car"),
     "fiat": (r"^fiat\b", "Fiot", "Garage", (150, 20, 35), (255, 255, 255), (255, 255, 255), "sans", "car"),
     "ford": (r"^ford\b", "Furd", "Garage", (0, 50, 130), (255, 255, 255), (255, 255, 255), "sans", "car"),
-    "honda": (r"^honda\b", "Hondo", "Garage", (255, 255, 255), (210, 0, 20), (210, 0, 20), "sans", "car"),
+    "honda": (r"\bhonda\b", "Hondo", "Garage", (255, 255, 255), (210, 0, 20), (210, 0, 20), "sans", "car"),
+    "peugeot": (r"peugeot", "Peugeat", "Garage", (20, 20, 20), (255, 255, 255), (255, 255, 255), "sans", "car"),
+    "lexus": (r"\blexus\b", "Lexos", "Garage", (30, 30, 34), (255, 255, 255), (170, 172, 176), "serif", "car"),
+    "kfc": (r"^kfc\b|kentucky fried", "KFG", "", (200, 16, 30), (255, 255, 255), (255, 255, 255), "sans", None),
+    "axa": (r"^axa\b", "AXO", "", (0, 0, 130), (255, 255, 255), (220, 40, 30), "sans", None),
+    "casa": (r"^casa$", "CESA", "", (255, 255, 255), (20, 20, 20), (220, 0, 40), "sans", None),
     "volvo": (r"^volvo\b", "Volvu", "Garage", (20, 40, 90), (255, 255, 255), (255, 255, 255), "serif", "car"),
 }
 OPERATOR_KINDS = {"post", "bank"}              # an operator names the chain only for these
@@ -2463,7 +2468,7 @@ def shopfronts_step(root, report=None, area=None):
             for inf in zi.infolist():
                 if inf.filename in new_files or old.match(inf.filename):
                     continue
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
             for name, data in sorted(new_files.items()):
                 zo.writestr(name, data, compress_type=zipfile.ZIP_STORED if name.endswith(".png") else zipfile.ZIP_DEFLATED)
     finally:

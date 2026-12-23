@@ -41,7 +41,8 @@ M.BLOCK = 3                           -- tiles of a BLOCK x BLOCK square share o
                                       -- 11 with 3). PC flight 2026-10-31: near-forest frames 63 -> 7 (2) -> 3 (3),
                                       -- frames over 100 ms 130 -> 70 -> 52, 80.5 -> 83.0 fps; a Forest of ~3,000
                                       -- items still costs ~250 ms a touch, so its size adds little.
-M.PASS_MAX_MS = 30                    -- Lua ms of a frame's forest work at most (budgeted calls; 0: no cap)
+M.PASS_MAX_MS = 15                    -- Lua ms of a frame's forest work at most (budgeted calls; 0: no cap). 30 up to
+                                      -- 2026-12-23: ~4,500 items, a frame of 50-80 ms (settings "forestPassMs")
 M.CHECK_EVERY = 8                     -- items between two looks at the clock (budget, ONE_FOREST off)
 M.NEAR_RADIUS = 1                     -- tiles round the car's that get the types of forestNear (a tile is 384 m wide)
 M.SOLID_RADIUS = 0                    -- tiles round the car's whose items collide
@@ -68,7 +69,24 @@ M.SPLIT_ITEMS = 2000
 -- 4a53bd1) came about one per new 3x3 block early in a flight, when the pool was still empty and each new block
 -- created and registered a Forest in that frame. The step's timing (read, parse, new Forest, items) is in the
 -- slow-frame line to tell.
-M.POOL_WARM = 24
+-- 24 was too few (PC 2026-12-23, ticino_slow.txt: 15 frames of ~200 ms in 27 km, each `new Forest 191 ms` with an item or
+-- two in it): RADIUS 4 + HYST 1 is 11 x 11 tiles, up to 5 x 5 blocks, and the blocks ahead are made before the ones
+-- behind are emptied (retarget: removals after the near passes): 25 + a row or two of 5.
+M.POOL_WARM = 48
+
+-- The verge grass (forestNear: 76 % of the items of ti_1_m2, up to 15,000 in one tile) in cells of a NEAR_SPLIT-th of a
+-- tile (3: 128 m), made within NEAR_M of the camera and removed NEAR_M + NEAR_HYST_M from it, instead of in whole tiles
+-- up to NEAR_RADIUS (a square of 1,152 m for something drawn to 30-50 m: three whole tiles of it at every tile change).
+-- NEAR_M: the grass is drawn to ~45 m at 1440 lines and 60 degrees, ~3 times that with a long lens. 0: whole tiles, as
+-- before 2026-12-23. Settings "grassCells" (true/false).
+M.NEAR_SPLIT = 3
+M.NEAR_M = 160
+M.NEAR_HYST_M = 64
+M.NEAR_PASS_MS = 10                   -- Lua ms of a frame's grass at most (while driving)
+M.NEAR_MOVE_M = 8                     -- the cells are looked at again once the camera moved this far
+-- The verge grass never made again to collide: its shapes hold no collision mesh, but the car's tile was removed and
+-- made again whole at every tile change, grass and all. false: as before. (With NEAR_SPLIT > 0 it is so anyway.)
+M.NEAR_SOFT = true
 
 local S = nil
 
@@ -87,6 +105,11 @@ function M.init(cfg, level, markDirty)
         stats = { made = 0, removed = 0, failed = 0, missingTypes = 0 } }
   S.nearType = {}
   for _, i in ipairs(cfg.forestNear or {}) do S.nearType[i] = true; S.hasNear = true end
+  S.gcells, S.gqueue, S.gpos, S.gn = {}, {}, 1, 0
+  local tm = (cfg.cell or 0) * (cfg.square or 0)
+  if (M.NEAR_SPLIT or 0) > 0 and S.hasNear and tm > 0 and cfg.origin then
+    S.g = { k = M.NEAR_SPLIT, tm = tm, c = tm / M.NEAR_SPLIT, ox = cfg.origin[1], oy = cfg.origin[2] }
+  end
   for _ = 1, M.POOL_WARM do S.pool[#S.pool + 1] = newForest():getID() end
 end
 
@@ -94,6 +117,90 @@ end
 -- decode of a 100-300 kB tile took ~170 ms of Lua in one frame (PC 2026-11-01: "near forest" frames of 185-205 ms
 -- that added 7 trees). M.PARSE_MS of parsing a frame at most when budgeted; whole while paused.
 M.PARSE_MS = 6
+-- The rows kept as doubles (ffi) that a garbage collection does not walk, and their numbers read digit by digit. The 400
+-- tiles of Bellinzona in luajit: 542 ms instead of 2,968, 82 MB kept instead of 120, a full collection 39 ms instead of
+-- 57; the same numbers bit for bit (tests/parse_ahead.lua). false: the parser before 2026-12-23.
+M.FAST_ROWS = true
+local hasFfi, ffi = pcall(require, 'ffi')
+local P10 = { [0] = 1 }
+for i = 1, 15 do P10[i] = P10[i - 1] * 10 end
+
+-- The number of txt that starts at p: its value and the place after it. Up to 15 digits are one exact integer over one
+-- exact power of ten: the quotient is rounded once, as tonumber's; anything else goes to tonumber.
+local function number(txt, p)
+  local byte = string.byte
+  local q, neg, m, digits, dec = p, false, 0, 0, -1
+  local c = byte(txt, q)
+  if c == 45 then neg = true; q = q + 1; c = byte(txt, q) end
+  while c do
+    if c >= 48 and c <= 57 then
+      m = m * 10 + (c - 48)
+      digits = digits + 1
+      if dec >= 0 then dec = dec + 1 end
+    elseif c == 46 and dec < 0 then dec = 0
+    else break end
+    q = q + 1
+    c = byte(txt, q)
+  end
+  if digits == 0 or digits > 15 or c == 101 or c == 69 then
+    local e = string.find(txt, '[,%]%s]', p) or #txt + 1
+    return tonumber(string.sub(txt, p, e - 1)), e
+  end
+  if dec > 0 then m = m / P10[dec] end
+  if neg then m = -m end
+  return m, q
+end
+
+-- parseRows' work with FAST_ROWS: true when the text is done
+local function fastRows(ps, clock, t0, budgetMs)
+  local txt, rows, byte, find = ps.txt, ps.rows, string.byte, string.find
+  local d, cap, n, p = rows.d, rows.cap, rows.n, ps.pos
+  while true do
+    local a = find(txt, '%[%s*[^%[%s]', p)              -- the bracket of a row, not the outer one
+    if not a then break end
+    if (n + 1) * 6 >= cap then
+      local c2 = cap * 2
+      local d2 = ffi.new('double[?]', c2)
+      ffi.copy(d2, d, cap * 8)
+      d, cap = d2, c2
+      rows.d, rows.cap = d, cap
+    end
+    local o, k = n * 6, 0
+    local q = a + 1
+    while true do
+      local c = byte(txt, q)
+      if not c then break
+      elseif c == 93 then q = q + 1 break
+      elseif c == 44 or c <= 32 then q = q + 1
+      else
+        local v
+        v, q = number(txt, q)
+        k = k + 1
+        if k <= 6 then d[o + k] = v or 0
+        elseif k <= 8 then                    -- a leaning item's two angles: beside the flat array, few have them
+          rows.lean = rows.lean or {}
+          rows.lean[2 * n + k - 6] = v
+        end
+      end
+    end
+    p = q
+    if k >= 4 then
+      if k < 5 then d[o + 5] = 0 end
+      if k < 6 then d[o + 6] = 1 end
+      n = n + 1
+      rows.n = n
+    end
+    if budgetMs and n % 64 == 0 and clock() - t0 > budgetMs then
+      ps.pos = p
+      return false
+    end
+  end
+  -- to its size: a cached tile keeps no slack
+  local fit = ffi.new('double[?]', n * 6 + 1)
+  ffi.copy(fit, d, (n * 6 + 1) * 8)
+  rows.d, rows.cap = fit, n * 6 + 1
+  return true
+end
 local function remember(key, r)
   S.rows[key] = r
   S.rowOrder[#S.rowOrder + 1] = key
@@ -114,7 +221,23 @@ local function parseRows(key, clock, budgetMs)
     local txt = readFile(files.map(string.format(M.FILE, S.level, tonumber(cx), tonumber(cy))))
     if type(txt) ~= 'string' then remember(key, false); return nil end
     ps = { key = key, txt = txt, pos = 1, rows = { n = 0 }, ms = t0 and (clock() - t0) or 0 }
+    if M.FAST_ROWS and hasFfi then              -- room for rows of 24 characters: it seldom has to grow
+      ps.rows.cap = 6 * (math.floor(#txt / 24) + 16)
+      ps.rows.d = ffi.new('double[?]', ps.rows.cap)
+    end
     S.parsing = ps
+  end
+  if ps.rows.d then
+    local t0 = clock and clock()
+    if not fastRows(ps, clock, t0, budgetMs) then
+      ps.ms = ps.ms + clock() - t0
+      return nil
+    end
+    S.parsing = nil
+    S.stats.parsed = (S.stats.parsed or 0) + 1
+    S.stats.parseMs = (S.stats.parseMs or 0) + ps.ms + (t0 and clock() - t0 or 0)
+    remember(key, ps.rows)
+    return ps.rows
   end
   local txt, rows, find, sub, tonum = ps.txt, ps.rows, string.find, string.sub, tonumber
   local t0 = clock and clock()
@@ -223,11 +346,9 @@ local function blockOf(key)
   return math.floor(tonumber(tx) / M.BLOCK) .. '_' .. math.floor(tonumber(ty) / M.BLOCK)
 end
 
-local function forestOf(t, key)
-  local bk = not t.forestId and blockOf(key)
-  local b = bk and S.blocks[bk]
-  if b then t.forestId, t.block = b.id, bk; b.tiles = b.tiles + 1 end
-  local f = t.forestId and scenetree.findObjectById(t.forestId)
+-- a Forest of the pool, or a new one
+local function takeForest()
+  local f
   while not f and #S.pool > 0 do f = scenetree.findObjectById(table.remove(S.pool)) end
   if not f then
     local clk = S.clk or function() return os.clock() * 1000 end
@@ -236,6 +357,15 @@ local function forestOf(t, key)
     S.stats.newForests = (S.stats.newForests or 0) + 1
     if S.tm then S.tm.new = S.tm.new + clk() - t0 end
   end
+  return f
+end
+
+local function forestOf(t, key)
+  local bk = not t.forestId and blockOf(key)
+  local b = bk and S.blocks[bk]
+  if b then t.forestId, t.block = b.id, bk; b.tiles = b.tiles + 1 end
+  local f = t.forestId and scenetree.findObjectById(t.forestId)
+  f = f or takeForest()
   t.forestId = f:getID()
   if bk and not b then S.blocks[bk] = { id = t.forestId, tiles = 1 }; t.block = bk end
   return f
@@ -264,7 +394,8 @@ function M.retarget(cx, cy)
       local key = tx .. '_' .. ty
       if S.has[key] and files.near(key) then
         local d = math.max(math.abs(tx - cx), math.abs(ty - cy))
-        want[key] = { share = M.SHARE[d] or 0, solid = d <= M.SOLID_RADIUS, near = not S.hasNear or d <= M.NEAR_RADIUS }
+        want[key] = { share = M.SHARE[d] or 0, solid = d <= M.SOLID_RADIUS,
+                      near = not S.hasNear or (not S.g and d <= M.NEAR_RADIUS) }
       end
     end
   end
@@ -331,12 +462,42 @@ function M.retarget(cx, cy)
     end
     passes = out
   end
-  S.queue, S.qpos = {}, 1
+  S.queue, S.qpos, S.aheadX = {}, 1, nil
   for _, p in ipairs(passes) do
     S.queue[#S.queue + 1] = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0,
                               nearTypes = want[p[1]].near }
   end
   return #S.queue
+end
+
+-- a type whose items never collide (NEAR_SOFT)
+local function soft(ti) return M.NEAR_SOFT and S.nearType[ti] or false end
+
+-- Row i of a tile made in the Forest whose data fd() gives (the item, or nil); v: the variant of its shape
+local function make(fd, rows, vals, i, solid, key, clock)
+  local o = (i - 1) * 6
+  local ti = vals[o + 1]
+  local v = variantOf(key)
+  if v > 0 and (M.SPLIT_ITEMS or 0) > 0 then v = math.min(v, math.floor((S.pop[ti] or 0) / M.SPLIT_ITEMS)) end
+  local d = itemType(ti, solid, v)
+  if not d then return nil end
+  fd = fd()
+  local m = MatrixF(true)
+  local lean = rows.lean
+  m:setFromEuler(vec3(math.rad(lean and lean[2 * i - 1] or 0), math.rad(lean and lean[2 * i] or 0),
+                      -math.rad(vals[o + 5])))
+  m:setPosition(vec3(vals[o + 2], vals[o + 3], vals[o + 4]))
+  local tc = clock()
+  local ok, made = pcall(function() return fd:createNewItem(d, m, vals[o + 6]) end)
+  tc = clock() - tc
+  if tc > S.tm.slowest then S.tm.slowest = tc end
+  if not (ok and made) then
+    S.stats.failed = S.stats.failed + 1
+    return nil
+  end
+  if not solid then S.pop[ti] = (S.pop[ti] or 0) + 1 end
+  S.stats.made = S.stats.made + 1
+  return made
 end
 
 -- Work on the queue: at most perFrame items made or removed (nil: PER_FRAME) and budgetMs (nil: no limit).
@@ -368,21 +529,26 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     end
     rows = rows or { n = 0 }
     local nrows = rows.n
+    local vals = rows.d or rows       -- (the same places in both: FAST_ROWS)
     if op.pos == 1 then
       t.dirty = true
       if (t.solid or op.solid) and S.markDirty then S.markDirty() end
     end
     local fd
+    local function data()
+      fd = fd or forestOf(t, op.key):getData()
+      return fd
+    end
     local i = op.pos
     while i <= nrows and left > 0 do
       local want = shown(i, op.share)
-      if want and not op.nearTypes and S.nearType[rows[(i - 1) * 6 + 1]] then want = false end
+      if want and not op.nearTypes and S.nearType[vals[(i - 1) * 6 + 1]] then want = false end
       local it = t.items[i]
-      if it and (not want or t.itemSolid[i] ~= op.solid) then
+      if it and (not want or t.itemSolid[i] ~= (op.solid and not soft(vals[(i - 1) * 6 + 1]))) then
         fd = fd or forestOf(t, op.key):getData()
         pcall(function() fd:removeItem(it) end)
         if not t.itemSolid[i] then
-          local ti = rows[(i - 1) * 6 + 1]
+          local ti = vals[(i - 1) * 6 + 1]
           if ti and S.pop[ti] then S.pop[ti] = S.pop[ti] - 1 end
         end
         t.items[i], t.n = nil, t.n - 1
@@ -392,32 +558,13 @@ function M.step(clock, budgetMs, perFrame, burstMs)
         it = nil
       end
       if want and not it then
-        local o = (i - 1) * 6
-        local ti = rows[o + 1]
-        local v = variantOf(op.key)
-        if v > 0 and (M.SPLIT_ITEMS or 0) > 0 then v = math.min(v, math.floor((S.pop[ti] or 0) / M.SPLIT_ITEMS)) end
-        local d = itemType(ti, op.solid, v)
-        if d then
-          fd = fd or forestOf(t, op.key):getData()
-          local m = MatrixF(true)
-          local lean = rows.lean
-          m:setFromEuler(vec3(math.rad(lean and lean[2 * i - 1] or 0), math.rad(lean and lean[2 * i] or 0),
-                              -math.rad(rows[o + 5])))
-          m:setPosition(vec3(rows[o + 2], rows[o + 3], rows[o + 4]))
-          local tc = clock()
-          local ok, made = pcall(function() return fd:createNewItem(d, m, rows[o + 6]) end)
-          tc = clock() - tc
-          if tc > S.tm.slowest then S.tm.slowest = tc end
-          if ok and made then
-            t.items[i], t.n = made, t.n + 1
-            S.fn[t.forestId] = (S.fn[t.forestId] or 0) + 1
-            t.itemSolid = t.itemSolid or {}
-            t.itemSolid[i] = op.solid
-            if not op.solid then S.pop[ti] = (S.pop[ti] or 0) + 1 end
-            S.stats.made = S.stats.made + 1
-          else
-            S.stats.failed = S.stats.failed + 1
-          end
+        local solid = op.solid and not soft(vals[(i - 1) * 6 + 1])
+        local made = make(data, rows, vals, i, solid, op.key, clock)
+        if made then
+          t.items[i], t.n = made, t.n + 1
+          S.fn[t.forestId] = (S.fn[t.forestId] or 0) + 1
+          t.itemSolid = t.itemSolid or {}
+          t.itemSolid[i] = solid
         end
         left = left - 1
       end
@@ -475,6 +622,160 @@ end
 
 function M.pending() return S and S.qpos <= #S.queue end
 
+-- ---- The verge grass in cells (NEAR_SPLIT)
+-- the grass rows of a tile by its cells: { [cell of the tile 0..k*k-1] = { row, row, ... } }
+local function grassOf(key, rows)
+  if rows.grass then return rows.grass end
+  local g, vals, near = S.g, rows.d or rows, S.nearType
+  local tx, ty = key:match('^(%-?%d+)_(%-?%d+)$')
+  local x0, y0 = g.ox + tonumber(tx) * g.tm, g.oy + tonumber(ty) * g.tm
+  local out = {}
+  for i = 1, rows.n do
+    local o = (i - 1) * 6
+    if near[vals[o + 1]] then
+      local a = math.max(0, math.min(g.k - 1, math.floor((vals[o + 2] - x0) / g.c)))
+      local b = math.max(0, math.min(g.k - 1, math.floor((vals[o + 3] - y0) / g.c)))
+      local l = out[b * g.k + a]
+      if not l then l = {}; out[b * g.k + a] = l end
+      l[#l + 1] = i
+    end
+  end
+  rows.grass = out
+  return out
+end
+
+-- The camera is at (x, y): the cells of grass to make (nearest first) and to remove. Returns the number queued.
+function M.updateGrass(x, y, now)
+  local g = S and S.g
+  if not g then return 0 end
+  local l = g.at
+  if l and not now and (x - l[1]) ^ 2 + (y - l[2]) ^ 2 < M.NEAR_MOVE_M ^ 2 then return M.grassPending() and 1 or 0 end
+  g.at = { x, y }
+  local R, c = M.NEAR_M, g.c
+  local function far2(a, b)              -- distance squared from (x, y) to the cell's square
+    local dx = math.max(g.ox + a * c - x, 0, x - g.ox - (a + 1) * c)
+    local dy = math.max(g.oy + b * c - y, 0, y - g.oy - (b + 1) * c)
+    return dx * dx + dy * dy
+  end
+  local q, want = {}, {}
+  for b = math.floor((y - R - g.oy) / c), math.floor((y + R - g.oy) / c) do
+    for a = math.floor((x - R - g.ox) / c), math.floor((x + R - g.ox) / c) do
+      local d = far2(a, b)
+      local tk = math.floor(a / g.k) .. '_' .. math.floor(b / g.k)
+      if d <= R * R and S.has[tk] and files.near(tk) then
+        local ck = a .. '_' .. b
+        want[ck] = true
+        local cell = S.gcells[ck]
+        if not (cell and cell.done) then
+          q[#q + 1] = { ck = ck, key = tk, at = (b % g.k) * g.k + a % g.k, d = d, add = true }
+        end
+      end
+    end
+  end
+  local out = (R + M.NEAR_HYST_M) ^ 2
+  for ck, cell in pairs(S.gcells) do
+    if not want[ck] and far2(cell.a, cell.b) > out then q[#q + 1] = { ck = ck, key = cell.key, d = 1e12, add = false } end
+  end
+  table.sort(q, function(p, r)
+    if p.d ~= r.d then return p.d < r.d end
+    return p.ck < r.ck
+  end)
+  S.gqueue, S.gpos = q, 1
+  return #q
+end
+
+function M.grassPending() return S ~= nil and S.gpos <= #S.gqueue end
+
+-- Make and remove grass for at most budgetMs (nil: all). True when nothing is left.
+function M.stepGrass(clock, budgetMs)
+  if not M.grassPending() then return true end
+  local t0 = clock()
+  S.tm, S.clk = { parse = 0, new = 0, slowest = 0 }, clock
+  local touched, key = false, nil
+  local function over() return budgetMs and clock() - t0 > budgetMs end
+  while S.gpos <= #S.gqueue do
+    local op = S.gqueue[S.gpos]
+    local cell = S.gcells[op.ck]
+    local rows = S.rows[op.key]
+    if op.add and rows == nil then
+      rows = parseRows(op.key, clock, budgetMs and M.PARSE_MS or nil)
+      if rows == nil and S.rows[op.key] == nil then break end        -- parsed on in the next frame
+    end
+    if op.add and not cell then
+      local a, b = op.ck:match('^(%-?%d+)_(%-?%d+)$')
+      cell = { key = op.key, a = tonumber(a), b = tonumber(b), items = {}, types = {}, at = {}, n = 0 }
+      S.gcells[op.ck] = cell
+    end
+    if op.add then
+      local list = rows and grassOf(op.key, rows)[op.at] or {}
+      local vals = rows and (rows.d or rows)
+      local i = (cell.pos or 0) + 1
+      local fd
+      local function data()
+        if fd then return fd end
+        local bk = 'g' .. op.key                      -- a Forest for the grass of a tile
+        local bl = S.blocks[bk]
+        local f = bl and scenetree.findObjectById(bl.id)
+        if not f then
+          f = takeForest()
+          bl = { id = f:getID(), tiles = 0 }
+          S.blocks[bk] = bl
+        end
+        if not cell.forestId then cell.forestId = bl.id; bl.tiles = bl.tiles + 1 end
+        fd = f:getData()
+        return fd
+      end
+      while i <= #list do
+        local r = list[i]
+        local made = make(data, rows, vals, r, false, op.key, clock)
+        if made then
+          cell.n = cell.n + 1
+          cell.items[cell.n], cell.types[cell.n], cell.at[cell.n] = made, vals[(r - 1) * 6 + 1], i
+          S.gn = S.gn + 1
+          touched, key = true, op.key
+        end
+        cell.pos = i
+        i = i + 1
+        if i % M.CHECK_EVERY == 0 and over() then break end
+      end
+      if i <= #list then break end
+      cell.done = true
+    elseif cell then
+      cell.done = nil
+      local f = cell.forestId and scenetree.findObjectById(cell.forestId)
+      local fd = f and f:getData()
+      while cell.n > 0 do
+        local it, ti = cell.items[cell.n], cell.types[cell.n]
+        if fd then pcall(function() fd:removeItem(it) end) end
+        cell.items[cell.n], cell.types[cell.n], cell.at[cell.n] = nil, nil, nil
+        cell.n = cell.n - 1
+        S.gn = S.gn - 1
+        S.pop[ti] = (S.pop[ti] or 1) - 1
+        S.stats.removed = S.stats.removed + 1
+        touched, key = true, op.key
+        if cell.n % M.CHECK_EVERY == 0 and over() then break end
+      end
+      cell.pos = cell.at[cell.n]                   -- wanted again half removed: it goes on from here
+      if cell.n > 0 then break end
+      local bk = 'g' .. cell.key
+      local bl = cell.forestId and S.blocks[bk]
+      if bl then
+        bl.tiles = bl.tiles - 1
+        if bl.tiles <= 0 then S.pool[#S.pool + 1] = bl.id; S.blocks[bk] = nil end
+      end
+      S.gcells[op.ck] = nil
+    end
+    S.gpos = S.gpos + 1
+    if over() then break end
+  end
+  if touched then
+    S.stats.touched = (S.stats.touched or 0) + 1
+    S.stats.lastKey = string.format('%s grass, %d live; step %.0f ms: parse %.0f, new Forest %.0f, slowest item %.1f', key,
+      S.gn, clock() - t0, S.tm.parse, S.tm.new, S.tm.slowest)
+  end
+  return not M.grassPending()
+end
+
 -- Does the Forest show tile key (made, no pass of it left in the queue)? (objects.lua: far trees drop then)
 function M.made(key)
   local t = S and S.tiles[key]
@@ -495,7 +796,7 @@ function M.nearPending() return S and S.qpos <= #S.queue and S.queue[S.qpos].nea
 -- Read (at most n) tree files of the ring just beyond RADIUS before the car gets there (a tile's JSON was read in
 -- the frame its first item was made). Returns the number read.
 function M.prefetch(cx, cy, n, clock, budgetMs)
-  if not S then return 0 end
+  if not S or (S.aheadX == cx and S.aheadY == cy) then return 0 end
   budgetMs = budgetMs or M.PARSE_MS
   -- a tile being parsed first, then the tiles of the queue, then the ring just beyond RADIUS
   if S.parsing then
@@ -520,6 +821,7 @@ function M.prefetch(cx, cy, n, clock, budgetMs)
       end
     end
   end
+  if done == 0 and not files.serving() then S.aheadX, S.aheadY = cx, cy end   -- no more looking until the tile changes
   return done
 end
 
@@ -535,6 +837,14 @@ function M.clear()
     if t.forestId and not seen[t.forestId] then seen[t.forestId] = true; S.pool[#S.pool + 1] = t.forestId end
     if t.solid and S.markDirty then S.markDirty() end
   end
+  for _, cell in pairs(S.gcells) do
+    local f = cell.forestId and scenetree.findObjectById(cell.forestId)
+    local fd = f and f:getData()
+    if fd then for k = 1, cell.n do pcall(function() fd:removeItem(cell.items[k]) end); n = n + 1 end end
+    if f and not seen[cell.forestId] then seen[cell.forestId] = true; S.pool[#S.pool + 1] = cell.forestId end
+  end
+  S.gcells, S.gqueue, S.gpos, S.gn = {}, {}, 1, 0
+  if S.g then S.g.at = nil end
   S.tiles, S.queue, S.qpos, S.blocks, S.fn, S.pop = {}, {}, 1, {}, {}, {}
   S.stats.removed = S.stats.removed + n
   return n
@@ -544,7 +854,7 @@ function M.stats()
   if not S then return nil end
   local tiles, items = 0, 0
   for _, t in pairs(S.tiles) do tiles = tiles + 1; items = items + t.n end
-  return { tiles = tiles, items = items, forests = S.nForest, queued = #S.queue - S.qpos + 1, made = S.stats.made,
+  return { tiles = tiles, items = items + S.gn, grass = S.gn, forests = S.nForest, queued = #S.queue - S.qpos + 1, made = S.stats.made,
            removed = S.stats.removed, failed = S.stats.failed, missingTypes = S.stats.missingTypes }
 end
 

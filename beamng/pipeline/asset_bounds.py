@@ -41,7 +41,7 @@ def dae_bounds(path):
         fid = m.group(1).lower()
         if "position" not in fid:
             continue
-        a = np.array(m.group(2).split(), float)
+        a = np.fromstring(m.group(2), float, sep=" ")
         if a.size % 3 == 0 and a.size:
             pts.append(a.reshape(-1, 3))
     P = np.concatenate(pts) * scale

@@ -87,3 +87,17 @@ jobs:
             powershell -ExecutionPolicy Bypass -File beamng/ticino/install/install_ticino.ps1 -Tag $tag -UserFolder $u -Mode $m -ListOnly *>&1 | Select-Object -Last 12
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
+          Write-Host '---- -Zones ti_1_0,TI_0_0 with an older zip of another zone there'
+          [IO.File]::WriteAllBytes("$u\mods\ticino_ti_0_m1_1.zip", (New-Object byte[] 1000))
+          $o = @(powershell -ExecutionPolicy Bypass -File beamng/ticino/install/install_ticino.ps1 -Tag $tag -UserFolder $u -Mode packs -Zones 'ti_1_0,TI_0_0' -ListOnly *>&1 | ForEach-Object { "$_" })
+          if ($LASTEXITCODE -ne 0) { $o; exit 1 }
+          $dl = @($o | Where-Object { $_ -match 'would download' })
+          $dl + @($o | Where-Object { $_ -match 'kept|To download|Release|Only' })
+          if (@($dl | Where-Object { $_ -match 'ticino_ti_' -and $_ -notmatch 'ticino_ti_[10]_0_' }).Count) { throw 'a zone nobody asked for' }
+          if (-not @($dl | Where-Object { $_ -match 'ticino_ti_1_0_' }).Count -or -not @($dl | Where-Object { $_ -match 'ticino_ti_0_0_' }).Count -or -not @($dl | Where-Object { $_ -match 'ticino_base_' }).Count) { throw 'the base or a zone is missing' }
+          if (-not @($o | Where-Object { $_ -match 'kept: ticino_ti_0_m1_1' }).Count) { throw 'the other zone is not kept' }
+          $ErrorActionPreference = 'Continue'      # 5.1 turns the stderr of a program into an error that stops the step
+          $o = @(powershell -ExecutionPolicy Bypass -File beamng/ticino/install/install_ticino.ps1 -Tag $tag -UserFolder $u -Mode packs -Zones 'ti_99_0' -ListOnly 2>&1 | ForEach-Object { "$_" })
+          if ($LASTEXITCODE -eq 0) { throw 'an unknown zone was taken' }
+          Write-Host 'zones ok'
+          exit 0

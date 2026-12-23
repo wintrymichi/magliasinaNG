@@ -323,7 +323,7 @@ def wall_teeth_step(root, report=None):
             elif nm in forest:
                 zo.writestr(i, forest[nm], compress_type=i.compress_type)
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     stats["seconds"] = round(time.time() - t0)
     print("wall_teeth: written in %.0f s" % (time.time() - t0), flush=True)
     if report:

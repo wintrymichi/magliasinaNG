@@ -1,2 +1,2 @@
-# Mendrisio: finishing steps on the stages of run 51273607246 (Bellinzona and Locarno: 51288938647)
-ti_1_m2
+# Locarno goes on from the failed ai_graph (artifact root-ti_m1_2-failed of run 51333299764)
+ti_1_0

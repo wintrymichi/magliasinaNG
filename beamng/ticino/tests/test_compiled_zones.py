@@ -155,6 +155,77 @@ def test_forest_lua_rows():
     if "No module named 'lupa'" in r.stderr:
         pytest.skip("lupa is not installed")
     assert r.returncode == 0 and "forest rows ok" in r.stdout, r.stdout + r.stderr
+    old = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "forest_rows.lua"), "old"],
+                         capture_output=True, text=True)
+    assert old.returncode == 0 and "forest rows ok" in old.stdout, old.stdout + old.stderr
+
+
+def test_forest_grass_cells():
+    """forest_grass.lua: the verge grass in cells is what NEAR_M asks for along a drive of half-done passes, once each."""
+    r = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "forest_grass.lua")],
+                       capture_output=True, text=True)
+    if "No module named 'lupa'" in r.stderr:
+        pytest.skip("lupa is not installed")
+    assert r.returncode == 0 and "forest grass ok" in r.stdout, r.stdout + r.stderr
+
+
+def test_split_fine_keeps_triangles_and_distances(tmp_path, monkeypatch):
+    """region.split_fine: a piece over the limit in squares, every triangle once, each level drawn to the distance it was
+    (pixel size / radius stays); a small one stays as it is, and 0 turns it off."""
+    mesh = grid_mesh(24, 160.0)
+    f = str(tmp_path / "house.cdae")
+
+    def put():
+        with open(f, "wb") as fo:
+            fo.write(cdae.encode_details([(400.0, mesh), (100.0, mesh)], ["a", "b"], smallest=100.0))
+    put()
+    args = ([0, 0, 0], None, None, EVERYWHERE, 0.0, 0.0)
+    monkeypatch.setattr(region, "SPLIT_FINE_BYTES", 0)
+    assert region.split_fine(f, *args) is None and os.path.exists(f)
+    monkeypatch.setattr(region, "SPLIT_FINE_BYTES", os.path.getsize(f))
+    assert region.split_fine(f, *args) is None
+    monkeypatch.setattr(region, "SPLIT_FINE_BYTES", 1000)
+    whole = cdae.read(f)
+    out = region.split_fine(f, *args)
+    assert len(out) > 1 and not os.path.exists(f)
+    n = 0
+    for x, y, p in out:
+        d = cdae.read(p)
+        size = np.frombuffer(d["details"][2], "<f4").reshape(-1, 13)[:, 3]
+        assert np.allclose(size / d["radius"], np.array([400.0, 100.0]) / whole["radius"], rtol=1e-3)
+        assert abs(d["center"][0] - x) < 60 and abs(d["center"][1] - y) < 60
+        n += len(cdae.mesh_arrays(d["meshes"][0])["indices"]) // 3
+    assert n == len(mesh["tris"])
+
+
+def test_warm_shape_has_one_material_a_kind(tmp_path):
+    """warmshape: one material of each kind, the one with the least textures, in both shapes."""
+    import json
+    import warmshape
+    d = tmp_path / "art" / "shapes" / "h"
+    d.mkdir(parents=True)
+    (d / "big.dds").write_bytes(b"x" * 900)
+    (d / "small.dds").write_bytes(b"x" * 10)
+    L = "/levels/ticino/art/shapes/h/"
+
+    def mat(t, **kw):
+        return dict({"class": "Material", "Stages": [{"baseColorMap": L + t}, {}]}, **kw)
+    (d / "h.materials.json").write_text(json.dumps({"a": mat("big.dds"), "b": mat("small.dds"),
+                                                    "c": mat("big.dds", doubleSided=True)}))
+    assert warmshape.write(str(tmp_path), log=lambda *a: None) == ["b", "c"]
+    paths = json.loads((tmp_path / "warm_shapes.json").read_text())
+    got = [cdae.read(str(tmp_path / p.split("/levels/ticino/")[1])) for p in paths]
+    assert [[m["name"] for m in g["materials"]] for g in got] == [["b", "c"]] * 2
+    assert [bool(g["meshes"][0]["colors"][0]) for g in got] == [False, True]
+
+
+def test_tile_files_read_ahead():
+    """parse_ahead.lua: slices of a tile file give what the whole file gives, and the tile change decodes nothing."""
+    r = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "parse_ahead.lua")],
+                       capture_output=True, text=True)
+    if "No module named 'lupa'" in r.stderr:
+        pytest.skip("lupa is not installed")
+    assert r.returncode == 0 and "parse ahead ok" in r.stdout, r.stdout + r.stderr
 
 
 def test_wall_teeth_once(tmp_path):

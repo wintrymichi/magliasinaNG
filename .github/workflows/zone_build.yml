@@ -1,7 +1,7 @@
-# Ticino a blocchi: the full pipeline build of Ticino zones (beamng/ticino/zones.py): per zone a job for the stages, then up
-# to four for the finishing steps (zone_finish.yml: GitHub stops a job after 6 h), each with
-# MAGLIASO_ZONE set (config.py: the zone's area, terrain block and level name; without it the build is the Malcantone
-# level as before). The zones are listed in beamng/ticino/zone_list.txt (one zone file name a line); a change of
+# Ticino a blocchi: the full pipeline build of Ticino zones (beamng/ticino/zones.py). Every zone goes on by itself
+# (zone_finish.yml): one job makes the stages and the finishing steps, and up to three more take over the steps that do
+# not fit in its time (GitHub stops a job after 6 h). MAGLIASO_ZONE is set in them (config.py: the zone's area, terrain
+# block and level name; without it the build is the Malcantone level as before). The zones are listed in beamng/ticino/zone_list.txt (one zone file name a line); a change of
 # beamng/ticino/zone_stamp.txt on a push starts the run. Each zone's zip and build log go to the DRAFT release
 # of beamng/ticino/zones_release.txt (not public). The cloud session cannot dispatch a workflow off the default branch (hence the stamp).
 name: ticino zone build
@@ -25,7 +25,8 @@ permissions:
   actions: read
 
 # "[zone finish <run id>]" in the commit message: only the finishing steps, on the stages of that run (their artifacts,
-# kept 2 days), with the code of this commit: a fix of a finishing step needs no new 2 h of stages for every zone.
+# kept 2 days), with the code of this commit: a fix of a finishing step needs no new 2 h of stages for every zone. A zone
+# whose finishing steps failed in that run goes on from the step that failed, unless the message has "[from stages]" too.
 # With "[zone retry]" too it takes the zones of zone_retry.txt; such a run waits for no other run (its own group)
 
 jobs:
@@ -46,6 +47,12 @@ jobs:
           L=beamng/ticino/zone_list.txt
           ${{ contains(github.event.head_commit.message, '[zone retry]') }} && L=beamng/ticino/zone_retry.txt
           Z=$(grep -v '^\s*#' $L | grep -v '^\s*$' | python3 -c 'import sys, json; print(json.dumps([l.split()[0] for l in sys.stdin]))')
+          # GitHub runs 20 jobs at a time: with more zones than that the big ones start first (by the size of their zips
+          # of October), so that no dense zone is left to run alone at the end; a zone without a zip counts as the biggest
+          OID=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "ticino-zones") | .id' | head -1)
+          { [ -n "$OID" ] && gh api --paginate "repos/$GH_REPO/releases/$OID/assets?per_page=100" \
+              --jq '.[] | [.name, .size] | @tsv'; } > "$RUNNER_TEMP/sizes.tsv" || true
+          Z=$(python3 beamng/ticino/zone_order.py "$Z" "$RUNNER_TEMP/sizes.tsv")
           echo "zones=$Z" >> "$GITHUB_OUTPUT"
           F=$(printf '%s' "$MSG" | grep -oE '\[zone finish [0-9]+\]' | grep -oE '[0-9]+' | head -1 || true)
           echo "from_run=$F" >> "$GITHUB_OUTPUT"
@@ -56,152 +63,10 @@ jobs:
             gh release create "$ZT" --draft --target "$GITHUB_SHA" --title "Ticino zones (draft, not a release)" \
               --notes "Pipeline builds of Ticino zones (beamng/ticino/zones.py) of branch $GITHUB_REF_NAME. Not a release."
 
-  stages:
+  # a zone does not wait for the others: until 2026-12-23 the finishing jobs of every zone started after the stages of the
+  # slowest one (the pilot: ti_m1_0 was ready at 06:00Z and its finishing steps began at 07:55Z)
+  zone:
     needs: setup
-    if: needs.setup.outputs.from_run == ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 360
-    strategy:
-      fail-fast: false
-      max-parallel: 20
-      matrix:
-        zone: ${{ fromJson(needs.setup.outputs.zones) }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
-      MAGLIASO_DATASET: ${{ github.workspace }}
-      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
-      MAGLIASO_BEAMNG_GAME: /nonexistent
-      MAGLIASO_NO_PHOTO_TEXTURES: "1"
-      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
-      MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ matrix.zone }}.json
-      PYTHONHASHSEED: "0"
-      PATCH_WORKERS: "2"
-      PYTHONUNBUFFERED: "1"
-      Z: ${{ matrix.zone }}
-    steps:
-      - name: Disk space
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          # 16 GB of RAM: a dense zone's unpaved step went past it and the runner was shut down (ti_0_6)
-          sudo swapoff -a || true
-          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
-          free -g
-          df -h .
-
-      - uses: actions/checkout@v4
-
-      - name: Release the zones go to
-        run: |
-          ZT=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1; exit}')
-          echo "ZT=$ZT" >> "$GITHUB_ENV"
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - id: want
-        run: grep -qE "^$Z\s+data" beamng/ticino/zone_list.txt && echo "data=yes" >> "$GITHUB_OUTPUT" || echo "data=no" >> "$GITHUB_OUTPUT"
-
-      - name: Dependencies
-        run: |
-          pip install --progress-bar off -r beamng/pipeline/requirements.txt osmium
-          sudo apt-get update -q
-          sudo apt-get install -y -q osmium-tool
-          mkdir -p "$MAGLIASO_ROOT/logs"
-          cat "$MAGLIASO_ZONE"
-
-      - name: Downloads from earlier runs
-        uses: actions/cache/restore@v4
-        with:
-          path: /home/runner/work/magliasinaNG/bm/data
-          key: zone-data-${{ matrix.zone }}-${{ hashFiles('beamng/pipeline/download_*.py') }}
-          restore-keys: zone-data-${{ matrix.zone }}-
-
-      - name: Release v1.1 (neutral textures)
-        run: |
-          mkdir -p "$MAGLIASO_ROOT/dist"
-          gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
-
-      - name: Download
-        working-directory: beamng/pipeline
-        run: |
-          {
-          python prepare_work.py
-          python download_swisstopo.py
-          python download_worldcover.py
-          python download_av.py
-          python download_tlm.py
-          python download_gwr.py
-          python download_osm.py
-          du -sh "$MAGLIASO_ROOT/data"/* || true
-          } 2>&1 | tee "$MAGLIASO_ROOT/logs/1_download.log"
-
-      - name: Keep the downloads (also when a later step fails)
-        uses: actions/cache/save@v4
-        with:
-          path: /home/runner/work/magliasinaNG/bm/data
-          key: zone-data-${{ matrix.zone }}-${{ hashFiles('beamng/pipeline/download_*.py') }}-${{ github.run_id }}
-
-      - name: Rasters, buildings, trees
-        working-directory: beamng/pipeline
-        run: |
-          {
-          /usr/bin/time -v python build_rasters.py
-          python landcover.py
-          python extract_buildings.py
-          python missing_buildings.py
-          python trees.py
-          } 2>&1 | tee "$MAGLIASO_ROOT/logs/2_rasters.log"
-
-      - name: Road network
-        working-directory: beamng/pipeline
-        run: |
-          { python network.py && python network_surface.py; } 2>&1 | tee "$MAGLIASO_ROOT/logs/3_network.log"
-
-      - name: Zone data for the cloud session (zone_list.txt "<zone> data")
-        if: contains(steps.want.outputs.data, 'yes')
-        run: |
-          # the cloud session cannot reach swisstopo: it runs build_level on these to find the faults of a zone fast
-          cd "$MAGLIASO_ROOT"
-          tar -cf - --exclude='*.osm.pbf' data work | zstd -T0 -3 | split -b 1900M - "$RUNNER_TEMP/${Z}_data.tar.zst.part"
-          for f in "$RUNNER_TEMP/${Z}_data.tar.zst.part"*; do gh release upload "$ZT" "$f" --clobber; done
-
-      - name: Level, the stages (build_level.py, finishing steps in the next jobs)
-        working-directory: beamng/pipeline
-        env:
-          NET_WORKERS: "3"
-        run: |
-          /usr/bin/time -v python build_level.py --no-finish 2>&1 | tee "$MAGLIASO_ROOT/logs/4_build_level.log"
-          df -h .
-
-      - name: Hand the build over to the finishing jobs
-        run: |
-          cd "$MAGLIASO_ROOT"
-          tar -cf - --exclude='*.osm.pbf' --exclude=dist . | zstd -T0 -3 > "$RUNNER_TEMP/root.tar.zst"
-          ls -la "$RUNNER_TEMP/root.tar.zst"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: root-${{ matrix.zone }}
-          path: ${{ runner.temp }}/root.tar.zst
-          compression-level: 0
-          retention-days: 2
-
-      - name: Logs (also when a step failed)
-        if: always()
-        run: |
-          free -g; df -h . || true
-          (cd "$MAGLIASO_ROOT" && zip -qr "$RUNNER_TEMP/${Z}_logs_1.zip" logs work/reports 2>/dev/null) || true
-          gh release upload "$ZT" "$RUNNER_TEMP/${Z}_logs_1.zip" --clobber || true
-
-  finish:
-    needs: [setup, stages]
-    if: ${{ !cancelled() && needs.setup.result == 'success' }}   # not always(): a cancelled run went on with the finishing jobs
     strategy:
       fail-fast: false
       max-parallel: 20
@@ -211,3 +76,4 @@ jobs:
     with:
       zone: ${{ matrix.zone }}
       from_run: ${{ needs.setup.outputs.from_run }}
+      from_stages: ${{ contains(github.event.head_commit.message, '[from stages]') && 'yes' || '' }}

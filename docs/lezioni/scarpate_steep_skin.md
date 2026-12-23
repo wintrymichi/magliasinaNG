@@ -118,3 +118,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   projection add vertices (0.59 -> 0.72 per triangle), and write_dae repeats every corner index 4 times in <p> (56 % of
   a skin file). One index per corner (all inputs at offset 0, valid COLLADA) measured -42 % on 80 tiles: not applied,
   it needs a load test in the game first (it would change every mesh of the map).
+
+## A tile wholly under a road stopped the zone (2026-12-23)
+
+- Zone ti_0_0 died in steep_skin after 97 minutes of finishing steps (`IndexError: too many indices`, tile_mesh): clip_road had
+  dropped every point of a tile and clip returned `np.array([])`, 1-D. clip now keeps the columns of empty arrays
+  (tests/test_steep_skin_empty.py). The Malcantone never has such a tile. All the steps before it were lost: a failed
+  finishing job keeps nothing.

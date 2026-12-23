@@ -35,6 +35,7 @@ import numpy as np
 from scipy import ndimage as ndi
 from scipy.special import ndtr
 import bng
+import tilepool
 from config import LEVEL_NAME, TER_SQUARE
 
 BAND_M = 7.0          # m on either side of the edge over which the share of forest floor goes from 0 to 1
@@ -72,7 +73,7 @@ KEEP_OFF = ("Asphalt", "Concrete", "Gravel", "Rock", "Mud", "Bank", "BankWood", 
 
 def _noise(shape, sigma_px, rng):
     """A smooth gaussian field of std 1 (filtered white noise, renormalised)."""
-    f = ndi.gaussian_filter(rng.standard_normal(shape).astype(np.float32), sigma_px, mode="wrap")
+    f = tilepool.gaussian_filter(rng.standard_normal(shape).astype(np.float32), sigma_px, mode="wrap")
     return f / max(float(f.std()), 1e-6)
 
 

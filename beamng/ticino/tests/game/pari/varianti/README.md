@@ -41,5 +41,62 @@ the first second of the Lugano flight (the jump to the free camera), none over 1
 Two flights of one variant differ by about 5 % over 20 and 33 ms. The mean fps and the frames over 50 ms look better than
 the Malcantone's while four times as many frames are over 33 ms: that is the stutter one sees.
 
+Frames that are not the terrain swap (2026-12-23, not flown yet; the reading of the numbers is in docs/lezioni/ticino.md,
+"Long frames with no work of the streamer"):
+
+| file | what it tests |
+|---|---|
+| R_letture_prima.json / R_letture_nuove.json | tile files decoded whole in one frame, the old tree parser, no DDS in the warm-up / the new defaults |
+| S_castelli_prima.json / S_castelli_scaldati.json | first view of the castles of Bellinzona / the same with their seven shapes drawn at the start (texwarm.SHAPES) |
+| S_castelli_senza_dds.json | the same first view without the DDS materials in the warm-up |
+
 Read per run: mean fps, frames over 50 / 100 ms, the slow-frame lines by streamer act (burst / flip / near objects /
 terrain swap) with their mean RenderShadows and Lua, the `dynamic N (M to turn static ...)` part of the counts lines.
+
+The terrain window (2026-12-23, not flown yet): `T_finestra` today's block; `T_finestra_senza_ombre` the same without its
+shadows; `T_finestra_512` a block of 768 m; `T_pezzi256` the ground drawn by 5 x 5 small blocks, one placed a frame, the
+car on the hidden 1024 block; `T_pezzi256_insieme` / `T_pezzi512_insieme` a row placed in one frame (5 of 256 or 3 of 512
+samples) with a hidden 512 block. Before a flight in the pieces modes: drop the car on the ground, drive 100 m, and look
+at the ground's colours and the grass.
+
+Heavy pieces and grass (2026-12-23, not flown yet; docs/lezioni/ticino.md, "Heavy pieces, sign pages and grass"):
+
+| file | what it tests |
+|---|---|
+| U_pezzi.json | the new defaults |
+| U_bosco_prima.json | the verge grass by whole tiles and forest frames of up to 30 ms of Lua, as before |
+| U_bosco_passi30.json / U_bosco_passi8.json | grass in cells, with the old 30 ms / with 8 ms a frame (fewer long frames against more short ones) |
+| U_insegne_prima.json | the shop signs' pages all in the frame of their shop front (with a new base they are DDS already; the old base is the real "before") |
+| U_tipi_prima.json | without one material of every kind drawn at the start (the 188 ms of Render on the square of Mendrisio) |
+
+The forest variants work on any base. The signs and the kinds need a base with `roll_mats.json` and `warm_shapes.json`; the
+smaller pieces need a new slice (`region_slice.py --split-fine 0` for the old cut). Fly into Mendrisio from outside (start
+at least 3 km away): at a spawn in the town the pieces come behind the pause. Read `slow object` lines, frames.csv over
+33 / 50 / 100 ms, the slow-frame lines tagged `forest`, and the "GpuCull| registry" lines after a tile change.
+
+`T_lontano_separato`: the far tiles that the window leaves are shown 3 frames before the swap, those it covers hidden 3
+frames after it (against `T_finestra`): is the 80-106 ms of the swap frame the terrain, or the far tiles that change with it?
+
+`V_mappa_dds`: the window's base colour map given as a finished BC7 DDS (bc7.lua) instead of a PNG that the game cooks
+in the frame of the swap (43-48 ms, TextureCooker lines in beamng.log), against the defaults. Same colours to the eye?
+
+## The terrain move without the hitch (2026-12-23)
+
+`W_cache` flown at Magliaso (helper on, old exe, wall_ms, same session): the 6 moves 118-164 ms, mean 130 -> 73-105, mean 81;
+shadows in that frame 87 -> 39, Lua 32 both; files cooked by the game 8 -> 0; same colours, also from above; fps, memory and
+video memory the same. DEFAULT since then: `W_cache_spenta.json` is the old way. The other W_ variants are not flown yet.
+
+Where the ~130 ms of a move go: 43-48 the base colour map cooked by the game, ~35 the ~41 other terrain textures read again
+at every `terrainFile`, ~31 Lua (mostly `terrainFile` itself, which grows with the window's area). One variant for each part:
+
+| file | what it tests | proof in beamng.log | expected |
+|---|---|---|---|
+| W_cache.json | the cooked map put in the game's own cache under its own name (tercache.lua), works with the helper on, old or new | with `"diagnostics": true` the line `terrain cache: nothing cooked by the game at this move`; no `Texture added for packing` line within a second of a move | ~130 -> ~80 ms, same picture |
+| W_cache_tenute.json | and the other terrain textures kept loaded by parked quads (terkeep.lua) | `terrain textures kept loaded: N of N files`; the swap's times against W_cache; the video memory (~170 MB more if nothing is shared) | up to 35 ms less, or nothing: not proven |
+| W_cache_512.json | and a 512 window: rejected before only because each of its moves cooked a map too; the car at least ~96 m from the edge | as above | ~20 ms less a move, three times as many moves |
+| W_cache_512_tenute.json | all three, only if the two above both help | | |
+
+Start to measure after the line `terrain textures kept loaded`. Order: E_base (or the defaults of the day), W_cache, W_cache_tenute, W_cache_512, in the same PC session. Look at the ground from above
+once in W_cache (a map the game does not take is BLACK from afar). Use the `wall_ms` column of frames.csv: the engine reads
+its clock between the Lua and the render of a frame, so a frame of 31 + 80 ms was two rows of 40 and 80 in `ms`
+(this is most likely the "38 ms frame before the swap"); the log line `window files: last frame ...` tells the rest.

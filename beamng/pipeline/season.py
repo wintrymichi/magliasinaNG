@@ -59,6 +59,9 @@ def season_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             n = i.filename
+            if not n.endswith(".json"):
+                zo.keep(i)
+                continue
             data = zi.read(i)
             if n.endswith("/art/shapes/groundcover/main.materials.json"):
                 mats = json.loads(data.decode("utf-8"))

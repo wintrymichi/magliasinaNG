@@ -398,7 +398,7 @@ def stop_paint_step(root, report=None):
         for i in zi.infolist():
             if i.filename in files or i.filename == f"{lv}/{SHAPE}":
                 continue
-            zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+            zo.keep(i)
         for n, data in sorted(files.items()):
             zo.writestr(n, data)
     rep["seconds"] = round(time.time() - t0)

@@ -24,6 +24,7 @@ Idempotent: art/perf_joints.json marks a level that had it. Alone: python perf_j
 import glob, json, os, re, struct, sys, time
 import numpy as np
 import cdae
+import tilepool
 from config import LEVEL_NAME
 from perf_far import _write, read_materials
 from road_seams import Faces
@@ -95,20 +96,31 @@ def in_joint(P, T, keep, cover):
     xy = base[row] + al[row] * q[:, None]
     z = top_at(w[row], al[row], q)
 
+    # one bad place and the wall stays: its other places are not looked at any more (most walls are outer ones, with
+    # nothing on their other side)
+    at = np.arange(len(row))
+
     def height(side, off):
-        p = xy + side * off * nh[row]
+        p = xy[at] + side * off * nh[row[at]]
         # the paved face over the wall's top there: an upright triangle standing on its long side is lower than its piece
-        j, _ = paved.face(p[:, 0], p[:, 1], z, -0.02, DEEP)
+        j, _ = paved.face(p[:, 0], p[:, 1], z[at], -0.02, DEEP)
         h = paved.a[j] + paved.b[j] * p[:, 0] + paved.c[j] * p[:, 1]
         return np.where(j >= 0, h, np.nan)
-    good = np.ones(len(row), bool)
+
+    def only(good):
+        nonlocal at
+        ok[row[at[~good]]] = False
+        k = ok[row[at]]
+        at = at[k]
+        return k
     for off in (TOUCH, BESIDE):
-        own, other = height(-1, off), height(1, off)
-        with np.errstate(invalid="ignore"):
-            good &= (other >= np.maximum(own, z) - DOWN) & (other <= own + UP)
+        other = height(1, off)
+        other = other[only(other >= z[at] - DOWN)]
+        own = height(-1, off)
+        only((other >= own - DOWN) & (other <= own + UP))
     for off in WIDE:                                                     # it may slope: anything within a step's height
-        good &= np.isfinite(height(1, off))
-    out[v] = ok & (np.bincount(row, ~good, len(v)) == 0)
+        only(np.isfinite(height(1, off)))
+    out[v] = ok
     return out
 
 
@@ -172,8 +184,7 @@ def clean(d, M):
     return out
 
 
-def _tile(args):
-    p, M = args
+def _tile(p, M):
     d = cdae.read(p)
     nv = sum(m["verts"][0] for m in d["meshes"] if m["type"] == 0)
     lev = clean(d, M)
@@ -184,17 +195,8 @@ def _tile(args):
     return nv, sum(m["verts"][0] for m in d["meshes"] if m["type"] == 0), lev, (old, len(data))
 
 
-def _each(paths, M, workers):
-    jobs = ((p, M) for p in paths)
-    if workers < 2:
-        yield from map(_tile, jobs)
-        return
-    from multiprocessing import Pool
-    with Pool(workers) as pool:
-        yield from pool.imap_unordered(_tile, jobs)
-
-
-def joints_step(root, report=None, workers=1):
+def joints_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = root if os.path.isdir(os.path.join(root, "main")) else os.path.join(root, "levels", LEVEL_NAME)
     if os.path.exists(os.path.join(lv, MARK)):
@@ -207,7 +209,7 @@ def joints_step(root, report=None, workers=1):
     M = read_materials(lv)
     st = dict(shapes_read=len(paths), shapes=0, triangles_before=0, triangles_after=0,
               vertices_before=0, vertices_after=0, bytes_before=0, bytes_after=0)
-    for nv, nv2, lev, size in _each(paths, M, workers):
+    for nv, nv2, lev, size in tilepool.pmap(lambda p: _tile(p, M), paths, workers, ordered=False, label="road tiles"):
         if size:
             st["shapes"] += 1
             st["bytes_before"] += size[0]

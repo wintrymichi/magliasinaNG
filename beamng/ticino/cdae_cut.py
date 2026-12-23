@@ -94,9 +94,16 @@ def centres(levels, pos, R, scale):
     return out
 
 
-def write_kept(d, col, levels, masks, dst, near=None, cs=None):
+def _radius(meshes):
+    P = np.concatenate([m["positions"] for m in meshes])
+    return float(np.linalg.norm((P.max(0) - P.min(0)) / 2))
+
+
+def write_kept(d, col, levels, masks, dst, near=None, cs=None, same_distance=False):
     """The triangles of every level whose mask is True, written to dst; near (x, y): where a level with nothing left
-    takes its triangle of no area from (cs: the centres)."""
+    takes its triangle of no area from (cs: the centres). same_distance: the levels' pixel sizes shrink with the piece's
+    radius, so each is drawn from and to the distance it was in the whole shape (the engine compares the size of the
+    whole piece on screen: half the piece, half the distance)."""
     mats = [m["name"] for m in d["materials"]]
     out = []
     for i, ((size, P, T, TM, N, U, C), ok) in enumerate(zip(levels, masks)):
@@ -117,8 +124,9 @@ def write_kept(d, col, levels, masks, dst, near=None, cs=None):
         use = np.unique(np.concatenate([m["tri_materials"] for _, m in out]))       # a material a shape lists costs
         for _, m in out:                                                            # an instance, used or not
             m["tri_materials"] = np.searchsorted(use, m["tri_materials"])
-        data = cdae.encode_details(out, [mats[k] for k in use], object_name=d["names"][0],
-                                   smallest=d["smallestVisibleSize"])
+        k = min(1.0, _radius([m for _, m in out]) / d["radius"]) if same_distance and d["radius"] > 0 else 1.0
+        data = cdae.encode_details([(size * k, m) for size, m in out], [mats[i] for i in use],
+                                   object_name=d["names"][0], smallest=d["smallestVisibleSize"] * k)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     if os.path.lexists(dst):
         os.remove(dst)                                  # never into a hard-linked original

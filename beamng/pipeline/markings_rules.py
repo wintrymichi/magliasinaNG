@@ -1933,10 +1933,16 @@ def paint_level(zi, bbox=None, stats=None):
     return paint, roads, junc, S
 
 
-def near_roads(roads, i, P, margin):
-    """Indices of the roads (other than i) whose stations come within `margin` m of the bounding box of P."""
+def road_boxes(roads):
+    """(lowest, highest) corners (k, 2) of the roads' stations, for near_roads."""
+    return (np.array([q.lo for q in roads]).reshape(-1, 2), np.array([q.hi for q in roads]).reshape(-1, 2))
+
+
+def near_roads(boxes, i, P, margin):
+    """Indices of the roads (other than i) whose stations come within `margin` m of the bounding box of P; boxes:
+    road_boxes of the roads."""
     lo, hi = P.min(0) - margin, P.max(0) + margin
-    return [j for j, q in enumerate(roads) if j != i and (q.lo <= hi).all() and (q.hi >= lo).all()]
+    return [j for j in np.flatnonzero((boxes[0] <= hi).all(1) & (boxes[1] >= lo).all(1)).tolist() if j != i]
 
 
 def inside_other(q, P, D, zh, cut_in):
@@ -1957,11 +1963,12 @@ def cut_crossing_roads(paint, roads, dominated, stats):
     CUT_IN m inside another road's carriageway (a road crossing at CUT_ANGLE or more, at the same level) are
     left out, unless the line's road has priority over the other there."""
     kept, dropped = [], 0
+    boxes = road_boxes(roads)
     for P, zh, width, colour, kind, i in paint.lines:
         D = np.gradient(P, axis=0)
         D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-9)
         bad = np.zeros(len(P), bool)
-        for j in near_roads(roads, i, P, 0.5):
+        for j in near_roads(boxes, i, P, 0.5):
             if i >= 0 and (id(roads[i]), id(roads[j])) in dominated:
                 continue
             bad |= inside_other(roads[j], P, D, zh, CUT_IN)
@@ -1982,8 +1989,9 @@ def duplicates(roads, stats):
     def rank_of(r):
         return (r.name == CANTONAL, r.main, float(np.median(r.rank)), r.L)
     n = 0
+    boxes = road_boxes(roads)
     for i, r in enumerate(roads):
-        for j in near_roads(roads, i, r.X, 1.0):
+        for j in near_roads(boxes, i, r.X, 1.0):
             q = roads[j]
             if rank_of(q) <= rank_of(r):
                 continue
@@ -2219,7 +2227,7 @@ def markings_rules_step(root, report=None):
             with zi.writer() as zo:
                 for i in zi.infolist():
                     if i.filename not in new_files:
-                        zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                        zo.keep(i)
                 for n, data in sorted(new_files.items()):
                     zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         return 0
@@ -2283,7 +2291,7 @@ def markings_rules_step(root, report=None):
                 n = i.filename
                 if n in new_files or NET_SHAPE.search(n) or OLD_SHAPE.search(n):
                     continue
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
             for n, data in sorted(new_files.items()):
                 zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         stats["meshes"] = len(builders)

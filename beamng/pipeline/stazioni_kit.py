@@ -16,6 +16,7 @@ import shapely
 from PIL import Image, ImageDraw
 import case_kit as ck
 from case_kit import tint, PLASTER, PLASTER_MEAN, TEGOLE_MEAN, INTER_B
+from stazioni_sotto import Deck
 
 METAL, STONE_M, ATLAS, CUT, RIB = "mp_kit_metal", "mp_kit_stone", "mp_kit_atlas", "mp_kit_cut", "mp_kit_rib"
 ASPHALT = "mp_hard_asphalt"          # the level's own (roads), 4 m tile
@@ -288,6 +289,7 @@ def platform(m, P, z, zb, rng=None, edge=None, coping=0.45, tactile=True, col=WH
     (a shapely polygon; None: all round)."""
     poly = shapely.Polygon(P).buffer(0)
     P = np.array(shapely.geometry.polygon.orient(poly).exterior.coords)[:-1]
+    deck(m, poly, z)
     m.ring(STONE_M, P, zb, z, (150, 148, 142))
     rim = poly.difference(poly.buffer(-coping, join_style="mitre"))
     if edge is not None:
@@ -298,6 +300,41 @@ def platform(m, P, z, zb, rng=None, edge=None, coping=0.45, tactile=True, col=WH
         for a in (0.95, 1.13, 1.31):
             ln = poly.buffer(-a, join_style="mitre").difference(poly.buffer(-a - 0.07, join_style="mitre"))
             m_flat(m, STONE_M, ln if edge is None else ln.intersection(edge), z + 0.012, (226, 226, 220), 1.0)
+
+
+def deck(m, poly, z):
+    """Note a floor of the station: whatever the old level has there goes under it (stazioni_sotto.py). z: a number, or
+    z(u, v) for arrays."""
+    m.__dict__.setdefault("decks", []).append(Deck(poly, z))
+
+
+def ramp(m, mat, foot, head, zf, zh, col, tile=4.0, node=1.0, skirt=1.2):
+    """A sloped floor from the line foot (a, b) up to the line head (over a, over b) at zh, with skirts at its open sides.
+    zf(u, v): the old floor's height along the foot, so the ramp starts flush with it (a number: a level foot).
+    Returns the ramp's height(u, v)."""
+    a, b, c, d = (np.asarray(p, float) for p in (*foot, *head))
+    n = max(1, int(math.ceil(np.hypot(*(b - a)) / node)))
+    t = np.linspace(0, 1, n + 1)
+    lo, hi = a + t[:, None] * (b - a), c + t[:, None] * (d - c)
+    out = (a - c) / np.hypot(*(a - c))
+    z = np.array([zf(*(p + 0.15 * out)) for p in lo]) if callable(zf) else np.full(n + 1, float(zf))
+    # the inverse of (across, along) -> frame; the ramps are parallelograms
+    M = np.linalg.inv(np.stack([b - a, c - a], 1))
+
+    def height(u, v):
+        s = (np.asarray(u) - a[0]) * M[0, 0] + (np.asarray(v) - a[1]) * M[0, 1]
+        k = np.clip((np.asarray(u) - a[0]) * M[1, 0] + (np.asarray(v) - a[1]) * M[1, 1], 0, 1)
+        f = np.interp(s, t, z)
+        return f + k * (zh - f)
+    deck(m, shapely.Polygon([a, b, d, c]), height)
+    P = lambda p, zz: (p[0], p[1], zz)
+    for i in range(n):
+        m.face(mat, P(lo[i], z[i]), P(lo[i + 1], z[i + 1]), P(hi[i + 1], zh), P(hi[i], zh), (0, 0, 1), col, tile)
+        m.face(STONE_M, P(lo[i], z[i] - skirt), P(lo[i + 1], z[i + 1] - skirt), P(lo[i + 1], z[i + 1]), P(lo[i], z[i]), (*out, 0), (150, 148, 142))
+    side = (b - a) / np.hypot(*(b - a))
+    for p, q, zz, o in ((a, c, z[0], -side), (b, d, z[-1], side)):
+        m.face(STONE_M, P(p, zz - skirt), P(q, zh - skirt), P(q, zh), P(p, zz), (*o, 0), (150, 148, 142))
+    return height
 
 
 def m_flat(m, mat, geom, z, col, tile=1.0, up=True):

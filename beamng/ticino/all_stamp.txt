@@ -26,3 +26,14 @@
 2026-11-01T20:43:53Z far houses in levels to the view distance (3/6/12 km blocks of cell boxes on the far ground the game draws), tile cache eviction no longer hides houses, band keeps only shapes of the level drawn there
 2026-12-21T12:07:30Z window 1024, tree spellings 4, GC pacing on by default
 2026-12-23T08:39:55Z first v3.6 zone in the game
+2026-12-23T09:41:16Z Magliaso (ti_0_m1)
+2026-12-23T10:47:02Z gas stations of every zone, only with pumps in the scene
+2026-12-23T11:05:51Z Bellinzona (ti_1_3)
+2026-12-23T11:43:59Z Giubiasco (ti_2_3)
+2026-12-23T11:44:58Z textures as DDS
+2026-12-23T12:57:39Z large textures kept, minimap roads
+2026-12-23T13:16:04Z Mendrisio (ti_1_m2)
+2026-12-23T14:00:08Z terrain pieces, lamps, long frames (test base)
+2026-12-23T14:56:53Z heavy pieces cut finer, signs as DDS, physics block hidden with setHidden
+2026-12-23T15:26:25Z Manno-Agno (ti_0_0), base again (package.py of the wrong folder)
+2026-12-23T17:51:52Z Lugano, Locarno, Bellinzona, ti_0_m1, ti_m1_0 from their final zones

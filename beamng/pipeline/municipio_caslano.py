@@ -261,11 +261,11 @@ def _dae_parts(s):
     m = re.search(r'<float_array id="[^"]*-pa" count="\d+">([^<]*)</float_array>', s)
     if not m:
         return []
-    V = np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+    V = np.fromstring(m.group(1), np.float64, sep=" ").reshape(-1, 3)
     out = []
     for b in re.finditer(r'<triangles material="([^"]+)" count="\d+">(.*?)<p>([^<]*)</p>', s, re.S):
         stride = b.group(2).count("<input")
-        idx = np.array(b.group(3).split(), np.int64).reshape(-1, stride)
+        idx = np.fromstring(b.group(3), np.int64, sep=" ").reshape(-1, stride)
         out.append((b.group(1).replace("-mat", ""), V[idx[:, 0]].reshape(-1, 3, 3), None, None))
     return out
 
@@ -861,7 +861,7 @@ def municipio_caslano_step(root, report=None):
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)

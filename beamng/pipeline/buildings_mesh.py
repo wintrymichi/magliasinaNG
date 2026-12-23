@@ -867,7 +867,8 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
         c = (np.array(b["bbox"][0]) + np.array(b["bbox"][1])) / 2
         tiles.setdefault((int(np.floor(c[0] / TILE)), int(np.floor(c[1] / TILE))), []).append(b)
     out, n_photo, n_pass = [], 0, 0
-    stats = {"openings": 0, "gwr": 0, "measured": 0, "roofs": {}, "use": {}, "stone": 0}
+    stats0 = {"openings": 0, "gwr": 0, "measured": 0, "roofs": {}, "use": {}, "stone": 0}
+    stats = {k: {} if isinstance(v, dict) else v for k, v in stats0.items()}
     wtree = shapely.STRtree([w[1] for w in ways]) if ways else None
     # v3.1: the walls a roof without walls of its own may lean on (canopy)
     wi = [i for i, b in enumerate(blds) if len(b["walls"]) and not fps[i].is_empty]
@@ -877,7 +878,13 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
     print("roofs on posts (canopies)", len(canopy_ids), flush=True)
     ground = lambda x, y: dtm.sample(x, y)
     mean = lambda k: np.array(means[k], float)
-    for (tx, ty), bl in sorted(tiles.items()):
+
+    def tile(item):
+        """The buildings of a tile, written to its shape: ((shape, origin, triangles) or None, counts, photo facades,
+        passages)."""
+        (tx, ty), bl = item
+        stats = {k: {} if isinstance(v, dict) else v for k, v in stats0.items()}
+        n_photo = n_pass = 0
         mb = bng.MeshBuilder()
         origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
         for b in bl:
@@ -1050,10 +1057,22 @@ def build(level_dir, level_name, keep=None, ways=None, net=None):
             mb.add("bld_iron", V, normals=bng.flat_normals_soup(V))
         lem.clear()
         if mb.empty():
-            continue
+            return None, stats, n_photo, n_pass
         rel = f"art/shapes/buildings/bld_{tx:+03d}_{ty:+03d}.dae"
         mb.write_dae(os.path.join(level_dir, rel), name="bld", origin=origin)
-        out.append((f"/levels/{level_name}/{rel}", origin, mb.triangle_count()))
+        return (f"/levels/{level_name}/{rel}", origin, mb.triangle_count()), stats, n_photo, n_pass
+
+    # the tiles in forked workers (TILE_WORKERS); not with photo facades, which share the pages of the atlas
+    import tilepool
+    photos = not NO_PHOTO and os.path.isdir(os.path.join(WORK, "facades"))
+    for shape, part, a, b in tilepool.pmap(tile, sorted(tiles.items()), 1 if photos else tilepool.workers(),
+                                           label="building tiles"):
+        if shape is not None:
+            out.append(shape)
+        for k in ("roofs", "use"):
+            tilepool.merge_report(stats[k], part.pop(k))
+        tilepool.merge_report(stats, part)
+        n_photo, n_pass = n_photo + a, n_pass + b
     T = lambda n, k: f"{L}/{n}_{k}"
     mats = [bng.material("bld_plaster", T("t_bld_plaster", "b.color.png"), T("t_bld_plaster", "nm.normal.png"),
                          T("t_bld_plaster", "r.data.png"), T("t_bld_plaster", "ao.data.png"), vert_color=True, extra=WALL_TWO_SIDED),
@@ -1608,7 +1627,7 @@ def house_details_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", inf.filename) and os.path.exists(pw.LEVEL_README):
                 zo.writestr(inf, open(pw.LEVEL_README, "rb").read(), compress_type=inf.compress_type)
             else:
-                zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             ni = zipfile.ZipInfo(name, now)

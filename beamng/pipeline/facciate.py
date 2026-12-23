@@ -19,6 +19,7 @@ from case_kit import Frame, PLASTER, PLASTER_MEAN, tint
 from config import LEVEL_NAME
 
 DEPTH = 0.32             # m: the new wall in front of the old one
+PUSH_MAX, PUSH_END = 0.9, 0.6   # m: how far out, and past the ends, a wall of the level is moved back to the facade line
 GLASS = 0.07             # m: the panes, in front of the old wall and what is painted on it
 STONE = "mp_kit_sasso"   # smooth stone, vertex coloured
 RUST = "mp_kit_bugnato"  # rusticated blocks, vertex coloured
@@ -255,6 +256,20 @@ def building(name, a, b, z0, z1, draw, keep_above=0.35, balconies=False):
 
         def outline(self):
             return box(-0.2, -0.5, L + 0.2, 2.2)
+
+        def push_back(self, V, wall):
+            """The level's wall vertices V (n,3) of this house that stand out of the facade line, moved back onto it:
+            the walls of a rebuilt zone can lie half a metre further out than the ones the facade was measured on
+            (Lugano 2026-12-23: the old front of the Palazzo Civico stood before the new one). wall: (n,) bool,
+            the vertices of walls only (no roof). Returns the moved copy, or None when nothing stands out."""
+            u, v = self.F.uv(V)
+            k = (wall & (u > -PUSH_END) & (u < L + PUSH_END) & (v > 0.0) & (v < PUSH_MAX)
+                 & (V[:, 2] > z0 - 4.0) & (V[:, 2] < z1 + 1.5))
+            if not k.any():
+                return None
+            out = V.copy()
+            out[k, :2] -= v[k, None] * self.F.N
+            return out
 
         def build(self, A, g):
             draw(Front(self.m, self.d, A, L, z0, z1))

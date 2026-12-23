@@ -156,11 +156,11 @@ def _parts(s):
         return []
     G, gid = g.group(0), g.group(1)
     pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-    V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3)
+    V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3)
     out = []
     for b in re.finditer(r'<triangles material="([^"]+)-mat" count="\d+">(.*?)<p>([^<]*)</p>', G, re.S):
         stride = len(re.findall(r'<input ', b.group(2)))
-        idx = np.array(b.group(3).split(), np.int64).reshape(-1, 3, stride)
+        idx = np.fromstring(b.group(3), np.int64, sep=" ").reshape(-1, 3, stride)
         out.append((b.group(1), V[idx[:, :, 0]]))
     return out
 
@@ -454,11 +454,11 @@ def rewrite_dae(s, pos, cut):
     for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
         gid, G = gm.group(1), gm.group(0)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         Gs, lastg = [], 0
         for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
             stride = len(re.findall(r'<input ', b.group(3)))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             kill = cut(b.group(1)[:-4], V[idx[:, :, 0]])
             if not kill.any():
                 continue
@@ -741,7 +741,7 @@ def ponte_magliaso_step(root, report=None):
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)

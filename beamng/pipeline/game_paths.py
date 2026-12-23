@@ -55,7 +55,7 @@ def game_paths_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             if i.filename not in new_files:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(nm, now), data, compress_type=zipfile.ZIP_DEFLATED)
     rep = {"files": len(per_file), "strings": sum(per_file.values()), "per_file": per_file,

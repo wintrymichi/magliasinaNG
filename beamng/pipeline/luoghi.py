@@ -6,6 +6,9 @@ the place this step takes the building pieces out of the level's shapes and writ
 - every wall in the rubble stone of the level (a two-sided copy of mp_wall_stone: the game's medieval wall; no new texture), the flat tops as stone walks;
 - no plinth, no gutters, no windows, except in the `windows` wings (the houses inside the walls), which keep theirs;
 - battlements round the flat tops: swallow-tailed merlons (the Ghibelline ones all three castles have), MERLON sizes.
+The polygon is drawn by hand and no edge of it says where a wall ends: what goes on outside it (the town walls, the half
+of a tower) was left as house plaster, bare tan blocks beside the stone (seen in the game on ti_1_3, 2026-12-23). follow()
+adds every wall that touches the castle and is not a house, `more` in the file the parts a gap cuts off.
 Tower and wing roofs with a slope stay as the survey has them. Nothing else is guessed: no gates, no slits.
 
 A no-op where no place of the file lies in the build's area (the Malcantone, most zones) and on a level that has the
@@ -34,6 +37,12 @@ HIGHER = 0.8                           # m: no merlon where another piece stands
 FALSE_OVER = 2.5                       # m over the walk under it: a slab of the model that does not exist (false_above)
 GUTTER = 0.7                           # m: metal narrower than this is a gutter or a roof rim, not a top
 MIN_TOP = 1.0                          # m2: a smaller flat top is a chimney cap
+REACH = 300.0                          # m: how far from the polygon the castle's walls are followed
+TOUCH = 0.3                            # m on plan: two pieces of wall this close are one wall
+HOUSE = 0.5                            # m on plan: a piece with a window or a plinth this close is a house
+FASCIA = 0.4                           # m: a lower triangle is the rim of a roof (roof_details), not a wall
+MAX_HOLE = 150.0                       # m2: the inside of a tower belongs to its walls, a courtyard does not
+HOUSE_MATS = ("bld_plinth", "bld_openings", "bld_openings_lit", "bld_landmark", "bld_landmark_lit")
 SHAPE_DIR = "art/shapes/luoghi"
 
 
@@ -44,14 +53,19 @@ def places(kind=None):
     from area import zone_box
     box, out = zone_box().buffer(100.0), []
     for p in json.load(open(PLACES))["places"]:
-        if (kind is None or p["kind"] == kind) and box.intersects(shapely.Polygon(p["poly"])):
+        if (kind is None or p["kind"] == kind) and box.intersects(outline(p)):
             out.append(p)
     return out
 
 
+def outline(place):
+    """The place as drawn: poly and the parts apart from it (more)."""
+    return shapely.unary_union([shapely.Polygon(q) for q in (place["poly"], *place.get("more", []))])
+
+
 def areas():
     """Plan polygons case_auto and the like leave alone."""
-    return [shapely.Polygon(p["poly"]).buffer(0.5) for p in places()]
+    return [outline(p).buffer(0.5) for p in places()]
 
 
 def _union(polys):
@@ -61,6 +75,56 @@ def _union(polys):
 def _uvs(tri):
     from buildings_mesh import wall_uvs
     return wall_uvs(tri) / STONE_TILE
+
+
+def follow(poly, walls, house):
+    """poly and the walls that go on from it: every connected piece of wall outside that touches the castle on plan and at
+    its height, one after the other, up to REACH. walls: (k, 3, 3) of the shell; house: (n, 2) corners of the windows and
+    plinths: a piece with one of them within HOUSE is a house and stays as it is."""
+    from case_auto import components
+    C = walls.mean(1)
+    walls = walls[shapely.dwithin(poly, shapely.points(C[:, :2]), REACH)] if len(walls) else walls
+    if not len(walls):
+        return poly
+    ins = shapely.contains_xy(poly, *walls.mean(1)[:, :2].T)
+    out = walls[~ins & (np.ptp(walls[:, :, 2], axis=1) > FASCIA)]
+    if not ins.any() or not len(out):
+        return poly
+    lab = components(out)
+    plan = shapely.linestrings(out[:, [0, 1, 2, 0], :2])
+    n = lab.max() + 1
+    piece = np.array([shapely.multilinestrings(list(plan[lab == i])) for i in range(n)])
+    lo, hi = np.full(n, np.inf), np.full(n, -np.inf)
+    np.minimum.at(lo, lab, out[:, :, 2].min(1))
+    np.maximum.at(hi, lab, out[:, :, 2].max(1))
+    free = np.ones(n, bool)
+    house = house[~shapely.contains_xy(poly, house[:, 0], house[:, 1])] if len(house) else house   # the castle's own go
+    if len(house):
+        free[shapely.STRtree(shapely.points(house)).query(piece, predicate="dwithin", distance=HOUSE)[0]] = False
+    a, b = shapely.STRtree(piece).query(piece, predicate="dwithin", distance=TOUCH)
+    k = free[a] & free[b] & (lo[a] < hi[b]) & (lo[b] < hi[a])
+    nb = [[] for _ in range(n)]
+    for i, j in zip(a[k], b[k]):
+        nb[i].append(j)
+    seed = walls[ins]
+    i, j = shapely.STRtree(piece).query(shapely.linestrings(seed[:, [0, 1, 2, 0], :2]), predicate="dwithin", distance=TOUCH)
+    k = free[j] & (seed[i][:, :, 2].min(1) < hi[j]) & (seed[i][:, :, 2].max(1) > lo[j])
+    todo, got = list(np.unique(j[k])), set(j[k].tolist())
+    while todo:
+        for q in nb[todo.pop()]:
+            if q not in got:
+                got.add(q)
+                todo.append(q)
+    if not got:
+        return poly
+    # TOUCH round the walls: the triangles of their tops and roofs have their middle there or in the hole between the faces
+    u = shapely.unary_union([poly, *shapely.buffer(piece[sorted(got)], TOUCH)])
+    hp = shapely.multipoints(house) if len(house) else shapely.MultiPoint()
+
+    def open_(h):
+        h = shapely.Polygon(h)
+        return h.area > MAX_HOLE or h.intersects(hp)
+    return shapely.unary_union([shapely.Polygon(g.exterior, [h for h in g.interiors if open_(h)]) for g in getattr(u, "geoms", [u])])
 
 
 # ------------------------------------------------------------------ battlements
@@ -184,7 +248,10 @@ def castle(place, soup):
             t = np.concatenate(wide)[k]
             soup = {**soup, "bld_roof_flat": [*soup.get("bld_roof_flat", []), (t, np.zeros((len(t), 3, 2)), np.ones((len(t), 3, 4)))]}
     false = _union(place.get("false_above"))
-    walks = np.concatenate([t for t, _, _ in soup.get("bld_roof_flat", [])] or [np.zeros((0, 3, 3))])
+    # a walk that climbs is a pitched roof of the survey (coppi, tegole...): flat tops alone left the slab's west end
+    # standing, a 30 m stump over the road (ti_1_3, 2026-12-23)
+    walks = np.concatenate([t for m, L in soup.items() if m.startswith("bld_roof_") for t, _, _ in L] or [np.zeros((0, 3, 3))])
+    walks = walks[np.abs(np.cross(walks[:, 1] - walks[:, 0], walks[:, 2] - walks[:, 0])[:, 2]) > 1e-3]      # no upright rims
     walks = walks[shapely.contains_xy(false, *walks.mean(1)[:, :2].T)] if len(walks) and not false.is_empty else walks[:0]
     WP = shapely.polygons(walks[:, :, :2][:, [0, 1, 2, 0]]) if len(walks) else None
 
@@ -259,9 +326,30 @@ def luoghi_step(root, report=None):
         print("luoghi: the level has the places already, nothing done", flush=True)
         return 0
     main_items = f"{lv}/main/MissionGroup/buildings/items.level.json"
-    P = [shapely.Polygon(p["poly"]) for p in todo]
+    P = [outline(p) for p in todo]
+    walls, house = [], []
     K = [_union(p.get("windows")) for p in todo]
     soups = [{} for _ in todo]
+    for l in zi.read(main_items).decode("utf-8").splitlines():     # the walls that go on outside the polygons
+        o = json.loads(l) if l.strip() else {}
+        sn = o.get("shapeName", "").lstrip("/")
+        pos = np.asarray(o.get("position", [0, 0, 0]), float)
+        if o.get("class") != "TSStatic" or not sn.endswith(".dae") or sn not in zi.NameToInfo \
+                or any(abs(x) > 1e-6 for x in (o.get("rotationMatrix") or [1, 0, 0, 0])[1:4]) \
+                or not any(p.distance(shapely.Point(pos[:2])) < 800.0 for p in P):
+            continue
+        V, _, _, _, parts, _ = fr.parse_near(zi.read(sn).decode("utf-8"))
+        for m, ix in parts:
+            if m in WALLS:
+                walls.append((V + pos)[ix[:, 0]].reshape(-1, 3, 3))
+            elif m in HOUSE_MATS:
+                house.append((V + pos)[ix[:, 0], :2])
+    walls = np.concatenate(walls) if walls else np.zeros((0, 3, 3))
+    house = np.concatenate(house) if house else np.zeros((0, 2))
+    drawn = P
+    P = [follow(p, walls, house) for p in P]
+    for place, p, q in zip(todo, drawn, P):
+        print("luoghi: %s: %.0f m2 drawn, %.0f m2 with the walls that go on" % (place["name"], p.area, q.area), flush=True)
     new_files, removed = {}, 0
     for f in zi.namelist():
         if not f.endswith("items.level.json") or "/MissionGroup/buildings/" not in f:
@@ -345,7 +433,10 @@ def luoghi_step(root, report=None):
         new_files[gi] = ("\n".join(json.dumps(o, separators=(",", ":")) for o in items) + "\n").encode("utf-8")
         with zi.writer() as zo:
             for inf in zi.infolist():
-                zo.writestr(inf, new_files.pop(inf.filename) if inf.filename in new_files else zi.read(inf))
+                if inf.filename in new_files:
+                    zo.writestr(inf, new_files.pop(inf.filename))
+                else:
+                    zo.keep(inf)
             now = time.localtime()[:6]
             for name, data in sorted(new_files.items()):
                 zo.writestr(zipfile.ZipInfo(name, now), data)

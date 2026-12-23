@@ -124,7 +124,9 @@ end
 -- ui_apps_minimap_roads.drawRoads's replacement (its arguments)
 local function draw(p, radius, td, debugSettings, camPos, scale, dpi)
   local utils = rawget(_G, 'ui_apps_minimap_utils')
-  if not (hdr and utils and type(td) == 'table' and td.lineRoundEndWithBackground and camPos) then
+  -- td is a userdata in the game (TextureDrawPrimitiveRegistry), a table in the tests: with type(td) == 'table' here
+  -- the stock function drew its empty AI map in every frame, with no error (PC 2026-12-23). Our own errors: hook's pcall
+  if not (hdr and utils and (type(td) == 'table' or type(td) == 'userdata') and td.lineRoundEndWithBackground and camPos) then
     return orig(p, radius, td, debugSettings, camPos, scale, dpi)
   end
   local set = utils.getStyleColorSet()[utils.getDefaultStyleColorSet()]

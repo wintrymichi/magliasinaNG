@@ -80,5 +80,6 @@ Coordinamento: il thread “Far girare il Ticino senza lag” lavora sui frame d
   ~110 ms nel frame dopo (con il salto della mappa di base: 260 ms, di cui RenderShadows 217).
 - Il grosso è disegnare il blocco nel suo NUOVO posto (render e ombre): nessuna patch nota lo toglie. terfast farebbe
   risparmiare al massimo 10-15 ms, texkeep niente.
-- La finestra 512 non si può provare: la finestra deve essere almeno 4 tile di cella (1024 = 4 x 256).
+- La finestra 512 non si può provare: la finestra deve essere almeno 4 tile di cella (1024 = 4 x 256). (Dal
+  2026-12-23 si può: `level.window` 512, vedi docs/lezioni/ticino.md.)
 - michi ha scelto "Fermarsi qui": studio chiuso, nessuna patch dell'eseguibile.

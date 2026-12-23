@@ -273,11 +273,11 @@ def dae_triangles(text):
         m = _ARR.search(body)
         if not m:
             continue
-        V = np.array(m.group(2).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, 3)
         parts = []
         for t in _TRIS.finditer(body):
             nin = t.group(5).count("<input")
-            idx = np.array(t.group(7).split(), np.int64).reshape(-1, 3, nin)
+            idx = np.fromstring(t.group(7), np.int64, sep=" ").reshape(-1, 3, nin)
             parts.append((t.group(2), V[idx[:, :, 0]]))
         out[g.group(1)] = parts
     return out
@@ -292,11 +292,11 @@ def dae_drop(text, drop):
         m = _ARR.search(body)
         if not m:
             continue
-        V = np.array(m.group(2).split(), np.float64).reshape(-1, 3)
+        V = np.fromstring(m.group(2), np.float64, sep=" ").reshape(-1, 3)
         pieces, bpos = [], 0
         for t in _TRIS.finditer(body):
             nin = t.group(5).count("<input")
-            idx = np.array(t.group(7).split(), np.int64).reshape(-1, 3, nin)
+            idx = np.fromstring(t.group(7), np.int64, sep=" ").reshape(-1, 3, nin)
             d = drop(t.group(2), V[idx[:, :, 0]])
             if not d.any():
                 continue
@@ -804,8 +804,10 @@ def mound(tb, ter, tops=None):
     run 3 of the Ticino test, 2026-10-26: the lake side of the Vallone d'Agno vault stood out as a grey hump; the
     DTM there is the slope smeared over a tube that is in rock, and the portal cuttings of the DTM reach 4-8 m into
     the swissTLM3D tube, so the vault stood bare behind the headwalls). From the swissTLM3D portals in, COVER_MIN
-    over the shell, then 1:1 down over MOUND_W. Never under a road or track face. Returns the number of terrain
-    vertices raised."""
+    over the shell, then 1:1 down over MOUND_W. Never under a road or track face, nor one square beside a road:
+    the terrain is flat between its vertices, a raised one just off the carriageway laid a slope over its edge
+    (Mendrisio 2026-12-23, portal at 11373, -15431: 2.8 m of ground over half the road beside it). Returns the number
+    of terrain vertices raised."""
     ok = np.ones(len(tb.s), bool)
     ext = tb.hw_out + MOUND_W
     xs, ys = tb.P[ok, 0], tb.P[ok, 1]
@@ -830,8 +832,11 @@ def mound(tb, ter, tops=None):
     if tops is not None:
         for j in np.where(k & (an > tb.hw_out))[0]:      # over the tube the level's own track goes into it anyway
             for kind in ("road", "rail"):
-                if np.isfinite(tops.height(x[j], y[j], kind, want[j], dz=30.0)):
+                # the rails are looked for 2.5 m around already
+                off = (0.0,) if kind == "rail" else (0.0, -ter.sq, ter.sq)
+                if any(np.isfinite(tops.height(x[j] + a, y[j] + b, kind, want[j], dz=30.0)) for a in off for b in off):
                     k[j] = False
+                    break
     R, C, w = R[k], C[k], want[k]
     ter.h[R, C] = w
     ter.q = ter.q.copy() if not ter.q.flags.writeable else ter.q
@@ -1096,15 +1101,22 @@ def cut_meshes(lv, tubes, ter, hole_sq):
     for tb in tubes:
         e = tb.hw_out + HEAD_W + APPROACH + 2
         boxes.append((tb.P[:, 0].min() - e, tb.P[:, 1].min() - e, tb.P[:, 0].max() + e, tb.P[:, 1].max() + e))
-    total = 0
     near = cKDTree(np.concatenate([tb.P[:, :2] for tb in tubes]))
+    places = {}                                          # {shape: where it stands}
     for _, o, path in find_shapes(lv, CUT_GROUPS):
         if not os.path.exists(path):
             continue
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
         if pos.any() and near.query(pos[:2], distance_upper_bound=SHAPE_REACH)[0] == np.inf:
             continue
-        text = open(path, encoding="utf-8").read()
+        places.setdefault(path, []).append(pos)
+
+    def cut(path):
+        return sum(cut_at(path, pos) for pos in places[path])
+
+    def cut_at(path, pos):
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
         skin = "terrain_skin" in path
 
         def drop(mat, T, pos=pos, skin=skin):
@@ -1126,10 +1138,12 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         new, n = dae_drop(text, drop)
         if n:
             tmp = path + ".part"
-            open(tmp, "w", encoding="utf-8").write(new)
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(new)
             os.replace(tmp, path)
-            total += n
-    return total
+        return n
+    import tilepool
+    return sum(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
 
 
 def cut_forest(lv, tubes, ter):

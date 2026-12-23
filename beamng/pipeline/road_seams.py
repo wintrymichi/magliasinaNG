@@ -15,10 +15,12 @@ skirt corners at the same places with them. The paint, the wear, the islands, th
 lying on a raised face go up with it (by the lift of the face under them). Steps over STEP_MAX are left: there the
 pieces are different levels (a road under a deck, a road beside a wall). Only the vertex heights change."""
 import json, os, re, time, zipfile
+from itertools import chain
 import numpy as np
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import tilepool
 from config import LEVEL_NAME
 from road_mesh import TriSurface
 
@@ -78,7 +80,7 @@ def _items(zi, name):
 
 
 def _shapes(zi, lv, group):
-    """[(shape name, DAE text, position)] of the TSStatic pipeline shapes of a group."""
+    """[(shape name, position)] of the unturned TSStatic shapes of a group; _text() then tells the pipeline's."""
     out = []
     for o in _items(zi, f"{lv}/main/MissionGroup/{group}/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
@@ -86,15 +88,19 @@ def _shapes(zi, lv, group):
             continue
         if o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1]) != [1, 0, 0, 0, 1, 0, 0, 0, 1]:
             continue
-        text = zi.read(sn).decode("utf-8")
-        if "<triangles" in text and text.count("<geometry ") == 1:
-            out.append((sn, text, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+        out.append((sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
     return out
+
+
+def _text(zi, sn):
+    """The text of a DAE of the pipeline with one geometry, None for another."""
+    text = zi.read(sn).decode("utf-8")
+    return text if "<triangles" in text and text.count("<geometry ") == 1 else None
 
 
 def _set_z(text, V):
     m = re.search(r'(<float_array id="g-pa" count="\d+">)([^<]*)(</float_array>)', text)
-    num = " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in V.ravel()).replace("-0 ", "0 ")
+    num = bng.fmt(V, 4).replace("-0 ", "0 ")
     return text[:m.start(2)] + num + text[m.end(2):]
 
 
@@ -116,8 +122,9 @@ def seams(T, root, F):
     z = a + b x + c y) of that higher face."""
     k = len(T)
     R = root.reshape(k, 3)
-    key = np.sort(np.stack([R, R[:, [1, 2, 0]]], 2).reshape(-1, 2), 1)      # edge i of face f: corners i, i + 1
-    _, inv, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    E, G = R, R[:, [1, 2, 0]]                                               # edge i of face f: corners i, i + 1
+    key = np.minimum(E, G).ravel().astype(np.int64) * len(root) + np.maximum(E, G).ravel()
+    _, inv, cnt = np.unique(key, return_inverse=True, return_counts=True)
     open_ = (cnt[inv.ravel()] == 1).reshape(k, 3)
     fi, ei = np.nonzero(open_)
     a, b, c = T[fi, ei], T[fi, (ei + 1) % 3], T[fi, (ei + 2) % 3]
@@ -136,7 +143,10 @@ def seams(T, root, F):
     # the own face's plane continued to the probe, and the face of another piece over it there
     own = fi[ei]
     zs_own = F.a[own] + F.b[own] * q[:, 0] + F.c[own] * q[:, 1]
-    j, _ = F.face(q[:, 0], q[:, 1], zs_own, STEP_MIN, STEP_MAX)
+    n = 100000
+    j = np.concatenate([np.zeros(0, np.int64)] + list(tilepool.pmap(
+        lambda i: F.face(q[i:i + n, 0], q[i:i + n, 1], zs_own[i:i + n], STEP_MIN, STEP_MAX)[0],
+        range(0, len(q), n), tilepool.workers(), label="seams")))
     ok = (j >= 0) & (j != own)
     j = np.maximum(j, 0)
     step = np.where(ok, F.a[j] + F.b[j] * q[:, 0] + F.c[j] * q[:, 1] - zs_own, 0.0)
@@ -148,27 +158,44 @@ def seams(T, root, F):
 SIDE_TOL = 0.02        # m: a corner this far beyond the seam (along its outward normal) is still on its low side
 
 
+def _ramps(P, S, reach):
+    """The largest value over the points S (m, 2) within RAMP_MAX m of every corner P (n, 3), 0 where there is none:
+    reach(i, j, d) gives for the pairs (corner i, point j, d m apart) which of them count and their ramp's height and
+    length: height x (1 + cos(pi d / length)) / 2."""
+    out = np.zeros(len(P))
+    tree = cKDTree(S)
+    near = tree.query(P[:, :2], distance_upper_bound=RAMP_MAX + 0.01, workers=tilepool.workers())[0]
+    todo = np.flatnonzero(np.isfinite(near))                 # a few of the millions of corners
+
+    def block(a):
+        ii = todo[a:a + 5000]
+        nb = tree.query_ball_point(P[ii, :2], r=RAMP_MAX)
+        cnt = np.array([len(b) for b in nb])
+        k = np.repeat(np.arange(len(ii)), cnt)
+        i, j = ii[k], np.fromiter(chain.from_iterable(nb), np.int64, cnt.sum())
+        d = np.linalg.norm(P[i, :2] - S[j], axis=1)
+        ok, h, R = reach(i, j, d)
+        up = np.zeros(len(ii))
+        np.maximum.at(up, k[ok], h[ok] * (0.5 * (1 + np.cos(np.pi * d[ok] / R[ok]))))
+        return up
+    starts = range(0, len(todo), 5000)
+    for a, up in zip(starts, tilepool.pmap(block, starts, tilepool.workers(), label="ramps")):
+        out[todo[a:a + 5000]] = up
+    return out
+
+
 def lifts(P, sx, snrm, sdz, sR, splane):
     """Lift of every corner P (n, 3): the largest over the seam samples within their ramp length that it lies
     behind (on the low piece's side) and under (more than half the step below the higher face's plane, so the
     higher piece itself never moves): min(step, the depth under that plane) x (1 + cos(pi d / R)) / 2."""
-    out = np.zeros(len(P))
     if not len(sx):
-        return out
-    tree = cKDTree(sx)
-    for i, ii in enumerate(tree.query_ball_point(P[:, :2], r=RAMP_MAX)):
-        if not ii:
-            continue
-        ii = np.asarray(ii)
-        v = P[i, :2] - sx[ii]
-        d = np.linalg.norm(v, axis=1)
-        under = splane[ii, 0] + splane[ii, 1] * P[i, 0] + splane[ii, 2] * P[i, 1] - P[i, 2]
-        ok = (d < sR[ii]) & (np.einsum("ij,ij->i", v, snrm[ii]) <= SIDE_TOL) & (under > 0.5 * sdz[ii])
-        if not ok.any():
-            continue
-        f = 0.5 * (1 + np.cos(np.pi * d[ok] / sR[ii][ok]))
-        out[i] = float((np.minimum(sdz[ii][ok], under[ok]) * f).max())
-    return out
+        return np.zeros(len(P))
+
+    def reach(i, j, d):
+        under = splane[j, 0] + splane[j, 1] * P[i, 0] + splane[j, 2] * P[i, 1] - P[i, 2]
+        ok = (d < sR[j]) & (np.einsum("ij,ij->i", P[i, :2] - sx[j], snrm[j]) <= SIDE_TOL) & (under > 0.5 * sdz[j])
+        return ok, np.minimum(sdz[j], under), sR[j]
+    return _ramps(P, sx, reach)
 
 
 SAG_IN = 0.3           # m: the lane ends this far inside the AI road's half width
@@ -212,7 +239,7 @@ def sags(P, iscw, Tcw, lines):
     if not len(X):                      # no AI road over a carriageway (ti_2_7: paths only)
         return out
     tree = cKDTree(np.column_stack([X, Y]))
-    dist, ii = tree.query(P[:, :2], k=6, distance_upper_bound=6.0)
+    dist, ii = tree.query(P[:, :2], k=6, distance_upper_bound=6.0, workers=tilepool.workers())
     for c in range(ii.shape[1]):
         j = ii[:, c]
         has = np.isfinite(dist[:, c])
@@ -231,16 +258,11 @@ def sags(P, iscw, Tcw, lines):
     if len(up):
         top = P[up, 2] + out[up]
         R = np.clip(RAMP_PER_M * out[up], RAMP_MIN, RAMP_MAX)
-        tree = cKDTree(P[up, :2])
-        for i, nb in enumerate(tree.query_ball_point(P[:, :2], r=RAMP_MAX)):
-            if not nb or out[i] > 0:
-                continue
-            nb = np.asarray(nb)
-            d = np.linalg.norm(P[i, :2] - P[up[nb], :2], axis=1)
-            k = (d < R[nb]) & (top[nb] > P[i, 2])
-            if k.any():
-                f = 0.5 * (1 + np.cos(np.pi * d[k] / R[nb][k]))
-                out[i] = float((np.minimum(out[up[nb[k]]], top[nb[k]] - P[i, 2]) * f).max())
+
+        def reach(i, j, d):
+            return (d < R[j]) & (top[j] > P[i, 2]), np.minimum(out[up[j]], top[j] - P[i, 2]), R[j]
+        rest = np.flatnonzero(out <= 0)
+        out[rest] = _ramps(P[rest], P[up, :2], lambda i, j, d: reach(rest[i], j, d))
     return out
 
 
@@ -265,11 +287,17 @@ def road_seams_step(root, report=None, steps=True):
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     roads = _shapes(zi, lv, "roads/surfaces")
+    many = tilepool.level_workers(zi)
+
     # the top faces of the road surfaces (carriageway, yards, paths), every shape's corners in world coordinates
-    Tw, owner, cw = [], [], []
-    for si, (sn, text, pos) in enumerate(roads):
+    def faces(item):
+        sn, pos = item
+        text = _text(zi, sn)
+        if text is None:
+            return None
         V, N, UV, C, parts, node = optimize_level.parse(text)
         W = V + pos
+        out = []
         for mat, idx in parts:
             if mat == "mp_road_wall":
                 continue
@@ -277,17 +305,17 @@ def road_seams_step(root, report=None, steps=True):
             t = W[vi]
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             up = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5
-            Tw.append(t[up])
-            owner.append(np.column_stack([np.full(int(up.sum()), si), vi[up]]))
-            cw.append(np.full(int(up.sum()), mat in CARRIAGEWAY))
+            out.append((t[up], vi[up], np.full(int(up.sum()), mat in CARRIAGEWAY)))
+        return [np.concatenate(a) for a in zip(*out)] if out else None
+    got = [(sh, g) for sh, g in zip(roads, tilepool.pmap(faces, roads, many, chunksize=2, label="road faces"))
+           if g is not None]
     res = {"faces": 0, "sag_corners": 0, "sag_cm_max": 0.0, "seam_m": 0.0, "step_cm_p50": 0.0, "step_cm_max": 0.0,
            "shapes": 0, "corners_raised": 0, "overlay_corners_raised": 0, "lift_cm_max": 0.0}
-    if not Tw:
+    if not got:
         print("road seams: no road surfaces", flush=True)
         return res
-    Tall = np.concatenate(Tw)
-    owner = np.concatenate(owner)                      # (k, 4): shape, three corner indices
-    cw = np.concatenate(cw)
+    Tall, corner_vi, cw = (np.concatenate(a) for a in zip(*(g for _, g in got)))
+    first = np.cumsum([0] + [len(g[0]) for _, g in got])          # the faces of shape i: first[i] to first[i + 1]
     Pall = Tall.reshape(-1, 3)
     # 1. no sag across a lane
     sag = sags(Pall, np.repeat(cw, 3), Tall[cw], _ai_lines(zi, lv))
@@ -309,51 +337,65 @@ def road_seams_step(root, report=None, steps=True):
     # one pass: a second one (seams left at corners where three pieces meet) took 217 -> 121 m of steps over 8 cm
     # and stacked ramps up to 78 cm high
     lift_cw = lifts(P, sx, snrm, sdz, sR, splane) if steps else np.zeros(len(P))
-    # what is left (corners, a ramp ending on a third piece), for the report
-    Pi = P + np.column_stack([np.zeros((len(P), 2)), lift_cw])
-    left = seams(Pi.reshape(-1, 3, 3), root_, Faces(Pi.reshape(-1, 3, 3)))[2]
-    res["seam_m_left"] = round(len(left) * SAMPLE, 1)
-    res["seam_m_left_over_8cm"] = round(float((left >= 0.08).sum()) * SAMPLE, 1)
+
+    def left(_):
+        """What is left (corners, a ramp ending on a third piece), for the report."""
+        Pi = P + np.column_stack([np.zeros((len(P), 2)), lift_cw])
+        return seams(Pi.reshape(-1, 3, 3), root_, Faces(Pi.reshape(-1, 3, 3)))[2]
     lift = sag.copy()
     lift[np.repeat(cw, 3)] += lift_cw
     F = Faces(Tall)                                    # what lies on the road surfaces, before the lifts
     new = {}
+    jobs = [(left, None)]                              # beside the shapes: it takes as long as hundreds of them
     if lift.max(initial=0) > 0:
         res["lift_cm_max"] = round(float(lift.max()) * 100, 1)
         # per shape: the lift of each of its vertices that is a corner of a raised face, and every other vertex at
         # the same place (the skirt's upper corners, the corners of the neighbouring faces of the piece)
-        corner_shape = np.repeat(owner[:, 0], 3)
-        corner_vi = owner[:, 1:].ravel()
-        for si, (sn, text, pos) in enumerate(roads):
-            sel = (corner_shape == si) & (lift > 0)
-            if not sel.any():
-                continue
-            V, N, UV, C, parts, node = optimize_level.parse(text)
+        lift, corner_vi = lift.reshape(-1, 3), corner_vi.reshape(-1, 3)
+
+        def raised(i):
+            f = slice(first[i], first[i + 1])
+            text = _text(zi, got[i][0][0])
+            V = optimize_level.parse(text)[0]
             key = np.round(V * 1000).astype(np.int64)
             _, g = np.unique(key, axis=0, return_inverse=True)
             g = g.ravel()
             gl = np.zeros(g.max() + 1)
-            np.maximum.at(gl, g[corner_vi[sel]], lift[sel])
+            sel = lift[f] > 0
+            np.maximum.at(gl, g[corner_vi[f][sel]], lift[f][sel])
             dz = gl[g]
-            V2 = V.copy()
-            V2[:, 2] += dz
-            new[sn] = _set_z(text, V2).encode("utf-8")
-            res["shapes"] += 1
-            res["corners_raised"] += int((dz > 0).sum())
+            V[:, 2] += dz
+            return _set_z(text, V).encode("utf-8"), int((dz > 0).sum())
+
         # what lies on the raised faces: by the lift of the face under it
-        flift = lift.reshape(-1, 3)
-        for grp in OVERLAY_GROUPS:
-            for sn, text, pos in _shapes(zi, lv, grp):
-                V, N, UV, C, parts, node = optimize_level.parse(text)
-                W = V + pos
-                j, w = F.face(W[:, 0], W[:, 1], W[:, 2], -ON_FACE[1], -ON_FACE[0])
-                dz = np.where(j >= 0, (flift[np.maximum(j, 0)] * w).sum(1), 0.0)
-                if not (dz > 1e-4).any():
-                    continue
-                V2 = V.copy()
-                V2[:, 2] += dz
-                new[sn] = _set_z(text, V2).encode("utf-8")
-                res["overlay_corners_raised"] += int((dz > 1e-4).sum())
+        def overlay(item):
+            sn, pos = item
+            text = _text(zi, sn)
+            if text is None:
+                return None
+            V = optimize_level.parse(text)[0]
+            W = V + pos
+            j, w = F.face(W[:, 0], W[:, 1], W[:, 2], -ON_FACE[1], -ON_FACE[0])
+            dz = np.where(j >= 0, (lift[np.maximum(j, 0)] * w).sum(1), 0.0)
+            if not (dz > 1e-4).any():
+                return None
+            V[:, 2] += dz
+            return _set_z(text, V).encode("utf-8"), int((dz > 1e-4).sum())
+        jobs += [(raised, i) for i in range(len(got)) if (lift[first[i]:first[i + 1]] > 0).any()]
+        jobs += [(overlay, sh) for grp in OVERLAY_GROUPS for sh in _shapes(zi, lv, grp)]
+    for (fn, item), out in zip(jobs, tilepool.pmap(lambda job: job[0](job[1]), jobs, many, chunksize=4, label="lifts")):
+        if fn is left:
+            res["seam_m_left"] = round(len(out) * SAMPLE, 1)
+            res["seam_m_left_over_8cm"] = round(float((out >= 0.08).sum()) * SAMPLE, 1)
+        elif out is None:
+            continue
+        elif fn is raised:
+            new[got[item][0][0]] = out[0]
+            res["shapes"] += 1
+            res["corners_raised"] += out[1]
+        else:
+            new[item[0]] = out[0]
+            res["overlay_corners_raised"] += out[1]
     with zi.writer() as zo:
         now = time.localtime()[:6]
         for i in zi.infolist():
@@ -362,7 +404,7 @@ def road_seams_step(root, report=None, steps=True):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["seconds"] = round(time.time() - t0)
     print("road seams:", res, flush=True)
     if report:

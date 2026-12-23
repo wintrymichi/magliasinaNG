@@ -29,6 +29,7 @@ import shapely
 from shapely.geometry import Polygon, MultiPolygon
 from scipy.ndimage import minimum_filter, maximum_filter, map_coordinates
 from scipy.spatial import cKDTree
+import area
 from config import WORK, NO_PHOTO
 from geo import Grid
 import bng
@@ -38,6 +39,7 @@ import optimize_level
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 from terrain import VERGE
 import network
+import tilepool
 
 CHUNK = 128.0
 R_SEARCH = 1.2
@@ -399,8 +401,10 @@ def ring_smooth(rings, z, r=TOP_ALONG):
     return out
 
 
-def wall_geometry(ctx=None):
-    """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc)."""
+def wall_geometry(ctx=None, each=None):
+    """Yield every cadastral wall polygon with its per-vertex base/top heights (see module doc). each: a function of a
+    wall whose result is yielded in its place; the walls, every one on its own, are then measured and handed to it in
+    forked workers (TILE_WORKERS), and come back in the same order."""
     ctx = ctx or _context()
     dtm = ctx["dtm"]
     k = ctx["k"]
@@ -424,9 +428,11 @@ def wall_geometry(ctx=None):
     gone_tree = shapely.STRtree(seen["remove"]) if seen["remove"] else None
     flush_tree = shapely.STRtree(seen["flush"]) if seen["flush"] else None
     decks = ctx.get("decks")
-    for wi, (g, kind, props) in enumerate(wall_footprints(ctx["av"], ctx["mauer"], ctx["rw_zone"])):
+
+    def pieces(wi, g):
+        """The walls of one footprint of the survey."""
         if not on_dtm.contains(g):
-            continue
+            return
         if decks is not None and decks.intersects(g):
             # v3.0: no survey wall on a bridge deck: the deck has its parapets (bridges.py), and the survey's
             # parapets beside them, its walls across the deck and the abutments under its edge stood in and over
@@ -434,10 +440,10 @@ def wall_geometry(ctx=None):
             g = g.difference(decks)
             g = [q for q in polygons(g) if q.area >= MIN_PIECE_AREA and not q.buffer(-MIN_PIECE_WIDTH).is_empty]
             if not g:
-                continue
+                return
             g = g[0] if len(g) == 1 else MultiPolygon(g)
         if gone_tree is not None and len(gone_tree.query(g, predicate="dwithin", distance=0.05)):
-            continue                                      # no longer there (markings_state.removed_walls)
+            return                                        # no longer there (markings_state.removed_walls)
         flush = flush_tree is not None and len(flush_tree.query(g, predicate="dwithin", distance=0.05)) > 0
         if ctx.get("near") is not None:
             c = g.representative_point()
@@ -446,7 +452,7 @@ def wall_geometry(ctx=None):
                 d, j = tree.query([c.x, c.y])
                 dist[kind] = d - hw[j]
             if all(dist[k] > NEAR[k] for k in dist):
-                continue
+                return
             fine = any(dist[k] < FINE[k] for k in dist) or g.distance(road) < 60
         else:
             fine = g.distance(road) < 60
@@ -528,6 +534,15 @@ def wall_geometry(ctx=None):
                 if part.area >= 0.05 and _length(part) >= CUT_MIN_LEN:
                     yield measure(part, f"w{wi}_{pj}_{pq}")
 
+    items = list(enumerate(g for g, _, _ in wall_footprints(ctx["av"], ctx["mauer"], ctx["rw_zone"])))
+    if each is None:
+        for item in items:
+            yield from pieces(*item)
+        return
+    for res in tilepool.pmap(lambda item: [each(w) for w in pieces(*item)], items, tilepool.workers(), chunksize=50,
+                             label="walls"):
+        yield from res
+
 
 def add_photo_pieces(mb, atlas, prefix, tex, T6, U6, u_lo, u_hi, z_lo, z_hi):
     """Map ribbon quads (T6: (n, 6, 3) vertices, U6: (n, 6) arc length) onto the photo
@@ -564,6 +579,15 @@ def exterior_ribbon(w):
 DECK_CLEAR = 0.45         # m around a bridge deck: no survey wall (its parapets stand on the deck's edge)
 
 
+class _Adds:
+    """Records the calls of MeshBuilder.add, made later on the builder of the chunk."""
+    def __init__(self):
+        self.calls = []
+
+    def add(self, *args, **kw):
+        self.calls.append((args, kw))
+
+
 def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, decks=None):
     """free: polygons no wall may stand in (drive_free); decks: the footprints of the bridge decks (bridges.py)."""
     import cv2
@@ -578,13 +602,15 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
     if decks:
         ctx["decks"] = shapely.union_all([d.buffer(DECK_CLEAR) for d in decks])
         shapely.prepare(ctx["decks"])
-    for w in wall_geometry(ctx):
+
+    def shape(w):
+        """What a wall adds: (its chunk, the calls of MeshBuilder.add, its rows for the carve and the feet, photo)."""
+        adds = _Adds()
         poly, rings, allv, zbot, ztop, zlo = w["poly"], w["rings"], w["allv"], w["zbot"], w["ztop"], w["zlo"]
         samp, dmax = w["samp"], w["dmax"]
         key = {tuple(np.round(v, 3)): (b, t) for v, b, t in zip(allv, zbot, ztop)}
         cx, cy = poly.centroid.x, poly.centroid.y
         ck = (int(np.floor(cx / CHUNK)), int(np.floor(cy / CHUNK)))
-        mb = builders.setdefault(ck, bng.MeshBuilder())
         tex = None
         wmat, wcol = wall_material(poly.representative_point().x, poly.representative_point().y, material)
         tf = os.path.join(WORK, "wall_tex", f"{w['key']}.npz")
@@ -592,7 +618,6 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
             d = np.load(tf)
             if "img" in d:
                 tex = (d["img"], float(d["L"]), float(d["v0"]), float(d["vlen"]))
-                ntex += 1
         off = 0
         for ri, ring in enumerate(rings):
             n = len(ring)
@@ -610,11 +635,11 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
             u1 = u0 + seg
             U = np.stack([u0, u0, u1, u0, u1, u1], 1).ravel()
             if tex is not None and ri == 0:
-                add_photo_pieces(mb, atlas, "mp_wall_photo", tex, tris.reshape(n, 6, 3), U.reshape(n, 6), u0, u1,
+                add_photo_pieces(adds, atlas, "mp_wall_photo", tex, tris.reshape(n, 6, 3), U.reshape(n, 6), u0, u1,
                                  np.minimum(zb[a], zb[b]), np.maximum(zt[a], zt[b]))
             else:
-                mb.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
-                       normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
+                adds.add(wmat, tris, uvs=np.column_stack([U, tris[:, 2]]) / WALL_TILE.get(wmat, 1.6),
+                         normals=bng.flat_normals_soup(tris), colors=None if wcol is None else np.r_[wcol, 1.0])
         tri = shapely.constrained_delaunay_triangles(poly)
         top = []
         for t in tri.geoms:
@@ -627,16 +652,31 @@ def build(level_dir, level_name, scene, material="mp_wall_stone", free=None, dec
         if top:
             top = np.concatenate(top)
             tmat = "mp_wall_concrete_top" if wmat == "mp_wall_plaster" else wmat + "_top"
-            mb.add(tmat, top, uvs=top[:, :2] / WALL_TILE.get(tmat, 1.6), normals=bng.flat_normals_soup(top))
-        carve.append(np.column_stack([allv, zlo, ztop]))
-        feet.append((poly, allv, zlo, ztop, np.minimum(w["zhi"], ztop)))
+            adds.add(tmat, top, uvs=top[:, :2] / WALL_TILE.get(tmat, 1.6), normals=bng.flat_normals_soup(top))
+        return (ck, adds.calls, np.column_stack([allv, zlo, ztop]), (poly, allv, zlo, ztop, np.minimum(w["zhi"], ztop)),
+                tex is not None)
+    if NO_PHOTO or not os.path.isdir(os.path.join(WORK, "wall_tex")):
+        made = wall_geometry(ctx, each=shape)
+    else:                                                   # the photo walls share the pages of the atlas
+        made = map(shape, wall_geometry(ctx))
+    for ck, calls, row, foot, photo in made:
+        mb = builders.setdefault(ck, bng.MeshBuilder())
+        for args, kw in calls:
+            mb.add(*args, **kw)
+        carve.append(row)
+        feet.append(foot)
         nwall += 1
+        ntex += photo
     ntri = 0
-    for (tx, ty), mb in sorted(builders.items()):
+
+    def write(key, mb):
+        tx, ty = key
         rel = f"art/shapes/walls/walls_{tx:+03d}_{ty:+03d}.dae"
         origin = np.array([(tx + 0.5) * CHUNK, (ty + 0.5) * CHUNK, 0.0])
         mb.write_dae(os.path.join(level_dir, rel), name="walls", origin=origin, orient=True)
-        ntri += mb.triangle_count()
+        return rel, origin, mb.triangle_count()
+    for _, (rel, origin, n) in tilepool.write_chunks(builders, write):
+        ntri += n
         scene.add("MissionGroup/walls", bng.tsstatic(f"/levels/{level_name}/{rel}", origin, collision=True,
                                                      decal=False))
     if ntex:
@@ -738,12 +778,17 @@ def carve_terrain(feet, xs, ys, H):
     hi = np.full(Hf.shape, -np.inf)
     top = np.full(Hf.shape, np.inf)
     ring_lo = np.full(Hf.shape, np.inf)
-    for poly, allv, zlo, ztop, zgr in feet:
+
+    def one(foot):
+        """The vertices one wall lowers to lo, raises to hi, holds under its top, and the ring lowered to ring_lo:
+        four (vertices, heights); None off the terrain."""
+        poly, allv, zlo, ztop, zgr = foot
+        none, rim = (np.zeros(0, np.int64), np.zeros(0)), (np.zeros(0, np.int64), np.zeros(0))
         x0, y0, x1, y1 = poly.bounds
         c0, c1 = max(int(np.floor((x0 - sq - xs[0]) / sq)), 0), min(int(np.ceil((x1 + sq - xs[0]) / sq)), nx - 1)
         r0, r1 = max(int(np.floor((y0 - sq - ys[0]) / sq)), 0), min(int(np.ceil((y1 + sq - ys[0]) / sq)), len(ys) - 1)
         if c1 < c0 or r1 < r0:
-            continue
+            return None
         C, R = np.meshgrid(np.arange(c0, c1 + 1), np.arange(r0, r1 + 1))
         C, R = C.ravel(), R.ravel()
         X, Y = xs[C], ys[R]
@@ -762,9 +807,9 @@ def carve_terrain(feet, xs, ys, H):
             side, own = wall_side(poly, X[ring], Y[ring], H0.reshape(len(ys), nx), xs, ys, SIDE_PROBE + 2 * sq)
             d = np.isfinite(zl) & np.isfinite(zt) & np.isfinite(own) & (zl > H0[fr] - 30.0) \
                 & (side < 0.5 * np.maximum(zt - zl, 0.0)) & (H0[fr] > np.maximum(own, zl) + RING_OVER)
-            np.minimum.at(ring_lo, fr[d], np.maximum(own, zl)[d])
+            rim = fr[d], np.maximum(own, zl)[d]
         if not hit.any():
-            continue
+            return none, none, none, rim
         C, R, X, Y = C[hit], R[hit], X[hit], Y[hit]
         j = cKDTree(allv).query(np.column_stack([X, Y]))[1]
         zl, zt, zg = zlo[j], ztop[j], zgr[j]
@@ -782,14 +827,18 @@ def carve_terrain(feet, xs, ys, H):
         known = np.isfinite(side)
         low[known & ~inside] = side[known & ~inside] < 0.5 * np.maximum(zt - zl, 0.0)[known & ~inside]
         d, u = ok & low, ok & ~low
-        np.minimum.at(lo, flat[d], zl[d] - 0.02)
         # v3.0: up to the ground behind the wall, but no higher than the ground SIDE_PROBE m out on the vertex's
         # side: the ground behind a wall is the highest DTM within R_SEARCH of it, on a narrow terrace (the railway
         # between the wall of the lake shore and the wall of the road above) the top of the next wall up, and the
         # terrace went up to it in teeth along the track
         cap_g = np.where(np.isfinite(own), np.maximum(own, h0), zg)
-        np.maximum.at(hi, flat[u], np.minimum(zg, cap_g)[u] - 0.05)
-        np.minimum.at(top, flat[u], zt[u] - 0.05)
+        return ((flat[d], zl[d] - 0.02), (flat[u], np.minimum(zg, cap_g)[u] - 0.05), (flat[u], zt[u] - 0.05), rim)
+    # the lowest and the highest of all the walls: the same in any order
+    for res in tilepool.pmap(one, feet, tilepool.workers(), chunksize=200, label="terrain at the walls"):
+        if res is None:
+            continue
+        for op, out, (k, z) in zip((np.minimum, np.maximum, np.minimum, np.minimum), (lo, hi, top, ring_lo), res):
+            op.at(out, k, z)
     down = np.isfinite(lo)
     Hf[down] = np.minimum(Hf[down], lo[down])
     up = np.isfinite(hi) & ~down
@@ -825,6 +874,9 @@ def roadside_runs(runs=None):
     from scipy.ndimage import median_filter, gaussian_filter1d
     if runs is None:
         runs = json.load(open(os.path.join(WORK, "roadside_walls.json")))
+    # measured along the route of the Malcantone: a Ticino zone gets the same file, its walls stood outside the zone's
+    # terrain with NaN heights (Mendrisio 2026-12-23)
+    runs = [r for r in runs if r["pts"] and area.in_zone(*np.array(r["pts"], float)[:, :2].T).all()]
     runs = sorted((r for r in runs if len(r["pts"]) > 1), key=lambda r: (r["side"], r["s0"]))
     joined = []
     for r in runs:
@@ -1113,7 +1165,7 @@ def wall_fill_step(root, report=None):
             elif re.fullmatch(r"levels/[^/]+/README\.md", nm) and os.path.exists(LEVEL_README):
                 zo.writestr(i, open(LEVEL_README, "rb").read(), compress_type=i.compress_type)
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     print("written in %.0f s" % (time.time() - t0), flush=True)
     if report:
         res = {"backfill_shapes": 0, "wall_squares": int(wcells.sum()), "grass_tall_m": GRASS_TALL,
@@ -1216,18 +1268,25 @@ def _inside(p, n, fs, cand):
 def covered(T, Nn, fs, before=None):
     """Mask of the triangles T (k, 3, 3), normals Nn, lying whole in faces of fs; before: for each triangle the
     number of first triangles of fs it may lie in (a set against itself: only earlier ones, still there)."""
-    out = np.zeros(len(T), bool)
-    for k in range(len(T)):
-        ok = True
+    def one(k):
         for p in _samples(T[k]):
             cand = fs.near(p)
             if before is not None:
                 cand = [j for j in cand if j < before[k]]
             if not _inside(p, Nn[k], fs, cand):
-                ok = False
-                break
-        out[k] = ok
-        if before is not None and ok:
+                return False
+        return True
+    out = np.zeros(len(T), bool)
+    todo, nw = range(len(T)), tilepool.workers()
+    if nw > 1 and len(T) > 200:
+        out[:] = list(tilepool.pmap(one, todo, nw, chunksize=200, label="wall faces"))
+        if before is None:
+            return out
+        # against itself: what does not lie in the whole set lies in no part of it; the others once more, in order
+        todo = np.flatnonzero(out)
+    for k in todo:
+        out[k] = one(k)
+        if before is not None and out[k]:
             fs.alive[before[k]] = False                  # the set against itself: this one is gone
     return out
 
@@ -1236,7 +1295,7 @@ def double_faces_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
-    shapes = []
+    shapes, items = [], []
     for group, kind in (("walls", "wall"), ("roads/surfaces", "road")):
         f = f"{lv}/main/MissionGroup/{group}/items.level.json"
         if f not in zi.NameToInfo:
@@ -1245,12 +1304,17 @@ def double_faces_step(root, report=None):
             sn = o.get("shapeName", "")
             if o.get("class") != "TSStatic" or not sn.endswith(".dae") or "backfill" in sn:
                 continue
-            text = zi.read(sn.lstrip("/")).decode("utf-8")
-            if "<triangles" not in text:
-                continue
-            V, N, UV, C, parts, node = optimize_level.parse(text)
-            shapes.append(dict(name=sn.lstrip("/"), kind=kind, V=V, N=N, UV=UV, C=C, parts=parts, node=node,
-                               W=V + np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+            items.append((sn.lstrip("/"), kind, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        text = zi.read(item[0]).decode("utf-8")
+        return optimize_level.parse(text) if "<triangles" in text else None
+    for (name, kind, pos), got in zip(items, tilepool.pmap(read, items, tilepool.workers(), chunksize=2,
+                                                           label="wall doubles")):
+        if got is not None:
+            V, N, UV, C, parts, node = got
+            shapes.append(dict(name=name, kind=kind, V=V, N=N, UV=UV, C=C, parts=parts, node=node,
+                               W=V + np.asarray(pos, np.float64)))
     # every steep face triangle: (shape, part, triangle) and its corners
     keys, tris, nrms = {"wall": [], "road": []}, {"wall": [], "road": []}, {"wall": [], "road": []}
     for si, s in enumerate(shapes):
@@ -1358,7 +1422,7 @@ def double_faces_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[nm])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     print("shapes rewritten: %d, written in %.0f s" % (len(new_dae), time.time() - t0), flush=True)
     if report:
@@ -1386,7 +1450,7 @@ def _ter_min(Q, z0, maxh, x, y, f=np.minimum):
 
 def _road_ground(zi, lv):
     """KD-tree of the vertices of the road surfaces (their flat triangles: not the skirts) and their heights."""
-    pts = []
+    items = []
     f = f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"
     if f not in zi.NameToInfo:
         return None, None
@@ -1394,14 +1458,22 @@ def _road_ground(zi, lv):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
             continue
-        text = zi.read(sn).decode("utf-8")
+        items.append((sn, o.get("position", [0, 0, 0])))
+
+    def flat(item):
+        text = zi.read(item[0]).decode("utf-8")
         if "<triangles" not in text:
-            continue
+            return []
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        W = V + np.asarray(item[1], np.float64)
+        out = []
         for mat, idx in parts:
             t, n, st = _steep(W, idx)
-            pts.append(t[~st].reshape(-1, 3))
+            out.append(t[~st].reshape(-1, 3))
+        return out
+    pts = []
+    for got in tilepool.pmap(flat, items, tilepool.level_workers(zi), chunksize=4, label="road ground"):
+        pts += got
     if not pts:
         return None, None
     P = np.unique(np.round(np.concatenate(pts), 3), axis=0)
@@ -1444,15 +1516,21 @@ def wall_feet_step(root, report=None):
     rtree, rz = _road_ground(zi, lv)
     new, res = {}, {"shapes": 0, "feet_lowered": 0, "feet_on_road": 0, "lowered_m_p50": 0.0, "lowered_m_max": 0.0}
     drops = []
+    todo = []
     for o in items:
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
             continue
+        todo.append((sn, o.get("position", [0, 0, 0])))
+
+    def feet(item):
+        """(the new text or None, how much each foot went down, feet on a road) of one wall shape."""
+        sn, pos = item
         text = zi.read(sn).decode("utf-8")
         if "<triangles" not in text:
-            continue
+            return None, None, 0
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        W = V + np.asarray(pos, np.float64)
         key = np.round(W[:, :2] * 100).astype(np.int64)
         _, g = np.unique(key[:, 0] * 10_000_019 + key[:, 1], return_inverse=True)
         top = np.full(g.max() + 1, -np.inf)
@@ -1471,6 +1549,7 @@ def wall_feet_step(root, report=None):
         on_crest = np.zeros(gz.max() + 1, bool)
         on_crest[gz[crest]] = True
         foot &= ~on_crest[gz]
+        on_road = 0
         aim = _ter_min(Q, z0, maxh, W[:, 0], W[:, 1]) - FOOT_DEPTH
         # v3.0.40: on something else only when over the highest terrain vertex around by FOOT_MAX: measured from the
         # lowest, the feet on steep slopes and beside a ditch were taken for walls on a bridge and left in the air
@@ -1487,9 +1566,9 @@ def wall_feet_step(root, report=None):
             # under the road surface, and under the terrain where that is near enough for the rule above
             aim[fi] = np.where(low[fi], np.minimum(aim[fi], road - FOOT_DEPTH), road - FOOT_DEPTH)
             low[fi] = True
-            res["feet_on_road"] += int(len(fi))
+            on_road = int(len(fi))
         if not low.any():
-            continue
+            return None, None, on_road
         dz = np.where(low, aim - W[:, 2], 0.0)
         # texture coordinates: v follows the height on the side faces (v = z / tile, either sign): move the v of the
         # corners at the lowered vertices by dz times the slope dv/dz of their face
@@ -1513,10 +1592,16 @@ def wall_feet_step(root, report=None):
         V2[:, 2] += dz
         text = _set_arr(text, "g-pa", V2, "%.3f")
         text = _set_arr(text, "g-ta", UV2, "%.4f")
-        new[sn] = text.encode("utf-8")
-        drops.append(-dz[low])
+        return text.encode("utf-8"), -dz[low], on_road
+    for (sn, _), (data, down, on_road) in zip(todo, tilepool.pmap(feet, todo, tilepool.level_workers(zi), chunksize=4,
+                                                                  label="wall feet")):
+        res["feet_on_road"] += on_road
+        if data is None:
+            continue
+        new[sn] = data
+        drops.append(down)
         res["shapes"] += 1
-        res["feet_lowered"] += int(low.sum())
+        res["feet_lowered"] += len(down)
     if drops:
         d = np.concatenate(drops)
         res["lowered_m_p50"], res["lowered_m_max"] = round(float(np.median(d)), 3), round(float(d.max()), 2)
@@ -1528,7 +1613,7 @@ def wall_feet_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["seconds"] = round(time.time() - t0)
     print("wall feet:", res, flush=True)
     if report:
@@ -1616,15 +1701,20 @@ def wall_gaps_step(root, report=None):
     rtree, rz = _road_ground(zi, lv)
     shapes = []
     tops, top_of, sides, side_of = [], [], [], []
+    todo = []
     for o in read_items(zi, f"{lv}/main/MissionGroup/walls/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae") or "backfill" in sn:
             continue
-        text = zi.read(sn).decode("utf-8")
-        if "<triangles" not in text:
+        todo.append((sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+
+    def read(item):
+        text = zi.read(item[0]).decode("utf-8")
+        return optimize_level.parse(text) if "<triangles" in text else None
+    for (sn, pos), got in zip(todo, tilepool.pmap(read, todo, tilepool.level_workers(zi), chunksize=4, label="walls")):
+        if got is None:
             continue
-        V, N, UV, C, parts, node = optimize_level.parse(text)
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        V, N, UV, C, parts, node = got
         si = len(shapes)
         shapes.append(dict(name=sn, V=V, N=N, UV=UV, C=C, parts=parts, node=node, pos=pos))
         for mat, idx in parts:
@@ -1648,12 +1738,6 @@ def wall_gaps_step(root, report=None):
     tree = shapely.STRtree(polys)
     S = np.concatenate(sides) if sides else np.zeros((0, 3))
     stree = cKDTree(S[:, :2]) if len(S) else None
-    add = {}                                         # shape -> {material: ([triangles (k, 3, 3) world], [colors])}
-
-    def put(si, mat, tri, col=(1.0, 1.0, 1.0, 1.0)):
-        a = add.setdefault(si, {}).setdefault(mat, ([], []))
-        a[0].append(tri)
-        a[1].append(np.tile(col, (len(tri) * 3, 1)))
 
     def top_z(x, y):
         """The height of the wall tops at (x, y): the lowest of those within 1 cm, else the nearest; and its
@@ -1680,8 +1764,15 @@ def wall_gaps_step(root, report=None):
         return z
 
     cen = T[:, :, :2].mean(1)
-    rises = []
-    for kx, ky in np.unique(np.floor(cen / GAP_CELL).astype(np.int64), axis=0):
+
+    def cell(key):
+        """The lids and end faces of one cell of GAP_CELL m, in order [(shape, material, triangles, colour)], how much
+        its lids rise and its counts."""
+        kx, ky = key
+        puts, rises, res = [], [], dict.fromkeys(counts, 0)
+
+        def put(si, mat, tri, col=(1.0, 1.0, 1.0, 1.0)):
+            puts.append((si, mat, tri, col))
         box = shapely.box(kx * GAP_CELL, ky * GAP_CELL, (kx + 1) * GAP_CELL, (ky + 1) * GAP_CELL)
         ii = tree.query(box.buffer(2 * GAP_MAX))
         U = shapely.union_all(polys[ii], grid_size=0.0005)
@@ -1753,10 +1844,20 @@ def wall_gaps_step(root, report=None):
                             smat, col = side_of[j][1], side_of[j][2]
                     put(si, smat, F, col)
                     res["end_faces"] += 1
-    new_dae = {}
-    tmp = tempfile.mkdtemp()
-    for si, mats in add.items():
-        s = shapes[si]
+        return puts, rises, res
+    add, rises, counts = {}, [], [k for k in res if k != "shapes_rewritten"]
+    cells = [tuple(k) for k in np.unique(np.floor(cen / GAP_CELL).astype(np.int64), axis=0)]
+    for puts, up, part in tilepool.pmap(cell, cells, tilepool.level_workers(zi), chunksize=2, label="wall gaps"):
+        tilepool.merge_report(res, part)
+        rises += up
+        for si, mat, tri, col in puts:               # add: shape -> {material: ([triangles (k, 3, 3) world], [colors])}
+            a = add.setdefault(si, {}).setdefault(mat, ([], []))
+            a[0].append(tri)
+            a[1].append(np.tile(col, (len(tri) * 3, 1)))
+
+    def rewrite(item):
+        """The shape file with its lids and faces."""
+        s, mats = shapes[item[0]], item[1]
         mb = bng.MeshBuilder()
         for mat, idx in s["parts"]:
             col = s["C"][idx[:, 3]] if s["C"] is not None and idx.shape[1] > 3 else None
@@ -1773,11 +1874,12 @@ def wall_gaps_step(root, report=None):
                 uv = np.column_stack([u, W[:, 2]]) / tile
             mb.add(mat, W - s["pos"], uvs=uv, normals=bng.flat_normals_soup(W), colors=np.concatenate(cols))
         base, detail = re.match(r"(.*)_a(\d+)$", s["node"]).groups()
-        path = os.path.join(tmp, "s.dae")
-        mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-        new_dae[s["name"]] = open(path, "rb").read()
-        os.remove(path)
-    os.rmdir(tmp)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "s.dae")
+            mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
+            return open(path, "rb").read()
+    new_dae = {shapes[si]["name"]: d for si, d in zip(add, tilepool.pmap(
+        rewrite, list(add.items()), tilepool.level_workers(zi), chunksize=2, label="wall gaps, shapes"))}
     with zi.writer() as zo:
         now = time.localtime()[:6]
         for i in zi.infolist():
@@ -1786,7 +1888,7 @@ def wall_gaps_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[i.filename])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
     res["shapes_rewritten"] = len(new_dae)
     res["lid_m2"], res["lid_m"] = round(res["lid_m2"], 1), round(res["lid_m"])
     if rises:

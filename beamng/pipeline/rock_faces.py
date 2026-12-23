@@ -28,9 +28,10 @@ neither is let down. It draws no random number, so the other pieces stay where t
 Idempotent: a second run first removes the items it wrote (the types of MODELS) and lays the same again (fixed seed).
 Works on .dae and .cdae skin shapes (a released level has .cdae).
 """
-import glob, json, os, re, time
+import functools, glob, json, os, re, time
 import numpy as np
 import bng
+import tilepool
 from config import LEVEL_NAME
 
 IT = "/levels/italy/art/shapes/rocks/"
@@ -82,8 +83,9 @@ SKIN_MATS = re.compile(r"^mp_steep_(?:rock|bank)$")
 
 # ------------------------------------------------------------------------------------------------ shapes
 
-def _cdae_parts(path):
-    """[(material, triangles (k, 3, 3) in the shape frame)] of the finest detail of a .cdae."""
+def _cdae_parts(path, want):
+    """[(material, triangles (k, 3, 3) in the shape frame)] of the finest detail of a .cdae, of the materials
+    want(name)."""
     import cdae
     s = cdae.read(path)
     mats = [m["name"] for m in s["materials"]]
@@ -99,7 +101,7 @@ def _cdae_parts(path):
         a = cdae.mesh_arrays(m)
         V, I = a["verts"].astype(np.float64), a["indices"].astype(np.int64)
         for st, cnt, mi in a["primitives"]:
-            if mi & cdae.PRIM_NO_MATERIAL:
+            if mi & cdae.PRIM_NO_MATERIAL or not want(mats[mi & cdae.PRIM_MATERIAL_MASK]):
                 continue
             idx = I[st:st + cnt].reshape(-1, 3)[:, [0, 2, 1]]      # the engine's winding is the DAE's reversed
             out.append((mats[mi & cdae.PRIM_MATERIAL_MASK], V[idx]))
@@ -109,25 +111,27 @@ def _cdae_parts(path):
 _TRI = re.compile(r'<triangles material="([^"]+?)(?:-mat)?" count="\d+">((?:\s*<input[^>]*/>)+)\s*<p>([^<]*)</p>')
 
 
-def _dae_parts(path):
-    """[(material, triangles (k, 3, 3))] of the first (finest) geometry of a DAE written by bng.MeshBuilder."""
+def _dae_parts(path, want):
+    """[(material, triangles (k, 3, 3))] of the first (finest) geometry of a DAE written by bng.MeshBuilder, the
+    materials want(name)."""
     s = open(path, encoding="utf-8").read()
     g0 = s.find("<geometry ")
     g = s[g0:s.find("</geometry>", g0)]
     m = re.search(r'<float_array id="[^"]*-pa" count="\d+">([^<]*)</float_array>', g)
-    if not m:
+    found = [t for t in _TRI.finditer(g) if want(t.group(1))] if m else []
+    if not found:
         return []
-    V = np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+    V = np.fromstring(m.group(1), np.float64, sep=" ").reshape(-1, 3)
     out = []
-    for t in _TRI.finditer(g):
+    for t in found:
         nin = t.group(2).count("<input")
-        idx = np.array(t.group(3).split(), np.int64).reshape(-1, nin)[:, 0].reshape(-1, 3)
+        idx = np.fromstring(t.group(3), np.int64, sep=" ").reshape(-1, nin)[:, 0].reshape(-1, 3)
         out.append((t.group(1), V[idx]))
     return out
 
 
-def shape_parts(path):
-    return _cdae_parts(path) if path.lower().endswith(".cdae") else _dae_parts(path)
+def shape_parts(path, want=lambda mat: True):
+    return (_cdae_parts if path.lower().endswith(".cdae") else _dae_parts)(path, want)
 
 
 def _frame(o):
@@ -157,41 +161,48 @@ def _local(lvl, shape):
 
 # ------------------------------------------------------------------------------------------------ rock and clearance
 
+def _rock_of(o_p):
+    """One skin tile's part of rock_faces."""
+    o, p = o_p
+    C, N, A = [np.zeros((0, 3))], [np.zeros((0, 3))], [np.zeros(0)]
+    for _, T in shape_parts(p, lambda mat: mat == ROCK_MAT):
+        W = T @ _frame(o) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        n = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
+        a = np.linalg.norm(n, axis=1)
+        ok = a > 1e-9
+        C.append(W[ok].mean(1))
+        N.append(n[ok] / a[ok, None])
+        A.append(a[ok] / 2)
+    return np.concatenate(C), np.concatenate(N), np.concatenate(A)
+
+
+def _shapes(lvl, groups):
+    """[(item, path of its shape)] of the statics of the groups, without the collision shapes."""
+    L = [(o, _local(lvl, o["shapeName"])) for g in groups for o in _statics(lvl, g)]
+    return [(o, p) for o, p in L if p is not None and "_col." not in p]
+
+
+def _pmap(fn, items):
+    return tilepool.pmap(fn, items, tilepool.workers(), chunksize=4, label="rock_faces")
+
+
 def rock_faces(lvl):
     """(centres (k, 3), unit normals (k, 3), areas (k,)) of the skin's rock triangles in the world."""
-    C, N, A = [], [], []
-    for o in _statics(lvl, "level_objects/terrain_skin"):
-        p = _local(lvl, o["shapeName"])
-        if p is None or "_col." in p:
-            continue
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        M = _frame(o)
-        for mat, T in shape_parts(p):
-            if mat != ROCK_MAT or not len(T):
-                continue
-            W = T @ M + pos
-            n = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0])
-            a = np.linalg.norm(n, axis=1)
-            ok = a > 1e-9
-            C.append(W[ok].mean(1))
-            N.append(n[ok] / a[ok, None])
-            A.append(a[ok] / 2)
-    if not C:
-        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
-    C, N, A = np.concatenate(C), np.concatenate(N), np.concatenate(A)
+    none = np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
+    C, N, A = (np.concatenate(v) for v in zip(none, *_pmap(_rock_of, _shapes(lvl, ("level_objects/terrain_skin",)))))
     N[N[:, 2] < 0] *= -1                     # a cut face looks up and out
     return C, N, A
 
 
 class Clearance:
-    """Cells (CELL m) of the surfaces nothing may stand in: {cell: (lowest z, highest z)} of the roads, pavements,
-    yards, walls, buildings and the railway."""
+    """Cells (CELL m) of the surfaces nothing may stand in: the roads, pavements, yards, walls, buildings and the
+    railway. n: how many; key, low: the cells within ROAD_CLEAR of one, sorted, and the lowest z of a surface there."""
 
     COARSE = 4.0
 
     def __init__(self, lvl, C):
         """C: the rock face points; only surfaces within REACH m of them are kept."""
-        self.cells = {}
+        self.n, self.key, self.low = 0, np.zeros(0, np.int64), np.zeros(0)
         if not len(C):
             return
         self.o = np.floor(C[:, :2].min(0) / self.COARSE) - 8
@@ -202,65 +213,82 @@ class Clearance:
         self.mask = binary_dilation(self.mask, iterations=5)
         lo = (self.o * self.COARSE)
         hi = lo + np.array(self.mask.shape) * self.COARSE
+        todo = []
         for g in CLEAR_GROUPS:
             for o in _statics(lvl, g):
                 pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
                 if (pos[:2] < lo - 600).any() or (pos[:2] > hi + 600).any():
                     continue                    # merged shapes sit at a corner or the middle of a chunk of <= 384 m
                 p = _local(lvl, o["shapeName"])
-                if p is None:
-                    continue
-                M = _frame(o)
-                for mat, T in shape_parts(p):
-                    if not CLEAR_MATS.search(mat) or not len(T):
-                        continue
-                    W = T @ M + pos
-                    kk = (np.floor(W.mean(1)[:, :2] / self.COARSE) - self.o).astype(np.int64)
-                    ok = (kk >= 0).all(1) & (kk[:, 0] < self.mask.shape[0]) & (kk[:, 1] < self.mask.shape[1])
-                    ok[ok] = self.mask[kk[ok, 0], kk[ok, 1]]
-                    if ok.any():
-                        self._add(W[ok])
+                if p is not None:
+                    todo.append((o, p))
+        got = [c for cells in _pmap(self._cells_of, todo) for c in cells]
+        if not got:
+            return
+        key, low, first = self._lowest(*(np.concatenate(v) for v in zip(*got)))
+        self.n = len(key)
+        ok = ~np.isnan(first)                   # a wall with nan for heights that got to the cell first blocks nothing
+        key, low = key[ok], low[ok]
+        r = int(np.ceil(ROAD_CLEAR / CELL))
+        for step in (1 << 32, 1):               # grown by r cells in x, then in y
+            key = np.concatenate([key + d * step for d in range(-r, r + 1)])
+            key, low, _ = self._lowest(key, np.tile(low, 2 * r + 1))
+        self.key, self.low = key, low
 
-    def _add(self, W):
-        # sample every triangle at its corners, edge middles and centre (the meshes are cut fine: road tiles ~1 m)
-        P = np.concatenate([W, (W[:, [0, 1, 2]] + W[:, [1, 2, 0]]) / 2, W.mean(1, keepdims=True)], 1).reshape(-1, 3)
-        key = np.floor(P[:, :2] / CELL).astype(np.int64)
-        order = np.lexsort((P[:, 2], key[:, 1], key[:, 0]))
-        key, z = key[order], P[order, 2]
-        brk = np.r_[True, (np.diff(key, axis=0) != 0).any(1)]
-        starts = np.flatnonzero(brk)
-        ends = np.r_[starts[1:], len(z)]
-        for s_, e_ in zip(starts, ends):
-            kk = (int(key[s_, 0]), int(key[s_, 1]))
-            lo, hi = float(z[s_]), float(z[e_ - 1])
-            if kk in self.cells:
-                a, b = self.cells[kk]
-                self.cells[kk] = (min(a, lo), max(b, hi))
-            else:
-                self.cells[kk] = (lo, hi)
+    def _cells_of(self, o_p):
+        """[(cell keys, lowest z)] of one shape, material by material."""
+        o, p = o_p
+        out = []
+        for _, T in shape_parts(p, CLEAR_MATS.search):
+            if not len(T):
+                continue
+            W = T @ _frame(o) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+            kk = (np.floor(W.mean(1)[:, :2] / self.COARSE) - self.o).astype(np.int64)
+            ok = (kk >= 0).all(1) & (kk[:, 0] < self.mask.shape[0]) & (kk[:, 1] < self.mask.shape[1])
+            ok[ok] = self.mask[kk[ok, 0], kk[ok, 1]]
+            if ok.any():
+                W = W[ok]
+                # every triangle at its corners, edge middles and centre (the meshes are cut fine: road tiles ~1 m)
+                P = np.concatenate([W, (W[:, [0, 1, 2]] + W[:, [1, 2, 0]]) / 2, W.mean(1, keepdims=True)], 1)
+                P = P.reshape(-1, 3)
+                out.append(self._lowest(self._key(P), P[:, 2])[:2])
+        return out
+
+    @staticmethod
+    def _key(P):
+        k = np.floor(P[:, :2] / CELL).astype(np.int64)
+        return (k[:, 0] << 32) + k[:, 1]
+
+    @staticmethod
+    def _lowest(key, z):
+        """(the keys once, sorted, the lowest z of each that is a number, the first z of each)"""
+        order = np.argsort(key, kind="stable")
+        key, z = key[order], z[order]
+        s = np.flatnonzero(np.r_[True, key[1:] != key[:-1]][:len(key)])
+        return key[s], np.fmin.reduceat(z, s) if len(s) else z, z[s]
 
     def blocked(self, P):
         """True if any point of P (n, 3) lies within ROAD_CLEAR m (in plan) of a surface cell and over its lowest
         point less ROAD_DZ (a piece may go on under a road or yard in the ground, not through it or over it)."""
-        r = int(np.ceil(ROAD_CLEAR / CELL))
-        key = np.floor(P[:, :2] / CELL).astype(np.int64)
-        for (cx, cy), z in zip(key, P[:, 2]):
-            for dx in range(-r, r + 1):
-                for dy in range(-r, r + 1):
-                    c = self.cells.get((int(cx) + dx, int(cy) + dy))
-                    if c is not None and z > c[0] - ROAD_DZ:
-                        return True
-        return False
+        if not len(self.key):
+            return False
+        k = self._key(P)
+        i = np.minimum(np.searchsorted(self.key, k), len(self.key) - 1)
+        return bool(((self.key[i] == k) & (P[:, 2] > self.low[i] - ROAD_DZ)).any())
 
 
 # ------------------------------------------------------------------------------------------------ placing
 
+@functools.lru_cache(None)
+def _box(name):
+    lo, hi, _ = MODELS[name]
+    return np.array([[a, b, d] for a in (lo[0], (lo[0] + hi[0]) / 2, hi[0]) for b in (lo[1], (lo[1] + hi[1]) / 2, hi[1])
+                     for d in (lo[2], (lo[2] + hi[2]) / 2, hi[2])])
+
+
 def _box_points(name, R, s, c):
     """Corners, edge middles and face centres of a piece's bounding box in the world (R: rows = local axes)."""
-    lo, hi, _ = MODELS[name]
-    g = [np.array([a, b, d]) for a in (lo[0], (lo[0] + hi[0]) / 2, hi[0]) for b in (lo[1], (lo[1] + hi[1]) / 2, hi[1])
-         for d in (lo[2], (lo[2] + hi[2]) / 2, hi[2])]
-    return np.array(g) * s @ R + c
+    return _box(name) * s @ R + c
 
 
 def _rot_from(y_axis, up, roll):
@@ -298,6 +326,7 @@ def place(C, N, A, clear, rng):
     ends = np.r_[starts[1:], len(Cs)]
     from scipy.spatial import cKDTree
     tree = cKDTree(C[:, :2])
+    zs, degs = C[:, 2].copy(), np.degrees(np.arccos(np.clip(N[:, 2], -1, 1)))
     out, st = [], {"seeds": 0, "blocked": 0, "small_area": 0}
     names_slab_tall = ["italy_rockface_tall_wide", "italy_rockface_tall_narrow"]
     boulders = [n for n, v in MODELS.items() if v[2] == "boulder" and "small" not in n]
@@ -311,11 +340,11 @@ def place(C, N, A, clear, rng):
         w = As[s_:e_] / a
         j = s_ + rng.choice(e_ - s_, p=w)
         p, n = Cs[j], Ns[j]
-        near = tree.query_ball_point(p[:2], TALL_WIN)
-        hz = np.ptp(C[near, 2]) if near else 0.0
+        near = np.array(tree.query_ball_point(p[:2], TALL_WIN), np.int64)
+        hz = np.ptp(zs[near]) if len(near) else 0.0
         u = rng.random()
         prot_max = PROTRUDE[1]
-        deg = np.degrees(np.arccos(np.clip(N[near, 2], -1, 1))).mean() if near else 50.0
+        deg = degs[near].mean() if len(near) else 50.0
         if deg < SLAB_DEG:                     # a gentle rock face: slabs lie on it as plates, boulders read as rock
             u = 0.6 + 0.4 * u
         if hz > TALL_H and u < 0.35 and deg > TALL_DEG:
@@ -357,16 +386,18 @@ def place(C, N, A, clear, rng):
     return out, st
 
 
+def _tris_of(o, p, mats):
+    """The triangles (k, 3, 3) in the world of the materials mats of one shape."""
+    T = [t for _, t in shape_parts(p, mats.search)]
+    return np.concatenate([np.zeros((0, 3, 3)), *T]) @ _frame(o) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+
+
 def _tris(lvl, groups, mats):
     """The triangles (k, 3, 3) in the world of the materials mats, shape by shape."""
-    for g in groups:
-        for o in _statics(lvl, g):
-            p = _local(lvl, o["shapeName"])
-            if p is None or "_col." in p:
-                continue
-            T = [t for mat, t in shape_parts(p) if mats.search(mat) and len(t)]
-            if T:
-                yield np.concatenate(T) @ _frame(o) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+    for o, p in _shapes(lvl, groups):
+        T = _tris_of(o, p, mats)
+        if len(T):
+            yield T
 
 
 def crossings(P, T, cell=1.0):
@@ -434,6 +465,7 @@ def terrain(lvl):
     return z
 
 
+@functools.lru_cache(None)
 def _samples(name, ellipsoid):
     """Points on a piece's surface in its frame: on its bounding box, or on the ellipsoid in it."""
     lo, hi = (np.array(v) for v in MODELS[name][:2])
@@ -448,9 +480,11 @@ def _samples(name, ellipsoid):
 
 def _world(pieces, idx, ellipsoid, grow=1.0):
     """(len(idx), m, 3) sample points of the pieces idx in the world."""
-    loc = {n: _samples(n, ellipsoid) for n in MODELS}
-    mid = {n: (np.array(v[0]) + v[1]) / 2 for n, v in MODELS.items()}
-    return np.array([(mid[n] + (loc[n] - mid[n]) * grow) * s @ R + c for n, R, s, c in (pieces[i] for i in idx)])
+    loc = {}
+    for n in {pieces[i][0] for i in idx}:
+        mid = (np.array(MODELS[n][0]) + MODELS[n][1]) / 2
+        loc[n] = mid + (_samples(n, ellipsoid) - mid) * grow
+    return np.array([loc[n] * s @ R + c for n, R, s, c in (pieces[i] for i in idx)])
 
 
 def settle(lvl, pieces):
@@ -466,44 +500,66 @@ def settle(lvl, pieces):
         return np.flatnonzero(((c[:, :2] + reach[:, None] >= T[:, :, :2].min((0, 1)))
                                & (c[:, :2] - reach[:, None] <= T[:, :, :2].max((0, 1)))).all(1))
 
+    def paved(o_p):                                          # the pieces over this shape
+        T = _tris_of(*o_p, PAVED_MATS)
+        idx = near(T) if len(T) else ()
+        if not len(idx):
+            return np.zeros(0, np.int64)
+        W = _world(pieces, idx, False)
+        i, z = crossings(W.reshape(-1, 3), T)
+        return np.unique(idx[i[W.reshape(-1, 3)[i, 2] > z] // W.shape[1]])
+
     keep = np.ones(len(pieces), bool)
-    for T in _tris(lvl, PAVED_GROUPS, PAVED_MATS):
-        idx = near(T)
-        if len(idx):
-            W = _world(pieces, idx, False)
-            i, z = crossings(W.reshape(-1, 3), T)
-            keep[idx[i[W.reshape(-1, 3)[i, 2] > z] // W.shape[1]]] = False
+    for i in _pmap(paved, _shapes(lvl, PAVED_GROUPS)):
+        keep[i] = False
     st["over_paved"] = int((~keep).sum())
     ground = terrain(lvl)
     if ground is None:
         return [p for p, k in zip(pieces, keep) if k], st
-    # the ground a sample point is over: the terrain or the skin, whichever is higher there
-    grown, own = [], []
-    for a in range(0, len(pieces), 5000):
-        idx = range(a, min(a + 5000, len(pieces)))
-        for L, g in ((grown, HIDE_SCALE), (own, 1.0)):
-            W = _world(pieces, idx, True, g)
-            L.append(ground(W[..., 0], W[..., 1]))
-    grown, own = np.concatenate(grown), np.concatenate(own)
-    for T in _tris(lvl, ("level_objects/terrain_skin",), SKIN_MATS):
-        idx = near(T)
+    # the ground a sample point is over: the terrain or the skin, whichever is higher there; for the grown piece and for
+    # the piece itself
+    grows = HIDE_SCALE, 1.0
+    chunks = [np.arange(a, min(a + 2000, len(pieces))) for a in range(0, len(pieces), 2000)]
+
+    def on_terrain(idx):
+        return [ground(W[..., 0], W[..., 1]) for W in (_world(pieces, idx, True, g) for g in grows)]
+
+    def on_skin(o_p):                                        # [(pieces, the skin over their points or -inf)]
+        T = _tris_of(*o_p, SKIN_MATS)
+        idx = near(T) if len(T) else np.zeros(0, np.int64)
         idx = idx[keep[idx]]
+        out = []
         for a in range(0, len(idx), 2000):
             k = idx[a:a + 2000]
-            for G, g in ((grown, HIDE_SCALE), (own, 1.0)):
-                W = _world(pieces, k, True, g).reshape(-1, 3)
-                i, z = crossings(W, T)
-                np.maximum.at(G, (k[i // G.shape[1]], i % G.shape[1]), z)
+            G = []
+            for g in grows:
+                W = _world(pieces, k, True, g)
+                G.append(np.full(W.shape[:2], -np.inf))
+                i, z = crossings(W.reshape(-1, 3), T)
+                np.maximum.at(G[-1].reshape(-1), i, z)
+            out.append((k, G))
+        return out
+
+    over = [np.concatenate(v) for v in zip(*_pmap(on_terrain, chunks))]
+    for part in _pmap(on_skin, _shapes(lvl, ("level_objects/terrain_skin",))):
+        for k, G in part:
+            for a, g in zip(over, G):
+                a[k] = np.maximum(a[k], g)
+
+    def show(idx):                                           # does a piece show nowhere, how far over the ground is it
+        grown, own = (_world(pieces, idx, True, g)[:, :, 2] for g in grows)
+        return (grown <= over[0][idx]).all(1), (own - over[1][idx]).min(1)
+
+    hidden, gaps = (np.concatenate(v).tolist() for v in zip(*_pmap(show, chunks)))
     out = []
     for i, (n, R, s, p) in enumerate(pieces):
         if not keep[i]:
             continue
-        if (_world(pieces, [i], True, HIDE_SCALE)[0, :, 2] <= grown[i]).all():
+        if hidden[i]:
             st["hidden"] += 1
             continue
-        gap = float((_world(pieces, [i], True)[0, :, 2] - own[i]).min())
-        if gap > 0:
-            p = p - np.array([0, 0, gap + SINK])
+        if gaps[i] > 0:
+            p = p - np.array([0, 0, gaps[i] + SINK])
             st["lowered"] += 1
         out.append((n, R, s, p))
     return out, st
@@ -593,13 +649,13 @@ def rock_material(lvl):
     return False
 
 
-def _rock_gain(X, mats, V):
-    """Gain (k,) of the coarse vertices V: ROCK_GAIN where the finest triangles X (n, 3, 3) round them are rock."""
+def _rock_gain(X, rock, V):
+    """Gain (k,) of the coarse vertices V: ROCK_GAIN where the finest triangles X (n, 3, 3) round them are rock (n,)."""
     from scipy.spatial import cKDTree
     a = np.linalg.norm(np.cross(X[:, 1] - X[:, 0], X[:, 2] - X[:, 0]), axis=1) + 1e-9
     _, i = cKDTree(X.mean(1)).query(V, k=min(ROCK_NEAR, len(X)))
     i = i.reshape(len(V), -1)
-    share = (a[i] * (mats[i] == ROCK_MAT)).sum(1) / a[i].sum(1)
+    share = (a[i] * rock[i]).sum(1) / a[i].sum(1)
     return 1 - (1 - ROCK_GAIN) * share
 
 
@@ -626,11 +682,25 @@ def _coarse_dae(path, gain):
         V, C = (re.search(r'<float_array id="%s-%sa" count="\d+">([^<]*)</float_array>' % (re.escape(gid), k), s) for k in "pc")
         if not V or not C:
             continue
-        c = np.array(C.group(1).split(), np.float64).reshape(-1, 4)
-        c[:, :3] *= gain(np.array(V.group(1).split(), np.float64).reshape(-1, 3))[:, None]
-        s = s[:C.start(1)] + " ".join("%.4g" % v for v in c.ravel()) + s[C.end(1):]
+        c = np.fromstring(C.group(1), np.float64, sep=" ").reshape(-1, 4)
+        c[:, :3] *= gain(np.fromstring(V.group(1), np.float64, sep=" ").reshape(-1, 3))[:, None]
+        s = s[:C.start(1)] + " ".join(["%.4g"] * c.size) % tuple(c.ravel().tolist()) + s[C.end(1):]
         n += len(c)
     return s.encode("utf-8"), n
+
+
+def _coarse_of(p):
+    """One skin tile of coarse_rock: the vertices changed; the new shape waits beside the old one as .tmp (a tile that a
+    dead worker leaves is done again from the old one)."""
+    L = [(mat, T) for mat, T in shape_parts(p, SKIN_MATS.search) if len(T)]
+    if not any(mat == ROCK_MAT for mat, _ in L):
+        return 0
+    X, rock = np.concatenate([T for _, T in L]), np.concatenate([np.full(len(T), mat == ROCK_MAT) for mat, T in L])
+    data, n = (_coarse_cdae if p.lower().endswith(".cdae") else _coarse_dae)(p, lambda V: _rock_gain(X, rock, V))
+    if n:
+        with open(p + ".tmp", "wb") as f:
+            f.write(data)
+    return int(n)
 
 
 def coarse_rock(lvl):
@@ -639,21 +709,12 @@ def coarse_rock(lvl):
     st = {"tiles": 0, "vertices": 0}
     if os.path.exists(mark):
         return st
-    for p in sorted({_local(lvl, o["shapeName"]) or "" for o in _statics(lvl, "level_objects/terrain_skin")}):
-        if not p or "_col." in p:
-            continue
-        L = [(mat, T) for mat, T in shape_parts(p) if mat in (ROCK_MAT, "mp_steep_bank") and len(T)]
-        if not any(mat == ROCK_MAT for mat, _ in L):
-            continue
-        X, M = np.concatenate([T for _, T in L]), np.concatenate([np.full(len(T), mat) for mat, T in L])
-        data, n = (_coarse_cdae if p.lower().endswith(".cdae") else _coarse_dae)(p, lambda V: _rock_gain(X, M, V))
-        if not n:
-            continue
-        with open(p + ".tmp", "wb") as f:
-            f.write(data)
-        os.replace(p + ".tmp", p)
-        st["tiles"] += 1
-        st["vertices"] += int(n)
+    tiles = sorted({p for _, p in _shapes(lvl, ("level_objects/terrain_skin",))})
+    for p, n in zip(tiles, _pmap(_coarse_of, tiles)):
+        if n:
+            os.replace(p + ".tmp", p)
+            st["tiles"] += 1
+            st["vertices"] += n
     os.makedirs(os.path.dirname(mark), exist_ok=True)
     with open(mark + ".tmp", "w") as f:
         json.dump(st, f)
@@ -671,7 +732,7 @@ def rock_faces_step(root, report=None, box=None):
         C, N, A = C[k], N[k], A[k]
     st = {"rock_triangles": int(len(C)), "rock_area_m2": round(float(A.sum()))}
     clear = Clearance(lvl, C)
-    st["clear_cells"] = len(clear.cells)
+    st["clear_cells"] = clear.n
     pieces, pst = place(C, N, A, clear, np.random.default_rng(SEED))
     st.update(pst)
     pieces, pst = settle(lvl, pieces)

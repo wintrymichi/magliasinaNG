@@ -115,6 +115,19 @@ def test_cut_between_tiles(tmp_path):
     assert feet[0] == feet[1] and {v[0] for v in feet[0]} != {10, 16}
 
 
+def test_same_with_workers(tmp_path, monkeypatch):
+    """Tiles that share their cuts, settled in the workers or one after the other: the same files."""
+    z, out = 50.1 + MAXH / 65535 / 2, []
+    for n in ("1", "3"):
+        monkeypatch.setenv("TILE_WORKERS", n)
+        (tmp_path / n).mkdir()
+        _, p = _level(tmp_path / n, [("r%d" % i, "mp_road_asphalt", _uneven(_strip(10 + i % 2, 16, z, y, y + 10, True)))
+                                     for i, y in enumerate((5, 15, 25, 35, 45))])
+        st = rl.road_lips_step(str(tmp_path / n))
+        out.append(({k: open(f, "rb").read() for k, f in p.items()}, {k: v for k, v in st.items() if k != "seconds"}))
+    assert out[0] == out[1] and out[0][1]["shapes"] == 5
+
+
 def test_nothing_to_do(tmp_path):
     lv, p = _level(tmp_path, [("yard", "mp_hard_asphalt", _strip(24, 30, 50.1))])
     rl.road_lips_step(str(tmp_path))

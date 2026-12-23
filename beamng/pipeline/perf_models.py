@@ -36,6 +36,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import cdae
 import lite
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SIZE, TER_SQUARE
 
 PIX_K = 1000.0               # px of 1 m at 1 m (optimize_level.PIX_K)
@@ -200,10 +201,11 @@ def surface_distance(Q, P, T):
     return np.sqrt(d)
 
 
-def colour_change(Q, CQ, P, T, C):
-    """The largest channel's difference between the colours CQ of the points Q and the mesh's at its nearest point."""
+def surface_change(Q, CQ, P, T, C):
+    """The distance of the points Q from the mesh, and the largest channel's difference between their colours CQ and
+    the mesh's at its nearest point."""
     import igl
-    _, f, c = igl.point_mesh_squared_distance(np.ascontiguousarray(Q, np.float64), np.ascontiguousarray(P, np.float64),
+    d2, f, c = igl.point_mesh_squared_distance(np.ascontiguousarray(Q, np.float64), np.ascontiguousarray(P, np.float64),
                                               np.ascontiguousarray(T, np.int64))
     t = T[np.asarray(f).ravel()]
     a, e1, e2 = P[t[:, 0]], P[t[:, 1]] - P[t[:, 0]], P[t[:, 2]] - P[t[:, 0]]
@@ -213,7 +215,7 @@ def colour_change(Q, CQ, P, T, C):
     b1, b2 = (d * e1).sum(1), (d * e2).sum(1)
     v, w = (A22 * b1 - A12 * b2) / det, (A11 * b2 - A12 * b1) / det
     K = np.stack([1 - v - w, v, w], 1)
-    return np.abs((C[t][:, :, :3] * K[:, :, None]).sum(1) - CQ[:, :3]).max(1)
+    return np.sqrt(d2), np.abs((C[t][:, :, :3] * K[:, :, None]).sum(1) - CQ[:, :3]).max(1)
 
 
 # points of a triangle (barycentric) where the skin is held against the terrain
@@ -470,16 +472,15 @@ def backdrop(path):
     r = np.hypot(out[:, 0], out[:, 1])
     lock = open_edges(P, T) | (r < BACK_KEEP)
     from scipy.spatial import cKDTree
+    rings = [(r0, err, attributes(P, T, VM, N, U, C, err, BACK_ATTR[0], 1.0, BACK_ATTR[1])) for r0, err in BACK_ERR]
     for _ in range(14):
         Tn = T
-        for r0, err in BACK_ERR:
-            A = attributes(P, T, VM, N, U, C, err, BACK_ATTR[0], 1.0, BACK_ATTR[1])
+        for r0, err, A in rings:
             Tn = simplify(P, Tn, A, err, lock | (r < r0))
         used = np.zeros(len(P), bool)
         used[Tn.ravel()] = True
-        e = surface_distance(P[~used], P, Tn)
+        e, dc = surface_change(P[~used], C[~used].astype(np.float64), P, Tn, C.astype(np.float64))
         px = e / (r[~used] + BACK_VIEW) * PIX_K
-        dc = colour_change(P[~used], C[~used].astype(np.float64), P, Tn, C.astype(np.float64))
         bad, stain = P[~used][px > BACK_PX], dc > BACK_COLOUR
         if not len(bad) and not stain.any():
             break
@@ -514,7 +515,8 @@ def _init(h, near):
     lite.H, NEAR_R = h, near
 
 
-def models_step(root, report=None, workers=1):
+def models_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = os.path.join(root, "levels", LEVEL_NAME)
     if os.path.exists(f"{lv}/{MARK}"):
@@ -561,6 +563,9 @@ def models_step(root, report=None, workers=1):
             if k in st:
                 s[k] = st[k]
     with ProcessPoolExecutor(workers, initializer=_init, initargs=(h, near)) as ex:
+        # the backdrop beside the shapes, first: one mesh, a third of the step
+        backs = {r: ex.submit(backdrop, f"{lv}/art/shapes/{r}") for r in where
+                 if re.match(BACKDROP, r) and len(where[r]) == 1}
         for path, st in ex.map(process, jobs, chunksize=4):
             n += 1
             if st:
@@ -577,7 +582,7 @@ def models_step(root, report=None, workers=1):
                 new.append(o)
                 continue
             path = f"{lv}/art/shapes/{r}"
-            tiles, st = backdrop(path)
+            tiles, st = backs[r].result()
             add(st)
             for name, data in tiles:
                 lite.write(f"{os.path.dirname(path)}/{name}.cdae", data)

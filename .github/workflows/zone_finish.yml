@@ -1,13 +1,14 @@
-# The finishing steps of one Ticino zone (called by zone_build.yml for every zone): GitHub stops a job after 6 h and the
-# chain of the Malcantone's v3.5 takes longer in a dense zone (Lugano), so it goes over up to four jobs, one after the
-# other. A zone done in the first one skips the others.
-name: ticino zone finish
+# One Ticino zone from the downloads to its zip (called by zone_build.yml for every zone): GitHub stops a job after 6 h
+# and the chain of the Malcantone's v3.5 can take longer in a dense zone (Lugano), so it goes over up to six jobs, one
+# after the other (zone_finish_part.yml). A zone done in the first one skips the others.
+name: ticino zone
 
 on:
   workflow_call:
     inputs:
       zone: {type: string, required: true}
       from_run: {type: string, default: ""}     # the stages of an earlier run ("[zone finish <run id>]")
+      from_stages: {type: string, default: ""}
 
 permissions:
   contents: write
@@ -16,7 +17,7 @@ permissions:
 jobs:
   part1:
     uses: ./.github/workflows/zone_finish_part.yml
-    with: {zone: "${{ inputs.zone }}", part: "1", from_run: "${{ inputs.from_run }}"}
+    with: {zone: "${{ inputs.zone }}", part: "1", from_run: "${{ inputs.from_run }}", from_stages: "${{ inputs.from_stages }}"}
   part2:
     needs: part1
     if: needs.part1.outputs.left == 'yes'
@@ -32,3 +33,13 @@ jobs:
     if: needs.part3.outputs.left == 'yes'
     uses: ./.github/workflows/zone_finish_part.yml
     with: {zone: "${{ inputs.zone }}", part: "4"}
+  part5:
+    needs: part4
+    if: needs.part4.outputs.left == 'yes'
+    uses: ./.github/workflows/zone_finish_part.yml
+    with: {zone: "${{ inputs.zone }}", part: "5"}
+  part6:
+    needs: part5
+    if: needs.part5.outputs.left == 'yes'
+    uses: ./.github/workflows/zone_finish_part.yml
+    with: {zone: "${{ inputs.zone }}", part: "6"}

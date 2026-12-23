@@ -698,7 +698,7 @@ def street_life_step(root, report=None):
         for inf in zi.infolist():
             if inf.filename in new_files or SL_SHAPE.search(inf.filename):
                 continue
-            zo.writestr(inf, zi.read(inf), compress_type=inf.compress_type)
+            zo.keep(inf)
         for n, data in new_files.items():
             zo.writestr(n, data)
     if "tmp" in _cache:

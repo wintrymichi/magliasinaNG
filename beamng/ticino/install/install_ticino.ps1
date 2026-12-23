@@ -28,6 +28,11 @@
   Packs mode: given, the zone zips go there and mods\ticino_zones is made a junction to it (the game mounts zips in
   folders of mods), so the 52 GB can be on another disk than the game's user folder (the launcher's disk choice).
 
+.PARAMETER Zones
+  Only these zones, separated by commas (-Zones "ti_1_0,ti_1_m2"): the base and their zips are downloaded and counted.
+  Zones already there and not in the list stay as they are (not updated, not removed). Default: every zone.
+  Without a zone's zips its place is a hole (no terrain): give the zones round a town too.
+
 .PARAMETER Tag
   The release to install. Default: the tag in release.txt beside this script (the release the installer came with),
   else ticino-v1. A draft release needs gh (GitHub CLI) logged in to the repository.
@@ -39,6 +44,7 @@ param(
     [string]$GameFolder = '',
     [ValidateSet('auto', 'server', 'packs')][string]$Mode = 'auto',
     [string]$DataFolder = '',
+    [string]$Zones = '',
     [switch]$ListOnly,
     [switch]$Uninstall,
     [switch]$DeleteOld,
@@ -61,6 +67,11 @@ if (-not $Tag) {
 }
 
 function Say([string]$text, [string]$colour = 'Gray') { Write-Host $text -ForegroundColor $colour }
+# The zone of a Ticino zip: ticino_<zone>_<n>.zip -> <zone> (ticino_base_<n>.zip -> base)
+function Zone-Of([string]$name) {
+    if ($name -match '^ticino_(.+)_\d+\.zip$') { return $Matches[1] }
+    return $name
+}
 function GiB([double]$bytes) { '{0:N2} GB' -f ($bytes / 1GB) }
 
 $mods = Join-Path $UserFolder 'mods'
@@ -264,6 +275,16 @@ if ($Mode -eq 'server' -and -not $serverAsset) { throw "The release '$Tag' has n
 if ($zips.Count -eq 0) { throw "The release '$Tag' has no ticino_*.zip." }
 $base = $zips | Where-Object { $_.name -like 'ticino_base_*' } | Select-Object -First 1
 if (-not $base) { throw "The release '$Tag' has no ticino_base zip." }
+# -Zones: the base and the zips of the zones asked for; an unknown name stops the install before anything changes
+$zonePick = @($Zones -split '[,;\s]+' | Where-Object { $_ } | ForEach-Object { $_.ToLowerInvariant() } | Select-Object -Unique)
+$allRelZones = @{}
+foreach ($a in $zips) { $allRelZones[(Zone-Of $a.name)] = $true }
+if ($zonePick.Count) {
+    $unknown = @($zonePick | Where-Object { -not $allRelZones.ContainsKey($_) -or $_ -eq 'base' })
+    if ($unknown.Count) { throw "The release '$Tag' has no zone $($unknown -join ', ')." }
+    $zips = @($zips | Where-Object { $_.name -like 'ticino_base_*' -or $zonePick -contains (Zone-Of $_.name) })
+    Say ("Only the zones {0}" -f ($zonePick -join ', ')) 'Cyan'
+}
 $total = ($zips | Measure-Object size -Sum).Sum
 Say ("Release '{0}': {1} zips, {2}" -f $Tag, $zips.Count, (GiB $total)) 'Cyan'
 
@@ -326,12 +347,6 @@ if (Test-Path $checkedFile) {
 }
 function Save-Checked { Write-Json $checked $checkedFile }
 
-# The zone of a Ticino zip: ticino_<zone>_<n>.zip -> <zone> (ticino_base_<n>.zip -> base)
-function Zone-Of([string]$name) {
-    if ($name -match '^ticino_(.+)_\d+\.zip$') { return $Matches[1] }
-    return $name
-}
-
 # A zip in mods is in place when it has the size and the sha256 of the release (checked once, then remembered).
 # A zip in a folder of mods counts too (mods\ticino_zones or a junction of the player's own to another disk: the PC
 # of 2026-12-21 had the zones in D:\ticino_mods through mods\ticino_d, and the installer would have fetched 52 GB again).
@@ -376,7 +391,10 @@ if (Test-Path $dataDir) { $present += @(Get-ChildItem $dataDir -Filter 'ticino_*
 $notInRelease = @($present | Where-Object { -not $names.ContainsKey($_.Name) })
 $old = @($notInRelease | Where-Object { $relZones.ContainsKey((Zone-Of $_.Name)) })
 $kept = @($notInRelease | Where-Object { -not $relZones.ContainsKey((Zone-Of $_.Name)) })
-foreach ($k in $kept) { Say "  kept: $($k.Name) (its zone is not in the release: the release may be incomplete)" 'Yellow' }
+foreach ($k in $kept) {
+    if ($allRelZones.ContainsKey((Zone-Of $k.Name))) { Say "  kept: $($k.Name) (its zone was not asked for)" 'DarkGray'; continue }
+    Say "  kept: $($k.Name) (its zone is not in the release: the release may be incomplete)" 'Yellow'
+}
 $todo = @()
 $toHash = 0
 foreach ($a in $zips) {
