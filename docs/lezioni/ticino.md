@@ -1650,3 +1650,6 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - `package.py` exists in beamng/ticino and in beamng/pipeline: a module that puts only the pipeline folder first in
   sys.path made region_base pack with the wrong one (no pyproj there; the base run of 3e2a6a37 failed after its last
   step). Put HERE before it; tests/test_import_order.py checks it.
+- Locarno's ai_graph failed a second time on a road of one node, made inside the step: `_rejoin` trims both ends of a
+  road that leaves the source AND arrives at the sink, and checked its length only once. A check at the entry of a step
+  (the first fix) does not cover what its own passes make.
