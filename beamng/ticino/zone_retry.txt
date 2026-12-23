@@ -1,2 +1,4 @@
-# Lugano (ti_1_0): again on the stages of run 51257543427, GitHub lost the runner after 113 minutes of finishing steps
+# test of the faster finishing steps (thread tuz09r): goes to ticino-prova-velocita, not for a merge
 ti_1_0
+ti_0_m1
+ti_m1_0
