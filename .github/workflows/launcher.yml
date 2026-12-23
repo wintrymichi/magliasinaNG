@@ -398,6 +398,10 @@ jobs:
             Expect 'off when the game did not start' $false 45
             for ($i = 0; $i -lt 20 -and (Get-Process MagliasinaNG -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
             if (Get-Process MagliasinaNG -ErrorAction SilentlyContinue) { $bad += 'a launcher process is left' }
+            # the link to the zones taken out of mods: refused, nothing starts
+            cmd /c rmdir (Join-Path $mods 'ticino_zones')
+            if ((Launch '--ticino-play') -ne 1 -or (Game)) { $bad += 'started without the zones' }
+            cmd /c mklink /J (Join-Path $mods 'ticino_zones') $disk | Out-Null
             # server mode: only the base is in mods, nothing is turned off
             [IO.File]::WriteAllText($db, (Get-Content $db -Raw).Replace('"active":false,"dirname":"/mods/","filename":"ticino', '"active":true,"dirname":"/mods/","filename":"ticino'))
             Info 'server'; $before = Get-Content $db -Raw

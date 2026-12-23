@@ -111,6 +111,7 @@ namespace MagliasinaLauncher.Core
             ["ticino.starting"] = new[] { "Il gioco parte nel Ticino (la prima volta ci mette un po'). Quando lo chiudi, le mod del Ticino si disattivano da sole.", "The game starts in the Ticino (the first time takes a while). When you close it, the Ticino mods turn off by themselves." },
             ["ticino.noinstaller"] = new[] { "Nella nightly del Ticino manca l'installatore.", "The Ticino nightly has no installer." },
             ["ticino.modsoff"] = new[] { "Non riesco ad attivare le mod del Ticino (mods\\db.json). Chiudi il gioco e riprova.", "The Ticino mods could not be turned on (mods\\db.json). Close the game and try again." },
+            ["ticino.nozips"] = new[] { "I file del Ticino non sono più nella cartella mods. Rimettili (o rimetti i collegamenti alle loro cartelle), oppure premi «Controlla e ripara i file».", "The Ticino files are no longer in the mods folder. Put them back (or the links to their folders), or press «Check and repair the files»." },
             ["ticino.nostart"] = new[] { "Manca start_ticino.ps1: installa di nuovo il Ticino.", "start_ticino.ps1 is missing: install the Ticino again." },
             ["checking"] = new[] { "Cerco la versione più recente…", "Looking for the newest version…" },
             ["offline"] = new[] { "GitHub non risponde. Controlla la connessione a internet.",

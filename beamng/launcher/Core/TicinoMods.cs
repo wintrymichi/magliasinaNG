@@ -43,6 +43,10 @@ namespace MagliasinaLauncher.Core
         public static void Play(string user)
         {
             bool packs = Ticino.Read(user)?.Mode != "server";
+            // the zips or the links to them were taken out of mods: the game would open without the map
+            var zips = Zips(BeamNG.Mods(user)).Values.Select(f => f.Name).ToList();
+            bool IsBase(string n) => n.StartsWith("ticino_base_", StringComparison.OrdinalIgnoreCase);
+            if (!zips.Any(IsBase) || packs && zips.All(IsBase)) throw new UserError(T.Get("ticino.nozips"));
             if (packs && !Set(user, true)) throw new UserError(T.Get("ticino.modsoff"));
             try
             {
