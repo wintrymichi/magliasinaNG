@@ -1,4 +1,5 @@
+# pilot of the v3.6 zones (v3.5 pipeline): Magliaso, Manno-Agno, Lugano, and a small one
+ti_m1_0
 ti_0_m1
-ti_1_m1
 ti_0_0
 ti_1_0
