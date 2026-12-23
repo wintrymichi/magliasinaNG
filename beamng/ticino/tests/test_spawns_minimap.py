@@ -284,3 +284,110 @@ def test_shapes_warmed_and_kept():
     """)
     g = rt.globals()
     assert g.ran and g.shape == b"/levels/ticino/c.cdae" and g.front == 250 and g.under == 100 - 3000 and g.left
+
+
+def test_sign_pages_come_one_at_a_time_and_stay():
+    """texwarm: a shop front waits until its large sign textures were drawn, one every ROLL_BIG_EVERY frames; their quads
+    stay (HOLD_MB), the longest unused go first, and a shape whose texture went is held again. HOLD_MB 0: as before."""
+    rt = _lua()
+    rt.execute(b"""
+        log = function() end
+        local V = {}
+        V.__index = { normalized = function(a) return a end }
+        V.__add = function(a, b) return vec3(a.x + b.x, a.y + b.y, a.z + b.z) end
+        V.__sub = function(a, b) return vec3(a.x - b.x, a.y - b.y, a.z - b.z) end
+        V.__mul = function(a, k) return vec3(a.x * k, a.y * k, a.z * k) end
+        vec3 = function(x, y, z) return setmetatable({ x = x, y = y, z = z }, V) end
+        core_camera = { getPosition = function() return vec3(0, 0, 100) end, getForward = function() return vec3(0, 1, 0) end }
+        objs, n, live = {}, 0, 0
+        createObject = function()
+          n = n + 1
+          local id = n
+          local o = { registerObject = function() end, createMesh = function() end, getID = function() return id end,
+                      setPosition = function(self, p) self.p = p end,
+                      delete = function() objs[id] = nil; live = live - 1 end }
+          objs[id] = o
+          live = live + 1
+          return o
+        end
+        scenetree = { findObjectById = function(id) return objs[id] end }
+        local F = { ['/levels/ticino/z/a/shopfronts/shop_front_1.cdae'] = 'x mp_a mp_b mp_c wood',
+                    ['/levels/ticino/z/a/shopfronts/shop_front_2.cdae'] = 'x mp_d mp_e' }
+        readFile = function(p) return F[p] or (p:find('roll_mats', 1, true) and 'x') or nil end
+        jsonDecode = function() return { mp_a = 6e6, mp_b = 6e6, mp_c = 6e6, mp_d = 6e6, mp_e = 6e6 } end
+        one, two = '/levels/ticino/z/a/shopfronts/shop_front_1.cdae', '/levels/ticino/z/a/shopfronts/shop_front_2.cdae'
+        tw = require('ticino/texwarm')
+        T = 0
+        local clock = function() return T end
+        function wait(shape)
+          local f, most = 0, 0
+          while not tw.shapeReady(shape, clock) do
+            most = math.max(most, tw.roll())
+            f, T = f + 1, T + 11
+            if f > 500 then error('never ready') end
+          end
+          return f, most
+        end
+        tw.HOLD_MB = 19
+        tw.rollInit('ticino')
+        f1, most = wait(one)
+        kept1, under = live, objs[1].p.z
+        again = tw.shapeReady(one, clock)
+        for _ = 1, 100 do tw.roll() end
+        f2 = wait(two)                      -- two more pages: over HOLD_MB, two of the first go
+        kept2 = live
+        for _ = 1, 100 do tw.roll() end
+        f3 = wait(one)
+        waits = tw.rollStats().timeouts
+        tw.rollClear()
+        left = next(objs) == nil
+        tw.HOLD_MB = 0
+        tw.rollInit('ticino')
+        old = tw.shapeReady(one, clock)
+    """)
+    g = rt.globals()
+    assert g.most == 1 and 3 * 2 <= g.f1 <= 15
+    assert g.kept1 == 3 and g.under == 100 - 3000 and g.again
+    assert g.f2 > 0 and g.kept2 == 3 and g.f3 > 0 and g.waits == 0 and g.left and g.old
+
+
+def test_every_kind_of_material_is_drawn_at_the_start():
+    """texwarm.KINDS: the shapes of warm_shapes.json in front of the camera, then under the ground; KINDS false: none."""
+    rt = _lua()
+    rt.execute(b"""
+        log = function() end
+        local V = {}
+        V.__index = { normalized = function(a) return a end }
+        V.__add = function(a, b) return vec3(a.x + b.x, a.y + b.y, a.z + b.z) end
+        V.__sub = function(a, b) return vec3(a.x - b.x, a.y - b.y, a.z - b.z) end
+        V.__mul = function(a, k) return vec3(a.x * k, a.y * k, a.z * k) end
+        vec3 = function(x, y, z) return setmetatable({ x = x, y = y, z = z }, V) end
+        core_camera = { getPosition = function() return vec3(0, 0, 100) end, getForward = function() return vec3(0, 1, 0) end }
+        objs, n = {}, 0
+        createObject = function()
+          n = n + 1
+          local id = n
+          local o = { f = {}, registerObject = function() end, getID = function() return id end,
+                      setField = function(self, k, _, v) self.f[k] = v end,
+                      setPosition = function(self, p) self.p = p end, delete = function() objs[id] = nil end }
+          objs[id] = o
+          return o
+        end
+        scenetree = { findObjectById = function(id) return objs[id] end }
+        FS = { findFiles = function() return {} end }
+        readFile = function(p) return p:find('warm_shapes', 1, true) and 'x' or nil end
+        jsonDecode = function() return { '/k1.cdae', '/k2.cdae' } end
+        tw = require('ticino/texwarm')
+        tw.start('ticino')
+        tw.step()
+        y, z1, z2, name = objs[1].p.y, objs[1].p.z, objs[2].p.z, objs[2].f.shapeName
+        while tw.step() do end
+        under = objs[1].p.z
+        tw.keepClear()
+        left = next(objs) == nil
+        tw.KINDS = false
+        tw.start('ticino')
+        off = not tw.running()
+    """)
+    g = rt.globals()
+    assert g.y == 7 and g.z1 < 100 < g.z2 and g.name == b"/k2.cdae" and g.under == 100 - 3000 and g.left and g.off

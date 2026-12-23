@@ -56,3 +56,26 @@ def test_keep_materials(tmp_path):
                                                     "d": mat("small")}))
     assert td.keep_materials(str(tmp_path), "x", min_bytes=1000) == (["a", "c"], 12000)
     assert td.keep_materials(str(tmp_path), "x", min_bytes=1000, max_bytes=9000) == (["a"], 8000)
+
+
+def test_sign_atlas_as_colour_and_emissive(tmp_path):
+    """One file as baseColorMap and emissiveMap (the shop signs) is converted too, unless emissive is False; the signs
+    are listed to be loaded ahead, not kept."""
+    from PIL import Image
+    d = tmp_path / "art" / "shapes" / "s"
+    d.mkdir(parents=True)
+    p = "/levels/x/art/shapes/s/t_sign.color.png"
+    f = d / "s.materials.json"
+
+    def put():
+        Image.fromarray(smooth(512)).convert("RGB").save(d / "t_sign.color.png")
+        f.write_text(json.dumps({"mp_shop_sign0__1": {"Stages": [{"baseColorMap": p, "emissiveMap": p}]},
+                                 "house": {"Stages": [{"baseColorMap": p}]}}))
+    put()
+    assert td.convert_level(str(tmp_path), "x", workers=1, log=lambda *a: None, emissive=False)["textures"] == 0
+    assert td.convert_level(str(tmp_path), "x", workers=1, log=lambda *a: None)["textures"] == 1
+    st = json.loads(f.read_text())["mp_shop_sign0__1"]["Stages"][0]
+    assert st == {"baseColorMap": p[:-4] + ".dds", "emissiveMap": p[:-4] + ".dds"}
+    size = (d / "t_sign.color.dds").stat().st_size
+    assert td.roll_materials(str(tmp_path), "x") == {"mp_shop_sign0__1": size}
+    assert td.keep_materials(str(tmp_path), "x", min_bytes=1000) == (["house"], size)

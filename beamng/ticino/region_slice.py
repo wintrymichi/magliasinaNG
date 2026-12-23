@@ -93,7 +93,11 @@ def main():
     ap.add_argument("--plan", default=PLAN)
     ap.add_argument("--no-teeth", action="store_true", help="leave the terrain at the wall feet as the zone built it")
     ap.add_argument("--dist", help="pack the slice into <dist>/ticino_<zone>_<n>.zip (pack_region.pack)")
+    ap.add_argument("--split-fine", type=int, metavar="BYTES", help="cut compiled pieces over this size again "
+                    "(region.SPLIT_FINE_BYTES; 0: not)")
     a = ap.parse_args()
+    if a.split_fine is not None:
+        region.SPLIT_FINE_BYTES = a.split_fine
     t0 = time.time()
     plan = json.load(open(a.plan))
     assert a.zone in plan["zones"], f"{a.zone} is not in the plan"

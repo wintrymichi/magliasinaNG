@@ -331,6 +331,8 @@ def main():
     ap.add_argument("--cache", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "ticino_base_cache"))
     ap.add_argument("--dist", help="pack the base into <dist>/ticino_base_<n>.zip")
     ap.add_argument("--plan", default=PLAN)
+    ap.add_argument("--png-emissive", action="store_true",
+                    help="leave the sign atlases and lit windows as PNG, as before 2026-12-23 (to compare in the game)")
     a = ap.parse_args()
     t0 = time.time()
     plan = json.load(open(a.plan))
@@ -575,10 +577,16 @@ def main():
                               time.time() - t0))
     # the houses' textures as DDS: a 4096 px PNG atlas cost ~250 ms in the frame its first house was made
     import textures_dds
-    textures_dds.convert_level(dst, LEVEL, log=log)
+    textures_dds.convert_level(dst, LEVEL, log=log, emissive=not a.png_emissive)
     keep, keep_b = textures_dds.keep_materials(dst, LEVEL)
     with wopen(os.path.join(dst, "keep_mats.json"), "w") as f:
         json.dump(keep, f)
+    roll = textures_dds.roll_materials(dst, LEVEL)
+    with wopen(os.path.join(dst, "roll_mats.json"), "w") as f:
+        json.dump(roll, f)
+    import warmshape
+    warmshape.write(dst, log=log)
+    log("sign textures loaded ahead of their shapes: %d materials" % len(roll))
     log("large textures kept loaded: %d materials, %.0f MB" % (len(keep), keep_b / 1e6))
     if a.dist:
         import package

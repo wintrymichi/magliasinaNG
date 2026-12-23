@@ -24,9 +24,14 @@ import numpy as np
 MIN_PX = 512
 DXGI = {"bc4": 80, "bc5": 83, "bc7": 98, "bc7s": 99}      # UNORM; bc7s: BC7_UNORM_SRGB
 BLOCK = {"bc4": 8, "bc5": 16, "bc7": 16, "bc7s": 16}
-# material field -> format; the other maps of a stage stay PNG
+# material field -> format; the other maps of a stage stay PNG. emissiveMap: the signs that shine at night name one file as
+# colour and as emissive, and without a format of its own that second use left 44 sign atlases of 2048 px, 5 of up to
+# 1024 x 8192 and the lit windows (4096 px) as PNG: a shop front of Mendrisio with 17 of them took 569 ms (2026-12-23)
 FORMATS = {"baseColorMap": "bc7s", "opacityMap": "bc4", "roughnessMap": "bc4", "metallicMap": "bc4",
-           "ambientOcclusionMap": "bc4", "normalMap": "bc5"}
+           "ambientOcclusionMap": "bc4", "normalMap": "bc5", "emissiveMap": "bc7s"}
+# materials of one zone's or one street's signs: not worth memory in the whole level (keep_materials leaves them out,
+# roll_materials lists them: texwarm.lua loads their textures a page at a time shortly before their shape is made)
+ROLL_MATERIALS = ("mp_shop_sign", "mp_shop_board", "mp_catene_sign")
 
 
 def power_of_two(n):
@@ -102,6 +107,8 @@ def keep_materials(level_dir, level_name, min_bytes=2 << 20, max_bytes=1000 << 2
     size, by_mat = {}, {}
     for p in material_files(level_dir):
         for name, m in json.load(open(p, encoding="utf-8")).items():
+            if name.startswith(ROLL_MATERIALS):
+                continue
             for st in (m.get("Stages") or []) if isinstance(m, dict) else []:
                 for v in st.values():
                     if isinstance(v, str) and v.startswith(pre) and v.lower().endswith(".dds"):
@@ -121,8 +128,25 @@ def keep_materials(level_dir, level_name, min_bytes=2 << 20, max_bytes=1000 << 2
     return names, total
 
 
-def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print):
-    """Converts the textures of a level folder; returns the counts."""
+def roll_materials(level_dir, level_name, min_bytes=1 << 18):
+    """{material: bytes of its textures} of the ROLL_MATERIALS with a texture of at least min_bytes."""
+    pre = f"/levels/{level_name}/"
+    out = {}
+    for p in material_files(level_dir):
+        for name, m in json.load(open(p, encoding="utf-8")).items():
+            if not name.startswith(ROLL_MATERIALS) or not isinstance(m, dict):
+                continue
+            tex = {v for st in m.get("Stages") or [] for v in st.values() if isinstance(v, str) and v.startswith(pre)}
+            files = [os.path.join(level_dir, *v[len(pre):].split("/")) for v in tex]
+            sizes = [os.path.getsize(f) for f in files if os.path.isfile(f)]
+            if sizes and max(sizes) >= min_bytes:
+                out[name] = sum(sizes)
+    return dict(sorted(out.items()))
+
+
+def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print, emissive=True):
+    """Converts the textures of a level folder; returns the counts. emissive False: as before 2026-12-23, a texture that
+    some material names as emissiveMap stays PNG (to compare in the game)."""
     from PIL import Image
     t0 = time.time()
     pre = f"/levels/{level_name}/"
@@ -135,7 +159,7 @@ def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print)
             for st in stages or []:
                 for k, v in st.items():
                     if isinstance(v, str) and v.startswith(pre) and v.lower().endswith(".png"):
-                        uses[v].add(FORMATS.get(k, ""))
+                        uses[v].add(FORMATS.get(k, "") if emissive or k != "emissiveMap" else "")
     jobs, new = [], {}
     n = collections.Counter()
     for v, fmts in sorted(uses.items()):
@@ -177,8 +201,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("level", help="levels/<name>")
     ap.add_argument("--min-px", type=int, default=MIN_PX)
+    ap.add_argument("--png-emissive", action="store_true", help="leave the textures of emissiveMap as PNG")
+    ap.add_argument("--lists", action="store_true", help="write keep_mats.json and roll_mats.json again (Ticino's base)")
     a = ap.parse_args()
-    convert_level(a.level, os.path.basename(os.path.normpath(a.level)), a.min_px)
+    name = os.path.basename(os.path.normpath(a.level))
+    convert_level(a.level, name, a.min_px, emissive=not a.png_emissive)
+    if a.lists:
+        for f, v in (("keep_mats.json", keep_materials(a.level, name)[0]), ("roll_mats.json", roll_materials(a.level, name))):
+            p = os.path.join(a.level, f)
+            if os.path.lexists(p):
+                os.remove(p)
+            with open(p, "w", encoding="utf-8") as fo:
+                json.dump(v, fo)
 
 
 if __name__ == "__main__":
