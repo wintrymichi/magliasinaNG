@@ -1483,3 +1483,7 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   joins the files of all zones and keeps only the pumps that are in the scene. Any per-zone file that names scene objects
   needs a merge of its own, never `copy_shared`. Frame rates measured behind the loading screen are not valid: check
   one screenshot of every run before reading its numbers.
+
+- **2026-12-23, forest.POOL_WARM 48 checked in the game** (27 km flight, same as with 24): frames over 100 ms 21 -> 3,
+  over 200 ms 13 -> 1 (the first jump), no "new Forest" on the way; it costs 5 s of loading (24.8 -> 29.9 s) and no
+  memory. Frames over 33 ms (~587) and 50 ms (~169) stay: they are the terrain swap and the collision cells.
