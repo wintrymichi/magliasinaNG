@@ -1,3 +1,3 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
 # 2026-12-23: the v3.6 zones one by one for the first tests in the game (draft ticino-pilota)
-ti_2_3
+ti_1_m2
