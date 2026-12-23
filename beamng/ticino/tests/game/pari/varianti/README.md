@@ -121,3 +121,26 @@ session, second flight of each. Best in a town (Lugano) and on the Magliaso lap.
 | X_flip_raro.json | objects turned static every 8 s instead of 2: is the flip frame (up to 400 objects and a shadow redraw) one of the long ones? | 12 flip frames instead of 45 |
 
 Before X_collisione becomes the default: drive (not fly) over a bridge, along a wall and into a house, and turn round on the spot.
+
+## Y_: work prepared or split over frames (2026-12-23, second round, simulator only)
+
+Compare with X_default, same session, SLOW_FRAME_MS 33 in all.
+
+- `Y_preparati`: everything below but the warm-up. Fly this one first; if it is better, the single ones say which part does it.
+- `Y_bosco_pronto`: forest.PREPARE, the forest's tables and matrices made in quiet frames; the pass only makes the items.
+- `Y_riquadro_diviso`: objects.SPLIT_MS, the work of a tile change in slices of 2 ms.
+- `Y_scalda`: three ways of drawing (static shapes, forest items, water) shown once at the start. Fresh game session; look for
+  "warm-up PATH_" in the log. A warm lap at Lugano was no better than a cold one, so expect little.
+
+COL_AHEAD_M in X_collisione / X_tutto was flown without COL_HURRY_M: at 33 m/s and more the car could reach a cell not made yet.
+
+## Z_: fewer objects alive in a town (2026-12-23, counted from the slice, not flown)
+
+They need the tile files with the field "v" (view_dist.py): new slices have it; for an old one, `lugano_tiles_v.zip` over the
+slice's `levels/ticino/tiles`. Without the field nothing changes. Along the Lugano lap (now 8,249 alive on average, 12,519 made):
+
+- `Z_vista2`: objects.VIEW_K 2: 5,074 alive, 12,568 made, but 21 % more MB made while driving (4,529 against 3,739).
+- `Z_vista3`: 5,943 alive. The careful one.
+- `Z_vista2_case3`: also the real houses only to 3 tiles (1.2 km), the far houses beyond: 4,435 alive. Look at the houses at 1-2 km.
+
+Look for things going or coming at 400-1,500 m. `../zip_store.py`: the same slice with its shapes stored, not deflated.

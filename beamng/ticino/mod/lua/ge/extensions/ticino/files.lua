@@ -18,6 +18,9 @@ M.SETTLE_MAX_MS = 8000     -- ... or this long after the first of them (standing
                            -- one by one for minutes and every ask re-queued objects, trees and a collision rebuild)
 M.URGENT_RING = 1          -- a tile this close to the car's is asked for at once
 M.WAIT_STEP_S = 0.005
+M.SAME_SKIP = false        -- true: a ready.json with the same text as the last one is not decoded again (it is read
+                           -- every READ_EVERY_MS and changes only when the server finishes tiles; same result).
+                           -- Only with the Ticino server. Measured outside the game: 0.8 ms of Lua a read (1,810 tiles)
 M.START_MS = 30000         -- late tiles in the first this many ms are the start's (stats)
 
 local S = nil
@@ -121,7 +124,12 @@ function M.poll(force, cx, cy)
   local now = S.clock()
   if not force and now - S.last < M.READ_EVERY_MS then return false, false end
   S.last = now
-  local r = decode(readAll(M.DIR .. 'ready.json'))
+  local text = readAll(M.DIR .. 'ready.json')
+  local r = nil
+  if not (M.SAME_SKIP and text and text == S.text) then
+    r = decode(text)
+    S.text = M.SAME_SKIP and r and text or nil           -- (a half-written file is not kept: read again)
+  end
   if r and r.gen ~= S.gen then
     S.gen = r.gen
     S.near, S.far, S.nearList = toSet(r.near), toSet(r.far), r.near

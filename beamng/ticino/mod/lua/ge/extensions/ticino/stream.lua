@@ -933,7 +933,8 @@ end
 local function applyFields(over, cfg, what)
   if type(over) ~= 'table' then return end
   for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace,
-                           texwarm = texwarm, pieces = pieces }) do
+                           texwarm = texwarm, pieces = pieces, lamps = lamps, files = files,
+                           lights = rawget(_G, 'ticino_lights'), base = rawget(_G, 'ticino_base') }) do
     for k, v in pairs(type(over[name]) == 'table' and over[name] or {}) do
       if mod[k] ~= nil and type(mod[k]) == type(v) then
         mod[k] = v
@@ -1875,6 +1876,7 @@ M.onNavgraphReloaded = function() if st then st.navReady = clock() end end
 M.onUpdate = function(dtReal)
   local t = clock()
   onUpdate(dtReal)
+  pace.busy = st ~= nil and st.gate.workedNow and not st.gate.paused      -- (SKIP_BUSY of lamps, lights and base)
   if st then
     -- after the streamer's own work; not in the hold after a map read (it steps the collector itself)
     if M.GC_PACE and not st.holdUntil then

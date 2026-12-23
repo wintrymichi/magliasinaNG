@@ -13,6 +13,7 @@
 -- Console:  ticino_base.stats()   ticino_base.loadAIRoads()   ticino_base.soundsOff()
 
 local M = {}
+local pace = require('ticino/pace')      -- pace.busy: this frame changed the scene already (set by stream.lua)
 
 M.LEVEL = 'ticino'
 M.AI_FILE = '/levels/ticino/ai/roads.json'
@@ -24,6 +25,8 @@ M.HYST_M = 150             -- ... and dropped beyond RADIUS_M + HYST_M
 M.MOVE_M = 100             -- the set is looked at again once the camera moved this far
 M.CELL_M = 500             -- the grid of the emitter index
 M.PER_FRAME = 8            -- emitters made or dropped a frame at most
+M.SKIP_BUSY = false        -- true: none is made or dropped in a frame in which the streamer changed the scene
+                           -- (pace.busy; at most 6 come with one MOVE_M, 600 m away, and are heard from ~150 m)
 M.SOUND_GROUP = 'ticino_sounds'
 
 local inLevel = false
@@ -211,7 +214,7 @@ local function stepSounds()
     queue = M.plan(sounds.points, sounds.grid, M.CELL_M, live, x, y, M.RADIUS_M, M.HYST_M)
     queue.ai, queue.di = 1, 1
   end
-  if not queue then return end
+  if not queue or (M.SKIP_BUSY and pace.busy) then return end
   local budget = M.PER_FRAME
   while budget > 0 and queue.di <= #queue.drop do
     local i = queue.drop[queue.di]

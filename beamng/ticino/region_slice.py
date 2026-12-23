@@ -173,6 +173,8 @@ def main():
                     shared[sh] = src is not None and os.path.exists(src) and dae2cdae.compilable(src)
                 if shared[sh]:
                     o["shapeName"] = sh[:-4] + ".cdae"
+    import view_dist
+    stats["view_dist"] = view_dist.mark_tiles(tiles, dst, LEVEL, grid)      # (objects.lua VIEW_K)
     for (cx, cy), objs in tiles.items():
         with wopen(os.path.join(dst, "tiles", f"o_{cx}_{cy}.json"), "w") as f:
             json.dump(objs, f, separators=(",", ":"))
