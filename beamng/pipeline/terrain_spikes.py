@@ -35,6 +35,7 @@ Not idempotent in a harmful way: a second run finds nothing new to lower (the sp
 import json, os, re, time, zipfile
 import numpy as np
 import bng
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 from wall_teeth import corners, height, forest_changes, read_items
 
@@ -112,51 +113,71 @@ def up(t):
 
 
 # ------------------------------------------------------------------ 1. the ground through the asphalt
-def _road_tris(zi, lv, extra):
-    for g in ROAD_GROUPS:
-        for o, sn in group_items(zi, lv, g):
-            if sn.endswith(FILL):
-                continue
-            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            for mat, P in shape_parts(zi.read(sn), sn):
-                yield P + pos, EPS, POKE_MIN
-    if extra is not None and len(extra):
-        yield extra, FILL_EPS, -FILL_EPS          # under the fill: always FILL_EPS under it
+def _road_tris(zi, item, extra):
+    """[(triangles, EPS, POKE_MIN)] of a road shape (its name and position); item None: the roundabout fill."""
+    if item is None:
+        return [(extra, FILL_EPS, -FILL_EPS)]          # under the fill: always FILL_EPS under it
+    sn, pos = item
+    return [(P + pos, EPS, POKE_MIN) for mat, P in shape_parts(zi.read(sn), sn)]
+
+
+def placed(zi, lv, groups):
+    """[(shape file, position)] of the TSStatics of the groups."""
+    return [(sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)) for g in groups for o, sn in group_items(zi, lv, g)]
+
+
+def _part_caps(H, t, eps, pmin, worst, low):
+    """poke_caps of the triangles t: the heights of the terrain over them (worst) and the caps (low); the samples."""
+    n = H.shape[0]
+    t = t[up(t)]
+    if not len(t):
+        return 0
+    Q = tri_samples(t, SUB_M)
+    ok = (Q[:, 0] > TER_X0) & (Q[:, 0] < TER_X0 + (n - 1) * TER_SQUARE) \
+        & (Q[:, 1] > TER_Y0) & (Q[:, 1] < TER_Y0 + (n - 1) * TER_SQUARE)
+    Q = Q[ok]
+    seen = len(Q)
+    R, C, Wt = corners(Q[:, 0], Q[:, 1], n)
+    z = H[R, C]
+    L = (Q[:, 2] - eps)[:, None]
+    e = z - L
+    hv = (Wt * e).sum(1)
+    bad = (hv > eps + pmin) & (hv < POKE_MAX + eps)
+    if not bad.any():
+        return seen
+    worst.append(hv[bad])
+    R, C, Wt, e, L = R[bad], C[bad], Wt[bad], e[bad], L[bad]
+    pos_ = np.where(e > 0, Wt * e, 0.0).sum(1)
+    neg = np.where(e <= 0, Wt * e, 0.0).sum(1)
+    s = np.clip(-neg / np.maximum(pos_, 1e-9), 0.0, 1.0)
+    prop = L + s[:, None] * e
+    m = e > 0
+    low.append((R[m], C[m], np.broadcast_to(prop, e.shape)[m]))
+    return seen
 
 
 def poke_caps(zi, lv, H, stats, extra=None):
     """(n, n) caps: how high every vertex may stand so that no terrain triangle rises through a road's up face
     (extra: the triangles of the roundabout fill)."""
-    n = H.shape[0]
     ub = np.full(H.shape, np.inf)
+    items = [it for it in placed(zi, lv, ROAD_GROUPS) if not it[0].endswith(FILL)]
+    if extra is not None and len(extra):
+        items.append(None)
+
+    def caps(item):
+        """(samples, [heights over the road], [(rows, columns, caps)]) of one shape."""
+        seen, worst, low = 0, [], []
+        for part in _road_tris(zi, item, extra):
+            seen += _part_caps(H, *part, worst, low)
+        return seen, worst, low
     seen = viol_n = 0
     worst = []
-    for t, eps, pmin in _road_tris(zi, lv, extra):
-        t = t[up(t)]
-        if not len(t):
-            continue
-        Q = tri_samples(t, SUB_M)
-        ok = (Q[:, 0] > TER_X0) & (Q[:, 0] < TER_X0 + (n - 1) * TER_SQUARE) \
-            & (Q[:, 1] > TER_Y0) & (Q[:, 1] < TER_Y0 + (n - 1) * TER_SQUARE)
-        Q = Q[ok]
-        seen += len(Q)
-        R, C, Wt = corners(Q[:, 0], Q[:, 1], n)
-        z = H[R, C]
-        L = (Q[:, 2] - eps)[:, None]
-        e = z - L
-        hv = (Wt * e).sum(1)
-        bad = (hv > eps + pmin) & (hv < POKE_MAX + eps)
-        if not bad.any():
-            continue
-        viol_n += int(bad.sum())
-        worst.append(hv[bad])
-        R, C, Wt, e, L = R[bad], C[bad], Wt[bad], e[bad], L[bad]
-        pos_ = np.where(e > 0, Wt * e, 0.0).sum(1)
-        neg = np.where(e <= 0, Wt * e, 0.0).sum(1)
-        s = np.clip(-neg / np.maximum(pos_, 1e-9), 0.0, 1.0)
-        prop = L + s[:, None] * e
-        m = e > 0
-        np.minimum.at(ub, (R[m], C[m]), np.broadcast_to(prop, e.shape)[m])
+    for k, w, low in tilepool.pmap(caps, items, tilepool.level_workers(zi), chunksize=2, label="terrain over the roads"):
+        seen += k
+        viol_n += sum(len(v) for v in w)
+        worst += w
+        for r, c, z in low:
+            np.minimum.at(ub, (r, c), z)
     w = np.concatenate(worst) if worst else np.zeros(0)
     stats["road_samples"] = seen
     stats["terrain_over_road_samples"] = viol_n
@@ -201,35 +222,48 @@ def floors(zi, lv, n, cand):
     near = binary_dilation(cand, np.ones((5, 5), bool))
     low = np.full(n * n, np.inf, np.float32)
     cov = np.zeros(n * n, np.uint64)
-    for g in HOLD_GROUPS:
-        for o, sn in group_items(zi, lv, g):
-            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            # a merged shape's position is a corner of its chunk: test its triangles, not its position
-            for mat, P in shape_parts(zi.read(sn), sn):
-                t = P + pos
-                cc = np.floor((t.mean(1)[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
-                rr = np.floor((t.mean(1)[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
-                ok = (rr >= 0) & (rr < n) & (cc >= 0) & (cc < n)
-                ok[ok] = near[rr[ok], cc[ok]]
-                t = t[ok]
-                if not len(t):
+
+    def of_shape(item):
+        """[(squares, lowest height in them, their covered SUB x SUB cells)] of one shape."""
+        sn, pos = item
+        out = []
+        # a merged shape's position is a corner of its chunk: test its triangles, not its position
+        for mat, P in shape_parts(zi.read(sn), sn):
+            t = P + pos
+            cc = np.floor((t.mean(1)[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
+            rr = np.floor((t.mean(1)[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
+            ok = (rr >= 0) & (rr < n) & (cc >= 0) & (cc < n)
+            ok[ok] = near[rr[ok], cc[ok]]
+            t = t[ok]
+            if not len(t):
+                continue
+            isup = up(t)
+            for flag in (True, False):
+                tt = t[isup == flag]
+                if not len(tt):
                     continue
-                isup = up(t)
-                for flag in (True, False):
-                    tt = t[isup == flag]
-                    if not len(tt):
-                        continue
-                    Q = tri_samples(tt, TER_SQUARE / SUB / 2)
-                    fc = (Q[:, 0] - TER_X0) / TER_SQUARE
-                    fr = (Q[:, 1] - TER_Y0) / TER_SQUARE
-                    c0, r0 = np.floor(fc).astype(np.int64), np.floor(fr).astype(np.int64)
-                    ok = (r0 >= 0) & (r0 < n - 1) & (c0 >= 0) & (c0 < n - 1)
-                    cell = r0 * n + c0
-                    np.minimum.at(low, cell[ok], Q[ok, 2].astype(np.float32))
-                    if flag:
-                        sub = (np.clip(((fr - r0) * SUB).astype(np.int64), 0, SUB - 1) * SUB
-                               + np.clip(((fc - c0) * SUB).astype(np.int64), 0, SUB - 1))
-                        np.bitwise_or.at(cov, cell[ok], np.left_shift(np.uint64(1), sub[ok].astype(np.uint64)))
+                Q = tri_samples(tt, TER_SQUARE / SUB / 2)
+                fc = (Q[:, 0] - TER_X0) / TER_SQUARE
+                fr = (Q[:, 1] - TER_Y0) / TER_SQUARE
+                c0, r0 = np.floor(fc).astype(np.int64), np.floor(fr).astype(np.int64)
+                ok = (r0 >= 0) & (r0 < n - 1) & (c0 >= 0) & (c0 < n - 1)
+                cell = r0 * n + c0
+                got = cell[ok]
+                k, i = np.unique(got, return_inverse=True)
+                zl = np.full(len(k), np.inf, np.float32)
+                np.minimum.at(zl, i, Q[ok, 2].astype(np.float32))
+                bits = np.zeros(len(k), np.uint64)
+                if flag:
+                    sub = (np.clip(((fr - r0) * SUB).astype(np.int64), 0, SUB - 1) * SUB
+                           + np.clip(((fc - c0) * SUB).astype(np.int64), 0, SUB - 1))
+                    np.bitwise_or.at(bits, i, np.left_shift(np.uint64(1), sub[ok].astype(np.uint64)))
+                out.append((k, zl, bits))
+        return out
+    for got in tilepool.pmap(of_shape, placed(zi, lv, HOLD_GROUPS), tilepool.level_workers(zi), chunksize=2,
+                             label="meshes over the spikes"):
+        for k, zl, bits in got:
+            low[k] = np.minimum(low[k], zl)
+            cov[k] |= bits
     fl = np.full((n, n), -np.inf)
     whole = cov == np.uint64((1 << (SUB * SUB)) - 1)
     sq = np.where(np.isfinite(low) & ~whole, low.astype(np.float64) - 0.02, -np.inf)
@@ -399,12 +433,13 @@ def skin_changes(zi, lv, H0, H1, stats):
                 cap = split_max(H1, (y[b] - TER_Y0) / TER_SQUARE, (x[b] - TER_X0) / TER_SQUARE) + SKIN_CAP
                 out_[b] = np.minimum(out_[b], cap)
         return out_
-    for o, sn in group_items(zi, lv, SKIN):
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        if sn in out:
-            continue
-        data = zi.read(sn)
-        new, k = (skin_cdae if sn.endswith(".cdae") else skin_dae)(data, pos, move)
+    items = list(dict(reversed(placed(zi, lv, (SKIN,)))).items())[::-1]          # every file once
+
+    def moved_file(item):
+        sn, pos = item
+        return (skin_cdae if sn.endswith(".cdae") else skin_dae)(zi.read(sn), pos, move)
+    for (sn, _), (new, k) in zip(items, tilepool.pmap(moved_file, items, tilepool.level_workers(zi), chunksize=2,
+                                                      label="skin with the terrain")):
         if new is not None:
             out[sn] = new
             stats["skin_vertices_moved"] += k

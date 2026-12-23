@@ -33,6 +33,32 @@ def level_workers(zi):
     return workers() if isinstance(zi, bng.LevelFiles) else 1
 
 
+def by_rows(fn, n, *arrays):
+    """fn(*slices) for n rows of the arrays at a time in workers() threads (numpy and scipy let go of the
+    interpreter's lock in their loops)."""
+    from concurrent.futures import ThreadPoolExecutor
+    k = workers()
+    if k < 2:
+        fn(*arrays)
+        return
+    with ThreadPoolExecutor(k) as ex:
+        list(ex.map(lambda i: fn(*(a[i:i + n] for a in arrays)), range(0, len(arrays[0]), n)))
+
+
+def gaussian_filter(a, sigma, output=None, mode="reflect", truncate=4.0):
+    """scipy.ndimage.gaussian_filter of a 2D array, its lines shared out over workers() threads: every line is
+    filtered on its own there too, so the result is the same to the last bit. output: None or an array (a itself)."""
+    import numpy as np
+    from scipy import ndimage as ndi
+    if output is None:
+        output = np.empty(a.shape, a.dtype)
+    kw = dict(mode=mode, truncate=truncate)
+    # as scipy: along the columns first, then along the rows of that
+    by_rows(lambda x, y: ndi.gaussian_filter1d(x, sigma, 1, output=y, **kw), max(1, a.shape[1] // 32), a.T, output.T)
+    by_rows(lambda y: ndi.gaussian_filter1d(y, sigma, 1, output=y, **kw), max(1, a.shape[0] // 32), output)
+    return output
+
+
 def _call(item):
     return _FN(STATE, item)
 

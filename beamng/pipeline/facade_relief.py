@@ -745,7 +745,11 @@ def facade_relief_step(root, report=None, only=None):
     tmp = tempfile.mkdtemp(prefix="magliaso_relief_")
     try:
         new_files, items, ntri = {}, [], 0
-        for (kind, tx, ty), mats in sorted(out.tiles.items()):
+
+        def write(tile):
+            """(file, position, triangles, bytes) of one tile."""
+            (kind, tx, ty), mats = tile
+            ntri = 0
             mb = bng.MeshBuilder()
             origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
             allv = []
@@ -762,7 +766,11 @@ def facade_relief_step(root, report=None, only=None):
             rel = f"{D}/relief_{'r' if kind == 'roof' else 'f'}{tx:+03d}_{ty:+03d}.dae".replace("relief_r", "relief_r_").replace("relief_f", "relief_f_")
             f = os.path.join(tmp, os.path.basename(rel))
             mb.write_dae(f, name="relief", origin=origin, detail=detail)
-            new_files[f"{lv}/{rel}"] = open(f, "rb").read()
+            return rel, origin, ntri, open(f, "rb").read()
+        tiles = sorted(out.tiles.items(), key=lambda t: t[0])
+        for rel, origin, k, data in tilepool.pmap(write, tiles, tilepool.workers(), chunksize=2, label="facade tiles"):
+            new_files[f"{lv}/{rel}"] = data
+            ntri += k
             # no collision: the facade relief lies on the walls, the roof relief 2.4 m or more over the ground (lod.py
             # NO_COLLISION does the same on a level built before)
             ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False)

@@ -128,3 +128,15 @@ def test_wall_faces_in_other_faces_with_workers(monkeypatch):
         res[n] = (walls.covered(T, N, fs), walls.covered(T, N, fs, before=np.arange(len(T))), fs.alive.copy())
     assert all(np.array_equal(a, b) for a, b in zip(res["1"], res["3"]))
     assert 0 < res["1"][1].sum() < len(T)
+
+
+def test_gaussian_filter_as_scipy(monkeypatch):
+    """The threaded filter gives scipy's result to the last bit, into a new array and in place."""
+    from scipy import ndimage as ndi
+    monkeypatch.setenv("TILE_WORKERS", "4")
+    a = np.random.default_rng(3).standard_normal((230, 170)).astype(np.float32)
+    for mode, s, t in (("reflect", 6.0, 3.0), ("wrap", 1.3, 4.0), ("nearest", 2.0, 4.0)):
+        want = ndi.gaussian_filter(a, s, mode=mode, truncate=t)
+        assert np.array_equal(tilepool.gaussian_filter(a, s, mode=mode, truncate=t), want)
+        b = a.copy()
+        assert tilepool.gaussian_filter(b, s, output=b, mode=mode, truncate=t) is b and np.array_equal(b, want)
