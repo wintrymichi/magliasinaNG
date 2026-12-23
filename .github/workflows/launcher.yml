@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -336,6 +336,82 @@ jobs:
             $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
           }
+          # the Ticino installed: its tab is there (hidden for who does not have it)
+          Shoot 'ticino' 'stable,ticino,ticino_en' {
+            param($cfg, $usr)
+            $b = (gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json).assets | Where-Object name -eq 'ticino_base_1.zip'
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'ticino_tools') | Out-Null
+            Set-Content (Join-Path $usr 'ticino_tools/start_ticino.ps1') 'exit 0'
+            [ordered]@{ tag = 'ticino-nightly'; base = "ticino_base_1.zip|$($b.digest.Substring(7))"; mode = 'packs' } | ConvertTo-Json |
+              Set-Content (Join-Path $usr 'ticino_tools/install.json')
+          }
+
+      # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
+      # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.
+      # The zones are in a linked folder; the game is a copy of powershell.exe under the game's name.
+      - name: Ticino mods on and off test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_tmods'; $usr = Join-Path $env:RUNNER_TEMP 'user_tmods'
+          $mods = Join-Path $usr 'mods'; $tools = Join-Path $usr 'ticino_tools'; $disk = Join-Path $env:RUNNER_TEMP 'other_disk'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $tools, $disk | Out-Null
+          cmd /c mklink /J (Join-Path $mods 'ticino_zones') $disk | Out-Null
+          foreach ($f in "$mods/ticino_base_1.zip", "$disk/ticino_ti_0_0_1.zip", "$disk/ticino_ti_New_1.zip") { Set-Content $f 'x' }
+          $db = Join-Path $mods 'db.json'
+          [IO.File]::WriteAllText($db, '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.5":{"active":true,"dirname":"/mods/","filename":"magliaso_pura_v3.5.zip","fullpath":"/mods/magliaso_pura_v3.5.zip","modname":"magliaso_pura_v3.5","stat":{"filesize":1829203834,"modtime":1797874782}},"worldbreakup":{"active":false,"dateAdded":1765900000.5,"dirname":"/mods/repo/","filename":"WorldBreakup.zip","fullpath":"/mods/repo/WorldBreakup.zip","modname":"worldbreakup"},"ticino_base_1":{"active":true,"dirname":"/mods/","filename":"ticino_base_1.zip","fullpath":"/mods/ticino_base_1.zip","modname":"ticino_base_1"},"ticino_zonesticino_ti_0_0_1":{"active":true,"dirname":"/mods/ticino_zones/","filename":"ticino_ti_0_0_1.zip","fullpath":"/mods/ticino_zones/ticino_ti_0_0_1.zip","modname":"ticino_zonesticino_ti_0_0_1","stat":{"filesize":1852460892}}}}')
+          $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive.x64.exe'
+          Copy-Item "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" $game
+          function Info([string]$mode) { [ordered]@{ tag = 'ticino-nightly'; base = 'ticino_base_1.zip|x'; mode = $mode } | ConvertTo-Json | Set-Content (Join-Path $tools 'install.json') }
+          Info 'packs'
+          $ps1 = Join-Path $tools 'start_ticino.ps1'
+          Set-Content $ps1 "Start-Process -FilePath '$game' -ArgumentList '-NoProfile -Command Start-Sleep 300' -WindowStyle Hidden"
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function State { $m = (Get-Content $db -Raw | ConvertFrom-Json).mods
+            (@($m.PSObject.Properties | Where-Object Name -like 'ticino_*' | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value.active)" }) -join ' ') }
+          function Want([bool]$on) { "ticino_base_1=$on ticino_zonesticino_ti_0_0_1=$on ticino_zonesticino_ti_new_1=$on" }
+          function Launch([string]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Expect([string]$what, [bool]$on, [int]$within) {
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ((State) -ne (Want $on) -and $t.Elapsed.TotalSeconds -lt $within) { Start-Sleep -Milliseconds 500 }
+            Write-Host ("{0}: {1} after {2:0} s" -f $what, (State), $t.Elapsed.TotalSeconds)
+            if ((State) -ne (Want $on)) { $script:bad += $what }
+          }
+          function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
+          try {
+            Launch '--ticino-off' | Out-Null
+            Expect 'off at the start (a zip the game does not know too)' $false 1
+            if ((Launch '--ticino-play') -ne 0) { $bad += 'play: exit code' }
+            Expect 'on with Play' $true 1
+            for ($i = 0; $i -lt 60 -and -not (Game); $i++) { Start-Sleep -Milliseconds 500 }
+            if (-not (Game)) { $bad += 'the made-up game did not start' }
+            Launch '--ticino-off' | Out-Null
+            Start-Sleep 5
+            Expect 'still on while the game runs' $true 1
+            Game | Stop-Process -Force
+            Expect 'off after the game was killed, launcher closed' $false 45
+            Set-Content $ps1 'exit 1'
+            Launch '--ticino-play' | Out-Null
+            Expect 'on with Play, second time' $true 1
+            Expect 'off when the game did not start' $false 45
+            for ($i = 0; $i -lt 20 -and (Get-Process MagliasinaNG -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+            if (Get-Process MagliasinaNG -ErrorAction SilentlyContinue) { $bad += 'a launcher process is left' }
+            # server mode: only the base is in mods, nothing is turned off
+            [IO.File]::WriteAllText($db, (Get-Content $db -Raw).Replace('"active":false,"dirname":"/mods/","filename":"ticino', '"active":true,"dirname":"/mods/","filename":"ticino'))
+            Info 'server'; $before = Get-Content $db -Raw
+            Launch '--ticino-off' | Out-Null
+            if ((Get-Content $db -Raw) -ne $before) { $bad += 'server mode: db.json changed' }
+          } finally { Game | Stop-Process -Force }
+          $j = Get-Content $db -Raw | ConvertFrom-Json
+          $o = $j.mods.worldbreakup; $v = $j.mods.'magliaso_pura_v3.5'
+          if ($o.active -ne $false -or $o.dateAdded -ne 1765900000.5 -or $v.active -ne $true -or $v.stat.filesize -ne 1829203834 -or $j.header.version -ne 1.1) { $bad += 'another mod changed' }
+          if (Get-ChildItem $mods -Filter '*.mng_tmp') { $bad += 'temporary file left' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          Get-Content $db -Raw
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino mods test: ok'
 
       # The Ticino's own installer without a window, the real release: every zip but two is a sparse file of the right size
       # the installer takes as checked (checked.json), so only those two (the smallest and the largest, ~2 GB) are downloaded. Stopped after a few

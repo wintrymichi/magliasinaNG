@@ -22,6 +22,9 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
     /// MagliasinaNG.exe --online-test [cache folder]    the BeamMP reply parser, the live server (log only), the cache (launcher.yml)
+    /// MagliasinaNG.exe --ticino-play                   the Ticino with its mods on, as the tab's Play (launcher.yml)
+    /// MagliasinaNG.exe --ticino-watch &lt;pid&gt;            waits for that game to end, turns the Ticino mods off (TicinoMods.cs)
+    /// MagliasinaNG.exe --ticino-off                    the Ticino mods off, as at every start (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -52,7 +55,22 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null || args.Contains("--online-test") || Arg("--ticino-install") != null) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-"))) Stats.Off = true;
+
+            if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
+            {
+                int code = 0;
+                try
+                {
+                    string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                    if (Arg("--ticino-watch") is string pid) TicinoMods.Watch(user, int.Parse(pid));
+                    else if (args.Contains("--ticino-play")) TicinoMods.Play(user);
+                    else TicinoMods.Off(user);
+                }
+                catch (Exception x) { Log.Write("ticino mods failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
 
             if (args.Contains("--stats-check"))
             {

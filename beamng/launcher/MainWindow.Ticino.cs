@@ -64,7 +64,7 @@ namespace MagliasinaLauncher
 
             var info = Ticino.Read(user);
             var r = ticinoRel;
-            bool installed = info != null && File.Exists(Path.Combine(Ticino.Tools(user), "start_ticino.ps1"));
+            bool installed = TicinoMods.Installed(user);
             TicinoRemoveLink.Visibility = installed && !ticinoBusy ? Visibility.Visible : Visibility.Collapsed;
             TicinoUpdateLink.Visibility = Visibility.Collapsed;
             TicinoPrimary.IsEnabled = !ticinoBusy;
@@ -125,7 +125,7 @@ namespace MagliasinaLauncher
         void TicinoPrimary_Click(object sender, RoutedEventArgs e)
         {
             var info = Ticino.Read(user);
-            bool installed = info != null && File.Exists(Path.Combine(Ticino.Tools(user), "start_ticino.ps1"));
+            bool installed = TicinoMods.Installed(user);
             if (installed && (ticinoRel == null || Ticino.Current(info, ticinoRel))) { TicinoPlay(); return; }
             _ = TicinoRunInstaller(false);
         }
@@ -142,10 +142,11 @@ namespace MagliasinaLauncher
         {
             try
             {
-                if (BeamNG.Running()) { TicinoMsg(T.Get("game.starting")); return; }
+                if (BeamNG.Running() || TicinoMods.Watching()) { TicinoMsg(T.Get("game.starting")); return; }
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
-                Ticino.Start(user);
+                BeamMP.ClearJoinRequest(user);
+                TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Stats.Send(s, "ticino_start");
@@ -194,6 +195,7 @@ namespace MagliasinaLauncher
             {
                 ticinoBusy = false;
                 ticinoStop = null;
+                TicinoMods.Off(user);     // the installer turns them on
                 Locate();
                 Render();
             }

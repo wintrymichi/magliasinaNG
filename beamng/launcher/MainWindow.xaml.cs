@@ -161,6 +161,8 @@ namespace MagliasinaLauncher
             user = BeamNG.FindUserFolder(s, game);
             inst = new Installer(s, user);
             inst.Prune();
+            // hidden since 1.5.1 for who does not have the Ticino; who has it starts it from here (its mods are off otherwise)
+            if (TicinoMods.Installed(user)) TicinoTab.Visibility = Visibility.Visible;
             _ = FindOthers();
         }
 
@@ -469,6 +471,7 @@ namespace MagliasinaLauncher
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
                 BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
+                TicinoMods.Off(user);
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
                 var p = BeamNG.Start(s, game);
                 s.GameStartedAt = DateTime.UtcNow;
@@ -1058,6 +1061,7 @@ namespace MagliasinaLauncher
         public void CheckCrashAtStart()
         {
             if (BeamNG.Running()) return;
+            if (!TicinoMods.Watching()) TicinoMods.Off(user);
             var since = s.GameStartedAt ?? s.CrashCheckedAt ?? DateTime.UtcNow.AddDays(-1);
             string r = Crash.Since(user, game, since);
             if (r != null) Log.Write("crash since " + since.ToString("u") + ": " + r);
