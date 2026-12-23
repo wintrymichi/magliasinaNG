@@ -10,6 +10,7 @@ are joined into one point: the game's AI graph links two roads only where they s
 import collections
 import json
 import os
+import re
 
 import numpy as np
 
@@ -501,6 +502,42 @@ def merge_sites(srcs, fname, level):
     if out is not None and len(out["parkingSpots"]) > MAX_PARKING:
         out["parkingSpots"] = thin_spots(out["parkingSpots"])
         n["parkingSpots_kept"] = len(out["parkingSpots"])
+    return out, dict(n)
+
+
+def merge_facilities(srcs, names):
+    """facilities/facilities.facilities.json of every zone as one. A gas station keeps the pumps whose stop area and icon
+    are objects of the region's scene (names); a station met in two zones (on a core edge) gets the pumps of both, one
+    with no pump left is dropped. A station whose pumps do not exist breaks the game's markers in every frame
+    (kdtreebox2d.lua:219, compare nil with number) and the loading screen never goes away (2026-12-23: the first zone's
+    file was taken as it was, with 3 stations whose pumps lay in the next zone's core, and no other zone's stations)."""
+    out, by_key, n = {}, {}, collections.Counter()
+    for s in srcs:
+        p = os.path.join(s.dir, "facilities", "facilities.facilities.json")
+        if not os.path.exists(p):
+            continue
+        for kind, rows in json.load(open(p, encoding="utf-8")).items():
+            if not isinstance(rows, list):
+                out.setdefault(kind, rows)
+                continue
+            lst = out.setdefault(kind, [])
+            for e in rows:
+                e = dict(e)
+                if "pumps" in e:
+                    key = (kind, re.sub(r"\d+$", "", e["pumps"][0][0]) if e["pumps"] else e.get("name"))
+                    e["pumps"] = [q for q in e["pumps"] if all(o in names for o in q)]
+                    if not e["pumps"]:
+                        n["left_out"] += 1
+                        continue
+                else:
+                    key = (kind, e.get("name"))
+                have = by_key.get(key)
+                if have is None:
+                    by_key[key] = e
+                    lst.append(e)
+                    n[kind] += 1
+                elif "pumps" in e:
+                    have["pumps"] += [q for q in e["pumps"] if q not in have["pumps"]]
     return out, dict(n)
 
 

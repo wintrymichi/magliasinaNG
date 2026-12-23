@@ -56,7 +56,8 @@ SOUNDS_FILE = "sounds.json"    # the ambient sound emitters, out of the scene: b
 SOUND_RADIUS = 600             # m: base.lua RADIUS_M (stored in sounds.json)
 SOUND_FIELDS = ("useTrackDescriptionOnly", "is3D", "isLooping")   # set on every emitter (base.lua: play()); volume per point
 SMALL = ("theTerrain.terrain.json", "info.json", "art/forest/managedItemData.json", "signals.json",
-         "signalControllerDefinitions.json", "city.sites.json", "facilities.sites.json", "main.decals.json")
+         "signalControllerDefinitions.json", "city.sites.json", "facilities.sites.json", "main.decals.json",
+         "facilities/facilities.facilities.json", "facilities/fuel.jpg")
 
 
 # ------------------------------------------------------------------ the slices
@@ -387,7 +388,8 @@ def main():
         json.dump(item_data, f, indent=1)
 
     region.copy_shared(srcs, dst, {})
-    report.update(region.write_spots(srcs, dst))
+    report.update(region.write_spots(
+        srcs, dst, {o.get("name") for kept in kept_by_zone for objs in kept.values() for o in objs}))
     with wopen(os.path.join(a.out, "region_report.json"), "w") as f:
         json.dump(report, f, indent=1)
     with wopen(os.path.join(dst, "col", "col.materials.json"), "w") as f:

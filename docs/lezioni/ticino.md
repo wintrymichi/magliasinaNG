@@ -1475,3 +1475,11 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   memory is the first suspect (dense zone, 16 GB + 16 GB of swap), not proven. Since then a part of the finishing steps
   stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 5 minutes the last
   lines and the memory go to the zones' release as `<zone>_live.txt`: read that one when a job has no log.
+
+- **2026-12-23, the loading screen stayed for ever on the first v3.6 base** (~13,000 errors "kdtreebox2d.lua:219: attempt
+  to compare nil with number", one a frame). facilities/facilities.facilities.json was copied like a shared file, the
+  first zone's copy for the whole region: it listed three gas stations whose pumps lay in the next zone's core (Eni,
+  Anfro, Grancia: no such objects in the base) and none of the other zones' stations. Now `region_net.merge_facilities`
+  joins the files of all zones and keeps only the pumps that are in the scene. Any per-zone file that names scene objects
+  needs a merge of its own, never `copy_shared`. Frame rates measured behind the loading screen are not valid: check
+  one screenshot of every run before reading its numbers.
