@@ -63,7 +63,7 @@ namespace MagliasinaLauncher
             StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
             NightlyBox.Content = T.Get("settings.nightly");
             NightlyTab.Content = T.Get("nightly");
-            TicinoTab.Content = T.Get("ticino");
+            TicinoTab.Content = "Ticino";      // the long name of the card pushed the settings button out of the bar
             CronoTab.Content = T.Get("crono");
             SettingsText.Text = T.Get("settings");
             SettingsButton.ToolTip = T.Get("settings");
