@@ -27,8 +27,8 @@ M.RADIUS_M = 600
 M.HYST_M = 150
 M.MOVE_M = 50
 M.CELL_M = 500
-M.PER_FRAME = 4            -- heads made or dropped a frame at most
-M.SKIP_BUSY = false        -- true: no head is made or dropped in a frame in which the streamer changed the scene (at
+M.PER_FRAME = 1            -- heads made or dropped a frame at most
+M.SKIP_BUSY = true         -- true: no head is made or dropped in a frame in which the streamer changed the scene (at
                            -- most 18 heads come with one MOVE_M, and they come 600 m away: some frames later is not
                            -- seen). The lamps are never held back: all the heads switch in the same frame.
 M.TICK_S = 0.1             -- the lamps are looked at this often

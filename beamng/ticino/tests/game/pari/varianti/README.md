@@ -152,3 +152,6 @@ Flown 2026-12-23: no gain, closed.
 `T_avanti128`: the same with COL_AHEAD_M 128: in the replay 51 rebuilds of 21.6 ms against 49 of 23.2. Only if there is time.
 `P_pronte`: Y_piu_X with objects.COL_PREPARE (collision pieces read in the frames that wait for the gate) and COL_HURRY_S 1.
 `P_pronte_tieni`: the same with the textures of Y_tieni. Fly the one that matches the better of Y_piu_X and T_piu_X_tieni.
+
+**The defaults changed (2026-12-23):** they are P_pronte's now, so X_default flies P_pronte. `D_prima` puts every changed field back to what it
+was: fly it for a "before". The older variants name only some of the fields, so on this Lua they no longer mean what they did.

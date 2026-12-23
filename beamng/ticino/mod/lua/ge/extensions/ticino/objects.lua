@@ -94,8 +94,8 @@ M.COL_HYST_M = 16          -- the car's collision cell changes only this far pas
 -- flights of 2026-12-21, R2 0.90): the square asks for one at every cell side crossed, i.e. every 64 m or less. With
 -- COL_AHEAD_M > 0 the set changes only when a cell with collision within COL_NEED_M of the car is not in it, and the
 -- new one holds the cells within COL_SIDE_M of the line COL_AHEAD_M long in front of the car: a third of the rebuilds
--- on a straight road, half in the bends, about as many triangles each. 0: the square, as before.
-M.COL_AHEAD_M = 0
+-- on a straight road, half in the bends, about as many triangles each. 0: the square.
+M.COL_AHEAD_M = 160
 M.COL_NEED_M = 56          -- what the square guarantees: a cell (64 m) minus its hysteresis (8 m)
 M.COL_SIDE_M = 60
 -- A new set is up to 12 cells instead of 3, made a few pieces every third frame, and the rebuild waited for the last of
@@ -103,13 +103,13 @@ M.COL_SIDE_M = 60
 -- the physics, and no other one this near is still to make, the rebuild comes before the farther ones.
 M.COL_HURRY_M = 28         -- 40 asked for 70 rebuilds along the Lugano lap (flown: 71 slow ones), 28 for 49, 0 for 41
 -- COL_HURRY_S: that distance is no more than the car drives in so many seconds (speed: stream.lua, m/s). 0: COL_HURRY_M always
-M.COL_HURRY_S = 0
+M.COL_HURRY_S = 1
 M.speed = nil
-M.COL_PREPARE = false      -- pieces read in the frames that wait for the gate (prepareCols)
+M.COL_PREPARE = true       -- pieces read in the frames that wait for the gate (prepareCols)
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
 -- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
-M.FAR_ONCE = false
+M.FAR_ONCE = true
 -- SPLIT_MS > 0: the work of a tile change in slices of about this many ms of Lua, one a frame, instead of all of it in
 -- the frame in which the car enters the tile (simulator, 2026-12-23, Manno - Agno, 5 tile changes: 10-25 ms of Lua in
 -- that frame: the tiles' objects compared 1-3 ms, the queue's order 3-4, the far houses worked out twice 1-2 each, the
@@ -120,7 +120,7 @@ M.FAR_ONCE = false
 -- they leave are the same as in one frame (tests/retarget_split.lua). The collision cells do not wait. A tile change
 -- of more than SPLIT_TILES from the last finished one, a jump, setCollision() and the like do all of it at once, as
 -- before. 0: as before.
-M.SPLIT_MS = 0
+M.SPLIT_MS = 2
 M.SPLIT_TILES = 2
 M.WAVE_DEL_AT = 99         -- objects that went out of range (and only drew) are deleted after every new one is made:
                            -- at 33 m/s the deletions took their share of the bursts while 2,776 objects waited (PC

@@ -1916,3 +1916,6 @@ Mistakes of the comparison itself, to not repeat:
 - The same test found a real hole: a move INSIDE the window (map, F7 with the camera nearer than 500 m, a script) paused nothing, and the cells
   came a few ms a frame while the car stood on none. HOP_M (40 m between two frames, on by default) pauses it as a jump does,
   without reading the AI map again. Not tried in the game yet.
+- **P_pronte is the default** (flown at Lugano: 70.4 fps, 136 frames over 33 ms; Y_piu_X 134, X_default 227). It is no faster than Y_piu_X; it was
+  taken because the car stays farther from a missing cell. Two tests (forest_steps, small_pace) took "off" from the defaults and failed when
+  these changed: a test that compares on with off has to set both.

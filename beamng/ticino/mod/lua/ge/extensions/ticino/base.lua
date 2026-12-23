@@ -24,8 +24,8 @@ M.RADIUS_M = 600           -- emitters this close to the camera are made (the ri
 M.HYST_M = 150             -- ... and dropped beyond RADIUS_M + HYST_M
 M.MOVE_M = 100             -- the set is looked at again once the camera moved this far
 M.CELL_M = 500             -- the grid of the emitter index
-M.PER_FRAME = 8            -- emitters made or dropped a frame at most
-M.SKIP_BUSY = false        -- true: none is made or dropped in a frame in which the streamer changed the scene
+M.PER_FRAME = 1            -- emitters made or dropped a frame at most
+M.SKIP_BUSY = true         -- true: none is made or dropped in a frame in which the streamer changed the scene
                            -- (pace.busy; at most 6 come with one MOVE_M, 600 m away, and are heard from ~150 m)
 M.SOUND_GROUP = 'ticino_sounds'
 

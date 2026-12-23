@@ -99,7 +99,7 @@ M.NEAR_SOFT = true
 -- removed counts a third of one made: too light only means a longer pass, up to the cap; too heavy means more passes
 -- (counted alike: 489 passes instead of 438 along 6 km of real tiles).
 -- Measured outside the game only: tests/forest_steps.lua.
-M.PREPARE = false
+M.PREPARE = true
 M.PREPARE_MS = 2                      -- under pace.lua's calm margin (2-3 ms), or the gate would wait for these frames
 M.PASS_ITEMS = 2250
 M.GRASS_ITEMS = 1500

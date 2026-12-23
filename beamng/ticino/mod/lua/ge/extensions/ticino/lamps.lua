@@ -20,10 +20,10 @@ M.MAX = 200                -- lit at once at most (Bellinzona has up to 260 with
 M.EVERY_S = 0.5
 M.PER_ROUND = 60           -- switched in one round at most, the nearest first
 M.WINDOWS_PER_ROUND = 40
-M.PER_FRAME = 0            -- more than 0: a round's lights are switched this many a frame, the nearest first, instead
+M.PER_FRAME = 4            -- more than 0: a round's lights are switched this many a frame, the nearest first, instead
                            -- of all (up to PER_ROUND) in one frame; the next round waits for the last of them. The same
                            -- lights end up lit
-M.SKIP_BUSY = false        -- true, with PER_FRAME: none in a frame in which the streamer changed the scene (pace.busy)
+M.SKIP_BUSY = true         -- true, with PER_FRAME: none in a frame in which the streamer changed the scene (pace.busy)
 M.DUSK, M.DAWN = 0.25, 0.75 -- time of day (0 noon, 0.5 midnight) when the game does not tell the sun's own (below)
 
 local lit, nLit, live, since = {}, 0, 0, math.huge
