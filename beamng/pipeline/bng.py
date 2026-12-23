@@ -405,6 +405,8 @@ class MeshBuilder:
 <scene><instance_visual_scene url="#Scene"/></scene>
 </COLLADA>"""
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.exists(path):                 # a new file, never into the old one: it can be shared by a hard link
+            os.remove(path)
         with open(path, "w", encoding="utf-8") as f:
             f.write(doc)
 

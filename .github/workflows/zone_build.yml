@@ -25,7 +25,8 @@ permissions:
   actions: read
 
 # "[zone finish <run id>]" in the commit message: only the finishing steps, on the stages of that run (their artifacts,
-# kept 2 days), with the code of this commit: a fix of a finishing step needs no new 2 h of stages for every zone.
+# kept 2 days), with the code of this commit: a fix of a finishing step needs no new 2 h of stages for every zone. A zone
+# whose finishing steps failed in that run goes on from the step that failed, unless the message has "[from stages]" too.
 # With "[zone retry]" too it takes the zones of zone_retry.txt; such a run waits for no other run (its own group)
 
 jobs:
@@ -75,3 +76,4 @@ jobs:
     with:
       zone: ${{ matrix.zone }}
       from_run: ${{ needs.setup.outputs.from_run }}
+      from_stages: ${{ contains(github.event.head_commit.message, '[from stages]') && 'yes' || '' }}
