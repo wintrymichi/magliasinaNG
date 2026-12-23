@@ -1,0 +1,86 @@
+# TEST, not for a merge: the finishing steps of ti_0_m1 with the new and with the old code, one after the other on the same
+# machine. The digests of every file go to the draft ticino-prova-velocita.
+name: same zone, old and new code
+on:
+  push:
+    branches: [claude/project-thread-tuz09r]
+    paths: [beamng/ticino/same_stamp.txt]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  same:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      Z: ti_0_m1
+      FROM: "51257543427"
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+      OPT_WORKERS: "4"
+      MAGLIASO_CDAE: "1"
+    steps:
+      - run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+          lscpu | grep "Model name" | tee "$RUNNER_TEMP/cpu.txt"
+      - uses: actions/checkout@v4
+        with: {ref: e3049cf9fcf4589f7e4b893cc732084773648b79, path: new}
+      - uses: actions/checkout@v4
+        with: {ref: 225ace451559897d8a48c36c583159d8beabcef3, path: old}
+      - uses: actions/checkout@v4
+        with: {path: here, sparse-checkout: beamng/ticino}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: |
+          pip install --progress-bar off -r new/beamng/pipeline/requirements.txt osmium meshoptimizer==0.2.30a0 libigl==2.6.3
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-inter fonts-dejavu-core fonts-dejavu-extra fonts-liberation fonts-freefont-ttf fonts-stix
+      - uses: actions/download-artifact@v4
+        with:
+          name: root-ti_0_m1
+          path: ${{ runner.temp }}
+          run-id: ${{ env.FROM }}
+          github-token: ${{ github.token }}
+      - name: New code, then old code
+        run: |
+          C=${{ github.workspace }}
+          for w in new old; do
+            rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT/dist" "$MAGLIASO_ROOT/logs"
+            zstd -dc "$RUNNER_TEMP/root.tar.zst" | tar -C "$MAGLIASO_ROOT" -xf -
+            gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
+            export MAGLIASO_DATASET="$C/$w" MAGLIASO_ZONE="$C/$w/beamng/ticino/zones/ti/$Z.json"
+            if [ $w = new ]; then export TILE_WORKERS=4 PATCH_WORKERS=3; else unset TILE_WORKERS; export PATCH_WORKERS=1; fi
+            cd "$C/$w/beamng/pipeline"
+            python download_gwr.py
+            python - <<'PY'
+          import gzip, json, os
+          import download_osm as d
+          for src, dst in d.PINNED.items():
+              if os.path.exists(src):
+                  os.remove(dst)
+                  with gzip.open(dst, "wt", encoding="utf-8") as f:
+                      json.dump(json.load(open(src)), f, separators=(",", ":"))
+          PY
+            S=$SECONDS
+            python build_level.py --finish --rest > "$RUNNER_TEMP/$w.log" 2>&1 || { tail -40 "$RUNNER_TEMP/$w.log"; exit 1; }
+            N="same_${{ matrix.k }}_$w.txt"
+            { cat "$RUNNER_TEMP/cpu.txt"; echo "seconds $((SECONDS - S))"; python "$C/here/beamng/ticino/same_digest.py" "$MAGLIASO_BEAMNG_USER/levels/$Z"; } > "$RUNNER_TEMP/$N"
+            head -2 "$RUNNER_TEMP/$N"
+            gh release upload ticino-prova-velocita "$RUNNER_TEMP/$N" --clobber
+          done
+          diff "$RUNNER_TEMP/same_${{ matrix.k }}_new.txt" "$RUNNER_TEMP/same_${{ matrix.k }}_old.txt" | head -40 || true
