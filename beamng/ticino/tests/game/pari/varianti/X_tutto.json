@@ -1,0 +1,1 @@
+{"stream": {"SLOW_FRAME_MS": 33, "BURST_MS": 4, "BURST_SLOW_MS": 4, "BURST_EVERY_SLOW_MS": 34, "FAR_BURST_MS": 1, "BURST_DEL_MS": 1, "NEAR_BURST_MS": 6, "COL_BUDGET_MS": 3}, "forest": {"PASS_MAX_MS": 8, "NEAR_PASS_MS": 5}, "objects": {"COL_AHEAD_M": 160, "FAR_ONCE": true}}

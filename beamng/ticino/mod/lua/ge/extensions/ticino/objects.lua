@@ -84,6 +84,19 @@ M.TILE_FILE = '/levels/%s/tiles/o_%d_%d.json'
 M.COL_FILE = '/levels/%s/col/c_%d_%d.bin'
 M.COL_XY_OFF_CM = 16384     -- collision.XY_OFF_CM
 M.COL_HYST_M = 16          -- the car's collision cell changes only this far past its edge
+-- Collision cells along the way instead of the 3 x 3 square round the car. Every new set of cells ends in a
+-- be:reloadCollision, which costs ~7.2 ms + 0.21 ms per 1,000 triangles of the live cells (191 rebuilds of the PC
+-- flights of 2026-12-21, R2 0.90): the square asks for one at every cell side crossed, i.e. every 64 m or less. With
+-- COL_AHEAD_M > 0 the set changes only when a cell with collision within COL_NEED_M of the car is not in it, and the
+-- new one holds the cells within COL_SIDE_M of the line COL_AHEAD_M long in front of the car: a third of the rebuilds
+-- on a straight road, half in the bends, about as many triangles each. 0: the square, as before.
+M.COL_AHEAD_M = 0
+M.COL_NEED_M = 56          -- what the square guarantees: a cell (64 m) minus its hysteresis (8 m)
+M.COL_SIDE_M = 60
+-- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
+-- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
+-- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
+M.FAR_ONCE = false
 M.WAVE_DEL_AT = 99         -- objects that went out of range (and only drew) are deleted after every new one is made:
                            -- at 33 m/s the deletions took their share of the bursts while 2,776 objects waited (PC
                            -- flight 2026-10-30, 1,620 live of ~3,400); was 1.5 (after the rings 0 and 1)
@@ -519,7 +532,10 @@ function M.retarget(cx, cy)
     end
   end
   -- the far houses again with the new tile read: inner tiles whose houses are still to make get their far ones
-  if S.fb and S.fb.any then M.updateFarBld(cx, cy) end
+  if S.fb and S.fb.any then
+    M.updateFarBld(cx, cy)
+    S.bldFor = new                  -- (FAR_ONCE: updateFar, called next, need not do it again)
+  end
   return #q
 end
 
@@ -677,6 +693,7 @@ function M.colUrgent() return S and S.colUrgent end
 function M.updateCols(x, y, force)
   local C = S.col
   if not C.size then return false end
+  if M.COL_AHEAD_M > 0 and C.R >= 0 then return M.updateColsAhead(x, y, force) end
   local cfg = S.cfg
   local i, j = math.floor((x - cfg.origin[1]) / C.size), math.floor((y - cfg.origin[2]) / C.size)
   local c = C.cell                  -- the centre of the cells made (the car's cell when they were chosen)
@@ -700,6 +717,60 @@ function M.updateCols(x, y, force)
       end
     end
   end
+  return M._setCols(want, i, j)
+end
+
+-- COL_AHEAD_M: the cells the car needs now, and when one of them is missing those along its way (see the field)
+function M.updateColsAhead(x, y, force)
+  local C, cfg = S.col, S.cfg
+  local ox, oy, size = cfg.origin[1], cfg.origin[2], C.size
+  local last = C.lastXY
+  if last and not force and (x - last[1]) ^ 2 + (y - last[2]) ^ 2 < 4 then return false end   -- (2 m)
+  C.lastXY = { x, y }
+  -- the way the car goes: from its place at least 6 m back (nothing after a jump)
+  local tr = C.trail
+  if not tr or force then C.trail, C.way = { x, y }, not force and C.way or nil
+  else
+    local dx, dy = x - tr[1], y - tr[2]
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d > 150 then C.trail, C.way = { x, y }, nil
+    elseif d >= 6 then C.trail, C.way = { x, y }, { dx / d, dy / d } end
+  end
+  -- adds to set the cells with collision within r of (px, py)
+  local function within(set, px, py, r)
+    for b = math.floor((py - r - oy) / size), math.floor((py + r - oy) / size) do
+      for a = math.floor((px - r - ox) / size), math.floor((px + r - ox) / size) do
+        if C.has[nk(a, b)] then
+          local x0, y0 = ox + a * size, oy + b * size
+          local ex, ey = math.max(x0 - px, 0, px - x0 - size), math.max(y0 - py, 0, py - y0 - size)
+          local k = a .. '_' .. b
+          if ex * ex + ey * ey < r * r and not set[k]
+            and files.near(files.serving() and files.colTile(a, b, size) or k) then
+            set[k] = { a, b }
+          end
+        end
+      end
+    end
+  end
+  local want, missing = {}, force or not C.want
+  within(want, x, y, M.COL_NEED_M)
+  for k in pairs(want) do
+    if not missing and not C.want[k] then missing = true end
+  end
+  if not missing then return false end
+  if C.way then
+    for s = size / 4, M.COL_AHEAD_M, size / 4 do within(want, x + C.way[1] * s, y + C.way[2] * s, M.COL_SIDE_M) end
+  end
+  local i, j = math.floor((x - ox) / size), math.floor((y - oy) / size)
+  C.cell = { i, j }
+  S.colXY = { x, y }
+  return M._setCols(want, i, j)
+end
+
+-- The set of collision cells becomes want (key -> { a, b }), the car being in cell (i, j): the others are deleted, the
+-- missing ones queued for stepCols. Returns true when the set changed.
+function M._setCols(want, i, j)
+  local C = S.col
   local changed = false
   S.colUrgent = true                -- the cells round the car changed: their rebuild is not to wait
   for k, ids in pairs(C.live) do
@@ -979,9 +1050,17 @@ end
 
 function M.updateFar(cx, cy, wcx, wcy, n)
   local deleted = 0
+  local was = S.farArgs
   S.farArgs = { cx, cy, wcx, wcy, n }
   if S.farNext and S.farNext[1] == wcx and S.farNext[2] == wcy then S.farNext = nil end   -- (the window came)
   S.farWin = { wcx, wcy, n }
+  -- the window moved and the car is still in its tile: everything wanted stays (not in refresh, whose window is the same)
+  if M.FAR_ONCE and was and was[1] == cx and was[2] == cy and (was[3] ~= wcx or was[4] ~= wcy)
+    and S.farSame and S.ft.cell and S.ft.cell[1] == cx and S.ft.cell[2] == cy then
+    for _, f in pairs(S.farLive) do M._farHide(f) end
+    return 0
+  end
+  S.farSame = true
   local want = {}
   if lodSetup() then
     want = lodWant(cx, cy)
@@ -1015,7 +1094,10 @@ function M.updateFar(cx, cy, wcx, wcy, n)
   table.sort(q, function(a, b) if a[5] ~= b[5] then return a[5] < b[5] end return a[1] < b[1] end)
   S.farQueue, S.farPos = q, 1
   for _, f in pairs(S.farLive) do M._farHide(f) end
-  return deleted + M.updateFarTrees(cx, cy) + M.updateFarBld(cx, cy)
+  local bld = S.bldFor
+  S.bldFor = nil
+  if not (M.FAR_ONCE and bld and bld[1] == cx and bld[2] == cy) then deleted = deleted + M.updateFarBld(cx, cy) end
+  return deleted + M.updateFarTrees(cx, cy)
 end
 
 -- The terrain pieces (terpieces.lua) set farCover(x0, y0, x1, y1): is the square of far tiles under drawn terrain, and is
@@ -1910,6 +1992,7 @@ function M.clear()
   S.live, S.farLive, S.queue, S.qpos, S.delFrom, S.waitWarm = {}, {}, {}, 1, nil, nil
   S.dynLive, S.flipQ = {}, {}
   S.farQueue, S.farPos, S.farDoomed, S.farWant = {}, 1, nil, nil
+  S.col.want, S.col.lastXY, S.col.trail, S.col.way, S.farSame, S.bldFor = nil, nil, nil, nil, nil, nil
   for _, F in ipairs({ S.ft, S.fb }) do
     for _, k in ipairs(F.all) do
       for _, f in pairs(F.liveK[k]) do delete(f.id) end

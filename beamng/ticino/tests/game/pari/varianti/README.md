@@ -102,3 +102,21 @@ Start to measure after the line `terrain textures kept loaded`. Order: E_base (o
 once in W_cache (a map the game does not take is BLACK from afar). Use the `wall_ms` column of frames.csv: the engine reads
 its clock between the Lua and the render of a frame, so a frame of 31 + 80 ms was two rows of 40 and 80 in `ms`
 (this is most likely the "38 ms frame before the swap"); the log line `window files: last frame ...` tells the rest.
+
+## Every other long frame (2026-12-23, thread "Eliminare tutti gli scatti", from the logs and the simulator; not flown yet)
+
+The terrain moves are 6 of the ~43 frames over 33 ms of a lap. These variants work on the others. Each logs every frame over
+33 ms with its cause. Order: X_default, X_tutto, X_collisione, X_passi_piccoli, X_senza_collisione, then the rest; same PC
+session, second flight of each. Best in a town (Lugano) and on the Magliaso lap.
+
+| file | what it tests | in the simulator (Manno, 90 s, 33 m/s) |
+|---|---|---|
+| X_default.json | the defaults, with the 33 ms log | 48 collision rebuilds, 221 frames over 8 ms of Lua, 38 over 12 |
+| X_collisione.json | objects.COL_AHEAD_M 160: collision cells along the way instead of the 3 x 3 square; FAR_ONCE: the far trees and houses are not worked out again at a terrain move | 20 rebuilds |
+| X_passi_piccoli.json | smaller steps, a little more often: bursts of 4 ms every 34 ms, near objects 6 ms, forest 8 ms, grass 5 ms | 32 frames over 8 ms, 7 over 12; 8 % fewer objects made in the same time (look at the queue in the counts lines) |
+| X_tutto.json | both | 22 rebuilds, 31 frames over 8 ms, 6 over 12 |
+| X_senza_collisione.json | no collision cells at all: NOT for driving, only the most that X_collisione could ever give | |
+| X_burst_diviso.json | BURST_SPLIT again: rejected on 2026-12-21, when every frame that made something also redrew the shadows (~20 ms); with dynamic objects it no longer does | 144 frames over 8 ms |
+| X_flip_raro.json | objects turned static every 8 s instead of 2: is the flip frame (up to 400 objects and a shadow redraw) one of the long ones? | 12 flip frames instead of 45 |
+
+Before X_collisione becomes the default: drive (not fly) over a bridge, along a wall and into a house, and turn round on the spot.
