@@ -73,3 +73,6 @@ The forest variants work on any base. The signs and the kinds need a base with `
 smaller pieces need a new slice (`region_slice.py --split-fine 0` for the old cut). Fly into Mendrisio from outside (start
 at least 3 km away): at a spawn in the town the pieces come behind the pause. Read `slow object` lines, frames.csv over
 33 / 50 / 100 ms, the slow-frame lines tagged `forest`, and the "GpuCull| registry" lines after a tile change.
+
+`T_lontano_separato`: the far tiles that the window leaves are shown 3 frames before the swap, those it covers hidden 3
+frames after it (against `T_finestra`): is the 80-106 ms of the swap frame the terrain, or the far tiles that change with it?

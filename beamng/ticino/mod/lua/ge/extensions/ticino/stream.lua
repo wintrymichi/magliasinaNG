@@ -98,6 +98,9 @@ M.SLOW_FILE = '/ticino_slow.txt'  -- diagnostics: the slow-frame lines, with the
 M.FRAMES_EVERY_MS = 5000
 M.SLOW_FRAME_MS = 120      -- a frame longer than this is logged with what the streamer did in it
 M.TB_BASE_TEX_SIZE = 0     -- > 0: the TerrainBlock's baseTexSize (the level has 1024), set at the start (tests)
+M.FAR_APART = 0            -- frames between the swap of the terrain and the far tiles' showing (before it) and hiding (after
+                           -- it): in flight the swap frame costs 80-106 ms of shadows whatever the block's size, standing
+                           -- 35, and about 16 far tiles change in it (a test, 2026-12-23). 0: all in the swap's frame
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
                            -- then terrainFile: checked after the swap, back to setPosition if the block did not move)
@@ -709,7 +712,13 @@ local function apply(job, kind)
   st.window = { job.wx, job.wy }
   local n = cfg.window / cfg.cell
   local cx, cy = st.cell and st.cell[1] or job.wx / cfg.cell + n / 2 - 1, st.cell and st.cell[2] or job.wy / cfg.cell + n / 2 - 1
-  objects.updateFar(cx, cy, job.wx / cfg.cell, job.wy / cfg.cell, n)
+  if kind == 'move' and M.FAR_APART > 0 and M.TER_MODE == 'window' then
+    st.farIn = M.FAR_APART
+  else
+    st.farIn = nil
+    objects.farBefore(nil)
+    objects.updateFar(cx, cy, job.wx / cfg.cell, job.wy / cfg.cell, n)
+  end
   local tFar = clock() - t0 - tApply - tGrass
   removeFiles(st.prevJob)
   st.prevJob = st.curJob
@@ -1152,6 +1161,17 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n)
     if runJob(st.job, M.BUDGET_MS) then st.job.done = true end
     return true                      -- the objects wait for a frame without window work
   end
+  if M.FAR_APART > 0 and M.TER_MODE == 'window' and not st.job.failed then
+    if not st.job.farAt then
+      st.act = 'far before the swap'
+      st.job.farAt = M.FAR_APART
+      objects.farBefore({ st.job.wx / cfg.cell, st.job.wy / cfg.cell, n })
+      return true
+    elseif st.job.farAt > 0 then
+      st.job.farAt = st.job.farAt - 1
+      return true
+    end
+  end
   if not mayChange() then return true end
   local job = st.job
   st.job = nil
@@ -1189,6 +1209,16 @@ local function onUpdate(dtReal)
   if st.quiet then                   -- frames and real time since the last terrain swap
     st.quiet.frames = st.quiet.frames - 1
     st.quiet.ms = st.quiet.ms - (dtReal or 0) * 1000
+  end
+  if st.farIn then                    -- the far tiles under the new window hidden, FAR_APART frames after its swap
+    st.farIn = st.farIn - 1
+    if st.farIn <= 0 then
+      st.farIn = nil
+      st.act = 'far after the swap'
+      local c = st.cfg.cell
+      if st.cell then objects.updateFar(st.cell[1], st.cell[2], st.window[1] / c, st.window[2] / c, st.cfg.window / c) end
+      return
+    end
   end
   pieces.frame()
   if st.resumeIn then

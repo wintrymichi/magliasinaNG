@@ -970,6 +970,7 @@ end
 function M.updateFar(cx, cy, wcx, wcy, n)
   local deleted = 0
   S.farArgs = { cx, cy, wcx, wcy, n }
+  if S.farNext and S.farNext[1] == wcx and S.farNext[2] == wcy then S.farNext = nil end   -- (the window came)
   S.farWin = { wcx, wcy, n }
   local want = {}
   if lodSetup() then
@@ -1013,6 +1014,16 @@ end
 M.farCover = nil
 M.FAR_SINK_M = 2.5
 
+local function inWin(f, w) return f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] end
+
+-- The window is about to move to w = { cx, cy, n } (cells): from now to the next updateFar only the far tiles under
+-- BOTH windows stay hidden (nil: forget it, a jump), so none has to be shown or hidden in the frame of the swap (stream.FAR_APART).
+function M.farBefore(w)
+  if not S or not S.farWin then return end
+  S.farNext = w
+  if w then M.refreshFarHide() end
+end
+
 function M._farHide(f)
   local w = S.farWin
   if not w then return end
@@ -1025,7 +1036,7 @@ function M._farHide(f)
       if o then o:setPosition(vec3(S.cfg.origin[1] + f.cx * tm, S.cfg.origin[2] + f.cy * tm, sink and -M.FAR_SINK_M or 0)) end
     end
   elseif f.k == 0 then
-    f.win = f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] or false
+    f.win = inWin(f, w) and (not S.farNext or inWin(f, S.farNext)) or false
   else
     -- a coarse tile is never wanted over the window, but an old one (a jump) may still be there: hidden under the
     -- terrain, or both would be drawn
