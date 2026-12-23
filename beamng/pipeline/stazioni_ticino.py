@@ -318,8 +318,8 @@ class Lugano(Station):
         # the roof: two slopes between the blocks
         for a, b in (((4.1, 12.8), (9.4, 13.8)), ((14.9, 12.8), (9.4, 13.8))):
             W = m.F.W
-            m.wtri(sk.ROOF, [W(u0, a[0], G + a[1]), W(u1, a[0], G + a[1]), W(u1, b[0], G + b[1])], sk.tint((96, 88, 82), sk.TEGOLE_MEAN), [(0, 0), (L / 4, 0), (L / 4, 1.4)])
-            m.wtri(sk.ROOF, [W(u0, a[0], G + a[1]), W(u1, b[0], G + b[1]), W(u0, b[0], G + b[1])], sk.tint((96, 88, 82), sk.TEGOLE_MEAN), [(0, 0), (L / 4, 1.4), (0, 1.4)])
+            m.wtri(ck.ROOF, [W(u0, a[0], G + a[1]), W(u1, a[0], G + a[1]), W(u1, b[0], G + b[1])], sk.tint((96, 88, 82), sk.TEGOLE_MEAN), [(0, 0), (L / 4, 0), (L / 4, 1.4)])
+            m.wtri(ck.ROOF, [W(u0, a[0], G + a[1]), W(u1, b[0], G + b[1]), W(u0, b[0], G + b[1])], sk.tint((96, 88, 82), sk.TEGOLE_MEAN), [(0, 0), (L / 4, 1.4), (0, 1.4)])
         m_flat(m, sk.PLASTER, shapely.box(u0, 4.1, u1, 4.6), G + 12.78, w, up=False)
 
     def low_wing(self, m, d, A, w):
@@ -644,7 +644,7 @@ class Bellinzona(Station):
             e, f = W(u0 - 0.95, -0.5, G + top + 0.06), W(u1 + 0.95, -0.5, G + top + 0.06)
             t = sk.tint((112, 88, 78), sk.TEGOLE_MEAN)
             for tri in ((a, b, c), (a, c, e), (b, f, c)):
-                m.wtri(sk.ROOF, tri, t, [(0, 0), (1.5, 0), (0.75, 1.2)])
+                m.wtri(ck.ROOF, tri, t, [(0, 0), (1.5, 0), (0.75, 1.2)])
         for u, v in ((30.0, 9.0), (43.0, 5.0)):
             z = m.roof_z(19.2, 50.15, -3.35, 15.7, G + top, G + 19.2, u, v)
             m.box(ck.PLASTER, u - 0.6, u + 0.6, v - 0.45, v + 0.45, z - 0.4, z + 1.7, pl((150, 92, 74)), skip=("-z",))

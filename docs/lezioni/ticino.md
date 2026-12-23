@@ -1432,3 +1432,5 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   Install requirements-dev.txt first.
 - Not modelled: the funicular and the FLP station of Lugano, the underpasses (the stair heads are pictures), the bus
   canopies south of Bellinzona's square.
+- Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
+  `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.

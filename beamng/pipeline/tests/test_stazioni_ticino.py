@@ -53,3 +53,23 @@ def test_every_photo_has_author_and_licence():
         assert d[name], name
         for p in d[name]:
             assert p["page"].startswith("https://") and p["author"] and p["licence"], p
+
+
+class NoPictures:
+    """An atlas without pictures (the test machine may lack the fonts)."""
+
+    def uv(self, name):
+        return [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
+
+
+@pytest.mark.parametrize("C", [C for C, _ in st.STATIONS], ids=lambda C: C.NAME)
+def test_each_station_can_be_built(C):
+    b = C()
+    b.m, b.d = st.ck.Mesh(b.F), st.ck.Mesh(b.F)
+    b.build(NoPictures(), lambda x, y: b.ZLO + 1.5)
+    x0, y0, x1, y1 = b.bounds()
+    P = np.array([p for part in b.m.parts.values() for p in part[0]]).reshape(-1, 3)
+    assert 8000 * 3 < len(P) < 45000 * 3 and np.isfinite(P).all()
+    # platforms reach along the tracks past the outline of what is cut, the walls stay between the cut's heights
+    assert P[:, 0].min() > x0 - 400 and P[:, 0].max() < x1 + 400 and P[:, 1].min() > y0 - 400 and P[:, 1].max() < y1 + 400
+    assert P[:, 2].min() > b.ZLO - 4 and P[:, 2].max() < b.ZHI + 6
