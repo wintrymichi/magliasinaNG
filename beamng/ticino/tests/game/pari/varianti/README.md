@@ -58,3 +58,18 @@ shadows; `T_finestra_512` a block of 768 m; `T_pezzi256` the ground drawn by 5 x
 car on the hidden 1024 block; `T_pezzi256_insieme` / `T_pezzi512_insieme` a row placed in one frame (5 of 256 or 3 of 512
 samples) with a hidden 512 block. Before a flight in the pieces modes: drop the car on the ground, drive 100 m, and look
 at the ground's colours and the grass.
+
+Heavy pieces and grass (2026-12-23, not flown yet; docs/lezioni/ticino.md, "Heavy pieces, sign pages and grass"):
+
+| file | what it tests |
+|---|---|
+| U_pezzi.json | the new defaults |
+| U_bosco_prima.json | the verge grass by whole tiles and forest frames of up to 30 ms of Lua, as before |
+| U_bosco_passi30.json / U_bosco_passi8.json | grass in cells, with the old 30 ms / with 8 ms a frame (fewer long frames against more short ones) |
+| U_insegne_prima.json | the shop signs' pages all in the frame of their shop front (with a new base they are DDS already; the old base is the real "before") |
+| U_tipi_prima.json | without one material of every kind drawn at the start (the 188 ms of Render on the square of Mendrisio) |
+
+The forest variants work on any base. The signs and the kinds need a base with `roll_mats.json` and `warm_shapes.json`; the
+smaller pieces need a new slice (`region_slice.py --split-fine 0` for the old cut). Fly into Mendrisio from outside (start
+at least 3 km away): at a spawn in the town the pieces come behind the pause. Read `slow object` lines, frames.csv over
+33 / 50 / 100 ms, the slow-frame lines tagged `forest`, and the "GpuCull| registry" lines after a tile change.

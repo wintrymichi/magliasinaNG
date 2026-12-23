@@ -16,6 +16,7 @@ from PIL import Image, ImageDraw
 import bng
 import case_kit as ck
 import stazioni_kit as sk
+import stazioni_sotto as sotto
 from breno import Frame, ROOF_TILE
 from config import LEVEL_NAME
 from stazioni_kit import (Side, arch, rect, pl, band, cornice, modillions, moulding, box_outline, hip, platform, canopy,
@@ -33,6 +34,14 @@ class Station:
     CUTS = ()                 # frame boxes (u0, v0, u1, v1) or OSM ids whose old pieces go
     RADIUS = 500.0
 
+    top = None                # top(x, y): the old floor's height in the level (stazioni_sotto.Top), None in the tests
+
+    def foot(self, z, down=0.65, up=0.5):
+        """The height of a ramp's foot at (u, v): the old floor there plus 1 cm, near the drawn height z."""
+        def at(u, v):
+            return z if self.top is None else min(max(self.top(*self.F.W(u, v, 0)[:2]) + 0.01, z - down), z + up)
+        return at
+
     def osm(self, key):
         P = np.array(json.load(open(DATA, encoding="utf-8"))[self.NAME][key])
         return np.stack(self.F.uv(P), -1)
@@ -41,6 +50,11 @@ class Station:
         """(x0, y0, x1, y1) of the outline in level coordinates."""
         P = np.array([self.F.W(u, v, 0)[:2] for g in sk._polys(self.outline()) for u, v in g.exterior.coords])
         return (*P.min(0), *P.max(0))
+
+    def site(self, grow=30.0):
+        """bounds() with the squares round the outline: where the ramps start."""
+        x0, y0, x1, y1 = self.bounds()
+        return x0 - grow, y0 - grow, x1 + grow, y1 + grow
 
     def outline(self):
         g = [shapely.box(*c) if not isinstance(c, str) else shapely.Polygon(self.osm(c)).buffer(1.0, join_style="mitre") for c in self.CUTS]
@@ -377,8 +391,9 @@ class Lugano(Station):
         g = self.ground
         P2 = [(-31.6, 5.0), (3.0, 5.0), (3.0, 14.7), (-31.6, 14.7)]
         m_flat(m, STONE_M, shapely.Polygon(P2), zp, (168, 166, 162))
+        sk.deck(m, shapely.Polygon(P2), zp)
         lo = g + 0.05
-        m.face(STONE_M, (-31.6, -8.0, lo), (3.0, -8.0, lo), (3.0, 5.0, zp), (-31.6, 5.0, zp), (0, 0, 1), (168, 166, 162))
+        sk.ramp(m, STONE_M, ((-31.6, -8.0), (3.0, -8.0)), ((-31.6, 5.0), (3.0, 5.0)), self.foot(lo), zp, (168, 166, 162), 1.0)
         stair_well(m, d, A, -23.0, -10.0, 6.6, 11.4, zp, "+u")
         machine(m, d, A, -2.2, 9.0, zp, "-u")
         machine(m, d, A, -2.2, 10.2, zp, "-u")
@@ -440,7 +455,9 @@ class Lugano(Station):
         p1 = shapely.Polygon(self.osm("w619424793")).intersection(shapely.box(-144, 0, 147, 30))
         platform(m, np.array(p1.exterior.coords)[:-1], zp, zb, edge=far(18.0, 25))
         platform(m, self.osm("r8590259"), zp, zb)
-        platform(m, self.osm("w368958158"), zp, zb, edge=far(40, 47.5))
+        # platform 4: its outline leaves out two pieces (the stairs) where the canopy's columns and benches stand
+        q = shapely.unary_union([shapely.Polygon(self.osm("w368958158")).buffer(0), shapely.box(-29.0, 47.0, -19.0, 51.1), shapely.box(-1.0, 47.0, 25.0, 51.1)])
+        platform(m, np.array(q.exterior.coords)[:-1], zp, zb, edge=far(40, 47.5))
         zt = 340.1
         cu = lambda a, b, n: np.linspace(a, b, n)
         # platforms 2/3 and 4: flat canopies on one line of columns
@@ -729,7 +746,9 @@ class Bellinzona(Station):
         # inside: floor, ceiling with its lights, the two end walls, the wells of the escalators
         p = 82.6 / 15
         I = box_outline(68.35 + 2 * p, 68.35 + 13 * p, -0.6, 13.1)
-        m_flat(m, STONE_M, shapely.Polygon([(68.4, -0.7), (150.9, -1.1), (150.8, 13.1), (68.4, 13.8)]), zf, (206, 202, 194))
+        floor = shapely.Polygon([(68.4, -0.7), (150.9, -1.1), (150.8, 13.1), (68.4, 13.8)])
+        m_flat(m, STONE_M, floor, zf, (206, 202, 194))
+        sk.deck(m, floor, zf)
         m_flat(m, ck.PLASTER, shapely.Polygon(I), zc, pl((244, 232, 200)), up=False)
         for a, b in (((I[0][0], 13.1), (I[0][0], -0.6)), ((I[1][0], -0.6), (I[1][0], 13.1))):
             sd = Side(b, a)
@@ -1098,9 +1117,10 @@ class Locarno(Station):
         platform(m, np.array(q.exterior.coords)[:-1], self.zp2, 204.2)
         # the plaza behind the buffers, up to platform 1
         m.face(STONE_M, (-34.0, 12.4, zp), (-17.9, 12.4, zp), (-17.9, 20.8, zp), (-34.0, 20.8, zp), (0, 0, 1), (164, 160, 154))
-        lo = 204.72
-        m.face(STONE_M, (-42.0, 12.4, lo), (-34.0, 12.4, zp), (-34.0, 20.8, zp), (-42.0, 20.8, lo), (0, 0, 1), (164, 160, 154))
-        m.face(STONE_M, (-34.0, 20.8, zp), (-17.9, 20.8, zp), (-17.9, 25.4, lo), (-34.0, 25.4, lo), (0, 0, 1), (164, 160, 154))
+        sk.deck(m, shapely.box(-34.0, 12.4, -17.9, 20.8), zp)
+        lo = self.foot(204.72)
+        sk.ramp(m, STONE_M, ((-42.0, 20.8), (-42.0, 12.4)), ((-34.0, 20.8), (-34.0, 12.4)), lo, zp, (164, 160, 154), 1.0)
+        sk.ramp(m, STONE_M, ((-17.9, 25.4), (-34.0, 25.4)), ((-17.9, 20.8), (-34.0, 20.8)), lo, zp, (164, 160, 154), 1.0)
         zt = 209.85
         us = np.arange(-31.0, 138.0, 6.76)
         canopy(m, d, [(-34.0, 12.45), (-18.0, 13.2), (-10.7, 15.2), (43.0, 15.1), (43.0, 13.9), (119.7, 14.0), (119.7, 16.2), (139.4, 16.2), (139.4, 19.3), (123.7, 20.2), (-34.0, 21.0)],
@@ -1589,11 +1609,18 @@ class Mendrisio(Station):
         G = self.G
         steel, light = (92, 108, 116), (214, 214, 208)
         far = lambda lo, hi: shapely.box(-400, lo, 400, hi)
-        q = shapely.Polygon(self.osm("w173912815")).buffer(0)
+        ramps = ((-58.0, -21.3, 15.3), (-21.3, -14.7, 14.7), (30.6, 47.8, 15.4), (47.8, 67.5, 17.7))
+        # the outline has a notch of 15 x 2 m (u 47.8 to 62.8) and leaves wedges behind the ramps: columns and benches stood
+        # over a hole there
+        q = shapely.unary_union([shapely.Polygon(self.osm("w173912815")).buffer(0)] + [shapely.box(a, v, b, v + 2.6) for a, b, v in ramps])
         platform(m, np.array(q.exterior.coords)[:-1], self.zp1, 327.6, edge=far(20.6, 30))
         # from the squares beside the station up to the platform
-        for a, b, v in ((-58.0, -21.3, 15.3), (-21.3, -14.7, 14.7), (30.6, 47.8, 15.4), (47.8, 67.5, 17.7)):
-            m.face(ASPHALT, (a, v - 4.2, G + 0.04), (b, v - 4.2, G + 0.04), (b, v + 0.2, self.zp1), (a, v + 0.2, self.zp1), (0, 0, 1), WHITE, 4.0)
+        # between the bus island and the platform the yard fell 0.7 m to the street in one steep bank, a pit beside the ramp
+        yard = self.foot(G + 0.1)
+        lane = sk.ramp(m, ASPHALT, ((68.0, 10.0), (68.0, 13.6)), ((55.0, 10.0), (55.0, 13.6)), self.foot(G - 0.5), yard(54.7, 12.0), WHITE)
+        for a, b, v in ramps:
+            sk.ramp(m, ASPHALT, ((a, v - 4.2), (b, v - 4.2)), ((a, v + 0.2), (b, v + 0.2)),
+                    lambda x, y: lane(x, y) if x > 55 else yard(x, y), self.zp1, WHITE)
         zt = 333.75
         cols = [(u, 18.6) for u in np.arange(-56.0, 62.0, 7.9)] + [(u, 14.6) for u in (47.0, 54.9, 61.0)] + [(-19.6, 3.0), (-19.6, 10.0)]
         cols = [(u, v) for u, v in cols if v > 18 or not 32 < u < 41]
@@ -1636,6 +1663,7 @@ class Mendrisio(Station):
         isl = shapely.box(u0 + 1.0, 4.3, u1 - 1.0, 10.1).buffer(-1.4).buffer(1.4)
         m.ring(STONE_M, np.array(shapely.geometry.polygon.orient(isl).exterior.coords)[:-1], 327.3, g, (150, 150, 146))
         m_flat(m, STONE_M, isl, g, (186, 184, 178), 2.0)
+        sk.deck(m, isl, g)
         for i, u in enumerate(np.arange(u0 + 4.2, u1 - 2, 9.35)):
             for v in (5.75, 8.55):
                 for k in range(4):
@@ -1688,15 +1716,34 @@ def areas():
 
 
 def stazioni_step(root, report=None):
+    lv = f"levels/{LEVEL_NAME}"
     names = bng.LevelFiles(root).NameToInfo
-    todo = [(C, t) for C, t in here() if f"levels/{LEVEL_NAME}/art/shapes/stazione_{C.NAME}/stazione_{C.NAME}.dae" not in names]
+    have = {n.split("/")[4] for n in names if n.startswith(f"{lv}/art/shapes/stazione_") and n.endswith((".dae", ".cdae"))}
+    todo = [(C, t) for C, t in here() if f"stazione_{C.NAME}" not in have]
     if not todo:
         print("stazioni_ticino: no station to build here, nothing done", flush=True)
         return 0
     for C, tex in todo:
-        ck.run_step(f"stazione_{C.NAME}", [C], tex, root, report and report.replace(".json", f"_{C.NAME}.json"), near=C.RADIUS, mats=sk.materials)
+        s = C()
+        s.top = sotto.Top(root, lv, s.site())
+        ck.run_step(f"stazione_{C.NAME}", [lambda s=s: s], tex, root, report and report.replace(".json", f"_{C.NAME}.json"), near=C.RADIUS, mats=sk.materials)
         clear_props(root, C)
+        sotto.clear(root, lv, s.F, s.m.decks, f"stazione_{C.NAME}")
     return 0
+
+
+def refit(root, report=None):
+    """The stations of a FINISHED zone made again, with what lies under them (stazioni_sotto.py): for a zone finished before
+    2026-12-23, without building it again. Their shapes and items go, the step runs and its shapes are compiled."""
+    import shutil
+    import compile_shapes
+    lv = f"levels/{LEVEL_NAME}"
+    for C, _ in here():
+        shutil.rmtree(os.path.join(root, lv, "art", "shapes", f"stazione_{C.NAME}"), ignore_errors=True)
+        shutil.rmtree(os.path.join(root, lv, "main", "MissionGroup", "props", f"stazione_{C.NAME}"), ignore_errors=True)
+    stazioni_step(root, report)
+    os.environ["MAGLIASO_CDAE"] = "1"
+    return compile_shapes.compile_shapes_step(root)
 
 
 def clear_props(root, C):
@@ -1736,4 +1783,4 @@ def clear_props(root, C):
 
 if __name__ == "__main__":
     import sys
-    sys.exit(stazioni_step(sys.argv[1]))
+    sys.exit(refit(sys.argv[1]) if "--refit" in sys.argv else stazioni_step(sys.argv[1]))

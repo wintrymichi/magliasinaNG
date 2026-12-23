@@ -1434,6 +1434,22 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   canopies south of Bellinzona's square.
 - Removing an "unused" import of stazioni_kit that ruff named (`ROOF`) broke two stations: stazioni_ticino.py read it as
   `sk.ROOF`. All tests passed, because none built a station, and the broken commit was pushed. The test now builds all five.
+- **Old ground and slabs through the new platforms** (Mendrisio, platform 1, seen in the game 2026-12-23): the step laid
+  floors and lowered nothing under them. Measured on the finished ti_1_m2: terrain up to 0.28 m over the lower half of the
+  ramps (drawn at one height, G + 0.04, while the yard is up to 0.41 m higher), yards up to 0.38 m over the ramps and the bus
+  island, the walls of the old platform edges up to 0.42 m over all three platforms. stazioni_sotto.py now lowers the
+  terrain and clips paving, paint, skin and low walls along every floor. A new floor in a station must be declared:
+  `platform` and `sk.ramp` do it, a floor drawn with m_flat or m.face needs `sk.deck(m, outline, z)`.
+- Some of the "holes" were the station's own: the OSM outlines of Mendrisio's platform 1 and Lugano's platform 4 have notches
+  (stairs), and the canopy's columns and benches stood over them. The outlines are filled; a test checks every column.
+- **The foot of a footbridge** (Bellinzona, u -92): cutting all paving up to 0.8 m over a platform took the last metres of its
+  stairs. Connected steep faces that climb over 1.6 m inside a floor stay (`landings`). Render a second station before
+  trusting a rule found on the first.
+- Two floors side by side: the face that closes a step must not be built towards the other floor, or it stands alone in it.
+- A finished zone can take the fix without a build: `stazioni_ticino.py <root> --refit` (30 s) makes the stations again and
+  edits the .cdae and the .ter in place. Slices (region_slice) and the far tiles made from the zone must be made again.
+- Still open: at Bellinzona (u -12) a path of the survey crosses the tracks and the platforms on a "bridge" at rail level with
+  parapets 1 m high (an underpass drawn as a bridge?); it was there before and is not the station's.
 
 ## Round r3 with the new streamer defaults, and stopping a zone run (2026-12-23)
 
@@ -1586,13 +1602,54 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
   size, the Lua call grows with the area (1.7 / 3 / 8 / 27.5 ms). Making a block: 67-91 ms.
 - Collision comes from one block only. A hidden main block still collides; a second block made later never does. But
   after `be:reloadCollision()` with the main one HIDDEN (setHidden) the physics takes the second block and the car falls
-  through beside it. The streamer calls reloadCollision for the objects: the physics block must not be `hidden`.
+  through beside it. The streamer calls reloadCollision for the objects: `terpieces.reloadWith` shows the physics block
+  for the call alone.
+- **`terMode: "pieces"` is a dead end for collision (0.41).** With 25 pieces in the level the car fell through at 200 m and
+  more from the spawn whatever was done: physics block hidden, drawn, remade last; every piece hidden for
+  reloadCollision; theTerrain shown for its own postApply. Any postApply on any block can take the collision away. It
+  drove 1.1 km and fell at the second window change. Drops under the car prove nothing (the objects' collision cells
+  hold it there): drop the car at least 200 m away. The code stays, off by default.
+- 25 pieces of 256 samples with their own base maps: 7.6 GB of video memory against 5.9 GB of the one window.
+- terrainShadows false gives no fewer long frames in flight: RenderShadows 1.4 ms, Render about 80 ms. The engine
+  rebuilds the changed block at its first draw, in whichever pass comes first.
+- A car put on a far place before its terrain is loaded falls for ever: wait for the jump to end.
 - Four 512 blocks in place of the window: heights, seams, shadows and grass right, base colours wrong (each block lays
   the whole window's base map from its own corner): every piece needs its own base map.
 - Mistakes of the test: deleting the .ter the block still used ("cannot read"); a .ter cut outside the window is too
   short and crashes the game natively; the first numbers left out the time of the call (measure the frame that
   contains it); a high camera with an absolute z under the ground gave a grey picture; `isEnabled` of a light is a
   field, not a method.
+
+## Heavy pieces, sign pages and grass (branch swarm-pezzi, 2026-12-23; outside the game only)
+
+- **A shape of 166 kB took 569 ms: its textures, not its triangles.** shop_front_+18_-27 (Mendrisio) has 1,558 triangles and 28
+  materials with 17 sign pages of 2048 px, all PNG. `textures_dds.py` had left them: one file named as `baseColorMap` and as
+  `emissiveMap` had "two formats", and emissiveMap was not in the table. Same for the chains' signs (cat_n3493391853: 6 kB,
+  one PNG of 1024 x 8192, 206 ms) and the lit windows of the houses by photo (4096 px, named by 1,273 shapes of the zone). 52
+  textures, now DDS. After a conversion list what is LEFT and why, not only what was converted
+  (`heavy_shapes.py <slice> <base>`: 1,392 shapes of ti_1_m2 named a PNG of 2 Mpx or more, now none).
+- 17 DDS pages of 5.6 MB in one frame would still be long, and all zones' signs kept loaded would not scale: they come one every 3
+  frames before their shop front (texwarm roll, `roll_mats.json`) and stay up to HOLD_MB. The old roll deleted its quads after
+  3 frames; a texture goes with its last user (seen for the atlases), so that gives nothing by itself for a large one.
+- House pieces are geometry: 5.0 MB / 41,000 triangles = 101 ms, ~20 ms/MB. 234 shapes of the zone are over 2 MB (88 terrain skin,
+  66 houses, 27 houses by photo, 20 railway), 1,222 over 1 MB. `region.split_fine` cuts those over 2 MB in squares of 96 m (64 m
+  for the 128 m skin tiles): 1,226 pieces, 9 % more materials to draw in the zone, largest 3.2 MB. With 64 m for all it was 2,099 pieces
+  and seven times their materials. The engine picks a detail level by the size of the piece on screen, so half the piece
+  changes level at half the distance: the pixel sizes must shrink with the radius (the first cut to 192 m does not do it).
+- The verge grass is 76 % of the forest items of ti_1_m2 (up to 15,000 of the 20,000 of a tile) and is drawn to 30-50 m, but three
+  whole tiles of it were made at every tile change, and the car's tile was removed and made again whole to collide, grass
+  included, which has no collision mesh. In squares of 128 m within 160 m of the camera: items made and removed along 5.6 km
+  1,271,000 -> 541,000, live 138,000 -> 72,000 (tests/forest_grass.lua); in sim_stream 379,000 -> 78,000 live after 4 km.
+- Frames of 4,500 items every 80 ms are PASS_MAX_MS (30 ms of Lua at ~7 us an item) and the gate's calm frames. Now 15. In a model
+  with 14 ms of engine a frame: over 50 ms 69 -> 0, over 33 ms 295 -> about 200; with 8 ms a pass none over 50 either but MORE
+  over 33, because every frame that touches a Forest pays the engine again. The model's 14 ms is fitted, not measured.
+- Guess, not proven: the 188 ms of Render on the square (9532, -13335) are shaders of kinds of material drawn for the first time. 18 of
+  the 81 kinds of the base's art stood only in the folders the warm-up skips, among them the 44 shop sign materials.
+  `warmshape.py` draws one of each kind at the start (`kindWarm`).
+
+- `package.py` exists in beamng/ticino and in beamng/pipeline: a module that puts only the pipeline folder first in
+  sys.path made region_base pack with the wrong one (no pyproj there; the base run of 3e2a6a37 failed after its last
+  step). Put HERE before it; tests/test_import_order.py checks it.
 
 ## Faster zone builds (2026-12-23, branch claude/project-thread-tuz09r)
 

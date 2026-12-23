@@ -654,7 +654,7 @@ end
 function M.reloadCollisionIfDirty(clock)
   if not S.colDirty then return 0 end
   local t0 = clock()
-  be:reloadCollision()
+  if M.reloadWith then M.reloadWith(function() be:reloadCollision() end) else be:reloadCollision() end
   S.colDirty, S.colUrgent = false, false
   return clock() - t0
 end

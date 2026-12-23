@@ -348,6 +348,16 @@ local function focus()
   return nil
 end
 
+-- the verge grass goes round the camera when it is near the streaming's place (a drone shot of the car), else round that
+local function grassAt(x, y, now)
+  local cam = rawget(_G, 'core_camera')
+  if cam and cam.getPositionXYZ then
+    local ok, a, b = pcall(cam.getPositionXYZ)
+    if ok and type(a) == 'number' and type(b) == 'number' and (a - x) ^ 2 + (b - y) ^ 2 < M.FREE_AWAY_M ^ 2 then x, y = a, b end
+  end
+  return forest.updateGrass(x, y, now)
+end
+
 local function cellOf(x, y)
   local c = st.cfg
   local m = c.cell * c.square
@@ -793,6 +803,8 @@ local function jump(x, y)
   mark('cols')
   forest.retarget(cx, cy)
   forest.step(clock, M.FOREST_JUMP_MS, 1e9)
+  grassAt(x, y, true)
+  forest.stepGrass(clock, M.FOREST_JUMP_MS)
   mark('forest')
   objects.stepFarBld(clock, M.FAR_BLD_JUMP_MS)
   objects.stepFar(clock, M.FAR_JUMP_MS)
@@ -890,7 +902,11 @@ local function readSettings(cfg)
   if type(s.texWarm) == 'boolean' then M.TEX_WARM = s.texWarm end
   if type(s.signWarm) == 'boolean' then M.SIGN_WARM = s.signWarm end
   if type(s.texKeep) == 'boolean' then texwarm.KEEP = s.texKeep end
+  if type(s.signHoldMb) == 'number' and s.signHoldMb >= 0 then texwarm.HOLD_MB = s.signHoldMb end
+  if type(s.kindWarm) == 'boolean' then texwarm.KINDS = s.kindWarm end
   if type(s.texWarmDds) == 'boolean' then texwarm.DDS = s.texWarmDds end
+  if s.grassCells == false then forest.NEAR_SPLIT, forest.NEAR_SOFT = 0, false end
+  if type(s.forestPassMs) == 'number' and s.forestPassMs >= 0 then forest.PASS_MAX_MS = s.forestPassMs end
   if type(s.frameGate) == 'boolean' then M.GATE = s.frameGate end
   if type(s.terrainShadows) == 'boolean' then M.TERRAIN_SHADOWS = s.terrainShadows end
   if type(s.viewKm) == 'number' and s.viewKm >= 0 then M.VIEW_KM = s.viewKm end
@@ -983,12 +999,13 @@ local function start()
   if M.NO_DYNAMIC_CUBEMAP then M.dynamicCubemaps(false) end
   objects.init(cfg, M.LEVEL, group)
   lamps.reset()
-  objects.farCover = nil
+  objects.farCover, objects.reloadWith = nil, nil
   if M.TER_MODE == 'pieces' then
     objects.farCover = pieces.init({ cfg = cfg, level = M.LEVEL, tb = tb, group = group, clock = clock, temp = M.TEMP,
       tcache = st.tcache, bcache = st.bcache, layerKey = st.layerKey, shadows = M.TERRAIN_SHADOWS,
-      onCover = objects.refreshFarHide, onOff = function() objects.farCover = nil end,
+      onCover = objects.refreshFarHide, onOff = function() objects.farCover, objects.reloadWith = nil, nil end,
       onTerrain = function(nb) st.tb = nb end })
+    if pieces.active() then objects.reloadWith = pieces.reloadWith end
     if pieces.active() and pieces.CREATE == 'start' then
       local x, y = focus()
       local half = cfg.window / 2
@@ -1043,7 +1060,7 @@ end
 local function stop()
   if not st then return end
   pieces.clear()
-  objects.farCover = nil
+  objects.farCover, objects.reloadWith = nil, nil
   objects.clear()
   forest.clear()
   removeFiles(st.prevJob)
@@ -1328,7 +1345,7 @@ local function onUpdate(dtReal)
   if nearCame and st.cell then
     -- the collision only when a tile that came touches the cells round the car, the trees only within their radius
     objects.refresh(ring == nil or ring <= 1)
-    if ring == nil or ring <= forest.RADIUS then forest.retarget(st.cell[1], st.cell[2]) end
+    if ring == nil or ring <= forest.RADIUS then forest.retarget(st.cell[1], st.cell[2]); grassAt(x, y, true) end
   elseif farCame then
     objects.refreshFar()
   end
@@ -1343,6 +1360,7 @@ local function onUpdate(dtReal)
     return
   end
   cx, cy = cellHyst(x, y)
+  grassAt(x, y)
   -- the collision cells stay round the car while the free camera has the streaming (the game is paused meanwhile)
   if not st.away and objects.updateCols(x, y) and not st.objRec then
     local c = objects.colCell and objects.colCell()
@@ -1403,6 +1421,14 @@ local function onUpdate(dtReal)
     if not mayChange() then return end
     st.act = 'near forest'
     forest.step(clock, M.FOREST_BUDGET_MS)
+    changed()
+    return
+  end
+  -- the verge grass round the camera (forest.lua NEAR_SPLIT), long before it is near enough to be drawn
+  if forest.grassPending() then
+    if not mayChange() then return end
+    st.act = 'grass'
+    forest.stepGrass(clock, forest.NEAR_PASS_MS)
     changed()
     return
   end

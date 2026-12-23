@@ -42,8 +42,11 @@ M.JUMP_WAIT_FRAMES = 200   -- a jump holds the pause until the grid stands, at m
 M.MAX_FAILS = 3            -- pieces that failed before the mode turns itself off (back to the "window" mode)
 
 -- What depends on the game (settings {"pieces": {...}}):
-M.PHYS_HIDE = 'render'     -- how the physics block is not drawn: 'render' setRenderEnabled(false) (BeamNG.Earth: such a
-                           -- block "stays fully collidable", Linux 0.39/0.40), 'hidden' setHidden(true), 'none' drawn
+M.PHYS_HIDE = 'hidden'     -- how the physics block is not drawn: 'hidden' setHidden(true): it still collides (PC
+                           -- 2026-12-23, 0.41), but a be:reloadCollision() made while it is hidden gives the collision
+                           -- to a drawn piece: M.reloadWith shows it for the call. 'render' setRenderEnabled(false):
+                           -- the car fell through everywhere (same day), though BeamNG.Earth notes that such a
+                           -- block "stays fully collidable", Linux 0.39/0.40), 'none' drawn
 M.PHYS_ORDER = 'first'     -- which block the physics uses: 'first' the one that existed first, the level's own (Earth's
                            -- probes: "only the first block collides"), 'last' the newest: the level's block is made
                            -- again after the pool
@@ -413,6 +416,21 @@ function M.physicsMoved(wx, wy)
   if S.centre and nearMissing() then S.nearMiss = true; S.physOn = true end
   drawPhysics(S.tb, S.physOn)
   S.coverDirty = true
+end
+
+-- be:reloadCollision (fn) gives the collision to one block that is not hidden, and with drawn pieces in the level that
+-- was a piece even when the physics block was drawn too (PC 2026-12-23: the car stood on one piece and fell through
+-- beside it). So the physics block is the only one shown for the call, in the middle of the frame's Lua: nothing of it
+-- is drawn.
+function M.reloadWith(fn)
+  if not S then return fn() end
+  local hide = M.PHYS_HIDE == 'hidden' and not S.physOn
+  for _, p in pairs(S.pool) do p.obj:setHidden(true) end
+  if hide then S.tb:setHidden(false) end
+  local ok, err = pcall(fn)
+  if hide then S.tb:setHidden(true) end
+  for _, p in pairs(S.pool) do p.obj:setHidden(false) end
+  if not ok then error(err, 0) end
 end
 
 -- Once a frame, before any step: what is drawn follows what is placed.

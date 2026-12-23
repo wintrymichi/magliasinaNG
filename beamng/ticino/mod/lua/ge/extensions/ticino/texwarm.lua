@@ -18,6 +18,12 @@ M.DDS = true
 -- ticino_stream_cfg.json.
 M.SHAPES = {}
 M.SHAPE_DIST = 250
+-- One material of every kind of the level's art, on small shapes (warm_shapes.json, warmshape.py) KIND_DIST in front of the
+-- camera in the same frames: the props, signs and shop signs are not among the quads (SKIP), so the shaders of their kinds
+-- were made at their first draw, in a town (a guess for the 188 ms of Render on the square of Mendrisio, PC 2026-12-23).
+-- Settings "kindWarm".
+M.KINDS = true
+M.KIND_DIST = 7
 
 local S
 
@@ -97,9 +103,9 @@ M.KEEP_DEPTH = 3000         -- m under the camera of the start
 local K
 
 -- SHAPES as real objects (drawn as the streamer's: a material's shader for a quad need not be the one for a shape)
-local function shapesStart()
+local function shapesStart(list)
   local ids = {}
-  for _, path in ipairs(M.SHAPES) do
+  for _, path in ipairs(list) do
     local ok, id = pcall(function()
       local o = createObject('TSStatic')
       o:setField('shapeName', 0, path)
@@ -112,20 +118,26 @@ local function shapesStart()
     end)
     if ok and id then ids[#ids + 1] = id end
   end
-  if #M.SHAPES > 0 then log('I', 'ticino', string.format('shapes warmed: %d of %d', #ids, #M.SHAPES)) end
+  if #list > 0 then log('I', 'ticino', string.format('shapes warmed: %d of %d', #ids, #list)) end
   return ids
 end
 
 function M.keepStart(level)
   M.keepClear()
-  local shapes = shapesStart()
-  if #shapes > 0 then K = { ids = {}, shapes = shapes, frames = 0 } end
+  local shapes, kinds = shapesStart(M.SHAPES), {}
+  if M.KINDS then
+    local okr, txt = pcall(readFile, '/levels/' .. level .. '/warm_shapes.json')
+    local okj, paths = false, nil
+    if okr and txt then okj, paths = pcall(jsonDecode, txt) end
+    if okj and type(paths) == 'table' then kinds = shapesStart(paths) end
+  end
+  if #shapes + #kinds > 0 then K = { ids = {}, shapes = shapes, kinds = kinds, frames = 0 } end
   if not M.KEEP then return end
   local ok, s = pcall(readFile, '/levels/' .. level .. '/keep_mats.json')
   local ok2, list = false, nil
   if ok and s then ok2, list = pcall(jsonDecode, s) end
   if not (ok2 and type(list) == 'table' and #list > 0) then return end
-  K = { ids = {}, shapes = shapes, frames = 0 }
+  K = { ids = {}, shapes = shapes, kinds = kinds, frames = 0 }
   for k, name in ipairs(list) do
     local id = quad('ticino_texkeep_' .. k, name, 0.1)
     if id then K.ids[#K.ids + 1] = id end
@@ -150,6 +162,12 @@ local function keepPlace()
     local o = scenetree.findObjectById(id)
     if o then o:setPosition(far) end
   end
+  for k, id in ipairs(K.kinds) do           -- one above the other
+    local o = scenetree.findObjectById(id)
+    if o then
+      o:setPosition(park and at or p + vec3(fwd.x, fwd.y, fwd.z):normalized() * M.KIND_DIST + vec3(0, 0, (k - 1.5) * 2.5))
+    end
+  end
   K.parked = park
 end
 
@@ -159,9 +177,11 @@ function M.keepClear()
     local o = scenetree.findObjectById(id)
     if o then o:delete() end
   end
-  for _, id in ipairs(K.shapes) do
-    local o = scenetree.findObjectById(id)
-    if o then o:delete() end
+  for _, l in ipairs({ K.shapes, K.kinds }) do
+    for _, id in ipairs(l) do
+      local o = scenetree.findObjectById(id)
+      if o then o:delete() end
+    end
   end
   K = nil
 end
@@ -212,26 +232,45 @@ function M.running() return S ~= nil end
 -- read from the material list at the end of the .cdae) have each been drawn on a tiny quad at the camera, ROLL_PER_FRAME
 -- new materials a frame, for ROLL_FRAMES frames; never longer than ROLL_WAIT_MS. Settings "signWarm".
 M.ROLL = true
-M.ROLL_PATTERNS = { '/signs/', 'props_sign', 'fuel' }
+M.ROLL_PATTERNS = { '/signs/', 'props_sign', 'fuel', '/shopfronts/shop_', '/catene/cat_' }
 M.ROLL_PER_FRAME = 3
 M.ROLL_FRAMES = 3
 M.ROLL_WAIT_MS = 6000
 M.ROLL_TAIL = 131072        -- bytes at the end of a .cdae read for its material names
 M.ROLL_SIZE = 0.002         -- half size of a quad (m), ROLL_DIST in front of the camera: a pixel or two
 M.ROLL_DIST = 0.5
+-- The large sign textures (roll_mats.json, region_base.py: { material = bytes }, the shop signs' pages of 2048 px and the
+-- chains' of up to 1024 x 8192: 17 pages in one shop front of Mendrisio, 569 ms in the frame that made it, PC
+-- 2026-12-23) come the same way, one new material every ROLL_BIG_EVERY frames, and their quads are kept under the
+-- ground up to HOLD_MB of textures, the longest unused going first: a quad deleted takes its texture with it before the
+-- shape is there. A shape seen again after that is held again. Settings "signHoldMb" (0: not, as before).
+M.HOLD_MB = 400             -- by material: a sign and its board name the same page, so about half of it in memory
+M.ROLL_BIG_EVERY = 3
+M.ROLL_BIG_WAIT_MS = 15000
 
 local R
 
 function M.rollInit(level)
   R = { set = {}, warm = {}, shapes = {}, queue = {}, qpos = 1, live = {}, n = 0,
+        bytes = {}, held = {}, heldBytes = 0, use = 0, frame = 0, bigIn = 0,
         stats = { shapes = 0, mats = 0, made = 0, failed = 0, timeouts = 0, scanMs = 0 } }
   local ok, s = pcall(readFile, '/levels/' .. level .. '/warmup_mats.json')
   local ok2, list = false, nil
   if ok and s then ok2, list = pcall(jsonDecode, s) end
   local n = 0
   for _, m in ipairs(ok2 and type(list) == 'table' and list or {}) do R.set[m] = true; n = n + 1 end
+  local big = 0
+  if (M.HOLD_MB or 0) > 0 then
+    local okr, txt = pcall(readFile, '/levels/' .. level .. '/roll_mats.json')
+    local okj, sizes = false, nil
+    if okr and txt then okj, sizes = pcall(jsonDecode, txt) end
+    for m, b in pairs(okj and type(sizes) == 'table' and sizes or {}) do
+      if type(b) == 'number' then R.set[m] = true; R.bytes[m] = b; n = n + 1; big = big + 1 end
+    end
+  end
   if n == 0 then R = nil end
-  log('I', 'ticino', string.format('sign warm-up while driving: %s (%d sign materials)', R and 'on' or 'off', n))
+  log('I', 'ticino', string.format('sign warm-up while driving: %s (%d sign materials, %d large)', R and 'on' or 'off',
+    n, big))
 end
 
 local function rollMatch(shape)
@@ -268,13 +307,28 @@ function M.shapeReady(shape, clock)
       end
     end
     s = { mats = mats, t0 = clock(), done = todo == 0 }
+    for _, m in ipairs(mats) do if R.bytes[m] then s.big = true end end
     R.shapes[shape] = s
     R.stats.shapes = R.stats.shapes + 1
+  end
+  if s and s.big then                       -- its textures in use now; one let go since then is asked for again
+    R.use = R.use + 1
+    for _, m in ipairs(s.mats) do
+      local h = R.held[m]
+      if h then
+        h.use = R.use
+        if not s.done then h.wait = R.frame end
+      elseif R.bytes[m] and R.warm[m] == nil then
+        if s.done then s.done, s.t0 = false, clock() end
+        R.warm[m] = false
+        R.queue[#R.queue + 1] = m
+      end
+    end
   end
   if not s or s.done then return true end
   for _, m in ipairs(s.mats) do
     if not R.warm[m] then
-      if clock() - s.t0 > M.ROLL_WAIT_MS then
+      if clock() - s.t0 > (s.big and M.ROLL_BIG_WAIT_MS or M.ROLL_WAIT_MS) then
         s.done = true
         R.stats.timeouts = R.stats.timeouts + 1
         log('W', 'ticino', 'sign warm-up: waited too long for ' .. shape)
@@ -287,22 +341,53 @@ function M.shapeReady(shape, clock)
   return true
 end
 
+-- the quad of a large texture goes under the ground; past HOLD_MB the longest unused go (never one asked for since)
+local function hold(l)
+  R.use = R.use + 1
+  R.held[l.mat] = { id = l.id, use = R.use }
+  R.heldBytes = R.heldBytes + R.bytes[l.mat]
+  local o = scenetree.findObjectById(l.id)
+  if o then pcall(function() o:setPosition(core_camera.getPosition() - vec3(0, 0, M.KEEP_DEPTH)) end) end
+  while R.heldBytes > M.HOLD_MB * 1e6 do
+    local old
+    for m, h in pairs(R.held) do             -- (one a held shape waits for stays, HOLD_MB or not)
+      if m ~= l.mat and R.frame - (h.wait or -99) > 60 and (not old or h.use < R.held[old].use) then old = m end
+    end
+    if not old then break end
+    local q = scenetree.findObjectById(R.held[old].id)
+    if q then q:delete() end
+    R.heldBytes = R.heldBytes - R.bytes[old]
+    R.held[old], R.warm[old] = nil, nil
+    R.stats.let = (R.stats.let or 0) + 1
+  end
+end
+
 -- each frame: new quads for the queued materials, the old ones aged and deleted. Returns the quads made now.
 function M.roll()
   if not R then return 0 end
-  local made = 0
+  local made, quads = 0, 0
   for i = #R.live, 1, -1 do
     local l = R.live[i]
     l.frames = l.frames + 1
     if l.frames >= M.ROLL_FRAMES then
-      local o = scenetree.findObjectById(l.id)
-      if o then o:delete() end
       R.warm[l.mat] = true
+      if R.bytes[l.mat] then
+        hold(l)
+      else
+        local o = scenetree.findObjectById(l.id)
+        if o then o:delete() end
+      end
       table.remove(R.live, i)
     end
   end
+  R.bigIn, R.frame = R.bigIn - 1, R.frame + 1
   while made < M.ROLL_PER_FRAME and R.qpos <= #R.queue do
     local m = R.queue[R.qpos]
+    if R.bytes[m] and not R.warm[m] then
+      if R.bigIn > 0 or made > 0 then break end          -- one large texture, alone in its frame
+      R.bigIn = M.ROLL_BIG_EVERY
+      made = M.ROLL_PER_FRAME - 1
+    end
     R.qpos = R.qpos + 1
     if not R.warm[m] then
       R.n = R.n + 1
@@ -310,6 +395,7 @@ function M.roll()
       if id then
         R.live[#R.live + 1] = { id = id, mat = m, frames = 0 }
         R.stats.made = R.stats.made + 1
+        quads = quads + 1
         made = made + 1
       else
         R.warm[m] = true                    -- no quad (no ProceduralMesh?): never hold a shape for it
@@ -336,13 +422,17 @@ function M.roll()
       end
     end)
   end
-  return made
+  return quads
 end
 
 function M.rollStats() return R and R.stats end
 
 function M.rollClear()
   if not R then return end
+  for _, h in pairs(R.held) do
+    local o = scenetree.findObjectById(h.id)
+    if o then o:delete() end
+  end
   for _, l in ipairs(R.live) do
     local o = scenetree.findObjectById(l.id)
     if o then o:delete() end
