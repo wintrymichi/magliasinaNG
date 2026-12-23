@@ -1850,3 +1850,8 @@ Mistakes of the comparison itself, to not repeat:
   47,000 on average, 100,000 at most). Asphalt is 36 %, concrete 23, rock 15. Over 6 m above the terrain 6 %, under it 1 %,
   smaller than 0.01 m2 3 %: about a tenth in all, 1 ms of 17. Fewer rebuilds (COL_AHEAD_M) is the way that pays.
 - numpy: a uint16 height times 3500 overflows without a word (every triangle came out "12 m over the terrain"): astype(float) first.
+- **A Lua test that passes alone and fails in the suite need not be about time.** col_ahead_edge has a made-up clock; it changed at every
+  run (12 runs, 12 outputs) because luajit's pairs() gives string keys in another order in every process and the collision
+  queue broke its ties that way, in the game too. Ties now go by the distance from the car, then by the key: 8 runs, one
+  output. Sort anything filled by pairs() with a last key that is never equal.
+- Dense cells at 250 km/h stay out of reach in that model with or without COL_AHEAD_M (3,874 against 3,879 frames of 5,100 in a missing cell).
