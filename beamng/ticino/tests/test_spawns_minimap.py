@@ -173,10 +173,54 @@ def test_minimap_hook_draws_our_roads():
         g = rt.globals()
         assert g.hooked and g.stock == 0
         ln = g.lines
-        assert len(ln) == 1 and abs(ln[1][1] - 0.0) < 0.06 and abs(ln[1][3] - 100.0) < 0.06 and ln[1][5] == b"c1"
+        # the game's td is a userdata: with a check for a table only the stock function drew (PC 2026-12-23)
+        rt.execute(b"local u = newproxy(true) getmetatable(u).__index = td "
+                   b"ui_apps_minimap_roads.drawRoads(nil, 200, u, {}, { x = 50, y = 0 }, 1, 1)")
+        assert g.stock == 0 and len(ln) == 2
+        assert abs(ln[1][1] - 0.0) < 0.06 and abs(ln[1][3] - 100.0) < 0.06 and ln[1][5] == b"c1"
         # no td of the stock kind (the streamer's prebuild call): the stock function
         rt.execute(b"ui_apps_minimap_roads.drawRoads(nil, 100, {}, {}, { x = 0, y = 0 }, 1, 1)")
         assert g.stock == 1
         rt.execute(b"mm.unhook()")
         rt.execute(b"ui_apps_minimap_roads.drawRoads(nil, 100, td, {}, { x = 0, y = 0 }, 1, 1)")
         assert g.stock == 2
+
+
+def test_large_textures_kept():
+    """texwarm: the materials of keep_mats.json get quads that go under the ground after the warm-up and stay."""
+    rt = _lua()
+    rt.execute(b"""
+        log = function() end
+        local V = {}
+        V.__index = { normalized = function(a) return a end }
+        V.__add = function(a, b) return vec3(a.x + b.x, a.y + b.y, a.z + b.z) end
+        V.__sub = function(a, b) return vec3(a.x - b.x, a.y - b.y, a.z - b.z) end
+        V.__mul = function(a, k) return vec3(a.x * k, a.y * k, a.z * k) end
+        vec3 = function(x, y, z) return setmetatable({ x = x, y = y, z = z }, V) end
+        core_camera = { getPosition = function() return vec3(0, 0, 100) end, getForward = function() return vec3(0, 1, 0) end }
+        objs, n = {}, 0
+        createObject = function()
+          n = n + 1
+          local id = n
+          local o = { registerObject = function() end, createMesh = function(self, m) self.mat = m[1][1].material end,
+                      getID = function() return id end, setPosition = function(self, p) self.p = p end,
+                      delete = function() objs[id] = nil end }
+          objs[id] = o
+          return o
+        end
+        scenetree = { findObjectById = function(id) return objs[id] end }
+        FS = { findFiles = function() return {} end }
+        readFile = function(p) return p:find('keep_mats', 1, true) and 'x' or nil end
+        jsonDecode = function() return { 'a', 'b' } end
+        tw = require('ticino/texwarm')
+        tw.start('ticino')
+        ran = tw.running()
+        front = false
+        for i = 1, tw.FRAMES + 2 do tw.step() if i == 1 then front = objs[1].p.y == 6 end end
+        z, still, parked = objs[2].p.z, tw.running(), tw.keepStats().parked
+        tw.keepClear()
+        left = next(objs) == nil
+    """)
+    g = rt.globals()
+    assert g.ran and g.front and not g.still and g.parked and g.left
+    assert g.z == 100 - 3000

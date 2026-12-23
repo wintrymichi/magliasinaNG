@@ -576,6 +576,10 @@ def main():
     # the houses' textures as DDS: a 4096 px PNG atlas cost ~250 ms in the frame its first house was made
     import textures_dds
     textures_dds.convert_level(dst, LEVEL, log=log)
+    keep, keep_b = textures_dds.keep_materials(dst, LEVEL)
+    with wopen(os.path.join(dst, "keep_mats.json"), "w") as f:
+        json.dump(keep, f)
+    log("large textures kept loaded: %d materials, %.0f MB" % (len(keep), keep_b / 1e6))
     if a.dist:
         import package
         import pack_region

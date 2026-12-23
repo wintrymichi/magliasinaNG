@@ -77,8 +77,58 @@ local function quad(objName, name, s)
   return ok and id or nil
 end
 
+-- The large textures of the level (keep_mats.json, region_base.py: the 2048-4096 px atlases of the houses made by hand)
+-- stay loaded: a quad of a material of each lives under the ground until the level ends. Without it the texture went
+-- with the last house that used it and was read again with the next one, 50-75 ms in one frame (PC 2026-12-23, T5/T6).
+M.KEEP = true
+M.KEEP_DEPTH = 3000         -- m under the camera of the start
+
+local K
+
+function M.keepStart(level)
+  M.keepClear()
+  if not M.KEEP then return end
+  local ok, s = pcall(readFile, '/levels/' .. level .. '/keep_mats.json')
+  local ok2, list = false, nil
+  if ok and s then ok2, list = pcall(jsonDecode, s) end
+  if not (ok2 and type(list) == 'table' and #list > 0) then return end
+  K = { ids = {}, frames = 0 }
+  for k, name in ipairs(list) do
+    local id = quad('ticino_texkeep_' .. k, name, 0.1)
+    if id then K.ids[#K.ids + 1] = id end
+  end
+  log('I', 'ticino', string.format('large textures kept loaded: %d of %d materials', #K.ids, #list))
+end
+
+-- the quads in front of the camera while the warm-up runs (a texture may be read at the first draw), then out of sight
+local function keepPlace()
+  if not K or K.parked then return end
+  K.frames = K.frames + 1
+  local park = K.frames >= M.FRAMES
+  local p, fwd = core_camera.getPosition(), core_camera.getForward()
+  local at = p + vec3(fwd.x, fwd.y, fwd.z):normalized() * 6
+  if park then at = p - vec3(0, 0, M.KEEP_DEPTH) end
+  for _, id in ipairs(K.ids) do
+    local o = scenetree.findObjectById(id)
+    if o then o:setPosition(at) end
+  end
+  K.parked = park
+end
+
+function M.keepClear()
+  if not K then return end
+  for _, id in ipairs(K.ids) do
+    local o = scenetree.findObjectById(id)
+    if o then o:delete() end
+  end
+  K = nil
+end
+
+function M.keepStats() return K and { n = #K.ids, parked = K.parked or false } end
+
 function M.start(level)
   M.clear()
+  M.keepStart(level)
   local mats = M.list(level)
   S = { ids = {}, frames = 0, failed = 0, n = #mats }
   for k, name in ipairs(mats) do
@@ -87,13 +137,14 @@ function M.start(level)
   end
   log('I', 'ticino', string.format('texture warm-up: %d materials of the level art, %d quads (%d failed)', #mats,
     #S.ids, S.failed))
-  if #S.ids == 0 then S = nil end
+  if #S.ids == 0 and not K then S = nil end
 end
 
 -- each frame while it runs (true: still running)
 function M.step()
   if not S then return false end
   pcall(place)
+  pcall(keepPlace)
   S.frames = S.frames + 1
   if S.frames < M.FRAMES then return true end
   log('I', 'ticino', string.format('texture warm-up done: %d quads for %d frames', #S.ids, S.frames))

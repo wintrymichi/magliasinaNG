@@ -1502,3 +1502,15 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   elements"): one AI road of the zone had a single node. ai_graph now leaves such roads out (rep one_node_roads_dropped).
   The whole job was lost: since then a finishing step that fails leaves the build of before it as `root-<zone>-failed`
   and `[zone finish <run id>] [zone retry]` goes on from there (taken from the faster zone builds, 9259a964).
+
+- **2026-12-23, textures as DDS in the game** (same lap of 5.6 km, PNG -> DDS): frames over 200 ms 10 -> 2 (both the first
+  jump), over 100 ms 14 -> 4-6, over 50 ms 44 -> 30-33, private memory 11.5 -> 10.9 GB, VRAM 6.6 -> 5.7 GB, playable 4.7 s
+  earlier, no visible difference in 11 views. A 4096 px atlas still cost 48-78 ms at its first house: region_base.py
+  now writes keep_mats.json and texwarm.keepStart keeps those textures loaded (~0.76 GB; setting texKeep).
+  What is left over 100 ms: the terrain swap, 111-206 ms, 6-7 a lap (engine: first draw of the moved block).
+- **The minimap without roads**: `type(td) == 'table'` in minimap.lua, but the game's td is a userdata, so the stock function
+  drew its empty map with no error. The test had a table as td. Give the stubs of engine objects as userdata (newproxy).
+- A probe wrapped round ui_apps_minimap_roads.drawRoads made a stack overflow in every frame: the mod hooks that
+  function again at every update. Never wrap what the mod hooks again; read its state (minimapStatus()).
+- A camera placed at raycast ground + h lands on roofs and canopies: take the z of the nearest AI node + 1.7 m. The
+  origins of the castle shapes are not their centres: aim at the middle of the bounding box.

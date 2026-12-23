@@ -31,3 +31,4 @@
 2026-12-23T11:05:51Z Bellinzona (ti_1_3)
 2026-12-23T11:43:59Z Giubiasco (ti_2_3)
 2026-12-23T11:44:58Z textures as DDS
+2026-12-23T12:57:39Z large textures kept, minimap roads

@@ -874,6 +874,7 @@ local function readSettings(cfg)
   if type(s.aiMap) == 'boolean' then M.AI_MAP = s.aiMap end
   if type(s.texWarm) == 'boolean' then M.TEX_WARM = s.texWarm end
   if type(s.signWarm) == 'boolean' then M.SIGN_WARM = s.signWarm end
+  if type(s.texKeep) == 'boolean' then texwarm.KEEP = s.texKeep end
   if type(s.frameGate) == 'boolean' then M.GATE = s.frameGate end
   if type(s.terrainShadows) == 'boolean' then M.TERRAIN_SHADOWS = s.terrainShadows end
   if type(s.viewKm) == 'number' and s.viewKm >= 0 then M.VIEW_KM = s.viewKm end
@@ -1016,6 +1017,7 @@ local function stop()
   helper.stop()
   files.stop()
   texwarm.clear()
+  texwarm.keepClear()
   texwarm.rollClear()
   objects.warmReady = function() return true end
   st = nil

@@ -94,6 +94,33 @@ def material_files(level_dir):
                 yield os.path.join(dp, f)
 
 
+def keep_materials(level_dir, level_name, min_bytes=2 << 20, max_bytes=1000 << 20):
+    """The materials that together name every DDS of at least min_bytes of the level's art, the fewest files each again
+    (a texture is shared by its path), the largest textures first up to max_bytes: Ticino's streamer keeps them loaded
+    (texwarm.lua), reading a 22 MB atlas cost 50-75 ms in the frame of its first house. Returns (names, bytes)."""
+    pre = f"/levels/{level_name}/"
+    size, by_mat = {}, {}
+    for p in material_files(level_dir):
+        for name, m in json.load(open(p, encoding="utf-8")).items():
+            for st in (m.get("Stages") or []) if isinstance(m, dict) else []:
+                for v in st.values():
+                    if isinstance(v, str) and v.startswith(pre) and v.lower().endswith(".dds"):
+                        if v not in size:
+                            f = os.path.join(level_dir, *v[len(pre):].split("/"))
+                            size[v] = os.path.getsize(f) if os.path.isfile(f) else 0
+                        if size[v] >= min_bytes:
+                            by_mat.setdefault(name, set()).add(v)
+    names, have, total = [], set(), 0
+    for name, tex in sorted(by_mat.items(), key=lambda t: (-sum(size[v] for v in t[1]), t[0])):
+        new = tex - have
+        add = sum(size[v] for v in new)
+        if new and total + add <= max_bytes:
+            names.append(name)
+            have |= new
+            total += add
+    return names, total
+
+
 def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print):
     """Converts the textures of a level folder; returns the counts."""
     from PIL import Image

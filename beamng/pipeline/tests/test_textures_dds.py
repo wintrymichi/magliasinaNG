@@ -43,3 +43,16 @@ def test_level(tmp_path):
     assert st[0] == {"baseColorMap": L + "t_a.dds", "opacityMap": L + "t_a_o.data.dds"}
     assert st[1]["baseColorMap"].endswith("t_small.png") and st[2]["baseColorMap"].endswith("t.png")
     assert sorted(p.name for p in d.iterdir()) == ["h.materials.json", "t_a.dds", "t_a_o.data.dds", "t_small.png"]
+
+
+def test_keep_materials(tmp_path):
+    d = tmp_path / "art" / "shapes" / "h"
+    d.mkdir(parents=True)
+    for n, size in (("big", 5000), ("big_o", 3000), ("other", 4000), ("small", 10)):
+        (d / f"t_{n}.dds").write_bytes(b"x" * size)
+    L = "/levels/x/art/shapes/h/t_"
+    mat = lambda *t: {"Stages": [{f"m{k}": f"{L}{v}.dds" for k, v in enumerate(t)}, {}]}  # noqa: E731
+    (d / "h.materials.json").write_text(json.dumps({"a": mat("big", "big_o"), "b": mat("big"), "c": mat("other"),
+                                                    "d": mat("small")}))
+    assert td.keep_materials(str(tmp_path), "x", min_bytes=1000) == (["a", "c"], 12000)
+    assert td.keep_materials(str(tmp_path), "x", min_bytes=1000, max_bytes=9000) == (["a"], 8000)
