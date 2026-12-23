@@ -39,3 +39,4 @@
 2026-12-23T17:51:52Z Lugano, Locarno, Bellinzona, ti_0_m1, ti_m1_0 from their final zones
 2026-12-23T20:02:21Z Lugano's tiles with the view distance (view_dist.py), for the Z_ variants
 2026-12-23T20:29:40Z Mendrisio (ti_1_m2) from its final zone of 20:17Z, with the view distance
+2026-12-23T21:13:57Z Lugano with the clean facades of Piazza Riforma (zone of 20:48Z); Bellinzona and Locarno again with the view distances
