@@ -487,6 +487,7 @@ namespace MagliasinaLauncher
                 }
                 // the one-shot join request and our in-game extension (a failure here leaves the join to the player)
                 TicinoMods.Off(user);
+                FastStart.RestoreIfIdle();     // BeamMP turns the other mods off and on by itself
                 try { BeamMP.PrepareJoin(user, onlineInfo?.Name, s.OnlineName, s.OnlineGuest, T.Lang); }
                 catch (Exception x) { Log.Write("online: join request: " + x); }
                 BeamMP.Start(onlineExe);

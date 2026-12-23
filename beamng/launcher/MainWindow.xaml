@@ -126,6 +126,20 @@
           <TextBlock x:Name="StatsText" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
         </DockPanel>
       </Border>
+      <!-- the graphics are set heavier than this PC should take (Core/Advice.cs), once -->
+      <Border x:Name="AdviceNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="4" Visibility="Collapsed"
+              Background="{StaticResource BlueSoft}" BorderBrush="#B9D0E4" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
+        <DockPanel>
+          <Button x:Name="AdviceUse" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" MinHeight="0" Height="Auto" FontSize="14" Padding="18,8" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="AdviceUse_Click"/>
+          <Button x:Name="AdviceClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="AdviceClose_Click"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="AdviceTitle" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock x:Name="AdviceText" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
       <!-- the game crashed: offer the lowest graphics -->
       <Border x:Name="CrashNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="6" Visibility="Collapsed"
               Background="#FBEAE7" BorderBrush="#E7B9B2" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
@@ -264,6 +278,12 @@
             <Button x:Name="PlayOldButton" Style="{StaticResource Link}" Margin="18,0,0,0" Click="PlayOld_Click" Visibility="Collapsed">
               <TextBlock x:Name="PlayOldText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
             </Button>
+          </StackPanel>
+
+          <!-- the player's other mods off while playing (Core/FastStart.cs); shown when there are any -->
+          <StackPanel x:Name="FastPanel" Margin="0,12,0,0" Visibility="Collapsed">
+            <CheckBox x:Name="FastBox" Checked="Fast_Changed" Unchecked="Fast_Changed"/>
+            <TextBlock x:Name="FastHint" Foreground="{StaticResource Muted}" FontSize="12" Margin="26,2,0,0" TextWrapping="Wrap"/>
           </StackPanel>
 
           <!-- back to the previous version; other mods that change the map -->
@@ -406,6 +426,17 @@
             <Button x:Name="PerfWhat" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="26,4,0,0" Click="PerfWhat_Click"/>
 
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <!-- the preset for this PC, by its graphics card and RAM (Core/Advice.cs) -->
+            <Border x:Name="GfxAdvice" Background="{StaticResource BlueSoft}" CornerRadius="10" Padding="16,12" Margin="0,2,0,10" Visibility="Collapsed">
+              <DockPanel>
+                <Button x:Name="GfxAdviceUse" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" Height="38" FontSize="14" Padding="18,0" Margin="16,0,0,0"
+                        VerticalAlignment="Center" Click="GfxAdviceUse_Click"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="GfxAdviceTitle" FontWeight="SemiBold" FontSize="14"/>
+                  <TextBlock x:Name="GfxAdviceText" FontSize="12.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+              </DockPanel>
+            </Border>
             <TextBlock x:Name="GfxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <WrapPanel>
               <Button x:Name="GfxLowestButton" Style="{StaticResource Secondary}" Margin="0,0,8,8" Click="GfxLowest_Click"/>

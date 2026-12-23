@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 
 namespace MagliasinaLauncher.Core
@@ -17,7 +16,6 @@ namespace MagliasinaLauncher.Core
     public static class TicinoMods
     {
         const string WatchMutex = @"Local\MagliasinaNG.TicinoWatch";
-        static readonly object Lock = new object();
         static Process watcher;
 
         public static bool Installed(string user) =>
@@ -68,27 +66,7 @@ namespace MagliasinaLauncher.Core
             using (var m = new Mutex(true, WatchMutex, out bool first))
             {
                 if (!first) { Log.Write("ticino watch: another one is at work"); return; }
-                bool Starting() { try { using (var p = Process.GetProcessById(starter)) return !p.HasExited; } catch { return false; } }
-
-                // the game comes while start_ticino.ps1 runs (it waits up to 90 s), or a few seconds after
-                var clock = Stopwatch.StartNew();
-                var gone = Stopwatch.StartNew();
-                while (!BeamNG.Running() && clock.Elapsed.TotalMinutes < 5)
-                {
-                    if (Starting()) gone.Restart();
-                    else if (gone.Elapsed.TotalSeconds > 10) break;
-                    Thread.Sleep(500);
-                }
-                bool came = BeamNG.Running();
-                clock.Restart();
-                gone.Restart();
-                while (came)
-                {
-                    if (BeamNG.Running()) gone.Restart();
-                    // Steam may close the game right after the start and open it again
-                    else if (!Starting() && gone.Elapsed.TotalSeconds > (clock.Elapsed.TotalSeconds < 120 ? 20 : 3)) break;
-                    Thread.Sleep(1000);
-                }
+                bool came = GameWatch.WaitForEnd(starter);
                 Log.Write(came ? "ticino watch: the game has ended" : "ticino watch: the game did not start");
                 for (int i = 0; i < 10 && !Set(user, false); i++) Thread.Sleep(1000);
             }
@@ -101,53 +79,33 @@ namespace MagliasinaLauncher.Core
         /// start would turn it on. False when the file could not be read or written.</summary>
         public static bool Set(string user, bool on)
         {
-            lock (Lock)
+            string mods = BeamNG.Mods(user);
+            return ModsDb.Edit(user, "ticino mods", list =>
             {
-                string mods = BeamNG.Mods(user), db = Path.Combine(mods, "db.json");
-                // no list yet: the game makes it at its next start with every zip on
-                if (!File.Exists(db)) return true;
-                try
+                int changed = 0;
+                var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var e in list.Values.OfType<Dictionary<string, object>>())
                 {
-                    if (!(Settings.Json.DeserializeObject(File.ReadAllText(db, Encoding.UTF8)) is Dictionary<string, object> root)
-                        || !(root.TryGetValue("mods", out var m) && m is Dictionary<string, object> list))
-                    {
-                        Log.Write("ticino mods: db.json without mods");
-                        return false;
-                    }
-                    int changed = 0;
-                    var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (var e in list.Values.OfType<Dictionary<string, object>>())
-                    {
-                        string full = ((e.TryGetValue("fullpath", out var f) ? f as string : null) ?? "").Replace('\\', '/');
-                        if (!IsTicino(full.Substring(full.LastIndexOf('/') + 1)) || full.IndexOf("/multiplayer/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
-                        known.Add(full);
-                        bool active = !(e.TryGetValue("active", out var a) && a is bool b && !b);
-                        if (active == on) continue;
-                        e["active"] = on;
-                        changed++;
-                    }
-                    foreach (var z in Zips(mods))
-                    {
-                        if (known.Contains(z.Key)) continue;
-                        // the game's own name of a mod: its path in mods, lower case, without the slashes
-                        string name = z.Key.Substring("/mods/".Length).Replace("/", "").ToLowerInvariant();
-                        name = name.Substring(0, name.Length - 4);
-                        if (list.ContainsKey(name)) continue;
-                        list[name] = Entry(z.Key, name, z.Value, on);
-                        changed++;
-                    }
-                    if (changed == 0) return true;
-                    Directory.CreateDirectory(Settings.Dir);
-                    File.Copy(db, Path.Combine(Settings.Dir, "db.json.bak"), true);
-                    // whole or not at all: a half db.json would make the game turn every mod on
-                    string tmp = db + ".mng_tmp";
-                    File.WriteAllText(tmp, Settings.Json.Serialize(root), new UTF8Encoding(false));
-                    File.Replace(tmp, db, null);
-                    Log.Write($"ticino mods: {changed} turned {(on ? "on" : "off")} in mods\\db.json");
-                    return true;
+                    string full = ModsDb.FullPath(e);
+                    if (!IsTicino(full.Substring(full.LastIndexOf('/') + 1)) || full.IndexOf("/multiplayer/", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+                    known.Add(full);
+                    if (ModsDb.IsOn(e) == on) continue;
+                    e["active"] = on;
+                    changed++;
                 }
-                catch (Exception e) { Log.Write("ticino mods: db.json not changed: " + e.Message); return false; }
-            }
+                foreach (var z in Zips(mods))
+                {
+                    if (known.Contains(z.Key)) continue;
+                    // the game's own name of a mod: its path in mods, lower case, without the slashes
+                    string name = z.Key.Substring("/mods/".Length).Replace("/", "").ToLowerInvariant();
+                    name = name.Substring(0, name.Length - 4);
+                    if (list.ContainsKey(name)) continue;
+                    list[name] = Entry(z.Key, name, z.Value, on);
+                    changed++;
+                }
+                if (changed > 0) Log.Write($"ticino mods: {changed} turned {(on ? "on" : "off")} in mods\\db.json");
+                return changed;
+            });
         }
 
         /// <summary>The Ticino zips in mods and its folders (links to another disk included), by the game's path.</summary>

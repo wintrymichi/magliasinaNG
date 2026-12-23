@@ -28,6 +28,10 @@ Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The 
 
 Every download shows its speed and the time left (1.10).
 
+**Recommended graphics** (1.12): the launcher reads your graphics card and RAM and proposes the right preset, one click
+in Settings. **Fast start** (1.12): a box under «Play» turns your other mods off while you play the map and on again
+when you close the game.
+
 **Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
 memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
 launcher, and the switch is in Settings.
