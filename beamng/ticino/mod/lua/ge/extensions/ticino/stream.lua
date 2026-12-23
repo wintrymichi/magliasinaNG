@@ -32,6 +32,8 @@ local objects = require('ticino/objects')
 local forest = require('ticino/forest')
 local png = require('ticino/png')
 local bc7 = require('ticino/bc7')
+local tercache = require('ticino/tercache')
+local terkeep = require('ticino/terkeep')
 local helper = require('ticino/helper')
 local files = require('ticino/files')
 local pace = require('ticino/pace')
@@ -103,7 +105,10 @@ M.FAR_APART = 0            -- frames between the swap of the terrain and the far
                            -- it): in flight the swap frame costs 80-106 ms of shadows whatever the block's size, standing
                            -- 35, and about 16 far tiles change in it (a test, 2026-12-23). 0: all in the swap's frame
 M.BASE_FORMAT = 'png'      -- the combined map's file: 'png' (the game cooks it into a BC7 DDS in the frame of the swap, 43-48 ms)
-                           -- or 'dds', cooked here in the frames before (bc7.lua, ~13 ms in all); not with the helper's
+                           -- or 'cache': the PNG and, cooked in the frames before (bc7.lua ~13 ms in all, or the helper),
+                           -- the file the game would make of it in its own cache (tercache.lua): nothing to cook at the move.
+                           -- 'dds' (the material names a .dds): the game draws that ground BLACK, only for comparisons
+M.TER_KEEP = false         -- the terrain's cooked textures kept loaded between two moves (terkeep.lua; not flown yet)
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
                            -- then terrainFile: checked after the swap, back to setPosition if the block did not move)
@@ -508,6 +513,13 @@ local function frameStats()
   local d = now - f.last
   f.last = now
   f.n = f.n + 1
+  -- the frames of the next window's files by the wall clock, start of onUpdate to start of onUpdate: a frame's Lua and its
+  -- render together (the game's dtRaw splits them): the longest, and the one that ended the files
+  local j = st.job
+  if j and not j.helper and j.frames > 0 and not j.endMs then
+    if d > (j.maxMs or 0) then j.maxMs = d end
+    if j.done then j.endMs, j.endLua, j.endEngine, j.endFrame = d, st.luaMs or 0, pace.engineTop(4), st.gate.frame end
+  end
   local oc, fc = objects.counts(), forest.counts()
   st.frameT0 = st.frameT0 or now                 -- when the frame that ends now began
   local tags = d > 50 and frameTags(oc, fc, st.snapO, st.snapF) or nil
@@ -589,6 +601,35 @@ local function perfLine(t)
 end
 
 -- ------------------------------------------------------------------ window files
+-- the ao maps of the streamed materials, each once (part of the cache file's name); read before the first move changes a
+-- field, and only the colour map ever changes
+local function aoMaps()
+  if not st.aos then
+    local seen = {}
+    st.aos = {}
+    for _, bm in ipairs(st.baseMats) do
+      local ao = tostring(bm.obj:getField('aoBaseTex', 0) or '')
+      if not seen[ao] then seen[ao] = true; st.aos[#st.aos + 1] = ao end
+    end
+  end
+  return st.aos
+end
+
+-- BASE_FORMAT 'cache': the cooked map (a string, or a function that makes it) of the PNG at p, into the game's cache; the
+-- job's files grow by it. An error costs only the gain: the game cooks the PNG itself
+local function putCache(job, p, data)
+  local ok, res = pcall(function()
+    return tercache.put(p, aoMaps(), type(data) == 'function' and data() or data)
+  end)
+  if ok then
+    job.cache = res
+    if M.DIAG then job.cacheSeen = tercache.names() end
+  elseif not st.cacheErr then
+    st.cacheErr = true
+    log('W', 'ticino', 'terrain cache file not written, the game cooks the map itself: ' .. tostring(res))
+  end
+end
+
 -- A coroutine that writes the window at (wx, wy) and returns its files. yieldFn decides when to give the frame back.
 local function makeJob(wx, wy)
   st.serial = st.serial + 1
@@ -598,7 +639,20 @@ local function makeJob(wx, wy)
   local h = useHelper() and M.BASE_COMBINED and st.layerKey and helper.take(wx, wy)
   if h then
     job.ter, job.base, job.helper = h.ter, { combined = h.base }, true
-    job.co = coroutine.create(function() return true end)
+    if h.dds then job.extra = { h.dds } end
+    job.co = coroutine.create(function(yieldFn)
+      if M.BASE_FORMAT ~= 'cache' or not h.base then return true end
+      local data = h.dds and tercache.read(h.dds)
+      -- an older helper, or a window made before it was asked: cooked here, same pixels (not with the Ticino server: a
+      -- block that it has not unpacked yet would be grey here)
+      if data or not files.serving() then
+        putCache(job, h.base, data or function()
+          local Wp = st.cfg.window / st.cfg.basePx
+          return table.concat(bc7.parts(terwin.baseAt(st.tcache, st.bcache, st.cfg, st.layerKey, wx, wy, Wp, yieldFn), Wp, yieldFn))
+        end)
+      end
+      return true
+    end)
     return job
   end
   job.co = coroutine.create(function(yieldFn)
@@ -616,6 +670,7 @@ local function makeJob(wx, wy)
         local p = M.TEMP .. 'base_' .. serial .. (dds and '.dds' or '.png')
         assert(terwin.writeParts(p, dds and bc7.parts(rows, Wp, yieldFn) or png.parts(rows, Wp, Wp, yieldFn), yieldFn))
         job.base.combined = p
+        if M.BASE_FORMAT == 'cache' then putCache(job, p, function() return table.concat(bc7.parts(rows, Wp, yieldFn)) end) end
       end)
       if not ok then
         log('E', 'ticino', 'combined base map failed, back to one map a material: ' .. tostring(err))
@@ -656,6 +711,8 @@ local function removeFiles(job)
   if not job then return end
   local fs = { job.ter }
   for _, p in pairs(job.base or {}) do fs[#fs + 1] = p end
+  for _, p in ipairs(job.cache or {}) do fs[#fs + 1] = p end
+  for _, p in ipairs(job.extra or {}) do fs[#fs + 1] = p end
   for _, p in ipairs(fs) do
     if p and FS:fileExists(p) then pcall(function() FS:removeFile(p) end) end
   end
@@ -734,9 +791,14 @@ local function apply(job, kind)
     buildMs = job.ms, buildFrames = job.frames, applyMs = tApply, grassMs = tGrass, farMs = tFar,
     baseMs = tBase, posMs = tPos, terMs = tTer, postMs = tPost, helper = job.helper and 1 or 0, helperWaitMs = job.waitMs } }
   st.afterSwap = { rec = st.watch.rec, n = 0 }
+  if job.cacheSeen and mode ~= 'jump' then st.cacheCheck = { job = job, frames = 60 } end
   log('I', 'ticino', string.format('%s: window at (%d, %d): files %.0f ms in %d frames' .. (job.helper and ' (helper)' or '') .. ', swap %.1f ms (base %.1f, '
     .. 'position %.1f, terrainFile %.1f, postApply %.1f), grass %.1f ms', kind, job.wx, job.wy, job.ms, job.frames,
     tApply, tBase, tPos, tTer, tPost, tGrass))
+  if job.endMs then
+    log('I', 'ticino', string.format('window files: last frame %.1f ms (lua %.1f; engine %s), longest %.1f ms, swap %d '
+      .. 'frames after it', job.endMs, job.endLua, job.endEngine, job.maxMs, st.gate.frame - job.endFrame))
+  end
 end
 
 -- The drawn terrain's pieces (TER_MODE 'pieces'): the files of the next missing piece, budgetMs of Lua a frame, then the
@@ -940,6 +1002,8 @@ local function readSettings(cfg)
   if M.bldKmSet then
     objects.FAR_BLD_RADIUS = math.floor(s.bldKm * 1000 / (cfg.cell * cfg.square) + 0.5)
   end
+  if type(s.baseCache) == 'boolean' then M.BASE_FORMAT = s.baseCache and 'cache' or 'png' end
+  if type(s.terKeep) == 'boolean' then M.TER_KEEP = s.terKeep end
   if s.terMode == 'window' or s.terMode == 'pieces' then M.TER_MODE = s.terMode end
   if type(s.terPiece) == 'number' then pieces.SIZE = s.terPiece end
   applyFields(s, cfg, 'setting')
@@ -978,6 +1042,7 @@ local function start()
   end
   if not FS:directoryExists(M.TEMP) then FS:directoryCreate(M.TEMP, true) end
   -- the zone files: from the packs in mods, or from the Ticino server (files.lua) when it runs and they are not there
+  helper.DDS = M.BASE_FORMAT == 'cache'
   if M.HELPER then helper.init(cfg, clock) end
   files.init(cfg, clock, M.HELPER and helper.info() or nil)
   local group = scenetree.findObject(M.GROUP)
@@ -1044,6 +1109,10 @@ local function start()
   M.applyView()
   if not M.AI_MAP then M.noAIMap() end
   if M.TEX_WARM then texwarm.start(M.LEVEL) end
+  if M.TER_KEEP then
+    local _, mats = pieces.slotPx(M.LEVEL)
+    terkeep.start(tercache.levelFiles(mats, st.layerKey))
+  end
   if M.SIGN_WARM then
     texwarm.rollInit(M.LEVEL)
     objects.warmReady = texwarm.shapeReady
@@ -1084,6 +1153,7 @@ local function stop()
   texwarm.clear()
   texwarm.keepClear()
   texwarm.rollClear()
+  terkeep.clear()
   objects.warmReady = function() return true end
   st = nil
 end
@@ -1179,13 +1249,46 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n)
   if not mayChange() then return true end
   local job = st.job
   st.job = nil
-  if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() end
+  if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() else removeFiles(job) end
   return true
+end
+
+-- Diagnostics, 60 frames after a move: did the game cook a terrain map after all (a file in its cache that is new since our
+-- file was written, under a name that is not ours)?
+local function checkCache()
+  local c = st.cacheCheck
+  c.frames = c.frames - 1
+  if c.frames > 0 then return end
+  st.cacheCheck = nil
+  st.ourNames = st.ourNames or {}
+  for _, j in ipairs({ c.job, st.curJob or c.job, st.job or c.job }) do
+    for _, p in ipairs(j.cache or {}) do st.ourNames[tercache.name(p)] = true end
+  end
+  local new, now = {}, tercache.names()
+  if not now[tercache.name(c.job.cache[1])] then
+    log('W', 'ticino', 'terrain cache: our own file is not in the list of the folder, nothing can be said')
+    return
+  end
+  for n in pairs(now) do
+    if not c.job.cacheSeen[n] and not st.ourNames[n] then new[#new + 1] = n end
+  end
+  c.job.cacheSeen = nil
+  log(#new > 0 and 'W' or 'I', 'ticino', #new == 0 and 'terrain cache: nothing cooked by the game at this move'
+    or string.format('terrain cache: %d files cooked by the game at this move: %s', #new, table.concat(new, ' ', 1, math.min(#new, 4))))
 end
 
 local function onUpdate(dtReal)
   if not st then return end
   frameStats()
+  if st.cacheCheck then checkCache() end
+  if M.TER_KEEP and st.moves > 0 and not st.resumeIn and not terkeep.done() and (not M.GATE or st.gate:open()) then
+    local ok, err = pcall(terkeep.step)
+    if ok and err then st.gate:worked() end
+    if not ok then
+      M.TER_KEEP = false
+      log('W', 'ticino', 'terrain textures not kept: ' .. tostring(err))
+    end
+  end
   -- the textures of the level art are cooked before any streamed object binds them (texwarm.lua), the game paused
   if texwarm.running() then
     if not st.warmPaused then pause(true); st.warmPaused = true end

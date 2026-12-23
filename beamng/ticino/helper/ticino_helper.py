@@ -11,7 +11,8 @@ same from the same blocks with numpy, before the game asks for it, and leaves re
                                                  window it is in, the follow places, a jump window if any
     <user>/temp/ticino/helper/r_<wx>_<wy>.json   one per ready window: {"ter": ..., "base": ...} (game paths); the
                                                  mod deletes it when it takes the files, and later the files
-    <user>/temp/ticino/helper/h<n>_<wx>_<wy>.ter / .png
+    <user>/temp/ticino/helper/h<n>_<wx>_<wy>.ter / .png (and .dds: the map cooked, when
+                                                 req.json asks for it)
 
 The window files are byte for byte what terwin.terParts and stream.lua's combinedRows write (the PNG is the same
 image, zlib-compressed instead of stored). Every file is written under a temporary name and renamed, so the game
@@ -169,6 +170,8 @@ class Windows:
             b = m.encode("latin-1")
             tail.append(bytes([len(b)]) + b)
         self.ter_tail = b"".join(tail)
+        self.dds = False           # the mod asked for the base map as the game's own cooked file too (req.json "dds")
+        self.last_dds = None
         self.cache = LRU(cache_mb * 1024 * 1024)
 
     def _terrain(self, bx, by):
@@ -233,7 +236,10 @@ class Windows:
         t0 = time.perf_counter()
         ter, L = self.ter(wx, wy)
         t1 = time.perf_counter()
-        png = encode_png(self.base_rgb(wx, wy, L)) if self.keys else None
+        rgb = self.base_rgb(wx, wy, L) if self.keys else None
+        png = encode_png(rgb) if self.keys else None
+        n = len(rgb) if self.keys else 0
+        self.last_dds = encode_dds(rgb) if self.dds and n >= 4 and n & (n - 1) == 0 else None
         t2 = time.perf_counter()
         return ter, png, (t1 - t0) * 1000, (t2 - t1) * 1000
 
@@ -248,6 +254,61 @@ def encode_png(rgb):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xFFFFFFFF)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
             + chunk(b"IDAT", data) + chunk(b"IEND", b""))
+
+
+def _bc7_blocks(px):
+    """px: float32 (blocks, 16, 3). BC7 mode 6, alpha 255, as mod/lua/ge/extensions/ticino/bc7.lua."""
+    mean = px.mean(1, keepdims=True)
+    d = px - mean
+    cov = np.einsum("nki,nkj->nij", d, d)
+    best = np.argmax(np.einsum("nii->ni", cov), 1)
+    v = cov[np.arange(len(px)), :, best]
+    for _ in range(4):
+        ln = np.sqrt((v * v).sum(1, keepdims=True))
+        v = np.where(ln < 1e-6, 0, v / np.maximum(ln, 1e-6))
+        v = np.einsum("nij,nj->ni", cov, v)
+    ln = np.sqrt((v * v).sum(1, keepdims=True))
+    v = np.where(ln < 1e-6, 0, v / np.maximum(ln, 1e-6))
+    t = np.einsum("nki,ni->nk", d, v)
+    lo, hi = t.min(1, keepdims=True), t.max(1, keepdims=True)
+
+    def q7(e):                                             # the 7 bits of an end whose last bit is 1
+        return np.clip(np.floor((mean[:, 0] + e * v - 1) / 2 + 0.5), 0, 127).astype(np.uint64)
+    e0, e1 = q7(lo), q7(hi)
+    span = hi - lo
+    k = np.floor((t - lo) * np.where(span > 1e-6, 15 / np.maximum(span, 1e-6), 0) + 0.5).astype(np.uint64)
+    flip = k[:, :1] > 7                                    # the first pixel's index has 3 bits
+    k = np.where(flip, 15 - k, k)
+    e0, e1 = np.where(flip, e1, e0), np.where(flip, e0, e1)
+    a = np.full(len(px), 0x40, np.uint64)
+    for c in range(3):
+        a |= e0[:, c] << np.uint64(7 + 14 * c)
+        a |= e1[:, c] << np.uint64(14 + 14 * c)
+    a |= np.uint64(127 << 49) | np.uint64(127 << 56) | np.uint64(1 << 63)
+    b = np.ones(len(px), np.uint64) | (k[:, 0] << np.uint64(1))
+    for i in range(1, 16):
+        b |= k[:, i] << np.uint64(4 * i)
+    return np.stack([a, b], 1).astype("<u8").tobytes()
+
+
+def encode_dds(rgb):
+    """The base colour map as the file the game cooks of it: BC7 sRGB, all mipmaps, rows from the top."""
+    n = len(rgb)
+    mips = n.bit_length()
+    out = [b"DDS " + struct.pack("<7I", 124, 0xA1007, n, n, n * n, 1, mips) + bytes(44) + struct.pack("<2I", 32, 4)
+           + b"DX10" + bytes(20) + struct.pack("<5I", 0x401008, 0, 0, 0, 0) + struct.pack("<5I", 99, 3, 0, 1, 0)]
+    a = rgb.astype(np.float32)
+    while True:
+        w = len(a)
+        if w < 4:
+            a4 = np.tile(a, (4 // w, 4 // w, 1))
+        else:
+            a4 = a
+        q = len(a4) // 4
+        out.append(_bc7_blocks(a4.reshape(q, 4, q, 4, 3).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 3)))
+        if w == 1:
+            return b"".join(out)
+        a = a.reshape(w // 2, 2, w // 2, 2, 3).mean((1, 3))
 
 
 STAGING = "ticino_staging"
@@ -372,6 +433,7 @@ class Helper:
             W = int(r["n"]) * int(r["cell"])
         except (KeyError, TypeError, ValueError):
             W = self.wins.W
+        self.wins.dds = bool(r.get("dds"))
         if W != self.wins.W and W > 0 and W % self.wins.P == 0:
             log("window size %d -> %d samples" % (self.wins.W, W))
             for w in list(self.ready):
@@ -447,6 +509,11 @@ class Helper:
             write_atomic(p, png)
             fs.append(p)
             man["base"] = GAME_DIR + stem + ".png"
+        if self.wins.last_dds is not None:
+            p = os.path.join(self.dir, stem + ".dds")
+            write_atomic(p, self.wins.last_dds)
+            fs.append(p)
+            man["dds"] = GAME_DIR + stem + ".dds"
         man["ms"] = round(ms_ter + ms_png, 1)
         mp = os.path.join(self.dir, "r_%d_%d.json" % (wx, wy))
         write_atomic(mp, json.dumps(man).encode())

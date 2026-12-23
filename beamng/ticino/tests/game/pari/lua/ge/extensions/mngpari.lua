@@ -5,7 +5,7 @@
 -- Config: /mngpari/cfg.json
 --   { "label": "ticino_lugano", "level": "ticino", "spawn": "ti_1_0_spawn_mid", "mode": "ai", "seconds": 600,
 --     "settle": 30, "speedMode": "legal", "aggression": 0.4, "speed": 33, "points": [[x, y], ...] }
--- Results: /mngpari/<label>_frames.csv (t_s, ms, x, y, kmh) and /mngpari/<label>_summary.txt; progress in /mngpari/out.txt.
+-- Results: /mngpari/<label>_frames.csv (t_s, ms, x, y, kmh, wall_ms) and /mngpari/<label>_summary.txt; progress in /mngpari/out.txt.
 local M = {}
 
 local cfg, phase, t, tTotal = nil, 'menu', 0, 0
@@ -70,8 +70,8 @@ local function summary()
     ms[n], c33, c50, c100, c200, slow / 1000, memMB())
   out(s)
   pcall(writeFile, '/mngpari/' .. cfg.label .. '_summary.txt', s .. '\n')
-  local rows = { 't_s,ms,x,y,kmh' }
-  for i, f in ipairs(frames) do rows[i + 1] = string.format('%.3f,%.2f,%.0f,%.0f,%.0f', f[1], f[2], f[3], f[4], f[5]) end
+  local rows = { 't_s,ms,x,y,kmh,wall_ms' }
+  for i, f in ipairs(frames) do rows[i + 1] = string.format('%.3f,%.2f,%.0f,%.0f,%.0f,%.2f', f[1], f[2], f[3], f[4], f[5], f[6] or 0) end
   pcall(writeFile, '/mngpari/' .. cfg.label .. '_frames.csv', table.concat(rows, '\n') .. '\n')
 end
 
@@ -92,9 +92,21 @@ local function ready()
   return scenetree.findObject('theLevelInfo') ~= nil
 end
 
--- dtReal is smoothed by the game and hides every spike: the frame time is dtRaw
+-- dtReal is smoothed by the game and hides every spike: the frame time is dtRaw. But the engine reads that clock between
+-- the Lua and the render of a frame: a frame of 31 ms of Lua and 80 of render is two rows, 40 and 80. wall_ms (the time
+-- from this onUpdate to the last one) holds both.
+local wallClock, wallLast = nil, nil
+local function wallMs()
+  if wallClock == nil then
+    local ok, h = pcall(function() return hptimer() end)
+    wallClock = ok and h or false
+    return 0
+  end
+  return wallClock and wallClock:stopAndReset() or 0
+end
 local function onUpdate(dtReal, dtSim, dtRaw)
   local dt = dtRaw or dtReal or 0
+  wallLast = wallMs()
   t = t + dt
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngpari/cfg.json')
@@ -155,7 +167,7 @@ local function onUpdate(dtReal, dtSim, dtRaw)
       end
     end
     if cfg.mode == 'ai' and kmh < 2 and math.floor(tTotal / 20) ~= math.floor((tTotal - dt) / 20) then aiDrive() end
-    frames[#frames + 1] = { tTotal, dt * 1000, px, py, kmh }
+    frames[#frames + 1] = { tTotal, dt * 1000, px, py, kmh, wallLast }
     if math.floor(tTotal / 30) ~= math.floor((tTotal - dt) / 30) then
       out(string.format('t=%.0f at %.0f %.0f %.0f km/h, %d frames, mem %.0f MB', tTotal, px, py, kmh, #frames, memMB()))
     end

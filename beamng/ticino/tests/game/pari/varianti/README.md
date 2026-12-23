@@ -79,3 +79,20 @@ frames after it (against `T_finestra`): is the 80-106 ms of the swap frame the t
 
 `V_mappa_dds`: the window's base colour map given as a finished BC7 DDS (bc7.lua) instead of a PNG that the game cooks
 in the frame of the swap (43-48 ms, TextureCooker lines in beamng.log), against the defaults. Same colours to the eye?
+
+## The terrain move without the hitch (2026-12-23, not flown yet)
+
+Where the ~130 ms of a move go: 43-48 the base colour map cooked by the game, ~35 the ~41 other terrain textures read again
+at every `terrainFile`, ~31 Lua (mostly `terrainFile` itself, which grows with the window's area). One variant for each part:
+
+| file | what it tests | proof in beamng.log | expected |
+|---|---|---|---|
+| W_cache.json | the cooked map put in the game's own cache under its own name (tercache.lua), works with the helper on, old or new | with `"diagnostics": true` the line `terrain cache: nothing cooked by the game at this move`; no `Texture added for packing` line within a second of a move | ~130 -> ~80 ms, same picture |
+| W_cache_tenute.json | and the other terrain textures kept loaded by parked quads (terkeep.lua) | `terrain textures kept loaded: N of N files`; the swap's times against W_cache; the video memory (~170 MB more if nothing is shared) | up to 35 ms less, or nothing: not proven |
+| W_cache_512.json | and a 512 window: rejected before only because each of its moves cooked a map too; the car at least ~96 m from the edge | as above | ~20 ms less a move, three times as many moves |
+| W_cache_512_tenute.json | all three, only if the two above both help | | |
+
+Start to measure after the line `terrain textures kept loaded`. Order: E_base (or the defaults of the day), W_cache, W_cache_tenute, W_cache_512, in the same PC session. Look at the ground from above
+once in W_cache (a map the game does not take is BLACK from afar). Use the `wall_ms` column of frames.csv: the engine reads
+its clock between the Lua and the render of a frame, so a frame of 31 + 80 ms was two rows of 40 and 80 in `ms`
+(this is most likely the "38 ms frame before the swap"); the log line `window files: last frame ...` tells the rest.
