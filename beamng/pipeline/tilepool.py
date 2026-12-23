@@ -27,6 +27,12 @@ def workers(default=1):
     return max(1, n)
 
 
+def level_workers(zi):
+    """workers() for the shapes of a level in a folder (bng.LevelFiles); 1 for an open zip, which forks cannot share."""
+    import bng
+    return workers() if isinstance(zi, bng.LevelFiles) else 1
+
+
 def _call(item):
     return _FN(STATE, item)
 

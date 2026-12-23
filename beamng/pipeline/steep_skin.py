@@ -45,6 +45,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import tilepool
 from lamps import read_items
 from config import LEVEL_NAME
 
@@ -486,7 +487,7 @@ def materials():
 def footprints(zi, lv, n, x0, y0, sq, groups):
     """(n, n) bool: the terrain vertices nearest to a sample (every FOOT_STEP m) of a triangle of the pipeline
     shapes of the groups (and their subgroups)."""
-    out = np.zeros((n, n), bool)
+    items = []
     for f in zi.namelist():
         if not f.endswith("items.level.json") or not any(f.startswith(f"{lv}/main/MissionGroup/{g}/") for g in groups):
             continue
@@ -494,24 +495,30 @@ def footprints(zi, lv, n, x0, y0, sq, groups):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
                 continue
-            try:
-                V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            except (AttributeError, ValueError):
-                continue
-            W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            for _, idx in parts:
-                t = W[idx[:, 0]].reshape(-1, 3, 3)[:, :, :2]
-                mark(out, t, x0, y0, sq)
-    return out
+            items.append((sn, o.get("position", [0, 0, 0])))
+
+    def of_shape(item):
+        sn, pos = item
+        try:
+            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        except (AttributeError, ValueError):
+            return np.zeros(0, np.int64)
+        W = V + np.asarray(pos, np.float64)
+        return np.unique(np.concatenate([np.zeros(0, np.int64)] + [
+            nearest(n, W[idx[:, 0]].reshape(-1, 3, 3)[:, :, :2], x0, y0, sq) for _, idx in parts]))
+    out = np.zeros(n * n, bool)
+    for got in tilepool.pmap(of_shape, items, tilepool.level_workers(zi), chunksize=4, label="footprints"):
+        out[got] = True
+    return out.reshape(n, n)
 
 
-def mark(out, t, x0, y0, sq):
-    """Set the vertices of out nearest to samples every FOOT_STEP m over the triangles t (m, 3, 2)."""
+def nearest(n, t, x0, y0, sq):
+    """The vertices (row * n + column) nearest to samples every FOOT_STEP m over the triangles t (m, 3, 2)."""
+    out = [np.zeros(0, np.int64)]
     if not len(t):
-        return
+        return out[0]
     L = np.max(np.linalg.norm(t - np.roll(t, 1, axis=1), axis=2), axis=1)
     k = np.clip(np.ceil(L / FOOT_STEP), 1, 400).astype(int)
-    n = out.shape[0]
     for kk in np.unique(k):
         tt = t[k == kk]
         i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
@@ -521,7 +528,8 @@ def mark(out, t, x0, y0, sq):
         c = np.rint((P[..., 0].ravel() - x0) / sq).astype(np.int64)
         r = np.rint((P[..., 1].ravel() - y0) / sq).astype(np.int64)
         ok = (c >= 0) & (c < n) & (r >= 0) & (r < n)
-        out[r[ok], c[ok]] = True
+        out.append(np.unique(r[ok] * n + c[ok]))
+    return np.concatenate(out)
 
 
 def split_max(Hn, R, C):
@@ -1190,7 +1198,6 @@ def _skin_tile(G, t):
 
 def steep_skin_step(root, report=None):
     import walls as pw
-    import tilepool
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"

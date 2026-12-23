@@ -889,11 +889,6 @@ def read_items(zi, name):
     return [json.loads(l) for l in zi.read(name).decode("utf-8").splitlines() if l.strip()]
 
 
-def level_workers(zi):
-    """tilepool.workers() for the shapes of a level in a folder; 1 for an open zip, which forks cannot share."""
-    return tilepool.workers() if isinstance(zi, bng.LevelFiles) else 1
-
-
 def top_faces(zi, objs, mats=None):
     """(faces of the materials `mats` (default UNPAVED), all) top faces (k, 3, 3) of the TSStatic shapes
     `objs` of the zip."""
@@ -919,7 +914,7 @@ def top_faces(zi, objs, mats=None):
             res.append((mat, t[n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5]))
         return res
     un, al = [], []
-    for res in tilepool.pmap(read, items, level_workers(zi), chunksize=2, label="top faces"):
+    for res in tilepool.pmap(read, items, tilepool.level_workers(zi), chunksize=2, label="top faces"):
         for mat, t in res:
             al.append(t)
             if mat in mats:
@@ -1456,7 +1451,7 @@ def keep_out_cells(zi, lv, points=None):
         t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 3)
         P = outline_samples(t)
         return np.unique(pu.cell_ids(P[:, 0], P[:, 1])), grid(P) if points is not None else None
-    for (g, _, _), (cells, pts) in zip(items, tilepool.pmap(samples, items, level_workers(zi), chunksize=2,
+    for (g, _, _), (cells, pts) in zip(items, tilepool.pmap(samples, items, tilepool.level_workers(zi), chunksize=2,
                                                             label="keep-out")):
         ids.append(cells)
         if pts is not None:

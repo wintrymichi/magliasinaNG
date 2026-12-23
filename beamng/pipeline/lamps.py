@@ -236,9 +236,7 @@ def faces(zi, lv, groups, keep=None):
             res.append((mat, t[up]))
         return res
     out = {}
-    # threads or forks cannot share an open zip: the workers are for a level in a folder (bng.LevelFiles)
-    nw = tilepool.workers() if isinstance(zi, bng.LevelFiles) else 1
-    for res in tilepool.pmap(up_faces, items, nw, chunksize=2, label="faces"):
+    for res in tilepool.pmap(up_faces, items, tilepool.level_workers(zi), chunksize=2, label="faces"):
         for mat, t in res:
             out.setdefault(mat, []).append(t)
     return {m: np.concatenate(v) for m, v in out.items()}

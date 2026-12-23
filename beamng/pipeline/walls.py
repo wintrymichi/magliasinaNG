@@ -1446,7 +1446,7 @@ def _ter_min(Q, z0, maxh, x, y, f=np.minimum):
 
 def _road_ground(zi, lv):
     """KD-tree of the vertices of the road surfaces (their flat triangles: not the skirts) and their heights."""
-    pts = []
+    items = []
     f = f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"
     if f not in zi.NameToInfo:
         return None, None
@@ -1454,14 +1454,22 @@ def _road_ground(zi, lv):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
             continue
-        text = zi.read(sn).decode("utf-8")
+        items.append((sn, o.get("position", [0, 0, 0])))
+
+    def flat(item):
+        text = zi.read(item[0]).decode("utf-8")
         if "<triangles" not in text:
-            continue
+            return []
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        W = V + np.asarray(item[1], np.float64)
+        out = []
         for mat, idx in parts:
             t, n, st = _steep(W, idx)
-            pts.append(t[~st].reshape(-1, 3))
+            out.append(t[~st].reshape(-1, 3))
+        return out
+    pts = []
+    for got in tilepool.pmap(flat, items, tilepool.level_workers(zi), chunksize=4, label="road ground"):
+        pts += got
     if not pts:
         return None, None
     P = np.unique(np.round(np.concatenate(pts), 3), axis=0)

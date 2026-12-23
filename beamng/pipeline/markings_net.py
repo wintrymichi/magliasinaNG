@@ -281,8 +281,7 @@ def shape_tris(zi, lv, objs, keep=None):
         Vw = V + np.asarray(item[1], np.float64)
         return [(mat, Vw[idx[:, 0]].reshape(-1, 3, 3)) for mat, idx in parts]
     out = {}
-    nw = tilepool.workers() if isinstance(zi, bng.LevelFiles) else 1        # an open zip cannot be shared by forks
-    for res in tilepool.pmap(read, items, nw, chunksize=2, label="shapes"):
+    for res in tilepool.pmap(read, items, tilepool.level_workers(zi), chunksize=2, label="shapes"):
         for mat, t in res:
             out.setdefault(mat, []).append(t)
     return {m: np.concatenate(v) for m, v in out.items()}
