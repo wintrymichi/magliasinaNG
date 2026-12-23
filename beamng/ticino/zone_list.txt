@@ -1,8 +1,5 @@
-# Ticino zones built by .github/workflows/zone_build.yml (one zone file name a line, beamng/ticino/zones/ti)
-# "<zone> data" also uploads its downloads + work (after the network step) for a build in the cloud session
-# 2026-12-23: the towns first (michi): Bellinzona (ti_1_3; its east side is ti_2_3), Locarno, Mendrisio; Lugano (ti_1_0)
-# is in the pilot run of zone_retry.txt. After them the other zones (every zone: zones/ti/index.json)
-ti_1_3
-ti_m1_2
-ti_1_m2
-ti_2_3
+# zone files (zones/ti/<name>.json) for ticino_zones.yml, one a line
+# 2026-12-23 night: the neighbours of the four towns, first full builds with the faster steps (Giubiasco, San Salvatore, Tenero)
+ti_1_2
+ti_1_m1
+ti_0_2

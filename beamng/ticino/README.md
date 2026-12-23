@@ -96,7 +96,7 @@ when the level starts:
 | `forestPassMs` | number, default `15` | milliseconds of Lua a frame may spend on trees (30 up to 2026-12-23) |
 | `signHoldMb` | number, default `400` | the shop signs' large textures are loaded one at a time before their shop front appears and kept, up to this many MB (counted by material: about half of it in memory); `0`: all in the frame of the shop front |
 | `baseCache` | `true` / `false`, default `true` | the ground's colour map of the next terrain window is given to the game already cooked, in the game's own texture cache; `false`: the game cooks it in the frame of the move (~50 ms more) |
-| `terKeep` | `true` / `false`, default `false` | (test) the other terrain textures stay loaded between two moves of the terrain window |
+| `terKeep` | `true` / `false`, default `true` | the other terrain textures stay loaded between two moves of the terrain window; `false`: the game reads them again at every move (~15 ms more) |
 | `kindWarm` | `true` (default), `false` | `true`: one material of every kind of the level's art is drawn behind the start's pause |
 | `texWarmDds` | `true` (default), `false` | `true`: the materials of the level's art whose textures are DDS are drawn once behind the start's pause too, so their first draw does not come while driving; `false`: only those with a PNG (as on 2026-12-23) |
 | `terrainShadows` | `true` (default), `false` | `false`: the terrain casts no sun shadows (BeamNG.Earth: each terrain move redrew the sun's shadow map, up to 1/3 s on slow GPUs); for tests until checked against screenshots of the mountains |

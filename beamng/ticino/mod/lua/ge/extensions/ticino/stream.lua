@@ -108,7 +108,10 @@ M.BASE_FORMAT = 'cache'    -- the combined map's file. 'cache': the PNG and, coo
                            -- the helper), the file the game would make of it in its own cache (tercache.lua): nothing to cook
                            -- at the move, 130 -> 81 ms on average (PC flight 2026-12-23). 'png': the game cooks it in the frame
                            -- of the move. 'dds' (the material names a .dds): that ground is BLACK, only for comparisons
-M.TER_KEEP = false         -- the terrain's cooked textures kept loaded between two moves (terkeep.lua; not flown yet)
+M.TER_KEEP = true          -- the terrain's cooked textures kept loaded between two moves (terkeep.lua): a move 81 -> 66 ms
+M.OLD_FILES_MS = 15000     -- the files of a window left behind are deleted this long after: the game keeps a texture some
+                           -- seconds more and logs "Failed to create resource" when its file goes meanwhile
+M.CACHE_AGE_MS = 250       -- a cache file just written is given to the terrain only after this long (not at a jump)
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
                            -- then terrainFile: checked after the swap, back to setPosition if the block did not move)
@@ -511,6 +514,7 @@ local function frameStats()
     return
   end
   local d = now - f.last
+  M.frameMs = d      -- the whole frame that ends now, its Lua and its render (tests/game/pari: any later clock cuts it in two)
   f.last = now
   f.n = f.n + 1
   -- the frames of the next window's files by the wall clock, start of onUpdate to start of onUpdate: a frame's Lua and its
@@ -622,7 +626,7 @@ local function putCache(job, p, data)
     return tercache.put(p, aoMaps(), type(data) == 'function' and data() or data)
   end)
   if ok then
-    job.cache = res
+    job.cache, job.cacheAt = res, clock()
     if M.DIAG then job.cacheSeen = tercache.names() end
   elseif not st.cacheErr then
     st.cacheErr = true
@@ -718,6 +722,17 @@ local function removeFiles(job)
   end
 end
 
+-- the same, OLD_FILES_MS from now: one window a frame (all: at once)
+local function removeLater(job)
+  if job then st.old = st.old or {}; st.old[#st.old + 1] = { t = clock(), job = job } end
+end
+local function removeOld(all)
+  while st.old and st.old[1] and (all or clock() - st.old[1].t >= M.OLD_FILES_MS) do
+    removeFiles(table.remove(st.old, 1).job)
+    if not all then return end
+  end
+end
+
 -- the base colour maps of the job's window on the terrain materials (all, or only those of list)
 local function setBase(job, list)
   local cfg = st.cfg
@@ -781,7 +796,7 @@ local function apply(job, kind)
     objects.updateFar(cx, cy, job.wx / cfg.cell, job.wy / cfg.cell, n)
   end
   local tFar = clock() - t0 - tApply - tGrass
-  removeFiles(st.prevJob)
+  removeLater(st.prevJob)
   st.prevJob = st.curJob
   st.curJob = job
   st.moves = st.moves + 1
@@ -1150,6 +1165,7 @@ local function stop()
   objects.farCover, objects.reloadWith = nil, nil
   objects.clear()
   forest.clear()
+  removeOld(true)
   removeFiles(st.prevJob)
   removeFiles(st.curJob)
   if st.job then removeFiles(st.job) end
@@ -1251,6 +1267,7 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n)
       return true
     end
   end
+  if st.job.cacheAt and clock() - st.job.cacheAt < M.CACHE_AGE_MS then return false end
   if not mayChange() then return true end
   local job = st.job
   st.job = nil
@@ -1286,6 +1303,7 @@ local function onUpdate(dtReal)
   if not st then return end
   frameStats()
   if st.cacheCheck then checkCache() end
+  removeOld()
   if M.TER_KEEP and st.moves > 0 and not st.resumeIn and not terkeep.done() and (not M.GATE or st.gate:open()) then
     local ok, err = pcall(terkeep.step)
     if ok and err then st.gate:worked() end

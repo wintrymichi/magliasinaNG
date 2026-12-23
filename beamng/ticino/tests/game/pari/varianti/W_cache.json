@@ -1,1 +1,1 @@
-{"stream": {"SLOW_FRAME_MS": 45}, "baseCache": true}
+{"stream": {"SLOW_FRAME_MS": 45}, "baseCache": true, "terKeep": false}

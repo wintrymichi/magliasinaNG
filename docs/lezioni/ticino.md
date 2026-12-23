@@ -1781,6 +1781,14 @@ Mistakes of the comparison itself, to not repeat:
 - Flown at Magliaso with the helper on: a move 130 -> 81 ms on average, nothing cooked by the game in 8 moves, same colours. Left in
   the frame: 32 ms of Lua (terrainFile) and 39 of first draw. The laps' counts of long frames hardly change (over 50 ms 13 ->
   10): 6 moves a lap are few among them, so judge a change of the move by the frames of the moves, not by the lap.
+- `terKeep` flown: a move 81 -> 66 ms (shadows 39 -> 24), 36 of 36 files kept, video memory not higher: the game shares a texture
+  between an ordinary Material and the terrain. The same gain as BeamNG.Earth's native patch (texkeep), without touching the game.
+- "Failed to create resource: /TEMP/ART/TERRAINMATERIALCACHE/<hash>.DDS": the game wants to read again a file of ours that has gone (Earth
+  met it too, README of gcpatch) or, less likely, one just being written; one of three names was a helper window's map. So the
+  files of a left window go 15 s later, and a new cache file is used after 250 ms. Not yet confirmed by a log.
+- The ~31 ms of `terrainFile` are one engine call that Lua cannot split: it rebuilds the block's cell tree and scans each leaf of 64 x 64
+  samples three times (Earth measured ~80 % of the call there, the reading of the file ~1 ms). It follows the number of
+  leaves (1024: 256, 512: 64), not the materials nor the file's place or format. Only a smaller window lowers it.
 
 ## Every other long frame, from the logs we already had (2026-12-23, no game used)
 
@@ -1804,3 +1812,10 @@ Mistakes of the comparison itself, to not repeat:
 - A forest pass cut smaller is not a free gain (8 ms gives MORE frames over 33 in the model above): it was in the first X_ variants
   and was taken out, so that they change one thing at a time.
 - The simulator under load (tests running beside it) counts more long Lua frames: compare variants started together only.
+- **The bench's wall_ms still cut a terrain move in two (rows of ~40 and ~45 ms).** mngpari.onUpdate runs after the streamer's
+  in the same frame, so its stamp falls between the streamer's Lua and that frame's render: any clock read there does it.
+  The streamer stamps the start of its own update (`ticino_stream.frameMs`), before its work: start to start holds the whole frame.
+  The bench uses that in the Ticino. Older counts have a move as two rows over 33 ms.
+- The 123 ms frame of the Magliaso lap at (1130, -2309), Render 106, streamer still: that is the shore at Caslano's Piazza Lago. Of
+  the materials of the zone's shapes, the tile there brings one new (0.3 MB): it is not a texture that arrives with
+  the tile. Guess: the route turns there, so a whole new view is drawn for the first time in one frame.
