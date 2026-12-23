@@ -43,3 +43,25 @@ if __name__ == "__main__":
     test_cut_and_weld()
     test_along_edge_once()
     print("ok")
+
+
+def test_facilities_of_every_zone(tmp_path):
+    """Two zones list the station on their core edge, each with its pumps; one whose pumps are no object is left out."""
+    import json
+    import types
+
+    def station(name, node, n):
+        return {"name": name, "pumps": [[f"{node}_pump_area_{k}", f"{node}_pump_icon_{k}"] for k in range(1, n + 1)]}
+
+    srcs = []
+    for z, gas in (("a", [station("Edge", "edge", 2), station("Gone", "gone", 2)]),
+                   ("b", [station("Edge", "edge", 2), station("Own", "own", 1)]), ("c", None)):
+        d = tmp_path / z
+        (d / "facilities").mkdir(parents=True)
+        if gas:
+            (d / "facilities" / "facilities.facilities.json").write_text(json.dumps({"gasStations": gas}))
+        srcs.append(types.SimpleNamespace(name=z, dir=str(d)))
+    names = {f"{n}_pump_{w}_{k}" for n, k in (("edge", 1), ("edge", 2), ("own", 1)) for w in ("area", "icon")}
+    out, n = region_net.merge_facilities(srcs, names | {"gone_pump_icon_1"})
+    assert [(g["name"], len(g["pumps"])) for g in out["gasStations"]] == [("Edge", 2), ("Own", 1)]
+    assert n == {"gasStations": 2, "left_out": 1}

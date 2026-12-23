@@ -45,6 +45,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import tilepool
 from lamps import read_items
 from config import LEVEL_NAME
 
@@ -306,14 +307,18 @@ def rock_texture(n=ROCK_TEX_N, seed=53):
     return to8(col), normal_map(hgt, 1.2 / mm * 0.3)
 
 
-def texture_files(lv):
+def texture_files(lv, which=("bank", "rock")):
     """{level path: PNG bytes} of the skin's textures (v3.1.3: and the fringe's, the bank's colour with fringe_alpha)."""
-    col_img, nrm_img = bank_texture()
-    rock_col, rock_nrm = rock_texture()
+    images = []
+    if "bank" in which:
+        col_img, nrm_img = bank_texture()
+        images += [("t_steep_bank_b.color.png", col_img), ("t_steep_bank_nm.normal.png", nrm_img),
+                   ("t_steep_fringe_b.color.png", np.dstack([col_img, fringe_alpha()]))]
+    if "rock" in which:
+        rock_col, rock_nrm = rock_texture()
+        images += [("t_steep_rock_b.color.png", rock_col), ("t_steep_rock_nm.normal.png", rock_nrm)]
     out = {}
-    for name, im in (("t_steep_bank_b.color.png", col_img), ("t_steep_bank_nm.normal.png", nrm_img),
-                     ("t_steep_rock_b.color.png", rock_col), ("t_steep_rock_nm.normal.png", rock_nrm),
-                     ("t_steep_fringe_b.color.png", np.dstack([col_img, fringe_alpha()]))):
+    for name, im in images:
         b = io.BytesIO()
         Image.fromarray(im).save(b, "PNG", optimize=True)
         out[f"{lv}/{D}/{name}"] = b.getvalue()
@@ -486,7 +491,7 @@ def materials():
 def footprints(zi, lv, n, x0, y0, sq, groups):
     """(n, n) bool: the terrain vertices nearest to a sample (every FOOT_STEP m) of a triangle of the pipeline
     shapes of the groups (and their subgroups)."""
-    out = np.zeros((n, n), bool)
+    items = []
     for f in zi.namelist():
         if not f.endswith("items.level.json") or not any(f.startswith(f"{lv}/main/MissionGroup/{g}/") for g in groups):
             continue
@@ -494,24 +499,30 @@ def footprints(zi, lv, n, x0, y0, sq, groups):
             sn = o.get("shapeName", "").lstrip("/")
             if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or not sn.endswith(".dae"):
                 continue
-            try:
-                V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
-            except (AttributeError, ValueError):
-                continue
-            W = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-            for _, idx in parts:
-                t = W[idx[:, 0]].reshape(-1, 3, 3)[:, :, :2]
-                mark(out, t, x0, y0, sq)
-    return out
+            items.append((sn, o.get("position", [0, 0, 0])))
+
+    def of_shape(item):
+        sn, pos = item
+        try:
+            V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        except (AttributeError, ValueError):
+            return np.zeros(0, np.int64)
+        W = V + np.asarray(pos, np.float64)
+        return np.unique(np.concatenate([np.zeros(0, np.int64)] + [
+            nearest(n, W[idx[:, 0]].reshape(-1, 3, 3)[:, :, :2], x0, y0, sq) for _, idx in parts]))
+    out = np.zeros(n * n, bool)
+    for got in tilepool.pmap(of_shape, items, tilepool.level_workers(zi), chunksize=4, label="footprints"):
+        out[got] = True
+    return out.reshape(n, n)
 
 
-def mark(out, t, x0, y0, sq):
-    """Set the vertices of out nearest to samples every FOOT_STEP m over the triangles t (m, 3, 2)."""
+def nearest(n, t, x0, y0, sq):
+    """The vertices (row * n + column) nearest to samples every FOOT_STEP m over the triangles t (m, 3, 2)."""
+    out = [np.zeros(0, np.int64)]
     if not len(t):
-        return
+        return out[0]
     L = np.max(np.linalg.norm(t - np.roll(t, 1, axis=1), axis=2), axis=1)
     k = np.clip(np.ceil(L / FOOT_STEP), 1, 400).astype(int)
-    n = out.shape[0]
     for kk in np.unique(k):
         tt = t[k == kk]
         i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
@@ -521,7 +532,8 @@ def mark(out, t, x0, y0, sq):
         c = np.rint((P[..., 0].ravel() - x0) / sq).astype(np.int64)
         r = np.rint((P[..., 1].ravel() - y0) / sq).astype(np.int64)
         ok = (c >= 0) & (c < n) & (r >= 0) & (r < n)
-        out[r[ok], c[ok]] = True
+        out.append(np.unique(r[ok] * n + c[ok]))
+    return np.concatenate(out)
 
 
 def split_max(Hn, R, C):
@@ -614,12 +626,12 @@ def lower_under(Hq, keys, z, wv, hr, free):
     on_vertex = (keys[:, 0] % 2 == 0) & (keys[:, 1] % 2 == 0)
     # a vertex may move only if every lattice point round it is whole skin (nothing of it seen beside the skin)
     span = int(keys[:, 1].max()) + 3
-    have = set((keys[whole, 0] * span + keys[whole, 1]).tolist())
+    have = keys[whole, 0] * span + keys[whole, 1]
     vk = keys[on_vertex]
     sur = np.ones(len(vk), bool)
     for dr in (-1, 0, 1):
         for dc in (-1, 0, 1):
-            sur &= np.array([int(k) in have for k in (vk[:, 0] + dr) * span + vk[:, 1] + dc], bool)
+            sur &= np.isin((vk[:, 0] + dr) * span + vk[:, 1] + dc, have)
     mov = np.zeros_like(free)
     mov[vk[sur, 0] // 2, vk[sur, 1] // 2] = True
     mov &= free
@@ -679,37 +691,39 @@ def inside(keys):
 def clip(P, N, col, T, f):
     """The triangles T cut along f = 0 (f per vertex), the parts where f >= 0 kept: new vertices on the cut
     edges (positions, normals and colours interpolated)."""
-    s = f[T] >= 0
+    f = np.asarray(f)
+    pos = f >= 0
+    s = pos[T]
     keep = T[s.all(1)]
     mixed = T[s.any(1) & ~s.all(1)]
-    P, N, col = list(P), list(N), list(col)
-    out = [keep]
-    cache = {}
+    P, N, col = np.array(P).reshape(-1, 3), np.array(N).reshape(-1, 3), np.array(col)      # copies: tile_mesh changes them
+    if not len(mixed):      # also: no point left (a tile wholly under a road, after clip_road; zone ti_0_0, 2026-12-23)
+        return P, N, col, keep
+    a, b = mixed, np.roll(mixed, -1, axis=1)
+    x = pos[a] != pos[b]                                          # the edges cut, in the order of the triangles
+    i, j = a[x], b[x]
+    _, first, inv = np.unique(np.minimum(i, j) * len(P) + np.maximum(i, j), return_index=True, return_inverse=True)
+    order = np.argsort(first)                                     # one point per edge, numbered as they come up
+    num = np.empty(len(order), np.int64)
+    num[order] = np.arange(len(order))
+    i, j = i[first[order]], j[first[order]]
+    t = (f[i] / (f[i] - f[j]))[:, None]
+    n = N[i] + t * (N[j] - N[i])
+    # the length as np.linalg.norm of one vector has it (a dot product; with an axis its last bit is another)
+    n /= np.maximum(np.sqrt((n[:, None, :] @ n[:, :, None])[:, 0]), 1e-9)
+    ids = np.full(mixed.shape, -1, np.int64)
+    ids[x] = len(P) + num[inv.ravel()]
+    return (np.concatenate([P, P[i] + t * (P[j] - P[i])]), np.concatenate([N, n]),
+            np.concatenate([col, col[i] + t * (col[j] - col[i])]), np.concatenate([keep, fans(mixed, pos[mixed], ids)]))
 
-    def cut(i, j):
-        k = (min(i, j), max(i, j))
-        if k not in cache:
-            t = f[i] / (f[i] - f[j])
-            P.append(P[i] + t * (P[j] - P[i]))
-            n = N[i] + t * (N[j] - N[i])
-            N.append(n / max(np.linalg.norm(n), 1e-9))
-            col.append(col[i] + t * (col[j] - col[i]))
-            cache[k] = len(P) - 1
-        return cache[k]
-    new = []
-    for tri in mixed:
-        poly = []
-        for e in range(3):
-            i, j = tri[e], tri[(e + 1) % 3]
-            if f[i] >= 0:
-                poly.append(i)
-            if (f[i] >= 0) != (f[j] >= 0):
-                poly.append(cut(i, j))
-        for e in range(1, len(poly) - 1):
-            new.append((poly[0], poly[e], poly[e + 1]))
-    if new:
-        out.append(np.array(new, np.int64))
-    return np.array(P), np.array(N), np.array(col), np.concatenate(out)
+
+def fans(T, side, ids):
+    """The parts of the triangles T on one side of a cut, as fans: side (m, 3) the corners on that side, ids (m, 3) the
+    new point on the edge from each corner to the next, -1 where it is not cut. The triangles in the order of T."""
+    slots = np.stack([np.where(side, T, -1), ids], 2).reshape(-1, 6)       # round the triangle: corner, edge, corner...
+    q = np.take_along_axis(slots, np.argsort(slots < 0, axis=1, kind="stable"), 1)      # 3 or 4 points, then -1
+    out = np.stack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]], 1).reshape(-1, 3)
+    return out[out[:, 2] >= 0]
 
 
 def clip_road(P, N, col, T, RS, iters=8):
@@ -758,23 +772,25 @@ def clip_road(P, N, col, T, RS, iters=8):
     P = np.concatenate([P, X])
     N = np.concatenate([N, Nn])
     col = np.concatenate([col, col[a] + t[:, None] * (col[b] - col[a])])
-    lut = {(int(i), int(j)): n0 + k for k, (i, j) in enumerate(E)}
-    new = []
-    for tri in Tm:
-        for side in (False,):
-            poly = []
-            for e in range(3):
-                i, j = int(tri[e]), int(tri[(e + 1) % 3])
-                if on[i] == side:
-                    poly.append(i)
-                if on[i] != on[j]:
-                    poly.append(lut[(min(i, j), max(i, j))])
-            for e in range(1, len(poly) - 1):
-                new.append((poly[0], poly[e], poly[e + 1]))
+    ids = np.full(Tm.shape, -1, np.int64)
+    i, j = Tm, np.roll(Tm, -1, axis=1)
+    x = on[i] != on[j]
+    ids[x] = n0 + np.searchsorted(E[:, 0] * n0 + E[:, 1], np.minimum(i, j)[x] * n0 + np.maximum(i, j)[x])
     keep = ~s.any(1)                                              # wholly beside the road
-    T = np.concatenate([T[keep], np.array(new, np.int64).reshape(-1, 3)])
+    T = np.concatenate([T[keep], fans(Tm, ~on[Tm], ids)])
     used, inv = np.unique(T, return_inverse=True)
     return P[used], N[used], col[used], inv.reshape(-1, 3)
+
+
+def finder(keys, span):
+    """Function (row, column) -> index in the lattice points keys (sorted by row, then column), -1 where there is none."""
+    code = keys[:, 0] * span + keys[:, 1]
+
+    def find(r, c):
+        k = r * span + c
+        i = np.minimum(np.searchsorted(code, k), len(code) - 1)
+        return np.where(code[i] == k, i, -1)
+    return find
 
 
 def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=None, RS=None):
@@ -782,10 +798,10 @@ def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=N
     far detail levels (coarse_mesh), filled from the same lattice. (triangle count, info): v3.1 the lattice points
     for the plants and the check of the skin over the road surfaces (RS)."""
     span = int(keys[:, 1].max()) + 2
-    lut = {int(k): i for i, k in enumerate(keys[:, 0] * span + keys[:, 1])}
+    find = finder(keys, span)
     P = np.column_stack([x0 + keys[:, 1] * sq / 2, y0 + keys[:, 0] * sq / 2, z])
     # vertex normals from the lattice (central differences over the neighbours present)
-    idx = lambda dr, dc: np.array([lut.get(int((a + dr) * span + b + dc), -1) for a, b in keys])
+    idx = lambda dr, dc: find(keys[:, 0] + dr, keys[:, 1] + dc)
     e, w, nn, s = idx(0, 1), idx(0, -1), idx(1, 0), idx(-1, 0)
     me = np.arange(len(keys))
     zx = (z[np.where(e >= 0, e, me)] - z[np.where(w >= 0, w, me)]) / ((e >= 0).astype(float) + (w >= 0) + 1e-9) / (sq / 2)
@@ -796,12 +812,9 @@ def tile_mesh(mb, keys, z, rr, cc, x0, y0, sq, colour, wv=None, lods=(), droad=N
     # or the other) are edges of the fan, so the terrain is flat inside every triangle and under it wherever
     # it is under its corners
     ring = ((0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0))
-    tris = []
-    for r, c in zip(rr, cc):
-        ctr = lut[(2 * r + 1) * span + 2 * c + 1]
-        p = [lut[(2 * r + a) * span + 2 * c + b] for a, b in ring]
-        tris += [(ctr, p[i], p[(i + 1) % 8]) for i in range(8)]
-    T = np.array(tris, np.int64)
+    ctr = find(2 * rr + 1, 2 * cc + 1)
+    p = [find(2 * rr + a, 2 * cc + b) for a, b in ring]
+    T = np.stack([np.column_stack([ctr, p[i], p[(i + 1) % 8]]) for i in range(8)], 1).reshape(-1, 3)
     # v3.1: rock on the steep faces (moved out by its relief), the earth less green, scree at the foot
     Pm, rw, rc, hab, deg, ribs = rock(keys, P, N, z, wv, droad)
     # v3.1.4: at the skin's outer edge the terrain's own colour, the earth's hue and lift coming in over EARTH_EDGE; at
@@ -978,22 +991,16 @@ def coarse_mesh(mb, keys, P, N, col, rr, cc, wv, k, lift):
     lattice heights (lift m higher), the diagonal that keeps the face over the other. Blocks whose lattice is
     cut away entirely (wv under EDGE_ISO at all its points) or that miss a corner are left out."""
     span = int(keys[:, 1].max()) + 2
-    lut = {int(a) * span + int(b): i for i, (a, b) in enumerate(keys)}
+    find = finder(keys, span)
     blocks = np.unique(np.column_stack([rr // k, cc // k]), axis=0)
-    tris = []
-    for R, C in blocks:
-        r0, c0 = 2 * k * R, 2 * k * C
-        q = [lut.get((r0 + a) * span + c0 + b, -1) for a, b in ((0, 0), (0, 2 * k), (2 * k, 2 * k), (2 * k, 0))]
-        if min(q) < 0 or max(wv[i] for i in q) < EDGE_ISO:
-            continue
-        z = P[q, 2]
-        if z[0] + z[2] >= z[1] + z[3]:                   # the higher diagonal: the faces over the other split
-            tris += [(q[0], q[1], q[2]), (q[0], q[2], q[3])]
-        else:
-            tris += [(q[0], q[1], q[3]), (q[1], q[2], q[3])]
-    if not tris:
+    r0, c0 = 2 * k * blocks[:, 0], 2 * k * blocks[:, 1]
+    q = np.column_stack([find(r0 + a, c0 + b) for a, b in ((0, 0), (0, 2 * k), (2 * k, 2 * k), (2 * k, 0))])
+    q = q[(q.min(1) >= 0) & ~(wv[q].max(1) < EDGE_ISO)]
+    if not len(q):
         return 0
-    T = np.array(tris, np.int64)
+    z = P[q, 2]
+    up = z[:, 0] + z[:, 2] >= z[:, 1] + z[:, 3]          # the higher diagonal: the faces over the other split
+    T = np.where(up[:, None], q[:, [0, 1, 2, 0, 2, 3]], q[:, [0, 1, 3, 1, 2, 3]]).reshape(-1, 3)
     used, inv = np.unique(T.ravel(), return_inverse=True)
     Pc = P[used].copy()
     Pc[:, 2] += lift
@@ -1071,6 +1078,140 @@ class BaseColours:
 
 # ------------------------------------------------------------------------------------------------ step
 
+def put(zo, info, data):
+    """Writes a file of the level in a worker (LevelWriter.writestr): (its name, whether it is new or changed), which
+    the parent hands to note(): the worker's own notes in zo are lost with it. The skin has 4 GB of shapes: they no
+    longer go through a pipe into the parent to be written there."""
+    zo.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED)
+    name = getattr(info, "filename", info)
+    return name, name in zo.new
+
+
+def note(zo, written):
+    name, new = written
+    (zo.new if new else zo.kept).add(name)
+
+
+def _skin_job(G, t):
+    """A tile, or the name of a texture_files() group: these take 10 to 20 s each, beside the first tiles."""
+    return texture_files(G["lv"], (t,)) if isinstance(t, str) else _skin_tile(G, t)
+
+
+def _skin_tile(G, t):
+    """One mesh tile of the skin (steep_skin_step): (its report counts, (where it lowers the terrain, its DAE as
+    written, its object) or None, its plants). G: what the step loaded (read only); the tiles are independent of each
+    other."""
+    tr, tc = t
+    q, n, m, road, hard, solid, lake_z, RS, colours, lay = (G[k] for k in (
+        "q", "n", "m", "road", "hard", "solid", "lake_z", "RS", "colours", "lay"))
+    X0, Y0, Z0, MAXH, sq, lv = (G[k] for k in ("X0", "Y0", "Z0", "MAXH", "sq", "lv"))
+    rep, trees = {}, []
+    a0, a1 = max(tr - m, 0), min(tr + TILE + m + 1, n)
+    b0, b1 = max(tc - m, 0), min(tc + TILE + m + 1, n)
+    H = Z0 + q[a0:a1, b0:b1].astype(np.float64) / 65535.0 * MAXH
+    sol = solid[a0:a1, b0:b1] | (H < lake_z + 0.3)
+    sol_hard = hard[a0:a1, b0:b1]
+    hl = hard[a0:a1, b0:b1] | (H < lake_z + 0.3)
+    S, steep, seeds = skin_mask(H, road[a0:a1, b0:b1], sol, sq, hl)
+    if (S | seeds).any():
+        S = S | seeds | foot(S | seeds, road[a0:a1, b0:b1], hl)
+    core = (tr - a0, min(tr + TILE, n - 1) - a0, tc - b0, min(tc + TILE, n - 1) - b0)
+    if not S[core[0]:core[1] + 1, core[2]:core[3] + 1].any():
+        return rep, None, trees
+    Hn, low, rr, cc = tile_skin(H, S, sq, core, sol)
+    if not len(rr):
+        return rep, None, trees
+    # the terrain lowered under the core's inner squares only (the margins belong to the next tiles)
+    cr = slice(core[0], core[1] + (1 if core[1] + a0 == n - 1 else 0))
+    ccs = slice(core[2], core[3] + (1 if core[3] + b0 == n - 1 else 0))
+    lo = low[cr, ccs]
+    qn = np.clip(np.rint((Hn[cr, ccs] - Z0) / MAXH * 65535.0), 0, 65535).astype(np.uint16)
+    Hq = Z0 + np.where(low, np.clip(np.rint((Hn - Z0) / MAXH * 65535.0), 0, 65535), q[a0:a1, b0:b1]) / 65535.0 * MAXH
+    keys, z = lattice(ndi.gaussian_filter(H, SMOOTH), Hq, rr, cc)       # rounded crest and toe
+    R, C = keys[:, 0] / 2.0, keys[:, 1] / 2.0
+    # the edge of the skin: cut along a smooth line (the blurred mask at EDGE_ISO), not the staircase of
+    # the squares, and its colours blurred (no spikes of another colour)
+    wv = ndi.map_coordinates(ndi.gaussian_filter(S.astype(np.float64), EDGE_BLUR), [R, C], order=1)
+    wv = EDGE_ISO + np.minimum(wv - EDGE_ISO, inside(keys))      # the cut never on the squares' staircase
+    fl = split_max(Hq, R, C) + EPS                  # down onto the terrain towards the cut: no lip
+    z = fl + np.clip((wv - EDGE_ISO) / EDGE_FADE, 0.0, 1.0) * (z - fl)
+    # v3.1: under a road surface the skin is under it (its foot): hidden by the road, never over it
+    hr = RS.height(X0 + (b0 + C) * sq, Y0 + (a0 + R) * sq, "low")
+    cut = np.isfinite(hr) & (z > hr)                # G1: the bank over the road here (a cut, not a fill)
+    z = np.where(np.isfinite(hr), np.minimum(z, hr - ROAD_DIVE), z)
+    # v3.1: m from the nearest road vertex (less half a square: about the edge of its surface); beside a road
+    # the skin no higher than the terrain (EPS): no lip at the road edge
+    dv = ndi.distance_transform_edt(~road[a0:a1, b0:b1]) * sq
+    droad = np.maximum(ndi.map_coordinates(dv, [R, C], order=1) - sq / 2, 0.0)
+    # v3.1 (G1): under a line from the true road edge, not the terrain's facets (ROAD_CLAMP: teeth), and the
+    # terrain under the skin lowered under it
+    ox, oy = X0 + b0 * sq, Y0 + a0 * sq
+    F, din = foot_line(RS, road[a0:a1, b0:b1], ox, oy, sq, keys)
+    clamp = np.isfinite(F) & ~np.isfinite(hr)
+    rep["lip_clamped_points"] = rep.get("lip_clamped_points", 0) + int((clamp & (z > F + 1e-6)).sum())
+    z = np.where(clamp, np.minimum(z, F), z)
+    # ... and on the road under a cut the same line on down under it: the skin comes out of the asphalt along
+    # its edge, not between the lattice points that happen to lie on the road (a saw edge along a diagonal
+    # road). Not where the bank falls away from the road (a fill): the skin comes up to the edge from below
+    # there, and going on down it left the ground at the road edge over it. Never under the terrain under the
+    # road either: from there to the road edge the terrain stood over the skin
+    dive = np.maximum(hr - FOOT_TAN * np.minimum(din, FOOT_DIVE), np.minimum(split_max(Hq, R, C) + EPS, hr - ROAD_DIVE))
+    z = np.where(cut, np.minimum(z, dive), z)
+    own = np.zeros_like(S)
+    own[cr, ccs] = True
+    # the road footprint holds the vertices nearest to the road's faces, up to half a square beyond its edge:
+    # those outside the road surface (not under it) may go down too, under a cut they hold its foot
+    rv = road[a0:a1, b0:b1] & own & S
+    if rv.any():
+        vr, vc = np.nonzero(rv)
+        rv[vr, vc] = np.isfinite(RS.height(X0 + (b0 + vc) * sq, Y0 + (a0 + vr) * sq, "low"))
+    free = own & S & ~sol_hard & ~rv & (H >= lake_z + 0.3)
+    Hq2, z = lower_under(Hq, keys, z, wv, hr, free)
+    moved = Hq2 < Hq - 1e-4
+    rep["foot_lowered_vertices"] = rep.get("foot_lowered_vertices", 0) + int(moved[cr, ccs].sum())
+    rep["foot_lowered_max_m"] = round(max(rep.get("foot_lowered_max_m", 0.0),
+                                          float((Hq - Hq2)[cr, ccs].max())), 3)
+    Hn = np.where(moved, Hq2, Hn)
+    low = low | moved
+    lo = low[cr, ccs]
+    qn = np.clip(np.rint((Hn[cr, ccs] - Z0) / MAXH * 65535.0), 0, 65535).astype(np.uint16)
+    cg = colours.ground(lay[a0:a1, b0:b1], a0, b0)
+    col = np.column_stack([ndi.map_coordinates(ndi.gaussian_filter(cg[..., k], COLOUR_BLUR), [R, C], order=1)
+                           for k in range(3)])
+    mb = bng.MeshBuilder()
+    far = [(1, LOD_LIFT[1], bng.MeshBuilder()), (2, LOD_LIFT[2], bng.MeshBuilder())]
+    ntri, info = tile_mesh(mb, keys, z, rr, cc, ox, oy, sq, col, wv, far, droad, RS)
+    rep["skin_points_over_road"] = rep.get("skin_points_over_road", 0) + info["over_road"]
+    rep["skin_over_road_max_m"] = round(max(rep.get("skin_over_road_max_m", -9.0), info["over_road_max"]), 3)
+    if ntri:
+        trees += plants(info, wv, hr, droad, np.random.default_rng(tr * 100003 + tc))
+    if not ntri:                                    # nothing left inside the cut: the terrain as it was
+        return rep, None, trees
+    origin = np.array([ox + (b1 - b0) * sq / 2, oy + (a1 - a0) * sq / 2, float(np.median(z))])
+    with tempfile.TemporaryDirectory() as tmp:
+        f = os.path.join(tmp, "s.dae")
+        # detail sizes from the radius of the tile's squares: near, middle and far as LOD_DIST
+        radius = 0.5 * float(np.hypot(core[1] - core[0], core[3] - core[2])) * sq
+        px = [max(2, int(round(radius * PIX_K / d))) for d in LOD_DIST]
+        lods = [(px[i + 1], mbk) for i, (_, _, mbk) in enumerate(far) if not mbk.empty()]
+        mb.write_dae(f, name=f"skin_{tr}_{tc}", origin=origin, detail=px[0], weld=False, lods=lods)
+        rep["triangles_far"] = rep.get("triangles_far", 0) + sum(m.triangle_count() for _, m in lods)
+        for k, (_, mk) in enumerate(lods):
+            rep[f"triangles_lod{k + 1}"] = rep.get(f"triangles_lod{k + 1}", 0) + mk.triangle_count()
+        rel = f"{D}/skin_{tr:04d}_{tc:04d}.dae"
+        dae = open(f, "rb").read()
+    ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=True, decal=False)
+    ob["__parent"] = "terrain_skin"
+    rep["tiles"] = 1
+    rep["squares"] = int(len(rr))
+    rep["triangles"] = int(ntri)
+    rep["steep_vertices"] = int(steep[core[0]:core[1], core[2]:core[3]].sum())
+    rep["changed_vertices"] = int(lo.sum())
+    dz = np.abs(Hn - H)[cr, ccs]
+    rep["changed_max_m"] = float(dz.max()) if dz.size else 0.0
+    return rep, ((a0, b0, cr, ccs, lo, qn), put(G["zo"], f"{lv}/{rel}", dae), ob), trees
+
+
 def steep_skin_step(root, report=None):
     import walls as pw
     t0 = time.time()
@@ -1097,163 +1238,72 @@ def steep_skin_step(root, report=None):
     colours = BaseColours(zi, lv, names, n)
     if colours.missing:
         print("steep skin: no base colour map for the layers %s (flat grey)" % colours.missing, flush=True)
+    now = time.localtime()[:6]                       # a new date: the game converts the terrain again
     q_new = q.copy()
     files, objs = {}, []
     trees = []
     rep = {"tiles": 0, "squares": 0, "triangles": 0, "steep_vertices": 0, "changed_vertices": 0,
            "changed_max_m": 0.0}
     m = int(np.ceil(REACH / sq)) + DILATE + 4
-    for tr in range(0, n - 1, TILE):
-        for tc in range(0, n - 1, TILE):
-            a0, a1 = max(tr - m, 0), min(tr + TILE + m + 1, n)
-            b0, b1 = max(tc - m, 0), min(tc + TILE + m + 1, n)
-            H = Z0 + q[a0:a1, b0:b1].astype(np.float64) / 65535.0 * MAXH
-            sol = solid[a0:a1, b0:b1] | (H < lake_z + 0.3)
-            sol_hard = hard[a0:a1, b0:b1]
-            hl = hard[a0:a1, b0:b1] | (H < lake_z + 0.3)
-            S, steep, seeds = skin_mask(H, road[a0:a1, b0:b1], sol, sq, hl)
-            if (S | seeds).any():
-                S = S | seeds | foot(S | seeds, road[a0:a1, b0:b1], hl)
-            core = (tr - a0, min(tr + TILE, n - 1) - a0, tc - b0, min(tc + TILE, n - 1) - b0)
-            if not S[core[0]:core[1] + 1, core[2]:core[3] + 1].any():
+    # switzerlandNG: the tiles in TILE_WORKERS forked processes (tilepool), merged in tile order: the same level as
+    # one process (8.7 of the Axenstrasse's 30 min of finishing steps were this loop on one core)
+    jobs = [(tr, tc) for tr in range(0, n - 1, TILE) for tc in range(0, n - 1, TILE)]
+    jobs[8:8] = ["rock"]
+    jobs[:0] = ["bank"]                             # the two textures in two chunks of 8 jobs
+    textures = {}
+    with zi.writer() as zo:
+        G = {"q": q, "n": n, "m": m, "road": road, "hard": hard, "solid": solid, "lake_z": lake_z, "RS": RS, "zo": zo,
+             "colours": colours, "lay": lay, "X0": X0, "Y0": Y0, "Z0": Z0, "MAXH": MAXH, "sq": sq, "lv": lv}
+        for got in tilepool.imap(_skin_job, jobs, G, chunksize=8):
+            if isinstance(got, dict):
+                textures.update(got)
                 continue
-            Hn, low, rr, cc = tile_skin(H, S, sq, core, sol)
-            if not len(rr):
+            part, out, tt = got
+            tilepool.merge_report(rep, part)
+            trees += tt
+            if out is None:
                 continue
-            # the terrain lowered under the core's inner squares only (the margins belong to the next tiles)
-            cr = slice(core[0], core[1] + (1 if core[1] + a0 == n - 1 else 0))
-            ccs = slice(core[2], core[3] + (1 if core[3] + b0 == n - 1 else 0))
-            lo = low[cr, ccs]
-            qn = np.clip(np.rint((Hn[cr, ccs] - Z0) / MAXH * 65535.0), 0, 65535).astype(np.uint16)
-            Hq = Z0 + np.where(low, np.clip(np.rint((Hn - Z0) / MAXH * 65535.0), 0, 65535), q[a0:a1, b0:b1]) / 65535.0 * MAXH
-            keys, z = lattice(ndi.gaussian_filter(H, SMOOTH), Hq, rr, cc)       # rounded crest and toe
-            R, C = keys[:, 0] / 2.0, keys[:, 1] / 2.0
-            # the edge of the skin: cut along a smooth line (the blurred mask at EDGE_ISO), not the staircase of
-            # the squares, and its colours blurred (no spikes of another colour)
-            wv = ndi.map_coordinates(ndi.gaussian_filter(S.astype(np.float64), EDGE_BLUR), [R, C], order=1)
-            wv = EDGE_ISO + np.minimum(wv - EDGE_ISO, inside(keys))      # the cut never on the squares' staircase
-            fl = split_max(Hq, R, C) + EPS                  # down onto the terrain towards the cut: no lip
-            z = fl + np.clip((wv - EDGE_ISO) / EDGE_FADE, 0.0, 1.0) * (z - fl)
-            # v3.1: under a road surface the skin is under it (its foot): hidden by the road, never over it
-            hr = RS.height(X0 + (b0 + C) * sq, Y0 + (a0 + R) * sq, "low")
-            cut = np.isfinite(hr) & (z > hr)                # G1: the bank over the road here (a cut, not a fill)
-            z = np.where(np.isfinite(hr), np.minimum(z, hr - ROAD_DIVE), z)
-            # v3.1: m from the nearest road vertex (less half a square: about the edge of its surface); beside a road
-            # the skin no higher than the terrain (EPS): no lip at the road edge
-            dv = ndi.distance_transform_edt(~road[a0:a1, b0:b1]) * sq
-            droad = np.maximum(ndi.map_coordinates(dv, [R, C], order=1) - sq / 2, 0.0)
-            # v3.1 (G1): under a line from the true road edge, not the terrain's facets (ROAD_CLAMP: teeth), and the
-            # terrain under the skin lowered under it
-            ox, oy = X0 + b0 * sq, Y0 + a0 * sq
-            F, din = foot_line(RS, road[a0:a1, b0:b1], ox, oy, sq, keys)
-            clamp = np.isfinite(F) & ~np.isfinite(hr)
-            rep["lip_clamped_points"] = rep.get("lip_clamped_points", 0) + int((clamp & (z > F + 1e-6)).sum())
-            z = np.where(clamp, np.minimum(z, F), z)
-            # ... and on the road under a cut the same line on down under it: the skin comes out of the asphalt along
-            # its edge, not between the lattice points that happen to lie on the road (a saw edge along a diagonal
-            # road). Not where the bank falls away from the road (a fill): the skin comes up to the edge from below
-            # there, and going on down it left the ground at the road edge over it. Never under the terrain under the
-            # road either: from there to the road edge the terrain stood over the skin
-            dive = np.maximum(hr - FOOT_TAN * np.minimum(din, FOOT_DIVE), np.minimum(split_max(Hq, R, C) + EPS, hr - ROAD_DIVE))
-            z = np.where(cut, np.minimum(z, dive), z)
-            own = np.zeros_like(S)
-            own[cr, ccs] = True
-            # the road footprint holds the vertices nearest to the road's faces, up to half a square beyond its edge:
-            # those outside the road surface (not under it) may go down too, under a cut they hold its foot
-            rv = road[a0:a1, b0:b1] & own & S
-            if rv.any():
-                vr, vc = np.nonzero(rv)
-                rv[vr, vc] = np.isfinite(RS.height(X0 + (b0 + vc) * sq, Y0 + (a0 + vr) * sq, "low"))
-            free = own & S & ~sol_hard & ~rv & (H >= lake_z + 0.3)
-            Hq2, z = lower_under(Hq, keys, z, wv, hr, free)
-            moved = Hq2 < Hq - 1e-4
-            rep["foot_lowered_vertices"] = rep.get("foot_lowered_vertices", 0) + int(moved[cr, ccs].sum())
-            rep["foot_lowered_max_m"] = round(max(rep.get("foot_lowered_max_m", 0.0),
-                                                  float((Hq - Hq2)[cr, ccs].max())), 3)
-            Hn = np.where(moved, Hq2, Hn)
-            low = low | moved
-            lo = low[cr, ccs]
-            qn = np.clip(np.rint((Hn[cr, ccs] - Z0) / MAXH * 65535.0), 0, 65535).astype(np.uint16)
-            cg = colours.ground(lay[a0:a1, b0:b1], a0, b0)
-            col = np.column_stack([ndi.map_coordinates(ndi.gaussian_filter(cg[..., k], COLOUR_BLUR), [R, C], order=1)
-                                   for k in range(3)])
-            mb = bng.MeshBuilder()
-            far = [(1, LOD_LIFT[1], bng.MeshBuilder()), (2, LOD_LIFT[2], bng.MeshBuilder())]
-            ntri, info = tile_mesh(mb, keys, z, rr, cc, ox, oy, sq, col, wv, far, droad, RS)
-            rep["skin_points_over_road"] = rep.get("skin_points_over_road", 0) + info["over_road"]
-            rep["skin_over_road_max_m"] = round(max(rep.get("skin_over_road_max_m", -9.0), info["over_road_max"]), 3)
-            if ntri:
-                trees += plants(info, wv, hr, droad, np.random.default_rng(tr * 100003 + tc))
-            if not ntri:                                    # nothing left inside the cut: the terrain as it was
-                continue
-            sub = q_new[a0:a1, b0:b1][cr, ccs]
-            q_new[a0:a1, b0:b1][cr, ccs] = np.where(lo, qn, sub)
-            origin = np.array([ox + (b1 - b0) * sq / 2, oy + (a1 - a0) * sq / 2, float(np.median(z))])
-            with tempfile.TemporaryDirectory() as tmp:
-                f = os.path.join(tmp, "s.dae")
-                # detail sizes from the radius of the tile's squares: near, middle and far as LOD_DIST
-                radius = 0.5 * float(np.hypot(core[1] - core[0], core[3] - core[2])) * sq
-                px = [max(2, int(round(radius * PIX_K / d))) for d in LOD_DIST]
-                lods = [(px[i + 1], mbk) for i, (_, _, mbk) in enumerate(far) if not mbk.empty()]
-                mb.write_dae(f, name=f"skin_{tr}_{tc}", origin=origin, detail=px[0], weld=False, lods=lods)
-                rep["triangles_far"] = rep.get("triangles_far", 0) + sum(m.triangle_count() for _, m in lods)
-                for k, (_, mk) in enumerate(lods):
-                    rep[f"triangles_lod{k + 1}"] = rep.get(f"triangles_lod{k + 1}", 0) + mk.triangle_count()
-                rel = f"{D}/skin_{tr:04d}_{tc:04d}.dae"
-                files[f"{lv}/{rel}"] = open(f, "rb").read()
-            ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=True, decal=False)
-            ob["__parent"] = "terrain_skin"
+            (a0, b0, cr, ccs, lo, qn), written, ob = out
+            note(zo, written)
+            sub = q_new[a0:, b0:][cr, ccs]
+            q_new[a0:, b0:][cr, ccs] = np.where(lo, qn, sub)
             objs.append(ob)
-            rep["tiles"] += 1
-            rep["squares"] += int(len(rr))
-            rep["triangles"] += int(ntri)
-            rep["steep_vertices"] += int(steep[core[0]:core[1], core[2]:core[3]].sum())
-            rep["changed_vertices"] += int(lo.sum())
-            dz = np.abs(Hn - H)[cr, ccs]
-            rep["changed_max_m"] = max(rep["changed_max_m"], float(dz.max()) if dz.size else 0.0)
-    # v3.1: the plants, capped, as forest items of their own types (a new run replaces them)
-    if len(trees) > PLANT_MAX:
-        keep = np.random.default_rng(7).choice(len(trees), PLANT_MAX, replace=False)
-        trees = [trees[i] for i in sorted(keep)]
-    rep["plants"] = {t: sum(1 for p in trees if p[0] == t) for t in PLANTS}
-    if trees:
-        for t in PLANTS:
-            files[f"{lv}/forest/{t}.forest4.json"] = "".join(
-                json.dumps({"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(z, 3)],
-                            "rotationMatrix": bng.rot_local_x_to(yaw), "scale": round(sc, 4), "type": t},
-                           separators=(",", ":")) + "\n" for (tt, x, y, z, yaw, sc) in trees if tt == t).encode("utf-8")
-        mdn = f"{lv}/art/forest/managedItemData.json"
-        managed = json.loads(zi.read(mdn)) if mdn in zi.NameToInfo else {}
-        for t, (shape, _, _) in PLANTS.items():
-            managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData", "persistentId": bng.pid(),
-                          "radius": 0.5, "shapeFile": shape}
-        files[mdn] = json.dumps(managed, indent=1).encode("utf-8")
-    print("steep skin: %s" % rep, flush=True)
-    if objs:
-        files.update(texture_files(lv))
-        files[f"{lv}/{D}/terrain_skin.materials.json"] = json.dumps({mm["name"]: mm for mm in materials()},
-                                                                     indent=1).encode("utf-8")
-        files[f"{lv}/main/MissionGroup/level_objects/terrain_skin/items.level.json"] = \
-            ("\n".join(json.dumps(o, separators=(",", ":")) for o in objs) + "\n").encode("utf-8")
-        mg = f"{lv}/main/MissionGroup/level_objects/items.level.json"
-        rows = read_items(zi, mg)
-        if not any(r.get("name") == "terrain_skin" and r.get("class") == "SimGroup" for r in rows):
-            rows.append({"name": "terrain_skin", "class": "SimGroup", "persistentId": bng.pid(), "__parent": "level_objects"})
-        files[mg] = ("\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n").encode("utf-8")
-        files[ter_name] = data[:5] + q_new.astype("<u2").tobytes() + data[5 + 2 * n * n:]
-        assert len(files[ter_name]) == len(data)
-        with zi.writer() as zo:
-            now = time.localtime()[:6]
-            for i in zi.infolist():
-                nm = i.filename
-                if nm in files:
-                    ni = zipfile.ZipInfo(nm, now)          # a new date: the game converts the terrain again
-                    ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
-                    zo.writestr(ni, files.pop(nm))
-                else:
-                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+        # v3.1: the plants, capped, as forest items of their own types (a new run replaces them)
+        if len(trees) > PLANT_MAX:
+            keep = np.random.default_rng(7).choice(len(trees), PLANT_MAX, replace=False)
+            trees = [trees[i] for i in sorted(keep)]
+        rep["plants"] = {t: sum(1 for p in trees if p[0] == t) for t in PLANTS}
+        if trees:
+            for t in PLANTS:
+                files[f"{lv}/forest/{t}.forest4.json"] = "".join(
+                    json.dumps({"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(z, 3)],
+                                "rotationMatrix": bng.rot_local_x_to(yaw), "scale": round(sc, 4), "type": t},
+                               separators=(",", ":")) + "\n" for (tt, x, y, z, yaw, sc) in trees if tt == t).encode("utf-8")
+            mdn = f"{lv}/art/forest/managedItemData.json"
+            managed = json.loads(zi.read(mdn)) if mdn in zi.NameToInfo else {}
+            for t, (shape, _, _) in PLANTS.items():
+                managed[t] = {"name": t, "internalName": t, "class": "TSForestItemData", "persistentId": bng.pid(),
+                              "radius": 0.5, "shapeFile": shape}
+            files[mdn] = json.dumps(managed, indent=1).encode("utf-8")
+        print("steep skin: %s" % rep, flush=True)
+        if objs:
+            files.update(textures)
+            files[f"{lv}/{D}/terrain_skin.materials.json"] = json.dumps({mm["name"]: mm for mm in materials()},
+                                                                         indent=1).encode("utf-8")
+            files[f"{lv}/main/MissionGroup/level_objects/terrain_skin/items.level.json"] = \
+                ("\n".join(json.dumps(o, separators=(",", ":")) for o in objs) + "\n").encode("utf-8")
+            mg = f"{lv}/main/MissionGroup/level_objects/items.level.json"
+            rows = read_items(zi, mg)
+            if not any(r.get("name") == "terrain_skin" and r.get("class") == "SimGroup" for r in rows):
+                rows.append({"name": "terrain_skin", "class": "SimGroup", "persistentId": bng.pid(), "__parent": "level_objects"})
+            files[mg] = ("\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n").encode("utf-8")
+            files[ter_name] = data[:5] + q_new.astype("<u2").tobytes() + data[5 + 2 * n * n:]
+            assert len(files[ter_name]) == len(data)
             for nm, b in files.items():
                 zo.writestr(zipfile.ZipInfo(nm, now), b, compress_type=zipfile.ZIP_DEFLATED)
+        for i in zi.infolist():
+            if i.filename not in zo.new:
+                zo.keep(i)
     rep["seconds"] = round(time.time() - t0)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
@@ -1300,16 +1350,21 @@ def steep_yards_step(root, report=None):
     X0, Y0, sq = float(blk["position"][0]), float(blk["position"][1]), float(blk.get("squareSize", 1.0))
     n, _, lay, names = pw.read_ter(zi.read(f"{lv}/theTerrain.ter"))
     colours = BaseColours(zi, lv, names, n)
-    files = {}
+    todo = []
     for o in read_items(zi, f"{lv}/main/MissionGroup/roads/surfaces/items.level.json"):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") != "TSStatic" or sn not in zi.NameToInfo:
             continue
+        todo.append((sn, o.get("position", [0, 0, 0])))
+
+    def one(item):
+        """(faces, m2, the new file as written) of one road shape, None when it has no steep yard."""
+        sn, pos = item
         text = zi.read(sn).decode("utf-8")
         if not any(f'material="{m}-mat"' in text for m in YARD_MATS) or f'material="{YARD_MAT}-mat"' in text:
-            continue
+            return None
         V, N, UV, C, parts, node = optimize_level.parse(text)
-        pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+        pos = np.asarray(pos, np.float64)
         mb = bng.MeshBuilder()
         moved = []
         for mat, idx in parts:
@@ -1325,7 +1380,7 @@ def steep_yards_step(root, report=None):
             mb.add(mat, V[idx[:, 0]], uvs=UV[idx[:, 2]], normals=N[idx[:, 1]],
                    tris=np.arange(len(idx)).reshape(-1, 3), colors=col)
         if not moved:
-            continue
+            return None
         idx = np.concatenate(moved)
         P, Nm = V[idx[:, 0]], N[idx[:, 1]]
         W = P + pos
@@ -1342,26 +1397,30 @@ def steep_yards_step(root, report=None):
         col = np.column_stack([earth, np.ones(len(P))])
         add_projected(mb, YARD_MAT, P, Nm, col, np.arange(len(P)).reshape(-1, 3))
         F = P.reshape(-1, 3, 3)
-        rep["shapes"] += 1
-        rep["faces"] += len(F)
-        rep["m2"] += float(np.linalg.norm(np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]), axis=1).sum() / 2)
+        m2 = float(np.linalg.norm(np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0]), axis=1).sum() / 2)
         base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "s.dae")
             mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
-            files[sn] = open(path, "rb").read()
-    rep["m2"] = round(rep["m2"])
-    print("steep yards: %s" % rep, flush=True)
-    if files:
-        mf = f"{lv}/art/shapes/roads/main.materials.json"
-        mats = json.loads(zi.read(mf))
-        mm = yard_material()
-        mats[mm["name"]] = mm
-        files[mf] = json.dumps(mats, indent=1).encode("utf-8")
-        with zi.writer() as zo:
-            for i in zi.infolist():
-                nm = i.filename
-                zo.writestr(i, files.pop(nm) if nm in files else zi.read(i), compress_type=i.compress_type)
+            return len(F), m2, put(zo, sn, open(path, "rb").read())
+    with zi.writer() as zo:
+        for got in tilepool.pmap(one, todo, tilepool.level_workers(zi), chunksize=2, label="steep yards"):
+            if got is not None:
+                rep["shapes"] += 1
+                rep["faces"] += got[0]
+                rep["m2"] += got[1]
+                note(zo, got[2])
+        rep["m2"] = round(rep["m2"])
+        print("steep yards: %s" % rep, flush=True)
+        if rep["shapes"]:
+            mf = f"{lv}/art/shapes/roads/main.materials.json"
+            mats = json.loads(zi.read(mf))
+            mm = yard_material()
+            mats[mm["name"]] = mm
+            zo.writestr(mf, json.dumps(mats, indent=1))
+        for i in zi.infolist():
+            if i.filename not in zo.new:
+                zo.keep(i)
     rep["seconds"] = round(time.time() - t0)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
@@ -1373,10 +1432,6 @@ def steep_yards_step(root, report=None):
 
 _ARR = r'<float_array id="%s" count="(\d+)">([^<]*)</float_array>'
 _TRI = re.compile(r'<triangles material="([^"]+)-mat" count="(\d+)">((?:<input[^>]*/>)+)<p>([^<]*)</p></triangles>')
-
-
-def _fmt(a, d):
-    return re.sub(r"\.?0+(?= |$)", "", " ".join(f"{v:.{d}f}" for v in np.asarray(a).ravel()))
 
 
 def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
@@ -1397,10 +1452,10 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
         lists = {m.group(1): m for m in _TRI.finditer(geom)}
         if mat not in lists:
             continue
-        V = np.array(mp.group(2).split(), np.float64).reshape(-1, 3) + origin[None]
+        V = np.fromstring(mp.group(2), np.float64, sep=" ").reshape(-1, 3) + origin[None]
         m = lists[mat]
         nin = m.group(3).count("<input")
-        I = np.array(m.group(4).split(), np.int64).reshape(-1, nin)[:, 0].reshape(-1, 3)
+        I = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, nin)[:, 0].reshape(-1, 3)
         R_, C_ = (V[:, 1] - Y0) / sq, (V[:, 0] - X0) / sq
         pad = int(4 * GRASS_BLUR) + 2
         r0, r1 = max(int(R_.min()) - pad, 0), min(int(R_.max()) + pad + 2, n)
@@ -1421,7 +1476,7 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
             keep_v[I[~cut].ravel()] = True
             for k, o in lists.items():
                 if k != mat:
-                    keep_v[np.array(o.group(4).split(), np.int64).reshape(-1, o.group(3).count("<input"))[:, 0]] = True
+                    keep_v[np.fromstring(o.group(4), np.int64, sep=" ").reshape(-1, o.group(3).count("<input"))[:, 0]] = True
             edge = np.zeros(len(V), bool)
             edge[I[cut].ravel()] = True
             edge &= keep_v
@@ -1429,7 +1484,7 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
                 Vl = V - origin[None]
                 zt = split_max(Hter[r0:r1, c0:c1], R_[edge] - r0, C_[edge] - c0) + EPS
                 Vl[edge, 2] = np.minimum(Vl[edge, 2], zt - origin[2])
-                geom = geom.replace(mp.group(0), f'<float_array id="{gid}-pa" count="{Vl.size}">{_fmt(Vl, 3)}</float_array>')
+                geom = geom.replace(mp.group(0), f'<float_array id="{gid}-pa" count="{Vl.size}">{bng.fmt(Vl, 3)}</float_array>')
         idx = np.repeat(I[~cut].ravel()[:, None], nin, 1).ravel()
         new = (f'<triangles material="{mat}-mat" count="{int((~cut).sum())}">{m.group(3)}'
                f'<p>{" ".join(map(str, idx))}</p></triangles>') if (~cut).any() else ""
@@ -1462,6 +1517,13 @@ def meadow_cut(txt, origin, colours, lay, Hter, X0, Y0, sq):
     return out, removed, rep
 
 
+def _meadow_file(G, o):
+    """meadow_cut of one skin object's file (skin_grass_step)."""
+    f = o["shapeName"].lstrip("/")
+    return meadow_cut(G["zi"].read(f).decode("utf-8"), o["position"], G["colours"], G["lay"], G["Hter"], G["X0"],
+                      G["Y0"], G["sq"])
+
+
 def skin_grass_step(root, report=None):
     """v3.1.2 (finishing step after steep_skin): no skin earth on the meadow banks; the terrain there meadow again."""
     import walls as pw
@@ -1483,13 +1545,18 @@ def skin_grass_step(root, report=None):
     items = f"{lv}/main/MissionGroup/level_objects/terrain_skin/items.level.json"
     objs = read_items(zi, items) if items in zi.NameToInfo else []
     keep_objs = []
+    import tilepool
+    # switzerlandNG: the skin files cut in TILE_WORKERS forked processes (each file on its own), merged in order
+    G = {"zi": zi, "colours": colours, "lay": lay, "Hter": Hter, "X0": X0, "Y0": Y0, "sq": sq}
+    todo = [o for o in objs if o.get("shapeName", "").lstrip("/") in zi.NameToInfo]
+    cuts = tilepool.imap(_meadow_file, todo, G, chunksize=4)
     for o in objs:
         f = o.get("shapeName", "").lstrip("/")
         if not f or f not in zi.NameToInfo:
             keep_objs.append(o)
             continue
         rep["files"] += 1
-        new, rem, r = meadow_cut(zi.read(f).decode("utf-8"), o["position"], colours, lay, Hter, X0, Y0, sq)
+        new, rem, r = next(cuts)
         for k in ("removed_triangles", "kept_triangles"):
             rep[k] += r[k]
         if len(rem):
@@ -1503,6 +1570,8 @@ def skin_grass_step(root, report=None):
         if new is not None:
             files[f] = new.encode("utf-8")
             rep["changed_files"] += 1
+    for _ in cuts:                                      # (none left: closes the workers)
+        pass
     if not (files or gone):
         rep["seconds"] = round(time.time() - t0)
         print("skin grass: nothing to do %s" % rep, flush=True)
@@ -1557,7 +1626,7 @@ def skin_grass_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, files.pop(nm))
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for nm, b in files.items():
             zo.writestr(zipfile.ZipInfo(nm, now), b, compress_type=zipfile.ZIP_DEFLATED)
     tot = rep["removed_triangles"] + rep["kept_triangles"]
@@ -1584,7 +1653,7 @@ def read_skin_dae(txt):
         parts = {}
         for m in _TRI.finditer(geom):
             nin = m.group(3).count("<input")
-            I = np.array(m.group(4).split(), np.int64).reshape(-1, nin)[:, 0]
+            I = np.fromstring(m.group(4), np.int64, sep=" ").reshape(-1, nin)[:, 0]
             used, inv = np.unique(I, return_inverse=True)
             parts[m.group(1)] = [V[used], N[used], C[used].copy(), inv.reshape(-1, 3)]
         out.append((nm, parts))
@@ -1656,7 +1725,10 @@ def skin_blend_step(root, report=None):
     with zi.writer() as zo:
         for i in zi.infolist():
             nm = i.filename
-            zo.writestr(i, files.pop(nm) if nm in files else zi.read(i), compress_type=i.compress_type)
+            if nm in files:
+                zo.writestr(i, files.pop(nm), compress_type=i.compress_type)
+            else:
+                zo.keep(i)
         for nm, b in files.items():
             zo.writestr(zipfile.ZipInfo(nm, time.localtime()[:6]), b, compress_type=zipfile.ZIP_DEFLATED)
     rep["fringe_share"] = round(rep["fringe_triangles"] / max(rep["triangles"], 1), 3)

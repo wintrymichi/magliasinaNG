@@ -18,6 +18,7 @@ from config import WORK, LEVEL_NAME
 from road_mesh import TriSurface
 import json, os, re, shutil, sys, tempfile, zipfile
 import optimize_level
+import tilepool
 from config import LEVEL_NAME
 
 TILE = 512.0
@@ -88,14 +89,15 @@ def road_tops(level_dir, mats=ROAD_MATS):
     so it works while the level is being built (the scene files are written at the end)."""
     import glob, re
     import patch_release as pr
-    out = []
-    for f in glob.glob(os.path.join(level_dir, "art", "shapes", "roads", "road_*.dae")):
+
+    def tops(f):
         m = re.search(r"road_([+-]\d+)_([+-]\d+)\.dae$", f)
         if not m:
-            continue
+            return []
         origin = np.array([(int(m.group(1)) + 0.5) * CHUNK, (int(m.group(2)) + 0.5) * CHUNK, 0.0])
         V, N, T, C, parts = pr.read_dae(f)
         Vw = V + origin
+        out = []
         for mat, idx in parts:
             if mat not in mats:
                 continue
@@ -103,6 +105,11 @@ def road_tops(level_dir, mats=ROAD_MATS):
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             up = n[:, 2] / np.maximum(np.linalg.norm(n, axis=1), 1e-12) > 0.5
             out.append(t[up])
+        return out
+    out = []
+    for t in tilepool.pmap(tops, glob.glob(os.path.join(level_dir, "art", "shapes", "roads", "road_*.dae")),
+                           tilepool.workers(), chunksize=8, label="road tops"):
+        out += t
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
@@ -259,7 +266,7 @@ def read_items(zi, name):
 
 def shape_tris(zi, lv, objs, keep=None):
     """{material: (k, 3, 3) world triangles} of the TSStatic shapes `objs` of the zip."""
-    out = {}
+    items = []
     for o in objs:
         sn = o.get("shapeName", "")
         if o.get("class") != "TSStatic" or not sn.startswith("/levels/") or keep is not None and not keep(sn):
@@ -267,10 +274,16 @@ def shape_tris(zi, lv, objs, keep=None):
         name = sn.lstrip("/")
         if name not in zi.NameToInfo:
             continue
-        V, N, T, C, parts, _ = optimize_level.parse(zi.read(name).decode("utf-8"))
-        Vw = V + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        for mat, idx in parts:
-            out.setdefault(mat, []).append(Vw[idx[:, 0]].reshape(-1, 3, 3))
+        items.append((name, o.get("position", [0, 0, 0])))
+
+    def read(item):
+        V, N, T, C, parts, _ = optimize_level.parse(zi.read(item[0]).decode("utf-8"))
+        Vw = V + np.asarray(item[1], np.float64)
+        return [(mat, Vw[idx[:, 0]].reshape(-1, 3, 3)) for mat, idx in parts]
+    out = {}
+    for res in tilepool.pmap(read, items, tilepool.level_workers(zi), chunksize=2, label="shapes"):
+        for mat, t in res:
+            out.setdefault(mat, []).append(t)
     return {m: np.concatenate(v) for m, v in out.items()}
 
 
@@ -335,8 +348,10 @@ def markings_step(root):
                 n = i.filename
                 if NET_SHAPE.search(n):
                     continue
-                data = items if n == mk_items else zi.read(i)
-                zo.writestr(i, data, compress_type=i.compress_type)
+                if n == mk_items:
+                    zo.writestr(i, items, compress_type=i.compress_type)
+                else:
+                    zo.keep(i)
             for n, data in sorted(new_files.items()):
                 zo.writestr(n, data, compress_type=zipfile.ZIP_DEFLATED)
         print("%d network paint shapes (were %d)" % (len(new_files), n_old))

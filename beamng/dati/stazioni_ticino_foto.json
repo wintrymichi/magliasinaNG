@@ -1,0 +1,1081 @@
+{
+ "note": "Free photos the five stations were modelled from (looked at, never copied into the level). The files are in the draft releases foto-stazioni-ticino and foto-lugano, not in git.",
+ "chiasso": [
+  {
+   "title": "Chiasso - stazione ferroviaria - fabbricato viaggiatori - dettaglio facciata.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_-_stazione_ferroviaria_-_fabbricato_viaggiatori_-_dettaglio_facciata.JPG",
+   "author": "Arbalete",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso - stazione ferroviaria - facciata.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_-_stazione_ferroviaria_-_facciata.JPG",
+   "author": "Arbalete",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso.jpeg",
+   "author": "Robot8A",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso 11 38 06 624000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_11_38_06_624000.jpeg",
+   "author": "Robot8A",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso 11 38 12 463000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_11_38_12_463000.jpeg",
+   "author": "Robot8A",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso 11 38 19 241000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_11_38_19_241000.jpeg",
+   "author": "Robot8A",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso 11 38 54 438000.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso_11_38_54_438000.jpeg",
+   "author": "Robot8A",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Staz. Chiasso.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Staz._Chiasso.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Chiasso banchina.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Chiasso_banchina.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione Chiasso.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_Chiasso.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "40 1 0099 20 - Bahnhof Chiasso, Reisende warten auf dem Perron auf den Zug nach Mailand.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:40_1_0099_20_-_Bahnhof_Chiasso,_Reisende_warten_auf_dem_Perron_auf_den_Zug_nach_Mailand.tif",
+   "author": "unknown",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bocm028 51 80 05-80 054-6P Chiasso 110709.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bocm028_51_80_05-80_054-6P_Chiasso_110709.jpg",
+   "author": "NAC",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Chiasso- Verschiebebahnhof vom Stellwerk - LABW - Staatsarchiv Freiburg W 134 Nr. 080422a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chiasso-_Verschiebebahnhof_vom_Stellwerk_-_LABW_-_Staatsarchiv_Freiburg_W_134_Nr._080422a.jpg",
+   "author": "Willy Pragher",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "title": "EETC Bcvmh 61 84 05-90 108-2P NL-EETC Chiasso 110709.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EETC_Bcvmh_61_84_05-90_108-2P_NL-EETC_Chiasso_110709.jpg",
+   "author": "NAC",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "EETC DDm 65 84 09-70 022-1P NL-EETC Chiasso 110709.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EETC_DDm_65_84_09-70_022-1P_NL-EETC_Chiasso_110709.jpg",
+   "author": "NAC",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "EETC WLA 61 84 06-70 622-5P Chiasso 110709.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EETC_WLA_61_84_06-70_622-5P_Chiasso_110709.jpg",
+   "author": "NAC",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00239 002 - Chiasso Stellwerkgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00239_002_-_Chiasso_Stellwerkgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00239 003 - Chiasso Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00239_003_-_Chiasso_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00239 005 - Chiasso Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00239_005_-_Chiasso_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00239 007 - Chiasso Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00239_007_-_Chiasso_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Chiasso 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Chiasso_2.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Chiasso.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Chiasso.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Treno TiLo a la Stazion de Ciass.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Treno_TiLo_a_la_Stazion_de_Ciass.jpg",
+   "author": "Sciking",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 800717514194896",
+   "page": "https://www.mapillary.com/app/?pKey=800717514194896",
+   "author": "kaitu",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 2884458375137465",
+   "page": "https://www.mapillary.com/app/?pKey=2884458375137465",
+   "author": "maxxer",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 493561091689840",
+   "page": "https://www.mapillary.com/app/?pKey=493561091689840",
+   "author": "maxxer",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 1025461999428698",
+   "page": "https://www.mapillary.com/app/?pKey=1025461999428698",
+   "author": "robot8a",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 829425194326426",
+   "page": "https://www.mapillary.com/app/?pKey=829425194326426",
+   "author": "klimakas",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mapillary 153015270092520",
+   "page": "https://www.mapillary.com/app/?pKey=153015270092520",
+   "author": "klimakas",
+   "licence": "CC BY-SA 4.0"
+  }
+ ],
+ "locarno": [
+  {
+   "title": "Locarno railway station 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_02.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_03.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_01.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_04.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_06.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_05.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 08.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_08.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno railway station 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_railway_station_07.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno - stazione FART - ingresso.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_-_stazione_FART_-_ingresso.JPG",
+   "author": "Arbalete",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Locarno - stazione FART - uscita.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_-_stazione_FART_-_uscita.JPG",
+   "author": "Arbalete",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Endstation Locarno.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Endstation_Locarno.jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Centovalli Railway - 6292883252.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Centovalli_Railway_-_6292883252.jpg",
+   "author": "Ed Webster",
+   "licence": "CC BY 2.0"
+  },
+  {
+   "title": "CHE — TI — Distretto di Locarno — Circolo di Locarno — Comune di --Locarno-- — Muralto — 1, Via Stazione (Bahnhof Locarno · Aussenansicht) Mattes 2022-07-25.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CHE_%E2%80%94_TI_%E2%80%94_Distretto_di_Locarno_%E2%80%94_Circolo_di_Locarno_%E2%80%94_Comune_di_--Locarno--_%E2%80%94_Muralto_%E2%80%94_1,_Via_Stazione_(Bahnhof_Locarno_%C2%B7_Aussenansicht)_Mattes_2022-07-25.jpg",
+   "author": "User:Mattes",
+   "licence": "CC BY 3.0 de"
+  },
+  {
+   "title": "Ascona fermata bus stazione locarno.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ascona_fermata_bus_stazione_locarno.jpg",
+   "author": "Chinaski0485",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Ascona-attraversamento stazione locarno.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ascona-attraversamento_stazione_locarno.jpg",
+   "author": "Chinaski0485",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Empfangsgebaeude Bahnhof Locarno CH 20110101.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Empfangsgebaeude_Bahnhof_Locarno_CH_20110101.jpg",
+   "author": "Sir James",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "ETH-BIB Com F64-03540 Muralto Stazione Palazzo Tamaro 140764.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_F64-03540_Muralto_Stazione_Palazzo_Tamaro_140764.jpg",
+   "author": "Comet Photo AG (Zürich)",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "ETH-BIB Com FC26-0001-304 Locarno stazione 130689.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_FC26-0001-304_Locarno_stazione_130689.jpg",
+   "author": "Comet Photo AG (Zürich)",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "ETH-BIB Com FC26-0001-305 Locarno stazione 130689.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_FC26-0001-305_Locarno_stazione_130689.jpg",
+   "author": "Comet Photo AG (Zürich)",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "ETH-BIB-Locarno, Piazza Stazione-LBS H1-015800.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Locarno,_Piazza_Stazione-LBS_H1-015800.tif",
+   "author": "Werner Friedli",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Locarno - Bahnhof Locarno.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_-_Bahnhof_Locarno.jpg",
+   "author": "– Wladyslaw [Disk.]",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Locarno Stazione.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locarno_Stazione.jpg",
+   "author": "Adrian Michael",
+   "licence": "CC BY 4.0"
+  },
+  {
+   "title": "Poster Verdi Locarno stazione 290919.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Poster_Verdi_Locarno_stazione_290919.jpg",
+   "author": "NAC",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 001 - Locarno Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_001_-_Locarno_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "unbekannt",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 003 - Locarno Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_003_-_Locarno_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 004 - Locarno Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_004_-_Locarno_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 005 - Locarno Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_005_-_Locarno_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 006 - Locarno Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_006_-_Locarno_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 007 - Locarno Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_007_-_Locarno_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 008 - Locarno Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_008_-_Locarno_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 009 - Locarno Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_009_-_Locarno_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00614 010 - Locarno Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00614_010_-_Locarno_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Locarno 2022-09-30 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Locarno_2022-09-30_01.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Locarno 2022-09-30 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Locarno_2022-09-30_02.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Locarno 2022-09-30 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Locarno_2022-09-30_03.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Locarno 2022-09-30 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Locarno_2022-09-30_04.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  }
+ ],
+ "mendrisio": [
+  {
+   "title": "Mendrisio staz ferr lato strada.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_staz_ferr_lato_strada.JPG",
+   "author": "Arbalete",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Stazione di Mendrisio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio.jpg",
+   "author": "Yiyi",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mendrisio railway station - Panoramic.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_railway_station_-_Panoramic.jpg",
+   "author": "CristianNX",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mendrisio railway station - plat2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_railway_station_-_plat2.jpg",
+   "author": "CristianNX",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mendrisio railway station - plat1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_railway_station_-_plat1.jpg",
+   "author": "CristianNX",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mendrisio railway station - ext2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_railway_station_-_ext2.jpg",
+   "author": "CristianNX",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Mendrisio railway station - ext1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mendrisio_railway_station_-_ext1.jpg",
+   "author": "CristianNX",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_01.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_02.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_03.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_04.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_05.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_06.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_07.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 08.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_08.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_09.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_10.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 11.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_11.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-28 12.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-28_12.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_01.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_02.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_03.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_04.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_05.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_06.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "Stazione di Mendrisio 2022-09-30 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_2022-09-30_07.jpg",
+   "author": "Leonhard Lenz",
+   "licence": "CC0"
+  },
+  {
+   "title": "SUPSI DACD Campus in Mendrisio - Visto dalla stazione.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SUPSI_DACD_Campus_in_Mendrisio_-_Visto_dalla_stazione.jpg",
+   "author": "Zumat-ch",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 002 - Mendrisio Stationsgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_002_-_Mendrisio_Stationsgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 004 - Mendrisio Stationsgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_004_-_Mendrisio_Stationsgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 005 - Mendrisio Stationsgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_005_-_Mendrisio_Stationsgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 006 - Mendrisio Stationsgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_006_-_Mendrisio_Stationsgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 007 - Mendrisio Stationsgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_007_-_Mendrisio_Stationsgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 008 - Mendrisio Stationsgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_008_-_Mendrisio_Stationsgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00667 009 - Mendrisio Stationsgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00667_009_-_Mendrisio_Stationsgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Mendrisio 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Mendrisio_01.jpg",
+   "author": "Yiyi",
+   "licence": "CC BY-SA 4.0"
+  }
+ ],
+ "bellinzona": [
+  {
+   "title": "12 Bellinzona railway station 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_02.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "12 Bellinzona railway station 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_01.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "12 Bellinzona railway station 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_03.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "12 Bellinzona railway station 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_04.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "12 Bellinzona railway station 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_06.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "12 Bellinzona railway station 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12_Bellinzona_railway_station_05.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Bahnhof Bellinzona (2017).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Bellinzona_(2017).jpg",
+   "author": "Hp.Baumeler",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Bellinzon Perron 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Bellinzon_Perron_1.jpg",
+   "author": "Paebi",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Bellinzona 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Bellinzona_2017.jpg",
+   "author": "Paebi",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "BellinzonaStazione IC.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:BellinzonaStazione_IC.JPG",
+   "author": "Brühl",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "ETH-BIB Com FC26-0001-298 Bellinzona stazione 130689.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_FC26-0001-298_Bellinzona_stazione_130689.jpg",
+   "author": "Comet Photo AG (Zürich)",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Postauto-Haltestelle am Bahnhof Bellinzona.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Postauto-Haltestelle_am_Bahnhof_Bellinzona.jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "R 2212 11 - Bahnhof Bellinzona.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:R_2212_11_-_Bahnhof_Bellinzona.tif",
+   "author": "unknown",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 111 00002 042 - Bellinzona et sa gare.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_111_00002_042_-_Bellinzona_et_sa_gare.jpg",
+   "author": "Unknown authorUnknown author",
+   "licence": "Public domain"
+  },
+  {
+   "title": "SBB Historic - F 111 00002 042 - Bellinzona et sa gare.tiff",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_111_00002_042_-_Bellinzona_et_sa_gare.tiff",
+   "author": "Unknown authorUnknown author",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 112 00050 010 - Bahnhof Depot und Hauptwerkstaette Bellinzona uebersicht.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_112_00050_010_-_Bahnhof_Depot_und_Hauptwerkstaette_Bellinzona_uebersicht.tif",
+   "author": "unknown",
+   "licence": "CC0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 004 - Bellinzona Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_004_-_Bellinzona_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 005 - Bellinzona Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_005_-_Bellinzona_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 007 - Bellinzona Bahnhofgebaeude mit beiden Zwischenperrons.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_007_-_Bellinzona_Bahnhofgebaeude_mit_beiden_Zwischenperrons.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 008 - Bellinzona Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_008_-_Bellinzona_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 009 - Bellinzona Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_009_-_Bellinzona_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 010 - Bellinzona Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_010_-_Bellinzona_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00082 011 - Bellinzona Bahnhofgebaeude Strassenseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00082_011_-_Bellinzona_Bahnhofgebaeude_Strassenseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  }
+ ],
+ "lugano": [
+  {
+   "title": "Lugano Città–Stazione funicular 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_02.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_03.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_04.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_05.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_09.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 07.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_07.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 08.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_08.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano Città–Stazione funicular 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_Citt%C3%A0%E2%80%93Stazione_funicular_10.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano railway station 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_railway_station_01.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano railway station 06.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_railway_station_06.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano FLP railway station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_FLP_railway_station.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano FLP railway station 2017-05-28 11.53.29.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_FLP_railway_station_2017-05-28_11.53.29.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 11.38.49.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_11.38.49.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 11.39.10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_11.39.10.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 11.41.09.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_11.41.09.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 11.41.26.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_11.41.26.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 12.10.01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_12.10.01.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 12.10.47.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_12.10.47.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 12.12.55.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_12.12.55.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione 2017-05-28 12.12.48.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_2017-05-28_12.12.48.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Lugano 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Lugano_2017.jpg",
+   "author": "Hp.Baumeler",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Empfangsbereich Bahnhof Lugano (2018).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Empfangsbereich_Bahnhof_Lugano_(2018).jpg",
+   "author": "Hp.Baumeler",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Lugano at night (2018).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Lugano_at_night_(2018).jpg",
+   "author": "Hp.Baumeler",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Lugano - A view from the train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_-_A_view_from_the_train_station.jpg",
+   "author": "Zenineasa",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Panorama di Lugano dalla stazione 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_di_Lugano_dalla_stazione_01.jpg",
+   "author": "Davide Mauro",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Panorama di Lugano dalla stazione 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_di_Lugano_dalla_stazione_02.jpg",
+   "author": "Davide Mauro",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Publibike stallo Lugano stazione 20220809.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Publibike_stallo_Lugano_stazione_20220809.jpg",
+   "author": "Moliva",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Lugano.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Lugano.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione di Lugano 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_di_Lugano_2.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione FFS.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_FFS.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione FFS 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_FFS_2.jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "FLP Be 4 12 22 Malcantone stazione Lugano FLP 20210818.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FLP_Be_4_12_22_Malcantone_stazione_Lugano_FLP_20210818.jpg",
+   "author": "Moliva",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Funicolare Lugano-Stazione FFS (57071).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Funicolare_Lugano-Stazione_FFS_(57071).jpg",
+   "author": "Al*from*Lig",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "TPL Mercedes Citaro 329 Lugano Piazza Stazione 20220809.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:TPL_Mercedes_Citaro_329_Lugano_Piazza_Stazione_20220809.jpg",
+   "author": "Moliva",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Descending the stairs from Lugano railway station into the city.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Descending_the_stairs_from_Lugano_railway_station_into_the_city.jpg",
+   "author": "FingerWiki",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "MB Citaro-Bus der Linie 6 der TPL am Bahnhof Lugano (2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MB_Citaro-Bus_der_Linie_6_der_TPL_am_Bahnhof_Lugano_(2026).jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "VW-Bus der SBB-Polizei am Bahnhof Lugano (2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:VW-Bus_der_SBB-Polizei_am_Bahnhof_Lugano_(2026).jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Lugano Empfangsgebäude - Piazzale della Stazzione (2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Lugano_Empfangsgeb%C3%A4ude_-_Piazzale_della_Stazzione_(2026).jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Blick vom Bahnhof auf Lugano (2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Blick_vom_Bahnhof_auf_Lugano_(2026).jpg",
+   "author": "JoachimKohler-HB",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Lugano dalla stazione.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_dalla_stazione.jpg",
+   "author": "Superchilum",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 111 00003 113 - Station Lugano.tiff",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_111_00003_113_-_Station_Lugano.tiff",
+   "author": "Paul Gaston Braun",
+   "licence": "CC0"
+  },
+  {
+   "title": "ETH-BIB-Lugano, Bahnhof-Inlandflüge-LBS MH01-001944.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Lugano,_Bahnhof-Inlandfl%C3%BCge-LBS_MH01-001944.tif",
+   "author": "Walter Mittelholzer",
+   "licence": "Public domain"
+  },
+  {
+   "title": "ETH-BIB-Lugano, Bahnhof-Inlandflüge-LBS MH01-001984.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB-Lugano,_Bahnhof-Inlandfl%C3%BCge-LBS_MH01-001984.tif",
+   "author": "Walter Mittelholzer",
+   "licence": "Public domain"
+  },
+  {
+   "title": "SBB Historic - F 122 00625 005 - Lugano Bahnhofgebaeude Bahnseite mit Zwischenperron.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00625_005_-_Lugano_Bahnhofgebaeude_Bahnseite_mit_Zwischenperron.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00625 003 - Lugano Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00625_003_-_Lugano_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "SBB Historic - F 122 00625 004 - Lugano Bahnhofgebaeude Bahnseite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SBB_Historic_-_F_122_00625_004_-_Lugano_Bahnhofgebaeude_Bahnseite.jpg",
+   "author": "Hans-Rudolf Berner",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "ETH-BIB Com FC26-0001-308 Lugano stazione 130689.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ETH-BIB_Com_FC26-0001-308_Lugano_stazione_130689.jpg",
+   "author": "Comet Photo AG (Zürich)",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Stazione ferroviaria di Lugano Lugano rail station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Stazione_ferroviaria_di_Lugano_Lugano_rail_station.jpg",
+   "author": "Luigi Rosa",
+   "licence": "CC BY-SA 2.0"
+  },
+  {
+   "title": "Lugano railway station 03.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_railway_station_03.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "Lugano railway station 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_railway_station_05.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  },
+  {
+   "title": "A Swiss Federal Railways train in Lugano station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_Swiss_Federal_Railways_train_in_Lugano_station.jpg",
+   "author": "Subhashish Panigrahi",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Bahnhof Lugano Schließfächer Lockers.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bahnhof_Lugano_Schlie%C3%9Ff%C3%A4cher_Lockers.jpg",
+   "author": "Maimaid",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Lugano station 2024 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_station_2024_1.jpg",
+   "author": "Smiley.toerist",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Lugano station 2024 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_station_2024_3.jpg",
+   "author": "Smiley.toerist",
+   "licence": "CC BY-SA 4.0"
+  },
+  {
+   "title": "Lugano railway station 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lugano_railway_station_02.jpg",
+   "author": "Chris j wood",
+   "licence": "CC BY-SA 3.0"
+  }
+ ]
+}

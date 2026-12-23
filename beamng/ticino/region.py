@@ -43,7 +43,7 @@ ZONE_DIR = os.path.join(HERE, "zones", "ti")
 DROP_GROUPS = ("level_objects/backdrop",)     # each zone's far backdrop: the far ground tiles stand for it
 FOREST_ROW_DIGITS = 2
 SKIP_FILES = ("theTerrain.ter", "theTerrain.terrain.json", "signals.json", "signalControllerDefinitions.json",
-              "city.sites.json", "facilities.sites.json", "main.decals.json")
+              "city.sites.json", "facilities.sites.json", "main.decals.json", "facilities/facilities.facilities.json")
 # the marks the pipeline's perf_* steps leave in a level (perf_clean: art/clean.txt)
 SKIP_MARKS = ("art/perf_", "art/clean.txt", "finish_steps.json")
 # the game's street lamps, benches and delineators: the zones built before carryover.zone_materials have no definition
@@ -57,6 +57,12 @@ VANILLA_REL = "art/shapes/props/vanilla.materials.json"
 SPLIT_BYTES = 2_000_000
 SPLIT_BYTES_CDAE = 1_050_000    # the same shapes compiled: 0.53 of the .dae (ti_1_7: 951 -> 510 MB)
 SPLIT_M = 192.0
+# a compiled piece still bigger than this (20 ms/MB in the frame that makes it: 101 ms for 5 MB of Mendrisio's houses, PC
+# 2026-12-23) is cut again into squares of 96 m, or of 64 m when it is no wider than SPLIT_FINE_NARROW_M (the 128 m
+# tiles of the terrain skin): about four pieces each (64 m for all made nine, with seven times the materials to draw). Its
+# levels are drawn to the same distances. 0: not (slice option --split-fine)
+SPLIT_FINE_BYTES = 2_000_000
+SPLIT_FINE_NARROW_M = 150.0
 WARM_MATERIALS = ("mp_ch_", "mp_fuel_")   # sign and fuel station materials (412 sign PNGs cooked while driving)
 
 
@@ -499,7 +505,7 @@ def clip_dae(src, dst, pos, q, scale, rect):
     return kept / total
 
 
-def split_dae(src, dst, pos, q, scale, rect, x0, y0, step):
+def split_dae(src, dst, pos, q, scale, rect, x0, y0, step, same_distance=False):
     """The triangles of src in rect, cut into squares of step m from (x0, y0) by their centres: one file per square,
     dst with _q<i>_<j> before .dae / .cdae. Returns [((i, j), path, triangles)] ([] when nothing lies in rect), or the share
     kept as clip_dae (dst written as clip_dae writes it) when the kept triangles reach less than a square across (a
@@ -543,11 +549,33 @@ def split_dae(src, dst, pos, q, scale, rect, x0, y0, step):
         path = f"{base}_q{a}_{b}{ext}"
         mid = (x0 + (a + 0.5) * step, y0 + (b + 0.5) * step)
         if compiled:
-            cdae_cut.write_kept(d, col, levels, masks, path, cs=centres, near=mid)
+            cdae_cut.write_kept(d, col, levels, masks, path, cs=centres, near=mid, same_distance=same_distance)
         else:
             _write_kept(data, tris, masks, path, compact=True, near=mid)
         out.append(((a, b), path, n))
     return out
+
+
+def split_fine(path, pos, q, scale, rect, x0, y0):
+    """A compiled piece over SPLIT_FINE_BYTES cut into squares of 96 or 64 m: [(x, y of the square's middle, path)], the
+    piece itself gone; None when it stays as it is."""
+    if not (SPLIT_FINE_BYTES and path.lower().endswith(".cdae") and os.path.getsize(path) > SPLIT_FINE_BYTES) \
+            or cdae_cut.is_col_name(path):
+        return None
+    base, ext = os.path.splitext(path)
+    _, _, levels = cdae_cut.read(path)
+    P = np.concatenate([cdae_cut.world(L[1], pos, blocks_rot(q), scale)[:, :2] for L in levels])
+    step = 64.0 if (P.max(0) - P.min(0)).max() <= SPLIT_FINE_NARROW_M else 96.0
+    out = split_dae(path, base + "_f" + ext, pos, q, scale, rect, x0, y0, step, same_distance=True)
+    if not isinstance(out, list):           # less than a square across: split_dae wrote it whole
+        os.remove(base + "_f" + ext)
+        return None
+    if len(out) < 2:
+        for _, p, _ in out:
+            os.remove(p)
+        return None
+    os.remove(path)
+    return [(x0 + (a + 0.5) * step, y0 + (b + 0.5) * step, p) for (a, b), p, _ in out]
 
 
 def blocks_rot(q):
@@ -589,6 +617,18 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                                if o.get("class") == "TSStatic")
     cache = {}
     own_shapes = set()
+
+    def add_pieces(o, rel, r, relp, pieces):
+        """The pieces [(x, y, file)] of o's shape relp, each an object of the tile it lies in."""
+        stem = os.path.basename(os.path.splitext(relp)[0])
+        for x, y, p in pieces:
+            f = os.path.basename(p)
+            e = entry(o, rel, r, f"/levels/{LEVEL}/z/{s.name}/{relp.rpartition('/')[0]}/{f}")
+            if e.get("name"):
+                e["name"] += os.path.splitext(f)[0][len(stem):]
+            tiles.setdefault(s.core_cell(*grid.cell_of(x, y)), []).append(e)
+            stats["streamed"] += 1
+
     for path, objs in s.scene.items():
         rel = path.split("/", 1)[1] if "/" in path else ""
         if any(rel == g or rel.startswith(g + "/") for g in DROP_GROUPS):
@@ -638,14 +678,12 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                     stats["split_pieces"] += len(pieces)
                     if pieces:
                         own_shapes.add(shape)
-                    base, ext = os.path.splitext(relp)
-                    for (a, b), _, _ in pieces:
-                        cx, cy = s.core_cell(*grid.cell_of(grid.x0 + (a + 0.5) * SPLIT_M, grid.y0 + (b + 0.5) * SPLIT_M))
-                        e = entry(o, rel, r, f"/levels/{LEVEL}/z/{s.name}/{base}_q{a}_{b}{ext}")
-                        if e.get("name"):
-                            e["name"] = f"{e['name']}_q{a}_{b}"
-                        tiles.setdefault((cx, cy), []).append(e)
-                        stats["streamed"] += 1
+                    for (a, b), path_, _ in pieces:
+                        mid = (grid.x0 + (a + 0.5) * SPLIT_M, grid.y0 + (b + 0.5) * SPLIT_M)
+                        fine = split_fine(path_, pos, quat_conj_from_rows(o["rotationMatrix"]) if "rotationMatrix" in o
+                                          else None, o.get("scale"), s.core, grid.x0, grid.y0)
+                        stats["split_fine"] += bool(fine)
+                        add_pieces(o, rel, r, relp, fine or [(*mid, path_)])
                     continue
                 else:
                     q = quat_conj_from_rows(o["rotationMatrix"]) if "rotationMatrix" in o else None
@@ -659,6 +697,11 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                         continue
                     own_shapes.add(shape)
                     lp = f"/levels/{LEVEL}/z/{s.name}/{relp}"
+                    fine = split_fine(out, pos, q, o.get("scale"), s.core, grid.x0, grid.y0)
+                    if fine:
+                        stats["split_fine"] += 1
+                        add_pieces(o, rel, r, relp, fine)
+                        continue
                     if os.path.getsize(out) > 100_000:
                         cc = blocks.dae_center(out, cache)
                         if cc is not None:
@@ -1124,10 +1167,10 @@ def net_report(srcs, roads):
     return rep
 
 
-def write_spots(srcs, dst):
-    """The signals, the sites files and main.decals.json of the region, each spot from its zone's core. The signals go to
-    ai/signals.json, not where the game loads them by itself: without an AI map (the default) it logged "Map node could
-    not be set" for every one of the 8,000 instances and drove no lamp. lights.lua makes and switches the heads of
+def write_spots(srcs, dst, names):
+    """The signals, the sites files and main.decals.json of the region, each spot from its zone's core, and the gas
+    stations whose pumps are among the scene's object names. The signals go to ai/signals.json, not where the game loads
+    them by itself: without an AI map (the default) it logged "Map node could not be set" for every one of the 8,000 instances and drove no lamp. lights.lua makes and switches the heads of
     lights.json and gives the game the signals round the camera when there is an AI map."""
     rep = {}
     sig, rep["signals"] = region_net.merge_signals(srcs)
@@ -1146,10 +1189,17 @@ def write_spots(srcs, dst):
         if d is not None:
             with wopen(os.path.join(dst, fn), "w", encoding="utf-8") as f:
                 json.dump(d, f, indent=1)
+    fac, rep["facilities"] = region_net.merge_facilities(srcs, names)
+    if fac:
+        with wopen(os.path.join(dst, "facilities", "facilities.facilities.json"), "w", encoding="utf-8") as f:
+            json.dump(fac, f, indent=1)
+        pic = next((p for p in (os.path.join(s.dir, "facilities", "fuel.jpg") for s in srcs) if os.path.exists(p)), None)
+        if pic:
+            link_or_copy(pic, os.path.join(dst, "facilities", "fuel.jpg"))
     dec, rep["decals"] = region_net.merge_decals(srcs)
     with wopen(os.path.join(dst, "main.decals.json"), "w") as f:
         json.dump(dec, f)
-    for k in ("signals", "city.sites.json", "facilities.sites.json", "decals"):
+    for k in ("signals", "city.sites.json", "facilities.sites.json", "facilities", "decals"):
         log(k, rep[k])
     return rep
 
@@ -1198,7 +1248,8 @@ def main():
     log("forest items:", nf, "in", len(ftiles), "tiles,", len(ftypes), "types")
 
     copy_shared(srcs, dst, own)
-    report.update(write_spots(srcs, dst))
+    report.update(write_spots(
+        srcs, dst, {o.get("name") for kept in kept_by_zone for objs in kept.values() for o in objs}))
     with wopen(os.path.join(a.out, "region_report.json"), "w") as f:
         json.dump(report, f, indent=1)
     cells = None

@@ -299,16 +299,16 @@ def plaster_of(s, pos, polys, area):
     gm = next(_geometries(s))
     gid, G = gm.group(1), gm.group(0)
     arr = lambda k: re.search(r'<float_array id="%s-%s"[^>]*>([^<]*)</float_array>' % (re.escape(gid), k), G)
-    V = np.array(arr("pa").group(1).split(), np.float64).reshape(-1, 3) + pos
+    V = np.fromstring(arr("pa").group(1), np.float64, sep=" ").reshape(-1, 3) + pos
     ca = arr("ca")
-    CA = np.array(ca.group(1).split(), np.float64).reshape(-1, 4) if ca else None
+    CA = np.fromstring(ca.group(1), np.float64, sep=" ").reshape(-1, 4) if ca else None
     for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
         if b.group(1) != "bld_plaster-mat":
             continue
         inputs = re.findall(r'<input semantic="(\w+)"[^>]*offset="(\d+)"', b.group(3))
         off = {k: int(v) for k, v in inputs}
         stride = len(inputs)
-        idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+        idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
         P = V[idx[:, :, 0]]
         k = touches(P, area, b.group(1))
         vert, nrm = _vertical(P)
@@ -908,7 +908,7 @@ def novaggio_centro_step(root, report=None):
             if inf.filename in new_files:
                 zo.writestr(inf, new_files.pop(inf.filename))
             else:
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
         now = time.localtime()[:6]
         for name, data in sorted(new_files.items()):
             zo.writestr(zipfile.ZipInfo(name, now), data)
@@ -927,13 +927,13 @@ def _cut_mats(s, pos, rule, mats):
     for gm in _geometries(s):
         gid, G = gm.group(1), gm.group(0)
         pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gid), G)
-        V = np.array(pa.group(1).split(), np.float64).reshape(-1, 3) + pos
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
         Gs, lastg = [], 0
         for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
             if mats is not None and b.group(1) not in mats:
                 continue
             stride = len(re.findall(r'<input ', b.group(3)))
-            idx = np.array(b.group(4).split(), np.int64).reshape(-1, 3, stride)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             kill = rule(V[idx[:, :, 0]], b.group(1))
             if not kill.any():
                 continue

@@ -70,6 +70,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Wall tones are vertex colours = tone / mean(plaster texture), the same as buildings_mesh: light pinks come out
   greyish mauve in the renders; give pinks a little more saturation than the photo's sunlit wall.
 
+## Same house, same colour in a Ticino zone and in the Malcantone (case_auto, 2026-12-23)
+
+- The block beside the Coop of Caslano was pale yellow in v3.5 and salmon in ti_0_m1. Same key, same register entry, same
+  palette: only zones took the strong tones out of the pool for houses over BLOCK_AREA, and a shorter pool moves every
+  draw, also of houses that had a quiet tone. A draw by hash gives the same result only from the same list.
+  `case_auto.is_block` leaves out what the Malcantone level has (`area.malcantone()`, readable in a zone build).
+- A house with as many register entries of one period as of another took `max(set(...))`: the order of a set of strings
+  hangs on PYTHONHASHSEED. Never choose from a set without an order: `main_period` uses the order v3.5 came out with.
+- Measured by comparing the wall colours of both zips by house centre (4,451 houses): 209 differed, 146 of them blocks. The
+  new rules give the v3.5 colour for 173; 36 stay open (their v3.5 colour is not one case_auto draws, cause not found).
+
 ## Landmarks (churches, bell towers, cable car)
 
 - Contact sheets made of CC BY-SA photos must not go into git (they are derivatives, the repo is CC BY-NC):
@@ -84,6 +95,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   `landmarks.split_tower` draws its tower anyway.
 - Heights stored as uint16 cm wrap after 655 m: the cable car climbs 900 m (decimetres there, `dtm_unit`).
 - `bng.write_dae` subtracts the origin itself; do not subtract it again in the geometry.
+- Castles of Bellinzona (luoghi.py), "untextured" pale blocks beside the stone walls (game, ti_1_3, 2026-12-23): the
+  material was fine. The hand-drawn polygons ended before the walls did: the town walls and half of a tower stayed
+  `bld_plaster` (a wall without windows in house plaster looks like a missing texture). Look up the material of the
+  block in the zone zip first. `luoghi.follow` now goes on along every wall that touches the castle and has no window or
+  plinth; a part behind a gap needs a polygon in `more`. Rims of roofs (roof_details) are wall material too: without
+  the height test (FASCIA) the walk crossed from the Murata to the eaves of a house.
+- The survey's false slab over the Murata still stood at both ends (a 30 m stump over the road): `false_above` compared
+  with flat tops only, and a wall walk that climbs is a pitched roof (`bld_roof_tegole`) in the level.
 - `landmarks_preview.py --before` must also switch off `landmarks.USES`, or the "before" shows the new details.
 
 ## Other

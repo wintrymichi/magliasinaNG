@@ -399,7 +399,7 @@ def roundabouts_step(root, report=None):
                 ni.compress_type, ni.external_attr = i.compress_type, i.external_attr
                 zo.writestr(ni, new_dae[nm])
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for n, data in sorted(files.items()):
             zo.writestr(n, data)
     rep["seconds"] = round(time.time() - t0)

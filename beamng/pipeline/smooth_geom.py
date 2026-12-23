@@ -23,6 +23,7 @@ MAX_SUB = 27           # points per piece at most
 LONG = 20.0            # m: a longer piece is a straight (a boundary, a long wall) and stays straight, its ends too
 KEY = 1000.0           # vertices within 1 mm are one
 KEPT = []               # (index, area, None) of the polygons kept as surveyed, for the reports
+CHUNK = 250            # polygons handed to a worker at a time
 SNAP = 0.002           # m: a neighbour's vertex this close to an edge is put on it
 
 
@@ -100,15 +101,23 @@ def _snap_shared(geoms, tol=SNAP):
     often has a vertex on one side of a shared edge only (a T-junction), and the two sides would get different
     curves (gaps and overlaps between neighbours)."""
     tree = shapely.STRtree(geoms)
-    out = list(geoms)
-    for i, g in enumerate(geoms):
+
+    def snap(i):
+        g = geoms[i]
         near = [j for j in tree.query(g.buffer(tol)) if j != i]
         if not near:
-            continue
+            return None
         pts = shapely.extract_unique_points(shapely.GeometryCollection([geoms[j] for j in near]))
         q = shapely.snap(g, pts, tol)
-        out[i] = q if q.is_valid else g
-    return out
+        return q if q.is_valid else None
+    return [g if q is None else q for g, q in zip(geoms, _each(snap, len(geoms)))]
+
+
+def _each(fn, n):
+    """fn(i) for i in range(n), in order; in forked workers (TILE_WORKERS) when there are many."""
+    import tilepool
+    return list(tilepool.pmap(fn, range(n), tilepool.workers() if n > 2 * CHUNK else 1, chunksize=CHUNK,
+                              label="survey curves"))
 
 
 def smooth_partition(geoms, rigid):
@@ -147,11 +156,11 @@ def _smooth_once(geoms, rigid):
     def edge(a, b):
         return eown.get((a, b) if a <= b else (b, a), set())
 
-    out = []
-    for i, g in enumerate(geoms):
+    def smooth(i):
+        """(the polygon smoothed, its entries for KEPT); None for one that stays as it is."""
         if i in rigid_set:
-            out.append(g)
-            continue
+            return None, ()
+        g, kept = geoms[i], []
         parts = []
         for p in _polys(g):
             if p.geom_type != "Polygon" or p.is_empty:
@@ -170,11 +179,20 @@ def _smooth_once(geoms, rigid):
             # a curve that crosses another ring of the polygon (a hole close to the outline, a narrow neck)
             # would lose or add area when repaired: that polygon stays as surveyed
             if not q.is_valid:
-                KEPT.append((i, round(p.area, 1), round(q.area, 1) if q.is_valid else None))
+                kept.append((i, round(p.area, 1), round(q.area, 1) if q.is_valid else None))
                 q = p
             parts.append(q)
-        out.append(parts[0] if len(parts) == 1 else shapely.MultiPolygon(parts) if parts else g)
+        return (parts[0] if len(parts) == 1 else shapely.MultiPolygon(parts) if parts else None), kept
+    out = []
+    for i, (q, kept) in enumerate(_each(smooth, len(geoms))):
+        KEPT.extend(kept)
+        out.append(geoms[i] if q is None else q)
     return out
+
+
+def smooth_all(fn, geoms):
+    """smooth_polygon or smooth_line over many geometries, each on its own, in the workers."""
+    return _each(lambda i: fn(geoms[i]), len(geoms))
 
 
 def smooth_polygon(g):

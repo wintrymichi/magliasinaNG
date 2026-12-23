@@ -42,16 +42,18 @@ alone:
     python build_level.py --finish case_auto
 Not idempotent: it refuses a level that has its group already.
 """
-import colorsys, gzip, hashlib, json, math, os, re, shutil, tempfile, time, zipfile
+import colorsys, functools, gzip, hashlib, json, math, os, re, shutil, tempfile, time, zipfile
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
 import bng
 import optimize_level
+import area
 import lamps as pl
 import facade_relief as fr
 import pura_cantonale as pc
 import da_renato as dr
+import tilepool
 from config import LEVEL_NAME, PROJECT, ZONE, wgs_to_local
 
 GROUP = "case_auto"
@@ -60,7 +62,7 @@ PREFIX = "auto"
 TILE = 128.0  # m: small, the game picks a detail level by the distance to the tile's middle (512 m tiles
               # put a house at the tile edge 360 m from it: never the near level)
 NEAR = 140.0             # m: the whole pieces up to here, then the far level without the metal
-BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (Ticino zones: Style)
+BLOCK_AREA, BLOCK_CHROMA = 350.0, 0.45   # m2 of plan, (max - min) / max of a tone (outside the Malcantone: is_block)
 DRAW = 400.0             # m: the pieces are not drawn further off (the far level of the walls has its painted openings)
 SHOP_NEAR = 25.0         # m from a place of OSM to a house that may keep its shop windows
 DATI = os.path.join(PROJECT, "dati")
@@ -103,6 +105,22 @@ def period(gbaup):
     if gbaup <= 8019:
         return "late"
     return "new"
+
+
+TIES = ("new", "old", "mid", "late")    # a house with as many entries of one period as of another: the first of these. The
+# order the released Malcantone has (v3.5: 135 of 136 such houses); max(set(...)) took them in the order of Python's
+# string hash, which another PYTHONHASHSEED changes: the zones (seed 0) had another one
+
+
+def main_period(pers):
+    """The period most of a house's register entries have (None: no entry with a date)."""
+    return max((p for p in TIES if p in pers), key=pers.count, default=None)
+
+
+def is_block(poly):
+    """A city block of a Ticino zone (more than BLOCK_AREA on plan). Never a house of the Malcantone level: a zone
+    builds those too, and they keep the colours they have there."""
+    return bool(ZONE) and poly.area > BLOCK_AREA and not area.malcantone().intersects(shapely.box(*poly.bounds))
 
 
 class Gwr:
@@ -161,7 +179,7 @@ def palette(record=None):
         c = r.centroid
         reg = gwr.inside(r, (c.x, c.y), 60.0)
         pers = [period(b.get("gbaup")) for b in reg if b.get("gbaup")]
-        per = (max(set(pers), key=pers.count) if pers else None) if ages is None else ages.get(h["id"])
+        per = main_period(pers) if ages is None else ages.get(h["id"])
         if record is not None:
             record[h["id"]] = per
         add(per, "tone", tuple(_rgb(h.get("tone", "white"))))
@@ -357,12 +375,28 @@ def classify(name):
 _GLASS = {}
 
 
+@functools.lru_cache(None)
+def _atlas():
+    """The modules of the openings atlas and facade_relief.module_specs from one drawing of them, without the blur of
+    its noise: here only sizes and places count, not the pixels."""
+    got, was = [], (fr.bt.modules, fr.bt.gaussian_filter)
+
+    def modules(rng):
+        got.append(was[0](rng))
+        return got[0]
+    fr.bt.modules, fr.bt.gaussian_filter = modules, lambda a, *_, **__: a
+    try:
+        specs = fr.module_specs()
+    finally:
+        fr.bt.modules, fr.bt.gaussian_filter = was
+    return got[0], specs
+
+
 def glass_frac(name):
     """(x0, x1, z0, z1) of the opening itself (glass, door leaf) in a module, as fractions of its width and height:
     between the jambs of its surround, from its sill to its lintel (facade_relief.module_specs)."""
     if not _GLASS:
-        mods = fr.bt.modules(np.random.default_rng(fr.bt.SEED))
-        specs = fr.module_specs()
+        mods, specs = _atlas()
         for n, cv in mods.items():
             w, h = cv.w, cv.h
             parts = specs.get(n, (w, h, []))[2]
@@ -387,23 +421,24 @@ def opening_quads(W, T, ix, R, names):
     """The quads (4, 3) of one opening material, with their module name, their triangle numbers and uvs."""
     tri = W[ix[:, 0]].reshape(-1, 3, 3)
     uv = T[ix[:, 2 if ix.shape[1] > 2 else 1]].reshape(-1, 3, 2)
-    out = []
-    for k in range(0, len(tri) - 1, 2):
-        q6 = np.concatenate([tri[k], tri[k + 1]])
-        w6 = np.concatenate([uv[k], uv[k + 1]])
-        key = np.round(q6 * 1000).astype(np.int64)
-        _, first = np.unique(key, axis=0, return_index=True)
-        if len(first) != 4:
-            continue
-        q = q6[np.sort(first)]
-        fr_ = w6[np.sort(first)] - np.floor(w6[np.sort(first)].mean(0))
-        uc = fr_.mean(0)
-        j = np.flatnonzero((R[:, 0] - 1e-4 <= uc[0]) & (uc[0] <= R[:, 2] + 1e-4) &
-                           (R[:, 1] - 1e-4 <= uc[1]) & (uc[1] <= R[:, 3] + 1e-4))
-        if not len(j):
-            continue
-        out.append((names[j[0]], q, (k, k + 1)))
-    return out
+    q6 = tri[:len(tri) // 2 * 2].reshape(-1, 6, 3)
+    at, first = [], []                              # the pairs of triangles with four corners, and these corners
+    for k, key in enumerate(np.round(q6 * 1000).astype(np.int64).tolist()):
+        seen = {}
+        for i, p in enumerate(key):
+            seen.setdefault(tuple(p), i)
+        if len(seen) == 4:
+            at.append(k)
+            first.append(list(seen.values()))
+    if not at:
+        return []
+    at = np.array(at)
+    first = np.array(first)
+    q = q6[at[:, None], first]
+    w = uv[:len(q6) * 2].reshape(-1, 6, 2)[at[:, None], first]
+    uc = (w - np.floor(w.mean(1))[:, None]).mean(1)[:, None]
+    hit = ((R[None, :, :2] - 1e-4 <= uc) & (uc <= R[None, :, 2:] + 1e-4)).all(-1)
+    return [(names[j], q[i], (int(at[i]) * 2, int(at[i]) * 2 + 1)) for i, j in enumerate(hit.argmax(1)) if hit[i, j]]
 
 
 def components(tris):
@@ -465,9 +500,11 @@ class Places:
 
 
 def skip_regions():
-    """Plan polygons of houses this step leaves alone (edifici_veri's houses, the places of luoghi.py)."""
+    """Plan polygons of houses this step leaves alone (edifici_veri's houses, the places of luoghi.py, the stations of
+    stazioni_ticino.py)."""
     import luoghi
-    out = luoghi.areas()
+    import stazioni_ticino
+    out = luoghi.areas() + stazioni_ticino.areas()
     p = os.path.join(DATI, "edifici_veri.json")
     if os.path.exists(p):
         for s in json.load(open(p)).get("sites", []):
@@ -482,6 +519,90 @@ def skip_regions():
 
 
 # ------------------------------------------------------------------ the engine on the level
+def _dot(a, b):
+    return a[:, 0] * b[:, 0] + a[:, 1] * b[:, 1] + a[:, 2] * b[:, 2]
+
+
+class Quads(pc.Mesh):
+    """pura_cantonale's mesh for millions of faces: quads and boxes are only noted down (parts: material -> notes) and
+    become arrays all at once (pack); expand() gives the triangles that da_renato.Mesh.quad would have made of them, in
+    the same order and to the same bit."""
+    tri = None                                      # quads and boxes only
+
+    def quad(self, mat, P, n, uv, col):
+        self.parts.setdefault(mat, []).append((P, n, math.sqrt(n.dot(n)), uv, col))
+
+    def box3(self, mat, o, ex, ey, ez, c, uvs=None, skip=()):
+        o, ex, ey, ez = (np.asarray(v, float) for v in (o, ex, ey, ez))
+        self.parts.setdefault(mat, []).append((o, ex, ey, ez, c, (uvs or {}).get("+y"), skip,
+                                               math.sqrt(ex.dot(ex)), math.sqrt(ey.dot(ey)), math.sqrt(ez.dot(ez))))
+
+    def pack(self):
+        """{material: (corners (k, 4, 3), unit normals (k, 3), which of the two triangles are turned round (k, 2),
+        uvs (k, 4, 2), colours (k, 3))}; a material without a face keeps its place in the order."""
+        return {mat: self._pack(notes) for mat, notes in self.parts.items()}
+
+    @staticmethod
+    def _pack(notes):
+        at, Q, N, L, U, C = [], [], [], [], [], []      # at: 6 places per note, one per face of a box
+        k = [i for i, r in enumerate(notes) if len(r) == 5]
+        if k:
+            P, n, ln, uv, c = zip(*(notes[i] for i in k))
+            at.append(np.array(k) * 6)
+            Q.append(np.array(P, float)); N.append(np.array(n, float)); L.append(np.array(ln))
+            U.append(np.array(uv, float)); C.append(np.array(c, float))
+        k = [i for i, r in enumerate(notes) if len(r) != 5]
+        if k:
+            o, ex, ey, ez, c, front, skip, lx, ly, lz = zip(*(notes[i] for i in k))
+            o, ex, ey, ez, c = (np.array(v, float) for v in (o, ex, ey, ez, c))
+            lx, ly, lz = np.array(lx), np.array(ly), np.array(lz)
+            k = np.array(k) * 6
+            for f, (name, P, n, ln, a, b) in enumerate((       # the faces of pura_cantonale.Mesh.box3
+                    ("+y", (o + ey, o + ey + ex, o + ey + ex + ez, o + ey + ez), ey, ly, lx, lz),
+                    ("-y", (o + ex, o, o + ez, o + ex + ez), -ey, ly, lx, lz),
+                    ("+x", (o + ex + ey, o + ex, o + ex + ez, o + ex + ey + ez), ex, lx, ly, lz),
+                    ("-x", (o, o + ey, o + ey + ez, o + ez), -ex, lx, ly, lz),
+                    ("+z", (o + ez, o + ez + ex, o + ez + ex + ey, o + ez + ey), ez, lz, lx, ly),
+                    ("-z", (o + ey, o + ey + ex, o + ex, o), -ez, lz, lx, ly))):
+                on = np.array([name not in s for s in skip])
+                z = np.zeros(len(a))
+                uv = np.stack([z, z, a, z, a, b, z, b], 1).reshape(-1, 4, 2)
+                if name == "+y":
+                    for i, u in enumerate(front):
+                        if u:
+                            uv[i] = u
+                at.append(k[on] + f)
+                Q.append(np.stack(P, 1)[on]); N.append(n[on]); L.append(ln[on]); U.append(uv[on]); C.append(c[on])
+        if not at:
+            return (np.zeros((0, 4, 3)), np.zeros((0, 3)), np.zeros((0, 2), bool), np.zeros((0, 4, 2)),
+                    np.zeros((0, 3)))
+        order = np.argsort(np.concatenate(at))
+        Q, N, L, U, C = (np.concatenate(v)[order] for v in (Q, N, L, U, C))
+        turned = np.zeros((len(Q), 2), bool)
+        for t in (0, 1):
+            nn = np.cross(Q[:, t + 1] - Q[:, 0], Q[:, t + 2] - Q[:, 0])
+            d = _dot(nn, N)
+            turned[:, t] = d < 0
+            for i in np.flatnonzero((np.abs(d) <= 1e-9 * _dot(np.abs(nn), np.abs(N))) & nn.any(1)):   # a sliver: as
+                turned[i, t] = np.dot(nn[i], N[i]) < 0                        # quad() decided, to the last bit
+        return Q, N / L[:, None], turned, U, C
+
+
+_CORNERS = np.array([[[0, 1, 2], [0, 2, 1]], [[0, 2, 3], [0, 3, 2]]])           # triangle, turned round or not
+
+
+def expand(packs):
+    """The mesh builder of a tile from the packs of its shapes: {material: [pack]}."""
+    mb = bng.MeshBuilder()
+    for mat, ps in packs.items():
+        Q, N, turned, U, C = (np.concatenate(v) for v in zip(*ps))
+        ix = _CORNERS[np.arange(2), turned.astype(int)].reshape(-1, 6)          # (k, 6) corners of the two triangles
+        r = np.arange(len(Q))[:, None]
+        mb.add(mat, Q[r, ix].reshape(-1, 3), uvs=U[r, ix].reshape(-1, 2), normals=np.repeat(N, 6, 0),
+               colors=np.repeat(np.c_[C, np.full(len(C), 255.0)] / 255.0, 6, 0))
+    return mb
+
+
 class Dresser(pc.House):
     """pura_cantonale's House writing into the meshes of a tile, one house's style after the other."""
 
@@ -528,15 +649,10 @@ class Dresser(pc.House):
     def i_win(self, F, it):
         """The engine's window; a window lit at night (bld_openings_lit) gets its glass in the lit material."""
         lit = it.pop("lit", False)
-        lst = self.d.parts.get("mp_pura_atlas")
-        n0 = len(lst[0]) if lst else 0
+        n0 = len(self.d.parts.get("mp_pura_atlas", ()))
         super().i_win(F, it)
         if lit:
-            P_, N_, U_, C_ = self.d.parts["mp_pura_atlas"]
-            dst = self.d.parts.setdefault("mp_pura_lit", ([], [], [], []))
-            for src, dd in zip((P_, N_, U_, C_), dst):
-                dd.extend(src[n0:n0 + 2])
-                del src[n0:n0 + 2]
+            self.d.parts.setdefault("mp_pura_lit", []).append(self.d.parts["mp_pura_atlas"].pop(n0))
 
 
 def _bars(w=128, h=128):
@@ -596,9 +712,20 @@ def _opacity(im):
 
 
 # ------------------------------------------------------------------ the step
+def _wall_sign(wtree, wall_tris, wn, c, n):
+    """facade_relief.wall_sign with the walls' unit normals wn at hand."""
+    ks = np.array(wtree.query_ball_point(c, 1.5), int)
+    ks = ks[np.abs(wn[ks] @ n) >= 0.95]
+    if not len(ks):
+        return 0
+    d = (c - wall_tris[ks, 0]) @ n
+    d = d[np.abs(d).argmin()]
+    return 0 if abs(d) >= 0.12 or abs(d) < 0.005 else 1 if d > 0 else -1
+
+
 def _set_array(G, aid, A, fmt):
     m = re.search(r'(<float_array id="%s" count=")(\d+)(">)([^<]*)(</float_array>)' % re.escape(aid), G)
-    txt = " ".join(fmt % v for v in A.ravel())
+    txt = ((fmt + " ") * A.size)[:-1] % tuple(A.ravel().tolist())
     return G[:m.start()] + m.group(1) + str(A.size) + m.group(3) + txt + m.group(5) + G[m.end():]
 
 
@@ -620,7 +747,7 @@ def case_auto_step(root, report=None, only=None):
     if photos.get("houses"):
         PP = np.array([h["c"] for h in photos["houses"]], float)
         ptree = cKDTree(PP)
-    rects = fr.atlas_rects()
+    rects = fr.bt.pack(_atlas()[0])        # facade_relief.atlas_rects
     AW, AH = fr.bt.ATLAS
     names = list(rects)
     R = np.array([[rects[k][0] / AW, 1 - (rects[k][1] + rects[k][3]) / AH, (rects[k][0] + rects[k][2]) / AW,
@@ -628,28 +755,34 @@ def case_auto_step(root, report=None, only=None):
     files, A = textures()
     ground = pc.Ground(root, lv)
     H = Dresser(A, ground)
-    tiles = {}                                    # (tx, ty) -> Mesh (decor)
-    removed_quads = []                            # (centre, t, n, half w, half h) of every replaced quad
+    _plaster_mean(zi, lv)                         # read once, for all the workers
+    glass_frac("")
     rep = {"shapes": 0, "houses": 0, "houses_skipped": 0, "replaced": {}, "kept": {}, "shops_kept": 0,
            "shops_removed": 0, "balconies": 0, "pipes": 0, "quoins": 0, "photo_colours": 0, "by_age": {}}
     new_files = {}
 
-    def tile_mesh(p):
-        k = (int(math.floor(p[0] / TILE)), int(math.floor(p[1] / TILE)))
-        if k not in tiles:
-            tiles[k] = pc.Mesh()
-        return tiles[k]
+    def dress(item):
+        """The houses of one building shape: (its counts, {tile: Quads.pack}, the replaced quads, its new text or None);
+        None for a shape without dressed walls."""
+        sn, o = item
+        tiles = {}                                    # (tx, ty) -> Quads (decor)
+        removed_quads = []                            # (centre, t, n, half w, half h) of every replaced quad
+        rep = {"houses": 0, "houses_skipped": 0, "replaced": {}, "kept": {}, "shops_kept": 0, "shops_removed": 0,
+               "balconies": 0, "pipes": 0, "quoins": 0, "photo_colours": 0, "by_age": {}}
 
-    items = pl.read_items(zi, f"{lv}/main/MissionGroup/buildings/items.level.json")
-    for o in items:
-        sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or sn not in zi.NameToInfo or "/buildings/bld_" not in sn:
-            continue
+        def tile_mesh(p):
+            k = (int(math.floor(p[0] / TILE)), int(math.floor(p[1] / TILE)))
+            if k not in tiles:
+                tiles[k] = Quads()
+            return tiles[k]
+
+        def result(data=None):
+            return rep, {k: m.pack() for k, m in tiles.items()}, removed_quads, data
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
         text = zi.read(sn).decode("utf-8")
         V, N, T, C, parts, _ = fr.parse_near(text)
         if C is None:
-            continue
+            return None
         W = V + pos
         pm = {}
         for m, ix in parts:
@@ -657,12 +790,16 @@ def case_auto_step(root, report=None, only=None):
         pm = {m: np.concatenate(v) for m, v in pm.items()}
         wm = [m for m in WALL_MATS if m in pm]
         if not wm or not any(m in pm for m in OPEN_MATS):
-            continue
-        rep["shapes"] += 1
+            return None
         wall_ix = np.concatenate([pm[m] for m in wm])
         wall_tris = W[wall_ix[:, 0]].reshape(-1, 3, 3)
         lab = components(wall_tris)
         wtree = cKDTree(wall_tris.mean(1))
+        wn = np.cross(wall_tris[:, 1] - wall_tris[:, 0], wall_tris[:, 2] - wall_tris[:, 0])      # their unit normals
+        wl = np.linalg.norm(wn, axis=1)
+        wn /= np.maximum(wl, 1e-12)[:, None]
+        wn[wl < 1e-9] = 0
+        wz0, wz1 = wall_tris[:, :, 2].min(1), wall_tris[:, :, 2].max(1)
         nh = lab.max() + 1
         polys, style = {}, {}
         for h in range(nh):
@@ -678,12 +815,10 @@ def case_auto_step(root, report=None, only=None):
         kill = {m: set() for m in quads}          # triangle numbers of each opening material that go
         house_of = {}
         for m, lst in quads.items():
-            for name, q, tk in lst:
-                c = q.mean(0)
-                dist, k = wtree.query(c)
-                if dist > 3.0:
-                    continue
-                house_of[(m, tk)] = lab[k]
+            if not lst:
+                continue
+            dist, k = wtree.query(np.array([q.mean(0) for _, q, _ in lst]))
+            house_of.update({(m, lst[i][2]): lab[k[i]] for i in np.flatnonzero(dist <= 3.0)})
 
         def style_of(h):
             if h in style:
@@ -699,7 +834,7 @@ def case_auto_step(root, report=None, only=None):
                 return None
             reg = gwr.inside(poly.buffer(1.0), (cen.x, cen.y), 80.0)
             pers = [period(b.get("gbaup")) for b in reg if b.get("gbaup")]
-            per = max(set(pers), key=pers.count) if pers else None
+            per = main_period(pers)
             key = f"{round(cen.x, 1)}:{round(cen.y, 1)}"
             photo = None
             if ptree is not None:
@@ -709,7 +844,7 @@ def case_auto_step(root, report=None, only=None):
                     if poly.buffer(1.0).contains(shapely.Point(*ph["c"])):
                         photo = ph
                         rep["photo_colours"] += 1
-            s = Style(P, per, key, photo, block=bool(ZONE) and poly.area > BLOCK_AREA)
+            s = Style(P, per, key, photo, block=is_block(poly))
             s.poly = poly
             s.shops = places.near(poly)
             s.n_open = 0
@@ -756,6 +891,8 @@ def case_auto_step(root, report=None, only=None):
                 # the wall: a wall triangle facing along a rail's normal, 0.3-2.5 m behind the middle
                 cen = Q.mean(0)
                 best = None
+                ball = np.array(wtree.query_ball_point(cen, 3.5), int)
+                ball = ball[(wz0[ball] < zf) & (zf < wz1[ball] + 0.5)]
                 for k in grp:
                     qq = rails[k][3]
                     nrm = np.cross(qq[1] - qq[0], qq[2] - qq[0])
@@ -763,17 +900,13 @@ def case_auto_step(root, report=None, only=None):
                     if np.linalg.norm(nrm) < 1e-6:
                         continue
                     nrm /= np.linalg.norm(nrm)
-                    for kk in wtree.query_ball_point(cen, 3.5):
+                    for kk in ball[np.abs(wn[ball] @ nrm) >= 0.97]:
                         t = wall_tris[kk]
-                        mm = np.cross(t[1] - t[0], t[2] - t[0])
-                        lm = np.linalg.norm(mm)
-                        if lm < 1e-9 or abs(np.dot(mm / lm, nrm)) < 0.97:
-                            continue
                         for sgn in (1, -1):
                             n_ = nrm * sgn
                             dd = float(np.dot(Q - t[0], n_).max())
                             back = float(np.dot(Q - t[0], n_).min())
-                            if 0.3 < dd < 2.6 and -0.05 < back and (t[:, 2].min() < zf < t[:, 2].max() + 0.5):
+                            if 0.3 < dd < 2.6 and -0.05 < back:
                                 if best is None or dd < best[1]:
                                     best = (n_, dd, t[0])
                 if best is None:
@@ -803,13 +936,12 @@ def case_auto_step(root, report=None, only=None):
                     kill[rails[k][1]].update(rails[k][2])
                 # the slab facades.py built: plaster triangles inside the balcony's box
                 if ptree_ is not None:
-                    for kk in ptree_.query_ball_point(cen, max(4.0, (u1 - u0) / 2 + 2.0)):
-                        tt = pla_tris[kk]
-                        dn = (tt - p0) @ n_
-                        du = (tt - p0) @ t_
-                        if (dn.min() > 0.005 and dn.max() < depth + 0.1 and du.min() > u0 - 0.1 and du.max() < u1 + 0.1
-                                and tt[:, 2].min() > zf - SLAB - 0.05 and tt[:, 2].max() < zf + 0.05):
-                            slab_kill.add(kk)
+                    kk = np.array(ptree_.query_ball_point(cen, max(4.0, (u1 - u0) / 2 + 2.0)), int)
+                    tt = pla_tris[kk]
+                    dn, du, tz = (tt - p0) @ n_, (tt - p0) @ t_, tt[:, :, 2]
+                    slab_kill.update(kk[(dn.min(1) > 0.005) & (dn.max(1) < depth + 0.1) & (du.min(1) > u0 - 0.1)
+                                        & (du.max(1) < u1 + 0.1) & (tz.min(1) > zf - SLAB - 0.05)
+                                        & (tz.max(1) < zf + 0.05)].tolist())
         # pass 2: every other opening
         for m, lst in quads.items():
             for name, q, tk in lst:
@@ -834,7 +966,7 @@ def case_auto_step(root, report=None, only=None):
                 if np.linalg.norm(nrm) < 1e-6:
                     continue
                 nrm /= np.linalg.norm(nrm)
-                sg = fr.wall_sign(wtree, wall_tris, c, nrm)
+                sg = _wall_sign(wtree, wall_tris, wn, c, nrm)
                 if sg == 0:
                     continue
                 n_ = nrm * sg
@@ -952,7 +1084,7 @@ def case_auto_step(root, report=None, only=None):
         # the building shape: replaced quads and balcony slabs out, plaster in the houses' new tones
         changed = any(kill[m] for m in kill) or slab_kill or any(s is not None for s in style.values())
         if not changed:
-            continue
+            return result()
         new_C = C.copy()
         mats_of = np.concatenate([np.full(len(pm[m]) // 3, i) for i, m in enumerate(wm)])
         ccol = 3 if wall_ix.shape[1] > 3 else 0
@@ -989,7 +1121,7 @@ def case_auto_step(root, report=None, only=None):
         def rewrite(mt):
             mat = mt.group(1)
             nin = mt.group(2).count("<input")
-            idx = np.array(mt.group(3).split(), np.int64).reshape(-1, 3 * nin)
+            idx = np.fromstring(mt.group(3), np.int64, sep=" ").reshape(-1, 3 * nin)
             o0 = seen_n.get(mat, 0)
             seen_n[mat] = o0 + len(idx)
             ks = tri_kill.get(mat)
@@ -1001,7 +1133,7 @@ def case_auto_step(root, report=None, only=None):
             if not keep.any():
                 return ""
             return '<triangles material="%s-mat" count="%d">%s<p>%s</p></triangles>' % (
-                mat, int(keep.sum()), mt.group(2), " ".join(map(str, idx[keep].ravel())))
+                mat, int(keep.sum()), mt.group(2), " ".join(map(str, idx[keep].ravel().tolist())))
         near = re.sub(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', rewrite, near,
                       flags=re.S)
         # far geometry: the plaster of the same houses in their new tone
@@ -1009,8 +1141,8 @@ def case_auto_step(root, report=None, only=None):
             mf = re.search(r'<float_array id="gf-pa" count="\d+">([^<]*)</float_array>', rest)
             mc = re.search(r'<float_array id="gf-ca" count="\d+">([^<]*)</float_array>', rest)
             if mf and mc:
-                Vf = np.array(mf.group(1).split(), float).reshape(-1, 3) + pos
-                Cf = np.array(mc.group(1).split(), float).reshape(-1, 4)
+                Vf = np.fromstring(mf.group(1), float, sep=" ").reshape(-1, 3) + pos
+                Cf = np.fromstring(mc.group(1), float, sep=" ").reshape(-1, 4)
                 for poly, ratio in far_tint:
                     b = poly.bounds
                     cand = np.flatnonzero((Vf[:, 0] > b[0]) & (Vf[:, 0] < b[2]) & (Vf[:, 1] > b[1]) & (Vf[:, 1] < b[3]))
@@ -1022,7 +1154,31 @@ def case_auto_step(root, report=None, only=None):
                     Cf[sel, :3] = np.clip(Cf[sel, :3] * np.where(np.abs(Cf[sel, :3].mean(1) - 0.85)[:, None] < 0.2,
                                                                  ratio, 1.0), 0, 1)
                 rest = _set_array(rest, "gf-ca", Cf, "%.4g")
-        new_files[sn] = (near + rest).encode("utf-8")
+        return result((near + rest).encode("utf-8"))
+
+    shapes = [(o.get("shapeName", "").lstrip("/"), o)
+              for o in pl.read_items(zi, f"{lv}/main/MissionGroup/buildings/items.level.json") if o.get("class") == "TSStatic"]
+    shapes = [(sn, o) for sn, o in shapes if sn in zi.NameToInfo and "/buildings/bld_" in sn]
+    tiles = {}                                        # (tx, ty) -> {material: [the shapes' packs]}
+    removed_quads = []
+    n = tilepool.level_workers(zi)
+    for (sn, _), r in zip(shapes, tilepool.pmap(dress, shapes, n, label="case_auto, shapes")):
+        if r is None:
+            continue
+        part, packs, quads, data = r
+        rep["shapes"] += 1
+        for k, v in part.items():
+            if isinstance(v, dict):
+                tilepool.merge_report(rep[k], v)
+            else:
+                rep[k] += v
+        for k, mats in packs.items():
+            tile = tiles.setdefault(k, {})
+            for mat, pack in mats.items():
+                tile.setdefault(mat, []).append(pack)
+        removed_quads += quads
+        if data is not None:
+            new_files[sn] = data
         if rep["shapes"] % 20 == 0:
             print("case_auto: %d shapes, %d houses, %.0f s" % (rep["shapes"], rep["houses"], time.time() - t0), flush=True)
     print("case_auto: dressed", {k: v for k, v in rep.items() if k != "by_age"}, flush=True)
@@ -1033,69 +1189,88 @@ def case_auto_step(root, report=None, only=None):
         rel_items = f"{lv}/main/MissionGroup/buildings/relief/items.level.json"
         nrel = 0
         if rel_items in zi.NameToInfo:
-            for o in pl.read_items(zi, rel_items):
-                sn = o.get("shapeName", "").lstrip("/")
-                if "relief_f_" not in sn or sn not in zi.NameToInfo:
-                    continue
-                pos = np.asarray(o.get("position", [0, 0, 0]), float)
+            QT, QN = np.array([q[1] for q in removed_quads]), np.array([q[2] for q in removed_quads])
+            QH = np.array([q[3:] for q in removed_quads])
+
+            def strip(item):
+                """The relief shape without the triangles on replaced quads (None: it has none), their number."""
+                sn, pos = item
+                nrel = 0
                 text = zi.read(sn).decode("utf-8")
                 end = text.find("</geometry>")
                 mpa = re.search(r'<float_array id="g-pa" count="\d+">([^<]*)</float_array>', text)
-                Vr = np.array(mpa.group(1).split(), float).reshape(-1, 3) + pos
+                Vr = np.fromstring(mpa.group(1), float, sep=" ").reshape(-1, 3) + pos
 
                 def rw(mt):
                     nonlocal nrel
                     if mt.start() > end:
                         return mt.group(0)
                     nin = mt.group(2).count("<input")
-                    idx = np.array(mt.group(3).split(), np.int64).reshape(-1, 3 * nin)
+                    idx = np.fromstring(mt.group(3), np.int64, sep=" ").reshape(-1, 3 * nin)
                     Cn = Vr[idx[:, ::nin]].mean(1)
+                    near = qtree.query_ball_point(Cn[:, :2], 2.0)
+                    i = np.repeat(np.arange(len(Cn)), [len(ks) for ks in near])
+                    k = np.fromiter((k for ks in near for k in ks), int, len(i))
+                    d = Cn[i] - QC[k]
+                    dn = _dot(d, QN[k])
                     keep = np.ones(len(idx), bool)
-                    for i, ks in enumerate(qtree.query_ball_point(Cn[:, :2], 2.0)):
-                        for k in ks:
-                            c, t_, n_, hw, hh = removed_quads[k]
-                            d = Cn[i] - c
-                            if abs(d @ t_) < hw and abs(d[2]) < hh and -0.1 < d @ n_ < 0.35:
-                                keep[i] = False
-                                break
+                    keep[i[(np.abs(_dot(d, QT[k])) < QH[k, 0]) & (np.abs(d[:, 2]) < QH[k, 1]) & (-0.1 < dn)
+                           & (dn < 0.35)]] = False
                     nrel += int((~keep).sum())
+                    if keep.all():
+                        return mt.group(0)
                     if not keep.any():
                         return ""
                     return '<triangles material="%s-mat" count="%d">%s<p>%s</p></triangles>' % (
-                        mt.group(1), int(keep.sum()), mt.group(2), " ".join(map(str, idx[keep].ravel())))
+                        mt.group(1), int(keep.sum()), mt.group(2), " ".join(map(str, idx[keep].ravel().tolist())))
                 t2 = re.sub(r'<triangles material="([^"]*)-mat" count="\d+">(.*?)<p>([^<]*)</p></triangles>', rw, text,
                             flags=re.S)
-                if t2 != text:
-                    new_files[sn] = t2.encode("utf-8")
+                return (t2.encode("utf-8") if nrel else None), nrel
+            todo = [(o.get("shapeName", "").lstrip("/"), np.asarray(o.get("position", [0, 0, 0]), float))
+                    for o in pl.read_items(zi, rel_items)]
+            todo = [(sn, pos) for sn, pos in todo if "relief_f_" in sn and sn in zi.NameToInfo]
+            for (sn, _), (data, k) in zip(todo, tilepool.pmap(strip, todo, n, label="case_auto, relief")):
+                nrel += k
+                if data is not None:
+                    new_files[sn] = data
         rep["relief_triangles_removed"] = nrel
     # the new meshes
     tmp = tempfile.mkdtemp(prefix="magliaso_case_auto_")
     try:
-        objs, ntri, ntri_far = [], 0, [0]
-        for (tx, ty), mesh in sorted(tiles.items()):
-            mesh.parts = {k: v for k, v in mesh.parts.items() if v[0]}
-            if not mesh.parts:
-                continue
-            mesh.parts = {k.replace("mp_pura_", f"mp_{PREFIX}_"): v for k, v in mesh.parts.items()}
+        objs, ntri, ntri_far = [], 0, 0
+
+        def write(item):
+            """(the tile's shape, its triangles near and far), None when nothing is in it."""
+            (tx, ty), mats = item
+            mats = {k.replace("mp_pura_", f"mp_{PREFIX}_"): v for k, v in mats.items() if any(len(p[0]) for p in v)}
+            if not mats:
+                return None
             origin = np.array([(tx + 0.5) * TILE, (ty + 0.5) * TILE, 0.0])
-            mb = mesh.builder(origin)
-            allv = np.concatenate([np.concatenate(p[0]).reshape(-1, 3) for p in mesh.parts.values()])
-            ntri += mb.triangle_count()
+            mb = expand(mats)
+            count = mb.triangle_count()
+            allv = np.concatenate([p[0].reshape(-1, 3) for v in mats.values() for p in v])
             r = 0.5 * float(np.linalg.norm(np.ptp(allv, axis=0))) * optimize_level.PIX_K
+            mb._weld()                              # material by material: the far level takes the welded ones
             # two levels: everything up to NEAR m, then without the metal (frames, sills, pipes: 3/4 of the
             # triangles, a few cm proud of the wall) up to DRAW m
-            far = mesh.__class__.__new__(mesh.__class__)
-            far.parts = {k: v for k, v in mesh.parts.items() if k != f"mp_{PREFIX}_metal"}
-            lods = []
-            if far.parts:
-                fb = far.builder(origin)
+            lods, far = [], 0
+            fb = bng.MeshBuilder()
+            fb.parts = {k: v for k, v in mb.parts.items() if k != f"mp_{PREFIX}_metal"}
+            if fb.parts:
                 lods = [(max(2, int(round(r / DRAW))), fb)]
-                ntri_far[0] += fb.triangle_count()
-            detail = max(3, int(round(r / NEAR)))
+                far = sum(2 * len(p[0]) for k, v in mats.items() if k != f"mp_{PREFIX}_metal" for p in v)
+            f = os.path.join(tmp, f"auto_{tx:+03d}_{ty:+03d}.dae")
+            mb.write_dae(f, name="auto", origin=origin, detail=max(3, int(round(r / NEAR))), lods=lods, weld=False)
+            return origin, open(f, "rb").read(), count, far
+        todo = sorted(tiles.items())
+        for ((tx, ty), _), r in zip(todo, tilepool.pmap(write, todo, n, chunksize=4, label="case_auto, tiles")):
+            if r is None:
+                continue
+            origin, data, near, far = r
+            ntri += near
+            ntri_far += far
             rel = f"{D}/auto_{tx:+03d}_{ty:+03d}.dae"
-            f = os.path.join(tmp, os.path.basename(rel))
-            mb.write_dae(f, name="auto", origin=origin, detail=detail, lods=lods)
-            new_files[f"{lv}/{rel}"] = open(f, "rb").read()
+            new_files[f"{lv}/{rel}"] = data
             ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", origin, collision=False)
             ob["__parent"] = GROUP
             ob["nightEmissive"] = "1"
@@ -1123,13 +1298,13 @@ def case_auto_step(root, report=None, only=None):
             for inf in zi.infolist():
                 if inf.filename in new_files:
                     continue
-                zo.writestr(inf, zi.read(inf))
+                zo.keep(inf)
             now = time.localtime()[:6]
             for name, data in sorted(new_files.items()):
                 zo.writestr(zipfile.ZipInfo(name, now), data)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    rep.update(tiles=len(tiles), triangles=ntri, triangles_far=ntri_far[0], seconds=round(time.time() - t0))
+    rep.update(tiles=len(tiles), triangles=ntri, triangles_far=ntri_far, seconds=round(time.time() - t0))
     print("case_auto: %d houses, %d tiles, %d triangles, %.0f s" % (rep["houses"], len(tiles), ntri, time.time() - t0),
           flush=True)
     if report:

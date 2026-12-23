@@ -1,4 +1,7 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
-# 2026-10-31: the two slices of run 41142809094 whose upload got a 502, then the base with the Lua of 75c262d
-ti_0_7
-ti_2_4
+# 2026-12-23: the v3.6 zones one by one for the first tests in the game (draft ticino-pilota)
+ti_1_0
+ti_m1_2
+ti_1_3
+ti_0_m1
+ti_m1_0

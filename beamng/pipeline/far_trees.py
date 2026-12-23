@@ -537,7 +537,7 @@ def far_trees_step(root, trees_f=None, report=None):
             for i in zi.infolist():
                 if i.filename in new_files or FAR_FILE.search(i.filename):
                     continue
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
             for n, data in sorted(new_files.items()):
                 ctype = zipfile.ZIP_STORED if n.endswith(".png") else zipfile.ZIP_DEFLATED
                 zo.writestr(n, data, compress_type=ctype)

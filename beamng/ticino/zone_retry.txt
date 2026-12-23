@@ -1,5 +1,2 @@
-# pilot of the v3.6 zones (v3.5 pipeline): Magliaso, Manno-Agno, Lugano, and a small one
-ti_m1_0
-ti_0_m1
-ti_0_0
-ti_1_0
+# Locarno goes on from the failed ai_graph (artifact root-ti_m1_2-failed of run 51333299764)
+ti_m1_2

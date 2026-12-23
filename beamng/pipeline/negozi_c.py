@@ -174,7 +174,10 @@ def add_props(root, items):
     data = ("\n".join(json.dumps(o, separators=(",", ":")) for o in old + items) + "\n").encode("utf-8")
     with zi.writer() as zo:
         for inf in zi.infolist():
-            zo.writestr(inf, data if inf.filename == gi else zi.read(inf))
+            if inf.filename == gi:
+                zo.writestr(inf, data)
+            else:
+                zo.keep(inf)
         if gi not in zi.NameToInfo:
             zo.writestr(zipfile.ZipInfo(gi, time.localtime()[:6]), data)
     return len(items)

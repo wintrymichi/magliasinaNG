@@ -587,7 +587,7 @@ def islands_step(root, report=None):
         with zi.writer() as zo:
             for i in zi.infolist():
                 if i.filename not in files:
-                    zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                    zo.keep(i)
             for n, data in sorted(files.items()):
                 zo.writestr(n, data)
         print("islands:", rep, flush=True)
@@ -641,7 +641,7 @@ def islands_step(root, report=None):
                 zo.writestr(i, "\n".join(json.dumps(o, separators=(",", ":")) for o in items
                                          if o.get("shapeName") not in gone) + "\n")
             else:
-                zo.writestr(i, zi.read(i), compress_type=i.compress_type)
+                zo.keep(i)
         for n, data in sorted(files.items()):
             zo.writestr(n, data)
     rep["shapes_rewritten"] = len(new_dae)

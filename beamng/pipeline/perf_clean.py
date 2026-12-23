@@ -33,6 +33,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import cdae
 import lite
+import tilepool
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SIZE, TER_SQUARE
 
 MARK = "art/clean.txt"
@@ -381,7 +382,7 @@ def heights(lv):
             lo, hi = box[s]
         elif os.path.exists(own) and own.endswith(".dae"):
             with open(own) as f:
-                a = [np.array(x.split(), float).reshape(-1, 3) for x in
+                a = [np.fromstring(x, float, sep=" ").reshape(-1, 3) for x in
                      re.findall(r'<float_array id="[^"]*(?:-pa|position)[^"]*"[^>]*>([^<]*)<', f.read())]
             if not a:
                 continue
@@ -817,7 +818,8 @@ def far_from_roads(lv, objs, P, types):
 
 
 # --- the step --------------------------------------------------------------------------------------------------------
-def clean_step(root, report=None, workers=1):
+def clean_step(root, report=None, workers=None):
+    workers = workers or tilepool.workers()
     t0 = time.time()
     lv = os.path.join(os.path.abspath(root), "levels", LEVEL_NAME)
     if os.path.exists(f"{lv}/{MARK}"):
