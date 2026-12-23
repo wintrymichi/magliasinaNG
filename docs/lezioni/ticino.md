@@ -1465,3 +1465,13 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - The ~200 ms frames of the long flight (Maroggia - Mendrisio, always the same 15 seconds of the flight, none on the way
   back, none in a flight that starts at Maroggia) are not the collision: with level.colRadius -1 they stay, while the
   frames over 33 ms halve (573 -> 265). With diagnostics the slow-frame lines now go to /ticino_slow.txt too.
+- Found with ticino_slow.txt: they are `new Forest`, 191 ms to create ONE Forest object in a frame of the drive, when the
+  pool made at load (forest.POOL_WARM 24) was empty: 25 blocks round the car, the next row made before the last is
+  emptied. A flight that starts at Maroggia never emptied it. POOL_WARM 48 now. When a frame time is nearly constant whatever
+  the work, look for a creation of an engine object, not for the amount.
+
+- **2026-12-23, Lugano (ti_1_0): GitHub lost the runner after 113 minutes of finishing steps** ("The hosted runner lost
+  communication with the server"), with no log at all (404) and everything done so far lost. The cause is not known:
+  memory is the first suspect (dense zone, 16 GB + 16 GB of swap), not proven. Since then a part of the finishing steps
+  stops starting new steps after 95 minutes (it was 240) and hands over, up to six parts, and every 5 minutes the last
+  lines and the memory go to the zones' release as `<zone>_live.txt`: read that one when a job has no log.

@@ -68,7 +68,10 @@ M.SPLIT_ITEMS = 2000
 -- 4a53bd1) came about one per new 3x3 block early in a flight, when the pool was still empty and each new block
 -- created and registered a Forest in that frame. The step's timing (read, parse, new Forest, items) is in the
 -- slow-frame line to tell.
-M.POOL_WARM = 24
+-- 24 was too few (PC 2026-12-23, ticino_slow.txt: 15 frames of ~200 ms in 27 km, each `new Forest 191 ms` with an item or
+-- two in it): RADIUS 4 + HYST 1 is 11 x 11 tiles, up to 5 x 5 blocks, and the blocks ahead are made before the ones
+-- behind are emptied (retarget: removals after the near passes): 25 + a row or two of 5.
+M.POOL_WARM = 48
 
 local S = nil
 

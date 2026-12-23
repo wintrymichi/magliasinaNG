@@ -1,3 +1,2 @@
-# test of the faster zone builds (branch claude/project-thread-tuz09r): the same stages as the zips of ticino-zones-v36
-ti_m1_0
-ti_0_m1
+# Lugano (ti_1_0): again on the stages of run 51257543427, GitHub lost the runner after 113 minutes of finishing steps
+ti_1_0

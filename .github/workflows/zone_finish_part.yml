@@ -1,8 +1,8 @@
-# One job of the build of a Ticino zone (called by zone_finish.yml, up to four times one after the other).
+# One job of the build of a Ticino zone (called by zone_finish.yml, up to six times one after the other).
 #   part 1   the downloads, the rasters, the network and the stages (build_level.py --no-finish), then the finishing
 #            steps right away in the same job; the build after the stages is kept as the artifact root-<zone> for
 #            "[zone finish <run id>]", which starts here from that artifact and skips the stages
-#   part 2-4 go on from the artifact root-<zone>-<part> of the part before
+#   part 2-6 go on from the artifact root-<zone>-<part> of the part before
 # When a finishing step fails, build_level.py puts the level back as it was before that step and the build is kept as the
 # artifact root-<zone>-failed: "[zone finish <run id>]" goes on from there with the code of its commit (a mended step), and
 # from the stages when nothing failed or with "[from stages]" in the message.
@@ -55,7 +55,6 @@ jobs:
     steps:
       - name: Swap
         run: |
-          echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
           # 16 GB of RAM: a dense zone's unpaved step went past it and the runner was shut down (ti_0_6)
           sudo swapoff -a || true
           sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
@@ -210,22 +209,29 @@ jobs:
         id: steps
         working-directory: beamng/pipeline
         env:
-          PATCH_WORKERS: "1"
+          PATCH_WORKERS: "3"               # the paved edges (network_mesh), the detail levels: ~1.5 GB each, 16 GB + swap
           OPT_WORKERS: "4"
           MAGLIASO_CDAE: "1"              # compiled shapes: the perf_* steps and the slicer (cdae_cut.py) read them
         run: |
           # memory every minute: a runner shut down for memory leaves no traceback (ti_0_6)
-          ( while sleep 60; do echo "[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)"; done ) &
+          # and kept on the release every 5 minutes: GitHub keeps no log of a runner it lost (Lugano, ti_1_0)
+          LIVE="$RUNNER_TEMP/${Z}_live.txt"; mkdir -p "$MAGLIASO_ROOT/logs"
+          ( n=0; while sleep 60; do
+              m="[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}') top $(ps -eo rss=,comm= --sort=-rss | head -1)"
+              echo "$m"; echo "$(date -u +%H:%M) $m" >> "$RUNNER_TEMP/mem.txt"; n=$((n + 1))
+              if [ $((n % 5)) = 0 ]; then
+                { echo "part $PART"; tail -n 60 "$MAGLIASO_ROOT/logs/5_finish_$PART.log" | cut -c1-300; tail -n 90 "$RUNNER_TEMP/mem.txt"; df -h . ; } > "$LIVE" 2>&1 || true
+                timeout 60 gh release upload "$ZT" "$LIVE" --clobber > /dev/null 2>&1 || true
+              fi
+            done ) &
           # a failed step left the loop running and the job hung until the 6 h limit (ti_0_m1)
           MEM=$!; trap 'kill $MEM 2>/dev/null || true' EXIT
-          # --rest: what the level's record (finish_steps.json) does not have yet; no step starts later than 285 minutes
-          # after the start of the job (the longest ones take 20 to 40, packaging 15), what is left goes to the next part
-          MINUTES=$(( 285 - ($(date +%s) - JOB_START) / 60 ))
-          if [ $MINUTES -lt 1 ]; then MINUTES=1; fi
-          /usr/bin/time -v python build_level.py --finish --rest --minutes=$MINUTES 2>&1 | tee "$MAGLIASO_ROOT/logs/5_finish_$PART.log"
+          # --rest: what the level's record (finish_steps.json) does not have yet; no step starts after 95 minutes (the
+          # longest ones take 20 to 40), what is left goes to the next part: a lost runner costs one part, not all of it
+          /usr/bin/time -v python build_level.py --finish --rest --minutes=95 2>&1 | tee "$MAGLIASO_ROOT/logs/5_finish_$PART.log"
           if grep -q '^finish: .* steps left for the next run' "$MAGLIASO_ROOT/logs/5_finish_$PART.log"; then
             echo "left=yes" >> "$GITHUB_OUTPUT"
-            if [ "$PART" = 4 ]; then echo "steps left after the last part: add one in zone_finish.yml"; exit 1; fi
+            if [ "$PART" = 6 ]; then echo "steps left after the last part: add one in zone_finish.yml"; exit 1; fi
           else
             echo "left=no" >> "$GITHUB_OUTPUT"
           fi
