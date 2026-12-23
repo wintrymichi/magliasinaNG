@@ -144,5 +144,6 @@ slice's `levels/ticino/tiles`. Without the field nothing changes. Along the Luga
 - `Z_vista2_case3`: also the real houses only to 3 tiles (1.2 km), the far houses beyond: 4,435 alive. Look at the houses at 1-2 km.
 
 Look for things going or coming at 400-1,500 m. `../zip_store.py`: the same slice with its shapes stored, not deflated.
+Flown 2026-12-23: no gain, closed.
 - `Y_tieni`: the textures of roads, houses, walls and wear held from the start (texwarm.KEEP_MORE, 73 materials, 150 MB that we know
   plus 36 textures of the game's). For the single shapes that take 27-106 ms at the same place on every lap at Lugano.

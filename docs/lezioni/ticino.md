@@ -1855,3 +1855,8 @@ Mistakes of the comparison itself, to not repeat:
   queue broke its ties that way, in the game too. Ties now go by the distance from the car, then by the key: 8 runs, one
   output. Sort anything filled by pairs() with a last key that is never equal.
 - Dense cells at 250 km/h stay out of reach in that model with or without COL_AHEAD_M (3,874 against 3,879 frames of 5,100 in a missing cell).
+- **Shapes stored instead of deflated in the zone zips (zip_store.py): flown at Lugano, no gain, closed.** 63.9 fps, 313 frames over 33 ms
+  against 66.9 and 234 (one flight each, the new files perhaps cold on the disk). My estimate of a third less per object came
+  from the inflating time in the cloud and a fit with much scatter: a cost that grows with the size of the file need not be
+  the reading of it. Do not make the zips three times larger for this.
+- Flown, one flight each: X_tutto at Lugano 151 frames over 33 ms against 277, at Magliaso 29 against 49. X_burst_diviso 236 against 277.
