@@ -123,6 +123,7 @@ Advanced fields that were measured on the PC (October 2026), with their defaults
 | `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 34, 4 | a burst every 34 ms while the car is slower than 4 m/s |
 | `stream.BURST_QUEUE_REF` | 300 | more than this many objects waiting shortens the time between bursts (down to 34 ms) |
 | `objects.COL_AHEAD_M` | 160 | the invisible collision is made this far along the car's way, for fewer rebuilds; 0 = the 3 x 3 square of cells round the car |
+| `objects.VIEW_K` | 3 | roads, walls and house details live up to 3 times the distance their shape was planned to be drawn at, instead of the whole radius of their group; 0 = the whole radius, more objects and memory |
 | `objects.SPLIT_MS` | 2 | the work when the car enters another tile, in slices of this many ms a frame; 0 = all in one frame |
 
 A file that is not valid JSON is ignored (the log says so). Tables indexed from 0 (`forest.SHARE`) cannot be set from

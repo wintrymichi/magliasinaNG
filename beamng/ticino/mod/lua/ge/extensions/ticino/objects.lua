@@ -67,9 +67,10 @@ M.GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shop
               ['props/osm/furniture'] = 1, ['roads/markings'] = 2 }
 -- VIEW_K: an object's radius no larger than VIEW_K times the distance its shape was planned to be drawn at (tile field "v",
 -- m, view_dist.py). 0: the group's radius alone. Lugano, counted from the slice along the PC's lap: 8,249 objects alive on
--- average, 5,070 with 2, 5,940 with 3; as many made as before. The game draws them farther than planned (view_dist.py), so
--- a flight must tell whether something is seen going.
-M.VIEW_K = 0
+-- average, 5,070 with 2, 5,940 with 3; as many made as before. The game draws them farther than planned (view_dist.py). 3
+-- since 2026-12-24: photos of Lugano show nothing going, 1.2 GB less memory. An entry without "v" (a zone sliced before the
+-- field) keeps its group's radius.
+M.VIEW_K = 3
 M.COL_LAZY = 0             -- 1 tried: 25 cells of 128 m were 1.1 M triangles, a rebuild 170-250 ms in Lugano
 M.SLOW_SPAWN_MS = 40       -- an object (or far tile) that takes longer to make is logged with its shape
 M.CACHE_TILES = 400

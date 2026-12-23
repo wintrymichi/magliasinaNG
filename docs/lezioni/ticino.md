@@ -1926,3 +1926,7 @@ Mistakes of the comparison itself, to not repeat:
 - **VIEW_K 2 against 3 at Lugano, what goes** (14 places, mean, 932 objects of about 7,000): house details of case_auto 324 (from 1.15 km
   on), retaining walls 180, facade reliefs 141, wear and markings 77, pavements 65, roads 59, chimneys and the like 36 (from 0.4 km on).
   The radius counts tiles, so the real distance is up to one tile (384 m) shorter or longer.
+- **VIEW_K 3 is the default too.** Flown alone at Lugano: 74.0 fps, 128 frames over 33 ms, 1.2 GB less memory (2: 76.5 fps, 125). At Locarno
+  P_pronte + VIEW_K 3 + GAME_SHAPES against the old defaults: 85.0 fps against 76.4, over 20 ms 520 against 1,400, over 33 ms 40
+  against 43, over 100 ms 0 against 11, and no game shape in the slow lines. Of the 8 zones of draft ticino-pilota only the four towns
+  (ti_1_0, ti_1_3, ti_1_m2, ti_m1_2) have the field "v"; the others keep every radius until they are sliced again.
