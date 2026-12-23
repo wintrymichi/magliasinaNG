@@ -1812,3 +1812,7 @@ Mistakes of the comparison itself, to not repeat:
 - A forest pass cut smaller is not a free gain (8 ms gives MORE frames over 33 in the model above): it was in the first X_ variants
   and was taken out, so that they change one thing at a time.
 - The simulator under load (tests running beside it) counts more long Lua frames: compare variants started together only.
+- The size of the window, all sizes at once: with the car at least m from the edge a window of side S goes S - 2m between two moves. m = 384 m
+  (today's): 1024 samples = 768 m a move; 768 samples = 384 m, twice the moves, and a move cannot cost less than half (~24 ms do
+  not follow the area); 512 at m ~96 m = three times the moves (flown: 1044 ms a lap against 396). 2048 would make fewer moves,
+  but each ~2.5 times longer. 1024 stays. A shorter m would save moves too, but the coarse far ground would come nearer the car.

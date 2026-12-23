@@ -86,7 +86,8 @@ in the frame of the swap (43-48 ms, TextureCooker lines in beamng.log), against 
 shadows in that frame 87 -> 39, Lua 32 both; files cooked by the game 8 -> 0; same colours, also from above; fps, memory and
 video memory the same. DEFAULT since then: `W_cache_spenta.json` is the old way. `W_cache_tenute`, same session: moves 61-72,
 mean 66; shadows 24; 36 of 36 files kept; video memory 6116 MB against 6444. DEFAULT too. The W_ files name both switches,
-so each stays what it was when flown. The 512 windows are not flown yet.
+so each stays what it was when flown. `W_cache_512`: 18 moves of 58 ms = 1044 ms a
+lap, against 6 of 66 = 396 (W_cache 486, the old way 780). REJECTED, also with the textures kept (18 of ~42 = ~750).
 
 Where the ~130 ms of a move go: 43-48 the base colour map cooked by the game, ~35 the ~41 other terrain textures read again
 at every `terrainFile`, ~31 Lua (mostly `terrainFile` itself, which grows with the window's area). One variant for each part:
