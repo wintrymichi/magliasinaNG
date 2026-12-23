@@ -1514,3 +1514,24 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   function again at every update. Never wrap what the mod hooks again; read its state (minimapStatus()).
 - A camera placed at raycast ground + h lands on roofs and canopies: take the z of the nearest AI node + 1.7 m. The
   origins of the castle shapes are not their centres: aim at the middle of the bounding box.
+
+## First full build of Mendrisio, ti_1_m2 (2026-12-23)
+
+Found on the zone's zips with render3d and audits; the fixes have unit tests on made-up data
+(`tests/test_mendrisio_fixes.py`) and still have to be seen in a rebuilt zone.
+- A footpath under the railway (10295, -15685) went 410 m under the ground and stood 26 m over it at its other end:
+  its DTM data were on the embankment, the reweighting of `network_surface.solve` rejected them and the line ran on
+  along the slope of the few kept. Only pieces that lost ALL their data were caught. Now a line more than 10 m from its
+  data takes the swissTLM3D heights (`runaway`; the build prints "ran away").
+- `tunnels.mound` laid up to 2.8 m of ground over the road beside a portal (11383, -15420): it spared the terrain
+  vertices under a road, not those one square beside it, and the terrain is flat between vertices.
+- A chain-link on a wall came out in trapezes with gaps (9000, -12965; 9013, -12762; 9069, -12897): `fences.rebase`
+  looked for a wall VERTEX within 0.8 m, but they are 1-2 m apart, and between two the fence went down to the ground.
+  It reads the outline every 0.4 m now. The Malcantone uses the same code.
+- A new petrol canopy stood on a 7.4 m bank behind the forecourt (5780, -14103); the other five have at most 0.84 m of
+  fall. `new_canopy` takes at most 2 m now, and none where the survey has a roof.
+- `walls.roadside_runs` built six walls of the Malcantone in the zone, outside its terrain, with NaN heights (they were
+  the shapes the compiler refused). Data measured on the Malcantone's route need `area.in_zone` in every reader.
+- Shop signs: KFC, AXA and CASA kept their real name (`parody_name` leaves words under 4 letters and common words as
+  they are), Peugeot, Lexus and Honda stood inside a longer one. Chains need a row in `shopfronts.BRANDS`: list the
+  names of `reports/shopfronts.json` after the first build of a zone.

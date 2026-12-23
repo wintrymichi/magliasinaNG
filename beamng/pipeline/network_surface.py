@@ -37,6 +37,7 @@ W_DECK = 1e-3                                   # weight of the swissTLM3D deck 
 STRAIGHT = 145.0                                # deg, two lines leaving a node this far apart carry on
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
+RUNAWAY = 10.0                                  # m, a line fitted this far from its data has lost them (runaway)
 UNDER_KERB = 0.15                               # m, a footway of an underpass over its road (v3.1)
 UNDER_NEAR = 8.0                                # m, ... where the road runs this near
 
@@ -140,6 +141,18 @@ def cantonale_hold(st):
     return near & np.isfinite(z), z
 
 
+def runaway(z, d, zt, w0, hold, seg):
+    """The lines the fit ran away from: (stations of them, their heights). A path that dives under a railway has most
+    of its DTM data on the embankment; the reweighting rejects them and the few kept at one end leave the line free to
+    run on along their slope (Mendrisio 2026-12-23: a footpath at 10295, -15685 went 410 m under the ground and stood
+    26 m over it at its other end). Every line with a station RUNAWAY m from its data takes the swissTLM3D line where
+    that is near the ground, else the DTM. Bridges without data (w0 0) and the stations held are left alone."""
+    lost = (w0 > 0) & ~hold & (np.abs(z - d) > RUNAWAY)
+    sel = np.isin(seg, np.unique(seg[lost])) & (w0 > 0) & ~hold
+    near = np.isfinite(zt) & (np.abs(np.nan_to_num(zt, nan=1e9) - d) < 30)
+    return sel, np.where(near, zt, d)
+
+
 def manual_bridges():
     """The corrections of dati/ponti.json by swissTLM3D id (bridges.py keeps them there)."""
     f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "ponti.json")
@@ -211,13 +224,16 @@ def solve(verbose=True):
     zdata[deck] = zt[deck]
     w_deck = np.where(deck, W_DECK, 0.0)
     wt = w0.copy()
-    for it, c in enumerate(TUKEY + (None,)):
+
+    def fit():
         ww = wt + np.where(hold, W_HOLD, 0.0) + w_deck
         A = Q + (Pm.T @ sp.diags(ww) @ Pm)
         b = Pm.T @ (ww * zdata)
         A = A + sp.eye(n_unk) * 1e-9
-        z_u = spsolve(A.tocsc(), b)
-        z = z_u[u]
+        return spsolve(A.tocsc(), b)[u]
+
+    for it, c in enumerate(TUKEY + (None,)):
+        z = fit()
         if c is None:
             break
         r = z - zdata
@@ -230,6 +246,13 @@ def solve(verbose=True):
         if verbose:
             print("  IRLS %d (%.1f m): data kept %.1f %%, |z - DTM| p50 %.3f p99 %.2f" %
                   (it, c, 100 * (wt[w0 > 0] > 0).mean(), np.median(np.abs(r[w0 > 0])), np.percentile(np.abs(r[w0 > 0]), 99)), flush=True)
+    away, z_away = runaway(z, zdata, zt, w0, hold, seg)
+    if away.any():
+        zdata[away], wt[away] = z_away[away], 1.0
+        z = fit()
+        for k in np.unique(seg[away]):
+            i = segs[k]["first"] + segs[k]["n"] // 2
+            print("  line %s ran away from its data, held to swissTLM3D: %.0f, %.0f" % (segs[k]["tlm"], x[i], y[i]), flush=True)
     if verbose:
         print("  pieces without data (heights of swissTLM3D):", int(len(set(lab[u][fixed].tolist()))),
               "stations", int(fixed.sum()), flush=True)

@@ -804,8 +804,10 @@ def mound(tb, ter, tops=None):
     run 3 of the Ticino test, 2026-10-26: the lake side of the Vallone d'Agno vault stood out as a grey hump; the
     DTM there is the slope smeared over a tube that is in rock, and the portal cuttings of the DTM reach 4-8 m into
     the swissTLM3D tube, so the vault stood bare behind the headwalls). From the swissTLM3D portals in, COVER_MIN
-    over the shell, then 1:1 down over MOUND_W. Never under a road or track face. Returns the number of terrain
-    vertices raised."""
+    over the shell, then 1:1 down over MOUND_W. Never under a road or track face, nor one square beside a road:
+    the terrain is flat between its vertices, a raised one just off the carriageway laid a slope over its edge
+    (Mendrisio 2026-12-23, portal at 11373, -15431: 2.8 m of ground over half the road beside it). Returns the number
+    of terrain vertices raised."""
     ok = np.ones(len(tb.s), bool)
     ext = tb.hw_out + MOUND_W
     xs, ys = tb.P[ok, 0], tb.P[ok, 1]
@@ -830,8 +832,11 @@ def mound(tb, ter, tops=None):
     if tops is not None:
         for j in np.where(k & (an > tb.hw_out))[0]:      # over the tube the level's own track goes into it anyway
             for kind in ("road", "rail"):
-                if np.isfinite(tops.height(x[j], y[j], kind, want[j], dz=30.0)):
+                # the rails are looked for 2.5 m around already
+                off = (0.0,) if kind == "rail" else (0.0, -ter.sq, ter.sq)
+                if any(np.isfinite(tops.height(x[j] + a, y[j] + b, kind, want[j], dz=30.0)) for a in off for b in off):
                     k[j] = False
+                    break
     R, C, w = R[k], C[k], want[k]
     ter.h[R, C] = w
     ter.q = ter.q.copy() if not ter.q.flags.writeable else ter.q
