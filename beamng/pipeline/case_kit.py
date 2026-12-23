@@ -270,7 +270,7 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
         return rule
 
     centres = [b.F.W(*np.asarray(o.centroid.coords[0]), 0)[:2] for b, o in outlines]
-    for f in zi.namelist():
+    for f in zi.namelist() if near > 0 else ():      # near=0: a group that cuts nothing
         if not f.endswith("items.level.json") or not any(f"/MissionGroup/{grp}/" in f for grp in CUT_GROUPS):
             continue
         for l in zi.read(f).decode("utf-8").splitlines():
@@ -292,7 +292,9 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
             elif f.endswith("/MissionGroup/buildings/items.level.json"):
                 # the building shells: a shop front laid on a kept building (KEEP_WALLS) leaves them whole, or a
                 # wall face standing a little out of the facade line loses a tall triangle (a slot up to the eaves)
-                outs = [(b, o) for b, o in outlines if not getattr(b, "KEEP_WALLS", False)]
+                # (shell_outline(): what stands out of a kept wall in the shell, its balconies, goes all the same)
+                outs = [(b, b.shell_outline() if hasattr(b, "shell_outline") else o) for b, o in outlines
+                        if not getattr(b, "KEEP_WALLS", False) or hasattr(b, "shell_outline")]
             else:
                 outs = outlines
             if not outs:

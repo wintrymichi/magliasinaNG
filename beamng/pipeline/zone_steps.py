@@ -79,6 +79,7 @@ PLACES = {
     "benzinai": [(-5930, -1800, 4120, 4650)],
     "ristoranti": [(-5060, -3480, 4190, 6260)],
     "via_golf": [(820, -1360, 930, -1250)],
+    "lugano": [(6080, 890, 6700, 1510)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
