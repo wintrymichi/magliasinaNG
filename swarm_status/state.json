@@ -1,31 +1,31 @@
 {
  "schema": 1,
- "updated": "2026-12-23T20:14:31Z",
+ "updated": "2026-12-23T21:16:08Z",
  "sessions": [
   {
    "name": "Rendere il Ticino fluido come il Malcantone",
    "session_id": "session_01FD2gfx9JoFc9hN8TfodUmv",
    "status": "working",
-   "checklist": "✱ Sul PC: spengo le mod del Ticino, così puoi giocare online\n✓ Lugano, Locarno, Bellinzona e Agno: costruzione finita\n✱ Lugano, Locarno, Bellinzona e Agno: preparazione per il gioco\n✱ Mendrisio: ricostruzione con le correzioni\n✱ Scatti al cambio di terreno: causa trovata, rimedio in un thread a parte\n○ Foto e voli in gioco delle quattro città (quando il PC è libero)\n○ Altre zone del Ticino\n○ Confronto finale con il Malcantone, poi il workflow Ticino",
+   "checklist": "✓ Cambio del terreno: da 130 a circa 70 ms, e la preparazione non blocca più\n✓ Trovate le cause degli scatti che restano (edifici, collisioni, bosco)\n✱ PC: prove di Lugano con le varianti contro gli scatti\n○ PC: guida vera a 50 e 120 km/h con la variante migliore\n✓ Mendrisio definitiva pronta per il gioco\n✱ Lugano con le facciate corrette di Piazza Riforma: costruita, taglio per il gioco in corso\n○ PC: giri prima e dopo di Lugano, Locarno, Bellinzona, Mendrisio e foto\n○ PC: partenza come un giocatore nuovo\n○ Zone vicine (Giubiasco, Tenero, Riva): ferme, il sito dei dati catastali rifiuta i download; riprovo più tardi\n○ Riprese per il reel, se resta tempo\n○ Rimettere a posto il PC e spegnerlo",
    "task_summary": "",
-   "context_used": 359884,
+   "context_used": 155362,
    "context_max": 500000,
-   "rate_5h": 0.12,
+   "rate_5h": 0.16,
    "rate_7d": 0.02,
    "rate_5h_resets": "2026-12-24T00:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
    "now": null,
-   "read_at": "2026-12-23T20:14:18Z",
+   "read_at": "2026-12-23T21:15:30Z",
    "usage": {
-    "cache_read": 309716330,
-    "cache_write": 14675619,
-    "input": 269440,
-    "output": 1623593,
-    "cost_usd": 175.95820436
+    "cache_read": 315729200,
+    "cache_write": 14822128,
+    "input": 273732,
+    "output": 1651641,
+    "cost_usd": 178.91567936
    },
    "key": "",
    "short": "Ticino",
-   "rate_read_at": "2026-12-23T20:08:13Z"
+   "rate_read_at": "2026-12-23T21:14:25Z"
   },
   {
    "key": "terreno",
@@ -45,11 +45,11 @@
     "output": 117337,
     "cost_usd": 10.86465387
    },
-   "rate_5h": 0.12,
+   "rate_5h": 0.16,
    "rate_7d": 0.02,
    "rate_5h_resets": "2026-12-24T00:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-23T20:08:13Z"
+   "rate_read_at": "2026-12-23T21:14:25Z"
   }
  ],
  "tasks": [
@@ -238,15 +238,15 @@
  "agents": [
   {
    "name": "principale: Ticino",
-   "tokens": 98434282,
-   "cache_read": 96097959,
-   "output": 4585,
-   "fresh": 2336323,
-   "tool_uses": 709,
-   "messages": 391,
+   "tokens": 104940228,
+   "cache_read": 102451908,
+   "output": 4921,
+   "fresh": 2488320,
+   "tool_uses": 770,
+   "messages": 418,
    "model": "claude-opus-5-6",
    "doing": "mcp__hearthbot__no_reply_needed:",
-   "seen": "2026-12-23T20:09:28Z",
+   "seen": "2026-12-23T21:14:30Z",
    "state": "working"
   },
   {
@@ -467,14 +467,14 @@
   "finished_with_tokens": 15,
   "finished_without_tokens": 3,
   "tool_uses_finished_agents": 1435,
-  "tokens_all": 330285791,
-  "tokens_cache_read": 315054866,
-  "tokens_fresh_input": 15230925,
-  "tokens_output": 14232,
-  "tool_uses_all": 2213,
+  "tokens_all": 336791737,
+  "tokens_cache_read": 321408815,
+  "tokens_fresh_input": 15382922,
+  "tokens_output": 14568,
+  "tool_uses_all": 2274,
   "transcript_span": [
    "2026-12-22T21:47:22Z",
-   "2026-12-23T20:09:28Z"
+   "2026-12-23T21:14:30Z"
   ]
  },
  "events": [
