@@ -1889,3 +1889,6 @@ Mistakes of the comparison itself, to not repeat:
   (Y_piu_X, X_tutto). 28 gives 49 rebuilds and the car never closer than 26 m to a missing cell, at 20 and at 33 m/s.
 - Count the causes by the `streamer:` word of the slow-frame line. In Y_piu_X 71 of the 132 lines after the start say reload and 26
   made an object; a first summary had said 92 objects, 8 collision. The csv's colcell rows miss the rebuilds of a hurry.
+- The cause of that last line (log of Lugano): the jump's map was deleted 15 s after the second move, 52 s after its last use, and 0.2 s later
+  the engine tried to read it again: it holds the first window's texture for good, and the deletion wakes its file watch. Harmless.
+  A longer wait only moves the line; the cache files now stay until the level ends (at most 200, 17 MB).

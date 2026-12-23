@@ -113,6 +113,8 @@ M.CACHE_CHECK = false      -- tests: list the game's cache folder (~1000 files) 
                            -- game cooked; it costs a long frame itself
 M.OLD_FILES_MS = 15000     -- the files of a window left behind are deleted this long after: the game keeps a texture some
                            -- seconds more and logs "Failed to create resource" when its file goes meanwhile
+M.OLD_CACHE_MAX = 200      -- the cache files of left windows (87 kB each) stay till the level ends, at most this many: the game
+                           -- keeps the first window's texture for good and complains when its file goes
 M.CACHE_AGE_MS = 250       -- a cache file just written is given to the terrain only after this long (not at a jump)
 M.BASE_MODE = 'swap'       -- base colour maps at a move: 'swap' (same frame), 'split' (a material a frame), 'jump'
 M.POS_MODE = 'setPosition' -- how the block moves: 'setPosition' (0.1-0.16 s on its own) or 'field' (position field,
@@ -752,7 +754,14 @@ local function removeLater(job)
 end
 local function removeOld(all)
   while st.old and st.old[1] and (all or clock() - st.old[1].t >= M.OLD_FILES_MS) do
-    removeFiles(table.remove(st.old, 1).job)
+    local job = table.remove(st.old, 1).job
+    if job.cache and not all then
+      st.oldCache = st.oldCache or {}
+      st.oldCache[#st.oldCache + 1] = { cache = job.cache, wx = job.wx, wy = job.wy }
+      job.cache = nil
+      if #st.oldCache > M.OLD_CACHE_MAX then removeFiles(table.remove(st.oldCache, 1)) end
+    end
+    removeFiles(job)
     if not all then return end
   end
 end
@@ -1191,6 +1200,7 @@ local function stop()
   objects.clear()
   forest.clear()
   removeOld(true)
+  for _, j in ipairs(st.oldCache or {}) do removeFiles(j) end
   removeFiles(st.prevJob)
   removeFiles(st.curJob)
   if st.job then removeFiles(st.job) end

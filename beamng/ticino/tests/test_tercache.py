@@ -130,7 +130,7 @@ def _drive(tmp_path, mode, window, prof="cache_probe.lua", extra=None):
     assert m, r.stdout[-1500:]
     moves, good, helped, left = map(int, m.groups())
     print(mode, window, m.group(0))
-    assert moves >= 2 and good == moves and left <= 5
+    assert moves >= 2 and good == moves and left <= moves + 1
     assert (helped >= 2) == (mode != "lua"), out if p else ""
     return r.stdout
 
@@ -247,3 +247,14 @@ def test_layers_of_ter(tmp_path):
     end""")
     got = f(str(tmp_path / "w.ter").encode(), (root + "/levels/ticino/blocks/base/").encode())
     assert got == w.base_rgb(1536, 1280, layers).tobytes()
+
+
+def test_old_cache_files(tmp_path):
+    """The cache files of left windows stay (the game may still hold the first), but never more than OLD_CACHE_MAX."""
+    pytest.importorskip("lupa")
+    tp.make_level(str(tmp_path))
+    s = {"helper": False, "stream": {"OLD_FILES_MS": 1000, "OLD_CACHE_MAX": 1}, "level": {"window": 512}}
+    r = tp.run(str(tmp_path), s, {"PROF": os.path.join(HERE, "cache_probe.lua")}, 60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    moves, left = map(int, re.search(r"cache probe: (\d+) moves.* (\d+) left", r.stdout).groups())
+    assert moves >= 6 and left <= 4, (moves, left)          # now, before, one kept, one being made
