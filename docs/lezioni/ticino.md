@@ -1836,3 +1836,9 @@ Mistakes of the comparison itself, to not repeat:
   (PIX_K 1000). In game they are drawn 5.6 to 7.9 times farther (perf_stream.py), so most of them may well be drawn. What holds:
   half are kept beyond the distance they were made for. VIEW_K (off) cuts that; it lowers the objects alive, not the
   number made, and the MB made while driving go up.
+- **Ideas for cheaper objects counted and dropped (Lugano slice along the PC's lap; 1.8 ms + 5.1 ms per MB assumed; not flown):**
+  a far copy (coarser levels only) beyond 1 tile and the full shape inside: 46 s of making a lap against 42, since every shape
+  met is made twice; it halves the memory of the live shapes (3.6 -> 1.8 GB), so keep it for PCs with little memory. Welding: the
+  houses and reliefs have 2 vertices a triangle, separate quads already at their least. Tangents are 23-29 % of the bytes; whether
+  the game can do without them is not known.
+- VIEW_K does not lower the time spent making objects either (3: 47 s against 42 by the same count): it is for the frame at rest.
