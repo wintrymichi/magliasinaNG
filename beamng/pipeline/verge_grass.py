@@ -29,7 +29,7 @@ import numpy as np
 from scipy import ndimage as ndi
 import bng
 import groundcover
-import lod
+import tilepool
 import walls as pw
 from config import LEVEL_NAME, TER_X0, TER_Y0, TER_SQUARE
 
@@ -96,64 +96,75 @@ EDGE = {"GrassVerge": ("Grass", "Grass"), "GardenGrassVerge": ("GardenGrass", "G
         "GrassEdge": ("Grass", "Grass"), "GardenGrassEdge": ("GardenGrass", "GardenGrass")}
 
 
-def paved_samples(zi, lv, n):
-    """(m, m) bool, m = (n - 1) * SUB: the raster samples under a paved top face."""
-    m = (n - 1) * SUB
-    R = np.zeros((m, m), bool)
-    files = [f for f in zi.namelist()
-             if f.startswith(f"{lv}/main/MissionGroup/roads/") and f.endswith("items.level.json")]
-    objs = [json.loads(l) for f in files for l in zi.read(f).decode("utf-8").splitlines() if l.strip()]
-    for o in objs:
-        sn = o.get("shapeName", "").lstrip("/")
-        if o.get("class") != "TSStatic" or not PAVED.search(sn) or sn not in zi.NameToInfo:
-            continue
-        # the full detail only: optimize_level.parse takes the parts of every geometry but the vertices of the
-        # first, and lod's far levels made triangles of hundreds of metres out of them
-        parts = lod.parse_geom(zi.read(sn).decode("utf-8"), "g")
-        if not parts:
-            continue
-        t = np.concatenate([p[1] for p in parts]) + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-        nz = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-        up = nz[:, 2] > 0.3 * np.linalg.norm(nz, axis=1)        # top faces, not the skirts
-        t = t[up][:, :, :2]
-        e = np.stack([np.linalg.norm(t[:, a] - t[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
-        k = np.maximum(np.ceil(e.max(1) / STEP).astype(np.int64), 1)
-        k = 2 ** np.ceil(np.log2(k)).astype(np.int64)            # few batch sizes (one per unique k was slow)
-        for kk in np.unique(k):
-            i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
-            msk = i + j <= kk
-            a, b = i[msk] / kk, j[msk] / kk
-            sel = t[k == kk]
-            per = max(1, 4_000_000 // len(a))
-            for s0 in range(0, len(sel), per):
-                tt = sel[s0:s0 + per]
-                P = (tt[:, None, 0] * (1 - a - b)[None, :, None] + tt[:, None, 1] * a[None, :, None]
-                     + tt[:, None, 2] * b[None, :, None]).reshape(-1, 2)
-                c = np.floor((P[:, 0] - TER_X0) / RES).astype(np.int64)
-                r = np.floor((P[:, 1] - TER_Y0) / RES).astype(np.int64)
-                ok = (r >= 0) & (r < m) & (c >= 0) & (c < m)
-                R[r[ok], c[ok]] = True
-    return R
+def _tops_of(state, item):
+    """One paved shape: its (k, 3, 3) world top faces (not the skirts) and, with m, the raster samples under them (flat
+    indices)."""
+    zi, m = state
+    sn, pos = item
+    # the full detail only: optimize_level.parse takes the parts of every geometry but the vertices of the
+    # first, and lod's far levels made triangles of hundreds of metres out of them
+    T = _triangles(zi.read(sn).decode("utf-8")) + pos
+    nz = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    T = T[nz[:, 2] > 0.3 * np.linalg.norm(nz, axis=1)]
+    if m is None or not len(T):
+        return T, np.zeros(0, np.int64)
+    t = T[:, :, :2]
+    o = np.array([TER_X0, TER_Y0])
+    (c0, r0), (c1, r1) = (np.clip(np.floor((v - o) / RES).astype(np.int64) + d, 0, m)
+                          for v, d in ((t.min((0, 1)), -1), (t.max((0, 1)), 2)))
+    R = np.zeros((r1 - r0, c1 - c0), bool)                       # the window of the raster under the shape
+    e = np.stack([np.linalg.norm(t[:, a] - t[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)
+    k = np.maximum(np.ceil(e.max(1) / STEP).astype(np.int64), 1)
+    k = 2 ** np.ceil(np.log2(k)).astype(np.int64)            # few batch sizes (one per unique k was slow)
+    for kk in np.unique(k):
+        i, j = np.meshgrid(np.arange(kk + 1), np.arange(kk + 1))
+        msk = i + j <= kk
+        a, b = i[msk] / kk, j[msk] / kk
+        sel = t[k == kk]
+        per = max(1, 1_000_000 // len(a))
+        for s0 in range(0, len(sel), per):
+            tt = sel[s0:s0 + per]
+            P = (tt[:, None, 0] * (1 - a - b)[None, :, None] + tt[:, None, 1] * a[None, :, None]
+                 + tt[:, None, 2] * b[None, :, None]).reshape(-1, 2)
+            c = np.floor((P[:, 0] - TER_X0) / RES).astype(np.int64)
+            r = np.floor((P[:, 1] - TER_Y0) / RES).astype(np.int64)
+            ok = (r >= 0) & (r < m) & (c >= 0) & (c < m)
+            R[r[ok] - r0, c[ok] - c0] = True
+    r, c = np.nonzero(R)
+    return T, (r + r0) * m + c + c0
 
 
-def paved_tops(zi, lv):
-    """(k, 3, 3) world top faces of every paved shape under roads/ (full detail only)."""
-    out = []
-    files = [f for f in zi.namelist()
-             if f.startswith(f"{lv}/main/MissionGroup/roads/") and f.endswith("items.level.json")]
-    for f in files:
-        for l in zi.read(f).decode("utf-8").splitlines():
-            if not l.strip():
-                continue
-            o = json.loads(l)
-            sn = o.get("shapeName", "").lstrip("/")
-            if o.get("class") != "TSStatic" or not PAVED.search(sn) or sn not in zi.NameToInfo:
-                continue
-            for _, P, *_ in lod.parse_geom(zi.read(sn).decode("utf-8"), "g"):
-                t = P + np.asarray(o.get("position", [0, 0, 0]), np.float64)
-                nz = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-                out.append(t[nz[:, 2] > 0.3 * np.linalg.norm(nz, axis=1)])
-    return np.concatenate(out) if out else np.zeros((0, 3, 3))
+def _triangles(s):
+    """(k, 3, 3) corners of the triangles of the geometry "g" of a pipeline DAE, all its materials."""
+    b = s[s.index('<geometry id="g" '):]
+    b = b[:b.index("</geometry>")]
+    v = b.index(">", b.index('<float_array id="g-pa"')) + 1
+    V = np.fromstring(b[v:b.index("<", v)], np.float64, sep=" ").reshape(-1, 3)
+    out = [np.zeros((0, 3, 3))]
+    for m in re.finditer(r"<triangles [^>]*>(.*?)<p>([^<]*)</p></triangles>", b, re.S):
+        idx = np.fromstring(m.group(2), np.int64, sep=" ").reshape(-1, m.group(1).count("<input"))
+        out.append(V[idx[:, 0]].reshape(-1, 3, 3))
+    return np.concatenate(out)
+
+
+def paved_tops(zi, lv, n=None):
+    """(k, 3, 3) world top faces of every paved shape under roads/ (full detail only) and, for a terrain of n vertices,
+    the (m, m) bool raster of the samples under them, m = (n - 1) * SUB."""
+    m = None if n is None else (n - 1) * SUB
+    R = None if n is None else np.zeros((m, m), bool)
+    todo = []
+    for f in zi.namelist():
+        if f.startswith(f"{lv}/main/MissionGroup/roads/") and f.endswith("items.level.json"):
+            for o in pw.read_items(zi, f):
+                sn = o.get("shapeName", "").lstrip("/")
+                if o.get("class") == "TSStatic" and PAVED.search(sn) and sn in zi.NameToInfo:
+                    todo.append((sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
+    out = [np.zeros((0, 3, 3))]
+    for T, i in tilepool.imap(_tops_of, todo, (zi, m), tilepool.level_workers(zi)):
+        out.append(T)
+        if m is not None:
+            R.reshape(-1)[i] = True
+    return np.concatenate(out), R
 
 
 def tuft_blades(mb, name, o=(0.0, 0.0), yaw=0.0, scale=1.0, dz=0.0):
@@ -234,21 +245,19 @@ def clump_dae(path, name):
 
 def edge_chains(a, b):
     """The outer edges (a -> b, asphalt on the left) joined end to start into chains: [array of segment indices]."""
-    ka = [tuple(k) for k in np.round(a * 200).astype(np.int64)]
-    kb = [tuple(k) for k in np.round(b * 200).astype(np.int64)]
-    starts = {}
-    for i, k in enumerate(ka):
-        starts.setdefault(k, []).append(i)
-    nxt = np.full(len(ka), -1, np.int64)
-    for i, k in enumerate(kb):
-        c = starts.get(k)
-        if c is not None and len(c) == 1 and c[0] != i:
-            nxt[i] = c[0]
-    has_prev = np.zeros(len(ka), bool)
+    ka, kb = ((k[:, 0] << 32) + k[:, 1] for k in (np.round(v * 200).astype(np.int64) for v in (a, b)))
+    n = len(ka)
+    if not n:
+        return []
+    u, first, cnt = np.unique(ka, return_index=True, return_counts=True)
+    j = np.minimum(np.searchsorted(u, kb), len(u) - 1)
+    nxt = np.where((u[j] == kb) & (cnt[j] == 1) & (first[j] != np.arange(n)), first[j], -1)
+    has_prev = np.zeros(n, bool)
     has_prev[nxt[nxt >= 0]] = True
-    seen = np.zeros(len(ka), bool)
+    nxt = nxt.tolist()
+    seen = [False] * n
     chains = []
-    for first in list(np.flatnonzero(~has_prev)) + list(range(len(ka))):   # open chains first, then the rings
+    for first in np.flatnonzero(~has_prev).tolist() + list(range(n)):   # open chains first, then the rings
         if seen[first]:
             continue
         c, i = [], first
@@ -260,12 +269,11 @@ def edge_chains(a, b):
     return chains
 
 
-def edge_network(zi, lv):
-    """The outer edges of the paved tops (asphalt on the left), chained: a dict of the paved surface S, the segments
+def edge_network(A):
+    """The outer edges of the paved tops A (asphalt on the left), chained: a dict of the paved surface S, the segments
     (a, d, L, u, nout), the chains, and per segment its chain (seg_chain) and the arc length at its start (seg_s0)."""
     import road_wear
     from road_mesh import TriSurface
-    A = paved_tops(zi, lv)
     S = TriSurface(A)
     E = road_wear.outer_edges(A, S, S, TriSurface(np.zeros((0, 3, 3))))
     a, b = E[:, 0, :2], E[:, 1, :2]
@@ -287,68 +295,177 @@ def edge_network(zi, lv):
     return dict(S=S, a=a, d=d, L=L, u=u, nout=nout, chains=chains, seg_chain=seg_chain, seg_s0=seg_s0, Lc=Lc)
 
 
-def wall_points(zi, lv):
+class Cover:
+    """Whether a point lies under or over a face of a TriSurface (its height() is a number), without the height: the
+    faces of a cell are looked up in a table, not searched for."""
+
+    def __init__(self, S):
+        self.S = S
+        if len(S.t):
+            self.start = np.zeros(S.W * S.H + 1, np.int32)
+            np.cumsum(np.bincount(S.key, minlength=S.W * S.H), out=self.start[1:])
+
+    def __call__(self, P):
+        S = self.S
+        out = np.zeros(len(P), bool)
+        if not len(S.t):
+            return out
+        cx = np.floor((P[:, 0] - S.o[0]) / S.cell).astype(np.int64)
+        cy = np.floor((P[:, 1] - S.o[1]) / S.cell).astype(np.int64)
+        q = np.flatnonzero((cx >= 0) & (cx < S.W) & (cy >= 0) & (cy < S.H))
+        key = cy[q] * S.W + cx[q]
+        s = self.start[key].astype(np.int64)
+        cnt = self.start[key + 1] - s
+        j = S.tid[np.repeat(s - (np.cumsum(cnt) - cnt), cnt) + np.arange(cnt.sum())]
+        i = np.repeat(q, cnt)
+        px, py = P[i, 0] - S.A[j, 0], P[i, 1] - S.A[j, 1]            # as TriSurface.height
+        den = np.where(np.abs(S.den[j]) < 1e-12, 1e-12, S.den[j])
+        l1 = (px * S.v1[j, 1] - S.v1[j, 0] * py) / den
+        l2 = (S.v0[j, 0] * py - px * S.v0[j, 1]) / den
+        out[i[(l1 >= -1e-6) & (l2 >= -1e-6) & (l1 + l2 <= 1 + 1e-6)]] = True
+        return out
+
+    def clear(self, P, r):
+        """No face at the middle P (k, 2) of a tuft's footprint nor at six points round it at r (k,)."""
+        ok = ~self(P)
+        for ang in range(6):
+            k = np.flatnonzero(ok)
+            ok[k] = ~self(P[k] + r[k, None] * np.array([np.cos(ang * np.pi / 3), np.sin(ang * np.pi / 3)]))
+        return ok
+
+
+def _edge_points(t):
+    """Points every walls.SAMPLE m along the edges of the triangles t (k, 3, 2 or 3), and their centres."""
+    out = [t.mean(1)]
+    for a, b in ((0, 1), (1, 2), (2, 0)):
+        L = np.linalg.norm(t[:, b] - t[:, a], axis=1)
+        k = np.maximum(np.ceil(L / pw.SAMPLE).astype(np.int64), 1)
+        rep = np.repeat(np.arange(len(t)), k + 1)
+        start = np.repeat(np.cumsum(k + 1) - (k + 1), k + 1)
+        f = (np.arange(len(rep)) - start) / k[rep]
+        out.append(t[rep, a] + f[:, None] * (t[rep, b] - t[rep, a]))
+    return np.concatenate(out)
+
+
+def _wall_of(state, o):
+    """One wall shape for wall_scan: the keys of its points, the squares it touches, those with a height that is no
+    number."""
+    zi, n = state
+    t = _triangles(zi.read(o["shapeName"].lstrip("/")).decode("utf-8"))
+    t = t + np.asarray(o.get("position", [0, 0, 0]), np.float64)
+    q = np.round(_edge_points(t[:, :, :2]) / 0.05).astype(np.int64)
+    none = np.zeros(0, np.int64)
+    keys = np.unique((q[:, 0] << 32) + q[:, 1])
+    if n is None:
+        return keys, none, none
+    P = _edge_points(t)
+    c = np.floor((P[:, 0] - TER_X0) / TER_SQUARE).astype(np.int64)
+    r = np.floor((P[:, 1] - TER_Y0) / TER_SQUARE).astype(np.int64)
+    ok = (r >= 0) & (r < n - 1) & (c >= 0) & (c < n - 1)
+    nan = np.isnan(P[:, 2])
+    return keys, np.unique((r * (n - 1) + c)[ok & ~nan]), np.unique((r * (n - 1) + c)[ok & nan])
+
+
+def wall_scan(zi, lv, n=None):
     """(k, 2) points every walls.SAMPLE m along the edges of the wall meshes' triangles, and their centres (as
-    walls.wall_cells samples them): what a tuft's footprint must keep WALL_CLEAR m from."""
-    import optimize_level
+    walls.wall_cells samples them): what a tuft's footprint must keep WALL_CLEAR m from. With n also the (n - 1, n - 1)
+    bool squares a wall passes through (where walls.wall_cells is finite)."""
     wf = f"{lv}/main/MissionGroup/walls/items.level.json"
-    if wf not in zi.NameToInfo:
-        return np.zeros((0, 2))
-    out = []
-    for o in pw.read_items(zi, wf):
-        sn = o.get("shapeName", "")
-        if o.get("class") != "TSStatic" or "/art/shapes/walls/" not in sn or "backfill" in sn:
-            continue
-        V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn.lstrip("/")).decode("utf-8"))
-        W = V[:, :2] + np.asarray(o.get("position", [0, 0, 0]), np.float64)[:2]
-        for _, idx in parts:
-            t = W[idx[:, 0]].reshape(-1, 3, 2)
-            out.append(t.mean(1))
-            for a, b in ((0, 1), (1, 2), (2, 0)):
-                L = np.linalg.norm(t[:, b] - t[:, a], axis=1)
-                k = np.maximum(np.ceil(L / pw.SAMPLE).astype(np.int64), 1)
-                rep = np.repeat(np.arange(len(t)), k + 1)
-                start = np.repeat(np.cumsum(k + 1) - (k + 1), k + 1)
-                f = (np.arange(len(rep)) - start) / k[rep]
-                out.append(t[rep, a] + f[:, None] * (t[rep, b] - t[rep, a]))
-    P = np.concatenate(out) if out else np.zeros((0, 2))
-    return np.unique(np.round(P / 0.05).astype(np.int64), axis=0) * 0.05
+    objs = [o for o in (pw.read_items(zi, wf) if wf in zi.NameToInfo else []) if o.get("class") == "TSStatic"
+            and "/art/shapes/walls/" in o.get("shapeName", "") and "backfill" not in o["shapeName"]]
+    sq = None if n is None else np.zeros((n - 1, n - 1), bool)
+    keys, nans = [np.zeros(0, np.int64)], [np.zeros(0, np.int64)]
+    for k, cells, nan in tilepool.imap(_wall_of, objs, (zi, n), tilepool.level_workers(zi), chunksize=4):
+        keys.append(k)
+        nans.append(nan)
+        if n is not None:
+            sq.reshape(-1)[cells] = True
+    if n is not None:
+        sq.reshape(-1)[np.concatenate(nans)] = False
+    k = np.unique(np.concatenate(keys))
+    y = ((k + (1 << 31)) & 0xFFFFFFFF) - (1 << 31)               # the signed low half
+    return np.column_stack([(k - y) >> 32, y]) * 0.05, sq
 
 
-def tufts(zi, lv, n, q, Z0, MAXH, lay, names, wall_xy, stats, net=None):
-    """Forest items [(type, x, y, z, yaw or clump direction, scale)] along the outer edges of the paved tops on meadow
-    ground."""
-    net = net or edge_network(zi, lv)
+CHUNK = 100_000                           # points (or runs, or items) a worker takes at a time
+
+
+def _chunks(n):
+    return [(a, min(a + CHUNK, n)) for a in range(0, n, CHUNK)]
+
+
+def _tufts_ok(st, item):
+    """The points a..b of a row that may hold a tuft (indices), their ground height and whether they are on a lawn."""
+    row, a, b = item
+    P, r, thin, reach = st["rows"][row]
+    q, lay, n = st["q"], st["lay"], st["n"]
+
+    def H(r_, c_):
+        return st["Z0"] + q[r_, c_].astype(np.float64) / 65535.0 * st["MAXH"]
+
+    def grad(r_, c_, dr, dc, i):                                # np.gradient at these vertices
+        lo, hi = np.maximum(i - 1, 0) - i, np.minimum(i + 1, n - 1) - i
+        return (H(r_ + dr * hi, c_ + dc * hi) - H(r_ + dr * lo, c_ + dc * lo)) / ((hi - lo) * float(TER_SQUARE))
+
+    k = a + np.flatnonzero(thin[a:b])
+    fc = (P[k, 0] - TER_X0) / TER_SQUARE
+    fr = (P[k, 1] - TER_Y0) / TER_SQUARE
+    c0 = np.clip(np.floor(fc).astype(np.int64), 0, n - 2)
+    r0 = np.clip(np.floor(fr).astype(np.int64), 0, n - 2)
+    ok, anym = np.ones(len(k), bool), np.zeros(len(k), bool)
+    for dr, dc in ((0, 0), (0, 1), (1, 0), (1, 1)):             # meadow, or the road's Asphalt under the edge
+        r_, c_ = r0 + dr, c0 + dc
+        v = lay[r_, c_]
+        ok &= st["grassy"][v]
+        y, x = r_[ok], c_[ok]
+        ok[ok] = ~(np.degrees(np.arctan(np.hypot(grad(y, x, 0, 1, x), grad(y, x, 1, 0, y)))) > TUFT_SLOPE)
+        anym |= st["meadow"][v]
+    ok &= anym
+    if st["wtree"] is not None:                                 # footprint WALL_CLEAR m off the wall meshes
+        i = k[ok]
+        ok[ok] = st["wtree"].query(P[i], distance_upper_bound=reach)[0] > r[i] + WALL_CLEAR
+    ok[ok] = st["cover"].clear(P[k[ok]], r[k[ok]])
+    k, fc, fr, c0, r0 = k[ok], fc[ok], fr[ok], c0[ok], r0[ok]
+    fx, fy = fc - c0, fr - r0
+    z = (H(r0, c0) * (1 - fx) * (1 - fy) + H(r0, c0 + 1) * fx * (1 - fy) + H(r0 + 1, c0) * (1 - fx) * fy
+         + H(r0 + 1, c0 + 1) * fx * fy)
+    y, x = (np.clip(np.rint(v).astype(np.int64), 0, n - 1) for v in (fr, fc))
+    # summer: a garden beside the road is the meadow's grass too
+    return k, z, st["garden"][lay[y, x]] & (groundcover.SEASON == "autumn")
+
+
+def tufts(A, n, q, Z0, MAXH, lay, names, wall_xy, stats):
+    """Forest items along the outer edges of the paved tops A on meadow ground, as arrays: the type (index in
+    item_types()), x y z (k, 3), the yaw of a tuft or the direction of a clump (k, 3; see item_rows), the scale."""
+    net = edge_network(A)
     S, a, d, L, u, nout, chains, Lc = (net[k] for k in ("S", "a", "d", "L", "u", "nout", "chains", "Lc"))
     stats["edge_km"] = round(float(L.sum()) / 1000, 1)
     rng = np.random.default_rng(13)
-    meadow = np.isin(lay, [names.index(m) for m in MEADOW if m in names])
     # the square at the edge has the road's own vertices (Asphalt) in it: only meadow and those (first try: all
     # four corners meadow took 4 % of the first row)
-    grassy = meadow | (lay == names.index("Asphalt"))
-    garden = np.isin(lay, [names.index(m) for m in GARDEN if m in names])
-    Ht = Z0 + q.astype(np.float64) / 65535.0 * MAXH
-    gy, gx = np.gradient(Ht, TER_SQUARE)
-    steep = np.degrees(np.arctan(np.hypot(gx, gy))) > TUFT_SLOPE
-    out, meta = [], []
+    of = {k: np.isin(np.arange(256), [names.index(m) for m in v if m in names])
+          for k, v in (("meadow", MEADOW), ("grassy", MEADOW + ("Asphalt",)), ("garden", GARDEN))}
     from scipy.spatial import cKDTree
-    wtree = cKDTree(wall_xy) if len(wall_xy) else None
-    # points every TUFT_STEP (jittered) along the CHAINS of edges (optimisation 3: so that consecutive tufts of a row can
-    # become one clump; v3.1.2 sampled every edge on its own), one set per row
+    # points every TUFT_STEP (jittered) along the CHAINS of edges (optimisation 3: so that consecutive tufts of a row
+    # can become one clump; v3.1.2 sampled every edge on its own), one set per row
     seg = np.concatenate(chains) if chains else np.zeros(0, np.int64)
     ci = net["seg_chain"][seg]
     s0 = net["seg_s0"][seg]
     # as many points on a chain as v3.1.2 laid on its edges one by one (max(round(L / TUFT_STEP), 1) each: most edges
     # are under a metre, so the spacing was wider than TUFT_STEP; an even TUFT_STEP along the chains laid 38 % more)
     per_edge = np.maximum(np.round(L / TUFT_STEP).astype(np.int64), 1)
-    cnt = np.array([int(per_edge[c].sum()) for c in chains], np.int64)
+    cnt = np.bincount(ci, per_edge[seg], len(chains)).astype(np.int64)
     pc = np.repeat(np.arange(len(chains)), cnt)                      # chain of each point
-    off = np.concatenate([np.arange(c) for c in cnt]).astype(np.float64) if len(cnt) else np.zeros(0)
-    for row, dist in enumerate(TUFT_ROWS):
+    off = np.arange(len(pc)) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+    # the farther rows thin out into the GroundCover; by runs of CLUMP points, so that the runs left can be clumps
+    wid = np.cumsum(np.r_[0, (np.diff(pc) != 0) | (np.diff(off // CLUMP) != 0)]) if len(pc) else off
+    off = off.astype(np.float64)
+    order = np.lexsort((s0, ci))                                    # segments sorted by chain, then arc
+    key_seg = ci[order] * 1e7 + s0[order]
+    rows, more = [], []
+    for row, dist in enumerate(TUFT_ROWS):                          # every random draw here, in this order
         sarc = (off + rng.uniform(0.0, 1.0, len(pc))) / cnt[pc] * Lc[pc]
         # the segment of each point: the last segment of its chain starting at or before sarc
-        order = np.lexsort((s0, ci))                                # segments sorted by chain, then arc
-        key_seg = ci[order] * 1e7 + s0[order]
         j = order[np.clip(np.searchsorted(key_seg, pc * 1e7 + sarc, side="right") - 1, 0, len(order) - 1)]
         ei = seg[j]
         t = np.clip((sarc - s0[j]) / L[ei], 0.0, 1.0)
@@ -356,62 +473,76 @@ def tufts(zi, lv, n, q, Z0, MAXH, lay, names, wall_xy, stats, net=None):
         r = TUFT_R * sc
         dd = dist + r + rng.uniform(0.0, 0.08, len(pc)) + (0.0 if row else 0.01)
         P = a[ei] + d[ei] * t[:, None] + nout[ei] * dd[:, None]
-        ok = np.ones(len(P), bool)
-        for ang in (None, 0, 1, 2, 3, 4, 5):                       # the middle and six points of the footprint
-            Q = P if ang is None else P + r[:, None] * np.column_stack([np.cos(ang * np.pi / 3), np.sin(ang * np.pi / 3)])
-            ok &= ~np.isfinite(S.height(Q[:, 0], Q[:, 1], "high"))
-        fc = (P[:, 0] - TER_X0) / TER_SQUARE
-        fr = (P[:, 1] - TER_Y0) / TER_SQUARE
-        c0 = np.clip(np.floor(fc).astype(np.int64), 0, n - 2)
-        r0 = np.clip(np.floor(fr).astype(np.int64), 0, n - 2)
-        anym = np.zeros(len(P), bool)
-        for dr, dc in ((0, 0), (0, 1), (1, 0), (1, 1)):             # meadow, or the road's Asphalt under the edge
-            ok &= grassy[r0 + dr, c0 + dc] & ~steep[r0 + dr, c0 + dc]
-            anym |= meadow[r0 + dr, c0 + dc]
-        ok &= anym
-        if len(wall_xy):                                            # footprint WALL_CLEAR m off the wall meshes
-            ok &= wtree.query(P, distance_upper_bound=float(r.max()) + WALL_CLEAR)[0] > r + WALL_CLEAR
-        fx, fy = fc - c0, fr - r0
-        z = (Ht[r0, c0] * (1 - fx) * (1 - fy) + Ht[r0, c0 + 1] * fx * (1 - fy) + Ht[r0 + 1, c0] * (1 - fx) * fy
-             + Ht[r0 + 1, c0 + 1] * fx * fy)
-        # the farther rows thin out into the GroundCover; by runs of CLUMP points, so that the runs left can be clumps
-        start_of = np.concatenate([[0], np.cumsum(cnt)[:-1]])
-        win = pc * (1 << 32) + (np.arange(len(pc)) - start_of[pc]) // CLUMP
-        _, wid = np.unique(win, return_inverse=True)
-        ok &= rng.random(int(wid.max()) + 1 if len(wid) else 0)[wid] < (1.0, 0.9, 0.75)[row]
-        kinds = ROW_KINDS[row]
-        typ = rng.integers(0, 1 << 30, len(P))
-        lawn = garden[np.clip(np.rint(fr).astype(np.int64), 0, n - 1), np.clip(np.rint(fc).astype(np.int64), 0, n - 1)]
-        lawn &= groundcover.SEASON == "autumn"      # summer: a garden beside the road is the meadow's grass too
-        yaw = rng.uniform(0, 2 * np.pi, len(P))
+        thin = rng.random(int(wid.max()) + 1 if len(wid) else 0)[wid] < (1.0, 0.9, 0.75)[row]
+        rows.append((P, r, thin, float(r.max()) + WALL_CLEAR if len(r) else 0.0))
+        more.append((sarc, sc, rng.integers(0, 1 << 30, len(P)), rng.uniform(0, 2 * np.pi, len(P))))
+    st = dict(of, rows=rows, q=q, lay=lay, n=n, Z0=Z0, MAXH=MAXH, cover=Cover(S),
+              wtree=cKDTree(wall_xy) if len(wall_xy) else None)
+    todo = [(row, *c) for row in range(len(rows)) for c in _chunks(len(pc))]
+    got = [[] for _ in rows]
+    for (row, _, _), g in zip(todo, tilepool.imap(_tufts_ok, todo, st)):
+        got[row].append(g)
+    code = {t: i for i, t in enumerate(item_types())}
+    lawns = np.array([code[t] for t in LAWN_KINDS])
+    out, meta = [], []
+    for row, g in enumerate(got):
+        if not g:
+            continue
+        k, z, lawn = (np.concatenate(v) for v in zip(*g))
+        sarc, sc, typ, yaw = (v[k] for v in more[row])
+        kinds = np.array([code[t] for t in ROW_KINDS[row]])
+        out.append((np.where(lawn, lawns[typ % len(lawns)], kinds[typ % len(kinds)]),
+                    np.column_stack([rows[row][0][k], z]), np.column_stack([yaw, np.zeros((len(k), 2))]), sc))
+        meta.append((np.full(len(k), row), pc[k], sarc, lawn))
+        stats.setdefault("tufts_rows", []).append(len(k))
+    if not out:
+        stats["tufts"] = stats["forest_items"] = 0
+        return np.zeros(0, np.int64), np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
+    items = [np.concatenate(v) for v in zip(*out)]
+    stats["tufts"] = len(items[0])
+    items = make_clumps(items, [np.concatenate(v) for v in zip(*meta)], stats, st["cover"])
+    stats["forest_items"] = len(items[0])
+    return items
+
+
+def _clumps_ok(st, item):
+    """Of the runs a..b: every tuft of the clump where the clump would put it, its footprint clear of the paved faces
+    (as tufts())."""
+    a, b = item
+    cover, cen, ux, uy, var = (st[0], *(v[a:b] for v in st[1:]))
+    lay = np.array([[t[1:] for t in clump_layout(f"edge_clump_r0_{v}")] for v in range(CLUMP_VARIANTS)])
+    ok = np.ones(b - a, bool)
+    for i in range(CLUMP):
         k = np.flatnonzero(ok)
-        for i in k:
-            t_ = LAWN_KINDS[typ[i] % len(LAWN_KINDS)] if lawn[i] else kinds[typ[i] % len(kinds)]
-            out.append((t_, float(P[i, 0]), float(P[i, 1]), float(z[i]), float(yaw[i]), float(sc[i])))
-        meta.append(np.column_stack([np.full(len(k), row), pc[k], sarc[k], u[ei[k]], lawn[k]]))
-        stats.setdefault("tufts_rows", []).append(int(ok.sum()))
-    stats["tufts"] = len(out)
-    out = make_clumps(out, np.concatenate(meta) if meta else np.zeros((0, 6)), stats, S)
-    stats["forest_items"] = len(out)
-    return out
+        x, y, _, sc = lay[var[k], i].T
+        P = (cen[k, :2] + x[:, None] * np.column_stack([ux[k], uy[k]]) + y[:, None] * np.column_stack([-uy[k], ux[k]]))
+        ok[k] = cover.clear(P, TUFT_R * sc)
+    return ok
 
 
-def make_clumps(items, meta, stats, S=None):
-    """items [(type, x, y, z, yaw, scale)] of single tufts, meta (k, 6): row, chain, arc length along the chain, edge
-    direction (ux, uy), lawn. Runs of CLUMP tufts of one row of one chain, all lawn or none, at most CLUMP_SPAN m long,
-    nearly straight (CLUMP_BEND) and on even ground (CLUMP_DZ) become one clump item (a shape of CLUMP tufts lying
-    along the edge, tilted with the ground). Returns the new item list."""
-    if CLUMP < 2 or len(items) < CLUMP:
+def make_clumps(items, meta, stats, cover):
+    """items (see tufts) of single tufts, meta (row, chain, arc length along the chain, lawn) of each. Runs of CLUMP
+    tufts of one row of one chain, all lawn or none, at most CLUMP_SPAN m long, nearly straight (CLUMP_BEND) and on
+    even ground (CLUMP_DZ) become one clump item (a shape of CLUMP tufts lying along the edge, tilted with the ground).
+    Returns the new items: the clumps, then the single tufts left."""
+    typ, XYZ, rot, sc = items
+    n = len(typ)
+    if CLUMP < 2 or n < CLUMP:
         return items
-    XYZ = np.array([it[1:4] for it in items], np.float64)
-    order = np.lexsort((meta[:, 2], meta[:, 0], meta[:, 1]))
-    M, X = meta[order], XYZ[order]
-    n = len(order)
-    st = np.arange(n - CLUMP + 1)
-    W = st[:, None] + np.arange(CLUMP)[None, :]
-    same = (M[W, 0] == M[W[:, :1], 0]).all(1) & (M[W, 1] == M[W[:, :1], 1]).all(1) & (M[W, 5] == M[W[:, :1], 5]).all(1)
-    span = M[W[:, -1], 2] - M[W[:, 0], 2]
-    Pw, Zw = X[W][:, :, :2], X[W][:, :, 2]
+    row, chain, arc, lawn = meta
+    order = np.lexsort((arc, row, chain))
+    row, chain, arc, lawn, X = row[order], chain[order], arc[order], lawn[order], XYZ[order]
+    m = n - CLUMP + 1                                  # runs, named by their first tuft
+    good = arc[CLUMP - 1:] - arc[:m] < CLUMP_SPAN
+    eq = (row[1:] == row[:-1]) & (chain[1:] == chain[:-1]) & (lawn[1:] == lawn[:-1])
+    for j in range(CLUMP - 1):
+        good &= eq[j:j + m]
+    rng = np.random.default_rng(29)
+    flip = rng.random(m) < 0.5
+    var = rng.integers(0, CLUMP_VARIANTS, m)
+    g = np.flatnonzero(good)
+    Xw = X[g[:, None] + np.arange(CLUMP)]
+    Pw, Zw = Xw[:, :, :2], Xw[:, :, 2]
     ch = Pw[:, -1] - Pw[:, 0]
     cl = np.maximum(np.linalg.norm(ch, axis=1), 1e-6)
     u2 = ch / cl[:, None]
@@ -420,76 +551,74 @@ def make_clumps(items, meta, stats, S=None):
     along = rel[:, :, 0] * u2[:, None, 0] + rel[:, :, 1] * u2[:, None, 1]
     slope = (Zw[:, -1] - Zw[:, 0]) / cl
     res = np.abs(Zw - (Zw[:, :1] + slope[:, None] * along)).max(1)
-    good = same & (span < CLUMP_SPAN) & (cl > 0.3 * TUFT_STEP) & (bend < CLUMP_BEND) & (res < CLUMP_DZ)
-    rng = np.random.default_rng(29)
-    flip = rng.random(len(W)) < 0.5
-    var = rng.integers(0, CLUMP_VARIANTS, len(W))
-    cen = X[W].mean(1)
+    k = (cl > 0.3 * TUFT_STEP) & (bend < CLUMP_BEND) & (res < CLUMP_DZ)
+    g, u2, slope, cen = g[k], u2[k], slope[k], Xw[k].mean(1)
+    flip, var = flip[g], var[g]
     ux = np.where(flip, -u2[:, 0], u2[:, 0])
     uy = np.where(flip, -u2[:, 1], u2[:, 1])
-    if S is not None:
-        # every tuft of the clump where the clump would put it, its footprint clear of the paved faces (as tufts())
-        g = np.flatnonzero(good)
-        for v in range(CLUMP_VARIANTS):
-            sel = g[var[g] == v]
-            lay = clump_layout(f"edge_clump_r0_{v}")
-            for _, x, y, _, sc in lay:
-                P = cen[sel, :2] + x * np.column_stack([ux[sel], uy[sel]]) + y * np.column_stack([-uy[sel], ux[sel]])
-                r = TUFT_R * sc
-                clear = np.ones(len(sel), bool)
-                for ang in (None, 0, 1, 2, 3, 4, 5):
-                    Q = P if ang is None else P + r * np.array([np.cos(ang * np.pi / 3), np.sin(ang * np.pi / 3)])
-                    clear &= ~np.isfinite(S.height(Q[:, 0], Q[:, 1], "high"))
-                good[sel[~clear]] = False
-    used = np.zeros(n, bool)
-    out = []
+    ok = list(tilepool.imap(_clumps_ok, _chunks(len(g)), (cover, cen, ux, uy, var)))
+    pick = []
     nxt = 0
-    for w in np.flatnonzero(good):                     # greedy, left to right: runs that do not overlap
-        if w < nxt:
-            continue
-        nxt = w + CLUMP
-        idx = W[w]
-        used[idx] = True
-        row, lawn = int(M[idx[0], 0]), bool(M[idx[0], 5])
-        grp = "lawn" if lawn else f"r{min(row, 2)}"
-        sl = slope[w] * (-1 if flip[w] else 1)
-        out.append((f"edge_clump_{grp}_{int(var[w])}", float(cen[w, 0]), float(cen[w, 1]), float(cen[w, 2]),
-                    (float(ux[w]), float(uy[w]), float(sl)), 1.0))
-    single = order[~used]
-    out += [items[i] for i in np.sort(single)]
-    stats["clumps"] = int(len(out) - len(single))
+    i = np.flatnonzero(np.concatenate(ok)) if ok else np.zeros(0, np.int64)
+    for i, w in zip(i.tolist(), g[i].tolist()):        # greedy, left to right: runs that do not overlap
+        if w >= nxt:
+            nxt = w + CLUMP
+            pick.append(i)
+    pick = np.array(pick, np.int64)
+    w = g[pick]
+    used = np.zeros(n, bool)
+    used[w[:, None] + np.arange(CLUMP)] = True
+    code = {t: i for i, t in enumerate(item_types())}
+    first = np.array([code[f"edge_clump_{grp}_0"] for grp in ("r0", "r1", "r2", "lawn")])
+    new = (first[np.where(lawn[w], 3, np.minimum(row[w], 2))] + var[pick], cen[pick],
+           np.column_stack([ux, uy, slope * np.where(flip, -1, 1)])[pick], np.ones(len(pick)))
+    single = np.sort(order[~used])
+    stats["clumps"] = len(pick)
     stats["tufts_in_clumps"] = int(used.sum())
-    return out
+    return [np.concatenate([a, b[single]]) for a, b in zip(new, items)]
 
 
-def item_rot(r):
-    """rotationMatrix of a forest item: a yaw (single tufts) or (ux, uy, slope): local x along the edge and up its
-    slope, z square to it (a clump lies on the ground along the row)."""
-    if not isinstance(r, tuple):
-        return bng.rot_local_x_to(r)
-    x = np.array([r[0], r[1], r[2]])
-    x /= np.linalg.norm(x)
-    z = np.cross(x, [-r[1], r[0], 0.0])
-    z /= np.linalg.norm(z)
-    y = np.cross(z, x)
-    return [round(float(v), 6) for v in np.concatenate([x, y, z])]
+def item_types():
+    return TUFT_TYPES + clump_types()
+
+
+def item_rows(items, item):
+    """The forest lines of the items items[3][a:b] of one type. rotationMatrix: a yaw (single tufts) or (ux, uy, slope):
+    local x along the edge and up its slope, z square to it (a clump lies on the ground along the row)."""
+    X, rot, sc, of = items
+    t, a, b = item
+    name, i = item_types()[t], of[t][a:b]
+    if t < len(TUFT_TYPES):
+        M = [bng.rot_local_x_to(r) for r in rot[i, 0].tolist()]
+    else:
+        def unit(v):                # the dot row by row (BLAS): another order of the sums gives zeros another sign
+            return v / np.sqrt(np.array([w.dot(w) for w in v]))[:, None]
+        x = unit(rot[i])
+        z = unit(np.cross(x, np.column_stack([-rot[i, 1], rot[i, 0], np.zeros(len(i))])))
+        y = np.cross(z, x)
+        M = [[round(v, 6) for v in m] for m in np.hstack([x, y, z]).tolist()]
+    return "".join('{"ctxid":1,"pos":[%r,%r,%r],"rotationMatrix":[%s],"scale":%r,"type":"%s"}\n' % (
+        round(x, 3), round(y, 3), round(z, 3), ",".join(map(repr, m)), round(s, 3), name)
+        for (x, y, z), m, s in zip(X[i].tolist(), M, sc[i].tolist())).encode("utf-8")
 
 
 def write_tufts(zi, lv, items, new):
     """The tuft and clump shapes, their forest files and item data into `new` (name -> bytes)."""
     import tempfile
-    types = TUFT_TYPES + clump_types()
+    types = item_types()
     with tempfile.TemporaryDirectory() as td:
         for t in types:
             f = os.path.join(td, t + ".dae")
             (tuft_dae if t in TUFTS else clump_dae)(f, t)
             new[f"{lv}/art/shapes/groundcover/{t}.dae"] = open(f, "rb").read()
+    typ, X, rot, sc = items
+    of = [np.flatnonzero(typ == i) for i in range(len(types))]
+    todo = [(i, *c) for i in range(len(types)) for c in _chunks(len(of[i]))]
     by = {t: [] for t in types}
-    for (tt, x, y, z, rot, sc) in items:
-        by[tt].append(json.dumps({"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(z, 3)], "rotationMatrix": item_rot(rot),
-                                  "scale": round(sc, 3), "type": tt}, separators=(",", ":")) + "\n")
+    for (i, _, _), d in zip(todo, tilepool.imap(item_rows, todo, (X, rot, sc, of))):
+        by[types[i]].append(d)
     for t in types:
-        new[f"{lv}/forest/{t}.forest4.json"] = "".join(by[t]).encode("utf-8")
+        new[f"{lv}/forest/{t}.forest4.json"] = b"".join(by[t])
     mdn = f"{lv}/art/forest/managedItemData.json"
     managed = json.loads(zi.read(mdn)) if mdn in zi.NameToInfo else {}
     for t in types:
@@ -503,8 +632,23 @@ def write_tufts(zi, lv, items, new):
 def clear_vertices(R, n):
     """(n, n) bool: vertices whose four squares hold no paved sample within CLEAR m."""
     it = int(np.ceil(CLEAR / RES))
-    D = ndi.binary_dilation(R, iterations=it) if it else R
-    sq = D.reshape(n - 1, SUB, n - 1, SUB).any(axis=(1, 3))
+    sq = np.zeros((n - 1, n - 1), bool)
+
+    def rows(i, out):
+        a, b = max(i[0] * SUB - it, 0), (i[-1] + 1) * SUB
+        D = R[a:b + it]
+        for _ in range(it):                                 # ndi.binary_dilation(R, iterations=it) of these rows
+            E = D.copy()
+            E[1:] |= D[:-1]
+            E[:-1] |= D[1:]
+            E[:, 1:] |= D[:, :-1]
+            E[:, :-1] |= D[:, 1:]
+            D = E
+        D = D[i[0] * SUB - a:b - a]
+        D = np.logical_or.reduce([D[k::SUB] for k in range(SUB)])
+        np.logical_or.reduce([D[:, k::SUB] for k in range(SUB)], out=out)
+
+    tilepool.by_rows(rows, 128, np.arange(n - 1), sq)
     return ~pw.corners_of(sq)
 
 
@@ -517,22 +661,21 @@ def verge_grass_step(root, report=None):
     n, _, lay, names = pw.read_ter(data)
     if not all(v in names for v in ("GrassVerge", "GardenGrassVerge")):
         raise SystemExit("verge_grass: no verge layers in the level")
-    R = paved_samples(zi, lv, n)
+    A, R = paved_tops(zi, lv, n)
     print("verge_grass: paved raster %.2f %% (%.0f s)" % (100 * R.mean(), time.time() - t0), flush=True)
     ok = clear_vertices(R, n)
     # the vertices under the edge of a paved mesh: hidden, but the terrain blends their layer over the square beside
     # them, and Asphalt/Gravel/Concrete there showed as a pale gravel strip 0.3-1 m wide along the meadows (in-game
     # test v2). They take the verge twin of the meadow beside them: the same texture, no GroundCover.
     m = R.shape[0]
-    Rd = ndi.binary_dilation(R, iterations=1)
-    idx = np.minimum(np.arange(n) * SUB, m - 1)
-    under = Rd[np.ix_(idx, idx)]
-    del R, Rd
-    wf = f"{lv}/main/MissionGroup/walls/items.level.json"     # walls.wall_fill made verges where grass tops a wall
-    wsq = np.zeros((n - 1, n - 1), bool)
-    if wf in zi.NameToInfo:
-        wsq = ndi.binary_dilation(np.isfinite(pw.wall_cells(zi, pw.read_items(zi, wf), n)), iterations=1)
-        ok &= ~pw.corners_of(wsq)
+    idx = np.minimum(np.arange(n) * SUB, m - 1)              # a paved sample at the vertex or beside it
+    up, dn = np.maximum(idx - 1, 0), np.minimum(idx + 1, m - 1)
+    under = R[np.ix_(idx, idx)] | R[np.ix_(up, idx)] | R[np.ix_(dn, idx)] | R[np.ix_(idx, up)] | R[np.ix_(idx, dn)]
+    del R
+    # walls.wall_fill made verges where grass tops a wall
+    wall_xy, wsq = wall_scan(zi, lv, n)
+    if wsq.any():
+        ok &= ~pw.corners_of(ndi.binary_dilation(wsq, iterations=1))
     names2 = list(names)
     new_lay = lay.copy()
     stats = {"moved": {}, "kept_verge": {}, "paved_to_verge": {}}
@@ -546,17 +689,21 @@ def verge_grass_step(root, report=None):
         stats["kept_verge"][v] = int((sel & ~ok).sum())
     grass_i = [names.index(x) for x in ("Grass", "GrassVerge", "GrassEdge") if x in names]
     garden_i = [names.index(x) for x in GARDEN if x in names]
-    ng = ndi.convolve(np.isin(lay, grass_i).astype(np.uint8), np.ones((3, 3), np.uint8), mode="constant")
-    nd = ndi.convolve(np.isin(lay, garden_i).astype(np.uint8), np.ones((3, 3), np.uint8), mode="constant")
     for pv in ("Asphalt", "Gravel", "Concrete"):
         if pv not in names:
             continue
-        sel = (lay == names.index(pv)) & under & ((ng + nd) > 0)
-        to_garden = sel & (nd > ng)
-        new_lay[sel & ~to_garden] = names.index("GrassVerge")
-        new_lay[to_garden] = names.index("GardenGrassVerge")
-        stats["paved_to_verge"][pv] = int(sel.sum())
-    del ng, nd, under
+        r, c = np.nonzero((lay == names.index(pv)) & under)
+        ng, nd = np.zeros(len(r), np.int64), np.zeros(len(r), np.int64)       # meadow and garden vertices round each
+        for dr, dc in np.ndindex(3, 3):
+            r_, c_ = r + dr - 1, c + dc - 1
+            v = lay[np.clip(r_, 0, n - 1), np.clip(c_, 0, n - 1)].astype(np.int64)
+            v[(r_ < 0) | (r_ >= n) | (c_ < 0) | (c_ >= n)] = -1
+            ng += np.isin(v, grass_i)
+            nd += np.isin(v, garden_i)
+        k = ng + nd > 0
+        new_lay[r[k], c[k]] = np.where(nd[k] > ng[k], names.index("GardenGrassVerge"), names.index("GrassVerge"))
+        stats["paved_to_verge"][pv] = int(k.sum())
+    del under
     new = {}
     if (new_lay != lay).any():
         new[ter] = data[:5 + 2 * n * n] + np.ascontiguousarray(new_lay).tobytes() + data[5 + 3 * n * n:]
@@ -569,8 +716,8 @@ def verge_grass_step(root, report=None):
     blk = next(o for o in pw.read_items(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
                if o.get("class") == "TerrainBlock")
     _, q, _, _ = pw.read_ter(data)
-    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), new_lay, names2, wall_points(zi, lv), stats)
-    print("verge_grass: tufts %d (%.0f s)" % (len(items), time.time() - t0), flush=True)
+    items = tufts(A, n, q, float(blk["position"][2]), float(blk["maxHeight"]), new_lay, names2, wall_xy, stats)
+    print("verge_grass: tufts %d (%.0f s)" % (len(items[0]), time.time() - t0), flush=True)
     write_tufts(zi, lv, items, new)
     changed = []
     for name, d in new.items():                     # os.replace keeps hard-linked copies intact
@@ -609,9 +756,8 @@ def tufts_step(root, report=None):
         if f in zi.NameToInfo:
             old += sum(1 for l in zi.read(f).decode("utf-8").splitlines() if l.strip())
     stats = {"old_forest_items": old}
-    items = tufts(zi, lv, n, q, float(blk["position"][2]), float(blk["maxHeight"]), lay, names, wall_points(zi, lv),
-                  stats)
-    stats["forest_items"] = len(items)
+    items = tufts(paved_tops(zi, lv)[0], n, q, float(blk["position"][2]), float(blk["maxHeight"]), lay, names,
+                  wall_scan(zi, lv)[0], stats)
     new = {}
     write_tufts(zi, lv, items, new)
     changed = []
