@@ -1904,3 +1904,7 @@ Mistakes of the comparison itself, to not repeat:
 - COL_PREPARE (off): pieces read and decoded in the frames that wait for the gate, only made in the gated one. Replay of the Lugano lap: 668
   frames making pieces against 1,340, the longest 6 ms against 9.6, 43 rebuilds with COL_HURRY_S 1 against 49, and the car never
   nearer than 34 m to a missing cell (26). Not flown.
+- **Flown at Lugano, one flight each, frames over 33 ms:** X_default 227, Y_piu_X 134, T_piu_X_tieni 121 (same Lua), P_pronte_tieni 133
+  (COL_PREPARE, COL_HURRY_S). The last three are within the noise of one flight: about half of the start is what these remedies
+  give. KEEP_MORE stays out (more frames over 50 ms, slower terrain moves). The replay foretold the rebuilds (43, flown
+  44) but not a gain in slow frames: fewer and better spread jobs of ours are no longer what the frame waits for.
