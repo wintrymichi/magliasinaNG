@@ -1,3 +1,2 @@
-# Magliaso and Caslano again on the stages of run 51257543427: house colours
-ti_m1_0
-ti_0_m1
+# Mendrisio built again whole: path spike, tunnel portal, fences, station
+ti_1_m2
