@@ -469,13 +469,48 @@ def _slabs(W, parts, C, pc, cols):
     return out
 
 
+def _without(text, pos, cut_in):
+    """coop_caslano.rewrite_dae for a level where most triangles stay: (the text without the triangles taken, their
+    number). cut_in(lo, hi): the function cut(P, material) that tells them for a geometry between these corners, None
+    when it loses nothing; what keeps all its triangles is not written again."""
+    todo, removed = [], 0
+    for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', text, re.S):
+        G = gm.group(0)
+        pa = re.search(r'<float_array id="%s-pa"[^>]*>([^<]*)</float_array>' % re.escape(gm.group(1)), G)
+        if not pa:
+            continue
+        V = np.fromstring(pa.group(1), np.float64, sep=" ").reshape(-1, 3) + pos
+        cut = cut_in(V.min(0)[:2], V.max(0)[:2]) if len(V) else None
+        if cut is None:
+            continue
+        for b in re.finditer(r'<triangles material="([^"]+)" count="(\d+)">(.*?)<p>([^<]*)</p>\s*</triangles>', G, re.S):
+            mat, body = b.group(1), b.group(3)
+            idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, len(re.findall(r'<input ', body)))
+            kill = cut(V[idx[:, :, 0]], mat[:-4] if mat.endswith("-mat") else mat)
+            if len(idx) and not kill.any():
+                continue
+            removed += int(kill.sum())
+            todo.append((gm.start() + b.start(), gm.start() + b.end(), mat, body, idx, kill))
+    if not removed:
+        return text, 0
+    out, last = [], 0
+    for a, b, mat, body, idx, kill in todo:
+        out.append(text[last:a])
+        keep = idx[~kill]
+        if len(keep):
+            out.append('<triangles material="%s" count="%d">%s<p>%s</p></triangles>'
+                       % (mat, len(keep), body, " ".join(map(str, keep.ravel().tolist()))))
+        last = b
+    out.append(text[last:])
+    return "".join(out), removed
+
+
 def tall_posts_step(root, report=None, only=None):
     """Removes from a built level the posts taller than POST_MAX that roof_posts / buildings_mesh stood under high
     roofs, with the cladding, feet and beams facade_relief gave them, and the slab of the roof they held (the part of
     the roof plan more than SLAB_WALL m out from the building's walls near them, with its parapet, coping and units):
     without the posts it read as a beam floating 13 m up in front of the facade (Agno, 2026-12-21). Idempotent."""
     import facade_relief
-    import coop_caslano
     from scipy.spatial import cKDTree
     t0 = time.time()
     zi = bng.LevelFiles(root)
@@ -494,22 +529,26 @@ def tall_posts_step(root, report=None, only=None):
             if o.get("class") == "TSStatic" and sn in zi.NameToInfo and sn.endswith(".dae"):
                 shapes.append((g, sn, np.asarray(o.get("position", [0, 0, 0]), np.float64)))
     own = {}
-    for g, sn, pos in shapes:
-        if g != "buildings" or "/buildings/bld_" not in sn:
-            continue
+
+    def find(item):
+        """The tall posts of a building shape and the slabs they held."""
+        sn, pos = item
         V, N, T, C, parts, _ = facade_relief.parse_near(zi.read(sn).decode("utf-8"))
         ix = [i for m, i in parts if m == "bld_plaster"]
         if not ix:
-            continue
+            return [], []
         W = V + pos
         cols = _tall_columns(W, np.concatenate(ix), C, pc)
         if only is not None:                     # a preview of a few places
             cols = [c for c in cols if only(c[0][0], c[0][1])]
+        return cols, _slabs(W, parts, C, pc, cols) if cols else []
+    todo = [(sn, pos) for g, sn, pos in shapes if g == "buildings" and "/buildings/bld_" in sn]
+    for (sn, _), (cols, sl) in zip(todo, tilepool.pmap(find, todo, tilepool.level_workers(zi), chunksize=2,
+                                                       label="tall posts, find")):
         if not cols:
             continue
         own[sn] = np.array([c for c, _, _ in cols])
         tall.extend(cols)
-        sl = _slabs(W, parts, C, pc, cols)
         slabs.extend(sl)
         res["posts_removed"] += len(cols)
         res["slabs_removed"] += len(sl)
@@ -523,10 +562,20 @@ def tall_posts_step(root, report=None, only=None):
         stree = shapely.STRtree([p for p, _ in slabs]) if slabs else None
         seave = np.array([e for _, e in slabs])
         lo, hi = P.min(0) - 30, P.max(0) + 30
+        ends = np.array([(p, p) for p in P] + segs)                             # the posts and the lines between two
+        ends = np.concatenate([ends.min(1) - TALL_KEEP, ends.max(1) + TALL_KEEP], 1)
+        sbox = np.array([p.bounds for p, _ in slabs]).reshape(-1, 4)
 
-        def near_tall(xy):
-            d = np.linalg.norm(xy[:, None, :] - P[None], axis=2).min(1)
-            for a, b in segs:
+        def meets(boxes, b0, b1):
+            return (boxes[:, :2] <= b1).all(1) & (boxes[:, 2:] >= b0).all(1)
+
+        def near_tall(xy, on):
+            """Is a point within TALL_KEEP of the posts and lines on (n,)?"""
+            d = np.full(len(xy), np.inf)
+            if on[:len(P)].any():
+                d = np.linalg.norm(xy[:, None, :] - P[on[:len(P)]][None], axis=2).min(1)
+            for i in np.flatnonzero(on[len(P):]):
+                a, b = segs[i]
                 u = b - a
                 t = np.clip(((xy - a) @ u) / max(u @ u, 1e-9), 0, 1)
                 d = np.minimum(d, np.linalg.norm(xy - (a + t[:, None] * u), axis=1))
@@ -551,7 +600,13 @@ def tall_posts_step(root, report=None, only=None):
             mine = own.get(sn)
             mtree = cKDTree(mine) if mine is not None else None
 
-            def kill(Tw, mat, kind):
+            def cut_in(b0, b1):
+                on = meets(ends, b0, b1)
+                if mtree is None and not on.any() and not meets(sbox, b0, b1).any():
+                    return None
+                return lambda Tw, mat: kill(Tw, mat, on)
+
+            def kill(Tw, mat, on):
                 m = in_slab(Tw)
                 if mtree is not None and mat == "bld_plaster":
                     d, _ = mtree.query(Tw[:, :, :2].reshape(-1, 2))
@@ -560,16 +615,19 @@ def tall_posts_step(root, report=None, only=None):
                 if mat.startswith("mp_post_"):
                     c = Tw.mean(1)[:, :2]
                     box = (c[:, 0] > lo[0]) & (c[:, 0] < hi[0]) & (c[:, 1] > lo[1]) & (c[:, 1] < hi[1])
-                    if box.any():
-                        m[box] |= near_tall(Tw[box][:, :, :2].reshape(-1, 2)).reshape(-1, 3).all(1)
+                    if box.any() and on.any():
+                        m[box] |= near_tall(Tw[box][:, :, :2].reshape(-1, 2), on).reshape(-1, 3).all(1)
                 return m
-            return kill
+            return cut_in
 
-        for g, sn, pos in shapes:
-            text = zi.read(sn).decode("utf-8")
-            out, n = coop_caslano.rewrite_dae(text, pos, kill_for(sn), None)
+        def rewrite(item):
+            _, sn, pos = item
+            out, n = _without(zi.read(sn).decode("utf-8"), pos, kill_for(sn))
+            return (out.encode("utf-8") if n else None), n
+        for (g, sn, _), (data, n) in zip(shapes, tilepool.pmap(rewrite, shapes, tilepool.level_workers(zi), chunksize=2,
+                                                               label="tall posts, rewrite")):
             if n:
-                new_dae[sn] = out.encode("utf-8")
+                new_dae[sn] = data
                 res["triangles_removed" if g == "buildings" else "dressing_triangles_removed"] += n
     if new_dae:
         with zi.writer() as zo:
