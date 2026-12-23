@@ -224,3 +224,63 @@ def test_large_textures_kept():
     g = rt.globals()
     assert g.ran and g.front and not g.still and g.parked and g.left
     assert g.z == 100 - 3000
+
+
+def test_warm_up_takes_dds_materials():
+    """texwarm.list: a material with DDS maps only is warmed too (2026-12-23: 214 of 396 were left out); DDS false: as
+    before; no map, a sign or a prop: never."""
+    rt = _lua()
+    rt.execute(b"""
+        FS = { findFiles = function() return { '/levels/ticino/art/shapes/a/main.materials.json',
+                                               '/levels/ticino/art/shapes/signs/main.materials.json' } end }
+        jsonReadFile = function(p)
+          if p:find('signs', 1, true) then return { s = { class = 'Material', Stages = { { baseColorMap = 's.dds' } } } } end
+          return { dds = { class = 'Material', Stages = { { baseColorMap = '/x/a.color.DDS' }, {} } },
+                   png = { class = 'Material', Stages = { { baseColorMap = '/x/a.dds', normalMap = '/x/b.png' } } },
+                   none = { class = 'Material', Stages = { { roughnessFactor = 1 } } } }
+        end
+        tw = require('ticino/texwarm')
+        new = table.concat(tw.list('ticino'), ' ')
+        tw.DDS = false
+        old = table.concat(tw.list('ticino'), ' ')
+    """)
+    assert rt.globals().new == b"dds png" and rt.globals().old == b"png"
+
+
+def test_shapes_warmed_and_kept():
+    """texwarm.SHAPES: in front of the camera during the warm-up, then under the ground, deleted at the level's end."""
+    rt = _lua()
+    rt.execute(b"""
+        local V = {}
+        V.__index = { normalized = function(a) return a end }
+        V.__add = function(a, b) return vec3(a.x + b.x, a.y + b.y, a.z + b.z) end
+        V.__sub = function(a, b) return vec3(a.x - b.x, a.y - b.y, a.z - b.z) end
+        V.__mul = function(a, k) return vec3(a.x * k, a.y * k, a.z * k) end
+        vec3 = function(x, y, z) return setmetatable({ x = x, y = y, z = z }, V) end
+        core_camera = { getPosition = function() return vec3(0, 0, 100) end, getForward = function() return vec3(0, 1, 0) end }
+        objs, n = {}, 0
+        createObject = function(class)
+          n = n + 1
+          local id = n
+          local o = { class = class, f = {}, registerObject = function() end, getID = function() return id end,
+                      setField = function(self, k, _, v) self.f[k] = v end,
+                      setPosition = function(self, p) self.p = p end, delete = function() objs[id] = nil end }
+          objs[id] = o
+          return o
+        end
+        scenetree = { findObjectById = function(id) return objs[id] end }
+        FS = { findFiles = function() return {} end }
+        readFile = function() return nil end
+        tw = require('ticino/texwarm')
+        tw.SHAPES = { '/levels/ticino/c.cdae' }
+        tw.start('ticino')
+        ran, shape = tw.running(), objs[1].f.shapeName
+        tw.step()
+        front = objs[1].p.y
+        while tw.step() do end
+        under = objs[1].p.z
+        tw.keepClear()
+        left = next(objs) == nil
+    """)
+    g = rt.globals()
+    assert g.ran and g.shape == b"/levels/ticino/c.cdae" and g.front == 250 and g.under == 100 - 3000 and g.left
