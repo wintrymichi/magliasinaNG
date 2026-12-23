@@ -186,6 +186,7 @@ namespace MagliasinaLauncher
                     Route = new Leaderboard.Route { Id = "001-Magliaso_Pura", Dir = "fwd", Name = "Cronoscalata Magliaso - Pura" } } });
                 return;
             }
+            if (shot == "map" || shot == "map_en") { ShotMap(true); return; }
             if (shot.StartsWith("diary")) { ShotDiary(true); return; }
             if (shot.StartsWith("checks") || shot.StartsWith("cleanup")) { await ShotCare(shot); return; }
             if (!shot.StartsWith("advice")) return;

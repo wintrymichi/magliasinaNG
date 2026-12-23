@@ -98,6 +98,7 @@ namespace MagliasinaLauncher
             StatsBox.Content = T.Get("settings.stats");
             ApplyPerfTexts();
             ApplyDiaryTexts();
+            ApplyMapTexts();
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
@@ -387,6 +388,7 @@ namespace MagliasinaLauncher
                 ShowFast();
                 ShowChecks();
                 SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                MapLink.Visibility = spawns.Any(p => p.X != null) ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
             {

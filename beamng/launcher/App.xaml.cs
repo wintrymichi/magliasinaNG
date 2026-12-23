@@ -186,6 +186,7 @@ namespace MagliasinaLauncher
                     {
                         var list = Spawns.Read(inst);
                         Log.Write("spawn points: " + string.Join(", ", list.Select(p => p.Id + "=" + p.Label)));
+                        if (list.Count > 0) Log.Write("spawn picture: " + (Spawns.Picture(list.Last())?.Length ?? 0) + " bytes");
                         if (list.Count == 0) code = 2;
                         else Spawns.Apply(user, sp == "last" ? list.Last().Id : sp);
                     }

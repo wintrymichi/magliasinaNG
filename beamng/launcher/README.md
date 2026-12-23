@@ -91,6 +91,7 @@ installs, updates and starts the Malcantone map.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
   at start a newer version of the installed channel is downloaded and installed, unless the game is running or the
   player went back to a version on purpose. Off in Settings.
+- **Start points on a map** (1.17, `MainWindow.Map.cs`): click a village, see its picture, start there.
 - **The driver's diary** (1.16, `Core/Diary.cs`, `Online/magliasinaDiario.lua`): the mod `magliasina_diario.zip` writes place,
   hours, kilometres and marked defects (Ctrl+Shift+D while driving) on our levels to `settings\magliasina`; the panel shows
   them, and a defect becomes a GitHub issue only when the player sends it. Nothing else leaves the PC.

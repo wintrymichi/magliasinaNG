@@ -369,3 +369,8 @@ runner (backend) and in the game.
 - `magliasinang://` opens only the Online panel, whatever follows: any web page can call that address.
 - A Ticino zone that is not installed is a hole (ground and far view are in the zone's own zips): a town is downloaded with
   the 8 zones round it. Zones already on the disk stay in the choice, or an update would leave them behind the base.
+- A made-up Discord in the build's test stopped with both sides writing: a named pipe made with the default sizes has no
+  buffer, a write waits for the other side to read. The fake server reads the pong before it writes the next answer.
+- The start points on the map (1.17): `Assets/map.png` is `web/map.svg` without names, drawn at 1800x1750 with
+  `deviceScaleFactor` 2; `MapX0`, `MapY1`, `MapScale` in `MainWindow.Map.cs` are `make_map.py`'s frame. When the playable
+  area changes, make both again. The places come from the level's own scene (`PlayerDropPoints/items.level.json`).

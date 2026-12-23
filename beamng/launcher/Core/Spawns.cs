@@ -13,6 +13,8 @@ namespace MagliasinaLauncher.Core
     {
         public string Id;      // the object name in the level (spawn_magliaso)
         public string Label;   // Magliaso
+        public double? X, Y;   // metres in the level (null: not found in its scene)
+        public string Zip, Preview;     // the zip it was read from, its picture in the level's folder
         public override string ToString() => Label;
     }
 
@@ -44,11 +46,12 @@ namespace MagliasinaLauncher.Core
                         if (info.TryGetValue("spawnPoints", out var sp) && sp is IEnumerable arr)
                             foreach (var o in arr)
                                 if (o is Dictionary<string, object> p && p.TryGetValue("objectname", out var on) && on is string id && id.Length > 0)
-                                    list.Add(new SpawnPoint { Id = id, Label = Pretty(id) });
+                                    list.Add(new SpawnPoint { Id = id, Label = Pretty(id), Zip = path, Preview = p.TryGetValue("preview", out var pv) ? pv as string : null });
+                        Places(z, list);
                         // the level's default first, then the three of the Cantonale, then the villages by name
                         list = list.OrderBy(x => x.Id == def ? 0 : x.Id == "spawn_mid" || x.Id == "spawn_pura" ? 1 : 2)
                                    .ThenBy(x => x.Id == "spawn_mid" ? 0 : 1).ThenBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
-                        Log.Write($"spawn points in {name}: {list.Count}");
+                        Log.Write($"spawn points in {name}: {list.Count}, {list.Count(x => x.X != null)} with their place");
                         return list;
                     }
                 }
@@ -56,6 +59,51 @@ namespace MagliasinaLauncher.Core
             }
             return list;
         }
+
+        /// <summary>Where the points are: the level's scene, one JSON object a line.</summary>
+        static void Places(ZipArchive z, List<SpawnPoint> list)
+        {
+            try
+            {
+                var e = z.GetEntry("levels/" + BeamNG.Level + "/main/MissionGroup/PlayerDropPoints/items.level.json");
+                if (e == null) return;
+                using (var r = new StreamReader(e.Open(), Encoding.UTF8))
+                    while (r.ReadLine() is string line)
+                        if (line.Length > 0 && Settings.Json.DeserializeObject(line) is Dictionary<string, object> o
+                            && o.TryGetValue("name", out var n) && list.FirstOrDefault(p => p.Id == n as string) is SpawnPoint sp
+                            && o.TryGetValue("position", out var at) && at is object[] v && v.Length >= 2)
+                        {
+                            sp.X = Convert.ToDouble(v[0], CultureInfo.InvariantCulture);
+                            sp.Y = Convert.ToDouble(v[1], CultureInfo.InvariantCulture);
+                        }
+            }
+            catch (Exception x) { Log.Write("spawn points' places not read: " + x.Message); }
+        }
+
+        /// <summary>The picture of a start point from the level's zip, or null.</summary>
+        public static byte[] Picture(SpawnPoint p)
+        {
+            if (p.Zip == null || string.IsNullOrEmpty(p.Preview) || !File.Exists(p.Zip)) return null;
+            using (var z = ZipFile.OpenRead(p.Zip))
+            {
+                var e = z.GetEntry("levels/" + BeamNG.Level + "/" + p.Preview);
+                if (e == null || e.Length > 8 << 20) return null;
+                using (var from = e.Open())
+                using (var to = new MemoryStream()) { from.CopyTo(to); return to.ToArray(); }
+            }
+        }
+
+        /// <summary>The points of v3.5, for the screenshots.</summary>
+        public static List<SpawnPoint> Example() => (
+            "magliaso 759 -1090;mid -169 -196;pura -723 1110;agno 2472 728;caslano 1140 -2311;bioggio 3044 2595;"
+            + "gravesano 3606 5766;magliaso_paese 1496 -889;manno 3816 4826;pura_paese 324 -1117;aranno 60 3020;"
+            + "arosio 2276 6256;astano -4432 2216;banco -2023 2052;bedigliora -2055 1174;bosco_luganese 3091 3900;"
+            + "breno -19 4658;cademario 1950 3317;cassina_d_agno 1812 -12;castelrotto -2458 121;cimo 1776 1506;"
+            + "fescoggia 507 5410;miglieglia -972 3532;molinazzo_di_monteggio -3839 -270;monteggio -4585 388;mugena 1492 6379;"
+            + "neggio 828 -500;novaggio -1056 2063;ponte_tresa -729 -2443;purasca -1337 -1620;sessa -3820 805;"
+            + "vernate 1348 238;vezio 892 5996")
+            .Split(';').Select(t => t.Split(' ')).Select(t => new SpawnPoint { Id = "spawn_" + t[0], Label = Pretty("spawn_" + t[0]),
+                X = double.Parse(t[1], CultureInfo.InvariantCulture), Y = double.Parse(t[2], CultureInfo.InvariantCulture) }).ToList();
 
         /// <summary>spawn_ponte_tresa -> Ponte Tresa; spawn_mid -> halfway up the Cantonale.</summary>
         public static string Pretty(string id)

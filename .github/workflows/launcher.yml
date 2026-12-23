@@ -246,7 +246,7 @@ jobs:
           [ordered]@{ UserFolder = $usr; Language = 'en' } | ConvertTo-Json | Set-Content "$dir/launcher.json" -Encoding UTF8
           $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); $day = Get-Date -Format 'yyyy-MM-dd'
           Set-Content "$own/stato.json" "{`"version`":1,`"at`":$now,`"driving`":true,`"level`":`"magliaso_pura`",`"place`":`"spawn_pura`",`"name`":`"Pura (0.4 km N)`"}"
-          Set-Content "$own/statistiche.json" "{`"version`":1,`"levels`":{`"magliaso_pura`":{`"seconds`":3600.5,`"metres`":52000,`"top_kmh`":141},`"ticino`":{`"seconds`":100,`"metres`":10,`"top_kmh`":20}},`"days`":{`"$day`":{`"seconds`":600,`"metres`":9000}}}"
+          Set-Content "$own/statistiche.json" "{`"version`":1,`"levels`":{`"magliaso_pura`":{`"seconds`":3600,`"metres`":52000,`"top_kmh`":141},`"ticino`":{`"seconds`":100,`"metres`":10,`"top_kmh`":20}},`"days`":{`"$day`":{`"seconds`":600,`"metres`":9000}}}"
           Set-Content "$own/difetti.json" "{`"version`":1,`"marks`":[{`"id`":`"a`",`"at`":$now,`"level`":`"magliaso_pura`",`"name`":`"Pura`",`"picture`":`"a.jpg`",`"car`":{`"x`":1.5,`"y`":-2,`"z`":300},`"camera`":{`"x`":1,`"y`":2,`"z`":3},`"rotation`":{`"x`":0,`"y`":0,`"z`":0,`"w`":1}}]}"
           Set-Content "$own/difetti/a.jpg" 'x'
           $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_DISCORD_ID = '123'; $env:MAGLIASINA_DISCORD_PIPE = 'mng-test-'
@@ -258,7 +258,7 @@ jobs:
             foreach ($answer in '{"cmd":"DISPATCH","evt":"READY","data":{}}', '{"cmd":"SET_ACTIVITY","evt":null}', '{"cmd":"SET_ACTIVITY","evt":null}') {
               $h = Take 8
               "$([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4))))
-              if ($answer -match 'READY') { Give 3 'ping' ; Give 1 $answer; $h = Take 8; "pong $([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))) } else { Give 1 $answer }
+              if ($answer -match 'READY') { Give 3 'ping'; $h = Take 8; "pong $([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))); Give 1 $answer } else { Give 1 $answer }
             }
           }
           Start-Sleep 2
@@ -625,8 +625,8 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en' $installed
-          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru' $installed
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en' $installed
+          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru,map_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
             fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null
@@ -836,6 +836,8 @@ jobs:
           # the spawn points of the installed map, one written where the game reads it
           $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--spawn', 'last') -PassThru -Wait
           Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
+          $log = Get-Content (Join-Path $dir 'launcher.log')
+          if (-not ($log -match 'spawn points in .*: (\d+), \1 with their place') -or -not ($log -match 'spawn picture: \d{4,} bytes')) { $bad += 'the places or the picture of the start points' }
           $gs = Join-Path $usr 'settings/cloud/game-state.json'
           if ($p.ExitCode -ne 0) { $bad += "spawn: exit $($p.ExitCode)" }
           elseif (-not (Test-Path $gs) -or -not ((Get-Content $gs -Raw | ConvertFrom-Json).levels.magliaso_pura.defaultSpawnPointName)) { $bad += 'spawn point not written to game-state.json' }

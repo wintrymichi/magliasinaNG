@@ -295,6 +295,12 @@
               <TextBlock x:Name="SpawnLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
               <ComboBox x:Name="SpawnBox" Width="190" SelectionChanged="Spawn_Changed"/>
             </StackPanel>
+            <Button x:Name="MapLink" Style="{StaticResource Link}" Margin="14,17,0,0" Click="MapLink_Click" VerticalAlignment="Center" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE707;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="MapLinkText" Margin="6,0,0,0" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Button>
             <Button x:Name="PlayOldButton" Style="{StaticResource Link}" Margin="18,0,0,0" Click="PlayOld_Click" Visibility="Collapsed">
               <TextBlock x:Name="PlayOldText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
             </Button>
@@ -913,6 +919,34 @@
             <TextBlock x:Name="CleanMessage" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </DockPanel>
         </Grid>
+      </Border>
+
+      <!-- the start points on a map (MainWindow.Map.cs) -->
+      <Border x:Name="MapPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,4,0,6">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="MapClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="MapCloseText"/>
+            </Button>
+            <TextBlock x:Name="MapTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,4">
+            <Button x:Name="MapGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="22,0" Margin="16,0,0,0" Click="MapGo_Click"/>
+            <TextBlock x:Name="MapHint" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid>
+            <Viewbox Stretch="Uniform">
+              <Canvas x:Name="MapCanvas" Width="900" Height="875">
+                <Image Source="pack://application:,,,/Assets/map.png" Width="900" Height="875" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Canvas>
+            </Viewbox>
+            <!-- the corner north of Astano is empty on the map -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Width="210" IsHitTestVisible="False">
+              <Border CornerRadius="8" ClipToBounds="True"><Image x:Name="MapPicture" Stretch="Uniform"/></Border>
+              <TextBlock x:Name="MapPlace" FontWeight="SemiBold" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </DockPanel>
       </Border>
 
       <!-- the driver's diary: statistics, best times, defects marked in the game (MainWindow.Diary.cs) -->

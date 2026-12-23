@@ -57,3 +57,5 @@ in the diary and decide whether to report it on GitHub. All of it stays on your 
 
 **Ticino by towns** (1.16): download only the towns you want, with the area around them, instead of all the canton
 (as soon as the Ticino release has the new installer).
+
+**Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
