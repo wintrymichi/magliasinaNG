@@ -2,12 +2,14 @@
 import json, math
 import numpy as np
 import shapely
+import bng
 import case_kit
 import facciate
 import lugano
 import lugano_lac
 import lugano_lago
 import lugano_riforma
+import optimize_level
 import zone_steps
 
 
@@ -68,3 +70,22 @@ def test_planting_replaces_files_and_keeps_the_original(tmp_path, monkeypatch):
     assert n == len(rows) > 150 and [6199.5, 998.3, 272.0] not in [r["pos"] for r in rows]
     assert "998.3" in keep.read_text() and len(keep.read_text().splitlines()) == 1
     assert set(json.loads((lvl / "art" / "forest" / "managedItemData.json").read_text())) == {"holm_oak", "tree_beech_small_d"}
+
+
+def test_old_walls_in_front_of_a_facade_go_back_to_its_line(tmp_path):
+    b = facciate.building("Prova", (0, 0), (10, 0), 0.0, 9.0, lambda f: None)()
+    side = 1.0 if b.F.N[1] > 0 else -1.0
+    wall = np.array([[0, .5, 0], [10, .5, 0], [10, .5, 8], [20, .5, 0], [30, .5, 0], [30, .5, 8.]]) * (1, side, 1)
+    roof = np.array([[0, .8, 9], [10, .8, 9], [5, -5, 12.]]) * (1, side, 1)
+    mb = bng.MeshBuilder()
+    mb.add("bld_plaster", wall)
+    mb.add("bld_roof_coppi", roof)
+    p = str(tmp_path / "a.dae")
+    mb.write_dae(p, name="a", origin=(0, 0, 0), orient=False)
+    s, n = case_kit.push_back(open(p).read(), np.zeros(3), [b])
+    V, _, _, _, parts, _ = optimize_level.parse(s)
+    parts = dict(parts)
+    y = V[parts["bld_plaster"][:, 0], 1] * side
+    assert n == 3 and np.allclose(y, [0, 0, 0, .5, .5, .5])           # the neighbour's wall stays
+    assert np.allclose(V[parts["bld_roof_coppi"][:, 0]], roof)        # and so do the eaves
+    assert case_kit.push_back(s, np.zeros(3), [b]) == (s, 0)

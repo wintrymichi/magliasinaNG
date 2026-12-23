@@ -116,3 +116,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Tree rows measured on the orthophoto fell on the level's carriageway: its AI road is up to 4 m nearer the lake
   than on the picture. Place rows by their distance from the quay and test them against the AI road widths.
 - Forest files of a `cp -al` copy must be replaced (tmp + os.replace), never appended to: appending writes into the original.
+- The facades were measured on the October build of the zone; the December build has the same houses with walls up to
+  0.55 m further out, so the old front stood before the new one (Palazzo Civico, the houses east of the square), although
+  the log of the step looked right. `facciate.building` now moves such wall vertices back to the facade line (`push_back`,
+  up to 0.9 m). Render the built zone, not only the copy the step was written on: triangle counts do not show this.
+- A built zone holds `.cdae` only: for render3d write the ones near the camera back to `.dae` (`cdae.decode`,
+  `finest_meshes`, `mesh_arrays` with the winding reversed and v flipped, `MeshBuilder.write_dae(orient=False)`).
