@@ -58,6 +58,11 @@ installs, updates and starts the Malcantone map.
   Ticino installed.
 - **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
   from one class (`Core/Speed.cs`).
+- **Anonymous performance data** (`Core/Perf.cs`, `Online/magliasinaPerf.lua`): one question at the start, off until the
+  player says yes, switch in Settings, the exact text can be read there. After a yes the launcher adds the small mod
+  `magliasina_perf.zip`, which measures sessions on the project's maps; with the game closed the launcher sends one
+  record per session. After a no the mod is taken out and unsent records are deleted. Server
+  and overview page: `beamng/prestazioni`. Rules: docs/lezioni/dati_prestazioni.md.
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
@@ -79,7 +84,8 @@ launcher that should reach the players.
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
-`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`,
+`--perf-sync`, `--perf-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
