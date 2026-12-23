@@ -1602,7 +1602,14 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
   size, the Lua call grows with the area (1.7 / 3 / 8 / 27.5 ms). Making a block: 67-91 ms.
 - Collision comes from one block only. A hidden main block still collides; a second block made later never does. But
   after `be:reloadCollision()` with the main one HIDDEN (setHidden) the physics takes the second block and the car falls
-  through beside it. The streamer calls reloadCollision for the objects: the physics block must not be `hidden`.
+  through beside it. The streamer calls reloadCollision for the objects: `terpieces.reloadWith` shows the physics block
+  for the call alone.
+- `setRenderEnabled(false)` on the physics block takes its collision away everywhere (the car fell through at 7 of 9
+  points, the other two were on the objects' collision cells), against BeamNG.Earth's note for Linux 0.39/0.40.
+- 25 pieces of 256 samples with their own base maps: 7.6 GB of video memory against 5.9 GB of the one window.
+- terrainShadows false gives no fewer long frames in flight: RenderShadows 1.4 ms, Render about 80 ms. The engine
+  rebuilds the changed block at its first draw, in whichever pass comes first.
+- A car put on a far place before its terrain is loaded falls for ever: wait for the jump to end.
 - Four 512 blocks in place of the window: heights, seams, shadows and grass right, base colours wrong (each block lays
   the whole window's base map from its own corner): every piece needs its own base map.
 - Mistakes of the test: deleting the .ter the block still used ("cannot read"); a .ter cut outside the window is too

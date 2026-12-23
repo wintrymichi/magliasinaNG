@@ -80,8 +80,8 @@ CASES = [
     ("pieces 256 on a 512 window", {"terMode": "pieces", "level": {"window": 512}}, {}, 60, r"physics block drawn in 0$"),
     ("pieces 256, flat colours", {"terMode": "pieces", "pieces": {"BASE": "flat"}}, {}, 20, r" 4 material copies"),
     ("pieces 256, shared materials", {"terMode": "pieces", "pieces": {"BASE": "shared"}}, {}, 20, r" 0 material copies"),
-    ("pieces 256, hidden, last, made at the start",
-     {"terMode": "pieces", "pieces": {"PHYS_HIDE": "hidden", "PHYS_ORDER": "last", "CREATE": "start"}}, {}, 20, None),
+    ("pieces 256, setRenderEnabled, last, made at the start",
+     {"terMode": "pieces", "pieces": {"PHYS_HIDE": "render", "PHYS_ORDER": "last", "CREATE": "start"}}, {}, 20, None),
     ("piece of 300 samples: refused", {"terMode": "pieces", "terPiece": 300}, {}, 5, r"^terrain: 0 placements"),
 ]
 

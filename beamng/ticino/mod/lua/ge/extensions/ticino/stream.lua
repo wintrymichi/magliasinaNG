@@ -999,12 +999,13 @@ local function start()
   if M.NO_DYNAMIC_CUBEMAP then M.dynamicCubemaps(false) end
   objects.init(cfg, M.LEVEL, group)
   lamps.reset()
-  objects.farCover = nil
+  objects.farCover, objects.reloadWith = nil, nil
   if M.TER_MODE == 'pieces' then
     objects.farCover = pieces.init({ cfg = cfg, level = M.LEVEL, tb = tb, group = group, clock = clock, temp = M.TEMP,
       tcache = st.tcache, bcache = st.bcache, layerKey = st.layerKey, shadows = M.TERRAIN_SHADOWS,
-      onCover = objects.refreshFarHide, onOff = function() objects.farCover = nil end,
+      onCover = objects.refreshFarHide, onOff = function() objects.farCover, objects.reloadWith = nil, nil end,
       onTerrain = function(nb) st.tb = nb end })
+    if pieces.active() then objects.reloadWith = pieces.reloadWith end
     if pieces.active() and pieces.CREATE == 'start' then
       local x, y = focus()
       local half = cfg.window / 2
@@ -1059,7 +1060,7 @@ end
 local function stop()
   if not st then return end
   pieces.clear()
-  objects.farCover = nil
+  objects.farCover, objects.reloadWith = nil, nil
   objects.clear()
   forest.clear()
   removeFiles(st.prevJob)

@@ -128,7 +128,12 @@ scenetree = { MissionGroup = tb, findObject = function(n)
   if n:find('-') then return createObject('TerrainMaterial') end
   if os.getenv('FOREST') and not n:find('_tcn') then return FOREST_TYPE(n) end return nil end,
   findObjectById = function(id) return objs[id] end, findClassObjects = function() return {} end }
-be = { reloadCollision = function() counts.reload = counts.reload + 1 end }
+local objects = require('ticino/objects')
+be = { reloadCollision = function()
+  counts.reload = counts.reload + 1
+  -- the engine takes the first block that is not hidden (PC 2026-12-23): the car's block must be shown at the call
+  assert(not tb.hidden, 'reloadCollision with the physics block hidden')
+end }
 FS = { directoryExists = function() return true end, directoryCreate = function() end,
        fileExists = function(_, p) local f = realOpen(mapPath(p)); if f then f:close() return true end return false end,
        removeFile = function(_, p) os.remove(mapPath(p)) end }
@@ -194,6 +199,8 @@ while t < seconds do
   local c0 = os.clock()
   simNow.t, simNow.c = wt, c0
   if NAV_HOOK then NAV_HOOK = NAV_HOOK - 1; if NAV_HOOK <= 0 then NAV_HOOK = nil; stream.onNavgraphReloaded() end end
+  -- (the audit's level has no colliders: ask for a rebuild every 50 frames, or reloadCollision would never run)
+  if audit and os.getenv('RELOADS') ~= '0' then simFrame = (simFrame or 0) + 1; if simFrame % 50 == 0 then objects.markColDirty(); objects.reloadCollisionIfDirty(os.clock) end end
   stream.onUpdate(dt, dt)
   local ms = (os.clock() - c0) * 1000
   if os.getenv('REALTIME') then while os.clock() - c0 < dt do end end   -- real time (helper tests: it runs beside)
