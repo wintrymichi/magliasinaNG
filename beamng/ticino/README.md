@@ -84,6 +84,7 @@ when the level starts:
 | `stream`, `objects`, `forest`, `pace` | objects of fields | advanced: any constant of `stream.lua`, `objects.lua`, `forest.lua`, `pace.lua` of the same type, e.g. `{"forest": {"RADIUS": 5}}` |
 | `level` | object of numbers | advanced: numbers of the level's `stream.json`, e.g. `{"level": {"farRadius": 20}}` |
 | `dynamicObjects` | `false` (default), `true` | create the streamed objects dynamic, as BeamNG.Earth does: costs about 5x the frame time standing in a town (each one is drawn into every shadow cascade); for tests only |
+| `nightLamps` | `true` (default), `false` | the street lamps' lights at night (`lamps.lua`): the 200 nearest within 600 m of the camera, without shadows. The game switches only the lights that are there when the level starts |
 | `dynFlip` | `true` (default), `false` | the streamed objects that do not collide are made dynamic (no redraw of the sun's shadow map, ~20 ms in every frame that adds a static object) and turned static in one frame every `flipEveryMs` (2000) once they are within `shadowRing` (3) tiles of the car, where their shadows are drawn. Nothing is drawn differently. `flipMode` `remake` makes a new static object instead of changing the field |
 | `farDynamic` | `true` (default), `false` | the far ground, far trees and far houses are made dynamic and stay so (each one made static redrew the shadow map) |
 | `noShadowGroups` | `[]` (default) | for tests: groups of streamed objects that cast no shadow, e.g. `["roads/markings"]` |

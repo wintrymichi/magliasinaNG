@@ -113,7 +113,10 @@ local function numSet(keys)
   return set, n
 end
 
+M.nightLights = {}         -- id -> { x, y } of the live street lamp lights: lamps.lua switches them (the game does not)
+
 function M.init(cfg, level, group)
+  M.nightLights = {}
   S = { cfg = cfg, level = level, group = group, tiles = {}, tileOrder = {}, live = {}, farLive = {},
         queue = {}, qpos = 1, colDirty = false, maxR = 0,
         stats = { created = 0, deleted = 0, failed = 0, tilesRead = 0 }, fresh = {} }
@@ -276,6 +279,7 @@ local function spawn(e, col, dyn)
   if e.s then o:setScale(vec3(e.s[1], e.s[2], e.s[3])) end
   S.group:addObject(o)
   if e.class == 'TSStatic' and not dyn then fresh(o:getID()) end
+  if e.nightLight and e.class ~= 'TSStatic' then M.nightLights[o:getID()] = { p[1], p[2] } end
   return o:getID()
 end
 M._spawn = spawn
@@ -288,6 +292,7 @@ local function flipWanted(key, rec)
 end
 
 local function delete(id)
+  M.nightLights[id] = nil
   local o = scenetree.findObjectById(id)
   if o then o:delete() end
 end

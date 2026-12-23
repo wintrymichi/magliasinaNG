@@ -36,6 +36,7 @@ local files = require('ticino/files')
 local pace = require('ticino/pace')
 local texwarm = require('ticino/texwarm')
 local gcpace = require('ticino/gcpace')
+local lamps = require('ticino/lamps')
 
 local M = {}
 
@@ -860,6 +861,7 @@ local function readSettings(cfg)
   if type(s.burstSlowMs) == 'number' and s.burstSlowMs > 0 then M.BURST_SLOW_MS = s.burstSlowMs end
   if type(s.dynamicObjects) == 'boolean' then objects.DYNAMIC = s.dynamicObjects end
   if type(s.dynFlip) == 'boolean' then objects.DYN_FLIP = s.dynFlip end
+  if type(s.nightLamps) == 'boolean' then lamps.ON = s.nightLamps end
   if type(s.farDynamic) == 'boolean' then objects.FAR_DYNAMIC = s.farDynamic end
   if type(s.shadowRing) == 'number' and s.shadowRing >= 0 then objects.SHADOW_RING = math.floor(s.shadowRing) end
   if type(s.flipEveryMs) == 'number' and s.flipEveryMs >= 0 then M.FLIP_EVERY_MS = s.flipEveryMs end
@@ -963,6 +965,7 @@ local function start()
   for _, bm in ipairs(cfg.baseMaterials or {}) do st.layerKey[bm[2]] = bm[3] end
   if M.NO_DYNAMIC_CUBEMAP then M.dynamicCubemaps(false) end
   objects.init(cfg, M.LEVEL, group)
+  lamps.reset()
   forest.init(cfg, M.LEVEL, objects.markColDirty)
   objects.FAR_TREES_INNER, objects.forestMade = forest.RADIUS, forest.made   -- far trees from the Forest's edge
   -- far houses from the streamed houses' radius (a preset may cap it with objects.GROUP_R)
@@ -1233,6 +1236,7 @@ local function onUpdate(dtReal)
     st.speed = (st.speed or v) + (v - (st.speed or v)) * math.min(1, dtReal)
   end
   st.lastXY = { x, y }
+  lamps.update(dtReal, objects.nightLights, x, y)
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
   if M.HELPER then
