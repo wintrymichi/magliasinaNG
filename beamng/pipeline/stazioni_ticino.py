@@ -37,6 +37,11 @@ class Station:
         P = np.array(json.load(open(DATA, encoding="utf-8"))[self.NAME][key])
         return np.stack(self.F.uv(P), -1)
 
+    def bounds(self):
+        """(x0, y0, x1, y1) of the outline in level coordinates."""
+        P = np.array([self.F.W(u, v, 0)[:2] for g in sk._polys(self.outline()) for u, v in g.exterior.coords])
+        return (*P.min(0), *P.max(0))
+
     def outline(self):
         g = [shapely.box(*c) if not isinstance(c, str) else shapely.Polygon(self.osm(c)).buffer(1.0, join_style="mitre") for c in self.CUTS]
         return shapely.unary_union(g)
@@ -1437,7 +1442,7 @@ def chiasso_textures():
 
 
 # ================================================================== Mendrisio
-YELLOW = (238, 196, 98)
+YELLOW = (240, 206, 122)
 ASHLAR = (208, 204, 194)
 CONCRETE = (206, 203, 194)
 
@@ -1471,7 +1476,7 @@ class Mendrisio(Station):
         G = self.G
         holes = shapely.unary_union([g.buffer(0.22) for g, _ in ops]) if ops else None
         sd.joints(m, z0 + 0.55, G + 2.95, 0.55, pl((150, 146, 138)), holes)
-        sd.joints(m, G + 3.35, G + 4.85, 0.36, pl((196, 156, 74)), holes)
+        sd.joints(m, G + 3.35, G + 4.85, 0.36, pl((206, 172, 98)), holes)
         for k, z in enumerate(np.arange(z0 + 0.55, G + 2.9, 0.55)):    # the upright joints
             for x in np.arange(0.5 + 0.55 * (k % 2), sd.L - 0.2, 1.1):
                 p = shapely.box(x - 0.02, z, x + 0.02, z + 0.55)
@@ -1617,7 +1622,7 @@ class Mendrisio(Station):
         m.ring(STONE_M, P, zt - 0.85, zt, c)
         m_flat(m, STONE_M, shapely.box(u0, v0, u1, v1), zt, (188, 186, 180), 2.0)
         m_flat(m, STONE_M, shapely.box(u0, v0, u1, v1).difference(shapely.box(u0 + 0.2, 5.35, u1 - 0.2, 8.95)), zt - 0.6, c2, 2.0, up=False)
-        m.box(STONE_M, u0, u1, 5.35, 8.95, zt - 1.05, zt - 0.5, c2, skip=("+z",))
+        m.box(STONE_M, u0 + 0.3, u1 - 0.3, 5.35, 8.95, zt - 0.87, zt - 0.5, c2, skip=("+z",))
         m.face(STONE_M, (u0, v0, zt - 0.85), (u0, v0 + 0.25, zt - 0.85), (u1, v0 + 0.25, zt - 0.85), (u1, v0, zt - 0.85), (0, 0, -1), c2)
         m.face(STONE_M, (u0, v1, zt - 0.85), (u0, v1 - 0.25, zt - 0.85), (u1, v1 - 0.25, zt - 0.85), (u1, v1, zt - 0.85), (0, 0, -1), c2)
         n = int((u1 - u0) / 1.12)
@@ -1625,8 +1630,8 @@ class Mendrisio(Station):
             u = u0 + 0.1 + (u1 - u0 - 0.2) * k / n
             for a, b in ((v0 + 0.05, 5.35), (v1 - 0.05, 8.95)):
                 for q in (-1, 1):
-                    m.face(STONE_M, (u + 0.08 * q, a, zt - 0.86), (u + 0.08 * q, b, zt - 1.05), (u + 0.08 * q, b, zt - 0.6), (u + 0.08 * q, a, zt - 0.6), (q, 0, 0), c)
-                m.face(STONE_M, (u - 0.08, a, zt - 0.86), (u + 0.08, a, zt - 0.86), (u + 0.08, b, zt - 1.05), (u - 0.08, b, zt - 1.05), (0, 0, -1), c)
+                    m.face(STONE_M, (u + 0.08 * q, a, zt - 0.8), (u + 0.08 * q, b, zt - 0.87), (u + 0.08 * q, b, zt - 0.6), (u + 0.08 * q, a, zt - 0.6), (q, 0, 0), c)
+                m.face(STONE_M, (u - 0.08, a, zt - 0.8), (u + 0.08, a, zt - 0.8), (u + 0.08, b, zt - 0.87), (u - 0.08, b, zt - 0.87), (0, 0, -1), c)
         g = 328.32
         isl = shapely.box(u0 + 1.0, 4.3, u1 - 1.0, 10.1).buffer(-1.4).buffer(1.4)
         m.ring(STONE_M, np.array(shapely.geometry.polygon.orient(isl).exterior.coords)[:-1], 327.3, g, (150, 150, 146))
@@ -1635,14 +1640,14 @@ class Mendrisio(Station):
             for v in (5.75, 8.55):
                 for k in range(4):
                     a = u - 0.85 + 0.46 * k
-                    m.box(STONE_M, a, a + 0.24, v - 0.55, v + 0.55, g, zt - 1.04, c, skip=("-z", "+z"))
-                m.box(STONE_M, u - 0.8, u + 0.7, v - 0.3, v + 0.3, g, zt - 1.04, c2, skip=("-z", "+z"))
+                    m.box(STONE_M, a, a + 0.24, v - 0.55, v + 0.55, g, zt - 0.86, c, skip=("-z", "+z"))
+                m.box(STONE_M, u - 0.8, u + 0.7, v - 0.3, v + 0.3, g, zt - 0.86, c2, skip=("-z", "+z"))
             if i % 2 == 0:
                 bench(m, u + 4.6, 7.2, g, col=(176, 172, 164))
             else:
                 two_faced(m, d, A, "timetable", u + 3.0, 7.2, g + 0.7, 1.0, 1.42, axis="v")
             for v in (6.4, 7.9):
-                d.box(METAL, u + 2.0, u + 2.3, v - 0.15, v + 0.15, zt - 1.09, zt - 1.05, (252, 250, 238), skip=("+z",))
+                d.box(METAL, u + 2.0, u + 2.3, v - 0.15, v + 0.15, zt - 0.91, zt - 0.87, (252, 250, 238), skip=("+z",))
 
 
 def mendrisio_textures():
@@ -1669,7 +1674,7 @@ def here(zone_area=None):
         import area as zone_area
     if not zone_area.ZONE:
         return []
-    return [(C, t) for C, t in STATIONS if zone_area.here(*C.CENTRE)]
+    return [(C, t) for C, t in STATIONS if zone_area.here(*C().bounds())]
 
 
 def areas():
@@ -1683,9 +1688,10 @@ def areas():
 
 
 def stazioni_step(root, report=None):
-    todo = here()
+    names = bng.LevelFiles(root).NameToInfo
+    todo = [(C, t) for C, t in here() if f"levels/{LEVEL_NAME}/art/shapes/stazione_{C.NAME}/stazione_{C.NAME}.dae" not in names]
     if not todo:
-        print("stazioni_ticino: no station here, nothing done", flush=True)
+        print("stazioni_ticino: no station to build here, nothing done", flush=True)
         return 0
     for C, tex in todo:
         ck.run_step(f"stazione_{C.NAME}", [C], tex, root, report and report.replace(".json", f"_{C.NAME}.json"), near=C.RADIUS, mats=sk.materials)

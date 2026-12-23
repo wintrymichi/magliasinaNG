@@ -15,7 +15,7 @@ import numpy as np
 import shapely
 from PIL import Image, ImageDraw
 import case_kit as ck
-from case_kit import tint, PLASTER, PLASTER_MEAN, ROOF, TEGOLE_MEAN, INTER_B
+from case_kit import tint, PLASTER, PLASTER_MEAN, TEGOLE_MEAN, INTER_B
 
 METAL, STONE_M, ATLAS, CUT, RIB = "mp_kit_metal", "mp_kit_stone", "mp_kit_atlas", "mp_kit_cut", "mp_kit_rib"
 ASPHALT = "mp_hard_asphalt"          # the level's own (roads), 4 m tile
