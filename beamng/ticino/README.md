@@ -92,6 +92,8 @@ when the level starts:
 | `aiMap` | `false` (default), `true` | `false`: no AI road map at all (no AI traffic, no AI driver, no navigation): the 57,000 AI roads are deleted at the start. The map of all Ticino took ~27 s at the first jump and kept 1.1 GB in the game's Lua, which every garbage collection walks (the remaining stutters). `true` brings it back |
 | `signWarm` | `true` (default), `false` | `true`: the sign plates of a zone's sign shapes are loaded a few a frame before the shape appears, instead of all in one frame (a 200-300 ms stutter the first time a zone's signs come) |
 | `terrainShadows` | `true` (default), `false` | `false`: the terrain casts no sun shadows (BeamNG.Earth: each terrain move redrew the sun's shadow map, up to 1/3 s on slow GPUs); for tests until checked against screenshots of the mountains |
+| `terMode` | `window` (default), `pieces` | not tried in the game yet. `window`: the one terrain block that follows the car is also what is drawn. `pieces`: that block is only the ground the car drives on, and the drawn terrain is a grid of small blocks round the car, at most one made or moved a frame |
+| `terPiece` | `256` (default), `128`, `512` | with `terMode` `pieces`: samples a side of a drawn block (5 x 5 of 384 m, 9 x 9 of 192 m, 3 x 3 of 768 m). The other fields of `terpieces.lua` go in `"pieces": {...}` |
 | `viewKm` | `60` (default; `light` preset 25), `0` = the level's 12 km | how far the camera sees. The base carries the far ground in coarser levels to the whole of Ticino (`farlod/`, 1.5 / 3 / 6 / 12 km tiles beyond the 6 km of far tiles, ~500 more drawn tiles): without them in the base nothing changes |
 | `treeKm` | `15` (default, 40 tiles; `light` preset 9), `0` = none | how far the woods reach. Up to ~1.5 km the trees are the game's Forest; beyond it, from the base's `fartrees/`: static shapes of tree clumps drawn from the Malcantone's far trees, one per 384 m tile out to ~3-4 km and one per 1.5 km block (coarser clumps) beyond, no collision, made like the far ground, so driving adds no Forest frames for them |
 | `fog` | `6e-5` (default), `0` = the level's 1.3e-4 | haze density with the far levels: 45 % at 10 km, 70 % at 20 km, 90 % at 40 km |
@@ -139,6 +141,12 @@ The streamer is the GE extension `ticino_stream` (`mod/lua/ge/extensions/ticino/
   4 when the car leaves the places 2..5. The next window (`.ter` and base map) is put
   together from the blocks over 15-30 frames (4 ms of Lua a frame, `terwin.lua`, `png.lua`), or by the helper on
   another core, and swapped in by `terrainFile` + `postApply` (the way BeamNG.Earth moves its block).
+  `{"level": {"window": 512}}` is the smallest window (768 m, 2 tiles, files always in Lua): it moves by one tile each
+  time the car is 240 m from its middle, so the car can be 140 m from its edge.
+- **Terrain in pieces** (`terMode` `pieces`, `terpieces.lua`). The moving block is not drawn; a grid of small blocks is,
+  each with its own `.ter` and base map, so a move of the grid is spread over many frames. Neighbours overlap by 4
+  samples, because a block of N samples has only N - 1 squares. The far tiles hide only under real ground, and the
+  moving block is drawn again whenever a piece near the car is missing.
 - **Objects.** Each object is shown within its group's radius in tiles (street props 2, roads and walls 5,
   buildings 6). They come in a wave: the tiles next to the car first, the far ones after, at most one heavy object
   a frame (`objects.lua`). Heavy shapes are cut into 192 m pieces at build time so a piece is cheap to make.
@@ -197,7 +205,8 @@ welding across zone edges, signals, sites), `collision.py`, `cdae_cut.py` (cuts 
 shipped compiled") are the Malcantone's, in `../pipeline`,
 `zipremote.py` (zips read by HTTP range), `blocks.py`, `region.py`, `pack_region.py` (the older one-job region),
 `helper/`, `install/`, `mod/`, `tests/` (`sim_stream.lua`: the mod driven outside the game with the game API stubbed,
-`python tests/luajit.py tests/sim_stream.lua <level folder> <seconds>`; `test_helper.py`, `test_region_net.py`,
+`python tests/luajit.py tests/sim_stream.lua <level folder> <seconds>`; `test_helper.py`, `test_ter_pieces.py` (the terrain
+modes: holes, slits, one block a frame, on a small made-up level), `test_region_net.py`,
 `test_compiled_zones.py`, `forest_rows.lua`, `shape_file.lua`, `wave_order.lua`).
 
 **Zones with compiled shapes (2026-12-22).** The zones are built by the Malcantone's own pipeline, which compiles the

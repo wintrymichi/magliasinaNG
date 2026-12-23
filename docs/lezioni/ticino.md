@@ -1514,3 +1514,20 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
   function again at every update. Never wrap what the mod hooks again; read its state (minimapStatus()).
 - A camera placed at raycast ground + h lands on roofs and canopies: take the z of the nearest AI node + 1.7 m. The
   origins of the castle shapes are not their centres: aim at the middle of the bounding box.
+
+- **2026-12-23, drawn terrain in pieces (`terMode` "pieces", terpieces.lua; outside the game only)**:
+  - A TerrainBlock of N samples has N - 1 squares (BeamNG.Earth lattice.lua, P1): blocks laid side by side at N samples
+    leave a slit of 1.5 m along every seam. The first version did; the audit counted N squares and passed it. Pieces now
+    overlap by 4 samples. The one window has the same slit on its north and east sides, over the far tile's skirt.
+  - With that overlap the pieces no longer end on tile edges: the far tiles at the grid's rim are under the real ground in
+    part, from ~330 m off the car. They are drawn 2.5 m lower there (objects.FAR_SINK_M).
+  - Known from BeamNG.Earth's notes (Linux 0.39/0.40), to be checked on Windows 0.41: only the first block collides;
+    a second one created with a vehicle in the world dropped the vehicle through the ground (`pieces.CREATE` "start");
+    `setRenderEnabled(false)` keeps the collision, `disableCollision()` also stops the drawing; base, detail and macro
+    textures start at each block's corner; any block's change empties the GroundCover of the whole level.
+  - A 512 window was called impossible in the study of 2026-12-21 ("at least 4 tiles"): with 2 tiles the places
+    FOLLOW_LO..HI have no answer (lo 1 > hi 0), but following the car in metres works (stream.lua followAt).
+  - tests/sim_stream.lua: SIMCLOCK=1 gives the streamer the sim's time, so bursts, waits and the gate run as in the game
+    without REALTIME; CHECK=1 audits the terrain in every frame (ter_check.lua).
+  - tests/test_helper.py says DIFFERENT since the 1024 window (the helper's --once makes the built 2048 one, the Lua
+    1024): already so before this change, not fixed here.

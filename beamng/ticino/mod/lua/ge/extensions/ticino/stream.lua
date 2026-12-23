@@ -36,6 +36,7 @@ local files = require('ticino/files')
 local pace = require('ticino/pace')
 local texwarm = require('ticino/texwarm')
 local gcpace = require('ticino/gcpace')
+local pieces = require('ticino/terpieces')
 
 local M = {}
 
@@ -148,6 +149,13 @@ M.TERRAIN_NAME = 'theTerrain'
 M.WINDOW = 1024            -- default terrain window (samples) when the build's is larger; settings level.window wins.
                            -- PC A/B 2026-12-21 (Manno north, 33 m/s, 87 zones): 2048 -> 1024 frames over 100 ms 52 -> 29,
                            -- the swap's Lua ~100 -> ~26 ms, 10 moves and no jump
+M.TER_MODE = 'window'      -- the drawn terrain: 'window' the one TerrainBlock that follows the car; 'pieces' that block for
+                           -- the physics only and a grid of small blocks drawn, at most one placed a frame
+                           -- (terpieces.lua; settings "terMode", "terPiece")
+-- A window of 2 tiles (level.window 512, 768 m): the car's tile has no place in it that is a whole tile from the edge, so
+-- the window follows the car's place in metres: it moves by one tile when the car is half a tile + HYST_M from its
+-- middle (144 m from the edge), its files are made before the near objects, and nearer than EDGE_JUMP_M is a jump.
+M.EDGE_JUMP_M = 24
 M.HELPER = true            -- use the helper process's window files when it runs (ticino/helper.lua)
 M.HELPER_WAIT_MS = 8000    -- at a jump, wait this long for the helper's window before making it in Lua
 M.SERVE_WAIT_MS = 20000    -- at a jump with the Ticino server, wait this long for the tiles round the car (files.lua)
@@ -367,6 +375,41 @@ local function follow(c, wc, n)
   return wc
 end
 
+-- The same for a window of n tiles with the car at p (tiles from the grid's origin, one axis), also for n = 2 (above).
+-- jump: the window's place when it is made anew.
+local function followAt(p, c, wc, n)
+  if n >= 4 then return follow(c, wc, n) end
+  local h = M.HYST_M / (st.cfg.cell * st.cfg.square)
+  if math.abs(p - (wc + 1)) > 0.5 + h then return math.floor(p + 0.5) - 1 end
+  return wc
+end
+
+local function jumpAt(p, c, n)
+  if n >= 4 then return c - (n / 2 - 1) end
+  return math.floor(p + 0.5) - 1
+end
+
+-- Is the car (p, its tile c) so far out of its place in the window that it has to be made at once? n >= 6: more than a
+-- tile out; a 4-tile window: out of the window, as its places 1..2 leave no tile between them and that margin (every move
+-- was a jump, sim 2026-12-21); 2 tiles: EDGE_JUMP_M from the edge
+local function outAt(p, c, wc, n)
+  if n < 4 then
+    local e = M.EDGE_JUMP_M / (st.cfg.cell * st.cfg.square)
+    return p < wc + e or p > wc + n - e
+  end
+  local jm = n >= 6 and 1 or 0
+  return c - wc < jm or c - wc > n - 1 - jm
+end
+
+local function tilePos(x, y)
+  local c = st.cfg
+  local m = c.cell * c.square
+  return (x - c.origin[1]) / m, (y - c.origin[2]) / m
+end
+
+-- the helper guesses the next window from the follow places: a 2-tile window has none, and its files are small
+local function useHelper() return M.HELPER and st.cfg.window / st.cfg.cell >= 4 end
+
 -- what the last frame changed in the scene (objects made/deleted, colliders, the slowest spawn, forest passes and
 -- items, collision rebuilds), for the slow-frame log line
 -- What changed the scene in the last frame, as short tags (the frames over 50 ms are counted by them in the counts line:
@@ -499,117 +542,29 @@ local function perfLine(t)
 end
 
 -- ------------------------------------------------------------------ window files
--- The window's base colour rows of texture `key` (PNG rows from the north), as terwin.basePngParts reads them.
-local function baseRows(key, wx, wy, yieldFn)
-  local cfg = st.cfg
-  local P = cfg.basePx
-  local B, W = cfg.block / P, cfg.window / P
-  local x0, y0 = wx / P, wy / P
-  local out = {}
-  for i = 0, W - 1 do
-    local gy = y0 + (W - 1 - i)
-    local by = math.floor(gy / B)
-    local br = gy - by * B
-    local parts, c = {}, 0
-    while c < W do
-      local gx = x0 + c
-      local bx = math.floor(gx / B)
-      local bc = gx - bx * B
-      local k = math.min(B - bc, W - c)
-      local misses = st.bcache.misses
-      local s = st.bcache:get(key .. '_' .. bx .. '_' .. by .. '.rgb')
-      if st.bcache.misses ~= misses then yieldFn() end
-      if s then
-        local a = br * B * 3 + bc * 3 + 1
-        parts[#parts + 1] = s:sub(a, a + k * 3 - 1)
-      else
-        parts[#parts + 1] = string.rep('\128\128\128', k)
-      end
-      c = c + k
-    end
-    out[i + 1] = table.concat(parts)
-    if i % 128 == 127 then yieldFn() end
-  end
-  return out
-end
-
--- BASE_COMBINED: one map whose every pixel comes from the base map of the material under its centre sample (the
--- .ter's layer rows: terParts[W + 3 + row from the south]). A material without a streamed map (the forest floors,
--- concrete, banks: tiling textures) gives its pixels its own colour (stream.json baseFlat: the mean of its texture);
--- up to 2026-11-01 they took the first map, the asphalt's light grey: white patches over every wood from San Salvatore.
--- A base without baseFlat keeps that old way.
-local function combinedRows(terParts, wx, wy, yieldFn)
-  local cfg = st.cfg
-  local P, W = cfg.basePx, cfg.window
-  local Wp = W / P
-  local half = math.floor(P / 2)
-  local keyRows, keyIdx = {}, {}
-  for i, key in ipairs(cfg.baseTextures) do
-    keyRows[i] = baseRows(key, wx, wy, yieldFn)
-    keyIdx[key] = i
-  end
-  local lk, flat = {}, {}
-  local bf = cfg.baseFlat or {}
-  for li, name in ipairs(cfg.materials or {}) do
-    local key = st.layerKey[name]
-    local c = bf[name]
-    if key and keyIdx[key] then lk[li - 1] = keyIdx[key]
-    elseif c then flat[li - 1] = string.char(c[1], c[2], c[3])
-    else lk[li - 1] = 1 end
-  end
-  local out = {}
-  for i = 0, Wp - 1 do
-    local rs = Wp - 1 - i
-    local lrow = terParts[W + 3 + rs * P + half]
-    local buf = {}
-    for x = 0, Wp - 1 do
-      local l = lrow:byte(x * P + half + 1)
-      local f = flat[l]
-      if f then
-        buf[x + 1] = f
-      else
-        local src = keyRows[lk[l] or 1][i + 1]
-        buf[x + 1] = src:sub(3 * x + 1, 3 * x + 3)
-      end
-    end
-    out[i + 1] = table.concat(buf)
-    if i % 32 == 31 then yieldFn() end
-  end
-  return out
-end
-
--- A block cache that gives the frame back (yieldFn) after every block it had to read: a 4.9 MB terrain block took
--- 20-50 ms, a move read 2-4 of them in one frame (150-230 ms frames in the highway test)
-local function yieldingCache(cache, yieldFn)
-  return { get = function(_, name)
-    local misses = cache.misses
-    local d = cache:get(name)
-    if cache.misses ~= misses then yieldFn() end
-    return d
-  end }
-end
-
 -- A coroutine that writes the window at (wx, wy) and returns its files. yieldFn decides when to give the frame back.
 local function makeJob(wx, wy)
   st.serial = st.serial + 1
   local serial = st.serial
   local job = { wx = wx, wy = wy, serial = serial, ms = 0, frames = 0 }
   -- the helper's files, if it has the window ready (only the combined base map: the helper makes no other)
-  local h = M.HELPER and M.BASE_COMBINED and st.layerKey and helper.take(wx, wy)
+  local h = useHelper() and M.BASE_COMBINED and st.layerKey and helper.take(wx, wy)
   if h then
     job.ter, job.base, job.helper = h.ter, { combined = h.base }, true
     job.co = coroutine.create(function() return true end)
     return job
   end
   job.co = coroutine.create(function(yieldFn)
-    local parts = terwin.terParts(yieldingCache(st.tcache, yieldFn), st.cfg, wx, wy, yieldFn)
+    local parts = terwin.terParts(terwin.yieldingCache(st.tcache, yieldFn), st.cfg, wx, wy, yieldFn)
     job.ter = M.TEMP .. 'w' .. serial .. '.ter'
     assert(terwin.writeParts(job.ter, parts, yieldFn))
     job.base = {}
     if M.BASE_COMBINED and st.layerKey then
       local ok, err = pcall(function()
-        local Wp = st.cfg.window / st.cfg.basePx
-        local rows = combinedRows(parts, wx, wy, yieldFn)
+        local Wp, rows = st.cfg.window / st.cfg.basePx, nil
+        if st.slotPx and st.slotPx > Wp then  -- a 512 window: its map at the texture set's size
+          rows, Wp = terwin.baseAt(st.tcache, st.bcache, st.cfg, st.layerKey, wx, wy, st.slotPx, yieldFn)
+        else rows = terwin.combinedRows(st.bcache, st.cfg, st.layerKey, parts, wx, wy, yieldFn) end
         local p = M.TEMP .. 'base_' .. serial .. '.png'
         assert(terwin.writeParts(p, png.parts(rows, Wp, Wp, yieldFn), yieldFn))
         job.base.combined = p
@@ -621,7 +576,7 @@ local function makeJob(wx, wy)
     end
     parts = nil
     for _, key in ipairs(job.base.combined and {} or st.cfg.baseTextures or {}) do
-      local parts = terwin.basePngParts(yieldingCache(st.bcache, yieldFn), st.cfg, key, wx, wy, yieldFn)
+      local parts = terwin.basePngParts(terwin.yieldingCache(st.bcache, yieldFn), st.cfg, key, wx, wy, yieldFn)
       local p = M.TEMP .. key .. '_' .. serial .. '.png'
       assert(terwin.writeParts(p, parts, yieldFn))
       job.base[key] = p
@@ -701,6 +656,7 @@ local function apply(job, kind)
     M.POS_MODE = 'setPosition'
     tb:setPosition(vec3(px, py, pz))
   end
+  pieces.physicsMoved(job.wx, job.wy)
   local tPost = clock() - t0 - tBase - tPos - tTer
   local tApply = clock() - t0
   if mode == 'split' then
@@ -729,19 +685,44 @@ local function apply(job, kind)
     tApply, tBase, tPos, tTer, tPost, tGrass))
 end
 
+-- The drawn terrain's pieces (TER_MODE 'pieces'): the files of the next missing piece, budgetMs of Lua a frame, then the
+-- piece on its block in a gated frame of its own. Returns true when the frame was used.
+local function stepPieces(budgetMs, gate)
+  if not pieces.pending() then return false end
+  st.act = 'terrain piece files'
+  if not pieces.prepare(budgetMs) then return true end
+  if gate and not gate() then return true end
+  local r = pieces.commit()
+  if not r then return true end
+  st.act = 'terrain piece'
+  if gate then st.gate:worked() end
+  local rec = { time = os.date('%H:%M:%S'), kind = r.created and 'piece made' or 'piece', wx = r.wx, wy = r.wy,
+                buildMs = r.buildMs, buildFrames = r.frames, applyMs = r.ms }
+  local flush = rawget(_G, 'flushGroundCoverGrids')   -- (any block's change empties the grass of the whole level)
+  if flush then
+    local t0 = clock()
+    pcall(flush)
+    rec.grassMs = clock() - t0
+  end
+  if not st.watch then st.afterSwap = { rec = rec, n = 0 } end
+  if M.DIAG then st.perf[#st.perf + 1] = rec end      -- (written with the next line of the perf file)
+  return true
+end
+
 -- ------------------------------------------------------------------ jump (spawn, teleport)
 local function jump(x, y)
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
   local cx, cy = cellOf(x, y)
-  local wcx, wcy = cx - (n / 2 - 1), cy - (n / 2 - 1)
+  local px, py = tilePos(x, y)
+  local wcx, wcy = jumpAt(px, cx, n), jumpAt(py, cy, n)
   local T = { t0 = clock() }
   local function mark(k) T[k] = clock() - T.t0 end
   log('I', 'ticino', string.format('jump to (%.0f, %.0f), tile (%d, %d), window (%d, %d)', x, y, cx, cy, wcx, wcy))
   pause(true)
   if st.job then removeFiles(st.job) end
   st.job = nil
-  if M.HELPER and M.BASE_COMBINED and helper.alive(true) then
+  if useHelper() and M.BASE_COMBINED and helper.alive(true) then
     local w = { wcx * cfg.cell, wcy * cfg.cell }
     local lo, hi = followPlaces(n)
     helper.request(x, y, w, lo, hi, n, w)
@@ -762,6 +743,7 @@ local function jump(x, y)
   end
   mark('drop')
   st.cell = { cx, cy }
+  pieces.focus(x, y, 0, 0, true)
   if not job.failed then apply(job, 'jump') else log('W', 'ticino', 'jump: the window files failed, terrain not moved') end
   mark('swap')
   if files.serving() then job.serveWaitMs = files.waitNear(cx, cy, M.SERVE_RINGS, cfg.tiles or {}, M.SERVE_WAIT_MS) end
@@ -817,7 +799,7 @@ end
 -- override stream.json (numbers only, e.g. farRadius).
 local function applyFields(over, cfg, what)
   if type(over) ~= 'table' then return end
-  for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace }) do
+  for name, mod in pairs({ pieces = pieces, stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace }) do
     for k, v in pairs(type(over[name]) == 'table' and over[name] or {}) do
       if mod[k] ~= nil and type(mod[k]) == type(v) then
         mod[k] = v
@@ -895,6 +877,8 @@ local function readSettings(cfg)
   if M.bldKmSet then
     objects.FAR_BLD_RADIUS = math.floor(s.bldKm * 1000 / (cfg.cell * cfg.square) + 0.5)
   end
+  if s.terMode == 'window' or s.terMode == 'pieces' then M.TER_MODE = s.terMode end
+  if type(s.terPiece) == 'number' then pieces.SIZE = s.terPiece end
   applyFields(s, cfg, 'setting')
   applyFields(readJson(M.CFG_FILE), cfg, 'override')
   -- a window size of the settings (level.window, samples: whole tiles of cfg.cell, a power of 2 for the TerrainBlock,
@@ -903,7 +887,7 @@ local function readSettings(cfg)
   -- too few without the helper (sim 2026-10-30: the window files made in Lua came after the car left the window): the
   -- helper (ticino_helper.py) makes the size the request names since 2026-12-21, so the helper stays on.
   local pow2 = cfg.window > 0 and math.floor(math.log(cfg.window) / math.log(2) + 0.5)
-  if cfg.window % cfg.cell ~= 0 or cfg.window / cfg.cell < 4 or cfg.window > W or 2 ^ pow2 ~= cfg.window then
+  if cfg.window % cfg.cell ~= 0 or cfg.window / cfg.cell < 2 or cfg.window > W or 2 ^ pow2 ~= cfg.window then
     if cfg.window ~= W then log('W', 'ticino', 'window ' .. cfg.window .. ' not usable: ' .. W) end
     cfg.window = W
   end
@@ -961,8 +945,22 @@ local function start()
   if not M.TERRAIN_SHADOWS then tb:setField('castShadows', 0, '0') end
   st.layerKey = {}                    -- terrain material (.ter name) -> its streamed base map (BASE_COMBINED)
   for _, bm in ipairs(cfg.baseMaterials or {}) do st.layerKey[bm[2]] = bm[3] end
+  if cfg.window / cfg.cell < 4 then st.slotPx = pieces.slotPx(M.LEVEL) end
   if M.NO_DYNAMIC_CUBEMAP then M.dynamicCubemaps(false) end
   objects.init(cfg, M.LEVEL, group)
+  objects.farCover = nil
+  if M.TER_MODE == 'pieces' then
+    objects.farCover = pieces.init({ cfg = cfg, level = M.LEVEL, tb = tb, group = group, clock = clock, temp = M.TEMP,
+      tcache = st.tcache, bcache = st.bcache, layerKey = st.layerKey, shadows = M.TERRAIN_SHADOWS,
+      onCover = objects.refreshFarHide, onOff = function() objects.farCover = nil end,
+      onTerrain = function(nb) st.tb = nb end })
+    if pieces.active() and pieces.CREATE == 'start' then
+      local x, y = focus()
+      local half = cfg.window / 2
+      pieces.fill(x or cfg.origin[1] + (cfg.start[1] + half) * cfg.square,
+        y or cfg.origin[2] + (cfg.start[2] + half) * cfg.square)
+    end
+  end
   forest.init(cfg, M.LEVEL, objects.markColDirty)
   objects.FAR_TREES_INNER, objects.forestMade = forest.RADIUS, forest.made   -- far trees from the Forest's edge
   -- far houses from the streamed houses' radius (a preset may cap it with objects.GROUP_R)
@@ -1009,6 +1007,8 @@ end
 
 local function stop()
   if not st then return end
+  pieces.clear()
+  objects.farCover = nil
   objects.clear()
   forest.clear()
   removeFiles(st.prevJob)
@@ -1070,6 +1070,30 @@ local function burstPart(clock)
 end
 
 
+-- The terrain window: its next place's files, a few ms a frame, then the swap. Returns true when the frame was used.
+local function stepWindow(px, py, cx, cy, wcx, wcy, n)
+  local cfg = st.cfg
+  local tx, ty = followAt(px, cx, wcx, n), followAt(py, cy, wcy, n)
+  if tx ~= wcx or ty ~= wcy then
+    if not st.job or st.job.wx ~= tx * cfg.cell or st.job.wy ~= ty * cfg.cell then
+      if st.job then removeFiles(st.job) end
+      st.job = makeJob(tx * cfg.cell, ty * cfg.cell)
+    end
+  end
+  if not st.job then return false end
+  -- the files in Lua, a few ms a frame (no scene change); the swap itself waits for the gate, alone in its frame
+  if not st.job.done then
+    st.act = 'window files'
+    if runJob(st.job, M.BUDGET_MS) then st.job.done = true end
+    return true                      -- the objects wait for a frame without window work
+  end
+  if not mayChange() then return true end
+  local job = st.job
+  st.job = nil
+  if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() end
+  return true
+end
+
 local function onUpdate(dtReal)
   if not st then return end
   frameStats()
@@ -1101,7 +1125,15 @@ local function onUpdate(dtReal)
     st.quiet.frames = st.quiet.frames - 1
     st.quiet.ms = st.quiet.ms - (dtReal or 0) * 1000
   end
+  pieces.frame()
   if st.resumeIn then
+    -- the pieces round the new place while the game is paused, one a frame, before the count goes to its end
+    if st.resumeIn == 1 and pieces.unsettled() and (st.pieceWait or 0) < pieces.JUMP_WAIT_FRAMES then
+      st.pieceWait = (st.pieceWait or 0) + 1
+      stepPieces(nil)
+      return
+    end
+    st.pieceWait = nil
     if st.resumeIn == 2 and st.jumpReload then
       st.jumpReload = nil
       st.quiet = nil
@@ -1232,10 +1264,13 @@ local function onUpdate(dtReal)
     local v = math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) / dtReal
     st.speed = (st.speed or v) + (v - (st.speed or v)) * math.min(1, dtReal)
   end
+  if st.lastXY and dtReal and dtReal > 0 then
+    pieces.focus(x, y, (x - st.lastXY[1]) / dtReal, (y - st.lastXY[2]) / dtReal)
+  end
   st.lastXY = { x, y }
   local cfg = st.cfg
   local n = cfg.window / cfg.cell
-  if M.HELPER then
+  if useHelper() then
     local lo, hi = followPlaces(n)
     helper.tick(x, y, st.window, lo, hi, n)
   end
@@ -1250,10 +1285,9 @@ local function onUpdate(dtReal)
   end
   local cx, cy = cellOf(x, y)
   local wcx, wcy = st.window[1] / cfg.cell, st.window[2] / cfg.cell
-  -- a jump: the first frame, or the car more than a tile out of its place in the window (a 4-tile window: out of the
-  -- window, as its places 1..2 leave no tile between them and that margin: every move was a jump, sim 2026-12-21)
-  local jm = n >= 6 and 1 or 0
-  if st.started or cx - wcx < jm or cx - wcx > n - 1 - jm or cy - wcy < jm or cy - wcy > n - 1 - jm then
+  local px, py = tilePos(x, y)
+  -- a jump: the first frame, or the car too far out of its place in the window (outAt)
+  if st.started or outAt(px, cx, wcx, n) or outAt(py, cy, wcy, n) then
     st.started = nil
     st.act = 'jump'
     jump(x, y)
@@ -1281,6 +1315,9 @@ local function onUpdate(dtReal)
     changed()
     if objects.colsPending() then return end
   end
+  -- a 2-tile window has 144 m left when it starts to move, and a drawn piece is missing next to the car: before the rest
+  if n < 4 and stepWindow(px, py, cx, cy, wcx, wcy, n) then return end
+  if pieces.urgent() and stepPieces(pieces.BUDGET_MS, mayChange) then return end
   -- the collision rebuild first, as soon as the cells and the colliders of the queue (it starts with them) are made
   -- and no terrain swap is too recent: the window's files and the drawn objects wait a frame. A rebuild only for props
   -- or trees waits (RELOAD_DEFER_MS at most) for the next one of the collision cells, which then takes them along.
@@ -1323,27 +1360,8 @@ local function onUpdate(dtReal)
   if st.objRec and st.objRec.t0 and not st.objRec.nearMs then
     st.objRec.nearMs = clock() - st.objRec.t0
   end
-  -- the window
-  local tx, ty = follow(cx, wcx, n), follow(cy, wcy, n)
-  if tx ~= wcx or ty ~= wcy then
-    if not st.job or st.job.wx ~= tx * cfg.cell or st.job.wy ~= ty * cfg.cell then
-      if st.job then removeFiles(st.job) end
-      st.job = makeJob(tx * cfg.cell, ty * cfg.cell)
-    end
-  end
-  if st.job then
-    -- the files in Lua, a few ms a frame (no scene change); the swap itself waits for the gate, alone in its frame
-    if not st.job.done then
-      st.act = 'window files'
-      if runJob(st.job, M.BUDGET_MS) then st.job.done = true end
-      return          -- the objects wait for a frame without window work
-    end
-    if not mayChange() then return end
-    local job = st.job
-    st.job = nil
-    if not job.failed then st.act = 'terrain swap'; apply(job, 'move'); changed() end
-    return
-  end
+  if stepWindow(px, py, cx, cy, wcx, wcy, n) then return end
+  if stepPieces(pieces.BUDGET_MS, mayChange) then return end
   -- DYN_FLIP: the dynamic objects near enough for their shadows turned static, a batch in a gated frame of its own
   if objects.flipPending() and clock() - (st.lastFlip or -1e9) >= M.FLIP_EVERY_MS and not st.burst then
     if not mayChange() then return end
@@ -1465,7 +1483,7 @@ function M.status()
   if not st then return 'off' end
   local s = objects.stats()
   return { window = st.window, cell = st.cell, moves = st.moves, job = st.job and { st.job.wx, st.job.wy } or nil,
-           act = st.act, freeCameraAway = st.away or false, carHeld = st.carHold ~= nil, objects = s, forest = forest.stats(), last = st.perf[#st.perf], helper = helper.stats(), files = files.stats(), tcacheMisses = st.tcache.misses, bcacheMisses = st.bcache.misses }
+           act = st.act, pieces = pieces.status(), freeCameraAway = st.away or false, carHeld = st.carHold ~= nil, objects = s, forest = forest.stats(), last = st.perf[#st.perf], helper = helper.stats(), files = files.stats(), tcacheMisses = st.tcache.misses, bcacheMisses = st.bcache.misses }
 end
 
 -- Collision at run time (tests): radius in tiles, list of groups that never collide (e.g. {'level_objects/terrain_skin'}).
