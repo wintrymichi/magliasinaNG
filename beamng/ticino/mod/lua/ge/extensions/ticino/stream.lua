@@ -1002,12 +1002,17 @@ local function readSettings(cfg)
   if M.bldKmSet then
     objects.FAR_BLD_RADIUS = math.floor(s.bldKm * 1000 / (cfg.cell * cfg.square) + 0.5)
   end
-  if type(s.baseCache) == 'boolean' then M.BASE_FORMAT = s.baseCache and 'cache' or 'png' end
-  if type(s.terKeep) == 'boolean' then M.TER_KEEP = s.terKeep end
   if s.terMode == 'window' or s.terMode == 'pieces' then M.TER_MODE = s.terMode end
   if type(s.terPiece) == 'number' then pieces.SIZE = s.terPiece end
   applyFields(s, cfg, 'setting')
-  applyFields(readJson(M.CFG_FILE), cfg, 'override')
+  local over = readJson(M.CFG_FILE)
+  -- the terrain move's two switches are read from both files (the test variants are copies of CFG_FILE)
+  for _, f in ipairs({ s, over or {} }) do
+    if type(f.baseCache) == 'boolean' then M.BASE_FORMAT = f.baseCache and 'cache' or 'png' end
+    if type(f.terKeep) == 'boolean' then M.TER_KEEP = f.terKeep end
+  end
+  applyFields(over, cfg, 'override')
+  log('I', 'ticino', string.format('terrain move: base map %s, textures kept %s', M.BASE_FORMAT, tostring(M.TER_KEEP)))
   -- a window size of the settings (level.window, samples: whole tiles of cfg.cell, a power of 2 for the TerrainBlock,
   -- at most the built one). 1024 (4 tiles) moves the block every 2 tiles with a quarter of the swap's work (BeamNG.Earth
   -- moves a 1024^2 block every 128-192 m: a short lone frame the engine's filter drops, not one long stall). 4 tiles were
