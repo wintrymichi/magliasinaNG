@@ -35,3 +35,4 @@
 2026-12-23T13:16:04Z Mendrisio (ti_1_m2)
 2026-12-23T14:00:08Z terrain pieces, lamps, long frames (test base)
 2026-12-23T14:56:53Z heavy pieces cut finer, signs as DDS, physics block hidden with setHidden
+2026-12-23T15:26:25Z Manno-Agno (ti_0_0), base again (package.py of the wrong folder)

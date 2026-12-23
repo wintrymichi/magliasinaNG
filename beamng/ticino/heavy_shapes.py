@@ -16,7 +16,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, "..", "pipeline")]
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "pipeline")]          # HERE first: package.py is in both
 import cdae  # noqa: E402
 import textures_dds  # noqa: E402
 

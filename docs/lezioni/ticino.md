@@ -1646,3 +1646,7 @@ Standing at Magliaso, window 1024, no helper, 10 changes each, 3 s apart. The fr
 - Guess, not proven: the 188 ms of Render on the square (9532, -13335) are shaders of kinds of material drawn for the first time. 18 of
   the 81 kinds of the base's art stood only in the folders the warm-up skips, among them the 44 shop sign materials.
   `warmshape.py` draws one of each kind at the start (`kindWarm`).
+
+- `package.py` exists in beamng/ticino and in beamng/pipeline: a module that puts only the pipeline folder first in
+  sys.path made region_base pack with the wrong one (no pyproj there; the base run of 3e2a6a37 failed after its last
+  step). Put HERE before it; tests/test_import_order.py checks it.
