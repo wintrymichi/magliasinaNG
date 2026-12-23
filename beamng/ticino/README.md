@@ -156,6 +156,11 @@ The streamer is the GE extension `ticino_stream` (`mod/lua/ge/extensions/ticino/
   more than 1.5 km from the car (twice `freeCameraAwayM` if that is more) takes the streaming along too, whether the
   game reports it as the free camera or not. The log says `free camera on` / `off` with the distance to the car, and
   `free camera away from the car` / `back at the car` when the streaming moves.
+- **Traffic lights.** `ticino_lights` (`lights.lua`) makes the signal heads within 600 m of the camera and switches their
+  lamps by itself (`lights.json`, from the zones' step `traffic_lights`), so they work without an AI map; with
+  `"aiMap": true` it also gives the game's own system the signals within 1.5 km, in step with the lamps, and the AI cars
+  stop. The merged signals are in `ai/signals.json`, not where the game loads them by itself. Settings
+  `"trafficLights": false`: none. Console: `ticino_lights.stats()`, `ticino_lights.near(5)`.
 - **Warm-up.** Optional, from the console inside the level: `extensions.load('ticino_warmup')` loads once every shape
   of the zones within 3 km and cooks the sign textures, so the game writes its cache now instead of stuttering the
   first time it sees them (about 15 min a region; drive elsewhere and run it again there).
@@ -298,7 +303,7 @@ installer, shapes shipped as .cdae, static streamed objects and bursts (standing
   pauses the game about 10 s.
 
 - **AI map.** The game builds the AI map from the 57,298 AI roads, which take their heights from the terrain: only
-  the window has terrain, so outside it the AI nodes sit at height 0, 4,020 of the 4,065 traffic signals find no road
+  the window has terrain, so outside it the AI nodes sit at height 0, signals there find no road (left out by `lights.lua`)
   and AI traffic works only round the spawn; the same roads cost the 12 s first window and the 30 s map read. Fix in
   progress: a precomputed AI map loaded with `map.reset(nodes)` and no AI roads in the scene.
 - Floating origin (coordinates reach 75 km from the origin: no jitter seen so far), AI traffic guard at the window edge.

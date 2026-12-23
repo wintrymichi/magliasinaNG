@@ -1154,6 +1154,7 @@ FINISH = [
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
     ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
+    ("traffic_lights", "traffic_lights", "traffic_lights_step", {"report": True}),   # v3.6: working lights at the OSM signals (on the final AI roads)
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
     ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
     ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)

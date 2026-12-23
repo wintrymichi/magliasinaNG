@@ -598,6 +598,8 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
             cls = o.get("class")
             if cls in ("TerrainBlock", "Forest", "SimGroup"):
                 continue
+            if o.get("signalInstance"):           # a traffic light's head: lights.lua makes it (write_spots)
+                continue
             pos = o.get("position", [0, 0, 0])
             shape = o.get("shapeName", "")
             lp = None
@@ -1123,11 +1125,18 @@ def net_report(srcs, roads):
 
 
 def write_spots(srcs, dst):
-    """signals.json, the sites files and main.decals.json of the region, each spot from its zone's core."""
+    """The signals, the sites files and main.decals.json of the region, each spot from its zone's core. The signals go to
+    ai/signals.json, not where the game loads them by itself: without an AI map (the default) it logged "Map node could
+    not be set" for every one of the 8,000 instances and drove no lamp. lights.lua makes and switches the heads of
+    lights.json and gives the game the signals round the camera when there is an AI map."""
     rep = {}
     sig, rep["signals"] = region_net.merge_signals(srcs)
-    with wopen(os.path.join(dst, "signals.json"), "w") as f:
-        json.dump(sig, f, indent=1)
+    with wopen(os.path.join(dst, "ai", "signals.json"), "w") as f:
+        json.dump(sig, f, separators=(",", ":"))
+    lights = region_net.light_heads(srcs, sig)
+    rep["signals"]["heads"] = len(lights["heads"])
+    with wopen(os.path.join(dst, "lights.json"), "w") as f:
+        json.dump(lights, f, separators=(",", ":"))
     defs = next((os.path.join(s.dir, "signalControllerDefinitions.json") for s in srcs
                  if os.path.exists(os.path.join(s.dir, "signalControllerDefinitions.json"))), None)
     if defs:

@@ -359,7 +359,9 @@ def merge_signals(srcs):
         for q in seqs:
             if not seq_of[q["id"]]:
                 continue
-            seq_new[q["id"]] = len(out["sequences"]) + 1
+            # one count for instances, controllers AND sequences: the game keeps the three in one table by id and
+            # drops the second element of a number (all sequences until 2026-12-22: every light stood on red)
+            seq_new[q["id"]] = new_id()
             out["sequences"].append(dict(q, id=seq_new[q["id"]], name=f"{s.name}_{q.get('name', q['id'])}",
                                          phases=[dict(ph, controllerIds=[ctrl_id(c) for c in ph.get("controllerIds", [])
                                                                          if ctrl_id(c) is not None])
@@ -386,6 +388,50 @@ def merge_signals(srcs):
     stats["sequences"] = len(out["sequences"])
     stats["controllers"] = len(out["controllers"])
     return out, dict(stats)
+
+
+LAMPS = {"redTrafficLight": 1, "yellowTrafficLight": 2, "redYellowTrafficLight": 3, "greenTrafficLight": 4}
+
+
+def light_heads(srcs, sig):
+    """lights.json (mod ticino/lights.lua): the lamps of the region, for the mod to make and switch by itself, with or
+    without an AI map. heads [[x, y, z, qx, qy, qz, qw, controller index]] (setPosRot's quaternion), shapes and the
+    shape index of each head after it, programs: per controller {start, cycle, steps [[s from the start, lamps]]} with
+    lamps = 1 red + 2 yellow + 4 green. From the merged signals.json and the zones'
+    own heads (TSStatics with a signalInstance), so zones built before the step traffic_lights work too."""
+    from blocks import quat_conj_from_rows
+    ctrl = {c["id"]: c for c in sig["controllers"]}
+    prog, programs = {}, []
+    for q in sig["sequences"]:
+        t, rows = 0.0, []
+        for ph in q["phases"]:
+            dur = 0.0
+            for cid in ph["controllerIds"]:
+                st, u = [], t
+                for s in ctrl[cid]["states"]:
+                    st.append([round(u, 3), LAMPS.get(s["state"], 0)])
+                    u += float(s["duration"])
+                rows.append((cid, st))
+                dur = max(dur, u - t)
+            t += dur
+        for cid, st in rows:
+            # its last state stays on for the rest of the cycle, and is what shows before its phase
+            prog[cid] = len(programs)
+            programs.append({"start": float(q.get("startTime") or 0), "cycle": round(t, 3), "steps": st})
+    inst = {i["name"]: i for i in sig["instances"] if i["controllerId"] in prog}
+    heads, shapes = [], []
+    for s in srcs:
+        for objs in s.scene.values():
+            for o in objs:
+                i = inst.get(f"{s.name}_{o['signalInstance']}") if o.get("signalInstance") else None
+                if i is None:
+                    continue
+                if o["shapeName"] not in shapes:
+                    shapes.append(o["shapeName"])
+                p, r = o["position"], o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1])
+                heads.append([round(float(v), 3) for v in p] + [round(float(v), 6) for v in quat_conj_from_rows(r)]
+                             + [prog[i["controllerId"]], shapes.index(o["shapeName"])])
+    return {"radius": 600, "shapes": shapes, "programs": programs, "heads": sorted(heads)}
 
 
 # ------------------------------------------------------------------ sites, decals

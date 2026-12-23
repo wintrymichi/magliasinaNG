@@ -38,6 +38,7 @@ is not touched. `tests/test_config_paths.py` checks the path rules of `config.py
 | `test_zone_steps.py` | zone_steps, build_level | which finish steps run in the Malcantone and in the Ticino zones, that each hand-made place is built by some zone, a step with nothing to do, a stopped `perf_*` step put back, `--rest`, `--minutes` |
 | `test_zone_names.py` | zone_names | pictures and materials named by their content, the shapes following, a second run changes nothing |
 | `test_markings_rules.py` | markings_rules | interval helpers, `axis_of`, the rules dataset, `give_way_drivability` (a short piece of lower drivability, the road kept whole), `signals_json` |
+| `test_traffic_lights.py` | traffic_lights | a small level (crossroads, T, signalled crossing): every head faces its approach, off the carriageway, near its line, its instance bound to its own AI edge; phases, ids used once, idempotent, old lights out. `TRAFFIC_LIGHTS_LEVEL=<levels/name>` checks a real level, `BEAMNG_TRAFFIC_SIGNALS_LUA=<core/trafficSignals.lua>` runs the game's own Lua on it (`signals_game.lua`: the stand-ins) |
 
 ## Expected failures (xfail)
 
