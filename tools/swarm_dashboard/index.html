@@ -33,7 +33,7 @@ td.name{width:16%}
 <section class="card"><h2>Task (sub-agenti lanciati)</h2><table><thead><tr><th>Task</th><th>Stato</th><th>Inizio</th><th class="n">Durata</th><th class="n">Token</th><th class="n">Tool</th><th>Esito</th></tr></thead><tbody id="tasks"></tbody></table>
 </section>
 <section class="card"><h2>Cronologia</h2><div id="events"></div>
-<p class="note">Solo numeri veri, letti dal registro della sessione: per ogni messaggio dell'IA il registro dice quanti token sono entrati (nuovi e riletti dalla cache). I token in uscita non sono leggibili (il registro ha solo il conteggio di inizio messaggio), quindi non sono contati. Gli agenti in corso salgono man mano. I dati arrivano ogni 10 minuti circa.</p></section>
+<p class="note">Solo numeri veri, letti dal registro della sessione: per ogni messaggio dell'IA il registro dice quanti token sono entrati (nuovi e riletti dalla cache). I totali in alto (entrata, uscita, costo) sono quelli ufficiali della sessione; per agente e per task si vedono solo i token in entrata, perché il registro per messaggio non ha il conteggio finale dell'uscita. I dati arrivano ogni 10 minuti circa.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -51,7 +51,11 @@ function render(st){
  const T=st.totals||{},S=(st.sessions||[])[0]||{};const tl=$('tiles');tl.replaceChildren();
  tl.append(tile(fmt(T.tasks_done),'task completati',(T.tasks_failed?T.tasks_failed+' falliti':'')));
  tl.append(tile(fmt(T.tasks_running),'task in corso'));
- tl.append(tile(tok(T.tokens_all),'token in entrata, tutto lo swarm','di cui '+tok(T.tokens_cache_read)+' riletti dalla cache, '+tok(T.tokens_fresh_input)+' nuovi'));
+ const U=S.usage;
+ if(U){tl.append(tile(tok(U.input+U.cache_write+U.cache_read),'token in entrata (totale ufficiale)','di cui '+tok(U.cache_read)+' riletti dalla cache'));
+  tl.append(tile(tok(U.output),'token in uscita (totale ufficiale)'));
+  if(U.cost_usd!=null)tl.append(tile('$ '+U.cost_usd.toFixed(2),'costo equivalente a prezzi API','nel piano è compreso, è solo un metro'));}
+ else tl.append(tile(tok(T.tokens_all),'token in entrata, tutto lo swarm','di cui '+tok(T.tokens_cache_read)+' riletti dalla cache, '+tok(T.tokens_fresh_input)+' nuovi'));
  tl.append(tile(fmt(T.tool_uses_all),'chiamate a strumenti'));
  if(S.context_used!=null)tl.append(tile(tok(S.context_used),'contesto sessione principale','di '+tok(S.context_max),S.context_max?100*S.context_used/S.context_max:null));
  if(S.rate_5h!=null)tl.append(tile(Math.round(S.rate_5h*100)+'%','uso piano, finestra 5 ore',S.rate_5h_resets?'si azzera alle '+t(S.rate_5h_resets):null,S.rate_5h*100));
