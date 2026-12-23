@@ -1764,3 +1764,6 @@ Mistakes of the comparison itself, to not repeat:
 - A half-written cache file is newer than its PNG and has a good header: remove it when a write fails.
 - Resolving a merge of this file with a regex over the conflict markers lost and left lines, because a lesson above quotes the
   markers. Take the other side's file whole and add the own section again, then `git diff <other side> --stat`: only insertions.
+- The W_* variants did nothing in their first flight: `baseCache` and `terKeep` were read only from settings/ticino.json, the kit
+  puts a variant in ticino_stream_cfg.json. Both files count now, the log says `terrain move: base map cache, ...` at the
+  start, and test_variants runs the variant files themselves. A new variant: test the file, not the setting.

@@ -8,7 +8,7 @@ pictures without collision), outline() (a shapely polygon in the frame, the area
 between which old triangles go. Everything in the frame is (u, v, z): u along the front, v out of the front, z
 absolute height.
 """
-import json, math, os, shutil, time, zipfile
+import json, math, os, re, shutil, time, zipfile
 import numpy as np
 import shapely
 from PIL import Image, ImageDraw, ImageFilter
@@ -237,6 +237,32 @@ def _rename(mesh, group):
     return out
 
 
+def push_back(s, pos, blds):
+    """(DAE text, wall vertices moved): what of the level's walls stands out of a facade laid on them goes back onto
+    the facade's line (facciate.building)."""
+    if not blds:
+        return s, 0
+    V, _, _, _, parts, _ = optimize_level.parse(s)
+    wall = np.zeros(len(V), bool)
+    for mat, ix in parts:
+        if not mat.startswith("bld_roof"):
+            wall[ix[:, 0]] = True
+    for mat, ix in parts:
+        if mat.startswith("bld_roof"):
+            wall[ix[:, 0]] = False
+    W = V0 = V + pos
+    for b in blds:
+        moved = b.push_back(W, wall)
+        W = W if moved is None else moved
+    n = int((np.abs(W - V0).max(1) > 1e-4).sum())
+    if not n:
+        return s, 0
+    # the position array of the first geometry, the one optimize_level.parse reads
+    m = re.search(r'(<float_array id="g-pa"[^>]*>)([^<]*)(</float_array>)', s)
+    text = " ".join("%.4f" % x for x in (W - pos).ravel())
+    return s[:m.start(2)] + text + s[m.end(2):], n
+
+
 def run_step(group, buildings, textures, root, report=None, origin_z=None, near=60.0, mats=None):
     """Cut the old pieces under `buildings` and write the group's shapes, textures, materials and items.
     textures(): (files {key: PIL image}, Atlas); the files become t_<group>_<key>.png."""
@@ -297,11 +323,20 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
                         if not getattr(b, "KEEP_WALLS", False) or hasattr(b, "shell_outline")]
             else:
                 outs = outlines
-            if not outs:
+            npush = 0
+            if f.endswith("/MissionGroup/buildings/items.level.json"):
+                every = np.ones(len(V), bool)
+                s, npush = push_back(s, pos, [b for b in blds if hasattr(b, "push_back") and b.push_back(V, every) is not None])
+            if not outs and not npush:
                 continue
-            s2, nrem, _ = dr.rewrite_dae(s, pos, rule_of(outs))
+            s2, nrem = s, 0
+            if outs:
+                s2, nrem, _ = dr.rewrite_dae(s, pos, rule_of(outs))
+            if npush:
+                stats.setdefault("pushed_back", {})[sn.rsplit("/", 1)[1]] = npush
             if nrem:
                 stats["removed"][sn.rsplit("/", 1)[1]] = nrem
+            if nrem or npush:
                 if "<triangles" in s2:
                     new_files[sn] = s2.encode("utf-8")
                 else:
