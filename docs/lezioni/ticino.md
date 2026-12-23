@@ -1478,12 +1478,10 @@ rules for a new step are in docs/finish_steps.md, "Ticino zones". Mistakes and f
 - mly_points.py --ticino fetched 117 zones one square after the other: over 5 h without a word, close to the job's 340 min,
   and nothing would have been saved. Now 8 zones at a time, a time budget, and a failed zone keeps its old points. Any job
   that fetches for the whole canton needs these three from the start.
-<<<<<<< HEAD
 - Camera and object heights in the level `ticino` are metres above sea level (lake of Lugano 271, of Locarno 193). `z0` 150 of
   zones/ticino_plan.json is only the terrain block's offset: the camera plan of the reel (2026-12-23) had taken 150 m off
   every height and would have filmed from under the ground. Check a new plan against the heights of the AI roads
   (main/MissionGroup/AIRoads of ticino_base_1.zip, read with zipremote.py).
-=======
 - The ~200 ms frames of the long flight (Maroggia - Mendrisio, always the same 15 seconds of the flight, none on the way
   back, none in a flight that starts at Maroggia) are not the collision: with level.colRadius -1 they stay, while the
   frames over 33 ms halve (573 -> 265). With diagnostics the slow-frame lines now go to /ticino_slow.txt too.
@@ -1787,4 +1785,3 @@ Mistakes of the comparison itself, to not repeat:
 - Flown at Magliaso with the helper on: a move 130 -> 81 ms on average, nothing cooked by the game in 8 moves, same colours. Left in
   the frame: 32 ms of Lua (terrainFile) and 39 of first draw. The laps' counts of long frames hardly change (over 50 ms 13 ->
   10): 6 moves a lap are few among them, so judge a change of the move by the frames of the moves, not by the lap.
->>>>>>> origin/ticino

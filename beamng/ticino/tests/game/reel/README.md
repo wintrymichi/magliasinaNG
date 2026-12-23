@@ -11,14 +11,21 @@ Films Mendrisio, Lugano, Bellinzona and Locarno with the free camera (no car vie
 ## Steps
 
 1. Copy `lua/` and `scripts/` to `<user>\mods\unpacked\mngreel\`, `cfg.json` and `drives.json` to `<user>\mngreel\`.
+   Save `settings.json` first: the window becomes 1080x1920 borderless ("video") and the game keeps that.
 2. `<user>\settings\ticino.json`: save it, then `"preset": "aerial"` (view 80 km, far trees and houses in detail).
-3. SCOUT: `"mode": "frames"`, `"fps": 0.4` gives 2 to 5 pictures a shot in `<user>\screenshots\mngreel\<id>\`. Look at every
-   one: only the stations, the castles and the Lugano places come from the pipeline's data, the other points (town centre and
-   A2 of Mendrisio, Piazza Grande, the heights) are estimates. Correct `cfg.json` here in the repo.
-4. RECORD: `"mode": "live"` with a vertical window (1440x2560 or 1080x1920) on the virtual display and a recorder at 60 fps;
-   `out.txt` gives the start and end of each shot. If the flight stutters, `"mode": "frames"`, `"fps": 30` instead: smooth
-   whatever the frame rate, but water and clouds move too fast.
-5. Restore `ticino.json`, remove `mods\unpacked\mngreel`, `mngreel\` and `screenshots\mngreel\` once copied.
+3. SCOUT, about 45 min: `"scout": true`. Three pictures a shot in `<user>\screenshots\mngreel\<id>\`. Look at every one:
+   nothing under the ground, no hole beyond the installed zones, no car in the flights, nothing half loaded. Only the
+   stations, the castles, the A2 and the Lugano places come from the pipeline's data; the other points are estimates.
+   Correct `cfg.json` here in the repo and scout only the shots that changed.
+4. FILM, about 50 min and more if saving is slow: `"scout": false`. 30 pictures a second of film, 3,750 in all, whatever
+   the frame rate. `<user>\mngreel\out.txt` follows it and ends with `DONE`; a line `MISSING` is a picture not saved.
+5. One film a shot, all small enough to carry away:
+   `ffmpeg -framerate 30 -i <id>\%05d.jpg -c:v libx264 -crf 15 -pix_fmt yuv420p <id>.mp4`
+6. Restore `settings.json` and `ticino.json`, remove `mods\unpacked\mngreel`, `mngreel\` and `screenshots\mngreel\` once
+   the films are safe elsewhere.
+
+Cut: `/mnt/project-files/reel_quattro_citta/script/render.py <folder of films> out.mp4` (voice, subtitles, signs, end card;
+a missing shot becomes a grey card with its name).
 
 ## The seconds of driving
 
@@ -26,14 +33,15 @@ michi records them when at home (one minute a town); otherwise the `guida_*` sho
 `drives.json` by itself, 45 km/h at most, once seen from outside and once from the driver's seat. Lugano: the lake road to
 the LAC; Bellinzona: the north foot of Castelgrande; Locarno: the lake side.
 
-- `drives.json` is made from the AI roads of the PUBLIC base (`ticino-nightly`, old zones). Make it again from the base
-  that is filmed: `python3 make_drive.py <level>/main/MissionGroup/AIRoads/items.level.json drives.json` (needs scipy).
-- These shots need the engine's sound: game audio ON only while they are recorded, 0 again afterwards.
+- `drives.json` is made from the AI roads of the v3.6 zones (2026-12-23). If the zones are built again: `python3 make_drive.py <level>/main/MissionGroup/AIRoads/items.level.json drives.json` (needs scipy).
+- The pictures have no sound: the cut takes the engine from michi's own recording of 2026-12-22, the game stays silent.
 - scriptai keeps to the times of the points: after a hang it races to catch up. Watch the recording for that and for lamps
   or walls in the lane.
 
 ## Lessons
 
+- createScreenshot2 saves some frames after the call: the extension waits for each file before it moves the camera (as
+  magliaso_reel.lua of the December reel did). The first version of this kit moved on after one frame.
 - 2026-12-23: the heights of the level are metres above sea level (lake of Lugano 271, of Locarno 193). The first cfg.json and
   the older reel plan of 2026-12-21 took 150 m off them (`z0` of `zones/ticino_plan.json` is the terrain block's own
   offset): the cameras would have been under the ground. Found by comparing with the AI roads' heights.

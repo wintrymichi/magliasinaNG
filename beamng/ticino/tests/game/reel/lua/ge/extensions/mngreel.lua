@@ -1,19 +1,21 @@
 -- Camera flights of the "four towns" reel (2026-12-23, test tool, NOT in any mod). From the main menu it loads
 -- cfg.level at cfg.spawn, then for every shot of /mngreel/cfg.json: moves the free camera to its start, waits until the
 -- streamer has nothing left to do, and flies the path (Catmull-Rom through the points, eased at both ends).
--- cfg.mode "live":   the flight runs in real time; a screen recorder outside takes the window. /mngreel/out.txt has
---                    "SHOT <id> start/end" with the time of day, to cut the recording.
--- cfg.mode "frames": the camera stands still at each of seconds * fps positions and the game saves one picture each
---                    (screenshots/mngreel/<id>/00001.jpg): smooth at any frame rate; water and clouds run too fast.
+-- cfg.mode "frames": one picture at each of seconds * fps positions, screenshots/mngreel/<id>/00001.jpg: smooth at any
+--                    frame rate, no window to record; water and clouds run too fast.
+-- cfg.mode "live":   real time, for a screen recorder outside; /mngreel/out.txt has "SHOT <id> start/end".
+-- cfg.scout true:    only the first, middle and last picture of every shot.
 -- Shot: { "id", "seconds", "fov", "cam": [[x, y, z], ...], "look": [[x, y, z], ...] }, level metres (z = m a.s.l.).
 -- Drive: { "id", "seconds", "drive": <route of /mngreel/drives.json, make_drive.py>, "camera": "orbit" or "driver" }: the
--- car follows the points by itself (scriptai, no AI road map needed), always in real time, also in mode "frames".
+-- car follows the points by itself (scriptai, no AI road map needed) for "preroll" seconds, then in mode "frames" the
+-- physics runs at cfg.slow of its speed and a picture is saved every 1/fps s of simulated time.
 -- The camera never goes lower than cfg.clear metres over the ground or a roof.
 local M = {}
 
 local cfg, phase, t = nil, 'menu', 0
 local iShot, iFrame, quiet, lastLine, begun = 1, 0, 0, nil, false
 local lines, drives = {}, nil
+local pic, simT, simNext, asked, tries, lastXY = 0, 0, 0, nil, 0, nil
 
 local function out(s)
   lines[#lines + 1] = os.date('%H:%M:%S') .. ' ' .. s
@@ -86,13 +88,46 @@ local function countsLine()
   return jsonEncode({ s.moves, s.job or 0, s.objects or 0, s.forest or 0 })
 end
 
+-- createScreenshot2 takes the picture some frames later: nothing may move before the file is there
+local function shotFile(shot, n)
+  return string.format('screenshots/mngreel/%s/%05d', shot.id, n)
+end
+local function ask(shot, n)
+  local dir = 'screenshots/mngreel/' .. shot.id
+  if not FS:directoryExists(dir) then FS:directoryCreate(dir, true) end
+  createScreenshot2({ filename = shotFile(shot, n), writeJPG = true, superSampling = cfg.ss or 1 })
+  asked = 0
+end
+-- true once the picture asked for is on the disk (or given up after 4 tries)
+local function saved(shot, n, dt)
+  asked = asked + dt
+  if FS:fileExists(shotFile(shot, n) .. '.jpg') then asked, tries = nil, 0; return true end
+  if asked > 4 then
+    tries = tries + 1
+    if tries >= 4 then out(shotFile(shot, n) .. ' MISSING'); asked, tries = nil, 0; return true end
+    ask(shot, n)
+  end
+  return false
+end
+
+local function speed(k)
+  if not pcall(function() simTimeAuthority.setInstant(k) end) then be:setSimulationTimeScale(k) end
+end
+
+local function carAlpha(a)
+  local veh = getPlayerVehicle(0)
+  if veh then pcall(function() veh:setMeshAlpha(a, '', false) end) end
+end
+
+local function count(shot) return cfg.scout and 3 or math.max(2, math.floor(shot.seconds * (cfg.fps or 30) + 0.5)) end
+
 local function nextShot()
   iShot = iShot + 1
   phase, t, quiet, lastLine, begun = 'wait', 0, 0, nil, false
   if not cfg.shots[iShot] then out('DONE'); phase = 'done' end
 end
 
-local function run(dt)
+local function run(dt, dtS)
   t = t + dt
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngreel/cfg.json')
@@ -108,6 +143,9 @@ local function run(dt)
   elseif phase == 'settle' and t > (cfg.settle or 20) then
     commands.setFreeCamera()
     if extensions.ui_visibility then extensions.ui_visibility.setCef(false) end
+    if cfg.video then
+      pcall(function() GFXDevice.setVideoMode({ width = cfg.video[1], height = cfg.video[2], refreshRate = 60, displayMode = 'Borderless' }) end)
+    end
     if cfg.car then pcall(function() core_vehicles.replaceVehicle(cfg.car, {}) end) end
     drives = jsonReadFile('/mngreel/drives.json')
     if cfg.tod then core_environment.setTimeOfDay({ time = cfg.tod, play = false }) end
@@ -119,9 +157,11 @@ local function run(dt)
       if shot.drive then
         if not carToStart(shot) then out('SHOT ' .. shot.id .. ' no route or no car, skipped'); nextShot(); return end
         ticino_stream.followCamera(false)
+        carAlpha(1)
         commands.setGameCamera()
         core_camera.setByName(0, shot.camera or 'orbit')
       else
+        carAlpha(0)      -- the car never in a flight
         commands.setFreeCamera()
         ticino_stream.followCamera(true)
       end
@@ -130,42 +170,67 @@ local function run(dt)
     local l = countsLine()
     if l ~= lastLine then lastLine, quiet = l, 0 else quiet = quiet + dt end
     local late = t > (cfg.maxWait or 240)
-    if t > (cfg.minWait or 20) and (quiet > (cfg.quiet or 6) or late) then
+    -- a shot near the last one finds its tiles there already
+    local p = shot.drive and drives and drives[shot.drive] and drives[shot.drive][1] or shot.cam and shot.cam[1]
+    local near = lastXY and p and math.abs(p[1] - lastXY[1]) < 1500 and math.abs(p[2] - lastXY[2]) < 1500
+    if t > (near and cfg.minWaitNear or cfg.minWait or 20) and (quiet > (cfg.quiet or 6) or late) then
       if late then out('SHOT ' .. shot.id .. ' the streamer never got quiet: check the picture') end
       if shot.drive then carToStart(shot); carGo(shot) end
       out('SHOT ' .. shot.id .. ' start')
+      lastXY = p
       phase, t, iFrame = shot.drive and 'drive' or cfg.mode == 'frames' and 'frames' or 'live', 0, 0
+      pic, asked, tries = 1, nil, 0
     end
   elseif phase == 'drive' then
     local shot = cfg.shots[iShot]
-    if t > shot.seconds + 0.5 then
-      getPlayerVehicle(0):queueLuaCommand('ai.stopFollowing()')
-      out('SHOT ' .. shot.id .. ' end'); nextShot()
+    if cfg.mode ~= 'frames' then
+      if t > (shot.preroll or 0) + shot.seconds + 0.5 then phase = 'driveEnd' end
+    elseif t > (shot.preroll or 8) then
+      speed(cfg.slow or 0.04)
+      simT, simNext, phase = 0, 0, 'driveFrames'
     end
+  elseif phase == 'driveFrames' then
+    -- the car creeps on while a picture is written, a few mm at this speed
+    local shot = cfg.shots[iShot]
+    simT = simT + dtS
+    if asked then
+      if saved(shot, pic, dt) then pic = pic + 1 end
+    elseif pic > count(shot) then
+      phase = 'driveEnd'
+    elseif simT >= simNext then
+      simNext = simNext + shot.seconds / (count(shot) - 1)
+      ask(shot, pic)
+      if cfg.scout then
+        local q = getPlayerVehicle(0):getPosition()
+        out(string.format('%s picture %d: car at %.0f %.0f %.1f', shot.id, pic, q.x, q.y, q.z))
+      end
+    end
+  elseif phase == 'driveEnd' then
+    speed(1)
+    getPlayerVehicle(0):queueLuaCommand('ai.stopFollowing()')
+    out('SHOT ' .. cfg.shots[iShot].id .. ' end'); nextShot()
   elseif phase == 'live' then
     local shot = cfg.shots[iShot]
     place(shot, t / shot.seconds)
     if t > shot.seconds + 0.5 then out('SHOT ' .. shot.id .. ' end'); nextShot() end
   elseif phase == 'frames' then
-    -- one picture: place the camera, let cfg.hold frames pass (temporal antialiasing), save, and let it be written
+    -- one picture: place the camera, let cfg.hold frames pass (cfg.scoutHold s when scouting), save, wait for the file
     local shot = cfg.shots[iShot]
-    local n = math.floor(shot.seconds * (cfg.fps or 30) + 0.5)
-    local hold = cfg.hold or 4
-    local pic, step = math.floor(iFrame / (hold + 2)), iFrame % (hold + 2)
-    if pic >= n then out('SHOT ' .. shot.id .. ' end'); nextShot(); return end
-    place(shot, pic / math.max(1, n - 1))
-    if step == hold then
-      local dir = 'screenshots/mngreel/' .. shot.id
-      if not FS:directoryExists(dir) then FS:directoryCreate(dir, true) end
-      createScreenshot2({ filename = string.format('%s/%05d', dir, pic + 1), writeJPG = true, superSampling = 1 })
+    local n = count(shot)
+    if pic > n then out('SHOT ' .. shot.id .. ' end'); nextShot(); return end
+    place(shot, (pic - 1) / (n - 1))
+    if asked then
+      if saved(shot, pic, dt) then pic, iFrame, t = pic + 1, 0, 0 end
+    else
+      iFrame = iFrame + 1
+      if iFrame > (cfg.hold or 3) and (not cfg.scout or t > (cfg.scoutHold or 3)) then ask(shot, pic) end
     end
-    iFrame = iFrame + 1
   end
 end
 
 function M.onUpdate(dtReal, dtSim, dtRaw)
   if phase == 'done' then return end
-  local ok, err = pcall(run, dtRaw or dtReal or 0)
+  local ok, err = pcall(run, dtRaw or dtReal or 0, dtSim or 0)
   if not ok then out('ERROR in ' .. phase .. ': ' .. tostring(err)); phase = 'done' end
 end
 
