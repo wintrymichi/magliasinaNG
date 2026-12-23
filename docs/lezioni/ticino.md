@@ -1305,5 +1305,9 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
 - catene built a fascia round the roof and a pylon for every chain store: right for a supermarket of its own, but in Lugano
   21 of 32 are the ground floor of an old house or a block of flats (a fascia 27 m up, a pylon in a lane). In a zone those
   keep only their shop front (TOWN_H).
-- 22 of the 29 petrol stations of ti_1_0 have no canopy in the survey: they get neither pumps nor totem (fuel_stations and
-  benzinai_auto build only what the survey shows). Open: a small island without a canopy for them.
+- benzinai_auto on Lugano, seen only by running it there: (1) the atlas ran out of room with 11 brands and the step stopped
+  the build: benzinai.textures now makes the pictures smaller until they fit; (2) 12 of its 17 "canopies" were flat-roofed
+  houses, cut open: it looked for walls inside the outline only, the walls of a house stand on it. In a zone walls along
+  30 % of the outline (EDGE_WALLS) make it a house. Look at the renders, not at the count of stations built.
+- 18 of the 29 petrol stations of ti_1_0 have no canopy in the survey and get neither pumps nor totem: fuel_stations and
+  benzinai_auto build only what the survey shows. Open.

@@ -35,3 +35,14 @@ def test_thin_keeps_the_distance():
     d = np.hypot(*(P[k][:, None] - P[k][None]).transpose(2, 0, 1)) + np.eye(len(k)) * 9
     assert len(k) > 20 and d.min() > 2.0
     assert len(zd.thin(np.zeros((0, 2)), 2.0)) == 0
+
+
+def test_the_petrol_atlas_shrinks_when_the_brands_do_not_fit():
+    from PIL import Image
+
+    import benzinai
+
+    big = benzinai.textures(lambda A: [A.put("x%d" % i, Image.new("RGBA", (1400, 1700), (i, 0, 0, 255))) for i in range(8)])
+    files, A = big
+    assert files["t_benzinai_atlas.png"].size == (4096, 4096)
+    assert abs(A.aspect["x0"] - 1400 / 1700) < 1e-9

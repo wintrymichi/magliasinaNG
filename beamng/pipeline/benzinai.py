@@ -171,7 +171,14 @@ def textures(extra=None):
     if extra:
         extra(A)
     aspect = {k: im.size[0] / im.size[1] for k, im in A.ims.items()}
-    A = A.pack(4096)
+    while True:
+        try:
+            packed = A.pack(4096)
+            break
+        except ValueError:                                  # a city zone has 11 brands (Lugano): smaller pictures
+            A.ims = {k: im.resize((max(1, im.size[0] * 4 // 5), max(1, im.size[1] * 4 // 5)), Image.LANCZOS)
+                     for k, im in A.ims.items()}
+    A = packed
     A.aspect = aspect
     files = {"t_benzinai_atlas.png": A.im}
     # the cut-out letters take their opacity from opacityMap only (BeamNG 1.5 materials ignore the colour's alpha)
