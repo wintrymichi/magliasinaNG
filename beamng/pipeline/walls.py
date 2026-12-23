@@ -777,12 +777,17 @@ def carve_terrain(feet, xs, ys, H):
     hi = np.full(Hf.shape, -np.inf)
     top = np.full(Hf.shape, np.inf)
     ring_lo = np.full(Hf.shape, np.inf)
-    for poly, allv, zlo, ztop, zgr in feet:
+
+    def one(foot):
+        """The vertices one wall lowers to lo, raises to hi, holds under its top, and the ring lowered to ring_lo:
+        four (vertices, heights); None off the terrain."""
+        poly, allv, zlo, ztop, zgr = foot
+        none, rim = (np.zeros(0, np.int64), np.zeros(0)), (np.zeros(0, np.int64), np.zeros(0))
         x0, y0, x1, y1 = poly.bounds
         c0, c1 = max(int(np.floor((x0 - sq - xs[0]) / sq)), 0), min(int(np.ceil((x1 + sq - xs[0]) / sq)), nx - 1)
         r0, r1 = max(int(np.floor((y0 - sq - ys[0]) / sq)), 0), min(int(np.ceil((y1 + sq - ys[0]) / sq)), len(ys) - 1)
         if c1 < c0 or r1 < r0:
-            continue
+            return None
         C, R = np.meshgrid(np.arange(c0, c1 + 1), np.arange(r0, r1 + 1))
         C, R = C.ravel(), R.ravel()
         X, Y = xs[C], ys[R]
@@ -801,9 +806,9 @@ def carve_terrain(feet, xs, ys, H):
             side, own = wall_side(poly, X[ring], Y[ring], H0.reshape(len(ys), nx), xs, ys, SIDE_PROBE + 2 * sq)
             d = np.isfinite(zl) & np.isfinite(zt) & np.isfinite(own) & (zl > H0[fr] - 30.0) \
                 & (side < 0.5 * np.maximum(zt - zl, 0.0)) & (H0[fr] > np.maximum(own, zl) + RING_OVER)
-            np.minimum.at(ring_lo, fr[d], np.maximum(own, zl)[d])
+            rim = fr[d], np.maximum(own, zl)[d]
         if not hit.any():
-            continue
+            return none, none, none, rim
         C, R, X, Y = C[hit], R[hit], X[hit], Y[hit]
         j = cKDTree(allv).query(np.column_stack([X, Y]))[1]
         zl, zt, zg = zlo[j], ztop[j], zgr[j]
@@ -821,14 +826,18 @@ def carve_terrain(feet, xs, ys, H):
         known = np.isfinite(side)
         low[known & ~inside] = side[known & ~inside] < 0.5 * np.maximum(zt - zl, 0.0)[known & ~inside]
         d, u = ok & low, ok & ~low
-        np.minimum.at(lo, flat[d], zl[d] - 0.02)
         # v3.0: up to the ground behind the wall, but no higher than the ground SIDE_PROBE m out on the vertex's
         # side: the ground behind a wall is the highest DTM within R_SEARCH of it, on a narrow terrace (the railway
         # between the wall of the lake shore and the wall of the road above) the top of the next wall up, and the
         # terrace went up to it in teeth along the track
         cap_g = np.where(np.isfinite(own), np.maximum(own, h0), zg)
-        np.maximum.at(hi, flat[u], np.minimum(zg, cap_g)[u] - 0.05)
-        np.minimum.at(top, flat[u], zt[u] - 0.05)
+        return ((flat[d], zl[d] - 0.02), (flat[u], np.minimum(zg, cap_g)[u] - 0.05), (flat[u], zt[u] - 0.05), rim)
+    # the lowest and the highest of all the walls: the same in any order
+    for res in tilepool.pmap(one, feet, tilepool.workers(), chunksize=200, label="terrain at the walls"):
+        if res is None:
+            continue
+        for op, out, (k, z) in zip((np.minimum, np.maximum, np.minimum, np.minimum), (lo, hi, top, ring_lo), res):
+            op.at(out, k, z)
     down = np.isfinite(lo)
     Hf[down] = np.minimum(Hf[down], lo[down])
     up = np.isfinite(hi) & ~down

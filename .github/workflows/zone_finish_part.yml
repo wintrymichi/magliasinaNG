@@ -192,6 +192,7 @@ jobs:
         working-directory: beamng/pipeline
         env:
           PATCH_WORKERS: "1"
+          OPT_WORKERS: "4"
           MAGLIASO_CDAE: "1"              # compiled shapes: the perf_* steps and the slicer (cdae_cut.py) read them
         run: |
           # memory every minute: a runner shut down for memory leaves no traceback (ti_0_6)
