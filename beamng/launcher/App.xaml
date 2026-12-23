@@ -28,7 +28,7 @@
     <Style x:Key="Primary" TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="{StaticResource Blue}"/>
-      <Setter Property="FontFamily" Value="{StaticResource Heading}"/>
+      <Setter Property="FontFamily" Value="{DynamicResource Heading}"/>
       <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="FontSize" Value="19"/>
       <Setter Property="Height" Value="52"/>
@@ -192,7 +192,7 @@
     <Style x:Key="Go" TargetType="Button">
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Background" Value="{StaticResource Live}"/>
-      <Setter Property="FontFamily" Value="{StaticResource Heading}"/>
+      <Setter Property="FontFamily" Value="{DynamicResource Heading}"/>
       <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="FontSize" Value="20"/>
       <Setter Property="Height" Value="56"/>

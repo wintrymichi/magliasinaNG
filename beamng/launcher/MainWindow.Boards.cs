@@ -207,7 +207,7 @@ namespace MagliasinaLauncher
 
         string RouteText(Leaderboard.Route r)
         {
-            string t = r.Name + " · " + T.Get(r.Dir == "rev" ? "board.rev" : "board.fwd");
+            string t = r.Title + " · " + T.Get(r.Dir == "rev" ? "board.rev" : "board.fwd");
             if (r.Drivers > 0) t += " · " + T.F(r.Drivers == 1 ? "board.drivers1" : "board.drivers", r.Drivers);
             return t;
         }

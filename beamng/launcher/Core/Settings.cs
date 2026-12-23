@@ -20,7 +20,7 @@ namespace MagliasinaLauncher.Core
     {
         public string Repo { get; set; } = "wintrymichi/magliasinaNG";
         public string Channel { get; set; } = "stable";       // stable | nightly
-        public string Language { get; set; } = "auto";        // auto | it | en
+        public string Language { get; set; } = "auto";        // auto or a code of T.Languages
         public string GameFolder { get; set; }                // null: found on Steam
         public string UserFolder { get; set; }                // null: found by itself
         public bool OpenMap { get; set; } = true;

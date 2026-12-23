@@ -85,7 +85,8 @@ installs, updates and starts the Malcantone map.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
   at start a newer version of the installed channel is downloaded and installed, unless the game is running or the
   player went back to a version on purpose. Off in Settings.
-- Italian and English (Windows language, or Settings). Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
+- 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in
+  `Lang/<code>.txt`, checked by `python3 beamng/launcher/Lang/check.py`: a new text needs a line in each file. Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
 
 Installing outside `mods` was left out on purpose: BeamNG only mounts levels from its mods folder (or `mods\unpacked`),
 and the Ticino server showed what it takes to stream files in from elsewhere.

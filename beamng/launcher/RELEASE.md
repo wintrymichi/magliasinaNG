@@ -35,6 +35,9 @@ when you close the game.
 **Your photos** (1.13): your screenshots of the game in one place, ready for an Instagram post or story. **Notices**
 (1.13): the launcher tells you when somebody beats one of your times and when somebody joins the online server.
 
+**9 languages** (1.14): English, Italian, German, French, Spanish, Portuguese, Polish, Russian and Ukrainian, as on the
+website. It follows Windows; you can choose another one in Settings.
+
 **Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
 memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
 launcher, and the switch is in Settings.

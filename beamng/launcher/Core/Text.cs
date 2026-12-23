@@ -1,28 +1,60 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MagliasinaLauncher.Core
 {
-    /// <summary>Every text of the launcher in Italian and English. The language is the one set in the settings, else the
-    /// Windows display language (Italian for "it", English for everything else).</summary>
+    /// <summary>Every text of the launcher in the website's 9 languages: Italian and English here, the others in
+    /// Lang/&lt;code>.txt (one "key=text" per line, checked by Lang/check.py; a missing text shows in English). The language
+    /// is the one set in the settings, else the Windows display language, else English.</summary>
     public static class T
     {
+        /// <summary>Code, name in the language itself, culture of the dates and numbers.</summary>
+        public static readonly string[][] Languages =
+        {
+            new[] { "it", "Italiano", "it-CH" }, new[] { "en", "English", "en-GB" }, new[] { "de", "Deutsch", "de-CH" },
+            new[] { "fr", "Français", "fr-CH" }, new[] { "es", "Español", "es-ES" }, new[] { "pt", "Português", "pt-BR" },
+            new[] { "pl", "Polski", "pl-PL" }, new[] { "ru", "Русский", "ru-RU" }, new[] { "uk", "Українська", "uk-UA" },
+        };
+
         public static string Lang { get; private set; } = "it";
+        static Dictionary<string, string> other;      // the texts of Lang/<code>.txt, null for Italian and English
+
+        /// <summary>The heading font (Archivo, Latin letters only) has no Polish or Cyrillic letters.</summary>
+        public static bool OwnHeadingFont => Lang != "pl" && Lang != "ru" && Lang != "uk";
 
         public static void Use(string setting)
         {
             string l = setting;
             if (string.IsNullOrEmpty(l) || l == "auto")
-                l = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "it" : "en";
-            Lang = l == "it" ? "it" : "en";
-            Culture = new CultureInfo(Lang == "it" ? "it-CH" : "en-GB");
+                l = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            var language = Languages.FirstOrDefault(x => x[0] == l) ?? Languages[1];
+            other = language[0] == "it" || language[0] == "en" ? null : Load(language[0]);
+            Lang = language[0];
+            Culture = new CultureInfo(language[2]);
+        }
+
+        static Dictionary<string, string> Load(string lang)
+        {
+            var texts = new Dictionary<string, string>();
+            using (var r = new StreamReader(typeof(T).Assembly.GetManifestResourceStream("MagliasinaLauncher.Lang." + lang + ".txt"), Encoding.UTF8))
+                for (string line; (line = r.ReadLine()) != null;)
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0) texts[line.Substring(0, eq)] = Regex.Replace(line.Substring(eq + 1), @"\\(.)", m => m.Groups[1].Value == "n" ? "\n" : m.Groups[1].Value);
+                }
+            return texts;
         }
 
         public static CultureInfo Culture { get; private set; } = new CultureInfo("it-CH");
 
         public static string Get(string key)
         {
+            if (other != null && other.TryGetValue(key, out string text)) return text;
             if (Texts.TryGetValue(key, out var pair)) return Lang == "it" ? pair[0] : pair[1];
             return key;
         }
@@ -32,13 +64,16 @@ namespace MagliasinaLauncher.Core
         /// <summary>"2,1 GB" / "340 MB".</summary>
         public static string Size(long bytes)
         {
-            if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Culture) + " GB";
-            if (bytes >= 1L << 20) return (bytes / (double)(1L << 20)).ToString("0", Culture) + " MB";
-            return Math.Max(1, bytes / 1024).ToString(Culture) + " KB";
+            if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Culture) + Unit(" GB", " Go", " ГБ");
+            if (bytes >= 1L << 20) return (bytes / (double)(1L << 20)).ToString("0", Culture) + Unit(" MB", " Mo", " МБ");
+            return Math.Max(1, bytes / 1024).ToString(Culture) + Unit(" KB", " Ko", " КБ");
         }
 
+        static string Unit(string usual, string french, string cyrillic) =>
+            Lang == "fr" ? french : Lang == "ru" || Lang == "uk" ? cyrillic : usual;
+
         public static string Date(DateTime utc) =>
-            utc.ToLocalTime().ToString(Lang == "it" ? "d MMMM yyyy" : "d MMMM yyyy", Culture);
+            utc.ToLocalTime().ToString("d MMMM yyyy", Culture);
 
         public static string Duration(TimeSpan t)
         {
@@ -502,6 +537,14 @@ namespace MagliasinaLauncher.Core
             ["notice.beaten.text"] = new[] { "{0}: {1}, il tuo è {2}.", "{0}: {1}, yours is {2}." },
             ["notice.beaten.more"] = new[] { "E altri tempi superati: {0}.", "More times beaten: {0}." },
             ["notice.online.text"] = new[] { "Premi qui per entrare anche tu.", "Click here to join them." },
+
+            ["race.001"] = new[] { "Cronoscalata Magliaso – Pura", "Hill climb Magliaso – Pura" },
+            ["race.002"] = new[] { "Cronoscalata della Penudria", "Penudria hill climb" },
+            ["race.003"] = new[] { "Tornanti Astano – Banco", "Astano – Banco hairpins" },
+            ["race.004"] = new[] { "Giro dei villaggi Novaggio – Breno", "Village loop Novaggio – Breno" },
+            ["race.005"] = new[] { "Prova speciale rally Novaggio – Aranno", "Rally stage Novaggio – Aranno" },
+            ["github.limit"] = new[] { "GitHub ha rifiutato la richiesta (troppe richieste?): riprova fra qualche minuto.",
+                                       "GitHub refused the request (too many requests?): try again in a few minutes." },
         };
     }
 }

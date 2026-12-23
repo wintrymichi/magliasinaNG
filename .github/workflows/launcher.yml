@@ -397,6 +397,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           python -m pip install --progress-bar off -q lupa
+          python beamng/launcher/Lang/check.py
+          if ($LASTEXITCODE -ne 0) { throw "languages: exit $LASTEXITCODE" }
           python beamng/launcher/Online/test_online_lua.py
           if ($LASTEXITCODE -ne 0) { throw "lua test: exit $LASTEXITCODE" }
           python beamng/launcher/Online/test_perf_lua.py "$env:RUNNER_TEMP/perf_lua"
@@ -494,7 +496,7 @@ jobs:
           }
           Shoot 'new' 'perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en' {
+          $installed = {
             param($cfg, $usr)
             # two other mods (fast start) and the game on Ultra (the recommended graphics)
             New-Item -ItemType Directory -Force -Path (Join-Path $usr 'settings') | Out-Null
@@ -520,6 +522,8 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en' $installed
+          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
             fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null

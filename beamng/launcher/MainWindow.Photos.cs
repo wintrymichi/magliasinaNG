@@ -196,7 +196,7 @@ namespace MagliasinaLauncher
             if (list == null || list.Count == 0) return;
             beaten = list.OrderBy(b => b.TimeMs - b.MineMs).First();
             BeatenTitle.Text = T.F("notice.beaten.title", beaten.Nickname);
-            BeatenText.Text = T.F("notice.beaten.text", beaten.Route.Name + " · " + T.Get(beaten.Route.Dir == "rev" ? "board.rev" : "board.fwd"),
+            BeatenText.Text = T.F("notice.beaten.text", beaten.Route.Title + " · " + T.Get(beaten.Route.Dir == "rev" ? "board.rev" : "board.fwd"),
                                   Leaderboard.Time(beaten.TimeMs), Leaderboard.Time(beaten.MineMs))
                               + (list.Count > 1 ? " " + T.F("notice.beaten.more", list.Count - 1) : "");
             BeatenNotice.Visibility = Visibility.Visible;

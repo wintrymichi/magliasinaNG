@@ -60,9 +60,12 @@ namespace MagliasinaLauncher
 
         // ------------------------------------------------------------------------------------------------ texts
 
+        readonly FontFamily headingFont = (FontFamily)Application.Current.Resources["Heading"];
+
         void ApplyTexts()
         {
             T.Use(s.Language);
+            Application.Current.Resources["Heading"] = T.OwnHeadingFont ? headingFont : new FontFamily("Segoe UI");
             Subtitle.Text = T.Get("subtitle");
             StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
             NightlyBox.Content = T.Get("settings.nightly");
@@ -146,9 +149,8 @@ namespace MagliasinaLauncher
             settingUp = true;
             LangBox.Items.Clear();
             LangBox.Items.Add(new ComboBoxItem { Content = T.Get("settings.lang.auto"), Tag = "auto" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "Italiano", Tag = "it" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "English", Tag = "en" });
-            LangBox.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
+            foreach (var l in T.Languages) LangBox.Items.Add(new ComboBoxItem { Content = l[1], Tag = l[0] });
+            LangBox.SelectedIndex = Array.FindIndex(T.Languages, l => l[0] == s.Language) + 1;
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";

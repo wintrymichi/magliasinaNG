@@ -341,3 +341,15 @@ runner (backend) and in the game.
   without it, and the launcher then started "through Steam".
 - The first rules for the recommended graphics used the numbers of v3.2 (7.2 GB of video memory at Medium); the current map,
   v3.5, uses 4.8 GB at Low in 1440p, more than a 4 GB card has. Take the numbers from the newest release notes.
+
+## 1.14: nine languages (2026-12-23)
+
+- `BeamMPJoin.WriteJoinRequest` wrote `lang == "en" ? "en" : "it"`: with only two languages nobody noticed, a German
+  player would have read Italian in the game. Every test on a language asks "is it Italian?", else English.
+- The heading font (Archivo, Latin subset) has no Polish or Cyrillic letters. WPF takes the missing ones from another
+  font, letter by letter: Polish words would mix two fonts. For pl, ru and uk the resource `Heading` becomes Segoe UI,
+  which needs `DynamicResource` (a `StaticResource` keeps the font of the start).
+- Plurals: Polish, Russian and Ukrainian have three forms. Texts with a number are written "players: {0}", not
+  "{0} players".
+- The leaderboard server knows only the Italian name of a race: the launcher shows its own text by the number at the
+  start of the race id (`Route.Title`).
