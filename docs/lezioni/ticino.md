@@ -1846,3 +1846,7 @@ Mistakes of the comparison itself, to not repeat:
   69 ms three times, lugano_lac_decor 27-29 ms six times. The first two are 0.7 and 0.1 MB, so it is not their size. Guess: a
   shared texture nobody else holds then (bld_roof_coppi, 160 shapes; t_steep_bank). KEEP_MORE (Y_tieni) tests it.
 - With X_tutto the collision rebuild is the largest group: 48 of 160 frames, Lua 21 ms + physics 8, one engine call.
+- **There is little to take out of Lugano's collision** (the 247 cells round the PC's lap, 1.26 M triangles; the 9 cells round the car hold
+  47,000 on average, 100,000 at most). Asphalt is 36 %, concrete 23, rock 15. Over 6 m above the terrain 6 %, under it 1 %,
+  smaller than 0.01 m2 3 %: about a tenth in all, 1 ms of 17. Fewer rebuilds (COL_AHEAD_M) is the way that pays.
+- numpy: a uint16 height times 3500 overflows without a word (every triangle came out "12 m over the terrain"): astype(float) first.
