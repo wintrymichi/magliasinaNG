@@ -1,4 +1,2 @@
-# test of the faster finishing steps (thread tuz09r): goes to ticino-prova-velocita, not for a merge
-ti_1_0
-ti_0_m1
+# test of the faster builds (thread tuz09r): goes to ticino-prova-velocita, not for a merge
 ti_m1_0
