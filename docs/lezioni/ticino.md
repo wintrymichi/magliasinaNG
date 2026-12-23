@@ -1876,3 +1876,16 @@ Mistakes of the comparison itself, to not repeat:
 - "Failed to create resource" after the deletions were moved 15 s later: 7 -> 1 at Lugano, so those 6 were the deleted files. The one left, 93AF29EE...,
   is the map of h1_8448_2816, the window of the first jump. Cause open: with diagnostics on the log says now when each cache
   file is written and deleted. A hash in the log becomes a name again by hashing the helper's names h<gen>_<wx>_<wy> (seconds).
+- **Shapes stored instead of deflated in the zone zips (zip_store.py): flown at Lugano, no gain, closed.** 63.9 fps, 313 frames over 33 ms
+  against 66.9 and 234 (one flight each, the new files perhaps cold on the disk). My estimate of a third less per object came
+  from the inflating time in the cloud and a fit with much scatter: a cost that grows with the size of the file need not be
+  the reading of it. Do not make the zips three times larger for this.
+- Flown, one flight each: X_tutto at Lugano 151 frames over 33 ms against 277, at Magliaso 29 against 49. X_burst_diviso 236 against 277.
+- **Collision pieces were left behind for good (bug since 2026-10-26, on by default too).** A cell half made when the car's set of cells
+  changed stayed the job AND went into the queue: it was made twice, and nobody knew the first set of pieces any more. They
+  stayed in the physics, invisible, at the right place, in every later rebuild. Replay of the Lugano lap at 33 m/s: 152 pieces in the
+  scene, 122 known. Fixed (_setCols, stepCols); tests/col_leak.lua compares the scene with what the streamer knows.
+- **COL_HURRY_M 40 cost more than it was worth**: 70 rebuilds in the replay against 41 without; flown, 71 slow frames were rebuilds against 48
+  (Y_piu_X, X_tutto). 28 gives 49 rebuilds and the car never closer than 26 m to a missing cell, at 20 and at 33 m/s.
+- Count the causes by the `streamer:` word of the slow-frame line. In Y_piu_X 71 of the 132 lines after the start say reload and 26
+  made an object; a first summary had said 92 objects, 8 collision. The csv's colcell rows miss the rebuilds of a hurry.

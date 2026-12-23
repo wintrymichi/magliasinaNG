@@ -101,7 +101,7 @@ M.COL_SIDE_M = 60
 -- A new set is up to 12 cells instead of 3, made a few pieces every third frame, and the rebuild waited for the last of
 -- them: the car caught up with the missing cells (tests/col_ahead_edge.lua). When a cell this near is made and not yet in
 -- the physics, and no other one this near is still to make, the rebuild comes before the farther ones.
-M.COL_HURRY_M = 40
+M.COL_HURRY_M = 28         -- 40 asked for 70 rebuilds along the Lugano lap (flown: 71 slow ones), 28 for 49, 0 for 41
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
 -- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
@@ -846,10 +846,11 @@ function M._setCols(want, i, j)
       changed = true
     end
   end
-  -- the queue: the wanted cells not made yet, the car's own cell first; a cell half made stays where it is
+  -- the queue: the wanted cells not made yet, the car's own cell first; a cell half made is finished first (stepCols) and
+  -- must not be in the queue too: until 2026-12-23 it was, and was made twice, and the first set of its pieces stayed in the
+  -- physics for good, in every later rebuild (Lugano: 42 ms at the end of a lap)
   local q = {}
-  if C.job and want[C.job.key] then q[1] = C.job.key
-  elseif C.job then
+  if C.job and not want[C.job.key] then
     -- a half made cell no longer wanted: its pieces go too (they stayed in the scene before, and the cell made
     -- again later registered the same names: 56 "SimNameDictionary::insert" warnings in laptop run 3)
     for _, id in ipairs(C.job.ids) do delete(id) end
@@ -954,7 +955,7 @@ function M.stepCols(clock, budgetMs)
     if not job then
       local k = table.remove(C.queue or {}, 1)
       if not k then return true end
-      local ab = C.want and C.want[k]
+      local ab = not C.live[k] and C.want and C.want[k]
       local data = ab and readFile(files.map(string.format(M.COL_FILE, S.level, ab[1], ab[2])))
       if data and data:sub(1, 4) == 'TCC1' then
         local b1, b2, b3, b4 = data:byte(5, 8)
