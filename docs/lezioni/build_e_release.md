@@ -140,6 +140,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - discord.com is blocked in the cloud container (403): try the text with `--dry-run`, send only from GitHub Actions.
 - The text cut automatically out of the English notes was correct and dull (v3.5, v3.6): since 2026-12-24 every version
   has its own text, `docs/discord/<version>.md`, in Italian, with jokes and swear words (michi).
+- News that is no release (the Ticino): input `news`, started with `ref` = the branch, so it goes out before a merge. The
+  workflow's inputs are read from that branch.
+- A branch set back to main and pushed starts every push workflow whose paths main has changed since (Release, "exists
+  already", harmless): `[skip ci]` in the head commit. It also skips the tests of a PR: the last commit before a PR must not have it.
 - The first cut of long bullets ended lists at a comma as if they were complete ("77 lamps, far fewer pallets"): now "…".
 
 ## Publish zips with publish_zips.py (2026-12-24)
