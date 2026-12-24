@@ -72,6 +72,8 @@ namespace MagliasinaLauncher
             if (TopBar.ActualWidth <= 0) return;
             double Needed()
             {
+                // a Measure does nothing while the element itself is not marked: the word's change only marks its own parent
+                for (DependencyObject d = BoardsText; d != null && d != TopBar; d = VisualTreeHelper.GetParent(d)) (d as UIElement)?.InvalidateMeasure();
                 double sum = 0;
                 foreach (UIElement c in TopBar.Children) { c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); sum += c.DesiredSize.Width; }
                 return sum;

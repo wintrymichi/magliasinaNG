@@ -381,6 +381,7 @@ runner (backend) and in the game.
 - With the third tab the settings button was cut or gone in French, Portuguese, Russian and Ukrainian: a DockPanel cuts its last
   children without a word. `FitTopBar` takes the word off the leaderboards when it does not fit, and the screenshots now fail when
   the bar is too wide. Look at EVERY language after adding something to that bar.
+  WPF: `Measure` of a button after hiding a text deep inside gives the old width; mark every parent up to it (InvalidateMeasure) first.
 - The launcher must not come out before the release it reads is complete, or the players download 50 GB of the old map.
 - The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
   as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
