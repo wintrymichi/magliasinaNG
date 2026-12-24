@@ -9,18 +9,19 @@ hidden. They were not made to be seen:
    litter of the woods or the grass; and Bank looks different: t_forest_ground_02 takes all blue out of its dark colour
    (olive with black holes). Now a bank is a whole: ground of CORE degrees and more, with the ground of LOW and more round
    it, REACH squares at most; pieces under SPECK squares go, holes in it close. The rest of the old Bank becomes what lies
-   round it, the wood's litter or the grass (one_ground.QUIET: without plants). Squares with a wall or a house in them do
-   not count: their steep faces are inside it. BankWood (the ferns of the steep woods) keeps its plants and looks like
-   the litter round it. Specks of the Rock layer go, too.
+   round it, the wood's litter or the grass (one_ground.QUIET: without plants). A bank between meadows stays a meadow, all
+   of it. Squares with a wall or a house in them do not count: their steep faces are inside it. BankWood (the ferns of the
+   steep woods) keeps its plants and looks like the litter round it. Specks of the Rock layer go, too.
 2. Stretching. The game lays the textures of a terrain on it from straight above: on a bank of 60 degrees a picture is drawn
    out to twice its length down the slope, on one of 70 degrees to three times. (TerrainMaterial.useSideProjection does
    nothing in the game's own shaders of 0.41: shaders/common/terrain.) A picture that is squeezed beforehand comes out
-   right: the banks get DIRS layers, one for every direction they can fall, each with the drawing squeezed RATIO times
-   along that direction: right at 60 degrees, one and a half times too short or too long at 45 and 70.
+   right: the banks get DIRS layers, one for every direction they can fall, each with a picture RATIO times shorter along
+   that direction: right at 60 degrees, one and a half times too short or too long at 45 and 70.
 
-The drawing is our own (drawing(): earth, moss, small stones, twigs, dead leaves), because a picture of the game cannot be
-squeezed without a copy of it in the zip. Its mean is neutral (0.5): the banks have the colour of their base map at
-every distance, and ground_colours, which runs after this step, takes that from the ground round them.
+The pictures are our own (drawing(): earth, moss, small stones, twigs, the leaves of the chestnuts), because a picture of
+the game cannot be squeezed without a copy of it in the zip. Every direction is drawn by itself, with the same leaves at
+the same places. All the rest of the layers is the wood's litter (ForestFloor): base map, macro texture, strengths; and the
+pictures have the mean colour of the litter's detail texture. So a bank has the litter's colour from near and from far.
 
 At most MAX_LAYERS layers go into the game's terrain shader. Idempotent: a second run starts from the layers of the first.
 """
@@ -291,9 +292,9 @@ def bank_layers(lay, names, v, k):
     natural = meadow | np.isin(lay, ids(WOOD))
     bank = steep_ground(v, was | natural)
     out = nearest_natural(lay, names, was, natural)
-    # A bank between meadows is a meadow, too. The ground round it says so, not the strip of grass along the road.
+    # A bank between meadows is a meadow, too, all of it. The ground round it says so, not the strip of grass along the road.
     wood = np.repeat(np.repeat(share_of_wood(lay, names, lay.shape[0] // 2) > 0.5, 2, 0), 2, 1)
-    out = nearest_natural(out, names, was & bank & ~wood & ~np.isin(out, ids(MEADOW)), meadow)
+    out = nearest_natural(out, names, bank & ~wood & ~np.isin(out, ids(MEADOW)), meadow)
     bank &= wood | np.isin(out, ids((BANK,) + FALL))
     out[bank] = np.array(ids(FALL), np.uint8)[k[bank]]
     n = lambda m: int((pieces(m)[1] > 0).sum())
