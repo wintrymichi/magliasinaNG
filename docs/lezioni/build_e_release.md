@@ -183,3 +183,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Replacing a zip on a release takes minutes, and `gh release upload --clobber` deletes the old one first: with the new map
   under the name of the old one, a launcher that looked then would have found the old `_skin.zip` alone. publish_zips.py takes
   the old zips away first now, and uploads the new one last.
+- release.yml stopped at `mv` ("are the same file") when the zip on the draft already had its final name (first run of v3.6.1, 2026-12-24;
+  nothing was published). It renames only when the names differ now. To start it again the json must change in the same push.
