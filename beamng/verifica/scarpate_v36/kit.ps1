@@ -3,10 +3,10 @@
 #   .\kit.ps1 prep                 save mods\db.json and the settings, install the test script and its plan, show the mods
 #   .\kit.ps1 get -Sha <sha256>    the test zip from the draft release scarpate-test (gh) into $Work, checked
 #   .\kit.ps1 use new | use old    what the game loads: the test zip (copied into mods, v3.5 off), or v3.5 as installed
-#   .\kit.ps1 run <label> [-Flight] [-NoPhotos]    one start of the game; it quits by itself. The drive is always made
+#   .\kit.ps1 run <label> [-Flight] [-NoPhotos] [-NoDrive]    one start of the game; it quits by itself
 #   .\kit.ps1 results              pictures, numbers and logs -> $Results
 #   .\kit.ps1 clean                everything as it was before prep, and v3.5 on in the mods with the map's two small mods
-param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "", [string]$Sha = "", [switch]$Flight, [switch]$NoPhotos,
+param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "", [string]$Sha = "", [switch]$Flight, [switch]$NoPhotos, [switch]$NoDrive,
       [string]$Game = "G:\SteamLibrary\steamapps\common\BeamNG.drive",
       [string]$User = "$env:LOCALAPPDATA\BeamNG\BeamNG.drive\current",
       [string]$Work = "D:\scarpate_test2",
@@ -96,6 +96,9 @@ switch ($Step) {
     }
     "use" {
         $t = Join-Path $mods $InMods; $key = [System.IO.Path]::GetFileNameWithoutExtension($InMods)
+        # (what lies in $temp after prep comes from the test's other version: each one starts without)
+        if (-not (Test-Path $bak)) { throw "prep first" }
+        if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
         if ($What -eq "new") {
             Set-Active "magliaso_pura*" $false
             Set-Helpers $false
@@ -116,7 +119,7 @@ switch ($Step) {
         $out = Join-Path $data "out\$What"
         if (Test-Path $out) { Remove-Item $out -Recurse -Force }
         New-Item -ItemType Directory -Force $out | Out-Null
-        $run = @{ label = $What; photos = (-not $NoPhotos); ground = (-not $NoPhotos); drive = $true; flight = [bool]$Flight; quit = $true }
+        $run = @{ label = $What; photos = (-not $NoPhotos); ground = (-not $NoPhotos); drive = (-not $NoDrive); flight = [bool]$Flight; quit = $true }
         [System.IO.File]::WriteAllText((Join-Path $data "run.json"), ($run | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
         $csv = Join-Path $out "mem.csv"
         "time,ws_gb,private_gb,vram_mb" | Set-Content $csv
