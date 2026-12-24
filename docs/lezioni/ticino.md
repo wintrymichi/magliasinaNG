@@ -2058,3 +2058,5 @@ Mistakes of the comparison itself, to not repeat:
 - 2026-12-24, ti_2_9 stopped in forest_grass ("run forest_mosaic first"): forest_mosaic itself had failed on a shape without
   faces (understory.face_cells, np.concatenate of nothing) and build_level.nothing_there had taken that ValueError for
   "nothing there" and gone on. The error shown was one step late: look for "##[warning]nothing there" above it.
+- 2026-12-24: `cancel` does not stop the base job of ticino_all.yml (`if: always()`), it went on and held the next run
+  pending: use `POST /actions/runs/<id>/force-cancel`.
