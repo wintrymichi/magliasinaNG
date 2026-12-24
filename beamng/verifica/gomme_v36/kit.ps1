@@ -13,7 +13,7 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\gomme_v36_prova",
       [string]$Zip = "D:\scarpate_test\magliaso_pura_v3.6_nightly.zip",
       [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
-      [ValidateSet("edges", "where", "steps", "again")][string]$Test = "again")
+      [ValidateSet("edges", "where", "steps", "again", "layers")][string]$Test = "layers")
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "magliaso_pura_gomme_test.zip"
 $ErrorActionPreference = "Stop"
@@ -23,6 +23,7 @@ $lua, $planFile, $rampsZip = switch ($Test) {
     "edges" { "mnggomme.lua", "plan.json", "ramps.zip" }
     "where" { "mnggomme2.lua", "plan2.json", "ramps.zip" }
     "steps" { "mnggomme3.lua", "steps\plan.json", "steps\ramps.zip" }
+    "layers" { "mnggomme3.lua", "layers\plan.json", "layers\ramps.zip" }  # one step built in several ways, make_layers.py
     "again" { "mnggomme2.lua", "again\plan.json", "again\ramps.zip" }      # the ramps of 12 degrees, make_plan4.py
 }
 $data = Join-Path $User "mnggomme"
@@ -72,17 +73,19 @@ function Get-VramMB {
 $cache = Join-Path $User "temp\levels\magliaso_pura"
 $cacheBak = Join-Path $bak "temp_magliaso_pura"
 function Use-NewCache {
+    if (Test-Path (Join-Path $Work "our_cache.txt")) { return }            # (a second use new must not save the test's own cache)
     if (-not (Test-Path $cacheBak) -and (Test-Path $cache)) {
         if (Test-Path "$cacheBak.tmp") { Remove-Item "$cacheBak.tmp" -Recurse -Force }
         Copy-Item $cache "$cacheBak.tmp" -Recurse; Rename-Item "$cacheBak.tmp" (Split-Path $cacheBak -Leaf)
     }
     if ((Test-Path $cacheBak) -and (Test-Path $cache)) { Remove-Item $cache -Recurse -Force }
+    "the cache is the test's own from here on" | Set-Content (Join-Path $Work "our_cache.txt")
 }
 function Restore-Cache {
-    if (Test-Path $cacheBak) {
-        if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }
-        Copy-Item $cacheBak $cache -Recurse
-    }
+    if (-not (Test-Path (Join-Path $Work "our_cache.txt"))) { return }     # (use new was never run)
+    if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }           # (made by the test, also when there was none before)
+    if (Test-Path $cacheBak) { Copy-Item $cacheBak $cache -Recurse }
+    Remove-Item (Join-Path $Work "our_cache.txt")
 }
 
 Assert-GameClosed
