@@ -36,7 +36,31 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   at every outer road edge; the 12 cm traffic islands. Real kerbs puncture too: left as they are.
 - Writing DAE numbers with "%.4f" grew every array by trailing zeros: strip them (road_seams._set_z).
 
+## Humps in the asphalt (road_humps, 2026-12-24)
+
+- michi's "poligoni sulla Magliasina dopo Pura, tipo triangoli" (asked on 2026-12-22, found on 2026-12-24 with his screenshot):
+  single vertices of the road mesh, or a few in a row, 5-60 cm off the plane of the road near its outline. The first search
+  (2026-12-22) looked for holes and for asphalt higher than in v3.4 and found nothing, because v3.4 had them too. To find a
+  defect in a surface compare it with its own surroundings, not with an older version.
+- What did not work: the median of the neighbours (flags every bend and every slope); a vertex against its neighbours one by one
+  (a hump of three vertices hides its middle one); counting the vertices of the lips and skirts as dips. What works: the
+  plane most of the surroundings agree on (many planes through three of them, the best one refined), groups of wrong
+  vertices moved together, and only if the creases round them fall to less than half.
+- The tops of the roads have a texture mapping of their own (u, v = x, y times a constant); the lips of road_lips do not. That
+  tells the two apart in a released level, where they share the material (road_humps._planar).
+- A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
+  what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
+
 ## Pavements and kerbs (sidewalks)
+
+- v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
+  climbed or fell 2-4 m to the other one (30-70 degrees, 4,900 m2 on the whole map). The first fix (every vertex to its nearest
+  road) only moved the teeth: vertices at one place belong to two pieces, and between two roads the nearest one changes from
+  vertex to vertex. pavements gives each stretch to one road with a minimum cut (the least steep area and earth moved) and
+  repeats until nothing is left.
+- What hangs on a pavement when it rises or sinks: its kerb, the skirt left in the road shapes, the wall behind (its foot must go
+  deeper, its top must come up), lamps and signs. A kerb stretched down along a wall shows as stripes in its stones: where a wall
+  reaches the pavement the kerb goes behind it.
 
 - Up to the v3.1 test zip every pavement (mp_sidewalk) was meshed flush with the road (dz 0 on the shared edges): no
   kerb anywhere. The finish step `sidewalks` raises them on the built level (works on a folder, so a zip can be patched).

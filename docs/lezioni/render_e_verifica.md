@@ -17,6 +17,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   then write) so the hard-linked original stayed as it was. Cameras placed by hand at (x, y, z) without reading the
   terrain ended under the ground twice: take z from the .ter.
 
+- From a screenshot to its camera (2026-12-24, six of michi's): find 8-12 corners whose coordinates are known (roof corners, ends of walls,
+  road markings), solve eye, yaw, pitch, focal length AND the principal point by least squares with a robust loss. The
+  principal point is needed because screenshots arrive cropped, and two of six were resized unevenly (height 855 instead of 900):
+  with a fixed centre the solution was metres off. Then render v3.5 from there first: if the known defects do not show in the
+  render, the renderer (or the camera) is wrong, not the map.
+
 ## What render3d draws differently
 
 - render3d views of cuts were covered by big flat grey planes: the coarse far terrain (one vertex every 12 squares
@@ -33,3 +39,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   change by new files, so the original level is not touched.
 - render3d draws grey terrain rising in front of the roadside walls of the Cantonale that the game does not show
   (seen in every view of them, before and after): do not read it as a wall fault.
+- render3d reads .dae only. A released level (.cdae, streamed in tiles) needs level_shapes.LevelShapes: scene rows and stream entries,
+  the finest detail of each file, faces wound clockwise in the engine. Two traps of a renderer of its own: translucent materials
+  (mp_wear_*) drawn opaque look like polygons on the road; useSideProjection of Rock and Bank is ignored by the game's v1.5 terrain
+  renderer.

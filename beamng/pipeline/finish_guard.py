@@ -67,7 +67,7 @@ STEPS = {
     "roundabouts": step(False, after=["islands", "sidewalks"]),
     "road_seams": step(False, after=["markings", "road_wear", "yard_wear", "islands", "sidewalks", "roundabouts"]),
     "road_humps": step(False, after=["road_seams"]),
-    "pavements": step(True, after=["sidewalks", "road_seams", "road_humps"]),
+    "pavements": step(False, after=["sidewalks", "road_seams", "road_humps"]),
     "wall_tops": step(True, after=["pavements"]),
     "steep_skin": step(False),
     "steep_yards": step(False, after=["steep_skin"]),

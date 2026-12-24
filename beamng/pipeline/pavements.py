@@ -25,6 +25,7 @@ from road_humps import GROUP, SAME, Lift, Mesh, _faces_uv, _planar, cap_terrain
 
 PAVEMENTS = "roads/sidewalks"
 TOP = "mp_sidewalk"
+TRACKS = ("mp_road_dirt", "mp_road_gravel")    # no pavement belongs to them
 KERB = 0.12            # m over the road (sidewalks.KERB_H)
 STEEP = 0.36           # slope of a face (20 degrees) no pavement beside a road has
 OFF = 0.08             # m from its road's height plus the kerb: out of place
@@ -36,6 +37,7 @@ FOOT = 0.3             # m: a wall behind a pavement starts this far under it
 BESIDE = 1.5           # m: the top of a wall this near a raised pavement and lower than it is raised to it ...
 COPING = 0.05          # ... and this much more: a stone edge, not two surfaces showing through each other
 BEHIND = 0.6           # m: a kerb this near a wall as high as the pavement is behind its stones
+ROUNDS = 8
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
 
@@ -51,6 +53,15 @@ def pavement_faces(L):
                 t = t[n[:, 2] > 0.02 * np.linalg.norm(n, axis=1)]
                 out.append(t if s.group == PAVEMENTS else t + [0, 0, KERB])
     return np.concatenate(out)
+
+
+def whole(P):
+    """The mesh of the pavements P with its .twins and the piece every vertex belongs to (.comp)."""
+    M = Mesh(P, np.ones(len(P), bool))
+    M.twins = twins(M)
+    i, j = np.concatenate([M.E, M.twins]).T
+    M.comp = connected_components(coo_matrix((np.ones(len(i), bool), (i, j)), shape=(len(M.V),) * 2), directed=False)[1]
+    return M
 
 
 def twins(M):
@@ -77,7 +88,7 @@ def road_faces(L, P):
             n = np.cross(p[:, 1] - p[:, 0], p[:, 2] - p[:, 0])
             up = n[:, 2] > 0.3 * np.linalg.norm(n, axis=1)
             other.append(p[up])
-            if mat.startswith("mp_road_"):
+            if mat.startswith("mp_road_") and not mat.startswith(TRACKS):
                 u = U[np.isfinite(tree.query(s.world(V)[T].mean(1)[:, :2], distance_upper_bound=12.0)[0])]
                 road.append(p[up & _planar(p, u)])
     return np.concatenate(road), np.concatenate(other)
@@ -313,14 +324,20 @@ def pavements_step(root, report=None):
     if not len(P):
         print("pavements: none here", flush=True)
         return rep
-    M = Mesh(P, np.ones(len(P), bool))
-    M.twins = twins(M)
-    i, j = np.concatenate([M.E, M.twins]).T
-    M.comp = connected_components(coo_matrix((np.ones(len(i), bool), (i, j)), shape=(len(M.V),) * 2), directed=False)[1]
+    M = whole(P)
     road, other = road_faces(L, M.V)
-    S, comp = contacts(M, Mesh(road, np.ones(len(road), bool)))
-    z, r = level_heights(M, S, comp)
-    rep.update(r)
+    R = Mesh(road, np.ones(len(road), bool))
+    z, now, rep["rounds"] = M.V[:, 2].copy(), M, []
+    for _ in range(ROUNDS):
+        # (levelled, two pieces become one: what is left is looked at again as it is now)
+        new, r = level_heights(now, *contacts(now, R))
+        d = np.where(np.abs(new - now.V[:, 2]) < 0.01, 0, new - now.V[:, 2])
+        z += d[cKDTree(now.V).query(np.c_[M.V[:, :2], z])[1]]
+        r["moved"] = int((d != 0).sum())
+        rep["rounds"].append(r)
+        if r["moved"] < 20:
+            break
+        now = whole(np.c_[M.V[:, :2], z][M.F])
     dz = z - M.V[:, 2]
     dz[np.abs(dz) < 0.01] = 0
     s0, s1 = slopes(M, M.V[:, 2]), slopes(M, z)

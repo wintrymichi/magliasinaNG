@@ -54,3 +54,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   left by the drive-free cut are dropped. Neither builder can run in the cloud (no WORK data): both were checked by
   emulation on the released level (build_roadside with the road mesh as road surface reproduced the released rwalls to
   the mm; ring_smooth applied to the top rings of the released DAEs) and render3d before/after.
+- v3.6 (2026-12-24): the tops of the joined roadside walls (rwalls_*) still went up and down by half a metre every 5-10 m, one like
+  a whale's back (-205,-93): they follow the measured height. A real wall top is a line of a few straight pieces:
+  wall_tops.straight_top (in walls.roadside_runs for a build, step wall_tops on a released level; at most 0.43 m from the old
+  line). When the height of a wall changes, its texture must go on with the height (level_shapes.texture_goes_on), or the
+  stones are stretched.

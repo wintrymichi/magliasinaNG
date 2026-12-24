@@ -1,0 +1,127 @@
+# v3.6 with one ground (2026-12-24, michi: "puoi fixxare le scarpate una volta per tutte", then, after the renders, "ok
+# quando il malcantone ha finito le scarpate provalo sul pc"). It takes the two zips of the released v3.5 and runs STEPS
+# on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, wall_tops), then the terrain in the
+# place of the terrain skin (one_ground), then its colours. The map becomes ONE zip: there is no _skin zip any more.
+# Only the files that changed are packed again, so the rest of the zip keeps its bytes (small updates for the launcher).
+# Runs when beamng/nightly/v36_ground_stamp.txt changes on this branch. The stamp's first word:
+#   "test"  -> the zip and the reports on the DRAFT release scarpate-test (an in-game test, not for players)
+#   others  -> a dry run: only the reports
+name: nightly v3.6 one ground
+
+on:
+  push:
+    branches: [claude/project-thread-nckf4z]
+    paths: [beamng/nightly/v36_ground_stamp.txt]
+
+concurrency:
+  group: nightly-v36-ground
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  ground:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      OPENBLAS_NUM_THREADS: "1"
+      OPT_WORKERS: "4"
+      SRC: magliaso_pura_v3.5
+      SRC_MAP_SHA: c631ac5a2ea6062f5b6d7041dc386efe76a45c6e16e6514bf7db9f31fd08f26a
+      SRC_SKIN_SHA: d9f5c7afca6ca40ca60f5b0fab9418ec2c29771aa74466442171e64dd9857473
+      NAME: magliaso_pura_v3.6_nightly
+      DRAFT: scarpate-test
+      STEPS: >-
+        road_humps:road_humps:road_humps_step
+        pavements:pavements:pavements_step
+        wall_tops:wall_tops:wall_tops_step
+        one_ground:one_ground:one_ground_step
+        ground_colours:ground_colours:ground_colours_step
+    steps:
+      - name: Disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h .
+      - uses: actions/checkout@v4
+      - name: Mode
+        run: |
+          M=$(awk 'NR==1{print $1}' beamng/nightly/v36_ground_stamp.txt)
+          echo "MODE=$M" >> "$GITHUB_ENV"; echo "mode: $M"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencies
+        run: pip install --progress-bar off -r beamng/pipeline/requirements.txt
+      - name: Download and unpack v3.5 (map and skin)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports" "$MAGLIASO_ROOT"
+          cd "$RUNNER_TEMP/z"
+          for F in "$SRC.zip" "${SRC}_skin.zip"; do
+            curl -sSL --fail -o "$F" "https://github.com/$GH_REPO/releases/download/v3.5/$F"
+          done
+          echo "$SRC_MAP_SHA  $SRC.zip" | sha256sum -c -
+          echo "$SRC_SKIN_SHA  ${SRC}_skin.zip" | sha256sum -c -
+          unzip -q "${SRC}_skin.zip" -d "$RUNNER_TEMP/level"
+          unzip -q -o "$SRC.zip" -d "$RUNNER_TEMP/level"
+          rm "${SRC}_skin.zip"
+          touch "$RUNNER_TEMP/marker"
+          sleep 2
+          df -h .
+      - name: Steps
+        working-directory: beamng/pipeline
+        run: |
+          for S in $STEPS; do
+            IFS=: read -r STEP MOD FN <<< "$S"
+            echo "== $STEP ($MOD.$FN) $(date -u +%H:%M:%S)"
+            python -c "import importlib, sys; getattr(importlib.import_module(sys.argv[1]), sys.argv[2])(sys.argv[3], report=sys.argv[4])" \
+              "$MOD" "$FN" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/$STEP.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+            test "${PIPESTATUS[0]}" = 0
+          done
+      - name: Check of the finished level (a fault stops here)
+        working-directory: beamng/pipeline
+        run: |
+          python level_check.py "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/level_check.json" 2>&1 | tee -a "$RUNNER_TEMP/reports/steps.log"
+          test "${PIPESTATUS[0]}" = 0
+      - name: Pack (what changed; the skin's files are gone)
+        run: |
+          set -euo pipefail
+          Z="$RUNNER_TEMP/z/$NAME.zip"; mv "$RUNNER_TEMP/z/$SRC.zip" "$Z"
+          cd "$RUNNER_TEMP/level"
+          { find . -type f -newer "$RUNNER_TEMP/marker"; find levels/magliaso_pura/art/shapes/terrain_skin -type f 2>/dev/null || true; } \
+            | sed 's|^\./||' | sort -u > "$RUNNER_TEMP/changed.txt"
+          echo "$(wc -l < "$RUNNER_TEMP/changed.txt") files put back"
+          python - "$Z" "$RUNNER_TEMP/changed.txt" "$RUNNER_TEMP/gone.txt" <<'PY'
+          import os, sys, zipfile
+          have = {n for n in zipfile.ZipFile(sys.argv[1]).namelist() if not n.endswith("/")}
+          gone = sorted(n for n in have if not os.path.exists(n))
+          open(sys.argv[3], "w").write("".join(n + "\n" for n in gone))
+          print(len(gone), "files gone:", gone[:5])
+          PY
+          if [ -s "$RUNNER_TEMP/gone.txt" ]; then zip -q -d "$Z" -@ < "$RUNNER_TEMP/gone.txt"; fi
+          zip -q -9 -n .jpg:.png:.dds "$Z" -@ < "$RUNNER_TEMP/changed.txt"
+          python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries, zip ok')" "$Z"
+          ls -l "$Z"; sha256sum "$Z" | tee "$RUNNER_TEMP/reports/sha256.txt"
+          test "$(stat -c %s "$Z")" -lt 2147483648
+          (cd "$RUNNER_TEMP/reports" && zip -q -r "$RUNNER_TEMP/z/scarpate_reports.zip" .)
+      - name: "Reports (also on a failure)"
+        if: always()
+        run: cat "$RUNNER_TEMP/reports/steps.log" || true
+      - name: Test zip (draft release)
+        if: env.MODE == 'test'
+        run: |
+          set -euo pipefail
+          gh release view "$DRAFT" > /dev/null 2>&1 || gh release create "$DRAFT" --draft \
+            --title "$DRAFT (in-game test, not for players)" --notes "nightly_v36_ground.yml in test mode."
+          for F in "$NAME.zip" scarpate_reports.zip; do gh release upload "$DRAFT" "$RUNNER_TEMP/z/$F" --clobber; done
+          gh release view "$DRAFT" --json assets -q '.assets[] | "\(.name) \(.size)"'

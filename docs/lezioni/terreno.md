@@ -43,6 +43,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   2 cells left one small low patch. Check the build log's osm_channels / ha_osm_channels and the river near
   (-2250, -1060) in the first build with it.
 
+## Terrain textures and layers in the game's shader (2026-12-24)
+
+- **The size of a terrain texture counts SQUARES, not metres** (baseColorBaseTexSize and the others: shaders/common/terrain/
+  terrain.h.hlsl divides the position in squares by it; johnson_valley: 4096 squares of 0.75 m, size 4096). Ours said 12288
+  (metres) for 8192 squares: from v3.0 on the base maps were drawn 1.5 times too large from the south-west corner. Nobody saw
+  it while every layer had a colour of its own; since v3.4 wood and meadow share one map (edge_blend) and a meadow whose
+  place fell on a wood in the stretched map was BLACK. The first explanation (the textures subtract a fixed amount) was only a
+  part of it: before explaining a colour, compute it for a few places and compare with stills of the game.
+- What one sees is base + (macro - 0.5) * 2 * strength + (detail - 0.5) * 2 * strength, the base in linear light. The
+  game's textures are not neutral (t_macro_grass takes 0.055 off, t_macro_forest adds 0.13 of red): two layers with one base are
+  two colours. ground_colours gives each its own base map so that they meet in one.
+- The layers are blended from vertex to vertex: a paved vertex hidden under the edge of a road, a yard or a house shines out up to
+  1.5 m beside it (the pale smears of screenshot 6). one_ground gives such vertices the nearest natural layer.
+- The game splits a terrain square along 00-11 where row ^ column is even, along 01-10 where it is odd (corner = row, column).
+  Anything computed "on the terrain" with one split for all squares is up to decimetres off on a slope.
+
 ## Finding things on the terrain
 
 - A 3x3 median "tooth" scan near the roads found 28,000 vertices, mostly in villages (yards, sidewalks): not a way to find
