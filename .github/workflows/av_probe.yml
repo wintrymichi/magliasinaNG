@@ -1,4 +1,6 @@
-# Does geodienste.ch answer from a GitHub runner? One request (WFS capabilities), no data.
+# Which official services with the cadastral survey answer a GitHub runner? A handful of small requests, no bulk data:
+# geodienste.ch (one request, capabilities) and the federal download service data.geo.admin.ch (STAC: which collections
+# hold the survey, what files one item near Lugano offers, on which host).
 # Started by a change of beamng/ticino/av/probe_stamp.txt.
 name: av probe
 
@@ -15,6 +17,33 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: |
+      - name: geodienste.ch
+        run: |
           curl -sSL --max-time 60 -o /tmp/o -w '%{http_code} %{content_type}\n' "https://geodienste.ch/db/av_0/ita?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities"
           head -c 300 /tmp/o
+      - name: data.geo.admin.ch
+        run: |
+          python3 - <<'PY'
+          import json, time, urllib.request, urllib.error
+          S = "https://data.geo.admin.ch/api/stac/v1"
+          def get(u):
+              time.sleep(1)
+              try:
+                  return json.load(urllib.request.urlopen(u, timeout=60))
+              except urllib.error.HTTPError as e:
+                  print(e.code, u); return {}
+          u, found = S + "/collections?limit=100", []
+          for _ in range(15):
+              d = get(u)
+              for c in d.get("collections", []):
+                  t = (c["id"] + " " + c.get("title", "")).lower()
+                  if any(w in t for w in ("vermessung", "cadastr", "kataster", "parzell", "-vd.")):
+                      found.append(c["id"]); print(c["id"], "|", c.get("title"), "|", c.get("license"))
+              n = [l["href"] for l in d.get("links", []) if l["rel"] == "next"]
+              if not n: break
+              u = n[0]
+          for c in found:
+              d = get(f"{S}/collections/{c}/items?bbox=8.94,46.0,8.96,46.01&limit=3")
+              for i in d.get("features", []):
+                  print(c, i["id"], [(k, a.get("type"), a["href"]) for k, a in list(i["assets"].items())[:8]])
+          PY
