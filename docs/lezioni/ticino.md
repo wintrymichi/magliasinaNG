@@ -2010,3 +2010,5 @@ Mistakes of the comparison itself, to not repeat:
   a clear afternoon). Look at the size and the light of the first picture before the other 62.
 - Open: grass on the asphalt of the A2 by Mendrisio (8230, -13640) in the pictures of the scouting. The terrain layer there is Asphalt and
   no forest item stands on the road, so it is the GroundCover, perhaps from an old layer after a jump of the camera.
+- `castRayStatic(origin, dir, max)` gives back `max`, not nil, when it hits nothing: test `d < max`. The third wall test took five empty
+  directions for walls at exactly 22.0 m and reported three "went through" (2026-12-24).
