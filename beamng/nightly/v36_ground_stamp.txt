@@ -1,0 +1,2 @@
+publish 94c2530822612a744a9499850012a593ec08c256f333528fcb9082736c6c736e the zip of the release v3.6 on the pre-release nightly too
+normalise 51f744457a31638d6ef2ff15dc0f90cca3b81dab4ce8a7c882df6d1f429f074e the zip of build 7 (run 51615411314), written by Python's zipfile before its last test in the game

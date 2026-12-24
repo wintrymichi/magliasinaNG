@@ -6,9 +6,9 @@ only what changed. The one way to publish a zip that players install:
 1. the old versions: the zips on the release now (what players of this release have) and those of every --old-tag;
 2. a new zip not written by Python's zipfile is written again (zip_patch.normalise), IN PLACE: do this before testing or
    signing off a zip. --as-is leaves the bytes alone (a stable release takes the tested nightly's bytes);
-3. the update files, one per old version and zip; 4. upload: first the update files, then the zips (an update file for another zip than the one on the
-   release is ignored by the launcher, so nobody meets a half-changed release);
-5. with --prune: zips of --match that the new version does not have leave the release, with their update files.
+3. the update files, one per old version and zip; 4. upload of the update files (one for another zip than the one on the release is ignored by the launcher);
+5. with --prune: zips of --match that the new version does not have leave the release, and so do the update files to them;
+6. upload of the zips, last: while it runs the launcher finds no version rather than half of one.
 
 Needs gh (GH_TOKEN, GH_REPO) and gcc. --dry-run does everything but touch the release (release.yml: the update files lie
 beside the zips and go up with them; the tag need not exist).
@@ -141,11 +141,7 @@ def main(argv=None):
                 made.add(os.path.basename(patch))
                 if not a.dry_run:
                     upload(a.tag, patch)
-        for n, (z, sha) in new.items():
-            if a.dry_run or here.get(n, (None,))[0] == sha:
-                print("%s: %s" % (n, "dry run" if a.dry_run else "there already"), flush=True)
-            else:
-                upload(a.tag, z)
+        # before the zips: replacing one takes minutes, and a launcher that looks then must not find an old part of the map alone
         gone = [n for n in here if n not in new and is_zip(n, a.match)] if a.prune else []
         for n in here:                  # update files to an older zip, or of a zip that is gone
             of = n[:n.rfind(".zip.") + 4]
@@ -155,6 +151,11 @@ def main(argv=None):
             print("%s leaves %s" % (n, a.tag), flush=True)
             if not a.dry_run:
                 gh("api", "-X", "DELETE", "repos/%s/releases/assets/%d" % (os.environ["GH_REPO"], here[n][1]))
+        for n, (z, sha) in new.items():
+            if a.dry_run or here.get(n, (None,))[0] == sha:
+                print("%s: %s" % (n, "dry run" if a.dry_run else "there already"), flush=True)
+            else:
+                upload(a.tag, z)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return 0

@@ -1,0 +1,69 @@
+{
+  "name": "PastaAuto - Ticino",
+  "version": 3,
+  "type": "licenseplate",
+  "vars": {
+    "plate": {
+      "type": "string",
+      "default": "562804",
+      "minLength": 1,
+      "maxLength": 6
+    }
+  },
+  "format": {
+    "52-11": {
+      "size": [
+        1024,
+        196
+      ],
+      "background": "vehicles/common/licenseplates/mng_pastaauto_ti/ticino_background_d.png",
+      "emboss": 0.3,
+      "finish": {
+        "roughness": 0.5,
+        "metallic": 0.0,
+        "fgRoughness": 0.55,
+        "fgMetallic": 0.0
+      },
+      "root": {
+        "style": {
+          "width": 1024,
+          "height": 196
+        },
+        "children": [
+          {
+            "type": "text",
+            "name": "canton",
+            "text": "TI",
+            "font": "plate",
+            "fontSize": 145,
+            "fit": "shrink",
+            "color": "#111111",
+            "style": {
+              "position": "absolute",
+              "top": 15,
+              "left": 119,
+              "width": 143,
+              "height": 166
+            }
+          },
+          {
+            "type": "text",
+            "name": "plate",
+            "text": "{plate}",
+            "font": "plate",
+            "fontSize": 145,
+            "fit": "shrink",
+            "color": "#111111",
+            "style": {
+              "position": "absolute",
+              "top": 15,
+              "left": 300,
+              "width": 602,
+              "height": 166
+            }
+          }
+        ]
+      }
+    }
+  }
+}

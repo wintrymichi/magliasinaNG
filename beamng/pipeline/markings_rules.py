@@ -32,7 +32,7 @@ public cantonal directives for the VSS norms; summary with the sources: verifica
 6. pedestrian crossings at the marked crossings of OSM: yellow bars square to the road across the whole
    carriageway (interrupted at an island), the lines stopping before them;
 7. arrows only where OSM turn:lanes say so; painted splitter islands of roundabouts hatched where the
-   mesh shows no physical island; 'ZONE 30' at the gates of the 30 zones;
+   mesh shows no physical island; 'ZONA 30' at the gates of the 30 zones;
 8. the cantonal road Magliaso - Pura: the same rules, with its layout of 2022 measured in the photos
    (dati/cantonale_paint_2022.json, from the v1.1 paint): centre and edge lines only where it had them,
    nothing on the stretches without paint, its red bands laid again smooth along the road.
@@ -1417,7 +1417,7 @@ def arrows(roads, cx, paint, stats):
 
 
 def zone_texts(roads, junc, paint, stats):
-    """'30' and 'ZONE' (special marking) in the lane entering a 30 zone, ZONE_D m inside it."""
+    """'30' and 'ZONA' (special marking) in the lane entering a 30 zone, ZONE_D m inside it."""
     gates = []
     for r in roads:
         z = r.zone & r.paved
@@ -1457,7 +1457,7 @@ def zone_texts(roads, junc, paint, stats):
         zh = float(r.z[i]) - 0.1
         o = r.at(s1, t)
         polys = text_polys("30", o, fwd, R["zone_digit_h"], min(lane, 2.0), stroke=0.2, gap=0.3)
-        polys += text_polys("ZONE", o + fwd * (R["zone_digit_h"] + 0.8), fwd, R["zone_letter_h"], lane, stroke=0.16)
+        polys += text_polys("ZONA", o + fwd * (R["zone_digit_h"] + 0.8), fwd, R["zone_letter_h"], lane, stroke=0.16)
         for p in polys:
             paint.poly(np.asarray(p.exterior.coords)[:-1], zh, "white", "text")
         paint.add("zone30_text")

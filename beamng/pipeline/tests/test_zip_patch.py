@@ -103,5 +103,6 @@ def test_publish_one_update_file_per_old_version(tmp_path, versions, monkeypatch
     z = write(tmp_path / "m_v3.zip", new)
     publish_zips.main(["--tag", "nightly", "--old-tag", "v1", "--match", "m_*.zip", "--prune", z])
     names = [zip_patch.patch_name(z, [on[t][n]]) for t, n in (("nightly", "m_v2.zip"), ("v1", "m_v1.zip"))]
-    assert done == names + ["m_v3.zip", "-m_v2.zip", "-m_v2.zip.11.mngpatch", "-m_v3.zip.5.mngpatch"]
+    # the old zips leave before the new one comes: no moment with a part of the old version alone
+    assert done == names + ["-m_v2.zip", "-m_v2.zip.11.mngpatch", "-m_v3.zip.5.mngpatch", "m_v3.zip"]
     assert zip_patch.apply(str(tmp_path / names[0]), z, [on["nightly"]["m_v2.zip"]], str(tmp_path / "built.zip")) > 0

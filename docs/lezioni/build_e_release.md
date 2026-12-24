@@ -155,5 +155,29 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - One update file per old version. The first form had all the old versions in one file: fine from v3.5 alone (4.5 MB), but with
   v3.4 added every player downloaded 215 MB, found by the dry run of release.yml. The size of the old zips in the name
   tells the launcher which file is its own, without reading a zip.
-- The hill climb levels: `cronoscalata.yml` (branch claude/project-thread-lohfft, not on main) still uploads with `gh release
-  upload`. At its next run call publish_zips.py there, once per level (`--tag cronoscalata --match '<level>.zip'`).
+- The hill climb levels: `cronoscalata.yml` cuts them out of a release and publishes each with publish_zips.py
+  (`--tag cronoscalata --match '<level>.zip'`), since v3.6. Up to then it lived on another branch, used `gh release upload` and wanted
+  a `_skin.zip`.
+- A new zip step written before this rule kept the bare upload (the first `publish` of nightly_v36_ground.yml, 2026-12-24) and
+  packed with Info-ZIP: seen only when main was merged into the branch, one hour before the release, and the zip had to be
+  written again BEFORE its last test in the game (mode `normalise`), because the bytes that are tested are the ones that go
+  out. Merge main into a long branch before the last build, not after it.
+
+## v3.6, from the nightly to the stable release in one afternoon (2026-12-24)
+
+- michi may turn a nightly into the release at any moment ("lascia stare le gomme rilascia la nightly come stabile"): keep the
+  notes, the pictures and the texts of the site ready while the last build runs.
+- A merge of main into the branch starts every workflow whose paths main touched meanwhile (update_test_release.yml would have
+  run): `[skip ci]` in the merge commit, then a separate commit with the stamp.
+- What was still at an old version after v3.5, found by reading everything again: the badge of the README (3.4), docs/gallery.md (no
+  v3.5), the requirements on download.html (`install.8`, still the figures of v3.2), "What is new" links of old news that led to
+  the newest version. After a release: `grep -rn "<old version>" README.md web docs/*.md`, and read what stands there about sizes and
+  memory, which names no version.
+- The draft release that holds the test zip must hold ONE `magliaso_pura*.zip`: release.yml takes every other one for an old
+  version that players have.
+- Check every number and every "no more ..." of the notes against the reports of the build that goes out, not of one's own copy,
+  and let someone else do it: 14 straightened walls had become "the walls have a straight top", "782 of 916 places closed" were
+  worked on, not closed, and seven figures came from the copy of the build before.
+- Replacing a zip on a release takes minutes, and `gh release upload --clobber` deletes the old one first: with the new map
+  under the name of the old one, a launcher that looked then would have found the old `_skin.zip` alone. publish_zips.py takes
+  the old zips away first now, and uploads the new one last.

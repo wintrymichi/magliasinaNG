@@ -111,7 +111,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/edifici_e_tetti.md | Floating roofs, roof details, buildings from photos, landmarks |
 | docs/lezioni/vegetazione.md | Far-tree imposters, undergrowth, forest floor |
 | docs/lezioni/traffico_e_ai.md | AI roads, lanes, islands, give way, parking |
-| docs/lezioni/gare_e_classifiche.md | Time trials and leaderboards |
+| docs/lezioni/gare_e_classifiche.md | Time trials, leaderboards, the hill climb levels cut from each stable release |
 | docs/lezioni/launcher.md | The Windows launcher |
 | docs/lezioni/dati_prestazioni.md | Anonymous performance data: what is measured, sent and kept, the Cloudflare worker and its overview page |
 | docs/lezioni/beammp_server.md | The official BeamMP server and its self-updater |

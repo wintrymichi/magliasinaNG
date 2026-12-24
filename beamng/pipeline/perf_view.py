@@ -324,7 +324,8 @@ class Level:
             p = self.local(m.get("baseColorBaseTex"))
             im = srgb_lin(np.asarray(Image.open(p).convert("RGB"), np.float64) / 255) if p else None
             key = next((k for k in sorted(render3d.LAYER_COLORS, key=len, reverse=True) if nm.startswith(k)), "Mud")
-            self.layers.append((im, float(m.get("baseColorBaseTexSize", 1024)), srgb_lin(render3d.LAYER_COLORS[key])))
+            # (the size of a terrain texture counts squares, as in the game's shader)
+            self.layers.append((im, float(m.get("baseColorBaseTexSize", 1024)) * self.sq, srgb_lin(render3d.LAYER_COLORS[key])))
         self.heads, self.tex, self.stage = {}, {}, {}
         self._forest = None
 

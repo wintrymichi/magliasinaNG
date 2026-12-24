@@ -4,6 +4,55 @@ The terrain skin on steep banks and cuts: geometry, colours, textures, rock, gra
 
 Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
 
+## v3.6: the skin is gone (step one_ground, 2026-12-24)
+
+michi, six screenshots of v3.5: "puoi fixxare le scarpate una volta per tutte". Everything below about the skin is history:
+the steps still make it in a build, but only as the surface that one_ground then gives to the terrain itself.
+
+- **Every fault of the slopes came from having two grounds.** Pale patches = the end of the skin; the bare strips across the
+  banks = the skin stopped 0.7 m short of every border of its 192 m tiles (1.4 m of old terrain, 25 cm lower); sheets of
+  rock in the air and black holes = skin_grass took the earth of the skin away and left its rock over ground that had been
+  lowered. Ten steps had each repaired one of these on top of the others. When the third repair of a thing is needed, look
+  at why the thing is there.
+- The terrain alone can carry the slopes: a least squares fit of the game's own triangles (1.5 m) to the ground one saw
+  is 4.4 cm off on average (rms) over 5.2 km2, 3 % of it more than 10 cm. The skin cost 0.75 GB to download, 18 million
+  triangles and most of the collision.
+- The fit works because the vertices under a road count for nothing: they are free, and the bank's plane goes on down
+  under the asphalt. The ground meets the road along its edge instead of in steps of the grid.
+- What must go with the ground: the forest items that stood on the skin AND those buried in it (the first version moved only
+  what stood on top: bushes in the air), the scene group, the entries in stream/t_*.json, index.json and races.json, the far copies and
+  the collision twins. The two pictures mp_hard_bank borrows from the skin's folder stay
+  (whatever a materials.json outside the folder names).
+- mp_hard_bank (steep_yards) was the same mistake in the road shapes: 17 ha of yard faces painted like the skin. In a released
+  level (.cdae, three details, far copies, collision, merged materials) faces cannot be taken out everywhere, so their vertices go
+  0.6 m under the ground; in a build they are left out.
+- Failed: a point-in-triangle search that indexed all bank faces again for every shape ran 15 minutes without an end:
+  first cut both sides to their common box (level_shapes.pairs), and keep the result of the long part on disk before trying
+  the short one.
+- Check with level_shapes.LevelShapes: it lists what the game draws close up on a build and on a released level alike
+  (scene rows, stream tiles, far copies apart).
+
+After the first test in the game (31 photos, the same day):
+
+- **Teeth of ground beside roads and along slope tops.** The game splits its squares along alternating diagonals: an edge that runs
+  athwart the grid becomes a saw, and the least squares fit made it exact, tooth by tooth. one_ground now limits the twist of
+  a square (H00 - H01 - H10 + H11) to 0.4 m softly (SAW, W_SAW) and frees the old teeth near roads. Twist over 1 m within 8 m of
+  the drivable roads: 128,556 squares in v3.5, 94,261 with the first rule, 34,748 now. The limit is soft: do not assert it hard in a test.
+- The report's error of the fit rose from 5.2 to 12 cm with that and looked like a step back: the freed old teeth count in it. On the
+  ground the skin had covered it went from 5.3 to 6.8 cm. Compare a number over the same vertices or not at all.
+- **bank_ground, second drawing.** The terrain's texture is projected from above: on a 60 degree bank it is drawn 2 times as long, on
+  70 degrees 3 times. It was not thought of when the skin (which had a picture of its own) went. Eight copies of the
+  layer (BankFall0-7), each squeezed 2 times along the way its banks fall, put that right.
+- **Wrong assumption: "the game's Bank layer looks bad on banks".** It came from my own renderer, which had a stand-in for that
+  texture. In the game it is a good mossy ground, only stretched. The first drawing (leaves, neutral colours) would have been a
+  step back. Judge a layer of the game on photos of the game, and compare a drawing with it at the photo's true scale (b04:
+  the crop is 1.77 x 1.34 m of ground).
+- Other faults of that first drawing: leaves too small, the mean too yellow, dark gaps that came out green, banks in the wood given
+  grass by "the nearest natural layer", strips of leaves in meadow banks. All seen only side by side with a photo.
+- Render the WORST places first. The steepest banks were drawn for the first time after the test zip was built.
+- The bites in the edge of the asphalt look like the work of the step, now that the skin no longer lies over them. They were there
+  in v3.5: compare before blaming (docs/problemi_noti.md).
+
 ## Where the skin is and where it is not
 
 - The "stretched" cut slopes beside the roads (michi, 2026-10-22, "burroni") were NOT the steep skin: the skin stopped one
