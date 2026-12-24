@@ -6,7 +6,7 @@ names on the map are parodies (michi, 2026-12-18), so the lettering says "PastaA
 real wordmark and horn of the livery as it came are not in the repository.
 
 What it writes, beside levels/ (as radars.py does with the mod's Lua): the files of beamng/mod/vehicles, that is
-vehicles/citybus/mng_pastaauto* (configuration, skin, material), its controller, which writes FUORI SERVIZIO on the
+vehicles/citybus/mng_pastaauto* (configuration, its picture for the selector, skin, material), its controller, which writes FUORI SERVIZIO on the
 destination signs, and vehicles/common/licenseplates/mng_pastaauto_ti. No file of the game is copied or replaced: the
 names all carry mng_, and the configuration names the game's own parts and textures.
 
