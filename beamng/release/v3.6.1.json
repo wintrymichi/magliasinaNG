@@ -1,0 +1,9 @@
+{
+  "version": "v3.6.1",
+  "target": "d60ecb2daa9ff8bdef03edd694f6c61d02e69583",
+  "notes": "docs/release/RELEASE_v3.6.1.md",
+  "source_tag": "v361-prova",
+  "assets": [
+    {"from": "magliaso_pura_v3.6.1.zip", "to": "magliaso_pura_v3.6.1.zip", "sha256": "5b7c6355fa24425fd72553dd5213fb17a3aa61b264bd0d2776664d48ff83c6c3"}
+  ]
+}
