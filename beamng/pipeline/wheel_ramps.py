@@ -1,6 +1,7 @@
 """No edge that cuts a tyre (issue #15; michi 2026-12-24: "risolvi per una volta per tutte anche le gomme bucate").
 
-NOT PART OF THE BUILD: in the first game test (2026-12-24) as many tyres went flat with the ramps as without, 26 of 50 throws.
+NOT PART OF THE BUILD: in the game as many tyres go flat with the ramps as without, at 24 degrees and at 12 (tests of 2026-12-24,
+docs/lezioni/strade_e_cordoli.md: what was measured and where to start again).
 
 In BeamNG a tyre goes flat when one of its beams breaks (vehicle/beamstate.lua, beamBroken -> deflateTire): a node of
 the tread meets a vertical face at speed. The map is full of low vertical faces beside and on the asphalt, each from
@@ -32,11 +33,11 @@ import lite
 import perf_collision as pc
 from config import LEVEL_NAME, TER_X0, TER_Y0
 
-LIP_MIN = 0.03         # m: a smaller step is no edge for a tyre
+LIP_MIN = 0.025        # m: a smaller step is no edge for a tyre (in the game 2 cm never flattened one, 3 cm did)
 LIP_MAX = 0.45         # m: a higher one is a wall, a road on a wall, a step between two levels
 KERB_MAX = 0.20        # m: the same for what stands on paved ground and is no carriageway itself
-TAN = 0.45             # slope of a ramp (24 degrees, as road_lips)
-SLOPE = 0.15           # the slopes go up in steps of this
+TAN = 0.21             # slope of a ramp: 12 degrees never flattened a tyre in the game, 24 degrees did (third test, 2026-12-24)
+SLOPE = 0.1            # the slopes go up in steps of this
 STEEP = 0.9            # the steepest one, on a bank that falls away
 DROP_MAX = 0.6         # m from the border to the foot
 BURY = 0.03            # m: the foot goes this far under the ground

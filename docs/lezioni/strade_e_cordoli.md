@@ -98,9 +98,39 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 ## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise
 
+STATE: NOT SOLVED, stopped by michi on 2026-12-24 ("gomme in un secondo momento"). wheel_ramps is not in the build. Start again with
+the fifth test, which is ready and was never run (last point of this list of tests).
+Other way, asked by michi the same evening ("si può disattivare il fatto che le gomme si bucano? solo quello"): the mod's extension
+`magliaso_gomme` (mod/lua/ge and mod/lua/vehicle/extensions/magliaso/gomme.lua) gives the beams of the rubber an infinite breaking
+strength (`obj:setBeamStrength`) in every vehicle on our maps. The game deflates a tyre when any beam with a `wheelID` breaks, there is no
+switch for it. Test: `kit.ps1 -Test noburst`, `use installed`. First version, only the rubber's beams made unbreakable: still 7 of 16 throws
+with a flat tyre, because a broken beam of the RIM deflates the tyre too. With the rim's beams hidden from the puncture code 0 of 16,
+against 14 of 16 without the extension; rims, body and suspension still break. The present form (beamstate.beamBroken wrapped for the one call,
+nothing changed for good) and the loading by the mod's modScript are still to be tried in the game.
+
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
   vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where
   and at what a tyre goes flat (extensions.hook 'onTireDeflated' in the vehicle), with flat asphalt as the control, then build.
+- SECOND GAME TEST (where the first tyre goes flat): sliding over smooth asphalt 0 of 36 (0, 50, 90 degrees, to 80 km/h); every one of
+  the 10 places with a flat had a collision step where the wheel was, as low as 3-4 cm (p08, p29), and the 24 degree ramp on it did
+  not help (18 of 43 with, 16 of 42 without). So the edges ARE the cause and the ramp was too steep. 50 degrees of drift: about 2 of 3
+  throws, 15 degrees: about 1 of 10. In the game one broken beam of a wheel is a flat tyre (beamstate.lua, beamBroken).
+- A flat "6 m before the edge" was not "something else": the approach had other steps (2.4 m to each side, make_plan had looked only at
+  five lines and at the ramped surface). Look at the height profile under the wheel before naming a cause.
+- THIRD GAME TEST (one step on a smooth floor, 50 degrees of drift, 4 throws each): vertical 2 cm 0, 3 cm 1, 5 cm 2 flat tyres (all at
+  80 km/h); slopes of 3, 6 and 12 degrees, 3-12 cm high: 0 of 32. TAN is therefore 0.21 (12 degrees) and LIP_MIN 2.5 cm. A height too big for
+  12 degrees within 1.2 m takes the gentlest slope that reaches the ground. New edges on paved ground 2.6 -> 5.5 km (longer sides)
+  against about 1,040 km of steps with a ramp.
+- FOURTH GAME TEST (those ramps of 12 degrees at 18 real places, `-Test again`): 21 of 34 valid throws with a flat tyre with the ramps, 17
+  of 32 without; four flats only with the ramps (p10, p21 twice, p23), none only without. The ramps still cut the DAMAGE of the car a lot
+  (p22 80,017 -> 347, p15 and p25 too). In the files the ramp is a clean 12 degree slope at the places looked at (p03, p14, p21); p11 has a
+  piece without a ramp (7 cm). Ramp and pavement are ASPHALT like the test floor, so it is not the ground type.
+- HYPOTHESIS, NOT TESTED: the test floor was ONE surface; in the map the ramp is a second sheet over the ground and the old vertical face,
+  which both go on below it, and its foot goes under the ground. A tread node pressed a little into the ground may get under the sheet
+  and catch the old face. The fifth test (`kit.ps1 -Test layers`, `make_layers.py`, about 6 minutes of game) builds the same 10 cm step in
+  seven ways to decide it. If it is so, the ground and the face under a ramp must be cut out of the collision shapes (perf_collision
+  makes them) and the ramp welded to them; another sheet on top cannot work.
+- The third test looked like the answer because it left out what the map has: a bench must first repeat the failure it is meant to explain.
 
 - road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
   COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm
@@ -237,3 +267,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - 280 old pieces have no new one within 2 m. Most had slid down the bank and stand at the road again; the others were across yards, on
   level ground or inside walls. Check the "opened" list of the report after a change of the thresholds.
 - Not taken from the same commit: tyre_edges (wheel_ramps does it) and road_buildings (buildings out of the lanes, not reviewed).
+- `magliaso_gomme` as released in v3.6.1 (the wrapper, loaded by its own modScript from a mod zip) tried in the game on 2026-12-24: 0 flat of 16,
+  lowest pressure 196 kPa (204 at rest), 896 rubber beams on the ETK 800, no Lua error. Not tried: other cars, traffic, BeamMP, spike strips.

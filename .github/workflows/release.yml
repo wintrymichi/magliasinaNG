@@ -132,7 +132,7 @@ jobs:
               sleep 30
             done
             echo "$sum  $from" | sha256sum -c
-            mv "$from" "$to"
+            if [ "$from" != "$to" ]; then mv "$from" "$to"; fi    # (the draft can have the final name: v3.6.1)
           done < "$RUNNER_TEMP/assets.tsv"
           ls -l
 

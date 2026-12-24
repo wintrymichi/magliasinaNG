@@ -84,3 +84,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the scene and the stream, and the 94 shapes of the undergrowth stand in `art/forest/managedItemData.json` alone. Nobody saw it,
   the report counted plants and not their shapes (found on 2026-12-24 by reading the report beside the folder). Now
   `plant_shapes` adds them; the report says `own_shapes`.
+- `copy_scripts` gives the mod's Lua files names of the race. A new one in `lua/ge/extensions/magliaso/` without `local LEVEL = ...` stopped
+  the cut ("no LEVEL line", gomme.lua, found 2026-12-24 before v3.6.1), its name must be in the renaming pattern, and files under
+  `lua/vehicle/extensions/magliaso/` were not copied at all. Test: `test_cronoscalata.py`.

@@ -222,6 +222,35 @@ def plant_shapes(slv):
 
 
 # ------------------------------------------------------------------ the cut
+def copy_scripts(src, out):
+    """The scripts of the mod, under their own names."""
+    for f in glob.glob(os.path.join(src, "lua", "ge", "extensions", "magliaso", "*.lua")):
+        name = os.path.basename(f)
+        with open(f, encoding="utf-8") as fh:
+            t = fh.read()
+        t2 = re.sub(r'local LEVEL = "%s"' % SRC_LEVEL, 'local LEVEL = "%s"' % LEVEL, t)
+        if t2 == t and name != "gomme.lua":     # (that one names every level of ours itself)
+            raise SystemExit("no LEVEL line in " + f)
+        t2 = re.sub(r'"magliaso_(stream|tempi|radar|gomme)"', r'"%s_\1"' % MOD, t2)
+        dst = os.path.join(out, "lua", "ge", "extensions", MOD, name)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "w", encoding="utf-8", newline="") as fh:
+            fh.write(t2)
+    for f in glob.glob(os.path.join(src, "lua", "ge", "extensions", "magliaso", "*.txt")):
+        place(f, os.path.join(out, "lua", "ge", "extensions", MOD, os.path.basename(f)))
+    for f in glob.glob(os.path.join(src, "scripts", "magliaso_*", "modScript.lua")):
+        part = os.path.basename(os.path.dirname(f))[len("magliaso_"):]
+        with open(f, encoding="utf-8") as fh:
+            t = fh.read().replace("magliaso_" + part, MOD + "_" + part)
+        dst = os.path.join(out, "scripts", MOD + "_" + part, "modScript.lua")
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(dst, "w", encoding="utf-8", newline="") as fh:
+            fh.write(t)
+    # (the half of gomme.lua that runs inside the vehicles)
+    for f in glob.glob(os.path.join(src, "lua", "vehicle", "extensions", "magliaso", "*.lua")):
+        place(f, os.path.join(out, "lua", "vehicle", "extensions", MOD, os.path.basename(f)))
+
+
 def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
     if race:
         configure(race)
@@ -540,29 +569,7 @@ def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
     write_json(os.path.join(om, "info.json") + ".tmp", mi, indent=1)
     os.replace(os.path.join(om, "info.json") + ".tmp", os.path.join(om, "info.json"))
 
-    # --- the scripts, under their own names
-    for f in glob.glob(os.path.join(src, "lua", "ge", "extensions", "magliaso", "*.lua")):
-        name = os.path.basename(f)
-        with open(f, encoding="utf-8") as fh:
-            t = fh.read()
-        t2 = re.sub(r'local LEVEL = "%s"' % SRC_LEVEL, 'local LEVEL = "%s"' % LEVEL, t)
-        if t2 == t:
-            raise SystemExit("no LEVEL line in " + f)
-        t2 = re.sub(r'"magliaso_(stream|tempi|radar)"', r'"%s_\1"' % MOD, t2)
-        dst = os.path.join(out, "lua", "ge", "extensions", MOD, name)
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(dst, "w", encoding="utf-8", newline="") as fh:
-            fh.write(t2)
-    for f in glob.glob(os.path.join(src, "lua", "ge", "extensions", "magliaso", "*.txt")):
-        place(f, os.path.join(out, "lua", "ge", "extensions", MOD, os.path.basename(f)))
-    for f in glob.glob(os.path.join(src, "scripts", "magliaso_*", "modScript.lua")):
-        part = os.path.basename(os.path.dirname(f))[len("magliaso_"):]
-        with open(f, encoding="utf-8") as fh:
-            t = fh.read().replace("magliaso_" + part, MOD + "_" + part)
-        dst = os.path.join(out, "scripts", MOD + "_" + part, "modScript.lua")
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        with open(dst, "w", encoding="utf-8", newline="") as fh:
-            fh.write(t)
+    copy_scripts(src, out)
 
     # the same route: what the server checks must not change
     race2 = json.load(open(os.path.join(om, "race.race.json")))

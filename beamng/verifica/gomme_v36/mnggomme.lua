@@ -92,6 +92,7 @@ local function throw(job, v, variant, i, p, kmh)
   local lift = v:getInitialNodePosition(v:getRefNodeId()).z - v.initialNodePosBB.minExtents.z + 0.05
   v:setPosRot(at.x, at.y, at.z + lift, q.x, q.y, q.z, q.w)
   v:resetBrokenFlexMesh()
+  v:queueLuaCommand('if hydros then hydros.enableVibration = false hydros.enableFFB = false end')
   v:queueLuaCommand('input.event("parkingbrake", 1, 2)')
   job.sleep(0.5)
   ready(job, 30)
@@ -118,7 +119,7 @@ local function throw(job, v, variant, i, p, kmh)
   job.sleep(0.3)
   local gone = (v:getPosition() - top):dot(d)
   rows[#rows + 1] = string.format('%s,%s,%.3f,%d,%.3f,%.1f,%.1f,%.2f,%.2f,%.2f,%s,%s', variant, p.name, p.lip, kmh,
-    below - 0.6, edge, gone, high, (at0 - at):length(), simTimeAuthority.getReal(), before, ask(job, v))
+    below - 0.6, edge, gone, high, math.sqrt((at0.x - at.x) ^ 2 + (at0.y - at.y) ^ 2), simTimeAuthority.getReal(), before, ask(job, v))
   pcall(writeFile, out .. 'throws.csv',
     'variant,place,lip,kmh,down_to_ground,speed_at_edge,end_past_edge,height_at_edge,drift_before,game_speed,deflated0,broken0,damage0,deflated,broken,damage\n' .. table.concat(rows, '\n') .. '\n')
 end
@@ -145,17 +146,22 @@ local function throws(job, variant)
   say(string.format('%s: %d good throws, %d with a flat tyre', variant, n, flat))
 end
 
-local function dropRamps()
-  local gone = 0
+local function ramps()                            -- the ramps now in the level
+  local all = {}
   for _, name in ipairs(scenetree.findClassObjects('TSStatic') or {}) do
     local o = scenetree.findObject(name)
     if o and tostring(o.shapeName):find('/roads/ramps/', 1, true) then
-      o:delete()
-      gone = gone + 1
+      all[#all + 1] = o
     end
   end
+  return all
+end
+
+local function dropRamps()
+  local all = ramps()
+  for _, o in ipairs(all) do o:delete() end
   be:reloadCollision()
-  return gone
+  return #all
 end
 
 local function start()
@@ -168,10 +174,13 @@ local function start()
   say('start, game ' .. tostring(beamng_versiond or '?'))
   core_jobsystem.create(function(job)
     local ok, err = pcall(function()
-      job.sleep(20.0)
       quiet(true)
+      job.sleep(20.0)
       pcall(function() guihooks.trigger('ChangeState', { state = 'play' }) end)
       ready(job, 120)
+      local found = #ramps()                       -- (before half an hour of throws)
+      say('ramps in the level: ' .. found)
+      if found ~= plan.ramps then error('not the ramps of the plan') end
       core_vehicles.replaceVehicle('etk800', {})
       job.sleep(8.0)
       pcall(function() commands.setGameCamera() end)

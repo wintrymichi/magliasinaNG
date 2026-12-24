@@ -1,6 +1,6 @@
 """Zip the built level as a BeamNG mod: <ROOT>/dist/<name>.zip with levels/magliaso_pura/... and the level's
 missions (v3.0.40, races.py): gameplay/missions/magliaso_pura/... beside the level folder, and (v3.2, radars.py) the
-mod's Lua: lua/ge/extensions/magliaso/*.lua and scripts/magliaso_*/modScript.lua.
+mod's Lua: lua/ge/extensions/magliaso/*.lua, lua/vehicle/extensions/magliaso/*.lua and scripts/magliaso_*/modScript.lua.
 
 Development files of the validation tour are left out. The archive goes into the user's
 mods folder (or is installed from the zip).
@@ -71,7 +71,7 @@ def main(name):
                 for f in sorted(files):
                     src = os.path.join(root, f)
                     rel = os.path.relpath(src, base).replace("\\", "/")
-                    if not (rel.startswith("lua/ge/extensions/magliaso/") or rel.startswith("scripts/magliaso_")):
+                    if not rel.startswith(("lua/ge/extensions/magliaso/", "lua/vehicle/extensions/magliaso/", "scripts/magliaso_")):
                         continue                         # only the mod's own files, never a test script left there
                     add(z, src, rel, zipfile.ZIP_DEFLATED, when)
                     n += 1; size += os.path.getsize(src)
