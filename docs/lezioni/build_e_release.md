@@ -128,6 +128,18 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
   the workflow file did not start it (paths: `beamng/release/*.json`).
 
+## The Discord message (discord_changelog.yml, 2026-12-24)
+
+- A release created by a workflow with its GITHUB_TOKEN starts no `release` event: a workflow with only `on: release`
+  would never have run. It follows `release.yml` with `workflow_run`, which works only once the file is on main. A new
+  workflow that publishes stable releases must be added to its `workflows:` list.
+- Do not trust the result of the release run (v3.4 failed after creating the release): the latest release is announced
+  when it was published after the run started.
+- The pictures of the notes point to main and are there only after the docs PR is merged: the script then takes them
+  at the commit of the release run.
+- discord.com is blocked in the cloud container (403): try the text with `--dry-run`, send only from GitHub Actions.
+- The first cut of long bullets ended lists at a comma as if they were complete ("77 lamps, far fewer pallets"): now "…".
+
 ## Publish zips with publish_zips.py (2026-12-24)
 
 - Every zip that players install goes on its release with `beamng/release/publish_zips.py` (nightly_build.yml, nightly_patch.yml and
