@@ -67,6 +67,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   45 degrees), or would leave a pavement, a new step, a sharper crease or a steeper face, stays as it is, with 4 m round it.
 - Look at every place that moves most (rsview: two hill shades side by side, 18 places on a sheet): 49 places over 0.6 m, five minutes, and it
   showed driveways that end on a pavement, which the numbers called a success.
+- From above a wall is a thin line: one of those 49 places, (-4467, 1190), looked right from above and is wrong from the road. A strip of
+  asphalt at the foot of a retaining wall belongs in the mesh to the road on top of the wall; it was lifted to that road by 1.5 m and now
+  leans against the wall. Looked at 40 more from the road, before and after side by side (the vertices with a wall in plan between them and
+  the part of the road that stays, 344 places): this is the only bad one, so it stayed in the nightly. For a next version:
+  such vertices should stay.
 - road_humps.Mesh took the vertex numbers of scipy's connected_components (int32) into the keys of the edges (first * count +
   second): over 46,341 vertices they overflow without a warning, and some 5,000 of 6.7 million edges were taken for others. Cast
   labels to int64 before arithmetic (tests/test_road_steps.py has a mesh of 90,000 vertices).

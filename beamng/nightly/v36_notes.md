@@ -25,3 +25,15 @@ It is the v3.5 release with the ground beside the roads made anew, and some smal
 - The wayside cross of Bedigliora stands at the right junction, where the roads to Curio and Banco meet.
 - A yellow bus of the Ticino valleys, the *PastaAuto*: a configuration of the Wentward DT40L with a Ticino number plate.
   Livery by rayselmoni.
+
+**Measured** in the game against v3.5 on the same PC (RTX 4070, 2560 x 1440), the same flight from Manno over Agno to Magliaso:
+
+| | v3.5 | v3.6 nightly |
+|---|---|---|
+| Average | 60.3 fps | 66.6 fps |
+| Frames over 20 / 33 / 50 ms | 563 / 5 / 1 | 173 / 2 / 0 |
+| Level loads in (empty cache) | 95 s | 81 s |
+| RAM, VRAM at most | 15.8 GB, 10.1 GB | 15.6 GB, 9.8 GB |
+
+**Not in this build:** the tyres that burst at some kerbs and road edges. That repair comes with a later nightly.
+What we know is still wrong is listed in `docs/problemi_noti.md`.
