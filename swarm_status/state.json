@@ -1,55 +1,55 @@
 {
  "schema": 1,
- "updated": "2026-12-24T17:09:03Z",
+ "updated": "2026-12-24T18:11:35Z",
  "sessions": [
   {
    "name": "Rendere il Ticino fluido come il Malcantone",
    "session_id": "session_01FD2gfx9JoFc9hN8TfodUmv",
    "status": "working",
-   "checklist": "✓ Tutte le 87 zone ricostruite con il nuovo dettaglio\n✱ Unione finale delle 87 zone in una mappa\n✓ Pubblicazione preparata (file, installer, testo della release)\n○ Pubblicare appena l'unione finisce senza errori\n○ Dire al thread del launcher di accendere la scheda Ticino\n○ Aggiornamento con le nuove scarpate e strade\n○ Prova sul PC (quando la vuoi tu)",
+   "checklist": "✓ Tutte le 87 zone costruite di nuovo e unite in un livello solo\n✓ File del Ticino completi e online (circa 60 GB)\n✱ Scarico la versione pubblicata sul PC, pronto verso le 19:17\n○ Prova di circa 15 minuti: avvio, quattro città, Gottardo, zone di confine, fps e scatti (parte quando il launcher sul PC è chiuso)\n○ Dare il via libera al launcher, solo se la prova passa\n✓ Gomme che non scoppiano (v3.6.1) pronte per il prossimo aggiornamento\n✓ Strade e scarpate della v3.6 su due zone di prova\n✱ Controllo di quelle due zone: trovato e corretto un materiale mancante alle entrate delle gallerie\n○ Strade e scarpate della v3.6 su tutte le zone",
    "task_summary": "",
-   "context_used": 365994,
+   "context_used": 143217,
    "context_max": 500000,
-   "rate_5h": 0.21,
-   "rate_7d": 0.17,
+   "rate_5h": 0.29,
+   "rate_7d": 0.18,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
    "now": null,
-   "read_at": "2026-12-24T17:08:50Z",
+   "read_at": "2026-12-24T18:10:39Z",
    "usage": {
-    "cache_read": 384536463,
-    "cache_write": 15703717,
-    "input": 286025,
-    "output": 1854150,
-    "cost_usd": 203.81813821
+    "cache_read": 386666669,
+    "cache_write": 15799262,
+    "input": 300901,
+    "output": 1867608,
+    "cost_usd": 205.33737676
    },
    "key": "",
    "short": "Ticino",
-   "rate_read_at": "2026-12-24T17:06:03Z"
+   "rate_read_at": "2026-12-24T18:06:46Z"
   },
   {
    "key": "scarpate",
    "short": "scarpate",
    "name": "Sistemare le scarpate una volta per tutte",
    "session_id": "session_01FD2gfwtUpkwEA6SK4Kk2GU",
-   "status": "working",
-   "read_at": "2026-12-24T17:08:50Z",
-   "context_used": 363559,
+   "status": "completed",
+   "read_at": "2026-12-24T18:10:39Z",
+   "context_used": 194195,
    "context_max": 500000,
    "task_summary": "",
-   "checklist": "✓ Mappa finita in un solo zip da 1,90 GB\n✓ Swarm: sito, numeri delle note e aggiornamento dalla v3.5 controllati\n✓ Ultimo controllo sul PC: si carica in 79 s, nessun errore nuovo, i due punti dopo Pura sono lisci\n✓ Release v3.6 online come stabile alle 18:02, stessa mappa anche come nightly\n✓ Annuncio su Discord partito da solo, una volta sola\n✓ Tutto unito in main (PR #193, test passati) e sito aggiornato alla v3.6\n✓ Codice finale passato al thread del Ticino, PC libero per gli altri\n✱ 5 salite cronoscalata rifatte dalla v3.6, con i cespugli che prima mancavano: tagliate tutte e cinque, GitHub le sta pubblicando\n✱ Provo l'aggiornamento piccolo con i file veri della release, come lo fa il launcher\n○ Controllo dei 5 zip e chiusura",
+   "checklist": "✓ Mappa finita in un solo zip da 1,90 GB\n✓ Swarm: sito, numeri delle note e aggiornamento dalla v3.5 controllati\n✓ Ultimo controllo sul PC: si carica in 79 s, nessun errore nuovo, i due punti dopo Pura sono lisci\n✓ Release v3.6 online come stabile alle 18:02, stessa mappa anche come nightly\n✓ Annuncio su Discord partito da solo, una volta sola\n✓ Tutto unito in main (PR #193, test passati) e sito aggiornato alla v3.6\n✓ Aggiornamento piccolo provato con i file veri della release: 174 MB, il risultato è identico allo zip intero\n✓ 5 salite cronoscalata rifatte dalla v3.6 e pubblicate, con i cespugli che prima mancavano\n✓ Codice finale passato al thread del Ticino, PC libero per gli altri",
    "usage": {
-    "cache_read": 238510982,
-    "cache_write": 5948481,
-    "input": 179271,
-    "output": 1914624,
-    "cost_usd": 133.83216897
+    "cache_read": 308374103,
+    "cache_write": 8039243,
+    "input": 217679,
+    "output": 2439429,
+    "cost_usd": 173.41081696
    },
-   "rate_5h": 0.21,
-   "rate_7d": 0.17,
+   "rate_5h": 0.29,
+   "rate_7d": 0.18,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T17:06:03Z"
+   "rate_read_at": "2026-12-24T18:06:46Z"
   },
   {
    "key": "terreno",
@@ -69,11 +69,11 @@
     "output": 117337,
     "cost_usd": 10.86465387
    },
-   "rate_5h": 0.21,
-   "rate_7d": 0.17,
+   "rate_5h": 0.29,
+   "rate_7d": 0.18,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T17:06:03Z"
+   "rate_read_at": "2026-12-24T18:06:46Z"
   }
  ],
  "tasks": [
@@ -291,30 +291,30 @@
  ],
  "agents": [
   {
-   "name": "principale: scarpate",
-   "tokens": 293655561,
-   "cache_read": 286405377,
-   "output": 9293,
-   "fresh": 7250184,
-   "tool_uses": 2053,
-   "messages": 1168,
+   "name": "principale: Ticino",
+   "tokens": 185150531,
+   "cache_read": 181548789,
+   "output": 8958,
+   "fresh": 3601742,
+   "tool_uses": 1336,
+   "messages": 740,
    "model": "claude-opus-5-6",
-   "doing": "Bash: Push the corrected note and follow the hill climb jobs",
-   "seen": "2026-12-24T17:06:36Z",
+   "doing": "Bash: Compare the two zones' ground along their border",
+   "seen": "2026-12-24T18:08:52Z",
    "state": "working"
   },
   {
-   "name": "principale: Ticino",
-   "tokens": 173885410,
-   "cache_read": 170514973,
-   "output": 8532,
-   "fresh": 3370437,
-   "tool_uses": 1259,
-   "messages": 687,
+   "name": "principale: scarpate",
+   "tokens": 303197351,
+   "cache_read": 295756600,
+   "output": 9586,
+   "fresh": 7440751,
+   "tool_uses": 2111,
+   "messages": 1203,
    "model": "claude-opus-5-6",
    "doing": "mcp__hearthbot__no_reply_needed:",
-   "seen": "2026-12-24T17:03:42Z",
-   "state": "working"
+   "seen": "2026-12-24T17:40:17Z",
+   "state": "completed"
   },
   {
    "name": "principale: scatti del terreno",
@@ -573,14 +573,14 @@
   "finished_with_tokens": 18,
   "finished_without_tokens": 3,
   "tool_uses_finished_agents": 1531,
-  "tokens_all": 704098203,
-  "tokens_cache_read": 679987412,
-  "tokens_fresh_input": 24110791,
-  "tokens_output": 27684,
-  "tool_uses_all": 4912,
+  "tokens_all": 724905114,
+  "tokens_cache_read": 700372451,
+  "tokens_fresh_input": 24532663,
+  "tokens_output": 28403,
+  "tool_uses_all": 5047,
   "transcript_span": [
    "2026-12-22T21:47:22Z",
-   "2026-12-24T17:06:36Z"
+   "2026-12-24T18:08:52Z"
   ]
  },
  "events": [
