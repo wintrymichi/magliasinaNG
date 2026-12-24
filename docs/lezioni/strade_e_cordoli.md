@@ -51,7 +51,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
   what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
 
-## Tyre punctures once and for all (wheel_ramps, 2026-12-24)
+## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise
+
+- FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
+  vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where
+  and at what a tyre goes flat (extensions.hook 'onTireDeflated' in the vehicle), with flat asphalt as the control, then build.
 
 - road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
   COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm
