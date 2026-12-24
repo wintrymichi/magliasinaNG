@@ -2,11 +2,11 @@
 
 Pictures of every version of the map, newest first, with what each version brought and how it was tested. What changed in each version, in full, is in the [CHANGELOG](../CHANGELOG.md); how to install the map is in the [README](../README.md).
 
-## v3.6: one ground, smooth asphalt, new road lines, a rally stage and a yellow bus
+## v3.6: one ground, smoother asphalt, new road lines, a rally stage and a yellow bus
 
-> **Released on 24 December 2026.** Measured in the game against v3.5 on the same PC (BeamNG.drive 0.41, RTX 4070, @SETTINGS@, the same flight from Manno over Agno to Magliaso): 66.6 fps on average (60.3), 173 frames over 20 ms (563), 81 s to load with an empty cache (95), 15.6 GB of RAM and 9.8 GB of video memory at the peak (15.8 and 10.1). The pictures are screenshots taken in the game on the same day.
+> **Released on 24 December 2026.** Measured in the game against v3.5 on the same PC (BeamNG.drive 0.41, RTX 4070, 2560x1440, Ultra settings with DLSS, the same flight from Manno over Agno to Magliaso): 66.6 fps on average (60.3), 173 frames over 20 ms (563), 81 s to load with an empty cache (95), 15.6 GB of RAM and 9.8 GB of video memory at the peak (15.8 and 10.1). The pictures are screenshots taken in the game on the same day.
 
-Up to v3.5 the slopes beside the roads were a second ground laid over the terrain; now they are part of it, without pale patches, black strips and holes. The triangles in the asphalt after Pura and elsewhere are gone, the painted lines and guard rails are laid again, and the map is one zip.
+Up to v3.5 the slopes beside the roads were a second ground laid over the terrain; now they are part of it, without pale patches, black strips and holes. The triangles in the asphalt after Pura and in many other places are gone, the painted lines and guard rails are laid again, and the map is one zip.
 
 | | |
 |---|---|

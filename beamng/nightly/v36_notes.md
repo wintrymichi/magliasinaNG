@@ -8,15 +8,15 @@ Clear Cache). With the launcher choose *Nightly* and press *Update*.
 - Up to v3.5 the slopes beside the roads were a second ground laid over the terrain. Where the two did not meet there were pale
   patches, black strips, holes and stretched rock. Now there is only the terrain, over the whole map, shaped to the
   roads, walls, yards and houses.
-- The steepest banks keep the game's mossy ground, no longer stretched on them.
+- The steepest banks have a new mossy ground, drawn after the game's, that is no longer stretched.
 - The meadows beside the woods are no longer black.
 
 **Roads**
-- The triangles in the asphalt after Pura (and elsewhere) are gone: single points out of the road, rows of teeth where two pieces of
+- The triangles in the asphalt after Pura are gone, and most of those elsewhere: single points out of the road, rows of teeth where two pieces of
   road with different slopes met, and a hole two metres deep at the left edge of the Cantonale above Pura.
 - Pavements lie at the height of their road: some stood upright between two roads.
-- The edge of the asphalt has no notches and steps any more (7,000 filled), and slopes down to the ground where it stood upright.
-- The tops of the walls along the roads are straight.
+- About 7,000 notches in the edge of the asphalt are filled, and 34 km of upright edge now slope down to the ground.
+- 14 walls on the road from Magliaso to Pura have a straight top.
 - The painted lines are smooth curves (154 km of them laid again). The 30 zones say ZONA 30.
 - The guard rails follow the edge of the road in one line, their pieces joined.
 

@@ -1,0 +1,9 @@
+{
+  "version": "v3.6",
+  "target": "d5ae6568ce67a95cf8f3e6cd25a679c3430cc7bc",
+  "notes": "docs/release/RELEASE_v3.6.md",
+  "source_tag": "scarpate-test",
+  "assets": [
+    {"from": "magliaso_pura_v3.6_nightly.zip", "to": "magliaso_pura_v3.6.zip", "sha256": "94c2530822612a744a9499850012a593ec08c256f333528fcb9082736c6c736e"}
+  ]
+}

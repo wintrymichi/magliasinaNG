@@ -86,12 +86,12 @@ Something went wrong? If the script says it did not find the mods folder, do ste
 v3.6 repairs the ground and the roads of the whole map ([release notes](docs/release/RELEASE_v3.6.md)):
 
 - **One ground.** The slopes beside the roads were a second ground laid over the terrain; now they are part of it. No more pale patches, black strips, holes and stretched rock.
-- **Smooth asphalt.** The triangles in the road after Pura and in many other places are gone, and 7,000 notches in the edge of the asphalt are filled.
-- **Road lines, guard rails, pavements, walls.** 154 km of lines laid again as smooth curves, rails that follow the road in one line, pavements at the height of their road, straight wall tops.
+- **Smoother asphalt.** The triangles in the road after Pura and in many other places are gone, and 7,000 notches in the edge of the asphalt are filled.
+- **Road lines, guard rails, pavements, walls.** 154 km of lines laid again as smooth curves, rails that follow the road in one line, pavements at the height of their road, straight tops for 14 walls on the road from Magliaso to Pura.
 - **A rally stage** as a time trial, Novaggio - Breno - Aranno (12 km), **a yellow bus**, the *PastaAuto*, and the wayside cross of Bedigliora at its real junction.
 - **One zip** of 1.9 GB instead of two. Clear the game's cache once after installing it (delete `temp/levels/magliaso_pura/` in the game's user folder).
 
-Measured on 24 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070, @SETTINGS@, no frame rate cap), the same flight from Manno over Agno to Magliaso:
+Measured on 24 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070, 2560x1440, Ultra settings with DLSS, no frame rate cap), the same flight from Manno over Agno to Magliaso:
 
 | | v3.5 | v3.6 |
 |---|---|---|
@@ -148,7 +148,7 @@ A few drives to start with:
 - **The Penudria**, the hairpin pass from Gravesano up to Arosio (Stradón da Rós).
 - **The Alto Malcantone loop** (new in v2.8): from Arosio over Mugena, Vezio, Fescoggia and Breno down to Miglieglia and Novaggio (9.6 km), then back down to the lake.
 - **Caslano and Via Torrazza**, the narrow lakeside road to the Torrazza, and the border bridge at Ponte Tresa. Since v3.0.40 the whole of Caslano is in the map, with the golf course and the whole Monte Caslano, and the whole village of Arosio.
-- **Time trials:** five races with checkpoints and the game's leaderboard, started from the big map or at their start on the road: the hillclimbs Magliaso – Pura (3.7 km) and the Penudria Gravesano – Arosio (4.1 km), the hairpins Astano – Banco (3.0 km), the village stage Novaggio – Miglieglia – Breno (5.6 km), each also the other way round, and since v3.6 the Malcantone stage of the Rally del Ticino, Novaggio – Breno – Aranno (12.4 km).
+- **Time trials:** five races with checkpoints and the game's leaderboard, started from the big map or at their start on the road: the hillclimbs Magliaso – Pura (3.7 km) and the Penudria Gravesano – Arosio (4.1 km), the hairpins Astano – Banco (3.0 km), the village stage Novaggio – Miglieglia – Breno (5.6 km), each also the other way round, and since v3.6 the Malcantone stage of the Rally del Ticino, Novaggio – Breno – Aranno (12.2 km, also both ways).
 - **The Monte Lema cable car** (new in v3.0.40), from Miglieglia up to the radar dome on the summit: to look at from the roads of the Alto Malcantone.
 - **Off the asphalt:** every trail, mule track, forest road and stairway in the area has a solid surface. Since v2.4 gravel, dirt, setts and cobblestones also change the grip.
 
@@ -168,7 +168,7 @@ AI traffic works on the whole road network, with one-way streets, roundabouts an
 | **Road signs** | since v2.7 Swiss signs on the whole network (286 new: crossings, roundabouts, one-way streets, zones, speed limits, village limits, signs mapped in OpenStreetMap), plus STOP and give-way signs, bus stops and the cantonal road's plates |
 | **AI traffic** | complete network with one-way streets, roundabouts and dual carriageways; since v3.0.40 welded at the junctions (235 of 242 km in one network), Swiss speed limits, STOP and give way, a lane each way from 4.5 m, European cars |
 | **Landmarks** (v3.0.40) | the churches, chapels and bell towers with bell chambers and bells, clock faces lit at night, crosses, portals, rose windows and stone quoins; the Monte Lema cable car with its pylons and cabins, the radar dome on the summit |
-| **Time trials** | four races with checkpoints and the game's leaderboard, each both ways (v3.0.40), and the Malcantone stage of the Rally del Ticino, 12.4 km (v3.6) |
+| **Time trials** | four races with checkpoints and the game's leaderboard, each both ways (v3.0.40), and the Malcantone stage of the Rally del Ticino, 12.2 km, also both ways (v3.6) |
 | **Bus** (v3.6) | the *PastaAuto*, a yellow bus of the Ticino valleys: a configuration of the Wentward DT40L |
 | **Sounds** (v3.0.40) | the game's water sounds near the roads: rivers, streams and the lake shore, 174 places |
 | **Villages** (v3.0) | shop fronts with signs and awnings on the shops, bars and restaurants OpenStreetMap records, 8 petrol stations with canopy, pumps and price totem, registered as the game's gas stations, 11,069 parking spots with white bays for the game's parked cars, shelters with benches at the bus stops, about 13,000 props of street life (bins, hydrants, café terraces, planters, mirrors, letter boxes, pallets), flower boxes and woodpiles at the houses |
@@ -192,12 +192,12 @@ Found something wrong on the map? Open an [issue](https://github.com/wintrymichi
 
 ## Known limitations
 
-Each limitation has an issue where the details, the places and the possible fix are tracked.
+Most limitations have an issue where the details, the places and the possible fix are tracked.
 
 | Limitation | Issue |
 |---|---|
 | Tyres can burst at some kerbs and edges of the asphalt. The repair comes in a later version. | — |
-| v3.6: a few steps in the asphalt where two roads of different slope meet, and small faults beside the roads (trunks at the top of a wall, tufts off a steep bank). The [list of known problems](docs/problemi_noti.md) has them with their coordinates. | — |
+| v3.6: some steps and low rows of teeth in the asphalt where two pieces of road with different slopes meet, and small faults beside the roads (trunks at the top of a wall, tufts off a steep bank). The [list of known problems](docs/problemi_noti.md) has examples with their coordinates. | — |
 | Not yet reviewed in the game: the river water, the grip of the paving, the street lamp lights at night. | [#8](https://github.com/wintrymichi/magliasinaNG/issues/8) |
 | Palms, grass density and vineyard row spacing are estimates. Where OpenStreetMap gives no surface, swissTLM3D applies. | [#9](https://github.com/wintrymichi/magliasinaNG/issues/9) |
 | The plinth of a few houses blocks a trail (12 blocked trail points instead of 10, for example in an alley below Pura). | [#10](https://github.com/wintrymichi/magliasinaNG/issues/10) |

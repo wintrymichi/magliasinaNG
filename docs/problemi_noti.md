@@ -28,7 +28,7 @@ calling one fixed or still there.
 
 ## Found in the v3.6 round (2026-12-24, photos of the first game test), left as they are
 
-All of them are in v3.5 too. No issue opened yet: ask michi.
+All of them but 21 are in v3.5 too. No issue opened yet: ask michi.
 
 | # | Place | Coordinates | What | State |
 |---|---|---|---|---|
@@ -40,7 +40,8 @@ All of them are in v3.5 too. No issue opened yet: ask michi.
 | 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
 | 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |
 | 18 | Asphalt where two pieces of road meet | steps: (25, -676), (689, -1046), (45, 4707), (2232, 5774), (1575, 1146), (3090, 3758); teeth: (3897, 4984), (1408, 6409), (-1426, 1991), (-1372, -1697) | Steps and rows of teeth that `road_steps` leaves because closing them would tilt the road more than they do. Within 3 m of the middle of a driven road: 350 m of steps over 5 cm in 86 places (602 m in 207 before), 1,251 m of teeth over 0.15 in 248 places (3,713 m in 912 before). Most steps are another level beside the road (a ramp, a yard). | Open, small. |
-| 19 | Yard under a steep bank | about (1955, 3030) | The asphalt climbs as a point up the bank; a short piece of wall stands alone beside it. | Open. |
+| 19 | Yard under a steep bank | about (1955, 3030) | The asphalt climbs as a point up the bank; a short piece of wall stands alone beside it. In v3.6 the right edge also has dark flaps of asphalt over the grass. | Open. |
 | 20 | End of a ramp between walls | about (3488, 5123) | A column with the asphalt's texture, a pale strip and a dark opening at its foot. | Open. |
 | 21 | Lane under a retaining wall | (-4467, 1190) | A strip of asphalt at the foot of the wall leans against it like a ramp, 1.5 m high (new in v3.6, `road_steps`; before it lay flat). | Open, small. |
 | 22 | Walls that hold up a road, seen from below | e.g. (946, 2488), (-1585, 1930) | Grey patches of asphalt in the face of the wall: the skirt under the edge of the road comes through it. In v3.5 too. | Open. |
+| 23 | Side road off the Cantonale after Pura | (-747, 1039) | The right edge of the lane begins 15 cm higher all at once (z 533.82 to 533.97): the right wheels feel it (the test car, 47 km/h). The same in v3.5, to the millimetre: `road_steps` does not close it. After it the side road goes down 1.3 m in 15 m, which is its own slope. | Open, to mend in the next update. |
