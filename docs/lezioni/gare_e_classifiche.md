@@ -26,6 +26,18 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (the AI roads changed since the missions were built): the server must keep the entries of the missions players
   have. Add only the new route's entry to routes.json, unless the release ships rebuilt missions.
 
+- A route added to races.py is NOT in the next nightly: nightlies patch a released zip and never run `races`. 005 was on
+  main and on the server from 2026-12-21 but in no map zip (v3.5, v3.6 nightly) until race_ground (2026-12-24). A new
+  route needs its folder in beamng/dati/missions (the same files as in the server's routes.json) and race_ground +
+  perf_race in the nightly's chain.
+- Steps that move the asphalt leave the missions' heights behind: run race_ground after them. Checkpoints stand 0.10 m
+  over the drawn asphalt because the AI roads do: that is no fault to mend.
+- 005 is the special stage "Malcantone" (ES 3-5, 12.42 km, driven twice) of the 28th Rally del Ticino, 18/19 September
+  2026: the rally has no other stage in the Malcantone. Ours is 12.2 km: read off the map's grid, the real finish is about
+  150 m further on. Moving it changes the checkpoints: a new route for the server, and the level of its own cut again.
+- The wayside cross michi wanted in the middle of the junction at Bedigliora's scuola media (-1738, 1602) stands on 005's
+  line: about 3 m of asphalt are free on either side.
+
 ## Leaderboards (beamng/classifiche, launcher 1.4)
 
 - Read from the game's own Lua on the main PC (0.41, lua/ge/extensions): gameplay/race/race.lua calls the hooks

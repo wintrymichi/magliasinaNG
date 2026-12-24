@@ -88,7 +88,11 @@ def check(root):
     races = f"{lv}/stream/races.json"
     if os.path.exists(races):
         with open(races, encoding="utf-8") as h:
-            st["races"] = len(json.load(h)["races"])
+            ways = json.load(h)["races"]
+        st["races"] = len(ways)
+        have = {"/".join(f.replace(os.sep, "/").split("/")[-4:-1])
+                for f in glob.glob(f"{root}/gameplay/missions/{LEVEL_NAME}/*/*/race.race.json")}
+        bad += [f"mission {m} is not both in gameplay/missions and in stream/races.json" for m in sorted(have ^ set(ways))]
     for p in NEEDED:
         f = os.path.join(root, p)
         if not os.path.exists(f) or not os.path.getsize(f):
