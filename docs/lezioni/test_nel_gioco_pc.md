@@ -75,6 +75,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - On the main PC downloading code from raw.githubusercontent.com is blocked: test files (e.g. mngluci.lua) have to
   reach the PC through the thread's folder tools or the coordinator.
 - Wikimedia downloads from that PC: Invoke-WebRequest gets 429; curl.exe with a descriptive User-Agent works.
+- A thread cannot write to the Remote Control session it started (`send_message` is refused: it receives only the owner's own words).
+  So put the order of the work into the instructions: first what others wait for (mods back, "the PC is free"), then what needs
+  only the disk (looking at the pictures, uploading them). On 2026-12-24 the next thread could have had the PC two minutes earlier.
 
 ## Cameras and vehicles
 
@@ -96,6 +99,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   (ai.driveUsingPath, see beamng/verifica/scarpate_v36/mngscarpate.lua), stop when it does not move for 20 s, and say so in the log.
   That way led onto a lane 2 m beside the road and 1 m lower, down to a building site, 6 s after the start (Magliaso (687, -1039)):
   take only the nodes at the height of the line (0.7 m).
+- The AI car stops at the hairpin (-207, -220) between Pura and the woods (v3.6 test of 2026-12-24: from 50 km/h to nothing in 4 s, in the
+  middle of its lane; docs/problemi_noti.md row 2). Two drives of that day ended before the places they were made for. A
+  drive that must see a place starts a few hundred metres before it, after the hairpins, not at the start of the road.
 - One place looks right from michi's viewpoint and wrong from the next: besides the reported places take some at random (12 steep
   banks) and some from the driver's seat. Every defect left after the first test of v3.6 was found in those.
 

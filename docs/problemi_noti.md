@@ -11,7 +11,7 @@ calling one fixed or still there.
 | # | Place | Coordinates | What | State |
 |---|---|---|---|---|
 | 1 | Pura, edge of the carriageway | about (288, -892) | A street lamp on the edge of the carriageway: the AI car hit it twice. | Open, cause not looked at. v3.4 `props_off_road` moved or dropped 28 lamps (CHANGELOG): this one not checked. Issue #155. |
-| 2 | Hairpin on the Magliaso-Pura road | about (-206, -220) | The inner guard rail of the hairpin is hit by the AI car. | Open, cause not looked at. Issue #155. |
+| 2 | Hairpin on the Magliaso-Pura road | about (-206, -220) | The inner guard rail of the hairpin is hit by the AI car. | Open. Still so in the v3.6 test (2026-12-24): the car stops at (-207, -220). The rail stands 0.3 m beside the edge of the AI road (half width 4.5 m), so a car that uses its whole lane in the bend touches it. Issue #155. |
 | 3 | Traffic island in Magliaso village | about (1111, -963) | A post on a traffic island is hit by the AI car. | Open, cause not looked at. Issue #155. |
 | 4 | Route spawn_magliaso -> spawn_pura, between AI nodes 10 and 14 | (not recorded) | A junction where the AI road drops 4 m from the lower road to the upper one: the car ends against a wall. | Open. v3.3 `ai_graph` rebuilt the junctions (no more joins between roads at different heights): not checked here. Issue #156. |
 
@@ -40,3 +40,5 @@ All of them are in v3.5 too. No issue opened yet: ask michi.
 | 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
 | 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |
 | 18 | Asphalt where two pieces of road meet | steps: (25, -676), (689, -1046), (45, 4707), (2232, 5774), (1575, 1146), (3090, 3758); teeth: (3897, 4984), (1408, 6409), (-1426, 1991), (-1372, -1697) | Steps and rows of teeth that `road_steps` leaves because closing them would tilt the road more than they do. Within 3 m of the middle of a driven road: 350 m of steps over 5 cm in 86 places (602 m in 207 before), 1,251 m of teeth over 0.15 in 248 places (3,713 m in 912 before). Most steps are another level beside the road (a ramp, a yard). | Open, small. |
+| 19 | Yard under a steep bank | about (1955, 3030) | The asphalt climbs as a point up the bank; a short piece of wall stands alone beside it. | Open. |
+| 20 | End of a ramp between walls | about (3488, 5123) | A column with the asphalt's texture, a pale strip and a dark opening at its foot. | Open. |
