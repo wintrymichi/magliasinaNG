@@ -141,3 +141,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   up to 0.9 m). Render the built zone, not only the copy the step was written on: triangle counts do not show this.
 - A built zone holds `.cdae` only: for render3d write the ones near the camera back to `.dae` (`cdae.decode`,
   `finest_meshes`, `mesh_arrays` with the winding reversed and v flipped, `MeshBuilder.write_dae(orient=False)`).
+- facades.facade_polygon got a facade group without triangles in the Ticino zone ti_m3_5 (texturing.facade_groups can leave one empty) and
+  stopped the whole build after 10 minutes with "linearrings: Input operand 0 does not have enough dimensions". It returns None now.

@@ -507,7 +507,9 @@ class Context:
 
 
 def facade_polygon(tris, a):
-    """The facade (triangles in their plane) as a valid polygon in (u, z)."""
+    """The facade (triangles in their plane) as a valid polygon in (u, z); None without one."""
+    if not len(tris):                # a group whose triangles all went to another one (Ticino zone ti_m3_5)
+        return None
     polys = shapely.polygons([np.column_stack([t @ a, t[:, 2]]) for t in tris])
     polys = shapely.make_valid(shapely.set_precision(polys, 0.001))
     polys = [q for g in polys for q in shapely.get_parts(g) if q.geom_type == "Polygon" and q.area > 1e-5]
