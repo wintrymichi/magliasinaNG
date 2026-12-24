@@ -134,6 +134,7 @@ namespace MagliasinaLauncher.Core
             ["ticino.towns.get"] = new[] { "Scarica le zone mancanti ({0})", "Download the missing zones ({0})" },
             ["ticino.dl.prepare"] = new[] { "Preparo il download…", "Getting the download ready…" },
             ["ticino.dl.check"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
+            ["ticino.dl.patch"] = new[] { "Aggiorno solo quello che è cambiato · {0} scaricati", "Updating only what changed · {0} downloaded" },
             ["ticino.dl.verify"] = new[] { "{0} di {1} · controllo il file", "{0} of {1} · checking the file" },
             ["ticino.dl.retry"] = new[] { "{0} di {1} · connessione interrotta, riprovo", "{0} of {1} · connection lost, trying again" },
             ["ticino.dl.finish"] = new[] { "Ultimi passaggi…", "Last steps…" },
@@ -165,6 +166,7 @@ namespace MagliasinaLauncher.Core
             ["state.verifying"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
             ["released"] = new[] { "Uscita il {0}", "Released {0}" },
             ["download.size"] = new[] { "Download: {0}", "Download: {0}" },
+            ["download.patch"] = new[] { "Aggiornamento: solo {0} invece di {1}", "Update: only {0} instead of {1}" },
             ["download.left"] = new[] { "Download: ancora {0} di {1} (riprende da dove si era fermato)", "Download: {0} of {1} left (goes on where it stopped)" },
             ["zips"] = new[] { "{0} file", "{0} files" },
 
@@ -176,6 +178,8 @@ namespace MagliasinaLauncher.Core
             ["play.old"] = new[] { "Gioca con la versione installata ({0})", "Play the installed version ({0})" },
 
             ["dl.progress"] = new[] { "{0} di {1}", "{0} of {1}" },
+            ["dl.patch"] = new[] { "Aggiorno solo quello che è cambiato: {0} di {1}", "Updating only what changed: {0} of {1}" },
+            ["dl.timeleft"] = new[] { "ancora {0}", "{0} left" },
             ["dl.speed"] = new[] { "{0}/s · ancora {1}", "{0}/s · {1} left" },
             ["dl.estimating"] = new[] { "calcolo il tempo rimanente…", "working out the time left…" },
             ["dl.file"] = new[] { "File {0} di {1}: {2}", "File {0} of {1}: {2}" },
@@ -568,6 +572,7 @@ namespace MagliasinaLauncher.Core
             ["discord.hint"] = new[] { "Con il launcher e Discord aperti i tuoi amici vedono il paese più vicino e un tasto per entrare nel server. Se vedi due stati, spegni quello di BeamNG nelle opzioni del gioco.", "With the launcher and Discord open, your friends see the nearest village and a button to join the server. If you see two statuses, turn off BeamNG's in the game's options." },
             ["discord.driving"] = new[] { "Alla guida", "Driving" },
             ["discord.near"] = new[] { "Alla guida vicino a {0}", "Driving near {0}" },
+            ["discord.region"] = new[] { "Malcantone, Ticino", "Malcantone, Ticino" },
             ["discord.join"] = new[] { "Entra nel server", "Join the server" },
             ["map.title"] = new[] { "Da dove parti?", "Where do you start?" },
             ["map.link"] = new[] { "Sulla mappa", "On the map" },

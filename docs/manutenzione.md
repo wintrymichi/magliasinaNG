@@ -10,7 +10,8 @@ sha256, rename them, create the release with the tag on the commit the zips were
 markdown file. At the end it reads the release back through the REST API (the v3.4 run failed after creating the
 release because it asked `gh release view` for the invalid field `isLatest`).
 
-1. Write the notes in `docs/release/RELEASE_<version>.md`.
+1. Write the notes in `docs/release/RELEASE_<version>.md`, with a section `## In brief` (3 to 6 short bullets): that is
+   what the Discord message says (see below).
 2. Add `beamng/release/<version>.json` on a branch and push (any branch; the cloud sessions cannot create releases
    nor dispatch a workflow that is not on main):
 
@@ -42,6 +43,21 @@ reset by peer": the download is now tried three times.
 `release_notes.yml` (by hand, input `tag`) rewrites the notes of a published release from
 `docs/release/RELEASE_<tag>.md`.
 
+## The Discord message: `discord_changelog.yml`
+
+After every new stable version (tag `vX.Y`, never a nightly or the launcher) it posts the short changelog in the
+Discord channel: introduction, a few bullets, links, up to four pictures. The
+pictures are the in-game screenshots of the notes (under a heading with "in the game"), or the before/after renders when
+there are none ("before and after" in the caption). The bullets are the section
+`## In brief` of the notes, or else the first sentences of "What is new" and "Fixes"
+(`beamng/release/discord_changelog.py`, tests in `beamng/pipeline/tests/test_discord_changelog.py`).
+
+- Setup, once: in Discord, channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL; on GitHub, Settings,
+  Secrets and variables, Actions, a repository secret `DISCORD_CHANGELOG_WEBHOOK` with that address. It is a password:
+  never in git or in a chat. Without it the workflow sends nothing and only warns.
+- See the message first: `python3 beamng/release/discord_changelog.py --tag v3.5 --dry-run`.
+- Send it for one version: start the workflow by hand with the tag and `dry_run` off (it sends again if it was sent before).
+
 ## The workflows on main
 
 The 23 marked "removed" were taken off main on 2026-12-21 (michi's choice: the workflows only, the big files stay).
@@ -56,6 +72,7 @@ branch's own copy: removing it from main changes nothing for that branch, and gi
 | launcher.yml | push main + launcher branches | 32, 2026-12-20 | active: builds the launcher | keep |
 | classifiche_deploy.yml | push main + 6spru8 | 7, 2026-12-20 | active: leaderboard worker | keep |
 | release.yml | push `beamng/release/*.json`, by hand | new | active | keep |
+| discord_changelog.yml | after release.yml, a release published by hand, by hand | new 2026-12-24 | active | keep |
 | tests.yml | push/PR on main (pipeline files) | new (PR #159) | active: pytest + ruff | keep |
 | release_notes.yml | by hand | 2, 2026-10-11 | still useful (the cloud cannot edit releases) | keep |
 | nightly_patch.yml | push stamp on l0wmg8 | 17, 2026-12-13 | template of the nightly patches | keep |

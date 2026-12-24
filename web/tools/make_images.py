@@ -9,7 +9,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SRC = os.path.join(ROOT, "beamng", "verifica", "screenshots")
 OUT = os.path.join(ROOT, "web", "img")
-FILES = ["v3.3/v33-" + f + ".jpg" for f in [
+FILES = ["ticino/ticino-lugano-lake.jpg"] + ["v3.3/v33-" + f + ".jpg" for f in [
     "ponte-tresa-lakefront", "caslano-flp-shop", "caslano-battello", "magliaso-flp", "agno-bank", "ponte-tresa-station",
     "castelrotto-hospital", "novaggio",
 ]] + ["v3.2/v32-" + f + ".jpg" for f in [

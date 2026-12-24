@@ -1,0 +1,9 @@
+# where, release, asset (update_test_release.yml)
+old v3.5 magliaso_pura_v3.5_skin.zip
+new nightly magliaso_pura_v3.6_nightly_skin.zip
+old ticino-nightly ticino_ti_m3_1_1.zip
+new ticino-completo ticino_ti_m3_1_1.zip
+same ticino-nightly ticino_base_1.zip
+same ticino-nightly installer_ticino.zip
+same ticino-nightly helper_ticino.zip
+# 2: one update file per old version

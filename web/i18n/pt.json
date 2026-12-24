@@ -11,7 +11,7 @@
  "header.7": "Download",
  "hero.1": "Cada estrada do Malcantone, em escala 1:1.",
  "hero.2": "Um mapa gratuito para BeamNG.drive: 58,6 km² do cantão do Ticino entre o lago de Lugano e a fronteira italiana. Construído com dados topográficos suíços, não modelado à mão.",
- "hero.3": "Baixar o launcher <small>Windows · instala e atualiza o mapa</small>",
+ "hero.3": "Baixar o launcher <small>Windows · jogue já o Malcantone</small>",
  "hero.4": "Código no GitHub",
  "hero.donate": "Doar com PayPal",
  "hero.5": "Novaggio, Miglieglia e o Alto Malcantone. Captura de tela no jogo da v3.0, BeamNG.drive 0.39.4.",
@@ -140,7 +140,7 @@
  "install.12": "O mapa é gratuito e feito no tempo livre. Se você gosta de dirigir nele, uma pequena doação ajuda a trazer novas versões.",
  "install.13": "Doar com PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Dados:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); medição oficial do cantão do Ticino; Registro federal de edifícios e habitações; © colaboradores do OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
- "footer.2": "Um projeto de fã de <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sem ligação com a BeamNG GmbH. Livre para uso não comercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); para uso comercial escreva para <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Versão 3.4, lançada em 20 de dezembro de 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Doar com PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
+ "footer.2": "Um projeto de fã de <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sem ligação com a BeamNG GmbH. Livre para uso não comercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); para uso comercial escreva para <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Versão 3.5, lançada em 22 de dezembro de 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Doar com PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Política de privacidade</a> · <a href=\"#\" data-cookie-settings>Configurações de cookies</a>",
  "roadmap.1": "Roteiro",
  "roadmap.2": "No que se trabalha agora e o que vem depois. Sem datas: um passo sai quando foi medido no jogo.",
@@ -292,5 +292,9 @@
  "safety.text": "Aqui você pode correr, derrapar e bater, e ninguém se machuca. Mas as estradas do Malcantone existem de verdade e há gente morando nelas: fora do jogo, respeite os limites de velocidade e as regras de trânsito, e nunca tente repetir o que você faz aqui.",
  "safety.text2": "O mapa é uma simulação amadora: estradas, placas e limites podem ser diferentes dos reais. Não o use para aprender a dirigir, para se orientar ou para se preparar para correr em uma via pública. Cada um é responsável por como dirige: na medida permitida por lei, o autor não responde por acidentes, multas ou danos na vida real.",
  "safety.short": "É um jogo: na estrada real, respeite os limites.",
- "safety.board": "Estes tempos só valem no jogo: nunca tente repeti-los na estrada real."
+ "safety.board": "Estes tempos só valem no jogo: nunca tente repeti-los na estrada real.",
+ "ticino.1": "Lugano vista do lago. Captura no jogo do mapa do Ticino, em desenvolvimento.",
+ "ticino.2": "O mapa cresce do Malcantone para todo o cantão do Ticino, com Lugano, Bellinzona, Locarno e Mendrisio. Ainda está em construção e em testes: ainda não dá para baixar e não há data.",
+ "ticino.3": "<strong>Enquanto isso, jogue o Malcantone.</strong> O launcher é gratuito: instala o mapa, mantém-no atualizado e abre o jogo diretamente nele.",
+ "install.now": "<strong>O Malcantone já pode ser jogado agora.</strong> <a href=\"./#ticino\">O Ticino está a caminho</a> e ainda não dá para baixar."
 }

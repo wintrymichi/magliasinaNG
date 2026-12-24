@@ -84,6 +84,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
   copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
 
+- "Ticino incoming" (2026-12-24): plate in the hero, section #ticino on the home page, a line on download.html. The Ticino
+  is not public: the texts give no date and say it can't be downloaded; change them (nine languages) when it comes out.
+  The added plate made the hero panel taller than the photo on low windows and it slid under the top bar (ru/uk at
+  1280x800): the hero now grows with its text. Check the hero at 1280x720 too, not only its width.
+- make_images.py rewrites every picture of the site, some with new bytes: `git checkout` the ones you did not change.
+
 ## Platforms (Mac)
 
 - Mac guide (2026-12-21): i18n.js also sets `html.is-mac` (navigator.userAgentData.platform or navigator.platform

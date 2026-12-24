@@ -11,7 +11,7 @@
  "header.7": "Descargar",
  "hero.1": "Cada carretera del Malcantone, a escala 1:1.",
  "hero.2": "Un mapa gratuito para BeamNG.drive: 58,6 km² del cantón del Tesino entre el lago de Lugano y la frontera italiana. Construido con datos topográficos suizos, no modelado a mano.",
- "hero.3": "Descargar el launcher <small>Windows · instala y actualiza el mapa</small>",
+ "hero.3": "Descargar el launcher <small>Windows · juega ya al Malcantone</small>",
  "hero.4": "Código en GitHub",
  "hero.donate": "Donar con PayPal",
  "hero.5": "Novaggio, Miglieglia y el Alto Malcantone. Captura en el juego de la v3.0, BeamNG.drive 0.39.4.",
@@ -140,7 +140,7 @@
  "install.12": "El mapa es gratuito y se hace en el tiempo libre. Si te gusta conducir por él, una pequeña donación ayuda a que sigan saliendo versiones nuevas.",
  "install.13": "Donar con PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Datos:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); mensura oficial del cantón del Tesino; Registro federal de edificios y viviendas; © colaboradores de OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
- "footer.2": "Un proyecto de fans de <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sin relación con BeamNG GmbH. Libre para uso no comercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); para uso comercial escribe a <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Versión 3.4, publicada el 20 de diciembre de 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Donar con PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
+ "footer.2": "Un proyecto de fans de <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sin relación con BeamNG GmbH. Libre para uso no comercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); para uso comercial escribe a <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Versión 3.5, publicada el 22 de diciembre de 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Donar con PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Política de privacidad</a> · <a href=\"#\" data-cookie-settings>Ajustes de cookies</a>",
  "roadmap.1": "Hoja de ruta",
  "roadmap.2": "En qué se trabaja ahora y qué viene después. Sin fechas: un paso sale cuando se ha medido en el juego.",
@@ -292,5 +292,9 @@
  "safety.text": "Aquí puedes correr, derrapar y chocar, y nadie se hace daño. Pero las carreteras del Malcantone existen de verdad y allí vive gente: fuera del juego respeta los límites de velocidad y las normas de tráfico, y nunca intentes repetir lo que haces aquí.",
  "safety.text2": "El mapa es una simulación de aficionado: las carreteras, las señales y los límites pueden ser distintos de los reales. No lo uses para aprender a conducir, para orientarte ni para prepararte para correr en una vía pública. Cada uno es responsable de cómo conduce: en la medida en que la ley lo permita, el autor no responde de accidentes, multas o daños en la vida real.",
  "safety.short": "Es un juego: en la carretera real, respeta los límites.",
- "safety.board": "Estos tiempos solo valen en el juego: nunca intentes igualarlos en la carretera real."
+ "safety.board": "Estos tiempos solo valen en el juego: nunca intentes igualarlos en la carretera real.",
+ "ticino.1": "Lugano desde el lago. Captura del juego del mapa del Tesino, en desarrollo.",
+ "ticino.2": "El mapa crece del Malcantone a todo el cantón del Tesino, con Lugano, Bellinzona, Locarno y Mendrisio. Todavía se está construyendo y probando: aún no se puede descargar y no hay fecha.",
+ "ticino.3": "<strong>Mientras tanto, juega al Malcantone.</strong> El launcher es gratis: instala el mapa, lo mantiene actualizado y arranca el juego directamente en él.",
+ "install.now": "<strong>Al Malcantone ya puedes jugar ahora.</strong> <a href=\"./#ticino\">El Tesino está en camino</a> y aún no se puede descargar."
 }

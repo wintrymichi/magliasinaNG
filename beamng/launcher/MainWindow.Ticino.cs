@@ -249,7 +249,8 @@ namespace MagliasinaLauncher
                 string ps1 = await Ticino.FetchInstaller(new GitHub(s.Repo), ticinoRel, CancellationToken.None);
                 ticinoChoose = Ticino.CanChoose(ps1);
                 var run = new TicinoInstall(user, s.TicinoFolder, ticinoRel, TicinoZones(ticinoRel, Ticino.Places(user, s.TicinoFolder)));
-                await run.Run(ps1, game, s.TicinoFolder, uninstall, ShowTicinoProgress, ticinoStop?.Token ?? CancellationToken.None);
+                await run.Run(ps1, game, s.TicinoFolder, uninstall, p => Dispatcher.BeginInvoke(new Action(() => ShowTicinoProgress(p))),
+                    ticinoStop?.Token ?? CancellationToken.None, new GitHub(s.Repo));
                 if (!uninstall) Stats.Send(s, "ticino_install");
                 bool ok = run.ExitCode == 0 && (uninstall || Ticino.Current(Ticino.Read(user), ticinoRel));
                 TicinoMsg(ok ? T.Get(uninstall ? "ticino.removed" : "ticino.done")
@@ -276,11 +277,12 @@ namespace MagliasinaLauncher
             TicinoBar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
             string done = T.Size(p.Done), total = T.Size(p.Total);
             TicinoProgressText.Text = p.Phase == "download" ? T.F("dl.progress", done, total)
+                : p.Phase == "patch" ? T.F("ticino.dl.patch", T.Size(p.Fetched))
                 : p.Phase == "verify" ? T.F("ticino.dl.verify", done, total)
                 : p.Phase == "retry" ? T.F("ticino.dl.retry", done, total)
                 : T.Get("ticino.dl." + p.Phase);
             TicinoProgressSpeed.Text = p.Left > 0 && (p.Phase == "download" || p.Phase == "verify")
-                ? Speed.Text(p.BytesPerSecond, p.Mean, p.Left) : "";
+                ? Speed.Text(p.BytesPerSecond, p.Mean, p.Left) : p.Phase == "patch" ? Speed.Time(p.Mean, p.Left) : "";
             TicinoProgressFile.Text = p.File > 0 ? T.F("dl.file", p.File, p.Files, p.FileName) : "";
             TicinoCancel.IsEnabled = p.Phase != "finish";      // seconds, and never left half done
         }

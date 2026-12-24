@@ -1,0 +1,55 @@
+# Posts the short changelog of every new stable version of the map in michi's Discord channel, through a webhook of
+# that channel (beamng/release/discord_changelog.py, no server needed). It runs
+#   - after release.yml: a release created with the GITHUB_TOKEN of a workflow starts no "release" event, so this
+#     follows the run instead. A run can fail after it has created the release (v3.4), so its result does not matter:
+#     what counts is that the latest release was published after the run started. Otherwise nothing is sent.
+#   - when a person publishes a release by hand;
+#   - by hand, for one tag; "dry_run" only prints the message in the log.
+# Nightlies, the launcher and the other tags that are not vX.Y are never announced.
+# The address of the webhook is the repository secret DISCORD_CHANGELOG_WEBHOOK; without it nothing is sent.
+name: Discord changelog
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v3.5"
+        required: true
+      dry_run:
+        description: "Only print the message, send nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discord-changelog
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      SINCE: ${{ github.event.workflow_run.run_started_at }}
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Post
+        run: |
+          args=()
+          if [ -n "$TAG" ]; then args+=(--tag "$TAG"); fi
+          if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); fi
+          if [ -n "$COMMIT" ]; then args+=(--commit "$COMMIT"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 beamng/release/discord_changelog.py "${args[@]}"

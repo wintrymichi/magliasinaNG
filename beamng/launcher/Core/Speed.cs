@@ -55,6 +55,10 @@ namespace MagliasinaLauncher.Core
         /// <summary>"38 MB/s · 2 min left", or "working out the time left…" while there is no speed yet.</summary>
         public string Text(long left) => Text(BytesPerSecond, BytesPerSecond, left);
 
+        /// <summary>"2 min left" alone: while a zip is built from the old one, bytes a second are not a download.</summary>
+        public static string Time(double mean, long left) =>
+            mean < 1024 ? T.Get("dl.estimating") : T.F("dl.timeleft", T.Duration(TimeSpan.FromSeconds(Math.Min(Math.Max(0, left) / mean, 359999))));
+
         /// <param name="shown">the speed to show (0, not measured yet: the mean)</param>
         /// <param name="mean">the speed the time left comes from</param>
         /// <param name="left">bytes still to download</param>

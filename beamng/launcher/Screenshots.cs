@@ -46,7 +46,8 @@ namespace MagliasinaLauncher
                     if (shot == "stable" || shot == "viewer") await Task.Delay(2500);   // the screenshots of the notes come from GitHub
                     w.ShotViewer(shot == "viewer");
                     if (shot == "viewer") await Task.Delay(2500);
-                    w.FakeDownload(shot == "progress");
+                    if (shot == "nightly_update") await Task.Delay(6000);       // what the update really downloads: its small update files
+                    w.FakeDownload(shot == "progress" || shot == "nightly_patch", shot == "nightly_patch");
                     w.ShotTicinoTowns(shot.StartsWith("ticino_towns"));
                     w.ShotTicinoProgress(shot.StartsWith("ticino_progress"));
                     w.ShotCronoProgress(shot.StartsWith("crono_progress"));

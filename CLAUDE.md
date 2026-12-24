@@ -21,6 +21,8 @@ files when a new mistake costs time (see "Documenting errors" below).
   PRs (#80, #81) from branches that carried the whole integration branch to main and they had to be closed.
 - Untested builds for michi go to the GitHub pre-release "nightly" (`nightly_build.yml`, started by changing
   `beamng/nightly/stamp.txt`), never the latest release; michi tests them on the main PC.
+- Zips that players install go on a release only with `beamng/release/publish_zips.py`, while the old zips are still there: it
+  makes the update files with which the launcher downloads only what changed (docs/lezioni/build_e_release.md).
 - main is the Malcantone only. Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main:
   check a PR's base before merging (PR #113 was merged into main by mistake, see docs/lezioni/build_e_release.md).
 - In-game tests that do not measure FPS: cap the frame rate at 30 fps. At the end restore the player's mod zip and

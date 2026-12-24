@@ -368,8 +368,10 @@ namespace MagliasinaLauncher
             StateBadge.Visibility = Visibility.Visible;
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
-            string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
-            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (left < r.MapSize && !inst.Matches(r)
+            long cost = installed && !inst.Matches(r) ? UpdateCost(r) : -1;
+            string files = r.MapZips.Count > 1 && cost < 0 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
+            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (cost >= 0 && cost < left
+                ? T.F("download.patch", T.Size(cost), T.Size(r.MapSize)) : left < r.MapSize && !inst.Matches(r)
                 ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
@@ -405,6 +407,32 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.none"), "Grey");
                 PrimaryButton.Content = T.Get("btn.install");
+            }
+        }
+
+        readonly Dictionary<string, long> updateCosts = new Dictionary<string, long>();
+
+        /// <summary>Bytes the update to r downloads when only what changed is taken, -1 while it is not known (looked up
+        /// once in the background: the release's small update files) or when it has to be downloaded whole.</summary>
+        long UpdateCost(Release r)
+        {
+            string key = s.InstalledTag + "|" + string.Join("|", s.InstalledFiles.Select(f => f.Sha256)) + ">" + string.Join("|", r.MapZips.Select(a => a.Sha256));
+            if (updateCosts.TryGetValue(key, out long known)) return known;
+            if (download != null || !r.MapZips.Any(a => Updates.Any(r, a))) return -1;
+            updateCosts[key] = -1;
+            LookUp();
+            return -1;
+
+            async void LookUp()
+            {
+                try
+                {
+                    long c = await inst.UpdateCost(r, CancellationToken.None);
+                    Log.Write($"update to {r.Tag}: {c} bytes to download of {r.MapSize}");
+                    updateCosts[key] = c;
+                    if (c >= 0) Render();
+                }
+                catch (Exception e) { Log.Write("update size: " + e.Message); }
             }
         }
 
@@ -548,6 +576,11 @@ namespace MagliasinaLauncher
             Bar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
             if (p.Phase == "verify") { ProgressText.Text = T.Get("dl.verify"); ProgressSpeed.Text = ""; }
             else if (p.Phase == "finish") { ProgressText.Text = T.Get("dl.finish"); ProgressSpeed.Text = ""; }
+            else if (p.Phase == "patch")
+            {
+                ProgressText.Text = T.F("dl.patch", T.Size(p.Fetched), T.Size(p.ToFetch));
+                ProgressSpeed.Text = Speed.Time(p.BytesPerSecond, p.Total - p.Done);
+            }
             else
             {
                 ProgressText.Text = T.F("dl.progress", T.Size(p.Done), T.Size(p.Total));
@@ -599,6 +632,7 @@ namespace MagliasinaLauncher
             s.Save();
             ApplyTexts();
             Render();
+            _ = DiaryTick();     // the Discord status in the new language
         }
 
         void Options_Changed(object sender, RoutedEventArgs e)
@@ -987,7 +1021,7 @@ namespace MagliasinaLauncher
         // ------------------------------------------------------------------------------------------------ screenshots
 
         /// <summary>For the build's screenshots: a download in the middle, with made-up numbers.</summary>
-        public void FakeDownload(bool on)
+        public void FakeDownload(bool on, bool patch = false)
         {
             if (on)
             {
@@ -997,7 +1031,8 @@ namespace MagliasinaLauncher
                 long total = r?.MapSize ?? 2_500_000_000;
                 ShowProgress(new Progress
                 {
-                    Phase = "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Phase = patch ? "patch" : "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Fetched = 5 << 20, ToFetch = 9 << 20,
                     File = 1, Files = r?.MapZips.Count ?? 1, FileName = r?.MapZips.FirstOrDefault()?.Name ?? "",
                 });
             }
