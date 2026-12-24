@@ -2009,6 +2009,8 @@ Mistakes of the comparison itself, to not repeat:
 - Reel scouting: the game kept 2560x1440 although the kit asked for 1080x1920, and `tod` 0.80 is a dark violet dusk (0.1-0.15 is
   a clear afternoon). Look at the size and the light of the first picture before the other 62.
 - Open: grass on the asphalt of the A2 by Mendrisio (8230, -13640) in the pictures of the scouting. The terrain layer there is Asphalt and
-  no forest item stands on the road, so it is the GroundCover, perhaps from an old layer after a jump of the camera.
+  no forest item stands on the road, so it is the GroundCover, perhaps from an old layer after a jump of the camera. With the car
+  there (after a jump, and 1 km away and back) the asphalt is clean, with and without flushGroundCoverGrids: only the free
+  camera of the reel kit showed it.
 - `castRayStatic(origin, dir, max)` gives back `max`, not nil, when it hits nothing: test `d < max`. The third wall test took five empty
   directions for walls at exactly 22.0 m and reported three "went through" (2026-12-24).
