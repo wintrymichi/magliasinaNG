@@ -62,7 +62,8 @@ puts beside the map. See something wrong while driving? **Ctrl+Shift+D** keeps a
 in the diary and decide whether to report it on GitHub. All of it stays on your PC and can be turned off in Settings.
 
 **Ticino (experimental)** (1.19): all of Canton Ticino as one map, in a tab of its own. Take everything (more than 50 GB) or only
-the towns you want with the area around them. It has not been driven from end to end yet: expect stutters and bugs. The Malcantone map stays as it is.
+the towns you want with the area around them. It loads and runs in the game, but has not been driven from end to end: expect
+stutters and bugs. Known: the Gotthard motorway tunnel may have holes in the road and entrances covered by the ground. The Malcantone map stays as it is.
 
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
