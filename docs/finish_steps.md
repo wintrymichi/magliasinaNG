@@ -176,6 +176,7 @@ SystemExit when it finds its own group in the level.
 | `perf_forest` | perf_forest.forest_step | not reviewed | not reviewed | no | *, perf_settings | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_stream` | perf_stream.stream_step | not reviewed | not reviewed | no | *, perf_forest | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `perf_race` | perf_race.race_step | not reviewed | not reviewed | no | *, perf_stream | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
+| `wheel_ramps` | wheel_ramps.wheel_ramps_step | every shape that collides, theTerrain.ter | art/shapes/roads/ramps/ramps_*_col.cdae, MG/roads/ramps (group), MG/roads items (its SimGroup) | yes | *, perf_race | Takes the ramps of an earlier run out first and reads only the collision of the others: run it again after any later change of ground, roads, walls or collision shapes. |
 
 ## Checks (2026-12-21)
 

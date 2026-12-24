@@ -1077,6 +1077,7 @@ FINISH = [
     ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
     ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
+    ("wheel_ramps", "wheel_ramps", "wheel_ramps_step", {"report": True}),   # v3.6: no vertical edge a tyre can hit: invisible ramps (last: reads the finished collision; #15)
 ]
 
 
