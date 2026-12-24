@@ -1,4 +1,4 @@
-"""bank_ground: the banks as whole pieces, in the direction they fall, on small layer maps and levels made here."""
+"""bank_ground: the steep banks as whole pieces, in the direction they fall, on small layer maps and levels made here."""
 import io
 import json
 import os
@@ -44,10 +44,9 @@ def test_a_bank_is_a_whole():
     new, rep = bg.bank_layers(lay, ALL, steep(deg), k)
     fall = np.isin(new, FALLS)
     assert fall[30:58, 24:86].all() and set(np.unique(new[fall])) == {FALLS[3]}
-    assert not fall[deg == 0].any() and new[100, 40] in (I["ForestFloor"], I["ForestFloorVerge"]) and rep["pieces"] == 1
-    assert rep["left"] == 0 and rep["pieces_before"] > 100
-    assert new[150, 60] == I["ForestFloorVerge"] and new[150, 200] == I["GrassVerge"]              # without their plants
-    assert (new[170:172, 60] == I["ForestFloorVerge"]).all()
+    assert not fall[deg == 0].any() and new[100, 40] == lay[100, 40] and rep["steep_pieces"] == 1 and rep["pieces"] > 100
+    assert new[150, 60] == I["Bank"]                                # moss in the wood stays, a spot in the meadow goes
+    assert new[150, 200] == I["GrassVerge"] and (new[170:172, 60] == I["ForestFloorVerge"]).all()          # without plants
     assert (new[20:26] == I["Asphalt"]).all()
 
 
@@ -57,7 +56,7 @@ def test_the_bank_of_a_meadow_is_a_meadow():
     lay[100:112, 180:220] = I["Bank"]
     lay[105:107, 180:220] = I["ForestFloor"]                       # a strip of the wood's litter on it
     new, rep = bg.bank_layers(lay, ALL, steep(deg), k)
-    assert np.isin(new[90:120, 170:230], [I["Grass"], I["GrassVerge"]]).all() and rep["bank"] == rep["left"] == 0
+    assert np.isin(new[90:120, 170:230], [I["Grass"], I["GrassVerge"]]).all() and rep["steep"] == rep["left"] == 0
 
 
 @pytest.mark.parametrize("dx, dy, want", [(1, 0, 0), (0, 1, 4), (1, 1, 2), (1, -1, 6), (-1, 0, 0)])
@@ -88,8 +87,8 @@ def test_the_pictures(monkeypatch):
     for k in (0, 3):
         p = {kind: np.asarray(Image.open(io.BytesIO(data))).astype(float) for _, kind, data in bg.picture(k)}
         b, nm = p["b"], p["nm"]
-        # the litter's own mean, no holes, and the first row and column go on where the last ones end
-        assert np.abs(b.mean((0, 1)) - ground_colours.TEX_MEAN["t_forest_ground"]).max() < 2.5
+        # the mean of the game's picture, no holes, and the first row and column go on where the last ones end
+        assert np.abs(b.mean((0, 1)) - ground_colours.TEX_MEAN["t_forest_ground_02"]).max() < 2.5
         assert ((b == 0) | (b == 255)).mean() < 0.02 and np.abs(nm[..., :2].mean((0, 1)) - 128).max() < 3
         for ax in (0, 1):
             d = np.abs(np.diff(b, axis=ax, append=b.take([0], ax))).mean((1 - ax, 2))
@@ -107,7 +106,7 @@ def test_the_whole_step(tmp_path, monkeypatch):
     r = bg.bank_ground_step(root, workers=1)
     t = terrain(root)
     assert t.names == ALL and r["layers"] == len(ALL) <= bg.MAX_LAYERS
-    assert (t.lay[10:110, 56:72] == I["BankFall0"]).all() and not (t.lay == I["Bank"]).any()
+    assert (t.lay[10:110, 56:72] == I["BankFall0"]).all() and not np.isin(t.lay[:, :52], FALLS).any()
 
     def files():
         return {os.path.relpath(os.path.join(d, f), root): open(os.path.join(d, f), "rb").read()
@@ -115,8 +114,6 @@ def test_the_whole_step(tmp_path, monkeypatch):
     one = files()
     m = {a["internalName"]: a for a in json.loads(one[f"{LV}/art/terrains/main.materials.json"]).values()}
     for i, n in enumerate(bg.FALL):
-        assert m[n]["baseColorBaseTex"] == "ForestFloor.png" and ground_colours.family(n) == "ForestFloor"
+        assert m[n]["baseColorBaseTex"] == "Bank.png" and ground_colours.family(n) == "Bank"
         assert all(f"{LV}/" + bg.PICTURES % (i, kind) in one for kind in ("b", "nm"))
-    assert m["BankWood"]["baseColorBaseTex"] == "ForestFloor.png" and m["BankWood"]["groundmodelName"] == "BANKWOOD"
-    bg.bank_ground_step(root, workers=1)                           # idempotent
-    assert files() == one
+    assert bg.bank_ground_step(root, workers=1) == {} and files() == one                           # a second run does nothing

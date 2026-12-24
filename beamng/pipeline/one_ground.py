@@ -65,6 +65,7 @@ HIDE = ("roads", "walls")                      # their faces hide the ground und
 CAP = ("roads", "walls", "buildings", "railway", "landmarks", "props")   # ... and nothing comes out over these
 CAP_UP = 3.0           # m: a face this far over the ground is a bridge, a roof, a canopy: no cap needed
 ROOFS = ("buildings", "landmarks")             # the ground under them is not seen either
+SOLID = ("walls", "buildings", "landmarks")    # the ground can have a step there
 MARGIN_M = 2.5         # m: a paved strip narrower than this beside a road or a house is its edge that comes out
 UP_NZ = 0.3
 W_HOLD = 0.03          # weight of a free vertex's old height (against 36 samples a square): only where nothing is seen
@@ -73,6 +74,9 @@ W_CAP = 60.0           # weight of a sample over its cap
 W_OVER = 3.0           # weight of a sample that comes out more than OVER_M over the visible ground
 OVER_M = 0.10
 TOOTH = 0.2            # m: ... and none comes out farther than this (mounds at a wall, teeth along a narrow path)
+SAW, W_SAW = 0.4, 40.0 # m: a square one sees is not twisted more than this (weight of what is over it): see _fit
+ROUGH, NEAR_M = 1.0, 12.0  # m: teeth of the old ground go, too: twisted more than ROUGH, this near to a road or a wall
+STEP_M = 0.5           # m round a wall or a house: the ground can have a step there
 OUTER, SWEEPS = 14, 24
 PAVED = ("Asphalt", "Concrete", "Gravel")
 QUIET = {"Grass": "GrassVerge", "GardenGrass": "GardenGrassVerge", "ForestFloor": "ForestFloorVerge",     # the same
@@ -189,9 +193,10 @@ def up_faces(t, nz=UP_NZ):
 
 
 # ---------------------------------------------------------------- the fit
-def fit(H, free, even, V, wt, cap):
+def fit(H, free, even, V, wt, cap, saw=None):
     """New heights of the vertices of a block (free: the ones that may move): the least squares fit of the game's ground
-    to V at the samples (weights wt), under cap. V, wt, cap: (rows * SUB, columns * SUB)."""
+    to V at the samples (weights wt), under cap. V, wt, cap: (rows * SUB, columns * SUB); saw: (rows, columns) the squares
+    that are not to be twisted."""
     r, c = np.nonzero(free)
     if not len(r):
         return H.astype(np.float64).copy()
@@ -199,11 +204,15 @@ def fit(H, free, even, V, wt, cap):
     c0, c1 = max(c.min() - 2, 0), min(c.max() + 2, H.shape[1] - 1)
     v, s = (slice(r0, r1 + 1), slice(c0, c1 + 1)), (slice(r0 * SUB, r1 * SUB), slice(c0 * SUB, c1 * SUB))
     Z = H.astype(np.float64).copy()
-    Z[v] = _fit(H[v], free[v], even[r0:r1, c0:c1], V[s], wt[s], cap[s])
+    saw = np.zeros(even.shape, bool) if saw is None else saw
+    Z[v] = _fit(H[v], free[v], even[r0:r1, c0:c1], V[s], wt[s], cap[s], saw[r0:r1, c0:c1])
     return Z
 
 
-def _fit(H, free, even, V, wt, cap):
+def _fit(H, free, even, V, wt, cap, saw):
+    """The game splits the squares of the terrain along one diagonal and the other by turns. Where the ground has an edge
+    (the top of a bank, a ledge, a path across a slope) that runs athwart the grid, every second square cuts it: a saw,
+    half as high as the twist of the squares. So the ground one sees may be twisted by SAW at most: the edge gets round."""
     We, Wo = split_weights()
     nr, nc = H.shape[0] - 1, H.shape[1] - 1
     ev = even.ravel()
@@ -239,6 +248,10 @@ def _fit(H, free, even, V, wt, cap):
             A[m] = we[m] @ P
             b[m] = (we[m] * ve[m]) @ W
         A[fs] += twist
+        e = corners_of(Zn) @ tw
+        m = fs & saw.ravel() & (np.abs(e) > SAW)
+        A[m] += twist * (W_SAW / W_TWIST)
+        b[m] += W_SAW * SAW * np.sign(e[m])[:, None] * tw
         A = A.reshape(nr, nc, 4, 4)
         b = b.reshape(nr, nc, 4)
         D = np.full((nr + 1, nc + 1), W_HOLD)
@@ -324,7 +337,8 @@ def clip_box(t, lo, hi):
 def block_samples(G, r0, r1, c0, c1):
     """The samples of the squares r0..r1-1, c0..c1-1 (vertices r0..r1): dict of (rows * SUB, columns * SUB) arrays:
     old: the terrain's ground; seen: the ground one saw; top: the same with the rock's relief; skin: was it covered;
-    rock; hide: under a road or a wall; roof: under a house; cap: how high the ground may come."""
+    rock; hide: under a road or a wall; roof: under a house; solid: under a wall or a house; cap: how high the ground may
+    come."""
     step = G.sq / SUB
     ny, nx = (r1 - r0) * SUB, (c1 - c0) * SUB
     ox, oy = G.x0 + c0 * G.sq, G.y0 + r0 * G.sq
@@ -355,7 +369,7 @@ def block_samples(G, r0, r1, c0, c1):
         sm = ndi.gaussian_filter(seen, ROCK_SMOOTH / step, mode="nearest", truncate=2.5)
         seen = np.where(is_rock, sm, seen)
     # the faces over the ground
-    hide, roof = np.zeros(N, bool), np.zeros(N, bool)
+    hide, roof, solid = (np.zeros(N, bool) for _ in range(3))
     cap = np.full(N, np.inf)
     flat = seen.ravel()
     topf = top.ravel()
@@ -367,6 +381,8 @@ def block_samples(G, r0, r1, c0, c1):
             if not len(k):
                 continue
             over = z > np.minimum(topf[k], flat[k] + 0.3) - OVER   # it was seen (or lay flush), so it stays seen
+            if g in SOLID:
+                solid[k[over]] = True
             if g in HIDE:
                 hide[k[over]] = True
             elif g in ROOFS:
@@ -374,7 +390,7 @@ def block_samples(G, r0, r1, c0, c1):
             ok = over & (z < flat[k] + CAP_UP)
             np.minimum.at(cap, k[ok], z[ok] - EPS)
     return dict(H=H, even=even, old=old, seen=seen, top=top, skin=has, rock=is_rock, hide=hide.reshape(ny, nx),
-                roof=roof.reshape(ny, nx), cap=cap.reshape(ny, nx), box=(ox, oy, step))
+                roof=roof.reshape(ny, nx), solid=solid.reshape(ny, nx), cap=cap.reshape(ny, nx), box=(ox, oy, step))
 
 
 def weights(S):
@@ -397,6 +413,28 @@ def weights(S):
     return wt, free, gap
 
 
+def teeth(S):
+    """((rows, columns) bool: the squares that are not to be twisted, (rows + 1, columns + 1) bool: the vertices of the old
+    ground's teeth near the roads). They are ground that one sees, without the squares in which a wall or a house stands."""
+    shape, step = S["even"].shape, S["box"][2]
+    some = lambda m: to_squares(m).any(1).reshape(shape)
+    saw = to_squares(~S["hide"] & ~S["roof"]).mean(1).reshape(shape) > 0.5
+    if S["solid"].any():
+        saw &= ~some(ndi.maximum_filter(S["solid"], size=2 * int(round(STEP_M / step)) + 1))
+    H = S["H"]
+    rough = saw & (np.abs(H[:-1, :-1] - H[:-1, 1:] - H[1:, :-1] + H[1:, 1:]) > ROUGH)
+    if rough.any() and S["hide"].any():
+        rough &= some(ndi.distance_transform_edt(~S["hide"]) * step < NEAR_M)
+        rough = saw & ndi.binary_dilation(rough, np.ones((3, 3), bool))
+    else:
+        rough[:] = False
+    v = np.zeros(H.shape, bool)
+    for a in (0, 1):
+        for b in (0, 1):
+            v[a:v.shape[0] - 1 + a, b:v.shape[1] - 1 + b] |= rough
+    return saw, v
+
+
 def solve(G, r0, r1, c0, c1):
     """The block with the vertices r0..r1-1, c0..c1-1 and its margin: the samples, and new: the heights of its vertices
     (at: the first one). None: nothing over the ground there."""
@@ -405,12 +443,14 @@ def solve(G, r0, r1, c0, c1):
     S = block_samples(G, a0, a1, b0, b1)
     if not S["skin"].any() and not S["hide"].any() and not S["roof"].any():
         return None
-    if S["skin"].any():
+    saw, rough = teeth(S)
+    if S["skin"].any() or rough.any():
         wt, free, gap = weights(S)
+        free |= rough
     else:
         wt, free, gap = np.ones(S["old"].shape), np.zeros(S["H"].shape, bool), np.zeros(S["old"].shape, bool)
     cap = np.where(S["hide"] | gap, S["cap"], np.minimum(S["cap"], S["seen"] + TOOTH))
-    S.update(wt=wt, free=free, gap=gap, at=(a0, b0), new=fit(S["H"], free, S["even"], S["seen"], wt, cap))
+    S.update(wt=wt, free=free, gap=gap, at=(a0, b0), new=fit(S["H"], free, S["even"], S["seen"], wt, cap, saw))
     return S
 
 

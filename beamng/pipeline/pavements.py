@@ -12,15 +12,18 @@ the nearest point of that road's edge plus the kerb. Where it touches two roads 
 whole stretch: the one that leaves the least steep faces and moves the least. Under the cap of a wall the pavement stays
 under it. What hangs on the pavement goes with it (road_humps.Lift): a kerb that stands over a lower road becomes the wall
 down to it, the skirt of a higher road and the foot of a wall behind go down to the pavement, the lamps and signs on it
-move with it, and the terrain is kept under it."""
+move with it, and the terrain is kept under it. The picture of a face that lay on a ramp and is level now, or upright, is
+laid on again (the network lays it on from above, on a steep face from the side)."""
 import json, sys, time
+from types import SimpleNamespace
 import numpy as np
 from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.csgraph import breadth_first_order, connected_components, maximum_flow
 from scipy.spatial import cKDTree
 import bng
 from config import LEVEL_NAME
-from level_shapes import LevelShapes, Terrain, moved, on_faces, pairs, texture_goes_on, write_files
+from level_shapes import (COLLISION, LevelShapes, New, Terrain, mended, moved, normals_of, on_faces, pairs, texture_goes_on,
+                          write_files)
 from road_humps import GROUP, SAME, Lift, Mesh, _faces_uv, _planar, cap_terrain
 
 PAVEMENTS = "roads/sidewalks"
@@ -40,6 +43,7 @@ BEHIND = 0.6           # m: a kerb this near a wall as high as the pavement is b
 ROUNDS = 8
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
+PICTURE = 0.25         # repeats of TOP's picture per metre: a face with less than half or more than twice as many is wrong
 
 
 def pavement_faces(L):
@@ -305,6 +309,34 @@ class PavementLift(Lift):
         return dz
 
 
+def picture_again(W, T, M, N, U):
+    """The faces T (k, 3) of a mesh (W, N, U: its vertices, materials M) with the picture of a pavement drawn out or
+    squeezed: (which (k,) bool, New with it laid on again), None: no such faces."""
+    q, u = W[T], U[T].astype(np.float64)
+    n = normals_of(q)
+    a = np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)
+    e, f = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+    rate = np.sqrt(np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]) / np.maximum(a, 1e-9))
+    top = (M == TOP) & (a > 1e-4)
+    bad = top & ((rate < PICTURE / 2) | (rate > PICTURE * 2))
+    if not bad.any():
+        return None
+    # u = x * PICTURE + shift, v = -y * PICTURE + shift (in a .dae: +y), as on the good level faces round there
+    g = T[top & ~bad & (n[:, 2] > 0.9)].ravel()
+    shift, sign = np.zeros(2), -1
+    if len(g):
+        v = [U[g, 1] - s * W[g, 1] * PICTURE for s in (-1, 1)]
+        sign = -1 if np.ptp(v[0]) <= np.ptp(v[1]) else 1
+        shift = np.median(np.c_[U[g, 0] - W[g, 0] * PICTURE, v[(sign + 1) // 2]], 0)
+    q, n = q[bad], n[bad]
+    steep = (np.abs(n[:, 2]) < 0.5)[:, None]
+    side = (np.abs(n[:, 0]) > np.abs(n[:, 1]))[:, None]
+    uv = np.stack([np.where(steep & side, q[..., 1], q[..., 0]), sign * np.where(steep, q[..., 2], q[..., 1])], -1) * PICTURE + shift
+    k = len(q)
+    return bad, New(T[bad].ravel(), q.reshape(-1, 3), np.where(steep[..., None], n[:, None], N[T[bad]]).reshape(-1, 3),
+                    uv.reshape(-1, 2), np.arange(3 * k).reshape(-1, 3), np.flatnonzero(bad), 3)
+
+
 def standing(L, lift):
     """The rows of the scene and of the stream whose object stands on a moved pavement: {file: new bytes}, how many."""
     lo, hi = lift.box
@@ -378,7 +410,7 @@ def pavements_step(root, report=None):
     if rep["moved"]:
         out = {}
         lift = PavementLift(M, dz, other.reshape(-1, 3), left, rise)
-        rep.update(files=0, corners=0, wall_files=0)
+        rep.update(files=0, corners=0, wall_files=0, pictures=0)
         shapes = [s for s in L.shapes + L.others if s.group.split("/")[0] in ("roads",) + WALLS and lift.touches(L.bounds(s))]
         lift.walls(np.concatenate([np.zeros((0, 3, 3))] + [
             t for s in shapes if s in L.shapes and s.group in WALLS for _, t in L.tris(s)]))
@@ -400,6 +432,14 @@ def pavements_step(root, report=None):
                     uv = texture_goes_on(W, N, U, d)
                 return d, new, uv
             data = moved(zi, s, change)
+            if data is not None and TOP in L.materials(s) and not COLLISION.search(s.file):
+                def again(W, T, M, finest, N, U):
+                    r = picture_again(W, T, M, N, U)
+                    if r is None:
+                        return None
+                    rep["pictures"] += int(r[0].sum()) if finest else 0
+                    return np.zeros(len(W)), None, ~r[0], r[1]
+                data = mended(SimpleNamespace(read=lambda name, data=data: data), s, again) or data
             if data is not None:
                 out[s.file] = data
                 rep["wall_files" if g in WALLS else "files"] += 1
