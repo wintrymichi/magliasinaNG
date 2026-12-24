@@ -5,8 +5,7 @@
 80
 ],
 "drifts": [
-50,
-90
+50
 ],
 "repeats": 2,
 "ramps": 0,
@@ -15,12 +14,6 @@
 "name": "s00_90",
 "shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_00_90_col.cdae",
 "height": 0.0,
-"slope": 90
-},
-{
-"name": "s01_90",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_01_90_col.cdae",
-"height": 0.01,
 "slope": 90
 },
 {
@@ -36,12 +29,6 @@
 "slope": 90
 },
 {
-"name": "s03_24",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_03_24_col.cdae",
-"height": 0.03,
-"slope": 24
-},
-{
 "name": "s03_12",
 "shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_03_12_col.cdae",
 "height": 0.03,
@@ -52,12 +39,6 @@
 "shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_05_90_col.cdae",
 "height": 0.05,
 "slope": 90
-},
-{
-"name": "s05_24",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_05_24_col.cdae",
-"height": 0.05,
-"slope": 24
 },
 {
 "name": "s05_12",
@@ -72,18 +53,6 @@
 "slope": 6
 },
 {
-"name": "s08_90",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_08_90_col.cdae",
-"height": 0.08,
-"slope": 90
-},
-{
-"name": "s08_24",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_08_24_col.cdae",
-"height": 0.08,
-"slope": 24
-},
-{
 "name": "s08_12",
 "shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_08_12_col.cdae",
 "height": 0.08,
@@ -94,18 +63,6 @@
 "shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_08_06_col.cdae",
 "height": 0.08,
 "slope": 6
-},
-{
-"name": "s12_90",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_12_90_col.cdae",
-"height": 0.12,
-"slope": 90
-},
-{
-"name": "s12_24",
-"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_12_24_col.cdae",
-"height": 0.12,
-"slope": 24
 },
 {
 "name": "s12_12",

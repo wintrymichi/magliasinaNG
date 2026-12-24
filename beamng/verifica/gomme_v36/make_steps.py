@@ -14,7 +14,7 @@ import make_plan as mp  # noqa: E402
 import cdae  # noqa: E402
 
 # height in cm: slopes in degrees (90 = a vertical face)
-STEPS = {0: (90,), 1: (90,), 2: (90,), 3: (90, 24, 12), 5: (90, 24, 12, 6), 8: (90, 24, 12, 6), 12: (90, 24, 12, 6, 3)}
+STEPS = {0: (90,), 2: (90,), 3: (90, 12), 5: (90, 12, 6), 8: (12, 6), 12: (12, 6, 3)}      # (24 degrees: known not to help)
 FLOOR = 0.15                      # the test floor lies this much over the road: nothing of the road sticks out of it
 BEFORE, AFTER, HALF = 12.0, 14.0, 4.0
 DIR = "levels/magliaso_pura/art/shapes/roads/ramps"
@@ -59,11 +59,11 @@ def main(root, plan2, out):
                 z.writestr(name, cdae.encode(P, F, material=["mp_hard_asphalt"], tri_materials=np.zeros(len(F), np.int64), collision_only=True))
                 steps.append(dict(name="s%02d_%02d" % (cm, deg), shape="/" + name, height=cm / 100, slope=deg))
     top = float(c[2] + FLOOR)
-    plan = dict(back=8.0, speeds=[50, 80], drifts=[50, 90], repeats=2, ramps=0, steps=steps, origin=p["at"], dir=d.tolist(),
+    plan = dict(back=8.0, speeds=[50, 80], drifts=[50], repeats=2, ramps=0, steps=steps, origin=p["at"], dir=d.tolist(),
                 at=[p["at"][0], p["at"][1], top], start_z=top - 8.0 * float(c[0]), fall=float(c[0]))
     with open(os.path.join(out, "plan.json"), "w", encoding="utf-8") as f:
         json.dump(plan, f, indent=0)
-    print(len(steps), "steps,", len(steps) * 8, "throws")
+    print(len(steps), "steps,", len(steps) * 4, "throws")
 
 
 if __name__ == "__main__":
