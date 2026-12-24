@@ -42,6 +42,7 @@ is not touched. `tests/test_config_paths.py` checks the path rules of `config.py
 | `test_one_ground.py` | one_ground, road_humps, pavements, wall_tops, ground_colours | each v3.6 step on a small level made in the test (terrain, a road, a skin, a pavement as .cdae): the terrain takes the place of the skin, also across the joint of two tiles, and nothing outside it moves; an edge athwart the grid is no saw; the old teeth beside a road get lower and the step under a wall stays; paved edges become ground and a paved square stays; one wrong vertex goes back and a real bend stays; a climbing pavement becomes level, and its picture is laid on again; straight tops; texture sizes in squares |
 | `test_bank_ground.py` | bank_ground | a mosaic of layers on a steep bank becomes one piece in the direction it falls (five directions), the bank of a meadow stays meadow, moss in a wood stays; the step in the ground under a wall is no bank; the pictures have the mean of the game's and go on over their edges; a second run changes nothing |
 | `test_pasta_bus.py` | pasta_bus | the yellow bus: every part, material, texture and plate it names is there, no real brand, the step twice |
+| `test_cronoscalata.py` | cronoscalata | which places the cut of a hill climb level keeps, the paths it rewrites, a level and a script folder of its own for each race |
 
 ## Expected failures (xfail)
 

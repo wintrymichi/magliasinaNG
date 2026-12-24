@@ -2,6 +2,35 @@
 
 Pictures of every version of the map, newest first, with what each version brought and how it was tested. What changed in each version, in full, is in the [CHANGELOG](../CHANGELOG.md); how to install the map is in the [README](../README.md).
 
+## v3.6: one ground, smooth asphalt, new road lines, a rally stage and a yellow bus
+
+> **Released on 24 December 2026.** Measured in the game against v3.5 on the same PC (BeamNG.drive 0.41, RTX 4070, @SETTINGS@, the same flight from Manno over Agno to Magliaso): 66.6 fps on average (60.3), 173 frames over 20 ms (563), 81 s to load with an empty cache (95), 15.6 GB of RAM and 9.8 GB of video memory at the peak (15.8 and 10.1). The pictures are screenshots taken in the game on the same day.
+
+Up to v3.5 the slopes beside the roads were a second ground laid over the terrain; now they are part of it, without pale patches, black strips and holes. The triangles in the asphalt after Pura and elsewhere are gone, the painted lines and guard rails are laid again, and the map is one zip.
+
+| | |
+|---|---|
+| ![The yellow bus PastaAuto at Caslano](../beamng/verifica/screenshots/v3.6/v36-bus-pastaauto.jpg)<br>*The yellow bus PastaAuto at Caslano* | ![The Cantonale after Pura, smooth again](../beamng/verifica/screenshots/v3.6/v36-driver-after-pura.jpg)<br>*The Cantonale after Pura, smooth again* |
+| ![A bend above the Magliaso hairpins](../beamng/verifica/screenshots/v3.6/v36-driver-bend-pura-road.jpg)<br>*A bend above the Magliaso hairpins* | ![The wayside cross of Bedigliora at its junction](../beamng/verifica/screenshots/v3.6/v36-cross-bedigliora.jpg)<br>*The wayside cross of Bedigliora at its junction* |
+| ![The start of the rally stage to Aranno](../beamng/verifica/screenshots/v3.6/v36-driver-rally-start.jpg)<br>*The start of the rally stage to Aranno* | ![A road through the woods near Purasca](../beamng/verifica/screenshots/v3.6/v36-driver-woods-purasca.jpg)<br>*A road through the woods near Purasca* |
+| ![Above Magliaso, on the way to Pura](../beamng/verifica/screenshots/v3.6/v36-driver-above-magliaso.jpg)<br>*Above Magliaso, on the way to Pura* | ![The Cantonale to Pura and its slopes from above](../beamng/verifica/screenshots/v3.6/v36-cantonale-slopes-aerial.jpg)<br>*The Cantonale to Pura and its slopes from above* |
+| ![The Cantonale above Pura](../beamng/verifica/screenshots/v3.6/v36-driver-cantonale-above-pura.jpg)<br>*The Cantonale above Pura* | ![The PastaAuto from the side](../beamng/verifica/screenshots/v3.6/v36-bus-pastaauto-side.jpg)<br>*The PastaAuto from the side* |
+| ![The PastaAuto from behind](../beamng/verifica/screenshots/v3.6/v36-bus-pastaauto-back.jpg)<br>*The PastaAuto from behind* | |
+
+## v3.5: the light version, less memory and a higher frame rate
+
+> **Released on 22 December 2026.** Measured in the game (BeamNG.drive 0.41, RTX 4070, Low settings, 2560x1440, DLAA, the same 15-minute drive as v3.4): 92 fps on average (70), 11.2 GB of RAM (16.3) and 4.8 GB of video memory (7.9) at the peak, 91 s to load (140). The pictures are screenshots on High settings, each with the frame rate measured there over 8 seconds of driving.
+
+The same map as v3.4, with the detailed shapes loaded in tiles around the car, a simple copy far away, simpler collision shapes and no hidden faces.
+
+| | |
+|---|---|
+| ![The Cantonale at Magliaso (83 fps)](../beamng/verifica/screenshots/v3.5/v35-magliaso-cantonale.jpg)<br>*The Cantonale at Magliaso (83 fps)* | ![Magliaso by Da Renato (79 fps)](../beamng/verifica/screenshots/v3.5/v35-magliaso-da-renato.jpg)<br>*Magliaso by Da Renato (79 fps)* |
+| ![The square of Caslano (89 fps)](../beamng/verifica/screenshots/v3.5/v35-caslano-piazza.jpg)<br>*The square of Caslano (89 fps)* | ![Ponte Tresa by the lake (106 fps)](../beamng/verifica/screenshots/v3.5/v35-ponte-tresa-lago.jpg)<br>*Ponte Tresa by the lake (106 fps)* |
+| ![Pura (82 fps)](../beamng/verifica/screenshots/v3.5/v35-pura-paese.jpg)<br>*Pura (82 fps)* | ![The hairpins below Pura (67 fps)](../beamng/verifica/screenshots/v3.5/v35-tornanti-pura.jpg)<br>*The hairpins below Pura (67 fps)* |
+| ![The centre of Agno (76 fps)](../beamng/verifica/screenshots/v3.5/v35-agno-centro.jpg)<br>*The centre of Agno (76 fps)* | ![Novaggio (83 fps)](../beamng/verifica/screenshots/v3.5/v35-novaggio.jpg)<br>*Novaggio (83 fps)* |
+| ![The road over Arosio (72 fps)](../beamng/verifica/screenshots/v3.5/v35-passo-arosio.jpg)<br>*The road over Arosio (72 fps)* | ![The Alto Malcantone from above (65 fps)](../beamng/verifica/screenshots/v3.5/v35-alto-malcantone.jpg)<br>*The Alto Malcantone from above (65 fps)* |
+
 ## v3.4: every fuel station, shops, restaurants and bars, the customs, the road to Pura from a motorbike ride, leaderboards
 
 > **Released on 20 December 2026.** v3.4 is v3.3 plus a second round of hand-made places and the fixes of the in-game tests of 19-20 December; its performance was not measured again (v3.2: first load 135 s, 20.7 GB of RAM in use, 7.2 GB of video memory, 109-130 fps on an RTX 4070, Normal, 1080p). Parts of it were tried in the game on 20 December 2026. **The pictures below are renders of the built level made while modelling, not in-game screenshots.** The AI traffic is still not finished ([#83](https://github.com/wintrymichi/magliasinaNG/issues/83)). Release notes: [`docs/release/RELEASE_v3.4.md`](release/RELEASE_v3.4.md).

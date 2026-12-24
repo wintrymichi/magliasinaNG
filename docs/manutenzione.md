@@ -77,6 +77,8 @@ branch's own copy: removing it from main changes nothing for that branch, and gi
 | release_notes.yml | by hand | 2, 2026-10-11 | still useful (the cloud cannot edit releases) | keep |
 | nightly_patch.yml | push stamp on l0wmg8 | 17, 2026-12-13 | template of the nightly patches | keep |
 | nightly_build.yml | push stamp on l0wmg8 | 4, 2026-12-12 | template of a build from scratch (still names v3.1.1) | keep; later one parameterised nightly |
+| nightly_v36_ground.yml | push stamp on nckf4z | 8, 2026-12-24 | how v3.6 was made from v3.5: a chain of finish steps on a released zip, then `normalise` and `publish` | keep as the template of the next patch chain |
+| cronoscalata.yml | push stamp on a claude/ branch | new 2026-12-24 (older copy on lohfft) | active: cuts the five hill climb levels out of a stable release | keep |
 | v3_build_test.yml | push itself on z0snz2 | 7, 2026-10-16 | CLAUDE.md points to it for local builds | keep; later fold into nightly_build |
 | street_reference.yml | by hand | 10, 2026-10-20 | refreshes the street photo data (MAPILLARY_TOKEN) | keep |
 | release_v1.1 … v2.7 (7 files) | by hand | 1 each, 2026-09/10 | obsolete, one-shot | removed (replaced by release.yml) |

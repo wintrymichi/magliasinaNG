@@ -97,6 +97,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   under the Windows/macOS row for Mac visitors. Tested in Playwright by overriding navigator.platform in an init script.
 - i18n.js fetches `i18n/<lang>.json?v=VERSION` with its own VERSION constant, which was still '3.2' at v3.4: the
   html ?v= bump does not refresh the language files. Bump VERSION in i18n.js whenever a json changes.
+- A new version touches (v3.6, 2026-12-24): `header.1`, `new.1`-`new.11`, `hero.manual`, `install.2`, `.3`, `.m2`, `.8` (memory and
+  frame rate), `limits.4`, `map.24`, `meta.install.*`, `footer.2`, `next.gallery` and `gallery.2` (number of pictures), a news item
+  (`news.d`/`t`/`h`/`p`/`l` + number) in the nine languages, the `?v=` of every page and VERSION in i18n.js. The link of the news item
+  before goes from `./#new` to its release notes. Every English text stands in the html too: change both.
+- Names of places in Russian and Ukrainian: use the spelling the site has already (Каслано, not Казлано): grep first.
 
 ## "It's a game" notice
 

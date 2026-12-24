@@ -67,3 +67,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   launcher.yml now also triggers on deployed.json, but the bot's commit of it does not start it; push something.
 - worker/test/run.mjs counted the routes by hand (8 = 4 x 2): adding route 005 failed the deploy's test step and the
   worker was not deployed (2026-12-21). Update the count with every new route.
+
+## Hill climb levels (cronoscalata.py, from 2026-12-22)
+
+- Each time trial is also a level of its own, CUT out of a released map (the road of the race + 1.2 km, a 4096 m window of the
+  terrain), not built: 25-30 s a race, 0.5-0.9 GB a zip. Not for the map alone: once a fix is in the stable version these five are cut
+  again from it (michi, 2026-12-22). Start: `beamng/cronoscalata/stamp.txt` "<release tag> <map zip> [corridor]".
+- The leaderboards need only the same mission id tail (`timeTrial/001-Magliaso_Pura`) and the same checkpoints: tempi.lua takes the
+  route from the mission id, the server never checks the level.
+- Each level needs its OWN script folder (`lua/ge/extensions/mngcronoN`, `scripts/mngcronoN_*`): two of these zips in mods must not
+  share a file path, or the game mounts one zip's tempi.lua, with the other level in it, for both. No level name may
+  start another one: the launcher tells a level's zips by that prefix.
+- The road of the race comes from `stream/races.json`, written by perf_race: a released map without it there (005 before v3.6) stops
+  the cut with a KeyError. `--mission <folder>` adds a mission that the map does not have.
