@@ -1,5 +1,6 @@
 """cronoscalata.py: which places the cut keeps, and the level names it rewrites."""
 import json
+from pathlib import Path
 import numpy as np
 import cronoscalata as c
 
@@ -47,3 +48,20 @@ def test_the_plants_of_the_level_keep_their_shapes(tmp_path):
     f.write_text(json.dumps({"a": {"shapeFile": "/levels/magliaso_pura/art/shapes/groundcover/edge_clump_r0_0.dae"},
                              "b": {"shapeFile": "/levels/italy/art/shapes/trees/x.dae"}, "c": {"name": "no shape"}}))
     assert c.plant_shapes(str(tmp_path)) == {"/levels/magliaso_pura/art/shapes/groundcover/edge_clump_r0_0.dae"}
+
+
+def test_the_scripts_of_a_race_have_their_own_names(tmp_path):
+    src, out = tmp_path / "src", tmp_path / "out"
+    mod = Path(__file__).resolve().parents[2] / "mod"
+    for part in ("lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
+                 "scripts/magliaso_gomme/modScript.lua"):
+        (src / part).parent.mkdir(parents=True, exist_ok=True)
+        (src / part).write_text((mod / part).read_text(encoding="utf-8"), encoding="utf-8")
+    (src / "lua/ge/extensions/magliaso/tempi.lua").write_text('local LEVEL = "magliaso_pura"\n')
+    c.copy_scripts(str(src), str(out))
+    assert "magliasina_cronoscalata" in (out / "lua/ge/extensions/mngcrono/tempi.lua").read_text()
+    # the tyres: the script loads its own half in the vehicles, and that half is there under this name
+    ge = (out / "lua/ge/extensions/mngcrono/gomme.lua").read_text(encoding="utf-8")
+    assert 'extensions.load("mngcrono_gomme")' in ge and '"magliaso_gomme"' not in ge
+    assert (out / "lua/vehicle/extensions/mngcrono/gomme.lua").is_file()
+    assert 'load("mngcrono_gomme")' in (out / "scripts/mngcrono_gomme/modScript.lua").read_text(encoding="utf-8")
