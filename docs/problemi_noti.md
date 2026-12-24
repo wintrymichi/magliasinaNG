@@ -39,3 +39,4 @@ All of them are in v3.5 too. No issue opened yet: ask michi.
 | 15 | Steep banks | near (2632, 4193), (807, 4425) | Tufts and bushes that float 0.3-1 m off a very steep bank. | Open. |
 | 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
 | 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |
+| 18 | Asphalt where two pieces of road meet | steps: (25, -676), (689, -1046), (45, 4707), (2232, 5774), (1575, 1146), (3090, 3758); teeth: (3897, 4984), (1408, 6409), (-1426, 1991), (-1372, -1697) | Steps and rows of teeth that `road_steps` leaves because closing them would tilt the road more than they do. Within 3 m of the middle of a driven road: 350 m of steps over 5 cm in 86 places (602 m in 207 before), 1,251 m of teeth over 0.15 in 248 places (3,713 m in 912 before). Most steps are another level beside the road (a ramp, a yard). | Open, small. |
