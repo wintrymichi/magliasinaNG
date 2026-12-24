@@ -106,6 +106,11 @@ M.COL_HURRY_M = 28         -- 40 asked for 70 rebuilds along the Lugano lap (flo
 -- COL_HURRY_S: that distance is no more than the car drives in so many seconds (speed: stream.lua, m/s). 0: COL_HURRY_M always
 M.COL_HURRY_S = 1
 M.speed = nil
+-- COL_ROAD_M > 0: the cells ahead lie along the road for this many metres instead of on a straight line of COL_AHEAD_M (way.lua:
+-- the minimap's roads, straight on at the junctions), and along the first COL_BRANCH_M of the other roads there. No road
+-- next to the car: the straight line. What the car needs near it (COL_NEED_M, COL_HURRY_M) is the same. 0: off.
+M.COL_ROAD_M = 0
+M.COL_BRANCH_M = 50
 M.COL_PREPARE = true       -- pieces read in the frames that wait for the gate (prepareCols)
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
@@ -778,6 +783,19 @@ function M.updateCols(x, y, force)
   return M._setCols(want, i, j)
 end
 
+-- The points of the road the car is on (way.lua), or nil. An error is logged once and turns it off.
+local way
+function M.roadAhead(x, y, dir)
+  if way == false then return nil end
+  local ok, res = pcall(function()
+    way = way or require('ticino/way')
+    return require('ticino/minimap').ready() and way.along(x, y, dir[1], dir[2], M.COL_ROAD_M, M.COL_BRANCH_M) or nil
+  end)
+  if ok then return res end
+  way = false
+  log('W', 'ticino', 'collision cells along the road off: ' .. tostring(res))
+end
+
 -- COL_AHEAD_M: the cells the car needs now, and when one of them is missing those along its way (see the field)
 function M.updateColsAhead(x, y, force)
   local C, cfg = S.col, S.cfg
@@ -829,7 +847,17 @@ function M.updateColsAhead(x, y, force)
   end
   C.hurry = made and S.colDirty or false
   if not missing then return false end
-  if C.way then
+  local road = M.COL_ROAD_M > 0 and C.way and M.roadAhead(x, y, C.way)
+  if road then
+    local lx, ly = x, y
+    for n = 1, #road, 2 do
+      local px, py = road[n], road[n + 1]
+      if (px - lx) ^ 2 + (py - ly) ^ 2 >= size * size / 16 or n == #road - 1 then
+        within(want, px, py, M.COL_SIDE_M)
+        lx, ly = px, py
+      end
+    end
+  elseif C.way then
     for s = size / 4, M.COL_AHEAD_M, size / 4 do within(want, x + C.way[1] * s, y + C.way[2] * s, M.COL_SIDE_M) end
   end
   local i, j = math.floor((x - ox) / size), math.floor((y - oy) / size)

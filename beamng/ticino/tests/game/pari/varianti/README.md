@@ -155,3 +155,6 @@ Flown 2026-12-23: no gain, closed.
 
 **The defaults changed (2026-12-23):** they are P_pronte's with VIEW_K 3 now, so X_default flies those. `D_prima` puts every changed field back to what it
 was: fly it for a "before". The older variants name only some of the fields, so on this Lua they no longer mean what they did.
+
+`S_strada250`: the defaults with the collision cells along the road (objects.COL_ROAD_M 250, COL_BRANCH_M 50; way.lua) instead of straight
+ahead. Against X_default with the same Lua, at Lugano. Replay of the lap: 31-32 collision rebuilds against 50-52, each about 5 ms longer.

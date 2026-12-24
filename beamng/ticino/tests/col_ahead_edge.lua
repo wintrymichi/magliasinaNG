@@ -4,7 +4,8 @@
 -- Every case prints, for the square and for the cells ahead, the smallest distance from the car to a cell with collision
 -- that the physics has not (live at the last be:reloadCollision) and the number of rebuilds.
 --   luajit col_ahead_edge.lua       env: MOD (another mod/lua/ge/extensions), LEVEL (.../levels/ticino: its real cells,
---   with ROUTE = a file of "x y t" lines), STRICT=0 (print, never fail), CFG_NEED (another COL_NEED_M), US_TRI, FPS, GATE
+--   with ROUTE = a file of "x y t" lines), STRICT=0 (print, never fail), CFG_NEED (another COL_NEED_M), US_TRI, FPS, GATE,
+--   ROAD
 local MOD = os.getenv('MOD') or arg[0]:gsub('[^/]*$', '') .. '../mod/lua/ge/extensions'
 package.path = MOD .. '/?.lua;' .. arg[0]:gsub('[^/]*$', '') .. '../mod/lua/ge/extensions/?.lua;' .. package.path
 local LEVEL, ROUTE = os.getenv('LEVEL'), os.getenv('ROUTE')
@@ -67,6 +68,20 @@ be = { reloadCollision = function()
   end
 end }
 local objects = require('ticino/objects')
+-- ROAD=metres: the cells along a road (objects.COL_ROAD_M) of a grid of streets 90 m apart, which the car takes no notice of
+if os.getenv('ROAD') then
+  local mm = require('ticino/minimap')
+  mm.ready = function() return true end
+  mm.pieces = function(x, y, r, fn)
+    for k = floor((x - r) / 90), floor((x + r) / 90) do
+      for q = floor((y - r) / 90), floor((y + r) / 90) do
+        fn({ k * 90, q * 90, k * 90 + 90, q * 90 }, 0, 2)
+        fn({ k * 90, q * 90, k * 90, q * 90 + 90 }, 0, 2)
+      end
+    end
+  end
+  objects.COL_ROAD_M = tonumber(os.getenv('ROAD'))
+end
 if os.getenv('CFG_NEED') then objects.COL_NEED_M = tonumber(os.getenv('CFG_NEED')) end
 local function clock() return now end
 

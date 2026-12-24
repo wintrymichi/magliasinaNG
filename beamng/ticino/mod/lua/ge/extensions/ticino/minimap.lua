@@ -121,6 +121,32 @@ function M.each(x, y, r, line)
   return n
 end
 
+-- The roads for way.lua, read once: true when they are there (the level's worldmap may have read them already)
+function M.ready()
+  if hdr then return true end
+  if broken then return false end
+  local ok, res = pcall(function() return M.load(readFile and readFile(M.FILE)) end)
+  if not (ok and res) then broken = true end
+  return hdr ~= nil
+end
+
+-- fn(t, p, n) for every piece of the cells meeting the square of half size r round (x, y): its n points at t[p + 1] ...
+function M.pieces(x, y, r, fn)
+  if not hdr then return end
+  local i0, i1 = floor((x - r - hdr.x0) / hdr.cell), floor((x + r - hdr.x0) / hdr.cell)
+  local j0, j1 = floor((y - r - hdr.y0) / hdr.cell), floor((y + r - hdr.y0) / hdr.cell)
+  for j = math.max(j0, 0), math.min(j1, hdr.ny - 1) do
+    for i = math.max(i0, 0), math.min(i1, hdr.nx - 1) do
+      local t = cellPieces(j * hdr.nx + i)
+      local k = 1
+      while k <= #t do
+        fn(t, k + 1, t[k + 1])
+        k = k + 2 + 2 * t[k + 1]
+      end
+    end
+  end
+end
+
 -- ui_apps_minimap_roads.drawRoads's replacement (its arguments)
 local function draw(p, radius, td, debugSettings, camPos, scale, dpi)
   local utils = rawget(_G, 'ui_apps_minimap_utils')

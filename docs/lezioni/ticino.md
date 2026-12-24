@@ -1950,3 +1950,22 @@ Mistakes of the comparison itself, to not repeat:
   where there is no road. Only Lua, no new slices, and the safety rules (COL_NEED_M, COL_HURRY_M) stay. Start at 160-200 m: longer gives
   fewer but longer rebuilds. Smaller cells alone gain nothing (more rebuilds, each cheaper) and need new slices; so does a simpler
   collision off the road (12 % less in all at 64 m). Do the graph first, count it with the replay, and only then think of slices.
+- **Written, off by default: the cells along the road (objects.COL_ROAD_M, way.lua, variant S_strada250).** The roads are the minimap's
+  (map/roads.bin): the AI map is empty in the Ticino, as aiMap is off. They have no graph: the way follows a line, and at its end takes the
+  straightest line that passes within 4 m. 0.4 ms of Lua for a new set on average, 1.4 at most, only when one is made.
+- **The replay's lap was wrong.** route.txt was made of the slow lines' places: up to 300 m apart, so it cut the bends and left the
+  road, and a rule that follows the road looked useless (median 48 m until the lap "left" it). The three laps below are matched to the roads
+  (same roads as the rule's: it favours the rule a little). Rebuilds, P_pronte / X_passi_piccoli / X_default (6.4-6.5 km):
+
+  | cells ahead | rebuilds | all together ms | longest ms | nearest missing cell |
+  |---|---|---|---|---|
+  | straight 160 m (default) | 50 / 52 / 52 | 1,170-1,206 | 38 | 48 m |
+  | road 160, no side roads | 44 / 47 / 48 | 994-1,066 | 39 | 45 m |
+  | road 160, side roads 50 | 39 / 40 / 40 | 960-984 | 40 | 44 m |
+  | road 200, side roads 50 | 34 / 35 / 35 | 914-933 | 44 | 43 m |
+  | road 250, side roads 50 | 31 / 32 / 32 | 907-933 | 47 | 41 m |
+  | road 300, side roads 50 | 30 / 30 / 30 | 949-961 | 54 | 36 m |
+
+  At 33 m/s: 37-38 against 49-52 with road 250, and the car as near to a missing cell as before (27 m against 29).
+  A third fewer rebuilds, but a mean one is 29 ms by the fit instead of 23: only a flight can say whether fewer frames pass 33 ms or the
+  same ones get longer. The first metres of the side roads matter as much as the length.
