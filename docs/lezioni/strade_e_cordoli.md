@@ -56,6 +56,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
   vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where
   and at what a tyre goes flat (extensions.hook 'onTireDeflated' in the vehicle), with flat asphalt as the control, then build.
+- SECOND GAME TEST (where the first tyre goes flat): sliding over smooth asphalt 0 of 36 (0, 50, 90 degrees, to 80 km/h); every one of
+  the 10 places with a flat had a collision step where the wheel was, as low as 3-4 cm (p08, p29), and the 24 degree ramp on it did
+  not help (18 of 43 with, 16 of 42 without). So the edges ARE the cause and the ramp was too steep. 50 degrees of drift: about 2 of 3
+  throws, 15 degrees: about 1 of 10. In the game one broken beam of a wheel is a flat tyre (beamstate.lua, beamBroken).
+- A flat "6 m before the edge" was not "something else": the approach had other steps (2.4 m to each side, make_plan had looked only at
+  five lines and at the ramped surface). Look at the height profile under the wheel before naming a cause.
+- The height and slope a tyre stands were never measured: the third test does it first (`kit.ps1 -Test steps`).
 
 - road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
   COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm

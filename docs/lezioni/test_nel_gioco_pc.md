@@ -92,3 +92,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The night of 25.10 the clocks go back (03:00 -> 02:00 CEST -> CET): log timestamps run backwards for an hour.
 - v3.1 was published before its game test, with README captions written from cloud renders: the test (2026-10-24)
   found the hairpin caption "a straight top" false. Write captions of in-game screenshots only after the test.
+- Never pipe a script that changes things into `Select-Object -First n`: PowerShell stops the script at that line (gomme_v36, 2026-12-24:
+  `prep` had made no backup). `kit.ps1 run` ended twice with code 255 although all went well (cause not found): `done.txt` counts.
+- `levels\magliaso_pura` in the user folder can hold files of other mods: remove only the files the test put there, never the folder.
