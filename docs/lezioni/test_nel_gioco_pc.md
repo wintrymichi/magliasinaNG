@@ -95,3 +95,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Never pipe a script that changes things into `Select-Object -First n`: PowerShell stops the script at that line (gomme_v36, 2026-12-24:
   `prep` had made no backup). `kit.ps1 run` ended twice with code 255 although all went well (cause not found): `done.txt` counts.
 - `levels\magliaso_pura` in the user folder can hold files of other mods: remove only the files the test put there, never the folder.
+- The launcher (MagliasinaNG.exe) installs a new version by itself when it opens, rewrites mods\db.json and deletes the magliaso_pura_* zips
+  it does not know, a test zip included. 2026-12-24: michi opened it and started the game between a kit's `prep` and `run`, and played with the
+  master volume at 0. Check that process too, give a test zip another name, silence the game only just before starting it, and do
+  not restore an old db.json over the launcher's new one.
+- Starting a Remote Control session without `folder` can land on another machine (the Linux server): always give the folder.

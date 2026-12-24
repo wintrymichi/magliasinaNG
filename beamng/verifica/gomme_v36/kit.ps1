@@ -15,7 +15,7 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
       [ValidateSet("edges", "where", "steps", "again", "layers", "noburst")][string]$Test = "noburst")
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
-$InMods = "magliaso_pura_gomme_test.zip"
+$InMods = "gomme_test_magliaso.zip"                     # (the launcher deletes magliaso_pura_* zips it does not know)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 # the three tests: with and without ramps (edges), where a tyre goes flat (where), which step it stands (steps, make_steps.py), the new ramps (again)
@@ -35,6 +35,8 @@ $over = Join-Path $User "levels\magliaso_pura"
 
 function Assert-GameClosed {
     if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) { throw "BeamNG is running (michi may be playing): ask before closing it" }
+    # (the launcher installs updates when it opens and writes mods\db.json: 2026-12-24, in the middle of a prep)
+    if (Get-Process "MagliasinaNG" -ErrorAction SilentlyContinue) { throw "the launcher is open (michi is about to play): wait" }
 }
 
 function Show-Mods {

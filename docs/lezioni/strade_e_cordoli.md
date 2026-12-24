@@ -58,7 +58,10 @@ the fifth test, which is ready and was never run (last point of this list of tes
 Other way, asked by michi the same evening ("si può disattivare il fatto che le gomme si bucano? solo quello"): the mod's extension
 `magliaso_gomme` (mod/lua/ge and mod/lua/vehicle/extensions/magliaso/gomme.lua) gives the beams of the rubber an infinite breaking
 strength (`obj:setBeamStrength`) in every vehicle on our maps. The game deflates a tyre when any beam with a `wheelID` breaks, there is no
-switch for it. Test: `kit.ps1 -Test noburst`, `use installed`.
+switch for it. Test: `kit.ps1 -Test noburst`, `use installed`. First version, only the rubber's beams made unbreakable: still 7 of 16 throws
+with a flat tyre, because a broken beam of the RIM deflates the tyre too. With the rim's beams hidden from the puncture code 0 of 16,
+against 14 of 16 without the extension; rims, body and suspension still break. The present form (beamstate.beamBroken wrapped for the one call,
+nothing changed for good) and the loading by the mod's modScript are still to be tried in the game.
 
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
   vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where
