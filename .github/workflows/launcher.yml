@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -776,6 +776,86 @@ jobs:
           Remove-Item $usr -Recurse -Force
           if ($bad) { $bad | Select-Object -Unique | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'ticino install test: ok'
+
+      # An update from the installed zips (docs/lezioni/launcher.md, "Updates that download only what changed"): the drafts
+      # update-test-old and update-test (update_test_release.yml) are two versions of the map's skin zip and of a Ticino
+      # zone. The new zips must be built from the old ones, a few MB downloaded: stopped and resumed; from a damaged old zip;
+      # then the Ticino zone, after which its installer must find everything in place.
+      - name: Update test (only what changed)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_update'; $usr = Join-Path $env:RUNNER_TEMP 'user_update'
+          $mods = Join-Path $usr 'mods'; $keep = Join-Path $env:RUNNER_TEMP 'update_old'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $keep | Out-Null
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_NIGHTLY_TAG = 'update-test'; $env:MAGLIASINA_TICINO_TAG = 'update-test'
+          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
+          $new = $rels | Where-Object tag_name -eq 'update-test'
+          if (@($new.assets | Where-Object name -like '*.mngpatch').Count -ne 2) { throw 'the draft update-test is not complete (update_test_release.yml)' }
+          gh release download update-test-old --dir $keep
+          $bad = @()
+          $logf = Join-Path $dir 'launcher.log'
+          function Run([string[]]$a, [int]$stopAt = 0) {
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList $a -PassThru
+            $t = Get-Date
+            while (-not $p.HasExited) {
+              # by the launcher's log: Windows shows the old length of a file that is still open
+              if ($stopAt -and (Get-Content $logf -Tail 1 -ErrorAction SilentlyContinue) -match ' patch 1/1 \S+ (\d+)/' -and [long]$Matches[1] -gt $stopAt) { $p.Kill(); Start-Sleep 1; return -1 }
+              if (((Get-Date) - $t).TotalMinutes -gt 12) { $p.Kill(); return -2 }
+              Start-Sleep -Milliseconds 100
+            }
+            $p.ExitCode
+          }
+          function Built([string]$zip, [long]$most, [string]$what) {
+            $a = $new.assets | Where-Object name -eq $zip
+            $f = Join-Path $mods $zip
+            if (-not (Test-Path $f) -or (Get-FileHash $f).Hash.ToLower() -ne $a.digest.Substring(7)) { $script:bad += "${what}: $zip missing or wrong" }
+            $m = [regex]::Match((Get-Content $logf -Raw), "update: $([regex]::Escape($zip)) built: (\d+) bytes downloaded instead of \d+, (\d+) files", 'RightToLeft')
+            Write-Host "${what}: $($m.Value)"
+            if (-not $m.Success) { $script:bad += "${what}: $zip not built from the old one" }
+            elseif ([long]$m.Groups[1].Value -gt $most) { $script:bad += "${what}: $($m.Groups[1].Value) bytes downloaded" }
+            $m
+          }
+          $o = (Get-ChildItem $keep -Filter 'magliaso_pura*').Name
+          $n = ($new.assets | Where-Object name -like 'magliaso_pura*.zip').name
+
+          Copy-Item (Join-Path $keep $o) $mods
+          $of = Get-Item (Join-Path $keep $o)
+          [ordered]@{ UserFolder = $usr; Channel = 'nightly'; InstalledTag = 'nightly-old'; InstalledName = 'Nightly v3.5'; InstalledChannel = 'nightly'
+            InstalledFiles = @(@{ Name = $o; Size = $of.Length; Sha256 = (Get-FileHash $of).Hash.ToLower() }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $null = Run @('--screenshots', "$PWD\shots\update", '--shots', 'nightly_update,nightly_patch,nightly_update_de,nightly_patch_ru')
+          if (-not (Select-String -Path $logf -Pattern 'update to update-test: \d{1,8} bytes to download')) { $bad += 'the window did not find what the update downloads' }
+          $c = Run @('--install', 'nightly') 200000000
+          Write-Host "stopped: $c"; if ($c -ne -1) { Get-Content $logf; $bad += "the first run was not stopped: $c" }
+          $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "map update: exit $c" }
+          $m = Built $n 20000000 'map update, resumed'
+          if ($m.Success -and [int]$m.Groups[2].Value -ne 0) { $bad += 'map update: files of a good old zip not used' }
+          if (Test-Path (Join-Path $mods $o)) { $bad += 'the old map zip was not removed' }
+          if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over' }
+          Get-Content $logf; Clear-Content $logf
+
+          Remove-Item (Join-Path $mods '*.zip'); Get-ChildItem $usr -Recurse -Filter 'magliaso_pura*.zip' | Remove-Item
+          $f = Join-Path $mods $o; Copy-Item (Join-Path $keep $o) $f
+          $fs = [IO.File]::Open($f, 'Open', 'ReadWrite'); $junk = [byte[]](1..200)
+          foreach ($q in 1..8) { $fs.Position = 80000000 * $q; $fs.Write($junk, 0, 200) }
+          $fs.Close()
+          $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "damaged old zip: exit $c" }
+          $m = Built $n 60000000 'damaged old zip'
+          if ($m.Success -and [int]$m.Groups[2].Value -eq 0) { $bad += 'damaged old zip: the damage was not noticed' }
+          Get-Content $logf | Select-Object -Last 12; Clear-Content $logf
+          Remove-Item (Join-Path $mods '*.zip')
+
+          Copy-Item (Join-Path $keep 'ticino_*.zip') $mods
+          $z = (Get-ChildItem $keep -Filter 'ticino_*').Name
+          $c = Run @('--ticino-install', '0'); if ($c -ne 0) { $bad += "ticino: exit $c" }
+          $null = Built $z 20000000 'ticino zone'
+          $log = Get-Content $logf; $log | Where-Object { $_ -notmatch 'ticino progress: (patch|download)' }
+          if (-not ($log -match "\] $([regex]::Escape($z)).*in place")) { $bad += 'the installer did not take the zone as in place' }
+          Remove-Item $usr, $keep -Recurse -Force
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'update test: ok'
 
       # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
       # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is

@@ -136,11 +136,25 @@ jobs:
           done < "$RUNNER_TEMP/assets.tsv"
           ls -l
 
+      # What a player may have: the zips of the source release (the nightly, the same bytes under another name) and of the
+      # two newest stable versions. --as-is: the tested bytes are published, never written again.
+      - name: Update files (the launcher downloads only what changed)
+        if: steps.p.outputs.skip != 'true'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          olds=(--old-tag "$SOURCE_TAG")
+          for t in $(gh api "repos/$GH_REPO/releases?per_page=100" --jq '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name | startswith("magliaso_pura")))][:2][].tag_name'); do
+            olds+=(--old-tag "$t")   # one file each
+          done
+          python3 beamng/release/publish_zips.py --tag "$VERSION" "${olds[@]}" --match 'magliaso_pura*.zip' --as-is --dry-run "$RUNNER_TEMP/z/"*.zip
+          ls -l "$RUNNER_TEMP/z"
+
       - name: Publish
         if: steps.p.outputs.skip != 'true'
         run: |
           files=()
           while IFS=$'\t' read -r from to sum; do files+=("$RUNNER_TEMP/z/$to"); done < "$RUNNER_TEMP/assets.tsv"
+          for u in "$RUNNER_TEMP/z/"*.mngpatch; do if [ -f "$u" ]; then files+=("$u"); fi; done
           if [ "$DRY_RUN" = "true" ]; then
             echo "dry run: would create $VERSION on $TARGET (latest=$LATEST) with ${files[*]} and notes $NOTES"
             exit 0
