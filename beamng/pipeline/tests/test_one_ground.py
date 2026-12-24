@@ -338,3 +338,18 @@ def test_a_material_of_the_skin_that_a_tunnel_uses_stays(tmp_path):
     assert sorted(os.listdir(d)) == ["mp_steep_bank.png", "terrain_skin.materials.json"]
     with open(os.path.join(d, "terrain_skin.materials.json")) as f:
         assert list(json.load(f)) == ["mp_steep_bank"]
+
+
+def test_a_zone_keeps_the_bank_material_for_the_tunnels_built_later(tmp_path, monkeypatch):
+    """ti_m3_9, 2026-12-24: a whole finish makes the tunnels after one_ground, 31 shapes had no material."""
+    import types
+
+    import bng
+    d = tmp_path / LV / "art/shapes/terrain_skin"
+    d.mkdir(parents=True)
+    (d / "terrain_skin.materials.json").write_text(json.dumps({"mp_steep_bank": {}, "mp_fringe": {}}))
+    monkeypatch.setattr(og, "ZONE", {"name": "ti_x"})
+    zi = bng.LevelFiles(str(tmp_path))
+    out = {}
+    og.drop_skin(types.SimpleNamespace(zi=zi, lv=LV, shapes=types.SimpleNamespace(tiles=[])), out)
+    assert list(json.loads(out[f"{LV}/art/shapes/terrain_skin/terrain_skin.materials.json"])) == ["mp_steep_bank"]

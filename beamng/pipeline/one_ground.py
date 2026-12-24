@@ -44,7 +44,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy import ndimage as ndi
 import bng, cdae
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 from level_shapes import (COLLISION, LevelShapes, New, Terrain, mended, normals_of, open_edges, pairs, places, read_rows,
                           texture_goes_on, write_files)
 
@@ -761,6 +761,8 @@ def drop_skin(G, out):
     for n in [n for n in zi.NameToInfo if n.startswith(pre[1:]) and n.endswith("materials.json")]:
         mats = json.loads(zi.read(n))
         left = mats.keys() & materials_of(zi, {k for k in mats if k.encode() not in used}, pre[1:]) if mats else ()
+        if ZONE:                                                  # the tunnels are built after this step: their caps have it
+            left = set(left) | mats.keys() & {"mp_steep_bank"}
         if left:                                                  # (a Ticino zone's tunnels: the banks at the portals)
             out[n] = json.dumps({k: v for k, v in mats.items() if k in left}, indent=1).encode("utf-8")
             used += out[n]

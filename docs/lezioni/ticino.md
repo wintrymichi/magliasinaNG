@@ -2103,3 +2103,6 @@ Mistakes of the comparison itself, to not repeat:
 - The finishing steps of v3.6 on all zones: `pavements` stopped in ti_2_0 and ti_m1_4 (no walls near the pavements: a maximum of an empty
   array), and the jobs still ended green, because a step that fails is only written in the log. Search the logs for `Traceback` after
   every zone run. zone_patch.yml never takes a zone from the release it writes to (the steps are not idempotent).
+- A patched zone and a zone finished anew run the steps in another order towards each other: on a built zone the tunnels are there when
+  `one_ground` drops the skin, in a whole finish they come after it. The first fix (keep the skin's materials that a shape uses) left the
+  31 tunnel shapes of the new ti_m3_9 without `mp_steep_bank`. In a zone the material now always stays (test_one_ground.py).
