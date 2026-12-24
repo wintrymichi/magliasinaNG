@@ -1072,6 +1072,7 @@ def copy_shared(srcs, dst, skip_shapes):
     for k, v in json.load(open(VANILLA_SHAPES)).items():
         if k in added:
             mats[VANILLA_REL][k] = v
+    plain_bank(mats)
     for rel, d in mats.items():
         with wopen(os.path.join(dst, *rel.split("/")), "w") as f:
             json.dump(d, f, indent=1)
@@ -1092,6 +1093,20 @@ def copy_shared(srcs, dst, skip_shapes):
 # the front (as the walls, buildings_mesh.WALL_TWO_SIDED); no triangle is added.
 ROOF_MATERIAL = re.compile(r"^bld_roof_")
 TWO_SIDED = {"doubleSided": True, "invertBackFaceNormals": True}
+
+
+def plain_bank(mats):
+    """The tunnels of a zone finished anew before 2026-12-24 21:00 (ti_m3_9) use the bank material by its plain name, and one_ground
+    had dropped its definition: the plain name gets that of another zone, if there is one and nobody defines it."""
+    for d in mats.values():
+        if "mp_steep_bank" in d:
+            return
+    for d in mats.values():
+        for k in sorted(d):
+            if k.startswith("mp_steep_bank__"):
+                d["mp_steep_bank"] = {**d[k], "name": "mp_steep_bank", "mapTo": "mp_steep_bank",
+                                      "persistentId": "0b6f3c1e-52f7-4d0e-9d0c-1f6a7f0f2a91"}
+                return
 
 
 def two_sided_roofs(mats):
