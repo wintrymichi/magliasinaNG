@@ -1,3 +1,5 @@
 # draft release the zone builds write to and the slices and the base read from (default ticino-zones: the October zones).
 # v3.6 = the zones built with the Malcantone's v3.5 pipeline; the old zips stay where they are.
 ticino-zones-v36
+# zones not built again yet: the ones of October (slices and base only, the builds never write there)
+ticino-zones

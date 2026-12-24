@@ -29,18 +29,29 @@ import blocks  # noqa: E402
 import zipremote  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
-def zones_tag():
-    """The draft release with the zone zips: zones_release.txt, the file the workflows read too."""
+def zones_tags():
+    """The draft releases with the zone zips (zones_release.txt, the file the workflows read too): the first is the one
+    the builds write to; a zone that is not there yet is taken from the next ones."""
     path = os.path.join(HERE, "zones_release.txt")
+    tags = []
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
-            for line in fh:
-                if line.strip() and not line.lstrip().startswith("#"):
-                    return line.split()[0]
-    return "ticino-zones"
+            tags = [line.split()[0] for line in fh if line.strip() and not line.lstrip().startswith("#")]
+    return tags or ["ticino-zones"]
 
 
-TAG = zones_tag()
+def zone_assets(tags):
+    """{zip name: asset id}: every zone with all its parts from the first release that has it."""
+    out, have = {}, set()
+    for tag in tags:
+        ids = {n: i for n, i in zipremote.assets(tag).items() if re.fullmatch(r"ti_[m0-9]+_[m0-9]+(_part\d+)?\.zip", n)}
+        new = {re.sub(r"(_part\d+)?\.zip$", "", n) for n in ids} - have
+        out.update({n: i for n, i in ids.items() if re.sub(r"(_part\d+)?\.zip$", "", n) in new})
+        have |= new
+    return out
+
+
+TAG = zones_tags()[0]
 # Lake Maggiore lies at 193 m and Lake Lugano at 271: a lake bed under 150 m is clipped there (out of sight under the
 # water). Two zones carve far lower (ti_1_2 -116 m, ti_m3_9 -704 m: not real ground). The zones' terrains reach the
 # peaks round the canton (3,633 m): 150 + 3,500 m. One step is 5.3 cm (the Malcantone level alone had 1 cm).
@@ -113,7 +124,7 @@ def main():
             json.dump(plan, f, indent=1)
         print("layers, forest types, ground types:", n, "->", [len(plan[k]) for k in ("layers", "forestTypes", "groundTypes")])
         return
-    ids = zipremote.assets(TAG)
+    ids = zone_assets(zones_tags())
     zones = zone_names(ids)
     with ThreadPoolExecutor(8) as ex:
         list(ex.map(lambda z: fetch(z, ids[z + ".zip"], a.cache), zones))

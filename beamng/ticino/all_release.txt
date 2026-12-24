@@ -1,3 +1,3 @@
-# draft release for ticino_all.yml (default ticino-all). ticino-pilota: the v3.6 zones under test; the product build goes
-# back to ticino-all-cdae when all zones are new
-ticino-pilota
+# draft release for ticino_all.yml (default ticino-all). ticino-completo: all 87 zones, the v3.6 ones where they exist and
+# the ones of October elsewhere. The product build goes back to ticino-all-cdae when all zones are new
+ticino-completo

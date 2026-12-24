@@ -44,7 +44,7 @@ import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
-ZONES_TAG, SLICES_TAG = region_plan.TAG, os.environ.get("TICINO_ALL_TAG") or "ticino-all"
+SLICES_TAG = os.environ.get("TICINO_ALL_TAG") or "ticino-all"
 START_ZONE = "ti_0_m1"                  # Magliaso: the level starts at its default spawn point
 # The streamer's default terrain window (stream.lua M.WINDOW, samples; tests/test_region_base.py keeps them equal): its
 # base colour map is STREAM_WINDOW / basePx pixels a side, and the texture set's base slot must be that size, or the
@@ -351,7 +351,7 @@ def main():
     zones = [z for z in zones if z in slices]
     log(len(zones), "zones with a slice")
 
-    src_ids = zipremote.assets(ZONES_TAG)
+    src_ids = region_plan.zone_assets(region_plan.zones_tags())
     cache = os.path.join(a.cache, "src")
     with ThreadPoolExecutor(8) as ex:
         invs = dict(zip(zones, ex.map(lambda z: fetch_small(z, src_ids[z + ".zip"], cache), zones)))

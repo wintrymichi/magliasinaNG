@@ -2020,3 +2020,9 @@ Mistakes of the comparison itself, to not repeat:
   (127 ms). The frame at (1360, -2136) stays (177-261 ms, first show of a road_m3 shape).
 - Walls: four real ones hit at 50 and 100 km/h, none gone through. The ray has to go from both sides of the car too: twice it hit
   a corner before the wall. A picture from 7 m behind the car often stands inside a house: check the camera with a ray.
+- 2026-12-24: still 403. The federal download service (data.geo.admin.ch, STAC) answers the runners but has no cadastral survey
+  collection, so the survey for the ~79 zones can only come from geodienste.ch (an order by hand of the whole canton).
+- All 87 zones meanwhile: zones_release.txt lists more than one release, a zone comes whole from the first that has it (v3.6, else
+  October); draft `ticino-completo`. Trap: the release `ticino-zones` was the 65th of the list and the workflow read only the first
+  50 (`per_page=50`): it would have said "no zip". Checked before (old ti_0_1, ti_2_2 against new ti_0_0): 5-6 pictures and 16
+  materials have the same name with other content; the first zone's win, so old zones get the new roofs and rock.
