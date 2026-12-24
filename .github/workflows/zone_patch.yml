@@ -94,12 +94,13 @@ jobs:
           mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist"
           gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
 
+      # not from the release this run writes to: the steps are not idempotent
       - name: The zone as it was built
         run: |
           D=$(cd beamng/pipeline && python -c 'import config; print(config.LEVEL_DIR)' | tail -1)
           TOP=$(dirname "$(dirname "$D")")
           mkdir -p "$TOP" "$RUNNER_TEMP/zip"
-          for tag in $(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1}'); do
+          for tag in $(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk -v t="$ZT" 'NF && $1 != t {print $1}'); do
             id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -1)
             gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" \
               --jq ".[] | select(.name | test(\"^${Z}(_part[0-9]+)?\\\\.zip$\")) | \"\(.id) \(.name)\"" > "$RUNNER_TEMP/assets.txt"

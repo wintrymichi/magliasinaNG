@@ -1,2 +1,4 @@
 # zones for zone_patch.yml: "all" or zone names, one a line
-all
+# 2026-12-24: the two whose step pavements stopped (no walls)
+ti_2_0
+ti_m1_4

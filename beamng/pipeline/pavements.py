@@ -286,6 +286,8 @@ class PavementLift(Lift):
         """dz of the corners of a wall: its foot goes FOOT m under a pavement that went down beside it, and the top of one that
         ended under a pavement that went up comes up to it (the stones go on instead of a kerb metres high)."""
         dz = np.zeros(len(W))
+        if not len(W):                   # a zone without walls (ti_2_0)
+            return dz
         if self.low is not None:
             tree, was, now = self.low
             d, i = tree.query(W[:, :2], k=4, distance_upper_bound=1.0)

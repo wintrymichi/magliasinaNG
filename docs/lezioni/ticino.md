@@ -2100,3 +2100,6 @@ Mistakes of the comparison itself, to not repeat:
 - "outside the terrain window" in the log came from the test script: it moved the view first and the car after.
 - `italy_cobblestone` (16 log errors): a game model asks for a material that only the game's own Italy level defines. It is now in
   dati/vanilla_shape_materials.json.
+- The finishing steps of v3.6 on all zones: `pavements` stopped in ti_2_0 and ti_m1_4 (no walls near the pavements: a maximum of an empty
+  array), and the jobs still ended green, because a step that fails is only written in the log. Search the logs for `Traceback` after
+  every zone run. zone_patch.yml never takes a zone from the release it writes to (the steps are not idempotent).

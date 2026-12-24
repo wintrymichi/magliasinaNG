@@ -45,3 +45,4 @@
 2026-12-24T12:57:20Z the 47 zones inside Ticino built today, then the base
 2026-12-24T16:08:36Z 39 zones: border, ti_1_1, ti_m3_5, the ones of 23.12
 2026-12-24T16:38:04Z ti_2_3, ti_2_9, then the base of the 87 new zones
+2026-12-24T19:52:00Z 83 zones with the steps of v3.6
