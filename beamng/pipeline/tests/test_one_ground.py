@@ -112,6 +112,105 @@ def test_paved_edges_become_ground_and_a_square_stays(tmp_path):
     assert (new[(X > 124) & (Y > 64) & (Y < 96)] == 2).all()       # nothing over it: a square of its own
 
 
+def yard(tmp, slope_z):
+    """A yard at 32 m (x 60..70) whose side towards x = 74 is a bank in the same mesh, over ground at slope_z(x, y): near,
+    collision and far shapes, the last two without the bank's name; the bank ends in an upright side, as the road mesh
+    makes them."""
+    flat = sheet(60, 70, 40, 60, lambda x, y: 32 + 0 * x)
+    bank = sheet(70, 74, 40, 60, lambda x, y: 32 - (x - 70) * 0.5)
+    y = np.arange(40, 61.0)
+    P = np.concatenate([np.c_[np.full(21, 74.0), y, np.full(21, z)] for z in (30.0, 29.5)])      # the side under its edge
+    i = np.arange(20)
+    side = P, np.concatenate([np.stack([i + 21, i + 1, i], 1)[:, ::-1], np.stack([i + 21, i + 22, i + 1], 1)[:, ::-1]])
+    parts = [("mp_hard_asphalt", flat, (0, 0, 1)), ("mp_hard_bank", bank, (0.447, 0, 0.894)), ("mp_hard_asphalt", side, (1, 0, 0))]
+
+    def shape(mats, name, **kw):
+        P, T, M, N, k = [], [], [], [], 0
+        for (mat, (p, t), n) in parts:
+            P.append(p), T.append(t + k), M.append(np.full(len(t), mats.index(name(mat)))), N.append(np.tile(n, (len(p), 1)))
+            k += len(p)
+        P = np.concatenate(P)
+        return cdae.encode_details([(70, dict(positions=P, tris=np.concatenate(T), tri_materials=np.concatenate(M), normals=np.concatenate(N),
+                                              uvs=P[:, :2] / 4, colors=np.full((len(P), 4), 255, np.uint8)))], mats)
+    root = level(tmp, slope_z, [("roads/surfaces", "roads/road_a", "mp_hard_asphalt", flat)])
+    rows = []
+    for file, mats, name in (("road_a", ["mp_hard_asphalt", "mp_hard_bank", "mp_unused"], lambda m: m),
+                             ("road_a_col", ["mp_road_asphalt"], lambda m: "mp_road_asphalt"),
+                             ("road_a_far", ["mp_far_blur"], lambda m: "mp_far_blur")):
+        with open(os.path.join(root, LV, "art/shapes/roads", file + ".cdae"), "wb") as f:
+            f.write(shape(mats, name))
+        rows.append({"class": "TSStatic", "name": file, "shapeName": f"/{LV}/art/shapes/roads/{file}.cdae", "position": [0, 0, 0]})
+    with open(os.path.join(root, LV, "main/MissionGroup/roads/surfaces/items.level.json"), "w") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in rows[1:]))
+    os.makedirs(os.path.join(root, LV, "stream"))                  # the near shape is in a tile, as in a released level
+    for file, o in (("t_0_0", [{"n": "road_a_far", "s": rows[0]["shapeName"], "p": [0, 0, 0]}]),
+                    ("index", {"tiles": {"0_0": 1}, "objects": 1})):
+        with open(os.path.join(root, LV, "stream", file + ".json"), "w") as f:
+            json.dump(o, f)
+    return root
+
+
+def faces(root, file):
+    """[(material, (k, 3, 3))] of a shape's finest detail, and its materials."""
+    with open(os.path.join(root, LV, "art/shapes/roads", file + ".cdae"), "rb") as f:
+        data = f.read()
+    return [(m, V[T]) for m, V, T in ls.parts_of(data, "x.cdae")], [m["name"] for m in cdae.decode(data)["materials"]]
+
+
+def test_the_banks_of_the_yards_go_from_every_shape(tmp_path):
+    root = yard(tmp_path, lambda x, y: 29.3 + 0 * x)
+    r = og.one_ground_step(root, workers=1)
+    for file in ("road_a", "road_a_col", "road_a_far"):
+        T, mats = faces(root, file)
+        q = np.concatenate([t for _, t in T])
+        n = ls.normals_of(q)
+        assert "mp_hard_bank" not in mats and not ((np.abs(n[:, 2]) > 0.1) & (np.abs(n[:, 2]) < 0.99)).any(), file
+        assert np.isclose(np.linalg.norm(np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]), axis=1)[n[:, 2] > 0.9].sum() / 2, 200), file
+        assert (q[:, :, 0] < 70.01).all(), file                    # the side at the foot of the bank went as well
+        up = np.abs(n[:, 2]) < 0.1
+        if file.endswith("_far"):
+            assert not up.any()
+            continue
+        s = q[up]                                                  # the yard has a side of its own where the bank was
+        assert np.allclose(s[:, :, 0], 70) and np.isclose(np.ptp(s[:, :, 1]), 20) and np.allclose(n[up], [1, 0, 0], atol=1e-6)
+        g = terrain(root).at(s[:, :, 0].ravel(), s[:, :, 1].ravel()).reshape(s.shape[:2])
+        low = s[:, :, 2] < 31.99
+        assert np.isclose(s[:, :, 2].max(), 32) and (s[:, :, 2][low] < np.minimum(31.5, g[low] - og.FOOT) + 1e-3).all()
+    ter = terrain(root)                                            # the ground is where the bank was
+    x, y = (a.ravel() for a in np.meshgrid(np.arange(71, 73.6, 0.25), np.arange(43, 57, 0.5)))
+    e = ter.at(x, y) - (32 - (x - 70) * 0.5)
+    assert np.sqrt((e ** 2).mean()) < 0.25 and np.abs(e).max() < 0.6
+    assert r["shapes"]["near"]["bank_faces"] > 0 and og.one_ground_step(root, workers=1) == {}
+
+
+def test_a_wall_reaches_the_ground_that_went_down(tmp_path):
+    """The lower edge of a side that hangs a little over the new ground goes into it, a bridge's does not."""
+    y = np.arange(40, 61.0)
+    def upright(x, z0, z1):
+        P = np.concatenate([np.c_[np.full(21, x), y, np.full(21, z)] for z in (z0, z1)])
+        i = np.arange(20)
+        return P, np.concatenate([np.stack([i, i + 1, i + 21], 1), np.stack([i + 1, i + 22, i + 21], 1)])
+    skin = ("level_objects/terrain_skin", "terrain_skin/skin_0", "mp_steep_bank", sheet(20, 24, 20, 24, lambda x, y: 30.05 + 0 * x))
+    root = level(tmp_path, lambda x, y: 30 + 0 * x, [skin, ("walls", "walls/walls_a", "mp_wall", upright(60.0, 30.3, 32)),
+                                                     ("walls", "walls/walls_b", "mp_wall", upright(80.0, 33, 35))])
+    og.one_ground_step(root, workers=1)
+    a, b = top(root, "walls/walls_a"), top(root, "walls/walls_b")
+    assert np.isclose(a[:, 2].min(), 30 - og.FOOT, atol=0.01) and np.isclose(a[:, 2].max(), 32) and np.isclose(b[:, 2].min(), 33)
+
+
+def test_holes_of_the_terrain_stay(tmp_path):
+    g = np.arange(N) * SQ
+    X, Y = np.meshgrid(g, g)
+    lay = np.where((X > 58) & (X < 70), 2, 0)
+    lay[(X > 56) & (X < 59) & (Y > 50) & (Y < 70)] = 255
+    road = ("roads/surfaces", "roads/road_a", "mp_road_asphalt", sheet(60, 68, 10, 180, lambda x, y: 30.1 + 0 * x))
+    skin = ("level_objects/terrain_skin", "terrain_skin/skin_0", "mp_steep_bank", sheet(20, 24, 20, 24, lambda x, y: 30.05 + 0 * x))
+    root = level(tmp_path, lambda x, y: 30 + 0 * x, [road, skin], lay=lay)
+    og.one_ground_step(root, workers=1)
+    new = terrain(root).lay
+    assert ((new == 255) == (lay == 255)).all()
+
+
 def test_one_vertex_out_of_the_road(tmp_path):
     def z(x, y):
         return 30.2 + np.where(y > 60, (y - 60) * 0.12, 0)          # the road really bends at y = 60
@@ -126,8 +225,6 @@ def test_one_vertex_out_of_the_road(tmp_path):
     assert r["moved"] == 1 and np.abs(V[:, 2] - P[i, 2]).max() < 0.01
 
 
-
-
 def test_a_pavement_that_climbs_away_from_its_road(tmp_path):
     road = sheet(40, 47, 20, 100, lambda x, y: 30 + 0 * x)
     P, T = sheet(47, 49, 20, 100, lambda x, y: 30.12 + np.where((y > 50) & (y < 70), (x - 47) * 0.9, 0))
@@ -138,6 +235,16 @@ def test_a_pavement_that_climbs_away_from_its_road(tmp_path):
     assert r["steep_before"] > 30 and r["steep_after"] == 0
     assert np.abs(V[:, 2] - 30.12).max() < 0.01
     assert np.allclose(top(root, "roads/road_a")[:, 2], 30, atol=1e-3)
+
+
+def test_the_material_names_of_a_ticino_zone(tmp_path):
+    """zone_names ends the names of a zone's own materials in a hash: the steps look for the names without it."""
+    import bng
+    root = level(tmp_path, lambda x, y: 30 + 0 * x, [
+        ("walls", "walls/rwalls_a", "mp_wall_stone_top__0a1b2c3d", sheet(10, 14, 10, 14, lambda x, y: 31 + 0 * x))])
+    L = ls.LevelShapes(bng.LevelFiles(root), LV)
+    assert L.materials(L.shapes[0]) == ["mp_wall_stone_top"] and [m for m, _ in L.tris(L.shapes[0])] == ["mp_wall_stone_top"]
+    assert ls.plain("mp_far_asphalt") == "mp_far_asphalt"
 
 
 def test_straight_tops():
