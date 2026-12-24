@@ -15,6 +15,10 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOD = os.path.join(HERE, "mod")
+# files of the Malcantone's mod that work on the Ticino level as they are (same path and bytes, so both mods can be on)
+SHARED_MOD = os.path.join(HERE, "..", "mod")
+SHARED = ("lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
+          "scripts/magliaso_gomme/modScript.lua")               # v3.6.1: tyres that do not burst
 # already compressed or small gain: stored
 STORED = (".png", ".jpg", ".ogg", ".zip")          # .dds: an atlas of 4096 px goes from 22 MB to about 1 MB
 
@@ -31,6 +35,8 @@ def entries(out):
         for f in sorted(fs):
             p = os.path.join(dp, f)
             yield p, os.path.relpath(p, MOD).replace(os.sep, "/")
+    for name in SHARED:
+        yield os.path.join(SHARED_MOD, *name.split("/")), name
 
 
 def main():
