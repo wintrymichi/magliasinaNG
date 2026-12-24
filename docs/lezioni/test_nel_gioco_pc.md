@@ -74,6 +74,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   expect eye-level cameras near buildings to end up inside walls.
 - The external camera behind the car ends inside trees and buildings in about 90 of 650 shots: the static raycast
   does not see the forest's vegetation (forest items are not in the static collision it tests).
+- Nothing else may run on the PC during frame-time tests. The swarm dashboard server (tools/swarm_dashboard, one GitHub
+  read every 30 s) was started on 2026-12-22 before the thread that was measuring had answered, and on 2026-12-23 it
+  stayed on from 17:31Z to 21:16Z while new measurements had already begun, because everyone waited for a request to
+  stop it. Ask before starting anything, and read the measuring thread's checklist instead of waiting for its message.
 
 ## Screenshots and videos
 
