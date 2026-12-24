@@ -17,7 +17,8 @@ namespace MagliasinaLauncher.Core
     /// &lt;user&gt;\ticino_tools\install.json. Nothing of the Malcantone install is touched: the Ticino zips are ticino_*.zip.</summary>
     public static class Ticino
     {
-        public const string Tag = "ticino-nightly";
+        public static readonly string Tag = Environment.GetEnvironmentVariable("MAGLIASINA_TICINO_TAG") is string t && t.Length > 0
+            ? t : "ticino-nightly";         // the build's update test has a draft of its own
 
         public sealed class Info
         {

@@ -64,7 +64,9 @@ namespace MagliasinaLauncher.Core
     /// address, and the launcher asks 2-3 times per start). GH_TOKEN is used when set (the build workflow's tests).</summary>
     public sealed class GitHub
     {
-        public const string NightlyTag = "nightly";
+        // the build's update test puts its draft release "update-test" here
+        static readonly string testTag = Environment.GetEnvironmentVariable("MAGLIASINA_NIGHTLY_TAG");
+        public static readonly string NightlyTag = string.IsNullOrEmpty(testTag) ? "nightly" : testTag;
         public const string LauncherTag = "launcher";
 
         public static readonly HttpClient Http = Make();
@@ -166,7 +168,7 @@ namespace MagliasinaLauncher.Core
         public static Release Pick(List<Release> all, string channel)
         {
             if (channel == "nightly")
-                return all.FirstOrDefault(r => !r.Draft && r.Tag == NightlyTag && r.MapZips.Count > 0);
+                return all.FirstOrDefault(r => (!r.Draft || r.Tag == testTag) && r.Tag == NightlyTag && r.MapZips.Count > 0);
             return all.Where(r => !r.Draft && !r.Prerelease && r.MapZips.Count > 0)
                       .OrderByDescending(r => r.Published).FirstOrDefault();
         }

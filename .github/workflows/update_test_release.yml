@@ -1,0 +1,52 @@
+# The two draft releases the update test of launcher.yml works on (not public, never deleted by a workflow):
+# "update-test-old" has a version of a map zip and of a Ticino zone, "update-test" the next version of both with their
+# update files (.mngpatch), put there by beamng/release/publish_zips.py exactly as for the players.
+# It runs when beamng/release/update_test.txt changes; the file lists where the zips come from.
+name: update test release
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [beamng/release/update_test.txt]
+
+concurrency:
+  group: update-test-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update-test-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Old version, then the new one with its update files
+        run: |
+          set -euo pipefail
+          for T in update-test-old update-test; do
+            gh release view "$T" > /dev/null 2>&1 || gh release create "$T" --draft --title "$T (test of the launcher's updates, not for players)" \
+              --notes "Used by .github/workflows/launcher.yml. Not for players."
+          done
+          mkdir -p "$RUNNER_TEMP/old" "$RUNNER_TEMP/new" "$RUNNER_TEMP/same"
+          # lines: <old|new|same> <tag> <asset>; "same" goes on update-test as it is
+          grep -vE '^(#|$)' beamng/release/update_test.txt | while read -r WHERE TAG NAME; do
+            gh release download "$TAG" --pattern "$NAME" --dir "$RUNNER_TEMP/$WHERE" --clobber < /dev/null
+          done
+          ls -l "$RUNNER_TEMP"/{old,new,same}
+          gh release upload update-test-old "$RUNNER_TEMP"/old/* --clobber
+          gh release upload update-test "$RUNNER_TEMP"/same/* --clobber
+          cd beamng/release
+          python3 publish_zips.py --tag update-test --old-tag update-test-old --match 'magliaso_pura*_skin.zip' --prune "$RUNNER_TEMP"/new/magliaso_pura*_skin.zip
+          for Z in "$RUNNER_TEMP"/new/ticino_ti_*.zip; do
+            N=$(basename "$Z")
+            python3 publish_zips.py --tag update-test --old-tag update-test-old --match "${N%_*}_*.zip" --prune "$Z"
+          done

@@ -10,7 +10,8 @@ only what changed. The one way to publish a zip that players install:
    release is ignored by the launcher, so nobody meets a half-changed release);
 5. with --prune: zips of --match that the new version does not have leave the release, with their update files.
 
-Needs gh (GH_TOKEN, GH_REPO) and gcc. --dry-run does everything but touch the release.
+Needs gh (GH_TOKEN, GH_REPO) and gcc. --dry-run does everything but touch the release (release.yml: the update files lie
+beside the zips and go up with them; the tag need not exist).
 """
 import argparse
 import fnmatch
@@ -21,6 +22,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 import zip_patch
 
@@ -34,11 +36,14 @@ def gh(*args, **kw):
 def assets(tag):
     """{name: (sha256 or None, id)} of a release (a draft too), {} when there is no such release."""
     repo = os.environ["GH_REPO"]
-    rid = None
-    for page in range(1, 6):
+    one = subprocess.run(["gh", "api", "repos/%s/releases/tags/%s" % (repo, tag)], capture_output=True)
+    rid = json.loads(one.stdout)["id"] if one.returncode == 0 else None
+    for page in range(1, 6):            # a draft is not found by its tag
+        if rid:
+            break
         rows = json.loads(gh("api", "repos/%s/releases?per_page=100&page=%d" % (repo, page), capture_output=True).stdout)
         rid = next((r["id"] for r in rows if r["tag_name"] == tag), None)
-        if rid or len(rows) < 100:
+        if len(rows) < 100:
             break
     out = {}
     if rid is None:
@@ -63,7 +68,8 @@ def sha256(path):
 def fetch(tag, name, sha, folder):
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, name)
-    for i in range(3):
+    for i in range(5):
+        time.sleep(i * 20)
         if subprocess.run(["gh", "release", "download", tag, "--pattern", name, "--dir", folder, "--clobber"]).returncode == 0 \
                 and (sha is None or sha256(path) == sha):
             return path
@@ -72,7 +78,8 @@ def fetch(tag, name, sha, folder):
 
 
 def upload(tag, path):
-    for i in range(3):
+    for i in range(5):
+        time.sleep(i * 20)
         if subprocess.run(["gh", "release", "upload", tag, path, "--clobber"]).returncode == 0:
             return
         print("%s: again" % os.path.basename(path), flush=True)
@@ -118,18 +125,25 @@ def main(argv=None):
             seen.add(key)
             olds.append([fetch(tag, n, s, os.path.join(work, str(k))) for n, s in sorted(names.items())])
         for n, (z, sha) in new.items():
-            if olds:
+            if not olds:
+                break
+            try:
                 zip_patch.make(z, olds, z + zip_patch.SUFFIX, a.jobs)
-                if not a.dry_run:
-                    upload(a.tag, z + zip_patch.SUFFIX)
+            except Exception as e:      # the version matters more: without its update file the launcher downloads the zip whole
+                print("::warning::no update file for %s: %s: %s" % (n, type(e).__name__, e), flush=True)
+                continue
+            if not a.dry_run:
+                upload(a.tag, z + zip_patch.SUFFIX)
         for n, (z, sha) in new.items():
             if a.dry_run or here.get(n, (None,))[0] == sha:
                 print("%s: %s" % (n, "dry run" if a.dry_run else "there already"), flush=True)
             else:
                 upload(a.tag, z)
         gone = [n for n in here if n not in new and is_zip(n, a.match)] if a.prune else []
-        gone += [n for n in here if n.endswith(zip_patch.SUFFIX) and is_zip(n[:-len(zip_patch.SUFFIX)], a.match)
-                 and (n[:-len(zip_patch.SUFFIX)] in gone or n[:-len(zip_patch.SUFFIX)] not in here and n[:-len(zip_patch.SUFFIX)] not in new)]
+        for n in here:                  # update files whose zip is gone
+            of = n[:-len(zip_patch.SUFFIX)]
+            if n.endswith(zip_patch.SUFFIX) and is_zip(of, a.match) and of not in new and (of in gone or of not in here):
+                gone.append(n)
         for n in gone:
             print("%s leaves %s" % (n, a.tag), flush=True)
             if not a.dry_run:
