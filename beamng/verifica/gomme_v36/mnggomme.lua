@@ -26,7 +26,7 @@ local function readJson(path)                     -- also with the mark Windows 
   return ok and v or nil
 end
 
-local KEYS = { 'AudioMasterVol', 'fpsLimitEnabled', 'fpsLimit', 'fpsLimitBackgroundEnabled', 'fpsLimitBackground' }
+local KEYS = { 'AudioMasterVol', 'fpsLimitEnabled', 'fpsLimit', 'fpsLimitBackgroundEnabled', 'fpsLimitBackground', 'enableCrashCam' }
 
 local function quiet(on)
   if on and not saved then
@@ -37,6 +37,7 @@ local function quiet(on)
     settings.setValue('fpsLimit', 30)
     settings.setValue('fpsLimitBackgroundEnabled', true)
     settings.setValue('fpsLimitBackground', 30)
+    settings.setValue('enableCrashCam', false)      -- (its slow motion would end a throw early)
   elseif not on and saved then
     for _, k in ipairs(KEYS) do if saved[k] ~= nil then settings.setValue(k, saved[k]) end end
     saved = nil
@@ -84,34 +85,42 @@ local function throw(job, v, variant, i, p, kmh)
   local d = vec3(p.dir[1], p.dir[2], 0)
   local a = math.rad(plan.drift) * (i % 2 == 0 and 1 or -1)
   local h = vec3(d.x * math.cos(a) - d.y * math.sin(a), d.x * math.sin(a) + d.y * math.cos(a), 0)
-  local q = quatFromDir(-h, vec3(0, 0, 1))         -- (a car looks along -y)
   local at = vec3(p.at[1], p.at[2], p.start_z) - d * plan.back
-  v:setPosRot(at.x, at.y, at.z + 0.35, q.x, q.y, q.z, q.w)
+  local up = map.surfaceNormal(at, 1.4)            -- the car lies on the slope
+  h = h - up * h:dot(up)
+  local q = quatFromDir(-h, up)                    -- (a car looks along -y)
+  local lift = v:getInitialNodePosition(v:getRefNodeId()).z - v.initialNodePosBB.minExtents.z + 0.05
+  v:setPosRot(at.x, at.y, at.z + lift, q.x, q.y, q.z, q.w)
   v:resetBrokenFlexMesh()
   v:queueLuaCommand('input.event("parkingbrake", 1, 2)')
   job.sleep(0.5)
   ready(job, 30)
   job.sleep(1.2)
   local before = ask(job, v)
-  -- collision height 12 cm before the edge: with a ramp it is higher
-  local r = vec3(p.at[1] - d.x * 0.12, p.at[2] - d.y * 0.12, p.at[3] + 0.6)
+  -- collision height 3 cm before the edge: with a ramp it is higher
+  local r = vec3(p.at[1] - d.x * 0.03, p.at[2] - d.y * 0.03, p.at[3] + 0.6)
   local below = castRayStatic(r, vec3(0, 0, -1), 5)
   v:queueLuaCommand('input.event("parkingbrake", 0, 2) if controller.mainController then controller.mainController.shiftToGearIndex(0) end')
   job.sleep(0.1)
   -- it slides to the edge: 7 m/s2 over the way there on top of the speed at the edge
   local s = math.sqrt((kmh / 3.6) ^ 2 + 2 * 7 * math.max(plan.back - 2, 0))
-  v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, d.x * s, d.y * s, 0)
-  local edge, top = -1, vec3(p.at[1], p.at[2], 0)
-  for _ = 1, 40 do
-    job.sleep(0.1)
-    local w = (v:getPosition() - top):dot(d)
-    if edge < 0 and w > -1.5 then edge = v:getVelocity():length() * 3.6 end
-    if v:getVelocity():length() < 0.5 then break end
+  local at0, hp = v:getPosition(), hptimer()
+  v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, d.x * s, d.y * s, s * (p.at[3] - p.start_z) / plan.back)
+  local edge, high, last, top = -1, 0, 0, vec3(p.at[1], p.at[2], p.at[3])
+  while hp:stop() < 6000 do                        -- every frame
+    job.sleep(0.001)
+    local pos, speed = v:getPosition(), v:getVelocity():length()
+    local w = (pos - top):dot(d)
+    if w < -2 then last, high = speed * 3.6, pos.z - top.z elseif edge < 0 then edge = last end
+    if w > 5 or (hp:stop() > 700 and speed < 0.5) then break end
   end
+  v:applyClusterVelocityScaleAdd(v:getRefNodeId(), 0, 0, 0, 0)     -- all wheels are over: what comes later does not count
+  job.sleep(0.3)
   local gone = (v:getPosition() - top):dot(d)
-  rows[#rows + 1] = string.format('%s,%s,%.3f,%d,%.3f,%.1f,%.1f,%s,%s', variant, p.name, p.lip, kmh, below - 0.6, edge, gone, before, ask(job, v))
+  rows[#rows + 1] = string.format('%s,%s,%.3f,%d,%.3f,%.1f,%.1f,%.2f,%.2f,%.2f,%s,%s', variant, p.name, p.lip, kmh,
+    below - 0.6, edge, gone, high, (at0 - at):length(), simTimeAuthority.getReal(), before, ask(job, v))
   pcall(writeFile, out .. 'throws.csv',
-    'variant,place,lip,kmh,down_to_ground,speed_at_edge,end_past_edge,deflated0,broken0,damage0,deflated,broken,damage\n' .. table.concat(rows, '\n') .. '\n')
+    'variant,place,lip,kmh,down_to_ground,speed_at_edge,end_past_edge,height_at_edge,drift_before,game_speed,deflated0,broken0,damage0,deflated,broken,damage\n' .. table.concat(rows, '\n') .. '\n')
 end
 
 local function throws(job, variant)
@@ -127,12 +136,13 @@ local function throws(job, variant)
   for _, r in ipairs(rows) do
     local f = {}
     for w in (r .. ','):gmatch('(.-),') do f[#f + 1] = w end
-    if f[1] == variant and tonumber(f[11]) >= 0 then
+    -- counts: reached the edge, went over it, started whole
+    if f[1] == variant and tonumber(f[14]) >= 0 and tonumber(f[11]) == 0 and tonumber(f[6]) > 0 and tonumber(f[7]) > 2 then
       n = n + 1
-      if tonumber(f[11]) > 0 then flat = flat + 1 end
+      if tonumber(f[14]) > 0 then flat = flat + 1 end
     end
   end
-  say(string.format('%s: %d throws, %d with a flat tyre', variant, n, flat))
+  say(string.format('%s: %d good throws, %d with a flat tyre', variant, n, flat))
 end
 
 local function dropRamps()
@@ -166,7 +176,9 @@ local function start()
       job.sleep(8.0)
       pcall(function() commands.setGameCamera() end)
       throws(job, 'ramps')
-      say('ramps taken out: ' .. dropRamps())
+      local gone = dropRamps()
+      say('ramps taken out: ' .. gone)
+      if gone ~= plan.ramps then error('the ramps are still there (or the zip has none)') end
       job.sleep(10.0)
       throws(job, 'none')
     end)

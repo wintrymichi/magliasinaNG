@@ -3,7 +3,7 @@
 python make_plan.py LEVELROOT [plan.json]    LEVELROOT holds levels/magliaso_pura with the wheel_ramps step done.
 
 A place is a straight track of 20 m through an edge of 5-45 cm near a road, driven upwards (the wheel meets the face):
-three wheel lines 0.9 m apart are free of walls, roofs, trees and steep ground, one or more of them has the edge without
+five wheel lines across 3.4 m (a car at 50 degrees) are free of walls, roofs, trees and steep ground, one or more of them has the edge without
 the ramps, none has it with them. The classes of height get about the same number of places."""
 import glob
 import json
@@ -18,8 +18,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import wheel_ramps as wr  # noqa: E402
 
 DS, BACK, AHEAD = 0.05, 11.0, 9.0
-CLASSES = ((0.05, 0.10, 14), (0.10, 0.20, 16), (0.20, 0.45, 10))
-N = 60000
+CLASSES = ((0.05, 0.10, 14), (0.10, 0.20, 22), (0.20, 0.45, 8))
+N = 150000
 
 
 def roads(lv):
@@ -73,7 +73,7 @@ def track(k):
     if TREES is not None and min(TREES.query(c + d * u)[0] for u in np.arange(-BACK, AHEAD + 4, 1.0)) < 3.0:
         return None
     lips = []
-    for w in (-0.9, 0.0, 0.9):
+    for w in (-1.7, -0.9, 0.0, 0.9, 1.7):
         x, y = c[0] + d[0] * t + n[0] * w, c[1] + d[1] * t + n[1] * w
         a, b = height(x, y, z, 1.6)
         if (height(x, y, z, 7.0)[0] > a + 0.02).any() or np.abs(b - z).max() > 2.0:
@@ -94,8 +94,8 @@ if __name__ == "__main__":
     wr.prepare(root, objs)
     BASE = wr.UP
     with open(f"{lv}/main/MissionGroup/roads/ramps/items.level.json", encoding="utf-8") as f:
-        wr.prepare(root, [("roads/ramps", json.loads(ln)) for ln in f])
-    RAMPS = wr.UP
+        ramps = [wr.mesh(root, json.loads(ln)) for ln in f]
+    RAMPS = wr.pc.UpFaces(np.concatenate([P[T] for P, T, _, _ in ramps]).astype(np.float32))
     PTS, TREES = roads(lv), trees(lv)
     rng = np.random.default_rng(7)
     PTS = PTS[rng.choice(len(PTS), min(N, len(PTS)), replace=False)]
