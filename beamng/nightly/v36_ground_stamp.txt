@@ -1,1 +1,1 @@
-test 2026-12-24 one ground on v3.5: roads, pavements, edges of the asphalt, walls, road lines, terrain, steep banks, colours, cross, guard rails, rally stage, yellow bus (7)
+normalise 51f744457a31638d6ef2ff15dc0f90cca3b81dab4ce8a7c882df6d1f429f074e the zip of build 7 (run 51615411314), written by Python's zipfile before its last test in the game
