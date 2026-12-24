@@ -160,10 +160,11 @@ end
 for _, more in ipairs({ {}, { NEAR_SPLIT = 0, NEAR_SOFT = false }, { BLOCK = 1 }, { FAST_ROWS = false },
                         { PASS_MAX_MS = 0 } }) do
   local on = { PREPARE = true }
-  for k, v in pairs(more) do on[k] = v end
+  local off = { PREPARE = false }
+  for k, v in pairs(more) do on[k], off[k] = v, v end
   oldParser = more.FAST_ROWS == false
   for _, whole in ipairs({ true, false }) do
-    local a, sa, da = drive(more, whole)
+    local a, sa, da = drive(off, whole)
     local b, sb, db = drive(on, whole)
     assert(#a == #b)
     for i = 1, #a do assert(a[i] == b[i], 'stop ' .. i .. ': not the same forest') end

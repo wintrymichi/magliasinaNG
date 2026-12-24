@@ -2,6 +2,7 @@
 
     python -m pytest tests/test_view_dist.py          (the Lua part needs luajit, or pip install lupa)
 """
+import json
 import math
 import os
 import sys
@@ -60,7 +61,14 @@ def test_houses_other_classes_and_unknown_shapes_get_none(hd):
     assert ["v" in o for o in objs] == [True, False, False, False]
 
 
-@pytest.mark.parametrize("k,v,r", [(0, 100, 6), (2, 100, 1), (2, 193, 2), (3, 320, 3), (2, 9000, 6), (2, None, 6)])
+def test_the_default_is_on_and_d_prima_puts_it_back():
+    src = open(LUA, encoding="utf-8").read()
+    assert "\nM.VIEW_K = 3\n" in src
+    before = json.load(open(os.path.join(HERE, "game", "pari", "varianti", "D_prima.json")))
+    assert before["objects"]["VIEW_K"] == 0
+
+
+@pytest.mark.parametrize("k,v,r", [(3, None, 6), (0, 100, 6), (2, 100, 1), (2, 193, 2), (3, 320, 3), (2, 9000, 6), (2, None, 6)])
 def test_radius(k, v, r):
     lupa = pytest.importorskip("lupa.luajit21")
     src = open(LUA, encoding="utf-8").read()

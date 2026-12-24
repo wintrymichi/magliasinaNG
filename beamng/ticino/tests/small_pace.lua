@@ -52,6 +52,9 @@ local function drive(on)
   if on then
     lamps.PER_FRAME, lights.PER_FRAME, base.PER_FRAME = 4, 1, 1
     lamps.SKIP_BUSY, lights.SKIP_BUSY, base.SKIP_BUSY = true, true, true
+  else                                           -- (as before 2026-12-24)
+    lamps.PER_FRAME, lights.PER_FRAME, base.PER_FRAME = 0, 4, 8
+    lamps.SKIP_BUSY, lights.SKIP_BUSY, base.SKIP_BUSY = false, false, false
   end
   local night = {}
   for i = 0, 700 do

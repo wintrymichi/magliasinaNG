@@ -11,6 +11,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 START, NEAR, FAR = (-3000, -1000), (-2700, -900), (500, 500)     # NEAR: inside the window; FAR: a jump
+DEEP = 200      # under the terrain (300 m) and over the lowest height of the level (z0, 150 m)
 
 
 @pytest.fixture(scope="module")
@@ -61,7 +62,18 @@ def test_hop_off_drives_without_ground(level):
 
 @pytest.mark.parametrize("to", [NEAR, FAR])
 def test_under_the_terrain(level, to):
-    tele = {"TELEPORT": "%d,%d,2" % to, "HOP_Z": "0"}
-    assert drive(level, tele)[2:] == [1, 301]                      # put at z 0, as a node of the AI map outside the window
-    assert drive(level, dict(tele, FLOOR="1"))[2:] == [0, 0]       # a tunnel: its floor is there
-    assert drive(level, tele, {"FLOOR_M": 0})[2:] == [0, 0]
+    tele = {"TELEPORT": "%d,%d,2" % to, "HOP_Z": str(DEEP)}
+    assert drive(level, tele)[2:] == [1, 301]                      # under the terrain, over the lowest height
+    assert drive(level, dict(tele, FLOOR="1"))[2:] == [0, DEEP]    # a tunnel: its floor is there
+    assert drive(level, tele, {"FLOOR_M": 0})[2:] == [0, DEEP]
+
+
+@pytest.mark.parametrize("how", [{}, {"LAZY": "1"}, {"NOTERRAIN": "1"}, {"RAY": "nil"}, {"RAY": "0"}, {"FLOOR": "1"}])
+def test_under_the_world(level, how):
+    """z 0.3, a node of the AI map outside the window: lifted whatever the ray and core_terrain give."""
+    assert drive(level, dict(how, TELEPORT="%d,%d,2" % FAR, HOP_Z="0.3"))[2:] == [1, 301]
+
+
+def test_falls_while_driving(level):
+    assert drive(level, {"FALL": "-1184"})[2:] == [1, 301]
+    assert drive(level, {"FALL": "-1184"}, {"FLOOR_M": 0})[2:] == [0, -1184]

@@ -118,10 +118,13 @@ Advanced fields that were measured on the PC (October 2026), with their defaults
 | `forest.RADIUS` | 4 | tiles (384 m) round the car with trees |
 | `forest.SHAPE_VARIANTS`, `forest.SPLIT_ITEMS` | 4, 2000 | a tree shape with many live items gets up to 4 spellings of its path (`dir/./name`), a new one only per 2,000 items, so a Forest change touches a quarter of the population (BeamNG.Earth); 1 = off |
 | `gcPace` (top level) | `true` | the game's full Lua garbage collections (100-300 ms) are paced away in small steps while driving and done while paused (BeamNG.Earth `gcpace.lua`) |
-| `stream.BURST_EVERY_MS`, `stream.BURST_MS` | 1000, 6 | objects, trees and far ground come in bursts of 6 ms, once a second with a short queue, every 50 ms with a long one (measured with `dynFlip`: without it use 20 and 200) |
-| `stream.BURST_DEL_MS` | 2 | of each burst, for removing the objects the car left behind |
-| `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 50, 4 | a burst every 50 ms while the car is slower than 4 m/s |
-| `stream.BURST_QUEUE_REF` | 300 | more than this many objects waiting shortens the time between bursts (down to 50 ms) |
+| `stream.BURST_EVERY_MS`, `stream.BURST_MS` | 1000, 4 | objects, trees and far ground come in bursts of 4 ms, once a second with a short queue, every 34 ms with a long one (measured with `dynFlip`: without it use 20 and 200) |
+| `stream.BURST_DEL_MS` | 1 | of each burst, for removing the objects the car left behind |
+| `stream.BURST_EVERY_SLOW_MS`, `stream.SLOW_MPS` | 34, 4 | a burst every 34 ms while the car is slower than 4 m/s |
+| `stream.BURST_QUEUE_REF` | 300 | more than this many objects waiting shortens the time between bursts (down to 34 ms) |
+| `objects.COL_AHEAD_M` | 160 | the invisible collision is made this far along the car's way, for fewer rebuilds; 0 = the 3 x 3 square of cells round the car |
+| `objects.VIEW_K` | 3 | roads, walls and house details live up to 3 times the distance their shape was planned to be drawn at, instead of the whole radius of their group; 0 = the whole radius, more objects and memory |
+| `objects.SPLIT_MS` | 2 | the work when the car enters another tile, in slices of this many ms a frame; 0 = all in one frame |
 
 A file that is not valid JSON is ignored (the log says so). Tables indexed from 0 (`forest.SHARE`) cannot be set from
 JSON. `ticino_stream_cfg.json` in the user folder root still overrides everything (tests only).

@@ -49,9 +49,12 @@ M.LEVEL = 'ticino'
 -- made dynamic first (objects.DYN_FLIP) a frame that makes some no longer redraws the sun's shadow map, so the work can
 -- be spread thin: 6 ms every 50 ms instead of 20 every 200. Frames over 33 ms of the 205 s flight 595 -> 52 (the
 -- Malcantone v3.5: 145), 89 -> 98 fps, and no longer a queue. With static objects small bursts are the wrong way.
+-- Then variant P_pronte (Lugano, 2026-12-23): 4 ms every 34 ms, the work prepared ahead or split
+-- (objects.COL_AHEAD_M, COL_PREPARE, SPLIT_MS, forest.PREPARE ...): 227 -> 136 frames over 33 ms, 67 -> 70 fps.
+-- The old values: D_prima.json.
 M.BUDGET_MS = 4            -- Lua time a frame for the next window's files
 M.OBJ_BUDGET_MS = 3        -- and for the objects' queue
-M.NEAR_BURST_MS = 12       -- for the objects of the near rings, in one frame (no one-heavy-object break)
+M.NEAR_BURST_MS = 6        -- for the objects of the near rings, in one frame (no one-heavy-object break)
 M.NEAR_RINGS = 1           -- the objects of the tiles this near the car's (Chebyshev) come before the window's files
 M.FAR_BUDGET_MS = 2        -- and for the far ground tiles
 M.FOREST_BUDGET_MS = 3     -- and for the forest items (forest.lua, also at most forest.PER_FRAME items)
@@ -63,7 +66,7 @@ M.FAR_BLD_JUMP_MS = 300    -- far houses made at a jump after the near rings: th
                            -- (rings 2-6 as far houses, objects.lua F.fill) while its streamed houses come over a minute
 M.FAR_BLD_BURST_MS = 1     -- of each burst, for the far houses first: behind a long queue (a jump, a fast free camera)
                            -- they got only what the objects left, i.e. nothing
-M.FAR_BURST_MS = 2         -- of each burst, for the far ground and (in objects.stepFar) the far trees: they too got only
+M.FAR_BURST_MS = 1         -- of each burst, for the far ground and (in objects.stepFar) the far trees: they too got only
                            -- what the objects and the forest left, so after the jump's FAR_JUMP_MS no far level and no
                            -- far tree came while objects were queued (PC 2026-11-01 from San Salvatore: the ground ended
                            -- ~6 km out; sim with 3 ms a shape: 166 far tiles for a whole 150 s flight)
@@ -73,17 +76,17 @@ M.FAR_TREES_BURST_MS = 1   -- of each burst, for the far trees after the far hou
 M.COUNTS_EVERY_MS = 10000  -- a line of counts in the log this often (0: none): what lives and waits, next to the fps
 M.NO_DYNAMIC_CUBEMAP = false  -- turn off dynamicCubemap on the level's materials at the start (PC test 2026-10-30)
 M.BURST_EVERY_MS = 1000    -- > 0: the far objects, trees and far ground come in bursts of BURST_MS once every this
-M.BURST_MS = 6             -- many ms, not a few ms in every frame (each frame that changes the scene costs the engine:
+M.BURST_MS = 4             -- many ms, not a few ms in every frame (each frame that changes the scene costs the engine:
                            -- PC test 2026-10-30, Lugano flight 47 fps with 3 ms a frame, 94 with 40 ms bursts a second;
                            -- 2026-10-31 flight: 40 ms 80.0 fps, 1,030 frames over 50 ms; 20 ms 86.3 fps, 672)
-M.BURST_DEL_MS = 2         -- of each burst, for the deletions of objects out of range (the tail of the queue)
+M.BURST_DEL_MS = 1         -- of each burst, for the deletions of objects out of range (the tail of the queue)
 M.BURST_SPLIT = false      -- true: a burst's parts (deletions, far drops, far houses, far trees, far ground, objects,
                            -- forest) each get a gated frame of their own instead of one frame for all (settings
                            -- "burstSplit"). PC round 2 (2026-12-21): ~450 frames of 50-100 ms a flight once the far
                            -- trees and houses joined the bursts; BeamNG.Earth's governor runs one heavy step a frame
-M.BURST_SLOW_MS = 6        -- a burst's objects budget while the car is slower than SLOW_MPS (settings "burstSlowMs"):
+M.BURST_SLOW_MS = 4        -- a burst's objects budget while the car is slower than SLOW_MPS (settings "burstSlowMs"):
                            -- standing in a town at 30 fps the queue went at ~15 objects a second (4,400 queued at Lugano)
-M.BURST_EVERY_SLOW_MS = 50   -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
+M.BURST_EVERY_SLOW_MS = 34   -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
 M.SLOW_MPS = 4               -- new place, ~8 ms an object in the game, took minutes at one burst a second)
 M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time between bursts in proportion
 -- objects.DYN_FLIP (settings "dynFlip"): the dynamic objects that came within objects.SHADOW_RING are turned static in
@@ -91,7 +94,7 @@ M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time betwee
 -- redraw per batch instead of one per burst (analisi_stream.md: ~20 ms of RenderShadows in each of ~880 burst frames)
 M.FLIP_EVERY_MS = 2000
 M.FLIP_MS = 10
-M.COL_BUDGET_MS = 4        -- and for the collision cells (ProceduralMesh, ~1.7 us a triangle: a 2,500 piece is ~4 ms)
+M.COL_BUDGET_MS = 3        -- and for the collision cells (ProceduralMesh, ~1.7 us a triangle: a 2,500 piece is ~4 ms)
 M.SWAP_QUIET_FRAMES = 3    -- no collision rebuild this many frames and ms after a terrain swap: a rebuild in between
 M.SWAP_QUIET_MS = 150      -- took the block before its heights were in (BeamNG.Earth roads.lua, a car fell through)
 M.FOLLOW_LO = 2            -- the car's tile may be the 3rd to the 6th of the window's 8 (0-based 2..5): the car is at
@@ -227,6 +230,10 @@ M.HOP_M = 40
 -- the terrain. A place read from the AI map outside the window has z 0, and the car falls for ever from there. A car in a
 -- tunnel has the tunnel's floor under it and stays. 0: off.
 M.FLOOR_M = 60
+-- A car more than UNDER_M below the lowest height of the level (stream.json z0) is under the world, whatever a ray says:
+-- put on the terrain also while driving, looked at every UNDER_S seconds (FLOOR_M 0: off)
+M.UNDER_M = 5
+M.UNDER_S = 2
 
 local st = nil
 
@@ -882,24 +889,63 @@ local function stepPieces(budgetMs, gate)
 end
 
 -- ------------------------------------------------------------------ jump (spawn, teleport)
--- The car on the terrain if it stands under it with nothing below (FLOOR_M). After the collision rebuild, still paused.
-local function carToFloor()
-  if M.FLOOR_M <= 0 or st.away or st.focus or st.useCamera then return end
-  local veh, ter = getPlayerVehicle and getPlayerVehicle(0), rawget(_G, 'core_terrain')
-  if not veh or not ter or not ter.getTerrainHeight or not castRayStatic then return end
+-- The terrain's height at (x, y), or nil and why. (core_terrain is an extension the game loads at its first use: rawget
+-- on _G gave nil and the check below left without a word, PC 2026-12-24)
+local function groundAt(x, y)
+  local why = 'no core_terrain'
+  local ok, h = pcall(function() return core_terrain.getTerrainHeight(vec3(x, y, 0)) end)
+  if ok and type(h) == 'number' and h >= st.cfg.z0 then return h end
+  why = 'core_terrain: ' .. tostring(h)
+  ok, h = pcall(function() return be:getSurfaceHeightBelow(vec3(x, y, 3000)) end)
+  if ok and type(h) == 'number' and h >= st.cfg.z0 then return h end
+  return nil, why .. ', surface: ' .. tostring(h)
+end
+
+-- The car on the terrain if it stands under it with nothing below (FLOOR_M). When: 'jump' (after the collision rebuild,
+-- still paused) or 'fall' (carFalls). Each way out says why in the log.
+local function carToFloor(when)
+  if M.FLOOR_M <= 0 then return end
+  local function out(level, fmt, ...)
+    log(level, 'ticino', 'car and ground (' .. when .. '): ' .. string.format(fmt, ...))
+  end
   local ok, err = pcall(function()
-    local p = veh:getPosition()
-    local h = ter.getTerrainHeight(vec3(p.x, p.y, 0))
-    if type(h) ~= 'number' or p.z > h - 2 then return end
-    local d = castRayStatic(vec3(p.x, p.y, p.z + 1), vec3(0, 0, -1), M.FLOOR_M)
-    if type(d) ~= 'number' or d < M.FLOOR_M then return end
+    local veh = getPlayerVehicle and getPlayerVehicle(0)
+    if not veh then return out('I', 'no car') end
+    if st.away then return out('I', 'the free camera has the streaming, not checked') end
+    local cfg, p = st.cfg, veh:getPosition()
+    local sx, sy = (p.x - cfg.origin[1]) / cfg.square, (p.y - cfg.origin[2]) / cfg.square
+    if sx < st.window[1] or sy < st.window[2] or sx > st.window[1] + cfg.window or sy > st.window[2] + cfg.window then
+      return out('I', 'the car at (%.0f, %.0f) is outside the terrain window, not checked', p.x, p.y)
+    end
+    local h, why = groundAt(p.x, p.y)
+    if not h then return out('W', 'no terrain height at (%.0f, %.0f): %s', p.x, p.y, why) end
+    if p.z > h - 2 then return out('I', 'car at z %.1f, terrain %.1f: fine', p.z, h) end
+    -- under the lowest ground of the level there is no tunnel: no ray needed
+    if p.z > cfg.z0 - M.UNDER_M then
+      local d = castRayStatic(vec3(p.x, p.y, p.z + 1), vec3(0, 0, -1), M.FLOOR_M)
+      if type(d) == 'number' and d > 0 and d < M.FLOOR_M then
+        return out('I', 'car at z %.1f, terrain %.1f, a floor %.1f m below: a tunnel, it stays', p.z, h, d - 1)
+      end
+    end
     local v = veh:getDirectionVector()                    -- (vehicles face -Y)
     local q = quatFromDir(vec3(-v.x, -v.y, 0), vec3(0, 0, 1))
     veh:setPositionRotation(p.x, p.y, h + 1, q.x, q.y, q.z, q.w)
-    log('W', 'ticino', string.format('the car was put at (%.0f, %.0f) at z %.1f, %.1f m under the terrain with no floor '
-      .. 'below: now on the terrain', p.x, p.y, p.z, h - p.z))
+    out('W', 'the car was at (%.0f, %.0f) z %.1f, %.1f m under the terrain with no floor below: now on the terrain',
+      p.x, p.y, p.z, h - p.z)
   end)
-  if not ok then log('W', 'ticino', 'car under the terrain not checked: ' .. tostring(err)) end
+  if not ok then out('W', 'not checked: %s', tostring(err)) end
+end
+
+-- A car already under the world while the game goes on (it fell through, or was put there with no jump): looked at every
+-- UNDER_S seconds, no ray and no line in the log unless it is there
+local function carFalls(dt)
+  if M.FLOOR_M <= 0 or st.away then return end
+  st.underT = (st.underT or 0) + (dt or 0)
+  if st.underT < M.UNDER_S then return end
+  st.underT = 0
+  local veh = getPlayerVehicle and getPlayerVehicle(0)
+  local p = veh and veh:getPosition()
+  if p and p.z < st.cfg.z0 - M.UNDER_M then carToFloor('fall') end
 end
 
 -- The car put elsewhere inside the window (HOP_M): paused till its tile and its collision cells are in the physics
@@ -1486,11 +1532,12 @@ local function onUpdate(dtReal)
     st.resumeIn = st.resumeIn - 1
     if st.resumeIn <= 0 then
       st.resumeIn = nil
-      carToFloor()
+      carToFloor('jump')
       if not st.holdUntil then pause(false) end
     end
     return
   end
+  carFalls(dtReal)
   -- (only once the new map is there: map.reset lands a few frames after its call, laptop run 9; map.lua hooks
   -- onNavgraphReloaded then, and the hold waits for it up to MINIMAP_WAIT_MS)
   if st.holdUntil and st.minimapPending and not st.navReady and clock() > st.holdUntil + M.MINIMAP_WAIT_MS then

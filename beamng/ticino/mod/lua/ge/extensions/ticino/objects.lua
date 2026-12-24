@@ -67,9 +67,10 @@ M.GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shop
               ['props/osm/furniture'] = 1, ['roads/markings'] = 2 }
 -- VIEW_K: an object's radius no larger than VIEW_K times the distance its shape was planned to be drawn at (tile field "v",
 -- m, view_dist.py). 0: the group's radius alone. Lugano, counted from the slice along the PC's lap: 8,249 objects alive on
--- average, 5,070 with 2, 5,940 with 3; as many made as before. The game draws them farther than planned (view_dist.py), so
--- a flight must tell whether something is seen going.
-M.VIEW_K = 0
+-- average, 5,070 with 2, 5,940 with 3; as many made as before. The game draws them farther than planned (view_dist.py). 3
+-- since 2026-12-24: photos of Lugano show nothing going, 1.2 GB less memory. An entry without "v" (a zone sliced before the
+-- field) keeps its group's radius.
+M.VIEW_K = 3
 M.COL_LAZY = 0             -- 1 tried: 25 cells of 128 m were 1.1 M triangles, a rebuild 170-250 ms in Lugano
 M.SLOW_SPAWN_MS = 40       -- an object (or far tile) that takes longer to make is logged with its shape
 M.CACHE_TILES = 400
@@ -94,8 +95,8 @@ M.COL_HYST_M = 16          -- the car's collision cell changes only this far pas
 -- flights of 2026-12-21, R2 0.90): the square asks for one at every cell side crossed, i.e. every 64 m or less. With
 -- COL_AHEAD_M > 0 the set changes only when a cell with collision within COL_NEED_M of the car is not in it, and the
 -- new one holds the cells within COL_SIDE_M of the line COL_AHEAD_M long in front of the car: a third of the rebuilds
--- on a straight road, half in the bends, about as many triangles each. 0: the square, as before.
-M.COL_AHEAD_M = 0
+-- on a straight road, half in the bends, about as many triangles each. 0: the square.
+M.COL_AHEAD_M = 160
 M.COL_NEED_M = 56          -- what the square guarantees: a cell (64 m) minus its hysteresis (8 m)
 M.COL_SIDE_M = 60
 -- A new set is up to 12 cells instead of 3, made a few pieces every third frame, and the rebuild waited for the last of
@@ -103,13 +104,18 @@ M.COL_SIDE_M = 60
 -- the physics, and no other one this near is still to make, the rebuild comes before the farther ones.
 M.COL_HURRY_M = 28         -- 40 asked for 70 rebuilds along the Lugano lap (flown: 71 slow ones), 28 for 49, 0 for 41
 -- COL_HURRY_S: that distance is no more than the car drives in so many seconds (speed: stream.lua, m/s). 0: COL_HURRY_M always
-M.COL_HURRY_S = 0
+M.COL_HURRY_S = 1
 M.speed = nil
-M.COL_PREPARE = false      -- pieces read in the frames that wait for the gate (prepareCols)
+-- COL_ROAD_M > 0: the cells ahead lie along the road for this many metres instead of on a straight line of COL_AHEAD_M (way.lua:
+-- the minimap's roads, straight on at the junctions), and along the first COL_BRANCH_M of the other roads there. No road
+-- next to the car: the straight line. What the car needs near it (COL_NEED_M, COL_HURRY_M) is the same. 0: off.
+M.COL_ROAD_M = 0
+M.COL_BRANCH_M = 50
+M.COL_PREPARE = true       -- pieces read in the frames that wait for the gate (prepareCols)
 -- The far trees, the far houses and the far ground wanted depend on the car's tile only: with FAR_ONCE a call for the
 -- same tile (the terrain move; the far houses' second call at a tile change) does not work them out again, it only hides
 -- and shows the far tiles of the new window. 3 to 10 ms less Lua in the frame of a terrain move.
-M.FAR_ONCE = false
+M.FAR_ONCE = true
 -- SPLIT_MS > 0: the work of a tile change in slices of about this many ms of Lua, one a frame, instead of all of it in
 -- the frame in which the car enters the tile (simulator, 2026-12-23, Manno - Agno, 5 tile changes: 10-25 ms of Lua in
 -- that frame: the tiles' objects compared 1-3 ms, the queue's order 3-4, the far houses worked out twice 1-2 each, the
@@ -120,7 +126,7 @@ M.FAR_ONCE = false
 -- they leave are the same as in one frame (tests/retarget_split.lua). The collision cells do not wait. A tile change
 -- of more than SPLIT_TILES from the last finished one, a jump, setCollision() and the like do all of it at once, as
 -- before. 0: as before.
-M.SPLIT_MS = 0
+M.SPLIT_MS = 2
 M.SPLIT_TILES = 2
 M.WAVE_DEL_AT = 99         -- objects that went out of range (and only drew) are deleted after every new one is made:
                            -- at 33 m/s the deletions took their share of the bursts while 2,776 objects waited (PC
@@ -777,6 +783,19 @@ function M.updateCols(x, y, force)
   return M._setCols(want, i, j)
 end
 
+-- The points of the road the car is on (way.lua), or nil. An error is logged once and turns it off.
+local way
+function M.roadAhead(x, y, dir)
+  if way == false then return nil end
+  local ok, res = pcall(function()
+    way = way or require('ticino/way')
+    return require('ticino/minimap').ready() and way.along(x, y, dir[1], dir[2], M.COL_ROAD_M, M.COL_BRANCH_M) or nil
+  end)
+  if ok then return res end
+  way = false
+  log('W', 'ticino', 'collision cells along the road off: ' .. tostring(res))
+end
+
 -- COL_AHEAD_M: the cells the car needs now, and when one of them is missing those along its way (see the field)
 function M.updateColsAhead(x, y, force)
   local C, cfg = S.col, S.cfg
@@ -828,7 +847,17 @@ function M.updateColsAhead(x, y, force)
   end
   C.hurry = made and S.colDirty or false
   if not missing then return false end
-  if C.way then
+  local road = M.COL_ROAD_M > 0 and C.way and M.roadAhead(x, y, C.way)
+  if road then
+    local lx, ly = x, y
+    for n = 1, #road, 2 do
+      local px, py = road[n], road[n + 1]
+      if (px - lx) ^ 2 + (py - ly) ^ 2 >= size * size / 16 or n == #road - 1 then
+        within(want, px, py, M.COL_SIDE_M)
+        lx, ly = px, py
+      end
+    end
+  elseif C.way then
     for s = size / 4, M.COL_AHEAD_M, size / 4 do within(want, x + C.way[1] * s, y + C.way[2] * s, M.COL_SIDE_M) end
   end
   local i, j = math.floor((x - ox) / size), math.floor((y - oy) / size)

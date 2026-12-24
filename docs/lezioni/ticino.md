@@ -1916,6 +1916,9 @@ Mistakes of the comparison itself, to not repeat:
 - The same test found a real hole: a move INSIDE the window (map, F7 with the camera nearer than 500 m, a script) paused nothing, and the cells
   came a few ms a frame while the car stood on none. HOP_M (40 m between two frames, on by default) pauses it as a jump does,
   without reading the AI map again. Not tried in the game yet.
+- **P_pronte is the default** (flown at Lugano: 70.4 fps, 136 frames over 33 ms; Y_piu_X 134, X_default 227). It is no faster than Y_piu_X; it was
+  taken because the car stays farther from a missing cell. Two tests (forest_steps, small_pace) took "off" from the defaults and failed when
+  these changed: a test that compares on with off has to set both.
 - **Single shapes of the game in a frame of a drive:** the zones place only eight .DAE of the game as objects (read from the tiles of the
   12 zone zips of draft ticino-pilota): the bar umbrella (1,979 times), six pieces of the petrol station, the rubbish bags. The first
   umbrella took 96 and 124 ms in one frame, the pump's base 39 ms on every lap. texwarm.GAME_SHAPES loads them at the start and keeps one of
@@ -1923,3 +1926,59 @@ Mistakes of the comparison itself, to not repeat:
 - **VIEW_K 2 against 3 at Lugano, what goes** (14 places, mean, 932 objects of about 7,000): house details of case_auto 324 (from 1.15 km
   on), retaining walls 180, facade reliefs 141, wear and markings 77, pavements 65, roads 59, chimneys and the like 36 (from 0.4 km on).
   The radius counts tiles, so the real distance is up to one tile (384 m) shorter or longer.
+- **VIEW_K 3 is the default too.** Flown alone at Lugano: 74.0 fps, 128 frames over 33 ms, 1.2 GB less memory (2: 76.5 fps, 125). At Locarno
+  P_pronte + VIEW_K 3 + GAME_SHAPES against the old defaults: 85.0 fps against 76.4, over 20 ms 520 against 1,400, over 33 ms 40
+  against 43, over 100 ms 0 against 11, and no game shape in the slow lines. Of the 8 zones of draft ticino-pilota only the four towns
+  (ti_1_0, ti_1_3, ti_1_m2, ti_m1_2) have the field "v"; the others keep every radius until they are sliced again.
+- The four towns with P_pronte + VIEW_K 3, frames over 33 / over 100 ms, before and after: Lugano 245 / 9 and 81 / 0 (66.6 and 77.8 fps), Bellinzona
+  40 / 10 and 32 / 0, Mendrisio 17 / 4 and 23 / 0, Locarno 43 / 11 and 40 / 0. Of Lugano's 81, 49 are collision rebuilds.
+- **PROPOSAL, not written yet: the collision cells along the ROAD instead of straight ahead.** COL_AHEAD_M lays its cells on a straight
+  line, and at the first bend the car leaves them. Counted on the Lugano lap (5.6 km, the real cells, 7.2 ms + 0.21 per 1,000 triangles; the count for
+  today's rule gives 45 rebuilds, flown 43):
+
+  | cells, line | rebuilds | mean ms | longest ms | all together ms |
+  |---|---|---|---|---|
+  | 64 m, straight 160 m (today) | 45 | 23 | 40 | 1,047 |
+  | 64 m, the car's true way 160 m | 30 | 24 | 40 | 709 |
+  | 64 m, the car's true way 300 m | 17 | 30 | 45 | 517 |
+  | 32 m, straight 160 m | 55 | 19 | 33 | 1,059 |
+  | 32 m, the car's true way 300 m | 18 | 25 | 44 | 457 |
+  | 32 m, true way 300 m, half the triangles off the road | 18 | 22 | 37 | 398 |
+
+  "True way" is the lap itself, known beforehand: the best possible, a road graph will do worse (a wrong guess at a junction is a rebuild more).
+  First step: the way from the graph of the AI map (its x and y; its z is 0 outside the window), straight on at junctions, the straight line
+  where there is no road. Only Lua, no new slices, and the safety rules (COL_NEED_M, COL_HURRY_M) stay. Start at 160-200 m: longer gives
+  fewer but longer rebuilds. Smaller cells alone gain nothing (more rebuilds, each cheaper) and need new slices; so does a simpler
+  collision off the road (12 % less in all at 64 m). Do the graph first, count it with the replay, and only then think of slices.
+- **Written, off by default: the cells along the road (objects.COL_ROAD_M, way.lua, variant S_strada250).** The roads are the minimap's
+  (map/roads.bin): the AI map is empty in the Ticino, as aiMap is off. They have no graph: the way follows a line, and at its end takes the
+  straightest line that passes within 4 m. 0.4 ms of Lua for a new set on average, 1.4 at most, only when one is made.
+- **The replay's lap was wrong.** route.txt was made of the slow lines' places: up to 300 m apart, so it cut the bends and left the
+  road, and a rule that follows the road looked useless (median 48 m until the lap "left" it). The three laps below are matched to the roads
+  (same roads as the rule's: it favours the rule a little). Rebuilds, P_pronte / X_passi_piccoli / X_default (6.4-6.5 km):
+
+  | cells ahead | rebuilds | all together ms | longest ms | nearest missing cell |
+  |---|---|---|---|---|
+  | straight 160 m (default) | 50 / 52 / 52 | 1,170-1,206 | 38 | 48 m |
+  | road 160, no side roads | 44 / 47 / 48 | 994-1,066 | 39 | 45 m |
+  | road 160, side roads 50 | 39 / 40 / 40 | 960-984 | 40 | 44 m |
+  | road 200, side roads 50 | 34 / 35 / 35 | 914-933 | 44 | 43 m |
+  | road 250, side roads 50 | 31 / 32 / 32 | 907-933 | 47 | 41 m |
+  | road 300, side roads 50 | 30 / 30 / 30 | 949-961 | 54 | 36 m |
+
+  At 33 m/s: 37-38 against 49-52 with road 250, and the car as near to a missing cell as before (27 m against 29).
+  A third fewer rebuilds, but a mean one is 29 ms by the fit instead of 23: only a flight can say whether fewer frames pass 33 ms or the
+  same ones get longer. The first metres of the side roads matter as much as the length.
+- **FLOOR_M did nothing in the game (flown 2026-12-24): car put at (7110, 1802) z 0.3, 20 s later at z -1184, no line in the log.** The
+  check left without a word at `rawget(_G, 'core_terrain')`: most likely nil, as the game loads that extension at its first use (the PC's next
+  log will tell). The simulator had made the global itself, so its test passed. Now: core_terrain by its plain name in a pcall, the surface
+  height from above if it fails, a line in the log for EVERY way out ("car and ground (jump): ..."), a ray that gives nothing or 0 is no floor,
+  and no ray at all below the level's lowest height (z0 150 m - UNDER_M): nothing drivable is there. The same rule is looked at every 2 s while
+  driving. For extensions the game loads lazily never use rawget; and a protection that can leave early must say so in the log.
+- **The two places where the test's AI car stuck at Lugano have no invisible obstacle** (collision cells, drawn shapes and trees within 12 m):
+  (5978, 277) is the crossing's traffic island, a sign post with a collision 8 cm wide 1.6 m from the car's centre; (5822, 394) is not
+  the road: it is the gap of 2-2.5 m between the road's retaining wall (top 295.5, carriageway 295.3) and a house, 2 m lower. The wall's
+  top is only 0.2 m over the road there and nothing holds a car that leaves it. Whether a parapet stands there in reality is not known.
+- Real decks and tunnels near Lugano for tests of the collision (read from the AI roads' nodes and checked against the cells): deck of tlm_3576, 84 m
+  long, middle (5526.6, -85.1) z 302.85, terrain 295.8, direction (0.315, 0.949); tunnel of the Collina d'Oro, 550 m, middle
+  (4548.4, -96.6) z 341.65, terrain 403.9, direction (-0.903, 0.430).

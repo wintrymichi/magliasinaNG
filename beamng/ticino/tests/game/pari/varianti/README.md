@@ -152,3 +152,9 @@ Flown 2026-12-23: no gain, closed.
 `T_avanti128`: the same with COL_AHEAD_M 128: in the replay 51 rebuilds of 21.6 ms against 49 of 23.2. Only if there is time.
 `P_pronte`: Y_piu_X with objects.COL_PREPARE (collision pieces read in the frames that wait for the gate) and COL_HURRY_S 1.
 `P_pronte_tieni`: the same with the textures of Y_tieni. Fly the one that matches the better of Y_piu_X and T_piu_X_tieni.
+
+**The defaults changed (2026-12-23):** they are P_pronte's with VIEW_K 3 now, so X_default flies those. `D_prima` puts every changed field back to what it
+was: fly it for a "before". The older variants name only some of the fields, so on this Lua they no longer mean what they did.
+
+`S_strada250`: the defaults with the collision cells along the road (objects.COL_ROAD_M 250, COL_BRANCH_M 50; way.lua) instead of straight
+ahead. Against X_default with the same Lua, at Lugano. Replay of the lap: 31-32 collision rebuilds against 50-52, each about 5 ms longer.
