@@ -32,7 +32,7 @@ written without a PowerShell to try it: read a step before running it.
 ## The three tests (`-Test`, default `steps`; the same value for every step of the kit)
 
 - `edges` (first): with and without the ramps, 32 places. `where` (second): where the first tyre goes flat, and flat asphalt.
-- `steps` (third, about 10 min; michi wants the PC tests short): on the flat road place f1 a smooth test floor 15 cm over the road with one step, 11 of them (0-12 cm,
+- `steps` (third, about 10 min; michi wants the PC tests short): on the flat road place f1 a smooth test floor 15 cm over the road with one step, 12 of them (0-12 cm,
   3-90 degrees), 4 throws each. Look at the log after the first step: "s00_90: floor 0.000, after the step 0.000"; an error there means that
   the floor did not come up and the run ends at once. No throw over `s00_90` may flatten a tyre (else the floor itself is wrong).
 - Never pipe a step of the kit into `Select-Object -First`: PowerShell stops the script at that line, half done.
