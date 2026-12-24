@@ -51,6 +51,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
   what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
 
+## Tyre punctures once and for all (wheel_ramps, 2026-12-24)
+
+- road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
+  COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm
+  within 1 m of paved ground: yards and drives (`mp_hard_*`, left out of road_lips because a visible slope looked odd on their
+  long edges), the pavements' 12 cm kerbs (71 km), low walls, islands, footpaths, bridges. Measure what the physics sees, on the
+  finished level, before saying that a cause is gone.
+- The fix does not touch those shapes: an invisible collision-only ramp of 24 degrees in front of every such edge, whoever made it.
+  A new step that makes an edge needs nothing of its own: wheel_ramps runs last and finds it.
+- In perf_collision's shapes all the asphalt is called `mp_road_asphalt` (one name per ground type): yards cannot be told from
+  roads there. The first reading ("269 km of road edges, road_lips did not work") was wrong for this reason.
+- decimate() may move the upper line of a strip by its border tolerance: 8 mm made a crack along the kerb in which the probe
+  still found the whole step. The line of a ramp that touches a kerb gets 2 mm (RIM).
+- Walls higher than KERB_MAX (20 cm) on the asphalt keep their side: a ramp over a 40 cm wall would throw the car over it.
+  They can still cut a tyre, as in reality.
+
 ## Pavements and kerbs (sidewalks)
 
 - v3.6 (2026-12-24, screenshot 5): a pavement between two roads at different heights was right on the side of its own road and
