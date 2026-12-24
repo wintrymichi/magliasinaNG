@@ -9,6 +9,12 @@ import json, os, re, struct
 import numpy as np
 
 COLLISION = re.compile(r"_col\.c?dae$")
+HASHED = re.compile(r"__[0-9a-f]{8}$")
+
+
+def plain(material):
+    """The name of a material without the hash that zone_names gives it in a Ticino zone (mp_x__1a2b3c4d -> mp_x)."""
+    return HASHED.sub("", material)
 
 
 def read_rows(zi, name):
@@ -97,7 +103,7 @@ class LevelShapes:
         return [s for s in self.shapes if keep(s)]
 
     def materials(self, s):
-        """The names of the materials of a shape's file."""
+        """The names (plain) of the materials of a shape's file."""
         if s.file not in self._mats:
             data = self.zi.read(s.file)
             if s.file.endswith(".cdae"):
@@ -105,7 +111,7 @@ class LevelShapes:
                 m = [m["name"] for m in cdae.decode(data)["materials"]]
             else:
                 m = sorted(set(re.findall(r'<triangles[^>]*material="([^"]+?)(?:-mat)?"', data.decode("utf-8"))))
-            self._mats[s.file] = m
+            self._mats[s.file] = [plain(n) for n in m]
         return self._mats[s.file]
 
     def bounds(self, s):
@@ -129,9 +135,10 @@ class LevelShapes:
         return self._bounds[key]
 
     def tris(self, s, keep=None):
-        """[(material, world triangles (k, 3, 3))] of a placed shape (the materials for which keep(name) holds)."""
+        """[(material, world triangles (k, 3, 3))] of a placed shape (the materials for which keep(name) holds; plain names)."""
         out = []
         for mat, V, T in parts_of(self.zi.read(s.file), s.file):
+            mat = plain(mat)
             if len(T) and (keep is None or keep(mat)):
                 t = s.world(V)[T]
                 if s.rot is not None and np.linalg.det(s.rot) < 0 or np.prod(s.scale) < 0:
@@ -172,6 +179,17 @@ class Terrain:
 
     def heights(self, r0, r1, c0, c1):
         return self.z0 + self.q[r0:r1, c0:c1].astype(np.float64) * (self.maxh / 65535.0)
+
+    def at(self, x, y):
+        """The height of the ground at the points x, y, on the triangles the game draws (even squares, row ^ column even, are
+        split along the diagonal that goes up to the north-east)."""
+        u, v = np.clip((x - self.x0) / self.sq, 0, self.n - 1.001), np.clip((y - self.y0) / self.sq, 0, self.n - 1.001)
+        c, r = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+        fx, fy = u - c, v - r
+        a, b, d, e = (self.q[r + i, c + j].astype(np.float64) for i, j in ((0, 0), (0, 1), (1, 0), (1, 1)))
+        even = np.where(fx >= fy, a + (b - a) * fx + (e - b) * fy, a + (d - a) * fy + (e - d) * fx)
+        odd = np.where(fx + fy <= 1, a + (b - a) * fx + (d - a) * fy, e + (d - e) * (1 - fx) + (b - e) * (1 - fy))
+        return self.z0 + np.where((r ^ c) & 1, odd, even) * (self.maxh / 65535.0)
 
     def file(self, q=None, lay=None):
         """The file with other heights and layers."""
@@ -374,3 +392,174 @@ def moved(zi, s, change):
         out += [text[end:m.start(2)], " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in A.ravel()).replace("-0 ", "0 ")]
         end = m.end(2)
     return ("".join(out) + text[end:]).encode("utf-8") if new else None
+
+
+# ---------------------------------------------------------------- shapes with other faces
+def places(P, per_m=1000):
+    """(n,) the same number for points (n, 2 or 3) at the same place, to 1 / per_m m; counted from 0."""
+    k = np.round(np.asarray(P, np.float64) * per_m).astype(np.int64)
+    h = (k * np.array([0x1F3D5B79A2C4E681, 0x5851F42D4C957F2D, 0x2545F4914F6CDD1D])[:k.shape[1]]).sum(1)
+    return np.unique(h, return_inverse=True)[1].ravel()
+
+
+def normals_of(q):
+    """The unit normals of the triangles q (k, 3, 3) (0 for one without an area)."""
+    n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+    return n / np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+
+
+def open_edges(ids, T, which):
+    """The edges of the triangles T[which] that no other of them has (ids: the places of the vertices): (triangle, corner):
+    the edge goes from that corner to the next one."""
+    k = np.flatnonzero(which)
+    e = ids[T[k]]
+    a, b = e.ravel(), np.roll(e, -1, 1).ravel()
+    _, inv, cnt = np.unique(np.minimum(a, b) * (int(ids.max(initial=0)) + 1) + np.maximum(a, b), return_inverse=True,
+                            return_counts=True)
+    i = np.flatnonzero((cnt[inv.ravel()] == 1) & (a != b))
+    return k[i // 3], i % 3
+
+
+class New:
+    """Faces to add to a mesh: src (m,): the vertices of the mesh the new ones are copies of; P (m, 3): their places in the
+    world; N (m, 3); U (m, 2); T (k, 3) counter-clockwise, among the new; tri (k,): the triangle whose material each has."""
+
+    def __init__(self, src, P, N, U, T, tri):
+        self.src, self.P, self.N, self.U, self.T, self.tri = src, P, N, U, T, tri
+
+
+def mended(zi, s, change, drop=()):
+    """The file of a placed shape (no rotation) with faces taken out or added and vertices moved (None: nothing changes).
+    change(W, T, M, finest, N, U) -> None, or (dz, U, keep, new): W (n, 3) the places of the vertices of one mesh in the
+    world, T (k, 3) its triangles, counter-clockwise, M (k,) their materials (plain names), finest: is it the detail drawn
+    close up, N, U: normals and texture coordinates as stored. dz (n,): how far the vertices go up; U: the new texture
+    coordinates (None: as they were); keep (k,) bool: the triangles that stay; new: a New or None. drop: materials taken out
+    of the file's list once no face has them."""
+    assert s.rot is None or np.allclose(s.rot, np.eye(3)), s.file
+    data = zi.read(s.file)
+    if not s.file.endswith(".cdae"):
+        return _mended_dae(data.decode("utf-8"), s, change)
+    import cdae
+    d = cdae.decode(data)
+    mats = [plain(m["name"]) for m in d["materials"]]
+    fin = {id(m) for m in cdae.finest_meshes(d)}
+    hit = False
+    for k, m in enumerate(d["meshes"]):
+        n = m["verts"][0] if m["type"] == 0 else 0
+        if not n:
+            continue
+        a = cdae.mesh_arrays(m)
+        I = a["indices"].astype(np.int64)
+        run = [(int(st), int(cnt), int(f)) for st, cnt, f in a["primitives"]]
+        T = np.concatenate([I[st:st + cnt] for st, cnt, _ in run]).reshape(-1, 3)[:, ::-1]
+        prim = np.repeat(np.arange(len(run)), [cnt // 3 for _, cnt, _ in run])
+        names = np.array([mats[f & cdae.PRIM_MATERIAL_MASK] if (f & cdae.PRIM_MATERIAL_MASK) < len(mats) else "?"
+                          for _, _, f in run])
+        r = change(s.world(a["verts"].astype(np.float64)), T, names[prim], id(m) in fin, a["norms"], a["tverts"])
+        if r is None:
+            continue
+        dz, U, keep, new = r
+        hit = True
+        if not keep.any():
+            d["meshes"][k] = {"type": 4}                           # the engine's own empty mesh
+            continue
+        use = np.unique(T[keep])
+        to = np.full(n, -1, np.int64)
+        to[use] = np.arange(len(use))
+        P = a["verts"].astype(np.float64)
+        P[:, 2] += dz / s.scale[2]
+        src = np.concatenate([use, new.src]) if new else use
+        P = np.concatenate([P[use], (new.P - s.pos) / s.scale]) if new else P[use]
+        U = a["tverts"] if U is None else U
+        fresh = dict(verts=P, tverts=np.concatenate([U[use], new.U]) if new else U[use],
+                     norms=np.concatenate([a["norms"][use], new.N]) if new else a["norms"][use])
+        if new:                                                    # along the edge: the first corner to the second
+            e = np.repeat(new.P[1::4] - new.P[0::4], 4, 0)
+            e = np.c_[e / np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None], np.ones(len(e))]
+            fresh["tangents"] = np.concatenate([a["tangents"][use], e])
+        for name in cdae.MESH_VECTORS:
+            if name in ("primitives", "indices") or not m[name][0]:
+                continue
+            cnt, size, raw = m[name]
+            assert cnt == n, (s.file, name, cnt, n)
+            v = (np.ascontiguousarray(fresh[name], "<f4").tobytes() if name in fresh
+                 else np.frombuffer(raw, np.uint8).reshape(n, size)[src].tobytes())
+            m[name] = (len(src), size, v)
+        idx, prims, at = [], [], 0
+        for p, (_, _, f) in enumerate(run):
+            t = [to[T[keep & (prim == p)]]]
+            if new:
+                t.append(new.T[prim[new.tri] == p] + len(use))
+            t = np.concatenate(t)[:, ::-1]
+            if len(t):
+                idx.append(t.ravel())
+                prims.append((at, 3 * len(t), f))
+                at += 3 * len(t)
+        m["indices"] = (at, 4, np.concatenate(idx).astype("<u4").tobytes())
+        m["primitives"] = (len(prims), 12, np.array(prims, "<i4").tobytes())
+        m["vertsPerFrame"] = len(src)
+        lo, hi = float(P[:, 2].min()), float(P[:, 2].max())
+        for o in (m, d):
+            b = list(o["bounds"])
+            b[2], b[5] = min(b[2], lo), max(b[5], hi)
+            o["bounds"] = b
+    if not hit:
+        return None
+    left = {f & cdae.PRIM_MATERIAL_MASK for m in d["meshes"] if m["type"] == 0
+            for f in cdae.mesh_arrays(m)["primitives"][:, 2].tolist()}
+    out = [i for i, name in enumerate(mats) if name in drop and i not in left]
+    if out:                                                        # the numbers of the materials after it change
+        num = np.cumsum([i not in out for i in range(len(mats))]) - 1
+        for m in d["meshes"]:
+            if m["type"] == 0:
+                p = cdae.mesh_arrays(m)["primitives"].copy()
+                p[:, 2] = (p[:, 2] & ~cdae.PRIM_MATERIAL_MASK) | num[p[:, 2] & cdae.PRIM_MATERIAL_MASK]
+                m["primitives"] = (len(p), 12, p.astype("<i4").tobytes())
+        d["materials"] = [m for i, m in enumerate(d["materials"]) if i not in out]
+    return cdae.encode_raw(d)
+
+
+def _mended_dae(text, s, change):
+    """mended for a shape of a build (one detail)."""
+    import tempfile
+    import bng
+    import optimize_level
+    if "<triangles" not in text:
+        return None
+    V, N, U, C, parts, node = optimize_level.parse(text)
+    parts = [(mat, idx) for mat, idx in parts if len(idx)]
+    if not parts:
+        return None
+    I = np.concatenate([idx[:, :3] for _, idx in parts])           # every corner a vertex of its own
+    n = len(I)
+    M = np.repeat([plain(mat) for mat, _ in parts], [len(idx) // 3 for _, idx in parts])
+    P, N, U0 = V[I[:, 0]], N[I[:, 1]], U[I[:, 2]]
+    C = (np.concatenate([C[idx[:, 3]] if idx.shape[1] > 3 else np.ones((len(idx), 4)) for _, idx in parts])
+         if C is not None else None)
+    T = np.arange(n).reshape(-1, 3)
+    r = change(s.world(P), T, M, True, N, U0)
+    if r is None:
+        return None
+    dz, U, keep, new = r
+    U = U0 if U is None else U
+    P[:, 2] += dz / s.scale[2]
+    if not keep.any():
+        return b""
+    base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
+    mb, first = bng.MeshBuilder(), 0
+    for mat, idx in parts:
+        t = np.arange(first, first + len(idx) // 3)
+        first += len(t)
+        c = T[t[keep[t]]].ravel()
+        part = [(P[c], U[c], N[c], C[c] if C is not None else None)]
+        if new:
+            g = new.T[(new.tri >= t[0]) & (new.tri <= t[-1])].ravel()
+            part.append(((new.P[g] - s.pos) / s.scale, new.U[g], new.N[g], C[new.src[g]] if C is not None else None))
+        p, u, nn, cc = (np.concatenate(v) if v[0] is not None else None for v in zip(*part))
+        if len(p):
+            mb.add(mat, p, uvs=u, normals=nn, tris=np.arange(len(p)).reshape(-1, 3), colors=cc)
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "s.dae")
+        mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
+        with open(path, "rb") as f:
+            return f.read()

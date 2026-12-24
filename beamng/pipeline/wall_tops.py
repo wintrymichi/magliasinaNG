@@ -79,6 +79,8 @@ def runs_of(zi, L):
             P.append(t.reshape(-1, 3))
             if mat.endswith("_top"):
                 C.append(t)
+    if not C:                                                      # (zone ti_0_m1: three pieces of a wall without a top)
+        return [], S
     P, C = np.concatenate(P), np.concatenate(C)
     tree = cKDTree(P[:, :2])
     out = []

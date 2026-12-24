@@ -21,7 +21,8 @@ the steps still make it in a build, but only as the surface that one_ground then
   under the asphalt. The ground meets the road along its edge instead of in steps of the grid.
 - What must go with the ground: the forest items that stood on the skin AND those buried in it (the first version moved only
   what stood on top: bushes in the air), the scene group, the entries in stream/t_*.json, index.json and races.json, the far copies and
-  the collision twins. The two pictures mp_hard_bank borrows from the skin's folder stay (KEEP_FILES).
+  the collision twins. The two pictures mp_hard_bank borrows from the skin's folder stay
+  (whatever a materials.json outside the folder names).
 - mp_hard_bank (steep_yards) was the same mistake in the road shapes: 17 ha of yard faces painted like the skin. In a released
   level (.cdae, three details, far copies, collision, merged materials) faces cannot be taken out everywhere, so their vertices go
   0.6 m under the ground; in a build they are left out.
