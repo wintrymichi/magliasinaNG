@@ -21,8 +21,9 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 ## Known limitations
 
-- **Gotthard road tunnel**: it may have holes in the road, above all on the Uri side, and the ground may cover its two entrances.
-  It has not been driven through by car yet. We are checking it; a fix comes with the next update.
+- **Gotthard road tunnel**: about 1 km of its 17 km has no solid road, in short stretches and mostly on the Uri side: the car falls
+  through. The road also has a hump of almost 3 m near the north exit. Other deep tunnels can have such stretches too. The
+  fix is ready and comes with the next update.
 - Oberwald has rows of trees hanging in the air on the slopes, and Andermatt has no mountains on the horizon.
 - After you arrive in Lugano the town can take more than 20 seconds to appear.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).

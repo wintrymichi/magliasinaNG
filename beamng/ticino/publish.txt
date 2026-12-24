@@ -8,4 +8,4 @@ zips=ticino-completo
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
 level=notes
-stamp=2026-12-24 19:52 notes after the test in the game
+stamp=2026-12-24 20:02 notes: what is wrong in the Gotthard tunnel
