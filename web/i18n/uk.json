@@ -11,7 +11,7 @@
  "header.7": "Завантажити",
  "hero.1": "Кожна дорога Малькантоне в масштабі 1:1.",
  "hero.2": "Безкоштовна мапа для BeamNG.drive: 58,6 км² кантону Тічино між озером Лугано та італійським кордоном. Побудована за даними швейцарської геодезичної зйомки, а не змодельована вручну.",
- "hero.3": "Завантажити лаунчер <small>Windows · встановлює й оновлює мапу</small>",
+ "hero.3": "Завантажити лаунчер <small>Windows · грайте в Malcantone вже зараз</small>",
  "hero.4": "Вихідний код на GitHub",
  "hero.donate": "Підтримати через PayPal",
  "hero.5": "Новаджо, Мільєльїя та Альто-Малькантоне. Знімок з гри, v3.0, BeamNG.drive 0.39.4.",
@@ -144,7 +144,7 @@
  "install.12": "Мапа безкоштовна й робиться у вільний час. Якщо вам подобається нею їздити, невеликий внесок допомагає випускати нові версії.",
  "install.13": "Підтримати через PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Дані:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); офіційний кадастр кантону Тічино; Федеральний реєстр будівель і житла; © учасники OpenStreetMap (ODbL); Copernicus DEM GLO-30.",
- "footer.2": "Фанатський проєкт <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, не пов'язаний з BeamNG GmbH. Безкоштовно для некомерційного використання (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); щодо комерційного використання пишіть на <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Версія 3.4, випущена 20 грудня 2026 року. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Список змін</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Підтримати через PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
+ "footer.2": "Фанатський проєкт <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, не пов'язаний з BeamNG GmbH. Безкоштовно для некомерційного використання (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>); щодо комерційного використання пишіть на <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Версія 3.5, випущена 22 грудня 2026 року. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Список змін</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Підтримати через PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Політика конфіденційності</a> · <a href=\"#\" data-cookie-settings>Налаштування cookie</a>",
  "roadmap.1": "Дорожня карта",
  "roadmap.2": "Над чим працюємо зараз і що буде далі. Без дат: крок виходить, коли його виміряно в грі.",
@@ -296,5 +296,9 @@
  "safety.text": "Тут можна ганяти, дрифтувати й розбиватися, і ніхто не постраждає. Але дороги Малькантоне існують насправді, і біля них живуть люди: поза грою дотримуйся обмежень швидкості та правил дорожнього руху і ніколи не намагайся повторити те, що робиш тут.",
  "safety.text2": "Карта - аматорська симуляція: дороги, знаки й обмеження можуть відрізнятися від справжніх. Не використовуй її, щоб вчитися водити, орієнтуватися на місцевості чи готуватися до швидкої їзди дорогами загального користування. Кожен сам відповідає за те, як він водить: у межах, дозволених законом, автор не несе відповідальності за аварії, штрафи чи збитки в реальному житті.",
  "safety.short": "Це гра: на справжній дорозі дотримуйся обмежень.",
- "safety.board": "Цей час рахується лише в грі: ніколи не намагайся повторити його на справжній дорозі."
+ "safety.board": "Цей час рахується лише в грі: ніколи не намагайся повторити його на справжній дорозі.",
+ "ticino.1": "Лугано з боку озера. Скриншот із гри, мапа Тічино в розробці.",
+ "ticino.2": "Мапа росте від Malcantone до всього кантону Тічино: Лугано, Беллінцона, Локарно та Мендризіо. Вона ще будується й тестується: завантажити її поки не можна, дати виходу немає.",
+ "ticino.3": "<strong>А поки грайте в Malcantone.</strong> Лаунчер безкоштовний: він встановлює мапу, оновлює її та запускає гру одразу на ній.",
+ "install.now": "<strong>У Malcantone можна грати вже зараз.</strong> <a href=\"./#ticino\">Тічино на підході</a>, завантажити його поки не можна."
 }
