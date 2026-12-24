@@ -154,6 +154,7 @@ SystemExit when it finds its own group in the level.
 | `opacity_maps` | opacity_maps.opacity_maps_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `via_golf` | via_golf.via_golf_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `radars` | radars.radars_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
+| `pasta_bus` | pasta_bus.pasta_bus_step | beamng/mod/vehicles | vehicles/ beside levels/ (a configuration of the game's citybus) | yes |  | Copies files only; a test runs it twice. |
 | `props_off_road` | props_off_road.props_off_road_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `ai_graph` | ai_graph.ai_graph_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |
 | `verge_grass` | verge_grass.verge_grass_step | not reviewed | not reviewed | no |  | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. |

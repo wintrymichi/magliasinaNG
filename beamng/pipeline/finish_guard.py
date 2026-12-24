@@ -153,6 +153,7 @@ STEPS = {
     "opacity_maps": step(False),
     "via_golf": step(False),
     "radars": step(False),
+    "pasta_bus": step(True),
     "props_off_road": step(False),
     "ai_graph": step(False),
     "verge_grass": step(False),

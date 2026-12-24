@@ -1,0 +1,52 @@
+{
+  "Config Type": "Service",
+  "Configuration": "PastaAuto (Ticino)",
+  "Population": 3600,
+  "Value": 450000,
+  "defaultMultiPaintSetup": {
+    "name": "PastaAuto (Ticino)",
+    "paint1": {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "class": "hidden",
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "name": "PastaAuto (Ticino)",
+      "roughness": 0.35
+    },
+    "paint2": {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "class": "hidden",
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "name": "PastaAuto (Ticino)",
+      "roughness": 0.35
+    },
+    "paint3": {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "class": "hidden",
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "name": "PastaAuto (Ticino)",
+      "roughness": 0.35
+    }
+  },
+  "Description": "The yellow bus of the Ticino valleys. Livery by rayselmoni, for MagliasinaNG"
+}

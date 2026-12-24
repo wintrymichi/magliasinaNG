@@ -1,0 +1,55 @@
+{
+  "citybus.skin.mng_pastaauto": {
+    "name": "citybus.skin.mng_pastaauto",
+    "mapTo": "citybus.skin.mng_pastaauto",
+    "class": "Material",
+    "Stages": [
+      {
+        "ambientOcclusionMap": "/vehicles/citybus/citybus_main_ao.data.png",
+        "baseColorMap": "/vehicles/citybus/citybus_main_b.color.png",
+        "clearCoatFactor": null,
+        "clearCoatRoughnessFactor": null,
+        "diffuseMapUseUV": null,
+        "metallicFactor": 1,
+        "metallicMap": "/vehicles/citybus/citybus_main_m.data.png",
+        "normalMap": "vehicles/citybus/citybus_main_n.normal.png",
+        "roughnessMap": "/vehicles/citybus/citybus_main_r.data.png"
+      },
+      {
+        "ambientOcclusionMap": "/vehicles/citybus/citybus_main_ao.data.png",
+        "baseColorMap": "vehicles/citybus/mng_pastaauto/mng_pastaauto.color.png",
+        "clearCoatFactor": 0.75,
+        "clearCoatMap": "/vehicles/citybus/citybus_main_cc.data.png",
+        "clearCoatRoughnessFactor": 0.16,
+        "detailNormalMap": "/vehicles/common/orange_peel_n.normal.png",
+        "detailNormalMapStrength": 0.3,
+        "detailScale": [
+          128,
+          64
+        ],
+        "diffuseMapUseUV": 1,
+        "metallicFactor": 0.1,
+        "normalDetailMapUseUV": 1,
+        "normalMap": "/vehicles/citybus/citybus_main_n.normal.png",
+        "opacityMap": "/vehicles/citybus/citybus_main_c.data.png"
+      },
+      {
+        "clearCoatFactor": null,
+        "clearCoatRoughnessFactor": null,
+        "diffuseMapUseUV": null,
+        "metallicFactor": null
+      },
+      {
+        "clearCoatFactor": null,
+        "clearCoatRoughnessFactor": null,
+        "diffuseMapUseUV": null,
+        "metallicFactor": null
+      }
+    ],
+    "activeLayers": 2,
+    "dynamicCubemap": true,
+    "materialTag0": "beamng",
+    "materialTag1": "vehicle",
+    "version": 1.5
+  }
+}
