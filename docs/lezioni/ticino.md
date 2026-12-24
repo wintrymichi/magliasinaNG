@@ -1982,3 +1982,17 @@ Mistakes of the comparison itself, to not repeat:
 - Real decks and tunnels near Lugano for tests of the collision (read from the AI roads' nodes and checked against the cells): deck of tlm_3576, 84 m
   long, middle (5526.6, -85.1) z 302.85, terrain 295.8, direction (0.315, 0.949); tunnel of the Collina d'Oro, 550 m, middle
   (4548.4, -96.6) z 341.65, terrain 403.9, direction (-0.903, 0.430).
+- **S_strada250 flown at Lugano (d695506a, one flight each): no gain, it stays off.** Against X_default (which is P_pronte + VIEW_K 3 now):
+
+  | | fps | p99 ms | > 20 ms | > 33 ms | > 50 ms | longest ms | rebuilds | mean / longest rebuild ms |
+  |---|---|---|---|---|---|---|---|---|
+  | default | 77.6 | 25.6 | 1,364 | 80 | 17 | 81 | 47 | 19.3 / 35 |
+  | road 250 | 77.5 | 25.7 | 1,358 | 81 | 26 | 79 | 35 | 23.6 / 40 |
+
+  The replay had the counts right (a quarter to a third fewer rebuilds, each about 5 ms longer), but fewer rebuilds were the wrong aim: the rest of
+  the frame is there anyway, so a longer rebuild takes it over 50 ms more often. What helps is a LIGHTER rebuild: a simpler collision in the
+  slices, exact on the road and coarse off it (the count above gave 12 % less in all at 64 m cells; not made, needs new slices).
+- FLOOR_M (f0995e4), HOP_M, the deck of tlm_3576 and the Collina d'Oro tunnel are confirmed in the game (2026-12-24). With the old Lua the check
+  did work after a later small move, once core_terrain was loaded: rawget was the cause. Pushed at (5978, 277) the car goes 12.5 m, to a real step of 4.3 m.
+- Left at Magliaso, not solved: the first appearance of a terrain_skin (246 ms) and of a road_m3 (157 ms), with no Lua in the frame. To try from a
+  fresh start of the game: texwarm.PATH_STATIC, then texwarm.SHAPES with that skin.
