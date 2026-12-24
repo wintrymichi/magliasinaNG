@@ -16,10 +16,21 @@ namespace MagliasinaLauncher.Core
     {
         public const string Suffix = ".mngpatch";
 
-        /// <summary>The update file of a zip, or null. One left from an older zip of the same name is noticed by its
-        /// sha256 in Open.</summary>
-        public static Asset Of(Release r, Asset zip) =>
-            r?.Assets.FirstOrDefault(x => string.Equals(x.Name, zip.Name + Suffix, StringComparison.OrdinalIgnoreCase));
+        /// <summary>The update files of a zip, one for each old version: &lt;zip&gt;.&lt;sizes of the old zips&gt;.mngpatch.</summary>
+        static IEnumerable<Asset> Files(Release r, Asset zip) => r.Assets.Where(x =>
+            x.Name.StartsWith(zip.Name + ".", StringComparison.OrdinalIgnoreCase) && x.Name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase));
+
+        public static bool Any(Release r, Asset zip) => r != null && Files(r, zip).Any();
+
+        /// <summary>The files to try, best first: the one made from the version on the disk (its zips' sizes are there), else
+        /// the smallest: it still tells which files have not changed.</summary>
+        static List<Asset> Candidates(Release r, Asset zip, List<string> olds)
+        {
+            var sizes = new HashSet<long>(olds.Select(f => new FileInfo(f).Length));
+            long There(Asset a) => a.Name.Substring(zip.Name.Length + 1, a.Name.Length - zip.Name.Length - 1 - Suffix.Length).Split('-')
+                .Sum(x => long.TryParse(x, out long n) && sizes.Contains(n) ? n : 0);
+            return Files(r, zip).Where(a => a.Sha256 != null && a.Size <= zip.Size / 2).OrderByDescending(There).ThenBy(a => a.Size).Take(3).ToList();
+        }
 
         static string Folder => Path.Combine(Settings.Dir, "updates");
 
@@ -56,19 +67,22 @@ namespace MagliasinaLauncher.Core
         /// The caller closes it.</summary>
         static async Task<ZipPatch> Open(GitHub gh, Release r, Asset zip, List<string> olds, CancellationToken ct)
         {
-            var a = Of(r, zip);
-            if (a == null || a.Sha256 == null || zip.Sha256 == null || a.Size > zip.Size / 2 || olds.Count == 0) return null;
-            byte[] bytes;
-            await one.WaitAsync(ct).ConfigureAwait(false);     // the window looks up the size while an update starts
-            try { bytes = await FetchFile(gh, a, ct).ConfigureAwait(false); }
-            finally { one.Release(); }
-            return await Task.Run(() =>
+            olds = olds.Where(File.Exists).ToList();
+            if (zip.Sha256 == null || olds.Count == 0) return null;
+            foreach (var a in Candidates(r, zip, olds))
             {
-                var p = new ZipPatch(bytes);
-                if (p.Sha256 != zip.Sha256 || p.Size != zip.Size) { Log.Write($"update: {a.Name} is for another {zip.Name}"); return null; }
-                p.Plan(olds);
+                byte[] bytes;
+                await one.WaitAsync(ct).ConfigureAwait(false);     // the window looks up the size while an update starts
+                try { bytes = await FetchFile(gh, a, ct).ConfigureAwait(false); }
+                finally { one.Release(); }
+                var p = await Task.Run(() => new ZipPatch(bytes), ct).ConfigureAwait(false);
+                // while a new version goes up its update files are there before its zips
+                if (p.Sha256 != zip.Sha256 || p.Size != zip.Size) { Log.Write($"update: {a.Name} is for another {zip.Name}"); continue; }
+                try { await Task.Run(() => p.Plan(olds), ct).ConfigureAwait(false); }
+                catch { p.Close(); throw; }
                 return p;
-            }, ct).ConfigureAwait(false);
+            }
+            return null;
         }
 
         static string Hash(byte[] b)
@@ -83,7 +97,7 @@ namespace MagliasinaLauncher.Core
             try
             {
                 p = await Open(gh, r, zip, olds.ToList(), ct).ConfigureAwait(false);
-                return p == null ? -1 : p.ToDownload + Of(r, zip).Size;
+                return p == null ? -1 : p.ToDownload + p.FileSize;
             }
             catch (Exception e) when (!(e is OperationCanceledException)) { Log.Write($"update: {zip.Name}: {e.Message}"); return -1; }
             finally { p?.Close(); }
@@ -101,7 +115,7 @@ namespace MagliasinaLauncher.Core
                 p = await Open(gh, r, zip, olds.ToList(), ct).ConfigureAwait(false);
                 if (p == null) return false;
                 if (p.ToDownload > zip.Size * 0.9) { Log.Write($"update: nearly all of {zip.Name} is new"); return false; }
-                long own = Of(r, zip).Size, all = p.ToDownload + own;
+                long own = p.FileSize, all = p.ToDownload + own;
                 using (var ranges = new Ranges(gh, zip))
                 {
                     var last = DateTime.MinValue;

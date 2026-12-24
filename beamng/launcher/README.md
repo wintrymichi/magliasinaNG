@@ -12,8 +12,8 @@ installs, updates and starts the Malcantone map.
   fixes `mods\db.json` (entries of removed zips go, the map is turned on: BeamNG turns every mod off after a game
   update). A copy of the old db.json is kept in `%LOCALAPPDATA%\MagliasinaNG`.
 - Zips already in `mods` with the release's names and sizes are hashed once and taken as installed (no download).
-- **Only what changed** (1.18, `Core/Updates.cs`, `Core/ZipPatch.cs`): a release has an update file (`<zip>.mngpatch`) beside
-  each zip. It tells how to build the new zip from the installed ones: files that stayed are copied, changed ones are made
+- **Only what changed** (1.18, `Core/Updates.cs`, `Core/ZipPatch.cs`): a release has an update file (`<zip>.<sizes of the old zips>.mngpatch`) beside
+  each zip for each old version. It tells how to build the new zip from the installed ones: files that stayed are copied, changed ones are made
   from the old ones, the rest is taken from the release's zip in ranges. The result is the release's zip byte for byte
   (sha256 checked); it goes on after a stop. Without an update file, without an old version or when anything goes wrong,
   the zip is downloaded whole as before. The same for the hill climbs and, zone by zone, for the Ticino

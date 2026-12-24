@@ -417,7 +417,7 @@ namespace MagliasinaLauncher
         {
             string key = s.InstalledTag + "|" + string.Join("|", s.InstalledFiles.Select(f => f.Sha256)) + ">" + string.Join("|", r.MapZips.Select(a => a.Sha256));
             if (updateCosts.TryGetValue(key, out long known)) return known;
-            if (download != null || !r.MapZips.Any(a => Updates.Of(r, a) != null)) return -1;
+            if (download != null || !r.MapZips.Any(a => Updates.Any(r, a))) return -1;
             updateCosts[key] = -1;
             LookUp();
             return -1;

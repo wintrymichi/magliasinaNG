@@ -2,7 +2,7 @@
 
 A build changes most files of the map by a few bytes, so downloading the changed files saves little; the changed bytes
 inside them are about 1 % (v3.5 -> nightly v3.6: 618 MB of files, about 6 MB of bytes). Beside every zip of a release
-lies <zip>.mngpatch. With it the launcher (beamng/launcher/Core/ZipPatch.cs)
+lies <zip>.<old version>.mngpatch (patch_name), one for each old version. With it the launcher (beamng/launcher/Core/ZipPatch.cs)
   - copies the members its old zips have already,
   - makes the changed ones from the old ones (steps of zip_delta.c, then deflated again),
   - downloads the rest out of the new zip itself (HTTP ranges),
@@ -11,7 +11,7 @@ steps for the player's version is downloaded.
 
     python zip_patch.py normalise IN.zip OUT.zip
     python zip_patch.py make --new N1.zip [N2.zip] --old O1.zip [O2.zip] [--old P1.zip ...] [--out DIR] [--jobs 4]
-    python zip_patch.py apply --patch N1.zip.mngpatch --new N1.zip --old O1.zip [O2.zip] --out BUILT.zip   (a check)
+    python zip_patch.py apply --patch N1.zip.123-456.mngpatch --new N1.zip --old O1.zip [O2.zip] --out BUILT.zip   (a check)
 
 A changed member can only be deflated again to the same bytes when the zip was written by Python's zipfile (zlib,
 level 6): that is what .NET Framework's DeflateStream writes too (checked on 8,921 files, Windows Server 2022 and 2025).
@@ -133,6 +133,13 @@ class Zip:
         if zlib.crc32(d) != i.CRC:
             raise SystemExit("%s: %s is damaged" % (self.path, i.filename))
         return d
+
+
+def patch_name(new, old):
+    """<new zip>.<sizes of the old version's zips>.mngpatch: one file per old version, or everybody would download the
+    steps of all the versions (v3.6 skin: 4.5 MB from v3.5, 215 MB with v3.4 in the same file). The launcher takes the
+    one whose sizes it has on the disk."""
+    return "%s.%s%s" % (os.path.basename(new), "-".join(str(n) for n in sorted(os.path.getsize(o) for o in old)), SUFFIX)
 
 
 def make(new, olds, out, jobs=4):
@@ -314,7 +321,8 @@ def main(argv=None):
         normalise(a.src, a.dst)
     elif a.cmd == "make":
         for n in a.new:
-            make(n, a.old, os.path.join(a.out or os.path.dirname(n), os.path.basename(n) + SUFFIX), a.jobs)
+            for old in a.old:
+                make(n, [old], os.path.join(a.out or os.path.dirname(n), patch_name(n, old)), a.jobs)
     else:
         apply(a.patch, a.new, a.old, a.out)
     return 0

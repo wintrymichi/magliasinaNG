@@ -1,2 +1,0 @@
-{"version": "v0.0.1", "target": "61f17a8574c48edfeaedf9fdbb669fe82f4a5ea2", "notes": "docs/release/RELEASE_v3.5.md", "source_tag": "update-test",
- "assets": [{"from": "magliaso_pura_v3.6_nightly_skin.zip", "to": "magliaso_pura_v0.0.1_skin.zip", "sha256": "822b37ee68186438d9204ac3328cdf1592f5db4cd163a0e41bb8fd36c6a4d847"}], "latest": false, "dry_run": true}

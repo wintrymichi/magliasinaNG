@@ -6,7 +6,7 @@ only what changed. The one way to publish a zip that players install:
 1. the old versions: the zips on the release now (what players of this release have) and those of every --old-tag;
 2. a new zip not written by Python's zipfile is written again (zip_patch.normalise), IN PLACE: do this before testing or
    signing off a zip. --as-is leaves the bytes alone (a stable release takes the tested nightly's bytes);
-3. the update files; 4. upload: first the update files, then the zips (an update file for another zip than the one on the
+3. the update files, one per old version and zip; 4. upload: first the update files, then the zips (an update file for another zip than the one on the
    release is ignored by the launcher, so nobody meets a half-changed release);
 5. with --prune: zips of --match that the new version does not have leave the release, with their update files.
 
@@ -26,6 +26,7 @@ import time
 
 import zip_patch
 
+USEFUL = 0.8                # an update file that saves less than a fifth stays off the release
 LIMIT = 2147483648          # GitHub refuses an asset of 2 GiB
 
 
@@ -124,25 +125,31 @@ def main(argv=None):
                 continue
             seen.add(key)
             olds.append([fetch(tag, n, s, os.path.join(work, str(k))) for n, s in sorted(names.items())])
+        made = set()
         for n, (z, sha) in new.items():
-            if not olds:
-                break
-            try:
-                zip_patch.make(z, olds, z + zip_patch.SUFFIX, a.jobs)
-            except Exception as e:      # the version matters more: without its update file the launcher downloads the zip whole
-                print("::warning::no update file for %s: %s: %s" % (n, type(e).__name__, e), flush=True)
-                continue
-            if not a.dry_run:
-                upload(a.tag, z + zip_patch.SUFFIX)
+            for old in olds:
+                patch = os.path.join(os.path.dirname(z), zip_patch.patch_name(z, old))
+                try:
+                    stats = zip_patch.make(z, [old], patch, a.jobs)
+                except Exception as e:  # the version matters more: without its update file the launcher downloads the zip whole
+                    print("::warning::no update file for %s: %s: %s" % (n, type(e).__name__, e), flush=True)
+                    continue
+                if stats["patch"] + stats["download"][0] > USEFUL * os.path.getsize(z):
+                    print("%s: not worth it" % os.path.basename(patch), flush=True)
+                    os.remove(patch)
+                    continue
+                made.add(os.path.basename(patch))
+                if not a.dry_run:
+                    upload(a.tag, patch)
         for n, (z, sha) in new.items():
             if a.dry_run or here.get(n, (None,))[0] == sha:
                 print("%s: %s" % (n, "dry run" if a.dry_run else "there already"), flush=True)
             else:
                 upload(a.tag, z)
         gone = [n for n in here if n not in new and is_zip(n, a.match)] if a.prune else []
-        for n in here:                  # update files whose zip is gone
-            of = n[:-len(zip_patch.SUFFIX)]
-            if n.endswith(zip_patch.SUFFIX) and is_zip(of, a.match) and of not in new and (of in gone or of not in here):
+        for n in here:                  # update files to an older zip, or of a zip that is gone
+            of = n[:n.rfind(".zip.") + 4]
+            if n.endswith(zip_patch.SUFFIX) and n not in made and is_zip(of, a.match) and (of in new or of in gone or of not in here):
                 gone.append(n)
         for n in gone:
             print("%s leaves %s" % (n, a.tag), flush=True)

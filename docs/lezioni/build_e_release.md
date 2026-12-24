@@ -131,7 +131,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 ## Publish zips with publish_zips.py (2026-12-24)
 
 - Every zip that players install goes on its release with `beamng/release/publish_zips.py` (nightly_build.yml, nightly_patch.yml and
-  release.yml do), never with a bare `gh release upload`: it makes the update files (`<zip>.mngpatch`) with which the launcher
+  release.yml do), never with a bare `gh release upload`: it makes the update files (`<zip>.<sizes of the old zips>.mngpatch`) with which the launcher
   downloads only what changed. Without them everything works, but every update is a whole download.
 - The old zips must still be on the release when it runs: never delete the release or its zips first (nightly_build.yml did).
 - It writes a zip of Info-ZIP again with Python's `zipfile` (same files, names and dates, other sha256), because only those bytes
@@ -140,3 +140,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `os.pread` is missing on Windows: make update files on Linux.
 - Zips built the same way every time make small updates: keep file names, order inside meshes and random seeds stable
   between builds. `bng.pid()` (a new uuid4 per run) costs a few bytes each, a mesh cut in another order costs the file.
+- One update file per old version. The first form had all the old versions in one file: fine from v3.5 alone (4.5 MB), but with
+  v3.4 added every player downloaded 215 MB, found by the dry run of release.yml. The size of the old zips in the name
+  tells the launcher which file is its own, without reading a zip.

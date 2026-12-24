@@ -84,3 +84,24 @@ def test_zip_of_another_program(tmp_path, versions):
     a, b = zipfile.ZipFile(new), zipfile.ZipFile(tmp_path / "n.zip")
     assert [(i.filename, i.date_time, a.read(i)) for i in a.infolist()] == [(i.filename, i.date_time, b.read(i)) for i in b.infolist()]
     assert zip_patch.make(str(tmp_path / "n.zip"), [[old]], str(tmp_path / "p"))["not_again"] == 0
+
+
+def test_publish_one_update_file_per_old_version(tmp_path, versions, monkeypatch, capsys):
+    """The release holds version 2 and a left-over update file; version 1 is on another release."""
+    import publish_zips
+    old, new = versions
+    on = {"nightly": {"m_v2.zip": write(tmp_path / "m_v2.zip", old), "m_v2.zip.11.mngpatch": None, "m_v3.zip.5.mngpatch": None,
+                      "m_reports.zip": write(tmp_path / "m_reports.zip", old[:1])},
+          "v1": {"m_v1.zip": write(tmp_path / "m_v1.zip", [(n, d + b"1") for n, d in old])}}
+    done = []
+    monkeypatch.setenv("GH_REPO", "x/y")
+    monkeypatch.setattr(publish_zips, "assets", lambda tag: {n: (p and publish_zips.sha256(p), k) for k, (n, p) in
+                                                              enumerate(on.get(tag, {}).items())})
+    monkeypatch.setattr(publish_zips, "fetch", lambda tag, name, sha, folder: on[tag][name])
+    monkeypatch.setattr(publish_zips, "upload", lambda tag, path: done.append(os.path.basename(path)))
+    monkeypatch.setattr(publish_zips, "gh", lambda *a, **k: done.append("-" + list(on["nightly"])[int(a[-1].split("/")[-1])]))
+    z = write(tmp_path / "m_v3.zip", new)
+    publish_zips.main(["--tag", "nightly", "--old-tag", "v1", "--match", "m_*.zip", "--prune", z])
+    names = [zip_patch.patch_name(z, [on[t][n]]) for t, n in (("nightly", "m_v2.zip"), ("v1", "m_v1.zip"))]
+    assert done == names + ["m_v3.zip", "-m_v2.zip", "-m_v2.zip.11.mngpatch", "-m_v3.zip.5.mngpatch"]
+    assert zip_patch.apply(str(tmp_path / names[0]), z, [on["nightly"]["m_v2.zip"]], str(tmp_path / "built.zip")) > 0

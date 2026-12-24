@@ -6,3 +6,4 @@ new ticino-completo ticino_ti_m3_1_1.zip
 same ticino-nightly ticino_base_1.zip
 same ticino-nightly installer_ticino.zip
 same ticino-nightly helper_ticino.zip
+# 2: one update file per old version

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace MagliasinaLauncher.Core
 {
     /// <summary>Builds the new zip of a release from the zips already on the disk (michi, 2026-12-24: "si aggiorna solo quello
-    /// che è stato cambiato"). The release has a small update file beside each zip (&lt;zip&gt;.mngpatch, written by
+    /// che è stato cambiato"). The release has a small update file beside each zip (&lt;zip&gt;.&lt;old version&gt;.mngpatch, written by
     /// beamng/release/zip_patch.py, which describes the format): members the old zips have are copied, changed ones are
     /// made from the old ones and deflated again, the rest is downloaded out of the new zip by ranges. The result is
     /// the release's zip byte for byte. It is written from the start to the end, so a stopped build is a valid first part
@@ -91,6 +91,8 @@ namespace MagliasinaLauncher.Core
 
         public long Size { get; }
         public string Sha256 { get; }
+        /// <summary>Bytes of the update file itself.</summary>
+        public long FileSize { get; }
         /// <summary>Bytes of the new zip that no old zip gives, after Plan.</summary>
         public long ToDownload { get; private set; }
         /// <summary>Members that had to be downloaded although the plan had them on the disk (a damaged old zip).</summary>
@@ -99,6 +101,7 @@ namespace MagliasinaLauncher.Core
 
         public ZipPatch(byte[] file)
         {
+            FileSize = file.Length;
             if (file.Length < 12 || System.Text.Encoding.ASCII.GetString(file, 0, 8) != "MNGPATCH") throw new InvalidDataException("not an update file");
             if (BitConverter.ToUInt32(file, 8) != 1) throw new InvalidDataException("an update file of a newer kind");
             using (var g = new GZipStream(new MemoryStream(file, 12, file.Length - 12), CompressionMode.Decompress))

@@ -18,7 +18,7 @@ namespace MagliasinaLauncher.Core
         async Task FromInstalled(GitHub gh, Release r, Action<State> report, CancellationToken ct)
         {
             var groups = Ticino.Zips(r, zones).Where(a => a.Sha256 != null).GroupBy(a => Ticino.ZoneOf(a.Name)).ToList();
-            if (!groups.SelectMany(g => g).Any(a => Updates.Of(r, a) != null)) return;
+            if (!groups.SelectMany(g => g).Any(a => Updates.Any(r, a))) return;
             if (BeamNG.Running()) return;                       // the installer says it
             StopTools();
             var known = ReadChecked();
@@ -32,7 +32,7 @@ namespace MagliasinaLauncher.Core
                 {
                     ct.ThrowIfCancellationRequested();
                     file++;
-                    if (Updates.Of(r, a) == null) continue;
+                    if (!Updates.Any(r, a)) continue;
                     string here = olds.FirstOrDefault(f => string.Equals(Path.GetFileName(f), a.Name, StringComparison.OrdinalIgnoreCase));
                     if (here != null && new FileInfo(here).Length == a.Size)
                     {
