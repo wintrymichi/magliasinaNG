@@ -96,6 +96,7 @@ namespace MagliasinaLauncher
             OpenMapBox.Content = T.Get("settings.openmap");
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
             StatsBox.Content = T.Get("settings.stats");
+            ApplySafetyTexts();
             ApplyPerfTexts();
             ApplyDiaryTexts();
             ApplyMapTexts();

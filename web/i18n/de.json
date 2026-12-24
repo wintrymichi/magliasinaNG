@@ -287,5 +287,10 @@
  "news.t8": "Version",
  "news.h8": "v3.5: die leichte Version",
  "news.p8": "Die heute im Spiel getestete Nightly v3.5 ist jetzt die stabile Version: dieselbe Karte mit viel weniger Speicher (11,2 GB RAM statt 16,3), Laden in 91 s statt 140 und im Schnitt 92 FPS statt 70. Der BeamMP-Server wechselt von selbst.",
- "news.l8": "<a href=\"./#new\">Neu in v3.5</a>"
+ "news.l8": "<a href=\"./#new\">Neu in v3.5</a>",
+ "safety.title": "Das ist ein Spiel. Die echte Strasse nicht.",
+ "safety.text": "Hier kannst du rasen, driften und Unfälle bauen, und niemand wird verletzt. Aber die Strassen des Malcantone gibt es wirklich, und dort wohnen Menschen: Halte dich ausserhalb des Spiels an Tempolimits und Verkehrsregeln und versuche nie nachzumachen, was du hier tust.",
+ "safety.text2": "Die Karte ist eine Hobby-Simulation: Strassen, Schilder und Tempolimits können von den echten abweichen. Benutze sie nicht, um fahren zu lernen, dich zu orientieren oder dich auf schnelles Fahren auf öffentlichen Strassen vorzubereiten. Jeder ist für seine Fahrweise selbst verantwortlich: Soweit gesetzlich zulässig, haftet der Autor nicht für Unfälle, Bussen oder Schäden im echten Leben.",
+ "safety.short": "Das ist ein Spiel: Auf der echten Strasse gelten die Limits.",
+ "safety.board": "Diese Zeiten zählen nur im Spiel: Versuche nie, sie auf der echten Strasse zu fahren."
 }

@@ -91,3 +91,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   under the Windows/macOS row for Mac visitors. Tested in Playwright by overriding navigator.platform in an init script.
 - i18n.js fetches `i18n/<lang>.json?v=VERSION` with its own VERSION constant, which was still '3.2' at v3.4: the
   html ?v= bump does not refresh the language files. Bump VERSION in i18n.js whenever a json changes.
+
+## "It's a game" notice
+
+- The notice (2026-12-24, michi) is `<aside id="safety">` above the footer of every page but online.html, a line on
+  download.html and leaderboards.html. The launcher has the same texts (`safety.*` in Core/Text.cs and Lang/*.txt,
+  MainWindow.Safety.cs): change both together, in all nine languages. A new page needs the aside too.

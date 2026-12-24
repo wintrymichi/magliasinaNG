@@ -196,6 +196,24 @@ namespace MagliasinaLauncher.Core
             ["game.running"] = new[] { "Chiudi BeamNG.drive prima di installare.", "Close BeamNG.drive before installing." },
             ["game.missing"] = new[] { "BeamNG.drive non trovato", "BeamNG.drive not found" },
             ["game.found"] = new[] { "BeamNG.drive", "BeamNG.drive" },
+            ["safety.title"] = new[] {
+                "È un gioco. La strada vera no.",
+                "It's a game. The real road isn't." },
+            ["safety.text"] = new[] {
+                "Qui puoi correre, derapare e sbattere, e nessuno si fa male. Ma le strade del Malcantone esistono davvero e ci abita gente: fuori dal gioco rispetta i limiti di velocità e le regole della circolazione, e non provare mai a ripetere quello che fai qui.",
+                "Here you can race, drift and crash, and nobody gets hurt. But the roads of the Malcantone are real and people live along them: outside the game, keep to the speed limits and the traffic rules, and never try to repeat what you do here." },
+            ["safety.text2"] = new[] {
+                "La mappa è una simulazione amatoriale: strade, segnali e limiti possono essere diversi da quelli veri. Non usarla per imparare a guidare, per orientarti o per prepararti a correre su una strada pubblica. Ognuno è responsabile di come guida: nei limiti consentiti dalla legge, l'autore non risponde di incidenti, multe o danni nella vita reale.",
+                "The map is a hobby simulation: its roads, signs and limits can differ from the real ones. Do not use it to learn to drive, to find your way or to prepare for driving fast on a public road. Everyone is responsible for their own driving: as far as the law allows, the author is not liable for accidents, fines or damage in real life." },
+            ["safety.ok"] = new[] {
+                "Ho capito",
+                "I understand" },
+            ["safety.short"] = new[] {
+                "È un gioco: sulla strada vera rispetta i limiti.",
+                "It's a game: on the real road, keep to the limits." },
+            ["safety.board"] = new[] {
+                "Questi tempi valgono solo nel gioco: non cercare mai di rifarli sulla strada vera.",
+                "These times only count in the game: never try to match them on the real road." },
             ["nogame.title"] = new[] { "Ti serve BeamNG.drive", "You need BeamNG.drive" },
             ["nogame.text"] = new[] {
                 "MagliasinaNG è una mappa per il gioco BeamNG.drive, non un gioco a sé. Su questo PC BeamNG.drive non c'è: per giocare devi prima comprarlo e installarlo da Steam.",

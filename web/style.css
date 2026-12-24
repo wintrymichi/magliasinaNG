@@ -197,6 +197,12 @@ figcaption, .map-fig figcaption { font: 12px/1.5 var(--mono); color: var(--muted
 .foot { padding-top: 40px; padding-bottom: 56px; font-size: 0.85rem; color: var(--muted); }
 .foot p { max-width: 90ch; }
 
+/* "it's a game" notice, above the footer of every page (the same text as the launcher's first-start window) */
+.safety { margin-top: 96px; }
+.safety h2 { border-top: 2px solid var(--ink); padding-top: 20px; margin: 0 0 12px; font-size: 1.5rem; }
+.safety p { max-width: 72ch; margin: 0 0 12px; }
+.safety .small { font-size: 0.9rem; color: var(--muted); }
+
 /* community showcase */
 .showcase .intro-big { margin: 0; font-size: 1.15rem; line-height: 1.5; }
 .showcase .trailer { margin: 0 0 36px; }

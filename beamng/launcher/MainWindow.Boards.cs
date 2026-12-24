@@ -61,7 +61,7 @@ namespace MagliasinaLauncher
             BoardTitle.Text = T.Get("board.title");
             BoardCloseText.Text = T.Get("settings.close");
             BoardRefreshText.Text = T.Get("board.refresh");
-            BoardIntro.Text = T.Get("board.intro");
+            BoardIntro.Text = T.Get("board.intro") + "\n" + T.Get("safety.board");
             BoardRouteLabel.Text = T.Get("board.route");
             BoardClassLabel.Text = T.Get("board.class");
             BoardNickLabel.Text = T.Get("board.nick");

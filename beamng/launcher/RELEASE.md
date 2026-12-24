@@ -45,6 +45,9 @@ website. It follows Windows; you can choose another one in Settings.
 ones you tick. **Check before playing** (1.15): a line under «Play» tells you when the disk is nearly full, too little
 memory is free or the graphics driver is old.
 
+**It's a game** (1.17.2): the launcher says once, at the first start, that the real roads are not a race track: keep to
+the limits and the traffic rules there. The line on the photo opens the notice again.
+
 **Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
 memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
 launcher, and the switch is in Settings.
