@@ -164,8 +164,15 @@ jobs:
             echo
             echo "Automatic checks, reports and the build log: \`nightly_reports.zip\` below (also the artifact \"nightly-build-reports\" of run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."
           } > "$N"
-          gh release delete nightly --yes --cleanup-tag || true
-          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/nightly" || true
-          gh release create nightly "$GITHUB_WORKSPACE/zip/"*.zip \
-            --prerelease --latest=false \
-            --target "$GITHUB_SHA" --title "Nightly builds: $VERSION ($(date -u '+%Y-%m-%d'))" --notes-file "$N"
+          # The release stays (before 2026-12-24 it was deleted and made again): its zips are what the players have, and
+          # publish_zips.py makes from them the update files with which the launcher downloads only what changed. The last
+          # stable version too: a player who changes channel updates from that one.
+          T="Nightly builds: $VERSION ($(date -u '+%Y-%m-%d'))"
+          gh api repos/$GH_REPO/releases/tags/nightly --silent 2> /dev/null || \
+            gh release create nightly --prerelease --latest=false --target "$GITHUB_SHA" --title "$T" --notes-file "$N"
+          STABLE=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+          (cd beamng/release && python publish_zips.py --tag nightly --old-tag "$STABLE" --match 'magliaso_pura*.zip' --prune \
+            $(ls "$GITHUB_WORKSPACE/zip/"*.zip | grep -v nightly_reports))
+          gh release upload nightly "$GITHUB_WORKSPACE/zip/nightly_reports.zip" --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$GITHUB_SHA" -F force=true -q .object.sha
+          gh release edit nightly --prerelease --latest=false --title "$T" --notes-file "$N"

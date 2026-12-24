@@ -378,3 +378,22 @@ runner (backend) and in the game.
 - The start points on the map (1.17): `Assets/map.png` is `web/map.svg` without names, drawn at 1800x1750 with
   `deviceScaleFactor` 2; `MapX0`, `MapY1`, `MapScale` in `MainWindow.Map.cs` are `make_map.py`'s frame. When the playable
   area changes, make both again. The places come from the level's own scene (`PlayerDropPoints/items.level.json`).
+
+## Updates that download only what changed (1.18, 2026-12-24)
+
+- Measured first: between two builds nearly every file of the skin zip changes (618 of 748 MB, v3.5 to nightly v3.6), but by
+  few bytes (about 1 %). "Download only the changed files" would have saved almost nothing; byte differences inside the
+  files do: 4.5 MB instead of 748 MB, 8.7 MB instead of 551 MB for the Ticino zone ti_0_1.
+- The built zip must be the release's byte for byte (GitHub's sha256, the installer's check, going back a version). So each
+  file is compressed again on the player's PC and must give the publisher's bytes: .NET Framework's `DeflateStream`
+  (Optimal) gives those of Python's `zipfile` at level 6 (8,921 of 8,921 files on two Windows runners). Info-ZIP (`zip`) gives other
+  bytes at every level: publish with `beamng/release/publish_zips.py` (docs/lezioni/build_e_release.md).
+- The format is in the docstring of `beamng/release/zip_patch.py`; `zip_patch.py apply` is the reference the C# is compared with.
+- The build's test uses the two drafts `update-test-old` and `update-test` (made by `update_test_release.yml` from
+  `beamng/release/update_test.txt`): do not delete them. A draft is found only with a token.
+- `ZipPatch.cs` can be tried without Windows: `mcs` (mono, C# 7: no local functions) with a small Main. The whole launcher
+  only builds on the Windows runner (nuget.org's file host is blocked in the cloud).
+- The Ticino: the launcher replaces a zone's zips when all of that zone are built, then `install_ticino.ps1` runs as before and finds
+  them in place (its `checked.json` is written by the launcher too: `sha256|size|LastWriteTimeUtc.Ticks`).
+- An update file knows the versions it was made from. Who skipped one gets the unchanged files from the disk, but the
+  changed ones whole.

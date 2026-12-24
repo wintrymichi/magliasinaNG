@@ -28,6 +28,9 @@ Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The 
 
 Every download shows its speed and the time left (1.10).
 
+**Lighter updates** (1.18): an update of the map downloads only what changed and builds the rest from the version you
+have, often a few MB instead of gigabytes. The launcher shows how much before you press «Update».
+
 **Recommended graphics** (1.12): the launcher reads your graphics card and RAM and proposes the right preset, one click
 in Settings. **Fast start** (1.12): a box under «Play» turns your other mods off while you play the map and on again
 when you close the game.

@@ -127,3 +127,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A 1.5 GB `gh release download` on a runner was cut once ("connection reset by peer"): retry big downloads.
 - A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
   the workflow file did not start it (paths: `beamng/release/*.json`).
+
+## Publish zips with publish_zips.py (2026-12-24)
+
+- Every zip that players install goes on its release with `beamng/release/publish_zips.py` (nightly_build.yml, nightly_patch.yml and
+  release.yml do), never with a bare `gh release upload`: it makes the update files (`<zip>.mngpatch`) with which the launcher
+  downloads only what changed. Without them everything works, but every update is a whole download.
+- The old zips must still be on the release when it runs: never delete the release or its zips first (nightly_build.yml did).
+- It writes a zip of Info-ZIP again with Python's `zipfile` (same files, names and dates, other sha256), because only those bytes
+  can be made again on a player's PC. So test, sign off and note the sha256 of the nightly AFTER it is published;
+  release.yml publishes the tested bytes (`--as-is`).
+- `os.pread` is missing on Windows: make update files on Linux.
+- Zips built the same way every time make small updates: keep file names, order inside meshes and random seeds stable
+  between builds. `bng.pid()` (a new uuid4 per run) costs a few bytes each, a mesh cut in another order costs the file.

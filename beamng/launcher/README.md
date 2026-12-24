@@ -12,6 +12,12 @@ installs, updates and starts the Malcantone map.
   fixes `mods\db.json` (entries of removed zips go, the map is turned on: BeamNG turns every mod off after a game
   update). A copy of the old db.json is kept in `%LOCALAPPDATA%\MagliasinaNG`.
 - Zips already in `mods` with the release's names and sizes are hashed once and taken as installed (no download).
+- **Only what changed** (1.18, `Core/Updates.cs`, `Core/ZipPatch.cs`): a release has an update file (`<zip>.mngpatch`) beside
+  each zip. It tells how to build the new zip from the installed ones: files that stayed are copied, changed ones are made
+  from the old ones, the rest is taken from the release's zip in ranges. The result is the release's zip byte for byte
+  (sha256 checked); it goes on after a stop. Without an update file, without an old version or when anything goes wrong,
+  the zip is downloaded whole as before. The same for the hill climbs and, zone by zone, for the Ticino
+  (`Core/TicinoUpdate.cs`, before its installer runs). The window says how much an update really downloads.
 - **Play**: `Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json` from the game folder (setting: open the
   map or not); Steam (`steam://rungameid/284160`) when the game folder is unknown. Before starting, the map is turned
   on again in db.json.
@@ -119,6 +125,7 @@ Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,pr
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
 `--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
 `--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.
