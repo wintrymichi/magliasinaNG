@@ -35,6 +35,7 @@ LEVELS = 0.3, 0.15     # m, and m per m between them: two edges further apart in
 FOOT = 0.3             # m: a wall behind a pavement starts this far under it
 BESIDE = 1.5           # m: the top of a wall this near a raised pavement and lower than it is raised to it ...
 COPING = 0.05          # ... and this much more: a stone edge, not two surfaces showing through each other
+BEHIND = 0.6           # m: a kerb this near a wall as high as the pavement is behind its stones
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
 
@@ -195,24 +196,42 @@ class PavementLift(Lift):
         super().__init__(M, dz)
         self.fixed = cKDTree(fixed)
         self.lay = cKDTree(M.V - [0, 0, KERB])                     # where the pavement was before it got kerbs: skirts
-        self.raised, self.wall_tree = [], None                     # places of the walls that came up
         z = M.V[:, 2]
         self.low, self.high = ((cKDTree(M.V[k, :2]), z[k], (z + dz)[k]) if k.any() else None for k in (dz < -0.02, dz > 0.05))
+        self.stones = None
+
+    def walls(self, T):
+        """The walls T (k, 3, 3), as they will be: where one of them reaches the pavement no kerb is needed."""
+        T = T + np.c_[np.zeros((3 * len(T), 2)), self.wall(T.reshape(-1, 3))].reshape(-1, 3, 3)
+        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+        T = T[np.abs(n[:, 2]) < 0.5 * np.linalg.norm(n, axis=1)]
+        a, d = T.reshape(-1, 3), (T[:, [1, 2, 0]] - T).reshape(-1, 3)
+        ln = np.linalg.norm(d[:, :2], axis=1)
+        k = ln > np.abs(d[:, 2])                                   # the edges along the wall
+        a, d, m = a[k], d[k], np.ceil(ln[k] / 0.25).astype(np.int64) + 1
+        r = np.repeat(np.arange(len(a)), m)
+        f = (np.arange(len(r)) - np.repeat(np.cumsum(m) - m, m)) / (m[r] - 1)
+        P = a[r] + f[:, None] * d[r]
+        if len(P):
+            self.stones = cKDTree(P[:, :2]), P[:, 2]
 
     def at(self, W, feet=False):
         dz, N = super().at(W, False)
         d, i = self.lay.query(W, distance_upper_bound=SAME)
         k = np.flatnonzero(np.isfinite(d))
         dz[k] = self.dz[i[k]]
-        if self.wall_tree is None and self.raised:
-            self.wall_tree = cKDTree(np.concatenate(self.raised))
-        if self.wall_tree is not None:                             # the lower corners of kerbs and skirts stay ...
+        if self.stones is not None:                                # the lower corners of kerbs and skirts stay ...
             d, i = self.plan.query(W[:, :2], k=4, distance_upper_bound=SAME)
             i = np.where(np.isfinite(d), i, 0)
-            up = np.where(np.isfinite(d) & (self.M.V[self.mv[i], 2] - W[:, 2:3] < 1.0), self.dz[self.mv[i]], 0).max(1)
-            k = np.flatnonzero((dz == 0) & (up > 0.05))
-            k = k[np.isfinite(self.wall_tree.query(W[k, :2], distance_upper_bound=BESIDE)[0])]
-            dz[k] = up[k]                                          # ... unless a wall closes the gap
+            up = self.dz[self.mv[i]]
+            over = self.M.V[self.mv[i], 2] - W[:, 2:3]
+            top = np.where(np.isfinite(d) & (up > 0.05) & (over > 0.02) & (over < 1.0), over + up, 0).max(1)
+            k = np.flatnonzero(top)
+            tree, z = self.stones
+            d, i = tree.query(W[k, :2], k=12, distance_upper_bound=BEHIND)
+            i = np.where(np.isfinite(d), i, 0)
+            k = k[(np.isfinite(d) & (z[i] > (W[k, 2] + top[k])[:, None] - 0.03)).any(1)]
+            dz[k] = top[k] - 0.01                                  # ... unless a wall is there: nothing beside its stones
         k = np.flatnonzero(dz)
         d, _ = self.fixed.query(W[k], distance_upper_bound=SAME)
         dz[k[np.isfinite(d)]] = 0
@@ -243,7 +262,6 @@ class PavementLift(Lift):
             k = ok.any(1)
             w = np.where(ok, 1 / (d + 0.05) ** 2, 0)[k]
             dz[k] = (w * (now[i[k]] + COPING)).sum(1) / w.sum(1) - W[k, 2]
-            self.raised.append(W[k, :2])
         return dz
 
 
@@ -315,11 +333,11 @@ def pavements_step(root, report=None):
         out = {}
         lift = PavementLift(M, dz, other.reshape(-1, 3))
         rep.update(files=0, corners=0, wall_files=0)
-        shapes = [s for s in L.shapes + L.others if s.group.split("/")[0] in ("roads",) + WALLS]
-        for s in sorted(shapes, key=lambda s: s.group.split("/")[0] not in WALLS):       # the walls first
+        shapes = [s for s in L.shapes + L.others if s.group.split("/")[0] in ("roads",) + WALLS and lift.touches(L.bounds(s))]
+        lift.walls(np.concatenate([np.zeros((0, 3, 3))] + [
+            t for s in shapes if s in L.shapes and s.group in WALLS for _, t in L.tris(s)]))
+        for s in shapes:
             g = s.group.split("/")[0]
-            if not lift.touches(L.bounds(s)):
-                continue
 
             def change(W, finest, N, U):
                 if g in WALLS:
@@ -343,7 +361,7 @@ def pavements_step(root, report=None):
         out.update(more)
         ter = Terrain(zi, lv)
         q = ter.q.copy()
-        rep.update(cap_terrain(ter, q, lift.T2))
+        rep.update(cap_terrain(ter, q, lift.T, lift.T2))
         out[ter.name] = ter.file(q)
         write_files(zi, out)
     rep["seconds"] = round(time.time() - t0)

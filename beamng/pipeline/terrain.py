@@ -109,12 +109,15 @@ BASE_TEX = 1024
 
 
 # v3.0: the base colour of every open-ground material is a map over the whole terrain block (one pixel every
-# BASE_SIZE_M / BASE_TEX m, about 12 m), the colour of the orthophoto on the ground of that material
+# TER_SIZE / BASE_TEX squares, about 12 m), the colour of the orthophoto on the ground of that material
 # (the crowns and their shadows left out) where there is some, the measured colour of the material elsewhere:
 # the meadows have their real light and dark patches (mown, dry, wet, in the shade of a slope) seen from
 # afar, where up to v2.8 the whole map had one colour per material with a faint noise tiled every 256 m.
 # The forest floors (under the crowns, never seen in the orthophoto) keep the measured colour and noise.
-BASE_SIZE_M = TER_SIZE * TER_SQUARE
+# v3.6: the size of a terrain texture (baseColorBaseTexSize, ...) counts terrain SQUARES, not metres (the game's shader
+# divides the position in squares by it; johnson_valley: 4096 squares of 0.75 m, size 4096). Up to v3.5 it was given in
+# metres (12288): the maps were drawn 1.5 times too large from the south-west corner (ground_colours.py)
+BASE_SIZE = TER_SIZE
 BASE_FLIP = True               # image row 0 at the north edge of the block (terrain row TER_SIZE - 1)
 # v3.1 review: not Concrete: on its cells the orthophoto shows the roofs and the water of the pools (grey-blue)
 ORTHO_MATS = ("Grass", "GardenGrass", "Gravel", "Rock", "Moss", "Mud", "Asphalt")

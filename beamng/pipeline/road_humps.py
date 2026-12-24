@@ -411,18 +411,21 @@ def write_shapes(L, lift, out):
     return rep
 
 
-def cap_terrain(ter, q, T, clear=CLEAR, step=0.25, passes=12):
-    """The heights q (uint16) of the terrain ter lowered where it stands over the faces T (k, 3, 3) less clear m. The four
-    corners of a square share it by their weights (the least change)."""
-    P = [np.zeros((0, 3))]
+def cap_terrain(ter, q, T, T2, clear=CLEAR, step=0.25, passes=12):
+    """The heights q (uint16) of the terrain ter lowered where it stands over the faces T (k, 3, 3), less clear m, that went
+    down to T2. The four corners of a square share it by their weights (the least change)."""
+    down = (T2[:, :, 2] < T[:, :, 2] - 0.005).any(1)
+    T, T2 = T[down], np.concatenate([T2[down], T[down][:, :, 2:]], 2)
+    P = [np.zeros((0, 4))]
     e = np.linalg.norm(T[:, [1, 2, 0], :2] - T[:, :, :2], axis=2).max(1)
     n = np.clip(np.ceil(e / step), 1, 40).astype(int)
     for k in np.unique(n):
         i, j = np.meshgrid(np.arange(k + 1), np.arange(k + 1), indexing="ij")
         i, j = i[i + j <= k] / k, j[i + j <= k] / k
         w = np.stack([1 - i - j, i, j], 1)
-        P.append(np.einsum("sc,tci->tsi", w, T[n == k]).reshape(-1, 3))
+        P.append(np.einsum("sc,tci->tsi", w, T2[n == k]).reshape(-1, 4))
     P = np.concatenate(P)
+    P = P[P[:, 2] < P[:, 3] - 0.005]
     x, y = (P[:, 0] - ter.x0) / ter.sq, (P[:, 1] - ter.y0) / ter.sq
     c, r = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
     ok = (c >= 0) & (r >= 0) & (c < q.shape[1] - 1) & (r < q.shape[0] - 1)
@@ -465,7 +468,7 @@ def road_humps_step(root, report=None):
         rep.update(write_shapes(L, lift, out))
         ter = Terrain(zi, lv)
         q = ter.q.copy()
-        rep.update(cap_terrain(ter, q, lift.T2))
+        rep.update(cap_terrain(ter, q, lift.T, lift.T2))
         out[ter.name] = ter.file(q)
         write_files(zi, out)
     rep["seconds"] = round(time.time() - t0)

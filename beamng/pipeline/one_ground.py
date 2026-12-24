@@ -22,8 +22,10 @@ least squares fit of the game's own triangles to those samples:
 - the skin's rock stood up to 55 cm out of the bank as ribs and knobs: ROCK_IN is taken off and the rest smoothed.
 Then the skin, its collision and its far versions go, with every reference to them (the scene, the tiles of
 perf_stream, the shapes of the races). What stood on the skin (bushes, rocks, trees) moves with the ground.
-The paved layers of the terrain (Asphalt, Concrete, Gravel) that had been hidden under the skin become the nearest
-natural layer, without plants (QUIET).
+The paved layers of the terrain (Asphalt, Concrete, Gravel) lie under the roads, the yards and the houses, but the game
+blends the layers from vertex to vertex: along every edge a pale smear came out, up to 1.5 m wide. A paved vertex that
+shows beside what covers it, or that the skin had covered, becomes the nearest natural layer, without plants (QUIET);
+paved ground of its own (MARGIN_M and wider) stays.
 The steep faces of the yards (steep_yards: mp_hard_bank, 17 ha painted like the skin's earth) were a second ground of the
 same kind, with the same hard edges: the terrain takes their place too. In a build they go out of the road shapes (road_lips
 then gives the yards their new edges); in the shapes of a released level (.cdae: near, far and collision) their vertices go
@@ -57,6 +59,8 @@ EPS = 0.04             # m the ground stays under a face that lay over it
 HIDE = ("roads", "walls")                      # their faces hide the ground under them
 CAP = ("roads", "walls", "buildings", "railway", "landmarks", "props")   # ... and nothing comes out over these
 CAP_UP = 3.0           # m: a face this far over the ground is a bridge, a roof, a canopy: no cap needed
+ROOFS = ("buildings", "landmarks")             # the ground under them is not seen either
+MARGIN_M = 2.5         # m: a paved strip narrower than this beside a road or a house is its edge that comes out
 UP_NZ = 0.3
 W_HOLD = 0.03          # weight of a free vertex's old height (against 36 samples a square): only where nothing is seen
 W_TWIST = 0.6          # weight against a twisted square (its two splits would show as a saw)
@@ -305,7 +309,7 @@ def clip_box(t, lo, hi):
 def block_samples(G, r0, r1, c0, c1):
     """The samples of the squares r0..r1-1, c0..c1-1 (vertices r0..r1): dict of (rows * SUB, columns * SUB) arrays:
     old: the terrain's ground; seen: the ground one saw; top: the same with the rock's relief; skin: was it covered;
-    rock; hide: under a road or a wall; cap: how high the ground may come."""
+    rock; hide: under a road or a wall; roof: under a house; cap: how high the ground may come."""
     step = G.sq / SUB
     ny, nx = (r1 - r0) * SUB, (c1 - c0) * SUB
     ox, oy = G.x0 + c0 * G.sq, G.y0 + r0 * G.sq
@@ -336,7 +340,7 @@ def block_samples(G, r0, r1, c0, c1):
         sm = ndi.gaussian_filter(seen, ROCK_SMOOTH / step, mode="nearest", truncate=2.5)
         seen = np.where(is_rock, sm, seen)
     # the faces over the ground
-    hide = np.zeros(N, bool)
+    hide, roof = np.zeros(N, bool), np.zeros(N, bool)
     cap = np.full(N, np.inf)
     flat = seen.ravel()
     topf = top.ravel()
@@ -350,10 +354,12 @@ def block_samples(G, r0, r1, c0, c1):
             over = z > np.minimum(topf[k], flat[k] + 0.3) - OVER   # it was seen (or lay flush), so it stays seen
             if g in HIDE:
                 hide[k[over]] = True
+            elif g in ROOFS:
+                roof[k[over]] = True
             ok = over & (z < flat[k] + CAP_UP)
             np.minimum.at(cap, k[ok], z[ok] - EPS)
     return dict(H=H, even=even, old=old, seen=seen, top=top, skin=has, rock=is_rock, hide=hide.reshape(ny, nx),
-                cap=cap.reshape(ny, nx), box=(ox, oy, step))
+                roof=roof.reshape(ny, nx), cap=cap.reshape(ny, nx), box=(ox, oy, step))
 
 
 def weights(S):
@@ -378,32 +384,53 @@ def weights(S):
 
 def solve(G, r0, r1, c0, c1):
     """The block with the vertices r0..r1-1, c0..c1-1 and its margin: the samples, and new: the heights of its vertices
-    (at: the first one). None: nothing covered there."""
+    (at: the first one). None: nothing over the ground there."""
     a0, a1 = max(r0 - MARGIN, 0), min(r1 + MARGIN, G.n - 1)
     b0, b1 = max(c0 - MARGIN, 0), min(c1 + MARGIN, G.n - 1)
     S = block_samples(G, a0, a1, b0, b1)
-    if not S["skin"].any():
+    if not S["skin"].any() and not S["hide"].any() and not S["roof"].any():
         return None
-    wt, free, gap = weights(S)
+    if S["skin"].any():
+        wt, free, gap = weights(S)
+    else:
+        wt, free, gap = np.ones(S["old"].shape), np.zeros(S["H"].shape, bool), np.zeros(S["old"].shape, bool)
     S.update(wt=wt, free=free, gap=gap, at=(a0, b0), new=fit(S["H"], free, S["even"], S["seen"], wt, S["cap"]))
     return S
 
 
 # ---------------------------------------------------------------- what goes with the ground
+def round_vertices(m):
+    """(rows + 1, columns + 1) bool: the vertices with a sample of the mask m (rows * SUB, columns * SUB) in a square of
+    theirs."""
+    sq = m.reshape(m.shape[0] // SUB, SUB, m.shape[1] // SUB, SUB).any((1, 3))
+    out = np.zeros((sq.shape[0] + 1, sq.shape[1] + 1), bool)
+    for a in (0, 1):
+        for b in (0, 1):
+            out[a:out.shape[0] - 1 + a, b:out.shape[1] - 1 + b] |= sq
+    return out
+
+
 def new_layers(G, S):
-    """The layer map of a solved block: a paved vertex of a square that the skin covered takes the nearest natural layer,
-    without its plants (a road may be over it)."""
+    """The layer map of a solved block: a paved vertex of a square that the skin covered, or at the edge of a road, a yard or
+    a house, takes the nearest natural layer, without its plants."""
     a0, b0 = S["at"]
     nr, nc = S["H"].shape
     lay = G.lay[a0:a0 + nr, b0:b0 + nc].copy()
     paved = np.isin(lay, [G.names.index(m) for m in PAVED if m in G.names])
-    sq = to_squares(S["skin"] & ~S["hide"]).any(1).reshape(nr - 1, nc - 1)
-    near = np.zeros((nr, nc), bool)
-    for a in (0, 1):
-        for b in (0, 1):
-            near[a:nr - 1 + a, b:nc - 1 + b] |= sq
-    todo = paved & near
-    if todo.any() and not paved.all():
+    if not paved.any() or paved.all():
+        return lay
+    todo = paved & round_vertices(S["skin"] & ~S["hide"])
+    seen = ~S["hide"] & ~S["roof"]
+    i, j = (np.round((np.arange(n * SUB) + 0.5) / SUB).astype(int) for n in (nr - 1, nc - 1))
+    own = seen & paved[np.ix_(i, j)]                               # the paved ground one sees ...
+    r = MARGIN_M / 2 / S["box"][2]
+    core = ndi.distance_transform_edt(np.pad(own, 1, mode="edge"))[1:-1, 1:-1] > r
+    if core.any():                                                 # ... and what of it is no margin
+        own &= ndi.distance_transform_edt(~core) <= r + 1.5
+    else:
+        own[:] = False
+    todo |= paved & round_vertices(seen) & ~round_vertices(own)
+    if todo.any():
         i, j = ndi.distance_transform_edt(paved, return_distances=False, return_indices=True)
         quiet = np.array([G.names.index(QUIET[m]) if QUIET.get(m) in G.names else k for k, m in enumerate(G.names)],
                          np.uint8)
@@ -667,7 +694,8 @@ def one_ground_step(root, report=None, workers=None):
     if not G.skin and not G.banks:
         print("one_ground: no terrain skin and no bank faces here, nothing to do", flush=True)
         return {}
-    boxes = [b for b in (G.shapes.bounds(s) for s in G.skin + G.banks) if b is not None]
+    over = [s for s in G.faces if s.group.split("/")[0] in HIDE + ROOFS]
+    boxes = [b for b in (G.shapes.bounds(s) for s in G.skin + G.banks + over) if b is not None]
     for s in G.faces:
         G.shapes.bounds(s)
     # the blocks lie on a grid of the world, not of this terrain: the zones of the Ticino that share a border solve the same
