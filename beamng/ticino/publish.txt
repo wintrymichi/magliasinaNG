@@ -6,6 +6,6 @@ title=Ticino nightly (experimental)
 zips=ticino-completo
 # installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
 tools=ticino-all-cdae
-# copy (default): the level's zips too; keep: only the tools
-level=copy
-stamp=2026-12-24 all 87 zones built again (base run 51626493217)
+# copy (default): the level's zips too; keep: only the tools; notes: only the text
+level=notes
+stamp=2026-12-24 19:52 notes after the test in the game

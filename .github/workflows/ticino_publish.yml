@@ -44,7 +44,7 @@ jobs:
         run: |
           get() { grep -E "^$1=" beamng/ticino/publish.txt | head -1 | cut -d= -f2- | tr -d '\r'; }
           for k in tag title zips tools; do v=$(get $k); [ -n "$v" ] || { echo "no $k in publish.txt"; exit 1; }; echo "$k=$v" >> "$GITHUB_OUTPUT"; echo "$k=$v"; done
-          # level=keep: only the installer, helper, server and app (a level build not tested yet stays on its draft)
+          # level=notes: only the text of the release; level=keep: only the installer, helper, server and app (a level build not tested yet stays on its draft)
           l=$(get level); echo "level=${l:-copy}" >> "$GITHUB_OUTPUT"; echo "level=${l:-copy}"
           # only=app: the app alone (the installer, helper and server of the tools draft may be built for a newer
           # level than the release has: the helper of 2026-10-31 23:48 writes its files where an older base does not look)
@@ -61,7 +61,7 @@ jobs:
 
   copy:
     needs: setup
-    if: needs.setup.outputs.level != 'keep'
+    if: needs.setup.outputs.level == 'copy'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -133,6 +133,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Installer, helper and server
+        if: needs.setup.outputs.level != 'notes'
         # the Windows app of the 2026-10-31 thread is not on this branch: the MagliasinaNG launcher installs the
         # Ticino with installer_ticino.zip of this release (its release.txt names this tag)
         run: |
@@ -156,7 +157,7 @@ jobs:
           unzip -p installer_ticino.zip release.txt
           gh release upload "$TAG" "${files[@]}" --clobber
       - name: Every zip there, with the source's size and sha256
-        if: needs.setup.outputs.level != 'keep'
+        if: needs.setup.outputs.level == 'copy'
         run: |
           set -euo pipefail
           rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
