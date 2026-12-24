@@ -61,6 +61,10 @@ This release holds only the launcher; the map itself is in the [latest release](
 puts beside the map. See something wrong while driving? **Ctrl+Shift+D** keeps a picture and the exact place; you find it
 in the diary and decide whether to report it on GitHub. All of it stays on your PC and can be turned off in Settings.
 
+**Ticino (experimental)** (1.19): all of Canton Ticino as one map, in a tab of its own. Take everything (more than 50 GB) or only
+the towns you want with the area around them. It loads and runs in the game, but has not been driven from end to end: expect
+stutters and bugs. Known: the Gotthard motorway tunnel may have holes in the road and entrances covered by the ground. The Malcantone map stays as it is.
+
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
 **Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server. The switch is in Settings.

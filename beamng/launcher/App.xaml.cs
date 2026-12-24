@@ -22,7 +22,7 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
     /// MagliasinaNG.exe --online-test [cache folder]    the BeamMP reply parser, the live server (log only), the cache (launcher.yml)
-    /// MagliasinaNG.exe --ticino-tab on|off             shows the hidden Ticino tab on this PC (Settings.ShowTicino), then exits
+    /// MagliasinaNG.exe --ticino-tab on|off             shows or hides the Ticino on this PC (Settings.TicinoHidden), then exits
     /// MagliasinaNG.exe --ticino-play                   the Ticino with its mods on, as the tab's Play (launcher.yml)
     /// MagliasinaNG.exe --ticino-watch &lt;pid&gt;            waits for that game to end, turns the Ticino mods off (TicinoMods.cs)
     /// MagliasinaNG.exe --ticino-off                    the Ticino mods off, as at every start (launcher.yml)
@@ -67,9 +67,9 @@ namespace MagliasinaLauncher
 
             if (Arg("--ticino-tab") is string tab)
             {
-                settings.ShowTicino = tab == "on";
+                settings.TicinoHidden = tab == "off";
                 settings.Save();
-                Log.Write("ticino tab: " + (settings.ShowTicino ? "shown" : "hidden"));
+                Log.Write("ticino tab: " + (settings.TicinoHidden ? "hidden" : "shown"));
                 Shutdown(0);
                 return;
             }

@@ -78,8 +78,8 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Stable | Nightly, and the settings -->
-      <DockPanel Grid.Row="0" LastChildFill="False">
+      <!-- Stable | Nightly, and the settings; the word beside the leaderboards goes when it does not fit (FitTopBar) -->
+      <DockPanel x:Name="TopBar" Grid.Row="0" LastChildFill="False">
         <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>

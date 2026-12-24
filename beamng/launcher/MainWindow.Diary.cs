@@ -83,7 +83,7 @@ namespace MagliasinaLauncher
                 MarkKey(now != null);
                 if (now == null) drivingSince = null;
                 else if (drivingSince == null) drivingSince = DateTime.UtcNow;
-                if (now != null && s.DiscordStatus && (now.Level != "ticino" || s.ShowTicino)) await discord.Show(now.Place == null ? T.Get("discord.driving") : T.F("discord.near", now.Place), LevelName(now.Level), drivingSince);
+                if (now != null && s.DiscordStatus && (now.Level != "ticino" || !s.TicinoHidden)) await discord.Show(now.Place == null ? T.Get("discord.driving") : T.F("discord.near", now.Place), LevelName(now.Level), drivingSince);
                 else await discord.Show(null, null, null);
                 if (running) diaryGame = true;
                 else if (diaryGame)

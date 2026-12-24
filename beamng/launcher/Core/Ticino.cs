@@ -195,6 +195,21 @@ namespace MagliasinaLauncher.Core
             return Process.Start(psi);
         }
 
+        /// <summary>start_ticino.ps1 runs in a hidden window and writes what it does here.</summary>
+        public static string StartLog(string user) => Path.Combine(Tools(user), "start_log.txt");
+
+        /// <summary>The last lines of the start log that say what went wrong, or its last line.</summary>
+        public static string StartError(string user)
+        {
+            try
+            {
+                var lines = File.ReadAllLines(StartLog(user)).Where(l => l.Trim().Length > 0).ToList();
+                var bad = lines.Where(l => l.Contains("FAILED") || l.Contains("WARNING")).ToList();
+                return bad.Count > 0 ? string.Join("\n", bad.Skip(Math.Max(0, bad.Count - 3))) : lines.LastOrDefault() ?? "?";
+            }
+            catch (Exception e) { return e.Message; }
+        }
+
         /// <summary>Free bytes on the disk of a folder (the first existing parent).</summary>
         public static long Free(string folder)
         {

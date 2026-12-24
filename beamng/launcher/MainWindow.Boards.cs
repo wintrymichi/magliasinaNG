@@ -58,6 +58,8 @@ namespace MagliasinaLauncher
         void ApplyBoardTexts()
         {
             BoardsText.Text = T.Get("board.button");
+            BoardsButton.ToolTip = T.Get("board.button");
+            FitTopBar();
             BoardTitle.Text = T.Get("board.title");
             BoardCloseText.Text = T.Get("settings.close");
             BoardRefreshText.Text = T.Get("board.refresh");

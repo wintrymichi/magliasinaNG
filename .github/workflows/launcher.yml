@@ -646,7 +646,7 @@ jobs:
             $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
           }
-          # the Ticino installed: hidden from everybody (1.17.1), its tab is there only after `--ticino-tab on`
+          # the Ticino installed: for everybody (1.19), also with the launcher.json of 1.18 ("ShowTicino": false); hidden after `--ticino-tab off`
           $ticino = {
             param($cfg, $usr)
             $b = (gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json).assets | Where-Object name -eq 'ticino_base_1.zip'
@@ -655,8 +655,8 @@ jobs:
             [ordered]@{ tag = 'ticino-nightly'; base = "ticino_base_1.zip|$($b.digest.Substring(7))"; mode = 'packs' } | ConvertTo-Json |
               Set-Content (Join-Path $usr 'ticino_tools/install.json')
           }
-          Shoot 'ticino_hidden' 'stable,cleanup' $ticino
-          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $true }
+          Shoot 'ticino_hidden' 'stable,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.TicinoHidden = $true }
+          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
 
       # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
       # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.
@@ -693,10 +693,10 @@ jobs:
           }
           function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
           try {
-            foreach ($tab in 'on', 'off') {
+            foreach ($tab in 'off', 'on') {
               Launch "--ticino-tab $tab" | Out-Null
-              $shown = (Get-Content "$env:MAGLIASINA_LAUNCHER_DIR/launcher.json" -Raw | ConvertFrom-Json).ShowTicino
-              if ($shown -ne ($tab -eq 'on')) { $bad += "--ticino-tab $tab" }
+              $hidden = (Get-Content "$env:MAGLIASINA_LAUNCHER_DIR/launcher.json" -Raw | ConvertFrom-Json).TicinoHidden
+              if ($hidden -ne ($tab -eq 'off')) { $bad += "--ticino-tab $tab" }
             }
             Launch '--ticino-off' | Out-Null
             Expect 'off at the start (a zip the game does not know too)' $false 1

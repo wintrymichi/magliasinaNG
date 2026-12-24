@@ -375,6 +375,14 @@ runner (backend) and in the game.
   the 8 zones round it. Zones already on the disk stay in the choice, or an update would leave them behind the base.
 - A made-up Discord in the build's test stopped with both sides writing: a named pipe made with the default sizes has no
   buffer, a write waits for the other side to read. The fake server reads the pong before it writes the next answer.
+- 1.19: the Ticino is shown to everybody again (michi, 2026-12-24). A setting whose default must change needs a NEW name: every
+  launcher.json written by 1.17.1 to 1.18.1 holds `"ShowTicino": false`, so changing the default would have changed nothing
+  for them. Now `TicinoHidden`.
+- With the third tab the settings button was cut or gone in French, Portuguese, Russian and Ukrainian: a DockPanel cuts its last
+  children without a word. `FitTopBar` takes the word off the leaderboards when it does not fit, and the screenshots now fail when
+  the bar is too wide. Look at EVERY language after adding something to that bar.
+  WPF: `Measure` of a button after hiding a text deep inside gives the old width; mark every parent up to it (InvalidateMeasure) first.
+- The launcher must not come out before the release it reads is complete, or the players download 50 GB of the old map.
 - The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
   as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
 - In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs
