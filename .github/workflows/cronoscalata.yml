@@ -1,0 +1,140 @@
+# The hill climb levels (michi 2026-12-22: "livello solo della magliasina che avvii dal launcher", "con tempi sempre
+# sincronizzabili", then "metti anche le altre cronoscalate"; and their rule: once a fix is in the stable version, these levels
+# are cut again from it): beamng/pipeline/cronoscalata.py cuts each time trial (cronoscalata.RACES) out of a released map
+# into a level of its own and puts it as <level>.zip on the PUBLIC pre-release "cronoscalata" (never latest), where the
+# launcher finds it. No rebuild: a copy of the released files, cut. One job per race, so five runners at once.
+# Runs when beamng/cronoscalata/stamp.txt changes on a claude/ branch. Its first line: "<release tag> <map zip> [corridor m]", e.g.
+#   v3.6 magliaso_pura_v3.6 1200
+# (up to v3.5 the map was two zips: <map zip>_skin.zip is taken too when the release has it).
+name: cronoscalata
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: [beamng/cronoscalata/stamp.txt]
+
+concurrency:
+  group: cronoscalata-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  races:
+    runs-on: ubuntu-24.04
+    outputs:
+      races: ${{ steps.r.outputs.races }}
+      tag: ${{ steps.r.outputs.tag }}
+      name: ${{ steps.r.outputs.name }}
+      corridor: ${{ steps.r.outputs.corridor }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        run: |
+          set -euo pipefail
+          read -r TAG NAME CORR < beamng/cronoscalata/stamp.txt
+          pip install -q --progress-bar off numpy scipy pyproj pillow pytest
+          cd beamng/pipeline
+          python -m pytest -q tests/test_cronoscalata.py
+          {
+            echo "tag=$TAG"; echo "name=$NAME"; echo "corridor=${CORR:-1200}"
+            echo "races=$(python -c "import json, cronoscalata as c; print(json.dumps(sorted(c.RACES)))")"
+          } | tee -a "$GITHUB_OUTPUT"
+      - name: The release
+        run: |
+          # which map the levels were cut from stands at the end of the notes
+          cp beamng/cronoscalata/notes.md "$RUNNER_TEMP/notes.md"
+          printf '\n\nCut from `%s` (%s), corridor %s m, commit %s.\n' "${{ steps.r.outputs.name }}" "${{ steps.r.outputs.tag }}" \
+            "${{ steps.r.outputs.corridor }}" "${GITHUB_SHA:0:7}" >> "$RUNNER_TEMP/notes.md"
+          if gh release view cronoscalata > /dev/null 2>&1; then
+            gh release edit cronoscalata --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create cronoscalata --prerelease --latest=false --target "$GITHUB_SHA" \
+              --title "Cronoscalate (livelli)" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  cut:
+    needs: races
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        race: ${{ fromJson(needs.races.outputs.races) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      RACE: ${{ matrix.race }}
+      SRC_TAG: ${{ needs.races.outputs.tag }}
+      SRC_NAME: ${{ needs.races.outputs.name }}
+      CORRIDOR: ${{ needs.races.outputs.corridor }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and unpack the map
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/src"
+          names=$(gh release view "$SRC_TAG" --json assets -q '.assets[].name' | grep -xF -e "$SRC_NAME.zip" -e "${SRC_NAME}_skin.zip")
+          echo "$names" | grep -qxF "$SRC_NAME.zip"
+          for f in $names; do
+            for i in 1 2 3; do
+              gh release download "$SRC_TAG" --pattern "$f" --dir "$RUNNER_TEMP/z" --clobber && break
+              [ "$i" = 3 ] && exit 1
+              sleep 30
+            done
+            unzip -q -o "$RUNNER_TEMP/z/$f" -d "$RUNNER_TEMP/src"
+            rm "$RUNNER_TEMP/z/$f"
+          done
+          df -h "$RUNNER_TEMP"
+
+      - name: Cut and zip
+        run: |
+          set -euo pipefail
+          pip install -q --progress-bar off numpy scipy pyproj pillow
+          mkdir -p "$RUNNER_TEMP/zips"
+          LEVEL=$(cd beamng/pipeline && python -c "import cronoscalata as c; print(c.RACES['$RACE'][0])")
+          echo "LEVEL=$LEVEL" >> "$GITHUB_ENV"
+          EXTRA=()
+          if [ -d "beamng/cronoscalata/missions/$RACE" ]; then EXTRA=(--mission "$PWD/beamng/cronoscalata/missions/$RACE"); fi
+          (cd beamng/pipeline && python cronoscalata.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" --race "$RACE" \
+             --corridor "$CORRIDOR" --report "$RUNNER_TEMP/zips/${LEVEL}_report.json" "${EXTRA[@]}" > /dev/null)
+          python3 - "$RUNNER_TEMP/out" "$RUNNER_TEMP/zips/$LEVEL.zip" "$LEVEL" "$RACE" "$RUNNER_TEMP/zips/${LEVEL}_report.json" <<'PY'
+          # Python's zipfile at level 6, sorted names: the launcher can make this zip on a player's PC from the old one
+          import json, os, sys, time, zipfile
+          root, out, level, race, report = sys.argv[1:]
+          r = json.load(open(report))
+          print(r["level"], r["race"], r["spawns"], r["files"])
+          now = time.gmtime()[:6]
+          with zipfile.ZipFile(out, "w") as z:
+              for top in ("gameplay", "levels", "lua", "scripts"):
+                  for d, dirs, files in sorted(os.walk(os.path.join(root, top))):
+                      for f in sorted(files):
+                          p = os.path.join(d, f)
+                          i = zipfile.ZipInfo(os.path.relpath(p, root).replace(os.sep, "/"), now)
+                          i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                          with open(p, "rb") as h:
+                              z.writestr(i, h.read(), compresslevel=6)
+          with zipfile.ZipFile(out) as z:
+              names = z.namelist()
+          assert f"levels/{level}/info.json" in names
+          assert f"gameplay/missions/{level}/timeTrial/{race}/race.race.json" in names
+          assert not any(n.startswith("levels/magliaso_pura/") for n in names)
+          print(len(names), "entries", os.path.getsize(out), "bytes")
+          PY
+          rm -rf "$RUNNER_TEMP/out" "$RUNNER_TEMP/src"
+
+      - name: Publish with its update file
+        run: |
+          set -euo pipefail
+          (cd beamng/release && python3 publish_zips.py --tag cronoscalata --match "$LEVEL.zip" "$RUNNER_TEMP/zips/$LEVEL.zip")
+          gh release upload cronoscalata "$RUNNER_TEMP/zips/${LEVEL}_report.json" --clobber
+          gh release view cronoscalata --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"' | grep "^$LEVEL"

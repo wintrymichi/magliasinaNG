@@ -59,6 +59,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The game splits a terrain square along 00-11 where row ^ column is even, along 01-10 where it is odd (corner = row, column).
   Anything computed "on the terrain" with one split for all squares is up to decimetres off on a slope.
 
+- More of that shader, measured on game photos (0.41): only the BASE pictures are flipped north-south, the detail and macro ones are
+  not; the green of a detail normal is negated; the relief comes out about 1.4 times as strong as in a plain light sum; a size
+  is read as a whole number; at most 4 layers per pixel and 32 materials per terrain (the Malcantone has 29).
+- The projection is from above: a picture is stretched by 1 / cos(slope). useSideProjection does nothing in the v1.5 renderer.
+
 ## Finding things on the terrain
 
 - A 3x3 median "tooth" scan near the roads found 28,000 vertices, mostly in villages (yards, sidewalks): not a way to find

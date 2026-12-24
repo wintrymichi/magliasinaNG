@@ -11,7 +11,7 @@ calling one fixed or still there.
 | # | Place | Coordinates | What | State |
 |---|---|---|---|---|
 | 1 | Pura, edge of the carriageway | about (288, -892) | A street lamp on the edge of the carriageway: the AI car hit it twice. | Open, cause not looked at. v3.4 `props_off_road` moved or dropped 28 lamps (CHANGELOG): this one not checked. Issue #155. |
-| 2 | Hairpin on the Magliaso-Pura road | about (-206, -220) | The inner guard rail of the hairpin is hit by the AI car. | Open, cause not looked at. Issue #155. |
+| 2 | Hairpin on the Magliaso-Pura road | about (-206, -220) | The inner guard rail of the hairpin is hit by the AI car. | Open. Still so in the v3.6 test (2026-12-24): the car stops at (-207, -220). The rail stands 0.3 m beside the edge of the AI road (half width 4.5 m), so a car that uses its whole lane in the bend touches it. Issue #155. |
 | 3 | Traffic island in Magliaso village | about (1111, -963) | A post on a traffic island is hit by the AI car. | Open, cause not looked at. Issue #155. |
 | 4 | Route spawn_magliaso -> spawn_pura, between AI nodes 10 and 14 | (not recorded) | A junction where the AI road drops 4 m from the lower road to the upper one: the car ends against a wall. | Open. v3.3 `ai_graph` rebuilt the junctions (no more joins between roads at different heights): not checked here. Issue #156. |
 
@@ -25,3 +25,23 @@ calling one fixed or still there.
 | 8 | Ponte Tresa bridge, Italian end | (not recorded) | Grass tufts on the asphalt (the bridge was widened in v3.1). | Fixed in terrain.py (2026-10-25, not built then); see docs/lezioni/ponti.md. |
 | 9 | Beside strada_cantonale_1 | near (-222, -60) | Large angular wall blocks. | Open, cause not looked at. Issue #158. |
 | 10 | Magliaso bridge and the roundabout exit | (783, -1143) | AI traffic (#83): 13 cars queued behind the player's car parked on the Magliaso bridge, then crashed into the island at the roundabout exit, 8 of 12 damaged within 2 minutes. | Has issue #83. The island part was fixed in islands.island_lanes (2026-10-25, see docs/lezioni/traffico_e_ai.md), not tested in the game then. v3.3 `ai_graph` improved the traffic; v3.4 notes: AI traffic still not finished (#83). |
+
+## Found in the v3.6 round (2026-12-24, photos of the first game test), left as they are
+
+All of them but 21 are in v3.5 too. No issue opened yet: ask michi.
+
+| # | Place | Coordinates | What | State |
+|---|---|---|---|---|
+| 11 | Edges of the asphalt, whole map | e.g. (-665, 516), (1959, 3024), (2626, 4189) | Small bites in the edge of the road, 0.25 m2 and more: 2,312 of them in a sample of 215 blocks with 426,295 m2 of road. The terrain skin lay over many of them. | Fixed in v3.6 (`edge_bites`: 7,000 filled, 4,200 m2; `edge_lips`: a slope before 33 km of upright edge). Left: short dark notches at some wall ends, 126 in 120 blocks. |
+| 12 | Woods beside narrow roads | about (-430, 1739), (2183, 2200), (-1537, 1952), (1971, 3026), (1884, 1094) | Far-away tree models (far_*) stand close to the road, some 14,000 within 15 m of a drivable one: seen from near, their crowns are flat and almost black. | Open, cause not looked at. |
+| 13 | Magliaso - Pura | near (553, -959) | A thin slab beside the road. | Open. |
+| 14 | Magliaso - Pura | near (-148, -173), (-160, -111) | Trunks that come out of the top of a wall; roots in the air at the edge of a cut. | Open. |
+| 15 | Steep banks | near (2632, 4193), (807, 4425) | Tufts and bushes that float 0.3-1 m off a very steep bank. | Open. |
+| 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
+| 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |
+| 18 | Asphalt where two pieces of road meet | steps: (25, -676), (689, -1046), (45, 4707), (2232, 5774), (1575, 1146), (3090, 3758); teeth: (3897, 4984), (1408, 6409), (-1426, 1991), (-1372, -1697) | Steps and rows of teeth that `road_steps` leaves because closing them would tilt the road more than they do. Within 3 m of the middle of a driven road: 350 m of steps over 5 cm in 86 places (602 m in 207 before), 1,251 m of teeth over 0.15 in 248 places (3,713 m in 912 before). Most steps are another level beside the road (a ramp, a yard). | Open, small. |
+| 19 | Yard under a steep bank | about (1955, 3030) | The asphalt climbs as a point up the bank; a short piece of wall stands alone beside it. In v3.6 the right edge also has dark flaps of asphalt over the grass. | Open. |
+| 20 | End of a ramp between walls | about (3488, 5123) | A column with the asphalt's texture, a pale strip and a dark opening at its foot. | Open. |
+| 21 | Lane under a retaining wall | (-4467, 1190) | A strip of asphalt at the foot of the wall leans against it like a ramp, 1.5 m high (new in v3.6, `road_steps`; before it lay flat). | Open, small. |
+| 22 | Walls that hold up a road, seen from below | e.g. (946, 2488), (-1585, 1930) | Grey patches of asphalt in the face of the wall: the skirt under the edge of the road comes through it. In v3.5 too. | Open. |
+| 23 | Side road off the Cantonale after Pura | (-747, 1039) | The right edge of the lane begins 15 cm higher all at once (z 533.82 to 533.97): the right wheels feel it (the test car, 47 km/h). The same in v3.5, to the millimetre: `road_steps` does not close it. After it the side road goes down 1.3 m in 15 m, which is its own slope. | Open, to mend in the next update. |

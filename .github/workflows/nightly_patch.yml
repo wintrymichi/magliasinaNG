@@ -131,9 +131,12 @@ jobs:
           for F in "$Z" "$SK"; do
             if [ -f "$F" ] && [ "$(stat -c %s "$F")" -ge 2147483648 ]; then echo "$F still over 2 GiB"; exit 1; fi
           done
-          gh release upload nightly "$Z" --clobber
-          if [ -f "$SK" ]; then gh release upload nightly "$SK" --clobber
-          else gh release delete-asset nightly "${ZIP_NAME}_skin.zip" -y || true; fi
+          # with the update files, so the launcher downloads only what changed (docs/lezioni/build_e_release.md); a zip
+          # the version no longer has (the skin joined again) leaves the release
+          rm -rf "$RUNNER_TEMP/level"
+          STABLE=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+          (cd "$GITHUB_WORKSPACE/beamng/release" && python publish_zips.py --tag nightly --old-tag "$STABLE" \
+            --match 'magliaso_pura*.zip' --prune "$RUNNER_TEMP/z/"*.zip)
           gh release view nightly --json body -q .body > "$RUNNER_TEMP/notes.md"
           {
             echo

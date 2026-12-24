@@ -979,7 +979,9 @@ FINISH = [
     ("road_seams", "road_seams", "road_seams_step", {"report": True}),   # v3.1.1: ramps, not steps, between road pieces
     ("road_humps", "road_humps", "road_humps_step", {"report": True}),   # v3.6: no single vertices out of the asphalt's plane
     ("pavements", "pavements", "pavements_step", {"report": True}),   # v3.6: every pavement level with its road, no ramps to the next one
+    ("edge_bites", "edge_bites", "edge_bites_step", {"report": True}),   # v3.6: no notches and steps in the edge of the asphalt
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
+    ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth
@@ -1048,12 +1050,15 @@ FINISH = [
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
+    ("pasta_bus", "pasta_bus", "pasta_bus_step", {"report": True}),   # v3.6: the yellow bus, vehicles/ beside levels/
     ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
     ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
+    ("bank_ground", "bank_ground", "bank_ground_step", {"report": True}),   # v3.6: the banks in one look, their ground not stretched
     ("ground_colours", "ground_colours", "ground_colours_step", {"report": True}),   # v3.6: no black meadows: the base colours where they belong
     ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)
+    ("edge_lips", "edge_lips", "edge_lips_step", {"report": True}),   # v3.6: the slopes road_lips left out, on the ground as it is now
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
@@ -1076,6 +1081,7 @@ FINISH = [
     ("perf_settings", "perf_settings", "settings_step", {"report": True}),   # level settings, backdrop
     ("perf_forest", "perf_forest", "forest_step", {"report": True}),   # pairs of verge tufts as one item
     ("perf_stream", "perf_stream", "stream_step", {"report": True}),   # near shapes loaded in tiles round the car (last of the shape steps: cuts files up)
+    ("rails_fix", "rails_fix", "rails_fix_step", {"report": True}),   # v3.6: the guard rails in one line, along the edge of the finished road (reads the streamed shapes)
     ("race_ground", "race_ground", "race_ground_step", {"report": True}),   # v3.6: the time trials a released level lacks, all of them at the height of its roads
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without

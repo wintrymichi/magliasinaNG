@@ -13,12 +13,14 @@ namespace MagliasinaLauncher.Core
 {
     public sealed class Progress
     {
-        public string Phase = "";       // download | verify | finish
+        public string Phase = "";       // download | patch | verify | finish
         public long Done, Total;
         public double BytesPerSecond;
         internal readonly Speed Speed = new Speed();
         public int File, Files;
         public string FileName = "";
+        /// <summary>Phase patch (only what changed): bytes downloaded and to download for this zip.</summary>
+        public long Fetched, ToFetch;
     }
 
     /// <summary>The map in the game's mods folder: which version is there, installing a release (download beside the
@@ -134,7 +136,7 @@ namespace MagliasinaLauncher.Core
             return true;
         }
 
-        static string HashFile(string path, CancellationToken ct, Action<long> progress = null)
+        internal static string HashFile(string path, CancellationToken ct, Action<long> progress = null)
         {
             using (var sha = SHA256.Create())
             using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
@@ -240,7 +242,7 @@ namespace MagliasinaLauncher.Core
                     if (Reusable(a) is string src && !(SameAsset(a) && File.Exists(PartPath(a)) && new FileInfo(PartPath(a)).Length == a.Size))
                         TakeFrom(src, a);
                     var t0 = DateTime.UtcNow;
-                    await DownloadOne(gh, a, p, before, report, ct);
+                    await DownloadOne(gh, r, a, p, before, report, ct);
                     Log.Write($"{a.Name}: complete and checked ({(DateTime.UtcNow - t0).TotalSeconds:0} s)");
                     before += a.Size;
                 }
@@ -412,13 +414,57 @@ namespace MagliasinaLauncher.Core
             return null;
         }
 
-        async Task DownloadOne(GitHub gh, Asset a, Progress p, long before, Action<Progress> report, CancellationToken ct)
+        /// <summary>The Magliaso zips an update can be built from: in mods, and the version kept before.</summary>
+        List<string> OldZips()
+        {
+            var list = LocalZips().Select(f => f.FullName).ToList();
+            try { if (Directory.Exists(PreviousDir)) list.AddRange(Directory.GetFiles(PreviousDir, "*.zip").Where(f => IsMapZip(Path.GetFileName(f)))); }
+            catch (Exception e) { Log.Write("previous version not read: " + e.Message); }
+            return list;
+        }
+
+        /// <summary>Bytes the update to this release really downloads, or -1: nothing here to build it from.</summary>
+        public async Task<long> UpdateCost(Release r, CancellationToken ct)
+        {
+            var gh = new GitHub(settings.Repo);
+            var olds = OldZips();
+            long sum = 0;
+            bool less = false;
+            foreach (var a in r.MapZips)
+            {
+                if (Reusable(a) != null) { less = true; continue; }
+                long c = await Updates.Cost(gh, r, a, olds, ct);
+                if (c >= 0 && c < a.Size) { less = true; sum += c; } else sum += a.Size;
+            }
+            return less ? sum : -1;
+        }
+
+        /// <summary>Builds the zip from the installed ones, downloading only what changed.</summary>
+        Task<bool> FromInstalled(GitHub gh, Release r, Asset a, Progress p, long before, Action<Progress> report, CancellationToken ct)
+        {
+            bool first = true;
+            return Updates.Build(gh, r, a, OldZips(), PartPath(a), (at, got, all) =>
+            {
+                if (first) { p.Speed.Restart(before + at); first = false; }
+                p.Speed.Track(before + at);
+                p.Phase = at < a.Size ? "patch" : "verify";
+                p.BytesPerSecond = p.Speed.BytesPerSecond;
+                p.Done = before + at;
+                p.Fetched = got;
+                p.ToFetch = all;
+                report(p);
+            }, ct);
+        }
+
+        async Task DownloadOne(GitHub gh, Release r, Asset a, Progress p, long before, Action<Progress> report, CancellationToken ct)
         {
             string part = PartPath(a);
             if (!SameAsset(a)) { TryDelete(part); File.WriteAllText(PartInfoPath(a), Key(a)); }
             long have = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (have > a.Size) { TryDelete(part); have = 0; }
             if (have > 0) Log.Write($"{a.Name}: going on from {have} bytes");
+            if (have < a.Size && await FromInstalled(gh, r, a, p, before, report, ct)) return;
+            have = File.Exists(part) ? new FileInfo(part).Length : 0;
 
             using (var sha = SHA256.Create())
             {
@@ -437,6 +483,7 @@ namespace MagliasinaLauncher.Core
                         while ((n = await f.ReadAsync(buf, 0, buf.Length, ct)) > 0) sha.TransformBlock(buf, 0, n, null, 0);
                     }
 
+                if (have < a.Size) p.Phase = "download";
                 p.Speed.Rebase(before + have);
                 DateTime lastReport = DateTime.MinValue;
                 for (int attempt = 0; have < a.Size; attempt++)

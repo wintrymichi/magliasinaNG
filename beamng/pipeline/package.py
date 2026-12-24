@@ -6,6 +6,7 @@ Development files of the validation tour are left out. The archive goes into the
 mods folder (or is installed from the zip).
 """
 import hashlib, os, re, shutil, sys, zipfile
+import pasta_bus
 from config import LEVEL_DIR, LEVEL_NAME, ROOT
 
 SKIP = {"validation_views.json", "validation_route.json"}
@@ -74,6 +75,13 @@ def main(name):
                         continue                         # only the mod's own files, never a test script left there
                     add(z, src, rel, zipfile.ZIP_DEFLATED, when)
                     n += 1; size += os.path.getsize(src)
+        # v3.6: the mod's vehicle files (pasta_bus.py), only those of beamng/mod/vehicles
+        for rel in pasta_bus.mod_files():
+            src = os.path.join(base, *rel.split("/"))
+            if os.path.exists(src):
+                ctype = zipfile.ZIP_STORED if rel.endswith((".png", ".jpg")) else zipfile.ZIP_DEFLATED
+                add(z, src, rel, ctype, when)
+                n += 1; size += os.path.getsize(src)
         missions = os.path.join(base, "gameplay", "missions", LEVEL_NAME)
         for root, _, files in os.walk(missions):
             for f in sorted(files):

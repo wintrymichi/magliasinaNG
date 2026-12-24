@@ -57,6 +57,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A workflow edited by a script got a mis-indented step and failed at once on GitHub (no jobs): check every
   edited workflow with `python3 -c "import yaml; yaml.safe_load(open(f))"` before pushing.
 
+- All workflows of the repository share 20 runners. While the Ticino builds its zones (18 at a time, hours) a nightly waits in the
+  queue before it starts: look at the running jobs before promising a time.
+
 ## Checking a finish step on a released level
 
 - Rerunning a finish step on the released folder for a preview: copy it with `cp -al` (bng.LevelWriter replaces
@@ -69,3 +72,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   200 m of a point missed the walls there.
 - swissNAMES3D is not reachable, so `places.villages()` is empty: the spawn spheres of the released level
   (village names on their main road) stood in for testing direction_signs.
+- A copy of a level for tests needs `gameplay`, `lua` and `scripts` beside `levels`: with `levels` alone level_check finds missing
+  missions and a missing stream.lua that are not missing (2026-12-24).
+- Pictures rendered while a step was still running on the same folder showed the old state, or half of the new one. Wait for the step's
+  last line, or render another copy.
+- `road_humps` alone takes many minutes: keep a copy of the level after each long step, and start the next trial from there.

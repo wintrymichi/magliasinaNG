@@ -3,7 +3,8 @@
 -- <user>/lua/ge/extensions/mngscarpate.lua and removes it at the end.
 --
 -- Start:  Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json -onLevelLoad_ext mngscarpate
--- Reads   <user>/mngscarpate/plan.json (make_plan.py) and <user>/mngscarpate/run.json {label, photos, ground, drive, flight}
+-- Reads   <user>/mngscarpate/plan.json (make_plan.py) and <user>/mngscarpate/run.json {label, photos, ground, bus, drive, flight,
+--         short}
 -- Writes  <user>/mngscarpate/out/<label>/<shot>.jpg, log.txt, ground.csv, drive.csv, <flight>_frames.csv, done.txt
 --
 -- michi's rules: audio 0, 30 fps except in the flights (they measure), every picture only after the textures had time to
@@ -124,6 +125,35 @@ local function photos(job)
   carShown(true)
 end
 
+-- the yellow bus of the mod (pasta_bus) from its four sides
+local function bus(job, b)
+  core_vehicles.replaceVehicle('citybus', { config = 'vehicles/citybus/mng_pastaauto.pc' })
+  job.sleep(10.0)
+  local v = getPlayerVehicle(0)
+  if not v then say('bus: none') return end
+  local d, r = toward(b.yaw, 0), toward(b.yaw + 90, 0)
+  local q = quatFromDir(d * -1, vec3(0, 0, 1))    -- (a car looks along -y)
+  v:setPositionRotation(b.at[1], b.at[2], b.at[3] + 0.6, q.x, q.y, q.z, q.w)
+  carShown(true)
+  commands.setFreeCamera()
+  hud(false)
+  sky()
+  job.sleep(4.0)
+  local c = vec3(b.at[1], b.at[2], b.at[3] + 1.5)
+  pcall(function() c = vec3(v:getSpawnWorldOOBB():getCenter()) end)
+  for _, s in ipairs({ { 'right', 0, 10.5 }, { 'left', 0, -10.5 }, { 'back', -13, 4 }, { 'front', 13, -5 } }) do
+    local e = c + d * s[2] + r * s[3] + vec3(0, 0, 0.6)
+    setCam(e, (c - e):normalized(), 55)
+    job.sleep(2.0)
+    ready(job, 60, 'bus ' .. s[1])
+    job.sleep(8.0)
+    pcall(createScreenshot2, { filename = out .. 'bus_' .. s[1], writeJPG = true, superSampling = 1 })
+    job.sleep(1.0)
+  end
+  hud(true)
+  say(string.format('bus: %s, %s, at %.1f %.1f %.1f', tostring(v:getField('jbeam', '')), tostring(v:getField('partConfig', '')):sub(1, 80), c.x, c.y, c.z))
+end
+
 ------------------------------------------------------------------------------------------ the ground one drives on
 -- under each point the collision surface, the drawn surface and the terrain: with one ground they are the same height
 local function ground(job)
@@ -233,29 +263,92 @@ local function flight(job, f)
   carShown(true)
 end
 
+-- the AI along a time trial: its way are the nodes of the AI roads beside the line, each the one further on, and at its height
+-- (the lane down to the building site at Magliaso runs 2 m beside the road and 1 m lower: the AI took it, 2026-12-24)
+local function wayAlong(L)
+  local m, way = map.getMap(), {}
+  for i = 4, #L, 3 do
+    local p, n = vec3(L[i][1], L[i][2], L[i][3]), L[math.min(i + 1, #L)]
+    local on = vec3(n[1] - L[i - 1][1], n[2] - L[i - 1][2], 0)
+    local a, b = map.findClosestRoad(p)
+    if a then
+      local k = (m.nodes[a].pos - p):dot(on) > (m.nodes[b].pos - p):dot(on) and a or b
+      if k ~= way[#way] and math.abs(m.nodes[k].pos.z - p.z) < 0.7 then way[#way + 1] = k end
+    end
+  end
+  return way
+end
+
+-- where the road throws the car up or down: the vertical acceleration over 0.1 s, one place per 10 m, the worst first
+local function bumps(rows)
+  local P = {}
+  for i = 2, #rows do
+    local r = {}
+    for w in rows[i]:gmatch('[^,]+') do r[#r + 1] = tonumber(w) end
+    P[#P + 1] = r
+  end
+  local list, a = {}, 1
+  for b = 1, #P do
+    while P[b][1] - P[a][1] > 0.1 do a = a + 1 end
+    local dt = P[b][1] - P[a][1]
+    if dt > 0.05 and P[b][1] > 3 then
+      local g, last = math.abs(P[b][8] - P[a][8]) / dt, list[#list]
+      if last and (last[2] - P[b][3]) ^ 2 + (last[3] - P[b][4]) ^ 2 < 100 then
+        if g > last[1] then last[1], last[2], last[3], last[4] = g, P[b][3], P[b][4], math.sqrt(P[b][6] ^ 2 + P[b][7] ^ 2) end
+      elseif g > 3 then
+        list[#list + 1] = { g, P[b][3], P[b][4], math.sqrt(P[b][6] ^ 2 + P[b][7] ^ 2) }
+      end
+    end
+  end
+  table.sort(list, function(u, w) return u[1] > w[1] end)
+  local n = { 0, 0, 0 }
+  for _, u in ipairs(list) do for k, g in ipairs({ 3, 5, 8 }) do if u[1] > g then n[k] = n[k] + 1 end end end
+  say(string.format('bumps over 3/5/8 m/s2: %d %d %d', n[1], n[2], n[3]))
+  for k = 1, math.min(10, #list) do say(string.format('  %.1f m/s2 at %.0f %.0f, %.0f km/h', list[k][1], list[k][2], list[k][3], list[k][4] * 3.6)) end
+end
+
 local function drive(job, d)
+  core_vehicles.replaceVehicle('etk800', {})
+  job.sleep(8.0)
   local v = getPlayerVehicle(0)
   if not v then say('drive: no car') return end
+  v:queueLuaCommand('if hydros then hydros.enableFFB = false end')      -- no force feedback and vibration (michi's rule)
   carShown(true)
-  local a, b = d.from, d.toward
+  local L = d.line
+  local a, b, z = L[1], L[2], L[#L]
   local q = quatFromDir(vec3(a[1] - b[1], a[2] - b[2], a[3] - b[3]):normalized(), vec3(0, 0, 1))      -- (a car looks along -y)
-  v:setPositionRotation(a[1], a[2], a[3] + 0.4, q.x, q.y, q.z, q.w)
+  v:setPositionRotation(a[1], a[2], a[3] + 0.5, q.x, q.y, q.z, q.w)
   pcall(function() commands.setGameCamera() end)
+  pcall(function() core_camera.setByName(0, 'orbit') end)
   job.sleep(6.0)
   ready(job, 60, 'drive')
-  v:queueLuaCommand('ai.setMode("traffic"); ai.setSpeedMode("legal"); ai.setAggression(' .. d.aggression .. ')')
+  local way = wayAlong(L)
+  v:queueLuaCommand('input.event("parkingbrake", 0, 2); ai.setAggression(0.5); ai.driveUsingPath({wpTargetList = ' .. serialize(way) ..
+    string.format(', avoidCars = "off", driveInLane = "on", routeSpeed = %.2f, routeSpeedMode = "limit"})', d.kmh / 3.6))
+  say(string.format('drive: %d nodes along %d points', #way, #L))
   live = { kind = 'drive', seconds = d.seconds, rows = { 't,ms,x,y,z,vx,vy,vz,up' } }
-  local k = 0
+  local t, still, last, k, how = 0, 0, v:getPosition(), 0, 'the time is over'
   while live and not live.over do
-    job.sleep(d.seconds / 5)
-    k = k + 1
-    if k <= 4 then pcall(createScreenshot2, { filename = out .. 'drive' .. k, writeJPG = true, superSampling = 1 }) end
+    job.sleep(1.0)
+    t = t + 1
+    local p = v:getPosition()
+    still = (p - last):length() < 0.5 and still + 1 or 0
+    last = vec3(p.x, p.y, p.z)
+    local left = math.sqrt((p.x - z[1]) ^ 2 + (p.y - z[2]) ^ 2)
+    if left < 20 then how = 'arrived' break end
+    -- (the AI ends at the last node of the map before the end of the line, up to one node's distance short of it)
+    if still > 20 then how = left < 40 and 'arrived' or 'STUCK' break end
+    if t % 45 == 0 then
+      k = k + 1
+      pcall(createScreenshot2, { filename = out .. 'drive' .. k, writeJPG = true, superSampling = 1 })
+    end
   end
-  pcall(writeFile, out .. 'drive.csv', table.concat(live.rows, '\n') .. '\n')
+  local r = live and live.rows or {}
   live = nil
   v:queueLuaCommand('ai.setMode("disabled"); input.event("parkingbrake", 1, 2)')
-  local p = v:getPosition()
-  say(string.format('drive: %d s, now at %.0f %.0f %.1f', d.seconds, p.x, p.y, p.z))
+  pcall(writeFile, out .. 'drive.csv', table.concat(r, '\n') .. '\n')
+  say(string.format('drive: %s after %d s, at %.0f %.0f %.1f', how, t, last.x, last.y, last.z))
+  bumps(r)
 end
 
 ------------------------------------------------------------------------------------------ the run
@@ -279,8 +372,18 @@ local function start()
     local n = 0
     for _ in pairs(scenetree.findClassObjects('TSStatic') or {}) do n = n + 1 end
     say('objects in the scene: ' .. n)
+    if run.short then                             -- the places and the flight that decide, in a quarter of an hour
+      local want, few, line = {}, {}, {}
+      for _, k in ipairs(plan.short.shots) do want[k] = true end
+      for _, k in ipairs(plan.shots) do if want[k.name] then few[#few + 1] = k end end
+      plan.shots = few
+      for _, f in ipairs(plan.flights) do if f.name == plan.short.flight then plan.flights = { f } break end end
+      for i = plan.short.drive_from, #plan.drive.line do line[#line + 1] = plan.drive.line[i] end
+      plan.drive.line = line
+    end
     if run.photos ~= false then part('photos', photos) end
     if run.ground ~= false then part('ground', ground) end
+    if run.bus then part('bus', bus, plan.bus) end
     if run.drive ~= false then part('drive', drive, plan.drive) end
     if run.flight then for _, f in ipairs(plan.flights) do part('flight ' .. f.name, flight, f) end end
     quiet(false)

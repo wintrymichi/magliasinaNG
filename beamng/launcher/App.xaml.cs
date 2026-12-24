@@ -291,8 +291,8 @@ namespace MagliasinaLauncher
                 if (now != null && settings.DiscordStatus)
                     using (var d = new Discord())
                     {
-                        await d.Show(T.F("discord.near", now.Place), "Malcantone, Ticino", DateTime.UtcNow);
-                        await d.Show(T.F("discord.near", now.Place + " 2"), "Malcantone, Ticino", DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place + " 2"), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
                         await Task.Delay(500);
                     }
                 if (Diary.Marks(user).FirstOrDefault() is Diary.Mark last) { Diary.Remove(user, last); Log.Write("diary marks left: " + Diary.Marks(user).Count); }
@@ -455,7 +455,7 @@ namespace MagliasinaLauncher
                     if (key == last && ++tick % 5 != 0) return;
                     last = key;
                     Log.Write($"ticino progress: {p.Phase} {p.File}/{p.Files} {p.FileName} {p.Done}/{p.Total} left {p.Left} | {Speed.Text(p.BytesPerSecond, p.Mean, p.Left)}");
-                }, stop.Token);
+                }, stop.Token, gh);
                 Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r)}");
                 code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r) ? 0 : 2;
             }

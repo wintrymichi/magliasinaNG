@@ -3,8 +3,8 @@
 Tools for the public BeamMP server `server.wintrymichi.ch:30814` (Ubuntu, `/opt/beammp`). They keep three things
 up to date without anybody logging in, and only restart the server when nobody is on it:
 
-- **the map**: the newest MagliasinaNG release with `magliaso_pura*.zip` assets (today `magliaso_pura_v3.4.zip`
-  and `magliaso_pura_v3.4_skin.zip`; both are needed). The zips keep the release's names and bytes, because the
+- **the map**: the newest MagliasinaNG release with `magliaso_pura*.zip` assets (from v3.6 on one zip,
+  `magliaso_pura_v3.6.zip`; v3.2 to v3.5 were two, the map and its `_skin.zip`). The zips keep the release's names and bytes, because the
   players' launcher puts the same files in the BeamMP client cache (keyed by sha256);
 - **BeamMP-Server**: the newest release of [BeamMP/BeamMP-Server](https://github.com/BeamMP/BeamMP-Server/releases)
   (pre-releases are skipped), the build for this Ubuntu version and CPU (e.g. `BeamMP-Server.ubuntu.24.04.x86_64`);

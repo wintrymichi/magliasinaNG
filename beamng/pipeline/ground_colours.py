@@ -19,10 +19,10 @@ in-game stills of v3.5 and on michi's screenshots:
 So the step writes the size in squares and gives every natural layer a base map of its own, made from the shared one
 (edge_blend.SHARED_BASE, which stays as the source): away from the edges the layers look as they always did, and
 across an edge the base makes up for the difference of the textures, so the ground passes from wood to meadow in one
-colour with only the texture changing. The banks (Bank, BankWood) and the rock (Rock, ForestRock) lean towards the colour
-of the ground round them (BANK_LOCAL, ROCK_LOCAL): with the terrain skin gone (one_ground) they are what one sees on a cut
-slope, and a dark olive patch in the brown litter would be the next "pezza".
-Idempotent: it always starts from the shared map and the layers.
+colour with only the texture changing. The banks (Bank, BankWood, bank_ground's BankFall) and the rock (Rock, ForestRock)
+lean towards the colour of the ground round them (BANK_LOCAL, ROCK_LOCAL): with the terrain skin gone (one_ground) they are
+what one sees on a cut slope, and a dark olive patch in the brown litter would be the next "pezza".
+Runs after bank_ground. Idempotent: it always starts from the shared map and the layers.
 """
 import io, json, os, struct, sys, time
 import numpy as np
@@ -89,6 +89,8 @@ def overlay(m, dist=AT_M):
 
 def family(name):
     """The base layer of a terrain layer (GrassVerge -> Grass), None for the others."""
+    if name.startswith("BankFall"):                                # bank_ground.FALL
+        return "Bank"
     for b in FAMILIES:
         if name.startswith(b) and name[len(b):] in TWINS:
             return b

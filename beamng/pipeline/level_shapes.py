@@ -191,10 +191,13 @@ class Terrain:
         odd = np.where(fx + fy <= 1, a + (b - a) * fx + (d - a) * fy, e + (d - e) * (1 - fx) + (b - e) * (1 - fy))
         return self.z0 + np.where((r ^ c) & 1, odd, even) * (self.maxh / 65535.0)
 
-    def file(self, q=None, lay=None):
-        """The file with other heights and layers."""
+    def file(self, q=None, lay=None, names=None):
+        """The file with other heights and layers, or with other names of the layers."""
         q, lay = self.q if q is None else q, self.lay if lay is None else lay
-        return self.data[:5] + q.astype("<u2").tobytes() + lay.astype(np.uint8).tobytes() + self.data[5 + 3 * self.n ** 2:]
+        tail = self.data[5 + 3 * self.n ** 2:]
+        if names is not None:
+            tail = struct.pack("<I", len(names)) + b"".join(bytes([len(n)]) + n.encode("ascii") for n in names)
+        return self.data[:5] + q.astype("<u2").tobytes() + lay.astype(np.uint8).tobytes() + tail
 
 
 def write_files(zi, out):
@@ -422,10 +425,11 @@ def open_edges(ids, T, which):
 
 class New:
     """Faces to add to a mesh: src (m,): the vertices of the mesh the new ones are copies of; P (m, 3): their places in the
-    world; N (m, 3); U (m, 2); T (k, 3) counter-clockwise, among the new; tri (k,): the triangle whose material each has."""
+    world; N (m, 3); U (m, 2); T (k, 3) counter-clockwise, among the new; tri (k,): the triangle whose material each has;
+    corners: vertices per face."""
 
-    def __init__(self, src, P, N, U, T, tri):
-        self.src, self.P, self.N, self.U, self.T, self.tri = src, P, N, U, T, tri
+    def __init__(self, src, P, N, U, T, tri, corners=4):
+        self.src, self.P, self.N, self.U, self.T, self.tri, self.corners = src, P, N, U, T, tri, corners
 
 
 def mended(zi, s, change, drop=()):
@@ -474,7 +478,7 @@ def mended(zi, s, change, drop=()):
         fresh = dict(verts=P, tverts=np.concatenate([U[use], new.U]) if new else U[use],
                      norms=np.concatenate([a["norms"][use], new.N]) if new else a["norms"][use])
         if new:                                                    # along the edge: the first corner to the second
-            e = np.repeat(new.P[1::4] - new.P[0::4], 4, 0)
+            e = np.repeat(new.P[1::new.corners] - new.P[0::new.corners], new.corners, 0)
             e = np.c_[e / np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None], np.ones(len(e))]
             fresh["tangents"] = np.concatenate([a["tangents"][use], e])
         for name in cdae.MESH_VECTORS:
@@ -498,11 +502,8 @@ def mended(zi, s, change, drop=()):
         m["indices"] = (at, 4, np.concatenate(idx).astype("<u4").tobytes())
         m["primitives"] = (len(prims), 12, np.array(prims, "<i4").tobytes())
         m["vertsPerFrame"] = len(src)
-        lo, hi = float(P[:, 2].min()), float(P[:, 2].max())
         for o in (m, d):
-            b = list(o["bounds"])
-            b[2], b[5] = min(b[2], lo), max(b[5], hi)
-            o["bounds"] = b
+            o["bounds"] = [float(v) for v in np.r_[np.minimum(o["bounds"][:3], P.min(0)), np.maximum(o["bounds"][3:], P.max(0))]]
     if not hit:
         return None
     left = {f & cdae.PRIM_MATERIAL_MASK for m in d["meshes"] if m["type"] == 0

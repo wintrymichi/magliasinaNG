@@ -50,6 +50,51 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   tells the two apart in a released level, where they share the material (road_humps._planar).
 - A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
   what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
+- The single vertices were only half of it. The triangles after Pura, at (-694, 936): two pieces of the Cantonale lean to
+  opposite sides. Where they meet inside one mesh the squares on the border have corners of both pieces: a row of tilted
+  triangles, light and dark in turn, 0.1-0.2 of slope from one to the next. Where they overlap, a strip of the lower one stands 0.4 m over
+  the edge of the other. On the whole map: 62 km of such edges and 3 km of steps between two pieces (934 places). road_seams leaves
+  steps over 0.30 m as another level, road_humps found no single wrong vertex: both pieces are right by themselves. I had
+  called the defect solved after the first pass, from pictures of two other places on the same road: check the fix at every place of the
+  screenshot's road, and draw the slopes from above (hill shade), which shows such rows at once.
+- And a hole in the left edge of the same road at (-740, 601): 4 x 7 m, up to 2 m deep, where a stream goes under it. The cells of the
+  road's height took the bed of the stream. I found it only by listing the sharpest creases along the whole road (AI nodes within 6 m), not
+  by looking at the places I knew.
+- road_steps (the second pass inside road_humps) solves the heights round steps and teeth as one bent plate tied together at the seams.
+  What went wrong on the way: without guards it moved a ramp to another level by 1.5 m and tilted narrow pieces up to a slope of 2.8; with
+  vertices far from the plate losing their hold (needed to fill the hole) a hairpin floated 1.9 m away, because all of it was loose. Now a
+  vertex gets loose only if most of the road within 7 m stays, and what would move over 0.6 m (2.2 m where a face is steeper than
+  45 degrees), or would leave a pavement, a new step, a sharper crease or a steeper face, stays as it is, with 4 m round it.
+- Look at every place that moves most (rsview: two hill shades side by side, 18 places on a sheet): 49 places over 0.6 m, five minutes, and it
+  showed driveways that end on a pavement, which the numbers called a success.
+- From above a wall is a thin line: one of those 49 places, (-4467, 1190), looked right from above and is wrong from the road. A strip of
+  asphalt at the foot of a retaining wall belongs in the mesh to the road on top of the wall; it was lifted to that road by 1.5 m and now
+  leans against the wall. Looked at 40 more from the road, before and after side by side (the vertices with a wall in plan between them and
+  the part of the road that stays, 344 places): this is the only bad one, so it stayed in the nightly. For a next version:
+  such vertices should stay.
+- road_humps.Mesh took the vertex numbers of scipy's connected_components (int32) into the keys of the edges (first * count +
+  second): over 46,341 vertices they overflow without a warning, and some 5,000 of 6.7 million edges were taken for others. Cast
+  labels to int64 before arithmetic (tests/test_road_steps.py has a mesh of 90,000 vertices).
+
+## Edges of the asphalt (edge_bites, edge_lips, 2026-12-24)
+
+- The outline of the roads has notches, slits and steps 0.2-1.5 m deep where the road polygons were joined, some 7,000 over the map.
+  I first put them aside as "there in v3.5 too". Measured, one ground had made them worse: the skin lay in many of them, a
+  terrain square of 1.5 m cannot (bites deeper than 25 cm in 247 blocks: 265 in v3.5, 377 with one ground). A defect that was
+  there before must still be measured before and after.
+- The lips of road_lips have the material of the road and normals of 0.91: a step that takes "road material, looks up" for the top of
+  the road takes them, too. Two steps made that mistake on the same day: edge_bites found two levels at nearly every bite and filled
+  nothing, straight_lines laid 8 km of line on the lips. Ask road_humps._planar (the texture mapping) or a normal over 0.93.
+- Filled by a closing with discs of 2.5, 1.0 and 0.4 m. Pieces over 2.5 m2 are no fault (the green between two roads). What went
+  wrong in the first pictures: a slab behind a wall (now the road beside a piece must not lie under the wall), a slab over the drop at
+  the end of a wall (now at most 1.2 m of drop), and a dent of 5-9 cm left in every filled notch (shapely's disc is a polygon and
+  touches inside of the corners: fill the hull of the rim plus 0.3 m of edge at both ends).
+- road_lips leaves the skirt upright where a slope would fold (the inside of a tight corner, the round end of a green) or
+  where it did not reach the ground, column by column: teeth with dark gaps between them. edge_lips lays the missing slopes in front of
+  the skirts on the final ground, two stretches with one foot at each corner, and goes on for one stretch under the old slope
+  beside it (1.5 cm lower): without that a slit stayed at every joint. Short upright gaps deeper than 15 cm along 29 km of edge
+  (120 blocks): 184 in v3.5, 334 after one_ground alone, 126 with edge_bites and edge_lips.
+- edge_lips must run on the ground as it is at the end: after one_ground on a released level, after road_lips in a build.
 
 ## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise
 
@@ -125,6 +170,10 @@ nothing changed for good) and the loading by the mod's modScript are still to be
   deeper, its top must come up), lamps and signs. A kerb stretched down along a wall shows as stripes in its stones: where a wall
   reaches the pavement the kerb goes behind it.
 
+- Found in the game (photo s5, 2026-12-24): a pavement "falling like a column". Its faces were level again, but kept the picture of
+  the wall they had been: 70 times squeezed, or drawn out to one stripe. A vertex that moves up or down by metres takes
+  its texture coordinates with it. pavements.picture_again measures the repeats per metre (0.25 is right) and lays the picture on
+  again where it is less than half or more than twice that, with vertices of their own: a shared one would pull the neighbour's.
 - Up to the v3.1 test zip every pavement (mp_sidewalk) was meshed flush with the road (dz 0 on the shared edges): no
   kerb anywhere. The finish step `sidewalks` raises them on the built level (works on a folder, so a zip can be patched).
 - The AI roads are as wide as the carriageway: "no kerb within the AI road's half width" lowered 94 % of the kerbs
@@ -203,3 +252,18 @@ nothing changed for good) and the loading by the mod's modScript are still to be
   patch) leaves them; cancel a queued nightly patch when the zip changes under it (run 39975412003, cancelled).
 - Do not point a new material at a game texture the level never used (Italy's t_thin_damaged_edge): game_paths
   does not know where 0.40 keeps it, and a missing texture is a hole in the road. The crumbled edge is drawn here.
+
+## Guard rails (rails_fix, 2026-12-24)
+
+- The 3 m guard rail pieces did not meet: 563 of 4,009 joints of the v3.6 test zip had a step over 5 cm, the largest 131 cm. Each
+  piece was pitched on a line read from the road before later steps moved its edge. `rails_fix` lays every run again with
+  shared joints along the finished edge: no step over 5 cm left, pieces standing in the asphalt 67 -> 2.
+- The step came from an unfinished commit (dbe3fcbd, branch claude/sleepy-mendel-bbtznt) that only read the scene's shapes. On a
+  released level the fine road shapes are in stream/t_*.json and the step stopped there. It reads them with level_shapes.LevelShapes
+  now. Its SKIP pattern had `_near` in it: left there it would have dropped exactly the streamed pieces.
+- It runs after road_humps, pavements, wall_tops and one_ground (they move the edge and the ground), before race_ground.
+- The rails moved to the edge of the road ran through the panel fence of salita_bosco (444,-949): the places modelled by hand
+  (props/..., without the props_* signs and posts) open a rail now, as houses do.
+- 280 old pieces have no new one within 2 m. Most had slid down the bank and stand at the road again; the others were across yards, on
+  level ground or inside walls. Check the "opened" list of the report after a change of the thresholds.
+- Not taken from the same commit: tyre_edges (wheel_ramps does it) and road_buildings (buildings out of the lanes, not reviewed).

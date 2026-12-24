@@ -102,6 +102,10 @@ namespace MagliasinaLauncher.Core
             long have = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (have > a.Size) { TryDelete(part); have = 0; }
             var gh = new GitHub(s.Repo);
+            // only what changed, from the level's installed zip
+            if (have < a.Size && await Updates.Build(gh, r, a, Local(c, mods).Select(f => f.FullName), part, (at, got, all) => report(at, a.Size), ct))
+                have = a.Size;
+            else have = File.Exists(part) ? new FileInfo(part).Length : 0;
             for (int attempt = 0; have < a.Size; attempt++)
             {
                 try

@@ -43,6 +43,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   that needs another version as a second install or ask michi to swap the zip himself; and the game had auto-updated
   overnight (0.40 -> 0.40.1): read the version in the log before comparing with an earlier test.
 
+- Two versions of the level in one test (v3.6, 2026-12-24, beamng/verifica/scarpate_v36): the test zip had the file name of the public
+  nightly, which can be installed too: give it a name of its own in mods, switch every other magliaso_pura* off, and print what is on
+  before each start. Check the zip by its sha256, not by its name. Move the level's folder in `temp/levels` aside and put it back.
+- The launcher's two small mods, magliasina_perf and magliasina_diario, were on during the first test: one offers to send its
+  numbers, the other writes the drive in the player's diary. Switch them off in a test and on again after it.
+- v3.5 was off in the mods BEFORE the test (left so by an earlier one): "everything as before" would have left michi without a map.
+  Look at the state found, and end with the newest version on.
+- The tests of one afternoon (v3.6, 2026-12-24) were planned as 45 + 25 + 45 + 30 minutes one after the other. michi: "c'è 3 ore di
+  test?? sei pazzo". One session of about a quarter of an hour for each zip that may go out: some 14 pictures of the places at risk, one
+  drive, one flight for the fps (`kit.ps1 run ... -Short`); say before the start how long the PC will be busy, in all, and use the
+  minutes of a build for a test another thread needs.
+- A run that is cut short (the game closed by hand) leaves the settings of the test: volume 0, 30 fps. The script puts them back only
+  at its end; the kit now restores the saved settings when a run ends without its "done".
+- PowerShell on an Italian Windows writes 15,5 with "{0:N1}" -f: a comma in a .csv. Use [cultureinfo]::InvariantCulture.
+- jq programs with quotes inside do not get through PowerShell to gh.exe as written: single quotes outside, @tsv inside.
+
 ## Remote Control and moving files
 
 - After stop_rc_session the thread's folder tools (device_list_dir, device_stage_files) never came back (2026-10-21,
@@ -59,6 +75,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - On the main PC downloading code from raw.githubusercontent.com is blocked: test files (e.g. mngluci.lua) have to
   reach the PC through the thread's folder tools or the coordinator.
 - Wikimedia downloads from that PC: Invoke-WebRequest gets 429; curl.exe with a descriptive User-Agent works.
+- A thread cannot write to the Remote Control session it started (`send_message` is refused: it receives only the owner's own words).
+  So put the order of the work into the instructions: first what others wait for (mods back, "the PC is free"), then what needs
+  only the disk (looking at the pictures, uploading them). On 2026-12-24 the next thread could have had the PC two minutes earlier.
 
 ## Cameras and vehicles
 
@@ -74,6 +93,24 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   expect eye-level cameras near buildings to end up inside walls.
 - The external camera behind the car ends inside trees and buildings in about 90 of 650 shots: the static raycast
   does not see the forest's vegetation (forest items are not in the static collision it tests).
+
+- A car put on the nearest point of a time trial's line and set to ai "traffic" drove into a small wall and stood there for the
+  whole test (2026-12-24, Pura (27, -680)). Better: put it at the start, give the AI the nodes of the map along the line
+  (ai.driveUsingPath, see beamng/verifica/scarpate_v36/mngscarpate.lua), stop when it does not move for 20 s, and say so in the log.
+  That way led onto a lane 2 m beside the road and 1 m lower, down to a building site, 6 s after the start (Magliaso (687, -1039)):
+  take only the nodes at the height of the line (0.7 m).
+- The AI car stops at the hairpin (-207, -220) between Pura and the woods (v3.6 test of 2026-12-24: from 50 km/h to nothing in 4 s, in the
+  middle of its lane; docs/problemi_noti.md row 2). Two drives of that day ended before the places they were made for. A
+  drive that must see a place starts a few hundred metres before it, after the hairpins, not at the start of the road.
+- "STUCK" can be an arrival: the car stood 24 m before the end of the line (the AI stops at its last node), the script counted
+  20 m as arrived (2026-12-24, mended in mngscarpate.lua).
+- Photos do not show a step in the road: the one at (-747, 1039) came out only from the heights of the car (drive.csv) beside
+  the line in plan.json. That line has a point every 20 m, so 40 cm between the two mean little by themselves. Before holding a
+  release back compare the collision meshes of the old and the new version along the car's way: here both had the same 15 cm.
+- `gh api ... | Out-File -Encoding utf8` in PowerShell 5.1 writes a BOM in front of a JSON or Lua file: take the base64 `content` and
+  `[IO.File]::WriteAllBytes` (2026-12-24).
+- One place looks right from michi's viewpoint and wrong from the next: besides the reported places take some at random (12 steep
+  banks) and some from the driver's seat. Every defect left after the first test of v3.6 was found in those.
 
 ## Screenshots and videos
 

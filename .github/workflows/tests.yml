@@ -11,12 +11,16 @@ on:
     branches: [main]
     paths:
       - "beamng/pipeline/**"
+      - "beamng/release/*.py"
+      - "beamng/release/zip_delta.c"
       - "beamng/dati/swiss_markings.json"
       - ".github/workflows/tests.yml"
   pull_request:
     branches: [main]
     paths:
       - "beamng/pipeline/**"
+      - "beamng/release/*.py"
+      - "beamng/release/zip_delta.c"
       - "beamng/dati/swiss_markings.json"
       - ".github/workflows/tests.yml"
   workflow_dispatch:

@@ -30,8 +30,8 @@ def sheet(x0, x1, y0, y1, z, step=1.0):
     return P, np.concatenate([np.stack([a, b, d], 1), np.stack([a, d, c], 1)])
 
 
-def level(tmp, ground, shapes, lay=None, mats=None):
-    """A level: ground(x, y) the terrain, shapes [(scene group, file under art/shapes, material, (P, T))]."""
+def level(tmp, ground, shapes, lay=None, mats=None, names=NAMES):
+    """A level: ground(x, y) the terrain, shapes [(scene group, file under art/shapes, material, (P, T))], names of the layers."""
     root = os.path.join(str(tmp), LV)
     mg = os.path.join(root, "main", "MissionGroup")
 
@@ -47,7 +47,7 @@ def level(tmp, ground, shapes, lay=None, mats=None):
     q = np.rint(np.broadcast_to(ground(X, Y), X.shape) / MAXH * 65535).astype("<u2")
     lay = np.zeros((N, N), np.uint8) if lay is None else lay
     write("theTerrain.ter", b"\x09" + np.array([N], "<u4").tobytes() + q.tobytes() + lay.astype(np.uint8).tobytes())
-    write("theTerrain.terrain.json", json.dumps({"materials": NAMES}))
+    write("theTerrain.terrain.json", json.dumps({"materials": names}))
     write("art/terrains/main.materials.json", json.dumps(mats or {}))
     rows = {}
     for group, file, mat, (P, T) in shapes:
@@ -95,6 +95,41 @@ def test_the_terrain_takes_the_place_of_the_skin(tmp_path):
     left = [f for d, _, fs in os.walk(os.path.join(root, LV)) for f in fs if "skin" in os.path.join(d, f)]
     assert not left                                                # the files and the scene group are gone
     assert og.one_ground_step(root, workers=1) == {}
+
+
+def twist(root):
+    H = terrain(root).heights(0, N, 0, N)
+    return np.abs(H[:-1, :-1] - H[:-1, 1:] - H[1:, :-1] + H[1:, 1:])
+
+
+def test_no_saw_along_an_edge_athwart_the_grid(tmp_path):
+    def z(x, y):                                                   # flat, then 60 degrees down from a line at 27 degrees
+        return 60 - np.clip((x - 80) * 0.894 + (y - 90) * 0.447, 0, 25) * 1.73
+    skin = ("level_objects/terrain_skin", "terrain_skin/skin_0", "mp_steep_bank",
+            sheet(50, 130, 50, 130, lambda x, y: z(x, y) + 0.3, 0.5))
+    root = level(tmp_path, z, [skin])
+    was = twist(root)
+    og.one_ground_step(root, workers=1)
+    new, m = twist(root), slice(38, 82)
+    assert was[m, m].max() > 1.1 and new[m, m].max() < 2 * og.SAW
+
+
+def test_the_old_teeth_beside_a_road_get_lower(tmp_path):
+    def z(x, y):                                                   # a step of 3 m athwart the grid
+        return 30 + 3.0 * (x + 0.7 * y > 140)
+    skin = ("level_objects/terrain_skin", "terrain_skin/skin_0", "mp_steep_bank", sheet(20, 24, 20, 24, lambda x, y: 30.05 + 0 * x))
+    road = ("roads/surfaces", "roads/road_a", "mp_road_asphalt", sheet(60, 68, 60, 100, lambda x, y: 30.1 + 0 * x))
+    wall = ("walls", "walls/walls_a", "mp_wall_stone_top", sheet(84, 98, 62, 78, lambda x, y: 33.2 + 0 * x))
+    root = level(tmp_path, z, [skin, road, wall])
+    was, old = twist(root), terrain(root).heights(0, N, 0, N)
+    og.one_ground_step(root, workers=1)
+    new, now = twist(root), terrain(root).heights(0, N, 0, N)
+    x, y = (np.arange(N - 1) + 0.5) * SQ, (np.arange(N - 1)[:, None] + 0.5) * SQ
+    near = (x < 86) & (y > 92) & (y < 106)
+    assert was[near].max() > 2.9 and new[near].max() < 2.0
+    assert (now[74:, :] == old[74:, :])[:, :10].all() and (now[90:] == old[90:]).all()             # far from the road
+    under = (x > 86) & (x < 96) & (y > 64) & (y < 76)
+    assert was[under].max() > 2.9 and (new == was)[under].all()    # the step under the wall stays
 
 
 def test_paved_edges_become_ground_and_a_square_stays(tmp_path):
@@ -235,6 +270,19 @@ def test_a_pavement_that_climbs_away_from_its_road(tmp_path):
     assert r["steep_before"] > 30 and r["steep_after"] == 0
     assert np.abs(V[:, 2] - 30.12).max() < 0.01
     assert np.allclose(top(root, "roads/road_a")[:, 2], 30, atol=1e-3)
+
+
+def test_the_picture_of_a_ramp_that_lies_level_now():
+    """Three faces: level with the picture of a wall (v goes with the height it had), upright with that of a floor, and good."""
+    W = np.array([[4, 8, 2], [6, 8, 2], [4, 10, 2], [4, 8, 2], [6, 8, 2], [4, 8, 5], [0, 0, 2], [4, 0, 2], [0, 4, 2]], float)
+    U = np.c_[W[:, 0] / 4 + 7, -W[:, 1] / 4 + 3]
+    U[:3, 1] = [3.0, 3.0, 3.01]
+    T = np.arange(9).reshape(3, 3)
+    bad, new = pavements.picture_again(W, T, np.array([pavements.TOP] * 3), np.tile([0.0, 0, 1], (9, 1)), U)
+    assert bad.tolist() == [True, True, False] and new.tri.tolist() == [0, 1] and np.allclose(new.P, W[:6])
+    assert np.allclose(new.U[:3], np.c_[W[:3, 0] / 4 + 7, -W[:3, 1] / 4 + 3])
+    assert np.allclose(new.U[3:], np.c_[W[3:6, 0] / 4 + 7, -W[3:6, 2] / 4 + 3]) and np.allclose(np.abs(new.N[3:]), [0, 1, 0])
+    assert pavements.picture_again(W[6:], T[:1], np.array([pavements.TOP]), np.zeros((3, 3)), U[6:]) is None
 
 
 def test_the_material_names_of_a_ticino_zone(tmp_path):
