@@ -45,3 +45,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - PIL `save` onto a path that is a hard link (cp -al copy) writes into the original too: remove the file first.
 - props_osm: a local helper named like the module-level box() shadowed it and would have crashed the build:
   grep for an existing name before adding a helper.
+- PowerShell: `script.ps1 -Only $x` with an empty `$x` stops with "Missing an argument for parameter 'Only'", and a queue goes on with the
+  next step (2026-12-24: the reel's filming was skipped and films were made from the scouting pictures). Build the argument list and
+  leave the parameter out when it is empty; let a queue check that the step before really finished.
