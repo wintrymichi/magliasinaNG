@@ -60,6 +60,7 @@ namespace MagliasinaLauncher
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
+                    if (w.TopBarCut) throw new InvalidOperationException(file + ": the buttons do not fit beside the tabs");
                     Save(w, Path.Combine(folder, file + ".png"));
                     w.ShotMessage(null);
                     w.FakeDownload(false);

@@ -58,6 +58,29 @@ namespace MagliasinaLauncher
             StartPerfWatch();
             StartDiaryWatch();
             StartChecks();
+            TopBar.SizeChanged += (o, e) => FitTopBar();
+            foreach (FrameworkElement c in TopBar.Children) c.SizeChanged += (o, e) => FitTopBar();
+        }
+
+        /// <summary>The bar with the tabs and the buttons is wider than the window (screenshots: an error).</summary>
+        public bool TopBarCut { get; private set; }
+
+        /// <summary>Three tabs and long words (French, Portuguese, Russian) pushed the settings button out of the bar: the
+        /// leaderboards are then only their icon, with the word as tooltip.</summary>
+        void FitTopBar()
+        {
+            if (TopBar.ActualWidth <= 0) return;
+            double Needed()
+            {
+                double sum = 0;
+                foreach (UIElement c in TopBar.Children) { c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); sum += c.DesiredSize.Width; }
+                return sum;
+            }
+            BoardsText.Visibility = Visibility.Visible;
+            if (Needed() > TopBar.ActualWidth) BoardsText.Visibility = Visibility.Collapsed;
+            TopBarCut = Needed() > TopBar.ActualWidth;
+            foreach (UIElement c in TopBar.Children) c.InvalidateMeasure();
+            TopBar.InvalidateMeasure();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
