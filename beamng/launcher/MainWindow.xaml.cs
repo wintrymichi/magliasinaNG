@@ -368,8 +368,8 @@ namespace MagliasinaLauncher
             StateBadge.Visibility = Visibility.Visible;
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
-            string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
             long cost = installed && !inst.Matches(r) ? UpdateCost(r) : -1;
+            string files = r.MapZips.Count > 1 && cost < 0 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
             DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (cost >= 0 && cost < left
                 ? T.F("download.patch", T.Size(cost), T.Size(r.MapSize)) : left < r.MapSize && !inst.Matches(r)
                 ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;

@@ -401,3 +401,4 @@ runner (backend) and in the game.
   .part grow (it reads the launcher's log now); the first Windows test started before the draft with the test zips was
   ready (it checks that now); 27 files of a good old zip were downloaded again because Info-ZIP and zlib had packed the
   same content to the same length with other bytes: the sha256 of each packed file caught it, now it is packed again.
+  The pictures found the Russian progress line written over the time left: keep texts of that row under about 45 letters.

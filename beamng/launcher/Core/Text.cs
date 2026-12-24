@@ -166,7 +166,7 @@ namespace MagliasinaLauncher.Core
             ["state.verifying"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
             ["released"] = new[] { "Uscita il {0}", "Released {0}" },
             ["download.size"] = new[] { "Download: {0}", "Download: {0}" },
-            ["download.patch"] = new[] { "Aggiornamento: solo {0} da scaricare invece di {1}", "Update: only {0} to download instead of {1}" },
+            ["download.patch"] = new[] { "Aggiornamento: solo {0} invece di {1}", "Update: only {0} instead of {1}" },
             ["download.left"] = new[] { "Download: ancora {0} di {1} (riprende da dove si era fermato)", "Download: {0} of {1} left (goes on where it stopped)" },
             ["zips"] = new[] { "{0} file", "{0} files" },
 
@@ -178,7 +178,7 @@ namespace MagliasinaLauncher.Core
             ["play.old"] = new[] { "Gioca con la versione installata ({0})", "Play the installed version ({0})" },
 
             ["dl.progress"] = new[] { "{0} di {1}", "{0} of {1}" },
-            ["dl.patch"] = new[] { "Aggiorno solo quello che è cambiato: {0} di {1} scaricati", "Updating only what changed: {0} of {1} downloaded" },
+            ["dl.patch"] = new[] { "Aggiorno solo quello che è cambiato: {0} di {1}", "Updating only what changed: {0} of {1}" },
             ["dl.timeleft"] = new[] { "ancora {0}", "{0} left" },
             ["dl.speed"] = new[] { "{0}/s · ancora {1}", "{0}/s · {1} left" },
             ["dl.estimating"] = new[] { "calcolo il tempo rimanente…", "working out the time left…" },
