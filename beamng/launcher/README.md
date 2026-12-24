@@ -47,7 +47,7 @@ installs, updates and starts the Malcantone map.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
   on the website.
-- **Ticino (experimental)** (1.5; tab hidden since 1.5.1, michi: the Ticino did not start from it): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
+- **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
   without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
   (`Core/TicinoInstall.cs`: the installer's lines + the size of the .part), «Cancel» stops it and its curl; «Zones in» passes `-DataFolder` (another disk: the
@@ -60,9 +60,10 @@ installs, updates and starts the Malcantone map.
 - **Ticino mods only when needed** (1.11, `Core/TicinoMods.cs`): the ~90 Ticino zips are off in `mods\db.json` by
   default (with them on every start of the game waits about 85 s). «Play» in the Ticino tab turns them on;
   `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
-  included); off again at the launcher's start and before every other map. The tab is hidden (next point).
-- **Ticino hidden from everybody** (1.17.1, michi 2026-12-24; the code stays): no tab, no line in the clean-up, no Discord status in it,
-  also with the Ticino installed; its mods stay off. `MagliasinaNG.exe --ticino-tab on` (or `off`) shows it on that PC, where the Ticino is installed.
+  included); off again at the launcher's start and before every other map.
+- **Ticino for everybody** (1.19, michi 2026-12-24): the tab, the line in the clean-up and the Discord status are there again, for who has
+  not installed it too. `MagliasinaNG.exe --ticino-tab off` (or `on`) hides it on that PC. A start that fails says why, from
+  `ticino_tools\start_log.txt`.
 - **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
   WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
   heavier than that. Rules: under 4.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
