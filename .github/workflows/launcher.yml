@@ -250,7 +250,7 @@ jobs:
           Set-Content "$own/difetti.json" "{`"version`":1,`"marks`":[{`"id`":`"a`",`"at`":$now,`"level`":`"magliaso_pura`",`"name`":`"Pura`",`"picture`":`"a.jpg`",`"car`":{`"x`":1.5,`"y`":-2,`"z`":300},`"camera`":{`"x`":1,`"y`":2,`"z`":3},`"rotation`":{`"x`":0,`"y`":0,`"z`":0,`"w`":1}}]}"
           Set-Content "$own/difetti/a.jpg" 'x'
           $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_DISCORD_ID = '123'; $env:MAGLIASINA_DISCORD_PIPE = 'mng-test-'
-          $fake = Start-ThreadJob {
+          $play = {
             $p = [IO.Pipes.NamedPipeServerStream]::new('mng-test-0', 'InOut', 1, 'Byte', 'Asynchronous')
             $p.WaitForConnection()
             function Take([int]$n) { $b = [byte[]]::new($n); $at = 0; while ($at -lt $n) { $k = $p.Read($b, $at, $n - $at); if ($k -eq 0) { throw 'closed' }; $at += $k }; , $b }
@@ -260,7 +260,9 @@ jobs:
               "$([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4))))
               if ($answer -match 'READY') { Give 3 'ping'; $h = Take 8; "pong $([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))); Give 1 $answer } else { Give 1 $answer }
             }
+            $p.Dispose()
           }
+          $fake = Start-ThreadJob $play
           Start-Sleep 2
           $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--diary-check' -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'diary check: timeout' }
@@ -272,6 +274,17 @@ jobs:
             if (-not $log.Contains($want)) { $bad += "not in the log: $want" }
           }
           if ($frames.Count -ne 4 -or $frames[0] -notmatch '^0 .*"client_id":"123"' -or $frames[1] -ne 'pong 4 ping' -or $frames[2] -notmatch '^1 .*SET_ACTIVITY.*near Pura".*online\.html' -or $frames[3] -notmatch 'near Pura 2"') { $bad += 'what Discord got' }
+          # the whole status follows the launcher's language
+          [ordered]@{ UserFolder = $usr; Language = 'de' } | ConvertTo-Json | Set-Content "$dir/launcher.json" -Encoding UTF8
+          (Get-Content "$own/stato.json" -Raw) -replace '"at":\d+', "`"at`":$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Set-Content "$own/stato.json"
+          $fake = Start-ThreadJob $play
+          Start-Sleep 2
+          $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--diary-check' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'diary check in German: timeout' }
+          $frames = @(Wait-Job $fake -Timeout 5 | Receive-Job); $frames
+          foreach ($want in 'Am Steuer bei Pura"', '"Malcantone, Tessin"', '"Dem Server beitreten"') {
+            if ($frames.Count -ne 4 -or -not $frames[2].Contains($want)) { $bad += "the German status has no $want" }
+          }
           if (Test-Path "$own/difetti/a.jpg") { $bad += 'the picture is still there' }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $z = [IO.Compression.ZipFile]::OpenRead("$usr/mods/magliasina_diario.zip"); $names = $z.Entries.FullName -join ' '; $z.Dispose()

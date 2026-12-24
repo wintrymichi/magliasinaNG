@@ -98,9 +98,10 @@ namespace MagliasinaLauncher
             finally { diaryBusy = false; }
         }
 
-        static string LevelName(string level)
+        /// <summary>The second line of the Discord status, in the launcher's language like the first and the button.</summary>
+        internal static string LevelName(string level)
         {
-            if (level == BeamNG.Level) return "Malcantone, Ticino";
+            if (level == BeamNG.Level) return T.Get("discord.region");
             if (level == "ticino") return "Ticino";
             return Crono.Races.FirstOrDefault(c => c.Level == level)?.Name ?? "MagliasinaNG";
         }

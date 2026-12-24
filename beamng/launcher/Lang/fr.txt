@@ -381,6 +381,7 @@ discord.box=Montrer sur Discord où je conduis
 discord.hint=Avec le launcher et Discord ouverts, tes amis voient le village le plus proche et un bouton pour rejoindre le serveur. Si tu vois deux statuts, désactive celui de BeamNG dans les options du jeu.
 discord.driving=Au volant
 discord.near=Au volant près de {0}
+discord.region=Malcantone, Tessin
 discord.join=Rejoindre le serveur
 map.title=D'où pars-tu ?
 map.link=Sur la carte

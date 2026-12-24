@@ -378,6 +378,7 @@ discord.box=Mostrar en Discord dónde conduzco
 discord.hint=Con el launcher y Discord abiertos, tus amigos ven el pueblo más cercano y un botón para entrar en el servidor. Si ves dos estados, apaga el de BeamNG en las opciones del juego.
 discord.driving=Al volante
 discord.near=Al volante cerca de {0}
+discord.region=Malcantone, Tesino
 discord.join=Entrar en el servidor
 map.title=¿Desde dónde sales?
 map.link=En el mapa

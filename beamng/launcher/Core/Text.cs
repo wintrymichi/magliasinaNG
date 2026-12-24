@@ -572,6 +572,7 @@ namespace MagliasinaLauncher.Core
             ["discord.hint"] = new[] { "Con il launcher e Discord aperti i tuoi amici vedono il paese più vicino e un tasto per entrare nel server. Se vedi due stati, spegni quello di BeamNG nelle opzioni del gioco.", "With the launcher and Discord open, your friends see the nearest village and a button to join the server. If you see two statuses, turn off BeamNG's in the game's options." },
             ["discord.driving"] = new[] { "Alla guida", "Driving" },
             ["discord.near"] = new[] { "Alla guida vicino a {0}", "Driving near {0}" },
+            ["discord.region"] = new[] { "Malcantone, Ticino", "Malcantone, Ticino" },
             ["discord.join"] = new[] { "Entra nel server", "Join the server" },
             ["map.title"] = new[] { "Da dove parti?", "Where do you start?" },
             ["map.link"] = new[] { "Sulla mappa", "On the map" },
