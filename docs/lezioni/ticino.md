@@ -1996,3 +1996,17 @@ Mistakes of the comparison itself, to not repeat:
   did work after a later small move, once core_terrain was loaded: rawget was the cause. Pushed at (5978, 277) the car goes 12.5 m, to a real step of 4.3 m.
 - Left at Magliaso, not solved: the first appearance of a terrain_skin (246 ms) and of a road_m3 (157 ms), with no Lua in the frame. To try from a
   fresh start of the game: texwarm.PATH_STATIC, then texwarm.SHAPES with that skin.
+
+## Driving tests of the night of 2026-12-24: errors of the test scripts
+
+- The AI car did not move in the first drive: `aiMap` is off by default, so the Ticino has no road map and no AI mode can
+  drive. Switch it on in settings/ticino.json for that launch only (no frame rates measured there).
+- `obj:applyClusterVelocityScaleAdd` does not exist in the vehicle's Lua: the push against a wall never came, and two
+  drives reported "stopped by the wall" for a car that had never reached it. Call it from the GE side
+  (`veh:applyClusterVelocityScaleAdd(veh:getRefNodeId(), 1, x, y, z)`) and count a wall only when the largest
+  displacement comes near its distance. Vehicles face -Y: `quatFromDir(dir)` alone puts them backwards.
+- A picture of a view on a sheet of thumbnails is not enough to say "the trees are missing": at full size they were there.
+- Reel scouting: the game kept 2560x1440 although the kit asked for 1080x1920, and `tod` 0.80 is a dark violet dusk (0.1-0.15 is
+  a clear afternoon). Look at the size and the light of the first picture before the other 62.
+- Open: grass on the asphalt of the A2 by Mendrisio (8230, -13640) in the pictures of the scouting. The terrain layer there is Asphalt and
+  no forest item stands on the road, so it is the GroundCover, perhaps from an old layer after a jump of the camera.
