@@ -397,3 +397,7 @@ runner (backend) and in the game.
   them in place (its `checked.json` is written by the launcher too: `sha256|size|LastWriteTimeUtc.Ticks`).
 - An update file knows the versions it was made from. Who skipped one gets the unchanged files from the disk, but the
   changed ones whole.
+- Mistakes of this round: `Get-ChildItem` shows the old length of a file another program holds open, so the test never saw the
+  .part grow (it reads the launcher's log now); the first Windows test started before the draft with the test zips was
+  ready (it checks that now); 27 files of a good old zip were downloaded again because Info-ZIP and zlib had packed the
+  same content to the same length with other bytes: the sha256 of each packed file caught it, now it is packed again.
