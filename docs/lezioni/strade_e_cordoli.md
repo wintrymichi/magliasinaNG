@@ -156,3 +156,18 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   patch) leaves them; cancel a queued nightly patch when the zip changes under it (run 39975412003, cancelled).
 - Do not point a new material at a game texture the level never used (Italy's t_thin_damaged_edge): game_paths
   does not know where 0.40 keeps it, and a missing texture is a hole in the road. The crumbled edge is drawn here.
+
+## Guard rails (rails_fix, 2026-12-24)
+
+- The 3 m guard rail pieces did not meet: 563 of 4,009 joints of the v3.6 test zip had a step over 5 cm, the largest 131 cm. Each
+  piece was pitched on a line read from the road before later steps moved its edge. `rails_fix` lays every run again with
+  shared joints along the finished edge: no step over 5 cm left, pieces standing in the asphalt 67 -> 2.
+- The step came from an unfinished commit (dbe3fcbd, branch claude/sleepy-mendel-bbtznt) that only read the scene's shapes. On a
+  released level the fine road shapes are in stream/t_*.json and the step stopped there. It reads them with level_shapes.LevelShapes
+  now. Its SKIP pattern had `_near` in it: left there it would have dropped exactly the streamed pieces.
+- It runs after road_humps, pavements, wall_tops and one_ground (they move the edge and the ground), before race_ground.
+- The rails moved to the edge of the road ran through the panel fence of salita_bosco (444,-949): the places modelled by hand
+  (props/..., without the props_* signs and posts) open a rail now, as houses do.
+- 280 old pieces have no new one within 2 m. Most had slid down the bank and stand at the road again; the others were across yards, on
+  level ground or inside walls. Check the "opened" list of the report after a change of the thresholds.
+- Not taken from the same commit: tyre_edges (wheel_ramps does it) and road_buildings (buildings out of the lanes, not reviewed).
