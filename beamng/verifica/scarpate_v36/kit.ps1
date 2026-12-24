@@ -1,6 +1,7 @@
 # In-game test of v3.6 with one ground (2026-12-24, michi: "provalo sul pc"). Run on the main Windows PC, one step at a
 # time, with the game closed (every step stops if it runs: michi may be playing):
 #   .\kit.ps1 prep                 save mods\db.json and the settings, install the test script and its plan, show the mods
+#   .\kit.ps1 wait                 waits until the draft release scarpate-test has the test zip (at most $TimeoutMin)
 #   .\kit.ps1 get                  the test zip from the draft release scarpate-test (gh) into $Work, checked
 #   .\kit.ps1 use new | use old    what the game loads: the test zip (copied into mods, v3.5 off), or v3.5 as installed
 #   .\kit.ps1 run <label> [-Flight] [-OnlyFlight]    one start of the game; it quits by itself
@@ -12,6 +13,8 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "", [switch]$
       [string]$Work = "D:\scarpate_test",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\scarpate_v36_prova",
       [string]$Zip = "magliaso_pura_v3.6_nightly.zip", [int]$TimeoutMin = 60)
+# (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
+$InMods = "magliaso_pura_scarpate_test.zip"
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $data = Join-Path $User "mngscarpate"
@@ -43,15 +46,24 @@ function Set-Active([string]$like, [bool]$on) {
     [System.IO.File]::WriteAllText($f, $s, (New-Object System.Text.UTF8Encoding $false))
 }
 
+function Get-Gh {
+    $gh = (Get-Command gh.exe -ErrorAction SilentlyContinue).Source
+    if (-not $gh) { $gh = Join-Path $env:LOCALAPPDATA "Programs\GitHubCLI\bin\gh.exe" }
+    if (-not (Test-Path $gh)) { $gh = (Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\GitHubCLI") -Recurse -Filter gh.exe | Select-Object -First 1).FullName }
+    return $gh
+}
+
 function Get-VramMB {
     $smi = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue).Source
     if (-not $smi) { return -1 }
     return [int]((& $smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1).Trim())
 }
 
-Assert-GameClosed
+if ($Step -ne "wait") { Assert-GameClosed }
 switch ($Step) {
     "prep" {
+        $over = Get-ChildItem (Join-Path $User "levels") -Filter "magliaso*" -ErrorAction SilentlyContinue
+        if ($over) { "LOOK: files of the level in the user folder, they win over every zip: " + ($over.FullName -join ", ") }
         New-Item -ItemType Directory -Force $Work, $data, (Split-Path $ext) | Out-Null
         if (-not (Test-Path $bak)) {                      # (a second prep must not save the test's own state)
             New-Item -ItemType Directory -Force $bak | Out-Null
@@ -66,10 +78,18 @@ switch ($Step) {
             ForEach-Object { $_.Line.Trim() }
         Get-PSDrive C, D | Select-Object Name, @{n = "FreeGB"; e = { [math]::Round($_.Free / 1GB) } }
     }
+    "wait" {
+        $gh = Get-Gh; $t0 = Get-Date
+        do {
+            $names = (& $gh api "repos/wintrymichi/magliasinaNG/releases?per_page=100" --jq '.[] | [.tag_name, (.assets[] | .name, .state)] | @tsv') |
+                Where-Object { $_ -match "^scarpate-test\t" } | Select-Object -First 1
+            if ($names -match ([regex]::Escape($Zip) + "\tuploaded") -and $names -match "scarpate_reports\.zip\tuploaded") { "the test zip is there: $names"; return }
+            Start-Sleep -Seconds 60
+        } while (((Get-Date) - $t0).TotalMinutes -lt $TimeoutMin)
+        "not there yet: $names"
+    }
     "get" {
-        $gh = (Get-Command gh.exe -ErrorAction SilentlyContinue).Source
-        if (-not $gh) { $gh = Join-Path $env:LOCALAPPDATA "Programs\GitHubCLI\bin\gh.exe" }
-        if (-not (Test-Path $gh)) { $gh = (Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\GitHubCLI") -Recurse -Filter gh.exe | Select-Object -First 1).FullName }
+        $gh = Get-Gh
         & $gh release download scarpate-test --repo wintrymichi/magliasinaNG --pattern $Zip --pattern scarpate_reports.zip --dir $Work --clobber
         Expand-Archive (Join-Path $Work "scarpate_reports.zip") (Join-Path $Work "reports") -Force
         $want = ((Get-Content (Join-Path $Work "reports\sha256.txt") -First 1) -split "\s+")[0]
@@ -78,16 +98,16 @@ switch ($Step) {
         "{0}: {1:N0} bytes, sha256 ok" -f $Zip, (Get-Item (Join-Path $Work $Zip)).Length
     }
     "use" {
-        $t = Join-Path $mods $Zip
+        $t = Join-Path $mods $InMods; $key = [System.IO.Path]::GetFileNameWithoutExtension($InMods)
         if ($What -eq "new") {
             Set-Active "magliaso_pura*" $false
             Copy-Item (Join-Path $Work $Zip) $t -Force
-            if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape([System.IO.Path]::GetFileNameWithoutExtension($Zip))) {
-                Set-Active ([System.IO.Path]::GetFileNameWithoutExtension($Zip)) $true
-            }                                             # (a zip the game does not know yet is on at its first start)
+            if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape($key)) { Set-Active $key $true }
+            # (a zip the game does not know yet is on at its first start)
         } elseif ($What -eq "old") {
             if (Test-Path $t) { Remove-Item $t -Force }
             Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
+            Set-Active "magliaso_pura*" $false             # (a nightly can be on: only one version of the level at a time)
             Set-Active "magliaso_pura_v3.5*" $true
         } else { throw "use new or use old" }
         Show-Mods
@@ -129,10 +149,10 @@ switch ($Step) {
         Get-ChildItem $Results -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "{0} files, {1:N0} MB in {2}" -f $_.Count, ($_.Sum / 1MB), $Results }
     }
     "clean" {
-        foreach ($f in $ext, (Join-Path $mods $Zip)) { if (Test-Path $f) { Remove-Item $f -Force } }
+        foreach ($f in $ext, (Join-Path $mods $InMods)) { if (Test-Path $f) { Remove-Item $f -Force } }
         if (Test-Path $data) { Remove-Item $data -Recurse -Force }
         Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
-        Get-ChildItem (Join-Path $bak "settings") -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $User "settings\$($_.Name)") -Force }
+        Copy-Item (Join-Path $bak "settings\*") (Join-Path $User "settings") -Recurse -Force
         Show-Mods
         "left on purpose: $Work (the test zip and the backup)"
     }

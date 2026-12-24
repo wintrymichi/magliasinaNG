@@ -38,8 +38,11 @@ foreach ($f in "kit.ps1","mngscarpate.lua","plan.json","ISTRUZIONI.md") {
 
 ## Steps (PowerShell in that folder, `-ExecutionPolicy Bypass`)
 
-1. `.\kit.ps1 prep`, then `.\kit.ps1 get`. If the zip is not on the draft release yet, say so and wait for the thread.
-2. `.\kit.ps1 use new`, `.\kit.ps1 run nuovo` (about 20 min: 31 pictures, 240 points of the ground, 150 s of driving). Check in the
+1. `.\kit.ps1 prep` (read what it prints: which versions are on, files of the level in the user folder), `.\kit.ps1 wait` until the
+   test zip is on the draft release (the build on GitHub ends about 12:25 UTC; in the background, or again if it runs out), then
+   `.\kit.ps1 get`. The kit was written without a PowerShell to try it: read a step before running it, and mend what is wrong.
+2. `.\kit.ps1 use new` (the test zip goes into `mods` under its own name, `magliaso_pura_scarpate_test.zip`: today's public
+   nightly has the same file name as the test zip and must stay as it is), `.\kit.ps1 run nuovo` (about 20 min: 31 pictures, 240 points of the ground, 150 s of driving). Check in the
    printed mods that only the test zip of the Malcantone was on, and that the level loaded without missing files (`beamng.log`: lines
    with "Failed to load", "missing", NO-MATERIAL).
 3. LOOK at the pictures (`<user>\mngscarpate\out\nuovo\*.jpg`), all of them: `s1`-`s6` are the places of michi's six
