@@ -106,7 +106,7 @@ jobs:
             "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/av.zip"
           echo "f81d57bd1feec1db8ded80c6ecf499b66fa53ebdfe55cb06551cd87e6027c520  $RUNNER_TEMP/av.zip" | sha256sum -c
           unzip -q -j "$RUNNER_TEMP/av.zip" '*.gpkg' -d "$RUNNER_TEMP/av" && rm "$RUNNER_TEMP/av.zip"
-          echo "MAGLIASO_AV_GPKG=$(ls "$RUNNER_TEMP"/av/*.gpkg)" >> "$GITHUB_ENV"
+          echo "MAGLIASO_AV_GPKG=$(ls "$RUNNER_TEMP"/av/*.gpkg | paste -sd:)" >> "$GITHUB_ENV"
 
       # the servers are different ones and most of the time went by waiting: side by side. The layers of geodienste.ch
       # stay one after the other inside download_av.py (more at a time got the address blocked, 2026-11-13)

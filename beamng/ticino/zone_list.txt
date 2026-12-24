@@ -1,5 +1,7 @@
-# zone files (zones/ti/<name>.json) for ticino_zones.yml, one a line
-# 2026-12-23 night: the neighbours of the four towns, first full builds with the faster steps (Giubiasco, San Salvatore, Tenero)
-ti_1_2
+# zone files (zones/ti/<name>.json) for zone_build.yml, one a line
+# 2026-12-24: the first with the survey from the canton's export (three neighbours of the towns, one small zone); then the
+# other 44 zones inside Ticino. 31 border zones wait for the exports of Graubuenden, Uri and Valais
+ti_2_0
 ti_1_m1
+ti_1_2
 ti_0_2
