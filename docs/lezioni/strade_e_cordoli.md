@@ -53,6 +53,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 ## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise
 
+STATE: NOT SOLVED, stopped by michi on 2026-12-24 ("gomme in un secondo momento"). wheel_ramps is not in the build. Start again with
+the fifth test, which is ready and was never run (last point of this list of tests).
+
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
   vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where
   and at what a tyre goes flat (extensions.hook 'onTireDeflated' in the vehicle), with flat asphalt as the control, then build.
@@ -65,7 +68,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - THIRD GAME TEST (one step on a smooth floor, 50 degrees of drift, 4 throws each): vertical 2 cm 0, 3 cm 1, 5 cm 2 flat tyres (all at
   80 km/h); slopes of 3, 6 and 12 degrees, 3-12 cm high: 0 of 32. TAN is therefore 0.21 (12 degrees) and LIP_MIN 2.5 cm. A height too big for
   12 degrees within 1.2 m takes the gentlest slope that reaches the ground. New edges on paved ground 2.6 -> 5.5 km (longer sides)
-  against about 1,040 km of steps with a ramp. The game test of these ramps in the old places: `kit.ps1 -Test again`.
+  against about 1,040 km of steps with a ramp.
+- FOURTH GAME TEST (those ramps of 12 degrees at 18 real places, `-Test again`): 21 of 34 valid throws with a flat tyre with the ramps, 17
+  of 32 without; four flats only with the ramps (p10, p21 twice, p23), none only without. The ramps still cut the DAMAGE of the car a lot
+  (p22 80,017 -> 347, p15 and p25 too). In the files the ramp is a clean 12 degree slope at the places looked at (p03, p14, p21); p11 has a
+  piece without a ramp (7 cm). Ramp and pavement are ASPHALT like the test floor, so it is not the ground type.
+- HYPOTHESIS, NOT TESTED: the test floor was ONE surface; in the map the ramp is a second sheet over the ground and the old vertical face,
+  which both go on below it, and its foot goes under the ground. A tread node pressed a little into the ground may get under the sheet
+  and catch the old face. The fifth test (`kit.ps1 -Test layers`, `make_layers.py`, about 6 minutes of game) builds the same 10 cm step in
+  seven ways to decide it. If it is so, the ground and the face under a ramp must be cut out of the collision shapes (perf_collision
+  makes them) and the ramp welded to them; another sheet on top cannot work.
+- The third test looked like the answer because it left out what the map has: a bench must first repeat the failure it is meant to explain.
 
 - road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
   COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm

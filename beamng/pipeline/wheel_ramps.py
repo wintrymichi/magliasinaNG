@@ -1,6 +1,7 @@
 """No edge that cuts a tyre (issue #15; michi 2026-12-24: "risolvi per una volta per tutte anche le gomme bucate").
 
-NOT PART OF THE BUILD: in the first game test (2026-12-24) as many tyres went flat with the ramps as without, 26 of 50 throws.
+NOT PART OF THE BUILD: in the game as many tyres go flat with the ramps as without, at 24 degrees and at 12 (tests of 2026-12-24,
+docs/lezioni/strade_e_cordoli.md: what was measured and where to start again).
 
 In BeamNG a tyre goes flat when one of its beams breaks (vehicle/beamstate.lua, beamBroken -> deflateTire): a node of
 the tread meets a vertical face at speed. The map is full of low vertical faces beside and on the asphalt, each from
