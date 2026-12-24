@@ -193,6 +193,8 @@ def face_cells(zi, lv, n, groups=SOLID):
         """The squares under one shape: row * (n - 1) + column."""
         sn, pos = item
         V, _, _, _, parts, _ = optimize_level.parse(zi.read(sn).decode("utf-8"))
+        if not parts:                               # a shape left without a face (ti_2_9)
+            return np.zeros(0, np.int64)
         W = (V + np.asarray(pos, np.float64))[:, :2]
         t = W[np.concatenate([idx[:, 0] for _, idx in parts])].reshape(-1, 3, 2)
         e = np.stack([np.linalg.norm(t[:, a] - t[:, b], axis=1) for a, b in ((0, 1), (1, 2), (2, 0))], 1)

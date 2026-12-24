@@ -2055,3 +2055,6 @@ Mistakes of the comparison itself, to not repeat:
   a zone without a portal (up to 20 km; the 57 km base tunnel has one portal in the map and stays as it was). About 100 s
   more a tube of 16 km. The portals had been checked in the game, never a drive from end to end. The Tremola is there,
   with its setts (58,000 m2 of mp_road_sett).
+- 2026-12-24, ti_2_9 stopped in forest_grass ("run forest_mosaic first"): forest_mosaic itself had failed on a shape without
+  faces (understory.face_cells, np.concatenate of nothing) and build_level.nothing_there had taken that ValueError for
+  "nothing there" and gone on. The error shown was one step late: look for "##[warning]nothing there" above it.

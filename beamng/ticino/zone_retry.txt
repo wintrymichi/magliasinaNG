@@ -1,2 +1,2 @@
-# 2026-12-24: the middle of the Ceneri base tunnel (tunnels.passing)
-ti_1_1
+# 2026-12-24: stopped in forest_grass of run 51604989722 (a shape without faces)
+ti_2_9
