@@ -51,6 +51,26 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
   what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
 
+## Edges of the asphalt (edge_bites, edge_lips, 2026-12-24)
+
+- The outline of the roads has notches, slits and steps 0.2-1.5 m deep where the road polygons were joined, some 7,000 over the map.
+  I first put them aside as "there in v3.5 too". Measured, one ground had made them worse: the skin lay in many of them, a
+  terrain square of 1.5 m cannot (bites deeper than 25 cm in 247 blocks: 265 in v3.5, 377 with one ground). A defect that was
+  there before must still be measured before and after.
+- The lips of road_lips have the material of the road and normals of 0.91: a step that takes "road material, looks up" for the top of
+  the road takes them, too. Two steps made that mistake on the same day: edge_bites found two levels at nearly every bite and filled
+  nothing, straight_lines laid 8 km of line on the lips. Ask road_humps._planar (the texture mapping) or a normal over 0.93.
+- Filled by a closing with discs of 2.5, 1.0 and 0.4 m. Pieces over 2.5 m2 are no fault (the green between two roads). What went
+  wrong in the first pictures: a slab behind a wall (now the road beside a piece must not lie under the wall), a slab over the drop at
+  the end of a wall (now at most 1.2 m of drop), and a dent of 5-9 cm left in every filled notch (shapely's disc is a polygon and
+  touches inside of the corners: fill the hull of the rim plus 0.3 m of edge at both ends).
+- road_lips leaves the skirt upright where a slope would fold (the inside of a tight corner, the round end of a green) or
+  where it did not reach the ground, column by column: teeth with dark gaps between them. edge_lips lays the missing slopes in front of
+  the skirts on the final ground, two stretches with one foot at each corner, and goes on for one stretch under the old slope
+  beside it (1.5 cm lower): without that a slit stayed at every joint. Short upright gaps deeper than 15 cm in 120 blocks: 184 in
+  v3.5, 334 after one_ground, 100 with edge_lips.
+- edge_lips must run on the ground as it is at the end: after one_ground on a released level, after road_lips in a build.
+
 ## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise
 
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that

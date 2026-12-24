@@ -14,6 +14,7 @@ It is the v3.5 release with the ground beside the roads made anew, and some smal
 **Roads**
 - The humps that stood up like triangles in the asphalt after Pura (and elsewhere) are gone.
 - Pavements lie at the height of their road: some stood upright between two roads.
+- The edge of the asphalt has no notches and steps any more (7,000 filled), and slopes down to the ground where it stood upright.
 - The tops of the walls along the roads are straight.
 - The painted lines are smooth curves (154 km of them laid again). The 30 zones say ZONA 30.
 - The guard rails follow the edge of the road in one line, their pieces joined.
