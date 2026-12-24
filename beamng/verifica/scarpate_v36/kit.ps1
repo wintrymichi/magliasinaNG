@@ -1,20 +1,20 @@
 # In-game test of v3.6 with one ground (2026-12-24, michi: "provalo sul pc"). Run on the main Windows PC, one step at a
 # time, with the game closed (every step stops if it runs: michi may be playing):
 #   .\kit.ps1 prep                 save mods\db.json and the settings, install the test script and its plan, show the mods
-#   .\kit.ps1 wait                 waits until the draft release scarpate-test has the test zip (at most $TimeoutMin)
-#   .\kit.ps1 get                  the test zip from the draft release scarpate-test (gh) into $Work, checked
+#   .\kit.ps1 get -Sha <sha256>    the test zip from the draft release scarpate-test (gh) into $Work, checked
 #   .\kit.ps1 use new | use old    what the game loads: the test zip (copied into mods, v3.5 off), or v3.5 as installed
-#   .\kit.ps1 run <label> [-Flight] [-OnlyFlight]    one start of the game; it quits by itself
+#   .\kit.ps1 run <label> [-Flight] [-NoPhotos]    one start of the game; it quits by itself. The drive is always made
 #   .\kit.ps1 results              pictures, numbers and logs -> $Results
-#   .\kit.ps1 clean                everything as it was before prep
-param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "", [switch]$Flight, [switch]$OnlyFlight,
+#   .\kit.ps1 clean                everything as it was before prep, and v3.5 on in the mods with the map's two small mods
+param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "", [string]$Sha = "", [switch]$Flight, [switch]$NoPhotos,
       [string]$Game = "G:\SteamLibrary\steamapps\common\BeamNG.drive",
       [string]$User = "$env:LOCALAPPDATA\BeamNG\BeamNG.drive\current",
-      [string]$Work = "D:\scarpate_test",
-      [string]$Results = "$env:USERPROFILE\Desktop\claude code\scarpate_v36_prova",
-      [string]$Zip = "magliaso_pura_v3.6_nightly.zip", [int]$TimeoutMin = 60)
+      [string]$Work = "D:\scarpate_test2",
+      [string]$Results = "$env:USERPROFILE\Desktop\claude code\scarpate_v36_prova2",
+      [string]$Zip = "magliaso_pura_v3.6_nightly.zip", [int]$TimeoutMin = 90)
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "magliaso_pura_scarpate_test.zip"
+$temp = Join-Path $User "temp\levels\magliaso_pura"       # what the game keeps of the level (shapes and textures it converted)
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
 $data = Join-Path $User "mngscarpate"
@@ -59,17 +59,24 @@ function Get-VramMB {
     return [int]((& $smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1).Trim())
 }
 
-if ($Step -ne "wait") { Assert-GameClosed }
+# the launcher's two small mods: one would send the numbers of the test, the other writes them in a diary
+function Set-Helpers([bool]$on) { Set-Active "magliasina_perf*" $on; Set-Active "magliasina_diario*" $on }
+
+Assert-GameClosed
 switch ($Step) {
     "prep" {
         $over = Get-ChildItem (Join-Path $User "levels") -Filter "magliaso*" -ErrorAction SilentlyContinue
-        if ($over) { "LOOK: files of the level in the user folder, they win over every zip: " + ($over.FullName -join ", ") }
+        if ($over) { throw "files of the level in the user folder, they win over every zip: " + ($over.FullName -join ", ") }
         New-Item -ItemType Directory -Force $Work, $data, (Split-Path $ext) | Out-Null
         if (-not (Test-Path $bak)) {                      # (a second prep must not save the test's own state)
-            New-Item -ItemType Directory -Force $bak | Out-Null
-            Copy-Item (Join-Path $mods "db.json") (Join-Path $bak "db.json")
-            Copy-Item (Join-Path $User "settings") (Join-Path $bak "settings") -Recurse
-            Get-ChildItem $mods | Select-Object Name, Length, LastWriteTime | Out-File (Join-Path $bak "mods.txt")
+            $tmp = "$bak.tmp"                             # (whole or not at all)
+            if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+            New-Item -ItemType Directory -Force $tmp | Out-Null
+            Copy-Item (Join-Path $mods "db.json") (Join-Path $tmp "db.json")
+            Copy-Item (Join-Path $User "settings") (Join-Path $tmp "settings") -Recurse
+            Get-ChildItem $mods | Select-Object Name, Length, LastWriteTime | Out-File (Join-Path $tmp "mods.txt")
+            if (Test-Path $temp) { Rename-Item $temp "magliaso_pura_before_test" }
+            Rename-Item $tmp (Split-Path $bak -Leaf)
         }
         Copy-Item (Join-Path $here "mngscarpate.lua") $ext -Force
         Copy-Item (Join-Path $here "plan.json") (Join-Path $data "plan.json") -Force
@@ -78,29 +85,20 @@ switch ($Step) {
             ForEach-Object { $_.Line.Trim() }
         Get-PSDrive C, D | Select-Object Name, @{n = "FreeGB"; e = { [math]::Round($_.Free / 1GB) } }
     }
-    "wait" {
-        $gh = Get-Gh; $t0 = Get-Date
-        do {
-            $names = (& $gh api "repos/wintrymichi/magliasinaNG/releases?per_page=100" --jq '.[] | [.tag_name, (.assets[] | .name, .state)] | @tsv') |
-                Where-Object { $_ -match "^scarpate-test\t" } | Select-Object -First 1
-            if ($names -match ([regex]::Escape($Zip) + "\tuploaded") -and $names -match "scarpate_reports\.zip\tuploaded") { "the test zip is there: $names"; return }
-            Start-Sleep -Seconds 60
-        } while (((Get-Date) - $t0).TotalMinutes -lt $TimeoutMin)
-        "not there yet: $names"
-    }
     "get" {
+        if ($Sha -notmatch "^[0-9a-f]{64}$") { throw "the sha256 of the zip is needed (-Sha), as the thread gave it" }
         $gh = Get-Gh
         & $gh release download scarpate-test --repo wintrymichi/magliasinaNG --pattern $Zip --pattern scarpate_reports.zip --dir $Work --clobber
         Expand-Archive (Join-Path $Work "scarpate_reports.zip") (Join-Path $Work "reports") -Force
-        $want = ((Get-Content (Join-Path $Work "reports\sha256.txt") -First 1) -split "\s+")[0]
         $have = (Get-FileHash (Join-Path $Work $Zip) -Algorithm SHA256).Hash.ToLower()
-        if ($want -ne $have) { throw "the zip is not whole: $have, expected $want" }
+        if ($Sha -ne $have) { throw "another zip, or not whole: $have, expected $Sha" }
         "{0}: {1:N0} bytes, sha256 ok" -f $Zip, (Get-Item (Join-Path $Work $Zip)).Length
     }
     "use" {
         $t = Join-Path $mods $InMods; $key = [System.IO.Path]::GetFileNameWithoutExtension($InMods)
         if ($What -eq "new") {
             Set-Active "magliaso_pura*" $false
+            Set-Helpers $false
             Copy-Item (Join-Path $Work $Zip) $t -Force
             if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape($key)) { Set-Active $key $true }
             # (a zip the game does not know yet is on at its first start)
@@ -109,6 +107,7 @@ switch ($Step) {
             Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
             Set-Active "magliaso_pura*" $false             # (a nightly can be on: only one version of the level at a time)
             Set-Active "magliaso_pura_v3.5*" $true
+            Set-Helpers $false
         } else { throw "use new or use old" }
         Show-Mods
     }
@@ -117,8 +116,7 @@ switch ($Step) {
         $out = Join-Path $data "out\$What"
         if (Test-Path $out) { Remove-Item $out -Recurse -Force }
         New-Item -ItemType Directory -Force $out | Out-Null
-        $run = @{ label = $What; photos = (-not $OnlyFlight); ground = (-not $OnlyFlight); drive = (-not $OnlyFlight)
-                  flight = ($Flight -or $OnlyFlight); quit = $true }
+        $run = @{ label = $What; photos = (-not $NoPhotos); ground = (-not $NoPhotos); drive = $true; flight = [bool]$Flight; quit = $true }
         [System.IO.File]::WriteAllText((Join-Path $data "run.json"), ($run | ConvertTo-Json), (New-Object System.Text.UTF8Encoding $false))
         $csv = Join-Path $out "mem.csv"
         "time,ws_gb,private_gb,vram_mb" | Set-Content $csv
@@ -130,9 +128,9 @@ switch ($Step) {
             Start-Sleep -Seconds 2; $n++
             $g = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
             if ($g) {
-                Add-Content $csv ("{0},{1:N2},{2:N2},{3}" -f (Get-Date -Format "HH:mm:ss"), ($g.WorkingSet64 / 1GB), ($g.PrivateMemorySize64 / 1GB), (Get-VramMB))
+                Add-Content $csv ([string]::Format([cultureinfo]::InvariantCulture, "{0},{1:F2},{2:F2},{3}", (Get-Date -Format "HH:mm:ss"), ($g.WorkingSet64 / 1GB), ($g.PrivateMemorySize64 / 1GB), (Get-VramMB)))
                 # a window in the background is slowed down by Windows: in front while the flights measure
-                if (($Flight -or $OnlyFlight) -and $n % 10 -eq 0) { $null = $sh.AppActivate($g.Id) }
+                if ($Flight -and $n % 10 -eq 0) { $null = $sh.AppActivate($g.Id) }
             } elseif (((Get-Date) - $t0).TotalSeconds -gt 120) { break }
             if ($n % 15 -eq 0 -and (Test-Path (Join-Path $out "log.txt"))) { Get-Content (Join-Path $out "log.txt") -Tail 1 }
         }
@@ -140,7 +138,8 @@ switch ($Step) {
         if (Test-Path (Join-Path $out "done.txt")) { "$What : done" } else { "$What : NOT finished, look at beamng.log" }
         Select-String -Path (Join-Path $out "beamng.log") -Pattern "Level loaded in|loaded in " | Select-Object -Last 2 | ForEach-Object { $_.Line }
         (Select-String -Path (Join-Path $out "beamng.log") -Pattern "\|E\|").Count.ToString() + " error lines in beamng.log"
-        Get-Content (Join-Path $out "log.txt") -Tail 12
+        Import-Csv $csv | Measure-Object ws_gb, private_gb, vram_mb -Maximum | ForEach-Object { "most of {0}: {1}" -f $_.Property, $_.Maximum }
+        Get-Content (Join-Path $out "log.txt") -Tail 40
     }
     "results" {
         New-Item -ItemType Directory -Force $Results | Out-Null
@@ -149,12 +148,19 @@ switch ($Step) {
         Get-ChildItem $Results -Recurse -File | Measure-Object Length -Sum | ForEach-Object { "{0} files, {1:N0} MB in {2}" -f $_.Count, ($_.Sum / 1MB), $Results }
     }
     "clean" {
+        if (-not (Test-Path (Join-Path $bak "db.json"))) { throw "no backup in ${bak}: nothing restored" }
         foreach ($f in $ext, (Join-Path $mods $InMods)) { if (Test-Path $f) { Remove-Item $f -Force } }
         if (Test-Path $data) { Remove-Item $data -Recurse -Force }
+        $before = Join-Path (Split-Path $temp) "magliaso_pura_before_test"
+        if (Test-Path $before) { if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }; Rename-Item $before (Split-Path $temp -Leaf) }
         Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
         Copy-Item (Join-Path $bak "settings\*") (Join-Path $User "settings") -Recurse -Force
+        Rename-Item $bak ("backup_used_" + (Get-Date -Format "yyyyMMdd_HHmmss"))     # (never an old one restored later)
+        Set-Active "magliaso_pura*" $false                                          # michi's rule: the newest version stays on
+        Set-Active "magliaso_pura_v3.5*" $true
+        Set-Helpers $true
         Show-Mods
-        "left on purpose: $Work (the test zip and the backup)"
+        "left on purpose: $Work (the test zip and the backup), $Results"
     }
     default { throw "unknown step $Step" }
 }
