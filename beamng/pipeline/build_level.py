@@ -979,6 +979,7 @@ FINISH = [
     ("road_seams", "road_seams", "road_seams_step", {"report": True}),   # v3.1.1: ramps, not steps, between road pieces
     ("road_humps", "road_humps", "road_humps_step", {"report": True}),   # v3.6: no single vertices out of the asphalt's plane
     ("pavements", "pavements", "pavements_step", {"report": True}),   # v3.6: every pavement level with its road, no ramps to the next one
+    ("edge_bites", "edge_bites", "edge_bites_step", {"report": True}),   # v3.6: no notches and steps in the edge of the asphalt
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
     ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
@@ -1056,6 +1057,7 @@ FINISH = [
     ("bank_ground", "bank_ground", "bank_ground_step", {"report": True}),   # v3.6: the banks in one look, their ground not stretched
     ("ground_colours", "ground_colours", "ground_colours_step", {"report": True}),   # v3.6: no black meadows: the base colours where they belong
     ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)
+    ("edge_lips", "edge_lips", "edge_lips_step", {"report": True}),   # v3.6: the slopes road_lips left out, on the ground as it is now
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture

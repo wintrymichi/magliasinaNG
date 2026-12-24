@@ -1,8 +1,8 @@
 # v3.6 with one ground (2026-12-24, michi: "puoi fixxare le scarpate una volta per tutte", then, after the renders, "ok
 # quando il malcantone ha finito le scarpate provalo sul pc"). It takes the two zips of the released v3.5 and runs STEPS
-# on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, wall_tops) and their painted lines
-# (straight_lines), then the terrain in the place of the terrain skin (one_ground), the look of its banks (bank_ground) and
-# its colours; then the cross of Bedigliora at the right junction, the guard rails along the edge of the road (rails_fix),
+# on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, edge_bites, wall_tops) and their painted
+# lines (straight_lines), then the terrain in the place of the terrain skin (one_ground), the slopes from the asphalt down to it
+# (edge_lips), the look of its banks (bank_ground) and its colours; then the cross of Bedigliora at the right junction, the guard rails along the edge of the road (rails_fix),
 # and the time trials, with the rally stage 005, on the new roads (race_ground, perf_race). Not wheel_ramps: in the game (32
 # places, 50 good throws each) a tyre went flat 26 times with its ramps and 26 times without.
 # The map becomes ONE zip: there is no _skin zip any more.
@@ -19,9 +19,10 @@ on:
     branches: [claude/project-thread-nckf4z]
     paths: [beamng/nightly/v36_ground_stamp.txt]
 
+# (a new test build does not stop the one before it: that one can already be on its way to the PC)
 concurrency:
-  group: nightly-v36-ground
-  cancel-in-progress: true
+  group: nightly-v36-ground-${{ github.sha }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -94,9 +95,11 @@ jobs:
       STEPS: >-
         road_humps:road_humps:road_humps_step
         pavements:pavements:pavements_step
+        edge_bites:edge_bites:edge_bites_step
         wall_tops:wall_tops:wall_tops_step
         straight_lines:straight_lines:straight_lines_step
         one_ground:one_ground:one_ground_step
+        edge_lips:edge_lips:edge_lips_step
         bank_ground:bank_ground:bank_ground_step
         ground_colours:ground_colours:ground_colours_step
         croce_bedigliora:croce_bedigliora:croce_bedigliora_step

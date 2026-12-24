@@ -502,11 +502,8 @@ def mended(zi, s, change, drop=()):
         m["indices"] = (at, 4, np.concatenate(idx).astype("<u4").tobytes())
         m["primitives"] = (len(prims), 12, np.array(prims, "<i4").tobytes())
         m["vertsPerFrame"] = len(src)
-        lo, hi = float(P[:, 2].min()), float(P[:, 2].max())
         for o in (m, d):
-            b = list(o["bounds"])
-            b[2], b[5] = min(b[2], lo), max(b[5], hi)
-            o["bounds"] = b
+            o["bounds"] = [float(v) for v in np.r_[np.minimum(o["bounds"][:3], P.min(0)), np.maximum(o["bounds"][3:], P.max(0))]]
     if not hit:
         return None
     left = {f & cdae.PRIM_MATERIAL_MASK for m in d["meshes"] if m["type"] == 0
