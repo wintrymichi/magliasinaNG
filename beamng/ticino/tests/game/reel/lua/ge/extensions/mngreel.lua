@@ -17,7 +17,7 @@ local M = {}
 local cfg, phase, t = nil, 'menu', 0
 local iShot, iFrame, quiet, lastLine, begun = 1, 0, 0, nil, false
 local lines, drives = {}, nil
-local pic, simT, simNext, asked, tries, lastXY = 0, 0, 0, nil, 0, nil
+local pic, simT, simNext, asked, tries, lastXY, camSet = 0, 0, 0, nil, 0, nil, nil
 
 local function out(s)
   lines[#lines + 1] = os.date('%H:%M:%S') .. ' ' .. s
@@ -121,6 +121,18 @@ local function carAlpha(a)
   if veh then pcall(function() veh:setMeshAlpha(a, '', false) end) end
 end
 
+-- The driver's seat: since 0.40 the camera is called "occupant.FL", and a teleport takes it away again (asked for "driver"
+-- the game shows the car from behind, scout of 2026-12-24)
+local function carCamera(shot)
+  local name = shot.camera or 'orbit'
+  if name == 'driver' then
+    local ok, real = pcall(function() return core_camera.getDriverCameraNameById(be:getPlayerVehicleID(0)) end)
+    name = ok and real or 'occupant.FL'
+  end
+  core_camera.setByName(0, name)
+  return name
+end
+
 local function count(shot) return cfg.scout and 3 or math.max(2, math.floor(shot.seconds * (cfg.fps or 30) + 0.5)) end
 
 local function nextShot()
@@ -171,7 +183,8 @@ local function run(dt, dtS)
         ticino_stream.followCamera(false)
         carAlpha(1)
         commands.setGameCamera()
-        core_camera.setByName(0, shot.camera or 'orbit')
+        carCamera(shot)
+        camSet = nil
       else
         carAlpha(0)      -- the car never in a flight
         commands.setFreeCamera()
@@ -187,7 +200,7 @@ local function run(dt, dtS)
     local near = lastXY and p and math.abs(p[1] - lastXY[1]) < 1500 and math.abs(p[2] - lastXY[2]) < 1500
     if t > (near and cfg.minWaitNear or cfg.minWait or 20) and (quiet > (cfg.quiet or 6) or late) then
       if late then out('SHOT ' .. shot.id .. ' the streamer never got quiet: check the picture') end
-      if shot.drive then carToStart(shot); carGo(shot) end
+      if shot.drive then carToStart(shot); carGo(shot); camSet = nil end
       out('SHOT ' .. shot.id .. ' start')
       lastXY = p
       phase, t, iFrame = shot.drive and 'drive' or cfg.mode == 'frames' and 'frames' or 'live', 0, 0
@@ -195,6 +208,7 @@ local function run(dt, dtS)
     end
   elseif phase == 'drive' then
     local shot = cfg.shots[iShot]
+    if not camSet and t > 2 then camSet = carCamera(shot); out(shot.id .. ' camera ' .. camSet) end
     if cfg.mode ~= 'frames' then
       if t > (shot.preroll or 0) + shot.seconds + 0.5 then phase = 'driveEnd' end
     elseif t > (shot.preroll or 8) then
