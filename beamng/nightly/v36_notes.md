@@ -21,3 +21,5 @@ It is the v3.5 release with the ground beside the roads made anew, and some smal
 **New**
 - The Malcantone stage of the Rally del Ticino as a time trial: Novaggio - Breno - Aranno, 12 km.
 - The wayside cross of Bedigliora stands at the right junction, where the roads to Curio and Banco meet.
+- A yellow bus of the Ticino valleys, the *PastaAuto*: a configuration of the Wentward DT40L with a Ticino number plate.
+  Livery by rayselmoni.

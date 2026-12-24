@@ -1,0 +1,11 @@
+{
+  "mng_pastaauto_ticino_2_1": {
+    "information": {
+      "authors": "rayselmoni",
+      "name": "PastaAuto - Ticino",
+      "value": 50
+    },
+    "slotType": "licenseplate_design_2_1",
+    "licenseplate_path": "vehicles/common/licenseplates/mng_pastaauto_ti/ticino.sktemplate.json"
+  }
+}

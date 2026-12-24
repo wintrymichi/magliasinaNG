@@ -103,6 +103,7 @@ jobs:
         rails_fix:rails_fix:rails_fix_step
         race_ground:race_ground:race_ground_step
         perf_race:perf_race:race_step
+        pasta_bus:pasta_bus:pasta_bus_step
     steps:
       - name: Disk space
         run: |
