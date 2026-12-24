@@ -39,3 +39,4 @@ All of them are in v3.5 too. No issue opened yet: ask michi.
 | 15 | Steep banks | near (2632, 4193), (807, 4425) | Tufts and bushes that float 0.3-1 m off a very steep bank. | Open. |
 | 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
 | 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |
+| 18 | Lower road that leaves along a wall | (1155, -519) | The dashes of the guide line run under the wall for about 5 m and come out as two rows (new with straight_lines; in v3.5 they lay beside the wall). | Open, small; for the round after v3.6. |
