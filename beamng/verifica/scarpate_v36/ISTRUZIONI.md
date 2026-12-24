@@ -12,8 +12,8 @@ at the height of their road.
 
 First test (2026-12-24, noon): the six places of michi's screenshots were right; left were stretched textures on the steepest
 banks, teeth of ground beside the road, a pavement drawn as a column. The second zip has these mended, and also: the road
-lines laid again as smooth curves, the guard rails in one line, the cross of Bedigliora at the right junction, the rally stage
-Novaggio - Breno - Aranno, invisible ramps at every kerb against punctures.
+lines laid again as smooth curves, the guard rails in one line, the cross of Bedigliora at the right junction and the rally stage
+Novaggio - Breno - Aranno.
 
 ## Rules (michi)
 

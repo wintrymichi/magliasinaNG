@@ -2,7 +2,7 @@
 Take every other Magliaso zip out of `mods` or switch it off (v3.5 and its `_skin.zip`, older nightlies), and clear the
 game's cache once (launcher: Support Tools, Clear Cache). With the launcher choose *Nightly* and press *Update*.
 
-It is the v3.5 release with the ground beside the roads made anew, and five smaller repairs.
+It is the v3.5 release with the ground beside the roads made anew, and some smaller repairs.
 
 **One ground instead of two**
 - Up to v3.5 the slopes beside the roads were a second ground laid over the terrain. Where the two did not meet there were pale
@@ -17,7 +17,6 @@ It is the v3.5 release with the ground beside the roads made anew, and five smal
 - The tops of the walls along the roads are straight.
 - The painted lines are smooth curves (154 km of them laid again). The 30 zones say ZONA 30.
 - The guard rails follow the edge of the road in one line, their pieces joined.
-- Fewer punctures: every kerb, step and edge of the asphalt that a tyre can hit has an invisible ramp.
 
 **New**
 - The Malcantone stage of the Rally del Ticino as a time trial: Novaggio - Breno - Aranno, 12 km.
