@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-24T17:06:50Z",
+ "updated": "2026-12-24T17:09:03Z",
  "sessions": [
   {
    "name": "Rendere il Ticino fluido come il Malcantone",
@@ -15,7 +15,7 @@
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
    "now": null,
-   "read_at": "2026-12-24T17:05:43Z",
+   "read_at": "2026-12-24T17:08:50Z",
    "usage": {
     "cache_read": 384536463,
     "cache_write": 15703717,
@@ -33,11 +33,11 @@
    "name": "Sistemare le scarpate una volta per tutte",
    "session_id": "session_01FD2gfwtUpkwEA6SK4Kk2GU",
    "status": "working",
-   "read_at": "2026-12-24T17:05:43Z",
+   "read_at": "2026-12-24T17:08:50Z",
    "context_used": 363559,
    "context_max": 500000,
    "task_summary": "",
-   "checklist": "✓ Mappa finita in un solo zip da 1,90 GB\n✓ Swarm: sito controllato in nove lingue\n✓ Swarm: aggiornamento dalla v3.5 provato, il giocatore scarica 174 MB invece di 1,9 GB\n✓ Swarm: numeri e frasi delle note confrontati con i dati della build, corretti\n✓ Ultimo controllo sul PC: si carica in 79 s, nessun errore nuovo, i due punti dopo Pura sono lisci\n✓ Gradino 90 m più avanti: è identico nella v3.5, scritto tra i difetti noti\n✓ Release v3.6 online come stabile alle 18:02, stessa mappa anche come nightly\n✓ Annuncio su Discord partito da solo, una volta sola\n✓ Tutto unito in main (PR #193, test passati) e sito aggiornato alla v3.6\n✱ 5 salite cronoscalata rifatte dalla v3.6, con i cespugli che prima mancavano (GitHub ci lavora, circa 15 minuti)\n○ Controllo dei 5 zip e chiusura",
+   "checklist": "✓ Mappa finita in un solo zip da 1,90 GB\n✓ Swarm: sito, numeri delle note e aggiornamento dalla v3.5 controllati\n✓ Ultimo controllo sul PC: si carica in 79 s, nessun errore nuovo, i due punti dopo Pura sono lisci\n✓ Release v3.6 online come stabile alle 18:02, stessa mappa anche come nightly\n✓ Annuncio su Discord partito da solo, una volta sola\n✓ Tutto unito in main (PR #193, test passati) e sito aggiornato alla v3.6\n✓ Codice finale passato al thread del Ticino, PC libero per gli altri\n✱ 5 salite cronoscalata rifatte dalla v3.6, con i cespugli che prima mancavano: tagliate tutte e cinque, GitHub le sta pubblicando\n✱ Provo l'aggiornamento piccolo con i file veri della release, come lo fa il launcher\n○ Controllo dei 5 zip e chiusura",
    "usage": {
     "cache_read": 238510982,
     "cache_write": 5948481,
@@ -257,17 +257,47 @@
    "tokens": 1160188,
    "tool_uses": 21,
    "agent": "Review terrain cache change"
+  },
+  {
+   "id": "toolu_01QedyYUWFFMuetUmayudXQ4",
+   "title": "Check the site in nine languages",
+   "state": "done",
+   "started": "2026-12-24T16:35:24Z",
+   "ended": "2026-12-24T16:41:12Z",
+   "tokens": 1696172,
+   "tool_uses": 31,
+   "agent": "Check the site in nine languages"
+  },
+  {
+   "id": "toolu_013zWAe9jJkM2udwVDRsai6j",
+   "title": "Rehearse the launcher's update to v3.6",
+   "state": "done",
+   "started": "2026-12-24T16:35:36Z",
+   "ended": "2026-12-24T16:47:04Z",
+   "tokens": 1976945,
+   "tool_uses": 39,
+   "agent": "Rehearse the launcher's update to v3.6"
+  },
+  {
+   "id": "toolu_01KVT97cxXYDyuA6xpxHniti",
+   "title": "Fact-check the v3.6 release texts",
+   "state": "done",
+   "started": "2026-12-24T16:35:46Z",
+   "ended": "2026-12-24T16:39:15Z",
+   "tokens": 1032606,
+   "tool_uses": 26,
+   "agent": "Fact-check the v3.6 release texts"
   }
  ],
  "agents": [
   {
    "name": "principale: scarpate",
-   "tokens": 180638095,
-   "cache_read": 175817310,
-   "output": 5660,
-   "fresh": 4820785,
-   "tool_uses": 1235,
-   "messages": 712,
+   "tokens": 293655561,
+   "cache_read": 286405377,
+   "output": 9293,
+   "fresh": 7250184,
+   "tool_uses": 2053,
+   "messages": 1168,
    "model": "claude-opus-5-6",
    "doing": "Bash: Push the corrected note and follow the hill climb jobs",
    "seen": "2026-12-24T17:06:36Z",
@@ -298,6 +328,45 @@
    "doing": "mcp__hearthbot__no_reply_needed:",
    "seen": "2026-12-23T17:58:57Z",
    "state": "completed"
+  },
+  {
+   "name": "Rehearse the launcher's update to v3.6",
+   "tokens": 1976945,
+   "cache_read": 1728249,
+   "output": 76,
+   "fresh": 248696,
+   "tool_uses": 39,
+   "messages": 11,
+   "model": "claude-opus-5-6",
+   "doing": "SubagentHandback:",
+   "seen": "2026-12-24T16:47:04Z",
+   "state": "done"
+  },
+  {
+   "name": "Check the site in nine languages",
+   "tokens": 1696172,
+   "cache_read": 1524333,
+   "output": 85,
+   "fresh": 171839,
+   "tool_uses": 31,
+   "messages": 13,
+   "model": "claude-opus-5-6",
+   "doing": "SubagentHandback:",
+   "seen": "2026-12-24T16:41:12Z",
+   "state": "done"
+  },
+  {
+   "name": "Fact-check the v3.6 release texts",
+   "tokens": 1032606,
+   "cache_read": 857573,
+   "output": 51,
+   "fresh": 175033,
+   "tool_uses": 26,
+   "messages": 8,
+   "model": "claude-opus-5-6",
+   "doing": "SubagentHandback:",
+   "seen": "2026-12-24T16:39:15Z",
+   "state": "done"
   },
   {
    "name": "Review terrain cache change",
@@ -496,19 +565,19 @@
   }
  ],
  "totals": {
-  "tasks_total": 18,
-  "tasks_done": 15,
+  "tasks_total": 21,
+  "tasks_done": 18,
   "tasks_failed": 3,
   "tasks_running": 0,
-  "tokens_finished_agents": 224524107,
-  "finished_with_tokens": 15,
+  "tokens_finished_agents": 229229830,
+  "finished_with_tokens": 18,
   "finished_without_tokens": 3,
-  "tool_uses_finished_agents": 1435,
-  "tokens_all": 586375014,
-  "tokens_cache_read": 565289190,
-  "tokens_fresh_input": 21085824,
-  "tokens_output": 23839,
-  "tool_uses_all": 3998,
+  "tool_uses_finished_agents": 1531,
+  "tokens_all": 704098203,
+  "tokens_cache_read": 679987412,
+  "tokens_fresh_input": 24110791,
+  "tokens_output": 27684,
+  "tool_uses_all": 4912,
   "transcript_span": [
    "2026-12-22T21:47:22Z",
    "2026-12-24T17:06:36Z"
@@ -961,6 +1030,48 @@
    "cmd": "task",
    "state": "done",
    "title": "Review terrain cache change",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:35:24Z",
+   "cmd": "task",
+   "state": "started",
+   "title": "Check the site in nine languages",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:35:36Z",
+   "cmd": "task",
+   "state": "started",
+   "title": "Rehearse the launcher's update to v3.6",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:35:46Z",
+   "cmd": "task",
+   "state": "started",
+   "title": "Fact-check the v3.6 release texts",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:39:15Z",
+   "cmd": "task",
+   "state": "done",
+   "title": "Fact-check the v3.6 release texts",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:41:12Z",
+   "cmd": "task",
+   "state": "done",
+   "title": "Check the site in nine languages",
+   "agent": "swarm"
+  },
+  {
+   "ts": "2026-12-24T16:47:04Z",
+   "cmd": "task",
+   "state": "done",
+   "title": "Rehearse the launcher's update to v3.6",
    "agent": "swarm"
   }
  ]
