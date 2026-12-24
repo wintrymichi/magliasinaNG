@@ -377,6 +377,10 @@ runner (backend) and in the game.
   buffer, a write waits for the other side to read. The fake server reads the pong before it writes the next answer.
 - The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
   as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
+- In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs
+  `MagliasinaLauncher.MainWindow.X` (build failed, CS1061).
+- A push can start more than one workflow (launcher.yml and update_test_release.yml): take the run id by the workflow's name,
+  `actions/workflows/launcher.yml/runs?branch=`. The green run of the other one was once taken for the launcher's tests.
 - The start points on the map (1.17): `Assets/map.png` is `web/map.svg` without names, drawn at 1800x1750 with
   `deviceScaleFactor` 2; `MapX0`, `MapY1`, `MapScale` in `MainWindow.Map.cs` are `make_map.py`'s frame. When the playable
   area changes, make both again. The places come from the level's own scene (`PlayerDropPoints/items.level.json`).
