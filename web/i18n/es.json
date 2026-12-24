@@ -11,7 +11,7 @@
  "header.7": "Descargar",
  "hero.1": "Cada carretera del Malcantone, a escala 1:1.",
  "hero.2": "Un mapa gratuito para BeamNG.drive: 58,6 km² del cantón del Tesino entre el lago de Lugano y la frontera italiana. Construido con datos topográficos suizos, no modelado a mano.",
- "hero.3": "Descargar el launcher <small>Windows · juega ya al Malcantone</small>",
+ "hero.3": "Descargar el launcher <small>Windows · Malcantone y Tesino</small>",
  "hero.4": "Código en GitHub",
  "hero.donate": "Donar con PayPal",
  "hero.5": "Novaggio, Miglieglia y el Alto Malcantone. Captura en el juego de la v3.0, BeamNG.drive 0.39.4.",
@@ -307,8 +307,10 @@
  "safety.text2": "El mapa es una simulación de aficionado: las carreteras, las señales y los límites pueden ser distintos de los reales. No lo uses para aprender a conducir, para orientarte ni para prepararte para correr en una vía pública. Cada uno es responsable de cómo conduce: en la medida en que la ley lo permita, el autor no responde de accidentes, multas o daños en la vida real.",
  "safety.short": "Es un juego: en la carretera real, respeta los límites.",
  "safety.board": "Estos tiempos solo valen en el juego: nunca intentes igualarlos en la carretera real.",
- "ticino.1": "Lugano desde el lago. Captura del juego del mapa del Tesino, en desarrollo.",
- "ticino.2": "El mapa crece del Malcantone a todo el cantón del Tesino, con Lugano, Bellinzona, Locarno y Mendrisio. Todavía se está construyendo y probando: aún no se puede descargar y no hay fecha.",
- "ticino.3": "<strong>Mientras tanto, juega al Malcantone.</strong> El launcher es gratis: instala el mapa, lo mantiene actualizado y arranca el juego directamente en él.",
- "install.now": "<strong>Al Malcantone ya puedes jugar ahora.</strong> <a href=\"./#ticino\">El Tesino está en camino</a> y aún no se puede descargar."
+ "ticino.1": "Lugano desde el lago. Captura del juego del mapa del Tesino.",
+ "ticino.2": "Todo el cantón del Tesino en un solo mapa, de Chiasso al San Gotardo, con Lugano, Bellinzona, Locarno y Mendrisio. Abre la pestaña <em>Tesino</em> del launcher (Windows) y descarga las 87 zonas, unos 55 GB, o solo las ciudades que elijas. Deja libre en el disco más o menos otro tanto.",
+ "ticino.3": "<strong>Es una versión experimental.</strong> La mayoría de los lugares aún no se han revisado en el juego: cuenta con partes que faltan, tirones breves y sin tráfico de IA. En el túnel de carretera del San Gotardo faltan tramos de calzada y el coche cae al vacío; la corrección llega con la próxima actualización. <a href=\"https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly\">Notas y fallos conocidos</a>",
+ "install.now": "<strong>Dos mapas, un launcher:</strong> el Malcantone estable y el <a href=\"./#ticino\">Tesino experimental</a>, en su propia pestaña (unos 55 GB, o solo las ciudades que elijas).",
+ "ticino.0": "Tesino disponible (experimental)",
+ "ticino.4": "<strong>El Malcantone sigue siendo el mapa terminado y estable.</strong> Puedes tener los dos instalados."
 }

@@ -108,8 +108,8 @@ section { padding: 96px 0 0; }
 .install .btn.light { border-color: var(--paper); color: var(--paper); }
 .install .btn.light:hover { background: var(--paper); color: var(--ink); }
 
-/* "Ticino incoming": a direction plate in the hero, the section under it */
-.plate.incoming { width: fit-content; margin-bottom: 18px; text-decoration: none; }
+/* Ticino: a direction plate in the hero, the section under it */
+.plate.incoming { width: fit-content; max-width: none; margin-bottom: 18px; text-decoration: none; }
 .plate.incoming:hover { background: var(--blue-dark); color: #fff; }
 .ticino figure { margin: 0 0 28px; }
 .ticino figure img { width: 100%; height: auto; }
