@@ -50,6 +50,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   numbers, the other writes the drive in the player's diary. Switch them off in a test and on again after it.
 - v3.5 was off in the mods BEFORE the test (left so by an earlier one): "everything as before" would have left michi without a map.
   Look at the state found, and end with the newest version on.
+- The tests of one afternoon (v3.6, 2026-12-24) were planned as 45 + 25 + 45 + 30 minutes one after the other. michi: "c'è 3 ore di
+  test?? sei pazzo". One session of about a quarter of an hour for each zip that may go out: some 14 pictures of the places at risk, one
+  drive, one flight for the fps (`kit.ps1 run ... -Short`); say before the start how long the PC will be busy, in all, and use the
+  minutes of a build for a test another thread needs.
+- A run that is cut short (the game closed by hand) leaves the settings of the test: volume 0, 30 fps. The script puts them back only
+  at its end; the kit now restores the saved settings when a run ends without its "done".
 - PowerShell on an Italian Windows writes 15,5 with "{0:N1}" -f: a comma in a .csv. Use [cultureinfo]::InvariantCulture.
 - jq programs with quotes inside do not get through PowerShell to gh.exe as written: single quotes outside, @tsv inside.
 
@@ -88,6 +94,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A car put on the nearest point of a time trial's line and set to ai "traffic" drove into a small wall and stood there for the
   whole test (2026-12-24, Pura (27, -680)). Better: put it at the start, give the AI the nodes of the map along the line
   (ai.driveUsingPath, see beamng/verifica/scarpate_v36/mngscarpate.lua), stop when it does not move for 20 s, and say so in the log.
+  That way led onto a lane 2 m beside the road and 1 m lower, down to a building site, 6 s after the start (Magliaso (687, -1039)):
+  take only the nodes at the height of the line (0.7 m).
 - One place looks right from michi's viewpoint and wrong from the next: besides the reported places take some at random (12 steep
   banks) and some from the driver's seat. Every defect left after the first test of v3.6 was found in those.
 
