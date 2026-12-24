@@ -66,6 +66,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   still found the whole step. The line of a ramp that touches a kerb gets 2 mm (RIM).
 - Walls higher than KERB_MAX (20 cm) on the asphalt keep their side: a ramp over a 40 cm wall would throw the car over it.
   They can still cut a tyre, as in reality.
+- What an independent probe finds afterwards on the main roads (506 -> 59 steps of 5-45 cm on 1,869 random tracks of 3 m, v3.6)
+  is real walls, smooth steep banks and borders covered by a wall. Not yet tried in the game: kit in `beamng/verifica/gomme_v36`.
+- `ruff_check.py` says "no new findings (0 in the baseline)" and "fixed ..." for everything when ruff is not installed: check
+  `python -m ruff --version` first.
 
 ## Pavements and kerbs (sidewalks)
 
