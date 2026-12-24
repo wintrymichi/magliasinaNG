@@ -191,10 +191,13 @@ class Terrain:
         odd = np.where(fx + fy <= 1, a + (b - a) * fx + (d - a) * fy, e + (d - e) * (1 - fx) + (b - e) * (1 - fy))
         return self.z0 + np.where((r ^ c) & 1, odd, even) * (self.maxh / 65535.0)
 
-    def file(self, q=None, lay=None):
-        """The file with other heights and layers."""
+    def file(self, q=None, lay=None, names=None):
+        """The file with other heights and layers, or with other names of the layers."""
         q, lay = self.q if q is None else q, self.lay if lay is None else lay
-        return self.data[:5] + q.astype("<u2").tobytes() + lay.astype(np.uint8).tobytes() + self.data[5 + 3 * self.n ** 2:]
+        tail = self.data[5 + 3 * self.n ** 2:]
+        if names is not None:
+            tail = struct.pack("<I", len(names)) + b"".join(bytes([len(n)]) + n.encode("ascii") for n in names)
+        return self.data[:5] + q.astype("<u2").tobytes() + lay.astype(np.uint8).tobytes() + tail
 
 
 def write_files(zi, out):
