@@ -143,3 +143,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - One update file per old version. The first form had all the old versions in one file: fine from v3.5 alone (4.5 MB), but with
   v3.4 added every player downloaded 215 MB, found by the dry run of release.yml. The size of the old zips in the name
   tells the launcher which file is its own, without reading a zip.
+- The hill climb levels: `cronoscalata.yml` (branch claude/project-thread-lohfft, not on main) still uploads with `gh release
+  upload`. At its next run call publish_zips.py there, once per level (`--tag cronoscalata --match '<level>.zip'`).
