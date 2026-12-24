@@ -24,7 +24,7 @@ import numpy as np
 import shapely
 import shapely.affinity
 from scipy import sparse
-from scipy.ndimage import gaussian_filter1d, median_filter, uniform_filter1d
+from scipy.ndimage import grey_closing, gaussian_filter1d, median_filter, uniform_filter1d
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -54,16 +54,19 @@ FAIR_OUT = (1.0, 0.25) # m: asphalt wider than the curve by more than this count
 OUT_LEAST = 0.03       # but not less than this: else the curve may cut a bend and nothing calls it back
 FAIR_IN = 0.08         # m the curve may lie outside the asphalt; where it lies further out the asphalt pulls more
 FAIR_PULL, FAIR_MAX = 2.5, 300.0  # by this much more every round, up to this weight
+PIT, PIT_DEEP = 13, 0.35            # cross sections, m: asphalt narrower for less than this is a patch of something else on it
+GAP_PULL = 0.01        # weight of the way between two measured stretches: enough that the curve does not swing out there
 ON_ASPHALT = 0.09      # m of asphalt beside the middle of a line, or it is left out there
 # --- the old lines
 LINE_W = (0.09, 0.21)  # m: the width of a strip that is a line
-LINE_LEN = 0.35        # m: a shorter one is something else
+LINE_LEN = 0.22        # m: a shorter one is something else (the dashes of a guide line inside a hairpin are 0.3 m)
 ALONG = 0.87           # cosine: a line of a road runs along it
 SHARE = 0.85           # of a strip must belong to roads, or it stays as it is
 SAME_PLACE = 0.9       # m: a centre line that lay further than this from the middle has its reason, it stays
 SOLID = 6.5            # m: longer strips are continuous lines
 GUIDE = 0.8            # m: shorter ones are the dashes of a guide line
 CLOSE = 3.0            # m: gaps in an edge line up to this are closed
+GUIDE_GAP = 7.0        # m: dashes of a guide line this close are one, but for a continuous line between them
 GUIDE_MIN = 4.0        # m: a guide line shorter than this inside an edge line becomes a part of it
 PATTERN = {1: (1.0, 2.0), 2: (2.0, 4.0), 3: (3.0, 6.0), 4: (4.0, 2.0)}       # dash, gap (swiss_markings.json)
 MIN_LINE = 0.5         # m
@@ -153,7 +156,7 @@ def long_roads(rows):
 def fair_edge(s, m, good, curv):
     """The edge of the road as a painter follows it: the offset t(s) from the axis near the measured m, whose curve in the
     plan (curvature of the axis + t'') changes its bend as little as possible. Only the cross sections `good` count; asphalt
-    wider than the curve counts less every round (a lay-by), narrower asphalt more, until the curve lies on it."""
+    wider than the curve counts less every round (a lay-by), narrower asphalt more, until the curve lies on it. Over the others it is held loosely to the way between them."""
     n = len(m)
     use = good if good.any() else np.ones(n, bool)
     if n < 6:
@@ -163,14 +166,15 @@ def fair_edge(s, m, good, curv):
     tight = gaussian_filter1d(np.abs(gaussian_filter1d(curv, 3.0 / h)), 5.0 / h)
     lam = np.interp(tight, BEND, FAIR)[1:n - 2] ** 6
     A, B = D3.T @ sparse.diags(lam) @ D3, D3.T @ sparse.diags(lam)
-    m = np.where(use, m, 0.0)
-    pull, w, t = np.ones(n), use.astype(float), np.full(n, float(np.median(m[use])))
+    i = np.arange(n)
+    m = np.where(use, m, np.interp(i, i[use], m[use]))
+    pull, w, t = np.ones(n), np.where(use, 1.0, GAP_PULL), np.full(n, float(np.median(m[use])))
     for out in np.geomspace(*FAIR_OUT, 14):
         par = curv / np.maximum(1 - curv * t, 0.3)        # the bend of a line t beside the axis, but for t''
-        t = splu((A + sparse.diags(w + 1e-9)).tocsc()).solve(w * m - B @ (np.diff(par)[1:n - 2] / h))
+        t = splu((A + sparse.diags(w)).tocsc()).solve(w * m - B @ (np.diff(par)[1:n - 2] / h))
         d = m - t
         pull = np.where(d < -FAIR_IN, np.minimum(pull * FAIR_PULL, FAIR_MAX), pull)
-        w = np.where(use, pull * np.maximum(1 / (1 + (np.maximum(d, 0) / out) ** 4), OUT_LEAST), 0.0)
+        w = np.where(use, pull * np.maximum(1 / (1 + (np.maximum(d, 0) / out) ** 4), OUT_LEAST), GAP_PULL)
     return t
 
 
@@ -219,7 +223,9 @@ def _edges(r, ii, t, on):
         usual = median_filter(np.where(np.isfinite(m), m, np.interp(se, r.s, r.w) / 2), size=min(MOUTH_WIN, len(m) | 1),
                               mode="nearest")
         good = np.isfinite(m) & (m < usual + mr.MOUTH_JUMP)
-        e = fair_edge(se, median_filter(full, size=EDGE_MED, mode="nearest"), good, side * curv)
+        edge = median_filter(full, size=EDGE_MED, mode="nearest")
+        good &= edge > grey_closing(edge, size=min(PIT, len(m) | 1), mode="nearest") - PIT_DEEP
+        e = fair_edge(se, edge, good, side * curv)
         e, raw = side * np.interp(r.s, se, e), side * np.interp(r.s, se, full)
         # the edge as markings_rules took it: the old lines are told apart by it
         usual = median_filter(np.where(np.isfinite(m), m, np.interp(se, r.s, r.w) / 2), size=min(31, len(m) | 1), mode="nearest")
@@ -313,7 +319,7 @@ def assign(roads, C, D, piece, wt):
 def edge_runs(iv):
     """[(a, b, solid)] of an edge line from the strips [(a, b)] of the old one: continuous stretches and guide lines."""
     solid = mr.merge([(a, b) for a, b in iv if b - a >= GUIDE], CLOSE)
-    guide = mr.merge([(a, b) for a, b in iv if b - a < GUIDE], 1.2)
+    guide = mr.merge([(a, b) for a, b in iv if b - a < GUIDE], GUIDE_GAP)
     guide = [g for g in mr.subtract(guide, solid) if g[1] - g[0] >= MIN_LINE]
     out, keep = list(solid), []
     for a, b in guide:
@@ -495,7 +501,7 @@ def at_bedigliora(roads, W, S):
 def straighten(roads, W, Y, S, log=print):
     """The white paint again: (triangles, figures). W, Y: the white and yellow triangles, S: the paved faces."""
     lab, area, width, length, reach = strips(W)
-    is_line = (width > LINE_W[0]) & (width < LINE_W[1]) & (length > LINE_LEN) & (length > 2 * width) & \
+    is_line = (width > LINE_W[0]) & (width < LINE_W[1]) & (length > LINE_LEN) & (length > 1.4 * width) & \
         ((reach > 0.9 * length) | (length > SOLID))     # (a letter's strokes are longer than the letter)
     e = np.stack([W[:, 1] - W[:, 0], W[:, 2] - W[:, 1], W[:, 0] - W[:, 2]], 1)[:, :, :2]
     ln = np.hypot(e[:, :, 0], e[:, :, 1])
@@ -558,6 +564,10 @@ def straighten(roads, W, Y, S, log=print):
         kd = cKDTree(np.concatenate([P for P, _, _ in new]))
         mid = np.stack([np.bincount(lab, W[:, :, i].mean(1)) / np.bincount(lab) for i in (0, 1)], 1)
         gone |= is_line & (length < SCRAP) & np.isfinite(kd.query(mid, distance_upper_bound=0.6)[0])
+        # and the last dashes of a guide line (in a hairpin some lie nearest to no place on the road)
+        dash = np.flatnonzero(is_line & (length < GUIDE))
+        _, chain = connected_components(cKDTree(mid[dash]).sparse_distance_matrix(cKDTree(mid[dash]), 1.3), directed=False)
+        gone[dash] |= np.bincount(chain, gone[dash])[chain] > 0.5 * np.bincount(chain)[chain]
     letters, more, rep["zona"] = zona(W, lab, reach, area, S)
     more += at_bedigliora(roads, W, S)
     rep["new_m"] = round(sum(float(np.hypot(*np.diff(P, axis=0).T).sum()) for P, _, _ in new))

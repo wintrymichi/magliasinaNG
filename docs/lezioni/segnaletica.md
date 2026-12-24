@@ -49,3 +49,23 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   build, so it cannot be rerun on a released level: check it by evaluating `props_osm.steep` on the final ground.
 - OSM ways run where the level has no road (Italy, beyond the corridors): a prop placed along an OSM road must
   first check the carriageway mesh is there (87 of 295 junction poles were in fields).
+
+## The lines of the roads laid again (straight_lines, 2026-12-24)
+
+- Why the lines looked crooked: markings_rules lays every AI road piece on its own, along the measured edge of the asphalt
+  smoothed over 9 m. Every lay-by, mouth and bump of the asphalt showed in the lines, and they jumped sideways where one
+  piece ended and the next began (Bedigliora). straight_lines joins the pieces and lays all lines on curves whose bend
+  changes as little as possible.
+- Failed: running markings_rules again with better geometry on a released level. ai_graph has cut the AI roads and the
+  cantonal layout is patchy: many lines vanished and others changed kind. The step now keeps every decision of the old
+  paint (which line, where from, where to) and changes only the place.
+- Curves by least squares, mistakes made: too little weight on the asphalt let the curve cut the bends (three lines met in
+  a hairpin); an offset curve of an axis with kinks folds inside a hairpin (smooth the axis, take the folds out); with no
+  weight on stretches without a measure the curve swung out by up to 127 m there (GAP_PULL); a dirt track laid across the
+  asphalt read as a narrow road and pinched both edge lines by 2 m (PIT, seen at 2392, 2445). Overall figures hid the last
+  two: compare the new curve with the edge where the old line followed it, and look at the worst places.
+- Telling lines from the rest by size: the strokes of ZONE 30 are as wide as a line (a line reaches as far as it is long);
+  the guide dashes inside a hairpin are only 0.3 m long and stayed behind as doubles with a least length of 0.35 m.
+- A strip that lies near two roads goes to one road as a whole; split by the nearest road it came out in two places.
+- NET_SHAPE of markings_net knows .dae only: on a level with .cdae it finds nothing and says nothing.
+- The text on the road was ZONE 30; in Ticino it is ZONA 30.
