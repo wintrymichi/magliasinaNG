@@ -54,8 +54,9 @@ installs, updates and starts the Malcantone map.
 - **Ticino mods only when needed** (1.11, `Core/TicinoMods.cs`): the ~90 Ticino zips are off in `mods\db.json` by
   default (with them on every start of the game waits about 85 s). «Play» in the Ticino tab turns them on;
   `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
-  included); off again at the launcher's start and before every other map. The tab is shown only on a PC that has the
-  Ticino installed.
+  included); off again at the launcher's start and before every other map. The tab is hidden (next point).
+- **Ticino hidden from everybody** (1.17.1, michi 2026-12-24; the code stays): no tab, no line in the clean-up, no Discord status in it,
+  also with the Ticino installed; its mods stay off. `MagliasinaNG.exe --ticino-tab on` (or `off`) shows it on that PC, where the Ticino is installed.
 - **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
   WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
   heavier than that. Rules: under 4.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
@@ -116,7 +117,7 @@ launcher that should reach the players.
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
-`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
 `--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 

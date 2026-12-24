@@ -27,6 +27,7 @@ namespace MagliasinaLauncher.Core
         public InstalledFile CronoFile { get; set; }          // the hill climb level's zip in mods (launcher 1.8, read only since 1.9)
         public List<InstalledFile> CronoFiles { get; set; } = new List<InstalledFile>();   // every time trial level's zip (Crono.cs)
         public string CronoRace { get; set; }                 // the time trial shown in the tab
+        public bool ShowTicino { get; set; }                  // the Ticino is hidden from everybody (michi, 1.17.1); `--ticino-tab on` shows it
         public string TicinoTowns { get; set; }               // the Ticino's towns to download, "lugano,locarno" (null: everything)
         public string TicinoFolder { get; set; }              // where the Ticino zones go (null: mods), Ticino.cs
         public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)

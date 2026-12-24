@@ -116,6 +116,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   «Start Ticino» finds no level. The one on branch `ticino` (Enable-TicinoMods) does. In-game tests that start the game
   with `-level ticino` must turn the mods on first (`MagliasinaNG.exe --ticino-play`, or db.json).
 
+- 1.17.1: the Ticino is hidden from everybody, also from who has it installed (michi, 2026-12-24). "Hidden for who does not have
+  it" was not enough. The switch is `ShowTicino` in launcher.json (`--ticino-tab on|off`): every new place that names the
+  Ticino in the window has to look at it, and RELEASE.md must not mention it. `--ticino-play` works without the tab.
+
 ## Players without the game
 
 - Players without BeamNG.drive pressed «Install», downloaded 2+ GB that could not run and asked michi on Instagram
