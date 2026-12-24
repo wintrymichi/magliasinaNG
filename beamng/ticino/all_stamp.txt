@@ -42,3 +42,4 @@
 2026-12-23T21:13:57Z Lugano with the clean facades of Piazza Riforma (zone of 20:48Z); Bellinzona and Locarno again with the view distances
 2026-12-23T23:33:58Z Agno/Magliaso, Ponte Tresa, Arbedo, ti_m1_0 again with the view distances (VIEW_K)
 2026-12-24T08:30:18Z all 87 zones (michi), the ones of October where the v3.6 build is missing
+2026-12-24T12:57:20Z the 47 zones inside Ticino built today, then the base
