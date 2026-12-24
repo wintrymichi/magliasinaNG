@@ -1,4 +1,4 @@
-"""beamng/release/discord_changelog.py: the short changelog of a release for Discord."""
+"""beamng/release/discord_changelog.py: the announcement of a release for Discord."""
 import io
 import json
 import os
@@ -34,29 +34,22 @@ def release(**k):
             "prerelease": False, "body": NOTES, **k}
 
 
-def test_brief_from_the_notes():
-    assert dc.brief(NOTES) == ("The test release: faster, with 3.5 m more road.\n\n"
-                               "- **Speed cameras** at 8 places: a flash\n- **Buildings**\n"
-                               "- Plain code bullet on two lines")
+TEXT = "# Un titolo\n\nDue parole.\n\n- **Una** cosa\n"
+DISCORD = os.path.join(HERE, "..", "..", "..", "docs", "discord")
 
 
-def test_in_brief_section_wins():
-    text = dc.brief(NOTES + "\n## In brief\n- Only this. And this.\n")
-    assert text.endswith("road.\n\n- Only this. And this.")
+def test_title_and_text():
+    assert dc.announcement(TEXT) == ("Un titolo", "Due parole.\n\n- **Una** cosa")
+    for bad in ("no title\n\ntext", "# only a title\n", "# t\n" + "x" * 5000):
+        with pytest.raises(ValueError):
+            dc.announcement(bad)
 
 
-def test_long_lines_are_cut_with_the_bold_closed():
-    assert dc.shorten("one two three four", 12) == "one two…"
-    assert dc.shorten("aaaa bbbb, cccc dddd", 14) == "aaaa bbbb…"
-    assert dc.shorten("**" + "word " * 20 + "**", 30).count("**") == 2
-
-
-@pytest.mark.parametrize("version", ["v3.1.1", "v3.2", "v3.3", "v3.4", "v3.5"])
-def test_real_notes_fit_in_a_message(version):
-    with open(os.path.join(HERE, "..", "..", "..", "docs", "release", f"RELEASE_{version}.md"), encoding="utf-8") as f:
-        embed = dc.message(release(body=f.read()))["embeds"][0]
-    assert embed["description"].count("\n- ") >= 2
-    assert len(embed["description"]) < 1600 and "](#" not in embed["description"]
+@pytest.mark.parametrize("name", sorted(n for n in os.listdir(DISCORD) if n.startswith("v")))
+def test_every_announcement_can_be_sent(name):
+    with open(os.path.join(DISCORD, name), encoding="utf-8") as f:
+        embed = dc.message(release(), f.read())["embeds"][0]
+    assert name[:-3] in embed["title"] and len(embed["description"]) < 2000
 
 
 def test_screenshots_first_then_before_and_after():
@@ -68,7 +61,7 @@ def test_screenshots_first_then_before_and_after():
     assert all("/screenshots/v3.1.2/" in u for u in pics("v3.1.2"))  # its renders stay out
     assert [u.rsplit("/", 1)[1] for u in pics("v3.4")][0] == "v34-curio-municipio.jpg"  # renders only
     assert not any("kurhaus" in u for u in pics("v3.4"))  # a single render, no comparison
-    embeds = dc.message(release(), ["a", "b", "c"])["embeds"]
+    embeds = dc.message(release(), TEXT, ["a", "b", "c"])["embeds"]
     assert [e["image"]["url"] for e in embeds] == ["a", "b", "c"] and len({e["url"] for e in embeds}) == 1
 
 
@@ -79,11 +72,12 @@ def test_only_stable_versions_of_the_map():
     assert not dc.is_map(release(draft=True))
 
 
-def run(monkeypatch, capsys, *args, webhook="https://discord.com/api/webhooks/1/secret", **k):
+def run(monkeypatch, capsys, *args, webhook="https://discord.com/api/webhooks/1/secret", text=TEXT, **k):
     sent = []
     monkeypatch.setattr(dc, "get_release", lambda tag: release(**k))
     monkeypatch.setattr(dc, "exists", lambda url: "/abc/" in url)
-    monkeypatch.setattr(dc, "send", lambda url, payload: sent.append(payload) or "42")
+    monkeypatch.setattr(dc, "find_announcement", lambda tag, commit: text)
+    monkeypatch.setattr(dc, "send", lambda url, payload, edit: sent.append(payload) or "42")
     monkeypatch.setenv("DISCORD_WEBHOOK_URL", webhook)
     monkeypatch.setattr(sys, "argv", ["x", *args])
     dc.main()
@@ -104,6 +98,19 @@ def test_nothing_sent_without_webhook_or_in_a_dry_run(monkeypatch, capsys):
     assert run(monkeypatch, capsys, "--dry-run")[0] == []
     with pytest.raises(SystemExit):
         run(monkeypatch, capsys, webhook="https://example.com/api/webhooks/1/secret")
+
+
+def test_nothing_sent_without_the_text(monkeypatch, capsys):
+    with pytest.raises(SystemExit, match="docs/discord/v9.9.md"):
+        run(monkeypatch, capsys, text=None)
+
+
+def test_edit_rewrites_the_message(monkeypatch):
+    calls = []
+    monkeypatch.setattr(dc.urllib.request, "urlopen", lambda req, timeout: calls.append(req) or io.BytesIO(b'{"id": "7"}'))
+    dc.send("https://discord.com/api/webhooks/1/x", dc.message(release(), TEXT), "7")
+    assert calls[0].method == "PATCH" and calls[0].full_url.endswith("/webhooks/1/x/messages/7")
+    assert set(json.loads(calls[0].data)) == {"embeds", "allowed_mentions"}
 
 
 def test_send_waits_when_discord_says_so(monkeypatch):

@@ -138,6 +138,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The pictures of the notes point to main and are there only after the docs PR is merged: the script then takes them
   at the commit of the release run.
 - discord.com is blocked in the cloud container (403): try the text with `--dry-run`, send only from GitHub Actions.
+- The text cut automatically out of the English notes was correct and dull (v3.5, v3.6): since 2026-12-24 every version
+  has its own text, `docs/discord/<version>.md`, in Italian, with jokes and swear words (michi).
 - The first cut of long bullets ended lists at a comma as if they were complete ("77 lamps, far fewer pallets"): now "…".
 
 ## Publish zips with publish_zips.py (2026-12-24)

@@ -9,6 +9,7 @@ Every file of the repository and what it is; the folders of screenshots and rend
 ├── README.md                                 # The main page for players: install, requirements, where to drive, problems
 ├── CHANGELOG.md                              # What changed in each version of the map, newest first
 ├── docs/release/RELEASE_v*.md                # Release notes, one per version (v2.0 … v3.4)
+├── docs/discord/v*.md                       # Discord announcements, one per version (Italian, how to: README.md)
 ├── docs/gallery.md                           # Pictures of every version, with how each was tested
 ├── docs/how_the_map_is_made.md               # The pipeline in short, how a release is built, the panorama dataset
 ├── docs/quality_and_verification.md          # Automatic checks, drive test, photo review, in-game tests

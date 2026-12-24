@@ -12,6 +12,7 @@ on:
     paths:
       - "beamng/pipeline/**"
       - "beamng/release/*.py"
+      - "docs/discord/**"
       - "beamng/release/zip_delta.c"
       - "beamng/dati/swiss_markings.json"
       - ".github/workflows/tests.yml"
@@ -20,6 +21,7 @@ on:
     paths:
       - "beamng/pipeline/**"
       - "beamng/release/*.py"
+      - "docs/discord/**"
       - "beamng/release/zip_delta.c"
       - "beamng/dati/swiss_markings.json"
       - ".github/workflows/tests.yml"
