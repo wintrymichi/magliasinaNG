@@ -1,3 +1,2 @@
 # zones for zone_patch.yml: "all" or zone names, one a line
-ti_0_0
-ti_0_m1
+all

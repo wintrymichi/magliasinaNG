@@ -2068,3 +2068,15 @@ Mistakes of the comparison itself, to not repeat:
 - `croce_bedigliora` moved 180 m in v3.6: its box in `zone_steps.PLACES` had to move too. After a merge compare the
   constants of the steps in PLACES with their boxes, the tests cannot see a place that moved.
 - `edge_lips` (from main) must come before `tunnels`, `pasta_bus` and `race_ground` are Malcantone only (ZONE_SKIP).
+
+## The v3.6 ground steps on built zones (zone_patch.yml, 2026-12-24)
+
+- `one_ground` takes the terrain skin away with its materials; a zone's tunnels use `mp_steep_bank` at their portals and lost it
+  ("material is not defined" in level_check). It now keeps the materials another shape uses, with their pictures.
+- `teeth.py` (in the slicer, for zones older than wall_teeth) held only the vertices under the skin: on a zone without skin it would lower
+  60,000 vertices, up to 6 m. `region_slice.ground_done` leaves it out when finish_steps.json has one_ground done.
+- After the steps some road tiles of a zone have over 65,535 vertices (the game draws those wrongly). The slicer writes them
+  again in pieces (largest mesh of the slice of ti_0_m1: 30,056), so a zone must not go into the game unsliced.
+- New terrain layers (BankFall0-7) need `region_plan.py --level <patched zone>`, and then ALL zones sliced again: the base stops when
+  a slice was made with another number of layers.
+- The ground of ti_0_0 and ti_0_m1 at their border (y = -891) differs as before the steps (at most 0.36 m, 13 samples over 10 cm).

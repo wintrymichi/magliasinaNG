@@ -43,7 +43,7 @@ import json, os, re, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy import ndimage as ndi
-import bng
+import bng, cdae
 from config import LEVEL_NAME
 from level_shapes import (COLLISION, LevelShapes, New, Terrain, mended, normals_of, open_edges, pairs, places, read_rows,
                           texture_goes_on, write_files)
@@ -758,9 +758,29 @@ def drop_skin(G, out):
             r["near"] = [n for n in r["near"] if n not in gone]
         out[races] = json.dumps(o, separators=(",", ":")).encode("utf-8")
     used = b"".join(zi.read(n) for n in zi.NameToInfo if n.endswith("materials.json") and SKIN_DIR not in n)
+    for n in [n for n in zi.NameToInfo if n.startswith(pre[1:]) and n.endswith("materials.json")]:
+        mats = json.loads(zi.read(n))
+        left = mats.keys() & materials_of(zi, {k for k in mats if k.encode() not in used}, pre[1:]) if mats else ()
+        if left:                                                  # (a Ticino zone's tunnels: the banks at the portals)
+            out[n] = json.dumps({k: v for k, v in mats.items() if k in left}, indent=1).encode("utf-8")
+            used += out[n]
     for n in zi.NameToInfo:
-        if n.startswith(pre[1:]) and f"/{n}".encode() not in used:      # (mp_hard_bank uses two of its pictures)
+        if n.startswith(pre[1:]) and n not in out and f"/{n}".encode() not in used:      # (mp_hard_bank uses two of its pictures)
             out[n] = None
+
+
+def materials_of(zi, names, but):
+    """The names (of materials) that a compiled or .dae shape outside the folder `but` uses."""
+    found = set()
+    for n in zi.NameToInfo:
+        if n.startswith(but) or len(found) == len(names):
+            continue
+        if n.endswith(".cdae"):
+            found |= names & {m["name"] for m in cdae.read(zi.path(n))["materials"]}
+        elif n.endswith(".dae"):
+            b = zi.read(n)
+            found |= {k for k in names if re.search(rb'material="%s(-mat)?"' % re.escape(k.encode()), b)}
+    return found
 
 
 # ---------------------------------------------------------------- the step

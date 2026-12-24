@@ -314,3 +314,27 @@ def test_texture_sizes_count_squares(tmp_path):
     with open(os.path.join(root, LV, "art/terrains/main.materials.json")) as f:
         new = json.load(f)
     assert all(new["a"][k] == N for k in ground_colours.SIZES) and new["b"]["baseColorBaseTexSize"] == 256
+
+
+def test_a_material_of_the_skin_that_a_tunnel_uses_stays(tmp_path):
+    import bng, one_ground
+    skin = ("level_objects/terrain_skin", "terrain_skin/skin_a", "mp_steep_bank", sheet(10, 14, 10, 14, lambda x, y: 31 + 0 * x))
+    tube = ("tunnels", "tunnels/tunnel_a", "mp_steep_bank", sheet(30, 34, 10, 14, lambda x, y: 31 + 0 * x))
+    root = level(tmp_path, lambda x, y: 30 + 0 * x, [skin, tube])
+    d = os.path.join(root, LV, "art/shapes/terrain_skin")
+    mats = {k: {"Stages": [{"baseColorMap": f"/{LV}/art/shapes/terrain_skin/{k}.png"}]} for k in ("mp_steep_bank", "mp_fringe")}
+    with open(os.path.join(d, "terrain_skin.materials.json"), "w") as f:
+        json.dump(mats, f)
+    for k in mats:
+        with open(os.path.join(d, k + ".png"), "wb") as f:
+            f.write(b"x")
+
+    class G:
+        zi, lv = bng.LevelFiles(root), LV
+        shapes = ls.LevelShapes(zi, LV)
+    out = {}
+    one_ground.drop_skin(G, out)
+    ls.write_files(G.zi, out)
+    assert sorted(os.listdir(d)) == ["mp_steep_bank.png", "terrain_skin.materials.json"]
+    with open(os.path.join(d, "terrain_skin.materials.json")) as f:
+        assert list(json.load(f)) == ["mp_steep_bank"]

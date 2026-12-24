@@ -22,7 +22,15 @@
   "ForestRock",
   "BankWood",
   "ForestFloorLitter",
-  "ForestFloor2Litter"
+  "ForestFloor2Litter",
+  "BankFall0",
+  "BankFall1",
+  "BankFall2",
+  "BankFall3",
+  "BankFall4",
+  "BankFall5",
+  "BankFall6",
+  "BankFall7"
  ],
  "forestTypes": [
   "cypress_hedge_3m",

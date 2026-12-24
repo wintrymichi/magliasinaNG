@@ -107,6 +107,16 @@ def drop_nan_shapes(tiles, dst):
     return sorted(sh for sh, b in bad.items() if b)
 
 
+def ground_done(level):
+    """The zone went through the pipeline's one_ground (v3.6): its terrain is final and stands without a skin over it. teeth.py
+    held the vertices under the skin; without one it would dig up to 6 m beside the walls."""
+    p = os.path.join(level, "finish_steps.json")
+    if not os.path.exists(p):
+        return False
+    with open(p, encoding="utf-8") as f:
+        return any(n.get("step") == "one_ground" and n.get("state") == "done" for n in json.load(f).get("history", []))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zone", required=True)
@@ -136,7 +146,7 @@ def main():
 
     owner = {k: s for k, z in block_owners(grid, plan).items() if z == s.name}
     teeth_stats, H0 = {}, None
-    if s.H is not None and not a.no_teeth:
+    if s.H is not None and not a.no_teeth and not ground_done(s.dir):
         # the terrain's teeth and saw at the wall feet (teeth.py; the zones were built before the v3.2 wall_teeth
         # step): every height written below (blocks, base maps, far data, forest items) is the fixed one
         import teeth
