@@ -62,7 +62,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   throws, 15 degrees: about 1 of 10. In the game one broken beam of a wheel is a flat tyre (beamstate.lua, beamBroken).
 - A flat "6 m before the edge" was not "something else": the approach had other steps (2.4 m to each side, make_plan had looked only at
   five lines and at the ramped surface). Look at the height profile under the wheel before naming a cause.
-- The height and slope a tyre stands were never measured: the third test does it first (`kit.ps1 -Test steps`).
+- THIRD GAME TEST (one step on a smooth floor, 50 degrees of drift, 4 throws each): vertical 2 cm 0, 3 cm 1, 5 cm 2 flat tyres (all at
+  80 km/h); slopes of 3, 6 and 12 degrees, 3-12 cm high: 0 of 32. TAN is therefore 0.21 (12 degrees) and LIP_MIN 2.5 cm. A height too big for
+  12 degrees within 1.2 m takes the gentlest slope that reaches the ground. New edges on paved ground 2.6 -> 5.5 km (longer sides)
+  against about 1,040 km of steps with a ramp. The game test of these ramps in the old places: `kit.ps1 -Test again`.
 
 - road_seams, road_lips and perf_joints each took one kind of vertical edge away and michi's tyres still went flat. A scan of the
   COLLISION of the whole v3.5 (all shapes, not only the roads) found about 1,200 km of borders with a vertical face of 2-45 cm

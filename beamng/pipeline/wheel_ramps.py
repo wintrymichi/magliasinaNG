@@ -32,11 +32,11 @@ import lite
 import perf_collision as pc
 from config import LEVEL_NAME, TER_X0, TER_Y0
 
-LIP_MIN = 0.03         # m: a smaller step is no edge for a tyre
+LIP_MIN = 0.025        # m: a smaller step is no edge for a tyre (in the game 2 cm never flattened one, 3 cm did)
 LIP_MAX = 0.45         # m: a higher one is a wall, a road on a wall, a step between two levels
 KERB_MAX = 0.20        # m: the same for what stands on paved ground and is no carriageway itself
-TAN = 0.45             # slope of a ramp (24 degrees, as road_lips)
-SLOPE = 0.15           # the slopes go up in steps of this
+TAN = 0.21             # slope of a ramp: 12 degrees never flattened a tyre in the game, 24 degrees did (third test, 2026-12-24)
+SLOPE = 0.1            # the slopes go up in steps of this
 STEEP = 0.9            # the steepest one, on a bank that falls away
 DROP_MAX = 0.6         # m from the border to the foot
 BURY = 0.03            # m: the foot goes this far under the ground

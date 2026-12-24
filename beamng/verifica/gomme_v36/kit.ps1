@@ -13,16 +13,17 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\gomme_v36_prova",
       [string]$Zip = "D:\scarpate_test\magliaso_pura_v3.6_nightly.zip",
       [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
-      [ValidateSet("edges", "where", "steps")][string]$Test = "steps")
+      [ValidateSet("edges", "where", "steps", "again")][string]$Test = "again")
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "magliaso_pura_gomme_test.zip"
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
-# the three tests: with and without ramps (edges), where a tyre goes flat (where), which step it stands (steps, make_steps.py)
+# the three tests: with and without ramps (edges), where a tyre goes flat (where), which step it stands (steps, make_steps.py), the new ramps (again)
 $lua, $planFile, $rampsZip = switch ($Test) {
     "edges" { "mnggomme.lua", "plan.json", "ramps.zip" }
     "where" { "mnggomme2.lua", "plan2.json", "ramps.zip" }
     "steps" { "mnggomme3.lua", "steps\plan.json", "steps\ramps.zip" }
+    "again" { "mnggomme2.lua", "again\plan.json", "again\ramps.zip" }      # the ramps of 12 degrees, make_plan4.py
 }
 $data = Join-Path $User "mnggomme"
 $ext = Join-Path $User "lua\ge\extensions\mnggomme.lua"
