@@ -12,11 +12,18 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$Work = "D:\gomme_test",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\gomme_v36_prova",
       [string]$Zip = "D:\scarpate_test\magliaso_pura_v3.6_nightly.zip",
-      [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120)
+      [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
+      [ValidateSet("edges", "where", "steps")][string]$Test = "steps")
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "magliaso_pura_gomme_test.zip"
 $ErrorActionPreference = "Stop"
 $here = $PSScriptRoot
+# the three tests: with and without ramps (edges), where a tyre goes flat (where), which step it stands (steps, make_steps.py)
+$lua, $planFile, $rampsZip = switch ($Test) {
+    "edges" { "mnggomme.lua", "plan.json", "ramps.zip" }
+    "where" { "mnggomme2.lua", "plan2.json", "ramps.zip" }
+    "steps" { "mnggomme3.lua", "steps\plan.json", "steps\ramps.zip" }
+}
 $data = Join-Path $User "mnggomme"
 $ext = Join-Path $User "lua\ge\extensions\mnggomme.lua"
 $mods = Join-Path $User "mods"
@@ -60,6 +67,23 @@ function Get-VramMB {
     return [int]((& $smi --query-gpu=memory.used --format=csv,noheader,nounits | Select-Object -First 1).Trim())
 }
 
+# the game's cache of the level is of another version: a copy in the backup, back with clean
+$cache = Join-Path $User "temp\levels\magliaso_pura"
+$cacheBak = Join-Path $bak "temp_magliaso_pura"
+function Use-NewCache {
+    if (-not (Test-Path $cacheBak) -and (Test-Path $cache)) {
+        if (Test-Path "$cacheBak.tmp") { Remove-Item "$cacheBak.tmp" -Recurse -Force }
+        Copy-Item $cache "$cacheBak.tmp" -Recurse; Rename-Item "$cacheBak.tmp" (Split-Path $cacheBak -Leaf)
+    }
+    if ((Test-Path $cacheBak) -and (Test-Path $cache)) { Remove-Item $cache -Recurse -Force }
+}
+function Restore-Cache {
+    if (Test-Path $cacheBak) {
+        if (Test-Path $cache) { Remove-Item $cache -Recurse -Force }
+        Copy-Item $cacheBak $cache -Recurse
+    }
+}
+
 Assert-GameClosed
 switch ($Step) {
     "prep" {
@@ -75,8 +99,8 @@ switch ($Step) {
             Get-ChildItem $mods | Select-Object Name, Length, LastWriteTime | Out-File (Join-Path $tmp "mods.txt")
             Rename-Item $tmp (Split-Path $bak -Leaf)
         }
-        Copy-Item (Join-Path $here "mnggomme.lua") $ext -Force
-        Copy-Item (Join-Path $here "plan.json") (Join-Path $data "plan.json") -Force
+        Copy-Item (Join-Path $here $lua) $ext -Force
+        Copy-Item (Join-Path $here $planFile) (Join-Path $data "plan.json") -Force
         Show-Mods
         Select-String -Path (Join-Path $User "settings\settings.json") -Pattern "vibrat|rumble|AudioMasterVol|fpsLimit|GraphicOverall|resolution" |
             ForEach-Object { $_.Line.Trim() }
@@ -93,11 +117,23 @@ switch ($Step) {
             Set-Active "magliaso_pura*" $false
             Set-Active "magliasina_perf*" $false          # (the launcher would send the numbers of the test)
             Set-Active "magliasina_diario*" $false
-            # the ramps as loose files of the level: they win over the zip; clean takes the folder away again
-            if ((Test-Path $over) -and -not (Test-Path (Join-Path $Work "over_is_ours.txt"))) { throw "$over exists and is not ours" }
-            "made by gomme_v36" | Set-Content (Join-Path $Work "over_is_ours.txt")
-            Expand-Archive (Join-Path $here "ramps.zip") $User -Force
+            # the ramps as loose files of the level: they win over the zip. The folder can already hold files of other mods:
+            # only the files listed here are ours, and only they go away with clean
+            $list = Join-Path $Work "our_files.txt"
+            if (-not (Test-Path $list)) {
+                Add-Type -AssemblyName System.IO.Compression.FileSystem
+                $z = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $here $rampsZip))
+                try { $ours = @($z.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName -replace "/", "\" }) } finally { $z.Dispose() }
+                foreach ($n in $ours) { if (Test-Path -LiteralPath (Join-Path $User $n)) { throw "$n exists in the user folder and is not ours" } }
+                $ours | Set-Content $list
+            }
+            Expand-Archive (Join-Path $here $rampsZip) $User -Force
             Copy-Item $Zip $t -Force
+            Use-NewCache
+            # silent from the very start; clean puts the settings back
+            $sf = Join-Path $User "settings\settings.json"; $s = [System.IO.File]::ReadAllText($sf)
+            $s = [regex]::Replace($s, '("AudioMasterVol"\s*:\s*)[-0-9.eE]+', '${1}0'); $null = $s | ConvertFrom-Json
+            [System.IO.File]::WriteAllText($sf, $s, (New-Object System.Text.UTF8Encoding $false))
             if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape($key)) { Set-Active $key $true }
             # (a zip the game does not know yet is on at its first start)
         } else { throw "use new" }
@@ -120,9 +156,9 @@ switch ($Step) {
             Start-Sleep -Seconds 2; $n++
             $g = Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue | Sort-Object WorkingSet64 -Descending | Select-Object -First 1
             if ($g) {
-                Add-Content $csv ([string]::Format([cultureinfo]::InvariantCulture, "{0},{1:F2},{2:F2},{3}", (Get-Date -Format "HH:mm:ss"), ($g.WorkingSet64 / 1GB), ($g.PrivateMemorySize64 / 1GB), (Get-VramMB)))
+                Add-Content $csv ([string]::Format([cultureinfo]::InvariantCulture, "{0},{1:F2},{2:F2},{3}", (Get-Date -Format "HH:mm:ss"), ($g.WorkingSet64 / 1GB), ($g.PrivateMemorySize64 / 1GB), (Get-VramMB))) -ErrorAction SilentlyContinue
             } elseif (((Get-Date) - $t0).TotalSeconds -gt 120) { break }
-            if ($n % 15 -eq 0 -and (Test-Path (Join-Path $out "log.txt"))) { Get-Content (Join-Path $out "log.txt") -Tail 1 }
+            if ($n % 15 -eq 0 -and (Test-Path (Join-Path $out "log.txt"))) { Get-Content (Join-Path $out "log.txt") -Tail 1 -ErrorAction SilentlyContinue }
         }
         Copy-Item (Join-Path $User "beamng.log") (Join-Path $out "beamng.log") -Force -ErrorAction SilentlyContinue
         if (Test-Path (Join-Path $out "done.txt")) { "$What : done" } else { "$What : NOT finished, look at beamng.log" }
@@ -140,10 +176,21 @@ switch ($Step) {
         if (-not (Test-Path (Join-Path $bak "db.json"))) { throw "no backup in ${bak}: nothing restored" }
         foreach ($f in $ext, (Join-Path $mods $InMods)) { if (Test-Path $f) { Remove-Item $f -Force } }
         if (Test-Path $data) { Remove-Item $data -Recurse -Force }
-        $mark = Join-Path $Work "over_is_ours.txt"
-        if (Test-Path $mark) { if (Test-Path $over) { Remove-Item $over -Recurse -Force }; Remove-Item $mark }
+        $list = Join-Path $Work "our_files.txt"
+        if (Test-Path $list) {
+            foreach ($n in Get-Content $list) {
+                $p = Join-Path $User $n
+                if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force }
+                $dir = Split-Path $p                      # then the folders left empty, never above the level's own
+                while ($dir.Length -ge $over.Length -and (Test-Path -LiteralPath $dir) -and -not (Get-ChildItem -LiteralPath $dir -Force)) {
+                    Remove-Item -LiteralPath $dir -Force; $dir = Split-Path $dir
+                }
+            }
+            Remove-Item $list
+        }
         Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
         Copy-Item (Join-Path $bak "settings\*") (Join-Path $User "settings") -Recurse -Force
+        Restore-Cache
         Rename-Item $bak ("backup_used_" + (Get-Date -Format "yyyyMMdd_HHmmss"))     # (never an old one restored later)
         Show-Mods
         "left on purpose: $Work (the test zip and the backup)"
