@@ -19,10 +19,10 @@ import cdae
 from config import LEVEL_NAME
 
 LIMITS = {"statics": (6500, 9500), "streamed": (3000, 4500), "forest_items": (1_800_000, 2_800_000),
-          "always_loaded_mb": (1000, 2300), "streamed_mb": (2800, 4200), "collision_triangles": (9e6, 18e6),
+          "always_loaded_mb": (1000, 2300), "streamed_mb": (2800, 4200), "collision_triangles": (9e6, 14e6),
           "roads": (400, 460), "races": (1, 200), "spawn_pictures": (33, 60)}
 WITH_SKIN = {"statics": (9000, 13000), "streamed": (4000, 8000), "streamed_mb": (3000, 6000),
-             "collision_triangles": (15e6, 30e6)}      # a level that still has its terrain skin (before one_ground.py)
+             "collision_triangles": (15e6, 26e6)}      # a level that still has its terrain skin (before one_ground.py)
 NEEDED = (f"levels/{LEVEL_NAME}/theTerrain.ter", f"levels/{LEVEL_NAME}/stream/index.json",
           f"levels/{LEVEL_NAME}/art/forest/managedItemData.json", f"levels/{LEVEL_NAME}/info.json",
           "lua/ge/extensions/magliaso/stream.lua", "scripts/magliaso_stream/modScript.lua")

@@ -87,8 +87,9 @@ def track(k):
     return [round(float(v), 3) for v in (c[0], c[1], z, d[0], d[1], max(lips), g)]
 
 
-if __name__ == "__main__":
-    root = sys.argv[1]
+def load(root):
+    """The tables the tracks are looked up in (shared with the workers by fork)."""
+    global BASE, RAMPS, PTS, TREES
     lv = f"{root}/levels/magliaso_pura"
     objs = wr.rows(lv)
     wr.prepare(root, objs)
@@ -99,6 +100,10 @@ if __name__ == "__main__":
     PTS, TREES = roads(lv), trees(lv)
     rng = np.random.default_rng(7)
     PTS = PTS[rng.choice(len(PTS), min(N, len(PTS)), replace=False)]
+
+
+if __name__ == "__main__":
+    load(sys.argv[1])
     with get_context("fork").Pool(4) as pool:
         found = [r for r in pool.imap(track, range(len(PTS)), chunksize=200) if r]
     places, used = [], np.zeros((0, 2))
