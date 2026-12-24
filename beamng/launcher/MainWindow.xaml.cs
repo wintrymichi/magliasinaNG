@@ -1019,7 +1019,7 @@ namespace MagliasinaLauncher
         // ------------------------------------------------------------------------------------------------ screenshots
 
         /// <summary>For the build's screenshots: a download in the middle, with made-up numbers.</summary>
-        public void FakeDownload(bool on)
+        public void FakeDownload(bool on, bool patch = false)
         {
             if (on)
             {
@@ -1029,7 +1029,8 @@ namespace MagliasinaLauncher
                 long total = r?.MapSize ?? 2_500_000_000;
                 ShowProgress(new Progress
                 {
-                    Phase = "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Phase = patch ? "patch" : "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Fetched = 5 << 20, ToFetch = 9 << 20,
                     File = 1, Files = r?.MapZips.Count ?? 1, FileName = r?.MapZips.FirstOrDefault()?.Name ?? "",
                 });
             }

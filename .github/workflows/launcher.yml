@@ -819,6 +819,12 @@ jobs:
           $n = ($new.assets | Where-Object name -like 'magliaso_pura*.zip').name
 
           Copy-Item (Join-Path $keep $o) $mods
+          $of = Get-Item (Join-Path $keep $o)
+          [ordered]@{ UserFolder = $usr; Channel = 'nightly'; InstalledTag = 'nightly-old'; InstalledName = 'Nightly v3.5'; InstalledChannel = 'nightly'
+            InstalledFiles = @(@{ Name = $o; Size = $of.Length; Sha256 = (Get-FileHash $of).Hash.ToLower() }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $null = Run @('--screenshots', "$PWD\shots\update", '--shots', 'nightly_update,nightly_patch,nightly_update_de,nightly_patch_ru')
+          if (-not (Select-String -Path $logf -Pattern 'update to update-test: \d{1,8} bytes to download')) { $bad += 'the window did not find what the update downloads' }
           $c = Run @('--install', 'nightly') 200000000
           Write-Host "stopped: $c"; if ($c -ne -1) { $bad += "the first run was not stopped: $c" }
           $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "map update: exit $c" }
