@@ -109,3 +109,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The notice (2026-12-24, michi) is `<aside id="safety">` above the footer of every page but online.html, a line on
   download.html and leaderboards.html. The launcher has the same texts (`safety.*` in Core/Text.cs and Lang/*.txt,
   MainWindow.Safety.cs): change both together, in all nine languages. A new page needs the aside too.
+
+## Pushing a reused branch
+
+- Second site update from the same thread (2026-12-24): the branch, restarted from the new main, was pushed over its old merged head.
+  GitHub compares the two heads, so all of main's changes in between counted as touched paths: `release.yml` (failed at its
+  parameter file, two .json had changed) and `cronoscalata.yml` (would have cut the public hill climb levels again; cancelled in
+  its first step) started from a push that only changed web/. For a second PR use a new branch name, or check
+  `actions/runs?branch=` right after the push and cancel what should not run.
