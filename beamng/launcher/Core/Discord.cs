@@ -17,7 +17,7 @@ namespace MagliasinaLauncher.Core
     {
         /// <summary>The «Application ID» of the MagliasinaNG application on discord.com/developers (public, not a
         /// secret). Empty: the feature is hidden. MAGLIASINA_DISCORD_ID replaces it in the build's tests.</summary>
-        const string AppId = "";
+        const string AppId = "1585568672301187207";
         public const string JoinPage = "https://wintrymichi.ch/online.html";
         const string Picture = "https://wintrymichi.ch/img/logo/apple-touch-icon.png";
 

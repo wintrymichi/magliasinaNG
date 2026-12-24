@@ -59,3 +59,5 @@ in the diary and decide whether to report it on GitHub. All of it stays on your 
 (as soon as the Ticino release has the new installer).
 
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
+
+**Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server. The switch is in Settings.
