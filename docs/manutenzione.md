@@ -10,8 +10,8 @@ sha256, rename them, create the release with the tag on the commit the zips were
 markdown file. At the end it reads the release back through the REST API (the v3.4 run failed after creating the
 release because it asked `gh release view` for the invalid field `isLatest`).
 
-1. Write the notes in `docs/release/RELEASE_<version>.md`, with a section `## In brief` (3 to 6 short bullets): that is
-   what the Discord message says (see below).
+1. Write the notes in `docs/release/RELEASE_<version>.md`, and the Discord announcement in
+   `docs/discord/<version>.md` (Italian, funny: [`docs/discord/README.md`](discord/README.md)). Without it nothing is posted.
 2. Add `beamng/release/<version>.json` on a branch and push (any branch; the cloud sessions cannot create releases
    nor dispatch a workflow that is not on main):
 
@@ -45,18 +45,18 @@ reset by peer": the download is now tried three times.
 
 ## The Discord message: `discord_changelog.yml`
 
-After every new stable version (tag `vX.Y`, never a nightly or the launcher) it posts the short changelog in the
-Discord channel: introduction, a few bullets, links, up to four pictures. The
-pictures are the in-game screenshots of the notes (under a heading with "in the game"), or the before/after renders when
-there are none ("before and after" in the caption). The bullets are the section
-`## In brief` of the notes, or else the first sentences of "What is new" and "Fixes"
-(`beamng/release/discord_changelog.py`, tests in `beamng/pipeline/tests/test_discord_changelog.py`).
+After every new stable version (tag `vX.Y`, never a nightly or the launcher) it posts `docs/discord/<version>.md` in the
+Discord channel, with links and up to four pictures: the in-game screenshots of the release notes (under a heading with
+"in the game"), or the before/after renders when there are none ("before and after" in the caption). The file is read
+from main or at the commit of the release run (`beamng/release/discord_changelog.py`, tests in
+`beamng/pipeline/tests/test_discord_changelog.py`).
 
 - Setup, once: in Discord, channel settings, Integrations, Webhooks, New Webhook, Copy Webhook URL; on GitHub, Settings,
   Secrets and variables, Actions, a repository secret `DISCORD_CHANGELOG_WEBHOOK` with that address. It is a password:
   never in git or in a chat. Without it the workflow sends nothing and only warns.
 - See the message first: `python3 beamng/release/discord_changelog.py --tag v3.5 --dry-run`.
-- Send it for one version: start the workflow by hand with the tag and `dry_run` off (it sends again if it was sent before).
+- Send it for one version: start the workflow by hand with the tag and `dry_run` off (it sends again if it was sent
+  before; with `edit` and the id of a message it rewrites that one).
 
 ## The workflows on main
 
