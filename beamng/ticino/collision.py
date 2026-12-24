@@ -16,6 +16,8 @@ A cell file col/c_<i>_<j>.bin, little endian:
     "TCC1", int32 z0 (cm), uint16 pieces; per piece: uint8 ground type (index into stream.json colGroundTypes),
     uint16 vertices, uint16 triangles, vertices as 3 x uint16 (x, y in cm from the cell corner + XY_OFF_CM, z in cm
     over z0), triangles as 3 x uint16, CLOCKWISE seen from outside (ProceduralMesh's order).
+"TCC2" in place of "TCC1": some pieces lie higher than the uint16 reaches (655 m; a tunnel under a mountain with roads on it).
+    The ground type's byte is type + 32 * k, and the piece's z are over z0 + k * 327.68 m.
 
     collision.build(zone, tiles, level_dir, src_level, out_dir) -> (cell keys, ground types, stats)
 
@@ -36,6 +38,7 @@ CELL_M = 64.0   # a rebuild costs ~0.15 us a cell triangle: 9 cells of 128 m in 
 PIECE_TRIS = 1200           # EarthNG: one ProceduralMesh of ~28 k hung the game; createMesh ~1.7 us a tri; Lua decode ~3 us
 XY_OFF_CM = 16384           # x, y from -163.84 m to +491.51 m round a cell (triangles go to the cell of their centre)
 WELD_M = 0.001
+LIFT_CM, LIFTS, TYPE_BITS = 32768, 8, 32          # TCC2: a piece's lift k (0-7) of 327.68 m each; ground types below 32
 # share of the triangles REMOVED per scene group (the longest prefix wins); 0: kept as they are. What the wheels
 # drive on (roads, sidewalks, islands, railway, bridges) stays exact: on a road mesh the quadric simplification left
 # holes (1.2 % of the surface at 50 %) and moved the edges by up to 0.5 m. The terrain skin is 57 % of the colliding
@@ -194,49 +197,46 @@ DROPPED = [0]
 
 def write_cell(path, x0, y0, parts, types):
     """parts {ground type: [(P, T)]} -> the cell file (module doc). Returns (triangles, pieces). A triangle that does
-    not fit the cell's range (x, y -163..491 m from its corner, z 655 m over z0) is left out (DROPPED counts them):
+    not fit the cell's range (x, y -163..491 m from its corner, z 2.9 km over z0) is left out (DROPPED counts them):
     zone ti_0_5 has one with a corner 561 m from its cell (2026-10-29), and one such triangle stopped the whole slice."""
     zs = np.concatenate([P[:, 2] for lst in parts.values() for P, _ in lst])
-    z0 = int(np.floor(max(zs.min(), np.median(zs) - 300.0) * 100))
-    fitted = {}
-    for g, lst in parts.items():
-        for P, T in lst:
-            V = np.stack([np.round((P[:, 0] - x0) * 100) + XY_OFF_CM, np.round((P[:, 1] - y0) * 100) + XY_OFF_CM,
-                          np.round(P[:, 2] * 100) - z0], 1)
-            okv = (V >= 0).all(1) & (V <= 65535).all(1)
-            okt = okv[T].all(1)
-            if not okt.all():
-                DROPPED[0] += int((~okt).sum())
-                T = T[okt]
-            if len(T):
-                fitted.setdefault(g, []).append((P, T))
-    parts = fitted
-    body, n_tri, n_piece = bytearray(), 0, 0
+    z0 = int(np.floor(max(zs.min(), np.median(zs) - 1500.0) * 100))
+    body, n_tri, n_piece, lifted = bytearray(), 0, 0, False
     for g in sorted(parts):
         P = np.concatenate([P for P, _ in parts[g]])
         off = np.cumsum([0] + [len(p) for p, _ in parts[g]])[:-1]
         T = np.concatenate([t + o for (_, t), o in zip(parts[g], off)])
-        for Pp, Tp in pieces(P, T):
-            V = np.stack([np.round((Pp[:, 0] - x0) * 100) + XY_OFF_CM, np.round((Pp[:, 1] - y0) * 100) + XY_OFF_CM,
-                          np.round(Pp[:, 2] * 100) - z0], 1)
-            if V.min() < 0 or V.max() > 65535:
-                raise ValueError(f"{path}: a vertex out of the cell's range ({V.min()}, {V.max()})")
-            body += struct.pack("<BHH", types.index(g), len(V), len(Tp))
-            body += V.astype("<u2").tobytes()
-            body += Tp[:, [0, 2, 1]].astype("<u2").tobytes()        # counter-clockwise (DAE) -> clockwise
-            n_tri += len(Tp)
-            n_piece += 1
+        if not len(T):
+            continue
+        V = np.stack([np.round((P[:, 0] - x0) * 100) + XY_OFF_CM, np.round((P[:, 1] - y0) * 100) + XY_OFF_CM,
+                      np.round(P[:, 2] * 100) - z0], 1).astype(np.int64)
+        lift = np.clip(V[T, 2].min(1) // LIFT_CM, 0, LIFTS - 1)
+        top = V[T].max(1) - np.stack([0 * lift, 0 * lift, lift * LIFT_CM], 1)
+        ok = (V[T].min(1) >= 0).all(1) & (top <= 65535).all(1)
+        DROPPED[0] += int((~ok).sum())
+        for k in np.unique(lift[ok]):
+            for Pp, Tp in pieces(P, T[ok & (lift == k)]):
+                W = np.stack([np.round((Pp[:, 0] - x0) * 100) + XY_OFF_CM, np.round((Pp[:, 1] - y0) * 100) + XY_OFF_CM,
+                              np.round(Pp[:, 2] * 100) - z0 - k * LIFT_CM], 1)
+                if W.min() < 0 or W.max() > 65535:
+                    raise ValueError(f"{path}: a vertex out of the cell's range ({W.min()}, {W.max()})")
+                body += struct.pack("<BHH", types.index(g) + TYPE_BITS * int(k), len(W), len(Tp))
+                body += W.astype("<u2").tobytes()
+                body += Tp[:, [0, 2, 1]].astype("<u2").tobytes()        # counter-clockwise (DAE) -> clockwise
+                n_tri += len(Tp)
+                n_piece += 1
+                lifted |= bool(k)
     if os.path.lexists(path):
         os.remove(path)
     with open(path, "wb") as f:
-        f.write(b"TCC1" + struct.pack("<iH", z0, n_piece) + bytes(body))
+        f.write((b"TCC2" if lifted else b"TCC1") + struct.pack("<iH", z0, n_piece) + bytes(body))
     return n_tri, n_piece
 
 
 def read_cell(data, x0, y0):
     """The pieces of a cell file (write_cell's bytes) as [(ground type index, P (n, 3) world metres, T (m, 3)
     counter-clockwise)]; x0, y0 the cell's corner."""
-    if data[:4] != b"TCC1":
+    if data[:4] not in (b"TCC1", b"TCC2"):
         raise ValueError("not a collision cell")
     z0, n_piece = struct.unpack_from("<iH", data, 4)
     pos, out = 10, []
@@ -247,8 +247,8 @@ def read_cell(data, x0, y0):
         pos += nv * 6
         T = np.frombuffer(data, "<u2", nt * 3, pos).reshape(-1, 3)[:, [0, 2, 1]].astype(np.int64)
         pos += nt * 6
-        P = np.column_stack([(V[:, 0] - XY_OFF_CM) / 100 + x0, (V[:, 1] - XY_OFF_CM) / 100 + y0, (V[:, 2] + z0) / 100])
-        out.append((int(g), P, T))
+        P = np.column_stack([(V[:, 0] - XY_OFF_CM) / 100 + x0, (V[:, 1] - XY_OFF_CM) / 100 + y0, (V[:, 2] + z0 + (g // TYPE_BITS) * LIFT_CM) / 100])
+        out.append((int(g) % TYPE_BITS, P, T))
     return out
 
 

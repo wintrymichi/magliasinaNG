@@ -916,7 +916,7 @@ function M._setCols(want, i, j)
   return changed
 end
 
--- One collision piece of a cell file (collision.py: TCC1) as a ProceduralMesh, not drawn
+-- One collision piece of a cell file (collision.py: TCC1, TCC2) as a ProceduralMesh, not drawn
 local hasFfi, ffi = pcall(require, 'ffi')
 -- The next piece of the job read into the tables createMesh takes: { ground type, vertices, faces, triangles }
 local function decodePiece(C, job)
@@ -971,7 +971,8 @@ end
 local function colPiece(C, job)
   local d = job.ready or decodePiece(C, job)
   job.ready = nil
-  local gt, verts, faces, nt = d[1], d[2], d[3], d[4]
+  local gt, verts, faces, nt = d[1] % 32, d[2], d[3], d[4]
+  local lift = math.floor(d[1] / 32) * 327.68          -- (TCC2: a piece high over the cell's lowest ones)
   local o = createObject('ProceduralMesh')
   if not o then return nil end
   job.n = job.n + 1
@@ -980,7 +981,7 @@ local function colPiece(C, job)
   S.group:addObject(o.obj or o)
   o:createMesh({ { { verts = verts, normals = { { x = 0, y = 0, z = 1 } }, uvs = { { u = 0, v = 0 } }, faces = faces,
                      material = 'tc_col_' .. string.lower(C.types[gt + 1] or 'default') } } })
-  o:setPosition(vec3(job.x0, job.y0, job.z0))
+  o:setPosition(vec3(job.x0, job.y0, job.z0 + lift))
   -- not drawn: collision only (EarthNG: setRenderEnabled(false) keeps the collision, setHidden drops it)
   if not pcall(function() o:setRenderEnabled(false) end) then C.noRenderOff = true end
   C.tris = (C.tris or 0) + nt         -- live triangles of the cells (made minus deleted)
@@ -996,7 +997,7 @@ local function openCell(C)
   if not k then return false end
   local ab = not C.live[k] and C.want and C.want[k]
   local data = ab and readFile(files.map(string.format(M.COL_FILE, S.level, ab[1], ab[2])))
-  if data and data:sub(1, 4) == 'TCC1' then
+  if data and (data:sub(1, 4) == 'TCC1' or data:sub(1, 4) == 'TCC2') then
     local b1, b2, b3, b4 = data:byte(5, 8)
     local z0 = b1 + 256 * b2 + 65536 * b3 + 16777216 * b4
     if z0 >= 2147483648 then z0 = z0 - 4294967296 end
