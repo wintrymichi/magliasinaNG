@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-24T17:06:31Z",
+ "updated": "2026-12-24T17:06:50Z",
  "sessions": [
   {
    "name": "Rendere il Ticino fluido come il Malcantone",
@@ -10,8 +10,8 @@
    "task_summary": "",
    "context_used": 365994,
    "context_max": 500000,
-   "rate_5h": 0.08,
-   "rate_7d": 0.15,
+   "rate_5h": 0.21,
+   "rate_7d": 0.17,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
    "now": null,
@@ -25,7 +25,7 @@
    },
    "key": "",
    "short": "Ticino",
-   "rate_read_at": "2026-12-24T16:08:35Z"
+   "rate_read_at": "2026-12-24T17:06:03Z"
   },
   {
    "key": "scarpate",
@@ -45,11 +45,11 @@
     "output": 1914624,
     "cost_usd": 133.83216897
    },
-   "rate_5h": 0.08,
-   "rate_7d": 0.15,
+   "rate_5h": 0.21,
+   "rate_7d": 0.17,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T16:08:35Z"
+   "rate_read_at": "2026-12-24T17:06:03Z"
   },
   {
    "key": "terreno",
@@ -69,11 +69,11 @@
     "output": 117337,
     "cost_usd": 10.86465387
    },
-   "rate_5h": 0.08,
-   "rate_7d": 0.15,
+   "rate_5h": 0.21,
+   "rate_7d": 0.17,
    "rate_5h_resets": "2026-12-24T20:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T16:08:35Z"
+   "rate_read_at": "2026-12-24T17:06:03Z"
   }
  ],
  "tasks": [
@@ -261,29 +261,29 @@
  ],
  "agents": [
   {
-   "name": "principale: Ticino",
-   "tokens": 168515834,
-   "cache_read": 165181494,
-   "output": 8415,
-   "fresh": 3334340,
+   "name": "principale: scarpate",
+   "tokens": 180638095,
+   "cache_read": 175817310,
+   "output": 5660,
+   "fresh": 4820785,
    "tool_uses": 1235,
-   "messages": 672,
+   "messages": 712,
    "model": "claude-opus-5-6",
-   "doing": "Bash: Start joining 39 zones and read the publish workflow",
-   "seen": "2026-12-24T16:08:42Z",
+   "doing": "Bash: Push the corrected note and follow the hill climb jobs",
+   "seen": "2026-12-24T17:06:36Z",
    "state": "working"
   },
   {
-   "name": "principale: scarpate",
-   "tokens": 173818944,
-   "cache_read": 169190261,
-   "output": 5421,
-   "fresh": 4628683,
-   "tool_uses": 1170,
-   "messages": 682,
+   "name": "principale: Ticino",
+   "tokens": 173885410,
+   "cache_read": 170514973,
+   "output": 8532,
+   "fresh": 3370437,
+   "tool_uses": 1259,
+   "messages": 687,
    "model": "claude-opus-5-6",
-   "doing": "Bash: Read the kit's game script and the punctures' kit",
-   "seen": "2026-12-24T13:40:28Z",
+   "doing": "mcp__hearthbot__no_reply_needed:",
+   "seen": "2026-12-24T17:03:42Z",
    "state": "working"
   },
   {
@@ -504,14 +504,14 @@
   "finished_with_tokens": 15,
   "finished_without_tokens": 3,
   "tool_uses_finished_agents": 1435,
-  "tokens_all": 574186287,
-  "tokens_cache_read": 553328662,
-  "tokens_fresh_input": 20857625,
-  "tokens_output": 23483,
-  "tool_uses_all": 3909,
+  "tokens_all": 586375014,
+  "tokens_cache_read": 565289190,
+  "tokens_fresh_input": 21085824,
+  "tokens_output": 23839,
+  "tool_uses_all": 3998,
   "transcript_span": [
    "2026-12-22T21:47:22Z",
-   "2026-12-24T16:08:42Z"
+   "2026-12-24T17:06:36Z"
   ]
  },
  "events": [
