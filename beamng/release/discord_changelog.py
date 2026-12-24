@@ -87,8 +87,11 @@ def brief(notes):
         lines = ["- " + plain(b) for b in own]
     else:
         new, fixes = bullets(section(notes, "What is new")), bullets(section(notes, "Fixes"))
-        lines = ["- " + shorten(b, MAX_LINE) for b in new[:MAX_NEW] + fixes[:MAX_FIXES]]
-        more = len(new[MAX_NEW:]) + len(fixes[MAX_FIXES:])
+        some = new[:MAX_NEW] + fixes[:MAX_FIXES]
+        more = len(new) + len(fixes) - len(some)
+        if more == 1:  # the line "and 1 more" would take the same room
+            some, more = new + fixes, 0
+        lines = ["- " + shorten(b, MAX_LINE) for b in some]
         if more:
             lines.append(f"- …and {more} more")
     text = intro(notes)
