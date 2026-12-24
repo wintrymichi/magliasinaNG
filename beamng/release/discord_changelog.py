@@ -123,6 +123,7 @@ def news(text, now, commit=None):
     payload = message({"html_url": LAUNCHER_PAGE, "published_at": now}, text, reachable(urls, commit))
     embed = payload["embeds"][0]
     embed["description"] = embed["description"].replace("[Tutte le novità]", "[Come funziona]", 1)
+    embed["footer"] = {"text": "MagliasinaNG per BeamNG.drive"}
     return payload
 
 
