@@ -980,6 +980,7 @@ FINISH = [
     ("road_humps", "road_humps", "road_humps_step", {"report": True}),   # v3.6: no single vertices out of the asphalt's plane
     ("pavements", "pavements", "pavements_step", {"report": True}),   # v3.6: every pavement level with its road, no ramps to the next one
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
+    ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
     ("skin_grass", "steep_skin", "skin_grass_step", {"report": True}),   # v3.1.2: the meadow banks grass, not pale earth

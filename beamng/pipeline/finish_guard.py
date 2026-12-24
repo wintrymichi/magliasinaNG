@@ -69,6 +69,7 @@ STEPS = {
     "road_humps": step(False, after=["road_seams"]),
     "pavements": step(False, after=["sidewalks", "road_seams", "road_humps"]),
     "wall_tops": step(True, after=["pavements"]),
+    "straight_lines": step(False, after=["markings", "road_seams", "road_humps", "pavements"]),
     "steep_skin": step(False),
     "steep_yards": step(False, after=["steep_skin"]),
     "skin_grass": step(False, after=["steep_skin"]),
