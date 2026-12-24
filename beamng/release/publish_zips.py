@@ -1,0 +1,143 @@
+"""Puts the zips of a version on a GitHub release together with their update files (zip_patch.py), so the launcher downloads
+only what changed. The one way to publish a zip that players install:
+
+    python publish_zips.py --tag nightly --match 'magliaso_pura*.zip' --old-tag v3.5 NEW.zip [NEW_skin.zip]
+
+1. the old versions: the zips on the release now (what players of this release have) and those of every --old-tag;
+2. a new zip not written by Python's zipfile is written again (zip_patch.normalise), IN PLACE: do this before testing or
+   signing off a zip. --as-is leaves the bytes alone (a stable release takes the tested nightly's bytes);
+3. the update files; 4. upload: first the update files, then the zips (an update file for another zip than the one on the
+   release is ignored by the launcher, so nobody meets a half-changed release);
+5. with --prune: zips of --match that the new version does not have leave the release, with their update files.
+
+Needs gh (GH_TOKEN, GH_REPO) and gcc. --dry-run does everything but touch the release.
+"""
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import zip_patch
+
+LIMIT = 2147483648          # GitHub refuses an asset of 2 GiB
+
+
+def gh(*args, **kw):
+    return subprocess.run(["gh", *args], check=True, **kw)
+
+
+def assets(tag):
+    """{name: (sha256 or None, id)} of a release (a draft too), {} when there is no such release."""
+    repo = os.environ["GH_REPO"]
+    rid = None
+    for page in range(1, 6):
+        rows = json.loads(gh("api", "repos/%s/releases?per_page=100&page=%d" % (repo, page), capture_output=True).stdout)
+        rid = next((r["id"] for r in rows if r["tag_name"] == tag), None)
+        if rid or len(rows) < 100:
+            break
+    out = {}
+    if rid is None:
+        return out
+    for page in range(1, 11):
+        rows = json.loads(gh("api", "repos/%s/releases/%d/assets?per_page=100&page=%d" % (repo, rid, page),
+                             capture_output=True).stdout)
+        out.update({a["name"]: ((a.get("digest") or "")[7:] or None, a["id"]) for a in rows})
+        if len(rows) < 100:
+            break
+    return out
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 22), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def fetch(tag, name, sha, folder):
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name)
+    for i in range(3):
+        if subprocess.run(["gh", "release", "download", tag, "--pattern", name, "--dir", folder, "--clobber"]).returncode == 0 \
+                and (sha is None or sha256(path) == sha):
+            return path
+        print("%s of %s: again" % (name, tag), flush=True)
+    raise SystemExit("%s of %s could not be downloaded" % (name, tag))
+
+
+def upload(tag, path):
+    for i in range(3):
+        if subprocess.run(["gh", "release", "upload", tag, path, "--clobber"]).returncode == 0:
+            return
+        print("%s: again" % os.path.basename(path), flush=True)
+    raise SystemExit("%s could not be uploaded" % path)
+
+
+def is_zip(name, match):
+    return name.endswith(".zip") and "report" not in name.lower() and fnmatch.fnmatchcase(name, match)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("zips", nargs="+")
+    ap.add_argument("--tag", required=True)
+    ap.add_argument("--match", required=True, help="names of the zips of a version on the releases")
+    ap.add_argument("--old-tag", action="append", default=[], help="another release whose players update to this one")
+    ap.add_argument("--as-is", action="store_true")
+    ap.add_argument("--prune", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    a = ap.parse_args(argv)
+
+    if not a.as_is:
+        for z in a.zips:
+            if zip_patch.normalise(z, z + ".n"):
+                os.replace(z + ".n", z)
+    new = {os.path.basename(z): (z, sha256(z)) for z in a.zips}
+    for n, (z, _) in new.items():
+        if os.path.getsize(z) >= LIMIT:
+            raise SystemExit("%s has 2 GiB or more: GitHub refuses it" % n)
+
+    here = assets(a.tag)
+    work = tempfile.mkdtemp(prefix="old_zips_", dir=os.environ.get("RUNNER_TEMP"))
+    try:
+        olds, seen = [], {frozenset(s for _, s in new.values())}
+        for k, tag in enumerate([a.tag] + a.old_tag):
+            rel = here if tag == a.tag else assets(tag)
+            names = {n: v[0] for n, v in rel.items() if is_zip(n, a.match)}
+            key = frozenset(names.values())
+            if not names or key in seen:
+                print("%s: %s" % (tag, "no such zips" if not names else "the same zips as another version"), flush=True)
+                continue
+            seen.add(key)
+            olds.append([fetch(tag, n, s, os.path.join(work, str(k))) for n, s in sorted(names.items())])
+        for n, (z, sha) in new.items():
+            if olds:
+                zip_patch.make(z, olds, z + zip_patch.SUFFIX, a.jobs)
+                if not a.dry_run:
+                    upload(a.tag, z + zip_patch.SUFFIX)
+        for n, (z, sha) in new.items():
+            if a.dry_run or here.get(n, (None,))[0] == sha:
+                print("%s: %s" % (n, "dry run" if a.dry_run else "there already"), flush=True)
+            else:
+                upload(a.tag, z)
+        gone = [n for n in here if n not in new and is_zip(n, a.match)] if a.prune else []
+        gone += [n for n in here if n.endswith(zip_patch.SUFFIX) and is_zip(n[:-len(zip_patch.SUFFIX)], a.match)
+                 and (n[:-len(zip_patch.SUFFIX)] in gone or n[:-len(zip_patch.SUFFIX)] not in here and n[:-len(zip_patch.SUFFIX)] not in new)]
+        for n in gone:
+            print("%s leaves %s" % (n, a.tag), flush=True)
+            if not a.dry_run:
+                gh("api", "-X", "DELETE", "repos/%s/releases/assets/%d" % (os.environ["GH_REPO"], here[n][1]))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

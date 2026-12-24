@@ -195,6 +195,19 @@ namespace MagliasinaLauncher.Core
             return r;
         }
 
+        /// <summary>Bytes [start, end) of the asset; link: where an earlier answer came from (the storage's own signed
+        /// address, no token there), or null.</summary>
+        public async Task<HttpResponseMessage> OpenRange(Asset a, string link, long start, long end, CancellationToken ct)
+        {
+            var req = Req(link ?? (Token != null && a.ApiUrl != null ? a.ApiUrl : a.Url), "application/octet-stream");
+            req.Headers.Range = new RangeHeaderValue(start, end - 1);
+            var r = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (r.IsSuccessStatusCode) return r;
+            int code = (int)r.StatusCode;
+            r.Dispose();
+            throw new System.IO.IOException("answer " + code);
+        }
+
         public async Task<string> Text(Asset a, CancellationToken ct)
         {
             using (var r = await Open(a, 0, ct)) return await r.Content.ReadAsStringAsync();

@@ -13,12 +13,13 @@ namespace MagliasinaLauncher.Core
     /// <summary>One run of the Ticino's installer (install_ticino.ps1) without a window (since launcher 1.10). Its lines go
     /// to the launcher's log and say which zip it is at; the bytes come from the size of that zip's .part in
     /// &lt;user&gt;\ticino_download, so it works with the installer already on the release.</summary>
-    public sealed class TicinoInstall
+    public sealed partial class TicinoInstall
     {
         public sealed class State
         {
-            public string Phase = "prepare";    // prepare | check | download | verify | retry | finish
+            public string Phase = "prepare";    // prepare | patch | check | download | verify | retry | finish
             public long Done, Total;            // bytes of all the Ticino's zips
+            public long Fetched;                // phase patch: bytes downloaded so far (Done counts what is built too)
             public long Left;                   // bytes still to download
             public double BytesPerSecond;       // now
             public double Mean;                 // over the last minutes, checks included: the time left comes from it
@@ -43,6 +44,7 @@ namespace MagliasinaLauncher.Core
         readonly string user, work;
         readonly string[] places;
         readonly List<string> zones;            // null: every zone
+        readonly Release release;
         string current;
         bool finishing, started;
 
@@ -50,6 +52,7 @@ namespace MagliasinaLauncher.Core
         {
             this.user = user;
             this.zones = zones;
+            release = r;
             work = Path.Combine(user, "ticino_download");
             foreach (var a in Ticino.Zips(r, zones)) size[a.Name] = a.Size;
             st.Files = size.Count;
@@ -145,20 +148,27 @@ namespace MagliasinaLauncher.Core
                 mean.Track(st.Done);
                 st.BytesPerSecond = st.Phase == "verify" ? 0 : now.BytesPerSecond;
                 st.Mean = mean.BytesPerSecond;
-                return new State
-                {
-                    Phase = st.Phase, Done = st.Done, Total = st.Total, Left = st.Left, BytesPerSecond = st.BytesPerSecond, Mean = st.Mean,
-                    File = st.File, Files = st.Files, FileName = st.FileName,
-                };
+                return Copy();
             }
         }
+
+        State Copy() => new State
+        {
+            Phase = st.Phase, Done = st.Done, Total = st.Total, Left = st.Left, Fetched = st.Fetched, BytesPerSecond = st.BytesPerSecond, Mean = st.Mean,
+            File = st.File, Files = st.Files, FileName = st.FileName,
+        };
 
         static string Q(string v) => "'" + v.Replace("'", "''") + "'";
 
         /// <summary>Runs the installer to its end. Cancelling (or the launcher closing) stops it and its curl; the .part
         /// stays and the next run goes on from it. The last step (a few seconds) and a removal are never cut.</summary>
-        public async Task Run(string ps1, string game, string folder, bool uninstall, Action<State> report, CancellationToken ct)
+        public async Task Run(string ps1, string game, string folder, bool uninstall, Action<State> report, CancellationToken ct, GitHub gh = null)
         {
+            if (!uninstall && gh != null)
+            {
+                try { await Task.Run(() => FromInstalled(gh, release, report, ct), ct); }
+                catch (Exception e) when (!(e is OperationCanceledException)) { Log.Write("ticino update: " + e.Message + ": the installer goes on"); }
+            }
             var args = new List<string> { "-Tag", Q(Ticino.Tag), "-UserFolder", Q(user) };
             if (!string.IsNullOrEmpty(game)) { args.Add("-GameFolder"); args.Add(Q(game)); }
             if (uninstall) args.Add("-Uninstall");

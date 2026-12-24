@@ -368,7 +368,9 @@ namespace MagliasinaLauncher
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
             string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
-            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (left < r.MapSize && !inst.Matches(r)
+            long cost = installed && !inst.Matches(r) ? UpdateCost(r) : -1;
+            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (cost >= 0 && cost < left
+                ? T.F("download.patch", T.Size(cost), T.Size(r.MapSize)) : left < r.MapSize && !inst.Matches(r)
                 ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
@@ -404,6 +406,32 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.none"), "Grey");
                 PrimaryButton.Content = T.Get("btn.install");
+            }
+        }
+
+        readonly Dictionary<string, long> updateCosts = new Dictionary<string, long>();
+
+        /// <summary>Bytes the update to r downloads when only what changed is taken, -1 while it is not known (looked up
+        /// once in the background: the release's small update files) or when it has to be downloaded whole.</summary>
+        long UpdateCost(Release r)
+        {
+            string key = s.InstalledTag + "|" + string.Join("|", s.InstalledFiles.Select(f => f.Sha256)) + ">" + string.Join("|", r.MapZips.Select(a => a.Sha256));
+            if (updateCosts.TryGetValue(key, out long known)) return known;
+            if (download != null || !r.MapZips.Any(a => Updates.Of(r, a) != null)) return -1;
+            updateCosts[key] = -1;
+            LookUp();
+            return -1;
+
+            async void LookUp()
+            {
+                try
+                {
+                    long c = await inst.UpdateCost(r, CancellationToken.None);
+                    Log.Write($"update to {r.Tag}: {c} bytes to download of {r.MapSize}");
+                    updateCosts[key] = c;
+                    if (c >= 0) Render();
+                }
+                catch (Exception e) { Log.Write("update size: " + e.Message); }
             }
         }
 
@@ -547,6 +575,11 @@ namespace MagliasinaLauncher
             Bar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
             if (p.Phase == "verify") { ProgressText.Text = T.Get("dl.verify"); ProgressSpeed.Text = ""; }
             else if (p.Phase == "finish") { ProgressText.Text = T.Get("dl.finish"); ProgressSpeed.Text = ""; }
+            else if (p.Phase == "patch")
+            {
+                ProgressText.Text = T.F("dl.patch", T.Size(p.Fetched), T.Size(p.ToFetch));
+                ProgressSpeed.Text = Speed.Time(p.BytesPerSecond, p.Total - p.Done);
+            }
             else
             {
                 ProgressText.Text = T.F("dl.progress", T.Size(p.Done), T.Size(p.Total));

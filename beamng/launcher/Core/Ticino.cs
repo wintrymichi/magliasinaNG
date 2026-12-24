@@ -53,7 +53,7 @@ namespace MagliasinaLauncher.Core
         static readonly Regex ZipName = new Regex(@"^ticino_(.+)_\d+\.zip$", RegexOptions.IgnoreCase);
 
         /// <summary>"ti_1_0" of ticino_ti_1_0_2.zip, "base" of ticino_base_1.zip.</summary>
-        static string ZoneOf(string zip)
+        internal static string ZoneOf(string zip)
         {
             var m = ZipName.Match(zip);
             return m.Success ? m.Groups[1].Value.ToLowerInvariant() : zip.ToLowerInvariant();

@@ -134,6 +134,7 @@ namespace MagliasinaLauncher.Core
             ["ticino.towns.get"] = new[] { "Scarica le zone mancanti ({0})", "Download the missing zones ({0})" },
             ["ticino.dl.prepare"] = new[] { "Preparo il download…", "Getting the download ready…" },
             ["ticino.dl.check"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
+            ["ticino.dl.patch"] = new[] { "Aggiorno solo quello che è cambiato · {0} scaricati", "Updating only what changed · {0} downloaded" },
             ["ticino.dl.verify"] = new[] { "{0} di {1} · controllo il file", "{0} of {1} · checking the file" },
             ["ticino.dl.retry"] = new[] { "{0} di {1} · connessione interrotta, riprovo", "{0} of {1} · connection lost, trying again" },
             ["ticino.dl.finish"] = new[] { "Ultimi passaggi…", "Last steps…" },
@@ -165,6 +166,7 @@ namespace MagliasinaLauncher.Core
             ["state.verifying"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
             ["released"] = new[] { "Uscita il {0}", "Released {0}" },
             ["download.size"] = new[] { "Download: {0}", "Download: {0}" },
+            ["download.patch"] = new[] { "Aggiornamento: solo {0} da scaricare invece di {1}", "Update: only {0} to download instead of {1}" },
             ["download.left"] = new[] { "Download: ancora {0} di {1} (riprende da dove si era fermato)", "Download: {0} of {1} left (goes on where it stopped)" },
             ["zips"] = new[] { "{0} file", "{0} files" },
 
@@ -176,6 +178,8 @@ namespace MagliasinaLauncher.Core
             ["play.old"] = new[] { "Gioca con la versione installata ({0})", "Play the installed version ({0})" },
 
             ["dl.progress"] = new[] { "{0} di {1}", "{0} of {1}" },
+            ["dl.patch"] = new[] { "Aggiorno solo quello che è cambiato: {0} di {1} scaricati", "Updating only what changed: {0} of {1} downloaded" },
+            ["dl.timeleft"] = new[] { "ancora {0}", "{0} left" },
             ["dl.speed"] = new[] { "{0}/s · ancora {1}", "{0}/s · {1} left" },
             ["dl.estimating"] = new[] { "calcolo il tempo rimanente…", "working out the time left…" },
             ["dl.file"] = new[] { "File {0} di {1}: {2}", "File {0} of {1}: {2}" },

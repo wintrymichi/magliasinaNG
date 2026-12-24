@@ -454,7 +454,7 @@ namespace MagliasinaLauncher
                     if (key == last && ++tick % 5 != 0) return;
                     last = key;
                     Log.Write($"ticino progress: {p.Phase} {p.File}/{p.Files} {p.FileName} {p.Done}/{p.Total} left {p.Left} | {Speed.Text(p.BytesPerSecond, p.Mean, p.Left)}");
-                }, stop.Token);
+                }, stop.Token, gh);
                 Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r)}");
                 code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r) ? 0 : 2;
             }
