@@ -86,6 +86,40 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
 
+## Ticino installer without a window, time left (1.10.0, 2026-12-23)
+
+- The Ticino's install_ticino.ps1 runs hidden (CreateNoWindow, stdout and stderr read all the time: curl draws its bar on
+  stderr and a full pipe would stop it). No change to the script was needed: its `[i/n] name (size)` lines say which zip
+  it is at, the size of `<user>\ticino_download\<zip>.part` gives the bytes. Changing the wording of those lines in
+  install_ticino.ps1 breaks the bar: keep them, or change Core/TicinoInstall.cs too.
+- Without a window the player cannot close it any more, and killing powershell.exe leaves its curl.exe downloading: both
+  are in a job object (Core/Job.cs) that ends them when the player cancels or the launcher closes or dies. In the last
+  step (db.json, helper, install.json) the job no longer kills.
+- The time left of the Ticino comes from the mean of the last 3 minutes, sha256 checks included; the speed shown from
+  the last 10 seconds. A part of an earlier try or a zip already there must not count as speed (Speed.Rebase).
+- First CI run: "Get-FileHash is not recognized". Windows PowerShell 5.1 started under PowerShell 7 inherits its
+  PSModulePath and loads the wrong modules: the launcher removes that variable for its powershell.exe.
+- Same run: the first seconds showed "477 KB/s, 50 min left", because the installer's checks before the download were in
+  the measured window: Speed.Restart when a download starts.
+- Testing 52 GB on the runner: sparse files of the right size plus the installer's own checked.json (key
+  `sha|size|LastWriteTimeUtc.Ticks`) make it take every zip but two as checked.
+
+## Ticino mods off by default (1.11, 2026-12-23)
+
+- michi: the game "takes forever" to start with the Ticino in mods. Measured in the main PC's beamng.log (0.41): 86 of
+  the 93 s before the menu are the mount of the ~90 zips and the notice of their 692,811 files (modmanager.lua initDB). A mod
+  with `active: false` in mods\db.json is neither mounted nor announced, only its file list is read.
+- The game reads db.json once at its start and writes it from memory at every mod change: turn mods on before the start
+  and off only when the game has ended. A zip that is not in db.json is taken as new and ACTIVE: an entry with the
+  game's own key (path inside mods, lower case, no slashes, no .zip) has to be added to keep it off.
+- The start_ticino.ps1 installed until December 2026 does not turn the mods on: with them off, the desktop shortcut
+  «Start Ticino» finds no level. The one on branch `ticino` (Enable-TicinoMods) does. In-game tests that start the game
+  with `-level ticino` must turn the mods on first (`MagliasinaNG.exe --ticino-play`, or db.json).
+
+- 1.17.1: the Ticino is hidden from everybody, also from who has it installed (michi, 2026-12-24). "Hidden for who does not have
+  it" was not enough. The switch is `ShowTicino` in launcher.json (`--ticino-tab on|off`): every new place that names the
+  Ticino in the window has to look at it, and RELEASE.md must not mention it. `--ticino-play` works without the tab.
+
 ## Players without the game
 
 - Players without BeamNG.drive pressed «Install», downloaded 2+ GB that could not run and asked michi on Instagram
@@ -298,3 +332,79 @@ runner (backend) and in the game.
 - The podium shows ranks 1-3 in the order 2, 1, 3; the table below starts at rank 4 and is hidden when the board has 3
   drivers or fewer. ShowRows/ClearBoard handle both; any new code that empties the board must call ClearBoard (the
   podium kept the old route's names otherwise).
+
+## Recommended graphics and fast start (1.12, 2026-12-23)
+
+- `Win32_VideoController.AdapterRAM` is 32 bit: every card with 4 GB or more says 4 GB. The real size is
+  `HardwareInformation.qwMemorySize` in the driver's key under `Control\Class\{4d36e968-...}\00NN`; keys of cards no longer
+  in the PC stay there, so only the names WMI lists count.
+- Three processes may write `mods\db.json` (window, `--ticino-watch`, `--mods-watch`): every change goes through
+  `ModsDb.Edit` (named mutex, file replaced whole). Write what must be undone (`mods_off.json`) before changing db.json.
+- The .NET Framework `csc.exe` takes an argument such as `d:\a\_temp\app/g.cs` apart at the slash (CS1504, it looked for
+  `d:\a\_temp\g.cs`): backslashes only. Check $LASTEXITCODE after building a made-up game: the first run went on
+  without it, and the launcher then started "through Steam".
+- The first rules for the recommended graphics used the numbers of v3.2 (7.2 GB of video memory at Medium); the current map,
+  v3.5, uses 4.8 GB at Low in 1440p, more than a 4 GB card has. Take the numbers from the newest release notes.
+
+## 1.14: nine languages (2026-12-23)
+
+- `BeamMPJoin.WriteJoinRequest` wrote `lang == "en" ? "en" : "it"`: with only two languages nobody noticed, a German
+  player would have read Italian in the game. Every test on a language asks "is it Italian?", else English.
+- The heading font (Archivo, Latin subset) has no Polish or Cyrillic letters. WPF takes the missing ones from another
+  font, letter by letter: Polish words would mix two fonts. For pl, ru and uk the resource `Heading` becomes Segoe UI,
+  which needs `DynamicResource` (a `StaticResource` keeps the font of the start).
+- Plurals: Polish, Russian and Ukrainian have three forms. Texts with a number are written "players: {0}", not
+  "{0} players".
+- The leaderboard server knows only the Italian name of a race: the launcher shows its own text by the number at the
+  start of the race id (`Route.Title`).
+
+## 1.15 and 1.16: clean-up, diary, Discord, Ticino towns (2026-12-23)
+
+- The screenshots in all the languages found what the Italian ones hid: the title «Neuheiten» / «Nouveautés» broke in two
+  lines beside the two links and the note, and a Russian checkbox was cut. A title in a DockPanel with things docked at
+  its right needs `TextWrapping="NoWrap"`; look at German, French and Russian after every change to a row of texts.
+- `magliasinaDiario.lua` writes only on our levels, every 10 s (place) and 60 s (totals). A step longer than 60 m in a
+  quarter of a second is a reset, not kilometres. The defect key is the launcher's (`RegisterHotKey`, only while one of
+  our levels is driven), not an input action of the game: the launcher writes a request file, the Lua looks for it.
+- Discord: opcode and length are little-endian 4-byte integers before the JSON; it may send a ping (opcode 3) at any time
+  and expects a pong (4) with the same bytes. The player does not see the button on their own status, only others do.
+  BeamNG has its own status (Options, User interface): with both on the player has two.
+- `NamedPipeClientStream.ReadAsync` in .NET Framework ignores a cancellation once it waits: dispose the pipe instead.
+- `magliasinang://` opens only the Online panel, whatever follows: any web page can call that address.
+- A Ticino zone that is not installed is a hole (ground and far view are in the zone's own zips): a town is downloaded with
+  the 8 zones round it. Zones already on the disk stay in the choice, or an update would leave them behind the base.
+- A made-up Discord in the build's test stopped with both sides writing: a named pipe made with the default sizes has no
+  buffer, a write waits for the other side to read. The fake server reads the pong before it writes the next answer.
+- The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
+  as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
+- In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs
+  `MagliasinaLauncher.MainWindow.X` (build failed, CS1061).
+- A push can start more than one workflow (launcher.yml and update_test_release.yml): take the run id by the workflow's name,
+  `actions/workflows/launcher.yml/runs?branch=`. The green run of the other one was once taken for the launcher's tests.
+- The start points on the map (1.17): `Assets/map.png` is `web/map.svg` without names, drawn at 1800x1750 with
+  `deviceScaleFactor` 2; `MapX0`, `MapY1`, `MapScale` in `MainWindow.Map.cs` are `make_map.py`'s frame. When the playable
+  area changes, make both again. The places come from the level's own scene (`PlayerDropPoints/items.level.json`).
+
+## Updates that download only what changed (1.18, 2026-12-24)
+
+- Measured first: between two builds nearly every file of the skin zip changes (618 of 748 MB, v3.5 to nightly v3.6), but by
+  few bytes (about 1 %). "Download only the changed files" would have saved almost nothing; byte differences inside the
+  files do: 4.5 MB instead of 748 MB, 8.7 MB instead of 551 MB for the Ticino zone ti_0_1.
+- The built zip must be the release's byte for byte (GitHub's sha256, the installer's check, going back a version). So each
+  file is compressed again on the player's PC and must give the publisher's bytes: .NET Framework's `DeflateStream`
+  (Optimal) gives those of Python's `zipfile` at level 6 (8,921 of 8,921 files on two Windows runners). Info-ZIP (`zip`) gives other
+  bytes at every level: publish with `beamng/release/publish_zips.py` (docs/lezioni/build_e_release.md).
+- The format is in the docstring of `beamng/release/zip_patch.py`; `zip_patch.py apply` is the reference the C# is compared with.
+- The build's test uses the two drafts `update-test-old` and `update-test` (made by `update_test_release.yml` from
+  `beamng/release/update_test.txt`): do not delete them. A draft is found only with a token.
+- `ZipPatch.cs` can be tried without Windows: `mcs` (mono, C# 7: no local functions) with a small Main. The whole launcher
+  only builds on the Windows runner (nuget.org's file host is blocked in the cloud).
+- The Ticino: the launcher replaces a zone's zips when all of that zone are built, then `install_ticino.ps1` runs as before and finds
+  them in place (its `checked.json` is written by the launcher too: `sha256|size|LastWriteTimeUtc.Ticks`).
+- An update file knows the versions it was made from. Who skipped one gets the unchanged files from the disk, but the
+  changed ones whole.
+- Mistakes of this round: `Get-ChildItem` shows the old length of a file another program holds open, so the test never saw the
+  .part grow (it reads the launcher's log now); the first Windows test started before the draft with the test zips was
+  ready (it checks that now); 27 files of a good old zip were downloaded again because Info-ZIP and zlib had packed the
+  same content to the same length with other bytes: the sha256 of each packed file caught it, now it is packed again.
+  The pictures found the Russian progress line written over the time left: keep texts of that row under about 45 letters.

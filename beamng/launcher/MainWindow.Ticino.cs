@@ -5,18 +5,23 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using MagliasinaLauncher.Core;
 
 namespace MagliasinaLauncher
 {
     /// <summary>The third tab: Ticino (experimental). The launcher only fetches and starts the Ticino's own installer
-    /// (Core/Ticino.cs), which works in a console window of its own; the tab shows its state from install.json.</summary>
+    /// (Core/Ticino.cs), which runs without a window: the tab shows its progress (Core/TicinoInstall.cs) and, when it is
+    /// done, its state from install.json.</summary>
     public partial class MainWindow
     {
         Release ticinoRel;
         string ticinoError;
         bool ticinoLoading, ticinoBusy;
+        bool ticinoChoose;                      // the release's installer can take only some zones
+        bool ticinoTownsFilling;
+        CancellationTokenSource ticinoStop;     // an install is running (null while it removes)
 
         bool TicinoShown => TicinoTab.IsChecked == true;
 
@@ -26,7 +31,14 @@ namespace MagliasinaLauncher
             ticinoLoading = true;
             ticinoError = null;
             RenderTicino();
-            try { ticinoRel = await new GitHub(s.Repo).ByTag(Ticino.Tag, CancellationToken.None); }
+            try
+            {
+                var gh = new GitHub(s.Repo);
+                var r = await gh.ByTag(Ticino.Tag, CancellationToken.None);
+                try { if (r != null && !ticinoBusy) ticinoChoose = Ticino.CanChoose(await Ticino.FetchInstaller(gh, r, CancellationToken.None)); }
+                catch (Exception e) { Log.Write("ticino installer: " + e.Message); }
+                ticinoRel = r;                  // only now: Install fetches the same file
+            }
             catch (Exception e) { ticinoError = e.Message; Log.Write("ticino release: " + e.Message); }
             ticinoLoading = false;
             RenderTicino();
@@ -62,19 +74,29 @@ namespace MagliasinaLauncher
 
             var info = Ticino.Read(user);
             var r = ticinoRel;
-            bool installed = info != null && File.Exists(Path.Combine(Ticino.Tools(user), "start_ticino.ps1"));
+            long missing = 0;                   // bytes of the choice that are not on the disk
+            TicinoTownsPanel.Visibility = Visibility.Collapsed;
+            bool installed = TicinoMods.Installed(user);
             TicinoRemoveLink.Visibility = installed && !ticinoBusy ? Visibility.Visible : Visibility.Collapsed;
             TicinoUpdateLink.Visibility = Visibility.Collapsed;
             TicinoPrimary.IsEnabled = !ticinoBusy;
             TicinoFolderLink.IsEnabled = !ticinoBusy;
+            TicinoProgressPanel.Visibility = ticinoStop != null ? Visibility.Visible : Visibility.Collapsed;
+            TicinoPrimary.Visibility = ticinoStop != null ? Visibility.Collapsed : Visibility.Visible;
+            TicinoCancel.Content = T.Get("btn.cancel");
 
             if (r != null)
             {
-                long size = Ticino.Zips(r).Sum(a => a.Size);
+                var places = Ticino.Places(user, folder);
+                var zones = TicinoZones(r, places);
+                var zips = Ticino.Zips(r, zones);
+                long size = zips.Sum(a => a.Size);
+                missing = zips.Where(a => !Ticino.There(places, a.Name, a.Size)).Sum(a => a.Size);
+                RenderTicinoTowns(zones != null);
                 var date = Ticino.Zips(r).Select(a => a.Updated).DefaultIfEmpty(r.Published).Max();
                 string where = string.IsNullOrEmpty(folder) ? inst.Mods : folder;
                 long free = Ticino.Free(Directory.Exists(where) ? where : Path.GetPathRoot(where) ?? where);
-                TicinoDetail.Text = T.F("ticino.detail", T.Date(date), Ticino.Zones(r), T.Size(size))
+                TicinoDetail.Text = T.F("ticino.detail", T.Date(date), Ticino.Zones(zips), T.Size(size))
                     + (free >= 0 ? "  ·  " + T.F("ticino.free", T.Size(free)) : "");
                 News.Document = Markdown.Render(r.Body ?? "", B("Ink"), B("Muted"), B("Blue"), (FontFamily)FindResource("Heading"));
             }
@@ -95,6 +117,7 @@ namespace MagliasinaLauncher
                 TicinoSetState(T.Get("state.ok"), "Green");
                 TicinoPrimary.Content = T.Get("btn.play");
                 TicinoUpdateLink.Visibility = r != null ? Visibility.Visible : Visibility.Collapsed;
+                if (ticinoChoose && missing > 0) TicinoUpdateText.Text = T.F("ticino.towns.get", T.Size(missing));
             }
             else if (installed)
             {
@@ -110,6 +133,55 @@ namespace MagliasinaLauncher
             }
         }
 
+        /// <summary>The zones to download, null for everything (nothing chosen, or an installer that cannot choose).</summary>
+        System.Collections.Generic.List<string> TicinoZones(Release r, string[] places) =>
+            ticinoChoose ? Ticino.ZonesFor(r, s.TicinoTowns, places) : null;
+
+        void RenderTicinoTowns(bool some)
+        {
+            if (!ticinoChoose) return;
+            TicinoTownsPanel.Visibility = Visibility.Visible;
+            TicinoTownsTitle.Text = T.Get("ticino.towns");
+            TicinoTownsNote.Text = T.Get(some ? "ticino.towns.some" : "ticino.towns.all");
+            ticinoTownsFilling = true;
+            if (TicinoTownsList.Children.Count == 0)
+                foreach (var t in Ticino.Towns)
+                {
+                    var box = new CheckBox { Content = t.Name, Tag = t.Key, Margin = new Thickness(0, 0, 18, 8) };
+                    box.Checked += TicinoTown_Changed;
+                    box.Unchecked += TicinoTown_Changed;
+                    TicinoTownsList.Children.Add(box);
+                }
+            var chosen = Ticino.Chosen(s.TicinoTowns).Select(t => t.Key).ToList();
+            foreach (CheckBox box in TicinoTownsList.Children)
+            {
+                box.IsChecked = chosen.Contains((string)box.Tag);
+                box.IsEnabled = !ticinoBusy;
+            }
+            ticinoTownsFilling = false;
+        }
+
+        void TicinoTown_Changed(object sender, RoutedEventArgs e)
+        {
+            if (ticinoTownsFilling) return;
+            string towns = string.Join(",", TicinoTownsList.Children.Cast<CheckBox>().Where(b => b.IsChecked == true).Select(b => (string)b.Tag));
+            s.TicinoTowns = towns.Length > 0 ? towns : null;
+            s.Save();
+            RenderTicino();
+        }
+
+        /// <summary>Screenshots: two towns chosen, as if the release's installer could already do it.</summary>
+        public void ShotTicinoTowns(bool on)
+        {
+            if (!TicinoShown || !on && !ticinoShotTowns) return;
+            ticinoShotTowns = on;
+            ticinoChoose = on;
+            s.TicinoTowns = on ? "lugano,bellinzona" : null;
+            RenderTicino();
+        }
+
+        bool ticinoShotTowns;
+
         void ShowMapCard()
         {
             TicinoCard.Visibility = Visibility.Collapsed;
@@ -120,7 +192,7 @@ namespace MagliasinaLauncher
         void TicinoPrimary_Click(object sender, RoutedEventArgs e)
         {
             var info = Ticino.Read(user);
-            bool installed = info != null && File.Exists(Path.Combine(Ticino.Tools(user), "start_ticino.ps1"));
+            bool installed = TicinoMods.Installed(user);
             if (installed && (ticinoRel == null || Ticino.Current(info, ticinoRel))) { TicinoPlay(); return; }
             _ = TicinoRunInstaller(false);
         }
@@ -137,10 +209,13 @@ namespace MagliasinaLauncher
         {
             try
             {
-                if (BeamNG.Running()) { TicinoMsg(T.Get("game.starting")); return; }
+                if (BeamNG.Running() || TicinoMods.Watching()) { TicinoMsg(T.Get("game.starting")); return; }
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
-                Ticino.Start(user);
+                BeamMP.ClearJoinRequest(user);
+                Perf.Started(s, user, "ticino");
+                FastStart.RestoreIfIdle();
+                TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Stats.Send(s, "ticino_start");
@@ -160,25 +235,28 @@ namespace MagliasinaLauncher
             if (ticinoRel == null) { await LoadTicino(true); if (ticinoRel == null) return; }
             if (!uninstall && Ticino.Read(user) == null)
             {
-                long size = Ticino.Zips(ticinoRel).Sum(a => a.Size);
+                long size = Ticino.Zips(ticinoRel, TicinoZones(ticinoRel, Ticino.Places(user, s.TicinoFolder))).Sum(a => a.Size);
                 if (MessageBox.Show(this, T.F("ticino.install.ask", T.Size(size)), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Warning) != MessageBoxResult.OK) return;
             }
             ticinoBusy = true;
-            TicinoMsg(T.Get(uninstall ? "ticino.removing" : "ticino.console"));
+            ticinoStop = uninstall ? null : new CancellationTokenSource();
+            TicinoMsg(uninstall ? T.Get("ticino.removing") : null);
+            ShowTicinoProgress(new TicinoInstall.State());
             RenderTicino();
             try
             {
                 string ps1 = await Ticino.FetchInstaller(new GitHub(s.Repo), ticinoRel, CancellationToken.None);
-                var p = Ticino.RunInstaller(ps1, user, game, s.TicinoFolder, uninstall);
-                await Task.Run(() => p.WaitForExit());
-                Log.Write("ticino installer ended: " + p.ExitCode);
+                ticinoChoose = Ticino.CanChoose(ps1);
+                var run = new TicinoInstall(user, s.TicinoFolder, ticinoRel, TicinoZones(ticinoRel, Ticino.Places(user, s.TicinoFolder)));
+                await run.Run(ps1, game, s.TicinoFolder, uninstall, p => Dispatcher.BeginInvoke(new Action(() => ShowTicinoProgress(p))),
+                    ticinoStop?.Token ?? CancellationToken.None, new GitHub(s.Repo));
                 if (!uninstall) Stats.Send(s, "ticino_install");
-                var info = Ticino.Read(user);
-                TicinoMsg(uninstall ? T.Get("ticino.removed")
-                    : info != null && Ticino.Current(info, ticinoRel) ? T.Get("ticino.done") : T.Get("ticino.notdone"),
-                    !uninstall && (info == null || !Ticino.Current(info, ticinoRel)));
+                bool ok = run.ExitCode == 0 && (uninstall || Ticino.Current(Ticino.Read(user), ticinoRel));
+                TicinoMsg(ok ? T.Get(uninstall ? "ticino.removed" : "ticino.done")
+                    : run.Error != null ? T.F("ticino.failed", run.Error) : T.Get("ticino.notdone"), !ok);
             }
+            catch (OperationCanceledException) { TicinoMsg(T.Get("dl.cancelled")); }
             catch (Exception x)
             {
                 Log.Write("ticino installer: " + x);
@@ -187,9 +265,34 @@ namespace MagliasinaLauncher
             finally
             {
                 ticinoBusy = false;
+                ticinoStop = null;
+                TicinoMods.Off(user);     // the installer turns them on
                 Locate();
                 Render();
             }
+        }
+
+        void ShowTicinoProgress(TicinoInstall.State p)
+        {
+            TicinoBar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
+            string done = T.Size(p.Done), total = T.Size(p.Total);
+            TicinoProgressText.Text = p.Phase == "download" ? T.F("dl.progress", done, total)
+                : p.Phase == "patch" ? T.F("ticino.dl.patch", T.Size(p.Fetched))
+                : p.Phase == "verify" ? T.F("ticino.dl.verify", done, total)
+                : p.Phase == "retry" ? T.F("ticino.dl.retry", done, total)
+                : T.Get("ticino.dl." + p.Phase);
+            TicinoProgressSpeed.Text = p.Left > 0 && (p.Phase == "download" || p.Phase == "verify")
+                ? Speed.Text(p.BytesPerSecond, p.Mean, p.Left) : p.Phase == "patch" ? Speed.Time(p.Mean, p.Left) : "";
+            TicinoProgressFile.Text = p.File > 0 ? T.F("dl.file", p.File, p.Files, p.FileName) : "";
+            TicinoCancel.IsEnabled = p.Phase != "finish";      // seconds, and never left half done
+        }
+
+        void TicinoCancel_Click(object sender, RoutedEventArgs e)
+        {
+            if (ticinoStop == null) return;
+            Log.Write("ticino download cancelled by the player");
+            TicinoCancel.IsEnabled = false;
+            ticinoStop.Cancel();
         }
 
         void TicinoFolder_Click(object sender, RoutedEventArgs e)
@@ -209,6 +312,23 @@ namespace MagliasinaLauncher
             TicinoTab.IsChecked = true;
             for (int i = 0; i < 100 && ticinoLoading; i++) await Task.Delay(100);   // the tab's own load
             if (ticinoRel == null) await LoadTicino(true);
+        }
+
+        /// <summary>Screenshots: the Ticino in the middle of its download, with made-up numbers.</summary>
+        public void ShotTicinoProgress(bool on)
+        {
+            ticinoBusy = on;
+            ticinoStop = on ? new CancellationTokenSource() : null;
+            if (!TicinoShown) return;
+            var z = ticinoRel == null ? null : Ticino.Zips(ticinoRel);
+            long total = z?.Sum(a => a.Size) ?? 52L << 30;
+            ShowTicinoProgress(new TicinoInstall.State
+            {
+                Phase = "download", Total = total, Done = (long)(total * 0.42), Left = (long)(total * 0.58),
+                BytesPerSecond = 38.5 * (1 << 20), Mean = 34.0 * (1 << 20), File = 37, Files = z?.Count ?? 89,
+                FileName = z?.OrderBy(a => a.Name).Skip(36).FirstOrDefault()?.Name ?? "",
+            });
+            RenderTicino();
         }
 
         void TicinoPage_Click(object sender, RoutedEventArgs e) =>

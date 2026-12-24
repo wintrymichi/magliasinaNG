@@ -1,28 +1,60 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace MagliasinaLauncher.Core
 {
-    /// <summary>Every text of the launcher in Italian and English. The language is the one set in the settings, else the
-    /// Windows display language (Italian for "it", English for everything else).</summary>
+    /// <summary>Every text of the launcher in the website's 9 languages: Italian and English here, the others in
+    /// Lang/&lt;code>.txt (one "key=text" per line, checked by Lang/check.py; a missing text shows in English). The language
+    /// is the one set in the settings, else the Windows display language, else English.</summary>
     public static class T
     {
+        /// <summary>Code, name in the language itself, culture of the dates and numbers.</summary>
+        public static readonly string[][] Languages =
+        {
+            new[] { "it", "Italiano", "it-CH" }, new[] { "en", "English", "en-GB" }, new[] { "de", "Deutsch", "de-CH" },
+            new[] { "fr", "Français", "fr-CH" }, new[] { "es", "Español", "es-ES" }, new[] { "pt", "Português", "pt-BR" },
+            new[] { "pl", "Polski", "pl-PL" }, new[] { "ru", "Русский", "ru-RU" }, new[] { "uk", "Українська", "uk-UA" },
+        };
+
         public static string Lang { get; private set; } = "it";
+        static Dictionary<string, string> other;      // the texts of Lang/<code>.txt, null for Italian and English
+
+        /// <summary>The heading font (Archivo, Latin letters only) has no Polish or Cyrillic letters.</summary>
+        public static bool OwnHeadingFont => Lang != "pl" && Lang != "ru" && Lang != "uk";
 
         public static void Use(string setting)
         {
             string l = setting;
             if (string.IsNullOrEmpty(l) || l == "auto")
-                l = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "it" ? "it" : "en";
-            Lang = l == "it" ? "it" : "en";
-            Culture = new CultureInfo(Lang == "it" ? "it-CH" : "en-GB");
+                l = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            var language = Languages.FirstOrDefault(x => x[0] == l) ?? Languages[1];
+            other = language[0] == "it" || language[0] == "en" ? null : Load(language[0]);
+            Lang = language[0];
+            Culture = new CultureInfo(language[2]);
+        }
+
+        static Dictionary<string, string> Load(string lang)
+        {
+            var texts = new Dictionary<string, string>();
+            using (var r = new StreamReader(typeof(T).Assembly.GetManifestResourceStream("MagliasinaLauncher.Lang." + lang + ".txt"), Encoding.UTF8))
+                for (string line; (line = r.ReadLine()) != null;)
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0) texts[line.Substring(0, eq)] = Regex.Replace(line.Substring(eq + 1), @"\\(.)", m => m.Groups[1].Value == "n" ? "\n" : m.Groups[1].Value);
+                }
+            return texts;
         }
 
         public static CultureInfo Culture { get; private set; } = new CultureInfo("it-CH");
 
         public static string Get(string key)
         {
+            if (other != null && other.TryGetValue(key, out string text)) return text;
             if (Texts.TryGetValue(key, out var pair)) return Lang == "it" ? pair[0] : pair[1];
             return key;
         }
@@ -32,13 +64,16 @@ namespace MagliasinaLauncher.Core
         /// <summary>"2,1 GB" / "340 MB".</summary>
         public static string Size(long bytes)
         {
-            if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Culture) + " GB";
-            if (bytes >= 1L << 20) return (bytes / (double)(1L << 20)).ToString("0", Culture) + " MB";
-            return Math.Max(1, bytes / 1024).ToString(Culture) + " KB";
+            if (bytes >= 1L << 30) return (bytes / (double)(1L << 30)).ToString("0.0", Culture) + Unit(" GB", " Go", " ГБ");
+            if (bytes >= 1L << 20) return (bytes / (double)(1L << 20)).ToString("0", Culture) + Unit(" MB", " Mo", " МБ");
+            return Math.Max(1, bytes / 1024).ToString(Culture) + Unit(" KB", " Ko", " КБ");
         }
 
+        static string Unit(string usual, string french, string cyrillic) =>
+            Lang == "fr" ? french : Lang == "ru" || Lang == "uk" ? cyrillic : usual;
+
         public static string Date(DateTime utc) =>
-            utc.ToLocalTime().ToString(Lang == "it" ? "d MMMM yyyy" : "d MMMM yyyy", Culture);
+            utc.ToLocalTime().ToString("d MMMM yyyy", Culture);
 
         public static string Duration(TimeSpan t)
         {
@@ -91,12 +126,20 @@ namespace MagliasinaLauncher.Core
             ["ticino.folder.mods"] = new[] { "cartella mods del gioco", "the game's mods folder" },
             ["ticino.folder.pick"] = new[] { "Dove mettere le zone del Ticino (circa 52 GB)? Può essere un altro disco.",
                                              "Where to put the Ticino zones (about 52 GB)? It can be another disk." },
-            ["ticino.install.ask"] = new[] { "Il Ticino scarica {0}. Si apre una finestra che mostra il download: puoi chiuderla e riprendere più tardi, riparte da dove era. Continuare?",
-                                             "The Ticino downloads {0}. A window opens that shows the download: you can close it and go on later, it resumes where it stopped. Go on?" },
-            ["ticino.console"] = new[] { "L'installazione gira nella finestra blu. Al termine premi Invio lì.",
-                                         "The install runs in the blue window. When it ends, press Enter there." },
-            ["ticino.console.end"] = new[] { "Finito. Premi Invio per chiudere", "Done. Press Enter to close" },
-            ["ticino.removing"] = new[] { "La rimozione gira nella finestra blu.", "The removal runs in the blue window." },
+            ["ticino.install.ask"] = new[] { "Il Ticino scarica {0}. Puoi fermare il download e riprendere più tardi, riparte da dove era. Continuare?",
+                                             "The Ticino downloads {0}. You can stop the download and go on later, it resumes where it stopped. Go on?" },
+            ["ticino.towns"] = new[] { "Scegli le città da scaricare, con i loro dintorni", "Choose the towns to download, with the area around them" },
+            ["ticino.towns.all"] = new[] { "Nessuna scelta: scarichi tutto il Ticino.", "Nothing chosen: you download all of Ticino." },
+            ["ticino.towns.some"] = new[] { "Oltre i dintorni delle città scelte la mappa finisce nel vuoto. Le zone che hai già scaricato restano e si aggiornano.", "Past the area around the chosen towns the map ends in a void. The zones you already have stay and are updated." },
+            ["ticino.towns.get"] = new[] { "Scarica le zone mancanti ({0})", "Download the missing zones ({0})" },
+            ["ticino.dl.prepare"] = new[] { "Preparo il download…", "Getting the download ready…" },
+            ["ticino.dl.check"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
+            ["ticino.dl.patch"] = new[] { "Aggiorno solo quello che è cambiato · {0} scaricati", "Updating only what changed · {0} downloaded" },
+            ["ticino.dl.verify"] = new[] { "{0} di {1} · controllo il file", "{0} of {1} · checking the file" },
+            ["ticino.dl.retry"] = new[] { "{0} di {1} · connessione interrotta, riprovo", "{0} of {1} · connection lost, trying again" },
+            ["ticino.dl.finish"] = new[] { "Ultimi passaggi…", "Last steps…" },
+            ["ticino.failed"] = new[] { "L'installazione del Ticino si è fermata: {0}", "The Ticino install stopped: {0}" },
+            ["ticino.removing"] = new[] { "Tolgo le zone del Ticino…", "Removing the Ticino zones…" },
             ["ticino.removed"] = new[] { "Ticino rimosso.", "Ticino removed." },
             ["ticino.done"] = new[] { "Ticino installato. Premi Gioca.", "Ticino installed. Press Play." },
             ["ticino.notdone"] = new[] { "L'installazione non è finita. Premi di nuovo Installa per riprendere.",
@@ -105,8 +148,10 @@ namespace MagliasinaLauncher.Core
             ["ticino.btn.busy"] = new[] { "In corso…", "Working…" },
             ["ticino.slow"] = new[] { "Il Ticino ci mette un po' a partire: 2-3 minuti dall'avvio al gioco, di più la prima volta.\n\nIn questo tempo la finestra del gioco può restare nera o ferma, e Windows può dire \"Non risponde\": è normale, non è un crash. Non chiuderla, aspetta.\n\nAnche dopo il caricamento il gioco si blocca per qualche secondo e le città si riempiono in 2-3 minuti.",
                                       "The Ticino takes a while to start: 2-3 minutes from launch to driving, longer the first time.\n\nMeanwhile the game window may stay black or frozen, and Windows may say \"Not responding\": that is normal, not a crash. Do not close it, just wait.\n\nRight after loading the game also freezes for a few seconds, and towns fill in over 2-3 minutes." },
-            ["ticino.starting"] = new[] { "Il gioco parte nel Ticino (la prima volta ci mette un po').", "The game starts in the Ticino (the first time takes a while)." },
+            ["ticino.starting"] = new[] { "Il gioco parte nel Ticino (la prima volta ci mette un po'). Quando lo chiudi, le mod del Ticino si disattivano da sole.", "The game starts in the Ticino (the first time takes a while). When you close it, the Ticino mods turn off by themselves." },
             ["ticino.noinstaller"] = new[] { "Nella nightly del Ticino manca l'installatore.", "The Ticino nightly has no installer." },
+            ["ticino.modsoff"] = new[] { "Non riesco ad attivare le mod del Ticino (mods\\db.json). Chiudi il gioco e riprova.", "The Ticino mods could not be turned on (mods\\db.json). Close the game and try again." },
+            ["ticino.nozips"] = new[] { "I file del Ticino non sono più nella cartella mods. Rimettili (o rimetti i collegamenti alle loro cartelle), oppure premi «Controlla e ripara i file».", "The Ticino files are no longer in the mods folder. Put them back (or the links to their folders), or press «Check and repair the files»." },
             ["ticino.nostart"] = new[] { "Manca start_ticino.ps1: installa di nuovo il Ticino.", "start_ticino.ps1 is missing: install the Ticino again." },
             ["checking"] = new[] { "Cerco la versione più recente…", "Looking for the newest version…" },
             ["offline"] = new[] { "GitHub non risponde. Controlla la connessione a internet.",
@@ -121,6 +166,7 @@ namespace MagliasinaLauncher.Core
             ["state.verifying"] = new[] { "Controllo i file già presenti…", "Checking the files already there…" },
             ["released"] = new[] { "Uscita il {0}", "Released {0}" },
             ["download.size"] = new[] { "Download: {0}", "Download: {0}" },
+            ["download.patch"] = new[] { "Aggiornamento: solo {0} invece di {1}", "Update: only {0} instead of {1}" },
             ["download.left"] = new[] { "Download: ancora {0} di {1} (riprende da dove si era fermato)", "Download: {0} of {1} left (goes on where it stopped)" },
             ["zips"] = new[] { "{0} file", "{0} files" },
 
@@ -132,7 +178,10 @@ namespace MagliasinaLauncher.Core
             ["play.old"] = new[] { "Gioca con la versione installata ({0})", "Play the installed version ({0})" },
 
             ["dl.progress"] = new[] { "{0} di {1}", "{0} of {1}" },
+            ["dl.patch"] = new[] { "Aggiorno solo quello che è cambiato: {0} di {1}", "Updating only what changed: {0} of {1}" },
+            ["dl.timeleft"] = new[] { "ancora {0}", "{0} left" },
             ["dl.speed"] = new[] { "{0}/s · ancora {1}", "{0}/s · {1} left" },
+            ["dl.estimating"] = new[] { "calcolo il tempo rimanente…", "working out the time left…" },
             ["dl.file"] = new[] { "File {0} di {1}: {2}", "File {0} of {1}: {2}" },
             ["dl.verify"] = new[] { "Controllo che il file sia intero…", "Checking the file is complete…" },
             ["dl.finish"] = new[] { "Metto la mappa nella cartella mods…", "Putting the map into the mods folder…" },
@@ -147,6 +196,24 @@ namespace MagliasinaLauncher.Core
             ["game.running"] = new[] { "Chiudi BeamNG.drive prima di installare.", "Close BeamNG.drive before installing." },
             ["game.missing"] = new[] { "BeamNG.drive non trovato", "BeamNG.drive not found" },
             ["game.found"] = new[] { "BeamNG.drive", "BeamNG.drive" },
+            ["safety.title"] = new[] {
+                "È un gioco. La strada vera no.",
+                "It's a game. The real road isn't." },
+            ["safety.text"] = new[] {
+                "Qui puoi correre, derapare e sbattere, e nessuno si fa male. Ma le strade del Malcantone esistono davvero e ci abita gente: fuori dal gioco rispetta i limiti di velocità e le regole della circolazione, e non provare mai a ripetere quello che fai qui.",
+                "Here you can race, drift and crash, and nobody gets hurt. But the roads of the Malcantone are real and people live along them: outside the game, keep to the speed limits and the traffic rules, and never try to repeat what you do here." },
+            ["safety.text2"] = new[] {
+                "La mappa è una simulazione amatoriale: strade, segnali e limiti possono essere diversi da quelli veri. Non usarla per imparare a guidare, per orientarti o per prepararti a correre su una strada pubblica. Ognuno è responsabile di come guida: nei limiti consentiti dalla legge, l'autore non risponde di incidenti, multe o danni nella vita reale.",
+                "The map is a hobby simulation: its roads, signs and limits can differ from the real ones. Do not use it to learn to drive, to find your way or to prepare for driving fast on a public road. Everyone is responsible for their own driving: as far as the law allows, the author is not liable for accidents, fines or damage in real life." },
+            ["safety.ok"] = new[] {
+                "Ho capito",
+                "I understand" },
+            ["safety.short"] = new[] {
+                "È un gioco: sulla strada vera rispetta i limiti.",
+                "It's a game: on the real road, keep to the limits." },
+            ["safety.board"] = new[] {
+                "Questi tempi valgono solo nel gioco: non cercare mai di rifarli sulla strada vera.",
+                "These times only count in the game: never try to match them on the real road." },
             ["nogame.title"] = new[] { "Ti serve BeamNG.drive", "You need BeamNG.drive" },
             ["nogame.text"] = new[] {
                 "MagliasinaNG è una mappa per il gioco BeamNG.drive, non un gioco a sé. Su questo PC BeamNG.drive non c'è: per giocare devi prima comprarlo e installarlo da Steam.",
@@ -181,6 +248,22 @@ namespace MagliasinaLauncher.Core
             ["settings.stats"] = new[] { "Invia statistiche anonime d'uso (Google Analytics)", "Send anonymous usage statistics (Google Analytics)" },
             ["stats.notice"] = new[] { "Il launcher conta in modo anonimo aperture, installazioni e avvii del gioco con Google Analytics, per sapere quante persone lo usano. Nessun dato personale. Puoi spegnerlo nelle Impostazioni.",
                                        "The launcher anonymously counts openings, installs and game starts with Google Analytics, to know how many people use it. No personal data. You can turn it off in Settings." },
+            ["settings.perf"] = new[] { "Invia dati anonimi sulle prestazioni (FPS, memoria, crash)", "Send anonymous performance data (FPS, memory, crashes)" },
+            ["perf.what"] = new[] { "Che cosa viene inviato", "What is sent" },
+            ["perf.title"] = new[] { "Vuoi inviare dati anonimi sulle prestazioni?", "Send anonymous performance data?" },
+            ["perf.text"] = new[] { "Servono a capire su quali computer la mappa va bene, dove rallenta e perché si chiude, così posso sistemarla. Vengono misurati solo sulle mappe MagliasinaNG e inviati quando chiudi il gioco.",
+                                    "They show on which computers the map runs well, where it slows down and why it closes, so I can fix it. They are measured only on the MagliasinaNG maps and sent when you close the game." },
+            ["perf.yes.list"] = new[] { "Si inviano: scheda video, processore, RAM e versione di Windows; impostazioni grafiche; FPS, scatti e memoria usata, anche per zona della mappa; tempo di caricamento; se il gioco è andato in crash e che tipo di errori ha scritto; versioni di gioco, mappa e launcher; quante mod sono installate.",
+                                        "Sent: graphics card, processor, RAM and Windows version; graphics settings; FPS, stutters and memory used, also by area of the map; loading time; whether the game crashed and which kinds of errors it wrote; versions of the game, map and launcher; how many mods are installed." },
+            ["perf.no.list"] = new[] { "Mai inviati: nome, account, cartelle, file, nomi delle mod, un codice del tuo PC. L'indirizzo IP non viene salvato.",
+                                       "Never sent: your name, accounts, folders, files, names of mods, a code of your PC. Your IP address is not stored." },
+            ["perf.change"] = new[] { "Puoi cambiare idea quando vuoi nelle Impostazioni.", "You can change your mind at any time in Settings." },
+            ["perf.yes"] = new[] { "Sì, invia", "Yes, send" },
+            ["perf.no"] = new[] { "No, grazie", "No, thanks" },
+            ["perf.show"] = new[] { "Mostra i dati esatti", "Show the exact data" },
+            ["perf.hide"] = new[] { "Nascondi i dati", "Hide the data" },
+            ["perf.data.last"] = new[] { "L'ultimo invio, parola per parola:", "The last data sent, word for word:" },
+            ["perf.data.example"] = new[] { "Esempio con i componenti del tuo PC (i numeri della partita sono inventati):", "Example with your PC's parts (the numbers of the game are made up):" },
             ["stats.ok"] = new[] { "Ok", "OK" },
             ["stats.off"] = new[] { "Spegni", "Turn off" },
             ["author"] = new[] { "Creato da wintrymichi (Michele Beccarini)", "Made by wintrymichi (Michele Beccarini)" },
@@ -258,7 +341,6 @@ namespace MagliasinaLauncher.Core
             ["gfx.p.ram16"] = new[] { "PC con 16 GB di RAM", "PC with 16 GB of RAM" },
             ["gfx.ramhint"] = new[] { "«PC con 16 GB di RAM»: grafica bassa, oggetti lontani più semplici, niente erba, meno auto nel traffico (3 in giro, 6 parcheggiate) e i modelli semplici del traffico. Chiudi browser e altri programmi prima di giocare.",
                                       "«PC with 16 GB of RAM»: low graphics, simpler far objects, no grass, less traffic (3 driving, 6 parked) and the game's simple traffic models. Close the browser and other programs before playing." },
-            ["gfx.ramhint.pc"] = new[] { " Questo PC ha {0} di RAM: è il preset consigliato.", " This PC has {0} of RAM: this is the preset to use." },
             ["gfx.preset.done"] = new[] { "Grafica «{0}» impostata. Vale dal prossimo avvio del gioco.", "Graphics «{0}» set. It applies from the next start of the game." },
 
             ["ver.label"] = new[] { "Versioni della mappa", "Map versions" },
@@ -442,6 +524,129 @@ namespace MagliasinaLauncher.Core
             ["online.start.failed"] = new[] { "Il BeamMP Launcher non è partito: {0}", "The BeamMP Launcher did not start: {0}" },
             ["online.nomap"] = new[] { "Nota: mentre giochi online BeamMP spegne le mod che il server non usa, anche la mappa nella tua cartella mods. «Gioca» qui nel launcher la riaccende.",
                                        "Note: while you play online BeamMP turns off the mods the server does not use, the map in your mods folder too. «Play» here in the launcher turns it back on." },
+
+            // 1.12: the graphics for this PC, fast start
+            ["advice.title"] = new[] { "Grafica consigliata per questo PC: {0}", "Recommended graphics for this PC: {0}" },
+            ["advice.pc"] = new[] { "{0} con {1} di memoria, {2} di RAM.", "{0} with {1} of memory, {2} of RAM." },
+            ["advice.why.lowest"] = new[] { "La scheda video ha poca memoria: partire dal minimo è la scelta più sicura.", "The graphics card has little memory: starting from the lowest is the safest choice." },
+            ["advice.why.ram16"] = new[] { "La mappa usa molta RAM: questa impostazione ne chiede meno, anche con meno traffico.", "The map uses a lot of RAM: this setting asks for less of it, with less traffic too." },
+            ["advice.why.low"] = new[] { "Più in alto la mappa può riempire la memoria della scheda video.", "Any higher and the map may fill the graphics card's memory." },
+            ["advice.why.normal"] = new[] { "Un buon equilibrio. Se va liscio puoi provare Ultra.", "A good balance. If it runs well you can try Ultra." },
+            ["advice.why.ultra"] = new[] { "C'è memoria per tutti i dettagli. Se va a scatti, scendi a Medio.", "There is memory for every detail. If it stutters, go down to Medium." },
+            ["advice.use"] = new[] { "Usa questa", "Use it" },
+            ["advice.is"] = new[] { "Già impostata", "Already set" },
+            ["advice.none"] = new[] { "Non riesco a leggere la scheda video di questo PC: scegli tu dai preset qui sotto.", "The graphics card of this PC could not be read: choose one of the presets below." },
+            ["advice.notice"] = new[] { "Il gioco è impostato su {0}, che per questo PC può essere troppo. {1}", "The game is set to {0}, which may be too much for this PC. {1}" },
+            ["advice.close"] = new[] { "Lascia così", "Leave it" },
+            ["fast.box"] = new[] { "Avvio veloce: spegni le altre mod mentre giochi ({0})", "Fast start: turn the other mods off while you play ({0})" },
+            ["fast.hint"] = new[] { "Tornano accese da sole quando chiudi il gioco. Non avrai le auto che arrivano da altre mod.", "They come back on by themselves when you close the game. Cars from other mods are not there meanwhile." },
+            ["fast.note"] = new[] { " Altre mod spente fino a quando chiudi il gioco: {0}.", " Other mods off until you close the game: {0}." },
+
+            // 1.13: the player's photos, notices
+            ["diary.link"] = new[] { "Il tuo diario", "Your diary" },
+            ["diary.title"] = new[] { "Il tuo diario", "Your diary" },
+            ["diary.box"] = new[] { "Diario di guida", "Driver's diary" },
+            ["diary.hint"] = new[] { "Ore, chilometri e difetti segnati sulle nostre mappe. Resta su questo PC.", "Hours, kilometres and defects marked on our maps. It stays on this PC." },
+            ["diary.none"] = new[] { "Ancora niente: parti dal launcher e fai un giro, le ore e i chilometri si contano da soli.", "Nothing yet: start from the launcher and go for a drive, hours and kilometres count themselves." },
+            ["diary.isoff"] = new[] { "Il diario è spento: accendilo nelle impostazioni.", "The diary is off: turn it on in Settings." },
+            ["diary.time"] = new[] { "al volante", "at the wheel" },
+            ["diary.driven"] = new[] { "percorsi", "driven" },
+            ["diary.top"] = new[] { "velocità massima", "top speed" },
+            ["diary.days"] = new[] { "giorni di guida", "days driven" },
+            ["diary.minutes"] = new[] { "{0} min", "{0} min" },
+            ["diary.hours"] = new[] { "{0} h", "{0} h" },
+            ["diary.km"] = new[] { "{0} km", "{0} km" },
+            ["diary.kmh"] = new[] { "{0} km/h", "{0} km/h" },
+            ["diary.last14"] = new[] { "Ore al giorno, ultimi 14 giorni", "Hours a day, last 14 days" },
+            ["diary.races"] = new[] { "I tuoi tempi migliori", "Your best times" },
+            ["diary.runs"] = new[] { "Giri: {0}", "Runs: {0}" },
+            ["diary.better"] = new[] { "{0} in meno del primo", "{0} faster than the first" },
+            ["mark.title"] = new[] { "Difetti segnati", "Marked defects" },
+            ["mark.how"] = new[] { "Vedi qualcosa di sbagliato mentre guidi? Premi Ctrl+Maiusc+D, con il launcher aperto: salva una foto e il punto esatto. Non parte niente finché non lo mandi tu.", "See something wrong while driving? Press Ctrl+Shift+D with the launcher open: it saves a picture and the exact place. Nothing leaves until you send it." },
+            ["mark.what"] = new[] { "Che cosa c'è di sbagliato?", "What is wrong?" },
+            ["mark.send"] = new[] { "Segnala su GitHub", "Report on GitHub" },
+            ["mark.remove"] = new[] { "Elimina", "Delete" },
+            ["mark.done"] = new[] { "Difetto segnato: lo trovi nel launcher, in «Il tuo diario».", "Defect marked: it is in the launcher, in “Your diary”." },
+            ["mark.waiting"] = new[] { "Difetti segnati in questa partita: {0}. Li trovi in «Il tuo diario».", "Defects marked in this game: {0}. They are in “Your diary”." },
+            ["discord.box"] = new[] { "Mostra su Discord dove sto guidando", "Show on Discord where I am driving" },
+            ["discord.hint"] = new[] { "Con il launcher e Discord aperti i tuoi amici vedono il paese più vicino e un tasto per entrare nel server. Se vedi due stati, spegni quello di BeamNG nelle opzioni del gioco.", "With the launcher and Discord open, your friends see the nearest village and a button to join the server. If you see two statuses, turn off BeamNG's in the game's options." },
+            ["discord.driving"] = new[] { "Alla guida", "Driving" },
+            ["discord.near"] = new[] { "Alla guida vicino a {0}", "Driving near {0}" },
+            ["discord.region"] = new[] { "Malcantone, Ticino", "Malcantone, Ticino" },
+            ["discord.join"] = new[] { "Entra nel server", "Join the server" },
+            ["map.title"] = new[] { "Da dove parti?", "Where do you start?" },
+            ["map.link"] = new[] { "Sulla mappa", "On the map" },
+            ["map.hint"] = new[] { "Clicca un paese per scegliere da dove partire.", "Click a village to choose where you start." },
+            ["map.choose"] = new[] { "Scegli un paese", "Choose a village" },
+            ["map.go"] = new[] { "Parti: {0}", "Start: {0}" },
+            ["photo.link"] = new[] { "Le tue foto", "Your photos" },
+            ["photo.title"] = new[] { "Le tue foto", "Your photos" },
+            ["photo.hint"] = new[] { "Gli screenshot che hai fatto nel gioco, i più nuovi per primi. Aprine uno per copiarlo o prepararlo per Instagram.", "The screenshots you took in the game, newest first. Open one to copy it or make it ready for Instagram." },
+            ["photo.none"] = new[] { "Qui trovi gli screenshot che fai nel gioco. Per ora non ce ne sono.\n{0}", "The screenshots you take in the game show up here. There are none yet.\n{0}" },
+            ["photo.folder"] = new[] { "Apri la cartella", "Open the folder" },
+            ["photo.copy"] = new[] { "Copia", "Copy" },
+            ["photo.post"] = new[] { "Per un post", "For a post" },
+            ["photo.story"] = new[] { "Per una storia", "For a story" },
+            ["photo.show"] = new[] { "Mostra il file", "Show the file" },
+            ["photo.copied"] = new[] { "Copiata: incollala dove vuoi.", "Copied: paste it wherever you like." },
+            ["photo.saved"] = new[] { "Salvata in Immagini, MagliasinaNG: {0}", "Saved in Pictures, MagliasinaNG: {0}" },
+            ["photo.failed"] = new[] { "Non riuscito: {0}", "That did not work: {0}" },
+            ["notice.beaten.box"] = new[] { "Avvisami quando qualcuno batte un mio tempo", "Tell me when somebody beats one of my times" },
+            ["notice.online.box"] = new[] { "Avvisami quando qualcuno entra nel server online", "Tell me when somebody joins the online server" },
+            ["notice.hint"] = new[] { "Gli avvisi arrivano mentre il launcher è aperto, anche ridotto a icona, mai mentre giochi.", "Notices come while the launcher is open, also minimised, never while you play." },
+            ["notice.see"] = new[] { "Vedi la classifica", "See the leaderboard" },
+            ["notice.beaten.title"] = new[] { "{0} ti ha battuto il tempo", "{0} beat your time" },
+            ["notice.beaten.text"] = new[] { "{0}: {1}, il tuo è {2}.", "{0}: {1}, yours is {2}." },
+            ["notice.beaten.more"] = new[] { "E altri tempi superati: {0}.", "More times beaten: {0}." },
+            ["notice.online.text"] = new[] { "Premi qui per entrare anche tu.", "Click here to join them." },
+
+            ["race.001"] = new[] { "Cronoscalata Magliaso – Pura", "Hill climb Magliaso – Pura" },
+            ["race.002"] = new[] { "Cronoscalata della Penudria", "Penudria hill climb" },
+            ["race.003"] = new[] { "Tornanti Astano – Banco", "Astano – Banco hairpins" },
+            ["race.004"] = new[] { "Giro dei villaggi Novaggio – Breno", "Village loop Novaggio – Breno" },
+            ["race.005"] = new[] { "Prova speciale rally Novaggio – Aranno", "Rally stage Novaggio – Aranno" },
+            ["github.limit"] = new[] { "GitHub ha rifiutato la richiesta (troppe richieste?): riprova fra qualche minuto.",
+                                       "GitHub refused the request (too many requests?): try again in a few minutes." },
+
+            // 1.15: free some space, the check before playing
+            ["clean.title"] = new[] { "Libera spazio", "Free some space" },
+            ["clean.intro"] = new[] { "Vedi quanto occupano le copie vecchie e i file temporanei della mappa e del gioco, e cancella quello che non ti serve.", "See how much the old copies and the temporary files of the map and the game take, and delete what you do not need." },
+            ["clean.open"] = new[] { "Vedi cosa posso cancellare", "See what can be deleted" },
+            ["clean.looking"] = new[] { "Guardo quanto occupano i file…", "Looking at how much the files take…" },
+            ["clean.pick"] = new[] { "Scegli cosa cancellare. Niente viene toccato finché non premi il pulsante e confermi.", "Choose what to delete. Nothing is touched until you press the button and confirm." },
+            ["clean.nothing"] = new[] { "Non c'è niente da cancellare.", "There is nothing to delete." },
+            ["clean.free"] = new[] { "Sul disco {0} sono liberi {1}.", "Free on disk {0}: {1}." },
+            ["clean.go"] = new[] { "Libera {0}", "Free {0}" },
+            ["clean.go.none"] = new[] { "Scegli qualcosa", "Choose something" },
+            ["clean.ask"] = new[] { "Cancello questi file? Non si possono recuperare dal cestino.", "Delete these files? They cannot be taken back from the recycle bin." },
+            ["clean.working"] = new[] { "Cancello…", "Deleting…" },
+            ["clean.done"] = new[] { "Fatto: liberati {0}.", "Done: {0} freed." },
+            ["clean.running"] = new[] { "Chiudi prima il gioco e il BeamMP Launcher.", "Close the game and the BeamMP Launcher first." },
+            ["clean.old"] = new[] { "Vecchie versioni della mappa", "Old versions of the map" },
+            ["clean.old.hint"] = new[] { "Zip del Malcantone rimasti nella cartella mods accanto a quello installato.", "Malcantone zips left in the mods folder beside the installed one." },
+            ["clean.parts"] = new[] { "Download non finiti", "Unfinished downloads" },
+            ["clean.parts.hint"] = new[] { "Pezzi di file scaricati a metà. Se li cancelli, quel download riparte da zero.", "Pieces of half-downloaded files. If you delete them, that download starts from zero." },
+            ["clean.cache"] = new[] { "File temporanei delle mappe", "Temporary files of the maps" },
+            ["clean.cache.hint"] = new[] { "Copie che il gioco si crea mentre carica e rifà da solo.", "Copies the game makes while it loads, and makes again by itself." },
+            ["clean.oldgame"] = new[] { "File temporanei di vecchie versioni di BeamNG", "Temporary files of old BeamNG versions" },
+            ["clean.oldgame.hint"] = new[] { "Solo la loro cartella temp: mod, salvataggi e impostazioni restano.", "Only their temp folder: mods, saves and settings stay." },
+            ["clean.prev"] = new[] { "Versione precedente della mappa ({0})", "Previous version of the map ({0})" },
+            ["clean.prev.hint"] = new[] { "Serve per tornare indietro senza scaricare. Senza, la puoi sempre riprendere da GitHub.", "It is there to go back without a download. Without it you can still get it from GitHub." },
+            ["clean.beammp"] = new[] { "Copia della mappa per BeamMP", "Copy of the map for BeamMP" },
+            ["clean.beammp.hint"] = new[] { "Rifatta da sola la prossima volta che giochi online, oppure scaricata dal server.", "Made again by itself the next time you play online, or downloaded from the server." },
+            ["clean.crono"] = new[] { "Livelli delle cronoscalate ({0})", "Hill climb levels ({0})" },
+            ["clean.crono.hint"] = new[] { "Li puoi installare di nuovo dalla scheda Cronoscalate.", "You can install them again from the Hill climbs tab." },
+            ["clean.ticino"] = new[] { "Ticino", "Ticino" },
+            ["clean.ticino.hint"] = new[] { "Tutte le zone e i suoi strumenti. Per riaverlo bisogna scaricarlo di nuovo.", "Every zone and its tools. To have it back you must download it again." },
+            ["check.title"] = new[] { "Prima di giocare", "Before you play" },
+            ["check.ask"] = new[] { "Giocare lo stesso?", "Play anyway?" },
+            ["check.disk"] = new[] { "Sul disco {1} restano solo {0}: il gioco ha bisogno di spazio per i suoi file temporanei.", "Only {0} left on disk {1}: the game needs room for its temporary files." },
+            ["check.ram"] = new[] { "Ci sono solo {0} di RAM libera e la mappa ne usa circa 11 GB: chiudi il browser e gli altri programmi.", "Only {0} of RAM is free and the map uses about 11 GB: close the browser and other programs." },
+            ["check.commit"] = new[] { "Windows può dare al gioco solo {0} di memoria e la mappa ne chiede circa 11 GB: chiudi gli altri programmi, altrimenti il gioco può chiudersi da solo.", "Windows can give the game only {0} of memory and the map asks for about 11 GB: close other programs, or the game may close by itself." },
+            ["check.driver"] = new[] { "Il driver di {0} è di {1}: uno più recente può evitare scatti e chiusure.", "The driver of {0} is from {1}: a newer one can avoid stutters and crashes." },
+            ["check.driver.link"] = new[] { "Scarica il driver", "Get the driver" },
+            ["check.hide"] = new[] { "Non mostrare più", "Do not show again" },
+            ["check.beammp"] = new[] { "I server di BeamMP non rispondono: probabilmente adesso non si riesce a entrare online. Provare lo stesso?", "BeamMP's servers do not answer: joining online will probably not work right now. Try anyway?" },
         };
     }
 }

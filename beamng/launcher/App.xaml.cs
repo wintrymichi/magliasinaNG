@@ -15,13 +15,23 @@ namespace MagliasinaLauncher
     /// MagliasinaNG.exe --install stable|nightly        installs without a window, exit code 0 = done (launcher.yml)
     /// MagliasinaNG.exe --update-only                   the self-update without a window (launcher.yml)
     /// MagliasinaNG.exe --stats-check                   the statistics event against Google's validation endpoint
-    /// MagliasinaNG.exe --graphics lowest|low|normal|ultra|ram16|restore   a graphics preset (launcher.yml)
+    /// MagliasinaNG.exe --graphics lowest|low|normal|ultra|ram16|recommended|restore   a graphics preset (launcher.yml)
     /// MagliasinaNG.exe --rollback                      back to the kept previous version (launcher.yml)
     /// MagliasinaNG.exe --spawn &lt;id&gt;                    lists the installed map's spawn points, sets one (launcher.yml)
     /// MagliasinaNG.exe --report &lt;folder&gt;               the problem report zip into the folder, no browser (launcher.yml)
     /// MagliasinaNG.exe --others-off                    turns the other mods that change the map off (launcher.yml)
     /// MagliasinaNG.exe --board-sync &lt;nickname&gt;          sets the nickname and sends the game's times (launcher.yml)
     /// MagliasinaNG.exe --online-test [cache folder]    the BeamMP reply parser, the live server (log only), the cache (launcher.yml)
+    /// MagliasinaNG.exe --ticino-tab on|off             shows the hidden Ticino tab on this PC (Settings.ShowTicino), then exits
+    /// MagliasinaNG.exe --ticino-play                   the Ticino with its mods on, as the tab's Play (launcher.yml)
+    /// MagliasinaNG.exe --ticino-watch &lt;pid&gt;            waits for that game to end, turns the Ticino mods off (TicinoMods.cs)
+    /// MagliasinaNG.exe --ticino-off                    the Ticino mods off, as at every start (launcher.yml)
+    /// MagliasinaNG.exe --perf-sync | --perf-off        the performance data: the mod in place and what waits sent; the no (launcher.yml)
+    /// MagliasinaNG.exe --fast-play                     the map with the other mods off, as «Play» with fast start (launcher.yml)
+    /// MagliasinaNG.exe --mods-watch &lt;pid&gt;              waits for that game to end, turns those mods on again (FastStart.cs)
+    /// MagliasinaNG.exe --mods-restore                  turns them on again, as at every start (launcher.yml)
+    /// MagliasinaNG.exe --beaten-check                  logs who beat the player's times since the last look (launcher.yml)
+    /// MagliasinaNG.exe --photo-card &lt;picture&gt;          the pictures for Instagram (launcher.yml)
     /// </summary>
     public partial class App : Application
     {
@@ -52,7 +62,51 @@ namespace MagliasinaLauncher
             // the build's tests and screenshot runs count nothing
             if (Arg("--install") != null || args.Contains("--update-only") || Arg("--screenshots") != null || Arg("--graphics") != null
                 || args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off")
-                || Arg("--board-sync") != null || args.Contains("--online-test")) Stats.Off = true;
+                || Arg("--board-sync") != null || args.Contains("--online-test") || args.Any(a => a.StartsWith("--ticino-") || a.StartsWith("--mods-") || a.StartsWith("--perf-")) || args.Contains("--fast-play")
+                || args.Contains("--beaten-check") || args.Contains("--diary-check") || Arg("--photo-card") != null || Arg("--cleanup") != null) Stats.Off = true;
+
+            if (Arg("--ticino-tab") is string tab)
+            {
+                settings.ShowTicino = tab == "on";
+                settings.Save();
+                Log.Write("ticino tab: " + (settings.ShowTicino ? "shown" : "hidden"));
+                Shutdown(0);
+                return;
+            }
+
+            if (args.Contains("--ticino-play") || args.Contains("--ticino-off") || Arg("--ticino-watch") != null)
+            {
+                int code = 0;
+                try
+                {
+                    string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                    if (Arg("--ticino-watch") is string pid) TicinoMods.Watch(user, int.Parse(pid));
+                    else if (args.Contains("--ticino-play")) TicinoMods.Play(user);
+                    else TicinoMods.Off(user);
+                }
+                catch (Exception x) { Log.Write("ticino mods failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
+
+            if (args.Contains("--fast-play") || args.Contains("--mods-restore") || Arg("--mods-watch") != null)
+            {
+                int code = 0;
+                try
+                {
+                    if (Arg("--mods-watch") is string pid) FastStart.Watch(int.Parse(pid));
+                    else if (args.Contains("--mods-restore")) FastStart.RestoreIfIdle();
+                    else
+                    {
+                        string game = BeamNG.FindGame(settings);
+                        FastStart.Off(settings, BeamNG.FindUserFolder(settings, game));
+                        FastStart.StartWatch(BeamNG.Start(settings, game));
+                    }
+                }
+                catch (Exception x) { Log.Write("fast start failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
 
             if (args.Contains("--stats-check"))
             {
@@ -73,6 +127,12 @@ namespace MagliasinaLauncher
                 {
                     string game = BeamNG.FindGame(settings);
                     string user = BeamNG.FindUserFolder(settings, game);
+                    if (g == "recommended")
+                    {
+                        var pc = Pc.Read();
+                        g = Advice.For(pc) ?? throw new InvalidOperationException("no advice for this PC");
+                        Log.Write($"recommended graphics for {pc.Best.Name}, {Pc.Gb(pc.Best.Vram)}, RAM {Pc.Gb(pc.Ram)}: {g}");
+                    }
                     var preset = Graphics.Presets.FirstOrDefault(p => string.Equals(p, g, StringComparison.OrdinalIgnoreCase));
                     if (g == "restore") Graphics.Restore(user);
                     else if (preset == "Lowest") Graphics.SetLowest(user, game);
@@ -83,6 +143,43 @@ namespace MagliasinaLauncher
                 Shutdown(code);
                 return;
             }
+            // `--cleanup list|<keys with commas>`: what the clean-up finds, or deletes those (the build's test)
+            if (Arg("--cleanup") is string keys)
+            {
+                int code = 0;
+                try
+                {
+                    string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                    var inst = new Installer(settings, user);
+                    var found = Cleanup.Find(settings, inst, user, false);
+                    foreach (var i in found) Log.Write($"clean-up found {i.Key}: {i.Size} bytes{(i.Suggested ? ", suggested" : "")}");
+                    if (keys != "list") Log.Write($"clean-up freed {Cleanup.Delete(found.Where(i => keys.Split(',').Contains(i.Key)), settings, inst, user)} bytes");
+                    foreach (var p in Checks.Run(settings, Pc.Read(), user)) Log.Write($"check: {p.Key}{(p.Serious ? ", serious" : "")}: {p.Text}");
+                }
+                catch (Exception x) { Log.Write("clean-up failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
+            if (Arg("--photo-card") is string pic)
+            {
+                int code = 0;
+                try { Photos.ForInstagram(pic, 1350); Photos.ForInstagram(pic, 1920); }
+                catch (Exception x) { Log.Write("photo card failed: " + x); code = 1; }
+                Shutdown(code);
+                return;
+            }
+            if (args.Contains("--beaten-check"))
+            {
+                _ = Task.Run(async () =>
+                {
+                    int code = 0;
+                    try { Log.Write("beaten check: " + (await Notices.Check(settings, BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings)))).Count); }
+                    catch (Exception x) { Log.Write("beaten check failed: " + x); code = 1; }
+                    Dispatcher.Invoke(() => Shutdown(code));
+                });
+                return;
+            }
+            if (args.Contains("--diary-check")) { _ = DiaryCheck(settings); return; }
             if (Arg("--install") is string ch) { _ = Headless.Install(settings, ch); return; }
             if (args.Contains("--rollback") || Arg("--spawn") != null || Arg("--report") != null || args.Contains("--others-off"))
             {
@@ -99,6 +196,7 @@ namespace MagliasinaLauncher
                     {
                         var list = Spawns.Read(inst);
                         Log.Write("spawn points: " + string.Join(", ", list.Select(p => p.Id + "=" + p.Label)));
+                        if (list.Count > 0) Log.Write("spawn picture: " + (Spawns.Picture(list.Last())?.Length ?? 0) + " bytes");
                         if (list.Count == 0) code = 2;
                         else Spawns.Apply(user, sp == "last" ? list.Last().Id : sp);
                     }
@@ -113,7 +211,10 @@ namespace MagliasinaLauncher
                 return;
             }
             if (Arg("--board-sync") is string nick) { _ = BoardSync(settings, nick); return; }
+            if (args.Contains("--perf-sync") || args.Contains("--perf-off")) { _ = PerfRun(settings, args.Contains("--perf-off")); return; }
             if (args.Contains("--online-test")) { _ = OnlineTest.Run(settings, Arg("--online-test")); return; }
+            if (Arg("--ticino-zones") is string towns) { _ = Headless.TicinoZones(settings, towns); return; }
+            if (Arg("--ticino-install") is string stop) { _ = Headless.TicinoInstall(settings, stop); return; }
             if (args.Contains("--update-only")) { _ = Headless.UpdateOnly(settings); return; }
 
             string shots = Arg("--screenshots");
@@ -121,6 +222,12 @@ namespace MagliasinaLauncher
             if (!ShotMode)
             {
                 single = new Mutex(true, @"Local\MagliasinaNG.Launcher", out bool first);
+                if (!first && args.Any(Link.Is))
+                {
+                    Link.ToRunning();
+                    Shutdown();
+                    return;
+                }
                 if (!first)
                 {
                     MessageBox.Show(T.Get("already.open"), "MagliasinaNG", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -137,7 +244,61 @@ namespace MagliasinaLauncher
                 return;
             }
             w.Show();
+            Link.Register();
+            Link.Listen(() => Dispatcher.BeginInvoke(new Action(w.OpenOnline)));
+            if (args.Any(Link.Is)) w.OpenOnline();
             _ = Start(w, settings);
+        }
+
+        /// <summary>`--perf-sync`: the mod in place, the sessions of the game's file sent, as the window's timer does;
+        /// `--perf-off`: what a no does. Exit code 0 = nothing left to send.</summary>
+        async Task PerfRun(Settings settings, bool off)
+        {
+            int code = 0;
+            try
+            {
+                string game = BeamNG.FindGame(settings), user = BeamNG.FindUserFolder(settings, game);
+                if (off) Perf.Answer(settings, user, false);
+                else
+                {
+                    Perf.Prepare(settings, user);
+                    Perf.Collect(settings, user, game);
+                    code = await Perf.Send(settings) ? 0 : 3;
+                }
+            }
+            catch (Exception x) { Log.Write("perf run failed: " + x); code = 1; }
+            Shutdown(code);
+        }
+
+        /// <summary>`--diary-check`: what the diary of the user folder says, in the log, and the Discord status it gives, for
+        /// 2 seconds (the build's test plays Discord).</summary>
+        async Task DiaryCheck(Settings settings)
+        {
+            int code = 0;
+            try
+            {
+                string user = BeamNG.FindUserFolder(settings, BeamNG.FindGame(settings));
+                Diary.Prepare(settings, user);
+                var now = Diary.Driving(user);
+                Log.Write("diary now: " + (now == null ? "nothing" : now.Level + ", " + now.Place));
+                var t = Diary.Statistics(user, DateTime.Today);
+                Log.Write($"diary totals: {t.Seconds:0} s, {t.Metres:0} m, {t.TopKmh:0} km/h, {t.Days} days, today {t.Last[13] * 3600:0} s");
+                foreach (var m in Diary.Marks(user))
+                {
+                    Log.Write($"diary mark {m.Id}: picture {m.Picture != null}, link {Diary.IssueUrl(settings, m, "test").Length} characters");
+                    Log.Write(Diary.Facts(settings, m));
+                }
+                if (now != null && settings.DiscordStatus)
+                    using (var d = new Discord())
+                    {
+                        await d.Show(T.F("discord.near", now.Place), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place + " 2"), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
+                        await Task.Delay(500);
+                    }
+                if (Diary.Marks(user).FirstOrDefault() is Diary.Mark last) { Diary.Remove(user, last); Log.Write("diary marks left: " + Diary.Marks(user).Count); }
+            }
+            catch (Exception x) { Log.Write("diary check failed: " + x); code = 1; }
+            Shutdown(code);
         }
 
         /// <summary>First the launcher's own update (a few hundred KB, then a restart), then the map.</summary>
@@ -165,13 +326,19 @@ namespace MagliasinaLauncher
 
         static async Task Start(MainWindow w, Settings s)
         {
+            w.AskSafety();
             var upd = await SelfUpdate.Check(s, CancellationToken.None);
             if (upd != null && !BeamNG.Running())
             {
                 w.ShowSelfUpdate(T.F("self.updating", upd.Item1.ToString(3)));
                 try
                 {
-                    if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None))
+                    var speed = new Speed();
+                    if (await SelfUpdate.Apply(s, upd.Item2, CancellationToken.None, progress: (done, total) =>
+                        {
+                            speed.Track(done);
+                            w.ShowSelfUpdateProgress(done, total, speed);
+                        }))
                     {
                         Current.Shutdown();
                         return;
@@ -188,7 +355,9 @@ namespace MagliasinaLauncher
             Stats.Send(s, "launcher_open");
             if (s.Stats && !s.StatsNoticeSeen) w.ShowStatsNotice(true);
             w.CheckCrashAtStart();
+            w.AskPerf();
             await w.Refresh(afterStart: true);
+            w.OfferAdvice();
         }
 
         void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
@@ -241,6 +410,57 @@ namespace MagliasinaLauncher
                 Log.Write($"headless install: {(code == 0 ? "done" : "NOT installed")}");
             }
             catch (Exception e) { Log.Write("headless install failed: " + e); }
+            Application.Current.Shutdown(code);
+        }
+
+        /// <summary>`--ticino-zones lugano,locarno`: which zones and how many bytes that choice is, in the log.</summary>
+        public static async Task TicinoZones(Settings s, string towns)
+        {
+            int code = 1;
+            try
+            {
+                string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
+                var r = await new GitHub(s.Repo).ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                var places = Ticino.Places(user, s.TicinoFolder);
+                var zones = Ticino.ZonesFor(r, towns, places);
+                var zips = Ticino.Zips(r, zones);
+                Log.Write($"ticino zones: {(zones == null ? "all" : string.Join(",", zones))}");
+                Log.Write($"ticino zips: {zips.Count}, {zips.Sum(a => a.Size)} bytes, missing {zips.Where(a => !Ticino.There(places, a.Name, a.Size)).Sum(a => a.Size)}");
+                code = 0;
+            }
+            catch (Exception e) { Log.Write("ticino zones: " + e.Message); }
+            Application.Current.Shutdown(code);
+        }
+
+        /// <summary>`--ticino-install 0|seconds`: the Ticino's installer without a window, stopped after that many
+        /// seconds (0: to its end). Exit code 0 done, 5 stopped.</summary>
+        public static async Task TicinoInstall(Settings s, string stopAfter)
+        {
+            int code = 1;
+            try
+            {
+                string game = BeamNG.FindGame(s), user = BeamNG.FindUserFolder(s, game);
+                var gh = new GitHub(s.Repo);
+                var r = await gh.ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                string ps1 = await Ticino.FetchInstaller(gh, r, CancellationToken.None);
+                var run = new TicinoInstall(user, s.TicinoFolder, r,
+                    Ticino.CanChoose(ps1) ? Ticino.ZonesFor(r, s.TicinoTowns, Ticino.Places(user, s.TicinoFolder)) : null);
+                var stop = new CancellationTokenSource();
+                if (int.TryParse(stopAfter, out int sec) && sec > 0) stop.CancelAfter(TimeSpan.FromSeconds(sec));
+                string last = "";
+                int tick = 0;
+                await run.Run(ps1, game, s.TicinoFolder, false, p =>
+                {
+                    string key = p.Phase + p.File;
+                    if (key == last && ++tick % 5 != 0) return;
+                    last = key;
+                    Log.Write($"ticino progress: {p.Phase} {p.File}/{p.Files} {p.FileName} {p.Done}/{p.Total} left {p.Left} | {Speed.Text(p.BytesPerSecond, p.Mean, p.Left)}");
+                }, stop.Token, gh);
+                Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r)}");
+                code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r) ? 0 : 2;
+            }
+            catch (OperationCanceledException) { code = 5; }
+            catch (Exception e) { Log.Write("headless ticino failed: " + e); }
             Application.Current.Shutdown(code);
         }
 

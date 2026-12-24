@@ -26,7 +26,41 @@ the time trial. Same road and checkpoints as the full map: the times go to the s
 trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
 Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The nightly is no longer a tab: turn it on in Settings.
 
+Every download shows its speed and the time left (1.10).
+
+**Lighter updates** (1.18): an update of the map downloads only what changed and builds the rest from the version you
+have, often a few MB instead of gigabytes. The launcher shows how much before you press «Update».
+
+**Recommended graphics** (1.12): the launcher reads your graphics card and RAM and proposes the right preset, one click
+in Settings. **Fast start** (1.12): a box under «Play» turns your other mods off while you play the map and on again
+when you close the game.
+
+**Your photos** (1.13): your screenshots of the game in one place, ready for an Instagram post or story. **Notices**
+(1.13): the launcher tells you when somebody beats one of your times and when somebody joins the online server.
+
+**9 languages** (1.14): English, Italian, German, French, Spanish, Portuguese, Polish, Russian and Ukrainian, as on the
+website. It follows Windows; you can choose another one in Settings.
+
+**Free some space** (1.15): Settings shows how much old versions, half downloads and temporary files take, and deletes the
+ones you tick. **Check before playing** (1.15): a line under «Play» tells you when the disk is nearly full, too little
+memory is free or the graphics driver is old.
+
+**It's a game** (1.17.2): the launcher says once, at the first start, that the real roads are not a race track: keep to
+the limits and the traffic rules there. The line on the photo opens the notice again.
+
+**Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
+memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
+launcher, and the switch is in Settings.
+
 The launcher updates itself and tells you when a new version of the map is out. Windows SmartScreen may warn the
 first time ("Windows protected your PC") because the exe is not signed: click "More info", then "Run anyway".
 
 This release holds only the launcher; the map itself is in the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest).
+
+**Your diary** (1.16): hours, kilometres, top speed and your best times on our maps, counted by a small mod the launcher
+puts beside the map. See something wrong while driving? **Ctrl+Shift+D** keeps a picture and the exact place; you find it
+in the diary and decide whether to report it on GitHub. All of it stays on your PC and can be turned off in Settings.
+
+**Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
+
+**Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server. The switch is in Settings.

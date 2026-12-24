@@ -43,6 +43,7 @@ namespace MagliasinaLauncher
         DispatcherTimer boardTimer;
         DateTime boardFileTime;
         int boardLoad;
+        string boardWant;                  // the route a notice opens the panel on
         string shotMe;                     // the screenshots' made-up nickname (never saved)
 
         static readonly string[] ClassOrder = { "D", "C", "B", "A", "S", "X" };
@@ -60,7 +61,7 @@ namespace MagliasinaLauncher
             BoardTitle.Text = T.Get("board.title");
             BoardCloseText.Text = T.Get("settings.close");
             BoardRefreshText.Text = T.Get("board.refresh");
-            BoardIntro.Text = T.Get("board.intro");
+            BoardIntro.Text = T.Get("board.intro") + "\n" + T.Get("safety.board");
             BoardRouteLabel.Text = T.Get("board.route");
             BoardClassLabel.Text = T.Get("board.class");
             BoardNickLabel.Text = T.Get("board.nick");
@@ -206,7 +207,7 @@ namespace MagliasinaLauncher
 
         string RouteText(Leaderboard.Route r)
         {
-            string t = r.Name + " · " + T.Get(r.Dir == "rev" ? "board.rev" : "board.fwd");
+            string t = r.Title + " · " + T.Get(r.Dir == "rev" ? "board.rev" : "board.fwd");
             if (r.Drivers > 0) t += " · " + T.F(r.Drivers == 1 ? "board.drivers1" : "board.drivers", r.Drivers);
             return t;
         }
@@ -215,7 +216,8 @@ namespace MagliasinaLauncher
         {
             if (boardRoutes == null) return;
             boardFilling = true;
-            string keep = (BoardRouteBox.SelectedItem as ComboBoxItem)?.Tag is Leaderboard.Route k ? k.Id + k.Dir : null;
+            string keep = boardWant ?? ((BoardRouteBox.SelectedItem as ComboBoxItem)?.Tag is Leaderboard.Route k ? k.Id + k.Dir : null);
+            boardWant = null;
             BoardRouteBox.Items.Clear();
             int at = 0;
             foreach (var r in boardRoutes)

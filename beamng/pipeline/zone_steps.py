@@ -24,6 +24,8 @@ ZONE_ONLY = {
 
 ZONE_SKIP = {
     "races": "the time trials and their leaderboards belong to the Malcantone level",
+    "race_ground": "the time trials belong to the Malcantone level",
+    "pasta_bus": "a vehicle of the Malcantone mod: it would be in the player's mods twice",
     "spawn_previews": "region_base.py names the spawn points of the whole region and moves them onto free lanes",
     "perf_textures": "crops the pictures to what one level uses: the 87 zones share the pictures, a crop per zone would "
                      "load many copies of each",
@@ -59,7 +61,7 @@ PLACES = {
     "novaggio_centro": [(-1100, 1960, -1000, 2070)],
     "ospedale_malcantonese": [(-2380, -40, -2270, 70)],
     "breno": [(-170, 4480, -70, 4580)],
-    "croce_bedigliora": [(-1780, 1560, -1690, 1650)],
+    "croce_bedigliora": [(-1830, 1560, -1690, 1830)],
     "caslano_giro2": [(85, -2258, 453, -1625)],
     "scuole_paladina_agno": [(2331, 627, 2331, 627), (211, -826, 211, -826), (712, -1625, 712, -1625)],
     "aranno": [(30, 2790, 110, 2870)],

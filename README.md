@@ -5,14 +5,14 @@
 **The Malcantone (Canton Ticino, Switzerland) rebuilt at 1:1 scale for BeamNG.drive: 58.6 km² of villages, roads, trails, woods and lake between Ponte Tresa, Caslano, Agno, Bioggio, Gravesano, Arosio and Novaggio.**
 
 ![BeamNG.drive 0.41](https://img.shields.io/badge/BeamNG.drive-0.41-orange)
-![Version](https://img.shields.io/badge/release-3.4-blue)
+![Version](https://img.shields.io/badge/release-3.6-blue)
 ![Scale](https://img.shields.io/badge/scale-1%3A1-brightgreen)
 ![Area](https://img.shields.io/badge/area-58.6%20km%C2%B2-informational)
 ![Data](https://img.shields.io/badge/data-swisstopo%20%C2%B7%20MU%20TI%20%C2%B7%20OSM-lightgrey)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.5](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -24,20 +24,20 @@ The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano
 
 Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Street-level photos (Mapillary, Panoramax, KartaView and my own photos) are used only as a **visual reference** (poses, measurements, comparisons): they also tell hedges from walls and show the village fountains. No photo is in the repository or in the map: everything you see in them (façades, shutters, signs, guardrails, walls) is redrawn with original textures, and only positions, measurements and votes taken from them are kept. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
 
-**Contents:** [Screenshots](#screenshots) · [Install](#install) · [New in v3.5](#new-in-v35) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
+**Contents:** [Screenshots](#screenshots) · [Install](#install) · [New in v3.6](#new-in-v36) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
 
 ## Screenshots
 
-In the game (v3.2 and v3.1.1, BeamNG.drive 0.41 and 0.40, RTX 4070). The pictures of every version, the newest ones included, are in the [gallery](docs/gallery.md).
+In the game (BeamNG.drive 0.41 and 0.40, RTX 4070), v3.6 where no version is named. The pictures of every version are in the [gallery](docs/gallery.md).
 
 | | |
 |---|---|
-| ![The Cantonale at Magliaso](beamng/verifica/screenshots/v3.2/v32-driver-cantonale-magliaso.jpg)<br>*The Cantonale at Magliaso* | ![Grass up to the asphalt](beamng/verifica/screenshots/v3.2/v32-driver-cantonale-grass.jpg)<br>*Grass up to the asphalt on the Cantonale* |
-| ![The lattice truss](beamng/verifica/screenshots/v3.2/v32-magliaso-bridge-truss.jpg)<br>*The lattice truss of the old Magliasina bridge* | ![The shops of Magliaso](beamng/verifica/screenshots/v3.2/v32-shops-magliaso.jpg)<br>*McDonald's, Denner and Coop Pronto at Magliaso* |
-| ![A gneiss wall below Pura](beamng/verifica/screenshots/v3.2/v32-walls-pura.jpg)<br>*Grey gneiss walls below Pura* | ![Ristorante Da Renato](beamng/verifica/screenshots/v3.2/v32-da-renato.jpg)<br>*Ristorante Da Renato* |
-| ![Caslano from the air](beamng/verifica/screenshots/v3.1.1/v311-caslano-aerial.jpg)<br>*Caslano and the lake* | ![On the Cantonale to Agno](beamng/verifica/screenshots/v3.1.1/v311-driver-cantonale-agno.jpg)<br>*From the driver's seat on the Cantonale to Agno* |
-| ![Above the hairpins](beamng/verifica/screenshots/v3.1.1/v311-driver-above-hairpins-no-hole.jpg)<br>*Above the Magliaso hairpins* | ![Grass in the woods](beamng/verifica/screenshots/v3.1.1/v311-forest-grass.jpg)<br>*Grass in the woods* |
-| ![Agno from the air](beamng/verifica/screenshots/v3.1.1/v311-agno-aerial.jpg)<br>*Agno* | ![Over Magliaso](beamng/verifica/screenshots/v3.1.2/v312-magliaso-aerial.jpg)<br>*The Malcantone from the air over Magliaso* |
+| ![A bend above the Magliaso hairpins](beamng/verifica/screenshots/v3.6/v36-driver-bend-pura-road.jpg)<br>*A bend above the Magliaso hairpins, from the driver's seat* | ![The yellow bus PastaAuto](beamng/verifica/screenshots/v3.6/v36-bus-pastaauto.jpg)<br>*The yellow bus PastaAuto at Caslano* |
+| ![The Cantonale after Pura](beamng/verifica/screenshots/v3.6/v36-driver-after-pura.jpg)<br>*The Cantonale after Pura, smooth again* | ![The wayside cross of Bedigliora](beamng/verifica/screenshots/v3.6/v36-cross-bedigliora.jpg)<br>*The wayside cross of Bedigliora* |
+| ![The start of the rally stage](beamng/verifica/screenshots/v3.6/v36-driver-rally-start.jpg)<br>*The start of the rally stage to Aranno* | ![Above Magliaso](beamng/verifica/screenshots/v3.6/v36-driver-above-magliaso.jpg)<br>*Above Magliaso, on the way to Pura* |
+| ![Woods near Purasca](beamng/verifica/screenshots/v3.6/v36-driver-woods-purasca.jpg)<br>*A road through the woods near Purasca* | ![The Cantonale to Pura from above](beamng/verifica/screenshots/v3.6/v36-cantonale-slopes-aerial.jpg)<br>*The Cantonale to Pura and its slopes from above* |
+| ![The Cantonale at Magliaso](beamng/verifica/screenshots/v3.5/v35-magliaso-cantonale.jpg)<br>*The Cantonale at Magliaso (v3.5)* | ![Ponte Tresa by the lake](beamng/verifica/screenshots/v3.5/v35-ponte-tresa-lago.jpg)<br>*Ponte Tresa by the lake (v3.5)* |
+| ![The lattice truss](beamng/verifica/screenshots/v3.2/v32-magliaso-bridge-truss.jpg)<br>*The lattice truss of the old Magliasina bridge (v3.2)* | ![Caslano from the air](beamng/verifica/screenshots/v3.1.1/v311-caslano-aerial.jpg)<br>*Caslano and the lake (v3.1.1)* |
 
 ## Install
 
@@ -51,9 +51,9 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 
 ### Manual install
 
-1. **Download both zips** `magliaso_pura_v3.5.zip` (the map) and `magliaso_pura_v3.5_skin.zip` (the cut slopes) from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.2 the map comes in two zips because GitHub takes at most 2 GB per file: both are needed.
-2. **Install them:** copy both zips, without unpacking them, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
-3. **Remove older versions** of the map from the same folder (any other `magliaso_pura_v*.zip`, also `magliaso_pura_v3.0.zip`, and any nightly or test zip). Every version uses the same level name, `magliaso_pura`, so two zips in the folder conflict.
+1. **Download** `magliaso_pura_v3.6.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.6 the map is one zip again: there is no `_skin.zip` any more.
+2. **Install it:** copy the zip, without unpacking it, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
+3. **Remove older versions** of the map from the same folder (any other `magliaso_pura_v*.zip`, the `_skin.zip` of v3.2 to v3.5 too, and any nightly or test zip). Every version uses the same level name, `magliaso_pura`, so two zips in the folder conflict.
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
 5. **Play:** in the game choose *Freeroam* → *Malcantone - Magliaso, Pura and around*. You start at the Magliaso junction, at the foot of the cantonal road to Pura.
 
@@ -74,49 +74,56 @@ BeamNG.drive has no Mac version. The free app [BeamMac](https://github.com/jx-gr
    ```sh
    bash <(curl -fsSL https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/beamng/mac/install_mac.sh)
    ```
-9. **Type `1` and press <kbd>Enter</kbd>** to install the map. If the script says your Mac has 16 GB of memory or less, type `3` instead (the lighter *Lite* map). Wait until it writes *Done* (it downloads about 2.5 GB). You can close Terminal then.
+9. **Type `1` and press <kbd>Enter</kbd>** to install the map. If the script says your Mac has 16 GB of memory or less, type `3` instead (the lighter *Lite* map). Wait until it writes *Done* (it downloads about 1.9 GB). You can close Terminal then.
 10. **Play:** start the game from BeamMac, choose *Freeroam* and then *Malcantone - Magliaso, Pura and around*. The first load is slow; the next ones are faster.
 
 To update the map later, do steps 7 to 9 again. To remove it, type `4` at step 9.
 
-Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zips go to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes them by drag and drop).
+Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zip goes to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes it by drag and drop).
 
-## New in v3.5
+## New in v3.6
 
-v3.5 is the same map as v3.4, made much lighter ([release notes](docs/release/RELEASE_v3.5.md)). It loads the detailed shapes in tiles around the car while you drive (a simple copy is always there far away), draws far buildings with one small texture and has simpler collision shapes. It also slopes the asphalt edge down to the ground on the Magliaso - Pura hairpins (fewer punctures) and gives every spawn point a picture. Clear the game's cache once after installing it (delete `temp/levels/magliaso_pura/` in the game's user folder): some textures kept their name but changed.
+v3.6 repairs the ground and the roads of the whole map ([release notes](docs/release/RELEASE_v3.6.md)):
 
-Measured on 22 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070), the same 15-minute drive through six villages, both with the same settings: **Low settings, 2560x1440, DLAA** (Direct3D 12, no frame rate cap). With higher settings expect lower frame rates and more video memory:
+- **One ground.** The slopes beside the roads were a second ground laid over the terrain; now they are part of it. No more pale patches, black strips, holes and stretched rock.
+- **Smoother asphalt.** The triangles in the road after Pura and in many other places are gone, and 7,000 notches in the edge of the asphalt are filled.
+- **Road lines, guard rails, pavements, walls.** 154 km of lines laid again as smooth curves, rails that follow the road in one line, pavements at the height of their road, straight tops for 14 walls on the road from Magliaso to Pura.
+- **A rally stage** as a time trial, Novaggio - Breno - Aranno (12 km), **a yellow bus**, the *PastaAuto*, and the wayside cross of Bedigliora at its real junction.
+- **One zip** of 1.9 GB instead of two. Clear the game's cache once after installing it (delete `temp/levels/magliaso_pura/` in the game's user folder).
 
-| | v3.4 | v3.5 |
+Measured on 24 December 2026 on the same PC (BeamNG.drive 0.41, Ryzen 7 7800X3D, 32 GB, RTX 4070, 2560x1440, Ultra settings with DLSS, no frame rate cap), the same flight from Manno over Agno to Magliaso:
+
+| | v3.5 | v3.6 |
 |---|---|---|
-| Average frame rate | 70 fps | **92 fps** |
-| Frame rate in the worst seconds | 64 fps | **76 fps** |
-| Frames over 50 ms | 51 | **37** (almost all from the test's teleports) |
-| RAM in use, peak | 16.3 GB | **11.2 GB** |
-| Video memory, peak | 7.9 GB | **4.8 GB** |
-| Loading time | 140 s | **91 s** |
+| Average frame rate | 60.3 fps | **66.6 fps** |
+| Frames over 20 / 33 / 50 ms | 563 / 5 / 1 | **173 / 2 / 0** |
+| Loading time, empty cache | 95 s | **81 s** |
+| RAM in use, peak | 15.8 GB | **15.6 GB** |
+| Video memory, peak | 10.1 GB | **9.8 GB** |
+
+On Low settings the map needs much less: see [Requirements](#requirements).
 
 The [nightly](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) (*Nightly* in the launcher) is where the next version is tried first: it is a test build, not a release.
 
 ## Multiplayer (BeamMP)
 
-There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.5) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
+There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.6) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
 
-**With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 2.5 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
+**With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 1.9 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
 
 **By hand:**
 
 1. **Install BeamMP** from [beammp.com](https://beammp.com) (free; it needs BeamNG.drive from Steam) and start its launcher.
 2. In the game choose *Multiplayer*, then *Direct Connect*, and enter `server.wintrymichi.ch` and port `30814`.
-3. The first time, BeamMP downloads the map from the server (the two zips, about 2.6 GB). You do not need to install it in `mods` for this.
+3. The first time, BeamMP downloads the map from the server (one zip, about 1.9 GB). You do not need to install it in `mods` for this.
 
 Other players see the name of your BeamMP account. Without an account you join as a guest (the launcher does this by itself if you are not logged in) and BeamMP gives you an automatic name: to play with your own name, create a free account on [beammp.com](https://beammp.com) and log in once in the game.
 
 ## Requirements
 
 - **BeamNG.drive 0.41** and **16 GB of RAM** (32 GB is comfortable).
-- **About 2.6 GB of disk** for the two zips of v3.5 (the map and the cut slopes), more for the game's cache of the converted shapes.
-- **What to expect:** v3.5, measured on 22 December 2026 on a 15-minute drive (BeamNG.drive 0.41, RTX 4070, Low settings, 2560x1440, DLAA): 91 s to load, 11.2 GB of RAM in use at the peak, 4.8 GB of video memory, 92 fps on average. On High settings (same PC and resolution) 65-106 fps at ten places, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory.
+- **About 1.9 GB of disk** for the zip of v3.6, more for the game's cache of the converted shapes.
+- **What to expect:** on Low settings (BeamNG.drive 0.41, RTX 4070, 2560x1440, DLAA, a 15-minute drive with v3.5) 91 s to load, 11.2 GB of RAM in use at the peak, 4.8 GB of video memory, 92 fps on average; on High settings 65-106 fps at ten places, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory. v3.6 is a little lighter than v3.5 on the same flight (see [New in v3.6](#new-in-v36)).
 - The first load is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
 The requirements and measures of the older versions are in the [CHANGELOG](CHANGELOG.md).
@@ -141,7 +148,7 @@ A few drives to start with:
 - **The Penudria**, the hairpin pass from Gravesano up to Arosio (Stradón da Rós).
 - **The Alto Malcantone loop** (new in v2.8): from Arosio over Mugena, Vezio, Fescoggia and Breno down to Miglieglia and Novaggio (9.6 km), then back down to the lake.
 - **Caslano and Via Torrazza**, the narrow lakeside road to the Torrazza, and the border bridge at Ponte Tresa. Since v3.0.40 the whole of Caslano is in the map, with the golf course and the whole Monte Caslano, and the whole village of Arosio.
-- **Time trials** (new in v3.0.40): four races with checkpoints and the game's leaderboard, started from the big map or at their start on the road: the hillclimbs Magliaso – Pura (3.7 km) and the Penudria Gravesano – Arosio (4.1 km), the hairpins Astano – Banco (3.0 km) and the village stage Novaggio – Miglieglia – Breno (5.6 km), each also the other way round.
+- **Time trials:** five races with checkpoints and the game's leaderboard, started from the big map or at their start on the road: the hillclimbs Magliaso – Pura (3.7 km) and the Penudria Gravesano – Arosio (4.1 km), the hairpins Astano – Banco (3.0 km), the village stage Novaggio – Miglieglia – Breno (5.6 km), each also the other way round, and since v3.6 the Malcantone stage of the Rally del Ticino, Novaggio – Breno – Aranno (12.2 km, also both ways).
 - **The Monte Lema cable car** (new in v3.0.40), from Miglieglia up to the radar dome on the summit: to look at from the roads of the Alto Malcantone.
 - **Off the asphalt:** every trail, mule track, forest road and stairway in the area has a solid surface. Since v2.4 gravel, dirt, setts and cobblestones also change the grip.
 
@@ -157,11 +164,12 @@ AI traffic works on the whole road network, with one-way streets, roundabouts an
 | **Guardrails** | 2.0 km on the Magliaso–Pura cantonal road and, since v2.2, another 9.7 km on the rest of the network, wherever the panoramas show them |
 | **Vegetation** | every tree measured in the surface model: about 161,000 trees and shrubs with the game's models near the roads, and since v2.7 another 201,634 lighter drawn trees on the slopes further away; kept out of the roads' clearance envelope. Since v3.0 every tree takes the model closest to its real height (no shrunk models), and the woods outside the cadastral survey (the Collina d'Oro, the Italian side, the ridges around) are planted from ESA WorldCover: about 330,000 more far trees on 64 km². Grass and flowers with the game's own textures (v2.6), palms in lakeside gardens, vines on their wires in 475 vineyards |
 | **Water** | Lake Lugano and, since v2.4, the rivers (Magliasina, Vedeggio, Tresa and the other watercourses surveyed as areas) |
-| **Markings** | detected in the 10 cm orthophoto and, since v2.7, redrawn as they are painted in Switzerland: 4,240 strips (62.7 km), smooth lines, regular dashes, standard yellow pedestrian crossings |
+| **Markings** | detected in the 10 cm orthophoto and, since v2.7, redrawn as they are painted in Switzerland: smooth lines, regular dashes, standard yellow pedestrian crossings; in v3.6 154 km of lines laid again as smooth curves |
 | **Road signs** | since v2.7 Swiss signs on the whole network (286 new: crossings, roundabouts, one-way streets, zones, speed limits, village limits, signs mapped in OpenStreetMap), plus STOP and give-way signs, bus stops and the cantonal road's plates |
 | **AI traffic** | complete network with one-way streets, roundabouts and dual carriageways; since v3.0.40 welded at the junctions (235 of 242 km in one network), Swiss speed limits, STOP and give way, a lane each way from 4.5 m, European cars |
 | **Landmarks** (v3.0.40) | the churches, chapels and bell towers with bell chambers and bells, clock faces lit at night, crosses, portals, rose windows and stone quoins; the Monte Lema cable car with its pylons and cabins, the radar dome on the summit |
-| **Time trials** (v3.0.40) | four races with checkpoints and the game's leaderboard, each both ways |
+| **Time trials** | four races with checkpoints and the game's leaderboard, each both ways (v3.0.40), and the Malcantone stage of the Rally del Ticino, 12.2 km, also both ways (v3.6) |
+| **Bus** (v3.6) | the *PastaAuto*, a yellow bus of the Ticino valleys: a configuration of the Wentward DT40L |
 | **Sounds** (v3.0.40) | the game's water sounds near the roads: rivers, streams and the lake shore, 174 places |
 | **Villages** (v3.0) | shop fronts with signs and awnings on the shops, bars and restaurants OpenStreetMap records, 8 petrol stations with canopy, pumps and price totem, registered as the game's gas stations, 11,069 parking spots with white bays for the game's parked cars, shelters with benches at the bus stops, about 13,000 props of street life (bins, hydrants, café terraces, planters, mirrors, letter boxes, pallets), flower boxes and woodpiles at the houses |
 | **Spawn points** | 30, one in every village |
@@ -170,10 +178,10 @@ AI traffic works on the whole road network, with one-way streets, roundabouts an
 
 | Problem | What to do |
 |---|---|
-| The game stalls after loading, or the whole PC lags | The map needs a lot of memory (v3.5: 11.2 GB of RAM in use at the peak on Low settings, about 13.5 GB on High, 4.8-7.7 GB of video memory). Close the browser, Discord and other programs before loading it, and give Windows a large page file if the PC has 16 GB. |
-| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (the two zips `magliaso_pura_v3.5.zip` and `magliaso_pura_v3.5_skin.zip`, no other `magliaso_pura_v*.zip`) and that the zips are still zipped. |
+| The game stalls after loading, or the whole PC lags | The map needs a lot of memory (11.2 GB of RAM in use at the peak on Low settings, about 13.5 GB on High, 4.8-7.7 GB of video memory; more with the highest settings). Close the browser, Discord and other programs before loading it, and give Windows a large page file if the PC has 16 GB. |
+| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (`magliaso_pura_v3.6.zip`, no other `magliaso_pura_v*.zip` and no `_skin.zip`) and that the zip is still zipped. |
 | The map is missing from the Freeroam list after updating the game | The game switches every mod off after an update: enable the map in the mod manager. |
-| The first load is slow | That is normal: the game converts the shapes once (v3.2: 135 s with an empty cache in the test), then loads faster. |
+| The first load is slow | That is normal: the game converts the shapes once (v3.6: 81 s with an empty cache in the test), then loads faster. |
 | After updating, parts of the map still look like the old version | The game may still show shapes it converted for the old zip. Delete the `temp/levels/magliaso_pura/` folder in the game's user folder (the one that holds `mods`) and load the level again. |
 | Low frame rate in meadows and gardens | The grass is the game's own groundcover: lower the vegetation quality in the game's graphics settings. |
 | A road ends in the middle of nowhere | Some roads leave the modelled area and stop at its edge; beyond it there is only terrain. See [Known limitations](#known-limitations). |
@@ -184,11 +192,12 @@ Found something wrong on the map? Open an [issue](https://github.com/wintrymichi
 
 ## Known limitations
 
-Each limitation has an issue where the details, the places and the possible fix are tracked.
+Most limitations have an issue where the details, the places and the possible fix are tracked.
 
 | Limitation | Issue |
 |---|---|
-| Black slits under some rock cuts along the roads (for example on the climb to Pura): the ground under the edge of the rock is too low. The fix comes in v3.6. | — |
+| Tyres can burst at some kerbs and edges of the asphalt. The repair comes in a later version. | — |
+| v3.6: some steps and low rows of teeth in the asphalt where two pieces of road with different slopes meet, and small faults beside the roads (trunks at the top of a wall, tufts off a steep bank). The [list of known problems](docs/problemi_noti.md) has examples with their coordinates. | — |
 | Not yet reviewed in the game: the river water, the grip of the paving, the street lamp lights at night. | [#8](https://github.com/wintrymichi/magliasinaNG/issues/8) |
 | Palms, grass density and vineyard row spacing are estimates. Where OpenStreetMap gives no surface, swissTLM3D applies. | [#9](https://github.com/wintrymichi/magliasinaNG/issues/9) |
 | The plinth of a few houses blocks a trail (12 blocked trail points instead of 10, for example in an alley below Pura). | [#10](https://github.com/wintrymichi/magliasinaNG/issues/10) |
@@ -231,6 +240,7 @@ Made your own video, screenshots or a cruise on the map? Open an [issue](https:/
 - [**wintrymichi**](https://github.com/wintrymichi): creator and maintainer of the map.
 - [**LoJaeggli09**](https://github.com/LoJaeggli09) (Elia Jaeggli): the v2.8 additions (street lamps, catenary, piers and boats, house details, roadside furniture, the release workflow).
 - [**ginobaby**](https://github.com/ginobaby) (popular cat): the first v3 build (smooth curved roads and walls, the v3 polish).
+- **rayselmoni**: the livery and the Ticino number plate of the yellow bus (*PastaAuto*, a configuration of the Wentward DT40L).
 - **passengerpigeon20**: a showcase video of the map, made on their own ([watch it on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)).
 
 ## Licence

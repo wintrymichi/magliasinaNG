@@ -1,8 +1,8 @@
 """Last look at a finished light level before it is packed (nightly_v35.yml): it stops the build on a fault.
 
 Every shape, material and picture the level names must be there, every .cdae must decode, no persistentId twice, the
-loader's files (stream/) and Lua must be in place, and the counts must be near those of the level that was checked by
-hand on 2026-12-22 (LIMITS). It reads only. Alone: python level_check.py LEVELROOT [REPORT.json]
+loader's files (stream/) and Lua must be in place, and the counts must be near those of the levels that were checked by
+hand on 2026-12-22 (WITH_SKIN) and 2026-12-24 (LIMITS). It reads only. Alone: python level_check.py LEVELROOT [REPORT.json]
 """
 import collections
 import glob
@@ -18,9 +18,11 @@ from PIL import Image
 import cdae
 from config import LEVEL_NAME, ZONE
 
-LIMITS = {"statics": (9000, 13000), "streamed": (4000, 8000), "forest_items": (1_800_000, 2_800_000),
-          "always_loaded_mb": (1000, 2300), "streamed_mb": (3000, 6000), "collision_triangles": (15e6, 26e6),
+LIMITS = {"statics": (6500, 9500), "streamed": (3000, 4500), "forest_items": (1_800_000, 2_800_000),
+          "always_loaded_mb": (1000, 2300), "streamed_mb": (2800, 4200), "collision_triangles": (9e6, 14e6),
           "roads": (400, 460), "races": (1, 200), "spawn_pictures": (33, 60)}
+WITH_SKIN = {"statics": (9000, 13000), "streamed": (4000, 8000), "streamed_mb": (3000, 6000),
+             "collision_triangles": (15e6, 26e6)}      # a level that still has its terrain skin (before one_ground.py)
 NEEDED = (f"levels/{LEVEL_NAME}/theTerrain.ter", f"levels/{LEVEL_NAME}/stream/index.json",
           f"levels/{LEVEL_NAME}/art/forest/managedItemData.json", f"levels/{LEVEL_NAME}/info.json",
           "lua/ge/extensions/magliaso/stream.lua", "scripts/magliaso_stream/modScript.lua")
@@ -88,7 +90,11 @@ def check(root):
     races = f"{lv}/stream/races.json"
     if os.path.exists(races):
         with open(races, encoding="utf-8") as h:
-            st["races"] = len(json.load(h)["races"])
+            ways = json.load(h)["races"]
+        st["races"] = len(ways)
+        have = {"/".join(f.replace(os.sep, "/").split("/")[-4:-1])
+                for f in glob.glob(f"{root}/gameplay/missions/{LEVEL_NAME}/*/*/race.race.json")}
+        bad += [f"mission {m} is not both in gameplay/missions and in stream/races.json" for m in sorted(have ^ set(ways))]
     for p in NEEDED:
         f = os.path.join(root, p)
         if not os.path.exists(f) or not os.path.getsize(f):
@@ -140,7 +146,8 @@ def check(root):
     with open(f"{lv}/info.json", encoding="utf-8") as h:
         st["spawn_pictures"] = sum(os.path.exists(os.path.join(lv, s.get("preview") or "-"))
                                    for s in json.load(h)["spawnPoints"])
-    for k, (lo, hi) in LIMITS.items():
+    skin = any("/terrain_skin/" in ref for ref in seen)
+    for k, (lo, hi) in {**LIMITS, **(WITH_SKIN if skin else {})}.items():
         if not lo <= st[k] <= hi:
             bad.append(f"{k}: {st[k]:.0f}, expected {lo:.0f} to {hi:.0f}")
     return {k: round(float(v), 1) for k, v in st.items()}, bad

@@ -72,6 +72,14 @@ namespace MagliasinaLauncher
             if (OnlinePanel.Visibility == Visibility.Visible) RenderOnline();
         }
 
+        /// <summary>From the «Join the server» link on Discord (Core/Link.cs): the panel only, the player presses Play.</summary>
+        public void OpenOnline()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            ShowOnline(true);
+        }
+
         public void ShowOnline(bool show)
         {
             OnlinePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -154,6 +162,7 @@ namespace MagliasinaLauncher
         void ShowCount(BeamMP.Info i)
         {
             countInfo = i;
+            NoticeOnline(i);
             RenderStrip();
             bool show = i != null && i.Online && (i.Players > 0 || i.MaxPlayers > 0);
             OnlineCount.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -381,16 +390,19 @@ namespace MagliasinaLauncher
             try
             {
                 var sw = System.Diagnostics.Stopwatch.StartNew();
+                var speed = new Speed();
                 string exe = await Task.Run(() => BeamMP.InstallLauncher(BeamMP.InstallDir, (done, total) =>
                 {
+                    speed.Track(done);
                     if (sw.ElapsedMilliseconds < 150 && done != total) return;
                     sw.Restart();
+                    string left = total > 0 ? "  ·  " + speed.Text(total - done) : "";
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (onlineInstallPart == null) return;
                         onlineInstallPart = total > 0 ? Math.Min(1, done / (double)total) : -1;
                         OnlineMsg(done == total ? T.Get("online.beammp.checking")
-                            : T.F("online.beammp.installing", total > 0 ? T.Size(done) + " / " + T.Size(total) : T.Size(done)));
+                            : T.F("online.beammp.installing", total > 0 ? T.Size(done) + " / " + T.Size(total) + left : T.Size(done)));
                         RenderOnline();
                     }));
                 }, CancellationToken.None));
@@ -446,6 +458,8 @@ namespace MagliasinaLauncher
             RenderOnline();
             try
             {
+                if (!await Checks.BeamMPAnswers()
+                    && MessageBox.Show(this, T.Get("check.beammp"), T.Get("online.title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 if (onlineExe == null && (onlineExe = await InstallBeamMP()) == null) return;
                 // the installed map into the BeamMP cache, when it is the server's: no 2.5 GB download from the server
                 string before = null;
@@ -483,6 +497,8 @@ namespace MagliasinaLauncher
                     }
                 }
                 // the one-shot join request and our in-game extension (a failure here leaves the join to the player)
+                TicinoMods.Off(user);
+                FastStart.RestoreIfIdle();     // BeamMP turns the other mods off and on by itself
                 try { BeamMP.PrepareJoin(user, onlineInfo?.Name, s.OnlineName, s.OnlineGuest, T.Lang); }
                 catch (Exception x) { Log.Write("online: join request: " + x); }
                 BeamMP.Start(onlineExe);
@@ -524,7 +540,7 @@ namespace MagliasinaLauncher
             {
                 onlineExe = null;
                 onlineInstallPart = 0.62;
-                OnlineMsg(T.F("online.beammp.installing", T.Size(6815744) + " / " + T.Size(10993664)));
+                OnlineMsg(T.F("online.beammp.installing", T.Size(6815744) + " / " + T.Size(10993664) + "  ·  " + Speed.Text(4 << 20, 4 << 20, 4177920)));
             }
             RenderOnline();
         }

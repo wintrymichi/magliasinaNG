@@ -870,8 +870,10 @@ def roadside_runs(runs=None):
     stays the foot plus the measured height; the plan line, the face offset taken in 0.25 m steps, gets the
     gaussian (0.3-0.5 m jogs on some runs). Runs split by a gap of a few metres in the photo votes stood as
     separate blocks with a short stub between them, 4-7 m long: runs closer than RUN_JOIN are joined over the gap,
-    and the runs shorter than RUN_MIN left are dropped (there the DTM bank stays)."""
+    and the runs shorter than RUN_MIN left are dropped (there the DTM bank stays). v3.6: the top is a line of straight
+    pieces (wall_tops.straight_top): the measured height went up and down by half a metre every 5-10 m."""
     from scipy.ndimage import median_filter, gaussian_filter1d
+    import wall_tops
     if runs is None:
         runs = json.load(open(os.path.join(WORK, "roadside_walls.json")))
     # measured along the route of the Malcantone: a Ticino zone gets the same file, its walls stood outside the zone's
@@ -899,7 +901,8 @@ def roadside_runs(runs=None):
         zb = gaussian_filter1d(median_filter(P[:, 2], RUN_BASE_MED, mode="nearest"), RUN_SIGMA, mode="nearest")
         xy = gaussian_filter1d(P[:, :2], RUN_SIGMA, axis=0, mode="nearest")
         xy[[0, -1]] = P[[0, -1], :2]                       # the ends where they were
-        out.append(dict(side=r["side"], s0=r["s0"], s1=r["s1"], pts=np.column_stack([xy, zb, zb + h])))
+        zt = wall_tops.straight_top(wall_tops.along(xy), zb + h)          # v3.6: straight tops, not waves
+        out.append(dict(side=r["side"], s0=r["s0"], s1=r["s1"], pts=np.column_stack([xy, zb, zt])))
     return out
 
 

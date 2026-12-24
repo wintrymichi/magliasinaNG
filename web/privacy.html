@@ -30,8 +30,8 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-9TX18W9YN3"></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
 <script src="consent.js?v=3.4" defer></script>
-<script src="i18n.js?v=3.5"></script>
-<link rel="stylesheet" href="style.css?v=3.5">
+<script src="i18n.js?v=3.6"></script>
+<link rel="stylesheet" href="style.css?v=3.6">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
@@ -41,7 +41,7 @@
 <header class="bar">
   <a class="mark" href="./"><img src="img/logo/logo_cartello.svg" alt="MagliasinaNG" width="135" height="32"><span>Malcantone for BeamNG.drive</span></a>
   <nav class="pages" aria-label="Pages">
-    <a data-i18n="header.1" href="./#new">New in v3.5</a>
+    <a data-i18n="header.1" href="./#new">New in v3.6</a>
     <a data-i18n="header.8" href="./#roadmap">Roadmap</a>
     <a data-i18n="header.2" href="showcase.html">Showcase</a>
     <a data-i18n="header.3" href="map.html">Map</a>
@@ -59,7 +59,7 @@
 
 <main class="doc wrap">
   <h1>Privacy policy</h1>
-  <p class="updated">Last updated: 20 December 2026</p>
+  <p class="updated">Last updated: 23 December 2026</p>
 
   <p>This policy explains which personal data are processed when you visit <strong>wintrymichi.ch</strong>, the website of the free BeamNG.drive map "Malcantone" (MagliasinaNG), and what rights you have. It follows the Swiss Federal Act on Data Protection (nFADP / revDSG) and, for visitors from the European Union and the EEA, the General Data Protection Regulation (GDPR).</p>
 
@@ -81,11 +81,16 @@
 
   <h2>The Windows launcher (MagliasinaNG.exe)</h2>
   <p>The launcher that installs and updates the map counts how many people use it, with the same Google Analytics 4 property. When it opens, when it installs a map and when it starts the game, it sends Google one event with a random ID made by the launcher the first time it runs (kept only in its settings file, <code>%LOCALAPPDATA%\MagliasinaNG\launcher.json</code>), the launcher version, the chosen channel (stable or nightly), the language of the launcher, the installed map version and, for an install, how long it took. It sends no name, no folder paths and nothing else about your PC; Google receives your IP address with the request and, as for the site, does not store it in full. The statistics are kept for at most 14 months.</p>
-  <p>The counting is on by default, and the launcher says so at its first start. You can turn it off there or at any time in the launcher's Settings ("Send anonymous usage statistics"); then it sends nothing. The legal basis is our legitimate interest in knowing how many people use the launcher and which versions they run (Art. 6(1)(f) GDPR). Besides these events the launcher talks to GitHub, to read the releases and download the map and its own updates, and, only if you join them, to the leaderboard server (below).</p>
+  <p>The counting is on by default, and the launcher says so at its first start. You can turn it off there or at any time in the launcher's Settings ("Send anonymous usage statistics"); then it sends nothing. The legal basis is our legitimate interest in knowing how many people use the launcher and which versions they run (Art. 6(1)(f) GDPR). Besides these events the launcher talks to GitHub, to read the releases and download the map and its own updates, and, only if you agree, to the leaderboard server and the performance data server (both below).</p>
 
   <h2>Time trial leaderboards</h2>
   <p>The map keeps the times of the time trials you finish in a file on your PC (<code>settings\magliasina\tempi.json</code> in the game's user folder). Nothing leaves your PC unless you choose a nickname in the launcher's Leaderboards panel and leave "Send my times to the leaderboards" on. Then the launcher sends the leaderboard server, for each finished run: the route and direction, the time, the split times, the number of recoveries, the car (model, configuration, name, the game's performance class), the date, the game and map version, and a few checks of the run (time in slow motion or paused, teleports, top speed). With them it sends your nickname and a random player ID and key made by the launcher (kept in <code>launcher.json</code>); no name, no e-mail, nothing else about your PC.</p>
   <p>Your nickname, times, cars and dates are public: they are shown in the launcher and on <a href="leaderboards.html">leaderboards.html</a>. The server also keeps, for each run, a one-way hash of your IP address mixed with a secret, only to limit how many runs one connection can send per hour; the IP address itself is not stored. The server is a Cloudflare Worker with a Cloudflare D1 database (Cloudflare, Inc., USA, certified under the EU-US Data Privacy Framework and its Swiss-US extension), which receives your IP address with each request. The legal basis is your consent, given by joining (Art. 6(1)(a) GDPR). Runs stay on the leaderboard until you ask us to remove them; turning sending off stops new runs. To have your nickname and runs deleted, write to <a href="mailto:info@wintrymichi.ch">info@wintrymichi.ch</a> with your nickname. Runs that break the rules or nicknames that offend can be removed by us.</p>
+
+  <h2>Anonymous performance data of the launcher</h2>
+  <p>The launcher asks once whether you want to send anonymous performance data. Nothing is measured or sent before you say yes, and you can say no at any time in its Settings ("Send anonymous performance data"); a no also removes the measuring mod from the game. The data show on which computers the map runs well, where it slows down and why the game closes.</p>
+  <p>With a yes, the game measures only while one of the MagliasinaNG maps is loaded, and the launcher sends one record per session once the game is closed: graphics card and driver, processor, RAM, Windows version, whether the PC has a battery; the game's graphics settings; frame rate, stutters, loading time and memory used, also by 500 m squares of the map; how the game ended and how many errors of which kind it logged; the versions of the game, map and launcher; the number of installed mods. The launcher shows the exact text it sends. It never sends your name, accounts, nickname, folders, files, names of mods or the time of day, and no ID of you or your PC: each record has a random number used only once, so that it is not counted twice. We cannot tell whose a record is, nor whether two records come from the same PC; for that reason a single record cannot be found again and deleted on request.</p>
+  <p>The records go to a Cloudflare Worker with a Cloudflare D1 database of its own, separate from the leaderboards (Cloudflare, Inc., USA, certified under the EU-US Data Privacy Framework and its Swiss-US extension). Cloudflare receives your IP address with the request, as with any website, and uses it for one minute to limit how many requests one connection can make; we do not store it, in any form. We keep the day a record arrived. Records are deleted after about one year. Only we read them, and we may publish or analyse summaries, also with AI tools. The legal basis is your consent (Art. 6(1)(a) GDPR).</p>
 
   <h2>Google AdSense</h2>
   <p>The site shows ads through Google AdSense (Google Ireland Limited and Google LLC). The ads help pay for the project. Google and its ad partners use cookies and similar identifiers (for example <code>__gads</code>, <code>__gpi</code>, <code>__eoi</code> and DoubleClick cookies such as <code>IDE</code>) to show ads, to measure them, to limit how often you see the same one, to prevent fraud and, if you allow it, to show ads based on your earlier visits to this and other sites. These cookies are set only with your consent (outside the EEA, the UK and Switzerland, unless you block them) and last from a few months to about 13 months.</p>
@@ -112,19 +117,25 @@
 <nav class="next wrap" aria-labelledby="next-h">
   <h2 data-i18n="next.1" id="next-h">Keep exploring</h2>
   <ul>
-    <li><a href="./"><span data-i18n="header.1">New in v3.5</span></a><p data-i18n="next.home">What changed in the latest version, and the roadmap.</p></li>
+    <li><a href="./"><span data-i18n="header.1">New in v3.6</span></a><p data-i18n="next.home">What changed in the latest version, and the roadmap.</p></li>
     <li><a href="showcase.html"><span data-i18n="header.2">Showcase</span></a><p data-i18n="next.showcase">The trailer and a video made by the community.</p></li>
     <li><a href="map.html"><span data-i18n="header.3">Map</span></a><p data-i18n="next.map">The playable area in numbers, and six drives to start with.</p></li>
-    <li><a href="gallery.html"><span data-i18n="header.5">Pictures</span></a><p data-i18n="next.gallery">50 screenshots taken in the game. No renders.</p></li>
+    <li><a href="gallery.html"><span data-i18n="header.5">Pictures</span></a><p data-i18n="next.gallery">57 screenshots taken in the game. No renders.</p></li>
     <li><a href="how-its-made.html"><span data-i18n="header.6">How it's made</span></a><p data-i18n="next.making">From Swiss survey data to the level, and what isn't there yet.</p></li>
     <li><a href="download.html"><span data-i18n="header.7">Download</span></a><p data-i18n="next.install">Install steps, what your PC needs and how to support the map.</p></li>
   </ul>
 </nav>
 
+<aside id="safety" class="safety wrap">
+  <h2 data-i18n="safety.title">It's a game. The real road isn't.</h2>
+  <p data-i18n="safety.text">Here you can race, drift and crash, and nobody gets hurt. But the roads of the Malcantone are real and people live along them: outside the game, keep to the speed limits and the traffic rules, and never try to repeat what you do here.</p>
+  <p data-i18n="safety.text2" class="small">The map is a hobby simulation: its roads, signs and limits can differ from the real ones. Do not use it to learn to drive, to find your way or to prepare for driving fast on a public road. Everyone is responsible for their own driving: as far as the law allows, the author is not liable for accidents, fines or damage in real life.</p>
+</aside>
+
 <footer class="wrap foot">
-  <p class="sitenav"><a data-i18n="header.1" href="./">New in v3.5</a> · <a data-i18n="header.2" href="showcase.html">Showcase</a> · <a data-i18n="header.3" href="map.html">Map</a> · <a data-i18n="header.5" href="gallery.html">Pictures</a> · <a data-i18n="header.6" href="how-its-made.html">How it's made</a> · <a data-i18n="header.9" href="news.html">News</a> · <a data-i18n="header.10" href="leaderboards.html">Leaderboards</a> · <a data-i18n="header.7" href="download.html">Download</a></p>
+  <p class="sitenav"><a data-i18n="header.1" href="./">New in v3.6</a> · <a data-i18n="header.2" href="showcase.html">Showcase</a> · <a data-i18n="header.3" href="map.html">Map</a> · <a data-i18n="header.5" href="gallery.html">Pictures</a> · <a data-i18n="header.6" href="how-its-made.html">How it's made</a> · <a data-i18n="header.9" href="news.html">News</a> · <a data-i18n="header.10" href="leaderboards.html">Leaderboards</a> · <a data-i18n="header.7" href="download.html">Download</a></p>
   <p data-i18n="footer.1"><strong>Data:</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D); official survey of Canton Ticino; Federal Register of Buildings and Dwellings; © OpenStreetMap contributors (ODbL); Copernicus DEM GLO-30.</p>
-  <p data-i18n="footer.2">A fan project by <a href="https://github.com/wintrymichi">wintrymichi</a>, not affiliated with BeamNG GmbH. Free for non-commercial use (<a href="https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE">CC BY-NC 4.0</a>); for commercial use write to <a href="mailto:info@wintrymichi.ch">info@wintrymichi.ch</a>. Version 3.4, released 20 December 2026. <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://paypal.me/wintrymichii" target="_blank" rel="noopener">Donate with PayPal</a> · <a href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener">Instagram</a></p>
+  <p data-i18n="footer.2">A fan project by <a href="https://github.com/wintrymichi">wintrymichi</a>, not affiliated with BeamNG GmbH. Free for non-commercial use (<a href="https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE">CC BY-NC 4.0</a>); for commercial use write to <a href="mailto:info@wintrymichi.ch">info@wintrymichi.ch</a>. Version 3.6, released 24 December 2026. <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://paypal.me/wintrymichii" target="_blank" rel="noopener">Donate with PayPal</a> · <a href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener">Instagram</a></p>
   <p data-i18n="footer.3" class="legal"><a href="privacy.html">Privacy policy</a> · <a href="#" data-cookie-settings>Cookie settings</a></p>
 </footer>
 </body>

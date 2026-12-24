@@ -84,6 +84,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
   copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
 
+- "Ticino incoming" (2026-12-24): plate in the hero, section #ticino on the home page, a line on download.html. The Ticino
+  is not public: the texts give no date and say it can't be downloaded; change them (nine languages) when it comes out.
+  The added plate made the hero panel taller than the photo on low windows and it slid under the top bar (ru/uk at
+  1280x800): the hero now grows with its text. Check the hero at 1280x720 too, not only its width.
+- make_images.py rewrites every picture of the site, some with new bytes: `git checkout` the ones you did not change.
+
 ## Platforms (Mac)
 
 - Mac guide (2026-12-21): i18n.js also sets `html.is-mac` (navigator.userAgentData.platform or navigator.platform
@@ -91,3 +97,14 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   under the Windows/macOS row for Mac visitors. Tested in Playwright by overriding navigator.platform in an init script.
 - i18n.js fetches `i18n/<lang>.json?v=VERSION` with its own VERSION constant, which was still '3.2' at v3.4: the
   html ?v= bump does not refresh the language files. Bump VERSION in i18n.js whenever a json changes.
+- A new version touches (v3.6, 2026-12-24): `header.1`, `new.1`-`new.11`, `hero.manual`, `install.2`, `.3`, `.m2`, `.8` (memory and
+  frame rate), `limits.4`, `map.24`, `meta.install.*`, `footer.2`, `next.gallery` and `gallery.2` (number of pictures), a news item
+  (`news.d`/`t`/`h`/`p`/`l` + number) in the nine languages, the `?v=` of every page and VERSION in i18n.js. The link of the news item
+  before goes from `./#new` to its release notes. Every English text stands in the html too: change both.
+- Names of places in Russian and Ukrainian: use the spelling the site has already (Каслано, not Казлано): grep first.
+
+## "It's a game" notice
+
+- The notice (2026-12-24, michi) is `<aside id="safety">` above the footer of every page but online.html, a line on
+  download.html and leaderboards.html. The launcher has the same texts (`safety.*` in Core/Text.cs and Lang/*.txt,
+  MainWindow.Safety.cs): change both together, in all nine languages. A new page needs the aside too.

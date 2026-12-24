@@ -21,6 +21,8 @@ files when a new mistake costs time (see "Documenting errors" below).
   PRs (#80, #81) from branches that carried the whole integration branch to main and they had to be closed.
 - Untested builds for michi go to the GitHub pre-release "nightly" (`nightly_build.yml`, started by changing
   `beamng/nightly/stamp.txt`), never the latest release; michi tests them on the main PC.
+- Zips that players install go on a release only with `beamng/release/publish_zips.py`, while the old zips are still there: it
+  makes the update files with which the launcher downloads only what changed (docs/lezioni/build_e_release.md).
 - main is the Malcantone only. Ticino and builder PRs go against `ticino` / `switzerland-builder`, never main:
   check a PR's base before merging (PR #113 was merged into main by mistake, see docs/lezioni/build_e_release.md).
 - In-game tests that do not measure FPS: cap the frame rate at 30 fps. At the end restore the player's mod zip and
@@ -109,8 +111,9 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/edifici_e_tetti.md | Floating roofs, roof details, buildings from photos, landmarks |
 | docs/lezioni/vegetazione.md | Far-tree imposters, undergrowth, forest floor |
 | docs/lezioni/traffico_e_ai.md | AI roads, lanes, islands, give way, parking |
-| docs/lezioni/gare_e_classifiche.md | Time trials and leaderboards |
+| docs/lezioni/gare_e_classifiche.md | Time trials, leaderboards, the hill climb levels cut from each stable release |
 | docs/lezioni/launcher.md | The Windows launcher |
+| docs/lezioni/dati_prestazioni.md | Anonymous performance data: what is measured, sent and kept, the Cloudflare worker and its overview page |
 | docs/lezioni/beammp_server.md | The official BeamMP server and its self-updater |
 | docs/lezioni/mac.md | The map on a Mac with BeamMac, the install script beamng/mac/install_mac.sh |
 | docs/lezioni/sito.md | The website (web/) |

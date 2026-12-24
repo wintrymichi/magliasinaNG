@@ -60,3 +60,33 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   A minimum distance alone was no answer: the one that thins Lugano enough (60 m) halves the Malcantone's.
 - Counting with the `.cdae` of a released level: v3.5 keeps the near houses as `bld_*.cdae` / `*_near.cdae` outside the
   items file (only `_far` and `_col` are items), and materials end in `__<hash>`: a count by item or exact name finds none.
+
+## The lines of the roads laid again (straight_lines, 2026-12-24)
+
+- Why the lines looked crooked: markings_rules lays every AI road piece on its own, along the measured edge of the asphalt
+  smoothed over 9 m. Every lay-by, mouth and bump of the asphalt showed in the lines, and they jumped sideways where one
+  piece ended and the next began (Bedigliora). straight_lines joins the pieces and lays all lines on curves whose bend
+  changes as little as possible.
+- Failed: running markings_rules again with better geometry on a released level. ai_graph has cut the AI roads and the
+  cantonal layout is patchy: many lines vanished and others changed kind. The step now keeps every decision of the old
+  paint (which line, where from, where to) and changes only the place.
+- Curves by least squares, mistakes made: too little weight on the asphalt let the curve cut the bends (three lines met in
+  a hairpin); an offset curve of an axis with kinks folds inside a hairpin (smooth the axis, take the folds out); with no
+  weight on stretches without a measure the curve swung out by up to 127 m there (GAP_PULL); a dirt track laid across the
+  asphalt read as a narrow road and pinched both edge lines by 2 m (PIT, seen at 2392, 2445). Overall figures hid the last
+  two: compare the new curve with the edge where the old line followed it, and look at the worst places.
+- Telling lines from the rest by size: the strokes of ZONE 30 are as wide as a line (a line reaches as far as it is long);
+  the guide dashes inside a hairpin are only 0.3 m long and stayed behind as doubles with a least length of 0.35 m.
+- A strip that lies near two roads goes to one road as a whole; split by the nearest road it came out in two places.
+- NET_SHAPE of markings_net knows .dae only: on a level with .cdae it finds nothing and says nothing.
+- The text on the road was ZONE 30; in Ticino it is ZONA 30.
+- Second round (three agents looked at about 125 places, the code and the later steps together), faults of the first version:
+  the slopes of road_lips (24 degrees, same material as the road) passed as asphalt, so 8.4 km of line lay on them and 500 m
+  partly under the asphalt: only faces with a normal z over 0.93 count (FLAT). It showed only on a copy with all the steps.
+- At the end of a road its measured edges are those of the road it meets: the centre line swung sideways by up to 2 m. It may
+  move little there (centre, astray), and a dash there belongs rather to the other road.
+- A stretch where a yard cuts into the road left a gap in the edge line: the line is drawn in there (inside).
+- T and Z of STOP and ZONE are as long as they reach by 93 to 95 per cent: a short line needs 97.
+- A step that reads the coordinates of one junction must do nothing without roads, and must not fail on a small level.
+- The middle edge of a triangle runs along a strip, except in the sliver at the end of a dash (0.05 m of 0.53 m): that sliver
+  went to the side road and drew its line 4 m on into the main road. A short dash has the way of its corners together.

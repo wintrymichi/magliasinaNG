@@ -165,12 +165,21 @@ namespace MagliasinaLauncher.Core
             return GlobalMemoryStatusEx(m) ? (long)m.TotalPhys : 0;
         }
 
+        /// <summary>Free RAM, and what Windows can still give out with the page file; 0 when not known.</summary>
+        public static void FreeMemory(out long ram, out long commit)
+        {
+            var m = new MemoryStatus();
+            bool ok = GlobalMemoryStatusEx(m);
+            ram = ok ? (long)m.AvailPhys : 0;
+            commit = ok ? (long)m.AvailPageFile : 0;
+        }
+
         /// <summary>Virtual and remote displays (virtual display drivers, Parsec, Microsoft Basic Display) are no GPU.</summary>
-        static bool IsVirtual(string name) =>
+        internal static bool IsVirtual(string name) =>
             new[] { "Virtual", "Basic Display", "Basic Render", "Indirect", "Parsec", "Remote" }
                 .Any(w => name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
 
-        static List<string> Gpus()
+        internal static List<string> Gpus()
         {
             var list = new List<string>();
             try

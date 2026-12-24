@@ -13,7 +13,7 @@ en = {}
 for m in re.finditer(r'<(\w+)[^>]*data-i18n="([^"]+)"[^>]*>(.*?)</\1>', html, re.S):
     en[m.group(2)] = sorted(re.findall(r'href="([^"]+)"', m.group(3)))
 # page titles and descriptions (i18n.js: meta.<data-page>.title / .description, meta.title on the home page)
-pages = set(re.findall(r'<html[^>]*data-page="([^"]+)"', html)) - {"home", "privacy"}
+pages = set(re.findall(r'<html[^>]*data-page="([^"]+)"', html)) - {"home", "privacy", "online"}
 extra = {"meta.title", "meta.description", "hero.alt"} | {f"meta.{p}.{k}" for p in pages for k in ("title", "description")}
 bad = 0
 for f in sorted(glob.glob(os.path.join(WEB, "i18n", "*.json"))):

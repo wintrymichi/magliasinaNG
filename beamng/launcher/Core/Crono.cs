@@ -20,8 +20,8 @@ namespace MagliasinaLauncher.Core
     /// <summary>One time trial of the map as a level of its own (beamng/pipeline/cronoscalata.py RACES).</summary>
     public sealed class CronoRace
     {
-        public string Id, Level, NameIt, NameEn;
-        public string Name => T.Lang == "it" ? NameIt : NameEn;
+        public string Id, Level;
+        public string Name => T.Get("race." + Id.Substring(0, 3));
     }
 
     public static class Crono
@@ -33,11 +33,11 @@ namespace MagliasinaLauncher.Core
         /// zip belongs to one level only.</summary>
         public static readonly CronoRace[] Races =
         {
-            new CronoRace { Id = "001-Magliaso_Pura", Level = "magliasina_cronoscalata", NameIt = "Cronoscalata Magliaso – Pura", NameEn = "Hill climb Magliaso – Pura" },
-            new CronoRace { Id = "002-Penudria", Level = "magliasina_crono_penudria", NameIt = "Cronoscalata della Penudria", NameEn = "Penudria hill climb" },
-            new CronoRace { Id = "003-Astano_Banco", Level = "magliasina_crono_astano", NameIt = "Tornanti Astano – Banco", NameEn = "Astano – Banco hairpins" },
-            new CronoRace { Id = "004-Giro_villaggi", Level = "magliasina_crono_villaggi", NameIt = "Giro dei villaggi Novaggio – Breno", NameEn = "Village loop Novaggio – Breno" },
-            new CronoRace { Id = "005-Prova_speciale_Aranno", Level = "magliasina_rally_aranno", NameIt = "Prova speciale rally Novaggio – Aranno", NameEn = "Rally stage Novaggio – Aranno" },
+            new CronoRace { Id = "001-Magliaso_Pura", Level = "magliasina_cronoscalata" },
+            new CronoRace { Id = "002-Penudria", Level = "magliasina_crono_penudria" },
+            new CronoRace { Id = "003-Astano_Banco", Level = "magliasina_crono_astano" },
+            new CronoRace { Id = "004-Giro_villaggi", Level = "magliasina_crono_villaggi" },
+            new CronoRace { Id = "005-Prova_speciale_Aranno", Level = "magliasina_rally_aranno" },
         };
 
         public static CronoRace Find(string id) => Races.FirstOrDefault(r => r.Id == id) ?? Races[0];
@@ -102,6 +102,10 @@ namespace MagliasinaLauncher.Core
             long have = File.Exists(part) ? new FileInfo(part).Length : 0;
             if (have > a.Size) { TryDelete(part); have = 0; }
             var gh = new GitHub(s.Repo);
+            // only what changed, from the level's installed zip
+            if (have < a.Size && await Updates.Build(gh, r, a, Local(c, mods).Select(f => f.FullName), part, (at, got, all) => report(at, a.Size), ct))
+                have = a.Size;
+            else have = File.Exists(part) ? new FileInfo(part).Length : 0;
             for (int attempt = 0; have < a.Size; attempt++)
             {
                 try

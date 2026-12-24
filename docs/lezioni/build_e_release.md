@@ -127,3 +127,57 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A 1.5 GB `gh release download` on a runner was cut once ("connection reset by peer"): retry big downloads.
 - A workflow on a branch can only be tested by a push that touches its trigger paths: a commit that changes only
   the workflow file did not start it (paths: `beamng/release/*.json`).
+
+## The Discord message (discord_changelog.yml, 2026-12-24)
+
+- A release created by a workflow with its GITHUB_TOKEN starts no `release` event: a workflow with only `on: release`
+  would never have run. It follows `release.yml` with `workflow_run`, which works only once the file is on main. A new
+  workflow that publishes stable releases must be added to its `workflows:` list.
+- Do not trust the result of the release run (v3.4 failed after creating the release): the latest release is announced
+  when it was published after the run started.
+- The pictures of the notes point to main and are there only after the docs PR is merged: the script then takes them
+  at the commit of the release run.
+- discord.com is blocked in the cloud container (403): try the text with `--dry-run`, send only from GitHub Actions.
+- The first cut of long bullets ended lists at a comma as if they were complete ("77 lamps, far fewer pallets"): now "…".
+
+## Publish zips with publish_zips.py (2026-12-24)
+
+- Every zip that players install goes on its release with `beamng/release/publish_zips.py` (nightly_build.yml, nightly_patch.yml and
+  release.yml do), never with a bare `gh release upload`: it makes the update files (`<zip>.<sizes of the old zips>.mngpatch`) with which the launcher
+  downloads only what changed. Without them everything works, but every update is a whole download.
+- The old zips must still be on the release when it runs: never delete the release or its zips first (nightly_build.yml did).
+- It writes a zip of Info-ZIP again with Python's `zipfile` (same files, names and dates, other sha256), because only those bytes
+  can be made again on a player's PC. So test, sign off and note the sha256 of the nightly AFTER it is published;
+  release.yml publishes the tested bytes (`--as-is`).
+- `os.pread` is missing on Windows: make update files on Linux.
+- Zips built the same way every time make small updates: keep file names, order inside meshes and random seeds stable
+  between builds. `bng.pid()` (a new uuid4 per run) costs a few bytes each, a mesh cut in another order costs the file.
+- One update file per old version. The first form had all the old versions in one file: fine from v3.5 alone (4.5 MB), but with
+  v3.4 added every player downloaded 215 MB, found by the dry run of release.yml. The size of the old zips in the name
+  tells the launcher which file is its own, without reading a zip.
+- The hill climb levels: `cronoscalata.yml` cuts them out of a release and publishes each with publish_zips.py
+  (`--tag cronoscalata --match '<level>.zip'`), since v3.6. Up to then it lived on another branch, used `gh release upload` and wanted
+  a `_skin.zip`.
+- A new zip step written before this rule kept the bare upload (the first `publish` of nightly_v36_ground.yml, 2026-12-24) and
+  packed with Info-ZIP: seen only when main was merged into the branch, one hour before the release, and the zip had to be
+  written again BEFORE its last test in the game (mode `normalise`), because the bytes that are tested are the ones that go
+  out. Merge main into a long branch before the last build, not after it.
+
+## v3.6, from the nightly to the stable release in one afternoon (2026-12-24)
+
+- michi may turn a nightly into the release at any moment ("lascia stare le gomme rilascia la nightly come stabile"): keep the
+  notes, the pictures and the texts of the site ready while the last build runs.
+- A merge of main into the branch starts every workflow whose paths main touched meanwhile (update_test_release.yml would have
+  run): `[skip ci]` in the merge commit, then a separate commit with the stamp.
+- What was still at an old version after v3.5, found by reading everything again: the badge of the README (3.4), docs/gallery.md (no
+  v3.5), the requirements on download.html (`install.8`, still the figures of v3.2), "What is new" links of old news that led to
+  the newest version. After a release: `grep -rn "<old version>" README.md web docs/*.md`, and read what stands there about sizes and
+  memory, which names no version.
+- The draft release that holds the test zip must hold ONE `magliaso_pura*.zip`: release.yml takes every other one for an old
+  version that players have.
+- Check every number and every "no more ..." of the notes against the reports of the build that goes out, not of one's own copy,
+  and let someone else do it: 14 straightened walls had become "the walls have a straight top", "782 of 916 places closed" were
+  worked on, not closed, and seven figures came from the copy of the build before.
+- Replacing a zip on a release takes minutes, and `gh release upload --clobber` deletes the old one first: with the new map
+  under the name of the old one, a launcher that looked then would have found the old `_skin.zip` alone. publish_zips.py takes
+  the old zips away first now, and uploads the new one last.

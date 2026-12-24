@@ -64,7 +64,9 @@ namespace MagliasinaLauncher.Core
     /// address, and the launcher asks 2-3 times per start). GH_TOKEN is used when set (the build workflow's tests).</summary>
     public sealed class GitHub
     {
-        public const string NightlyTag = "nightly";
+        // the build's update test puts its draft release "update-test" here
+        static readonly string testTag = Environment.GetEnvironmentVariable("MAGLIASINA_NIGHTLY_TAG");
+        public static readonly string NightlyTag = string.IsNullOrEmpty(testTag) ? "nightly" : testTag;
         public const string LauncherTag = "launcher";
 
         public static readonly HttpClient Http = Make();
@@ -103,9 +105,7 @@ namespace MagliasinaLauncher.Core
             {
                 if (r.StatusCode == HttpStatusCode.NotFound) return null;
                 if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)
-                    throw new InvalidOperationException(T.Lang == "it"
-                        ? "GitHub ha rifiutato la richiesta (troppe richieste?): riprova fra qualche minuto."
-                        : "GitHub refused the request (too many requests?): try again in a few minutes.");
+                    throw new InvalidOperationException(T.Get("github.limit"));
                 r.EnsureSuccessStatusCode();
                 string text = await r.Content.ReadAsStringAsync();
                 return Settings.Json.DeserializeObject(text);
@@ -168,7 +168,7 @@ namespace MagliasinaLauncher.Core
         public static Release Pick(List<Release> all, string channel)
         {
             if (channel == "nightly")
-                return all.FirstOrDefault(r => !r.Draft && r.Tag == NightlyTag && r.MapZips.Count > 0);
+                return all.FirstOrDefault(r => (!r.Draft || r.Tag == testTag) && r.Tag == NightlyTag && r.MapZips.Count > 0);
             return all.Where(r => !r.Draft && !r.Prerelease && r.MapZips.Count > 0)
                       .OrderByDescending(r => r.Published).FirstOrDefault();
         }
@@ -195,6 +195,19 @@ namespace MagliasinaLauncher.Core
             }
             r.EnsureSuccessStatusCode();
             return r;
+        }
+
+        /// <summary>Bytes [start, end) of the asset; link: where an earlier answer came from (the storage's own signed
+        /// address, no token there), or null.</summary>
+        public async Task<HttpResponseMessage> OpenRange(Asset a, string link, long start, long end, CancellationToken ct)
+        {
+            var req = Req(link ?? (Token != null && a.ApiUrl != null ? a.ApiUrl : a.Url), "application/octet-stream");
+            req.Headers.Range = new RangeHeaderValue(start, end - 1);
+            var r = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+            if (r.IsSuccessStatusCode) return r;
+            int code = (int)r.StatusCode;
+            r.Dispose();
+            throw new System.IO.IOException("answer " + code);
         }
 
         public async Task<string> Text(Asset a, CancellationToken ct)

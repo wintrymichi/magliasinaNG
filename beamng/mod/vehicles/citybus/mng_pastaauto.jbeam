@@ -1,0 +1,19 @@
+{
+  "citybus_skin_mng_pastaauto": {
+    "information": {
+      "authors": "rayselmoni",
+      "name": "PastaAuto (Ticino)",
+      "value": 500
+    },
+    "slotType": "paint_design",
+    "globalSkin": "mng_pastaauto",
+    "controller": [
+      [
+        "fileName"
+      ],
+      [
+        "mngPastaAutoSign"
+      ]
+    ]
+  }
+}

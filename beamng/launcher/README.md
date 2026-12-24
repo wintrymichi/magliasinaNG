@@ -12,6 +12,12 @@ installs, updates and starts the Malcantone map.
   fixes `mods\db.json` (entries of removed zips go, the map is turned on: BeamNG turns every mod off after a game
   update). A copy of the old db.json is kept in `%LOCALAPPDATA%\MagliasinaNG`.
 - Zips already in `mods` with the release's names and sizes are hashed once and taken as installed (no download).
+- **Only what changed** (1.18, `Core/Updates.cs`, `Core/ZipPatch.cs`): a release has an update file (`<zip>.<sizes of the old zips>.mngpatch`) beside
+  each zip for each old version. It tells how to build the new zip from the installed ones: files that stayed are copied, changed ones are made
+  from the old ones, the rest is taken from the release's zip in ranges. The result is the release's zip byte for byte
+  (sha256 checked); it goes on after a stop. Without an update file, without an old version or when anything goes wrong,
+  the zip is downloaded whole as before. The same for the hill climbs and, zone by zone, for the Ticino
+  (`Core/TicinoUpdate.cs`, before its installer runs). The window says how much an update really downloads.
 - **Play**: `Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json` from the game folder (setting: open the
   map or not); Steam (`steam://rungameid/284160`) when the game folder is unknown. Before starting, the map is turned
   on again in db.json.
@@ -43,20 +49,66 @@ installs, updates and starts the Malcantone map.
   on the website.
 - **Ticino (experimental)** (1.5; tab hidden since 1.5.1, michi: the Ticino did not start from it): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
-  in a console window of its own (resumable, sha256 checked); «Zones in» passes `-DataFolder` (another disk: the
+  without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
+  (`Core/TicinoInstall.cs`: the installer's lines + the size of the .part), «Cancel» stops it and its curl; «Zones in» passes `-DataFolder` (another disk: the
   installer links it into `mods` with a junction). State from `<user>\ticino_tools\install.json` (its base zip's
   sha256 against the release); «Play» runs `<user>\ticino_tools\start_ticino.ps1`; «Remove» runs the installer with
   `-Uninstall`. The Malcantone install is never touched (the Ticino zips are `ticino_*.zip`).
 - **No BeamNG.drive on the PC** (1.5.2): «Install» / «Play» look for the game again; when it is still not found a
   pop-up says the map needs BeamNG.drive, bought on Steam, with a button to the Steam store page and «I have the game:
   choose its folder». Nothing is downloaded. Statistics event `no_game`.
+- **Ticino mods only when needed** (1.11, `Core/TicinoMods.cs`): the ~90 Ticino zips are off in `mods\db.json` by
+  default (with them on every start of the game waits about 85 s). «Play» in the Ticino tab turns them on;
+  `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
+  included); off again at the launcher's start and before every other map. The tab is hidden (next point).
+- **Ticino hidden from everybody** (1.17.1, michi 2026-12-24; the code stays): no tab, no line in the clean-up, no Discord status in it,
+  also with the Ticino installed; its mods stay off. `MagliasinaNG.exe --ticino-tab on` (or `off`) shows it on that PC, where the Ticino is installed.
+- **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
+  WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
+  heavier than that. Rules: under 4.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
+  from 10 GB with 28 GB of RAM Ultra; else Medium. It knows the memory, not the speed of the card.
+- **Fast start** (1.12, `Core/FastStart.cs`, off by default): a box under «Play», shown when other mods are on. «Play»
+  and the hill climbs turn those off in `mods\db.json`, keep their paths in `mods_off.json`, and `--mods-watch`, a
+  process without a window, turns exactly those on again when the game ends (crash and closed launcher included; after
+  a PC switched off, the next start of the launcher). Mods the player had off stay off; the map, the Ticino, BeamMP and
+  `mods\multiplayer` are never touched. Not used by «Play online»: BeamMP turns mods off and on by itself.
+- **Your photos** (1.13, `Core/Photos.cs`): the newest 60 screenshots of `<user>\screenshots`; one opens big with «Copy»,
+  «For a post» (1080x1350) and «For a story» (1080x1920): the whole photo over a blurred copy of itself with the
+  MagliasinaNG sign, saved in Pictures\MagliasinaNG. Nothing is uploaded.
+- **Notices** (1.13, `Core/Notices.cs`): on the time trials where the player is on the board, the drivers ahead are
+  remembered (`BoardAhead`) and a new one is announced (12 s after the start, then every 10 minutes); the first players on
+  the empty BeamMP server give a Windows notice when the launcher is behind other windows. Only while the launcher is
+  open, never while the game runs; two boxes in Settings turn them off.
+- **Free some space** (1.15, `Core/Cleanup.cs`, from Settings): old map zips, half downloads, the game's temporary copies (also
+  of old game versions, only their `temp`), the kept previous version, the BeamMP copy of the map, the time trial levels,
+  the Ticino, each with its size. Nothing goes before a click and a yes; links to other folders are not followed.
+- **Check before playing** (1.15, `Core/Checks.cs`): less than 5 GB on the disk, less than 6 GB of free RAM or 11 GB with the
+  page file, a graphics driver older than 18 months (shown under «Play»; the serious ones ask once when it is pressed);
+  «Play online» asks when BeamMP's own servers do not answer.
+- **Time left** (1.10): every download (map, hill climbs, Ticino, BeamMP, the launcher itself) shows speed and time left,
+  from one class (`Core/Speed.cs`).
+- **Anonymous performance data** (`Core/Perf.cs`, `Online/magliasinaPerf.lua`): one question at the start, off until the
+  player says yes, switch in Settings, the exact text can be read there. After a yes the launcher adds the small mod
+  `magliasina_perf.zip`, which measures sessions on the project's maps; with the game closed the launcher sends one
+  record per session. After a no the mod is taken out and unsent records are deleted. Server
+  and overview page: `beamng/prestazioni`. Rules: docs/lezioni/dati_prestazioni.md.
 - Links in the footer: website, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
   at start a newer version of the installed channel is downloaded and installed, unless the game is running or the
   player went back to a version on purpose. Off in Settings.
-- Italian and English (Windows language, or Settings). Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
+- **Start points on a map** (1.17, `MainWindow.Map.cs`): click a village, see its picture, start there.
+- **The driver's diary** (1.16, `Core/Diary.cs`, `Online/magliasinaDiario.lua`): the mod `magliasina_diario.zip` writes place,
+  hours, kilometres and marked defects (Ctrl+Shift+D while driving) on our levels to `settings\magliasina`; the panel shows
+  them, and a defect becomes a GitHub issue only when the player sends it. Nothing else leaves the PC.
+- **Discord status** (1.16, `Core/Discord.cs`): the nearest village and a «Join the server» button, through Discord's local
+  pipe while the launcher is open. The button opens
+  `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
+- **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
+  has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
+- 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in
+  `Lang/<code>.txt`, checked by `python3 beamng/launcher/Lang/check.py`: a new text needs a line in each file. Settings, state and log: `%LOCALAPPDATA%\MagliasinaNG`.
 
 Installing outside `mods` was left out on purpose: BeamNG only mounts levels from its mods folder (or `mods\unpacked`),
 and the Ticino server showed what it takes to stream files in from elsewhere.
@@ -69,8 +121,11 @@ release `launcher-test` from a branch, the release `launcher` from main. Raise `
 launcher that should reach the players.
 
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
-`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|restore`, `--rollback`,
-`--spawn <id>|last`, `--report <folder>`, `--others-off`. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
+`--spawn <id>|last`, `--report <folder>`, `--others-off`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
+`--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
+`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.

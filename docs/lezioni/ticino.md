@@ -2060,3 +2060,11 @@ Mistakes of the comparison itself, to not repeat:
   "nothing there" and gone on. The error shown was one step late: look for "##[warning]nothing there" above it.
 - 2026-12-24: `cancel` does not stop the base job of ticino_all.yml (`if: always()`), it went on and held the next run
   pending: use `POST /actions/runs/<id>/force-cancel`.
+
+## Merging main (v3.6) into `ticino` (2026-12-24)
+
+- `release.yml` starts on a push of any `beamng/release/*.json`, on every branch: a merge of main brings such a file and
+  would publish a release again. The head commit of the merge push needs `[skip ci]`; push the next stamp on its own.
+- `croce_bedigliora` moved 180 m in v3.6: its box in `zone_steps.PLACES` had to move too. After a merge compare the
+  constants of the steps in PLACES with their boxes, the tests cannot see a place that moved.
+- `edge_lips` (from main) must come before `tunnels`, `pasta_bus` and `race_ground` are Malcantone only (ZONE_SKIP).

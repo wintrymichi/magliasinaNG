@@ -234,7 +234,7 @@ def shared_base(zi, lv, lay, names, st):
     n = lay.shape[0]
     px = terrain.BASE_TEX
     f = n // px                                     # vertices per base pixel
-    size_m = n * TER_SQUARE
+    size_m = n * TER_SQUARE                         # (the sizes in the materials count squares: terrain.BASE_SIZE)
     # share of each base layer per pixel (rows as the .ter: row 0 = south)
     share = {}
     for t, (sign, b) in fam.items():
@@ -245,7 +245,7 @@ def shared_base(zi, lv, lay, names, st):
     for b in set(b for _, b in fam.values()):
         k, m = by_name[b]
         im = _tex(zi, m["baseColorBaseTex"])
-        tile = float(m.get("baseColorBaseTexSize", size_m))
+        tile = float(m.get("baseColorBaseTexSize", n)) * TER_SQUARE
         h, w = im.shape[:2]
         # the pixel's centre in m from the block's south-west corner, then the texel of the layer's own map
         xm, ym = (xx + 0.5) * size_m / px, (yy + 0.5) * size_m / px
@@ -273,7 +273,7 @@ def shared_base(zi, lv, lay, names, st):
         m["baseColorBaseTex"] = path
         for key in ("baseColorBaseTexSize", "normalBaseTexSize", "roughnessBaseTexSize", "aoBaseTexSize",
                     "heightBaseTexSize"):
-            m[key] = size_m                         # the flat base maps of the layer go with it (one size each)
+            m[key] = n                              # the flat base maps of the layer go with it (one size each)
     st["shared_base_layers"] = sorted(fam)
     return [(f"{lv}/{SHARED_BASE}", buf.getvalue()), (mf, json.dumps(mats, indent=1).encode("utf-8"))]
 

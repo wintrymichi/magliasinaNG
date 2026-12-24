@@ -30,6 +30,7 @@ namespace MagliasinaLauncher
         string galleryFor;
         List<KeyValuePair<string, string>> pictures = new List<KeyValuePair<string, string>>();
         int viewerAt;
+        List<KeyValuePair<string, string>> viewerPhotos;     // the player's photos in the viewer, null: those of the notes
         Report.Result lastReport;
 
         public const string Site = "https://wintrymichi.ch";
@@ -52,23 +53,31 @@ namespace MagliasinaLauncher
             Render();
             StartBoardWatch();
             StartCountWatch();
+            StartBeatenWatch();
+            LinkPanels();
+            StartPerfWatch();
+            StartDiaryWatch();
+            StartChecks();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
 
+        readonly FontFamily headingFont = (FontFamily)Application.Current.Resources["Heading"];
+
         void ApplyTexts()
         {
             T.Use(s.Language);
+            Application.Current.Resources["Heading"] = T.OwnHeadingFont ? headingFont : new FontFamily("Segoe UI");
             Subtitle.Text = T.Get("subtitle");
             StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
             NightlyBox.Content = T.Get("settings.nightly");
             NightlyTab.Content = T.Get("nightly");
-            TicinoTab.Content = T.Get("ticino");
+            TicinoTab.Content = "Ticino";      // the long name of the card pushed the settings button out of the bar
             CronoTab.Content = T.Get("crono");
             SettingsText.Text = T.Get("settings");
             SettingsButton.ToolTip = T.Get("settings");
             NewsTitle.Text = T.Get("news");
-            NewsNote.Text = T.Get("news.english");
+            NewsTitle.ToolTip = T.Get("news.english") is string note && note.Length > 0 ? note : null;
             CancelButton.Content = T.Get("btn.cancel");
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
             AuthorText.Text = T.Get("author");
@@ -87,6 +96,10 @@ namespace MagliasinaLauncher
             OpenMapBox.Content = T.Get("settings.openmap");
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
             StatsBox.Content = T.Get("settings.stats");
+            ApplySafetyTexts();
+            ApplyPerfTexts();
+            ApplyDiaryTexts();
+            ApplyMapTexts();
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
@@ -110,8 +123,7 @@ namespace MagliasinaLauncher
             GfxNormalButton.Content = T.Get("gfx.p.normal");
             GfxUltraButton.Content = T.Get("gfx.p.ultra");
             GfxRam16Button.Content = T.Get("gfx.p.ram16");
-            long ram = Report.TotalRam();
-            GfxRamHint.Text = T.Get("gfx.ramhint") + (ram > 0 && ram < (20L << 30) ? T.F("gfx.ramhint.pc", Math.Round(ram / (double)(1L << 30)) + " GB") : "");
+            GfxRamHint.Text = T.Get("gfx.ramhint");
             SpawnLabel.Text = T.Get("spawn.label");
             VerLabel.Text = T.Get("ver.label");
             PrevButton.Content = T.Get("ver.prev.button");
@@ -136,17 +148,20 @@ namespace MagliasinaLauncher
             RemoveButton.Content = T.Get("settings.remove");
             ApplyBoardTexts();
             ApplyOnlineTexts();
+            ApplyExtraTexts();
+            ApplyPhotoTexts();
+            ApplyCareTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
             LangBox.Items.Add(new ComboBoxItem { Content = T.Get("settings.lang.auto"), Tag = "auto" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "Italiano", Tag = "it" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "English", Tag = "en" });
-            LangBox.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
+            foreach (var l in T.Languages) LangBox.Items.Add(new ComboBoxItem { Content = l[1], Tag = l[0] });
+            LangBox.SelectedIndex = Array.FindIndex(T.Languages, l => l[0] == s.Language) + 1;
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";
             StatsBox.IsChecked = s.Stats;
+            PerfBox.IsChecked = s.PerfSend;
             KeepPrevBox.IsChecked = s.KeepPrevious;
             settingUp = false;
             spawnsFor = null;   // the labels are translated
@@ -161,6 +176,9 @@ namespace MagliasinaLauncher
             user = BeamNG.FindUserFolder(s, game);
             inst = new Installer(s, user);
             inst.Prune();
+            // hidden from everybody since 1.17.1, also with the Ticino installed (its mods stay off): only `--ticino-tab on` shows it
+            TicinoTab.Visibility = s.ShowTicino && TicinoMods.Installed(user) ? Visibility.Visible : Visibility.Collapsed;
+            CountFast();
             _ = FindOthers();
         }
 
@@ -301,6 +319,7 @@ namespace MagliasinaLauncher
             SubRow.Visibility = RollbackLink.Visibility == Visibility.Visible || OthersLink.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
             if (installed) _ = LoadSpawns();
+            FastPanel.Visibility = CheckRows.Visibility = Visibility.Collapsed;
             SpawnPanel.Visibility = Visibility.Collapsed;
 
             if (download != null)
@@ -349,8 +368,10 @@ namespace MagliasinaLauncher
             StateBadge.Visibility = Visibility.Visible;
             VersionText.Text = r.ShortName;
             long left = inst.Remaining(r);
-            string files = r.MapZips.Count > 1 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
-            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (left < r.MapSize && !inst.Matches(r)
+            long cost = installed && !inst.Matches(r) ? UpdateCost(r) : -1;
+            string files = r.MapZips.Count > 1 && cost < 0 ? " (" + T.F("zips", r.MapZips.Count) + ")" : "";
+            DetailText.Text = T.F("released", T.Date(r.Date)) + "  ·  " + (cost >= 0 && cost < left
+                ? T.F("download.patch", T.Size(cost), T.Size(r.MapSize)) : left < r.MapSize && !inst.Matches(r)
                 ? T.F("download.left", T.Size(left), T.Size(r.MapSize)) : T.F("download.size", T.Size(r.MapSize))) + files;
             News.Document = Markdown.Render(r.Body.Trim().Length > 0 ? r.Body : T.Get("news.empty"), B("Ink"), B("Muted"), B("Blue"),
                 (FontFamily)FindResource("Heading"));
@@ -367,7 +388,10 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.ok"), "Green");
                 PrimaryButton.Content = T.Get("btn.play");
+                ShowFast();
+                ShowChecks();
                 SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                MapLink.Visibility = spawns.Any(p => p.X != null) ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
             {
@@ -383,6 +407,32 @@ namespace MagliasinaLauncher
             {
                 SetState(T.Get("state.none"), "Grey");
                 PrimaryButton.Content = T.Get("btn.install");
+            }
+        }
+
+        readonly Dictionary<string, long> updateCosts = new Dictionary<string, long>();
+
+        /// <summary>Bytes the update to r downloads when only what changed is taken, -1 while it is not known (looked up
+        /// once in the background: the release's small update files) or when it has to be downloaded whole.</summary>
+        long UpdateCost(Release r)
+        {
+            string key = s.InstalledTag + "|" + string.Join("|", s.InstalledFiles.Select(f => f.Sha256)) + ">" + string.Join("|", r.MapZips.Select(a => a.Sha256));
+            if (updateCosts.TryGetValue(key, out long known)) return known;
+            if (download != null || !r.MapZips.Any(a => Updates.Any(r, a))) return -1;
+            updateCosts[key] = -1;
+            LookUp();
+            return -1;
+
+            async void LookUp()
+            {
+                try
+                {
+                    long c = await inst.UpdateCost(r, CancellationToken.None);
+                    Log.Write($"update to {r.Tag}: {c} bytes to download of {r.MapSize}");
+                    updateCosts[key] = c;
+                    if (c >= 0) Render();
+                }
+                catch (Exception e) { Log.Write("update size: " + e.Message); }
             }
         }
 
@@ -402,15 +452,15 @@ namespace MagliasinaLauncher
             var r = Selected;
             if (r == null)
             {
-                if (inst.HasInstalled()) { Play(); return; }
+                if (inst.HasInstalled()) { if (ReadyToPlay()) Play(); return; }
                 await Refresh();
                 return;
             }
-            if (inst.Matches(r)) { Play(); return; }
+            if (inst.Matches(r)) { if (ReadyToPlay()) Play(); return; }
             await Install(r);
         }
 
-        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere()) Play(); }
+        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere() && ReadyToPlay()) Play(); }
 
         // ------------------------------------------------------------------------------------------------ no game
 
@@ -469,13 +519,16 @@ namespace MagliasinaLauncher
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
                 BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
+                TicinoMods.Off(user);
                 if (s.OpenMap && s.Spawn != null && spawns.Any(p => p.Id == s.Spawn)) Spawns.Apply(user, s.Spawn);
-                var p = BeamNG.Start(s, game);
+                Perf.Started(s, user, s.OpenMap ? BeamNG.Level : null);
+                int off = FastOff();
+                var p = StartFast(off, () => BeamNG.Start(s, game));
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Watch(p);
-                Stats.Send(s, "game_start");
-                Message(T.Get("game.starting"));
+                Stats.Send(s, "game_start", new Dictionary<string, object> { ["fast"] = off > 0 ? 1 : 0 });
+                Message(T.Get("game.starting") + FastNote(off));
             }
             catch (Exception x)
             {
@@ -523,12 +576,15 @@ namespace MagliasinaLauncher
             Bar.Value = p.Total > 0 ? 1000.0 * p.Done / p.Total : 0;
             if (p.Phase == "verify") { ProgressText.Text = T.Get("dl.verify"); ProgressSpeed.Text = ""; }
             else if (p.Phase == "finish") { ProgressText.Text = T.Get("dl.finish"); ProgressSpeed.Text = ""; }
+            else if (p.Phase == "patch")
+            {
+                ProgressText.Text = T.F("dl.patch", T.Size(p.Fetched), T.Size(p.ToFetch));
+                ProgressSpeed.Text = Speed.Time(p.BytesPerSecond, p.Total - p.Done);
+            }
             else
             {
                 ProgressText.Text = T.F("dl.progress", T.Size(p.Done), T.Size(p.Total));
-                ProgressSpeed.Text = p.BytesPerSecond > 1
-                    ? T.F("dl.speed", T.Size((long)p.BytesPerSecond), T.Duration(TimeSpan.FromSeconds((p.Total - p.Done) / p.BytesPerSecond)))
-                    : "";
+                ProgressSpeed.Text = Speed.Text(p.BytesPerSecond, p.BytesPerSecond, p.Total - p.Done);
             }
             ProgressFile.Text = p.Files > 0 ? T.F("dl.file", p.File, p.Files, p.FileName) : "";
         }
@@ -576,6 +632,7 @@ namespace MagliasinaLauncher
             s.Save();
             ApplyTexts();
             Render();
+            _ = DiaryTick();     // the Discord status in the new language
         }
 
         void Options_Changed(object sender, RoutedEventArgs e)
@@ -826,7 +883,7 @@ namespace MagliasinaLauncher
                     ClipToBounds = true,
                 };
                 b.Clip = new RectangleGeometry(new Rect(0, 0, 136, 77), 6, 6);
-                b.MouseLeftButtonUp += (o, e) => OpenViewer(at);
+                b.MouseLeftButtonUp += (o, e) => { viewerPhotos = null; OpenViewer(at); };
                 Gallery.Children.Add(b);
             }
         }
@@ -839,9 +896,12 @@ namespace MagliasinaLauncher
 
         void OpenViewer(int at)
         {
-            if (pictures.Count == 0) return;
-            viewerAt = (at % pictures.Count + pictures.Count) % pictures.Count;
-            var p = pictures[viewerAt];
+            var list = viewerPhotos ?? pictures;
+            if (list.Count == 0) return;
+            viewerAt = (at % list.Count + list.Count) % list.Count;
+            var p = list[viewerAt];
+            ViewerSay(null);
+            PhotoActions.Visibility = viewerPhotos != null ? Visibility.Visible : Visibility.Collapsed;
             try
             {
                 var bi = new BitmapImage();
@@ -854,7 +914,7 @@ namespace MagliasinaLauncher
                 ViewerImage.Source = bi;
             }
             catch (Exception e) { Log.Write("picture not loaded: " + e.Message); return; }
-            ViewerCaption.Text = (viewerAt + 1) + " / " + pictures.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
+            ViewerCaption.Text = (viewerAt + 1) + " / " + list.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
             Viewer.Visibility = Visibility.Visible;
         }
 
@@ -933,11 +993,22 @@ namespace MagliasinaLauncher
         {
             SelfUpdateText.Text = text;
             SelfUpdatePanel.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+            SelfUpdateBar.IsIndeterminate = true;
+            SelfUpdateLeft.Text = "";
+        }
+
+        /// <summary>The launcher's own download: the bar and the time left.</summary>
+        public void ShowSelfUpdateProgress(long done, long total, Speed speed)
+        {
+            SelfUpdateBar.IsIndeterminate = total <= 0;
+            SelfUpdateBar.Value = total > 0 ? 1000.0 * done / total : 0;
+            SelfUpdateLeft.Text = T.F("dl.progress", T.Size(done), T.Size(total)) + (done < total ? "  ·  " + speed.Text(total - done) : "");
         }
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
         {
             download?.Cancel();
+            ticinoStop?.Cancel();
             base.OnClosing(e);
         }
 
@@ -950,7 +1021,7 @@ namespace MagliasinaLauncher
         // ------------------------------------------------------------------------------------------------ screenshots
 
         /// <summary>For the build's screenshots: a download in the middle, with made-up numbers.</summary>
-        public void FakeDownload(bool on)
+        public void FakeDownload(bool on, bool patch = false)
         {
             if (on)
             {
@@ -960,7 +1031,8 @@ namespace MagliasinaLauncher
                 long total = r?.MapSize ?? 2_500_000_000;
                 ShowProgress(new Progress
                 {
-                    Phase = "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Phase = patch ? "patch" : "download", Total = total, Done = (long)(total * 0.42), BytesPerSecond = 38.5 * (1 << 20),
+                    Fetched = 5 << 20, ToFetch = 9 << 20,
                     File = 1, Files = r?.MapZips.Count ?? 1, FileName = r?.MapZips.FirstOrDefault()?.Name ?? "",
                 });
             }
@@ -1006,7 +1078,7 @@ namespace MagliasinaLauncher
 
         public void ScrollSettingsEnd() => (SettingsPanel.Child as ScrollViewer)?.ScrollToEnd();
 
-        public void ShotViewer(bool on) { if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
+        public void ShotViewer(bool on) { viewerPhotos = null; if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
         public const string Instagram = "https://www.instagram.com/beamng.ticino/";
@@ -1035,6 +1107,7 @@ namespace MagliasinaLauncher
                     Log.Write($"game ended after {ran.TotalMinutes:0.0} min, exit code {code}");
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
+                        s.PerfExitCode = code;
                         string report = Crash.Since(user, game, started);
                         if (report != null) Log.Write("crash report: " + report);
                         CrashSeen(code != 0 && ran.TotalSeconds > 5 || report != null);
@@ -1049,6 +1122,9 @@ namespace MagliasinaLauncher
         public void CheckCrashAtStart()
         {
             if (BeamNG.Running()) return;
+            if (!TicinoMods.Watching()) TicinoMods.Off(user);
+            FastStart.RestoreIfIdle();
+            CountFast();
             var since = s.GameStartedAt ?? s.CrashCheckedAt ?? DateTime.UtcNow.AddDays(-1);
             string r = Crash.Since(user, game, since);
             if (r != null) Log.Write("crash since " + since.ToString("u") + ": " + r);
@@ -1117,7 +1193,11 @@ namespace MagliasinaLauncher
             }
         }
 
-        void RenderGfx() => GfxRestoreButton.Visibility = Graphics.HasBackup ? Visibility.Visible : Visibility.Collapsed;
+        void RenderGfx()
+        {
+            GfxRestoreButton.Visibility = Graphics.HasBackup ? Visibility.Visible : Visibility.Collapsed;
+            _ = LoadAdvice();
+        }
 
         public void ShowStatsNotice(bool show) => StatsNotice.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
 

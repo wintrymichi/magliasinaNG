@@ -1483,7 +1483,7 @@ def arrows(roads, cx, paint, stats):
 
 
 def zone_texts(roads, junc, paint, stats):
-    """'30' and 'ZONE' (special marking) in the lane entering a 30 zone, ZONE_D m inside it."""
+    """'30' and 'ZONA' (special marking) in the lane entering a 30 zone, ZONE_D m inside it."""
     gates = []
     for r in roads:
         z = r.zone & r.paved

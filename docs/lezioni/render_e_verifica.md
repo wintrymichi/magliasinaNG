@@ -17,6 +17,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   then write) so the hard-linked original stayed as it was. Cameras placed by hand at (x, y, z) without reading the
   terrain ended under the ground twice: take z from the .ter.
 
+- From a screenshot to its camera (2026-12-24, six of michi's): find 8-12 corners whose coordinates are known (roof corners, ends of walls,
+  road markings), solve eye, yaw, pitch, focal length AND the principal point by least squares with a robust loss. The
+  principal point is needed because screenshots arrive cropped, and two of six were resized unevenly (height 855 instead of 900):
+  with a fixed centre the solution was metres off. Then render v3.5 from there first: if the known defects do not show in the
+  render, the renderer (or the camera) is wrong, not the map.
+
 ## What render3d draws differently
 
 - render3d views of cuts were covered by big flat grey planes: the coarse far terrain (one vertex every 12 squares
@@ -39,3 +45,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   of far slopes, not a fault.
 - A raster of triangle samples misses big triangles: two "missing" motorway decks were there. Check with an exact
   section before calling something a hole.
+- render3d reads .dae only. A released level (.cdae, streamed in tiles) needs level_shapes.LevelShapes: scene rows and stream entries,
+  the finest detail of each file, faces wound clockwise in the engine. Two traps of a renderer of its own: translucent materials
+  (mp_wear_*) drawn opaque look like polygons on the road; useSideProjection of Rock and Bank is ignored by the game's v1.5 terrain
+  renderer.
+- `LevelShapes.tris` gives nothing for the collision shapes (`*_col.cdae`, in `.others`): their only full detail has size -1, and
+  `cdae.finest_meshes` takes the empty one of size 2. For what the wheels stand on read every mesh of type 0 of the file.

@@ -8,11 +8,12 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
       - beamng/classifiche/deployed.json
+      - beamng/prestazioni/deployed.json
 
 permissions:
   contents: write
@@ -51,6 +52,13 @@ jobs:
               Set-Content beamng/launcher/Core/BoardApi.cs -Encoding UTF8
             Write-Host "leaderboard server: $u"
           } else { Write-Host 'leaderboard server: not deployed yet' }
+          # the server of the anonymous performance data; none: the launcher does not ask
+          if (Test-Path beamng/prestazioni/deployed.json) {
+            $u = ((Get-Content beamng/prestazioni/deployed.json -Raw | ConvertFrom-Json).url -replace '[^A-Za-z0-9:/._\-]', '')
+            (Get-Content beamng/launcher/Core/PerfApi.cs -Raw) -replace 'Url = ""', ('Url = "' + $u + '"') |
+              Set-Content beamng/launcher/Core/PerfApi.cs -Encoding UTF8
+            Write-Host "performance data server: $u"
+          }
           dotnet build beamng/launcher/MagliasinaLauncher.csproj -c Release -o out
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem out | Format-Table Name, Length
@@ -128,6 +136,214 @@ jobs:
           if ((Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json).AutoUpdate -ne $false) { throw 'AutoUpdate turned off by the player was turned on again' }
           Write-Host 'graphics test: ok'
 
+      # The preset recommended for made-up PCs, then for the runner itself (its own card, or none: only logged)
+      - name: Recommended graphics test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_adv'; $usr = Join-Path $env:RUNNER_TEMP 'user_adv'
+          New-Item -ItemType Directory -Force -Path $dir, (Join-Path $usr 'settings') | Out-Null
+          $file = Join-Path $usr 'settings/settings.json'
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          foreach ($c in @(@('RTX 4070|12|64', 'Ultra'), @('RTX 4070|12|16', 'Custom'), @('RTX 3070|8|32', 'Normal'), @('RX 6800|16|24', 'Normal'),
+                           @('RTX 4050|6|32', 'Low'), @('GTX 1650|4|15.9', 'Lowest'), @('Intel UHD|0.125|16', 'Lowest'), @('?|0|16', ''))) {
+            [IO.File]::WriteAllText($file, '{"AudioMasterVol":0.8}')
+            $env:MAGLIASINA_PRETEND_PC = $c[0]
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'recommended') -PassThru -Wait
+            $q = "$((Get-Content $file -Raw | ConvertFrom-Json).GraphicOverallQuality)"
+            Write-Host "$($c[0]): '$q', exit $($p.ExitCode)"
+            if ($q -ne $c[1] -or ($p.ExitCode -eq 0) -ne ($c[1] -ne '')) { $bad += $c[0] }
+          }
+          Remove-Item Env:MAGLIASINA_PRETEND_PC
+          Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--graphics', 'recommended') -Wait
+          Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
+          if ($bad) { throw "wrong for: $($bad -join ', ')" }
+
+      # Fast start: the other mods off while a made-up game runs, on again after it (killed, launcher closed), also when
+      # the process that waits is gone (PC switched off). A mod the player had off, BeamMP and the map stay as they were.
+      - name: Fast start test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_fast'; $usr = Join-Path $env:RUNNER_TEMP 'user_fast'; $game = Join-Path $env:RUNNER_TEMP 'game_fast'
+          $mods = Join-Path $usr 'mods'; $db = Join-Path $mods 'db.json'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, (Join-Path $game 'Bin64') | Out-Null
+          Set-Content (Join-Path $dir 'g.cs') 'class P { static void Main() { System.Threading.Thread.Sleep(300000); } }'
+          & "$env:SystemRoot/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo "/out:$game\Bin64\BeamNG.drive.x64.exe" "$dir\g.cs"
+          if ($LASTEXITCODE) { throw "the made-up game was not built" }
+          function E([string]$d, [string]$n, [bool]$on) { [ordered]@{ active = $on; dateAdded = 1765900000.5; dirname = $d; filename = $n; fullpath = "$d$n"; stat = @{ filesize = 1829203834 } } }
+          [ordered]@{ header = @{ version = 1.1 }; mods = [ordered]@{
+            map = (E '/mods/' 'magliaso_pura_v3.5.zip' $true); car = (E '/mods/repo/' 'Car.zip' $true); other = (E '/mods/' 'other.zip' $true)
+            unp = (E '/mods/unpacked/' 'mine' $true); offcar = (E '/mods/repo/' 'OffCar.zip' $false)
+            beam = (E '/mods/multiplayer/' 'BeamMP.zip' $true); tic = (E '/mods/' 'ticino_base_1.zip' $false) } } |
+            ConvertTo-Json -Depth 6 | Set-Content $db -Encoding ascii
+          [ordered]@{ UserFolder = $usr; GameFolder = $game } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function State { $m = (Get-Content $db -Raw | ConvertFrom-Json).mods; (@($m.PSObject.Properties | Where-Object { $_.Value.active } | ForEach-Object Name | Sort-Object) -join ' ') }
+          function Launch([string]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
+          function Expect([string]$what, [string]$want, [int]$within) {
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ((State) -ne $want -and $t.Elapsed.TotalSeconds -lt $within) { Start-Sleep -Milliseconds 500 }
+            Write-Host ("{0}: {1} after {2:0} s" -f $what, (State), $t.Elapsed.TotalSeconds)
+            if ((State) -ne $want) { $script:bad += $what }
+          }
+          $all = 'beam car map other unp'; $few = 'beam map'
+          try {
+            if ((Launch '--fast-play') -ne 0) { $bad += 'play: exit code' }
+            Expect 'others off' $few 1
+            if (-not (Game)) { $bad += 'the made-up game did not start' }
+            Launch '--mods-restore' | Out-Null
+            Expect 'still off while the game runs' $few 1
+            Game | Stop-Process -Force
+            Expect 'on again after the game' $all 45
+            Launch '--fast-play' | Out-Null
+            Expect 'off, second time' $few 1
+            Start-Sleep 2
+            Get-Process MagliasinaNG | Stop-Process -Force
+            Game | Stop-Process -Force
+            Start-Sleep 2
+            Expect 'left off by a PC switched off' $few 1
+            Launch '--mods-restore' | Out-Null
+            Expect 'on again at the next start of the launcher' $all 1
+          } finally { Game | Stop-Process -Force }
+          if (Get-ChildItem $mods -Filter '*.mng_tmp') { $bad += 'temporary file left' }
+          if (Test-Path (Join-Path $dir 'mods_off.json')) { $bad += 'mods_off.json left' }
+          $j = Get-Content $db -Raw | ConvertFrom-Json
+          if ($j.header.version -ne 1.1 -or $j.mods.car.dateAdded -ne 1765900000.5 -or $j.mods.car.stat.filesize -ne 1829203834) { $bad += 'values changed' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'fast start test: ok'
+
+      - name: Photo test
+        shell: pwsh
+        run: |
+          $env:MAGLIASINA_LAUNCHER_DIR = Join-Path $env:RUNNER_TEMP 'app_photo'
+          $env:MAGLIASINA_PHOTO_DIR = Join-Path $PWD 'shots/photo'
+          $src = Get-ChildItem beamng/verifica/screenshots/v3.1.1/*.jpg | Select-Object -First 1
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--photo-card', $src.FullName -PassThru -Wait
+          Get-Content (Join-Path $env:MAGLIASINA_LAUNCHER_DIR 'launcher.log')
+          Add-Type -AssemblyName System.Drawing
+          $sizes = @(Get-ChildItem $env:MAGLIASINA_PHOTO_DIR | Sort-Object Name | ForEach-Object { $i = [Drawing.Image]::FromFile($_.FullName); "$($i.Width)x$($i.Height)"; $i.Dispose() }) -join ' '
+          if ($p.ExitCode -ne 0 -or $sizes -ne '1080x1350 1080x1920') { throw "photo test: exit $($p.ExitCode), $sizes" }
+
+      # The clean-up: what it lists, that it deletes only what is asked, that a link inside a folder keeps its target, that
+      # the mods, saves and settings of an old game version stay; the check before playing with made-up numbers.
+      # The driver's diary: its mod in place, what the launcher reads from the game's files, the status as Discord gets it
+      # (this step plays Discord on a pipe of its own), a mark deleted with its picture; and the zones of a Ticino choice.
+      - name: Diary, Discord and Ticino towns test
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_diary'; $usr = Join-Path $env:RUNNER_TEMP 'user_diary'; $own = Join-Path $usr 'settings/magliasina'
+          New-Item -ItemType Directory -Force -Path $dir, "$usr/mods", "$own/difetti" | Out-Null
+          [ordered]@{ UserFolder = $usr; Language = 'en' } | ConvertTo-Json | Set-Content "$dir/launcher.json" -Encoding UTF8
+          $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds(); $day = Get-Date -Format 'yyyy-MM-dd'
+          Set-Content "$own/stato.json" "{`"version`":1,`"at`":$now,`"driving`":true,`"level`":`"magliaso_pura`",`"place`":`"spawn_pura`",`"name`":`"Pura (0.4 km N)`"}"
+          Set-Content "$own/statistiche.json" "{`"version`":1,`"levels`":{`"magliaso_pura`":{`"seconds`":3600,`"metres`":52000,`"top_kmh`":141},`"ticino`":{`"seconds`":100,`"metres`":10,`"top_kmh`":20}},`"days`":{`"$day`":{`"seconds`":600,`"metres`":9000}}}"
+          Set-Content "$own/difetti.json" "{`"version`":1,`"marks`":[{`"id`":`"a`",`"at`":$now,`"level`":`"magliaso_pura`",`"name`":`"Pura`",`"picture`":`"a.jpg`",`"car`":{`"x`":1.5,`"y`":-2,`"z`":300},`"camera`":{`"x`":1,`"y`":2,`"z`":3},`"rotation`":{`"x`":0,`"y`":0,`"z`":0,`"w`":1}}]}"
+          Set-Content "$own/difetti/a.jpg" 'x'
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_DISCORD_ID = '123'; $env:MAGLIASINA_DISCORD_PIPE = 'mng-test-'
+          $play = {
+            $p = [IO.Pipes.NamedPipeServerStream]::new('mng-test-0', 'InOut', 1, 'Byte', 'Asynchronous')
+            $p.WaitForConnection()
+            function Take([int]$n) { $b = [byte[]]::new($n); $at = 0; while ($at -lt $n) { $k = $p.Read($b, $at, $n - $at); if ($k -eq 0) { throw 'closed' }; $at += $k }; , $b }
+            function Give([int]$op, [string]$text) { $d = [Text.Encoding]::UTF8.GetBytes($text); $f = [BitConverter]::GetBytes($op) + [BitConverter]::GetBytes($d.Length) + $d; $p.Write($f, 0, $f.Length); $p.Flush() }
+            foreach ($answer in '{"cmd":"DISPATCH","evt":"READY","data":{}}', '{"cmd":"SET_ACTIVITY","evt":null}', '{"cmd":"SET_ACTIVITY","evt":null}') {
+              $h = Take 8
+              "$([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4))))
+              if ($answer -match 'READY') { Give 3 'ping'; $h = Take 8; "pong $([BitConverter]::ToInt32($h, 0)) " + [Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))); Give 1 $answer } else { Give 1 $answer }
+            }
+            $p.Dispose()
+          }
+          $fake = Start-ThreadJob $play
+          Start-Sleep 2
+          $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--diary-check' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'diary check: timeout' }
+          $log = Get-Content "$dir/launcher.log" -Raw; $log
+          $bad = @()
+          $frames = @(Wait-Job $fake -Timeout 5 | Receive-Job); $frames
+          if ($p.ExitCode) { $bad += "exit $($p.ExitCode)" }
+          foreach ($want in 'diary now: magliaso_pura, Pura', 'diary totals: 3700 s, 52010 m, 141 km/h, 1 days, today 600 s', 'diary mark a: picture True', 'Car: 1.50, -2.00, 300.00', 'diary marks left: 0', 'discord: connected') {
+            if (-not $log.Contains($want)) { $bad += "not in the log: $want" }
+          }
+          if ($frames.Count -ne 4 -or $frames[0] -notmatch '^0 .*"client_id":"123"' -or $frames[1] -ne 'pong 4 ping' -or $frames[2] -notmatch '^1 .*SET_ACTIVITY.*near Pura".*online\.html' -or $frames[3] -notmatch 'near Pura 2"') { $bad += 'what Discord got' }
+          # the whole status follows the launcher's language
+          [ordered]@{ UserFolder = $usr; Language = 'de' } | ConvertTo-Json | Set-Content "$dir/launcher.json" -Encoding UTF8
+          (Get-Content "$own/stato.json" -Raw) -replace '"at":\d+', "`"at`":$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" | Set-Content "$own/stato.json"
+          $fake = Start-ThreadJob $play
+          Start-Sleep 2
+          $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--diary-check' -PassThru
+          if (-not $p.WaitForExit(60000)) { $p.Kill(); throw 'diary check in German: timeout' }
+          $frames = @(Wait-Job $fake -Timeout 5 | Receive-Job); $frames
+          foreach ($want in 'Am Steuer bei Pura"', '"Malcantone, Tessin"', '"Dem Server beitreten"') {
+            if ($frames.Count -ne 4 -or -not $frames[2].Contains($want)) { $bad += "the German status has no $want" }
+          }
+          if (Test-Path "$own/difetti/a.jpg") { $bad += 'the picture is still there' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead("$usr/mods/magliasina_diario.zip"); $names = $z.Entries.FullName -join ' '; $z.Dispose()
+          if ($names -ne 'lua/ge/extensions/magliasinaDiario.lua scripts/magliasina_diario/modScript.lua') { $bad += "the mod: $names" }
+          $env:MAGLIASINA_DISCORD_ID = ''
+          foreach ($towns in 'lugano', 'nowhere') { Start-Process out/MagliasinaNG.exe -ArgumentList '--ticino-zones', $towns -Wait }
+          $log = Get-Content "$dir/launcher.log" -Encoding UTF8 | Select-String 'ticino z'; $log
+          if (-not ($log -match 'ticino zones: ti_0_0,ti_0_1,ti_0_m1,ti_1_0,ti_1_1,ti_1_m1,ti_2_0,ti_2_1,ti_2_m1$')) { $bad += 'the zones of Lugano' }
+          if (-not ($log -match 'ticino zones: all$')) { $bad += 'an unknown town is not everything' }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'diary test: ok'
+
+      - name: Clean-up test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_clean'; $usr = Join-Path $env:RUNNER_TEMP 'user_clean'; $far = Join-Path $env:RUNNER_TEMP 'far'
+          $mods = Join-Path $usr 'mods'; $old = Join-Path $env:LOCALAPPDATA 'BeamNG.drive/0.36'
+          $levels = Join-Path $usr 'temp/levels/magliaso_pura'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $far, $levels, "$usr/magliasina_previous", "$old/temp/x", "$old/mods" | Out-Null
+          function F([string]$path, [int]$size) { [IO.File]::WriteAllBytes($path, [byte[]]::new($size)) }
+          F "$mods/magliaso_pura_v3.5.zip" 1000; F "$mods/magliaso_pura_v3.1.zip" 2000; F "$mods/car.zip" 50
+          F "$mods/magliaso_pura_v3.6.zip.part" 3000; F "$mods/other.zip.part" 60
+          F "$levels/a.dds" 4000; F "$far/keep.txt" 70; F "$usr/magliasina_previous/magliaso_pura_v3.2.zip" 5000
+          F "$old/temp/x/b.bin" 6000; F "$old/mods/mine.zip" 80
+          New-Item -ItemType Junction -Path "$levels/link" -Target $far | Out-Null
+          Set-Content "$mods/db.json" '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.1":{"active":true,"filename":"magliaso_pura_v3.1.zip"},"car":{"active":true,"filename":"car.zip"}}}'
+          [ordered]@{ UserFolder = $usr; InstalledTag = 'v3.5'; InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.5.zip'; Size = 1000 })
+            PreviousTag = 'v3.2'; PreviousName = 'v3.2'; PreviousFiles = @([ordered]@{ Name = 'magliaso_pura_v3.2.zip'; Size = 5000 }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 3060|12|32'
+          $log = Join-Path $dir 'launcher.log'
+          function Launch([string]$keys) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--cleanup', $keys -PassThru -Wait; if ($p.ExitCode) { Get-Content $log; throw "--cleanup ${keys}: exit $($p.ExitCode)" } }
+          $bad = @()
+          $env:MAGLIASINA_PRETEND_FREE = '3|4|30|900'
+          Launch 'list'
+          $text = Get-Content $log -Raw
+          foreach ($want in 'old: 2000 bytes, suggested', 'parts: 3000 bytes, suggested', 'cache: 4000 bytes, suggested', 'oldgame: 6000 bytes, suggested', 'prev: 5000 bytes', 'check: disk, serious', 'check: ram, serious', 'check: driver') {
+            if (-not $text.Contains($want)) { $bad += "not in the list: $want" }
+          }
+          if ($text.Contains('prev: 5000 bytes, suggested')) { $bad += 'the previous version is ticked' }
+          if (-not (Test-Path "$levels/a.dds")) { $bad += 'the list deleted something' }
+          $env:MAGLIASINA_PRETEND_FREE = '100|20|40|30'
+          Remove-Item $log
+          Launch 'old,parts,cache,oldgame'
+          $text = Get-Content $log -Raw
+          if ($text -match 'check: ') { $bad += 'a problem on a good PC' }
+          foreach ($f in "$mods/magliaso_pura_v3.1.zip", "$mods/magliaso_pura_v3.6.zip.part", "$levels/a.dds", "$old/temp/x/b.bin") { if (Test-Path $f) { $bad += "still there: $f" } }
+          foreach ($f in "$mods/magliaso_pura_v3.5.zip", "$mods/car.zip", "$mods/other.zip.part", "$far/keep.txt", "$old/mods/mine.zip", "$usr/magliasina_previous/magliaso_pura_v3.2.zip") { if (-not (Test-Path $f)) { $bad += "gone: $f" } }
+          $j = Get-Content "$mods/db.json" -Raw | ConvertFrom-Json
+          if ($j.mods.'magliaso_pura_v3.1' -or -not $j.mods.car.active) { $bad += 'db.json' }
+          Launch 'prev'
+          if (Test-Path "$usr/magliasina_previous/magliaso_pura_v3.2.zip") { $bad += 'the previous version is still there' }
+          Get-Content $log
+          Remove-Item -Recurse -Force $old
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'clean-up test: ok'
+
       # Back to the previous version without a download: made-up zips (vA installed, vB kept), --rollback twice.
       - name: Rollback test
         shell: pwsh
@@ -197,6 +413,19 @@ jobs:
           if (-not ($b.rows | Where-Object { $_.nickname -eq 'CI_Pilota' -and $_.time_ms -eq 192400 })) { $bad += 'run not on the board' }
           $cfg = Get-Content (Join-Path $dir 'launcher.json') -Raw | ConvertFrom-Json
           if ($cfg.BoardSent.Count -ne 4 -or -not $cfg.BoardKey) { $bad += 'launcher.json: sent ids or key missing' }
+          # somebody faster: the first look only remembers, the next one says it, once
+          $rival = Join-Path $env:RUNNER_TEMP 'app_rival'; $rusr = Join-Path $env:RUNNER_TEMP 'user_rival'
+          New-Item -ItemType Directory -Force -Path $rival | Out-Null
+          [ordered]@{ UserFolder = $rusr } | ConvertTo-Json | Set-Content (Join-Path $rival 'launcher.json') -Encoding UTF8
+          node beamng/classifiche/worker/test/make_times.mjs $rusr 188.1
+          function Beaten { Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--beaten-check' -Wait; (Get-Content (Join-Path $dir 'launcher.log') | Select-String 'beaten check: (\d+)' | Select-Object -Last 1).Matches.Groups[1].Value }
+          $first = Beaten
+          $env:MAGLIASINA_LAUNCHER_DIR = $rival
+          Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--board-sync','CI_Rivale' -Wait
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $second = Beaten; $third = Beaten
+          Get-Content (Join-Path $dir 'launcher.log') | Select-String 'beaten'
+          if ("$first $second $third" -ne '0 1 0') { $bad += "beaten notices: $first $second $third, wanted 0 1 0" }
           Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
           Get-Process workerd -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Remove-Item beamng/classifiche/worker/.dev.vars -ErrorAction SilentlyContinue
@@ -282,8 +511,78 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           python -m pip install --progress-bar off -q lupa
+          python beamng/launcher/Lang/check.py
+          if ($LASTEXITCODE -ne 0) { throw "languages: exit $LASTEXITCODE" }
           python beamng/launcher/Online/test_online_lua.py
           if ($LASTEXITCODE -ne 0) { throw "lua test: exit $LASTEXITCODE" }
+          python beamng/launcher/Online/test_perf_lua.py "$env:RUNNER_TEMP/perf_lua"
+          if ($LASTEXITCODE -ne 0) { throw "perf lua test: exit $LASTEXITCODE" }
+          python beamng/launcher/Online/test_diario_lua.py
+          if ($LASTEXITCODE -ne 0) { throw "diary lua test: exit $LASTEXITCODE" }
+
+      # The performance data: the worker with a local database, the file the game's Lua wrote in the test above, a log with
+      # errors and a user name in it. Without a yes nothing is put in place or sent; after it the two sessions arrive,
+      # without the name; a server that is away leaves them waiting; a crash at the start is told; a no removes everything.
+      - name: Performance data test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Push-Location beamng/prestazioni/worker
+          npm install --no-audit --no-fund --progress=false
+          npx wrangler d1 migrations apply magliasina-prestazioni --local
+          Set-Content .dev.vars "ADMIN_TOKEN=test-admin"
+          $env:WRANGLER_SEND_METRICS = 'false'
+          $dev = Start-Process -FilePath (Get-Command npx.cmd).Source -ArgumentList 'wrangler','dev','--local','--port','8788' -PassThru -RedirectStandardOutput "$env:RUNNER_TEMP/perf_wr.log" -RedirectStandardError "$env:RUNNER_TEMP/perf_wr.err"
+          Pop-Location
+          $up = $false
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) { try { Invoke-WebRequest http://127.0.0.1:8788/ -UseBasicParsing | Out-Null; $up = $true } catch { Start-Sleep 2 } }
+          if (-not $up) { Get-Content "$env:RUNNER_TEMP/perf_wr.log", "$env:RUNNER_TEMP/perf_wr.err"; throw 'worker did not start' }
+          $usr = Join-Path $env:RUNNER_TEMP 'user_perf'; $dir = Join-Path $env:RUNNER_TEMP 'app_perf'
+          $mods = Join-Path $usr 'mods'; $set = Join-Path $usr 'settings/magliasina'; $mod = Join-Path $mods 'magliasina_perf.zip'
+          $file = Join-Path $set 'prestazioni.json'; $cfgf = Join-Path $dir 'launcher.json'; $keep = Join-Path $dir 'prestazioni'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $set | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          $log = "  0.004|D|x| user path: C:\Users\mario\AppData`n 46.6|E|MaterialList| [NO-MATERIAL] Unable to find C:\Users\mario\a`n 50.1|E|GELua| C:/Users/mario/mods/lua/ge/extensions/magliaso/tempi.lua:120: attempt to index a nil value`n 60.0|I|engine| engine::MainLoop::shutdown`n"
+          [IO.File]::WriteAllText((Join-Path $usr 'beamng.log'), $log)
+          [ordered]@{ UserFolder = $usr; Channel = 'stable'; InstalledFiles = @(); InstalledTag = 'v3.5'; PerfSend = $false } | ConvertTo-Json | Set-Content $cfgf -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function Run([string]$arg) { (Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList $arg -PassThru -Wait).ExitCode }
+          function Conf($change) { $c = Get-Content $cfgf -Raw | ConvertFrom-Json; foreach ($k in $change.Keys) { $c | Add-Member -Force $k $change[$k] }; $c | ConvertTo-Json -Depth 5 | Set-Content $cfgf -Encoding UTF8 }
+          function Rows { (Invoke-RestMethod http://127.0.0.1:8788/api/sessions -Headers @{ authorization = 'Bearer test-admin' }).sessions }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:8788'
+          if ((Run '--perf-sync') -ne 0 -or @(Rows).Count -ne 0 -or (Test-Path $mod)) { $bad += 'something done without a yes' }
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          Conf @{ PerfSend = $true; PerfAsked = $true }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:9'
+          if ((Run '--perf-sync') -ne 3 -or @(Get-ChildItem $keep -Filter 'pending_*.json').Count -ne 2 -or (Test-Path $file)) { $bad += 'server away: the sessions do not wait' }
+          $env:MAGLIASINA_PERF_API = 'http://127.0.0.1:8788'
+          if ((Run '--perf-sync') -ne 0) { $bad += 'not sent' }
+          $rows = @(Rows)
+          $rows | ConvertTo-Json -Depth 8 -Compress
+          $m = $rows | Where-Object level -eq 'magliaso_pura'; $t = $rows | Where-Object level -eq 'ticino'
+          if ($rows.Count -ne 2) { $bad += "$($rows.Count) sessions arrived, wanted 2" }
+          if ($m.end -ne 'clean' -or $m.map_version -ne 'v3.5' -or $m.load_s -ne 135 -or $m.drive.over100 -ne 20 -or $m.pc.gpu -ne 'NVIDIA GeForce RTX 4070' -or $m.pc.windows -notlike 'Windows 1*') { $bad += 'the Malcantone session differs' }
+          if ($t.log.errors -ne 2 -or $t.log.codes.no_material -ne 1 -or $t.log.codes.lua_error -ne 1 -or $t.log.lua[0] -ne 'magliaso/tempi.lua:120') { $bad += 'the errors of the log differ' }
+          $all = (@(Get-ChildItem $keep | Get-Content -Raw) -join '') + ($rows | ConvertTo-Json -Depth 8)
+          if ($all -match 'mario' -or $all -match [regex]::Escape($env:USERNAME) -or $all -match [regex]::Escape($env:COMPUTERNAME) -or $all -match 'ready_at') { $bad += 'a name or a time was sent' }
+          $names = & { $z = [IO.Compression.ZipFile]::OpenRead($mod); $z.Entries.FullName; $z.Dispose() }
+          if (($names -join ',') -ne 'lua/ge/extensions/magliasinaPerf.lua,scripts/magliasina_perf/modScript.lua') { $bad += "mod: $($names -join ',')" }
+          # the game ended with an error before the level began to load
+          Conf @{ PerfStartedAt = (Get-Date).ToUniversalTime().AddMinutes(-2).ToString('o'); PerfLevel = 'magliaso_pura'; PerfExitCode = -1073741819 }
+          if ((Run '--perf-sync') -ne 0) { $bad += 'crash at the start not sent' }
+          $c = @(Rows) | Where-Object phase -eq 'starting'
+          if (@(Rows).Count -ne 3 -or $c.end -ne 'crash' -or $c.exit_code -ne -1073741819 -or -not $c.pc.ram_gb) { $bad += 'crash at the start differs' }
+          if ((Run '--perf-sync') -ne 0 -or @(Rows).Count -ne 3) { $bad += 'the crash was sent twice' }
+          Copy-Item "$env:RUNNER_TEMP/perf_lua/prestazioni.json" $file
+          if ((Run '--perf-off') -ne 0 -or (Test-Path $mod) -or (Test-Path $file)) { $bad += 'left in place after a no' }
+          if ((Get-Content $cfgf -Raw | ConvertFrom-Json).PerfSend) { $bad += 'still on after a no' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          $env:MAGLIASINA_PERF_API = ''
+          Get-CimInstance Win32_Process -Filter "ParentProcessId=$($dev.Id)" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Stop-Process -Id $dev.Id -Force -ErrorAction SilentlyContinue
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'performance data test: ok'
 
       - name: Screenshots
         shell: pwsh
@@ -311,9 +610,18 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en' $null
-          Shoot 'installed' 'stable,playing,nightly,viewer,settings2,online_same' {
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
+          $installed = {
             param($cfg, $usr)
+            # two other mods (fast start) and the game on Ultra (the recommended graphics)
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'settings') | Out-Null
+            Set-Content (Join-Path $usr 'settings/settings.json') '{"GraphicOverallQuality":"Ultra"}'
+            Set-Content (Join-Path $usr 'mods/db.json') '{"header":{"version":1.1},"mods":{"a":{"active":true,"dirname":"/mods/repo/","filename":"a.zip","fullpath":"/mods/repo/a.zip"},"b":{"active":true,"dirname":"/mods/repo/","filename":"b.zip","fullpath":"/mods/repo/b.zip"}}}'
+            $cfg.FastStart = $true
+            # photos of the player's
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'screenshots/2026-12') | Out-Null
+            Copy-Item beamng/verifica/screenshots/v3.1.1/*.jpg (Join-Path $usr 'screenshots/2026-12')
             # a made-up BeamMP Launcher: the Online panel finds it
             $mp = Join-Path $env:RUNNER_TEMP 'BeamMP-Launcher'
             New-Item -ItemType Directory -Force -Path $mp | Out-Null
@@ -330,12 +638,237 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en' $installed
+          Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru,map_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
             fsutil file createnew (Join-Path $usr 'mods/magliaso_pura_v3.1.1.zip') 4096 | Out-Null
             $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
           }
+          # the Ticino installed: hidden from everybody (1.17.1), its tab is there only after `--ticino-tab on`
+          $ticino = {
+            param($cfg, $usr)
+            $b = (gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json).assets | Where-Object name -eq 'ticino_base_1.zip'
+            New-Item -ItemType Directory -Force -Path (Join-Path $usr 'ticino_tools') | Out-Null
+            Set-Content (Join-Path $usr 'ticino_tools/start_ticino.ps1') 'exit 0'
+            [ordered]@{ tag = 'ticino-nightly'; base = "ticino_base_1.zip|$($b.digest.Substring(7))"; mode = 'packs' } | ConvertTo-Json |
+              Set-Content (Join-Path $usr 'ticino_tools/install.json')
+          }
+          Shoot 'ticino_hidden' 'stable,cleanup' $ticino
+          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $true }
+
+      # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
+      # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.
+      # The zones are in a linked folder; the game is a copy of powershell.exe under the game's name.
+      - name: Ticino mods on and off test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_tmods'; $usr = Join-Path $env:RUNNER_TEMP 'user_tmods'
+          $mods = Join-Path $usr 'mods'; $tools = Join-Path $usr 'ticino_tools'; $disk = Join-Path $env:RUNNER_TEMP 'other_disk'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $tools, $disk | Out-Null
+          cmd /c mklink /J (Join-Path $mods 'ticino_zones') $disk | Out-Null
+          foreach ($f in "$mods/ticino_base_1.zip", "$disk/ticino_ti_0_0_1.zip", "$disk/ticino_ti_New_1.zip") { Set-Content $f 'x' }
+          $db = Join-Path $mods 'db.json'
+          [IO.File]::WriteAllText($db, '{"header":{"version":1.1},"mods":{"magliaso_pura_v3.5":{"active":true,"dirname":"/mods/","filename":"magliaso_pura_v3.5.zip","fullpath":"/mods/magliaso_pura_v3.5.zip","modname":"magliaso_pura_v3.5","stat":{"filesize":1829203834,"modtime":1797874782}},"worldbreakup":{"active":false,"dateAdded":1765900000.5,"dirname":"/mods/repo/","filename":"WorldBreakup.zip","fullpath":"/mods/repo/WorldBreakup.zip","modname":"worldbreakup"},"ticino_base_1":{"active":true,"dirname":"/mods/","filename":"ticino_base_1.zip","fullpath":"/mods/ticino_base_1.zip","modname":"ticino_base_1"},"ticino_zonesticino_ti_0_0_1":{"active":true,"dirname":"/mods/ticino_zones/","filename":"ticino_ti_0_0_1.zip","fullpath":"/mods/ticino_zones/ticino_ti_0_0_1.zip","modname":"ticino_zonesticino_ti_0_0_1","stat":{"filesize":1852460892}}}}')
+          $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive.x64.exe'
+          Copy-Item "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" $game
+          function Info([string]$mode) { [ordered]@{ tag = 'ticino-nightly'; base = 'ticino_base_1.zip|x'; mode = $mode } | ConvertTo-Json | Set-Content (Join-Path $tools 'install.json') }
+          Info 'packs'
+          $ps1 = Join-Path $tools 'start_ticino.ps1'
+          Set-Content $ps1 "Start-Process -FilePath '$game' -ArgumentList '-NoProfile -Command Start-Sleep 300' -WindowStyle Hidden"
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function State { $m = (Get-Content $db -Raw | ConvertFrom-Json).mods
+            (@($m.PSObject.Properties | Where-Object Name -like 'ticino_*' | Sort-Object Name | ForEach-Object { "$($_.Name)=$($_.Value.active)" }) -join ' ') }
+          function Want([bool]$on) { "ticino_base_1=$on ticino_zonesticino_ti_0_0_1=$on ticino_zonesticino_ti_new_1=$on" }
+          function Launch([string]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(30000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Expect([string]$what, [bool]$on, [int]$within) {
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ((State) -ne (Want $on) -and $t.Elapsed.TotalSeconds -lt $within) { Start-Sleep -Milliseconds 500 }
+            Write-Host ("{0}: {1} after {2:0} s" -f $what, (State), $t.Elapsed.TotalSeconds)
+            if ((State) -ne (Want $on)) { $script:bad += $what }
+          }
+          function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
+          try {
+            foreach ($tab in 'on', 'off') {
+              Launch "--ticino-tab $tab" | Out-Null
+              $shown = (Get-Content "$env:MAGLIASINA_LAUNCHER_DIR/launcher.json" -Raw | ConvertFrom-Json).ShowTicino
+              if ($shown -ne ($tab -eq 'on')) { $bad += "--ticino-tab $tab" }
+            }
+            Launch '--ticino-off' | Out-Null
+            Expect 'off at the start (a zip the game does not know too)' $false 1
+            if ((Launch '--ticino-play') -ne 0) { $bad += 'play: exit code' }
+            Expect 'on with Play' $true 1
+            for ($i = 0; $i -lt 60 -and -not (Game); $i++) { Start-Sleep -Milliseconds 500 }
+            if (-not (Game)) { $bad += 'the made-up game did not start' }
+            Launch '--ticino-off' | Out-Null
+            Start-Sleep 5
+            Expect 'still on while the game runs' $true 1
+            Game | Stop-Process -Force
+            Expect 'off after the game was killed, launcher closed' $false 45
+            Set-Content $ps1 'exit 1'
+            Launch '--ticino-play' | Out-Null
+            Expect 'on with Play, second time' $true 1
+            Expect 'off when the game did not start' $false 45
+            for ($i = 0; $i -lt 20 -and (Get-Process MagliasinaNG -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+            if (Get-Process MagliasinaNG -ErrorAction SilentlyContinue) { $bad += 'a launcher process is left' }
+            # the link to the zones taken out of mods: refused, nothing starts
+            cmd /c rmdir (Join-Path $mods 'ticino_zones')
+            if ((Launch '--ticino-play') -ne 1 -or (Game)) { $bad += 'started without the zones' }
+            cmd /c mklink /J (Join-Path $mods 'ticino_zones') $disk | Out-Null
+            # server mode: only the base is in mods, nothing is turned off
+            [IO.File]::WriteAllText($db, (Get-Content $db -Raw).Replace('"active":false,"dirname":"/mods/","filename":"ticino', '"active":true,"dirname":"/mods/","filename":"ticino'))
+            Info 'server'; $before = Get-Content $db -Raw
+            Launch '--ticino-off' | Out-Null
+            if ((Get-Content $db -Raw) -ne $before) { $bad += 'server mode: db.json changed' }
+          } finally { Game | Stop-Process -Force }
+          $j = Get-Content $db -Raw | ConvertFrom-Json
+          $o = $j.mods.worldbreakup; $v = $j.mods.'magliaso_pura_v3.5'
+          if ($o.active -ne $false -or $o.dateAdded -ne 1765900000.5 -or $v.active -ne $true -or $v.stat.filesize -ne 1829203834 -or $j.header.version -ne 1.1) { $bad += 'another mod changed' }
+          if (Get-ChildItem $mods -Filter '*.mng_tmp') { $bad += 'temporary file left' }
+          Get-Content (Join-Path $dir 'launcher.log')
+          Get-Content $db -Raw
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino mods test: ok'
+
+      # The Ticino's own installer without a window, the real release: every zip but two is a sparse file of the right size
+      # the installer takes as checked (checked.json), so only those two (the smallest and the largest, ~2 GB) are downloaded. Stopped after a few
+      # seconds (no powershell or curl of ours may be left), then run to its end from the .part.
+      - name: Ticino install test (no window)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_ticino'
+          $usr = Join-Path $env:RUNNER_TEMP 'user_ticino'
+          $mods = Join-Path $usr 'mods'; $work = Join-Path $usr 'ticino_download'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $work | Out-Null
+          $rel = gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json
+          $zips = @($rel.assets | Where-Object { $_.name -like 'ticino_*.zip' })
+          $real = @($zips | Where-Object { $_.name -notlike 'ticino_base_*' } | Sort-Object size | Select-Object -First 1 -Last 1)
+          $checked = [ordered]@{}
+          foreach ($a in $zips | Where-Object { $_.name -notin $real.name }) {
+            $f = Join-Path $mods $a.name
+            New-Item -ItemType File $f | Out-Null
+            fsutil sparse setflag $f | Out-Null
+            $fs = [IO.File]::OpenWrite($f); $fs.SetLength($a.size); $fs.Close()
+            $checked[$a.name] = "$($a.digest.Substring(7).ToLower())|$($a.size)|$((Get-Item $f).LastWriteTimeUtc.Ticks)"
+          }
+          $checked | ConvertTo-Json | Set-Content (Join-Path $work 'checked.json') -Encoding ascii
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function Ours { @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'powershell.exe', 'curl.exe' -and $_.CommandLine -match 'install_ticino|ticino_download' }) }
+          # stopped as soon as the first .part grows
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--ticino-install', '12' -PassThru
+          $seen = $false
+          while (-not $p.HasExited) {
+            if (Ours | Where-Object Name -eq 'curl.exe') { $seen = $true }
+            if (Get-Process powershell -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }) { $bad += 'a PowerShell window is on the screen' }
+            Start-Sleep -Milliseconds 200
+          }
+          $first = $p.ExitCode
+          Start-Sleep 1
+          Write-Host "first run: exit $first, curl seen: $seen"
+          if ($first -notin 0, 5) { $bad += "first run: exit $first" }
+          if ($first -eq 5) { Get-ChildItem $work -Filter '*.part' | Format-Table Name, Length }
+          if (Ours) { Ours | Format-List Name, CommandLine; $bad += 'the stopped installer left a program running' }
+          $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList '--ticino-install', '0' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); $bad += 'second run: timeout' }
+          $log = Get-Content (Join-Path $dir 'launcher.log') -Encoding UTF8
+          $log | Where-Object { $_ -notmatch ' in place' }
+          if ($p.ExitCode -ne 0) { $bad += "second run: exit $($p.ExitCode)" }
+          foreach ($a in $real) {
+            $f = Join-Path $mods $a.name
+            if (-not (Test-Path $f) -or (Get-FileHash $f).Hash.ToLower() -ne $a.digest.Substring(7)) { $bad += "$($a.name) missing or wrong" }
+          }
+          if (-not ($log -match 'ticino progress: download .*/s ')) { $bad += 'no speed and time left in the progress' }
+          if (-not ($log -match 'ticino progress: finish .* left 0 ')) { $bad += 'the progress did not reach its end' }
+          Remove-Item $usr -Recurse -Force
+          if ($bad) { $bad | Select-Object -Unique | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino install test: ok'
+
+      # An update from the installed zips (docs/lezioni/launcher.md, "Updates that download only what changed"): the drafts
+      # update-test-old and update-test (update_test_release.yml) are two versions of the map's skin zip and of a Ticino
+      # zone. The new zips must be built from the old ones, a few MB downloaded: stopped and resumed; from a damaged old zip;
+      # then the Ticino zone, after which its installer must find everything in place.
+      - name: Update test (only what changed)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_update'; $usr = Join-Path $env:RUNNER_TEMP 'user_update'
+          $mods = Join-Path $usr 'mods'; $keep = Join-Path $env:RUNNER_TEMP 'update_old'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $keep | Out-Null
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_NIGHTLY_TAG = 'update-test'; $env:MAGLIASINA_TICINO_TAG = 'update-test'
+          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
+          $new = $rels | Where-Object tag_name -eq 'update-test'
+          if (@($new.assets | Where-Object name -like '*.mngpatch').Count -ne 2) { throw 'the draft update-test is not complete (update_test_release.yml)' }
+          gh release download update-test-old --dir $keep
+          $bad = @()
+          $logf = Join-Path $dir 'launcher.log'
+          function Run([string[]]$a, [int]$stopAt = 0) {
+            $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList $a -PassThru
+            $t = Get-Date
+            while (-not $p.HasExited) {
+              # by the launcher's log: Windows shows the old length of a file that is still open
+              if ($stopAt -and (Get-Content $logf -Tail 1 -ErrorAction SilentlyContinue) -match ' patch 1/1 \S+ (\d+)/' -and [long]$Matches[1] -gt $stopAt) { $p.Kill(); Start-Sleep 1; return -1 }
+              if (((Get-Date) - $t).TotalMinutes -gt 12) { $p.Kill(); return -2 }
+              Start-Sleep -Milliseconds 100
+            }
+            $p.ExitCode
+          }
+          function Built([string]$zip, [long]$most, [string]$what) {
+            $a = $new.assets | Where-Object name -eq $zip
+            $f = Join-Path $mods $zip
+            if (-not (Test-Path $f) -or (Get-FileHash $f).Hash.ToLower() -ne $a.digest.Substring(7)) { $script:bad += "${what}: $zip missing or wrong" }
+            $m = [regex]::Match((Get-Content $logf -Raw), "update: $([regex]::Escape($zip)) built: (\d+) bytes downloaded instead of \d+, (\d+) files", 'RightToLeft')
+            Write-Host "${what}: $($m.Value)"
+            if (-not $m.Success) { $script:bad += "${what}: $zip not built from the old one" }
+            elseif ([long]$m.Groups[1].Value -gt $most) { $script:bad += "${what}: $($m.Groups[1].Value) bytes downloaded" }
+            $m
+          }
+          $o = (Get-ChildItem $keep -Filter 'magliaso_pura*').Name
+          $n = ($new.assets | Where-Object name -like 'magliaso_pura*.zip').name
+
+          Copy-Item (Join-Path $keep $o) $mods
+          $of = Get-Item (Join-Path $keep $o)
+          [ordered]@{ UserFolder = $usr; Channel = 'nightly'; InstalledTag = 'nightly-old'; InstalledName = 'Nightly v3.5'; InstalledChannel = 'nightly'
+            InstalledFiles = @(@{ Name = $o; Size = $of.Length; Sha256 = (Get-FileHash $of).Hash.ToLower() }) } |
+            ConvertTo-Json -Depth 5 | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $null = Run @('--screenshots', "$PWD\shots\update", '--shots', 'nightly_update,nightly_patch,nightly_update_de,nightly_patch_ru')
+          if (-not (Select-String -Path $logf -Pattern 'update to update-test: \d{1,8} bytes to download')) { $bad += 'the window did not find what the update downloads' }
+          $c = Run @('--install', 'nightly') 200000000
+          Write-Host "stopped: $c"; if ($c -ne -1) { Get-Content $logf; $bad += "the first run was not stopped: $c" }
+          $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "map update: exit $c" }
+          $m = Built $n 20000000 'map update, resumed'
+          if ($m.Success -and [int]$m.Groups[2].Value -ne 0) { $bad += 'map update: files of a good old zip not used' }
+          if (Test-Path (Join-Path $mods $o)) { $bad += 'the old map zip was not removed' }
+          if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over' }
+          Get-Content $logf; Clear-Content $logf
+
+          Remove-Item (Join-Path $mods '*.zip'); Get-ChildItem $usr -Recurse -Filter 'magliaso_pura*.zip' | Remove-Item
+          $f = Join-Path $mods $o; Copy-Item (Join-Path $keep $o) $f
+          $fs = [IO.File]::Open($f, 'Open', 'ReadWrite'); $junk = [byte[]](1..200)
+          foreach ($q in 1..8) { $fs.Position = 80000000 * $q; $fs.Write($junk, 0, 200) }
+          $fs.Close()
+          $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "damaged old zip: exit $c" }
+          $m = Built $n 60000000 'damaged old zip'
+          if ($m.Success -and [int]$m.Groups[2].Value -eq 0) { $bad += 'damaged old zip: the damage was not noticed' }
+          Get-Content $logf | Select-Object -Last 12; Clear-Content $logf
+          Remove-Item (Join-Path $mods '*.zip')
+
+          Copy-Item (Join-Path $keep 'ticino_*.zip') $mods
+          $z = (Get-ChildItem $keep -Filter 'ticino_*').Name
+          $c = Run @('--ticino-install', '0'); if ($c -ne 0) { $bad += "ticino: exit $c" }
+          $null = Built $z 20000000 'ticino zone'
+          $log = Get-Content $logf; $log | Where-Object { $_ -notmatch 'ticino progress: (patch|download)' }
+          if (-not ($log -match "\] $([regex]::Escape($z)).*in place")) { $bad += 'the installer did not take the zone as in place' }
+          Remove-Item $usr, $keep -Recurse -Force
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'update test: ok'
 
       # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
       # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is
@@ -403,6 +936,8 @@ jobs:
           # the spawn points of the installed map, one written where the game reads it
           $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList @('--spawn', 'last') -PassThru -Wait
           Get-Content (Join-Path $dir 'launcher.log') | Select-Object -Last 3
+          $log = Get-Content (Join-Path $dir 'launcher.log')
+          if (-not ($log -match 'spawn points in .*: (\d+), \1 with their place') -or -not ($log -match 'spawn picture: \d{4,} bytes')) { $bad += 'the places or the picture of the start points' }
           $gs = Join-Path $usr 'settings/cloud/game-state.json'
           if ($p.ExitCode -ne 0) { $bad += "spawn: exit $($p.ExitCode)" }
           elseif (-not (Test-Path $gs) -or -not ((Get-Content $gs -Raw | ConvertFrom-Json).levels.magliaso_pura.defaultSpawnPointName)) { $bad += 'spawn point not written to game-state.json' }
