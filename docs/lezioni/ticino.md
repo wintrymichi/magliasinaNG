@@ -2032,3 +2032,9 @@ Mistakes of the comparison itself, to not repeat:
 - The export holds only its canton, the WFS answered for all of them: compared with the counts in the October logs, 48 zones left to build have
   the same features, 31 border zones lose the Mesolcina, the Leventina's neighbours in Uri or Valais (ti_3_4: 6,539 land cover
   polygons -> 0). download_av.py takes several exports (one a canton); build those 31 only with them.
+- Four test zones: ti_2_0 done in 16 minutes; ti_1_2 and ti_1_m1 stopped because Geofabrik was "unreachable" (every zone fetched Switzerland
+  and north-west Italy, 1 GB, for itself). Now one job of the run (`shared` in zone_build.yml) fetches both, cuts them to the zones and
+  hands them over as an artifact. Rule for a run of many zones: a file that every zone needs comes from outside once.
+- `ticino-completo` (87 zones, 8 new + 79 of October): slices 41 min, base 21 min, no error, 58 GB + base 2.6 GB. Pictures with the
+  same name and other content in the old zones (shop signs t_shop_signs0-9, bus stops mp_osm_bus_*) show the first zone's: wrong shop names
+  and stop names there until those zones are built again.

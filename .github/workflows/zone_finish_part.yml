@@ -108,6 +108,13 @@ jobs:
           unzip -q -j "$RUNNER_TEMP/av.zip" '*.gpkg' -d "$RUNNER_TEMP/av" && rm "$RUNNER_TEMP/av.zip"
           echo "MAGLIASO_AV_GPKG=$(ls "$RUNNER_TEMP"/av/*.gpkg | paste -sd:)" >> "$GITHUB_ENV"
 
+      - name: OpenStreetMap extracts of the run (zone_build.yml, job shared)
+        if: env.STAGES == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: shared-osm
+          path: /home/runner/work/magliasinaNG/bm/data/osm
+
       # the servers are different ones and most of the time went by waiting: side by side. The layers of geodienste.ch
       # stay one after the other inside download_av.py (more at a time got the address blocked, 2026-11-13)
       - name: Downloads, rasters, buildings

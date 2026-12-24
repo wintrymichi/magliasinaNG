@@ -63,10 +63,42 @@ jobs:
             gh release create "$ZT" --draft --target "$GITHUB_SHA" --title "Ticino zones (draft, not a release)" \
               --notes "Pipeline builds of Ticino zones (beamng/ticino/zones.py) of branch $GITHUB_REF_NAME. Not a release."
 
+  # the OpenStreetMap extracts of Switzerland and north-west Italy (1 GB) once a run, cut to the Ticino zones: with every
+  # zone fetching both, the server of Geofabrik was "unreachable" for two of four zones (2026-12-24)
+  shared:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: OpenStreetMap extracts, cut to the zones
+        if: needs.setup.outputs.from_run == ''
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
+          mkdir -p "$RUNNER_TEMP/osm"
+          for u in europe/switzerland-latest europe/italy/nord-ovest-latest; do
+            f=$(basename $u).osm.pbf
+            for t in 1 2 3 4 5 6; do
+              curl -sSfL --max-time 900 "https://download.geofabrik.de/$u.osm.pbf" -o "$RUNNER_TEMP/$f" && break
+              [ $t = 6 ] && exit 1
+              sleep $((t * 30))
+            done
+            # the zones reach from 8.32 to 9.25 E and from 45.77 to 46.69 N; whole boundary relations (the municipalities)
+            osmium extract -b 8.25,45.70,9.33,46.76 -s smart -S types=boundary,multipolygon -o "$RUNNER_TEMP/osm/$f" "$RUNNER_TEMP/$f"
+            rm "$RUNNER_TEMP/$f"
+          done
+          ls -la "$RUNNER_TEMP/osm"
+      - uses: actions/upload-artifact@v4
+        if: needs.setup.outputs.from_run == ''
+        with:
+          name: shared-osm
+          path: ${{ runner.temp }}/osm
+          retention-days: 2
+          compression-level: 0
+
   # a zone does not wait for the others: until 2026-12-23 the finishing jobs of every zone started after the stages of the
   # slowest one (the pilot: ti_m1_0 was ready at 06:00Z and its finishing steps began at 07:55Z)
   zone:
-    needs: setup
+    needs: [setup, shared]
     strategy:
       fail-fast: false
       max-parallel: 20
