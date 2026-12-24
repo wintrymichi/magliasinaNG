@@ -334,8 +334,10 @@ local function drive(job, d)
     local p = v:getPosition()
     still = (p - last):length() < 0.5 and still + 1 or 0
     last = vec3(p.x, p.y, p.z)
-    if (p.x - z[1]) ^ 2 + (p.y - z[2]) ^ 2 < 20 ^ 2 then how = 'arrived' break end
-    if still > 20 then how = 'STUCK' break end
+    local left = math.sqrt((p.x - z[1]) ^ 2 + (p.y - z[2]) ^ 2)
+    if left < 20 then how = 'arrived' break end
+    -- (the AI ends at the last node of the map before the end of the line, up to one node's distance short of it)
+    if still > 20 then how = left < 40 and 'arrived' or 'STUCK' break end
     if t % 45 == 0 then
       k = k + 1
       pcall(createScreenshot2, { filename = out .. 'drive' .. k, writeJPG = true, superSampling = 1 })

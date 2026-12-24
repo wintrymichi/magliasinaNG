@@ -1,4 +1,5 @@
 """cronoscalata.py: which places the cut keeps, and the level names it rewrites."""
+import json
 import numpy as np
 import cronoscalata as c
 
@@ -38,3 +39,11 @@ def test_every_race_has_its_own_level_and_scripts():
         assert '"magliasina_rally_aranno/timeTrial/' in c.relevel('"magliaso_pura/timeTrial/x"')
     finally:
         c.configure("001-Magliaso_Pura")
+
+
+def test_the_plants_of_the_level_keep_their_shapes(tmp_path):
+    f = tmp_path / "art" / "forest" / "managedItemData.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"a": {"shapeFile": "/levels/magliaso_pura/art/shapes/groundcover/edge_clump_r0_0.dae"},
+                             "b": {"shapeFile": "/levels/italy/art/shapes/trees/x.dae"}, "c": {"name": "no shape"}}))
+    assert c.plant_shapes(str(tmp_path)) == {"/levels/magliaso_pura/art/shapes/groundcover/edge_clump_r0_0.dae"}

@@ -175,3 +175,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   memory, which names no version.
 - The draft release that holds the test zip must hold ONE `magliaso_pura*.zip`: release.yml takes every other one for an old
   version that players have.
+- Check every number and every "no more ..." of the notes against the reports of the build that goes out, not of one's own copy,
+  and let someone else do it: 14 straightened walls had become "the walls have a straight top", "782 of 916 places closed" were
+  worked on, not closed, and seven figures came from the copy of the build before.
+- Replacing a zip on a release takes minutes, and `gh release upload --clobber` deletes the old one first: with the new map
+  under the name of the old one, a launcher that looked then would have found the old `_skin.zip` alone. publish_zips.py takes
+  the old zips away first now, and uploads the new one last.

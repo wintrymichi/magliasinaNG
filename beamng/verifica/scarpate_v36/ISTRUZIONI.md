@@ -35,9 +35,11 @@ Novaggio - Breno - Aranno.
 ```
 $b = "claude/project-thread-nckf4z"; $d = "$env:USERPROFILE\Desktop\claude code\scarpate_v36_kit"; mkdir $d -Force
 foreach ($f in "kit.ps1","mngscarpate.lua","plan.json","ISTRUZIONI.md") {
-  gh api -H "Accept: application/vnd.github.raw" "repos/wintrymichi/magliasinaNG/contents/beamng/verifica/scarpate_v36/$f`?ref=$b" |
-    Out-File -Encoding utf8 "$d\$f" }
+  $t = gh api "repos/wintrymichi/magliasinaNG/contents/beamng/verifica/scarpate_v36/$f`?ref=$b" --jq .content
+  [IO.File]::WriteAllBytes("$d\$f", [Convert]::FromBase64String($t -join "")) }
 ```
+
+(Byte by byte: `Out-File -Encoding utf8` of PowerShell 5.1 puts a BOM in front, and the game's JSON and Lua readers stumble over it.)
 
 ## Steps (PowerShell in that folder, `-ExecutionPolicy Bypass`)
 

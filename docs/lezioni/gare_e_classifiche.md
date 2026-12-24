@@ -80,3 +80,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   start another one: the launcher tells a level's zips by that prefix.
 - The road of the race comes from `stream/races.json`, written by perf_race: a released map without it there (005 before v3.6) stops
   the cut with a KeyError. `--mission <folder>` adds a mission that the map does not have.
+- The levels cut from v3.5 had no undergrowth: the forest kept its 329,208 plants (001), but the cut copied only the shapes named by
+  the scene and the stream, and the 94 shapes of the undergrowth stand in `art/forest/managedItemData.json` alone. Nobody saw it,
+  the report counted plants and not their shapes (found on 2026-12-24 by reading the report beside the folder). Now
+  `plant_shapes` adds them; the report says `own_shapes`.

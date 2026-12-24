@@ -215,6 +215,12 @@ def max_scale(o):
     return max(abs(float(v)) for v in (s if isinstance(s, list) else [s, s, s]))
 
 
+def plant_shapes(slv):
+    """The level's own shapes of the forest items (undergrowth, far trees): only the forest's item data names them."""
+    items = json.load(open(os.path.join(slv, "art", "forest", "managedItemData.json")))
+    return {v["shapeFile"] for v in items.values() if v.get("shapeFile", "").startswith("/levels/" + SRC_LEVEL + "/")}
+
+
 # ------------------------------------------------------------------ the cut
 def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
     if race:
@@ -405,6 +411,9 @@ def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
             write_ndjson(os.path.join(olv, "forest", name), kept)
     rep["forest"] = {"items": sum(v[0] for v in fk.values()), "kept": sum(v[1] for v in fk.values()),
                      "files": len(fk), "files_kept": sum(1 for v in fk.values() if v[1])}
+    plants = plant_shapes(slv)
+    shapes |= plants
+    rep["forest"]["own_shapes"] = len(plants)
 
     # --- stream
     sdir = os.path.join(slv, "stream")

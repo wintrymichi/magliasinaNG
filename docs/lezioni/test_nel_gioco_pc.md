@@ -102,6 +102,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The AI car stops at the hairpin (-207, -220) between Pura and the woods (v3.6 test of 2026-12-24: from 50 km/h to nothing in 4 s, in the
   middle of its lane; docs/problemi_noti.md row 2). Two drives of that day ended before the places they were made for. A
   drive that must see a place starts a few hundred metres before it, after the hairpins, not at the start of the road.
+- "STUCK" can be an arrival: the car stood 24 m before the end of the line (the AI stops at its last node), the script counted
+  20 m as arrived (2026-12-24, mended in mngscarpate.lua).
+- Photos do not show a step in the road: the one at (-747, 1039) came out only from the heights of the car (drive.csv) beside
+  the line in plan.json. That line has a point every 20 m, so 40 cm between the two mean little by themselves. Before holding a
+  release back compare the collision meshes of the old and the new version along the car's way: here both had the same 15 cm.
+- `gh api ... | Out-File -Encoding utf8` in PowerShell 5.1 writes a BOM in front of a JSON or Lua file: take the base64 `content` and
+  `[IO.File]::WriteAllBytes` (2026-12-24).
 - One place looks right from michi's viewpoint and wrong from the next: besides the reported places take some at random (12 steep
   banks) and some from the driver's seat. Every defect left after the first test of v3.6 was found in those.
 

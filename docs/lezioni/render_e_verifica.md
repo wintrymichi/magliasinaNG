@@ -43,3 +43,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the finest detail of each file, faces wound clockwise in the engine. Two traps of a renderer of its own: translucent materials
   (mp_wear_*) drawn opaque look like polygons on the road; useSideProjection of Rock and Bank is ignored by the game's v1.5 terrain
   renderer.
+- `LevelShapes.tris` gives nothing for the collision shapes (`*_col.cdae`, in `.others`): their only full detail has size -1, and
+  `cdae.finest_meshes` takes the empty one of size 2. For what the wheels stand on read every mesh of type 0 of the file.
