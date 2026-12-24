@@ -1,9 +1,10 @@
 # v3.6 with one ground (2026-12-24, michi: "puoi fixxare le scarpate una volta per tutte", then, after the renders, "ok
 # quando il malcantone ha finito le scarpate provalo sul pc"). It takes the two zips of the released v3.5 and runs STEPS
-# on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, wall_tops), then the terrain in the
-# place of the terrain skin (one_ground), the look of its banks (bank_ground) and its colours; then the cross of Bedigliora
-# at the right junction, the guard rails along the edge of the road (rails_fix), the time trials, with the rally stage 005,
-# on the new roads (race_ground, perf_race), and last the ramps against punctures (wheel_ramps).
+# on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, wall_tops) and their painted lines
+# (straight_lines), then the terrain in the place of the terrain skin (one_ground), the look of its banks (bank_ground) and
+# its colours; then the cross of Bedigliora at the right junction, the guard rails along the edge of the road (rails_fix),
+# the time trials, with the rally stage 005, on the new roads (race_ground, perf_race), and last the ramps against
+# punctures (wheel_ramps).
 # The map becomes ONE zip: there is no _skin zip any more.
 # Only the files that changed are packed again, so the rest of the zip keeps its bytes (small updates for the launcher).
 # Runs when beamng/nightly/v36_ground_stamp.txt changes on this branch. The stamp's first word:
@@ -94,6 +95,7 @@ jobs:
         road_humps:road_humps:road_humps_step
         pavements:pavements:pavements_step
         wall_tops:wall_tops:wall_tops_step
+        straight_lines:straight_lines:straight_lines_step
         one_ground:one_ground:one_ground_step
         bank_ground:bank_ground:bank_ground_step
         ground_colours:ground_colours:ground_colours_step
