@@ -55,6 +55,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 STATE: NOT SOLVED, stopped by michi on 2026-12-24 ("gomme in un secondo momento"). wheel_ramps is not in the build. Start again with
 the fifth test, which is ready and was never run (last point of this list of tests).
+Other way, asked by michi the same evening ("si può disattivare il fatto che le gomme si bucano? solo quello"): the mod's extension
+`magliaso_gomme` (mod/lua/ge and mod/lua/vehicle/extensions/magliaso/gomme.lua) gives the beams of the rubber an infinite breaking
+strength (`obj:setBeamStrength`) in every vehicle on our maps. The game deflates a tyre when any beam with a `wheelID` breaks, there is no
+switch for it. Test: `kit.ps1 -Test noburst`, `use installed`.
 
 - FIRST GAME TEST: 26 of 50 throws ended with a flat tyre with the ramps, 26 of 50 without. The whole step was built on the idea that
   vertical edges cut the tyres; nobody had looked in the game where a tyre goes flat. Next time first record in the game where

@@ -13,7 +13,7 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\gomme_v36_prova",
       [string]$Zip = "D:\scarpate_test\magliaso_pura_v3.6_nightly.zip",
       [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
-      [ValidateSet("edges", "where", "steps", "again", "layers")][string]$Test = "layers")
+      [ValidateSet("edges", "where", "steps", "again", "layers", "noburst")][string]$Test = "noburst")
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "magliaso_pura_gomme_test.zip"
 $ErrorActionPreference = "Stop"
@@ -24,6 +24,7 @@ $lua, $planFile, $rampsZip = switch ($Test) {
     "where" { "mnggomme2.lua", "plan2.json", "ramps.zip" }
     "steps" { "mnggomme3.lua", "steps\plan.json", "steps\ramps.zip" }
     "layers" { "mnggomme3.lua", "layers\plan.json", "layers\ramps.zip" }  # one step built in several ways, make_layers.py
+    "noburst" { "mnggomme4.lua", "noburst\plan.json", "noburst\ramps.zip" }   # tyres that do not burst (mod/lua/.../magliaso/gomme.lua); use installed
     "again" { "mnggomme2.lua", "again\plan.json", "again\ramps.zip" }      # the ramps of 12 degrees, make_plan4.py
 }
 $data = Join-Path $User "mnggomme"
@@ -117,8 +118,8 @@ switch ($Step) {
     }
     "use" {
         $t = Join-Path $mods $InMods; $key = [System.IO.Path]::GetFileNameWithoutExtension($InMods)
-        if ($What -eq "new") {
-            Set-Active "magliaso_pura*" $false
+        if ($What -in "new", "installed") {               # installed: the map that is on in mods, nothing copied
+            if ($What -eq "new") { Set-Active "magliaso_pura*" $false }
             Set-Active "magliasina_perf*" $false          # (the launcher would send the numbers of the test)
             Set-Active "magliasina_diario*" $false
             # the ramps as loose files of the level: they win over the zip. The folder can already hold files of other mods:
@@ -132,15 +133,14 @@ switch ($Step) {
                 $ours | Set-Content $list
             }
             Expand-Archive (Join-Path $here $rampsZip) $User -Force
-            Copy-Item $Zip $t -Force
-            Use-NewCache
+            if ($What -eq "new") { Copy-Item $Zip $t -Force; Use-NewCache }
             # silent from the very start; clean puts the settings back
             $sf = Join-Path $User "settings\settings.json"; $s = [System.IO.File]::ReadAllText($sf)
             $s = [regex]::Replace($s, '("AudioMasterVol"\s*:\s*)[-0-9.eE]+', '${1}0'); $null = $s | ConvertFrom-Json
             [System.IO.File]::WriteAllText($sf, $s, (New-Object System.Text.UTF8Encoding $false))
             if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape($key)) { Set-Active $key $true }
             # (a zip the game does not know yet is on at its first start)
-        } else { throw "use new" }
+        } else { throw "use new or use installed" }
         Show-Mods
     }
     "run" {
