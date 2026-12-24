@@ -1,0 +1,41 @@
+# Open street photos (Mapillary, Panoramax; CC BY-SA 4.0) and the SWISSIMAGE crop of the junction where the wayside cross
+# of Bedigliora stands (thread "Spostare la croce di Bedigliora", 2026-12-24): site_photos.py, one zip on the DRAFT
+# release "foto-croce" (not public, never in git). Started by a change of beamng/verifica/croce_bedigliora/foto_stamp.txt
+# (line 2: X Y RADIUS).
+name: foto croce (Bedigliora junction)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-gergxa]
+    paths:
+      - beamng/verifica/croce_bedigliora/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy scipy shapely rasterio pyproj pillow requests
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+        run: python site_photos.py "$RUNNER_TEMP/croce/incrocio" $(sed -n 2p ../verifica/croce_bedigliora/foto_stamp.txt)
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd "$RUNNER_TEMP" && zip -qr foto_croce_incrocio.zip croce && ls -la foto_croce_incrocio.zip
+          gh release view foto-croce >/dev/null 2>&1 || gh release create foto-croce --draft --target "$GITHUB_SHA" \
+            --title "foto-croce (modelling only, not public)" --notes "Mapillary/Panoramax photos (CC BY-SA 4.0)."
+          gh release upload foto-croce "$RUNNER_TEMP/foto_croce_incrocio.zip" --clobber
