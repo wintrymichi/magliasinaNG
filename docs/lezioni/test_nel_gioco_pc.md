@@ -43,6 +43,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   that needs another version as a second install or ask michi to swap the zip himself; and the game had auto-updated
   overnight (0.40 -> 0.40.1): read the version in the log before comparing with an earlier test.
 
+- Two versions of the level in one test (v3.6, 2026-12-24, beamng/verifica/scarpate_v36): the test zip had the file name of the public
+  nightly, which can be installed too: give it a name of its own in mods, switch every other magliaso_pura* off, and print what is on
+  before each start. Check the zip by its sha256, not by its name. Move the level's folder in `temp/levels` aside and put it back.
+- The launcher's two small mods, magliasina_perf and magliasina_diario, were on during the first test: one offers to send its
+  numbers, the other writes the drive in the player's diary. Switch them off in a test and on again after it.
+- v3.5 was off in the mods BEFORE the test (left so by an earlier one): "everything as before" would have left michi without a map.
+  Look at the state found, and end with the newest version on.
+- PowerShell on an Italian Windows writes 15,5 with "{0:N1}" -f: a comma in a .csv. Use [cultureinfo]::InvariantCulture.
+- jq programs with quotes inside do not get through PowerShell to gh.exe as written: single quotes outside, @tsv inside.
+
 ## Remote Control and moving files
 
 - After stop_rc_session the thread's folder tools (device_list_dir, device_stage_files) never came back (2026-10-21,
@@ -74,6 +84,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   expect eye-level cameras near buildings to end up inside walls.
 - The external camera behind the car ends inside trees and buildings in about 90 of 650 shots: the static raycast
   does not see the forest's vegetation (forest items are not in the static collision it tests).
+
+- A car put on the nearest point of a time trial's line and set to ai "traffic" drove into a small wall and stood there for the
+  whole test (2026-12-24, Pura (27, -680)). Better: put it at the start, give the AI the nodes of the map along the line
+  (ai.driveUsingPath, see beamng/verifica/scarpate_v36/mngscarpate.lua), stop when it does not move for 20 s, and say so in the log.
+- One place looks right from michi's viewpoint and wrong from the next: besides the reported places take some at random (12 steep
+  banks) and some from the driver's seat. Every defect left after the first test of v3.6 was found in those.
 
 ## Screenshots and videos
 

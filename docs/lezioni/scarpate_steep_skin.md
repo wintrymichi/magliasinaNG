@@ -32,6 +32,27 @@ the steps still make it in a build, but only as the surface that one_ground then
 - Check with level_shapes.LevelShapes: it lists what the game draws close up on a build and on a released level alike
   (scene rows, stream tiles, far copies apart).
 
+After the first test in the game (31 photos, the same day):
+
+- **Teeth of ground beside roads and along slope tops.** The game splits its squares along alternating diagonals: an edge that runs
+  athwart the grid becomes a saw, and the least squares fit made it exact, tooth by tooth. one_ground now limits the twist of
+  a square (H00 - H01 - H10 + H11) to 0.4 m softly (SAW, W_SAW) and frees the old teeth near roads. Twist over 1 m within 8 m of
+  the drivable roads: 128,556 squares in v3.5, 94,261 with the first rule, 34,748 now. The limit is soft: do not assert it hard in a test.
+- The report's error of the fit rose from 5.2 to 12 cm with that and looked like a step back: the freed old teeth count in it. On the
+  ground the skin had covered it went from 5.3 to 6.8 cm. Compare a number over the same vertices or not at all.
+- **bank_ground, second drawing.** The terrain's texture is projected from above: on a 60 degree bank it is drawn 2 times as long, on
+  70 degrees 3 times. It was not thought of when the skin (which had a picture of its own) went. Eight copies of the
+  layer (BankFall0-7), each squeezed 2 times along the way its banks fall, put that right.
+- **Wrong assumption: "the game's Bank layer looks bad on banks".** It came from my own renderer, which had a stand-in for that
+  texture. In the game it is a good mossy ground, only stretched. The first drawing (leaves, neutral colours) would have been a
+  step back. Judge a layer of the game on photos of the game, and compare a drawing with it at the photo's true scale (b04:
+  the crop is 1.77 x 1.34 m of ground).
+- Other faults of that first drawing: leaves too small, the mean too yellow, dark gaps that came out green, banks in the wood given
+  grass by "the nearest natural layer", strips of leaves in meadow banks. All seen only side by side with a photo.
+- Render the WORST places first. The steepest banks were drawn for the first time after the test zip was built.
+- The bites in the edge of the asphalt look like the work of the step, now that the skin no longer lies over them. They were there
+  in v3.5: compare before blaming (docs/problemi_noti.md).
+
 ## Where the skin is and where it is not
 
 - The "stretched" cut slopes beside the roads (michi, 2026-10-22, "burroni") were NOT the steep skin: the skin stopped one

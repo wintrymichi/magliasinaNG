@@ -25,3 +25,17 @@ calling one fixed or still there.
 | 8 | Ponte Tresa bridge, Italian end | (not recorded) | Grass tufts on the asphalt (the bridge was widened in v3.1). | Fixed in terrain.py (2026-10-25, not built then); see docs/lezioni/ponti.md. |
 | 9 | Beside strada_cantonale_1 | near (-222, -60) | Large angular wall blocks. | Open, cause not looked at. Issue #158. |
 | 10 | Magliaso bridge and the roundabout exit | (783, -1143) | AI traffic (#83): 13 cars queued behind the player's car parked on the Magliaso bridge, then crashed into the island at the roundabout exit, 8 of 12 damaged within 2 minutes. | Has issue #83. The island part was fixed in islands.island_lanes (2026-10-25, see docs/lezioni/traffico_e_ai.md), not tested in the game then. v3.3 `ai_graph` improved the traffic; v3.4 notes: AI traffic still not finished (#83). |
+
+## Found in the v3.6 round (2026-12-24, photos of the first game test), left as they are
+
+All of them are in v3.5 too. No issue opened yet: ask michi.
+
+| # | Place | Coordinates | What | State |
+|---|---|---|---|---|
+| 11 | Edges of the asphalt, whole map | e.g. (-665, 516), (1959, 3024), (2626, 4189) | Small bites in the edge of the road, 0.25 m2 and more: 2,312 of them in a sample of 215 blocks with 426,295 m2 of road. The terrain skin lay over many of them. | Open. An idea: close the outline of the asphalt over gaps up to about 2 m before one_ground. |
+| 12 | Woods beside narrow roads | about (-430, 1739), (2183, 2200), (-1537, 1952), (1971, 3026), (1884, 1094) | Far-away tree models (far_*) stand close to the road, some 14,000 within 15 m of a drivable one: seen from near, their crowns are flat and almost black. | Open, cause not looked at. |
+| 13 | Magliaso - Pura | near (553, -959) | A thin slab beside the road. | Open. |
+| 14 | Magliaso - Pura | near (-148, -173), (-160, -111) | Trunks that come out of the top of a wall; roots in the air at the edge of a cut. | Open. |
+| 15 | Steep banks | near (2632, 4193), (807, 4425) | Tufts and bushes that float 0.3-1 m off a very steep bank. | Open. |
+| 16 | Yard at the road | near (-2254, 1227) | A piece of kerb stands in the asphalt. | Open. |
+| 17 | Log of the game | (whole map) | Material `italy_cobblestone` not found; a warning at 8,192 material slots. | Open. |

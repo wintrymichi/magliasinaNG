@@ -233,29 +233,88 @@ local function flight(job, f)
   carShown(true)
 end
 
+-- the AI along a time trial: its way are the nodes of the AI roads beside the line, each the one further on
+local function wayAlong(L)
+  local m, way = map.getMap(), {}
+  for i = 4, #L, 3 do
+    local p, n = vec3(L[i][1], L[i][2], L[i][3]), L[math.min(i + 1, #L)]
+    local on = vec3(n[1] - L[i - 1][1], n[2] - L[i - 1][2], 0)
+    local a, b = map.findClosestRoad(p)
+    if a then
+      local k = (m.nodes[a].pos - p):dot(on) > (m.nodes[b].pos - p):dot(on) and a or b
+      if k ~= way[#way] then way[#way + 1] = k end
+    end
+  end
+  return way
+end
+
+-- where the road throws the car up or down: the vertical acceleration over 0.1 s, one place per 10 m, the worst first
+local function bumps(rows)
+  local P = {}
+  for i = 2, #rows do
+    local r = {}
+    for w in rows[i]:gmatch('[^,]+') do r[#r + 1] = tonumber(w) end
+    P[#P + 1] = r
+  end
+  local list, a = {}, 1
+  for b = 1, #P do
+    while P[b][1] - P[a][1] > 0.1 do a = a + 1 end
+    local dt = P[b][1] - P[a][1]
+    if dt > 0.05 and P[b][1] > 3 then
+      local g, last = math.abs(P[b][8] - P[a][8]) / dt, list[#list]
+      if last and (last[2] - P[b][3]) ^ 2 + (last[3] - P[b][4]) ^ 2 < 100 then
+        if g > last[1] then last[1], last[2], last[3], last[4] = g, P[b][3], P[b][4], math.sqrt(P[b][6] ^ 2 + P[b][7] ^ 2) end
+      elseif g > 3 then
+        list[#list + 1] = { g, P[b][3], P[b][4], math.sqrt(P[b][6] ^ 2 + P[b][7] ^ 2) }
+      end
+    end
+  end
+  table.sort(list, function(u, w) return u[1] > w[1] end)
+  local n = { 0, 0, 0 }
+  for _, u in ipairs(list) do for k, g in ipairs({ 3, 5, 8 }) do if u[1] > g then n[k] = n[k] + 1 end end end
+  say(string.format('bumps over 3/5/8 m/s2: %d %d %d', n[1], n[2], n[3]))
+  for k = 1, math.min(10, #list) do say(string.format('  %.1f m/s2 at %.0f %.0f, %.0f km/h', list[k][1], list[k][2], list[k][3], list[k][4] * 3.6)) end
+end
+
 local function drive(job, d)
+  core_vehicles.replaceVehicle('etk800', {})
+  job.sleep(8.0)
   local v = getPlayerVehicle(0)
   if not v then say('drive: no car') return end
   carShown(true)
-  local a, b = d.from, d.toward
+  local L = d.line
+  local a, b, z = L[1], L[2], L[#L]
   local q = quatFromDir(vec3(a[1] - b[1], a[2] - b[2], a[3] - b[3]):normalized(), vec3(0, 0, 1))      -- (a car looks along -y)
-  v:setPositionRotation(a[1], a[2], a[3] + 0.4, q.x, q.y, q.z, q.w)
+  v:setPositionRotation(a[1], a[2], a[3] + 0.5, q.x, q.y, q.z, q.w)
   pcall(function() commands.setGameCamera() end)
+  pcall(function() core_camera.setByName(0, 'orbit') end)
   job.sleep(6.0)
   ready(job, 60, 'drive')
-  v:queueLuaCommand('ai.setMode("traffic"); ai.setSpeedMode("legal"); ai.setAggression(' .. d.aggression .. ')')
+  local way = wayAlong(L)
+  v:queueLuaCommand('input.event("parkingbrake", 0, 2); ai.setAggression(0.5); ai.driveUsingPath({wpTargetList = ' .. serialize(way) ..
+    string.format(', avoidCars = "off", driveInLane = "on", routeSpeed = %.2f, routeSpeedMode = "limit"})', d.kmh / 3.6))
+  say(string.format('drive: %d nodes along %d points', #way, #L))
   live = { kind = 'drive', seconds = d.seconds, rows = { 't,ms,x,y,z,vx,vy,vz,up' } }
-  local k = 0
+  local t, still, last, k, how = 0, 0, v:getPosition(), 0, 'the time is over'
   while live and not live.over do
-    job.sleep(d.seconds / 5)
-    k = k + 1
-    if k <= 4 then pcall(createScreenshot2, { filename = out .. 'drive' .. k, writeJPG = true, superSampling = 1 }) end
+    job.sleep(1.0)
+    t = t + 1
+    local p = v:getPosition()
+    still = (p - last):length() < 0.5 and still + 1 or 0
+    last = vec3(p.x, p.y, p.z)
+    if (p.x - z[1]) ^ 2 + (p.y - z[2]) ^ 2 < 20 ^ 2 then how = 'arrived' break end
+    if still > 20 then how = 'STUCK' break end
+    if t % 45 == 0 then
+      k = k + 1
+      pcall(createScreenshot2, { filename = out .. 'drive' .. k, writeJPG = true, superSampling = 1 })
+    end
   end
-  pcall(writeFile, out .. 'drive.csv', table.concat(live.rows, '\n') .. '\n')
+  local r = live and live.rows or {}
   live = nil
   v:queueLuaCommand('ai.setMode("disabled"); input.event("parkingbrake", 1, 2)')
-  local p = v:getPosition()
-  say(string.format('drive: %d s, now at %.0f %.0f %.1f', d.seconds, p.x, p.y, p.z))
+  pcall(writeFile, out .. 'drive.csv', table.concat(r, '\n') .. '\n')
+  say(string.format('drive: %s after %d s, at %.0f %.0f %.1f', how, t, last.x, last.y, last.z))
+  bumps(r)
 end
 
 ------------------------------------------------------------------------------------------ the run

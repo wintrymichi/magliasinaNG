@@ -91,6 +91,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   deeper, its top must come up), lamps and signs. A kerb stretched down along a wall shows as stripes in its stones: where a wall
   reaches the pavement the kerb goes behind it.
 
+- Found in the game (photo s5, 2026-12-24): a pavement "falling like a column". Its faces were level again, but kept the picture of
+  the wall they had been: 70 times squeezed, or drawn out to one stripe. A vertex that moves up or down by metres takes
+  its texture coordinates with it. pavements.picture_again measures the repeats per metre (0.25 is right) and lays the picture on
+  again where it is less than half or more than twice that, with vertices of their own: a shared one would pull the neighbour's.
 - Up to the v3.1 test zip every pavement (mp_sidewalk) was meshed flush with the road (dz 0 on the shared edges): no
   kerb anywhere. The finish step `sidewalks` raises them on the built level (works on a folder, so a zip can be patched).
 - The AI roads are as wide as the carriageway: "no kerb within the AI road's half width" lowered 94 % of the kerbs
