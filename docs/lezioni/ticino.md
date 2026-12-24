@@ -1969,3 +1969,16 @@ Mistakes of the comparison itself, to not repeat:
   At 33 m/s: 37-38 against 49-52 with road 250, and the car as near to a missing cell as before (27 m against 29).
   A third fewer rebuilds, but a mean one is 29 ms by the fit instead of 23: only a flight can say whether fewer frames pass 33 ms or the
   same ones get longer. The first metres of the side roads matter as much as the length.
+- **FLOOR_M did nothing in the game (flown 2026-12-24): car put at (7110, 1802) z 0.3, 20 s later at z -1184, no line in the log.** The
+  check left without a word at `rawget(_G, 'core_terrain')`: most likely nil, as the game loads that extension at its first use (the PC's next
+  log will tell). The simulator had made the global itself, so its test passed. Now: core_terrain by its plain name in a pcall, the surface
+  height from above if it fails, a line in the log for EVERY way out ("car and ground (jump): ..."), a ray that gives nothing or 0 is no floor,
+  and no ray at all below the level's lowest height (z0 150 m - UNDER_M): nothing drivable is there. The same rule is looked at every 2 s while
+  driving. For extensions the game loads lazily never use rawget; and a protection that can leave early must say so in the log.
+- **The two places where the test's AI car stuck at Lugano have no invisible obstacle** (collision cells, drawn shapes and trees within 12 m):
+  (5978, 277) is the crossing's traffic island, a sign post with a collision 8 cm wide 1.6 m from the car's centre; (5822, 394) is not
+  the road: it is the gap of 2-2.5 m between the road's retaining wall (top 295.5, carriageway 295.3) and a house, 2 m lower. The wall's
+  top is only 0.2 m over the road there and nothing holds a car that leaves it. Whether a parapet stands there in reality is not known.
+- Real decks and tunnels near Lugano for tests of the collision (read from the AI roads' nodes and checked against the cells): deck of tlm_3576, 84 m
+  long, middle (5526.6, -85.1) z 302.85, terrain 295.8, direction (0.315, 0.949); tunnel of the Collina d'Oro, 550 m, middle
+  (4548.4, -96.6) z 341.65, terrain 403.9, direction (-0.903, 0.430).

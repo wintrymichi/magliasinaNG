@@ -230,6 +230,10 @@ M.HOP_M = 40
 -- the terrain. A place read from the AI map outside the window has z 0, and the car falls for ever from there. A car in a
 -- tunnel has the tunnel's floor under it and stays. 0: off.
 M.FLOOR_M = 60
+-- A car more than UNDER_M below the lowest height of the level (stream.json z0) is under the world, whatever a ray says:
+-- put on the terrain also while driving, looked at every UNDER_S seconds (FLOOR_M 0: off)
+M.UNDER_M = 5
+M.UNDER_S = 2
 
 local st = nil
 
@@ -885,24 +889,63 @@ local function stepPieces(budgetMs, gate)
 end
 
 -- ------------------------------------------------------------------ jump (spawn, teleport)
--- The car on the terrain if it stands under it with nothing below (FLOOR_M). After the collision rebuild, still paused.
-local function carToFloor()
-  if M.FLOOR_M <= 0 or st.away or st.focus or st.useCamera then return end
-  local veh, ter = getPlayerVehicle and getPlayerVehicle(0), rawget(_G, 'core_terrain')
-  if not veh or not ter or not ter.getTerrainHeight or not castRayStatic then return end
+-- The terrain's height at (x, y), or nil and why. (core_terrain is an extension the game loads at its first use: rawget
+-- on _G gave nil and the check below left without a word, PC 2026-12-24)
+local function groundAt(x, y)
+  local why = 'no core_terrain'
+  local ok, h = pcall(function() return core_terrain.getTerrainHeight(vec3(x, y, 0)) end)
+  if ok and type(h) == 'number' and h >= st.cfg.z0 then return h end
+  why = 'core_terrain: ' .. tostring(h)
+  ok, h = pcall(function() return be:getSurfaceHeightBelow(vec3(x, y, 3000)) end)
+  if ok and type(h) == 'number' and h >= st.cfg.z0 then return h end
+  return nil, why .. ', surface: ' .. tostring(h)
+end
+
+-- The car on the terrain if it stands under it with nothing below (FLOOR_M). When: 'jump' (after the collision rebuild,
+-- still paused) or 'fall' (carFalls). Each way out says why in the log.
+local function carToFloor(when)
+  if M.FLOOR_M <= 0 then return end
+  local function out(level, fmt, ...)
+    log(level, 'ticino', 'car and ground (' .. when .. '): ' .. string.format(fmt, ...))
+  end
   local ok, err = pcall(function()
-    local p = veh:getPosition()
-    local h = ter.getTerrainHeight(vec3(p.x, p.y, 0))
-    if type(h) ~= 'number' or p.z > h - 2 then return end
-    local d = castRayStatic(vec3(p.x, p.y, p.z + 1), vec3(0, 0, -1), M.FLOOR_M)
-    if type(d) ~= 'number' or d < M.FLOOR_M then return end
+    local veh = getPlayerVehicle and getPlayerVehicle(0)
+    if not veh then return out('I', 'no car') end
+    if st.away then return out('I', 'the free camera has the streaming, not checked') end
+    local cfg, p = st.cfg, veh:getPosition()
+    local sx, sy = (p.x - cfg.origin[1]) / cfg.square, (p.y - cfg.origin[2]) / cfg.square
+    if sx < st.window[1] or sy < st.window[2] or sx > st.window[1] + cfg.window or sy > st.window[2] + cfg.window then
+      return out('I', 'the car at (%.0f, %.0f) is outside the terrain window, not checked', p.x, p.y)
+    end
+    local h, why = groundAt(p.x, p.y)
+    if not h then return out('W', 'no terrain height at (%.0f, %.0f): %s', p.x, p.y, why) end
+    if p.z > h - 2 then return out('I', 'car at z %.1f, terrain %.1f: fine', p.z, h) end
+    -- under the lowest ground of the level there is no tunnel: no ray needed
+    if p.z > cfg.z0 - M.UNDER_M then
+      local d = castRayStatic(vec3(p.x, p.y, p.z + 1), vec3(0, 0, -1), M.FLOOR_M)
+      if type(d) == 'number' and d > 0 and d < M.FLOOR_M then
+        return out('I', 'car at z %.1f, terrain %.1f, a floor %.1f m below: a tunnel, it stays', p.z, h, d - 1)
+      end
+    end
     local v = veh:getDirectionVector()                    -- (vehicles face -Y)
     local q = quatFromDir(vec3(-v.x, -v.y, 0), vec3(0, 0, 1))
     veh:setPositionRotation(p.x, p.y, h + 1, q.x, q.y, q.z, q.w)
-    log('W', 'ticino', string.format('the car was put at (%.0f, %.0f) at z %.1f, %.1f m under the terrain with no floor '
-      .. 'below: now on the terrain', p.x, p.y, p.z, h - p.z))
+    out('W', 'the car was at (%.0f, %.0f) z %.1f, %.1f m under the terrain with no floor below: now on the terrain',
+      p.x, p.y, p.z, h - p.z)
   end)
-  if not ok then log('W', 'ticino', 'car under the terrain not checked: ' .. tostring(err)) end
+  if not ok then out('W', 'not checked: %s', tostring(err)) end
+end
+
+-- A car already under the world while the game goes on (it fell through, or was put there with no jump): looked at every
+-- UNDER_S seconds, no ray and no line in the log unless it is there
+local function carFalls(dt)
+  if M.FLOOR_M <= 0 or st.away then return end
+  st.underT = (st.underT or 0) + (dt or 0)
+  if st.underT < M.UNDER_S then return end
+  st.underT = 0
+  local veh = getPlayerVehicle and getPlayerVehicle(0)
+  local p = veh and veh:getPosition()
+  if p and p.z < st.cfg.z0 - M.UNDER_M then carToFloor('fall') end
 end
 
 -- The car put elsewhere inside the window (HOP_M): paused till its tile and its collision cells are in the physics
@@ -1489,11 +1532,12 @@ local function onUpdate(dtReal)
     st.resumeIn = st.resumeIn - 1
     if st.resumeIn <= 0 then
       st.resumeIn = nil
-      carToFloor()
+      carToFloor('jump')
       if not st.holdUntil then pause(false) end
     end
     return
   end
+  carFalls(dtReal)
   -- (only once the new map is there: map.reset lands a few frames after its call, laptop run 9; map.lua hooks
   -- onNavgraphReloaded then, and the hold waits for it up to MINIMAP_WAIT_MS)
   if st.holdUntil and st.minimapPending and not st.navReady and clock() > st.holdUntil + M.MINIMAP_WAIT_MS then
