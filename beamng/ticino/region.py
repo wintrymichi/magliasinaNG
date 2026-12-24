@@ -1072,7 +1072,7 @@ def copy_shared(srcs, dst, skip_shapes):
     for k, v in json.load(open(VANILLA_SHAPES)).items():
         if k in added:
             mats[VANILLA_REL][k] = v
-    plain_bank(mats)
+    plain_names(mats)
     for rel, d in mats.items():
         with wopen(os.path.join(dst, *rel.split("/")), "w") as f:
             json.dump(d, f, indent=1)
@@ -1095,18 +1095,19 @@ ROOF_MATERIAL = re.compile(r"^bld_roof_")
 TWO_SIDED = {"doubleSided": True, "invertBackFaceNormals": True}
 
 
-def plain_bank(mats):
-    """The tunnels of a zone finished anew before 2026-12-24 21:00 (ti_m3_9) use the bank material by its plain name, and one_ground
-    had dropped its definition: the plain name gets that of another zone, if there is one and nobody defines it."""
-    for d in mats.values():
-        if "mp_steep_bank" in d:
-            return
-    for d in mats.values():
-        for k in sorted(d):
-            if k.startswith("mp_steep_bank__"):
-                d["mp_steep_bank"] = {**d[k], "name": "mp_steep_bank", "mapTo": "mp_steep_bank",
-                                      "persistentId": "0b6f3c1e-52f7-4d0e-9d0c-1f6a7f0f2a91"}
-                return
+PLAIN_NAMES = {"mp_steep_bank": "0b6f3c1e-52f7-4d0e-9d0c-1f6a7f0f2a91", "mp_ballast": "0b6f3c1e-52f7-4d0e-9d0c-1f6a7f0f2a92"}
+
+
+def plain_names(mats):
+    """Some tunnels use a material by its plain name in a zone that does not define it (mp_steep_bank in ti_m3_9, dropped by one_ground;
+    mp_ballast in ti_m1_8 and ti_m4_7, with no railway in the open), while the other zones' definitions have a name of their content:
+    the plain name gets one of those, if nobody defines it."""
+    for name, pid in PLAIN_NAMES.items():
+        if any(name in d for d in mats.values()):
+            continue
+        d, k = next(((d, k) for d in mats.values() for k in sorted(d) if k.startswith(name + "__")), (None, None))
+        if k:
+            d[name] = {**d[k], "name": name, "mapTo": name, "persistentId": pid}
 
 
 def two_sided_roofs(mats):

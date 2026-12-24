@@ -2106,5 +2106,5 @@ Mistakes of the comparison itself, to not repeat:
 - A patched zone and a zone finished anew run the steps in another order towards each other: on a built zone the tunnels are there when
   `one_ground` drops the skin, in a whole finish they come after it. The first fix (keep the skin's materials that a shape uses) left the
   31 tunnel shapes of the new ti_m3_9 without `mp_steep_bank`. In a zone the material now always stays (test_one_ground.py).
-- The base gives `mp_steep_bank` a definition by its plain name when only the renamed ones exist (region.plain_bank), for ti_m3_9 of that
-  evening. Before a base goes out, compare the material names in the zones' shapes with those the base defines.
+- The base gives `mp_steep_bank` a definition by its plain name when only the renamed ones exist (region.plain_names), for ti_m3_9 of that
+  evening, and `mp_ballast` for the railway tunnels of ti_m1_8 and ti_m4_7 (missing in the public build of 2026-12-24 too). Before a base goes out, compare the material names in the zones' shapes with those the base defines.
