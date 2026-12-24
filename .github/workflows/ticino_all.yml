@@ -103,7 +103,7 @@ jobs:
           done
           [ -n "$aids" ] || { echo "no zip for $Z"; exit 1; }
           for aid in $aids; do
-            curl -sSL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
               "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$W/$Z.zip"
             ls -la "$W/$Z.zip"
             unzip -q "$W/$Z.zip" "levels/$Z/*" -d "$W/src"

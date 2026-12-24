@@ -107,7 +107,7 @@ jobs:
           done
           grep -q " $Z.zip$" "$RUNNER_TEMP/assets.txt"
           while read -r aid name; do
-            curl -sSfL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
               "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/zip/$name"
             unzip -q -o "$RUNNER_TEMP/zip/$name" -d "$TOP" && rm "$RUNNER_TEMP/zip/$name"
           done < "$RUNNER_TEMP/assets.txt"

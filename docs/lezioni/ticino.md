@@ -2080,3 +2080,4 @@ Mistakes of the comparison itself, to not repeat:
 - New terrain layers (BankFall0-7) need `region_plan.py --level <patched zone>`, and then ALL zones sliced again: the base stops when
   a slice was made with another number of layers.
 - The ground of ti_0_0 and ti_0_m1 at their border (y = -891) differs as before the steps (at most 0.36 m, 13 samples over 10 cm).
+- `curl --retry` does not try again when the connection is cut in the middle (exit 56, zone ti_0_5): `--retry-all-errors` does.
