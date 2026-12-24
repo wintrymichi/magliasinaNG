@@ -3,7 +3,7 @@
 -- <user>/lua/ge/extensions/mngscarpate.lua and removes it at the end.
 --
 -- Start:  Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json -onLevelLoad_ext mngscarpate
--- Reads   <user>/mngscarpate/plan.json (make_plan.py) and <user>/mngscarpate/run.json {label, photos, ground, drive, flight}
+-- Reads   <user>/mngscarpate/plan.json (make_plan.py) and <user>/mngscarpate/run.json {label, photos, ground, bus, drive, flight}
 -- Writes  <user>/mngscarpate/out/<label>/<shot>.jpg, log.txt, ground.csv, drive.csv, <flight>_frames.csv, done.txt
 --
 -- michi's rules: audio 0, 30 fps except in the flights (they measure), every picture only after the textures had time to
@@ -122,6 +122,35 @@ local function photos(job)
   end
   hud(true)
   carShown(true)
+end
+
+-- the yellow bus of the mod (pasta_bus) from its four sides
+local function bus(job, b)
+  core_vehicles.replaceVehicle('citybus', { config = 'vehicles/citybus/mng_pastaauto.pc' })
+  job.sleep(10.0)
+  local v = getPlayerVehicle(0)
+  if not v then say('bus: none') return end
+  local d, r = toward(b.yaw, 0), toward(b.yaw + 90, 0)
+  local q = quatFromDir(d * -1, vec3(0, 0, 1))    -- (a car looks along -y)
+  v:setPositionRotation(b.at[1], b.at[2], b.at[3] + 0.6, q.x, q.y, q.z, q.w)
+  carShown(true)
+  commands.setFreeCamera()
+  hud(false)
+  sky()
+  job.sleep(4.0)
+  local c = vec3(b.at[1], b.at[2], b.at[3] + 1.5)
+  pcall(function() c = vec3(v:getSpawnWorldOOBB():getCenter()) end)
+  for _, s in ipairs({ { 'right', 0, 10.5 }, { 'left', 0, -10.5 }, { 'back', -13, 4 }, { 'front', 13, -5 } }) do
+    local e = c + d * s[2] + r * s[3] + vec3(0, 0, 0.6)
+    setCam(e, (c - e):normalized(), 55)
+    job.sleep(2.0)
+    ready(job, 60, 'bus ' .. s[1])
+    job.sleep(8.0)
+    pcall(createScreenshot2, { filename = out .. 'bus_' .. s[1], writeJPG = true, superSampling = 1 })
+    job.sleep(1.0)
+  end
+  hud(true)
+  say(string.format('bus: %s, %s, at %.1f %.1f %.1f', tostring(v:getField('jbeam', '')), tostring(v:getField('partConfig', '')):sub(1, 80), c.x, c.y, c.z))
 end
 
 ------------------------------------------------------------------------------------------ the ground one drives on
@@ -341,6 +370,7 @@ local function start()
     say('objects in the scene: ' .. n)
     if run.photos ~= false then part('photos', photos) end
     if run.ground ~= false then part('ground', ground) end
+    if run.bus then part('bus', bus, plan.bus) end
     if run.drive ~= false then part('drive', drive, plan.drive) end
     if run.flight then for _, f in ipairs(plan.flights) do part('flight ' .. f.name, flight, f) end end
     quiet(false)
