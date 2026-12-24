@@ -2041,3 +2041,7 @@ Mistakes of the comparison itself, to not repeat:
 - `ticino-completo` (87 zones, 8 new + 79 of October): slices 41 min, base 21 min, no error, 58 GB + base 2.6 GB. Pictures with the
   same name and other content in the old zones (shop signs t_shop_signs0-9, bus stops mp_osm_bus_*) show the first zone's: wrong shop names
   and stop names there until those zones are built again.
+- 2026-12-24, shapes with NaN heights in the zones built on 23.12 before a3b49f6d (4 rwalls_*.dae in ti_0_m1): the roadside
+  walls of the Malcantone's route outside the zone's terrain. Invisible in the game and in the renders, so nobody saw
+  them; found by the wheel_ramps thread. New builds do not write them (area.in_zone), region_slice.drop_nan_shapes leaves
+  them out of the slices of the older zones. A check of a zone must also look for invalid numbers in the shapes.

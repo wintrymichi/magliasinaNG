@@ -20,6 +20,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 import time
 
@@ -84,6 +85,28 @@ def drop_collision_shapes(tiles, dst):
     return n
 
 
+NAN = re.compile(rb"[>\s]-?(?:nan|inf)[<\s]", re.I)
+
+
+def drop_nan_shapes(tiles, dst):
+    """The shapes with invalid numbers out of the tiles and the slice: the roadside walls of the Malcantone's route that
+    the zones built before a3b49f6d got outside its terrain (heights NaN: nothing to see, invalid triangles to collide)."""
+    pre, bad = f"/levels/{LEVEL}/z/", {}
+    for key, objs in tiles.items():
+        for o in objs:
+            sh = str(o.get("shapeName", ""))
+            if sh not in bad:
+                p = os.path.join(dst, *sh[len(f"/levels/{LEVEL}/"):].split("/"))
+                bad[sh] = False
+                if sh.startswith(pre) and sh.lower().endswith(".dae") and os.path.exists(p):
+                    with open(p, "rb") as f:
+                        bad[sh] = NAN.search(f.read()) is not None
+                    if bad[sh]:
+                        os.remove(p)
+        tiles[key] = [o for o in objs if not bad.get(str(o.get("shapeName", "")))]
+    return sorted(sh for sh, b in bad.items() if b)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--zone", required=True)
@@ -136,6 +159,10 @@ def main():
 
     tiles, kept, roads = {}, {}, []
     region.stream_zone(grid, s, dst, tiles, kept, stats, roads)
+    nan = drop_nan_shapes(tiles, dst)
+    if nan:
+        stats["nan_shapes"] = len(nan)
+        log("shapes with invalid numbers left out:", nan)
     log("objects:", dict(stats))
     types = {t: i for i, t in enumerate(plan["forestTypes"])}
     ftiles = {}
