@@ -558,8 +558,17 @@ def sink_banks(G, out, rep):
         sunk.append(len(i))
         return dz
     n = len(out)
+    boxed = [(T, T[:, :, :2].min(1), T[:, :, :2].max(1)) for T in (B, flat)]
     for s in G.shapes.shapes + G.shapes.others:
-        if s.group == "roads/surfaces" and s.file.endswith(".cdae"):
+        if s.group != "roads/surfaces" or not s.file.endswith(".cdae"):
+            continue
+        b = G.shapes.bounds(s)
+        if b is None:
+            continue
+        x0, y0, x1, y1 = b[0][0] - 1, b[0][1] - 1, b[1][0] + 1, b[1][1] + 1
+        B, flat = (T[(lo[:, 0] <= x1) & (lo[:, 1] <= y1) & (hi[:, 0] >= x0) & (hi[:, 1] >= y0)]
+                   for T, lo, hi in boxed)                         # what lies in this shape's box
+        if len(B):
             new = moved(G.zi, s, change)
             if new is not None:
                 out[s.file] = new

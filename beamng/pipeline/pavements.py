@@ -43,16 +43,28 @@ WALLS = ("walls",)
 
 
 def pavement_faces(L):
-    """The top faces of the pavements. sidewalks.py took those out of the road shapes and laid them on kerbs, but left the
-    steepest there: they count with the height of the kerb."""
-    out = [np.zeros((0, 3, 3))]
+    """The top faces of the pavements (k, 3, 3). sidewalks.py took them out of the road shapes and laid them on kerbs, but
+    left the steepest there, on the asphalt: they count at the height of the pavement they touch. Also the corners of those
+    as they are (n, 3), and how far each lies under the pavement (n,)."""
+    top, left = [np.zeros((0, 3, 3))], [np.zeros((0, 3, 3))]
     for s in L.shapes:
         if s.group == PAVEMENTS or s.group == GROUP and TOP in L.materials(s):
             for _, t in L.tris(s, lambda m: m == TOP):
                 n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
-                t = t[n[:, 2] > 0.02 * np.linalg.norm(n, axis=1)]
-                out.append(t if s.group == PAVEMENTS else t + [0, 0, KERB])
-    return np.concatenate(out)
+                (top if s.group == PAVEMENTS else left).append(t[n[:, 2] > 0.02 * np.linalg.norm(n, axis=1)])
+    top, W = np.concatenate(top), np.concatenate(left).reshape(-1, 3)
+    rise = np.zeros(len(W))
+    if len(top) and len(W):
+        V = top.reshape(-1, 3)
+        d, i = cKDTree(V[:, :2]).query(W[:, :2], k=24, distance_upper_bound=SAME)
+        up = np.where(np.isfinite(d), V[np.where(np.isfinite(d), i, 0), 2] - W[:, 2:3], np.inf)
+        up[(up < -0.02) | (up > KERB + 0.03)] = np.inf
+        up = up.min(1)
+        k = np.isfinite(up)
+        if k.any():                                                # a corner no pavement touches: like the nearest one
+            d, i = cKDTree(W[k]).query(W, distance_upper_bound=4.0)
+            rise = np.where(np.isfinite(d), np.append(up[k], 0)[i], 0)
+    return np.concatenate([top, (W + rise[:, None] * [0, 0, 1]).reshape(-1, 3, 3)]), W, rise
 
 
 def whole(P):
@@ -203,13 +215,23 @@ def level_heights(M, S, comp):
 class PavementLift(Lift):
     """Lift for the pavements: the roads and yards beside them stay, the walls behind get a deeper foot."""
 
-    def __init__(self, M, dz, fixed):
+    def __init__(self, M, dz, fixed, left, rise):
         super().__init__(M, dz)
+        # the pavement faces left in the road shapes go up to the others
+        self.left = left
+        i = self.tree.query(left + rise[:, None] * [0, 0, 1])[1] if len(left) else np.zeros(0, np.int64)
+        self.left_dz, self.left_n = dz[i] + rise, self.N[i]
+        self.left_tree = cKDTree(left) if len(left) else None
         self.fixed = cKDTree(fixed)
         self.lay = cKDTree(M.V - [0, 0, KERB])                     # where the pavement was before it got kerbs: skirts
         z = M.V[:, 2]
         self.low, self.high = ((cKDTree(M.V[k, :2]), z[k], (z + dz)[k]) if k.any() else None for k in (dz < -0.02, dz > 0.05))
         self.stones = None
+
+    def touches(self, b):
+        k = self.left_dz != 0
+        return super().touches(b) or b is not None and bool(
+            ((self.left[k] >= b[0] - 0.1) & (self.left[k] <= b[1] + 0.1)).all(1).any())
 
     def walls(self, T):
         """The walls T (k, 3, 3), as they will be: where one of them reaches the pavement no kerb is needed."""
@@ -226,7 +248,8 @@ class PavementLift(Lift):
         if len(P):
             self.stones = cKDTree(P[:, :2]), P[:, 2]
 
-    def at(self, W, feet=False):
+    def at(self, W, roads=False):
+        """(dz, new normals (nan: as they are)) of the points W of a shape; roads: of a road shape."""
         dz, N = super().at(W, False)
         d, i = self.lay.query(W, distance_upper_bound=SAME)
         k = np.flatnonzero(np.isfinite(d))
@@ -247,6 +270,12 @@ class PavementLift(Lift):
         d, _ = self.fixed.query(W[k], distance_upper_bound=SAME)
         dz[k[np.isfinite(d)]] = 0
         N[k[np.isfinite(d)]] = np.nan
+        if roads:
+            N[:] = np.nan
+            if self.left_tree is not None:
+                d, i = self.left_tree.query(W, distance_upper_bound=SAME)
+                k = np.flatnonzero(np.isfinite(d))
+                dz[k], N[k] = self.left_dz[i[k]], self.left_n[i[k]]
         return dz, N
 
     def wall(self, W):
@@ -319,7 +348,7 @@ def pavements_step(root, report=None):
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     L = LevelShapes(zi, lv)
-    P = pavement_faces(L)
+    P, left, rise = pavement_faces(L)
     rep = {"faces": len(P)}
     if not len(P):
         print("pavements: none here", flush=True)
@@ -348,7 +377,7 @@ def pavements_step(root, report=None):
     rep["left"] = [np.round([*M.V[M.F[f]].mean(0), M.A[f], s1[f]], 2).tolist() for f in k]
     if rep["moved"]:
         out = {}
-        lift = PavementLift(M, dz, other.reshape(-1, 3))
+        lift = PavementLift(M, dz, other.reshape(-1, 3), left, rise)
         rep.update(files=0, corners=0, wall_files=0)
         shapes = [s for s in L.shapes + L.others if s.group.split("/")[0] in ("roads",) + WALLS and lift.touches(L.bounds(s))]
         lift.walls(np.concatenate([np.zeros((0, 3, 3))] + [
@@ -360,10 +389,10 @@ def pavements_step(root, report=None):
                 if g in WALLS:
                     d, n = lift.wall(W), None
                 else:
-                    d, n = lift.at(W)
+                    d, n = lift.at(W, s.group == GROUP)
                 rep["corners"] += int((d != 0).sum())
                 new = uv = None
-                if N is not None and n is not None and s.group == PAVEMENTS:
+                if N is not None and n is not None:
                     k = np.isfinite(n[:, 0]) & (N[:, 2] > 0.02)
                     if k.any():
                         new = np.where(k[:, None], n, N)
