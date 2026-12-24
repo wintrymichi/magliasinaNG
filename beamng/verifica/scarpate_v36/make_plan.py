@@ -12,7 +12,8 @@ stream/races.json; OLD: an earlier plan.json, whose ground points are kept)
   fills; p2a-p5b: from the driver's seat at 1/3 and 2/3 of the other time trials, p5 the start of
   the rally stage;
 - ground: points of the old skin, where the collision, what is drawn and the terrain are compared;
-- short: what `kit.ps1 run ... -Short` takes of all this (michi, 14:40Z: "c'e' 3 ore di test?? sei pazzo"), about 15 minutes;
+- short: what `kit.ps1 run ... -Short` takes of all this (michi, 14:40Z: "c'e' 3 ore di test?? sei pazzo"), about 17 minutes;
+  its drive starts after the village of Pura (at the start of the time trial the AI ran into the board of a building site);
 - bus: where the yellow bus (pasta_bus) stands for its four pictures, an open place by the fuel station of Magliaso;
 - drive: the AI along the whole time trial Magliaso-Pura, where michi saw the triangles (the first test let it go at Pura
   against a wall); flights: the lap of the "pari" bench of the Ticino (Manno, Agno, Magliaso) and the time trial's road."""
@@ -76,7 +77,7 @@ def main(root, dst, old=None):
         shots += [dict(name=f"p{k}{c}", **seat(li, len(li) * j // 3)) for j, c in ((1, "a"), (2, "b"))]
     shots.append(dict(name="p5", **seat(lines[4], 1)))
     ground = json.load(open(old, encoding="utf-8"))["ground"] if old else []
-    short = dict(shots="s1 s2 s4 s5 s6 c1 c3 r1 x1 m1 l1 e1 e3 b02 b10 p5".split(), flight="giro_manno_magliaso", passes=1)
+    short = dict(shots="s1 s2 s4 s5 s6 c1 r1 x1 m1 l1 e1 e3 b02 p5".split(), flight="giro_manno_magliaso", drive_from=65)
     assert set(short["shots"]) <= {s["name"] for s in shots}
     plan = dict(sky=dict(year=2026, month=7, day=15, time=(15.0 - 12.0) / 24.0, utcOffset=2), settle=12, short=short, shots=shots,
                 ground=ground, bus=dict(at=[668.3, -1337.3, 294.8], yaw=206.6), drive=dict(line=line[2:].tolist(), kmh=50, seconds=480),

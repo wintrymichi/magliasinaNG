@@ -225,11 +225,11 @@ local function wait(job, most)
   while live and not live.over and t < most do job.sleep(0.25); t = t + 0.25 end
 end
 
-local function flight(job, f, passes)
+local function flight(job, f)
   commands.setFreeCamera()
   carShown(false)
   pcall(function() core_camera.setFOV(0, 65) end)
-  for pass = 1, passes or 2 do                    -- the first warms up, the second counts (one: against the other's first)
+  for pass = 1, 2 do                              -- the first warms up, the second counts
     live = nil
     setCam(vec3(f.points[1][1], f.points[1][2], (f.points[1][3] or be:getSurfaceHeightBelow(vec3(f.points[1][1], f.points[1][2], 3000))) + f.up),
       vec3(f.points[2][1] - f.points[1][1], f.points[2][2] - f.points[1][2], 0):normalized(), nil)
@@ -370,17 +370,19 @@ local function start()
     for _ in pairs(scenetree.findClassObjects('TSStatic') or {}) do n = n + 1 end
     say('objects in the scene: ' .. n)
     if run.short then                             -- the places and the flight that decide, in a quarter of an hour
-      local want, few = {}, {}
+      local want, few, line = {}, {}, {}
       for _, k in ipairs(plan.short.shots) do want[k] = true end
       for _, k in ipairs(plan.shots) do if want[k.name] then few[#few + 1] = k end end
       plan.shots = few
       for _, f in ipairs(plan.flights) do if f.name == plan.short.flight then plan.flights = { f } break end end
+      for i = plan.short.drive_from, #plan.drive.line do line[#line + 1] = plan.drive.line[i] end
+      plan.drive.line = line
     end
     if run.photos ~= false then part('photos', photos) end
     if run.ground ~= false then part('ground', ground) end
     if run.bus then part('bus', bus, plan.bus) end
     if run.drive ~= false then part('drive', drive, plan.drive) end
-    if run.flight then for _, f in ipairs(plan.flights) do part('flight ' .. f.name, flight, f, run.short and plan.short.passes) end end
+    if run.flight then for _, f in ipairs(plan.flights) do part('flight ' .. f.name, flight, f) end end
     quiet(false)
     say('end')
     pcall(writeFile, out .. 'done.txt', 'done\n')

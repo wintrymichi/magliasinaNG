@@ -53,7 +53,8 @@ The kit works in `D:\scarpate_test2`; `D:\scarpate_test` (the first zip) belongs
    `-Bus` (only with a zip that has the bus, the sixth build and later) adds four pictures of the yellow bus of the mod, `bus_right`,
    `bus_left`, `bus_back`, `bus_front`: the signs must read FUORI SERVIZIO and the plate TI 562804, nothing orange ("no texture"),
    and `beamng.log` must have no error with `mng_pastaauto` or `mngPastaAutoSign` (the kit prints these lines).
-   `-Short` (michi, 14:40Z: the tests were far too long) takes 16 pictures, the drive and one flight flown once: about 15 minutes.
+   `-Short` (michi, 14:40Z: the tests were far too long) takes 14 pictures, the drive from Pura on and one of the two flights: about
+   17 minutes.
 3. `.\kit.ps1 use old`, `.\kit.ps1 run v35 -Flight -NoPhotos` (about 25 min): the same drive and flights on v3.5. The thread can ask
    for this one first, while the zip is still being built. `use` empties the level's cache of the test, so both start alike.
 4. LOOK at the pictures (`<user>\mngscarpate\out\nuovo\*.jpg`), all of them. `s1`-`s6` are the places of michi's six screenshots, `c1`-`c4`

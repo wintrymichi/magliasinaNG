@@ -155,7 +155,11 @@ switch ($Step) {
             if ($n % 15 -eq 0 -and (Test-Path (Join-Path $out "log.txt"))) { Get-Content (Join-Path $out "log.txt") -Tail 1 }
         }
         Copy-Item (Join-Path $User "beamng.log") (Join-Path $out "beamng.log") -Force -ErrorAction SilentlyContinue
-        if (Test-Path (Join-Path $out "done.txt")) { "$What : done" } else { "$What : NOT finished, look at beamng.log" }
+        if (Test-Path (Join-Path $out "done.txt")) { "$What : done" } else {
+            # (a run that is cut short leaves the settings of the test: audio 0, 30 fps)
+            Copy-Item (Join-Path $bak "settings\*") (Join-Path $User "settings") -Recurse -Force
+            "$What : NOT finished, look at beamng.log; the settings are put back from the backup"
+        }
         Select-String -Path (Join-Path $out "beamng.log") -Pattern "Level loaded in|loaded in " | Select-Object -Last 2 | ForEach-Object { $_.Line }
         (Select-String -Path (Join-Path $out "beamng.log") -Pattern "\|E\|").Count.ToString() + " error lines in beamng.log"
         if ($Bus) { "lines about the bus in beamng.log:"; Select-String -Path (Join-Path $out "beamng.log") -Pattern "mng_?pasta" | Select-Object -First 12 | ForEach-Object { $_.Line } }
