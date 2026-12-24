@@ -281,6 +281,7 @@ local function drive(job, d)
   job.sleep(8.0)
   local v = getPlayerVehicle(0)
   if not v then say('drive: no car') return end
+  v:queueLuaCommand('if hydros then hydros.enableFFB = false end')      -- no force feedback and vibration (michi's rule)
   carShown(true)
   local L = d.line
   local a, b, z = L[1], L[2], L[#L]

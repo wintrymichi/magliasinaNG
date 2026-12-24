@@ -32,6 +32,23 @@ function Show-Mods {
         ForEach-Object { "{0}: active={1} {2}" -f $_.Name, $_.Value.active, $_.Value.fullpath }
 }
 
+# files of the level in the user folder win over every zip: none may lie at the place of a file of the zips in use (others, such
+# as the trees the mod WorldBreakup writes there, do no harm and stay)
+function Assert-NothingOver([string[]]$zips) {
+    $loose = Get-ChildItem (Join-Path $User "levels") -Filter "magliaso*" -ErrorAction SilentlyContinue |
+        Get-ChildItem -Recurse -File | ForEach-Object { $_.FullName.Substring($User.Length + 1).Replace("\", "/").ToLower() }
+    if (-not $loose) { return }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    foreach ($z in $zips) {
+        $a = [System.IO.Compression.ZipFile]::OpenRead($z)
+        try { $names = New-Object System.Collections.Generic.HashSet[string]; foreach ($e in $a.Entries) { $null = $names.Add($e.FullName.ToLower()) } }
+        finally { $a.Dispose() }
+        $over = $loose | Where-Object { $names.Contains($_) }
+        if ($over) { throw "files in the user folder that win over those of ${z}: " + ($over -join ", ") }
+    }
+    "{0} loose files of the level in the user folder, none over a file of {1}" -f @($loose).Count, (($zips | Split-Path -Leaf) -join ", ")
+}
+
 # only the word after "active" changes, the rest of the file stays as the game wrote it
 function Set-Active([string]$like, [bool]$on) {
     $f = Join-Path $mods "db.json"
@@ -65,8 +82,6 @@ function Set-Helpers([bool]$on) { Set-Active "magliasina_perf*" $on; Set-Active 
 Assert-GameClosed
 switch ($Step) {
     "prep" {
-        $over = Get-ChildItem (Join-Path $User "levels") -Filter "magliaso*" -ErrorAction SilentlyContinue
-        if ($over) { throw "files of the level in the user folder, they win over every zip: " + ($over.FullName -join ", ") }
         New-Item -ItemType Directory -Force $Work, $data, (Split-Path $ext) | Out-Null
         if (-not (Test-Path $bak)) {                      # (a second prep must not save the test's own state)
             $tmp = "$bak.tmp"                             # (whole or not at all)
@@ -100,12 +115,14 @@ switch ($Step) {
         if (-not (Test-Path $bak)) { throw "prep first" }
         if (Test-Path $temp) { Remove-Item $temp -Recurse -Force }
         if ($What -eq "new") {
+            Assert-NothingOver @((Join-Path $Work $Zip))
             Set-Active "magliaso_pura*" $false
             Set-Helpers $false
             Copy-Item (Join-Path $Work $Zip) $t -Force
             if ((Get-Content (Join-Path $mods "db.json") -Raw) -match [regex]::Escape($key)) { Set-Active $key $true }
             # (a zip the game does not know yet is on at its first start)
         } elseif ($What -eq "old") {
+            Assert-NothingOver (Get-ChildItem $mods -Recurse -File -Filter "magliaso_pura_v3.5*.zip").FullName
             if (Test-Path $t) { Remove-Item $t -Force }
             Copy-Item (Join-Path $bak "db.json") (Join-Path $mods "db.json") -Force
             Set-Active "magliaso_pura*" $false             # (a nightly can be on: only one version of the level at a time)
