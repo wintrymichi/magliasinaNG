@@ -2026,3 +2026,6 @@ Mistakes of the comparison itself, to not repeat:
   October); draft `ticino-completo`. Trap: the release `ticino-zones` was the 65th of the list and the workflow read only the first
   50 (`per_page=50`): it would have said "no zip". Checked before (old ti_0_1, ti_2_2 against new ti_0_0): 5-6 pictures and 16
   materials have the same name with other content; the first zone's win, so old zones get the new roofs and rock.
+- The survey of the whole canton exists as one GeoPackage export of geodienste.ch (one export a day per person, by hand, 407 MB zipped): draft
+  `catasto-ticino`, read by download_av.py through MAGLIASO_AV_GPKG. The zone builds make no request to geodienste.ch any more.
+- A new ticino-nightly: keep the old zips until the launcher's difference files are made from them (launcher thread, 2026-12-24).

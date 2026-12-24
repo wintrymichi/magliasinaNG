@@ -95,6 +95,19 @@ jobs:
           key: zone-data-${{ inputs.zone }}-${{ hashFiles('beamng/pipeline/download_*.py') }}
           restore-keys: zone-data-${{ inputs.zone }}-
 
+      # the survey of the whole canton, exported once by hand from geodienste.ch (which refuses the runners: 403, fair use)
+      - name: Cadastral survey
+        if: env.STAGES == 'true'
+        run: |
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "catasto-ticino") | .id' | head -1)
+          aid=$(gh api "repos/$GH_REPO/releases/$id/assets" --jq '.[] | select(.name == "av_TI_gpkg_lv95.zip") | .id')
+          mkdir -p "$RUNNER_TEMP/av"
+          curl -sSfL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/av.zip"
+          echo "f81d57bd1feec1db8ded80c6ecf499b66fa53ebdfe55cb06551cd87e6027c520  $RUNNER_TEMP/av.zip" | sha256sum -c
+          unzip -q -j "$RUNNER_TEMP/av.zip" '*.gpkg' -d "$RUNNER_TEMP/av" && rm "$RUNNER_TEMP/av.zip"
+          echo "MAGLIASO_AV_GPKG=$(ls "$RUNNER_TEMP"/av/*.gpkg)" >> "$GITHUB_ENV"
+
       # the servers are different ones and most of the time went by waiting: side by side. The layers of geodienste.ch
       # stay one after the other inside download_av.py (more at a time got the address blocked, 2026-11-13)
       - name: Downloads, rasters, buildings
