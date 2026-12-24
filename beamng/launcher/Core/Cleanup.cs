@@ -49,7 +49,7 @@ namespace MagliasinaLauncher.Core
             if (exe != null) Add(new CleanItem { Key = "beammp", Files = Files(BeamMP.CacheDir(exe)).Where(f => BeamMP.IsCachedMap(Path.GetFileName(f))).ToList() });
             var races = Crono.Races.Where(c => Crono.Installed(s, c, inst.Mods)).ToList();
             Add(new CleanItem { Key = RacesKey, Detail = races.Count.ToString(), Files = races.SelectMany(c => Crono.Local(c, inst.Mods)).Select(f => f.FullName).Distinct().ToList() });
-            if (TicinoMods.Installed(user))
+            if (s.ShowTicino && TicinoMods.Installed(user))
             {
                 var t = new CleanItem { Key = TicinoKey, Files = TicinoMods.Files(user) };
                 string data = Ticino.Read(user)?.Data;

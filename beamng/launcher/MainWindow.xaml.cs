@@ -175,8 +175,8 @@ namespace MagliasinaLauncher
             user = BeamNG.FindUserFolder(s, game);
             inst = new Installer(s, user);
             inst.Prune();
-            // hidden since 1.5.1 for who does not have the Ticino; who has it starts it from here (its mods are off otherwise)
-            if (TicinoMods.Installed(user)) TicinoTab.Visibility = Visibility.Visible;
+            // hidden from everybody since 1.17.1, also with the Ticino installed (its mods stay off): only `--ticino-tab on` shows it
+            TicinoTab.Visibility = s.ShowTicino && TicinoMods.Installed(user) ? Visibility.Visible : Visibility.Collapsed;
             CountFast();
             _ = FindOthers();
         }
