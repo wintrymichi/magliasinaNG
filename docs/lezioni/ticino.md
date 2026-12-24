@@ -2081,3 +2081,14 @@ Mistakes of the comparison itself, to not repeat:
   a slice was made with another number of layers.
 - The ground of ti_0_0 and ti_0_m1 at their border (y = -891) differs as before the steps (at most 0.36 m, 13 samples over 10 cm).
 - `curl --retry` does not try again when the connection is cut in the middle (exit 56, zone ti_0_5): `--retry-all-errors` does.
+
+## The Gotthard road tunnel in the game (2026-12-24, first test of the complete level)
+
+- 1.1 of its 16.9 km had no solid floor: the numbers of a collision cell reach 655 m, and `write_cell` threw away what lay lower
+  than the median - 300 m. Roads of the pass lie up to 1.1 km over the tunnel. 300,000 triangles in 19 zones were lost like
+  that (Ceneri, Leventina), and the slice logs said so (`tris_out_of_cell_range`): read that number. Now TCC2, tests/test_col_lift.py.
+- At the north fork the lanes' lines start 1.4 m beside the main line (JOIN was 1 m): three tunnels with portals inside the mountain, and
+  a 2.8 m hump in the road. JOIN is 1.6 m; only the Gotthard changes with it.
+- A line of points along a tunnel must end at the real portals: mine turned back at the fork, and the test called that a portal under
+  the ground. The portals are open. A car that a test creates needs its engine started before `input.event("throttle")`.
+- `getSurfaceHeightBelow` does not see water: a camera flew under the lake of Lugano. An orbit camera in a tunnel ends in the ground.

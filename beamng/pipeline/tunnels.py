@@ -27,6 +27,7 @@ It also runs on a released level folder (not twice: the holes and cuts of a firs
 import gzip, json, math, os, re, sys, time
 import numpy as np
 from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import bng
@@ -70,7 +71,9 @@ TWIN_GAP = 0.3          # m a headwall keeps from the twin tube's inside wall
 # standing in each other's lane. chain() joins pieces end to end into one tube, makes the two short lanes of one
 # portal one wider piece, and leaves a branch (a service access) as a tube of its own whose joined end opens into the
 # tube it meets (open_junctions).
-JOIN = 1.0              # m: line ends this close are one node
+# At a fork the lanes' lines can start beside the end of the tunnel's line, not on it: 1.4 m at the north end of the Gotthard road
+# tunnel (2026-12-24). At 1 m each of the three was a tunnel with portals of its own, inside the mountain.
+JOIN = 1.6              # m: line ends this close (or in a row of such steps) are one node
 BRANCH_MAX = 60.0       # m: lanes of a portal this short (or shorter) that end at portals PORTAL_SPAN apart are one
 PORTAL_SPAN = 15.0
 CHAIN_TURN = 50.0       # deg: at a node of three or more lines, the pair turning less than this is chained
@@ -119,15 +122,16 @@ def chain(found):
         L = [[props, np.asarray(Q, np.float64)] for k, props, Q in found if k == kind and len(Q) >= 2]
         if not L:
             continue
-        nodes = []                                  # node of each end, by clustering the ends within JOIN
+        ends = np.array([Q[e, :2] for _, Q in L for e in (0, -1)])
+        near = cKDTree(ends).sparse_distance_matrix(cKDTree(ends), JOIN, output_type="coo_matrix")
+        near.data += 1                              # (ends at distance 0 are neighbours too)
+        n_nodes, label = connected_components(near, directed=False)
+        nodes = [ends[label == k].mean(0) for k in range(n_nodes)]      # node of each end: the ends within JOIN
 
         def node_of(p):
-            for k, q in enumerate(nodes):
-                if np.hypot(*(q - p)) < JOIN:
-                    return k
             nodes.append(np.asarray(p[:2], np.float64))
             return len(nodes) - 1
-        E = [[node_of(Q[0, :2]), node_of(Q[-1, :2])] for _, Q in L]
+        E = label.reshape(-1, 2).tolist()
         alive = [True] * len(L)
 
         def at(k):

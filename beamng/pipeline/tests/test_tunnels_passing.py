@@ -22,3 +22,16 @@ def test_passing():
         row([[5000, 3000, 500], [5000, 12000, 500]], joined=(True, False), group=5),
     ]
     assert tunnels.passing(rows, CORE) == {0, 6, 7}
+
+
+def test_a_fork_whose_lanes_start_beside_the_line():
+    """The north end of the Gotthard road tunnel: the two lanes start 1.4 and 1.3 m beside the end of the tunnel's line."""
+    p = {"OBJEKTART": "Autostrasse"}
+    rows = tunnels.chain([("road", p, np.array(q, float)) for q in (
+        [[0, 0, 500], [0, 5000, 500]],
+        [[-1.4, 5000.1, 500], [-5, 5400, 490]],
+        [[1.3, 5000, 500], [5, 5400, 490]])])
+    assert sorted(r[3] for r in rows) == [[False, False], [True, False]] and len({r[4] for r in rows}) == 1
+    # the lanes of a portal 4.6 m apart stay apart
+    rows = tunnels.chain([("road", p, np.array(q, float)) for q in ([[0, 0, 500], [0, 900, 500]], [[4.6, 0, 500], [4.6, 900, 500]])])
+    assert [r[3] for r in rows] == [[False, False]] * 2

@@ -1,2 +1,2 @@
-# 2026-12-24: stopped in forest_grass of run 51604989722 (a shape without faces)
-ti_2_9
+# 2026-12-24: the fork at the north end of the Gotthard road tunnel
+ti_m3_9
