@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "updated": "2026-12-24T12:27:34Z",
+ "updated": "2026-12-24T12:28:10Z",
  "sessions": [
   {
    "name": "Rendere il Ticino fluido come il Malcantone",
@@ -10,8 +10,8 @@
    "task_summary": "Download di Grigioni, Uri e Vallese e 48 zone in corso",
    "context_used": 156318,
    "context_max": 500000,
-   "rate_5h": 0.15,
-   "rate_7d": 0.09,
+   "rate_5h": 0.24,
+   "rate_7d": 0.1,
    "rate_5h_resets": "2026-12-24T15:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
    "now": null,
@@ -25,7 +25,7 @@
    },
    "key": "",
    "short": "Ticino",
-   "rate_read_at": "2026-12-24T11:42:32Z"
+   "rate_read_at": "2026-12-24T12:13:28Z"
   },
   {
    "key": "scarpate",
@@ -45,11 +45,11 @@
     "output": 1060479,
     "cost_usd": 74.05850299
    },
-   "rate_5h": 0.15,
-   "rate_7d": 0.09,
+   "rate_5h": 0.24,
+   "rate_7d": 0.1,
    "rate_5h_resets": "2026-12-24T15:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T11:42:32Z"
+   "rate_read_at": "2026-12-24T12:13:28Z"
   },
   {
    "key": "terreno",
@@ -69,11 +69,11 @@
     "output": 117337,
     "cost_usd": 10.86465387
    },
-   "rate_5h": 0.15,
-   "rate_7d": 0.09,
+   "rate_5h": 0.24,
+   "rate_7d": 0.1,
    "rate_5h_resets": "2026-12-24T15:00:00Z",
    "rate_7d_resets": "2026-12-26T01:00:00Z",
-   "rate_read_at": "2026-12-24T11:42:32Z"
+   "rate_read_at": "2026-12-24T12:13:28Z"
   }
  ],
  "tasks": [
@@ -262,28 +262,28 @@
  "agents": [
   {
    "name": "principale: Ticino",
-   "tokens": 151136502,
-   "cache_read": 147999103,
-   "output": 7423,
-   "fresh": 3137399,
-   "tool_uses": 1113,
-   "messages": 594,
+   "tokens": 152555491,
+   "cache_read": 149401107,
+   "output": 7613,
+   "fresh": 3154384,
+   "tool_uses": 1132,
+   "messages": 604,
    "model": "claude-opus-5-6",
    "doing": "mcp__hearthbot__no_reply_needed:",
-   "seen": "2026-12-24T11:42:51Z",
+   "seen": "2026-12-24T12:21:42Z",
    "state": "review_ready"
   },
   {
    "name": "principale: scarpate",
-   "tokens": 87493463,
-   "cache_read": 85024655,
-   "output": 2929,
-   "fresh": 2468808,
-   "tool_uses": 592,
-   "messages": 347,
+   "tokens": 125932765,
+   "cache_read": 122557430,
+   "output": 3959,
+   "fresh": 3375335,
+   "tool_uses": 810,
+   "messages": 489,
    "model": "claude-opus-5-6",
-   "doing": "Read: /home/claude/w/bk_a3.jpg",
-   "seen": "2026-12-24T11:25:52Z",
+   "doing": "Bash: Read the rest of my renderer",
+   "seen": "2026-12-24T12:15:57Z",
    "state": "working"
   },
   {
@@ -504,14 +504,14 @@
   "finished_with_tokens": 15,
   "finished_without_tokens": 3,
   "tool_uses_finished_agents": 1435,
-  "tokens_all": 470481474,
-  "tokens_cache_read": 451980665,
-  "tokens_fresh_input": 18500809,
-  "tokens_output": 19999,
-  "tool_uses_all": 3209,
+  "tokens_all": 510339765,
+  "tokens_cache_read": 490915444,
+  "tokens_fresh_input": 19424321,
+  "tokens_output": 21219,
+  "tool_uses_all": 3446,
   "transcript_span": [
    "2026-12-22T21:47:22Z",
-   "2026-12-24T11:42:51Z"
+   "2026-12-24T12:21:42Z"
   ]
  },
  "events": [
