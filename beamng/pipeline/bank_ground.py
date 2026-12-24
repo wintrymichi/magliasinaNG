@@ -28,9 +28,10 @@ import io, json, sys, time, uuid
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image
-from scipy import ndimage as ndi
+from scipy import fft, ndimage as ndi
 import bng
 from config import LEVEL_NAME
+from ground_colours import TEX_MEAN, share_of_wood, to_linear
 from level_shapes import write_files
 from one_ground import QUIET, Ground, clip_box, ground, near_box, parity, raster, up_faces
 
@@ -50,110 +51,115 @@ BLOCK = 512                    # squares
 RATIO = 2                      # how much a picture is squeezed: right at 60 degrees
 TILE = 3.0                     # squares per repeat (4.5 m)
 TEX = 1024                     # px, detailTexSize of the level
-SEAM = 0.25                    # of the tile: over this much a picture passes into its next copy
-STRENGTH = 0.45                # baseColorDetailStrength near the camera: there the drawing has its own contrast
+STRENGTH = 0.45                # baseColorDetailStrength of the litter near the camera
+GROUND = (0.165, 0.102, 0.037)  # the litter's colour from near, base, macro and detail together (linear light)
+CONTRAST = 1.5                 # with it the banks have 4/5 of the contrast of the game's wood floor (measured in a screenshot)
+RELIEF = 0.6                   # of the drawing's true relief (the terrain shader makes it 1.4 times as strong)
+GREEN = -1                     # north in the green channel of a detail normal map (terrain.h.hlsl turns it round)
 PICTURES = "art/terrains/t_bank_fall%d_%s.png"
-SOIL, MOSS, TWIG = ((66, 55, 39), (108, 91, 66)), (80, 86, 50), (62, 49, 38)                                 # sRGB
-LEAVES = ((128, 99, 62), (114, 84, 52), (142, 115, 76), (92, 69, 46), (124, 110, 84), (106, 77, 49))
+SOIL, MOSS, TWIG = ((40, 33, 24), (84, 69, 50)), (70, 78, 42), (58, 46, 36)                                  # sRGB
+LEAVES = ((142, 110, 74), (128, 97, 65), (136, 116, 88), (112, 86, 61), (134, 104, 70), (118, 92, 67), (124, 104, 80))
+PALE = (162, 148, 126)         # the underside of a leaf
 STONES = ((124, 120, 110), (104, 100, 92), (140, 134, 120))
+PER_M2 = dict(leaves=230, stones=15, twigs=2.5)
 
 
 # ---------------------------------------------------------------- the drawing
-def drawing(n=2 * TEX, seed=61):
-    """(n, n, 5) tileable: the ground of a bank as one looks at it, TILE squares wide. Its colour (linear light) and the
-    normal's part along the columns and along the rows."""
-    from bld_textures import noise, normal_map
-    from ground_colours import to_linear
-    from surface_textures import _domes
+def drawing(k, seed=61):
+    """((TEX, TEX, 3) colour in linear light, (TEX, TEX, 2) normal to the east and to the north): the ground of a bank that
+    falls along direction k, seen from straight above, TILE squares wide and tileable: earth with moss, stones and twigs
+    under the leaves of the chestnuts, as large as those in the game's wood floor (one sees the two side by side). Columns
+    go east, rows north: the terrain shader puts the first row of a detail texture in the south (it turns base textures
+    only). Every direction has the same things at the same places: one passes into the next."""
     rng = np.random.default_rng(seed)
+    n = 2 * TEX
     m = n / (TILE * 1.5)                                            # px per metre
-    lin = lambda c: to_linear(np.asarray(c, np.float64) / 255).astype(np.float32)
-    fine, grain, clod, patch = (noise(n, n, s * m, rng) for s in (0.0022, 0.009, 0.04, 0.14))
-    t = np.clip(0.5 + 0.16 * fine + 0.20 * grain + 0.24 * clod + 0.12 * patch, 0, 1)[..., None]
-    col = lin(SOIL[0]) * (1 - t) + lin(SOIL[1]) * t
-    hgt = 1.2 * fine + 2.2 * grain + 5 * clod                       # mm
-    # moss and small green in the hollows
-    g = np.clip(0.4 * noise(n, n, 0.07 * m, rng) + 0.45 * noise(n, n, 0.022 * m, rng) - 0.15, 0, 1)[..., None] * 0.7
-    col = col * (1 - g) + lin(MOSS) * (1 + 0.28 * fine[..., None] + 0.12 * grain[..., None]) * g
-    hgt += 4 * g[..., 0] * (1 + 0.4 * fine)
-    for count, r0, r1, sunk in ((420, 0.006, 0.014, 0.35), (70, 0.014, 0.034, 0.45)):              # stones
-        h, sid = _domes(n, rng, count, (r0 * m, r1 * m), aspect=(1.0, 1.7), embed=sunk)
-        on = (sid >= 0) & (h > 0)
-        tone = lin(STONES)[rng.integers(0, len(STONES), count)] * rng.uniform(0.75, 1.1, count)[:, None]
-        col = np.where(on[..., None], tone[np.maximum(sid, 0)] * (0.72 + 0.38 * h + 0.05 * fine)[..., None], col)
-        hgt = np.where(on, hgt + h * r1 * 450, hgt)
-    for _ in range(90):                                             # twigs and roots
-        length, a, w = rng.uniform(0.10, 0.45) * m, rng.uniform(0, np.pi), rng.uniform(0.0022, 0.0057) * m
-        s = np.linspace(0, 1, int(length * 1.5))
-        bend = np.sin(s * np.pi * rng.uniform(0.7, 2.2)) * length * rng.uniform(0.02, 0.10)
-        p = rng.random(2) * n
-        for o in np.arange(-w, w + 0.1, 0.7):
-            x = (p[0] + np.cos(a) * s * length - np.sin(a) * (bend + o)).astype(int) % n
-            y = (p[1] + np.sin(a) * s * length + np.cos(a) * (bend + o)).astype(int) % n
-            k = np.sqrt(max(1 - (o / (w + 0.3)) ** 2, 0))
-            col[y, x] = lin(TWIG) * (0.6 + 0.7 * k)
-            hgt[y, x] = np.maximum(hgt[y, x], 3 + 5 * k)
-    tones = lin(LEAVES)
-    for i in range(5200):                                           # leaves one over the other, with a little shade
-        length = rng.uniform(0.014, 0.0375) * m
-        width, a, r = length * rng.uniform(0.38, 0.62), rng.uniform(0, 2 * np.pi), int(length) + 3
-        cx, cy = rng.random(2) * n
-        yy, xx = np.mgrid[int(cy) - r:int(cy) + r + 1, int(cx) - r:int(cx) + r + 1]
-        u = ((xx - cx) * np.cos(a) + (yy - cy) * np.sin(a)) / length
-        v = ((yy - cy) * np.cos(a) - (xx - cx) * np.sin(a)) / width
-        e = np.clip(1 - u * u, 0, 1) ** 0.75 * (1 + 0.12 * np.sin(u * rng.uniform(8, 16) + i))
-        on = (np.abs(v) < e) & (np.abs(u) < 1)
-        shade = (np.abs(v - 0.28) < e) & (np.abs(u + 0.05) < 1) & ~on
-        I, J = yy % n, xx % n
-        col[I[shade], J[shade]] *= 0.62
-        I, J, v, e = I[on], J[on], v[on], e[on]
-        edge = np.abs(v) / np.maximum(e, 1e-3)
-        s = (0.92 + 0.22 * v * (1 if i % 2 else -1) + 0.10 * edge) * np.where(np.abs(v) < 0.07, 0.7, 1)
-        tone = tones[rng.integers(0, len(tones))] * rng.uniform(0.62, 1.12)
-        col[I, J] = 0.07 * col[I, J] + 0.93 * tone * (s * (1 + 0.05 * fine[I, J]))[:, None]
-        hgt[I, J] = 0.35 * hgt[I, J] + 2.5 + 3.0 * edge ** 2
-    nm = normal_map(ndi.gaussian_filter(hgt, 0.6, mode="wrap"), 0.65 * m / 1000).astype(np.float32) / 127.5 - 1
-    # (normal_map: green points up the picture, against the rows)
-    return np.concatenate([col.astype(np.float32), nm[..., :1], -nm[..., 1:2]], -1)
-
-
-def squeezed(img, k, n=TEX):
-    """(n, n, c) tileable picture: img (without its mean) squeezed RATIO times along direction k. Its columns go east, its
-    rows north: the terrain shader puts the first row of a detail texture in the south (it turns base textures only)."""
     a = np.pi * k / DIRS
     co, si = np.cos(a), np.sin(a)
-    m = img.shape[0]
-    t = (np.arange(n) + 0.5) / n
-    e = np.clip(t / SEAM, 0, 1)
-    e = e * e * (3 - 2 * e)
-    straight = abs(co * si) < 1e-9                                  # tileable as it is
-    norm = np.sqrt(e ** 2 + (1 - e) ** 2)                           # keeps the contrast in the seam
-    out = np.zeros((n, n, img.shape[2]), np.float32)
-    # RATIO x 2 points a pixel along the fall, 2 across it
-    for du, dv in ((i, j) for i in (np.arange(2 * RATIO) + 0.5) / (2 * RATIO) - 0.5 for j in (-0.25, 0.25)):
-        ox, oy = (du * co - dv * si) / n, (du * si + dv * co) / n
-        for sy in (0,) if straight else (0, 1):
-            for sx in (0,) if straight else (0, 1):
-                X, Y = t[None] + sx + ox, t[:, None] + sy + oy
-                u, v = RATIO * (X * co + Y * si), Y * co - X * si
-                p = img[np.floor(v * m).astype(np.int64) % m, np.floor(u * m).astype(np.int64) % m]
-                if not straight:
-                    p = p * ((((1 - e) if sy else e) / norm)[:, None] * (((1 - e) if sx else e) / norm)[None])[..., None]
-                out += p
-    return out / (4 * RATIO)
+    lin = lambda c: to_linear(np.asarray(c, np.float64) / 255).astype(np.float32)
+    # down the fall a pixel is RATIO times as long as along the bank
+    fx, fy = np.fft.rfftfreq(n)[None], np.fft.fftfreq(n)[:, None]
+    f2 = (((fx * co + fy * si) / RATIO) ** 2 + (fy * co - fx * si) ** 2).astype(np.float32)
+
+    def noise(size):                                                # blobs of so many metres, spread 1
+        w = fft.rfft2(rng.standard_normal((n, n), np.float32), workers=1)
+        w = fft.irfft2(w * np.exp(-2 * np.pi ** 2 * (size * m) ** 2 * f2), s=(n, n), workers=1)
+        return w / w.std()
+
+    def thing(length, width, reach=1.0, bend=0.0):
+        """A thing of these half sizes (m) somewhere, turned somehow: (rows, columns, along it, across it: -1..1)."""
+        cx, cy, w = rng.random() * n, rng.random() * n, rng.uniform(0, 2 * np.pi) - a
+        r = int(length * m * reach) + 2
+        x = np.arange(int(cx) - r, int(cx) + r + 1, dtype=np.float32)[None]
+        y = np.arange(int(cy) - r, int(cy) + r + 1, dtype=np.float32)[:, None]
+        s, t = RATIO * ((x - cx) * co + (y - cy) * si), (y - cy) * co - (x - cx) * si
+        u, v = (s * np.cos(w) + t * np.sin(w)) / (length * m), (t * np.cos(w) - s * np.sin(w)) / (width * m)
+        keep = np.abs(u) < reach
+        i, j = np.nonzero(keep)
+        u, v = u[keep], v[keep]
+        return (i + int(cy) - r) % n, (j + int(cx) - r) % n, u, v + bend * u * u
+
+    fine, grain, clod, patch = (noise(s) for s in (0.0022, 0.009, 0.04, 0.14))
+    t = np.clip(0.45 + 0.14 * fine + 0.20 * grain + 0.26 * clod + 0.10 * patch, 0, 1)[..., None]
+    col = lin(SOIL[0]) * (1 - t) + lin(SOIL[1]) * t
+    hgt = 1.0 * fine + 2.0 * grain + 7 * clod                       # mm
+    g = np.clip(0.5 * noise(0.08) + 0.35 * noise(0.022) - 0.1, 0, 1)[..., None] * 0.8                       # moss
+    col = col * (1 - g) + lin(MOSS) * (1 + 0.28 * fine[..., None] + 0.12 * grain[..., None]) * g
+    hgt += 5 * g[..., 0] * (1 + 0.4 * fine)
+    count = {a: int(c * RATIO * (TILE * 1.5) ** 2) for a, c in PER_M2.items()}
+    for _ in range(count["stones"]):
+        size = 0.008 + 0.037 * rng.random() ** 4
+        i, j, u, v = thing(size, size * rng.uniform(0.6, 1.0))
+        h2 = 1 - u * u - v * v - 0.25
+        on = h2 > 0
+        i, j, h = i[on], j[on], np.sqrt(h2[on])
+        col[i, j] = lin(STONES[rng.integers(0, len(STONES))]) * rng.uniform(0.75, 1.1) * (0.7 + 0.4 * h + 0.05 * fine[i, j])[:, None]
+        hgt[i, j] += h * size * 500
+    tones, pale = lin(LEAVES), lin(PALE)
+    for q in range(count["leaves"]):                                # one over the other, each with its shade
+        length = rng.uniform(0.045, 0.085)
+        i, j, u, v = thing(length, length * rng.uniform(0.48, 0.70), 1.12, rng.uniform(-0.35, 0.35))
+        e = np.clip(1 - u * u, 0, 1) ** 0.8 * (1 + 0.07 * np.sin(u * 42 + q))                               # its edge
+        d = np.abs(v) - e
+        on = (d < 0) & (np.abs(u) < 1)
+        out = (d < 0.4) & ~on
+        col[i[out], j[out]] *= (0.35 + 1.6 * np.clip(d[out], 0, 0.4))[:, None]
+        i, j, u, v, e = i[on], j[on], u[on], v[on], e[on]
+        rib = np.abs(((u + 0.35 * np.abs(v)) * 7) % 1 - 0.5)
+        s = (1 + rng.uniform(-0.22, 0.22) * v + 0.10 * np.abs(v) / np.maximum(e, 0.05)) * (0.94 + 0.16 * rib)
+        s = s * np.where(np.abs(v) < 0.06, 0.72, 1) * (1 + 0.05 * fine[i, j])
+        tone = pale * rng.uniform(0.8, 1.0) if rng.random() < 0.03 else tones[rng.integers(0, len(tones))] * rng.uniform(0.7, 1.15)
+        col[i, j] = tone * s[:, None]
+        hgt[i, j] = (0.25 * hgt[i, j] + 5 + rng.uniform(-6, 6) * u + rng.uniform(-5, 5) * v     # how it lies
+                     + rng.uniform(1, 7) * v ** 2 + 0.6 * rib)
+    for _ in range(count["twigs"]):
+        length, wide = rng.uniform(0.06, 0.25), rng.uniform(0.003, 0.007)
+        i, j, u, v = thing(length, wide, 1.0, rng.uniform(-0.12, 0.12) * length / wide)
+        on = np.abs(v) < 1
+        i, j, h = i[on], j[on], np.sqrt(1 - v[on] ** 2)
+        col[i, j] = lin(TWIG) * (0.6 + 0.7 * h)[:, None]
+        hgt[i, j] = np.maximum(hgt[i, j], 6 + 7 * h)
+    hgt = ndi.gaussian_filter(hgt, 0.8, mode="wrap")
+    gx, gy = ((np.roll(hgt, -1, ax) - np.roll(hgt, 1, ax)) * (0.5 * RELIEF * m / 1000) for ax in (1, 0))
+    down, along = (gx * co + gy * si) / RATIO, gy * co - gx * si
+    # on the ground itself the fall lies nearer to the east than on the map
+    f = np.arctan2(si / RATIO, co)
+    nrm = -np.stack([down * np.cos(f) - along * np.sin(f), down * np.sin(f) + along * np.cos(f)], -1)
+    nrm /= np.sqrt(1 + (nrm ** 2).sum(-1, keepdims=True))
+    half = lambda p: p.reshape(TEX, 2, TEX, 2, -1).mean((1, 3)).astype(np.float32)
+    return half(col), half(nrm)
 
 
 def picture(k):
     """[(k, "b" | "nm", PNG)] of direction k."""
-    img = G - G.reshape(-1, G.shape[2]).mean(0)
-    p = squeezed(img, k)
-    b = np.clip((0.5 + p[..., :3] / (2 * STRENGTH)) * 255 + 0.5, 0, 255).astype(np.uint8)
-    # the relief as steep as the drawing's, turned from (down the fall, along the bank) to (east, north)
-    uv = p[..., 3:] * (img[..., 3:].std() / p[..., 3:].std())
-    a = np.pi * k / DIRS
-    x, y = uv[..., 0] * np.cos(a) - uv[..., 1] * np.sin(a), uv[..., 0] * np.sin(a) + uv[..., 1] * np.cos(a)
-    z = np.sqrt(np.clip(1 - x * x - y * y, 0.05, 1))
-    nm = np.clip(np.stack([x, GREEN * y, z], -1) * 127.5 + 128, 0, 255).astype(np.uint8)
+    col, nrm = drawing(k)
+    # The mean of the game's own picture of the litter, so that the bank has the litter's colour at every distance; round
+    # it lighter and darker by a part of that colour: no hue of its own, no channel below nothing (black or green holes).
+    rel = np.clip(CONTRAST * (col / col.mean((0, 1)) - 1), -0.85, 1.8)
+    rel -= rel.mean((0, 1))
+    b = np.clip((rel * np.array(GROUND) / (2 * STRENGTH)) * 255 + TEX_MEAN["t_forest_ground"] + 0.5, 0, 255).astype(np.uint8)
+    z = np.sqrt(np.clip(1 - (nrm ** 2).sum(-1), 0.05, 1))
+    nm = np.clip(np.stack([nrm[..., 0], GREEN * nrm[..., 1], z], -1) * 127.5 + 128, 0, 255).astype(np.uint8)
     out = []
     for kind, im in (("b", b), ("nm", nm)):
         f = io.BytesIO()
@@ -162,16 +168,13 @@ def picture(k):
     return out
 
 
-GREEN = 1                      # the sign of north in the green channel of a detail normal map
-
-
 # ---------------------------------------------------------------- how steep the ground is
-G = None                       # what the processes share: the level (Ground), or the drawing
+G = None                       # the level (Ground), in every process
 
 
-def _init(what):
+def _init(root):
     global G
-    G = Ground(what) if isinstance(what, str) else what
+    G = Ground(root)
 
 
 def open_ground(r0, r1, c0, c1):
@@ -284,9 +287,14 @@ def bank_layers(lay, names, v, k):
     if "Rock" in names:                                             # specks of rock
         lab, size = pieces(lay == names.index("Rock"))
         was |= ((size > 0) & (size < SPECK))[lab]
-    natural = np.isin(lay, ids(WOOD + MEADOW))
+    meadow = np.isin(lay, ids(MEADOW))
+    natural = meadow | np.isin(lay, ids(WOOD))
     bank = steep_ground(v, was | natural)
-    out = nearest_natural(lay, names, was & ~bank, natural)
+    out = nearest_natural(lay, names, was, natural)
+    # A bank between meadows is a meadow, too. The ground round it says so, not the strip of grass along the road.
+    wood = np.repeat(np.repeat(share_of_wood(lay, names, lay.shape[0] // 2) > 0.5, 2, 0), 2, 1)
+    out = nearest_natural(out, names, was & bank & ~wood & ~np.isin(out, ids(MEADOW)), meadow)
+    bank &= wood | np.isin(out, ids((BANK,) + FALL))
     out[bank] = np.array(ids(FALL), np.uint8)[k[bank]]
     n = lambda m: int((pieces(m)[1] > 0).sum())
     return out, dict(bank_before=int(was.sum()), pieces_before=n(was), bank=int(bank.sum()), pieces=n(bank),
@@ -303,8 +311,8 @@ def bank_ground_step(root, report=None, workers=4):
     mats = {k: m for k, m in json.loads(zi.read(mats_file)).items() if m.get("internalName") not in FALL}
     by = {m.get("internalName"): m for m in mats.values() if m.get("class") == "TerrainMaterial"}
     names = ter.names + [n for n in FALL if n not in ter.names]
-    if BANK not in by or BANK not in ter.names or len(names) > MAX_LAYERS:
-        print(f"bank_ground: no {BANK} layer, or no room for {DIRS} layers more: nothing done", flush=True)
+    if BANK not in ter.names or LITTER not in by or len(names) > MAX_LAYERS:
+        print(f"bank_ground: no {BANK} or {LITTER} layer, or no room for {DIRS} layers more: nothing done", flush=True)
         return {}
     # 1. how steep, and the layers
     v, k = np.zeros((ter.n, ter.n), np.uint8), np.zeros((ter.n, ter.n), np.uint8)
@@ -317,17 +325,16 @@ def bank_ground_step(root, report=None, workers=4):
     print("bank_ground: layers (%.0f s)" % (time.time() - t0), flush=True)
     # 2. the pictures and the materials
     out = {}
-    with ProcessPoolExecutor(workers, initializer=_init, initargs=(drawing(),)) as ex:
+    with ProcessPoolExecutor(workers) as ex:
         for some in ex.map(picture, range(DIRS)):
             for i, kind, data in some:
                 out[f"{lv}/" + PICTURES % (i, kind)] = data
     for i, name in enumerate(FALL):
         pid = str(uuid.uuid5(uuid.NAMESPACE_URL, name))
-        m = {a: b for a, b in by[BANK].items() if a != "useSideProjection"}
-        m.update(internalName=name, persistentId=pid, baseColorDetailStrength=[STRENGTH, 0.2],
-                 baseColorDetailTex=f"/{lv}/" + PICTURES % (i, "b"), normalDetailTex=f"/{lv}/" + PICTURES % (i, "nm"),
-                 **{f"{c}DetailTex": f"/{lv}/art/terrains/t_grey_h.png" for c in ("roughness", "ao", "height")},   # neutral
-                 **{f"{c}DetailTexSize": TILE for c in ("baseColor", "normal", "roughness", "ao", "height")})
+        m = {**by[LITTER], "internalName": name, "persistentId": pid,
+             "baseColorDetailTex": f"/{lv}/" + PICTURES % (i, "b"), "normalDetailTex": f"/{lv}/" + PICTURES % (i, "nm"),
+             **{f"{c}DetailTex": f"/{lv}/art/terrains/t_grey_h.png" for c in ("ao", "height")},                   # neutral
+             **{f"{c}DetailTexSize": TILE for c in ("baseColor", "normal", "roughness", "ao", "height")}}
         mats[f"{name}-{pid}"] = m
     if BANK_WOOD in by and LITTER in by:
         m = by[BANK_WOOD]
