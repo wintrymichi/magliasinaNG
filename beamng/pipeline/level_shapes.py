@@ -425,10 +425,11 @@ def open_edges(ids, T, which):
 
 class New:
     """Faces to add to a mesh: src (m,): the vertices of the mesh the new ones are copies of; P (m, 3): their places in the
-    world; N (m, 3); U (m, 2); T (k, 3) counter-clockwise, among the new; tri (k,): the triangle whose material each has."""
+    world; N (m, 3); U (m, 2); T (k, 3) counter-clockwise, among the new; tri (k,): the triangle whose material each has;
+    corners: vertices per face."""
 
-    def __init__(self, src, P, N, U, T, tri):
-        self.src, self.P, self.N, self.U, self.T, self.tri = src, P, N, U, T, tri
+    def __init__(self, src, P, N, U, T, tri, corners=4):
+        self.src, self.P, self.N, self.U, self.T, self.tri, self.corners = src, P, N, U, T, tri, corners
 
 
 def mended(zi, s, change, drop=()):
@@ -477,7 +478,7 @@ def mended(zi, s, change, drop=()):
         fresh = dict(verts=P, tverts=np.concatenate([U[use], new.U]) if new else U[use],
                      norms=np.concatenate([a["norms"][use], new.N]) if new else a["norms"][use])
         if new:                                                    # along the edge: the first corner to the second
-            e = np.repeat(new.P[1::4] - new.P[0::4], 4, 0)
+            e = np.repeat(new.P[1::new.corners] - new.P[0::new.corners], new.corners, 0)
             e = np.c_[e / np.maximum(np.linalg.norm(e, axis=1), 1e-9)[:, None], np.ones(len(e))]
             fresh["tangents"] = np.concatenate([a["tangents"][use], e])
         for name in cdae.MESH_VECTORS:

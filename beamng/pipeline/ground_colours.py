@@ -19,9 +19,9 @@ in-game stills of v3.5 and on michi's screenshots:
 So the step writes the size in squares and gives every natural layer a base map of its own, made from the shared one
 (edge_blend.SHARED_BASE, which stays as the source): away from the edges the layers look as they always did, and
 across an edge the base makes up for the difference of the textures, so the ground passes from wood to meadow in one
-colour with only the texture changing. The banks (bank_ground's layers) and the rock (Rock, ForestRock) lean towards the
-colour of the ground round them (BANK_LOCAL, ROCK_LOCAL): with the terrain skin gone (one_ground) they are what one sees on
-a cut slope, and a dark olive patch in the brown litter would be the next "pezza".
+colour with only the texture changing. The banks (Bank, BankWood, bank_ground's BankFall) and the rock (Rock, ForestRock)
+lean towards the colour of the ground round them (BANK_LOCAL, ROCK_LOCAL): with the terrain skin gone (one_ground) they are
+what one sees on a cut slope, and a dark olive patch in the brown litter would be the next "pezza".
 Runs after bank_ground. Idempotent: it always starts from the shared map and the layers.
 """
 import io, json, os, struct, sys, time
@@ -47,14 +47,13 @@ FAR_MAX, FAR_MIN = 0.03, 0.05   # linear: a base stands at most this much over /
 FAMILIES = {           # base layer: (its twins, how the map is called, "wood" | "meadow" | "bank" | "rock")
     "Grass": ("grass", "meadow"), "GardenGrass": ("gardengrass", "meadow"),
     "ForestFloor": ("forest", "wood"), "ForestFloor2": ("forest2", "wood"),
-    "BankFall0": ("bank", "bank"), "Bank": ("bank", "bank"),       # (the map is made for the first layer that has it)
-    "BankWood": ("forest", "wood"),                                # bank_ground: it looks like the litter round it
+    "Bank": ("bank", "bank"), "BankWood": ("bank", "bank"),
     "Rock": ("rockground", "rock"), "ForestRock": ("rockground", "rock"),
 }
 TWINS = ("", "Verge", "Light", "Litter", "Edge")
 WOOD, MEADOW = ("ForestFloor", "ForestFloor2"), ("Grass", "GardenGrass")
 BANK_EARTH = (78, 80, 48)     # sRGB: damp earth and moss, mixed with the colour of the ground round the bank
-BANK_LOCAL = 0.8              # share of that ground's colour
+BANK_LOCAL = 0.6              # share of that ground's colour
 ROCK_GREY = (108, 107, 97)    # sRGB: gneiss (terrain_colors: 110, 110, 100)
 ROCK_LOCAL = 0.35
 
@@ -90,8 +89,8 @@ def overlay(m, dist=AT_M):
 
 def family(name):
     """The base layer of a terrain layer (GrassVerge -> Grass), None for the others."""
-    if name.startswith("BankFall"):                                # bank_ground.FALL: one layer for every direction
-        return "BankFall0"
+    if name.startswith("BankFall"):                                # bank_ground.FALL
+        return "Bank"
     for b in FAMILIES:
         if name.startswith(b) and name[len(b):] in TWINS:
             return b
