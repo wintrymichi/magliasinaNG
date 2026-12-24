@@ -174,7 +174,8 @@ STEPS = {
     "perf_settings": step(False, after=["*", "perf_atlas"]),
     "perf_forest": step(False, after=["*", "perf_settings"]),
     "perf_stream": step(False, after=["*", "perf_forest"]),
-    "perf_race": step(False, after=["*", "perf_stream"]),
+    "race_ground": step(True, after=["*", "perf_stream", "races", "road_humps", "pavements", "one_ground"]),
+    "perf_race": step(False, after=["*", "perf_stream", "race_ground"]),
 }
 
 
