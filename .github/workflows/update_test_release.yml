@@ -7,6 +7,7 @@ name: update test release
 on:
   workflow_dispatch:
   push:
+    branches-ignore: [main]      # a merge would change the drafts while launcher.yml tests with them
     paths: [beamng/release/update_test.txt]
 
 concurrency:
