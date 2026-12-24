@@ -326,6 +326,7 @@ namespace MagliasinaLauncher
 
         static async Task Start(MainWindow w, Settings s)
         {
+            w.AskSafety();
             var upd = await SelfUpdate.Check(s, CancellationToken.None);
             if (upd != null && !BeamNG.Running())
             {

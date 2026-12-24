@@ -287,5 +287,10 @@
  "news.t8": "Versão",
  "news.h8": "v3.5: a versão leve",
  "news.p8": "A nightly v3.5, testada hoje no jogo, é agora a versão estável: o mesmo mapa com muito menos memória (11,2 GB de RAM em vez de 16,3), carregamento em 91 s em vez de 140 e 92 fps de média em vez de 70. O servidor BeamMP muda sozinho.",
- "news.l8": "<a href=\"./#new\">Novidades da v3.5</a>"
+ "news.l8": "<a href=\"./#new\">Novidades da v3.5</a>",
+ "safety.title": "É um jogo. A estrada real não.",
+ "safety.text": "Aqui você pode correr, derrapar e bater, e ninguém se machuca. Mas as estradas do Malcantone existem de verdade e há gente morando nelas: fora do jogo, respeite os limites de velocidade e as regras de trânsito, e nunca tente repetir o que você faz aqui.",
+ "safety.text2": "O mapa é uma simulação amadora: estradas, placas e limites podem ser diferentes dos reais. Não o use para aprender a dirigir, para se orientar ou para se preparar para correr em uma via pública. Cada um é responsável por como dirige: na medida permitida por lei, o autor não responde por acidentes, multas ou danos na vida real.",
+ "safety.short": "É um jogo: na estrada real, respeite os limites.",
+ "safety.board": "Estes tempos só valem no jogo: nunca tente repeti-los na estrada real."
 }

@@ -61,6 +61,10 @@
         <TextBlock Text="Malcantone" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="40"/>
         <TextBlock x:Name="Subtitle" Foreground="#E6FFFFFF" FontSize="15" Margin="1,2,0,0"/>
         <TextBlock Text="Magliaso · Pura · Caslano · Agno · Ponte Tresa" Foreground="#B3FFFFFF" FontSize="12.5" Margin="1,14,0,0"/>
+        <!-- always there; a click opens the whole notice again (MainWindow.Safety.cs) -->
+        <Button x:Name="SafetyLink" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="1,10,0,0" Click="SafetyLink_Click">
+          <TextBlock x:Name="SafetyShort" Foreground="#E6FFFFFF" FontSize="12.5" TextWrapping="Wrap" TextDecorations="Underline"/>
+        </Button>
       </StackPanel>
     </Grid>
 
@@ -1030,6 +1034,20 @@
             <Button x:Name="NoGameBrowse" Style="{StaticResource Link}" Click="NoGameBrowse_Click" HorizontalAlignment="Left" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock x:Name="NoGameMessage" FontSize="13" Foreground="{StaticResource Red}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+        </StackPanel>
+      </Border>
+    </Border>
+
+    <!-- «it's a game»: at the first start, above everything else, and from the line on the photo (MainWindow.Safety.cs) -->
+    <Border x:Name="SafetyPanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="30">
+      <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,28" Width="560"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel>
+          <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Orange}"/>
+          <TextBlock x:Name="SafetyTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="24" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="SafetyText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
+          <TextBlock x:Name="SafetyText2" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+          <Button x:Name="SafetyOk" Style="{StaticResource Primary}" HorizontalAlignment="Stretch" Height="48" FontSize="17" Margin="0,22,0,0" Click="SafetyOk_Click"/>
         </StackPanel>
       </Border>
     </Border>

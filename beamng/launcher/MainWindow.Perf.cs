@@ -32,6 +32,7 @@ namespace MagliasinaLauncher
         /// <summary>At the start, until it is answered; not on a PC without the game, where there is nothing to measure.</summary>
         public void AskPerf()
         {
+            if (SafetyPanel.Visibility == Visibility.Visible) return;   // one question at a time: SafetyOk_Click asks
             if (!s.PerfAsked && Perf.Open && game != null) ShowPerf(true);
         }
 
