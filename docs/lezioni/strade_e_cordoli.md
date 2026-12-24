@@ -50,6 +50,26 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   tells the two apart in a released level, where they share the material (road_humps._planar).
 - A vertex moved in a road shape must move in all three details, in the far copy, in the collision shape (materials merged) and in
   what lies on it (paint, wear): level_shapes.moved and road_humps.Lift do it by place, not by index.
+- The single vertices were only half of it. The triangles after Pura, at (-694, 936): two pieces of the Cantonale lean to
+  opposite sides. Where they meet inside one mesh the squares on the border have corners of both pieces: a row of tilted
+  triangles, light and dark in turn, 0.1-0.2 of slope from one to the next. Where they overlap, a strip of the lower one stands 0.4 m over
+  the edge of the other. On the whole map: 62 km of such edges and 3 km of steps between two pieces (934 places). road_seams leaves
+  steps over 0.30 m as another level, road_humps found no single wrong vertex: both pieces are right by themselves. I had
+  called the defect solved after the first pass, from pictures of two other places on the same road: check the fix at every place of the
+  screenshot's road, and draw the slopes from above (hill shade), which shows such rows at once.
+- And a hole in the left edge of the same road at (-740, 601): 4 x 7 m, up to 2 m deep, where a stream goes under it. The cells of the
+  road's height took the bed of the stream. I found it only by listing the sharpest creases along the whole road (AI nodes within 6 m), not
+  by looking at the places I knew.
+- road_steps (the second pass inside road_humps) solves the heights round steps and teeth as one bent plate tied together at the seams.
+  What went wrong on the way: without guards it moved a ramp to another level by 1.5 m and tilted narrow pieces up to a slope of 2.8; with
+  vertices far from the plate losing their hold (needed to fill the hole) a hairpin floated 1.9 m away, because all of it was loose. Now a
+  vertex gets loose only if most of the road within 7 m stays, and what would move over 0.6 m (2.2 m where a face is steeper than
+  45 degrees), or would leave a pavement, a new step, a sharper crease or a steeper face, stays as it is, with 4 m round it.
+- Look at every place that moves most (rsview: two hill shades side by side, 18 places on a sheet): 49 places over 0.6 m, five minutes, and it
+  showed driveways that end on a pavement, which the numbers called a success.
+- road_humps.Mesh took the vertex numbers of scipy's connected_components (int32) into the keys of the edges (first * count +
+  second): over 46,341 vertices they overflow without a warning, and some 5,000 of 6.7 million edges were taken for others. Cast
+  labels to int64 before arithmetic (tests/test_road_steps.py has a mesh of 90,000 vertices).
 
 ## Edges of the asphalt (edge_bites, edge_lips, 2026-12-24)
 
@@ -67,8 +87,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - road_lips leaves the skirt upright where a slope would fold (the inside of a tight corner, the round end of a green) or
   where it did not reach the ground, column by column: teeth with dark gaps between them. edge_lips lays the missing slopes in front of
   the skirts on the final ground, two stretches with one foot at each corner, and goes on for one stretch under the old slope
-  beside it (1.5 cm lower): without that a slit stayed at every joint. Short upright gaps deeper than 15 cm in 120 blocks: 184 in
-  v3.5, 334 after one_ground, 100 with edge_lips.
+  beside it (1.5 cm lower): without that a slit stayed at every joint. Short upright gaps deeper than 15 cm along 29 km of edge
+  (120 blocks): 184 in v3.5, 334 after one_ground alone, 126 with edge_bites and edge_lips.
 - edge_lips must run on the ground as it is at the end: after one_ground on a released level, after road_lips in a build.
 
 ## Tyre punctures: wheel_ramps (2026-12-24), made without a test of its premise

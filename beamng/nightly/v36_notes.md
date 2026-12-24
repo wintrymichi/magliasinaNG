@@ -12,7 +12,8 @@ It is the v3.5 release with the ground beside the roads made anew, and some smal
 - The meadows beside the woods are no longer black.
 
 **Roads**
-- The humps that stood up like triangles in the asphalt after Pura (and elsewhere) are gone.
+- The triangles in the asphalt after Pura (and elsewhere) are gone: single points out of the road, rows of teeth where two pieces of
+  road with different slopes met, and a hole two metres deep at the left edge of the Cantonale above Pura.
 - Pavements lie at the height of their road: some stood upright between two roads.
 - The edge of the asphalt has no notches and steps any more (7,000 filled), and slopes down to the ground where it stood upright.
 - The tops of the walls along the roads are straight.

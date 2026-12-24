@@ -32,7 +32,7 @@ All of them are in v3.5 too. No issue opened yet: ask michi.
 
 | # | Place | Coordinates | What | State |
 |---|---|---|---|---|
-| 11 | Edges of the asphalt, whole map | e.g. (-665, 516), (1959, 3024), (2626, 4189) | Small bites in the edge of the road, 0.25 m2 and more: 2,312 of them in a sample of 215 blocks with 426,295 m2 of road. The terrain skin lay over many of them. | Open. An idea: close the outline of the asphalt over gaps up to about 2 m before one_ground. |
+| 11 | Edges of the asphalt, whole map | e.g. (-665, 516), (1959, 3024), (2626, 4189) | Small bites in the edge of the road, 0.25 m2 and more: 2,312 of them in a sample of 215 blocks with 426,295 m2 of road. The terrain skin lay over many of them. | Fixed in v3.6 (`edge_bites`: 7,000 filled, 4,200 m2; `edge_lips`: a slope before 33 km of upright edge). Left: short dark notches at some wall ends, 126 in 120 blocks. |
 | 12 | Woods beside narrow roads | about (-430, 1739), (2183, 2200), (-1537, 1952), (1971, 3026), (1884, 1094) | Far-away tree models (far_*) stand close to the road, some 14,000 within 15 m of a drivable one: seen from near, their crowns are flat and almost black. | Open, cause not looked at. |
 | 13 | Magliaso - Pura | near (553, -959) | A thin slab beside the road. | Open. |
 | 14 | Magliaso - Pura | near (-148, -173), (-160, -111) | Trunks that come out of the top of a wall; roots in the air at the edge of a cut. | Open. |

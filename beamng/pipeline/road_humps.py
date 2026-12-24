@@ -17,7 +17,8 @@ How a wrong vertex is told from a road that really bends:
    than OFF from it is a candidate, if more than half of the surroundings agree;
 3. the candidates that touch are moved together onto their planes, and only if that really smooths the surface: the
    creases round them (length times the square of the change of gradient) must fall to less than KEEP of what they were.
-   Roads that bend, junctions and ramps fail this test and stay as they are.
+   Roads that bend, junctions and ramps fail this test and stay as they are;
+4. road_steps then closes the steps between two pieces of road and smooths the rows of teeth where two slopes meet.
 What lies on or hangs from a moved face goes with it: the lips and the skirts, paint, wear, the coarser details, the far
 copies and the collision shapes; the terrain is lowered where the new surface would lie under it."""
 import json, sys, time
@@ -26,12 +27,14 @@ from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import bng
+import road_steps
 from config import LEVEL_NAME
-from level_shapes import FaceIndex, LevelShapes, Terrain, moved, on_faces, write_files
+from level_shapes import FaceIndex, LevelShapes, Terrain, moved, normals_of, on_faces, write_files
 
 GROUP = "roads/surfaces"
 NOT_TOP = ("mp_wear", "mp_road_wall", "mp_bridge_parapet", "mp_hard_bank", "mp_sidewalk", "mp_road_paint")
 LOOK_AT = ("mp_road_", "mp_hard_")     # the carriageways and the yards; a path in the wood may be bumpy
+CARRIAGEWAY = ("mp_road_asphalt", "mp_road_cobble", "mp_road_sett")
 WELD = 0.004           # m: corners this near are one vertex
 UP = 0.3               # z of the normal of a top face, at least
 CREASE = 0.05          # change of gradient over an edge from which its two vertices are looked at
@@ -88,8 +91,9 @@ def _faces_uv(data, name):
 
 
 def top_faces(L):
-    """The top faces of the road surfaces in world coordinates (k, 3, 3), and which are to be smooth (LOOK_AT)."""
-    out, look = [np.zeros((0, 3, 3))], [np.zeros(0, bool)]
+    """The top faces of the road surfaces in world coordinates (k, 3, 3), which are to be smooth (LOOK_AT), and which are
+    carriageways."""
+    out, look, road = [np.zeros((0, 3, 3))], [np.zeros(0, bool)], [np.zeros(0, bool)]
     for s in L.shapes:
         if s.group != GROUP:
             continue
@@ -100,13 +104,25 @@ def top_faces(L):
                 p = p[(n[:, 2] > UP * np.maximum(np.linalg.norm(n, axis=1), 1e-12)) & _planar(p, U)]
                 out.append(p)
                 look.append(np.full(len(p), mat.startswith(LOOK_AT)))
-    return np.concatenate(out), np.concatenate(look)
+                road.append(np.full(len(p), mat.startswith(CARRIAGEWAY)))
+    return np.concatenate(out), np.concatenate(look), np.concatenate(road)
+
+
+def pavement_faces(L):
+    """The top faces of the pavements in world coordinates (k, 3, 3)."""
+    out = [np.zeros((0, 3, 3))]
+    for s in L.shapes:
+        if s.group.startswith("roads") and any(m.startswith("mp_sidewalk") for m in L.materials(s)):
+            for mat, T in L.tris(s):
+                if mat.startswith("mp_sidewalk"):
+                    out.append(T[normals_of(T)[:, 2] > 0.7])
+    return np.concatenate(out)
 
 
 class Mesh:
-    """The faces T (k, 3, 3) welded: vertices V, faces F, and the inner edges with the two faces of each."""
+    """The faces T (k, 3, 3) welded: vertices V, faces F, the inner edges with the two faces of each, the rim with its one."""
 
-    def __init__(self, T, look):
+    def __init__(self, T, look, road=None):
         P = T.reshape(-1, 3)
         k = np.round(P * 1000).astype(np.int64)
         key = (k * np.array([0x1F3D5B79A2C4E681, 0x5851F42D4C957F2D, 0x2545F4914F6CDD1D])).sum(1)       # a hash (it wraps)
@@ -117,13 +133,14 @@ class Mesh:
                                       directed=False)
         w = np.bincount(lab, minlength=n)
         self.V = np.stack([np.bincount(lab, U[:, i], n) / w for i in range(3)], 1)
-        F = lab[inv.ravel()].reshape(-1, 3)
+        F = lab[inv.ravel()].reshape(-1, 3).astype(np.int64)                 # (int32 overflows in the keys of the edges)
         ok = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
         F, look = F[ok], look[ok]
         q = self.V[F]
         a, b = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]
         a = (a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) / 2
         self.F, self.A = F[a > 1e-7], a[a > 1e-7]
+        self.road = np.zeros(len(self.F), bool) if road is None else road[ok][a > 1e-7]
         self.look = np.zeros(len(self.V), bool)
         self.look[self.F[look[a > 1e-7]].ravel()] = True
         E = np.sort(np.concatenate([self.F[:, [0, 1]], self.F[:, [1, 2]], self.F[:, [2, 0]]]), 1)
@@ -136,7 +153,7 @@ class Mesh:
         st = np.flatnonzero(first)
         two = st[cnt == 2]
         self.E, self.EF = E[two], np.stack([f[two], f[two + 1]], 1)
-        self.rim_edges = E[st[cnt == 1]]
+        self.rim_edges, self.rim_face = E[st[cnt == 1]], f[st[cnt == 1]]
         self.rim = np.zeros(len(self.V), bool)
         self.rim[self.rim_edges.ravel()] = True
         self.len = np.linalg.norm(self.V[self.E[:, 0], :2] - self.V[self.E[:, 1], :2], axis=1)
@@ -460,19 +477,21 @@ def road_humps_step(root, report=None):
     M = Mesh(*top_faces(L))
     print(f"road_humps: {len(M.F)} faces, {len(M.V)} vertices ({time.time() - t0:.0f} s)", flush=True)
     dz, rounds = correct(M)
+    ter = Terrain(zi, lv)
+    more, steps = road_steps.close(M, M.V[:, 2] + dz, pavement_faces(L), ter.at)
+    dz += more
     rep = {"moved": int((dz != 0).sum()), "up": int((dz > 0).sum()), "max": round(float(np.abs(dz).max(initial=0)), 2),
-           "rounds": rounds}
+           "rounds": rounds, "steps": steps}
     out = {}
     if rep["moved"]:
         lift = Lift(M, dz)
         rep.update(write_shapes(L, lift, out))
-        ter = Terrain(zi, lv)
         q = ter.q.copy()
         rep.update(cap_terrain(ter, q, lift.T, lift.T2))
         out[ter.name] = ter.file(q)
         write_files(zi, out)
     rep["seconds"] = round(time.time() - t0)
-    print("road_humps:", {k: v for k, v in rep.items() if k != "rounds"}, flush=True)
+    print("road_humps:", {k: v for k, v in rep.items() if k not in ("rounds", "steps")}, flush=True)
     if report:
         json.dump(rep, open(report, "w"), indent=1)
     return rep

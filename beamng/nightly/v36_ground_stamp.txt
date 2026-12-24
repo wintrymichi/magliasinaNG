@@ -1,1 +1,1 @@
-test 2026-12-24 one ground on v3.5: roads, pavements, edges of the asphalt, walls, road lines, terrain, steep banks, colours, cross, guard rails, rally stage, yellow bus (6)
+test 2026-12-24 one ground on v3.5: roads, pavements, edges of the asphalt, walls, road lines, terrain, steep banks, colours, cross, guard rails, rally stage, yellow bus (7)
