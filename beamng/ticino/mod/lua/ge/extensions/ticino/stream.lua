@@ -88,6 +88,9 @@ M.BURST_SLOW_MS = 4        -- a burst's objects budget while the car is slower t
                            -- standing in a town at 30 fps the queue went at ~15 objects a second (4,400 queued at Lugano)
 M.BURST_EVERY_SLOW_MS = 34   -- bursts this often while the car is slower than SLOW_MPS (standing: the queue of a
 M.SLOW_MPS = 4               -- new place, ~8 ms an object in the game, took minutes at one burst a second)
+M.ARRIVE_MS = 30000        -- this long after a jump, while the car is slower than SLOW_MPS, a burst is ARRIVE_BURST_MS long: of
+M.ARRIVE_BURST_MS = 12     -- 4 ms the far houses, trees and ground took 3 and the town got one object a burst (Lugano, PC
+                           -- 2026-12-24: 57 of 3,600 objects in the ten seconds after the arrival). Settings "arriveBurstMs"
 M.BURST_QUEUE_REF = 300      -- objects queued over this shorten the time between bursts in proportion
 -- objects.DYN_FLIP (settings "dynFlip"): the dynamic objects that came within objects.SHADOW_RING are turned static in
 -- one gated frame of their own at most every FLIP_EVERY_MS ("flipEveryMs"), FLIP_MS of Lua at most: one shadow map
@@ -1111,6 +1114,7 @@ local function readSettings(cfg)
   if type(s.helper) == 'boolean' then M.HELPER = s.helper end
   if type(s.diagnostics) == 'boolean' then M.DIAG = s.diagnostics end
   if type(s.slowFrameMs) == 'number' and s.slowFrameMs > 0 then M.SLOW_FRAME_MS = s.slowFrameMs end
+  if type(s.arriveBurstMs) == 'number' and s.arriveBurstMs > 0 then M.ARRIVE_BURST_MS = s.arriveBurstMs end
   if type(s.burstSplit) == 'boolean' then M.BURST_SPLIT = s.burstSplit end
   if type(s.burstSlowMs) == 'number' and s.burstSlowMs > 0 then M.BURST_SLOW_MS = s.burstSlowMs end
   if type(s.dynamicObjects) == 'boolean' then objects.DYNAMIC = s.dynamicObjects end
@@ -1328,6 +1332,14 @@ local function mayChange()
 end
 local function changed() st.gate:worked() end
 
+-- the Lua time of a burst: more while the car stands, most of all where it has just arrived
+local function burstMs()
+  if (st.speed or 0) >= M.SLOW_MPS then return M.BURST_MS end
+  local ms = math.max(M.BURST_MS, M.BURST_SLOW_MS)
+  if st.arrived and clock() - st.arrived < M.ARRIVE_MS then ms = math.max(ms, M.ARRIVE_BURST_MS) end
+  return ms
+end
+
 -- One part of a split burst (M.BURST_SPLIT): the parts with nothing to do are skipped in the same frame, the first
 -- with work runs and ends the frame; st.burst ends after the last part. Returns the part's name for st.act. Alone in
 -- its frame, each part gets the whole burst budget (with 2 ms of a split burst the far trees fell behind in the sim).
@@ -1533,6 +1545,7 @@ local function onUpdate(dtReal)
     if st.resumeIn <= 0 then
       st.resumeIn = nil
       carToFloor('jump')
+      st.arrived = clock()
       if not st.holdUntil then pause(false) end
     end
     return
@@ -1785,7 +1798,7 @@ local function onUpdate(dtReal)
     changed()
     st.lastBurst = clock()
     if M.BURST_SPLIT then
-      st.burst = { i = 1, ms = (st.speed or 0) < M.SLOW_MPS and math.max(M.BURST_MS, M.BURST_SLOW_MS) or M.BURST_MS }
+      st.burst = { i = 1, ms = burstMs() }
       st.act = 'burst ' .. burstPart(clock)
       return
     end
@@ -1797,7 +1810,7 @@ local function onUpdate(dtReal)
     -- every part gets its share only while the burst has time left: each part looks at the clock after a spawn, so
     -- five parts that each made one more shape after the budget made bursts of 66-79 ms of Lua (PC flights of 00e48dc,
     -- ~15 burst frames of 120-430 ms a flight once the far trees and houses came)
-    local bms = (st.speed or 0) < M.SLOW_MPS and math.max(M.BURST_MS, M.BURST_SLOW_MS) or M.BURST_MS
+    local bms = burstMs()
     local function left() return bms - (clock() - t0) end
     if objects.delsPending() then objects.stepDels(clock, M.BURST_DEL_MS) end
     -- the far shapes whose cover is there go in every burst (each looks at most every 500 ms): the far trees' check ran
@@ -1809,7 +1822,7 @@ local function onUpdate(dtReal)
     if objects.farTreesPending() and left() > 0 then
       objects.stepFarTrees(clock, math.min(M.FAR_TREES_BURST_MS, left()))
     end
-    if objects.farPending() and left() > 0 then objects.stepFar(clock, math.min(M.FAR_BURST_MS, left())) end
+    if objects.farPending() and left() > 0 then objects.stepFar(clock, math.min(M.FAR_BURST_MS * (bms > M.BURST_SLOW_MS and 3 or 1), left())) end
     if objects.pending() and left() > 0 then objects.step(clock, left()) end
     objects.BURSTING = false
     local left = bms - (clock() - t0)

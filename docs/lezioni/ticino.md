@@ -2092,3 +2092,11 @@ Mistakes of the comparison itself, to not repeat:
 - A line of points along a tunnel must end at the real portals: mine turned back at the fork, and the test called that a portal under
   the ground. The portals are open. A car that a test creates needs its engine started before `input.event("throttle")`.
 - `getSurfaceHeightBelow` does not see water: a camera flew under the lake of Lugano. An orbit camera in a tunnel ends in the ground.
+- Three faults of that test had one cause, the slow filling after an arrival: Lugano nearly empty, no mountains at Andermatt, rows of
+  trees in the air at Oberwald (far trees over the coarse far ground; the real trees stand within 1.7 m of the ground, 98% of them).
+  A burst of 4 ms every 34 ms went to the far houses, trees and ground, one object a burst was left: 57 of 3,600 objects in ten seconds.
+  Now ARRIVE_BURST_MS (12 ms for 30 s after a jump, while the car stands). Not measured in the game yet. A photo of an arrival needs
+  the seconds since the jump and the line `counts` beside it.
+- "outside the terrain window" in the log came from the test script: it moved the view first and the car after.
+- `italy_cobblestone` (16 log errors): a game model asks for a material that only the game's own Italy level defines. It is now in
+  dati/vanilla_shape_materials.json.

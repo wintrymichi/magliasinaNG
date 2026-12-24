@@ -572,5 +572,23 @@
   ],
   "materialTag0": "beamng",
   "version": 1.5
+ },
+ "italy_cobblestone": {
+  "name": "italy_cobblestone",
+  "mapTo": "italy_cobblestone",
+  "class": "Material",
+  "persistentId": "5c1d3a52-8a0e-4a55-9a39-0c6c2f6f7b11",
+  "Stages": [
+   {
+    "baseColorMap": "/assets/materials/tileable/stone/italy_cobblestone/italy_cobblestone_d.dds",
+    "normalMap": "/assets/materials/tileable/stone/italy_cobblestone/italy_cobblestone_n.dds"
+   },
+   {},
+   {},
+   {}
+  ],
+  "groundType": "COBBLESTONE",
+  "materialTag0": "beamng",
+  "version": 1.5
  }
 }

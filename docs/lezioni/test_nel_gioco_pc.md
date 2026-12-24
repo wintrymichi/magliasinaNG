@@ -129,3 +129,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The night of 25.10 the clocks go back (03:00 -> 02:00 CEST -> CET): log timestamps run backwards for an hour.
 - v3.1 was published before its game test, with README captions written from cloud renders: the test (2026-10-24)
   found the hairpin caption "a straight top" false. Write captions of in-game screenshots only after the test.
+
+## Test of the complete Ticino (2026-12-24)
+
+- `getSurfaceHeightBelow` does not see water: a camera flew under the lake of Lugano. An orbit camera in a tunnel ends in the ground.
+- In 0.41 `input.event("throttle", 1)` does not move a car just created: start its engine first.
+- On a streaming level move the car first and the camera with it: with the camera first, the streamer jumps to the new place while the
+  car still stands at the old one, and the log looks like a fault of the map.
