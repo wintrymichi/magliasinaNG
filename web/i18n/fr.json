@@ -11,7 +11,7 @@
  "header.7": "Télécharger",
  "hero.1": "Chaque route du Malcantone, à l'échelle 1:1.",
  "hero.2": "Une carte gratuite pour BeamNG.drive : 58,6 km² du Tessin entre le lac de Lugano et la frontière italienne. Construite à partir des données de la mensuration suisse, pas modélisée à la main.",
- "hero.3": "Télécharger le lanceur <small>Windows · installe et met à jour la carte</small>",
+ "hero.3": "Télécharger le lanceur <small>Windows · joue dès maintenant au Malcantone</small>",
  "hero.4": "Code source sur GitHub",
  "hero.donate": "Faire un don avec PayPal",
  "hero.5": "Novaggio, Miglieglia et l'Alto Malcantone. Capture d'écran dans le jeu de la v3.0, BeamNG.drive 0.39.4.",
@@ -140,7 +140,7 @@
  "install.12": "La carte est gratuite et faite sur le temps libre. Si vous aimez y rouler, un petit don aide à sortir de nouvelles versions.",
  "install.13": "Faire un don avec PayPal <small>paypal.me/wintrymichii</small>",
  "footer.1": "<strong>Données :</strong> © swisstopo (swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D, swissTLM3D, swissNAMES3D) ; mensuration officielle du canton du Tessin ; Registre fédéral des bâtiments et des logements ; © contributeurs d'OpenStreetMap (ODbL) ; Copernicus DEM GLO-30.",
- "footer.2": "Un projet de fan par <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sans lien avec BeamNG GmbH. Libre pour un usage non commercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>) ; pour un usage commercial, écrivez à <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Version 3.4, sortie le 20 décembre 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Faire un don avec PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
+ "footer.2": "Un projet de fan par <a href=\"https://github.com/wintrymichi\">wintrymichi</a>, sans lien avec BeamNG GmbH. Libre pour un usage non commercial (<a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/LICENSE\">CC BY-NC 4.0</a>) ; pour un usage commercial, écrivez à <a href=\"mailto:info@wintrymichi.ch\">info@wintrymichi.ch</a>. Version 3.5, sortie le 22 décembre 2026. <a href=\"https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md\">Changelog</a> · <a href=\"https://paypal.me/wintrymichii\" target=\"_blank\" rel=\"noopener\">Faire un don avec PayPal</a> · <a href=\"https://www.instagram.com/beamng.ticino/\" target=\"_blank\" rel=\"noopener\">Instagram</a>",
  "footer.3": "<a href=\"privacy.html\">Politique de confidentialité</a> · <a href=\"#\" data-cookie-settings>Paramètres des cookies</a>",
  "roadmap.1": "Feuille de route",
  "roadmap.2": "Ce qui est en cours et ce qui vient ensuite. Pas de dates : une étape sort quand elle a été mesurée dans le jeu.",
@@ -292,5 +292,9 @@
  "safety.text": "Ici tu peux rouler vite, déraper et avoir des accidents sans que personne ne soit blessé. Mais les routes du Malcantone existent vraiment et des gens y habitent : hors du jeu, respecte les limitations de vitesse et le code de la route, et n'essaie jamais de refaire ce que tu fais ici.",
  "safety.text2": "La carte est une simulation amateur : les routes, les panneaux et les limitations peuvent différer de la réalité. Ne l'utilise pas pour apprendre à conduire, pour t'orienter ou pour te préparer à rouler vite sur une route publique. Chacun est responsable de sa conduite : dans les limites permises par la loi, l'auteur ne répond pas des accidents, amendes ou dommages dans la vie réelle.",
  "safety.short": "C'est un jeu : sur la vraie route, respecte les limitations.",
- "safety.board": "Ces temps ne comptent que dans le jeu : n'essaie jamais de les refaire sur la vraie route."
+ "safety.board": "Ces temps ne comptent que dans le jeu : n'essaie jamais de les refaire sur la vraie route.",
+ "ticino.1": "Lugano vue du lac. Capture en jeu de la carte du Tessin, travail en cours.",
+ "ticino.2": "La carte s’étend du Malcantone à tout le canton du Tessin, avec Lugano, Bellinzone, Locarno et Mendrisio. Elle est encore en construction et en test : elle n’est pas encore téléchargeable et il n’y a pas de date.",
+ "ticino.3": "<strong>En attendant, joue au Malcantone.</strong> Le lanceur est gratuit : il installe la carte, la tient à jour et démarre le jeu directement dessus.",
+ "install.now": "<strong>Le Malcantone est jouable dès maintenant.</strong> <a href=\"./#ticino\">Le Tessin arrive</a> et n’est pas encore téléchargeable."
 }
