@@ -2045,3 +2045,13 @@ Mistakes of the comparison itself, to not repeat:
   walls of the Malcantone's route outside the zone's terrain. Invisible in the game and in the renders, so nobody saw
   them; found by the wheel_ramps thread. New builds do not write them (area.in_zone), region_slice.drop_nan_shapes leaves
   them out of the slices of the older zones. A check of a zone must also look for invalid numbers in the shapes.
+- 2026-12-24, 13 of the 31 border zones stopped in photo_details ("data must be of shape (n, m)"): the building register
+  was downloaded for the canton of Ticino only (ti.zip), a zone in Graubuenden, Uri or Valais had no building of it. The
+  18 others went through with houses without floors, age, village names and fewer lamps. download_gwr.py now reads the
+  four cantons in a zone. When a source is cut by canton (survey, register), check it on a border zone first.
+- 2026-12-24, michi: "ma c'e' anche il gottardo?" The A2 tunnel Airolo-Goeschenen had both portals and 7.7 km missing in
+  the middle: a tube was built only in a zone with one of its portals and every slice keeps only its core. Same for the
+  old railway tunnel, the Ceneri base tunnel (ti_1_1) and the Furka (ti_m4_7). tunnels.passing builds the lines that cross
+  a zone without a portal (up to 20 km; the 57 km base tunnel has one portal in the map and stays as it was). About 100 s
+  more a tube of 16 km. The portals had been checked in the game, never a drive from end to end. The Tremola is there,
+  with its setts (58,000 m2 of mp_road_sett).

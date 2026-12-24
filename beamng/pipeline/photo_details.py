@@ -236,7 +236,7 @@ def photo_details_step(root, report=None):
     atree = cKDTree(allp)
     gwr = json.load(gzip.open(os.path.join(pl.DATI, "gwr_area.json.gz")))["buildings"]
     big = [b for b in gwr if b.get("gstat") == 1004 and (b.get("garea") or pl.MIN_AREA) >= pl.MIN_AREA]
-    G = np.array([[b["x"], b["y"]] for b in big])
+    G = np.array([[b["x"], b["y"]] for b in big], float).reshape(-1, 2)      # a zone may have no building of the register
     gtree = cKDTree(G)
     stats = {}
 

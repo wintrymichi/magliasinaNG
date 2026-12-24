@@ -2,3 +2,4 @@
 2026-12-23T19:14:56Z ti_1_2 ti_1_m1 ti_0_2
 2026-12-24T09:36:36Z ti_2_0 ti_1_m1 ti_1_2 ti_0_2, survey from the GeoPackage export
 2026-12-24T13:01:06Z the 31 border zones, survey exports of TI and GR/UR/VS
+2026-12-24T14:29:44Z border zones again: register of the four cantons, tunnels through a zone

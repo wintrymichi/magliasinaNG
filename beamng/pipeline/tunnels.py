@@ -31,7 +31,7 @@ from scipy.spatial import cKDTree
 
 import bng
 import italy_mats
-from config import DATA, LEVEL_NAME, lv95_to_local
+from config import DATA, LEVEL_NAME, ZONE, lv95_to_local
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.join(HERE, "..", "ticino", "dati", "tunnels_tlm.json.gz")
@@ -39,6 +39,8 @@ KINDS = {"Tunnel", "Galerie"}
 STEP = 2.0              # m between the stations of a tube
 LIVE = 8.0              # m: a portal this close to a road or track mesh of the level (at the line's height) is live
 LIVE_DZ = 3.0
+PASS_MAX = 20000.0      # m: longest tunnel built in a zone it only passes through (passing)
+PASS_PAD = 300.0        # m of built area round a zone's core (zones.OVERLAP): a portal there is the zone's own
 FADE = 60.0             # m along which the height change of a live portal fades
 SHELL = 0.5             # m of concrete round the tube
 SHELL_NEAR = 30.0       # m from a portal where the outer shell is drawn (inside the hill nobody sees it)
@@ -922,17 +924,43 @@ def square_height(ter, r, c, u, v):
     return np.where(lower, h00 + u * (h10 - h00) + v * (h11 - h10), h00 + v * (h01 - h00) + u * (h11 - h01))
 
 
+def passing(rows, core):
+    """The numbers of the lines of chain() that cross a zone (core x0, y0, x1, y1) with no portal in it: a tunnel longer
+    than a zone is built by the zones of its portals, each keeps only its own core, and the zone in the middle had
+    nothing (7.7 km of the Gotthard road tunnel, 8 km of the Ceneri base tunnel). A line longer than PASS_MAX stays out
+    (the Gotthard base tunnel, 57 km, has only one portal in the map)."""
+    ends, long = {}, set()
+    for _, _, Q, joined, group in rows:
+        ends.setdefault(group, []).extend(Q[-e, :2] for e in (0, 1) if not joined[e])
+        if np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1).sum() > PASS_MAX:
+            long.add(group)
+    x0, y0, x1, y1 = core
+    out = set()
+    for k, (_, _, Q, _, group) in enumerate(rows):
+        s = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]
+        if group in long or s[-1] == 0:
+            continue
+        t = np.arange(0.0, s[-1], 10.0)
+        x, y = np.interp(t, s, Q[:, 0]), np.interp(t, s, Q[:, 1])
+        if not ((x >= x0) & (x < x1) & (y >= y0) & (y < y1)).any():
+            continue
+        if not any(x0 - PASS_PAD <= e[0] <= x1 + PASS_PAD and y0 - PASS_PAD <= e[1] <= y1 + PASS_PAD for e in ends[group]):
+            out.add(k)
+    return out
+
+
 def tunnels_step(root, report=None):
     t0 = time.time()
     lv = os.path.join(root, "levels", LEVEL_NAME)
     ter = Terrain(lv)
     cand = []
-    for kind, props, Q, joined, group in chain(lines()):
-        if len(Q) < 2:
-            continue
-        if not (ter.inside(*Q[0, :2]) or ter.inside(*Q[-1, :2])):
+    rows = [r for r in chain(lines()) if len(r[2]) > 1]
+    through = passing(rows, ZONE["core_local"]) if ZONE else set()
+    for k, (kind, props, Q, joined, group) in enumerate(rows):
+        if k not in through and not (ter.inside(*Q[0, :2]) or ter.inside(*Q[-1, :2])):
             continue
         cand.append(Tube(kind, props, Q, joined, group))
+        cand[-1].through = k in through
     res = {"candidates": len(cand), "tunnels": 0, "km": 0.0, "portals": 0, "holes": 0, "cap_triangles": 0,
            "cut_triangles": 0, "forest_removed": 0, "lights": 0, "ai_roads": 0, "list": []}
     if not cand:
@@ -944,8 +972,8 @@ def tunnels_step(root, report=None):
         tb.join(tops)
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
-    tubes = [tb for tb in cand if any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
-    print("tunnels: %d lines, %d with a live portal (%.0f s)" % (len(cand), len(tubes), time.time() - t0), flush=True)
+    tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
+    print("tunnels: %d lines, %d with a live portal or passing (%.0f s)" % (len(cand), len(tubes), time.time() - t0), flush=True)
     twin_heads(tubes)
     if not tubes:                                       # lines in the zone, none joins a road or track (ti_m2_3)
         return res

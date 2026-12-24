@@ -23,7 +23,8 @@ import shapely
 from config import DATA, WORK, ZONE, lv95_to_local
 import area
 
-URL = "https://public.madd.bfs.admin.ch/ti.zip"
+URL = "https://public.madd.bfs.admin.ch/%s.zip"
+CANTONS = ("ti", "gr", "ur", "vs") if ZONE else ("ti",)      # the Ticino zones on the border hold houses of the neighbours
 PINNED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "gwr_area.json.gz")
 OUT = os.path.join(WORK, "gwr.json")
 MARGIN = 150.0
@@ -31,12 +32,12 @@ FIELDS = {"EGID": int, "GKAT": int, "GKLAS": int, "GBAUJ": int, "GBAUP": int, "G
           "GAREA": int, "GSTAT": int, "GBEZ": str, "GGDENAME": str}
 
 
-def fetch():
-    dst = os.path.join(DATA, "gwr", "ti.zip")
+def fetch(canton="ti"):
+    dst = os.path.join(DATA, "gwr", canton + ".zip")
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     for attempt in range(5):
         try:
-            with requests.get(URL, stream=True, timeout=120) as r:
+            with requests.get(URL % canton, stream=True, timeout=120) as r:
                 r.raise_for_status()
                 with open(dst + ".part", "wb") as f:
                     for chunk in r.iter_content(1 << 20):
@@ -76,7 +77,11 @@ def read(zpath):
 def main(pin=False, add=False):
     pin = pin or ZONE is not None                    # a Ticino zone: the pinned extract is the Malcantone's (scratch checkout)
     if pin or add or not os.path.exists(PINNED):
-        rows = read(fetch())
+        rows = []
+        for canton in CANTONS:
+            part = read(fetch(canton))
+            print("GWR", canton, len(part), "buildings in the area", flush=True)
+            rows += part
         date = time.strftime("%Y-%m-%d")
         if add and os.path.exists(PINNED):
             old = json.load(gzip.open(PINNED, "rt", encoding="utf-8"))

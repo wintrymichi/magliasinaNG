@@ -1,4 +1,5 @@
-# 2026-12-24: the 31 zones on the border of the canton, with the survey exports of Ticino and of GR, UR, VS
+# 2026-12-24: the 31 zones on the border of the canton and ti_2_3, with the survey and the building register of GR, UR, VS too
+ti_2_3
 ti_0_8
 ti_0_9
 ti_1_8
