@@ -632,6 +632,7 @@ namespace MagliasinaLauncher
             s.Save();
             ApplyTexts();
             Render();
+            _ = DiaryTick();     // the Discord status in the new language
         }
 
         void Options_Changed(object sender, RoutedEventArgs e)

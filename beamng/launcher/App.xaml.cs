@@ -291,8 +291,8 @@ namespace MagliasinaLauncher
                 if (now != null && settings.DiscordStatus)
                     using (var d = new Discord())
                     {
-                        await d.Show(T.F("discord.near", now.Place), "Malcantone, Ticino", DateTime.UtcNow);
-                        await d.Show(T.F("discord.near", now.Place + " 2"), "Malcantone, Ticino", DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
+                        await d.Show(T.F("discord.near", now.Place + " 2"), MagliasinaLauncher.MainWindow.LevelName(now.Level), DateTime.UtcNow);
                         await Task.Delay(500);
                     }
                 if (Diary.Marks(user).FirstOrDefault() is Diary.Mark last) { Diary.Remove(user, last); Log.Write("diary marks left: " + Diary.Marks(user).Count); }
