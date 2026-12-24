@@ -62,10 +62,23 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   A new step that makes an edge needs nothing of its own: wheel_ramps runs last and finds it.
 - In perf_collision's shapes all the asphalt is called `mp_road_asphalt` (one name per ground type): yards cannot be told from
   roads there. The first reading ("269 km of road edges, road_lips did not work") was wrong for this reason.
-- decimate() may move the upper line of a strip by its border tolerance: 8 mm made a crack along the kerb in which the probe
-  still found the whole step. The line of a ramp that touches a kerb gets 2 mm (RIM).
-- Walls higher than KERB_MAX (20 cm) on the asphalt keep their side: a ramp over a 40 cm wall would throw the car over it.
-  They can still cut a tyre, as in reality.
+- The first version (e4f1508, handed over and called back the same day) was judged only by "how many old steps are left" (506 -> 59)
+  and looked done. Two independent checks found what that number cannot show: 55 places in lanes with an invisible ramp over
+  45 cm high, 6 km of ramps of walls over 20 cm on the road, 36 km of NEW vertical edges at the sides of the ramps. For anything
+  invisible measure also the harm: height over the base ground in the driven lanes, and edges that were not there before.
+- Causes: a piece was built when one of its three places had a foot and borrowed it for the others (a wall that rises got a ramp
+  of up to 0.9 m); each end looked for its foot alone, so the foot line hung over the ground between them; the limit for
+  walls was tested 3 cm from the wall only; the distance to the road at the middle of a border of 30 m.
+- Now: all three places or no ramp, one slope and one length per cell, the foot always under the ground, cones turned round an open
+  side until it is covered. In lanes 12 -> 1 m2 over 45 cm, new edges on paved ground over 5 cm 5.7 -> 1.7 km.
+- The sides that stay open are at the top of steep banks. Making the feet of neighbouring cells equal (one long strip) gave 15 %
+  fewer triangles and twice as many new edges: left out. decimate() may move the upper line by RIM only: 8 mm made a crack along
+  the kerb in which the probe still found the whole step.
+- Walls higher than KERB_MAX (20 cm) on the asphalt keep their side and can still cut a tyre, as in reality.
+- The Ticino makes its collision again while one drives: `road=3, tile=256` (only beside driven roads, smaller shapes) gives
+  0.5 M triangles on ti_0_m1 instead of 1.46 M.
+- `ruff_check.py` says "no new findings (0 in the baseline)" and "fixed ..." for everything when ruff is not installed: check
+  `python -m ruff --version` first.
 
 ## Pavements and kerbs (sidewalks)
 
