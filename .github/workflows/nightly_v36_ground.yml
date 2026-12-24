@@ -2,7 +2,8 @@
 # quando il malcantone ha finito le scarpate provalo sul pc"). It takes the two zips of the released v3.5 and runs STEPS
 # on them, in the order of build_level.FINISH: the roads first (road_humps, pavements, wall_tops), then the terrain in the
 # place of the terrain skin (one_ground), the look of its banks (bank_ground) and its colours; then the cross of Bedigliora
-# at the right junction, and last the time trials, with the rally stage 005, on the new roads (race_ground, perf_race).
+# at the right junction, the guard rails along the edge of the road (rails_fix), the time trials, with the rally stage 005,
+# on the new roads (race_ground, perf_race), and last the ramps against punctures (wheel_ramps).
 # The map becomes ONE zip: there is no _skin zip any more.
 # Only the files that changed are packed again, so the rest of the zip keeps its bytes (small updates for the launcher).
 # Runs when beamng/nightly/v36_ground_stamp.txt changes on this branch. The stamp's first word:
@@ -97,8 +98,10 @@ jobs:
         bank_ground:bank_ground:bank_ground_step
         ground_colours:ground_colours:ground_colours_step
         croce_bedigliora:croce_bedigliora:croce_bedigliora_step
+        rails_fix:rails_fix:rails_fix_step
         race_ground:race_ground:race_ground_step
         perf_race:perf_race:race_step
+        wheel_ramps:wheel_ramps:wheel_ramps_step
     steps:
       - name: Disk space
         run: |
