@@ -2028,6 +2028,9 @@ Mistakes of the comparison itself, to not repeat:
   materials have the same name with other content; the first zone's win, so old zones get the new roofs and rock.
 - The survey of the whole canton exists as one GeoPackage export of geodienste.ch (one export a day per person, by hand, 407 MB zipped): draft
   `catasto-ticino`, read by download_av.py through MAGLIASO_AV_GPKG. The zone builds make no request to geodienste.ch any more.
+  The border zones use a second export (GR, UR, VS in one file, 1.07 GB). The files are listed with their sha256 in
+  beamng/ticino/av_files.txt. The order form of geodienste.ch wants an e-mail and the preparation only starts when the
+  link of the confirmation mail is opened; the page stays at 0% until reloaded (ready 7 minutes after the confirmation).
 - A new ticino-nightly: keep the old zips until the launcher's difference files are made from them (launcher thread, 2026-12-24).
 - The export holds only its canton, the WFS answered for all of them: compared with the counts in the October logs, 48 zones left to build have
   the same features, 31 border zones lose the Mesolcina, the Leventina's neighbours in Uri or Valais (ti_3_4: 6,539 land cover
