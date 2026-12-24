@@ -800,7 +800,8 @@ jobs:
             $p = Start-Process -FilePath out/MagliasinaNG.exe -ArgumentList $a -PassThru
             $t = Get-Date
             while (-not $p.HasExited) {
-              if ($stopAt -and (Get-ChildItem $mods -Filter '*.part' | Where-Object Length -gt $stopAt)) { $p.Kill(); Start-Sleep 1; return -1 }
+              # by the launcher's log: Windows shows the old length of a file that is still open
+              if ($stopAt -and (Get-Content $logf -Tail 1 -ErrorAction SilentlyContinue) -match ' patch 1/1 \S+ (\d+)/' -and [long]$Matches[1] -gt $stopAt) { $p.Kill(); Start-Sleep 1; return -1 }
               if (((Get-Date) - $t).TotalMinutes -gt 12) { $p.Kill(); return -2 }
               Start-Sleep -Milliseconds 100
             }
@@ -829,7 +830,8 @@ jobs:
           $c = Run @('--install', 'nightly') 200000000
           Write-Host "stopped: $c"; if ($c -ne -1) { Get-Content $logf; $bad += "the first run was not stopped: $c" }
           $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "map update: exit $c" }
-          $null = Built $n 20000000 'map update, resumed'
+          $m = Built $n 20000000 'map update, resumed'
+          if ($m.Success -and [int]$m.Groups[2].Value -ne 0) { $bad += 'map update: files of a good old zip not used' }
           if (Test-Path (Join-Path $mods $o)) { $bad += 'the old map zip was not removed' }
           if (Get-ChildItem $mods -Filter '*.part*') { $bad += 'parts left over' }
           Get-Content $logf; Clear-Content $logf

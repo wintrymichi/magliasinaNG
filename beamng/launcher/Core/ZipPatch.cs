@@ -325,7 +325,12 @@ namespace MagliasinaLauncher.Core
                 {
                     data = await Task.Run(() =>
                     {
-                        if (m.Kind == Kind.Copy) return Packed(m.From);
+                        if (m.Kind == Kind.Copy)
+                        {
+                            var same = Packed(m.From);
+                            // the same content and even the same length, but packed by another program
+                            return !m.Deflated || Checks(m, same) ? same : Deflate(Content(m.From));
+                        }
                         var c = Content(m.From);
                         if (m.With.Length > 0) c = Apply(c, m.With, m.Full);
                         return m.Deflated ? Deflate(c) : c;
