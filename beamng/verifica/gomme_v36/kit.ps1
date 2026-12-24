@@ -13,7 +13,8 @@ param([Parameter(Mandatory = $true)][string]$Step, [string]$What = "",
       [string]$Results = "$env:USERPROFILE\Desktop\claude code\gomme_v36_prova",
       [string]$Zip = "D:\scarpate_test\magliaso_pura_v3.6_nightly.zip",
       [string]$ZipSha = "bedb6c6b6e4e15f728c261da700b324e223ece5497ac66a5214a572b49882bfe", [int]$TimeoutMin = 120,
-      [ValidateSet("edges", "where", "steps", "again", "layers", "noburst")][string]$Test = "noburst")
+      [ValidateSet("edges", "where", "steps", "again", "layers", "noburst")][string]$Test = "noburst",
+      [switch]$LauncherIdle)   # the launcher is open and nobody uses it: it installs only when it opens or on a click
 # (the public nightly of today has the same name as the test zip and can be installed: in mods the test has a name of its own)
 $InMods = "gomme_test_magliaso.zip"                     # (the launcher deletes magliaso_pura_* zips it does not know)
 $ErrorActionPreference = "Stop"
@@ -36,7 +37,7 @@ $over = Join-Path $User "levels\magliaso_pura"
 function Assert-GameClosed {
     if (Get-Process "BeamNG.drive.x64" -ErrorAction SilentlyContinue) { throw "BeamNG is running (michi may be playing): ask before closing it" }
     # (the launcher installs updates when it opens and writes mods\db.json: 2026-12-24, in the middle of a prep)
-    if (Get-Process "MagliasinaNG" -ErrorAction SilentlyContinue) { throw "the launcher is open (michi is about to play): wait" }
+    if (-not $LauncherIdle -and (Get-Process "MagliasinaNG" -ErrorAction SilentlyContinue)) { throw "the launcher is open (michi is about to play): wait" }
 }
 
 function Show-Mods {
