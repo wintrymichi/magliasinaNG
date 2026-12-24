@@ -24,7 +24,7 @@ import numpy as np
 import shapely
 import shapely.affinity
 from scipy import sparse
-from scipy.ndimage import grey_closing, gaussian_filter1d, median_filter, uniform_filter1d
+from scipy.ndimage import grey_closing, grey_dilation, gaussian_filter1d, median_filter, uniform_filter1d
 from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
@@ -56,8 +56,14 @@ FAIR_IN = 0.08         # m the curve may lie outside the asphalt; where it lies 
 FAIR_PULL, FAIR_MAX = 2.5, 300.0  # by this much more every round, up to this weight
 PIT, PIT_DEEP = 13, 0.35            # cross sections, m: asphalt narrower for less than this is a patch of something else on it
 GAP_PULL = 0.01        # weight of the way between two measured stretches: enough that the curve does not swing out there
+END, END_MOVE = (15.0, 35.0), 0.4   # m from the end of a road; m a centre line may move there
+SHORT_ROAD = 20.0      # m: the lines of a shorter road (a slip lane by an island) stay as they are
+END_PAST = 3.2         # m a line goes on past the old one at the end of a road
+STRAY_END, STRAY_EDGE = 0.6, 0.9   # m a line may move at the end of a road; an edge line that lay well along the asphalt
+DRAW_IN = 1.0          # m an edge line is drawn in where the asphalt is narrower than its curve; more: it is left out
 ON_ASPHALT = 0.09      # m of asphalt beside the middle of a line, or it is left out there
 # --- the old lines
+FLAT = 0.93            # normal z of a face that is asphalt to paint on
 LINE_W = (0.09, 0.21)  # m: the width of a strip that is a line
 LINE_LEN = 0.22        # m: a shorter one is something else (the dashes of a guide line inside a hairpin are 0.3 m)
 ALONG = 0.87           # cosine: a line of a road runs along it
@@ -70,6 +76,7 @@ GUIDE_GAP = 7.0        # m: dashes of a guide line this close are one, but for a
 GUIDE_MIN = 4.0        # m: a guide line shorter than this inside an edge line becomes a part of it
 PATTERN = {1: (1.0, 2.0), 2: (2.0, 4.0), 3: (3.0, 6.0), 4: (4.0, 2.0)}       # dash, gap (swiss_markings.json)
 MIN_LINE = 0.5         # m
+SCRAP_BESIDE = 1.3     # m: a lone dash this close to a new line goes
 SCRAP = 4.0            # m: shorter pieces of an old line that fits no road go when a new one lies beside them
 BEDIGLIORA = {"main": np.array([-1779.8, 1777.8]), "cross": np.array([-1779.3, 1773.0]),        # the junction, its island
               "give_way": np.array([[-1777.2, 1773.8], [-1772.9, 1772.8]]),       # from the island to the edge of the lane up
@@ -224,7 +231,7 @@ def _edges(r, ii, t, on):
                               mode="nearest")
         good = np.isfinite(m) & (m < usual + mr.MOUTH_JUMP)
         edge = median_filter(full, size=EDGE_MED, mode="nearest")
-        good &= edge > grey_closing(edge, size=min(PIT, len(m) | 1), mode="nearest") - PIT_DEEP
+        good &= edge > grey_closing(np.minimum(edge, usual), size=min(PIT, len(m) | 1), mode="nearest") - PIT_DEEP
         e = fair_edge(se, edge, good, side * curv)
         e, raw = side * np.interp(r.s, se, e), side * np.interp(r.s, se, full)
         # the edge as markings_rules took it: the old lines are told apart by it
@@ -293,15 +300,18 @@ def assign(roads, C, D, piece, wt):
         way = np.minimum(way, np.abs(np.stack([t - r.eR[j] - inset, np.where(half > 1.5, t - c, 9.0), t - r.eL[j] + inset])))
         pl, way = way.argmin(0) - 1, way.min(0)
         got.append(np.stack([i, np.full(len(i), k), r.s[j] + al, way, pl,
-                             1.5 - np.minimum(way, 1.0) + 0.5 * min(r.L, 1000.0) / 1000], 1)[ok])
-    G = np.concatenate(got)
+                             1.5 - np.minimum(way, 1.0) + 0.5 * min(r.L, 1000.0) / 1000 -
+                             0.4 * (np.minimum(r.s[j], r.L - r.s[j]) < 4.0)], 1)[ok])     # (there it lies on the other road)
+    G = np.concatenate(got) if got else np.zeros((0, 6))
+    road, out = np.full(n, -1), np.zeros((n, 3))
+    if not len(G):
+        return road, out[:, 0], out[:, 1], out[:, 2].astype(int)
     i, k = G[:, 0].astype(int), G[:, 1].astype(int)
     pair, inv = np.unique(piece[i] * len(roads) + k, return_inverse=True)
     strip = pair // len(roads)
     place = np.zeros((len(pair), 3))
     np.add.at(place, (inv, G[:, 4].astype(int) + 1), wt[i])
     side = place.argmax(1) - 1                           # one strip has one place on a road
-    road, out = np.full(n, -1), np.zeros((n, 3))
     for _ in range(4):
         free = (road[i] < 0) & (G[:, 4] == side[inv])
         score = np.bincount(inv, wt[i] * G[:, 5] * free, len(pair))
@@ -370,6 +380,55 @@ def even(a, b, d, g):
     n = max(int(round((b - a - d) / (d + g))), 1)
     p = (b - a - d) / n
     return [(a + k * p, a + k * p + d) for k in range(n + 1)]
+
+
+def centre(r):
+    """The offsets of the centre line. At the ends of a road the edges are those of the road it meets, and the middle of the
+    two swings sideways: there it stays within END_MOVE of where markings_rules had it."""
+    t, old = (r.eL + r.eR) / 2, (r.oldL + r.oldR) / 2
+    over = (t - old) - np.clip(t - old, -END_MOVE, END_MOVE)
+    end = np.interp(np.minimum(r.s, r.L - r.s), END, (1.0, 0.0))
+    return t - gaussian_filter1d(over * end, 3.0 / STEP, mode="nearest")
+
+
+def edge_line(r, pl):
+    """The offsets of the edge line on the left (pl 1) or on the right (-1)."""
+    e, raw = (r.eL, r.rawL) if pl > 0 else (-r.eR, -r.rawR)
+    return pl * inside(e - mr.R["edge_off"], raw - ON_ASPHALT - 0.01)
+
+
+def astray(roads, C, piece, wt, road, st, place, n):
+    """Which of the n strips stay as they are, because their new line would go astray: at the end of a road, where it turns
+    into the other one, or an edge line well inside of the asphalt edge the old one followed (an island beside the lane)."""
+    move, (end, wrong, short) = np.zeros(len(C)), np.zeros((3, len(C)), bool)
+    o = np.lexsort((place, road))
+    o = o[road[o] >= 0]
+    for g in np.split(o, np.flatnonzero((np.diff(road[o]) != 0) | (np.diff(place[o]) != 0)) + 1):
+        if not len(g):
+            continue
+        r, pl = roads[road[g[0]]], int(place[g[0]])
+        j = r.idx(st[g])
+        t = ((C[g, :2] - r.X[j]) * r.N[j]).sum(1)
+        new = centre(r) if pl == 0 else edge_line(r, pl)
+        move[g] = np.abs(new[j] - t)
+        short[g] = r.L < SHORT_ROAD
+        end[g] = (np.minimum(st[g], r.L - st[g]) < END[0])
+        if pl:
+            wrong[g] = (pl * (t - new[j]) > 0) & (np.abs(pl * ((r.rawL if pl > 0 else r.rawR)[j] - t) - mr.R["edge_off"]) < 0.35)
+    tot = np.maximum(np.bincount(piece, wt, n), 1e-9)
+    mean = np.bincount(piece, wt * move, n) / tot
+    return (np.bincount(piece, wt * short, n) > 0.5 * tot) | (mean > STRAY_END) & (np.bincount(piece, wt * end, n) > 0.5 * tot) | \
+        (mean > STRAY_EDGE) & (np.bincount(piece, wt * wrong, n) > 0.7 * tot)
+
+
+def inside(t, lim):
+    """The offsets t of an edge line, drawn in smoothly where the asphalt is a little narrower (lim) than the curve."""
+    over = np.maximum(t - lim, 0)
+    over[over > DRAW_IN] = 0
+    if not over.any():
+        return t
+    k = 1.5 / STEP
+    return t - gaussian_filter1d(grey_dilation(over, size=2 * int(round(3 * k)) + 1, mode="nearest"), k, mode="nearest")
 
 
 def beside(r, off):
@@ -502,12 +561,18 @@ def straighten(roads, W, Y, S, log=print):
     """The white paint again: (triangles, figures). W, Y: the white and yellow triangles, S: the paved faces."""
     lab, area, width, length, reach = strips(W)
     is_line = (width > LINE_W[0]) & (width < LINE_W[1]) & (length > LINE_LEN) & (length > 1.4 * width) & \
-        ((reach > 0.9 * length) | (length > SOLID))     # (a letter's strokes are longer than the letter)
+        ((reach > np.where(length < 4.5, 0.97, 0.9) * length) | (length > SOLID))     # (a letter's strokes are longer than the letter)
     e = np.stack([W[:, 1] - W[:, 0], W[:, 2] - W[:, 1], W[:, 0] - W[:, 2]], 1)[:, :, :2]
     ln = np.hypot(e[:, :, 0], e[:, :, 1])
     mid = np.argsort(ln, 1)[:, 1]                       # of the triangles of a strip the middle edge runs along it
     k = np.arange(len(W))
     D = e[k, mid] / np.maximum(ln[k, mid], 1e-9)[:, None]
+    # of a short strip the way as a whole: in its last sliver the middle edge runs across
+    P = W[:, :, :2] - (np.stack([np.bincount(lab, W[:, :, i].mean(1)) / np.bincount(lab) for i in (0, 1)], 1))[lab][:, None]
+    xx, yy, xy = (np.bincount(lab, (P[:, :, a] * P[:, :, b]).sum(1)) for a, b in ((0, 0), (1, 1), (0, 1)))
+    way = np.arctan2(2 * xy, xx - yy) / 2
+    whole = length[lab] < 2.0
+    D[whole] = np.column_stack([np.cos(way), np.sin(way)])[lab[whole]]
     use = np.flatnonzero(is_line[lab])
     # samples along every strip (the triangles of a straight one may be long)
     m = np.maximum(np.ceil(ln[use, mid[use]] / 0.5).astype(int), 1)
@@ -523,6 +588,7 @@ def straighten(roads, W, Y, S, log=print):
     on = np.bincount(piece, wt * (road >= 0), len(area))
     odd = np.bincount(piece, wt * ((road >= 0) & (place == 0) & (np.abs(off) > SAME_PLACE)), len(area))
     gone = is_line & (on > SHARE * np.maximum(tot, 1e-9)) & (odd < 0.3 * np.maximum(on, 1e-9))
+    gone &= ~astray(roads, C, piece, wt, road, st, place, len(area))
     use = gone[piece] & (road >= 0)
     # (road, place, strip) -> from, to
     key = np.stack([road[use], place[use], piece[use]], 1)
@@ -540,12 +606,13 @@ def straighten(roads, W, Y, S, log=print):
     new, rep = [], {"strips": int(is_line.sum()), "strips_laid_again": int(gone.sum()), "roads": len(roads),
                     "old_m": round(float(length[gone].sum())), "kept_m": round(float(length[is_line & ~gone].sum()))}
     inset, w = mr.R["edge_off"], mr.R["w"]
-    first = np.flatnonzero(np.r_[True, (np.diff(K[:, :2], axis=0) != 0).any(1)])
+    first = np.flatnonzero(np.r_[True, (np.diff(K[:, :2], axis=0) != 0).any(1)]) if len(K) else np.zeros(0, int)
+    slot, seen = first[np.searchsorted(first, inv, "right") - 1] if len(K) else inv, C[use][:, :2]
     for i, j in zip(first, np.r_[first[1:], len(K)]):
         r, pl = roads[K[i, 0]], int(K[i, 1])
         iv = [(float(a), float(b)) for a, b in zip(lo[i:j], hi[i:j]) if b - a > 0.2]
         if pl == 0:
-            t = (r.eL + r.eR) / 2
+            t = centre(r)
             no = mr.merge([(a, a + STEP) for a in r.s[np.isfinite(cross.query(r.at(r.s, t), distance_upper_bound=0.9)[0])]], 1.5) \
                 if cross is not None else []
             got = centre_runs(iv, no)
@@ -553,26 +620,46 @@ def straighten(roads, W, Y, S, log=print):
             pieces = mr.subtract(pieces, no) if any(b - a > SOLID for a, b in pieces) else pieces
             allowed = (t < r.rawL - ON_ASPHALT) & (t > r.rawR + ON_ASPHALT)
         else:
-            t = (r.eL if pl > 0 else r.eR) - pl * inset
+            t = edge_line(r, pl)
             got = edge_runs(iv)
             pieces = [p for a, b, solid in got for p in ([(a, b)] if solid else even(a, b, *mr.R["guide"]))]
             allowed = pl * ((r.rawL if pl > 0 else r.rawR) - t) > ON_ASPHALT
+        # at the end of a road not beyond the old line: there the road's axis runs on over the lanes of the other one
+        end = np.minimum(r.s, r.L - r.s) < END[0]
+        allowed[end] &= np.isfinite(cKDTree(seen[slot == i]).query(r.at(r.s, t)[end], distance_upper_bound=END_PAST)[0])
         new += lay(r, pieces, t, allowed & r.paved, w)
     tris = [strip_tris(P, z, ww, S) for P, z, ww in new]
     # a scrap of an old line beside a new one goes too
     if new:
-        kd = cKDTree(np.concatenate([P for P, _, _ in new]))
+        at = np.concatenate([P for P, _, _ in new])
+        kd = cKDTree(at)
         mid = np.stack([np.bincount(lab, W[:, :, i].mean(1)) / np.bincount(lab) for i in (0, 1)], 1)
         gone |= is_line & (length < SCRAP) & np.isfinite(kd.query(mid, distance_upper_bound=0.6)[0])
+        # a dash a little further from a new line along it (the middle of the lanes has moved)
+        way = np.concatenate([np.gradient(P, axis=0) for P, _, _ in new])
+        d, j = kd.query(mid, distance_upper_bound=SCRAP_BESIDE)
+        some = is_line & (length > GUIDE) & (length < SCRAP + 0.3) & np.isfinite(d)
+        run = np.zeros((len(area), 2))
+        run[lab] = D                                    # (any triangle of a short strip runs its way)
+        v = way[np.minimum(j, len(way) - 1)]
+        gone |= some & (np.abs((run * v).sum(1)) > 0.97 * np.hypot(*v.T))
         # and the last dashes of a guide line (in a hairpin some lie nearest to no place on the road)
         dash = np.flatnonzero(is_line & (length < GUIDE))
         _, chain = connected_components(cKDTree(mid[dash]).sparse_distance_matrix(cKDTree(mid[dash]), 1.3), directed=False)
         gone[dash] |= np.bincount(chain, gone[dash])[chain] > 0.5 * np.bincount(chain)[chain]
+        few = np.bincount(chain, ~gone[dash])[chain] < 5
+        gone[dash] |= few & np.isfinite(kd.query(mid[dash], distance_upper_bound=SCRAP_BESIDE)[0])
     letters, more, rep["zona"] = zona(W, lab, reach, area, S)
     more += at_bedigliora(roads, W, S)
     rep["new_m"] = round(sum(float(np.hypot(*np.diff(P, axis=0).T).sum()) for P, _, _ in new))
     log("straight_lines:", rep, flush=True)
     return np.concatenate([W[~gone[lab] & ~letters]] + tris + more), rep, new
+
+
+def flat_faces(T):
+    """The faces a line may lie on: not the slopes of the edges of the asphalt (road_lips, 24 degrees)."""
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    return T[n[:, 2] > FLAT * np.maximum(np.linalg.norm(n, axis=1), 1e-12)]
 
 
 def area_of(T):
@@ -613,7 +700,8 @@ def shapes_of(L, zi, tris, compiled, old):
                     perf_distance.set_last_size(f, cdae.decode(zi.read(f"{L.lv}/{rel}"))["smallestVisibleSize"])
                     data = open(f, "rb").read()
             files[f"{L.lv}/{rel}"] = data
-            rows.append(old.get((tx, ty)) or bng.tsstatic(f"/{L.lv}/{rel}", origin, collision=False, decal=False))
+            row = old.get((tx, ty)) or bng.tsstatic(f"/{L.lv}/{rel}", origin, collision=False, decal=False)
+            rows.append({**row, "shapeName": f"/{L.lv}/{rel}"})
     return files, rows
 
 
@@ -638,11 +726,15 @@ def straight_lines_step(root, report=None):
     for s in L.shapes:
         if s.group == "roads/surfaces":
             for m, T in L.tris(s, keep=lambda m: m in ROAD_MATS or m in CARRIAGE_MATS):
-                faces.setdefault(m, []).append(up_faces(T))
-    S = TriSurface(np.concatenate([t for T in faces.values() for t in T]))
-    carr = TriSurface(np.concatenate([t for m in CARRIAGE_MATS for t in faces.get(m, [])]))
+                faces.setdefault(m, []).append(flat_faces(T))
     items = f"{L.lv}/main/MissionGroup/AIRoads/items.level.json"
-    roads = long_roads([json.loads(ln) for ln in zi.read(items).decode("utf-8").splitlines() if ln.strip()])
+    paved, on = ([t for m in M for t in faces.get(m, []) if len(t)] for M in (faces, CARRIAGE_MATS))
+    roads = long_roads([json.loads(ln) for ln in zi.read(items).decode("utf-8").splitlines() if ln.strip()]) \
+        if on and items in zi.NameToInfo else []
+    if not roads:
+        print("straight_lines: no roads here", flush=True)
+        return _done(rep, report, t0)
+    S, carr = TriSurface(np.concatenate(paved)), TriSurface(np.concatenate(on))
     measure(roads, carr)
     white, more, _ = straighten(roads, net[WHITE], net.get(YELLOW, np.zeros((0, 3, 3))), S)
     rep.update(more)
@@ -654,7 +746,7 @@ def straight_lines_step(root, report=None):
         m = re.search(r"/roads/markings_net_([-+]\d+)_([-+]\d+)\.c?dae$", o.get("shapeName", ""))
         if m:
             old[int(m.group(1)), int(m.group(2))] = o
-        else:
+        elif o.get("shapeName", "").lstrip("/") not in mine:
             keep.append(o)
     files, new = shapes_of(L, zi, {names[m]: T for m, T in net.items()}, all(f.endswith(".cdae") for f in mine), old)
     parent = next((o["__parent"] for o in rows if "__parent" in o), "markings")

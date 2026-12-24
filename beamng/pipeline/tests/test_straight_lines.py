@@ -73,3 +73,29 @@ def test_a_wobbly_line_is_laid_straight():
     assert rep["strips_laid_again"] == 1 and len(new) == 1
     assert np.ptp(new[0][0][:, 1]) < 0.02 and abs(new[0][0][:, 1].mean() - (3.0 - mr.R["edge_off"])) < 0.06
     assert (T[0] == letter[0]).all()                     # the rest stays
+
+
+def flat_road(x0, x1, w=3.0):
+    q = np.array([[x0, -w, 0], [x1, -w, 0], [x1, w, 0], [x0, w, 0]], float)
+    return q[[[0, 1, 2], [0, 2, 3]]]
+
+
+def test_flat_faces_leaves_the_sloped_edge_out():
+    lip = np.array([[[0, 3, 0], [9, 3, 0], [9, 3.45, -0.2]]], float)
+    T = np.concatenate([flat_road(0, 9), lip])
+    assert len(sl.flat_faces(T)) == 2
+
+
+def test_no_road_takes_no_line():
+    C = np.array([[0.0, 0, 0], [1.0, 0, 0]])
+    road, *_ = sl.assign([], C, np.array([[1.0, 0], [1.0, 0]]), np.zeros(2, int), np.ones(2))
+    assert (road == -1).all()
+
+
+def test_an_edge_line_is_drawn_in_where_the_asphalt_is_narrower():
+    t, lim = np.full(400, 3.0), np.full(400, 3.2)
+    lim[180:220] = 2.6
+    new = sl.inside(t, lim)
+    assert (new <= lim + 0.02).all() and np.abs(np.diff(new)).max() < 0.2 and new[0] == 3.0
+    lim[180:220] = 1.0                                   # too far: the line stays where it is (and is left out there)
+    assert (sl.inside(t, lim) == t).all()
