@@ -48,8 +48,8 @@
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-9TX18W9YN3"></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
 <script src="consent.js?v=3.4" defer></script>
-<script src="i18n.js?v=3.6.1"></script>
-<link rel="stylesheet" href="style.css?v=3.6">
+<script src="i18n.js?v=3.6.1-2"></script>
+<link rel="stylesheet" href="style.css?v=3.6.1-2">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
@@ -80,12 +80,12 @@
 <section class="hero">
   <img src="img/overview-novaggio-miglieglia.jpg" alt="In game: Novaggio, Miglieglia and the Alto Malcantone from the air" fetchpriority="high">
   <div class="hero-text">
-    <a class="plate incoming" href="#ticino">Ticino incoming</a>
+    <a data-i18n="ticino.0" class="plate incoming" href="#ticino">Ticino available (experimental)</a>
     <h1 data-i18n="hero.1">Every road in the Malcantone, at 1:1.</h1>
     <p data-i18n="hero.2">A free map for BeamNG.drive: 58.6 km² of Canton Ticino between Lake Lugano and the Italian border. Built from Swiss survey data, not modelled by hand.</p>
     <div class="actions">
       <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
-      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · play the Malcantone now</small></a>
+      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
       <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Manual install <small>1 zip, 1.9 GB</small></a>
     </div>
     <p class="more">
@@ -98,19 +98,22 @@
 </section>
 
 <section id="ticino" class="ticino wrap">
-  <h2>Ticino incoming</h2>
+  <h2 data-i18n="ticino.0">Ticino available (experimental)</h2>
   <figure>
     <img src="img/ticino-lugano-lake.jpg" srcset="img/ticino-lugano-lake_s.jpg 800w, img/ticino-lugano-lake.jpg 1600w" sizes="(max-width: 1120px) 100vw, 1072px" width="1600" height="562" loading="lazy" alt="In game: Lugano and its lake from the air">
-    <figcaption data-i18n="ticino.1">Lugano from the lake. In-game screenshot of the Ticino map, work in progress.</figcaption>
+    <figcaption data-i18n="ticino.1">Lugano from the lake. In-game screenshot of the Ticino map.</figcaption>
   </figure>
   <div class="cols">
-    <p data-i18n="ticino.2">The map is growing from the Malcantone to the whole of Canton Ticino, with Lugano, Bellinzona, Locarno and Mendrisio. It is still being built and tested: it can't be downloaded yet, and there is no date.</p>
     <div>
-      <p data-i18n="ticino.3"><strong>Meanwhile, play the Malcantone.</strong> The launcher is free: it installs the map, keeps it up to date and starts the game on it.</p>
+      <p data-i18n="ticino.2">All of Canton Ticino in one map, from Chiasso to the Gotthard, with Lugano, Bellinzona, Locarno and Mendrisio. Open the <em>Ticino</em> tab of the launcher (Windows) and download all 87 zones, about 55 GB, or only the towns you choose. Keep about as much space again free on the disk.</p>
       <div class="actions">
         <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
-        <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · play the Malcantone now</small></a>
+        <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
       </div>
+    </div>
+    <div>
+      <p data-i18n="ticino.3"><strong>It is an experimental version.</strong> Most places have not been checked in the game yet: expect missing pieces, short stutters and no AI traffic. In the Gotthard road tunnel some stretches have no road surface and the car falls through; the fix comes with the next update. <a href="https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly">Notes and known faults</a></p>
+      <p data-i18n="ticino.4"><strong>The Malcantone is still the finished, stable map.</strong> You can keep both installed.</p>
     </div>
   </div>
 </section>

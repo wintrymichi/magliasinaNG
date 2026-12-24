@@ -11,7 +11,7 @@
  "header.7": "Download",
  "hero.1": "Cada estrada do Malcantone, em escala 1:1.",
  "hero.2": "Um mapa gratuito para BeamNG.drive: 58,6 km² do cantão do Ticino entre o lago de Lugano e a fronteira italiana. Construído com dados topográficos suíços, não modelado à mão.",
- "hero.3": "Baixar o launcher <small>Windows · jogue já o Malcantone</small>",
+ "hero.3": "Baixar o launcher <small>Windows · Malcantone e Ticino</small>",
  "hero.4": "Código no GitHub",
  "hero.donate": "Doar com PayPal",
  "hero.5": "Novaggio, Miglieglia e o Alto Malcantone. Captura de tela no jogo da v3.0, BeamNG.drive 0.39.4.",
@@ -307,8 +307,10 @@
  "safety.text2": "O mapa é uma simulação amadora: estradas, placas e limites podem ser diferentes dos reais. Não o use para aprender a dirigir, para se orientar ou para se preparar para correr em uma via pública. Cada um é responsável por como dirige: na medida permitida por lei, o autor não responde por acidentes, multas ou danos na vida real.",
  "safety.short": "É um jogo: na estrada real, respeite os limites.",
  "safety.board": "Estes tempos só valem no jogo: nunca tente repeti-los na estrada real.",
- "ticino.1": "Lugano vista do lago. Captura no jogo do mapa do Ticino, em desenvolvimento.",
- "ticino.2": "O mapa cresce do Malcantone para todo o cantão do Ticino, com Lugano, Bellinzona, Locarno e Mendrisio. Ainda está em construção e em testes: ainda não dá para baixar e não há data.",
- "ticino.3": "<strong>Enquanto isso, jogue o Malcantone.</strong> O launcher é gratuito: instala o mapa, mantém-no atualizado e abre o jogo diretamente nele.",
- "install.now": "<strong>O Malcantone já pode ser jogado agora.</strong> <a href=\"./#ticino\">O Ticino está a caminho</a> e ainda não dá para baixar."
+ "ticino.1": "Lugano vista do lago. Captura no jogo do mapa do Ticino.",
+ "ticino.2": "Todo o cantão do Ticino em um só mapa, de Chiasso ao Gotardo, com Lugano, Bellinzona, Locarno e Mendrisio. Abra a aba <em>Ticino</em> do launcher (Windows) e baixe todas as 87 zonas, cerca de 55 GB, ou só as cidades que escolher. Deixe livre no disco mais ou menos o mesmo espaço.",
+ "ticino.3": "<strong>É uma versão experimental.</strong> A maioria dos lugares ainda não foi verificada no jogo: conte com partes em falta, pequenas travadas e sem tráfego de IA. No túnel rodoviário do Gotardo falta o piso em alguns trechos e o carro cai no vazio; a correção chega com a próxima atualização. <a href=\"https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly\">Notas e defeitos conhecidos</a>",
+ "install.now": "<strong>Dois mapas, um launcher:</strong> o Malcantone estável e o <a href=\"./#ticino\">Ticino experimental</a>, na sua própria aba (cerca de 55 GB, ou só as cidades que escolher).",
+ "ticino.0": "Ticino disponível (experimental)",
+ "ticino.4": "<strong>O Malcantone continua a ser o mapa pronto e estável.</strong> Você pode manter os dois instalados."
 }

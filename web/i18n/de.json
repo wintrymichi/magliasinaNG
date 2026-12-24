@@ -11,7 +11,7 @@
  "header.7": "Download",
  "hero.1": "Jede Strasse im Malcantone, im Massstab 1:1.",
  "hero.2": "Eine kostenlose Karte für BeamNG.drive: 58,6 km² Kanton Tessin zwischen dem Luganersee und der italienischen Grenze. Gebaut aus Schweizer Vermessungsdaten, nicht von Hand modelliert.",
- "hero.3": "Launcher herunterladen <small>Windows · jetzt das Malcantone spielen</small>",
+ "hero.3": "Launcher herunterladen <small>Windows · Malcantone und Tessin</small>",
  "hero.4": "Quellcode auf GitHub",
  "hero.donate": "Mit PayPal spenden",
  "hero.5": "Novaggio, Miglieglia und das Alto Malcantone. Screenshot im Spiel von v3.0, BeamNG.drive 0.39.4.",
@@ -307,8 +307,10 @@
  "safety.text2": "Die Karte ist eine Hobby-Simulation: Strassen, Schilder und Tempolimits können von den echten abweichen. Benutze sie nicht, um fahren zu lernen, dich zu orientieren oder dich auf schnelles Fahren auf öffentlichen Strassen vorzubereiten. Jeder ist für seine Fahrweise selbst verantwortlich: Soweit gesetzlich zulässig, haftet der Autor nicht für Unfälle, Bussen oder Schäden im echten Leben.",
  "safety.short": "Das ist ein Spiel: Auf der echten Strasse gelten die Limits.",
  "safety.board": "Diese Zeiten zählen nur im Spiel: Versuche nie, sie auf der echten Strasse zu fahren.",
- "ticino.1": "Lugano vom See aus. Screenshot im Spiel aus der Tessin-Karte, in Arbeit.",
- "ticino.2": "Die Karte wächst vom Malcantone auf den ganzen Kanton Tessin, mit Lugano, Bellinzona, Locarno und Mendrisio. Sie wird noch gebaut und getestet: Man kann sie noch nicht herunterladen, und es gibt kein Datum.",
- "ticino.3": "<strong>Spiel inzwischen das Malcantone.</strong> Der Launcher ist gratis: Er installiert die Karte, hält sie aktuell und startet das Spiel direkt darauf.",
- "install.now": "<strong>Das Malcantone kannst du jetzt schon spielen.</strong> <a href=\"./#ticino\">Das Tessin ist unterwegs</a> und kann noch nicht heruntergeladen werden."
+ "ticino.1": "Lugano vom See aus. Screenshot im Spiel aus der Tessin-Karte.",
+ "ticino.2": "Der ganze Kanton Tessin in einer Karte, von Chiasso bis zum Gotthard, mit Lugano, Bellinzona, Locarno und Mendrisio. Öffne im Launcher (Windows) den Tab <em>Tessin</em> und lade alle 87 Zonen herunter, rund 55 GB, oder nur die Städte deiner Wahl. Halte auf der Festplatte noch einmal etwa gleich viel Platz frei.",
+ "ticino.3": "<strong>Das ist eine experimentelle Version.</strong> Die meisten Orte wurden im Spiel noch nicht geprüft: Rechne mit fehlenden Teilen, kurzen Rucklern und ohne KI-Verkehr. Im Gotthard-Strassentunnel fehlt auf einigen Abschnitten die Fahrbahn und das Auto fällt durch; die Korrektur kommt mit dem nächsten Update. <a href=\"https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly\">Hinweise und bekannte Fehler</a>",
+ "install.now": "<strong>Zwei Karten, ein Launcher:</strong> das stabile Malcantone und das <a href=\"./#ticino\">experimentelle Tessin</a> in einem eigenen Tab (rund 55 GB oder nur die Städte deiner Wahl).",
+ "ticino.0": "Tessin verfügbar (experimentell)",
+ "ticino.4": "<strong>Das Malcantone bleibt die fertige, stabile Karte.</strong> Du kannst beide installiert lassen."
 }
