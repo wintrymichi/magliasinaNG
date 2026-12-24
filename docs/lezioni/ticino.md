@@ -2014,3 +2014,9 @@ Mistakes of the comparison itself, to not repeat:
   camera of the reel kit showed it.
 - `castRayStatic(origin, dir, max)` gives back `max`, not nil, when it hits nothing: test `d < max`. The third wall test took five empty
   directions for walls at exactly 22.0 m and reported three "went through" (2026-12-24).
+- A start with an empty terrain cache folder (a new player's) gives the same colours and the same lap as a full one (Lugano 77.8 fps, 86
+  frames over 33 ms; full 77.6 and 80), 51 cache files made.
+- Magliaso with the slices that carry the view distances: longest frame of the double lap 208 -> 123 ms; texwarm.PATH_STATIC adds nothing
+  (127 ms). The frame at (1360, -2136) stays (177-261 ms, first show of a road_m3 shape).
+- Walls: four real ones hit at 50 and 100 km/h, none gone through. The ray has to go from both sides of the car too: twice it hit
+  a corner before the wall. A picture from 7 m behind the car often stands inside a house: check the camera with a ray.
