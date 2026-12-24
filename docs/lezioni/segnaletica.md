@@ -69,3 +69,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A strip that lies near two roads goes to one road as a whole; split by the nearest road it came out in two places.
 - NET_SHAPE of markings_net knows .dae only: on a level with .cdae it finds nothing and says nothing.
 - The text on the road was ZONE 30; in Ticino it is ZONA 30.
+- Second round (three agents looked at about 125 places, the code and the later steps together), faults of the first version:
+  the slopes of road_lips (24 degrees, same material as the road) passed as asphalt, so 8.4 km of line lay on them and 500 m
+  partly under the asphalt: only faces with a normal z over 0.93 count (FLAT). It showed only on a copy with all the steps.
+- At the end of a road its measured edges are those of the road it meets: the centre line swung sideways by up to 2 m. It may
+  move little there (centre, astray), and a dash there belongs rather to the other road.
+- A stretch where a yard cuts into the road left a gap in the edge line: the line is drawn in there (inside).
+- T and Z of STOP and ZONE are as long as they reach by 93 to 95 per cent: a short line needs 97.
+- A step that reads the coordinates of one junction must do nothing without roads, and must not fail on a small level.
+- The middle edge of a triangle runs along a strip, except in the sliver at the end of a dash (0.05 m of 0.53 m): that sliver
+  went to the side road and drew its line 4 m on into the main road. A short dash has the way of its corners together.
