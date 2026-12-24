@@ -23,18 +23,23 @@ least squares fit of the game's own triangles to those samples:
 Then the skin, its collision and its far versions go, with every reference to them (the scene, the tiles of
 perf_stream, the shapes of the races). What stood on the skin (bushes, rocks, trees) moves with the ground.
 The paved layers of the terrain (Asphalt, Concrete, Gravel) that had been hidden under the skin become the nearest
-natural layer.
+natural layer, without plants (QUIET).
+The steep faces of the yards (steep_yards: mp_hard_bank, 17 ha painted like the skin's earth) were a second ground of the
+same kind, with the same hard edges: the terrain takes their place too. In a build they go out of the road shapes (road_lips
+then gives the yards their new edges); in the shapes of a released level (.cdae: near, far and collision) their vertices go
+SINK m under the ground, so the ones along the yard's edge hang down from it like a skirt.
 
 It runs on a build (after everything that is placed on the ground, before lod) and on a released level (after
 perf_race). On a level without a skin it does nothing, so it is safe to run again. Local and without randomness: two
 zones of the Ticino that share a border get the same ground there.
 """
-import json, os, struct, sys, time
+import json, os, re, struct, sys, time
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy import ndimage as ndi
 import bng
 from config import LEVEL_NAME, TER_SQUARE
-from level_shapes import LevelShapes, read_rows
+from level_shapes import LevelShapes, moved, pairs, read_rows
 
 SUB = 6                # samples per side of a terrain square (0.25 m)
 BLOCK = 192            # terrain squares per side of a block of the fit ...
@@ -60,6 +65,14 @@ W_OVER = 3.0           # weight of a sample that comes out more than OVER_M over
 OVER_M = 0.10
 OUTER, SWEEPS = 14, 24
 PAVED = ("Asphalt", "Concrete", "Gravel")
+QUIET = {"Grass": "GrassVerge", "GardenGrass": "GardenGrassVerge", "ForestFloor": "ForestFloorVerge",     # the same
+         "ForestFloorLight": "ForestFloorVerge", "ForestFloorLitter": "ForestFloorVerge",                 # ground
+         "ForestFloor2": "ForestFloor2Verge", "ForestFloor2Light": "ForestFloor2Verge",                   # without
+         "ForestFloor2Litter": "ForestFloor2Verge", "BankWood": "Bank", "ForestRock": "Rock"}             # plants
+BANK = "mp_hard_bank"  # steep_yards: the steep faces of the yards
+SINK = 0.6             # m a bank face of a released yard goes under the ground
+ITEM_ON = 1.0          # m: a forest item no higher than this over the ground one saw stood on it (or in it)
+KEEP_FILES = ("t_steep_bank_b.color.png", "t_steep_bank_nm.normal.png")   # mp_hard_bank uses them
 
 
 # ---------------------------------------------------------------- the game's triangles as weights
@@ -158,21 +171,27 @@ def raster(T, x0, y0, step, ny, nx):
     return np.concatenate(out_k), np.concatenate(out_z)
 
 
-def top_of(k, z, n):
-    out = np.full(n, -np.inf)
-    np.maximum.at(out, k, z)
-    return out
-
-
 def up_faces(t, nz=UP_NZ):
     a = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
     return t[a[:, 2] > nz * np.maximum(np.linalg.norm(a, axis=1), 1e-12)]
 
 
 # ---------------------------------------------------------------- the fit
-def fit(H, free, even, V, wt, cap, stats=None, seen=None):
+def fit(H, free, even, V, wt, cap):
     """New heights of the vertices of a block (free: the ones that may move): the least squares fit of the game's ground
     to V at the samples (weights wt), under cap. V, wt, cap: (rows * SUB, columns * SUB)."""
+    r, c = np.nonzero(free)
+    if not len(r):
+        return H.astype(np.float64).copy()
+    r0, r1 = max(r.min() - 2, 0), min(r.max() + 2, H.shape[0] - 1)       # only the squares round the free ones
+    c0, c1 = max(c.min() - 2, 0), min(c.max() + 2, H.shape[1] - 1)
+    v, s = (slice(r0, r1 + 1), slice(c0, c1 + 1)), (slice(r0 * SUB, r1 * SUB), slice(c0 * SUB, c1 * SUB))
+    Z = H.astype(np.float64).copy()
+    Z[v] = _fit(H[v], free[v], even[r0:r1, c0:c1], V[s], wt[s], cap[s])
+    return Z
+
+
+def _fit(H, free, even, V, wt, cap):
     We, Wo = split_weights()
     nr, nc = H.shape[0] - 1, H.shape[1] - 1
     ev = even.ravel()
@@ -273,6 +292,9 @@ class Ground:
         self.lay = np.frombuffer(d, np.uint8, n * n, 5 + 2 * n * n).reshape(n, n)
         self.names = json.loads(self.zi.read(f"{lv}/theTerrain.terrain.json"))["materials"]
         self.shapes = LevelShapes(self.zi, lv)
+        self.skin = self.shapes.select(lambda s: s.group == SKIN_GROUP)
+        self.banks = [s for s in self.shapes.shapes if s.group == "roads/surfaces" and BANK in self.shapes.materials(s)]
+        self.faces = self.shapes.select(lambda s: s.group.split("/")[0] in CAP and s.group != "roads/markings")
 
     def heights(self, r0, r1, c0, c1):
         return self.z0 + self.q[r0:r1, c0:c1].astype(np.float64) * (self.maxh / 65535.0)
@@ -292,10 +314,10 @@ def clip_box(t, lo, hi):
              & (t[:, :, 1].min(1) < hi[1])]
 
 
-def block_samples(G, r0, r1, c0, c1, skin=None, others=None):
+def block_samples(G, r0, r1, c0, c1):
     """The samples of the squares r0..r1-1, c0..c1-1 (vertices r0..r1): dict of (rows * SUB, columns * SUB) arrays:
-    old: the terrain's ground; seen: the ground one saw; skin: is it the skin's; rock; hide: under a road or a wall;
-    cap: how high the ground may come."""
+    old: the terrain's ground; seen: the ground one saw; top: the same with the rock's relief; skin: was it covered;
+    rock; hide: under a road or a wall; cap: how high the ground may come."""
     step = G.sq / SUB
     ny, nx = (r1 - r0) * SUB, (c1 - c0) * SUB
     ox, oy = G.x0 + c0 * G.sq, G.y0 + r0 * G.sq
@@ -305,17 +327,19 @@ def block_samples(G, r0, r1, c0, c1, skin=None, others=None):
     old = ground(H, even)
     N = ny * nx
     earth, rock, fringe = (np.full(N, -np.inf) for _ in range(3))
-    sk = skin if skin is not None else near_box(G, G.shapes.select(lambda s: s.group == SKIN_GROUP), lo, hi)
-    for s in sk:
+    for s in near_box(G, G.skin, lo, hi):
         for mat, t in G.shapes.tris(s):
             k, z = raster(clip_box(t, lo, hi), ox, oy, step, ny, nx)
             np.maximum.at(rock if mat == ROCK else fringe if mat.startswith(FRINGE) else earth, k, z)
+    for s in near_box(G, G.banks, lo, hi):
+        for _, t in G.shapes.tris(s, lambda m: m == BANK):
+            np.maximum.at(earth, *raster(up_faces(clip_box(t, lo, hi)), ox, oy, step, ny, nx))
     fringe -= FRINGE_LIFT
     # the rock without its relief: ROCK_IN lower, then smoothed with the ground round it
     is_rock = np.isfinite(rock) & (rock > earth)
     base = np.maximum(np.where(is_rock, np.maximum(rock - ROCK_IN, earth), earth), fringe).reshape(ny, nx)
     is_rock = is_rock.reshape(ny, nx)
-    has = np.isfinite(base)
+    has = np.isfinite(base) & (base > old - 0.3)                   # (a skin under the ground covers nothing)
     seen = np.where(has, np.maximum(base, old), old)
     top = np.where(has, np.maximum(np.maximum(rock, earth), fringe).reshape(ny, nx), -np.inf)
     top = np.maximum(top, old)                                     # what one saw, with the rock's relief
@@ -328,13 +352,9 @@ def block_samples(G, r0, r1, c0, c1, skin=None, others=None):
     cap = np.full(N, np.inf)
     flat = seen.ravel()
     topf = top.ravel()
-    oth = others if others is not None else near_box(
-        G, G.shapes.select(lambda s: s.group.split("/")[0] in CAP), lo, hi)
-    for s in oth:
+    for s in near_box(G, G.faces, lo, hi):
         g = s.group.split("/")[0]
-        if s.group == "roads/markings":
-            continue
-        for mat, t in G.shapes.tris(s):
+        for mat, t in G.shapes.tris(s, lambda m: m != BANK):
             t = up_faces(clip_box(t, lo, hi))
             k, z = raster(t, ox, oy, step, ny, nx)
             if not len(k):
@@ -346,11 +366,6 @@ def block_samples(G, r0, r1, c0, c1, skin=None, others=None):
             np.minimum.at(cap, k[ok], z[ok] - EPS)
     return dict(H=H, even=even, old=old, seen=seen, top=top, skin=has, rock=is_rock, hide=hide.reshape(ny, nx),
                 cap=cap.reshape(ny, nx), box=(ox, oy, step))
-
-
-def disc(r):
-    y, x = np.mgrid[-r:r + 1, -r:r + 1]
-    return x * x + y * y <= r * r + 0.5
 
 
 def weights(S):
@@ -373,14 +388,384 @@ def weights(S):
     return wt, free, gap
 
 
-def do_block(G, r0, r1, c0, c1):
-    """The new heights of the vertices r0..r1-1, c0..c1-1 (None: nothing there), with the samples used."""
+def solve(G, r0, r1, c0, c1):
+    """The block with the vertices r0..r1-1, c0..c1-1 and its margin: the samples, and new: the heights of its vertices
+    (at: the first one). None: nothing covered there."""
     a0, a1 = max(r0 - MARGIN, 0), min(r1 + MARGIN, G.n - 1)
     b0, b1 = max(c0 - MARGIN, 0), min(c1 + MARGIN, G.n - 1)
     S = block_samples(G, a0, a1, b0, b1)
     if not S["skin"].any():
         return None
     wt, free, gap = weights(S)
-    Z = fit(S["H"], free, S["even"], S["seen"], wt, S["cap"])
-    S.update(wt=wt, free=free, gap=gap, new=Z, at=(a0, b0))
+    S.update(wt=wt, free=free, gap=gap, at=(a0, b0), new=fit(S["H"], free, S["even"], S["seen"], wt, S["cap"]))
     return S
+
+
+# ---------------------------------------------------------------- what goes with the ground
+def new_layers(G, S):
+    """The layer map of a solved block: a paved vertex of a square that the skin covered takes the nearest natural layer,
+    without its plants (a road may be over it)."""
+    a0, b0 = S["at"]
+    nr, nc = S["H"].shape
+    lay = G.lay[a0:a0 + nr, b0:b0 + nc].copy()
+    paved = np.isin(lay, [G.names.index(m) for m in PAVED if m in G.names])
+    sq = to_squares(S["skin"] & ~S["hide"]).any(1).reshape(nr - 1, nc - 1)
+    near = np.zeros((nr, nc), bool)
+    for a in (0, 1):
+        for b in (0, 1):
+            near[a:nr - 1 + a, b:nc - 1 + b] |= sq
+    todo = paved & near
+    if todo.any() and not paved.all():
+        i, j = ndi.distance_transform_edt(paved, return_distances=False, return_indices=True)
+        quiet = np.array([G.names.index(QUIET[m]) if QUIET.get(m) in G.names else k for k, m in enumerate(G.names)],
+                         np.uint8)
+        lay[todo] = quiet[lay[i[todo], j[todo]]]
+    return lay
+
+
+def at_samples(A, S, x, y):
+    """The array of samples A at the points x, y (bilinear)."""
+    ox, oy, step = S["box"]
+    u = np.clip((x - ox) / step - 0.5, 0, A.shape[1] - 1.001)
+    v = np.clip((y - oy) / step - 0.5, 0, A.shape[0] - 1.001)
+    j, i = np.floor(u).astype(np.int64), np.floor(v).astype(np.int64)
+    fu, fv = u - j, v - i
+    return ((A[i, j] * (1 - fu) + A[i, j + 1] * fu) * (1 - fv) + (A[i + 1, j] * (1 - fu) + A[i + 1, j + 1] * fu) * fv)
+
+
+def shift(S, P):
+    """How far the forest items at P (k, 3) move with the ground (0: stood elsewhere), and their old height over it."""
+    a, b = at_samples(S["top"], S, P[:, 0], P[:, 1]), at_samples(S["ground"], S, P[:, 0], P[:, 1])
+    over = P[:, 2] - a
+    return np.where((over < ITEM_ON) & (np.abs(b - a) > 0.01), b - a, 0.0), over
+
+
+class Items:
+    """The positions of the forest's items, and their files again with new heights."""
+
+    POS = re.compile(rb'"pos"\s*:\s*\[([^\]]*)\]')
+
+    def __init__(self, zi, lv):
+        self.zi = zi
+        self.files = [n for n in zi.namelist() if re.fullmatch(re.escape(lv) + r"/forest/[^/]+\.forest4\.json", n)]
+        P, self.first = [], [0]
+        for n in self.files:
+            p = [m.group(1) for m in map(self.POS.search, zi.read(n).splitlines()) if m]
+            P.append(np.array(b",".join(p).split(b","), np.float64).reshape(-1, 3) if p else np.zeros((0, 3)))
+            self.first.append(self.first[-1] + len(p))
+        self.P = np.concatenate(P) if P else np.zeros((0, 3))
+
+    def moved(self, dz):
+        """{file: bytes} of the files with an item that moves by dz (len(P),)."""
+        out = {}
+        for n, a, b in zip(self.files, self.first, self.first[1:]):
+            d = dz[a:b]
+            if not np.any(d):
+                continue
+            rows, k = [], 0
+            for ln in self.zi.read(n).splitlines():
+                if self.POS.search(ln):
+                    if d[k]:
+                        o = json.loads(ln)
+                        o["pos"][2] = round(o["pos"][2] + float(d[k]), 3)
+                        ln = json.dumps(o, separators=(",", ":")).encode("utf-8")
+                    k += 1
+                rows.append(ln)
+            out[n] = b"\n".join(rows) + b"\n"
+        return out
+
+
+# ---------------------------------------------------------------- the bank faces of the yards
+def touches(P, T, tol, tol_z):
+    """(n,) bool: a face of T passes within tol (from above) and tol_z (up and down) of the point."""
+    out = np.zeros(len(P), bool)
+    if len(P) and len(T):
+        p, t = pairs(P, T, tol)
+        q = T[t]
+        n = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+        z = q[:, 0, 2] - ((P[p, :2] - q[:, 0, :2]) * n[:, :2]).sum(1) / np.where(np.abs(n[:, 2]) > 1e-12, n[:, 2], 1e-12)
+        out[p[np.abs(P[p, 2] - z) <= tol_z]] = True
+    return out
+
+
+def drop_banks_dae(text):
+    """A road shape of a build without its bank faces (None: nothing else in it)."""
+    import tempfile
+    import optimize_level
+    V, N, UV, C, parts, node = optimize_level.parse(text)
+    mb = bng.MeshBuilder()
+    for mat, idx in parts:
+        if mat != BANK and len(idx):
+            mb.add(mat, V[idx[:, 0]], uvs=UV[idx[:, 2]], normals=N[idx[:, 1]], tris=np.arange(len(idx)).reshape(-1, 3),
+                   colors=C[idx[:, 3]] if C is not None and idx.shape[1] > 3 else None)
+    if not mb.parts:
+        return None
+    base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "s.dae")
+        mb.write_dae(path, name=base, origin=(0, 0, 0), detail=int(detail))
+        with open(path, "rb") as f:
+            return f.read()
+
+
+def sink_banks(G, out, rep):
+    """The bank faces go: out[file] = the new bytes of the road shapes that had some."""
+    if not G.banks:
+        return
+    rep["bank_m2"] = 0.0
+    done = {}
+    for s in G.banks:
+        t = np.concatenate([t for _, t in G.shapes.tris(s, lambda m: m == BANK)])
+        rep["bank_m2"] += float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2)
+        done.setdefault(tuple(s.pos), []).append(up_faces(t))
+        if s.file.endswith(".dae"):
+            new = drop_banks_dae(G.zi.read(s.file).decode("utf-8"))
+            if new is not None:
+                out[s.file] = new
+    rep["bank_m2"] = round(rep["bank_m2"])
+    if not any(s.file.endswith(".cdae") for s in G.banks):
+        return
+    B = np.concatenate([t for v in done.values() for t in v])
+    flat = []
+    for s in G.faces:
+        if s.group.split("/")[0] == "roads" and G.shapes.bounds(s) is not None:
+            flat += [up_faces(t) for _, t in G.shapes.tris(s, lambda m: m != BANK)]
+    flat = np.concatenate(flat)
+    flat = flat[near_cells(flat, B)]
+    sunk = []
+
+    def change(W, exact):
+        dz = np.zeros(len(W))
+        i = np.flatnonzero(near_cells(W[:, None, :], B))
+        i = i[touches(W[i], B, 0.03, 0.12 if exact else 0.4)]
+        i = i[~touches(W[i], flat, 0.03 if exact else 0.15, 0.05 if exact else 0.4)]
+        dz[i] = -SINK
+        sunk.append(len(i))
+        return dz
+    n = len(out)
+    for s in G.shapes.shapes + G.shapes.others:
+        if s.group == "roads/surfaces" and s.file.endswith(".cdae"):
+            new = moved(G.zi, s, change)
+            if new is not None:
+                out[s.file] = new
+    rep.update(bank_vertices_sunk=sum(sunk), bank_files=len(out) - n)
+
+
+def near_cells(T, B, cell=4.0):
+    """(k,) bool: the triangles (or points, (k, 1, 3)) of T in a cell that a triangle of B touches."""
+    def keys(X):
+        return X[..., 0] * 4_000_003 + X[..., 1]
+    lo, hi = np.floor(B[:, :, :2].min(1) / cell).astype(np.int64), np.floor(B[:, :, :2].max(1) / cell).astype(np.int64)
+    w = int(max((hi - lo).max() + 1, 1))
+    have = np.unique(np.concatenate([keys(np.minimum(lo + (i, j), hi)) for i in range(w) for j in range(w)]))
+    a, b = np.floor(T[:, :, :2].min(1) / cell).astype(np.int64), np.floor(T[:, :, :2].max(1) / cell).astype(np.int64)
+    hit = np.zeros(len(T), bool)
+    w = int(max((b - a).max() + 1, 1))
+    for i in range(min(w, 64)):
+        for j in range(min(w, 64)):
+            hit |= np.isin(keys(np.minimum(a + (i, j), b)), have)
+    return hit
+
+
+# ---------------------------------------------------------------- the skin goes
+def drop_skin(G, out):
+    """out: the scene, the tiles and the races without the skin, and its files (None: remove)."""
+    zi, lv = G.zi, G.lv
+    grp = f"{lv}/main/MissionGroup/{SKIN_GROUP}/items.level.json"
+    gone = set()
+    if grp in zi.NameToInfo:
+        gone = {o["name"] for o in read_rows(zi, grp) if o.get("name")}
+        out[grp] = None
+    parent = f"{lv}/main/MissionGroup/{os.path.dirname(SKIN_GROUP)}/items.level.json"
+    if parent in zi.NameToInfo:
+        rows = zi.read(parent).decode("utf-8").splitlines()
+        keep = [r for r in rows if not (r.strip() and json.loads(r).get("name") == os.path.basename(SKIN_GROUP)
+                                        and json.loads(r).get("class") == "SimGroup")]
+        if len(keep) < len(rows):
+            out[parent] = ("\n".join(keep) + "\n").encode("utf-8")
+    pre = f"/{lv}/{SKIN_DIR}/"
+    idx, tiles = f"{lv}/stream/index.json", {}
+    for t in G.shapes.tiles:
+        ent = json.loads(zi.read(t))
+        keep = [e for e in ent if not (e["s"] if isinstance(e["s"], str) else e["s"][0]).startswith(pre)]
+        gone |= {e["n"] for e in ent if e.get("n") and e not in keep}
+        key = re.search(r"/t_(-?\d+_-?\d+)\.json$", t).group(1)
+        if keep:
+            tiles[key] = len(keep)
+        if len(keep) < len(ent):
+            out[t] = json.dumps(keep, separators=(",", ":")).encode("utf-8") if keep else None
+    if idx in zi.NameToInfo:
+        o = json.loads(zi.read(idx))
+        o["tiles"] = {k: tiles[k] for k in o["tiles"] if k in tiles}
+        o["objects"] = sum(tiles.values())
+        out[idx] = json.dumps(o, separators=(",", ":")).encode("utf-8")
+    races = f"{lv}/stream/races.json"
+    if races in zi.NameToInfo:
+        o = json.loads(zi.read(races))
+        for r in o["races"].values():
+            r["near"] = [n for n in r["near"] if n not in gone]
+        out[races] = json.dumps(o, separators=(",", ":")).encode("utf-8")
+    used = b"".join(zi.read(n) for n in zi.NameToInfo if n.endswith("materials.json") and SKIN_DIR not in n)
+    for n in zi.NameToInfo:
+        if n.startswith(pre[1:]) and not (os.path.basename(n) in KEEP_FILES and os.path.basename(n).encode() in used):
+            out[n] = None
+
+
+# ---------------------------------------------------------------- the step
+_G = None
+
+
+def _init(root, bounds):
+    global _G
+    _G = Ground(root)
+    _G.shapes._bounds.update(bounds)
+
+
+def slope_of(S):
+    """Degrees of the new ground at the samples."""
+    gy, gx = np.gradient(S["ground"], S["box"][2])
+    return np.degrees(np.arctan(np.hypot(gx, gy)))
+
+
+def _block(job):
+    """One block solved: its core's new heights (steps of the .ter) and layers, the shift of its items, its figures."""
+    r0, r1, c0, c1, P = job
+    G = _G
+    S = solve(G, r0, r1, c0, c1)
+    if S is None:
+        return None
+    a0, b0 = S["at"]
+    S["ground"] = ground(S["new"], S["even"])
+    core = (slice(r0 - a0, r1 - a0), slice(c0 - b0, c1 - b0))
+    q = np.clip(np.rint((S["new"][core] - G.z0) / (G.maxh / 65535.0)), 0, 65535).astype(np.uint16)
+    old = G.q[r0:r1, c0:c1]
+    q = np.where(S["free"][core], q, old)
+    lay = new_layers(G, S)[core]
+    dz, over = shift(S, P) if len(P) else (np.zeros(0), np.zeros(0))
+    # figures, over the samples of the core
+    sm = tuple(slice(k.start * SUB, min(k.stop, n - 1) * SUB) for k, n in zip(core, S["H"].shape))
+    vis = (~S["hide"] & np.isfinite(S["seen"]))[sm]
+    moved = np.repeat(np.repeat(corners_of(S["free"]).any(1).reshape(S["even"].shape), SUB, 0), SUB, 1)[sm]
+    cov = (S["skin"] & ~S["hide"])[sm]
+    err = (S["ground"] - S["seen"])[sm]
+    m = vis & moved & ~S["gap"][sm]
+    e = np.abs(err[m])
+    cap = S["cap"][sm]
+    st = dict(vertices=int(S["free"][core].sum()), samples=int(m.sum()), sum2=float((e ** 2).sum()),
+              over10=int((e > 0.1).sum()), over30=int((e > 0.3).sum()), over60=int((e > 0.6).sum()),
+              capped_before=int(((S["old"][sm] > cap + 0.02) & moved).sum()),
+              capped2=int(((S["ground"][sm] > cap + 0.02 + EPS) & moved).sum()),
+              capped5=int(((S["ground"][sm] > cap + 0.05 + EPS) & moved).sum()), covered=int(cov.sum()),
+              slope=np.histogram(slope_of(S)[sm][cov], [0, 20, 30, 40, 50, 60, 70, 80, 90])[0].tolist(),
+              layers=int((lay != G.lay[r0:r1, c0:c1]).sum()))
+    # the worst places: where the ground one sees is more than 0.3 m from the one one saw
+    lab, n = ndi.label((np.abs(err) > 0.3) & m)
+    if n:
+        ids = np.arange(1, n + 1)
+        area = ndi.sum_labels(np.ones_like(err), lab, ids) * S["box"][2] ** 2
+        worst = ndi.maximum(np.abs(err), lab, ids)
+        for k in np.argsort(-area)[:6]:
+            i, j = (int(np.median(v)) for v in np.nonzero(lab == k + 1))
+            st.setdefault("places", []).append([
+                round(S["box"][0] + (j + sm[1].start + 0.5) * S["box"][2], 1),
+                round(S["box"][1] + (i + sm[0].start + 0.5) * S["box"][2], 1),
+                round(float(area[k]), 1), round(float(worst[k]), 2), round(float(np.median(err[lab == k + 1])), 2)])
+    return r0, c0, q, lay, dz, over, st
+
+
+def one_ground_step(root, report=None, workers=None):
+    t0 = time.time()
+    G = Ground(root)
+    if not G.skin and not G.banks:
+        print("one_ground: no terrain skin and no bank faces here, nothing to do", flush=True)
+        return {}
+    boxes = [b for b in (G.shapes.bounds(s) for s in G.skin + G.banks) if b is not None]
+    for s in G.faces:
+        G.shapes.bounds(s)
+    # the blocks lie on a grid of the world, not of this terrain: the zones of the Ticino that share a border solve the same
+    # blocks there
+    ar, ac = (int(-round(v / G.sq)) % BLOCK for v in (G.y0, G.x0))
+    want = set()
+    for lo, hi in boxes:
+        r = [int((v - G.y0) / G.sq) for v in (lo[1], hi[1])]
+        c = [int((v - G.x0) / G.sq) for v in (lo[0], hi[0])]
+        want |= {(i, j) for i in range((r[0] - 1 - ar) // BLOCK, (r[1] + 2 - ar) // BLOCK + 1)
+                 for j in range((c[0] - 1 - ac) // BLOCK, (c[1] + 2 - ac) // BLOCK + 1)}
+    items = Items(G.zi, G.lv)
+    ir = np.floor((items.P[:, 1] - G.y0) / G.sq).astype(np.int64)
+    ic = np.floor((items.P[:, 0] - G.x0) / G.sq).astype(np.int64)
+    bid = ((ir - ar) // BLOCK) * 100_000 + (ic - ac) // BLOCK
+    order = np.argsort(bid, kind="stable")
+    jobs, own = [], []
+    for i, j in sorted(want):
+        r0, c0 = ar + i * BLOCK, ac + j * BLOCK
+        r1, c1 = min(r0 + BLOCK, G.n), min(c0 + BLOCK, G.n)
+        r0, c0 = max(r0, 0), max(c0, 0)
+        if r1 - r0 < 2 or c1 - c0 < 2:
+            continue
+        a, b = np.searchsorted(bid[order], [i * 100_000 + j, i * 100_000 + j + 1])
+        own.append(order[a:b])
+        jobs.append((r0, r1, c0, c1, items.P[own[-1]]))
+    workers = max(1, workers or int(os.environ.get("OPT_WORKERS", max(1, min(4, os.cpu_count() or 1)))))
+    print("one_ground: %d skin shapes, %d yards with banks, %d blocks, %d forest items (%.0f s)" % (
+        len(G.skin), len(G.banks), len(jobs), len(items.P), time.time() - t0), flush=True)
+    q, lay, dz = G.q.copy(), G.lay.copy(), np.zeros(len(items.P))
+    tot, places, stood = {}, [], []
+    with ProcessPoolExecutor(workers, initializer=_init, initargs=(root, G.shapes._bounds)) as ex:
+        for k, (res, own_k) in enumerate(zip(ex.map(_block, jobs), own)):
+            if res is None:
+                continue
+            r0, c0, qb, lb, d, over, st = res
+            q[r0:r0 + qb.shape[0], c0:c0 + qb.shape[1]] = qb
+            lay[r0:r0 + lb.shape[0], c0:c0 + lb.shape[1]] = lb
+            dz[own_k] = d
+            stood.append(over[d != 0])
+            places += st.pop("places", [])
+            for a, v in st.items():
+                tot[a] = [x + y for x, y in zip(tot[a], v)] if isinstance(v, list) and a in tot else (
+                    v if isinstance(v, list) else tot.get(a, 0) + v)
+            if k % 60 == 0:
+                print("one_ground: block %d of %d (%.0f s)" % (k, len(jobs), time.time() - t0), flush=True)
+    m2 = (G.sq / SUB) ** 2
+    rep = dict(blocks=len(jobs), vertices=tot.get("vertices", 0), covered_m2=round(tot.get("covered", 0) * m2),
+               rms_m=round(float(np.sqrt(tot.get("sum2", 0) / max(tot.get("samples", 0), 1))), 3),
+               over_10cm=round(tot.get("over10", 0) / max(tot.get("samples", 0), 1), 4),
+               over_30cm=round(tot.get("over30", 0) / max(tot.get("samples", 0), 1), 4),
+               over_60cm=round(tot.get("over60", 0) / max(tot.get("samples", 0), 1), 5),
+               over_faces_m2=dict(before=round(tot.get("capped_before", 0) * m2), more_than_2cm=round(
+                   tot.get("capped2", 0) * m2, 1), more_than_5cm=round(tot.get("capped5", 0) * m2, 1)),
+               slope_m2=dict(zip(("0-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70-80", "80-90"),
+                                 [round(v * m2) for v in tot.get("slope", [])])),
+               layers=tot.get("layers", 0), items=int((dz != 0).sum()))
+    out = {}
+    d = G.zi.read(G.ter)
+    n = G.n
+    out[G.ter] = d[:5] + q.astype("<u2").tobytes() + lay.tobytes() + d[5 + 3 * n * n:]
+    assert len(out[G.ter]) == len(d)
+    out.update(items.moved(dz))
+    sink_banks(G, out, rep)
+    drop_skin(G, out)
+    freed = sum(G.zi.NameToInfo[a].file_size for a, v in out.items() if v is None)
+    rep.update(removed_files=sum(v is None for v in out.values()), removed_mb=round(freed / 1e6))
+    for name, data in out.items():
+        path = G.zi.path(name)
+        if data is None:
+            os.remove(path)
+        else:                                                      # a new file: the level may be a hard-linked copy
+            with open(path + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+    for dp, ds, fs in os.walk(os.path.join(G.zi.root, "levels"), topdown=False):
+        if not os.listdir(dp):
+            os.rmdir(dp)
+    rep["seconds"] = round(time.time() - t0)
+    print("one_ground: %s" % json.dumps(rep), flush=True)
+    if report:
+        places.sort(key=lambda p: -p[2])
+        with open(report, "w") as f:
+            json.dump(dict(rep, places=places[:400]), f, indent=1)
+    return rep
+
+
+if __name__ == "__main__":
+    one_ground_step(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

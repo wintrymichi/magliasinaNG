@@ -3,7 +3,8 @@ the items.level.json files (a build, .dae or .cdae) and, on a level that perf_st
 of stream/t_*.json (there the scene only holds their far versions, by name, and the collision shapes).
 
 LevelShapes(zi, lv) lists them once; tris(shape) gives the world triangles of the finest detail by material. The faces
-come counter-clockwise (normal up for a floor), whatever the file stores."""
+come counter-clockwise (normal up for a floor), whatever the file stores. .others holds what is left out of .shapes: the
+far copies and the collision twins of the released level."""
 import json, re
 import numpy as np
 
@@ -58,8 +59,8 @@ class Shape:
 class LevelShapes:
     def __init__(self, zi, lv):
         self.zi, self.lv = zi, lv
-        self.shapes = []
-        self._bounds = {}
+        self.shapes, self.others = [], []
+        self._bounds, self._mats = {}, {}
         names = zi.NameToInfo
         far = set()
         self.tiles = sorted(n for n in names if re.fullmatch(re.escape(lv) + r"/stream/t_-?\d+_-?\d+\.json", n))
@@ -81,10 +82,9 @@ class LevelShapes:
                     continue
                 if o.get("name"):
                     groups[o["name"]] = g
-                if COLLISION.search(sn) or o.get("name") in far:
-                    continue
-                self.shapes.append(Shape(sn, o.get("position"), o.get("rotationMatrix"), o.get("scale"), g,
-                                         o.get("name"), None))
+                left_out = COLLISION.search(sn) or o.get("name") in far
+                (self.others if left_out else self.shapes).append(
+                    Shape(sn, o.get("position"), o.get("rotationMatrix"), o.get("scale"), g, o.get("name"), None))
         for t, e in near:
             for s in (e["s"] if isinstance(e["s"], list) else [e["s"]]):
                 sn = s.lstrip("/")
@@ -95,6 +95,18 @@ class LevelShapes:
     def select(self, keep):
         """The shapes for which keep(shape) holds."""
         return [s for s in self.shapes if keep(s)]
+
+    def materials(self, s):
+        """The names of the materials of a shape's file."""
+        if s.file not in self._mats:
+            data = self.zi.read(s.file)
+            if s.file.endswith(".cdae"):
+                import cdae
+                m = [m["name"] for m in cdae.decode(data)["materials"]]
+            else:
+                m = sorted(set(re.findall(r'<triangles[^>]*material="([^"]+?)(?:-mat)?"', data.decode("utf-8"))))
+            self._mats[s.file] = m
+        return self._mats[s.file]
 
     def bounds(self, s):
         """(min, max) of a shape's world box (None for a shape without triangles)."""
@@ -139,3 +151,100 @@ def group_of(file, lv):
     if d == "terrain_skin":
         return "level_objects/terrain_skin"
     return d
+
+
+# ---------------------------------------------------------------- points over faces, and shapes with moved vertices
+def pairs(P, T, tol, cell=2.0):
+    """(point, triangle) indices of every triangle of T (k, 3, 3) within tol m of a point of P (n, 3), seen from above."""
+    if not len(P) or not len(T):
+        return np.zeros(0, np.int64), np.zeros(0, np.int64)
+    a = np.floor((T[:, :, :2].min(1) - tol) / cell).astype(np.int64)
+    w = np.floor((T[:, :, :2].max(1) + tol) / cell).astype(np.int64) - a + 1
+    cnt = w[:, 0] * w[:, 1]
+    tri = np.repeat(np.arange(len(T)), cnt)
+    k = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+    key = (a[tri, 0] + k % w[tri, 0]) * 4_000_003 + a[tri, 1] + k // w[tri, 0]
+    o = np.argsort(key, kind="stable")
+    key, tri = key[o], tri[o]
+    pc = np.floor(P[:, :2] / cell).astype(np.int64)
+    pk = pc[:, 0] * 4_000_003 + pc[:, 1]
+    s = np.searchsorted(key, pk, "left")
+    n = np.searchsorted(key, pk, "right") - s
+    p = np.repeat(np.arange(len(P)), n)
+    t = tri[np.repeat(s, n) + np.arange(n.sum()) - np.repeat(np.cumsum(n) - n, n)]
+    q = T[t]
+    e, f = q[:, 1, :2] - q[:, 0, :2], q[:, 2, :2] - q[:, 0, :2]
+    sg = np.sign(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0])
+    ok = sg != 0
+    for i in range(3):                                             # the signed distance from every edge
+        d = q[:, (i + 1) % 3, :2] - q[:, i, :2]
+        r = P[p, :2] - q[:, i, :2]
+        ok &= sg * (d[:, 0] * r[:, 1] - d[:, 1] * r[:, 0]) >= -tol * np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+    return p[ok], t[ok]
+
+
+def on_faces(P, T, lo, hi, tol=0.01):
+    """The face of T (k, 3, 3) under (or over) every point of P that is nearest to it in height, among those the point is
+    lo..hi m over: (face, -1: none; barycentric weights (n, 3); how far the point is over it)."""
+    face, W, over = np.full(len(P), -1, np.int64), np.zeros((len(P), 3)), np.full(len(P), np.nan)
+    p, t = pairs(P, T, tol)
+    if len(p):
+        q = T[t]
+        e, f, r = q[:, 1] - q[:, 0], q[:, 2] - q[:, 0], P[p] - q[:, 0]
+        det = e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]
+        u = (r[:, 0] * f[:, 1] - r[:, 1] * f[:, 0]) / det
+        v = (e[:, 0] * r[:, 1] - e[:, 1] * r[:, 0]) / det
+        d = r[:, 2] - u * e[:, 2] - v * f[:, 2]
+        ok = (d >= lo) & (d <= hi)
+        p, t, u, v, d = p[ok], t[ok], u[ok], v[ok], d[ok]
+        o = np.lexsort((np.abs(d), p))
+        p, t, u, v, d = p[o], t[o], u[o], v[o], d[o]
+        first = np.r_[True, p[1:] != p[:-1]] if len(p) else np.zeros(0, bool)
+        p, t, u, v, d = p[first], t[first], u[first], v[first], d[first]
+        face[p], over[p] = t, d
+        W[p] = np.stack([1 - u - v, u, v], 1)
+    return face, W, over
+
+
+def moved(zi, s, change):
+    """The file of a placed shape with its vertices moved up or down (None: none moves). change(W, finest) -> dz (n,), or
+    (dz, N) with the new normals of the vertices that move (nan: as it was); W (n, 3): their places in the world;
+    finest: is it the detail drawn close up."""
+    assert s.rot is None or np.allclose(s.rot, np.eye(3)), s.file
+    data = zi.read(s.file)
+
+    def ask(P, finest):
+        r = change(s.world(P.astype(np.float64)), finest)
+        dz, N = r if isinstance(r, tuple) else (r, None)
+        return (dz / s.scale[2], N) if np.any(dz) else (None, None)
+    hit = False
+    if s.file.endswith(".cdae"):
+        import cdae
+        d = cdae.decode(data)
+        fin = {id(m) for m in cdae.finest_meshes(d)}
+        for m in d["meshes"]:
+            if m["type"] != 0 or not m["verts"][0]:
+                continue
+            a = cdae.mesh_arrays(m)
+            dz, N = ask(a["verts"], id(m) in fin)
+            if dz is None:
+                continue
+            hit = True
+            P = a["verts"].copy()
+            P[:, 2] += dz
+            m["verts"] = (*m["verts"][:2], P.astype("<f4").tobytes())
+            if N is not None and len(a["norms"]) == len(P):
+                new = np.where((dz != 0)[:, None] & np.isfinite(N), N, a["norms"])
+                m["norms"] = (*m["norms"][:2], new.astype("<f4").tobytes())
+        return cdae.encode_raw(d) if hit else None
+    text, out, end = data.decode("utf-8"), [], 0
+    for k, m in enumerate(re.finditer(r'<float_array id="g\d*-pa" count="\d+">([^<]*)</float_array>', text)):
+        P = np.array(m.group(1).split(), np.float64).reshape(-1, 3)
+        dz, _ = ask(P, k == 0)                                     # (the normals of a .dae are listed face by face)
+        if dz is None:
+            continue
+        hit = True
+        P[:, 2] += dz
+        out += [text[end:m.start(1)], " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in P.ravel()).replace("-0 ", "0 ")]
+        end = m.end(1)
+    return ("".join(out) + text[end:]).encode("utf-8") if hit else None
