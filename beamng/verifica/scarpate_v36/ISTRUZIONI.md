@@ -53,13 +53,13 @@ The kit works in `D:\scarpate_test2`; `D:\scarpate_test` (the first zip) belongs
    `-Bus` (only with a zip that has the bus, the sixth build and later) adds four pictures of the yellow bus of the mod, `bus_right`,
    `bus_left`, `bus_back`, `bus_front`: the signs must read FUORI SERVIZIO and the plate TI 562804, nothing orange ("no texture"),
    and `beamng.log` must have no error with `mng_pastaauto` or `mngPastaAutoSign` (the kit prints these lines).
-   `-Short` (michi, 14:40Z: the tests were far too long) takes 14 pictures, the drive from Pura on and one of the two flights: about
+   `-Short` (michi, 14:40Z: the tests were far too long) takes 16 pictures, the drive from Pura on and one of the two flights: about
    17 minutes.
 3. `.\kit.ps1 use old`, `.\kit.ps1 run v35 -Flight -NoPhotos` (about 25 min): the same drive and flights on v3.5. The thread can ask
    for this one first, while the zip is still being built. `use` empties the level's cache of the test, so both start alike.
 4. LOOK at the pictures (`<user>\mngscarpate\out\nuovo\*.jpg`), all of them. `s1`-`s6` are the places of michi's six screenshots, `c1`-`c4`
    steep banks from close by (the moss must not be stretched, no hard border between two pieces, no relief turned inside out),
-   `r1`, `r2` guard rails, `x1`, `x2` the cross of Bedigliora, `m1`, `m2`, `l1`, `l2` road lines, `e1`-`e3` the edge of the asphalt, `p5` the
+   `r1`, `r2` guard rails, `x1`, `x2` the cross of Bedigliora, `m1`, `m2`, `l1`, `l2` road lines, `e1`-`e3` the edge of the asphalt, `t1`, `t2` the triangles and the hole in the road after Pura (gone from the seventh build on), `p5` the
    start of the rally stage. Write for each what one
    sees: patches of another ground, dark or black ground, holes (sky or nothing under a bank), a strip between road and bank,
    floating or sunk things (trees, posts, walls), humps in the asphalt, triangles. Be strict: a defect found now is what this

@@ -8,7 +8,8 @@ stream/races.json; OLD: an earlier plan.json, whose ground points are kept)
   once (seed 1) among those that had a terrain skin steeper than 53 degrees;
 - c1-c4: close to a steep bank, c3 and c4 where most of the eight drawings of bank_ground meet; r1, r2: the guard rails of
   rails_fix; x1, x2: the cross of Bedigliora, its give-way line and ZONA 30; m1, m2: the lay-by below Pura and a junction with
-  the lines of straight_lines; l1, l2: lines that lay badly in its first version; e1-e3: bites in the asphalt that edge_bites
+  the lines of straight_lines; l1, l2: lines that lay badly in its first version; t1, t2: the rows of
+  triangles and the hole in the road after Pura (road_steps); e1-e3: bites in the asphalt that edge_bites
   fills; p2a-p5b: from the driver's seat at 1/3 and 2/3 of the other time trials, p5 the start of
   the rally stage;
 - ground: points of the old skin, where the collision, what is drawn and the terrain are compared;
@@ -48,7 +49,8 @@ PLACES = {
     "m1": (-189.8, -114.5, 440.6, -200.0, -96.0, 440.6), "m2": (-749.7, 1034.4, 535.4, -757.3, 1055.0, 534.6),
     "l1": (-1967.6, -1076.5, 276.0, -1973.9, -1057.5, 274.3), "l2": (-271.7, -6.6, 451.6, -288.9, 4.0, 451.6),
     "e1": (1970.6, 3028.1, 640.6, 1958.7, 3025.0, 637.3), "e2": (-656.8, 518.6, 506.0, -667.3, 516.0, 504.6),
-    "e3": (2627.2, 4176.3, 607.4, 2627.5, 4189.0, 605.0)}
+    "e3": (2627.2, 4176.3, 607.4, 2627.5, 4189.0, 605.0),
+    "t1": (-702.4, 953.0, 531.6, -692.5, 933.0, 529.1), "t2": (-732.8, 613.6, 513.4, -740.0, 601.5, 511.0)}
 
 
 def look(eye, at):
@@ -77,7 +79,7 @@ def main(root, dst, old=None):
         shots += [dict(name=f"p{k}{c}", **seat(li, len(li) * j // 3)) for j, c in ((1, "a"), (2, "b"))]
     shots.append(dict(name="p5", **seat(lines[4], 1)))
     ground = json.load(open(old, encoding="utf-8"))["ground"] if old else []
-    short = dict(shots="s1 s2 s4 s5 s6 c1 r1 x1 m1 l1 e1 e3 b02 p5".split(), flight="giro_manno_magliaso", drive_from=65)
+    short = dict(shots="s1 s2 s4 s5 s6 t1 t2 c1 r1 x1 m1 l1 e1 e3 b02 p5".split(), flight="giro_manno_magliaso", drive_from=65)
     assert set(short["shots"]) <= {s["name"] for s in shots}
     plan = dict(sky=dict(year=2026, month=7, day=15, time=(15.0 - 12.0) / 24.0, utcOffset=2), settle=12, short=short, shots=shots,
                 ground=ground, bus=dict(at=[668.3, -1337.3, 294.8], yaw=206.6), drive=dict(line=line[2:].tolist(), kmh=50, seconds=480),
