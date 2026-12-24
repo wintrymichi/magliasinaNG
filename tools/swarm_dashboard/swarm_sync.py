@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 EVENTS = "/mnt/project-files/swarm_status/events"
 USAGE = "/mnt/project-files/swarm_status/usage*.json"  # usage.json = Ticino, usage_<key>.json = other sessions
-MAIN_NAMES = {"": "Ticino", "terreno": "scatti del terreno"}
+MAIN_NAMES = {"": "Ticino", "terreno": "scatti del terreno", "scarpate": "scarpate"}
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(REPO_DIR, "swarm_status", "state.json")
 
