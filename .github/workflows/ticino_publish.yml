@@ -1,7 +1,7 @@
 # Ticino (on branch ticino since 2026-12-21: the public Ticino nightly the launcher installs): copies a draft build to the public release named in beamng/ticino/publish.txt (michi's choice of
 # 2026-10-31: the Ticino public as a pre-release, the app downloading from it by default). The level's zips come from
 # one draft (zips=), the installer, helper and server from another (tools=), the app from the app's draft (app=, the
-# build of this same commit). The release stays a draft while the zips are copied (six jobs, each zip downloaded,
+# build of this same commit). The release stays a draft while the zips are copied (fifteen jobs, each zip downloaded,
 # checked against its sha256 and uploaded again: GitHub has no copy of an asset) and is published as a pre-release
 # only when every zip is there with the source's size and sha256; it is never made "latest" (that stays the
 # Malcantone). Zips already there with the same sha256 are skipped, so running it again only updates what changed.
@@ -67,46 +67,54 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     env:
       TAG: ${{ needs.setup.outputs.tag }}
       SRC: ${{ needs.setup.outputs.zips }}
       PART: ${{ matrix.part }}
     steps:
-      - name: Copy every sixth zip
+      - uses: actions/checkout@v4
+      - name: Copy every fifteenth zone, with its update files
+        # Zone by zone (a zone can have two zips and a file may move from one to the other): the zone's zips on $TAG are
+        # what the players have, publish_zips.py makes the update files (.mngpatch) from them BEFORE it replaces them, and
+        # the launcher then downloads only what changed. So never delete the old zips of $TAG first.
         run: |
           set -euo pipefail
           rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
-          assets() { for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
+          assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
           sid=$(rid "$SRC"); tid=$(rid "$TAG")
           [ -n "$sid" ] && [ -n "$tid" ] || { echo "release not found: $SRC=$sid $TAG=$tid"; exit 1; }
-          assets "$sid" | awk -F'\t' '$2 ~ /^ticino_.*\.zip$/ || $2 == "ticino_base.sha256"' | sort -t$'\t' -k2,2 > src.tsv
+          assets "$sid" | awk -F'\t' '$2 ~ /^ticino_.*\.zip$/' | sort -t$'\t' -k2,2 > src.tsv
           assets "$tid" > dst.tsv
-          echo "$(wc -l < src.tsv) files in $SRC"
+          if [ "$PART" = 0 ]; then
+            gh release download "$SRC" --pattern ticino_base.sha256 --clobber
+            gh release upload "$TAG" ticino_base.sha256 --clobber
+          fi
+          # ticino_ti_1_0_1.zip, _2.zip: zone ticino_ti_1_0
+          cut -f2 src.tsv | sed -E 's/_[0-9]+\.zip$//' | sort -u > zones.txt
+          echo "$(wc -l < src.tsv) zips, $(wc -l < zones.txt) zones in $SRC"
           i=0; done=0; same=0
           # fd 3: curl and gh in the loop must not eat the list on stdin
-          while IFS=$'\t' read -r -u 3 id name size digest; do
+          while read -r -u 3 zone; do
             n=$i; i=$((i + 1))
-            [ $((n % 6)) -eq "$PART" ] || continue
-            have=$(awk -F'\t' -v n="$name" '$2 == n {print $1 "\t" $3 "\t" $4}' dst.tsv)
-            if [ -n "$have" ] && [ "$digest" != "-" ] && [ "$(cut -f3 <<< "$have")" = "$digest" ]; then same=$((same + 1)); continue; fi
-            for t in 1 2 3 4 5; do
-              curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
-                "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$name" && break
-              [ $t = 5 ] && { echo "download failed: $name"; exit 1; }; sleep $((t * 15))
-            done
-            [ "$(stat -c %s "$name")" = "$size" ] || { echo "size of $name: $(stat -c %s "$name") not $size"; exit 1; }
-            if [ "$digest" != "-" ]; then echo "${digest#sha256:}  $name" | sha256sum -c --quiet -; fi
-            if [ -n "$have" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$(cut -f1 <<< "$have")"; fi
-            for t in 1 2 3 4 5; do
-              gh release upload "$TAG" "$name" --clobber && break
-              [ $t = 5 ] && { echo "upload failed: $name"; exit 1; }; sleep $((t * 15))
-            done
-            rm -f "$name"
+            [ $((n % 15)) -eq "$PART" ] || continue
+            of() { awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print $2 "\t" $4}' "$1" | sort; }
+            if ! of src.tsv | grep -q -- '-$' && [ "$(of src.tsv)" = "$(of dst.tsv)" ]; then same=$((same + 1)); continue; fi
+            rm -rf z; mkdir z
+            while IFS=$'\t' read -r -u 4 id name size digest; do
+              for t in 1 2 3 4 5; do
+                curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+                  "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "z/$name" && break
+                [ $t = 5 ] && { echo "download failed: $name"; exit 1; }; sleep $((t * 15))
+              done
+              [ "$(stat -c %s "z/$name")" = "$size" ] || { echo "size of $name: $(stat -c %s "z/$name") not $size"; exit 1; }
+              if [ "$digest" != "-" ]; then echo "${digest#sha256:}  z/$name" | sha256sum -c --quiet -; fi
+            done 4< <(awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print}' src.tsv)
+            python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune z/*.zip < /dev/null
             done=$((done + 1))
-            echo "copied $name ($((size / 1048576)) MB)"
-          done 3< src.tsv
-          echo "part $PART: $done copied, $same already there"
+            echo "copied $zone"
+          done 3< zones.txt
+          echo "part $PART: $done zones copied, $same already there"
 
   finish:
     needs: [setup, copy]
@@ -130,7 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
-          aid() { for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq ".[] | select(.name == \"$2\") | .id"; done | head -1; }
+          aid() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq ".[] | select(.name == \"$2\") | .id"; done | head -1; }
           get() {
             local id; id=$(aid "$1" "$2")
             [ -n "$id" ] || { echo "no $2 on $1"; return 1; }
@@ -152,7 +160,7 @@ jobs:
         run: |
           set -euo pipefail
           rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
-          assets() { for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.name, .size, (.digest // "-"), .id] | @tsv'; done; }
+          assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.name, .size, (.digest // "-"), .id] | @tsv'; done; }
           level() { awk -F'\t' '$1 ~ /^ticino_.*\.zip$/ || $1 == "ticino_base.sha256"' | sort; }
           tid=$(rid "$TAG")
           assets "$(rid "$SRC")" | level | cut -f1-3 > src.tsv
@@ -170,7 +178,7 @@ jobs:
         run: |
           set -euo pipefail
           id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
-          rows=$(for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p" --jq '.[] | [.name, .size] | @tsv'; done)
+          rows=$(for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p" --jq '.[] | [.name, .size] | @tsv'; done)
           # zones, not zips: a big zone comes in two (ticino_ti_1_0_1.zip, _2.zip)
           zones=$(awk -F'\t' '$1 ~ /^ticino_ti_.*\.zip$/ {print $1}' <<< "$rows" | sed -E 's/_[0-9]+\.zip$//' | sort -u | wc -l)
           size=$(awk -F'\t' '$1 ~ /^ticino_.*\.zip$/ {s += $2} END {printf "%.0f GB", s / 1073741824}' <<< "$rows")
