@@ -5,7 +5,7 @@ of stream/t_*.json (there the scene only holds their far versions, by name, and 
 LevelShapes(zi, lv) lists them once; tris(shape) gives the world triangles of the finest detail by material. The faces
 come counter-clockwise (normal up for a floor), whatever the file stores. .others holds what is left out of .shapes: the
 far copies and the collision twins of the released level."""
-import json, re
+import json, os, re, struct
 import numpy as np
 
 COLLISION = re.compile(r"_col\.c?dae$")
@@ -153,17 +153,69 @@ def group_of(file, lv):
     return d
 
 
+# ---------------------------------------------------------------- the terrain, and files written back
+class Terrain:
+    """theTerrain.ter: the heights q (n, n; uint16, row = north, column = east), the layers lay and their names; the place of
+    its first vertex (x0, y0), the height z0 of q = 0, maxh of q = 65535, and the side sq of a square."""
+
+    def __init__(self, zi, lv):
+        blk = next(o for o in read_rows(zi, f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json")
+                   if o.get("class") == "TerrainBlock")
+        self.x0, self.y0, self.z0 = (float(v) for v in blk["position"])
+        self.maxh, self.sq = float(blk["maxHeight"]), float(blk.get("squareSize", 1))
+        self.name = f"{lv}/theTerrain.ter"
+        self.data = d = zi.read(self.name)
+        self.n = n = struct.unpack("<I", d[1:5])[0]
+        self.q = np.frombuffer(d, "<u2", n * n, 5).reshape(n, n)
+        self.lay = np.frombuffer(d, np.uint8, n * n, 5 + 2 * n * n).reshape(n, n)
+        self.names = json.loads(zi.read(f"{lv}/theTerrain.terrain.json"))["materials"]
+
+    def heights(self, r0, r1, c0, c1):
+        return self.z0 + self.q[r0:r1, c0:c1].astype(np.float64) * (self.maxh / 65535.0)
+
+    def file(self, q=None, lay=None):
+        """The file with other heights and layers."""
+        q, lay = self.q if q is None else q, self.lay if lay is None else lay
+        return self.data[:5] + q.astype("<u2").tobytes() + lay.astype(np.uint8).tobytes() + self.data[5 + 3 * self.n ** 2:]
+
+
+def write_files(zi, out):
+    """Writes the files {name: bytes, or None: goes} into the level's folder (bng.LevelWriter is for whole levels: it removes
+    what it was not given). New files, for a level made of hard links to another one; empty folders go."""
+    gone = set()
+    for name, data in out.items():
+        path = zi.path(name)
+        if data is None:
+            os.remove(path)
+            gone.add(os.path.dirname(path))
+            continue
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "wb") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+    for d in sorted(gone, key=len, reverse=True):
+        while d.startswith(zi.root) and d != zi.root and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+
+
 # ---------------------------------------------------------------- points over faces, and shapes with moved vertices
 def pairs(P, T, tol, cell=2.0):
     """(point, triangle) indices of every triangle of T (k, 3, 3) within tol m of a point of P (n, 3), seen from above."""
+    none = np.zeros(0, np.int64), np.zeros(0, np.int64)
     if not len(P) or not len(T):
-        return np.zeros(0, np.int64), np.zeros(0, np.int64)
-    a = np.floor((T[:, :, :2].min(1) - tol) / cell).astype(np.int64)
-    w = np.floor((T[:, :, :2].max(1) + tol) / cell).astype(np.int64) - a + 1
+        return none
+    lo, hi = T[:, :, :2].min(1) - tol, T[:, :, :2].max(1) + tol
+    near = np.flatnonzero((lo <= P[:, :2].max(0)).all(1) & (hi >= P[:, :2].min(0)).all(1))
+    if not len(near):
+        return none
+    a = np.floor(lo[near] / cell).astype(np.int64)
+    w = np.floor(hi[near] / cell).astype(np.int64) - a + 1
     cnt = w[:, 0] * w[:, 1]
-    tri = np.repeat(np.arange(len(T)), cnt)
+    tri = np.repeat(near, cnt)
     k = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
-    key = (a[tri, 0] + k % w[tri, 0]) * 4_000_003 + a[tri, 1] + k // w[tri, 0]
+    a, w = np.repeat(a, cnt, 0), np.repeat(w[:, 0], cnt)
+    key = (a[:, 0] + k % w) * 4_000_003 + a[:, 1] + k // w
     o = np.argsort(key, kind="stable")
     key, tri = key[o], tri[o]
     pc = np.floor(P[:, :2] / cell).astype(np.int64)
@@ -206,45 +258,119 @@ def on_faces(P, T, lo, hi, tol=0.01):
     return face, W, over
 
 
+class FaceIndex:
+    """Finds the faces of a big soup T (k, 3, 3) near a box quickly: by squares of the map."""
+
+    def __init__(self, T, cell=256.0):
+        self.cell = cell
+        a = np.floor(T[:, :, :2].min(1) / cell).astype(np.int64)
+        n = np.floor(T[:, :, :2].max(1) / cell).astype(np.int64) - a + 1
+        cnt = n[:, 0] * n[:, 1]
+        f = np.repeat(np.arange(len(T)), cnt)
+        k = np.arange(cnt.sum()) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        key = (a[f, 0] + k % n[f, 0]) * 100_003 + a[f, 1] + k // n[f, 0]
+        o = np.argsort(key, kind="stable")
+        self.key, self.f = key[o], f[o]
+
+    def near(self, lo, hi):
+        (x0, y0), (x1, y1) = (np.floor(np.asarray(v)[:2] / self.cell).astype(np.int64) for v in (lo, hi))
+        ks = [x * 100_003 + y for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
+        return np.unique(np.concatenate([self.f[slice(*np.searchsorted(self.key, [k, k + 1]))] for k in ks]))
+
+
+def texture_goes_on(W, N, U, dz):
+    """The texture coordinates of upright faces whose corners move by dz: the picture goes on with the height instead of
+    being stretched. How fast v goes with the height is taken from the corner above or below in the same face (None: no
+    such corners)."""
+    k = np.flatnonzero(np.abs(N[:, 2]) < 0.5)
+    if not len(k) or not np.any(dz[k]):
+        return None
+    key = (np.round(np.c_[W[k, :2] * 100, U[k, 0] * 50]).astype(np.int64) * np.array(
+        [0x1F3D5B79A2C4E681, 0x5851F42D4C957F2D, 0x2545F4914F6CDD1D])).sum(1)
+    _, g = np.unique(key, return_inverse=True)
+    lo, hi = np.full(g.max() + 1, np.inf), np.full(g.max() + 1, -np.inf)
+    o = np.argsort(W[k, 2])
+    vlo, vhi = np.zeros(len(lo)), np.zeros(len(lo))
+    vhi[g[o]], hi[g[o]] = U[k[o], 1], W[k[o], 2]                   # the last one written is the highest
+    vlo[g[o[::-1]]], lo[g[o[::-1]]] = U[k[o[::-1]], 1], W[k[o[::-1]], 2]
+    ok = hi - lo > 0.02
+    rate = np.where(ok, (vhi - vlo) / np.where(ok, hi - lo, 1), 0)[g]
+    if not np.any(rate * dz[k]):
+        return None
+    U = U.copy()
+    U[k, 1] += (rate * dz[k]).astype(U.dtype)
+    return U
+
+
 def moved(zi, s, change):
-    """The file of a placed shape with its vertices moved up or down (None: none moves). change(W, finest) -> dz (n,), or
-    (dz, N) with the new normals of the vertices that move (nan: as it was); W (n, 3): their places in the world;
-    finest: is it the detail drawn close up."""
+    """The file of a placed shape with its vertices moved up or down (None: nothing changes). change(W, finest, N, U) ->
+    dz (n,), or (dz, N, U) with the new normals and texture coordinates (None: as they were); W (n, 3): the places of the
+    vertices of one mesh in the world; finest: is it the detail drawn close up; N, U: what they have now (None in a .dae
+    whose normals or texture coordinates are not listed vertex by vertex)."""
     assert s.rot is None or np.allclose(s.rot, np.eye(3)), s.file
     data = zi.read(s.file)
 
-    def ask(P, finest):
-        r = change(s.world(P.astype(np.float64)), finest)
-        dz, N = r if isinstance(r, tuple) else (r, None)
-        return (dz / s.scale[2], N) if np.any(dz) else (None, None)
+    def ask(P, finest, N, U):
+        r = change(s.world(P.astype(np.float64)), finest, N, U)
+        dz, N, U = r if isinstance(r, tuple) else (r, None, None)
+        return dz / s.scale[2] if np.any(dz) else None, N, U
     hit = False
     if s.file.endswith(".cdae"):
         import cdae
         d = cdae.decode(data)
         fin = {id(m) for m in cdae.finest_meshes(d)}
         for m in d["meshes"]:
-            if m["type"] != 0 or not m["verts"][0]:
+            n = m["verts"][0] if m["type"] == 0 else 0
+            if not n:
                 continue
             a = cdae.mesh_arrays(m)
-            dz, N = ask(a["verts"], id(m) in fin)
+            N, U = (a[k] if len(a[k]) == n else None for k in ("norms", "tverts"))
+            dz, N, U = ask(a["verts"], id(m) in fin, N, U)
+            if N is not None:
+                m["norms"] = (*m["norms"][:2], np.ascontiguousarray(N, "<f4").tobytes())
+            if U is not None:
+                m["tverts"] = (*m["tverts"][:2], np.ascontiguousarray(U, "<f4").tobytes())
+            hit |= not (dz is None and N is None and U is None)
             if dz is None:
                 continue
-            hit = True
             P = a["verts"].copy()
             P[:, 2] += dz
             m["verts"] = (*m["verts"][:2], P.astype("<f4").tobytes())
-            if N is not None and len(a["norms"]) == len(P):
-                new = np.where((dz != 0)[:, None] & np.isfinite(N), N, a["norms"])
-                m["norms"] = (*m["norms"][:2], new.astype("<f4").tobytes())
+            b = list(m["bounds"])
+            b[2], b[5] = min(b[2], float(P[:, 2].min())), max(b[5], float(P[:, 2].max()))
+            m["bounds"] = b
+            b = list(d["bounds"])
+            b[2], b[5] = min(b[2], float(P[:, 2].min())), max(b[5], float(P[:, 2].max()))
+            d["bounds"] = b
         return cdae.encode_raw(d) if hit else None
-    text, out, end = data.decode("utf-8"), [], 0
-    for k, m in enumerate(re.finditer(r'<float_array id="g\d*-pa" count="\d+">([^<]*)</float_array>', text)):
-        P = np.array(m.group(1).split(), np.float64).reshape(-1, 3)
-        dz, _ = ask(P, k == 0)                                     # (the normals of a .dae are listed face by face)
-        if dz is None:
-            continue
-        hit = True
-        P[:, 2] += dz
-        out += [text[end:m.start(1)], " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in P.ravel()).replace("-0 ", "0 ")]
-        end = m.end(1)
-    return ("".join(out) + text[end:]).encode("utf-8") if hit else None
+    text = data.decode("utf-8")
+    out, end = [], 0
+
+    def array(kind, i):
+        """The i-th geometry's array: (match, values), (None, None) where it has none."""
+        m = arrays[kind].get(i)
+        return (m, np.array(m.group(2).split(), np.float64)) if m is not None else (None, None)
+    arrays = {"pa": {}, "na": {}, "ta": {}}
+    for m in re.finditer(r'<float_array id="g(\d*)-(pa|na|ta)" count="\d+">([^<]*)</float_array>', text):
+        arrays[m.group(2)][int(m.group(1) or 0)] = re.compile(r'(>)([^<]*)').search(text, m.start(), m.end())
+    new = []
+    for i in sorted(arrays["pa"]):
+        mp, P = array("pa", i)
+        P = P.reshape(-1, 3)
+        body = text[mp.end():text.find("</geometry>", mp.end())]
+        # normals and texture coordinates are the vertices' own where every corner has one index for all of them
+        one = all((q[:, 0] == q[:, 1]).all() and (q[:, 0] == q[:, 2]).all() for q in (
+            np.array(t.group(2).split(), np.int64).reshape(-1, t.group(1).count("<input"))
+            for t in re.finditer(r"<triangles [^>]*>(.*?)<p>([^<]*)</p>", body, re.S)) if q.shape[1] > 2)
+        (mn, N), (mt, U) = array("na", i), array("ta", i)
+        N = N.reshape(-1, 3) if one and N is not None and len(N) == P.size else None
+        U = U.reshape(-1, 2) if one and U is not None and len(U) == 2 * len(P) else None
+        dz, N, U = ask(P, i == 0, N, U)
+        if dz is not None:
+            P[:, 2] += dz
+            new.append((mp, P))
+        new += [(m, A) for m, A in ((mn, N), (mt, U)) if A is not None]
+    for m, A in sorted(new, key=lambda q: q[0].start()):
+        out += [text[end:m.start(2)], " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in A.ravel()).replace("-0 ", "0 ")]
+        end = m.end(2)
+    return ("".join(out) + text[end:]).encode("utf-8") if new else None

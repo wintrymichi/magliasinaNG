@@ -33,13 +33,13 @@ It runs on a build (after everything that is placed on the ground, before lod) a
 perf_race). On a level without a skin it does nothing, so it is safe to run again. Local and without randomness: two
 zones of the Ticino that share a border get the same ground there.
 """
-import json, os, re, struct, sys, time
+import json, os, re, sys, time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from scipy import ndimage as ndi
 import bng
-from config import LEVEL_NAME, TER_SQUARE
-from level_shapes import LevelShapes, moved, pairs, read_rows
+from config import LEVEL_NAME
+from level_shapes import LevelShapes, Terrain, moved, pairs, read_rows, write_files
 
 SUB = 6                # samples per side of a terrain square (0.25 m)
 BLOCK = 192            # terrain squares per side of a block of the fit ...
@@ -275,29 +275,17 @@ def _fit(H, free, even, V, wt, cap):
 
 
 # ---------------------------------------------------------------- one block
-class Ground:
+class Ground(Terrain):
     """The level as the fit needs it."""
 
     def __init__(self, root):
         self.zi = bng.LevelFiles(root)
         self.lv = lv = f"levels/{LEVEL_NAME}"
-        self.items = f"{lv}/main/MissionGroup/level_objects/terrain/items.level.json"
-        blk = next(o for o in read_rows(self.zi, self.items) if o.get("class") == "TerrainBlock")
-        self.x0, self.y0, self.z0 = (float(v) for v in blk["position"])
-        self.maxh, self.sq = float(blk["maxHeight"]), float(blk.get("squareSize", TER_SQUARE))
-        self.ter = f"{lv}/theTerrain.ter"
-        d = self.zi.read(self.ter)
-        self.n = n = struct.unpack("<I", d[1:5])[0]
-        self.q = np.frombuffer(d, "<u2", n * n, 5).reshape(n, n)
-        self.lay = np.frombuffer(d, np.uint8, n * n, 5 + 2 * n * n).reshape(n, n)
-        self.names = json.loads(self.zi.read(f"{lv}/theTerrain.terrain.json"))["materials"]
+        super().__init__(self.zi, lv)
         self.shapes = LevelShapes(self.zi, lv)
         self.skin = self.shapes.select(lambda s: s.group == SKIN_GROUP)
         self.banks = [s for s in self.shapes.shapes if s.group == "roads/surfaces" and BANK in self.shapes.materials(s)]
         self.faces = self.shapes.select(lambda s: s.group.split("/")[0] in CAP and s.group != "roads/markings")
-
-    def heights(self, r0, r1, c0, c1):
-        return self.z0 + self.q[r0:r1, c0:c1].astype(np.float64) * (self.maxh / 65535.0)
 
 
 def near_box(G, shapes, lo, hi):
@@ -534,7 +522,7 @@ def sink_banks(G, out, rep):
     flat = flat[near_cells(flat, B)]
     sunk = []
 
-    def change(W, exact):
+    def change(W, exact, N, U):
         dz = np.zeros(len(W))
         i = np.flatnonzero(near_cells(W[:, None, :], B))
         i = i[touches(W[i], B, 0.03, 0.12 if exact else 0.4)]
@@ -737,27 +725,13 @@ def one_ground_step(root, report=None, workers=None):
                slope_m2=dict(zip(("0-20", "20-30", "30-40", "40-50", "50-60", "60-70", "70-80", "80-90"),
                                  [round(v * m2) for v in tot.get("slope", [])])),
                layers=tot.get("layers", 0), items=int((dz != 0).sum()))
-    out = {}
-    d = G.zi.read(G.ter)
-    n = G.n
-    out[G.ter] = d[:5] + q.astype("<u2").tobytes() + lay.tobytes() + d[5 + 3 * n * n:]
-    assert len(out[G.ter]) == len(d)
+    out = {G.name: G.file(q, lay)}
     out.update(items.moved(dz))
     sink_banks(G, out, rep)
     drop_skin(G, out)
     freed = sum(G.zi.NameToInfo[a].file_size for a, v in out.items() if v is None)
     rep.update(removed_files=sum(v is None for v in out.values()), removed_mb=round(freed / 1e6))
-    for name, data in out.items():
-        path = G.zi.path(name)
-        if data is None:
-            os.remove(path)
-        else:                                                      # a new file: the level may be a hard-linked copy
-            with open(path + ".tmp", "wb") as f:
-                f.write(data)
-            os.replace(path + ".tmp", path)
-    for dp, ds, fs in os.walk(os.path.join(G.zi.root, "levels"), topdown=False):
-        if not os.listdir(dp):
-            os.rmdir(dp)
+    write_files(G.zi, out)
     rep["seconds"] = round(time.time() - t0)
     print("one_ground: %s" % json.dumps(rep), flush=True)
     if report:
