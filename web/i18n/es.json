@@ -287,5 +287,10 @@
  "news.t8": "Versión",
  "news.h8": "v3.5: la versión ligera",
  "news.p8": "La nightly v3.5, probada hoy en el juego, es ahora la versión estable: el mismo mapa con mucha menos memoria (11,2 GB de RAM en lugar de 16,3), carga en 91 s en lugar de 140 y 92 fps de media en lugar de 70. El servidor BeamMP se actualiza solo.",
- "news.l8": "<a href=\"./#new\">Novedades de la v3.5</a>"
+ "news.l8": "<a href=\"./#new\">Novedades de la v3.5</a>",
+ "safety.title": "Es un juego. La carretera real no.",
+ "safety.text": "Aquí puedes correr, derrapar y chocar, y nadie se hace daño. Pero las carreteras del Malcantone existen de verdad y allí vive gente: fuera del juego respeta los límites de velocidad y las normas de tráfico, y nunca intentes repetir lo que haces aquí.",
+ "safety.text2": "El mapa es una simulación de aficionado: las carreteras, las señales y los límites pueden ser distintos de los reales. No lo uses para aprender a conducir, para orientarte ni para prepararte para correr en una vía pública. Cada uno es responsable de cómo conduce: en la medida en que la ley lo permita, el autor no responde de accidentes, multas o daños en la vida real.",
+ "safety.short": "Es un juego: en la carretera real, respeta los límites.",
+ "safety.board": "Estos tiempos solo valen en el juego: nunca intentes igualarlos en la carretera real."
 }

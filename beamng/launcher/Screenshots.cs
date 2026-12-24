@@ -53,6 +53,7 @@ namespace MagliasinaLauncher
                     w.ShowStatsNotice(shot == "stats");
                     w.ShowCrashNotice(shot == "crash");
                     w.ShotPerf(shot.StartsWith("perf"), shot.StartsWith("perf_data"));
+                    w.ShowSafety(shot.StartsWith("safety"));
                     w.ShowNoGame(shot == "nogame" || shot == "nogame_en");
                     await w.ShotExtras(shot);
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
@@ -67,6 +68,7 @@ namespace MagliasinaLauncher
                     w.ShowStatsNotice(false);
                     w.ShowCrashNotice(false);
                     w.ShotPerf(false, false);
+                    w.ShowSafety(false);
                     w.ShowNoGame(false);
                     w.ShowAdvice(false);
                     w.BeatenHide();

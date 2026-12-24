@@ -287,5 +287,10 @@
  "news.t8": "Wydanie",
  "news.h8": "v3.5: lekka wersja",
  "news.p8": "Nightly v3.5, przetestowana dziś w grze, jest teraz wersją stabilną: ta sama mapa z dużo mniejszym zużyciem pamięci (11,2 GB RAM zamiast 16,3), wczytywanie 91 s zamiast 140 i średnio 92 FPS zamiast 70. Serwer BeamMP przechodzi na nią sam.",
- "news.l8": "<a href=\"./#new\">Nowości w v3.5</a>"
+ "news.l8": "<a href=\"./#new\">Nowości w v3.5</a>",
+ "safety.title": "To gra. Prawdziwa droga nią nie jest.",
+ "safety.text": "Tutaj możesz się ścigać, driftować i rozbijać, i nikomu nic się nie stanie. Ale drogi Malcantone istnieją naprawdę i mieszkają przy nich ludzie: poza grą przestrzegaj ograniczeń prędkości i przepisów ruchu drogowego i nigdy nie próbuj powtarzać tego, co robisz tutaj.",
+ "safety.text2": "Mapa to amatorska symulacja: drogi, znaki i ograniczenia mogą różnić się od prawdziwych. Nie używaj jej do nauki jazdy, do nawigacji ani do przygotowań do szybkiej jazdy po drodze publicznej. Każdy odpowiada za to, jak jeździ: w zakresie dozwolonym przez prawo autor nie odpowiada za wypadki, mandaty ani szkody w prawdziwym życiu.",
+ "safety.short": "To gra: na prawdziwej drodze przestrzegaj ograniczeń.",
+ "safety.board": "Te czasy liczą się tylko w grze: nigdy nie próbuj ich powtórzyć na prawdziwej drodze."
 }
