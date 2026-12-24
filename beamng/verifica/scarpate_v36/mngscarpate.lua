@@ -263,7 +263,8 @@ local function flight(job, f)
   carShown(true)
 end
 
--- the AI along a time trial: its way are the nodes of the AI roads beside the line, each the one further on
+-- the AI along a time trial: its way are the nodes of the AI roads beside the line, each the one further on, and at its height
+-- (the lane down to the building site at Magliaso runs 2 m beside the road and 1 m lower: the AI took it, 2026-12-24)
 local function wayAlong(L)
   local m, way = map.getMap(), {}
   for i = 4, #L, 3 do
@@ -272,7 +273,7 @@ local function wayAlong(L)
     local a, b = map.findClosestRoad(p)
     if a then
       local k = (m.nodes[a].pos - p):dot(on) > (m.nodes[b].pos - p):dot(on) and a or b
-      if k ~= way[#way] then way[#way + 1] = k end
+      if k ~= way[#way] and math.abs(m.nodes[k].pos.z - p.z) < 0.7 then way[#way + 1] = k end
     end
   end
   return way
