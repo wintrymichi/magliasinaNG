@@ -29,9 +29,12 @@ namespace MagliasinaLauncher
                 await Idle();
                 await w.Refresh();
                 var shots = (list ?? "stable,nightly,progress,settings,en").Split(',').Select(x => x.Trim()).Where(x => x.Length > 0);
-                foreach (var shot in shots)
+                foreach (var file in shots)
                 {
-                    w.SetLanguage(shot == "en" || shot.EndsWith("_en") ? "en" : "it");
+                    // "stable_de": the shot "stable" in German; English has its own names ("boards_en")
+                    var other = System.Text.RegularExpressions.Regex.Match(file, "^(.+)_(de|fr|es|pt|pl|ru|uk)$");
+                    string shot = other.Success ? other.Groups[1].Value : file;
+                    w.SetLanguage(other.Success ? other.Groups[2].Value : shot == "en" || shot.EndsWith("_en") ? "en" : "it");
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
                     if (shot.StartsWith("ticino")) await w.ShotTicino();   // the Ticino nightly comes from GitHub
                     if (shot.StartsWith("crono")) await w.ShotCrono();     // the hill climb release comes from GitHub
@@ -44,6 +47,7 @@ namespace MagliasinaLauncher
                     w.ShotViewer(shot == "viewer");
                     if (shot == "viewer") await Task.Delay(2500);
                     w.FakeDownload(shot == "progress");
+                    w.ShotTicinoTowns(shot.StartsWith("ticino_towns"));
                     w.ShotTicinoProgress(shot.StartsWith("ticino_progress"));
                     w.ShotCronoProgress(shot.StartsWith("crono_progress"));
                     w.ShowStatsNotice(shot == "stats");
@@ -54,9 +58,10 @@ namespace MagliasinaLauncher
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
-                    Save(w, Path.Combine(folder, shot + ".png"));
+                    Save(w, Path.Combine(folder, file + ".png"));
                     w.ShotMessage(null);
                     w.FakeDownload(false);
+                    w.ShotTicinoTowns(false);
                     w.ShotTicinoProgress(false);
                     w.ShotCronoProgress(false);
                     w.ShowStatsNotice(false);
@@ -64,6 +69,11 @@ namespace MagliasinaLauncher
                     w.ShotPerf(false, false);
                     w.ShowNoGame(false);
                     w.ShowAdvice(false);
+                    w.BeatenHide();
+                    await w.ShowPhotos(false);
+                    w.CareHide();
+                    w.ShotDiary(false);
+                    w.ShotMap(false);
                     w.ShowReport(false);
                     w.ShotBoards(false);
                     w.ShotOnline(false);

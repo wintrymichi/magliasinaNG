@@ -108,6 +108,13 @@ namespace MagliasinaLauncher.Core
             });
         }
 
+        /// <summary>Full paths of the Ticino zips in mods and its folders.</summary>
+        public static List<string> Files(string user)
+        {
+            try { return Zips(BeamNG.Mods(user)).Values.Select(f => f.FullName).ToList(); }
+            catch (Exception e) { Log.Write("ticino mods: " + e.Message); return new List<string>(); }
+        }
+
         /// <summary>The Ticino zips in mods and its folders (links to another disk included), by the game's path.</summary>
         static Dictionary<string, FileInfo> Zips(string mods)
         {

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -44,10 +45,108 @@ namespace MagliasinaLauncher.Core
             .Where(a => a.Name.StartsWith("ticino_", StringComparison.OrdinalIgnoreCase) && a.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             .ToList();
 
-        public static int Zones(Release r) => Zips(r)
-            .Where(a => !a.Name.StartsWith("ticino_base_", StringComparison.OrdinalIgnoreCase))
-            .Select(a => System.Text.RegularExpressions.Regex.Replace(a.Name, @"_\d+\.zip$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+        public static int Zones(Release r) => Zones(Zips(r));
+
+        public static int Zones(IEnumerable<Asset> zips) => zips.Select(a => ZoneOf(a.Name)).Where(z => z != "base")
             .Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+        static readonly Regex ZipName = new Regex(@"^ticino_(.+)_\d+\.zip$", RegexOptions.IgnoreCase);
+
+        /// <summary>"ti_1_0" of ticino_ti_1_0_2.zip, "base" of ticino_base_1.zip.</summary>
+        static string ZoneOf(string zip)
+        {
+            var m = ZipName.Match(zip);
+            return m.Success ? m.Groups[1].Value.ToLowerInvariant() : zip.ToLowerInvariant();
+        }
+
+        /// <summary>A town the player can choose and the zones it lies in (column, row; a zone is 7.7 km wide).</summary>
+        public sealed class Town
+        {
+            public readonly string Key, Name;
+            public readonly int[][] At;
+            public Town(string key, string name, params int[][] at) { Key = key; Name = name; At = at; }
+        }
+
+        static int[] Z(int column, int row) => new[] { column, row };
+
+        /// <summary>From the level's own spawn points (spawn_names.json of the release), south to north.</summary>
+        public static readonly Town[] Towns =
+        {
+            new Town("chiasso", "Chiasso", Z(2, -3)),
+            new Town("mendrisio", "Mendrisio", Z(1, -2)),
+            new Town("malcantone", "Agno, Ponte Tresa", Z(0, 0), Z(0, -1)),
+            new Town("lugano", "Lugano", Z(1, 0)),
+            new Town("locarno", "Locarno, Ascona", Z(-1, 2)),
+            new Town("bellinzona", "Bellinzona", Z(1, 3)),
+            new Town("cevio", "Cevio", Z(-3, 4)),
+            new Town("biasca", "Biasca", Z(1, 5)),
+            new Town("faido", "Faido", Z(-1, 7)),
+            new Town("olivone", "Olivone", Z(0, 7)),
+            new Town("airolo", "Airolo", Z(-3, 7)),
+        };
+
+        /// <summary>The towns of a saved choice ("lugano,locarno"); none of them known: an empty list, everything.</summary>
+        public static List<Town> Chosen(string towns)
+        {
+            var keys = (towns ?? "").Split(',').Select(k => k.Trim()).ToList();
+            return Towns.Where(t => keys.Contains(t.Key, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
+
+        static string N(int v) => v < 0 ? "m" + -v : v.ToString();
+
+        /// <summary>The zones of a choice that the release has, or null for everything. Each town comes with the zones round
+        /// it: the ground and the far view of a zone are in its own zips, so without them the map ends in a hole. The zones
+        /// already on the disk stay in: the game loads them, so an update must not leave them behind the base.</summary>
+        public static List<string> ZonesFor(Release r, string towns, string[] places)
+        {
+            var picked = Chosen(towns);
+            if (picked.Count == 0) return null;
+            var want = new HashSet<string>(Present(places));
+            foreach (var at in picked.SelectMany(t => t.At))
+                for (int c = -1; c <= 1; c++)
+                    for (int w = -1; w <= 1; w++) want.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+            return Zips(r).Select(a => ZoneOf(a.Name)).Distinct().Where(want.Contains).OrderBy(z => z, StringComparer.Ordinal).ToList();
+        }
+
+        static IEnumerable<string> Present(string[] places)
+        {
+            var found = new List<string>();
+            foreach (var p in places)
+                try { if (Directory.Exists(p)) found.AddRange(Directory.GetFiles(p, "ticino_ti_*.zip").Select(f => ZoneOf(Path.GetFileName(f)))); }
+                catch (Exception e) { Log.Write("ticino zones: " + e.Message); }
+            return found;
+        }
+
+        /// <summary>The zips of a choice: the base and its zones (null: every zip).</summary>
+        public static List<Asset> Zips(Release r, List<string> zones) =>
+            zones == null ? Zips(r) : Zips(r).Where(a => ZoneOf(a.Name) == "base" || zones.Contains(ZoneOf(a.Name))).ToList();
+
+        /// <summary>Where the installer looks for a zip: mods, the folders of mods, the data folders.</summary>
+        public static string[] Places(string user, string folder)
+        {
+            string mods = BeamNG.Mods(user);
+            var d = new List<string> { mods, Path.Combine(user, "ticino_data") };
+            if (!string.IsNullOrEmpty(folder)) d.Add(folder);
+            if (Read(user)?.Data is string data && data.Length > 0) d.Add(data);
+            try { if (Directory.Exists(mods)) d.AddRange(Directory.GetDirectories(mods)); }
+            catch (Exception e) { Log.Write("ticino: " + e.Message); }
+            return d.ToArray();
+        }
+
+        public static bool There(string[] places, string name, long bytes)
+        {
+            foreach (var p in places)
+                try { var f = new FileInfo(Path.Combine(p, name)); if (f.Exists && f.Length == bytes) return true; }
+                catch { /* a folder that cannot be read */ }
+            return false;
+        }
+
+        /// <summary>The installer knows -Zones (since 2026-12-23): an older one on the release always takes everything.</summary>
+        public static bool CanChoose(string ps1)
+        {
+            try { return Regex.IsMatch(File.ReadAllText(ps1), @"\[string\]\s*\$Zones\b", RegexOptions.IgnoreCase); }
+            catch (Exception e) { Log.Write("ticino installer: " + e.Message); return false; }
+        }
 
         /// <summary>The installed base is the release's: install.json "base" is "&lt;name&gt;|&lt;sha256&gt;" of its first base zip.</summary>
         public static bool Current(Info i, Release r)

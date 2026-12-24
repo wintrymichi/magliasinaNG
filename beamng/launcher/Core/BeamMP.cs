@@ -233,6 +233,8 @@ namespace MagliasinaLauncher.Core
         /// <summary>A cached Magliaso zip as the BeamMP Launcher names it: magliaso_pura...-xxxxxxxx.zip.</summary>
         static readonly Regex CachedMap = new Regex(@"^(magliaso_pura[^\\/]*)-[0-9a-f]{8}\.zip$", RegexOptions.IgnoreCase);
 
+        public static bool IsCachedMap(string name) => CachedMap.IsMatch(name);
+
         /// <summary>Puts the installed Magliaso zips that the server uses into the BeamMP cache under the name the BeamMP
         /// Launcher looks for (name-sha8.zip), so it does not download them again from the server, and removes the cached
         /// Magliaso zips of versions the server no longer uses (only magliaso_pura* names, never other mods).

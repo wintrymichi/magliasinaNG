@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.12.1</Version>
+    <Version>1.17.0</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -43,16 +43,20 @@
     <Resource Include="Assets\logo.png" />
     <Resource Include="Assets\logo_sign.png" />
     <Resource Include="Assets\hero.jpg" />
+    <Resource Include="Assets\map.png" />
     <Resource Include="Assets\Archivo-Bold.ttf" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- the in-game piece of «Gioca online», written into mods\magliasina_online.zip (Core/BeamMPJoin.cs) -->
+    <EmbeddedResource Include="Lang\*.txt" LogicalName="MagliasinaLauncher.Lang.%(Filename).txt" />
     <EmbeddedResource Include="Online\magliasinaOnline.lua" LogicalName="MagliasinaLauncher.Online.magliasinaOnline.lua" />
     <EmbeddedResource Include="Online\modScript.lua" LogicalName="MagliasinaLauncher.Online.modScript.lua" />
     <!-- the measurement of the anonymous performance data, written into mods\magliasina_perf.zip after a yes (Core/Perf.cs) -->
     <EmbeddedResource Include="Online\magliasinaPerf.lua" LogicalName="MagliasinaLauncher.Online.magliasinaPerf.lua" />
     <EmbeddedResource Include="Online\modScriptPerf.lua" LogicalName="MagliasinaLauncher.Online.modScriptPerf.lua" />
+    <EmbeddedResource Include="Online\magliasinaDiario.lua" LogicalName="MagliasinaLauncher.Online.magliasinaDiario.lua" />
+    <EmbeddedResource Include="Online\modScriptDiario.lua" LogicalName="MagliasinaLauncher.Online.modScriptDiario.lua" />
   </ItemGroup>
 
 </Project>

@@ -227,7 +227,7 @@ namespace MagliasinaLauncher.Core
                 ["name"] = string.IsNullOrWhiteSpace(serverName) ? Host : serverName,
                 ["player"] = player ?? "",
                 ["guest"] = guest,
-                ["lang"] = lang == "en" ? "en" : "it",
+                ["lang"] = lang == "it" ? "it" : "en",      // the extension in the game speaks these two
                 ["created"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
                 ["id"] = Guid.NewGuid().ToString("N"),
             };

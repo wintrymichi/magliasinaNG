@@ -103,9 +103,7 @@ namespace MagliasinaLauncher.Core
             {
                 if (r.StatusCode == HttpStatusCode.NotFound) return null;
                 if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)
-                    throw new InvalidOperationException(T.Lang == "it"
-                        ? "GitHub ha rifiutato la richiesta (troppe richieste?): riprova fra qualche minuto."
-                        : "GitHub refused the request (too many requests?): try again in a few minutes.");
+                    throw new InvalidOperationException(T.Get("github.limit"));
                 r.EnsureSuccessStatusCode();
                 string text = await r.Content.ReadAsStringAsync();
                 return Settings.Json.DeserializeObject(text);

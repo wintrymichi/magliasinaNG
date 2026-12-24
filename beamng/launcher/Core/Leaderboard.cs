@@ -43,6 +43,16 @@ namespace MagliasinaLauncher.Core
             public string Name { get; set; }
             public long? RecordMs { get; set; }
             public int Drivers { get; set; }
+
+            /// <summary>The race in the launcher's language; the server knows only the Italian name.</summary>
+            public string Title
+            {
+                get
+                {
+                    string key = "race." + (Id ?? "").Split('-')[0], text = T.Get(key);
+                    return text == key ? Name : text;
+                }
+            }
         }
 
         public sealed class Row

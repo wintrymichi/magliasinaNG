@@ -42,36 +42,23 @@ namespace MagliasinaLauncher.Core
         readonly Speed now = new Speed(10), mean = new Speed(180);
         readonly string user, work;
         readonly string[] places;
+        readonly List<string> zones;            // null: every zone
         string current;
         bool finishing, started;
 
-        public TicinoInstall(string user, string folder, Release r)
+        public TicinoInstall(string user, string folder, Release r, List<string> zones = null)
         {
             this.user = user;
+            this.zones = zones;
             work = Path.Combine(user, "ticino_download");
-            foreach (var a in Ticino.Zips(r)) size[a.Name] = a.Size;
+            foreach (var a in Ticino.Zips(r, zones)) size[a.Name] = a.Size;
             st.Files = size.Count;
             st.Total = size.Values.Sum();
-            // where the installer itself looks for a zip: mods, the folders of mods, the data folder
-            string mods = BeamNG.Mods(user);
-            var d = new List<string> { mods, Path.Combine(user, "ticino_data") };
-            if (!string.IsNullOrEmpty(folder)) d.Add(folder);
-            if (Ticino.Read(user)?.Data is string data && data.Length > 0) d.Add(data);
-            try { if (Directory.Exists(mods)) d.AddRange(Directory.GetDirectories(mods)); }
-            catch (Exception e) { Log.Write("ticino: " + e.Message); }
-            places = d.ToArray();
-            foreach (var z in size) if (!There(z.Key, z.Value)) left[z.Key] = Math.Max(0, z.Value - Math.Max(0, PartLength(z.Key)));
+            places = Ticino.Places(user, folder);
+            foreach (var z in size) if (!Ticino.There(places, z.Key, z.Value)) left[z.Key] = Math.Max(0, z.Value - Math.Max(0, PartLength(z.Key)));
             Count();
             now.Rebase(st.Done);
             mean.Rebase(st.Done);
-        }
-
-        bool There(string name, long bytes)
-        {
-            foreach (var p in places)
-                try { var f = new FileInfo(Path.Combine(p, name)); if (f.Exists && f.Length == bytes) return true; }
-                catch { /* a folder that cannot be read */ }
-            return false;
         }
 
         /// <summary>The .part's size through an open handle (a folder's own list lags behind while curl writes), -1 when
@@ -178,6 +165,7 @@ namespace MagliasinaLauncher.Core
             else
             {
                 args.Add("-Mode"); args.Add("packs");
+                if (zones != null) { args.Add("-Zones"); args.Add(Q(string.Join(",", zones))); }
                 if (!string.IsNullOrEmpty(folder)) { args.Add("-DataFolder"); args.Add(Q(folder)); }
             }
             string cmd = "try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }; $global:LASTEXITCODE = 0; " +

@@ -20,13 +20,14 @@ namespace MagliasinaLauncher.Core
     {
         public string Repo { get; set; } = "wintrymichi/magliasinaNG";
         public string Channel { get; set; } = "stable";       // stable | nightly
-        public string Language { get; set; } = "auto";        // auto | it | en
+        public string Language { get; set; } = "auto";        // auto or a code of T.Languages
         public string GameFolder { get; set; }                // null: found on Steam
         public string UserFolder { get; set; }                // null: found by itself
         public bool OpenMap { get; set; } = true;
         public InstalledFile CronoFile { get; set; }          // the hill climb level's zip in mods (launcher 1.8, read only since 1.9)
         public List<InstalledFile> CronoFiles { get; set; } = new List<InstalledFile>();   // every time trial level's zip (Crono.cs)
         public string CronoRace { get; set; }                 // the time trial shown in the tab
+        public string TicinoTowns { get; set; }               // the Ticino's towns to download, "lugano,locarno" (null: everything)
         public string TicinoFolder { get; set; }              // where the Ticino zones go (null: mods), Ticino.cs
         public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)
         /// <summary>Set once the 1.3.0 default (AutoUpdate on) was given to a launcher.json written before it.</summary>
@@ -42,8 +43,17 @@ namespace MagliasinaLauncher.Core
         public DateTime? GameStartedAt { get; set; }          // the launcher started the game (UTC): a crash is looked for
         public DateTime? CrashCheckedAt { get; set; }         // crash reports older than this were shown already
 
+        public bool Diary { get; set; } = true;               // the driver's diary mod (Core/Diary.cs): stays on this PC
+        public bool DiscordStatus { get; set; } = true;       // the status on the player's Discord (Core/Discord.cs)
+        public DateTime? MarksSeen { get; set; }              // the diary was opened (UTC): later defects are new
         public bool FastStart { get; set; }                   // the other mods off while playing (Core/FastStart.cs)
+        public string DriverSeen { get; set; }                // the old driver whose notice was closed (Core/Checks.cs)
         public bool AdviceSeen { get; set; }                  // the notice of the recommended graphics was answered
+
+        public bool NotifyBeaten { get; set; } = true;        // notices (MainWindow.Photos.cs)
+        public bool NotifyOnline { get; set; } = true;
+        /// <summary>"route|dir" -> the drivers ahead of the player at the last look (Core/Notices.cs).</summary>
+        public Dictionary<string, List<string>> BoardAhead { get; set; } = new Dictionary<string, List<string>>();
 
         // what is installed in mods (the files the launcher put there)
         public string InstalledTag { get; set; }
@@ -112,6 +122,7 @@ namespace MagliasinaLauncher.Core
                         if (s.InstalledFiles == null) s.InstalledFiles = new List<InstalledFile>();
                         if (s.PreviousFiles == null) s.PreviousFiles = new List<InstalledFile>();
                         if (s.BoardSent == null) s.BoardSent = new List<string>();
+                        if (s.BoardAhead == null) s.BoardAhead = new Dictionary<string, List<string>>();
                         if (s.CronoFiles == null) s.CronoFiles = new List<InstalledFile>();
                         if (s.Channel != "nightly") s.Channel = "stable";
                         return s;

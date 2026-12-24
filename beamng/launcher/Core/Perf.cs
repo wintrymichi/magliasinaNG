@@ -70,6 +70,7 @@ namespace MagliasinaLauncher.Core
         public static void Started(Settings s, string user, string level)
         {
             Prepare(s, user);
+            Diary.Prepare(s, user);
             s.PerfStartedAt = s.PerfSend && level != null ? DateTime.UtcNow : (DateTime?)null;
             s.PerfLevel = level;
             s.PerfExitCode = null;
@@ -83,28 +84,34 @@ namespace MagliasinaLauncher.Core
             {
                 if (user == null) return;
                 if (!s.PerfSend || !Open) { Drop(user); return; }
-                string mods = BeamNG.Mods(user), zip = Path.Combine(mods, ModZip);
-                Directory.CreateDirectory(mods);
-                var want = ModBytes();
-                if (!File.Exists(zip) || !File.ReadAllBytes(zip).SequenceEqual(want))
-                {
-                    string tmp = zip + ".mng_tmp";
-                    File.WriteAllBytes(tmp, want);
-                    if (File.Exists(zip)) File.Delete(zip);
-                    File.Move(tmp, zip);
-                }
-                Log.Write("performance data: mod in place, " + BeamMP.ActivateInDb(mods, ModZip));
+                Log.Write("performance data: mod in place, " + PutMod(user, ModZip, "magliasinaPerf", "magliasina_perf", "modScriptPerf.lua"));
             }
             catch (Exception e) { Log.Write("performance data: mod not in place: " + e.Message); }
         }
 
-        static byte[] ModBytes()
+        /// <summary>One of the launcher's small mods in mods (written only when its bytes differ) and on in db.json.</summary>
+        public static string PutMod(string user, string modZip, string extension, string folder, string script)
+        {
+            string mods = BeamNG.Mods(user), zip = Path.Combine(mods, modZip);
+            Directory.CreateDirectory(mods);
+            var want = ModBytes(extension, folder, script);
+            if (!File.Exists(zip) || !File.ReadAllBytes(zip).SequenceEqual(want))
+            {
+                string tmp = zip + ".mng_tmp";
+                File.WriteAllBytes(tmp, want);
+                if (File.Exists(zip)) File.Delete(zip);
+                File.Move(tmp, zip);
+            }
+            return BeamMP.ActivateInDb(mods, modZip);
+        }
+
+        static byte[] ModBytes(string extension, string folder, string script)
         {
             var asm = typeof(Perf).Assembly;
             using (var mem = new MemoryStream())
             {
                 using (var z = new ZipArchive(mem, ZipArchiveMode.Create, true))
-                    foreach (var e in new[] { ("lua/ge/extensions/magliasinaPerf.lua", "magliasinaPerf.lua"), ("scripts/magliasina_perf/modScript.lua", "modScriptPerf.lua") })
+                    foreach (var e in new[] { ("lua/ge/extensions/" + extension + ".lua", extension + ".lua"), ("scripts/" + folder + "/modScript.lua", script) })
                     {
                         var entry = z.CreateEntry(e.Item1, CompressionLevel.Optimal);
                         entry.LastWriteTime = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero);

@@ -72,6 +72,14 @@ namespace MagliasinaLauncher
             if (OnlinePanel.Visibility == Visibility.Visible) RenderOnline();
         }
 
+        /// <summary>From the «Join the server» link on Discord (Core/Link.cs): the panel only, the player presses Play.</summary>
+        public void OpenOnline()
+        {
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+            ShowOnline(true);
+        }
+
         public void ShowOnline(bool show)
         {
             OnlinePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -154,6 +162,7 @@ namespace MagliasinaLauncher
         void ShowCount(BeamMP.Info i)
         {
             countInfo = i;
+            NoticeOnline(i);
             RenderStrip();
             bool show = i != null && i.Online && (i.Players > 0 || i.MaxPlayers > 0);
             OnlineCount.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
@@ -449,6 +458,8 @@ namespace MagliasinaLauncher
             RenderOnline();
             try
             {
+                if (!await Checks.BeamMPAnswers()
+                    && MessageBox.Show(this, T.Get("check.beammp"), T.Get("online.title"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
                 if (onlineExe == null && (onlineExe = await InstallBeamMP()) == null) return;
                 // the installed map into the BeamMP cache, when it is the server's: no 2.5 GB download from the server
                 string before = null;

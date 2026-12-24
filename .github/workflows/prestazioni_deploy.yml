@@ -67,5 +67,5 @@ jobs:
           [ "$URL" = "$WANT" ] || { echo "::error::deployed at $URL, the launcher sends to $WANT"; exit 1; }
           for i in $(seq 60); do code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/sessions"); [ "$code" = 403 ] && break; echo "try $i: $code"; sleep 10; done
           [ "$code" = 403 ]          # it answers, and gives nothing without the password
-          curl -sf "$URL/" | grep -q 'Prestazioni MagliasinaNG'
+          curl -sf "$URL/" -o page.html && grep -q 'Prestazioni MagliasinaNG' page.html     # not `curl | grep -q`: curl fails (23)
           echo "worker: $URL" >> "$GITHUB_STEP_SUMMARY"

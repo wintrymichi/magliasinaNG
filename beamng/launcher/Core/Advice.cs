@@ -72,9 +72,9 @@ namespace MagliasinaLauncher.Core
         public static string Gb(long bytes) => Math.Round(bytes / (double)(1L << 30)).ToString(T.Culture) + " GB";
     }
 
-    /// <summary>The graphics preset for a PC. The numbers come from the map measured in the game: v3.2 at Medium, 1920x1080,
-    /// used 7.2 GB of video memory and 20.7 GB of RAM; v3.1.1 at Ultra, 2560x1440, 6.5 and 20 GB, with 61-89 fps on a card
-    /// with 12 GB. It knows how much memory there is, not how fast the card is.</summary>
+    /// <summary>The graphics preset for a PC. The numbers come from the map measured in the game: v3.5 at Low, 2560x1440,
+    /// uses 4.8 GB of video memory and 11 GB of RAM (Windows and the rest come on top); v3.2 at Medium, 1920x1080, used 7.2
+    /// and 20.7 GB. It knows how much memory there is, not how fast the card is.</summary>
     public static class Advice
     {
         const double GB = 1L << 30;
@@ -84,7 +84,7 @@ namespace MagliasinaLauncher.Core
         {
             double vram = (pc.Best?.Vram ?? 0) / GB, ram = pc.Ram / GB;
             if (vram <= 0 || ram <= 0) return null;
-            if (vram < 3.5) return "Lowest";       // also the graphics inside the processor
+            if (vram < 4.5) return "Lowest";       // also the graphics inside the processor
             if (ram < 20) return "Ram16";
             if (vram < 7.5) return "Low";
             return vram >= 10 && ram >= 28 ? "Ultra" : "Normal";

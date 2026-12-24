@@ -48,17 +48,17 @@
               <Ellipse x:Name="OnlineStripDot" Style="{StaticResource LiveDot}" Fill="#4ADE80" VerticalAlignment="Center" Margin="0,1,8,0"/>
               <TextBlock x:Name="OnlineStripKicker" Foreground="#4ADE80" FontSize="11.5" FontWeight="Bold" TextWrapping="NoWrap" VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBlock x:Name="OnlineStripTitle" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="19" Margin="0,6,0,0"/>
+            <TextBlock x:Name="OnlineStripTitle" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="19" Margin="0,6,0,0"/>
             <TextBlock x:Name="OnlineStripText" Foreground="#D9E4EF" FontSize="12.5" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             <Border x:Name="OnlineStripGo" Background="{StaticResource Live}" CornerRadius="9" Padding="14,9" Margin="0,13,0,0">
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="White" Margin="0,1,9,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="OnlineStripGoText" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
+                <TextBlock x:Name="OnlineStripGoText" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="15" VerticalAlignment="Center"/>
               </StackPanel>
             </Border>
           </StackPanel>
         </Button>
-        <TextBlock Text="Malcantone" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="40"/>
+        <TextBlock Text="Malcantone" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="40"/>
         <TextBlock x:Name="Subtitle" Foreground="#E6FFFFFF" FontSize="15" Margin="1,2,0,0"/>
         <TextBlock Text="Magliaso · Pura · Caslano · Agno · Ponte Tresa" Foreground="#B3FFFFFF" FontSize="12.5" Margin="1,14,0,0"/>
       </StackPanel>
@@ -126,6 +126,21 @@
           <TextBlock x:Name="StatsText" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
         </DockPanel>
       </Border>
+      <!-- somebody beat one of the player's times (Core/Notices.cs) -->
+      <Border x:Name="BeatenNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="7" Visibility="Collapsed"
+              Background="{StaticResource Ink}" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Left" Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="{StaticResource Gold}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+          <Button x:Name="BeatenSee" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" MinHeight="0" Height="Auto" FontSize="14" Padding="18,8" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="BeatenSee_Click"/>
+          <Button x:Name="BeatenClose" DockPanel.Dock="Right" Style="{StaticResource Link}" Foreground="#C9C6BC" Margin="14,0,0,0"
+                  VerticalAlignment="Center" Click="BeatenClose_Click"/>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="BeatenTitle" Foreground="White" FontWeight="SemiBold" FontSize="14"/>
+            <TextBlock x:Name="BeatenText" Foreground="#D8D5CB" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
       <!-- the graphics are set heavier than this PC should take (Core/Advice.cs), once -->
       <Border x:Name="AdviceNotice" Grid.Row="3" VerticalAlignment="Bottom" Panel.ZIndex="4" Visibility="Collapsed"
               Background="{StaticResource BlueSoft}" BorderBrush="#B9D0E4" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,6">
@@ -167,7 +182,7 @@
                 <TextBlock x:Name="TicinoState" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </StackPanel>
             </Border>
-            <TextBlock x:Name="TicinoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+            <TextBlock x:Name="TicinoTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
           <TextBlock x:Name="TicinoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
@@ -177,6 +192,11 @@
               <TextBlock x:Name="TicinoWarn" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
             </DockPanel>
           </Border>
+          <StackPanel x:Name="TicinoTownsPanel" Margin="0,0,0,16" Visibility="Collapsed">
+            <TextBlock x:Name="TicinoTownsTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <WrapPanel x:Name="TicinoTownsList" Margin="0,8,0,0"/>
+            <TextBlock x:Name="TicinoTownsNote" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
+          </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="TicinoPrimary" Style="{StaticResource Primary}" Click="TicinoPrimary_Click"/>
             <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Margin="18,0,0,0" Click="TicinoInstall_Click" Visibility="Collapsed" VerticalAlignment="Center">
@@ -226,7 +246,7 @@
                 <TextBlock x:Name="CronoState" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </StackPanel>
             </Border>
-            <TextBlock x:Name="CronoTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+            <TextBlock x:Name="CronoTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
           <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
@@ -263,7 +283,7 @@
                 <TextBlock x:Name="StateText" Margin="7,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </StackPanel>
             </Border>
-            <TextBlock x:Name="VersionText" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
+            <TextBlock x:Name="VersionText" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
           <TextBlock x:Name="DetailText" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,18"/>
@@ -275,10 +295,19 @@
               <TextBlock x:Name="SpawnLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
               <ComboBox x:Name="SpawnBox" Width="190" SelectionChanged="Spawn_Changed"/>
             </StackPanel>
+            <Button x:Name="MapLink" Style="{StaticResource Link}" Margin="14,17,0,0" Click="MapLink_Click" VerticalAlignment="Center" Visibility="Collapsed">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE707;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="MapLinkText" Margin="6,0,0,0" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline" TextWrapping="NoWrap"/>
+              </StackPanel>
+            </Button>
             <Button x:Name="PlayOldButton" Style="{StaticResource Link}" Margin="18,0,0,0" Click="PlayOld_Click" Visibility="Collapsed">
               <TextBlock x:Name="PlayOldText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
             </Button>
           </StackPanel>
+
+          <!-- what the check before playing found (Core/Checks.cs), one line each -->
+          <StackPanel x:Name="CheckRows" Margin="0,12,0,0" Visibility="Collapsed"/>
 
           <!-- the player's other mods off while playing (Core/FastStart.cs); shown when there are any -->
           <StackPanel x:Name="FastPanel" Margin="0,12,0,0" Visibility="Collapsed">
@@ -335,8 +364,21 @@
               <TextBlock x:Name="NewsPageText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" VerticalAlignment="Center"/>
             </StackPanel>
           </Button>
-          <TextBlock x:Name="NewsNote" DockPanel.Dock="Right" Foreground="{StaticResource Grey}" FontSize="12" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
-          <TextBlock x:Name="NewsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="18"/>
+          <!-- the driver's diary (MainWindow.Diary.cs) and the player's own screenshots (MainWindow.Photos.cs) -->
+          <Button x:Name="DiaryLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Diary_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="DiaryText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Button x:Name="PhotosLink" DockPanel.Dock="Right" Style="{StaticResource Link}" Click="Photos_Click" Margin="16,0,0,0" VerticalAlignment="Bottom">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#xE722;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Blue}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="PhotosText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Blue}" TextDecorations="Underline" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <!-- the title's tooltip says that the notes are in English: with three links there is no room for it in the line -->
+          <TextBlock x:Name="NewsTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="18" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
         </DockPanel>
         <!-- the screenshots of the release notes, before installing -->
         <ScrollViewer x:Name="GalleryScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
@@ -394,7 +436,7 @@
               <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="Settings_Click" VerticalAlignment="Center">
                 <TextBlock x:Name="CloseText"/>
               </Button>
-              <TextBlock x:Name="SettingsTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+              <TextBlock x:Name="SettingsTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
             </DockPanel>
 
             <TextBlock x:Name="LangLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
@@ -425,6 +467,15 @@
             <CheckBox x:Name="PerfBox" Margin="0,12,0,0" Checked="Perf_Changed" Unchecked="Perf_Changed"/>
             <Button x:Name="PerfWhat" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="26,4,0,0" Click="PerfWhat_Click"/>
 
+            <CheckBox x:Name="DiaryBox" Margin="0,24,0,0" Checked="Diary_Changed" Unchecked="Diary_Changed"/>
+            <TextBlock x:Name="DiaryBoxHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
+            <CheckBox x:Name="DiscordBox" Margin="0,12,0,0" Checked="Diary_Changed" Unchecked="Diary_Changed"/>
+            <TextBlock x:Name="DiscordHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
+
+            <CheckBox x:Name="NotifyBeatenBox" Margin="0,24,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
+            <CheckBox x:Name="NotifyOnlineBox" Margin="0,12,0,0" Checked="Notify_Changed" Unchecked="Notify_Changed"/>
+            <TextBlock x:Name="NotifyHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="26,4,0,0"/>
+
             <TextBlock x:Name="GfxLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
             <!-- the preset for this PC, by its graphics card and RAM (Core/Advice.cs) -->
             <Border x:Name="GfxAdvice" Background="{StaticResource BlueSoft}" CornerRadius="10" Padding="16,12" Margin="0,2,0,10" Visibility="Collapsed">
@@ -447,6 +498,11 @@
             </WrapPanel>
             <TextBlock x:Name="GfxRamHint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8"/>
             <Button x:Name="GfxRestoreButton" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="GfxRestore_Click"/>
+
+            <!-- what can be deleted from the disk (Core/Cleanup.cs) -->
+            <TextBlock x:Name="CleanLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,4"/>
+            <TextBlock x:Name="CleanHint" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Button x:Name="CleanOpen" Style="{StaticResource Secondary}" HorizontalAlignment="Left" Click="CleanOpen_Click"/>
 
             <!-- versions: keep the previous one, go back, install any other, check the files -->
             <TextBlock x:Name="VerLabel" FontWeight="SemiBold" FontSize="13.5" Margin="0,26,0,6"/>
@@ -506,7 +562,7 @@
               <Ellipse Fill="#FBF0CF"/>
               <TextBlock Text="&#xE9F9;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="{StaticResource Gold}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
-            <TextBlock x:Name="BoardTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="25" VerticalAlignment="Center"/>
+            <TextBlock x:Name="BoardTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="25" VerticalAlignment="Center"/>
           </DockPanel>
           <TextBlock x:Name="BoardIntro" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,4,0,12"/>
           <!-- route, direction, class -->
@@ -539,10 +595,10 @@
                     <StackPanel>
                       <Grid Width="34" Height="34" HorizontalAlignment="Center">
                         <Ellipse Fill="{Binding RankBrush}"/>
-                        <TextBlock Text="{Binding RankText}" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding RankText}" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Grid>
                       <TextBlock Text="{Binding Nickname}" FontSize="14" FontWeight="SemiBold" Margin="0,7,0,0" TextAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding TimeText}" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="{Binding TimeSize}" TextAlignment="Center" Margin="0,1,0,0"/>
+                      <TextBlock Text="{Binding TimeText}" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="{Binding TimeSize}" TextAlignment="Center" Margin="0,1,0,0"/>
                       <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,4,0,0">
                         <Border Background="{Binding ClassBrush}" CornerRadius="4" Width="20" Height="17" Margin="0,0,6,0" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Class}" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -697,7 +753,7 @@
               <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="OnlineClose_Click" VerticalAlignment="Center">
                 <TextBlock x:Name="OnlineCloseText"/>
               </Button>
-              <TextBlock x:Name="OnlineTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+              <TextBlock x:Name="OnlineTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
             </DockPanel>
             <TextBlock x:Name="OnlineIntro" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
 
@@ -725,11 +781,11 @@
                       <TextBlock x:Name="OnlineState" Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" Foreground="#CFD8E3" VerticalAlignment="Center" TextWrapping="NoWrap"/>
                     </StackPanel>
                   </Border>
-                  <TextBlock x:Name="OnlineName" Foreground="White" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="22" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,12,0"/>
+                  <TextBlock x:Name="OnlineName" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="22" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,12,0"/>
                 </DockPanel>
                 <TextBlock x:Name="OnlineTags" Foreground="#A9BBCD" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                 <TextBlock Margin="0,14,0,0" TextWrapping="Wrap" Foreground="White">
-                  <Run x:Name="OnlinePlayersNum" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="46"/><Run x:Name="OnlinePlayers" FontSize="16" FontWeight="SemiBold" Foreground="#D9E4EF"/>
+                  <Run x:Name="OnlinePlayersNum" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="46"/><Run x:Name="OnlinePlayers" FontSize="16" FontWeight="SemiBold" Foreground="#D9E4EF"/>
                 </TextBlock>
                 <!-- the players' names as chips with their initial -->
                 <ItemsControl x:Name="OnlineChips" Margin="0,8,0,0">
@@ -817,6 +873,98 @@
         </ScrollViewer>
       </Border>
 
+      <!-- the player's own photos, over the rest of the right side -->
+      <Border x:Name="PhotoPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="PhotoClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="PhotoCloseText"/>
+            </Button>
+            <Button x:Name="PhotoFolder" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Margin="0,0,10,0" Click="PhotoFolder_Click" VerticalAlignment="Center"/>
+            <TextBlock x:Name="PhotoTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="PhotoHint" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,14"/>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <WrapPanel x:Name="PhotoGrid"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
+
+      <!-- free some space, over the rest of the right side: one row per kind of file, nothing goes before the button -->
+      <Border x:Name="CleanPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <DockPanel Margin="0,4,0,8">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="CleanClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="CleanCloseText"/>
+            </Button>
+            <TextBlock x:Name="CleanTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="CleanFree" Grid.Row="1" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="CleanRows"/>
+          </ScrollViewer>
+          <DockPanel Grid.Row="3" Margin="0,14,0,4">
+            <Button x:Name="CleanGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="22,0" Margin="16,0,0,0" Click="CleanGo_Click"/>
+            <TextBlock x:Name="CleanMessage" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Grid>
+      </Border>
+
+      <!-- the start points on a map (MainWindow.Map.cs) -->
+      <Border x:Name="MapPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,4,0,6">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="MapClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="MapCloseText"/>
+            </Button>
+            <TextBlock x:Name="MapTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,4">
+            <Button x:Name="MapGo" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="0" Height="42" FontSize="15" Padding="22,0" Margin="16,0,0,0" Click="MapGo_Click"/>
+            <TextBlock x:Name="MapHint" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid>
+            <Viewbox Stretch="Uniform">
+              <Canvas x:Name="MapCanvas" Width="900" Height="875">
+                <Image Source="pack://application:,,,/Assets/map.png" Width="900" Height="875" RenderOptions.BitmapScalingMode="HighQuality"/>
+              </Canvas>
+            </Viewbox>
+            <!-- the corner north of Astano is empty on the map -->
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Width="210" IsHitTestVisible="False">
+              <Border CornerRadius="8" ClipToBounds="True"><Image x:Name="MapPicture" Stretch="Uniform"/></Border>
+              <TextBlock x:Name="MapPlace" FontWeight="SemiBold" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <!-- the driver's diary: statistics, best times, defects marked in the game (MainWindow.Diary.cs) -->
+      <Border x:Name="DiaryPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="0,4,0,14">
+            <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="DiaryClose_Click" VerticalAlignment="Center">
+              <TextBlock x:Name="DiaryCloseText"/>
+            </Button>
+            <TextBlock x:Name="DiaryTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
+          </DockPanel>
+          <TextBlock x:Name="DiaryMessage" DockPanel.Dock="Bottom" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+          <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="DiaryRows" Margin="0,0,10,10"/>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
       <!-- report a problem, over the rest of the right side -->
       <Border x:Name="ReportPanel" Grid.RowSpan="5" Background="{StaticResource Paper}" Visibility="Collapsed">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -825,7 +973,7 @@
               <Button DockPanel.Dock="Right" Style="{StaticResource Secondary}" Click="ReportClose_Click" VerticalAlignment="Center">
                 <TextBlock x:Name="ReportCloseText"/>
               </Button>
-              <TextBlock x:Name="ReportTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="26"/>
+              <TextBlock x:Name="ReportTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="26"/>
             </DockPanel>
             <TextBlock x:Name="ReportIntro" Foreground="{StaticResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,0,0,12"/>
             <TextBlock x:Name="ReportAsk" FontWeight="SemiBold" FontSize="13.5" Margin="0,0,0,6"/>
@@ -848,6 +996,7 @@
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
           <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <Image x:Name="ViewerImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
         <DockPanel Grid.Row="1" Margin="0,14,0,0">
@@ -855,6 +1004,14 @@
           <Button x:Name="ViewerPrev" DockPanel.Dock="Right" Style="{StaticResource Secondary}" Content="&#x2039;" FontSize="20" Width="44" Click="ViewerPrev_Click"/>
           <TextBlock x:Name="ViewerCaption" Foreground="#F4F1E9" FontSize="14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
         </DockPanel>
+        <!-- only for the player's own photos -->
+        <WrapPanel x:Name="PhotoActions" Grid.Row="2" Margin="0,12,0,0" Visibility="Collapsed">
+          <Button x:Name="ViewerCopy" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerCopy_Click"/>
+          <Button x:Name="ViewerPost" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerPost_Click"/>
+          <Button x:Name="ViewerStory" Style="{StaticResource Secondary}" Margin="0,0,8,0" Click="ViewerStory_Click"/>
+          <Button x:Name="ViewerShow" Style="{StaticResource Secondary}" Margin="0,0,14,0" Click="ViewerShow_Click"/>
+          <TextBlock x:Name="ViewerMessage" Foreground="#F4F1E9" FontSize="13" VerticalAlignment="Center"/>
+        </WrapPanel>
       </Grid>
     </Border>
 
@@ -864,7 +1021,7 @@
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel>
           <TextBlock Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Orange}"/>
-          <TextBlock x:Name="NoGameTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="24" Margin="0,10,0,0" TextWrapping="Wrap"/>
+          <TextBlock x:Name="NoGameTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="24" Margin="0,10,0,0" TextWrapping="Wrap"/>
           <TextBlock x:Name="NoGameText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
           <TextBlock x:Name="NoGameText2" FontSize="13" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,10,0,0"/>
           <Button x:Name="NoGameSteam" Style="{StaticResource Primary}" HorizontalAlignment="Stretch" Height="48" FontSize="17" Margin="0,22,0,0" Click="NoGameSteam_Click"/>
@@ -882,7 +1039,7 @@
       <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,26" Width="600"
               HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel>
-          <TextBlock x:Name="PerfTitle" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="23" TextWrapping="Wrap"/>
+          <TextBlock x:Name="PerfTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="23" TextWrapping="Wrap"/>
           <TextBlock x:Name="PerfText" FontSize="14" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="20"/>
           <TextBlock x:Name="PerfYesList" FontSize="13" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="18"/>
           <TextBlock x:Name="PerfNoList" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
@@ -905,7 +1062,7 @@
     <!-- the launcher updates itself -->
     <Border x:Name="SelfUpdatePanel" Grid.ColumnSpan="2" Background="#F2F4F1E9" Visibility="Collapsed">
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Width="420">
-        <TextBlock x:Name="SelfUpdateText" FontFamily="{StaticResource Heading}" FontWeight="Bold" FontSize="20" TextAlignment="Center"/>
+        <TextBlock x:Name="SelfUpdateText" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="20" TextAlignment="Center"/>
         <ProgressBar x:Name="SelfUpdateBar" Style="{StaticResource Bar}" Maximum="1000" IsIndeterminate="True" Margin="0,18,0,0"/>
         <TextBlock x:Name="SelfUpdateLeft" Foreground="{StaticResource Muted}" FontSize="13" TextAlignment="Center" Margin="0,10,0,0"/>
       </StackPanel>

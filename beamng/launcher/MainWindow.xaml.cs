@@ -30,6 +30,7 @@ namespace MagliasinaLauncher
         string galleryFor;
         List<KeyValuePair<string, string>> pictures = new List<KeyValuePair<string, string>>();
         int viewerAt;
+        List<KeyValuePair<string, string>> viewerPhotos;     // the player's photos in the viewer, null: those of the notes
         Report.Result lastReport;
 
         public const string Site = "https://wintrymichi.ch";
@@ -52,14 +53,21 @@ namespace MagliasinaLauncher
             Render();
             StartBoardWatch();
             StartCountWatch();
+            StartBeatenWatch();
+            LinkPanels();
             StartPerfWatch();
+            StartDiaryWatch();
+            StartChecks();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
 
+        readonly FontFamily headingFont = (FontFamily)Application.Current.Resources["Heading"];
+
         void ApplyTexts()
         {
             T.Use(s.Language);
+            Application.Current.Resources["Heading"] = T.OwnHeadingFont ? headingFont : new FontFamily("Segoe UI");
             Subtitle.Text = T.Get("subtitle");
             StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
             NightlyBox.Content = T.Get("settings.nightly");
@@ -69,7 +77,7 @@ namespace MagliasinaLauncher
             SettingsText.Text = T.Get("settings");
             SettingsButton.ToolTip = T.Get("settings");
             NewsTitle.Text = T.Get("news");
-            NewsNote.Text = T.Get("news.english");
+            NewsTitle.ToolTip = T.Get("news.english") is string note && note.Length > 0 ? note : null;
             CancelButton.Content = T.Get("btn.cancel");
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
             AuthorText.Text = T.Get("author");
@@ -89,6 +97,8 @@ namespace MagliasinaLauncher
             AutoUpdateBox.Content = T.Get("settings.autoupdate");
             StatsBox.Content = T.Get("settings.stats");
             ApplyPerfTexts();
+            ApplyDiaryTexts();
+            ApplyMapTexts();
             StatsText.Text = T.Get("stats.notice");
             StatsOk.Content = T.Get("stats.ok");
             StatsOff.Content = T.Get("stats.off");
@@ -138,13 +148,14 @@ namespace MagliasinaLauncher
             ApplyBoardTexts();
             ApplyOnlineTexts();
             ApplyExtraTexts();
+            ApplyPhotoTexts();
+            ApplyCareTexts();
 
             settingUp = true;
             LangBox.Items.Clear();
             LangBox.Items.Add(new ComboBoxItem { Content = T.Get("settings.lang.auto"), Tag = "auto" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "Italiano", Tag = "it" });
-            LangBox.Items.Add(new ComboBoxItem { Content = "English", Tag = "en" });
-            LangBox.SelectedIndex = s.Language == "it" ? 1 : s.Language == "en" ? 2 : 0;
+            foreach (var l in T.Languages) LangBox.Items.Add(new ComboBoxItem { Content = l[1], Tag = l[0] });
+            LangBox.SelectedIndex = Array.FindIndex(T.Languages, l => l[0] == s.Language) + 1;
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";
@@ -307,7 +318,7 @@ namespace MagliasinaLauncher
             SubRow.Visibility = RollbackLink.Visibility == Visibility.Visible || OthersLink.Visibility == Visibility.Visible
                 ? Visibility.Visible : Visibility.Collapsed;
             if (installed) _ = LoadSpawns();
-            FastPanel.Visibility = Visibility.Collapsed;
+            FastPanel.Visibility = CheckRows.Visibility = Visibility.Collapsed;
             SpawnPanel.Visibility = Visibility.Collapsed;
 
             if (download != null)
@@ -375,7 +386,9 @@ namespace MagliasinaLauncher
                 SetState(T.Get("state.ok"), "Green");
                 PrimaryButton.Content = T.Get("btn.play");
                 ShowFast();
+                ShowChecks();
                 SpawnPanel.Visibility = game != null && s.OpenMap && spawns.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                MapLink.Visibility = spawns.Any(p => p.X != null) ? Visibility.Visible : Visibility.Collapsed;
             }
             else if (installed)
             {
@@ -410,15 +423,15 @@ namespace MagliasinaLauncher
             var r = Selected;
             if (r == null)
             {
-                if (inst.HasInstalled()) { Play(); return; }
+                if (inst.HasInstalled()) { if (ReadyToPlay()) Play(); return; }
                 await Refresh();
                 return;
             }
-            if (inst.Matches(r)) { Play(); return; }
+            if (inst.Matches(r)) { if (ReadyToPlay()) Play(); return; }
             await Install(r);
         }
 
-        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere()) Play(); }
+        void PlayOld_Click(object sender, RoutedEventArgs e) { if (GameThere() && ReadyToPlay()) Play(); }
 
         // ------------------------------------------------------------------------------------------------ no game
 
@@ -835,7 +848,7 @@ namespace MagliasinaLauncher
                     ClipToBounds = true,
                 };
                 b.Clip = new RectangleGeometry(new Rect(0, 0, 136, 77), 6, 6);
-                b.MouseLeftButtonUp += (o, e) => OpenViewer(at);
+                b.MouseLeftButtonUp += (o, e) => { viewerPhotos = null; OpenViewer(at); };
                 Gallery.Children.Add(b);
             }
         }
@@ -848,9 +861,12 @@ namespace MagliasinaLauncher
 
         void OpenViewer(int at)
         {
-            if (pictures.Count == 0) return;
-            viewerAt = (at % pictures.Count + pictures.Count) % pictures.Count;
-            var p = pictures[viewerAt];
+            var list = viewerPhotos ?? pictures;
+            if (list.Count == 0) return;
+            viewerAt = (at % list.Count + list.Count) % list.Count;
+            var p = list[viewerAt];
+            ViewerSay(null);
+            PhotoActions.Visibility = viewerPhotos != null ? Visibility.Visible : Visibility.Collapsed;
             try
             {
                 var bi = new BitmapImage();
@@ -863,7 +879,7 @@ namespace MagliasinaLauncher
                 ViewerImage.Source = bi;
             }
             catch (Exception e) { Log.Write("picture not loaded: " + e.Message); return; }
-            ViewerCaption.Text = (viewerAt + 1) + " / " + pictures.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
+            ViewerCaption.Text = (viewerAt + 1) + " / " + list.Count + (p.Key.Length > 0 ? "   " + p.Key : "");
             Viewer.Visibility = Visibility.Visible;
         }
 
@@ -1026,7 +1042,7 @@ namespace MagliasinaLauncher
 
         public void ScrollSettingsEnd() => (SettingsPanel.Child as ScrollViewer)?.ScrollToEnd();
 
-        public void ShotViewer(bool on) { if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
+        public void ShotViewer(bool on) { viewerPhotos = null; if (on) OpenViewer(0); else Viewer.Visibility = Visibility.Collapsed; }
 
         /// <summary>The notice about the statistics, once, at the first start.</summary>
         public const string Instagram = "https://www.instagram.com/beamng.ticino/";
