@@ -7,11 +7,14 @@
 # (race_ground, perf_race), and the yellow bus beside the level (pasta_bus). Not wheel_ramps: in the game (32 places, 50
 # good throws each) a tyre went flat 26 times with its ramps and 26 times without.
 # The map becomes ONE zip: there is no _skin zip any more.
-# Only the files that changed are packed again, so the rest of the zip keeps its bytes (small updates for the launcher).
 # Runs when beamng/nightly/v36_ground_stamp.txt changes on this branch. The stamp's first word:
 #   "test"    -> the zip and the reports on the DRAFT release scarpate-test (an in-game test, not for players)
+#   "normalise" -> no build: the zip of the draft written again by Python's zipfile (same files, names and dates), so that the
+#                launcher can make it on a player's PC from the old version (beamng/release/zip_patch.py). Before the test in the
+#                game: the tested bytes are the ones that go out. (Builds after the one of 2026-12-24 15:31Z do it in Pack.)
 #   "publish" -> no build: the zip of the draft, as tested in the game, goes on the pre-release "nightly" (never latest).
-#                The second word is its sha256 (reports/sha256.txt), so that nothing else can go out
+#                The second word of both is the zip's sha256 (reports/sha256.txt), so that nothing else can go out
+# The stable release takes the same zip from the draft: release.yml with beamng/release/v3.6.json.
 #   others    -> a dry run: only the reports
 name: nightly v3.6 one ground
 
@@ -46,6 +49,44 @@ jobs:
         run: |
           awk 'NR==1{print "mode=" $1; print "sha=" $2}' beamng/nightly/v36_ground_stamp.txt | tee -a "$GITHUB_OUTPUT"
 
+  normalise:
+    needs: mode
+    if: needs.mode.outputs.mode == 'normalise'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SHA: ${{ needs.mode.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The zip of the draft
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          mkdir "$RUNNER_TEMP/z"
+          gh release download "$DRAFT" --dir "$RUNNER_TEMP/z" --pattern "$NAME.zip"
+          cd "$RUNNER_TEMP/z"; ls -l
+          echo "$SHA  $NAME.zip" | sha256sum -c -
+      - name: Written again
+        run: |
+          set -euo pipefail
+          python3 beamng/release/zip_patch.py normalise "$RUNNER_TEMP/z/$NAME.zip" "$RUNNER_TEMP/new.zip"
+          python3 - "$RUNNER_TEMP/z/$NAME.zip" "$RUNNER_TEMP/new.zip" <<'PY'
+          import sys, zipfile
+          a, b = (zipfile.ZipFile(p) for p in sys.argv[1:])
+          assert b.testzip() is None
+          key = lambda z: [(i.filename, i.CRC, i.file_size, i.date_time) for i in z.infolist()]
+          assert key(a) == key(b), "not the same files"
+          print(len(b.namelist()), "entries, the same names, contents and dates")
+          PY
+          test "$(stat -c %s "$RUNNER_TEMP/new.zip")" -lt 2147483648
+          mv "$RUNNER_TEMP/new.zip" "$RUNNER_TEMP/z/$NAME.zip"
+          ls -l "$RUNNER_TEMP/z"; sha256sum "$RUNNER_TEMP/z/$NAME.zip"
+      - name: On the draft again
+        run: |
+          set -euo pipefail
+          gh release upload "$DRAFT" "$RUNNER_TEMP/z/$NAME.zip" --clobber
+          gh release view "$DRAFT" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
+
   publish:
     needs: mode
     if: needs.mode.outputs.mode == 'publish'
@@ -63,20 +104,22 @@ jobs:
           cd "$RUNNER_TEMP/z"; ls -l
           echo "$SHA  $NAME.zip" | sha256sum -c -
           mv scarpate_reports.zip nightly_reports.zip
-      - name: On the pre-release nightly
+      - name: On the pre-release nightly, with its update files
         run: |
           set -euo pipefail
-          for F in "$NAME.zip" nightly_reports.zip; do gh release upload nightly "$RUNNER_TEMP/z/$F" --clobber; done
-          # the map is one zip now: the zip of the cut slopes goes (the launcher takes every magliaso_pura*.zip of a release)
-          ID=$(gh api "repos/$GH_REPO/releases/tags/nightly" -q ".assets[] | select(.name == \"${NAME}_skin.zip\") | .id")
-          if [ -n "$ID" ]; then gh api -X DELETE "repos/$GH_REPO/releases/assets/$ID"; fi
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          # --prune: the map is one zip now, so the zip of the cut slopes goes (the launcher takes every magliaso_pura*.zip of
+          # a release); --as-is: the tested bytes
+          (cd beamng/release && python3 publish_zips.py --tag nightly --old-tag v3.5 --match 'magliaso_pura*.zip' --as-is \
+             --prune "$RUNNER_TEMP/z/$NAME.zip")
+          gh release upload nightly "$RUNNER_TEMP/z/nightly_reports.zip" --clobber
           gh release edit nightly --prerelease --latest=false --title "Nightly v3.6 ($(date -u +%Y-%m-%d))" \
             --notes-file beamng/nightly/v36_notes.md
-          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size)"'
+          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
 
   ground:
     needs: mode
-    if: needs.mode.outputs.mode != 'publish'
+    if: needs.mode.outputs.mode != 'publish' && needs.mode.outputs.mode != 'normalise'
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     defaults:
@@ -167,6 +210,9 @@ jobs:
           PY
           if [ -s "$RUNNER_TEMP/gone.txt" ]; then zip -q -d "$Z" -@ < "$RUNNER_TEMP/gone.txt"; fi
           zip -q -9 -n .jpg:.png:.dds "$Z" -@ < "$RUNNER_TEMP/changed.txt"
+          # written again by Python's zipfile, or the launcher could not make it from an old version (zip_patch.py)
+          python "$GITHUB_WORKSPACE/beamng/release/zip_patch.py" normalise "$Z" "$Z.n"
+          if [ -f "$Z.n" ]; then mv "$Z.n" "$Z"; fi
           python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries, zip ok')" "$Z"
           ls -l "$Z"; sha256sum "$Z" | tee "$RUNNER_TEMP/reports/sha256.txt"
           test "$(stat -c %s "$Z")" -lt 2147483648
