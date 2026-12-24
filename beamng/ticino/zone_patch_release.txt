@@ -1,0 +1,2 @@
+# the draft release the patched zones go to (zone_patch.yml), not one they come from
+ticino-zones-v37

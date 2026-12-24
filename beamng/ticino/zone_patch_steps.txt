@@ -1,0 +1,11 @@
+# finishing steps for the zones built already, in this order (zone_patch.yml)
+road_humps
+pavements
+edge_bites
+wall_tops
+straight_lines
+one_ground
+edge_lips
+bank_ground
+ground_colours
+rails_fix

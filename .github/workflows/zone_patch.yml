@@ -1,0 +1,148 @@
+# New finishing steps on zones that are built already: takes the zone's zip from the first draft of
+# beamng/ticino/zones_release.txt that has it, runs the steps of beamng/ticino/zone_patch_steps.txt (in that order) on the
+# level inside, packages it again and puts it on the DRAFT release of beamng/ticino/zone_patch_release.txt (another one
+# than it came from: a wrong step costs nothing). No downloads, no stages: minutes a zone, not hours. For an improvement
+# of the Malcantone that works on a released level.
+# Started by a change of beamng/ticino/zone_patch_stamp.txt on `ticino`; the zones: zone_patch_list.txt ("all" = the plan's).
+name: ticino zone patch
+
+on:
+  push:
+    branches: [ticino]
+    paths:
+      - beamng/ticino/zone_patch_stamp.txt
+
+concurrency:
+  group: ticino-zone-patch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      zones: ${{ steps.z.outputs.zones }}
+      tag: ${{ steps.z.outputs.tag }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: z
+        run: |
+          L=$(grep -v '^\s*#' beamng/ticino/zone_patch_list.txt | awk 'NF {print $1}')
+          if [ "$L" = all ]; then
+            Z=$(python3 -c 'import json; print(json.dumps(json.load(open("beamng/ticino/zones/ticino_plan.json"))["zones"]))')
+          else
+            Z=$(printf '%s\n' $L | python3 -c 'import sys, json; print(json.dumps(sys.stdin.read().split()))')
+          fi
+          TAG=$(grep -v '^\s*#' beamng/ticino/zone_patch_release.txt | awk 'NF {print $1; exit}')
+          echo "zones=$Z" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "$TAG $Z"
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Ticino zones, patched (draft, not a release)" \
+              --notes "Zones of the drafts in zones_release.txt with later finishing steps (zone_patch.yml). Not a release."
+
+  zone:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        zone: ${{ fromJson(needs.setup.outputs.zones) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      MAGLIASO_REFERENCE_ZIP: ${{ github.workspace }}/../bm/dist/magliaso_pura_v1.1.zip
+      MAGLIASO_ZONE: ${{ github.workspace }}/beamng/ticino/zones/ti/${{ matrix.zone }}.json
+      MAGLIASO_CDAE: "1"
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+      TILE_WORKERS: "4"
+      PATCH_WORKERS: "3"
+      OPT_WORKERS: "4"
+      Z: ${{ matrix.zone }}
+      ZT: ${{ needs.setup.outputs.tag }}
+    steps:
+      - name: Swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 16G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: |
+          pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
+          mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist"
+          gh release download v1.1 --pattern magliaso_pura_v1.1.zip --dir "$MAGLIASO_ROOT/dist"
+
+      - name: The zone as it was built
+        run: |
+          D=$(cd beamng/pipeline && python -c 'import config; print(config.LEVEL_DIR)' | tail -1)
+          TOP=$(dirname "$(dirname "$D")")
+          mkdir -p "$TOP" "$RUNNER_TEMP/zip"
+          for tag in $(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1}'); do
+            id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -1)
+            gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" \
+              --jq ".[] | select(.name | test(\"^${Z}(_part[0-9]+)?\\\\.zip$\")) | \"\(.id) \(.name)\"" > "$RUNNER_TEMP/assets.txt"
+            if grep -q " $Z.zip$" "$RUNNER_TEMP/assets.txt"; then echo "$Z from $tag" | tee -a "$GITHUB_STEP_SUMMARY"; break; fi
+          done
+          grep -q " $Z.zip$" "$RUNNER_TEMP/assets.txt"
+          while read -r aid name; do
+            curl -sSfL --retry 5 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/zip/$name"
+            unzip -q -o "$RUNNER_TEMP/zip/$name" -d "$TOP" && rm "$RUNNER_TEMP/zip/$name"
+          done < "$RUNNER_TEMP/assets.txt"
+          test -f "$D/info.json"
+          du -sh "$D"
+
+      - name: The steps
+        working-directory: beamng/pipeline
+        run: |
+          ( while sleep 120; do echo "[mem] $(free -m | awk '/Mem/{printf "ram %d MB ", $3} /Swap/{printf "swap %d MB", $3}')"; done ) &
+          MEM=$!; trap 'kill $MEM 2>/dev/null || true' EXIT
+          S=$(grep -v '^\s*#' ../ticino/zone_patch_steps.txt | awk 'NF {print $1}')
+          # one after the other, in the order of the file (build_level.py --finish a b keeps the order of FINISH)
+          for s in $S; do
+            /usr/bin/time -f "$s: %e s, %M kB" python build_level.py --finish "$s" 2>&1 | tee -a "$MAGLIASO_ROOT/logs/patch.log"
+          done
+          grep '^::warning' "$MAGLIASO_ROOT/logs/patch.log" | sed "s/^::warning title=/- /" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Package
+        working-directory: beamng/pipeline
+        run: |
+          python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/work/reports/level_check.json" \
+            2>&1 | tee "$MAGLIASO_ROOT/logs/level_check.log" || \
+            { echo "::warning title=$Z::level_check found faults"; head -40 "$MAGLIASO_ROOT/logs/level_check.log" >> "$GITHUB_STEP_SUMMARY"; }
+          python package.py "$Z" 2>&1 | tee "$MAGLIASO_ROOT/logs/package.log"
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$ZT\") | .id" | head -1)
+          for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^${Z}_part[0-9]+\\\\.zip$\")) | .id"); do
+            gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
+          done
+          cd "$MAGLIASO_ROOT/dist"
+          for f in "$Z.zip" "$Z"_part*.zip; do
+            [ -f "$f" ] || continue
+            for t in 60 300 900 0; do
+              if gh release upload "$ZT" "$f" --clobber; then break; fi
+              if [ $t = 0 ]; then exit 1; fi
+              sleep $t
+            done
+          done
