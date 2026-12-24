@@ -120,7 +120,7 @@ STEPS = {
     "novaggio_centro": step(False),
     "ospedale_malcantonese": step(False),
     "breno": step(False),
-    "croce_bedigliora": step(False),
+    "croce_bedigliora": step(True),
     "caslano_giro2": step(False),
     "scuole_paladina_agno": step(False),
     "aranno": step(False),

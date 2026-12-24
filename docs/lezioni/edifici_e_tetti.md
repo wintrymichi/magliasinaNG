@@ -99,3 +99,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   inside the AI widths): moving houses is wrong, the AI width would be the thing to narrow. "Sunk" buildings checked
   (0341, 0403) are low sheds and houses built into the slope; telling a raised terrain from a hillside house needs the
   DTM, which the cloud cannot download.
+
+## The cross of Bedigliora at the wrong junction (2026-12-18, moved 2026-12-24)
+
+- michi asked for a cross "in the middle of the junction below the scuola media, where the zone 30 starts"; it was put on
+  the bend at the school's yard (-1738, 1601). The right junction is 180 m further down (-1780, 1778). Cause: the aerial
+  photo was fetched only for 110 m round the first guess, so the real junction was outside it, and the guess was never
+  checked against the clue ("ZONA 30"). When a place is described in words, list ALL the junctions near it from
+  dati/osm_area.json.gz, fetch the ortho of each candidate (site_photos.py) and look for the clue there. The ortho of the right
+  one showed the real cross's shadow, its island and the ZONA 30 paint.
+- An object put in a lane makes ai_graph close that road to the traffic (gatedRoad) without a word: the school's road had no
+  traffic from v3.3 to v3.5. Look for the road in the step's report ("blocked") after adding something on the asphalt.
+- ai_graph run again on the released v3.5 changes about 90 roads all over the map: for one local change edit the AI roads in
+  the step itself, do not rerun it.
