@@ -46,7 +46,9 @@ reset by peer": the download is now tried three times.
 ## The Discord message: `discord_changelog.yml`
 
 After every new stable version (tag `vX.Y`, never a nightly or the launcher) it posts the short changelog in the
-Discord channel: introduction, a few bullets, first picture, link to the release. The bullets are the section
+Discord channel: introduction, a few bullets, links, up to four pictures. The
+pictures are the in-game screenshots of the notes (under a heading with "in the game"), or the before/after renders when
+there are none ("before and after" in the caption). The bullets are the section
 `## In brief` of the notes, or else the first sentences of "What is new" and "Fixes"
 (`beamng/release/discord_changelog.py`, tests in `beamng/pipeline/tests/test_discord_changelog.py`).
 

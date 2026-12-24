@@ -4,7 +4,8 @@
 The text comes from the notes of the GitHub release (docs/release/RELEASE_vX.Y.md):
   - the bullets of a section "## In brief", as they are, when the notes have one;
   - otherwise the first sentence of the bullets under "## What is new" and "## Fixes".
-Above them the first sentence of the introduction, below them the first picture of the notes and the link.
+Above them the first sentence of the introduction, below them the links and up to four pictures: the
+in-game screenshots of the notes, or the before/after renders when there are none.
 
   python3 discord_changelog.py --tag v3.5 --dry-run     # prints the message, sends nothing
   python3 discord_changelog.py --since 2026-12-22T17:00:00Z   # the latest release, only if published after that
@@ -29,6 +30,7 @@ LAUNCHER = "https://github.com/wintrymichi/magliasinaNG/releases/download/launch
 LOGO = "https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/web/img/logo/icon-512.png"
 COLOUR = 0xE30613
 MAX_LINE, MAX_INTRO, MAX_NEW, MAX_FIXES, MAX_TEXT = 140, 300, 7, 3, 4000
+MAX_PICTURES = 4  # a gallery of Discord holds four
 
 
 def plain(text):
@@ -102,16 +104,37 @@ def brief(notes):
     return text.strip()
 
 
-def pictures(notes, commit):
-    """Addresses to try for the first picture: on main, where it is only after the merge of the docs, and at the commit."""
-    m = re.search(r"!\[[^\]]*\]\((https://[^)\s]+)\)", notes)
-    if not m:
-        return []
-    url = m.group(1)
-    return [url] + ([url.replace("/main/", f"/{commit}/", 1)] if commit and "/main/" in url else [])
+def pictures(notes):
+    """The pictures to show: the in-game screenshots, or the before/after renders when the notes have none.
+
+    The heading over a picture says what it is ("Screenshots in the game", "Pictures (renders of the level, ...)").
+    """
+    game, compare, other, heading = [], [], [], ""
+    for line in notes.splitlines():
+        if line.startswith("#"):
+            heading = line
+        for alt, url in re.findall(r"!\[([^\]]*)\]\((https://[^)\s]+)\)", line):
+            if re.search(r"\bin[- ](the[- ])?game\b", heading, re.I) and not re.search(r"render", heading, re.I):
+                game.append(url)
+            elif re.search(r"before.*after|prima_dopo", alt + " " + url, re.I):
+                compare.append(url)
+            else:
+                other.append(url)
+    return game or compare or other
 
 
-def message(release, picture=None):
+def reachable(urls, commit):
+    """The first MAX_PICTURES that exist: on main, or at the commit (on main only after the merge of the docs)."""
+    out = []
+    for url in urls:
+        tries = [url] + ([url.replace("/main/", f"/{commit}/", 1)] if commit and "/main/" in url else [])
+        out += [u for u in tries if exists(u)][:1]
+        if len(out) == MAX_PICTURES:
+            break
+    return out
+
+
+def message(release, urls=()):
     tag, url = release["tag_name"], release["html_url"]
     text = brief(release.get("body") or "")
     links = f"[Full changelog]({url}) · [Launcher]({LAUNCHER}) · [Website]({SITE})"
@@ -123,9 +146,11 @@ def message(release, picture=None):
         "timestamp": release["published_at"],
         "footer": {"text": "Malcantone map for BeamNG.drive"},
     }
-    if picture:
-        embed["image"] = {"url": picture}
-    return {"username": "MagliasinaNG", "avatar_url": LOGO, "embeds": [embed], "allowed_mentions": {"parse": []}}
+    if urls:
+        embed["image"] = {"url": urls[0]}
+    # Discord joins embeds with the same address into one, with their pictures as a gallery
+    embeds = [embed] + [{"url": url, "image": {"url": u}} for u in urls[1:]]
+    return {"username": "MagliasinaNG", "avatar_url": LOGO, "embeds": embeds, "allowed_mentions": {"parse": []}}
 
 
 def is_map(release):
@@ -189,8 +214,7 @@ def main():
     if a.since and when(release["published_at"]) < when(a.since):
         print(f"{tag} was published before {a.since}: nothing new to announce")
         return
-    picture = next((u for u in pictures(release.get("body") or "", a.commit) if exists(u)), None)
-    payload = message(release, picture)
+    payload = message(release, reachable(pictures(release.get("body") or ""), a.commit))
     if a.dry_run:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return

@@ -59,6 +59,19 @@ def test_real_notes_fit_in_a_message(version):
     assert len(embed["description"]) < 1600 and "](#" not in embed["description"]
 
 
+def test_screenshots_first_then_before_and_after():
+    def pics(version):
+        with open(os.path.join(HERE, "..", "..", "..", "docs", "release", f"RELEASE_{version}.md"), encoding="utf-8") as f:
+            return dc.pictures(f.read())
+
+    assert len(pics("v3.5")) == 10
+    assert all("/screenshots/v3.1.2/" in u for u in pics("v3.1.2"))  # its renders stay out
+    assert [u.rsplit("/", 1)[1] for u in pics("v3.4")][0] == "v34-curio-municipio.jpg"  # renders only
+    assert not any("kurhaus" in u for u in pics("v3.4"))  # a single render, no comparison
+    embeds = dc.message(release(), ["a", "b", "c"])["embeds"]
+    assert [e["image"]["url"] for e in embeds] == ["a", "b", "c"] and len({e["url"] for e in embeds}) == 1
+
+
 def test_only_stable_versions_of_the_map():
     assert dc.is_map(release())
     assert not dc.is_map(release(tag_name="launcher"))
