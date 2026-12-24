@@ -267,3 +267,5 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 - 280 old pieces have no new one within 2 m. Most had slid down the bank and stand at the road again; the others were across yards, on
   level ground or inside walls. Check the "opened" list of the report after a change of the thresholds.
 - Not taken from the same commit: tyre_edges (wheel_ramps does it) and road_buildings (buildings out of the lanes, not reviewed).
+- `magliaso_gomme` as released in v3.6.1 (the wrapper, loaded by its own modScript from a mod zip) tried in the game on 2026-12-24: 0 flat of 16,
+  lowest pressure 196 kPa (204 at rest), 896 rubber beams on the ETK 800, no Lua error. Not tried: other cars, traffic, BeamMP, spike strips.

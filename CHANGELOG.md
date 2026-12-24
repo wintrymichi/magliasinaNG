@@ -2,6 +2,13 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.6.1 (24 December 2026)
+
+For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.1.zip` (sha256 5b7c6355...f83c6c3, 1,896,795,056 bytes): the zip of v3.6, byte for byte, with three files more (`v361_tyres.yml`). No map was built, so the requirements are those of v3.6 and the cache need not be cleared.
+
+- **Tyres that do not burst** (Lua extension `magliaso_gomme`, issue #15): on our maps every vehicle gets a small script. The game lets a tyre go flat as soon as one beam of the wheel breaks, of the rubber or of the rim, and a step of 3 cm taken sideways at 80 km/h is enough. Now the beams of the rubber do not break, and a broken beam of the rim is no puncture. Rims, suspension and bodywork break as before; spike strips and fire should still flatten a tyre (not tried). In the game (ETK 800, thrown sideways over the edge of the road at 8 places, 50 and 80 km/h): 14 of 16 throws ended with a flat tyre without the script, none of 16 with it. Not tried: other cars, traffic, BeamMP.
+- The steps at the edges of the road are still there: ramps in front of them (`wheel_ramps`, 24 and 12 degrees) did not help in the game and are not in the map.
+
 ## v3.6 (24 December 2026)
 
 **Requirements, as measured in the in-game test** (BeamNG.drive 0.41, Windows 11, Direct3D 12, Ryzen 7 7800X3D, 32 GB, RTX 4070, 2560x1440, Ultra settings with DLSS, empty cache, the same flight from Manno over Agno to Magliaso, 24 December 2026): 81 s to load (v3.5: 95 s), 15.6 GB of RAM in use (15.8) and 9.8 GB of video memory (10.1) at the peak, 66.6 fps on average (60.3), 173 frames over 20 ms (563), 2 over 33 ms (5), none over 50 ms (1). The zip is 1.9 GB (v3.5: 2.6 GB in two zips).

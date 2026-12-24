@@ -137,3 +137,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   master volume at 0. Check that process too, give a test zip another name, silence the game only just before starting it, and do
   not restore an old db.json over the launcher's new one.
 - Starting a Remote Control session without `folder` can land on another machine (the Linux server): always give the folder.
+- A launcher that is open and idle writes nothing into mods (it installs when it opens or on a click): the kit's `-LauncherIdle` lets the
+  test run beside it. Not while a new release goes out.
+- A running Remote Control session takes no messages from the thread (`send_message` is refused): new work needs stop and start with new
+  `instructions`. Put every step of the test and of the clean-up into the first instructions.
