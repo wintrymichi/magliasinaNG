@@ -20,7 +20,10 @@ on:
     inputs:
       tag:
         description: "Release tag, for example v3.5"
-        required: true
+        default: ""
+      news:
+        description: "Or a text that is no release: the name of a file in docs/discord, for example ticino"
+        default: ""
       dry_run:
         description: "Only print the message, send nothing"
         type: boolean
@@ -45,7 +48,8 @@ jobs:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
       SINCE: ${{ github.event.workflow_run.run_started_at }}
-      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      NEWS: ${{ inputs.news }}
       EDIT: ${{ inputs.edit }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
@@ -53,6 +57,8 @@ jobs:
       - name: Post
         run: |
           args=()
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -z "$TAG$NEWS" ]; then echo "::error::give a tag or a news"; exit 1; fi
+          if [ -n "$NEWS" ]; then args+=(--news "$NEWS"); fi
           if [ -n "$TAG" ]; then args+=(--tag "$TAG"); fi
           if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); fi
           if [ -n "$COMMIT" ]; then args+=(--commit "$COMMIT"); fi

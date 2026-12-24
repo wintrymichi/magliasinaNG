@@ -8,6 +8,7 @@ in-game screenshots of the release notes, or the before/after renders when there
 
   python3 discord_changelog.py --tag v3.5 --dry-run     # prints the message, sends nothing
   python3 discord_changelog.py --tag v3.6 --edit 1585704293518942243   # rewrites a message that was sent already
+  python3 discord_changelog.py --news ticino            # docs/discord/ticino.md: news that is no release of the map
   python3 discord_changelog.py --since 2026-12-22T17:00:00Z   # the latest release, only if published after that
 
 DISCORD_WEBHOOK_URL is the address of the channel's webhook. It is a password: whoever has it can write in the channel,
@@ -27,6 +28,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY") or "wintrymichi/magliasinaNG"
 AGENT = "MagliasinaNG-changelog/1.0"  # Discord refuses Python's own user agent
 SITE = "https://wintrymichi.ch"
 LAUNCHER = "https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe"
+LAUNCHER_PAGE = "https://github.com/wintrymichi/magliasinaNG/releases/tag/launcher"
 LOGO = "https://raw.githubusercontent.com/wintrymichi/magliasinaNG/main/web/img/logo/icon-512.png"
 COLOUR = 0xE30613
 MAX_TITLE, MAX_TEXT = 256, 3800  # Discord: 256 and, with the links, 4096 characters
@@ -113,6 +115,17 @@ def message(release, text, urls=()):
     return {"username": "MagliasinaNG", "avatar_url": LOGO, "embeds": embeds, "allowed_mentions": {"parse": []}}
 
 
+def news(text, now, commit=None):
+    """A message that belongs to no release: the pictures are written at the end of its own file."""
+    lines = text.splitlines()
+    urls = pictures("\n".join(lines))
+    text = "\n".join(line for line in lines if not line.startswith("!["))
+    payload = message({"html_url": LAUNCHER_PAGE, "published_at": now}, text, reachable(urls, commit))
+    embed = payload["embeds"][0]
+    embed["description"] = embed["description"].replace("[Tutte le novità]", "[Come funziona]", 1)
+    return payload
+
+
 def is_map(release):
     """A stable version of the map: not a nightly, a draft or the launcher's own release."""
     return bool(re.fullmatch(r"v\d+(\.\d+)*", release["tag_name"])) and not release["draft"] and not release["prerelease"]
@@ -166,27 +179,36 @@ def send(webhook, payload, edit=None, tries=4):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tag", help="release to announce (default: the latest)")
+    ap.add_argument("--news", metavar="NAME", help="send docs/discord/NAME.md instead of a release")
     ap.add_argument("--since", help="do nothing if the release was published before this time (ISO 8601)")
     ap.add_argument("--commit", help="commit where the pictures are when they are not on main yet")
     ap.add_argument("--edit", metavar="ID", help="rewrite this message of the channel instead of sending a new one")
     ap.add_argument("--dry-run", action="store_true", help="print the message, send nothing")
     a = ap.parse_args()
 
-    release = get_release(a.tag)
-    tag = release["tag_name"]
-    if not is_map(release):
-        print(f"{tag} is not a stable version of the map: nothing to announce")
-        return
-    if a.since and when(release["published_at"]) < when(a.since):
-        print(f"{tag} was published before {a.since}: nothing new to announce")
-        return
     if a.edit and not a.edit.isdigit():
         sys.exit("::error::--edit needs the id of a message (digits)")
-    text = find_announcement(tag, a.commit)
-    if text is None:
-        sys.exit(f"::error::no docs/discord/{tag}.md: nothing sent. Write it (docs/discord/README.md), then start this "
-                 f"workflow by hand with the tag {tag}")
-    payload = message(release, text, reachable(pictures(release.get("body") or ""), a.commit))
+    if a.news:
+        if not re.fullmatch(r"[\w.-]+", a.news):
+            sys.exit("::error::--news needs the name of a file in docs/discord, without .md")
+        tag, text = a.news, find_announcement(a.news, a.commit)
+        if text is None:
+            sys.exit(f"::error::no docs/discord/{tag}.md: nothing sent")
+        payload = news(text, datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), a.commit)
+    else:
+        release = get_release(a.tag)
+        tag = release["tag_name"]
+        if not is_map(release):
+            print(f"{tag} is not a stable version of the map: nothing to announce")
+            return
+        if a.since and when(release["published_at"]) < when(a.since):
+            print(f"{tag} was published before {a.since}: nothing new to announce")
+            return
+        text = find_announcement(tag, a.commit)
+        if text is None:
+            sys.exit(f"::error::no docs/discord/{tag}.md: nothing sent. Write it (docs/discord/README.md), then start this "
+                     f"workflow by hand with the tag {tag}")
+        payload = message(release, text, reachable(pictures(release.get("body") or ""), a.commit))
     if a.dry_run:
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return

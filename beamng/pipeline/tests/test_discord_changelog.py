@@ -65,6 +65,15 @@ def test_screenshots_first_then_before_and_after():
     assert [e["image"]["url"] for e in embeds] == ["a", "b", "c"] and len({e["url"] for e in embeds}) == 1
 
 
+def test_news_has_its_pictures_in_its_own_file(monkeypatch):
+    monkeypatch.setattr(dc, "exists", lambda url: True)
+    with open(os.path.join(DISCORD, "ticino.md"), encoding="utf-8") as f:
+        embeds = dc.news(f.read(), "2026-12-24T19:00:00+00:00")["embeds"]
+    assert len(embeds) == 4 and "![" not in embeds[0]["description"] and "Gottardo" in embeds[0]["description"]
+    for e in embeds:
+        assert os.path.isfile(os.path.join(DISCORD, "img", e["image"]["url"].rsplit("/", 1)[1]))
+
+
 def test_only_stable_versions_of_the_map():
     assert dc.is_map(release())
     assert not dc.is_map(release(tag_name="launcher"))

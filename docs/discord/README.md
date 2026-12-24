@@ -11,3 +11,7 @@ Without the file nothing is posted (the run goes red and says so).
   announced as solved. Shop and company names stay parodies.
 - Commit it with the release (the branch that pushes `beamng/release/vX.Y.json` is enough) and look at it first:
   `python3 beamng/release/discord_changelog.py --tag vX.Y --dry-run` (after the release exists).
+
+News that is no release of the map (the Ticino, for example): `<name>.md` with its pictures at the end as `![...](...)`
+(files in `img/`), sent by hand: start `discord_changelog.yml` with `news` = the name. From a branch that is not merged yet
+it works too, started on that branch.
