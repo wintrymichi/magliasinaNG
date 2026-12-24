@@ -32,7 +32,7 @@ import bng
 import markings_rules as mr
 from config import LEVEL_NAME
 from level_shapes import LevelShapes, parts_of, plain, write_files
-from markings_net import CARRIAGE_MATS, LIFT, ROAD_MATS, TILE, up_faces
+from markings_net import CARRIAGE_MATS, LIFT, ROAD_MATS, TILE
 from markings_rules import STEP, runs, unit
 from road_mesh import TriSurface
 
