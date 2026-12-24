@@ -792,6 +792,7 @@ jobs:
           $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_NIGHTLY_TAG = 'update-test'; $env:MAGLIASINA_TICINO_TAG = 'update-test'
           $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
           $new = $rels | Where-Object tag_name -eq 'update-test'
+          if (@($new.assets | Where-Object name -like '*.mngpatch').Count -ne 2) { throw 'the draft update-test is not complete (update_test_release.yml)' }
           gh release download update-test-old --dir $keep
           $bad = @()
           $logf = Join-Path $dir 'launcher.log'
@@ -826,7 +827,7 @@ jobs:
           $null = Run @('--screenshots', "$PWD\shots\update", '--shots', 'nightly_update,nightly_patch,nightly_update_de,nightly_patch_ru')
           if (-not (Select-String -Path $logf -Pattern 'update to update-test: \d{1,8} bytes to download')) { $bad += 'the window did not find what the update downloads' }
           $c = Run @('--install', 'nightly') 200000000
-          Write-Host "stopped: $c"; if ($c -ne -1) { $bad += "the first run was not stopped: $c" }
+          Write-Host "stopped: $c"; if ($c -ne -1) { Get-Content $logf; $bad += "the first run was not stopped: $c" }
           $c = Run @('--install', 'nightly'); if ($c -ne 0) { $bad += "map update: exit $c" }
           $null = Built $n 20000000 'map update, resumed'
           if (Test-Path (Join-Path $mods $o)) { $bad += 'the old map zip was not removed' }
