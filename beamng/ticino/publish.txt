@@ -3,9 +3,9 @@
 tag=ticino-nightly
 title=Ticino nightly (experimental)
 # the level: ticino_base_*.zip, every ticino_<zone>_*.zip and ticino_base.sha256
-zips=ticino-all-cdae
+zips=ticino-completo
 # installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools
 level=copy
-stamp=2026-12-21 installer with the zones junction (tools run 50854137790)
+stamp=2026-12-24 all 87 zones built again (base run 51626493217)
