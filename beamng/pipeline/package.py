@@ -79,7 +79,7 @@ def main(name):
         for rel in pasta_bus.mod_files():
             src = os.path.join(base, *rel.split("/"))
             if os.path.exists(src):
-                ctype = zipfile.ZIP_STORED if rel.endswith(".png") else zipfile.ZIP_DEFLATED
+                ctype = zipfile.ZIP_STORED if rel.endswith((".png", ".jpg")) else zipfile.ZIP_DEFLATED
                 add(z, src, rel, ctype, when)
                 n += 1; size += os.path.getsize(src)
         missions = os.path.join(base, "gameplay", "missions", LEVEL_NAME)
