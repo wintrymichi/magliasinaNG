@@ -17,10 +17,16 @@ def run(lua, rel):
         return lua.execute(f.read())
 
 
-def test_only_the_rubber_gets_no_breaking_strength_also_after_a_reset():
+def test_the_rubber_does_not_break_and_a_broken_rim_is_no_puncture():
     lua = LuaRuntime()
     lua.execute("""
-      set, calls = {}, 0
+      set, calls, flat, broken = {}, 0, 0, 0
+      beamstate = {beamBroken = function(id)          -- as the game's: a beam of a wheel is a puncture
+        local b
+        for _, o in pairs(v.data.beams) do if o.cid == id then b = o end end
+        broken = broken + 1
+        if b.wheelID or b.pressureGroupId then flat = flat + 1 end
+      end}
       obj = {setBeamStrength = function(_, cid, s) set[cid] = s; calls = calls + 1 end}
       v = {data = {wheels = {[0] = {treadNodes = {10, 11}}}, beams = {
         {cid = 1, id1 = 10, id2 = 11, wheelID = 0},     -- tread
@@ -32,6 +38,12 @@ def test_only_the_rubber_gets_no_breaking_strength_also_after_a_reset():
     assert dict(lua.globals().set) == {1: float("inf"), 2: float("inf")}
     m.onReset()
     assert lua.globals().calls == 4
+    lua.globals().beamstate.beamBroken(3, 0)                         # a rim that breaks: no puncture, and it is still the wheel's
+    assert (lua.globals().broken, lua.globals().flat) == (1, 0)
+    assert lua.eval("v.data.beams[3].wheelID") == 0
+    m.onExtensionUnloaded()
+    lua.globals().beamstate.beamBroken(3, 0)
+    assert lua.globals().flat == 1
 
 
 @pytest.mark.parametrize("level,on", [("/levels/magliaso_pura/main.level.json", True), ("/levels/ticino/info.json", True),

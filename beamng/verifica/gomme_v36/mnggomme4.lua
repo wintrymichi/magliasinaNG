@@ -1,5 +1,5 @@
--- MagliasinaNG, tyre punctures (issue #15), sixth test: the same throws over edges that flatten tyres, first with the game as it
--- is, then with the mod's extension that keeps tyres from bursting (magliaso_gomme). The other damage must stay.
+-- MagliasinaNG, tyre punctures (issue #15), sixth test: the same throws over edges that flatten tyres, with
+-- the mod's extension that keeps tyres from bursting (magliaso_gomme), loaded by the mod itself. (Without it 14 of 16.)
 -- Test file, not in any mod: kit.ps1 installs it as <user>/lua/ge/extensions/mnggomme.lua and removes it at the end.
 --
 -- Start:  Bin64\BeamNG.drive.x64.exe -level magliaso_pura/main.level.json -onLevelLoad_ext mnggomme
@@ -64,6 +64,12 @@ end
 ------------------------------------------------------------------------------------------ the car
 -- answered by the vehicle: "deflated,broken,damage"
 local ASK = [[
+  local low = 1e9
+  for _, w in pairs(wheels.wheels) do
+    local g = v.data.pressureGroups and v.data.pressureGroups[w.pressureGroup]
+    if g then low = math.min(low, obj:getGroupPressure(g)) end
+  end
+  obj:queueGameEngineLua(string.format("extensions.mnggomme.say('  lowest tyre pressure %.0f kPa')", (low - 101325) / 1000))
   local d, b = 0, 0
   for _, w in pairs(wheels.wheels) do
     if w.isTireDeflated then d = d + 1 end
@@ -182,13 +188,11 @@ local function start()
       job.sleep(20.0)
       pcall(function() guihooks.trigger('ChangeState', { state = 'play' }) end)
       ready(job, 120)
-      pcall(function() extensions.unload('magliaso_gomme') end)      -- (when the installed map already has it)
       core_vehicles.replaceVehicle('etk800', {})
       job.sleep(8.0)
       pcall(function() commands.setGameCamera() end)
-      throws(job, 'normal', plan.places, plan.drifts)
-      extensions.load('magliaso_gomme')            -- the mod's own files, laid into the user folder by kit.ps1
-      job.sleep(1.0)
+      -- loaded by the mod's own modScript, not from here
+      if not magliaso_gomme then error('the mod did not load magliaso_gomme') end
       getPlayerVehicle(0):queueLuaCommand('obj:queueGameEngineLua(string.format("extensions.mnggomme.say(\'rubber beams: %d\')", magliaso_gomme and magliaso_gomme.apply() or -1))')
       job.sleep(1.0)
       throws(job, 'noburst', plan.places, plan.drifts)

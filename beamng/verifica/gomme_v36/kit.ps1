@@ -24,7 +24,7 @@ $lua, $planFile, $rampsZip = switch ($Test) {
     "where" { "mnggomme2.lua", "plan2.json", "ramps.zip" }
     "steps" { "mnggomme3.lua", "steps\plan.json", "steps\ramps.zip" }
     "layers" { "mnggomme3.lua", "layers\plan.json", "layers\ramps.zip" }  # one step built in several ways, make_layers.py
-    "noburst" { "mnggomme4.lua", "noburst\plan.json", "noburst\ramps.zip" }   # tyres that do not burst (mod/lua/.../magliaso/gomme.lua); use installed
+    "noburst" { "mnggomme4.lua", "noburst\plan.json", "" }   # tyres that do not burst (mod/lua/.../magliaso/gomme.lua); use installed
     "again" { "mnggomme2.lua", "again\plan.json", "again\ramps.zip" }      # the ramps of 12 degrees, make_plan4.py
 }
 $data = Join-Path $User "mnggomme"
@@ -125,14 +125,15 @@ switch ($Step) {
             # the ramps as loose files of the level: they win over the zip. The folder can already hold files of other mods:
             # only the files listed here are ours, and only they go away with clean
             $list = Join-Path $Work "our_files.txt"
-            if (-not (Test-Path $list)) {
+            if ($rampsZip -and -not (Test-Path $list)) {
                 Add-Type -AssemblyName System.IO.Compression.FileSystem
                 $z = [System.IO.Compression.ZipFile]::OpenRead((Join-Path $here $rampsZip))
                 try { $ours = @($z.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName -replace "/", "\" }) } finally { $z.Dispose() }
                 foreach ($n in $ours) { if (Test-Path -LiteralPath (Join-Path $User $n)) { throw "$n exists in the user folder and is not ours" } }
                 $ours | Set-Content $list
             }
-            Expand-Archive (Join-Path $here $rampsZip) $User -Force
+            if ($rampsZip) { Expand-Archive (Join-Path $here $rampsZip) $User -Force }
+            else { Copy-Item (Join-Path $here "noburst\mod.zip") $t -Force }          # a mod of its own: its modScript must load it
             if ($What -eq "new") { Copy-Item $Zip $t -Force; Use-NewCache }
             # silent from the very start; clean puts the settings back
             $sf = Join-Path $User "settings\settings.json"; $s = [System.IO.File]::ReadAllText($sf)
