@@ -1930,3 +1930,23 @@ Mistakes of the comparison itself, to not repeat:
   P_pronte + VIEW_K 3 + GAME_SHAPES against the old defaults: 85.0 fps against 76.4, over 20 ms 520 against 1,400, over 33 ms 40
   against 43, over 100 ms 0 against 11, and no game shape in the slow lines. Of the 8 zones of draft ticino-pilota only the four towns
   (ti_1_0, ti_1_3, ti_1_m2, ti_m1_2) have the field "v"; the others keep every radius until they are sliced again.
+- The four towns with P_pronte + VIEW_K 3, frames over 33 / over 100 ms, before and after: Lugano 245 / 9 and 81 / 0 (66.6 and 77.8 fps), Bellinzona
+  40 / 10 and 32 / 0, Mendrisio 17 / 4 and 23 / 0, Locarno 43 / 11 and 40 / 0. Of Lugano's 81, 49 are collision rebuilds.
+- **PROPOSAL, not written yet: the collision cells along the ROAD instead of straight ahead.** COL_AHEAD_M lays its cells on a straight
+  line, and at the first bend the car leaves them. Counted on the Lugano lap (5.6 km, the real cells, 7.2 ms + 0.21 per 1,000 triangles; the count for
+  today's rule gives 45 rebuilds, flown 43):
+
+  | cells, line | rebuilds | mean ms | longest ms | all together ms |
+  |---|---|---|---|---|
+  | 64 m, straight 160 m (today) | 45 | 23 | 40 | 1,047 |
+  | 64 m, the car's true way 160 m | 30 | 24 | 40 | 709 |
+  | 64 m, the car's true way 300 m | 17 | 30 | 45 | 517 |
+  | 32 m, straight 160 m | 55 | 19 | 33 | 1,059 |
+  | 32 m, the car's true way 300 m | 18 | 25 | 44 | 457 |
+  | 32 m, true way 300 m, half the triangles off the road | 18 | 22 | 37 | 398 |
+
+  "True way" is the lap itself, known beforehand: the best possible, a road graph will do worse (a wrong guess at a junction is a rebuild more).
+  First step: the way from the graph of the AI map (its x and y; its z is 0 outside the window), straight on at junctions, the straight line
+  where there is no road. Only Lua, no new slices, and the safety rules (COL_NEED_M, COL_HURRY_M) stay. Start at 160-200 m: longer gives
+  fewer but longer rebuilds. Smaller cells alone gain nothing (more rebuilds, each cheaper) and need new slices; so does a simpler
+  collision off the road (12 % less in all at 64 m). Do the graph first, count it with the replay, and only then think of slices.
