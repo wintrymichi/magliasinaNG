@@ -1,2 +1,1 @@
-# zones of a retry
 ti_1_2
