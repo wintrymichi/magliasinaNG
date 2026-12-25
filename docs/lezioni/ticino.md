@@ -2318,3 +2318,24 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+
+## The technical school of Locarno and its surroundings by hand (2026-12-25, step `cpt_locarno`; renders and tests only, not seen in the game)
+
+Twelve buildings of Via alla Morettina and round it, 38,000 triangles in four groups. Only buildings change: it goes in with a swap.
+
+- **Outlines from the map stand beside tall buildings.** The OSM outlines here were drawn on the leaning roofs of an aerial
+  photo: 1.75 m off for the school (15 m tall), 2.5 m for the emergency centre (19 m), 0.25 m for a garage. The survey (dsm above
+  a height) gave the place, the photo only the shape: `best shift of the outline against dsm > z`, one number pair a building.
+- The lean is of use too: a north front in the shade shows in the aerial photo as a strip of 0.11 m for each metre of height.
+  Brightened (gamma 0.45) it gave the seven fields of the glass front and the curved canopy.
+- **Pieces of the old houses stay when they stood off the outline**: the old school hung 2.6 m before the new stair bay (half
+  windows in the glass). Look for them by numbers, not by eye: list the triangles of `buildings/*` within 6 m round the new outlines in
+  the swapped level; then widen `cut` of that building alone (cpt_kit.edificio).
+- Letters wider than their picture lose the first and last one without an error ("ENTRO PROFESSIONALE TECNIC"): the test
+  `test_the_letters_are_not_cut_off` looks at the first and last column of the cell. Same for every new sign.
+- A terrace in a dug court: the terrain of the level falls more gently than the real wall, so its bank covers what stands more than 4 m out.
+- `config` wants MAGLIASO_ZONE as the PATH of the zone's json, not its name; but the tests must run without it: two tests about
+  "not in this build" fail with it set.
+- No free photo shows the facades of the school (nobody drove Via alla Morettina for Mapillary or Panoramax); pages of the canton
+  and newspapers do, but are not free. What was chosen is listed in docs/cpt_locarno_foto.md; a photo from michi would settle it.
+- Fast loop: `cp -al` of the finished zone, `swap_buildings.py` (30 s), `perf_view.py` in three processes (4 views each, 1 min).

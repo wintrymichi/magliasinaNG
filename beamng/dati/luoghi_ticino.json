@@ -1,5 +1,5 @@
 {
- "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle, and every wall without windows that goes on from it outside (luoghi.follow, 2026-12-23); more = other polygons of the same castle that a gap or a road cuts off (the Murata down to the river, the tower under Castelgrande, the end of the town wall of Montebello); windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses. cadenazzo: the same for cadenazzo.py (2026-12-25), the outlines of cadenazzo.footprints().",
+ "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle, and every wall without windows that goes on from it outside (luoghi.follow, 2026-12-23); more = other polygons of the same castle that a gap or a road cuts off (the Murata down to the river, the tower under Castelgrande, the end of the town wall of Montebello); windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses. cadenazzo: the same for cadenazzo.py (2026-12-25), the outlines of cadenazzo.footprints(). cpt_locarno: the same for cpt_locarno.py.",
  "places": [
   {
    "name": "castelgrande",
@@ -117,6 +117,25 @@
     [[5015.1, 17959.3], [5026.1, 17962.5], [5023.5, 17971.5], [5023.6, 17971.9], [5023.8, 17972.2], [5056.8, 17984.8], [5065.8, 17987.0], [5066.2, 17986.9], [5066.4, 17986.7], [5066.5, 17986.4], [5066.4, 17982.1], [5066.3, 17981.8], [5066.2, 17981.6], [5065.8, 17981.5], [5058.9, 17981.0], [5070.4, 17942.1], [5070.4, 17941.7], [5070.1, 17941.4], [5039.8, 17932.6], [5034.9, 17933.0], [5034.7, 17933.2], [5034.5, 17933.4], [5030.4, 17947.6], [5019.5, 17944.3], [5019.1, 17944.3], [5018.8, 17944.5], [5014.7, 17958.5], [5014.8, 17959.0]],
     [[5084.3, 17947.0], [5080.3, 17959.6], [5080.3, 17959.9], [5080.4, 17960.1], [5080.7, 17960.4], [5095.2, 17964.8], [5095.5, 17964.8], [5095.7, 17964.7], [5096.0, 17964.4], [5099.8, 17951.8], [5099.8, 17951.5], [5099.7, 17951.3], [5099.4, 17951.0], [5085.1, 17946.6], [5084.6, 17946.7]],
     [[5106.8, 17953.6], [5105.6, 17974.6], [5105.7, 17974.9], [5105.9, 17975.1], [5155.2, 17977.6], [5155.5, 17977.5], [5155.7, 17977.3], [5156.8, 17956.1], [5156.7, 17955.8], [5156.5, 17955.6], [5107.4, 17953.0], [5107.0, 17953.2]]
+   ]
+  },
+  {
+   "name": "cpt_locarno",
+   "kind": "cpt_locarno",
+   "where": "Locarno, Via alla Morettina: the technical school (CPT) and the buildings round it",
+   "poly": [[-6477.8, 19000.2], [-6526.9, 19021.6], [-6520.3, 19036.7], [-6471.2, 19015.3], [-6472.2, 19013.0], [-6467.8, 19011.0], [-6466.8, 19013.2], [-6417.4, 18991.6], [-6424.0, 18976.6], [-6473.4, 18998.2], [-6472.7, 18999.9], [-6477.1, 19001.8]],
+   "more": [
+    [[-6580.8, 19027.7], [-6548.0, 19102.8], [-6510.0, 19086.1], [-6542.7, 19011.1]],
+    [[-6449.9, 19082.9], [-6431.9, 19124.7], [-6412.1, 19116.1], [-6430.1, 19074.4]],
+    [[-6495.2, 19091.9], [-6472.9, 19143.8], [-6451.1, 19134.4], [-6473.3, 19082.5]],
+    [[-6521.2, 19106.5], [-6526.6, 19114.9], [-6486.8, 19140.3], [-6481.4, 19131.9]],
+    [[-6352.3, 18971.8], [-6398.9, 18992.7], [-6384.4, 19025.0], [-6337.8, 19004.1]],
+    [[-6405.9, 19053.0], [-6398.0, 19070.9], [-6383.7, 19064.7], [-6391.6, 19046.7]],
+    [[-6369.9, 19130.3], [-6378.0, 19131.9], [-6387.2, 19136.0], [-6394.6, 19141.9], [-6374.1, 19188.4], [-6364.9, 19184.3], [-6360.7, 19193.7], [-6340.2, 19201.8], [-6330.7, 19197.5], [-6326.6, 19206.7], [-6315.9, 19201.9], [-6337.1, 19154.2], [-6347.8, 19159.0], [-6345.9, 19163.2], [-6353.8, 19166.6]],
+    [[-6292.5, 19206.3], [-6294.5, 19216.1], [-6282.1, 19218.6], [-6280.1, 19208.8]],
+    [[-6317.7, 19217.1], [-6321.1, 19228.0], [-6303.5, 19233.5], [-6300.1, 19222.6]],
+    [[-6338.4, 19233.1], [-6342.7, 19247.1], [-6315.1, 19255.6], [-6310.8, 19241.5]],
+    [[-6324.7, 19253.8], [-6328.1, 19265.2], [-6316.6, 19268.6], [-6313.2, 19257.2]]
    ]
   }
  ]
