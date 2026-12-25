@@ -1,0 +1,71 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of Piazza Dante at Lugano (the department
+# store with the glass front) and the houses round it, to model them by hand (2026-12-25): zips on the DRAFT
+# release "foto-piazza-dante" (not public, never in git). Started by beamng/verifica/piazza_dante/foto_stamp.txt.
+name: foto Piazza Dante di Lugano (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-nrhhgl]
+    paths:
+      - beamng/verifica/piazza_dante/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-piazza-dante >/dev/null 2>&1 || gh release create foto-piazza-dante --draft --target "$GITHUB_SHA" \
+            --title "foto-piazza-dante (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  survey:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_piazza_dante" 6270 1630 200 200
+          cd "$RUNNER_TEMP" && zip -qr dati_piazza_dante.zip dati_piazza_dante
+          gh release upload foto-piazza-dante dati_piazza_dante.zip --clobber
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: dante, x: 6270, y: 1625, r: 60, h: 130, cats: '"Piazza Dante (Lugano)" "Manor (department store)" "Manor stores" "Corso Pestalozzi (Lugano)" "Via Soave (Lugano)"'}
+          - {name: dante_est, x: 6350, y: 1630, r: 50, h: 130, cats: ''}
+          - {name: dante_sud, x: 6280, y: 1555, r: 50, h: 130, cats: ''}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && gh release upload foto-piazza-dante "foto_${{ matrix.name }}.zip" --clobber
