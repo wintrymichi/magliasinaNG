@@ -2,6 +2,12 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.6.2 (25 December 2026)
+
+For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.2.zip` (sha256 c916c4a6...62c79d02, 1,896,767,315 bytes): v3.6.1 with the step `cartelloni` run again on it (`nightly_billboards.yml`, run 51777322693, release tag at `2302956` of `claude/project-thread-qm6i3u`), the nightly of the same day byte for byte. Compared with v3.6.1 file by file, only the shapes and the object list of the billboards differ. The requirements are those of v3.6 and the cache need not be cleared. Not driven in the game before the release.
+
+- **Billboards off the road** (`cartelloni`): of the 74 places 69 were wrong, 12 of them on the carriageway, the others on pavements, in yards, in houses or hiding a junction. 39 moved to free ground beside the road, 30 left out for want of room; the check finds none of the 44 left in the way.
+
 ## v3.6.1 (24 December 2026)
 
 For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.1.zip` (sha256 5b7c6355...f83c6c3, 1,896,795,056 bytes): the zip of v3.6, byte for byte, with three files more (`v361_tyres.yml`). No map was built, so the requirements are those of v3.6 and the cache need not be cleared.

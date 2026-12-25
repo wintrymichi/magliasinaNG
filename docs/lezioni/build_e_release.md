@@ -189,3 +189,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the old zips away first now, and uploads the new one last.
 - release.yml stopped at `mv` ("are the same file") when the zip on the draft already had its final name (first run of v3.6.1, 2026-12-24;
   nothing was published). It renames only when the names differ now. To start it again the json must change in the same push.
+
+## v3.6.2, a nightly published as it is (2026-12-25)
+
+- Look at which nightly is the last one before taking the draft for it: it was named after v3.6.1 (`magliaso_pura_v3.6.1_nightly.zip`) and
+  its notes said what was in it. A comparison of names and CRCs in the two zips (a minute after both downloads) showed that only
+  files of the billboards differ from v3.6.1, and that the tyre script is still in.
+- The release run waits in the queue behind the zone builds of the Ticino, which hold all the runners: look at the runs in
+  progress before promising a time.
+- The step's new code could not come to main with the release: `cartelloni.py` of the Ticino branch imports `ZONE` from its
+  `config.py`. The place that says so is row 24 of docs/problemi_noti.md.

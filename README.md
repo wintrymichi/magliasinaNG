@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6.1](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6.2](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
@@ -51,7 +51,7 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 
 ### Manual install
 
-1. **Download** `magliaso_pura_v3.6.1.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.6 the map is one zip again: there is no `_skin.zip` any more.
+1. **Download** `magliaso_pura_v3.6.2.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.6 the map is one zip again: there is no `_skin.zip` any more.
 2. **Install it:** copy the zip, without unpacking it, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
 3. **Remove older versions** of the map from the same folder (any other `magliaso_pura_v*.zip`, the `_skin.zip` of v3.2 to v3.5 too, and any nightly or test zip). Every version uses the same level name, `magliaso_pura`, so two zips in the folder conflict.
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
@@ -85,6 +85,7 @@ Something went wrong? If the script says it did not find the mods folder, do ste
 
 v3.6 repairs the ground and the roads of the whole map ([release notes](docs/release/RELEASE_v3.6.md)):
 
+- **Billboards off the road (v3.6.2).** Advertising billboards no longer stand on the road, on pavements, in yards or inside houses, and no longer hide junctions: 39 moved, 30 removed ([release notes](docs/release/RELEASE_v3.6.2.md)). The rest of v3.6.2 is v3.6.1.
 - **Tyres that do not burst (v3.6.1).** Taking a kerb or the edge of the road sideways no longer leaves a tyre flat ([release notes](docs/release/RELEASE_v3.6.1.md)). Rims, suspension and bodywork still break. The rest of v3.6.1 is v3.6.
 - **One ground.** The slopes beside the roads were a second ground laid over the terrain; now they are part of it. No more pale patches, black strips, holes and stretched rock.
 - **Smoother asphalt.** The triangles in the road after Pura and in many other places are gone, and 7,000 notches in the edge of the asphalt are filled.
@@ -108,7 +109,7 @@ The [nightly](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) 
 
 ## Multiplayer (BeamMP)
 
-There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.6.1) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
+There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.6.2) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
 
 **With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 1.9 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
 
@@ -123,7 +124,7 @@ Other players see the name of your BeamMP account. Without an account you join a
 ## Requirements
 
 - **BeamNG.drive 0.41** and **16 GB of RAM** (32 GB is comfortable).
-- **About 1.9 GB of disk** for the zip of v3.6.1, more for the game's cache of the converted shapes.
+- **About 1.9 GB of disk** for the zip of v3.6.2, more for the game's cache of the converted shapes.
 - **What to expect:** on Low settings (BeamNG.drive 0.41, RTX 4070, 2560x1440, DLAA, a 15-minute drive with v3.5) 91 s to load, 11.2 GB of RAM in use at the peak, 4.8 GB of video memory, 92 fps on average; on High settings 65-106 fps at ten places, 12.6-13.5 GB of RAM, 7.1-7.7 GB of video memory. v3.6 is a little lighter than v3.5 on the same flight (see [New in v3.6](#new-in-v36)).
 - The first load is the slowest, because the game converts the map's shapes and tree pictures and keeps them in its cache.
 
@@ -180,7 +181,7 @@ AI traffic works on the whole road network, with one-way streets, roundabouts an
 | Problem | What to do |
 |---|---|
 | The game stalls after loading, or the whole PC lags | The map needs a lot of memory (11.2 GB of RAM in use at the peak on Low settings, about 13.5 GB on High, 4.8-7.7 GB of video memory; more with the highest settings). Close the browser, Discord and other programs before loading it, and give Windows a large page file if the PC has 16 GB. |
-| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (`magliaso_pura_v3.6.1.zip`, no other `magliaso_pura_v*.zip` and no `_skin.zip`) and that the zip is still zipped. |
+| The level is missing from the Freeroam list, or loads the wrong version | Check that only one version of the map is in the `mods` folder (`magliaso_pura_v3.6.2.zip`, no other `magliaso_pura_v*.zip` and no `_skin.zip`) and that the zip is still zipped. |
 | The map is missing from the Freeroam list after updating the game | The game switches every mod off after an update: enable the map in the mod manager. |
 | The first load is slow | That is normal: the game converts the shapes once (v3.6: 81 s with an empty cache in the test), then loads faster. |
 | After updating, parts of the map still look like the old version | The game may still show shapes it converted for the old zip. Delete the `temp/levels/magliaso_pura/` folder in the game's user folder (the one that holds `mods`) and load the level again. |
