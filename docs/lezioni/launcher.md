@@ -392,6 +392,9 @@ runner (backend) and in the game.
   `clearActivity` + `setEnabled(false)` on our levels while the launcher shows its status, then gives it back by the
   player's settings (`richPresence`, `richPresenceDiscord`). settings.json is not touched. Not covered: Discord's own
   detection of the running game (Discord's «Registered Games»), which no program can turn off, and BeamMP's status.
+- The first publishing run of 1.20 hung in the new window test, after all its checks had passed: `Stop-Job` waits for a thread job that
+  sits in `NamedPipeServerStream.WaitForConnection()`, forever. It had passed on the branch only by luck (the job was between two
+  waits). Use `WaitForConnectionAsync()` with short waits and a stop file, and give such a step `timeout-minutes`.
 - A status that never changes («In the launcher») is not sent again when Discord is closed and reopened, because the dead
   pipe is only noticed on a write: `Discord.Show` sends the same status again once a minute.
 - In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs

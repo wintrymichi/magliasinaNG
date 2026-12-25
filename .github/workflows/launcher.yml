@@ -221,6 +221,7 @@ jobs:
       # The real window: the notice «it's a game» before EVERY start (the game does not start without «I understand»), and
       # the Discord status in the launcher, while the game starts, while driving and after it (this step plays Discord).
       - name: Window test (notice before every start, Discord status)
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -237,10 +238,12 @@ jobs:
           Set-Content $frames ''
           $fake = Start-ThreadJob -ArgumentList $frames {
             param($file)
-            while ($true) {
+            while (-not (Test-Path "$file.stop")) {
               $p = [IO.Pipes.NamedPipeServerStream]::new('mng-win-0', 'InOut', 1, 'Byte', 'Asynchronous')
               try {
-                $p.WaitForConnection()
+                # a job that waits in WaitForConnection() cannot be stopped: Stop-Job hung for as long as the runner lives
+                $c = $p.WaitForConnectionAsync()
+                while (-not $c.Wait(300)) { if (Test-Path "$file.stop") { return } }
                 function Take([int]$n) { $b = [byte[]]::new($n); $at = 0; while ($at -lt $n) { $k = $p.Read($b, $at, $n - $at); if ($k -eq 0) { throw 'closed' }; $at += $k }; , $b }
                 while ($true) {
                   $h = Take 8; $op = [BitConverter]::ToInt32($h, 0)
@@ -295,7 +298,8 @@ jobs:
             if (-not $w.HasExited) { $w.Kill() }
             Get-Process MagliasinaNG -ErrorAction SilentlyContinue | Stop-Process -Force
             Get-Content "$dir/launcher.log"; Get-Content $frames
-            Stop-Job $fake
+            Set-Content "$frames.stop" ''
+            $null = Wait-Job $fake -Timeout 10
           }
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'window test: ok'
