@@ -149,7 +149,9 @@ def one_ways(net):
             stats["roundabout"] += 1
             continue
         if s.get("separated"):
-            d = separated_dir(net, s)
+            # v3.8: in the zones along the line, that is what RICHTUNGSG says (the carriageway lies right of it on
+            # every line, carriageways.py); the vote of the lines beside it turned ramps next to the motorway round
+            d = 1 if ZONE else separated_dir(net, s)
             if d:
                 out[s["id"]] = d
                 stats["separated"] += 1

@@ -84,6 +84,7 @@ def half_width(st, s):
 
 _edges = {}
 EDGE_OUT = 4.5         # m of deck beyond the carriageway at most (sidewalk, hard shoulder, parapet)
+EDGE_ROAD = 2.5        # m ... where the survey has no bridge polygon, only the road's own
 EDGE_JOIN = 8.0        # m over which a deck goes from the width of the road it meets to its own
 EDGE_PROBE = (1.5, 3.0, 5.0)    # m before a deck's end where the road that meets it is measured
 
@@ -158,7 +159,7 @@ def deck_edges(segs, x, y, nx, ny, w, z):
         for side, sg in ((0, 1.0), (1, -1.0)):
             far = hw + EDGE_OUT
             r = _reach(B, P, N * sg, far)
-            r2 = _reach(R, P, N * sg, far)
+            r2 = _reach(R, P, N * sg, hw + EDGE_ROAD)       # further out it is the road that joins or passes beside
             on_b = shapely.contains_xy(B, P[:, 0], P[:, 1])
             r = np.where(on_b, r, r2)
             ok = np.isfinite(r)

@@ -63,6 +63,7 @@ STEPS = {
     "parking": step(True, after=["roof_posts"]),
     "bus_shelters": step(True, after=["islands"]),
     "stop_paint": step(True, after=["markings"]),
+    "motorway": step(True, after=["direction_signs"]),
     "sidewalks": step(False, after=["stop_paint", "roadside", "direction_signs"]),
     "roundabouts": step(False, after=["islands", "sidewalks"]),
     "road_seams": step(False, after=["markings", "road_wear", "yard_wear", "islands", "sidewalks", "roundabouts"]),

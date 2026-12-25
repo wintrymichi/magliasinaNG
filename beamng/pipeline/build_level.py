@@ -1066,6 +1066,7 @@ FINISH = [
     ("catenary", "railway", "catenary_step", {"report": True}),
     ("signs_more", "signs_more", "signs_more_step", {"report": True}),
     ("direction_signs", "direction_signs", "direction_signs_step", {"report": True}),   # v3.0: at the roundabouts
+    ("motorway", "motorway", "motorway_step", {"report": True}),   # Ticino zones only: signs, gantries, delineators, SOS posts of the motorways
     ("lake", "water", "lake_step", {"report": True}),
     ("house_details", "buildings_mesh", "house_details_step", {"report": True}),
     ("edifici_veri", "edifici_veri", "edifici_veri_step", {"report": True}),   # v3.1: 19 buildings as the photos show them

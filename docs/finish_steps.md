@@ -69,6 +69,7 @@ SystemExit when it finds its own group in the level.
 | `parking` | parking.parking_step | MG/AIRoads, markings, ground | city.sites.json parking spots (zones/locations kept), art/shapes/roads/parking_paint_* | yes | roof_posts | Rewrites its spots and paint; roof_posts docstring: before parking. |
 | `bus_shelters` | bus_shelters.bus_shelters_step | AIRoads, roads/surfaces, sites | MG/props/bus_shelters (whole file), props group list | yes | islands | Rewrites its group whole. Places objects: after the islands (islands docstring). |
 | `stop_paint` | stop_paint.stop_paint_step | dati/stop_paint.json.gz, roads/surfaces, markings | art/shapes/roads/stop_paint.dae (old dropped), MG/roads/markings | yes | markings | Leaves its own shape out when it looks for paint already there. Docstring: before sidewalks. |
+| `motorway` | motorway.motorway_step | OSM motorways and ramps, roads/surfaces, the terrain | art/shapes/signs/motorway/*, MG/props/motorway | yes | direction_signs | Ticino zones only. Exit boards, gantries, gores, limits, motorway start and no entry signs, delineators, SOS posts. Drops its folder and makes it again. |
 | `sidewalks` | sidewalks.sidewalks_step | roads/surfaces, islands, forest, props | art/shapes/roads/sidewalks_*, MG/roads/sidewalks, road shapes (pavement faces out), objects on the pavements lifted | no | stop_paint, roadside, direction_signs | Lesson (strade_e_cordoli.md): "not idempotent: on a zip that already has roads/sidewalks it finds no pavement". Docstring: after the steps that place what stands on the pavements. |
 | `roundabouts` | roundabouts.roundabouts_step | roads/surfaces, islands, forest, props | art/shapes/roads/roundabouts.dae, MG/roads/roundabouts, island and road faces removed, objects raised | no | islands, sidewalks | Docstring: "after islands and sidewalks". Raises objects from where they are. |
 | `road_seams` | road_seams.road_seams_step | road shapes, MG/roads/markings, islands, sidewalks, roundabouts | road and overlay shapes (vertex heights only) | no | markings, road_wear, yard_wear, islands, sidewalks, roundabouts | Lesson (build_e_release.md): a second run stacks ramps up to 78 cm. Lifts the paint, wear, islands, pavements and roundabouts on a raised face, so it follows them. |
@@ -199,7 +200,7 @@ otherwise**, so what is improved in the Malcantone comes to Ticino with the zone
 
 | In a zone | Steps |
 |---|---|
-| only in zones | `tunnels`, `zone_names` |
+| only in zones | `motorway`, `tunnels`, `zone_names` |
 | left out (`ZONE_SKIP`) | `races`, `perf_race` (time trials: Malcantone), `spawn_previews` (region_base.py names the spawns), `perf_stream` (the region has its own streamer), `perf_textures`, `perf_atlas` (they make pictures of one level's own, the zones share theirs), `perf_forest` (pair shapes of one level's own plants; the region's forest types are one fixed list) |
 | only where the place is (`PLACES`) | the steps made by hand for one place (`ponte_magliaso`, `coop_caslano`, `bioggio`, `ristoranti`...): in the zones whose core touches the place's box + 100 m. A step with places in several villages also filters its own list with `area.here(x, y)` |
 | everywhere | all the others, with `MAGLIASO_CDAE=1`: `compile_shapes` and the `perf_*` steps work on the zone's `.cdae`, which the slicer cuts (beamng/ticino/cdae_cut.py) |

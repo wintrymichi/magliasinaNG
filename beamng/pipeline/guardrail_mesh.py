@@ -522,52 +522,105 @@ def edge_fn(level_dir, near=8.0):
 
 
 MOTORWAY_CLASSES = ("Autobahn", "Autostrasse")
+RAMP_CLASSES = ("Ausfahrt", "Einfahrt", "Zufahrt", "Verbindung")
 MOTORWAY_TOP = 0.75      # m, top of the rail over its foot (as the measured ones)
 MOTORWAY_CLEAR = 0.8     # m beyond the half width of another road: no rail (ramps, slip roads, junctions)
 MOTORWAY_STEP = 2.0      # m between the points of a motorway rail
+MW_IN, MW_OUT = 2.0, 5.0        # m inside and outside the line's half width where the edge of the asphalt is looked for
+MW_LEVEL = 0.8           # m: a face further than this from the line's height is another road
+MW_STEP = 0.12           # m of height between two probes 0.25 m apart: a kerb or another road
+RAMP_FALL = 1.2          # m the ground falls within 6 m beside a ramp: a rail there
 
 
-def motorway_runs():
-    """Rails along both edges of every motorway carriageway of a zone (swissTLM3D Autobahn / Autostrasse): the
-    Ticino zones' motorways had none, nothing measured them (2026-10-28). Open wherever another road comes within
-    its half width + MOTORWAY_CLEAR (the ramps leave and join there); the other carriageway only where it overlaps
-    the rail (a median of two rails back to back, one is dropped as a double). No rail in a tunnel (the network
-    leaves them out)."""
+def _probe(P, out, z, half, surface):
+    """(edge m outside the line, height of the road there) of the points P (n, 2): the asphalt followed outwards from
+    MW_IN m inside its half width while it goes on without a step; NaN where there is none at the line's height or
+    where it goes on past MW_OUT (another road joins, a square)."""
+    offs = np.arange(-MW_IN, MW_OUT + 1e-6, 0.25)
+    d = half[:, None] + offs[None]
+    H = surface.height((P[:, None, 0] + out[:, None, 0] * d).ravel(), (P[:, None, 1] + out[:, None, 1] * d).ravel(),
+                       "near", zhint=np.repeat(z, len(offs))).reshape(d.shape)
+    on = np.isfinite(H) & (np.abs(H - z[:, None]) < MW_LEVEL)
+    on[:, 1:] &= ~(np.abs(np.diff(H, axis=1)) > MW_STEP)
+    run = np.cumprod(on, axis=1).sum(1)
+    ok = (run > 0) & (run < len(offs))
+    k = np.clip(run - 1, 0, None)
+    i = np.arange(len(P))
+    return np.where(ok, d[i, k], np.nan), np.where(ok, H[i, k], np.nan)
+
+
+def motorway_rails(level_dir, ground):
+    """Rails along both edges of every motorway carriageway of a zone (swissTLM3D Autobahn / Autostrasse), and along its
+    ramps where the ground falls away beside them (RAMP_FALL): the Ticino zones' motorways had none, nothing measured
+    them (2026-10-28). [{pts (n, 5) x, y, z, top, ground, side, seg}].
+    v3.8: up to v3.7 they stood half the width off the line of swissTLM3D at its height, and to_edge brought them to the
+    road only where edge_fn had read road faces, near the rails of the panoramas: the motorways have none, so the rails
+    floated beside and over the asphalt. Now the edge is the end of the asphalt of the line's own road as built, at its
+    own height; where there is none, no rail. None on a bridge (its deck has parapets), nor where another road comes
+    within its half width + MOTORWAY_CLEAR (the ramps leave and join there) or the asphalt goes on."""
     import network
+    import network_surface
+    import markings_net
+    import osm_surface
+    from road_mesh import TriSurface
+    from scipy.ndimage import median_filter
+    from scipy.signal import savgol_filter
     from scipy.spatial import cKDTree
     segs, st, _ = network.load()
+    zl = network_surface.load()["z"]
     xy = np.column_stack([st["x"], st["y"]])
-    tree = cKDTree(xy)
     cls = np.array([segs[k]["class"] for k in st["seg"]])
     kind = np.array([segs[k]["kind"] for k in st["seg"]])
+    mine = [s for s in segs if s["kind"] == "road" and s["n"] >= 3 and not s["bridge"]
+            and (s["class"] in MOTORWAY_CLASSES or s["class"] in RAMP_CLASSES)]
+    if not mine:
+        return []
+    idx = np.concatenate([np.arange(s["first"], s["first"] + s["n"]) for s in mine])
+    mats = osm_surface.ROAD_MATS + osm_surface.HARD_MATS + ("mp_road_asphalt_fresh",)
+    tops = markings_net.road_tops(level_dir, mats)
+    d, _ = cKDTree(xy[idx]).query(tops.mean(1)[:, :2], distance_upper_bound=20.0)
+    surface = TriSurface(tops[np.isfinite(d)])
+    tree = cKDTree(xy)
     out = []
-    for sg in segs:
-        if sg["kind"] != "road" or sg["class"] not in MOTORWAY_CLASSES or sg["n"] < 2:
-            continue
+    for sg in mine:
         a, n = sg["first"], sg["n"]
-        Q = np.column_stack([st["x"][a:a + n], st["y"][a:a + n], st["z_tlm"][a:a + n], st["width"][a:a + n]])
-        Q, _s = resample(Q, MOTORWAY_STEP)
-        if len(Q) < 3:
+        ramp = sg["class"] in RAMP_CLASSES
+        Q, _s = resample(np.column_stack([xy[a:a + n], zl[a:a + n], st["width"][a:a + n]]), MOTORWAY_STEP)
+        if len(Q) < 4:
             continue
         T = np.gradient(Q[:, :2], axis=0)
         T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
         Nl = np.column_stack([-T[:, 1], T[:, 0]])
         for side in (1, -1):
-            P = Q[:, :2] + side * Nl * (0.5 * Q[:, 3:4] + EDGE_OUT)
-            keep = np.ones(len(P), bool)
-            for k, lst in enumerate(tree.query_ball_point(P, 10.0)):
-                for j in lst:
-                    if st["seg"][j] == sg["id"] or kind[j] == "path" or abs(st["z_tlm"][j] - Q[k, 2]) > 3.0:
-                        continue                 # a road under a viaduct or over a cutting does not open the rail
-                    other_mw = cls[j] in MOTORWAY_CLASSES
-                    reach = 0.5 * st["width"][j] + (-0.3 if other_mw else MOTORWAY_CLEAR)
-                    if np.hypot(*(P[k] - xy[j])) < reach:
-                        keep[k] = False
-                        break
-            for piece in pieces(keep):
-                if len(piece) >= 3:
-                    out.append({"pts": np.column_stack([P[piece], Q[piece, 2], np.full(len(piece), MOTORWAY_TOP)]),
-                                "side": side, "seg": sg["id"]})
+            e, ze = _probe(Q[:, :2], side * Nl, Q[:, 2], 0.5 * Q[:, 3], surface)
+            for piece in pieces(np.isfinite(e)):
+                if len(piece) < 4:
+                    continue
+                f = median_filter(e[piece], min(5, len(piece)), mode="nearest")
+                h = ze[piece]
+                w = min(9, len(piece) if len(piece) % 2 else len(piece) - 1)
+                if w >= 5:
+                    f, h = savgol_filter(f, w, 2, mode="interp"), savgol_filter(h, w, 2, mode="interp")
+                P = Q[piece, :2] + side * Nl[piece] * (f + EDGE_OUT)[:, None]
+                keep = np.abs(h - ze[piece]) < 0.15
+                for k, lst in enumerate(tree.query_ball_point(P, 12.0)):
+                    for j in lst:
+                        if st["seg"][j] == sg["id"] or kind[j] == "path" or abs(zl[j] - h[k]) > 3.0:
+                            continue             # a road under a viaduct or over a cutting does not open the rail
+                        reach = 0.5 * st["width"][j] + (-0.3 if cls[j] in MOTORWAY_CLASSES and not ramp else MOTORWAY_CLEAR)
+                        if np.hypot(*(P[k] - xy[j])) < reach:
+                            keep[k] = False
+                            break
+                if ramp:
+                    g = np.min([ground(*(P + side * Nl[piece] * m).T) for m in (2.0, 4.0, 6.0)], axis=0)
+                    fall = h - g > RAMP_FALL
+                    near = np.flatnonzero(fall)      # 6 m on past the fall
+                    keep &= np.abs(np.arange(len(P))[:, None] - near[None]).min(1) <= 3 if len(near) else False
+                for q in pieces(keep):
+                    if len(q) >= 4:
+                        R = np.column_stack([P[q], h[q] - 0.03, np.full(len(q), MOTORWAY_TOP)])
+                        R, _s = resample(R, 0.5)
+                        out.append({"pts": np.column_stack([R, ground(R[:, 0], R[:, 1])]), "side": side, "seg": sg["id"]})
     return out
 
 
@@ -601,12 +654,7 @@ def build(level_dir, level_name, scene, road_fn=None):
             r["pts"] = to_edge(r["pts"], r["side"], road_fn, dtm.sample)
     extra = open_crossings(extra)
     if ZONE:                                  # the motorways of a Ticino zone (not in the Malcantone build)
-        # the z of a motorway point is its carriageway's (swissTLM3D), also on a viaduct: to_edge looks for the
-        # road's edge at that height (the foot of the measured rails is the ground, the valley under a viaduct)
-        mw = motorway_runs()
-        if road_fn is not None:
-            for r in mw:
-                r["pts"] = to_edge(r["pts"], r["side"], road_fn, dtm.sample)
+        mw = motorway_rails(level_dir, dtm.sample)
         extra += mw
         print("motorway guard rails: %d runs, %.1f km" % (len(mw), sum(length(r["pts"]) for r in mw) / 1000))
     # where a panorama run lies along a rail laid already (on the edge of the road as built, two runs can
