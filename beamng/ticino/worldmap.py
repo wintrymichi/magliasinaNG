@@ -294,8 +294,8 @@ def build(H, C, gx0, gy0, sq, roads, out_dir, places=()):
     info = {"version": 1, "tile": TILE, "x0": cv.x0, "y1": cv.y1, "mpp0": cv.mpp0, "bg": list(BG),
             "width_m": cv.nc * sq, "height_m": cv.nr * sq, "levels": levels, "places": list(places),
             "credits": "Map from the level's own ground and AI roads (swisstopo, OpenStreetMap contributors)"}
-    with open(os.path.join(out_dir, "map.json"), "w") as f:
-        json.dump(info, f, separators=(",", ":"))
+    with open(os.path.join(out_dir, "map.json"), "w", encoding="utf-8") as f:       # the game's reader drops the backslash of \u00fc
+        json.dump(info, f, separators=(",", ":"), ensure_ascii=False)
     log("%d tiles, %.1f MB in %.0f s" % (sum(len(lv["tiles"]) for lv in levels), nbytes / 1e6, time.time() - t0))
     return info
 
