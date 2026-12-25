@@ -485,7 +485,7 @@ def main():
     spawn_labels = worldmap.spawn_names(spawns, worldmap.fetch_settlements(os.path.join(a.cache, "names")))
     places = worldmap.places_of(spawns, spawn_labels)
     info["spawnPoints"] = [{"objectname": p["name"], "translationId": p["label"]} for p in places]
-    with wopen(os.path.join(a.out, "spawn_names.json"), "w") as f:
+    with wopen(os.path.join(a.out, "spawn_names.json"), "w", encoding="utf-8") as f:
         json.dump({p["name"]: p["label"] for p in places}, f, indent=1, ensure_ascii=False)
     info["previews"] = []
     pv = os.path.join(s0.dir, s0.level + "_preview.jpg")
@@ -493,8 +493,8 @@ def main():
         with open(pv, "rb") as fi, wopen(os.path.join(dst, f"{LEVEL}_preview.jpg"), "wb") as fo:
             fo.write(fi.read())
         info["previews"] = [f"{LEVEL}_preview.jpg"]
-    with wopen(os.path.join(dst, "info.json"), "w") as f:
-        json.dump(info, f, indent=2)
+    with wopen(os.path.join(dst, "info.json"), "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=2, ensure_ascii=False)
 
     # the shared shapes compiled to .cdae as the slices expect (dae2cdae.compilable), and the scene's references to
     # the shapes the slices compiled under z/<zone>/ (static groups: landmarks) pointed at the .cdae

@@ -56,9 +56,11 @@ UNDER_COVER = 1.0           # m of ground over an underpass (median, dtm05): mor
 SUNK_COVER, SUNK_DEEP = 2.0, 3.5    # m of ground over a plain road under a railway or a road: a buried stretch, its deepest place
 SUNK_MAX = 80.0             # m: longest such stretch; longer is no underpass
 SUNK_OVER = 3.5             # m between it and the line that crosses over it
-LIFT_BRIDGE = 1.0           # m a corrected road (lifted) goes up before it is a bridge
 LINK_MAX = 15.0             # m: a line this short between two bridges, in the air, is a piece of their deck (deck_links)
 LINK_AIR, LINK_DZ = 1.0, 1.0        # m it hangs over the ground at least; m its two ends differ in height at most
+HANG, HANG_MAX = 1.0, 80.0          # m a road runs over the ground beside a bridge before it is one too; its longest stretch (hanging)
+HANG_NEAR, HANG_REST = 25.0, 4.0    # m to that bridge; m: a shorter rest of the line goes with it
+HANG_LONG, HANG_REST_A = 12.0, 30.0 # m of a motorway in the air that need no bridge beside them; its shorter rests
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
@@ -70,13 +72,10 @@ def load_lines():
     kept = {p.get("UUID") for p, _ in underpasses()[0]}
     keep = area.polygon().buffer(CLIP)
     shapely.prepare(keep)
-    out, high = [], lifted(d["features"])
+    out = []
     for f in d["features"]:
         p = f["props"]
         if p.get("OBJEKTART") not in CLASSES or p.get("KUNSTBAUTE") in SKIP and p.get("UUID") not in kept:
-            continue
-        if id(f) in high:
-            out += high[id(f)]
             continue
         for part in f["parts"]:
             P = np.array(part, np.float64)
@@ -99,58 +98,74 @@ def load_lines():
     return out
 
 
-def lifted(feats):
-    """Ticino zones: {id(feature): [(props, Q)]} of the lines whose heights dati/quote_svincoli.json corrects. A roundabout goes up
-    to its true height with the roads that hang together with it (not the motorway under it), which come down from it at a grade
-    until they meet their own height; what stands more than LIFT_BRIDGE m over its old height is a bridge."""
-    path = os.path.join(HERE, "..", "dati", "quote_svincoli.json")
-    if not ZONE or not os.path.exists(path):
-        return {}
-    out, zone = {}, area.polygon().buffer(CLIP)
-    for c in json.load(open(path, encoding="utf-8"))["raise"]:
-        if not zone.contains(shapely.Point(c["at"]).buffer(c["reach"])):        # the zones that see all of it: no two shapes of it
-            if zone.intersects(shapely.Point(c["at"]).buffer(c["reach"])):
-                print("%s: at the edge of this zone, its heights stay" % c["name"], flush=True)
-            continue
-        at, L = np.array(c["at"], float), {}
-        for k, f in enumerate(feats):
-            p = f["props"]
-            if CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] != "road" or p["OBJEKTART"] == "Autobahn" or p.get("KUNSTBAUTE") in SKIP:
-                continue
-            for part in f["parts"]:
-                Q = _local(part)
-                if len(Q) > 1 and np.hypot(*(Q[:, :2] - at).T).min() < c["reach"]:
-                    L.setdefault(k, []).append(Q)
-        def ends(k):
-            return np.array([q[e] for q in L[k] for e in (0, -1)])
-        ring = [k for k in L if all(np.abs(np.hypot(*(q[:, :2] - at).T) - c["ring_r"]).max() < 6.0 for q in L[k])]
-        got, todo = set(ring), list(ring)
-        while todo:                                         # what hangs together with it, inside the reach
-            E = np.concatenate(L[todo.pop()])
-            E = E[np.hypot(*(E[:, :2] - at).T) < c["reach"]]
-            for k in L:
-                if k not in got and len(E) and np.linalg.norm(ends(k)[:, None] - E[None], axis=2).min() < 0.5:
-                    got.add(k)
-                    todo.append(k)
-        for k in got:
-            p, rows = feats[k]["props"], []
-            for Q in L[k]:
-                P = densify(Q, 1.0)
-                up = np.maximum(c["z"] - c["grade"] * np.maximum(np.hypot(*(P[:, :2] - at).T) - c["ring_r"] - 6.0, 0) - P[:, 2], 0)
-                P[:, 2] += up
-                hi = up > LIFT_BRIDGE
-                cuts = np.r_[0, np.flatnonzero(np.diff(hi.astype(int))) + 1, len(P) - 1]
-                for a, b in zip(cuts[:-1], cuts[1:]):
-                    if b > a:
-                        rows.append((dict(p, KUNSTBAUTE="Bruecke") if hi[a] and (p.get("KUNSTBAUTE") or "Keine") == "Keine" else p, P[a:b + 1]))
-            out[id(feats[k])] = rows
-        print("%s: %d lines raised to %.1f m" % (c["name"], len(got), c["z"]), flush=True)
-    return out
-
-
 def plain(props, Q):
-    """over_underpass of the line without its stretches under an embankment (sunk: tunnels.py builds them)."""
-    return [o for p, q in sunk(props, Q) if p is props for o in over_underpass(p, q)]
+    """over_underpass of the line without its stretches under an embankment (sunk: tunnels.py builds them), its stretches in
+    the air beside a bridge made bridges (hanging)."""
+    return [o for p, q in sunk(props, Q) if p is props for h, r in hanging(p, q) for o in over_underpass(h, r)]
+
+
+_DECK_ENDS = None
+
+
+def deck_ends():
+    """cKDTree of the points, 2 m apart, of the road bridges of swissTLM3D in x, y, z; None without any."""
+    global _DECK_ENDS
+    if _DECK_ENDS is None:
+        f = os.path.join(DATA, "tlm", "TLM_STRASSE.json")
+        P = [densify(_local(part), 2.0) for ft in (json.load(open(f))["features"] if os.path.exists(f) else ())
+             if ft["props"].get("KUNSTBAUTE") in BRIDGE and CLASSES.get(ft["props"].get("OBJEKTART"), (0, ""))[1] == "road"
+             for part in ft["parts"] if len(part) > 1]
+        _DECK_ENDS = (cKDTree(np.concatenate(P)[:, :3]) if P else None,)
+    return _DECK_ENDS[0]
+
+
+def hanging(props, Q):
+    """Ticino zones, v3.8: [(props, piece)] of the road Q (n, 3), its stretches in the air beside a bridge as bridges (KUNSTBAUTE
+    Bruecke). swissTLM3D ends the bridge where the slip road leaves it: the slip road runs on HANG m or more over the terrain
+    model, which shows the ground under the deck, and took that height: 2.8 m down within 5 m at the exit of the A2 on the way
+    down from the Ceneri (ti_1_2, 6808, 17733), 3.6 and 4 m at Biasca (ti_2_3), 2.9 m at Mendrisio. A motorway needs no bridge
+    beside it and no limit: at Maroggia (ti_1_m2, 8922, -9536) the A2 stands on a structure along the slope for 750 m, the
+    terrain model shows the slope and the carriageway lay up to 5 m too low with a side of it missing."""
+    if not ZONE or (props.get("KUNSTBAUTE") or "Keine") not in ("Keine", "k_W") or \
+            CLASSES.get(props.get("OBJEKTART"), (0, ""))[1] != "road" or deck_ends() is None:
+        return [(props, Q)]
+    ground_over(Q[:2])
+    if _DTM is None:
+        return [(props, Q)]
+    P = densify(np.asarray(Q, np.float64)[:, :3], 1.0)
+    up = np.nan_to_num(P[:, 2] - np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64))
+    air = up >= HANG
+    if not air.any():
+        return [(props, Q)]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
+    e = np.flatnonzero(np.diff(np.r_[0, air.astype(int), 0]))
+    motorway = props["OBJEKTART"] in ("Autobahn", "Autostrasse")
+    rest = HANG_REST_A if motorway else HANG_REST
+    cuts = []
+    for a, b in zip(e[::2], e[1::2]):
+        b = min(b, len(P) - 1)
+        a = max(a - 1, 0)
+        if up[a:b + 1].max() > 30 or not (motorway and s[b] - s[a] >= HANG_LONG) and \
+                (s[b] - s[a] > HANG_MAX or deck_ends().query(P[a:b + 1, :3])[0].min() > HANG_NEAR):
+            continue
+        a, b = 0 if s[a] < HANG_REST else a, len(P) - 1 if s[-1] - s[b] < HANG_REST else b      # no crumbs of road
+        if cuts and s[a] - s[cuts[-1][1]] < rest:
+            cuts[-1] = (cuts[-1][0], b)
+        else:
+            cuts.append((a, b))
+    if not cuts:
+        return [(props, Q)]
+    out, last = [], 0
+    for a, b in cuts:
+        if a > last:
+            out.append((props, P[last:a + 1]))
+        out.append((dict(props, KUNSTBAUTE="Bruecke"), P[a:b + 1]))
+        last = b
+    if last < len(P) - 1:
+        out.append((props, P[last:]))
+    print("in the air beside a bridge: %s at %s" % (props.get("OBJEKTART"), ", ".join(
+        "%.0f, %.0f (%.0f m)" % (*P[(a + b) // 2, :2], s[b] - s[a]) for a, b in cuts)), flush=True)
+    return out
 
 
 _CROSSING = None

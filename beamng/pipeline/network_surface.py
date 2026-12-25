@@ -34,6 +34,7 @@ CROSS_SMOOTH = {"road": 8.0, "path": 4.0}      # m, Gaussian smoothing of the cr
 TAPER = 10.0                                    # m, cross slope fades to 0 at the ends of a bridge
 W_HOLD = 100.0                                  # weight of the Strada Cantonale surface
 W_DECK = 1e-3                                   # weight of the swissTLM3D deck height on a bridge
+W_DECK_ZONE, W_STAIRS = 1e-2, 1.0               # ... on every bridge of the Ticino zones; on a footbridge with stairs
 STRAIGHT = 145.0                                # deg, two lines leaving a node this far apart carry on
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
@@ -239,8 +240,15 @@ def solve(verbose=True):
         free = hinges(st, segs)
         loose |= np.array([s["bridge"] and bool(free & set(s["nodes"])) for s in segs], bool)
     deck = loose[seg] & (w0 == 0) & ~hold & ~fixed & np.isfinite(zt) & (np.abs(np.nan_to_num(zt) - d) < 30)
-    zdata[deck] = zt[deck]
     w_deck = np.where(deck, W_DECK, 0.0)
+    if ZONE:
+        # v3.8: every bridge keeps to its swissTLM3D deck, a footbridge with stairs goes up them. With nothing but the ends to
+        # hold them the roundabout over the A2 at Bellinzona sank 5.6 m, down to 0.6 m over the lanes (ti_1_2, 10252, 22390), and
+        # the footbridge of Cadenazzo lay across the Cantonale (5312, 17940)
+        stairs = np.array([s["bridge"] and s["structure"] == "Bruecke mit Treppe" for s in segs], bool)[seg]
+        deck = bridge & (w0 == 0) & ~hold & ~fixed & np.isfinite(zt)
+        w_deck = np.where(deck, np.where(stairs, W_STAIRS, W_DECK_ZONE), 0.0)
+    zdata[deck] = zt[deck]
     wt = w0.copy()
 
     def fit():

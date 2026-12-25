@@ -2183,8 +2183,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   2026-12-24. `drive_check` follows each AI road by itself and does not see that. The ends now stay on the two-way tube (FORK_EASE).
 - **Bellinzona ti_1_2** (test build, 349 km: void 43 m, step 27, low 86): every one a road that could not be driven. (1) Three plain roads under the
   railway, where the terrain model shows the embankment, went 5 m up onto the tracks: `network.sunk` makes such a stretch an underpass (a railway or
-  road crosses it and the ground lies 3.5 m over it) and `tunnels.lines` builds it. (2) The new raised roundabout of Bellinzona Centro lies 1.4 m over
-  the A2 in swissTLM3D and was a slab across both carriageways: `dati/quote_svincoli.json` + `network.lifted`. Look at "low" on a motorway first.
+  road crosses it and the ground lies 3.5 m over it) and `tunnels.lines` builds it. (2) The new raised roundabout of Bellinzona Centro lay 1.4 m over
+  the A2, a slab across both carriageways: first blamed on swissTLM3D and "corrected" by hand, wrongly (see "Bridges sank" below). Look at "low" on a motorway first.
 - **"left out::" in a log is a fault too**: `lod` and `perf_collision` of ti_1_2 were skipped for the whole zone because the tunnels step had cut a
   traffic island down to no triangle. The job stays green and there is no failed step. Search for `Traceback`, `is not defined` AND `left out::`.
 - **A hand-made step must not find its place by the name of an AI road.** colomba_tornanti took "strada_cantonale_i1_0"; ai_graph cuts the
@@ -2209,3 +2209,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   (ground less than CLEAR over the floor) showed as patches of grass on the asphalt at the mouths: `tunnels.clear_floor`.
 - **`ai_graph.ring_snap`, IndexError (ti_2_m3, 2026-12-25)**: a road between two roundabouts lost its nodes in the first ring and the
   index of the nodes was not made again for the second.
+- **Bridges sank, slip roads fell off viaducts (2026-12-25, almost every zone; the Ceneri exit at 6808, 17733, Bellinzona Centro, Biasca,
+  Chiasso, Mendrisio).** Two causes. (1) A road leaving a viaduct is no bridge in swissTLM3D though it runs on in the air for 5-80 m: it took the
+  terrain model's height, the ground under the deck, and pulled the viaduct down with it. `network.hanging` makes such stretches bridges; a
+  motorway needs no bridge beside it (the A2 at Maroggia stands 1-6 m over the slope for 750 m). (2) Bridges had no height data but their ends:
+  now every deck is held to swissTLM3D (`network_surface.W_DECK_ZONE`, footbridges with stairs `W_STAIRS`). Road bridges off the TLM deck, p95:
+  ti_1_2 3.52 -> 0.33 m, ti_1_m2 2.54 -> 0.38, ti_m1_2 2.10 -> 0.34. The swissTLM3D heights were right everywhere we looked: compare with them BEFORE
+  correcting one by hand. `dati/quote_svincoli.json` + `network.lifted` matched no line and are gone. The fault was in v3.7 and before too.
+- **Names like "Bu00fcu00e8e" on the Ticino map**: json.dump writes accents as \u00fc and the game's reader seems to drop the backslash (from the
+  code, not tried in the game). `worldmap.py` and `region_base.py` write UTF-8 with ensure_ascii=False.
