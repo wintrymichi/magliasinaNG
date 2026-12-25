@@ -30,8 +30,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: liceo1, x: 6805, y: 1750, r: 190, h: 190, cats: '"Palazzo degli Studi (Lugano)" "Biblioteca cantonale (Lugano)" "Parco Ciani"'}
-          - {name: liceo2, x: 5719, y: 3418, r: 300, h: 300, cats: '"Savosa"'}
+          - {name: liceo1, x: 7005, y: 1600, r: 160, h: 150, cats: '"Palazzo degli Studi (Lugano)" "Biblioteca cantonale (Lugano)" "Parco Ciani"'}
+          - {name: liceo2, x: 5080, y: 2970, r: 230, h: 190, cats: '"Savosa"'}
     steps:
       - uses: actions/checkout@v4
         with:
