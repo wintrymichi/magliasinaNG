@@ -1,0 +1,71 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the bus terminal of Lugano (the glass
+# roof by Mario Botta on Corso Pestalozzi) and the houses round it, to model them by hand (2026-12-25): zips on the DRAFT
+# release "foto-pensilina" (not public, never in git). Started by beamng/verifica/pensilina/foto_stamp.txt.
+name: foto pensilina di Lugano (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-94nbej]
+    paths:
+      - beamng/verifica/pensilina/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-pensilina >/dev/null 2>&1 || gh release create foto-pensilina --draft --target "$GITHUB_SHA" \
+            --title "foto-pensilina (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  survey:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_pensilina" 6390 1780 260 240
+          cd "$RUNNER_TEMP" && zip -qr dati_pensilina.zip dati_pensilina
+          gh release upload foto-pensilina dati_pensilina.zip --clobber
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: terminale, x: 6380, y: 1800, r: 90, h: 130, cats: '"Lugano Centro (bus terminal)" "Bus stops in Lugano" "Trasporti Pubblici Luganesi" "Mario Botta" "Buildings by Mario Botta in Lugano" "Works by Mario Botta" "Buildings in Lugano"'}
+          - {name: ovest, x: 6270, y: 1780, r: 80, h: 130, cats: ''}
+          - {name: est, x: 6500, y: 1800, r: 80, h: 130, cats: ''}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && gh release upload foto-pensilina "foto_${{ matrix.name }}.zip" --clobber
