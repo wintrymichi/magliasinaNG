@@ -1,0 +1,90 @@
+# The Mac launcher (beamng/mac/launcher): builds one app for Intel and Apple Silicon, tries it on a runner of each kind (the real
+# releases into a made-up BeamMac folder: update of an older map by downloading only what changed, a hill climb stopped halfway and
+# resumed, going back, the self-update) and takes pictures of its window.
+# A branch puts the app on the DRAFT release "launcher-test"; main publishes it on the release "launcher", beside the Windows one,
+# where the apps on the players' Macs look for updates (launcher_mac_version.txt; raise VERSION for each release).
+name: launcher mac
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/project-thread-8oc54l]
+    paths:
+      - beamng/mac/launcher/**
+      - .github/workflows/launcher_mac.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: beamng/mac/launcher/build_app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: |
+            beamng/mac/launcher/build/MagliasinaNG-mac.zip
+            beamng/mac/launcher/build/launcher_mac_version.txt
+
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: app, path: dl}
+      - name: Install, update, resume, go back
+        run: beamng/mac/launcher/test_app.sh dl/MagliasinaNG-mac.zip
+      - name: Pictures
+        if: always()
+        env:
+          MAGLIASINA_LAUNCHER_DIR: ${{ runner.temp }}/own_shots
+          MAGLIASINA_USER: ${{ runner.temp }}/user_shots
+        run: |
+          mkdir -p shots
+          "$RUNNER_TEMP/t/MagliasinaNG.app/Contents/MacOS/MagliasinaNG" --shots "$PWD/shots" & p=$!
+          for i in $(seq 90); do kill -0 $p 2>/dev/null || break; sleep 1; done
+          kill $p 2>/dev/null || true
+          ls -l shots
+          zip -qr "shots_${{ matrix.os }}.zip" shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots_${{ matrix.os }}.zip
+
+  upload:
+    needs: [build, test]
+    if: always() && needs.build.result == 'success' && (needs.test.result == 'success' || github.ref_name != 'main')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {path: dl, merge-multiple: true}
+      - run: |
+          ls -l dl
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            # the zip first: an app that reads the new version must find it
+            gh release upload launcher dl/MagliasinaNG-mac.zip --clobber
+            gh release upload launcher dl/launcher_mac_version.txt --clobber
+          else
+            gh release view launcher-test > /dev/null 2>&1 || gh release create launcher-test --draft --title "Launcher test builds (draft, not public)" --notes "Test builds."
+            gh release upload launcher-test dl/*.zip dl/launcher_mac_version.txt --clobber
+          fi
