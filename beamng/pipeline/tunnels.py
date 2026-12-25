@@ -1451,6 +1451,10 @@ def tunnels_step(root, report=None):
     tunnel_interior.write(lv, tubes)
     mats += tunnel_interior.materials(tubes)
     bng.write_materials(os.path.join(lv, "art", "shapes", "tunnels", "main.materials.json"), mats)
+    if any(tb.kind != "road" for tb in tubes) and not os.path.exists(os.path.join(lv, "art", "shapes", "railway", "main.materials.json")):
+        import railway
+        os.makedirs(os.path.join(lv, "art", "shapes", "railway"), exist_ok=True)
+        railway.write_materials(lv)
     sys.path.insert(0, HERE)
     try:
         import steep_skin
@@ -1885,8 +1889,7 @@ def lids(lv, todo, ter):
             w = 1 / np.maximum(d, 0.02) ** 2
             return height(xy) + (off[j] * w).sum(1) / (w.sum(1) + 0.25)
         slab, wall = [], []
-        for g in parts:
-            g = shapely.segmentize(g, 0.8)
+        for g in shapely.get_parts(shapely.segmentize(parts, 0.8)):      # (a polygon that touches itself comes back in parts)
             for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g)):
                 xy = shapely.get_coordinates(t)[:3]
                 slab.append(np.column_stack([xy, surface(xy)]))

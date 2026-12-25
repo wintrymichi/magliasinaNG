@@ -54,6 +54,7 @@ LOW = 1.5
 EXTRA_W = 0.3          # m of deck beyond the carriageway on each side
 PARAPET_DROP = 0.6     # m of drop beside the deck edge that needs a parapet
 JOIN_NEAR = 0.6        # m beyond the edge of a deck: another deck or a road there, at its height, is one surface with it
+LINK_HW = 1.5          # m from a link across a surveyed carriageway to the edge of its deck, at most
 JOIN_DZ = 0.6
 PARAPET_RUN = 2.0      # m the parapet goes on beyond it
 TWIN_GAP = 10.0        # m between two road decks side by side that are one bridge
@@ -186,6 +187,11 @@ def deck_edges(segs, x, y, nx, ny, w, z):
                     q = float(np.nanmax(q))
                     r = np.maximum(r, r + (q - r) * np.clip(1.0 - dist / EDGE_JOIN, 0.0, 1.0))
             res.append(np.minimum(r, hw + room[:, side]))
+        if s["class"] == "Verbindung" and s["length"] <= network.LINK_MAX and not on_b.any() and \
+                shapely.contains_xy(R, P[:, 0], P[:, 1]).any():
+            # a link across a surveyed carriageway: the road round it has the slope of the lanes, a wide level deck
+            # stood 0.5 m over it (Monte Ceneri, 2026-12-25)
+            res = [np.minimum(e, LINK_HW) for e in res]
         out[s["id"]] = (res[0], res[1])
     _edges["all"] = out
     d = np.concatenate([a + b for a, b in out.values()]) - np.concatenate(
@@ -630,7 +636,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
     plain = [i for i, b in enumerate(todo) if b["survey"] is None]      # the survey decks have no twins
     twins = [(plain[i], plain[j]) for i, j in twin_pairs([todo[i] for i in plain])]
     if ZONE:
-        no_parapet_at_joins([todo[i] for i in plain], net)
+        no_parapet_at_joins([todo[i] for i in plain], net, ground)
     for b in todo:
         s, a, n, P, N, z, o, hw, z_line, notes = (b[k] for k in ("s", "a", "n", "P", "N", "z", "o", "hw", "z_line", "notes"))
         g = ground(P[:, 0], P[:, 1])
@@ -705,7 +711,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             continue
         top, sides, foot, zf = med
         cxy = np.array(foot.centroid.coords[0])
-        on_mesh(cxy[0], cxy[1], "mp_sidewalk", 6.0, top, "top")
+        on_mesh(cxy[0], cxy[1], "mp_road_asphalt" if slip_road(todo[i], todo[j]) else "mp_sidewalk", 6.0, top, "top")
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         net.deck_tops.append(top)
         if hasattr(net, "deck_feet"):
@@ -765,7 +771,7 @@ def _either(a, b):
     return a if b is None else b if a is None else tuple(p | q for p, q in zip(a, b))
 
 
-def no_parapet_at_joins(todo, net):
+def no_parapet_at_joins(todo, net, ground=None):
     """No parapet where a deck and another deck, or a road, are one surface: a lane that joins on the bridge had the
     parapets of both decks across it (v3.8, the slip road onto the A2 viaduct at Lugano Sud). Marks (joins) the
     stations whose edge lies on, or within JOIN_NEAR m of, a deck or a road less than JOIN_DZ m higher or lower."""
@@ -794,6 +800,10 @@ def no_parapet_at_joins(todo, net):
                     p, d = p[k], d[k]
                     z = net.heights(Q[p, 0], Q[p, 1], d)
                     hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
+                    p = np.unique(p[~hit[p]])
+                    if ground is not None and len(p):       # the carriageway between two decks has no line of its own
+                        z = net.between_decks(Q[p, 0], Q[p, 1], ground(Q[p, 0], Q[p, 1]))
+                        hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
             masks.append(hit)
         me["joins"] = tuple(masks)
 
@@ -839,10 +849,17 @@ def twin_pairs(todo):
     return pairs
 
 
+def slip_road(bi, bj):
+    """Are two twin decks those of a road and a lane that leaves it (Ticino zones)?"""
+    return bool(ZONE) and bi["s"].get("class") != bj["s"].get("class")
+
+
 def median_geometry(bi, bj, others=()):
     """(top triangles, side and underside triangles, footprint, height function) of the deck that closes the gap
     between the twin decks bi and bj: the hull of their edges that face each other less the decks, MEDIAN_KERB m
-    over them. others: the footprints of decks that stay free (Ticino zones)."""
+    over them. others: the footprints of decks that stay free (Ticino zones). Between a lane and its slip road the gap is
+    carriageway, level with them (a kerbed slab lay on the exit of the Monte Ceneri, 2026-12-25)."""
+    kerb = 0.0 if slip_road(bi, bj) else MEDIAN_KERB
     E = []                                             # the edges of the two decks that face each other
     for b in (bi, bj):
         for side, sign in ((0, 1.0), (1, -1.0)):
@@ -853,6 +870,10 @@ def median_geometry(bi, bj, others=()):
         return None
     hull = shapely.MultiPoint(np.vstack(E)).convex_hull
     gap = hull.difference(bi["foot"]).difference(bj["foot"])
+    if ZONE:                                           # in a bend the hull reaches past the outer deck: a shelf up to 15 m wide
+        both = bi["foot"].union(bj["foot"])            # along the viaducts of the Leventina (2026-12-25)
+        r = 0.5 * TWIN_GAP + 0.3
+        gap = gap.intersection(both.buffer(r, quad_segs=4).buffer(-r - 0.02, quad_segs=4))
     if len(others):
         gap = gap.difference(shapely.union_all(others))
     gap = gap.buffer(-0.05, join_style="mitre").buffer(0.05, join_style="mitre")     # no slivers along the decks
@@ -875,7 +896,7 @@ def median_geometry(bi, bj, others=()):
     for t in getattr(tris, "geoms", []):
         q = np.array(t.exterior.coords[:3])
         zz = zf(q[:, 0], q[:, 1])
-        T = np.column_stack([q, zz + MEDIAN_KERB])[None]
+        T = np.column_stack([q, zz + kerb])[None]
         n = np.cross(T[0, 1] - T[0, 0], T[0, 2] - T[0, 0])
         if n[2] < 0:
             T = T[:, ::-1]
@@ -890,7 +911,7 @@ def median_geometry(bi, bj, others=()):
     for k in range(len(ring) - 1):
         a, b_ = ring[k], ring[k + 1]
         out = np.r_[(a + b_) / 2 - c, 0.0]
-        sides.append(_quad(np.r_[a, zr[k] + MEDIAN_KERB], np.r_[b_, zr[k + 1] + MEDIAN_KERB], np.r_[b_, zr[k + 1] - SLAB],
+        sides.append(_quad(np.r_[a, zr[k] + kerb], np.r_[b_, zr[k + 1] + kerb], np.r_[b_, zr[k + 1] - SLAB],
                            np.r_[a, zr[k] - SLAB], out))
     cat = lambda L_: np.concatenate(L_) if L_ else np.zeros((0, 3, 3))
     return cat(top), cat(sides), foot, zf
