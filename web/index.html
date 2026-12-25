@@ -30,6 +30,11 @@
     if (to[location.hash]) location.replace(to[location.hash] + location.search.replace(/^\?$/, ''));
   })();
 </script>
+<script>
+  /* can this browser draw the 3D model (home3d.js)? Known before the first paint, so the page does not jump */
+  try { if (window.DecompressionStream && window.WebGL2RenderingContext) document.documentElement.classList.add('is-3d'); } catch (e) {}
+</script>
+<link rel="preload" href="model/terrain.bin?v=1" as="fetch" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.css?v=3.1.2-3">
 <script>
   /* Google tag (gtag.js), GA4 G-9TX18W9YN3, on by default: consent.js loads gtag.js unless the visitor rejected it.
@@ -44,8 +49,9 @@
   gtag('config', 'G-9TX18W9YN3');
 </script>
 <script src="consent.js?v=3.6.1-3" defer></script>
-<script src="i18n.js?v=3.6.3"></script>
-<link rel="stylesheet" href="style.css?v=3.6.3">
+<script src="home3d.js?v=1" defer></script>
+<script src="i18n.js?v=3.6.3-1"></script>
+<link rel="stylesheet" href="style.css?v=3.6.3-1">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
@@ -73,32 +79,94 @@
 
 <main id="top" class="page">
 
-<section class="hero">
-  <img src="img/overview-novaggio-miglieglia.jpg" alt="In game: Novaggio, Miglieglia and the Alto Malcantone from the air" fetchpriority="high">
-  <div class="hero-text">
-    <a data-i18n="ticino.0" class="plate incoming" href="#ticino">Ticino available (experimental)</a>
-    <h1 data-i18n="hero.1">Every road in the Malcantone, at 1:1.</h1>
-    <p data-i18n="hero.2">A free map for BeamNG.drive: 58.6 km² of Canton Ticino between Lake Lugano and the Italian border. Built from Swiss survey data, not modelled by hand.</p>
-    <div class="actions">
+<!-- the 3D model: home3d.js draws it behind these sections while the page scrolls through them -->
+<div class="journey">
+  <div class="track" aria-hidden="true"><div class="scene">
+    <canvas id="model"></canvas>
+    <div class="labels"></div>
+    <img class="photo" src="img/v36-driver-above-magliaso.jpg" alt="" loading="lazy">
+    <div class="hud">
+      <p><b class="km">0.0</b> km<b class="m">290</b> m</p>
+      <div class="profile"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path class="fill"/><path class="line"/></svg><i class="dot"></i></div>
+      <p class="ends"><span>Magliaso</span><span>Pura</span></p>
+    </div>
+  </div></div>
+  <section class="stage hero" data-stage="top">
+    <img class="flat" src="img/overview-novaggio-miglieglia.jpg" alt="In game: Novaggio, Miglieglia and the Alto Malcantone from the air" loading="lazy">
+    <div class="say">
+      <a data-i18n="ticino.0" class="plate incoming" href="#ticino">Ticino available (experimental)</a>
+      <h1 data-i18n="hero.1">Every road in the Malcantone, at 1:1.</h1>
+      <p data-i18n="hero.2">A free map for BeamNG.drive: 58.6 km² of Canton Ticino between Lake Lugano and the Italian border. Built from Swiss survey data, not modelled by hand.</p>
+      <div class="actions">
       <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
       <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
       <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Manual install <small>1 zip, 1.9 GB</small></a>
     </div>
-    <p class="more">
+      <p class="more">
       <a data-i18n="hero.4" href="https://github.com/wintrymichi/magliasinaNG">Source on GitHub</a>
       <a class="ico-paypal" data-i18n="hero.donate" href="https://paypal.me/wintrymichii" target="_blank" rel="noopener">Donate with PayPal</a>
       <a class="ico-instagram" data-i18n="hero.insta" href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener">Follow on Instagram</a>
     </p>
-  </div>
-  <p data-i18n="hero.5" class="hero-cap">Novaggio, Miglieglia and the Alto Malcantone. In-game screenshot of v3.0, BeamNG.drive 0.39.4.</p>
-</section>
+    </div>
+  </section>
+  <section class="stage" data-stage="map">
+    <div class="say">
+      <h2 data-i18n="build.map.h">It starts with a line on the map.</h2>
+      <p data-i18n="build.map.p">58.6 km² between Lake Lugano and the Italian border, with 30 villages. Every road and trail inside the line can be driven, at its real size.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="ground">
+    <div class="say">
+      <h2 data-i18n="build.ground.h">Then the ground.</h2>
+      <p data-i18n="build.ground.p">The hills come from the laser survey swisstopo flies over Switzerland: one height every 1.5 m, from the lake at 271 m to 1,184 m on the edge above Astano.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="roads">
+    <div class="say">
+      <h2 data-i18n="build.roads.h">228 km of road, 337 km of trail.</h2>
+      <p data-i18n="build.roads.p">They lie where the survey found them and climb as steeply as the real ones: hairpins, 167 bridges, forest roads and stairways.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="houses">
+    <div class="say">
+      <h2 data-i18n="build.houses.h">12,792 buildings.</h2>
+      <p data-i18n="build.houses.p">Each one stands in its place, under its real roof. Stations, shops, bars and town halls were then modelled one by one.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="trees">
+    <div class="say">
+      <h2 data-i18n="build.trees.h">Then the woods.</h2>
+      <p data-i18n="build.trees.p">The trees are measured from the air too, one by one: where they stand and how tall they are. 161,000 of them grow near the roads.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="drive">
+    <div class="say">
+      <h2 data-i18n="build.drive.h">Now drive it.</h2>
+      <p data-i18n="build.drive.p">3.7 km from Magliaso up to Pura, the road this project began with. Keep scrolling: that is the accelerator.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="game">
+    <img class="flat" src="img/v36-driver-above-magliaso.jpg" srcset="img/v36-driver-above-magliaso_s.jpg 800w, img/v36-driver-above-magliaso.jpg 1600w" sizes="100vw" alt="In game: the Strada Cantonale above Magliaso" loading="lazy">
+    <div class="say">
+      <h2 data-i18n="build.game.h">The same road, in the game.</h2>
+      <p data-i18n="build.game.p">The climb above Magliaso, in BeamNG.drive.</p>
+      <div class="actions">
+      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
+      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
+      <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Manual install <small>1 zip, 1.9 GB</small></a>
+    </div>
+      <p class="note-3d" data-i18n="build.note">The model you scrolled through is drawn from the data of the map itself, simplified for the web.</p>
+    </div>
+  </section>
+</div>
 
-<section id="ticino" class="ticino wrap">
-  <h2 data-i18n="ticino.0">Ticino available (experimental)</h2>
+<section id="ticino" class="home-ticino">
   <figure>
-    <img src="img/ticino-lugano-lake.jpg" srcset="img/ticino-lugano-lake_s.jpg 800w, img/ticino-lugano-lake.jpg 1600w" sizes="(max-width: 1120px) 100vw, 1072px" width="1600" height="562" loading="lazy" alt="In game: Lugano and its lake from the air">
+    <img src="img/ticino-lugano-lake.jpg" srcset="img/ticino-lugano-lake_s.jpg 800w, img/ticino-lugano-lake.jpg 1600w" sizes="100vw" width="1600" height="562" loading="lazy" alt="In game: Lugano and its lake from the air">
     <figcaption data-i18n="ticino.1">Lugano from the lake. In-game screenshot of the Ticino map.</figcaption>
   </figure>
+  <div class="wrap">
+  <h2 data-i18n="ticino.0">Ticino available (experimental)</h2>
   <div class="cols">
     <div>
       <p data-i18n="ticino.2">All of Canton Ticino in one map, from Chiasso to the Gotthard, with Lugano, Bellinzona, Locarno and Mendrisio. Open the <em>Ticino</em> tab of the launcher (Windows) and download all 87 zones, about 55 GB, or only the towns you choose. Keep about as much space again free on the disk.</p>
@@ -112,9 +180,10 @@
       <p data-i18n="ticino.4"><strong>The Malcantone is still the finished, stable map.</strong> You can keep both installed.</p>
     </div>
   </div>
+  </div>
 </section>
 
-<section id="new" class="making wrap">
+<section id="new" class="making wrap home-big">
   <h2 data-i18n="new.1">New in v3.6</h2>
   <div class="cols">
     <div class="intro">
@@ -137,7 +206,7 @@
   <p data-i18n="new.11" class="more"><a href="https://github.com/wintrymichi/magliasinaNG/blob/main/docs/release/RELEASE_v3.6.3.md">Release notes v3.6.3</a> · <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/docs/release/RELEASE_v3.6.2.md">v3.6.2</a> · <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/docs/release/RELEASE_v3.6.1.md">v3.6.1</a> · <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/docs/release/RELEASE_v3.6.md">v3.6</a> · <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/docs/release/RELEASE_v3.5.md">v3.5</a> · <a href="https://github.com/wintrymichi/magliasinaNG/blob/main/CHANGELOG.md">Changelog</a></p>
 </section>
 
-<section id="roadmap" class="roadmap wrap">
+<section id="roadmap" class="roadmap wrap home-big">
   <h2 data-i18n="roadmap.1">Roadmap</h2>
   <p data-i18n="roadmap.2" class="lede">What is being worked on now and what comes after it. There are no dates: a step goes out when it has been measured in the game.</p>
   <ol class="road">
@@ -164,14 +233,14 @@
 
 </main>
 
-<nav class="next wrap" aria-labelledby="next-h">
+<nav class="next pics wrap home-big" aria-labelledby="next-h">
   <h2 data-i18n="next.1" id="next-h">Keep exploring</h2>
   <ul>
-    <li><a href="showcase.html"><span data-i18n="header.2">Showcase</span></a><p data-i18n="next.showcase">The trailer and the videos made by the community.</p></li>
-    <li><a href="map.html"><span data-i18n="header.3">Map</span></a><p data-i18n="next.map">The playable area in numbers, and six drives to start with.</p></li>
-    <li><a href="gallery.html"><span data-i18n="header.5">Pictures</span></a><p data-i18n="next.gallery">57 screenshots taken in the game. No renders.</p></li>
-    <li><a href="how-its-made.html"><span data-i18n="header.6">How it's made</span></a><p data-i18n="next.making">From Swiss survey data to the level, and what isn't there yet.</p></li>
-    <li><a href="download.html"><span data-i18n="header.7">Download</span></a><p data-i18n="next.install">Install steps, what your PC needs and how to support the map.</p></li>
+    <li><a href="showcase.html"><img src="img/trailer-poster.jpg" alt="" width="800" height="450" loading="lazy"><span data-i18n="header.2">Showcase</span></a><p data-i18n="next.showcase">The trailer and the videos made by the community.</p></li>
+    <li><a href="map.html"><img src="img/v312-pura-aerial_s.jpg" alt="" width="800" height="450" loading="lazy"><span data-i18n="header.3">Map</span></a><p data-i18n="next.map">The playable area in numbers, and six drives to start with.</p></li>
+    <li><a href="gallery.html"><img src="img/v36-bus-pastaauto_s.jpg" alt="" width="800" height="450" loading="lazy"><span data-i18n="header.5">Pictures</span></a><p data-i18n="next.gallery">57 screenshots taken in the game. No renders.</p></li>
+    <li><a href="how-its-made.html"><img src="img/v311-hairpins-from-above_s.jpg" alt="" width="800" height="450" loading="lazy"><span data-i18n="header.6">How it's made</span></a><p data-i18n="next.making">From Swiss survey data to the level, and what isn't there yet.</p></li>
+    <li><a href="download.html"><img src="img/cockpit-penudria_s.jpg" alt="" width="800" height="450" loading="lazy"><span data-i18n="header.7">Download</span></a><p data-i18n="next.install">Install steps, what your PC needs and how to support the map.</p></li>
   </ul>
 </nav>
 

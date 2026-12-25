@@ -122,3 +122,21 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The notice (2026-12-24, michi) is `<aside id="safety">` above the footer of every page but online.html, a line on
   download.html and leaderboards.html. The launcher has the same texts (`safety.*` in Core/Text.cs and Lang/*.txt,
   MainWindow.Safety.cs): change both together, in all nine languages. A new page needs the aside too.
+
+## The 3D home page (home3d.js, 2026-12-25)
+
+- michi asked for a home page like manifold3d.ch: the idea taken from it is the scene that is built while you scroll; design,
+  texts, data and code are our own. The model comes from the released zip (`web/tools/make_model.py`, about 25 s), 1.5 MB in all.
+- An opaque box over a WebGL canvas (the top bar, a text panel) made Chromium's software compositor cut a strip as high as the box
+  off the OTHER end of the canvas (headless, SwiftShader). It looked like a wrong camera or a clip plane; hiding the bar did not
+  help because the text panel did the same. Every box over the canvas is slightly see-through (alpha .97-.985) for this.
+- The lake is not "everything under 271 m": the Tresa valley lies lower and was flooded. The level's WaterBlocks say where it is.
+- Joined roofs of an old village came out as one box of 150 m: roofs of tiles are cut into houses (make_model.boxes).
+- A vertex attribute interpolated over a triangle smaller than a pixel goes past its range at the edges (blue specks of "lake" on the
+  meadows): `centroid` in both shaders.
+- Test it headless with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` and `reducedMotion: 'reduce'` (no easing:
+  the scene is at its place at once). Measure real frame rates on a real graphics card, not there.
+- A claude.ai artifact's preview check answers 415 for a `.bin` file: the preview copy carried the two model files as base64 in `.json`.
+  The site itself keeps the `.bin` files.
+- Merging main into a `claude/**` branch brings new files of `beamng/release/*.json` and the push starts release.yml: end the merge
+  commit's title with `[skip ci]`.
