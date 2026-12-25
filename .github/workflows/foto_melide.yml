@@ -42,18 +42,18 @@ jobs:
         run: |
           send() { (cd "$RUNNER_TEMP" && zip -qr0 "$2.zip" "$1" && gh release upload foto-melide "$2.zip" --clobber && rm -rf "$1" "$2.zip"); }
           one() {
-            if [ "$1" = survey ]; then python site_survey.py "$RUNNER_TEMP/dati_melide" 6420 -4180 420 520 && send dati_melide dati_melide
+            if [ "$1" = survey ]; then python site_survey.py "$RUNNER_TEMP/dati_melide" 6500 -4110 380 280 && send dati_melide dati_melide
             else python foto_libere.py "$RUNNER_TEMP/$1" $2 $3 $4 $5 "${@:6}" && send "$1" "foto_$1"; fi || echo "::warning::$1 failed"
           }
           one survey > survey.log 2>&1 &
-          one swissmin 6334 -4363 170 190 "Swissminiatur" "Models in Swissminiatur" "Swissminiatur by building" > swissmin.log 2>&1 &
-          one lido 6400 -4180 120 130 "Melide" "Buildings in Melide, Switzerland" > lido.log 2>&1 &
+          one swissmin 6410 -4118 130 150 "Swissminiatur" "Models in Swissminiatur" "Swissminiatur by building" > swissmin.log 2>&1 &
+          one lido 6370 -4230 110 130 "Melide" "Buildings in Melide, Switzerland" > lido.log 2>&1 &
           wait
-          one diga_ovest 6530 -4120 120 130 "Seedamm Melide" "Melide causeway" > diga_ovest.log 2>&1 &
-          one stazione 6270 -3900 130 130 "Melide railway station" > stazione.log 2>&1 &
-          one diga_mezzo 6900 -4110 200 130 > diga_mezzo.log 2>&1 &
+          one case_est 6660 -4110 130 140 "Seedamm Melide" "Melide causeway" > case_est.log 2>&1 &
+          one stazione 6550 -4050 120 130 "Melide railway station" > stazione.log 2>&1 &
+          one diga_mezzo 7000 -4150 220 130 > diga_mezzo.log 2>&1 &
           wait
           one diga_est 7430 -4120 140 130 "Bissone" > diga_est.log 2>&1 &
-          one paese 6130 -3990 120 130 > paese.log 2>&1 &
+          one paese 6270 -4020 110 130 > paese.log 2>&1 &
           wait
           tail -n 12 *.log
