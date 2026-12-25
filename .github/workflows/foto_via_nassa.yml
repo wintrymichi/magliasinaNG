@@ -49,7 +49,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: cattedrale, x: 6142, y: 1650, r: 90, h: 110, cats: '"Cathedral of Saint Lawrence (Lugano)" "Cattedrale di San Lorenzo (Lugano)" "San Lorenzo (Lugano)" "Lugano Cathedral" "Exterior of the Cathedral of Saint Lawrence (Lugano)" "Via Cattedrale (Lugano)" "Via San Lorenzo (Lugano)"'}
+          - {name: cattedrale, x: 6140, y: 1545, r: 90, h: 110, cats: '"Cathedral of Saint Lawrence (Lugano)" "Cattedrale di San Lorenzo (Lugano)" "San Lorenzo (Lugano)" "Lugano Cathedral" "Exterior of the Cathedral of Saint Lawrence (Lugano)" "Via Cattedrale (Lugano)" "Via San Lorenzo (Lugano)"'}
           - {name: nassa_nord, x: 6290, y: 1400, r: 60, h: 110, cats: '"Via Nassa (Lugano)" "Via Nassa" "Piazza Cioccaro (Lugano)"'}
           - {name: nassa_centro, x: 6245, y: 1300, r: 60, h: 110, cats: '"San Carlo Borromeo (Lugano)" "Chiesa di San Carlo Borromeo (Lugano)" "Piazza San Carlo (Lugano)"'}
           - {name: nassa_sud, x: 6190, y: 1180, r: 80, h: 110, cats: '"Santa Maria degli Angeli (Lugano)" "Santa Maria degli Angioli (Lugano)"'}
