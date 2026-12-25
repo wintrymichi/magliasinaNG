@@ -25,6 +25,9 @@ Points 1 and 8 of ISTRUZIONI.md hold (nothing of the owner's is closed, settings
    - Bellinzona Centro, roundabout over the A2 (10275, 22330, 227) looking at (10250, 22400).
    - Viaducts of the Leventina (-7766, 54503); Biaschina, the Cantonale over the railway (-1849, 47904, 520) under the A2's viaduct.
    - Underpass of Taverne (4809, 8977).
+   - Tunnel Vedeggio-Cassarate, driven through: portal of Vezia (4884.6, 4141.1, 307.7), the middle near x 6100 along the AI road
+     tunnel_galleria_vedeggio_cassarate, portal of Cassarate (7487.3, 4466.7, 309.8). The owner asked for tunnel pictures.
+   - Road under the station of Lugano, from (6000, 1826, 325.4) looking at (5940, 1809, 326.5).
    Guard rails stand on the ground, bridges are as wide as the road, exit signs are there, no hole in the road.
 9. Vehicles: spawn the two police cars (etk800 mng_polizia_cantonale, vivace mng_polizia_comunale) and the bus (citybus
    mng_pastaauto) with the setting useSteamName as the owner has it. Livery whole on both sides and readable, plate "TI wintrymichi" with
