@@ -1,0 +1,68 @@
+# The road networks of some zones (beamng/ticino/net_probe.py), from the builds a zone run kept: small files on the draft release
+# zone-probe, to work on a fault of the heights in the cloud session, which cannot download the artifacts themselves.
+# Started by a change of beamng/ticino/zone_probe.txt: first line the run, then one group of zones a line (one job each).
+name: ticino zone probe
+
+on:
+  push:
+    paths: [beamng/ticino/zone_probe.txt]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      groups: ${{ steps.g.outputs.groups }}
+      run: ${{ steps.g.outputs.run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: g
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          L = [l.strip() for l in open("beamng/ticino/zone_probe.txt") if l.strip() and l[0] != "#"]
+          print("run=" + L[0])
+          print("groups=" + json.dumps(L[1:]))
+          PY
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -qx zone-probe \
+            || gh release create zone-probe --draft --title "zone probe" --notes "Work files, not for players"
+  probe:
+    needs: setup
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        zones: ${{ fromJson(needs.setup.outputs.groups) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ needs.setup.outputs.run }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      ZONES: ${{ matrix.zones }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q numpy scipy shapely rasterio pyproj pillow
+      - run: |
+          set -o pipefail
+          for Z in $ZONES; do
+            rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
+            ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id')
+            gh api "repos/$GH_REPO/actions/artifacts/$ID/zip" > a.zip
+            unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' || true
+            rm a.zip; find "$MAGLIASO_ROOT" -type f | head -20
+            MAGLIASO_ZONE=$PWD/beamng/ticino/zones/ti/$Z.json python beamng/ticino/net_probe.py "net_$Z.npz" || continue
+            gh release upload zone-probe "net_$Z.npz" --clobber
+          done
