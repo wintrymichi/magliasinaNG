@@ -217,7 +217,7 @@ def test_the_mound_of_a_railway_tube_stays_under_the_road_over_it():
     road = np.column_stack([x, 0 * x + 55, 0 * x + z, 0 * x + 6])
     n = 80
     ter = SimpleNamespace(x0=0.0, y0=0.0, z0=0.0, sq=1.5, maxh=1000.0, n=n, h=np.full((n, n), z - 0.3), q=np.zeros((n, n), np.uint16))
-    tb.under_roads(road)
+    tb.under_roads(road, ter)
     assert tb.wall == wall and tb.floor[0] + tb.crown + tb.shell < z - 0.1
     assert tunnels.mound(tb, ter, None, road) > 0
     yy = np.arange(n) * 1.5
@@ -225,5 +225,22 @@ def test_the_mound_of_a_railway_tube_stays_under_the_road_over_it():
     assert ter.h[on].max() < z - 0.1 and ter.h[~on].max() > z
     low = road + [0, 0, -3.0, 0]                            # a road that goes through the hill at the height of the tube: none of its business
     crown = tb.crown
-    tb.under_roads(low)
+    tb.under_roads(low, ter)
     assert tb.crown == crown
+
+
+def test_a_road_tunnel_fits_under_the_tracks_of_a_station():
+    """Chiasso (ti_2_m3, 2026-12-25): a 4 m street, tunnel in swissTLM3D, 4.6 m under the tracks."""
+    y = np.linspace(0, 120, 25)
+    tb = tunnels.Tube("road", {"OBJEKTART": "4m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
+    x = np.arange(-20.0, 21.0)
+    track = np.column_stack([x, 0 * x + 60, 0 * x + 504.6, 0 * x + 5])
+
+    class High:
+        def sample(self, x, y):
+            return np.full(len(np.asarray(x)), 520.0)
+    tb.under_roads(track, High())
+    assert tb.low and 3.5 < tb.crown < 504.6 - 500 - tb.shell and tb.wall < tb.crown
+    far = tunnels.Tube("road", {"OBJEKTART": "4m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
+    far.under_roads(track + [0, 0, 30, 0], High())          # deep under them: a vault
+    assert not far.low and far.crown > 5

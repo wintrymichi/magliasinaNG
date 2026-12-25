@@ -120,6 +120,10 @@ ROOM_BACK = (1.0, 2.0, 3.0, 4.0, 6.0)      # m in front of the portal where the 
 LID_LOW = 0.6           # m a road may lie under the top of the shell and still count as over the tube
 LID_HIGH = 2.5          # m over the shell's top up to which its missing strip is paved (higher: a bridge, a hill)
 LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its line (crossfall)
+TRACK_DEEP, TRACK_WIDE = 0.6, 5.0        # m: rail, sleeper and ballast, the ground of a track lies under them (roads_over)
+LOW_CROWN = 2.6         # m of clear height a short road tunnel keeps under a road or a track (under_roads)
+LOW_LENGTH = 250.0      # m, no longer than this
+LOW_FLAT = 4.2          # m: under this its ceiling is flat
 ROAD_OVER = 0.12        # m the mound and the shell of a tube stay under a road that crosses it (Biaschina, 2026-12-25)
 LID_BESIDE = 6.0        # m beside the AI road where the paving the cut takes over the tube is laid again
 LID_FRONT = 8.0         # m in front of a portal, beside its way out, where that road keeps its width too
@@ -589,6 +593,7 @@ class Tube:
         self.open_side = np.zeros(len(s), int)              # 1 / -1: the side of a gallery without a wall (look_out)
         self.box = kind == "road" and float(np.mean(sect[:, 2])) > 0.5
         self.power = BOX if self.box else 2.0
+        self.low = False                                    # a road tunnel under a road or a track (under_roads)
         self.sticks = 0.0                                   # m a box stands into the road over it (under)
         if kind == "road":
             w = maximum_filter1d(sect[:, 0], 3, mode="nearest")
@@ -774,15 +779,35 @@ class Tube:
         self.P[:, 2] -= dip
         self.floor = self.P[:, 2] - self.rail_drop
 
-    def under_roads(self, roads):
-        """The vault of a railway tube a little lower where a road runs just over its shell: up to LID_LOW, the contact wire keeps its room."""
-        if self.kind == "road" or not len(roads):
+    def under_roads(self, over, ter):
+        """The vault under what crosses it, `over` (roads_over): a railway tube up to LID_LOW lower (the contact wire keeps its
+        room), a road tunnel as low as LOW_CROWN. A short road tunnel also fits under the ground there: the ways to the garages of
+        Castagnola and the underpasses of the station of Chiasso, which swissTLM3D calls tunnels, stood 1-2 m out of the ground,
+        and the mound over them buried streets and tracks (2026-12-25)."""
+        if self.box or getattr(self, "way", False):
             return
-        s, n, i = self.local(roads[:, :2])
-        room = roads[:, 2] - self.floor[i] - self.shell - ROAD_OVER
-        k = (np.abs(n) < roads[:, 3] / 2 + 1.0) & (s >= self.s[0]) & (s <= self.s[-1]) & (room > self.crown - LID_LOW)
-        if k.any() and room[k].min() < self.crown:
-            self.crown = float(room[k].min())
+        want, road = self.crown, self.kind == "road"
+        if len(over):
+            s, n, i = self.local(over[:, :2])
+            room = over[:, 2] - self.floor[i] - self.shell - ROAD_OVER
+            k = (np.abs(n) < over[:, 3] / 2 + 1.0) & (s >= self.s[0]) & (s <= self.s[-1]) & (room > (LOW_CROWN if road else self.crown) - LID_LOW)
+            if k.any():
+                least = self.crown - LID_LOW if not road else LOW_CROWN if self.length <= LOW_LENGTH else ROAD_CLEARANCE
+                want = min(want, max(float(room[k].min()), least))
+        mid = (self.s > 8.0) & (self.s < self.s[-1] - 8.0)
+        if road and self.length <= LOW_LENGTH and not self.gallery.any() and mid.any():
+            g = np.median([ter.sample(self.P[:, 0] + self.N[:, 0] * o, self.P[:, 1] + self.N[:, 1] * o)
+                           for o in (0.0, -self.hw / 2, self.hw / 2)], axis=0) - self.floor
+            room = float(np.percentile(g[mid], 20)) - self.shell - 0.3
+            if room > 1.5:                                  # less: the terrain model of a cutting, not a roof
+                want = min(want, max(room, 3.0 if self.cw < 5.0 else 4.0))
+        if want < self.crown:
+            self.low = want < LOW_FLAT
+            if self.low:                                    # a flat ceiling, or the walls would lean into the lane
+                self.power = BOX
+                self.set_crown(want)
+            else:
+                self.crown = want
 
     def look_out(self, ter):
         """The open side of a gallery: where the ground beside it falls away on one side."""
@@ -1220,11 +1245,17 @@ def headwall(tb, i, inward, ter=None, widths=None):
 
 
 def roads_over(lv):
-    """(k, 4) x, y, z, width every metre along the AI roads of the level."""
+    """(k, 4) x, y, z, width every metre along the AI roads of the level and the tracks of swissTLM3D in the open."""
+    rows = [o["nodes"] for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json"))
+            if o.get("class") == "DecalRoad"]
+    p = os.path.join(DATA, "tlm", "TLM_EISENBAHN.json")
+    for f in json.load(open(p))["features"] if os.path.exists(p) else ():
+        if f["props"].get("KUNSTBAUTE") not in KINDS:
+            rows += [[(*lv95_to_local(e, n), z - TRACK_DEEP, TRACK_WIDE) for e, n, z in np.asarray(q, np.float64)[:, :3]] for q in f["parts"]]
     out = [np.zeros((0, 4))]
-    for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")):
-        N = np.asarray(o.get("nodes") or (), np.float64)
-        if o.get("class") == "DecalRoad" and len(N) > 1:
+    for N in rows:
+        N = np.asarray(N, np.float64)
+        if len(N) > 1:
             s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1))]
             q = np.arange(0.0, s[-1] + 0.5, 1.0)
             out.append(np.stack([np.interp(q, s, N[:, k]) for k in range(4)], 1))
@@ -1267,10 +1298,10 @@ def mound(tb, ter, tops=None, roads=()):
     if len(roads):
         near = roads[(roads[:, :2] > [x.min() - 9, y.min() - 9]).all(1) & (roads[:, :2] < [x.max() + 9, y.max() + 9]).all(1)]
         if len(near):
-            d, j = cKDTree(near[:, :2]).query(np.column_stack([x, y]), k=min(6, len(near)))
+            d, j = cKDTree(near[:, :2]).query(np.column_stack([x, y]), k=min(12, len(near)))
             d, j = d.reshape(len(x), -1), j.reshape(len(x), -1)
             z = near[j, 2]                                  # over the vault, not the road in the tube itself
-            on = (d < near[j, 3] / 2 + ter.sq) & (z > (tb.floor[i] + tb.crown - LID_LOW)[:, None])
+            on = (d < near[j, 3] / 2 + ter.sq) & (z > (tb.floor[i] + LOW_CROWN - LID_LOW)[:, None])
             want = np.minimum(want, np.where(on, z - ROAD_OVER, np.inf).min(1))
     h = ter.h[R, C]
     k &= want > h
@@ -1456,7 +1487,8 @@ def tunnels_step(root, report=None):
     roads = roads_over(lv) if ZONE else np.zeros((0, 4))
     for tb in tubes:
         tb.under(ter)
-        tb.under_roads(roads)
+        if ZONE:
+            tb.under_roads(roads, ter)
     shallow = []
     for tb in tubes:                                        # small underpasses that would spoil a road
         if not tb.box:
