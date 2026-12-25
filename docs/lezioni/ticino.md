@@ -2289,7 +2289,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   `drive_check` counted it as `ground` 0.015 km: a small number can be a closed main road, look at every event of a 6 m road. Now the mound ends
   `ROAD_OVER` under the AI roads that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
@@ -2318,3 +2317,20 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+
+## The Liceo of Mendrisio by hand (2026-12-25, step `liceo_mendrisio`; renders and tests only, not seen in the game)
+
+- One drone picture and the survey were enough: a camera fitted to the picture (about 20 points: roof corners of
+  swissBUILDINGS3D, skylights) turns every pixel on a known wall into its height, to 0.2-0.3 m. Fitting it to the edges of the
+  surface model at half height was worse: the edges of a 0.5 m raster are smeared. Take the outlines of swissBUILDINGS3D.
+- The decks of a half sunk car park are GROUND in the terrain model (last pulses): the level's terrain already lies at the
+  height of the decks, and the house builder had put a house on top. Only the walls, the paving and the lines were missing.
+- A step that puts new walls where the old house was smaller must take the plants out too: 232 grass clumps and trees stood
+  inside the walls and under the pillars, an oak in the escape stair (`clear_plants`). The first render showed it.
+- Small covered stairs drawn as buildings in OpenStreetMap give odd leftovers beside a hand-made house (a slab on one
+  pillar at the terrace): look at the free sides of a new building too, and add their outline to what is cut.
+- perf_view.py (reads the compiled shapes) draws the tree crowns as big solids: a camera beside a tree sees only green,
+  use `--no-forest`. render3d cannot read a finished zone (UnicodeDecodeError on .cdae).
+- The photo search round a point 200 m apart (three runs, 40 minutes, 420 MB) found nothing of the school itself: ask first
+  how many photos lie within 100 m, then download.
+- 14,800 + 5,200 triangles for the whole campus; the swap on the finished zone takes 30 s.
