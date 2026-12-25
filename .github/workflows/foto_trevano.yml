@@ -1,0 +1,60 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the school campus of Trevano (Canobbio /
+# Porza), to model it by hand (2026-12-26): zips on the DRAFT release "foto-trevano" (not public, never in git).
+# Started by beamng/verifica/trevano/foto_stamp.txt.
+name: foto trevano (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-erfi0v]
+    paths:
+      - beamng/verifica/trevano/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-trevano >/dev/null 2>&1 || gh release create foto-trevano --draft --target "$GITHUB_SHA" \
+            --title "foto-trevano (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_trevano" 7070 4150 550 550
+          cd "$RUNNER_TEMP" && zip -qr dati_trevano.zip dati_trevano
+          gh release upload foto-trevano dati_trevano.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          while read n x y r h; do
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-trevano "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          nord 7070 4350 200 160
+          centro 7070 4150 200 160
+          sud 7070 3950 200 160
+          ovest 6850 4150 200 160
+          est 7290 4150 200 160
+          largo 7070 4150 600 550
+          L
