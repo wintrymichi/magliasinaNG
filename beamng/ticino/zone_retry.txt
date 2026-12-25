@@ -1,2 +1,4 @@
-# 2026-12-24: the fork at the north end of the Gotthard road tunnel
+# 2026-12-25: test zones of v38 (motorway and junctions, tunnels, Mendrisio)
+ti_1_0
+ti_1_m2
 ti_m3_9

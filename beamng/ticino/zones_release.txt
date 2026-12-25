@@ -1,5 +1,7 @@
 # draft release the zone builds write to and the slices and the base read from (default ticino-zones: the October zones).
 # v37 = with the finishing steps of the Malcantone's v3.6; v36 = built with the v3.5 pipeline. The old zips stay where they are.
+# v38 = motorways, bridges, tunnels and signs of 2026-12-25, every zone
+ticino-zones-v38
 ticino-zones-v37
 ticino-zones-v36
 # zones not built again yet: the ones of October (slices and base only, the builds never write there)
