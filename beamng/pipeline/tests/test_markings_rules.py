@@ -168,3 +168,24 @@ def test_motorway_lanes_ease_over_a_jump_of_the_edge():
         assert np.abs(np.diff(a) / np.diff(r.s)).max() <= 1 / mr.MOTORWAY_EASE + 1e-6
     for p, q in zip(roads, roads[1:]):
         assert abs(p.lanes_between[0][-1] - q.lanes_between[0][0]) < 0.05
+
+
+def test_an_exit_lane_is_no_hard_shoulder(monkeypatch):
+    """Lugano Nord: two lanes in the network, three for OSM before the exit. A dashed line before the third lane, the continuous one only where OSM
+    has two; without the room it stays a hard shoulder."""
+    from types import SimpleNamespace as NS
+
+    def lines(right):
+        s = np.arange(0.0, 200.5, 0.5)
+        r = NS(n_lanes=2, s=s, L=200.0, eR=np.full(len(s), right), lanes=np.where(s < 100, 2, 3),
+               lanes_between=(np.full(len(s), 7.5), np.full(len(s), right)), interp=lambda v, at: np.interp(at, s, v))
+        got = []
+        monkeypatch.setattr(mr, "lay_pieces", lambda r, pieces, off, *a: got.extend((k, p, q, float(off(p + 0.1))) for p, q, k in pieces))
+        mr.lay_lanes(r, None, {})
+        return got
+    got = lines(-4.5)
+    assert {round(o, 1) for k, p, q, o in got if k == "lane"} == {3.8, 0.0}
+    assert min(p for k, p, q, o in got if k == "lane" and abs(o) < 0.1) >= 99
+    assert [(round(p), round(q)) for k, p, q, o in got if k == "shoulder"] == [(0, 100)]
+    got = lines(-2.0)
+    assert [(round(p), round(q)) for k, p, q, o in got if k == "shoulder"] == [(0, 200)]

@@ -1221,6 +1221,7 @@ def lay_pieces(r, pieces, offset, paint, stats, family, width=None, colour="whit
 MOTORWAY_DASH = (6.0, 12.0)    # m, the lane line of a Swiss motorway (SSV 6.02, Leitlinie 6/12)
 MOTORWAY_LANE = 3.75            # m
 MOTORWAY_EASE = 40.0            # m along the road for 1 m across: a lane line goes aside no faster
+MOTORWAY_EXTRA = 3.0            # m of asphalt beside the lanes for one more that OSM counts
 MOTORWAY_SHOULDER_MIN = 1.5     # m left beside the lanes: a hard shoulder, set off by a continuous line
 
 
@@ -1281,16 +1282,21 @@ def lay_lanes(r, paint, stats):
     n = r.n_lanes
     left, right = r.lanes_between
     lw = np.clip((left - right) / n, 2.75, MOTORWAY_LANE)
-    for k in range(1, n):
+    r.lane_w = lw
+    # an exit lane that OSM counts and that has the room is a lane, not a hard shoulder (v3.8, Lugano Nord)
+    more = np.minimum(np.asarray(r.lanes) - n, np.floor((left - right - n * lw) / MOTORWAY_EXTRA)).clip(0, 3).astype(int)
+    for k in range(1, n + int(more.max(initial=0))):
         off = left - k * lw
-        pieces = [(p, q, "lane") for p, q in dashes(0.0, r.L, *MOTORWAY_DASH)]
+        on = [(0.0, r.L)] if k < n else [(r.s[p], r.s[min(q, len(r.s) - 1)])
+                                         for p, q in runs(clean_mask(more > k - n, STEP, RUN_MIN, GAP_FILL))]
+        pieces = [(max(a, p), min(b, q), "lane") for a, b in on for p, q in dashes(0.0, r.L, *MOTORWAY_DASH) if min(b, q) > max(a, p)]
         lay_pieces(r, pieces, lambda s, off=off: r.interp(off, s), paint, stats, "lane")
-    shoulder = left - n * lw
-    room = shoulder - r.eR
-    ok = clean_mask(room >= MOTORWAY_SHOULDER_MIN, STEP, RUN_MIN, GAP_FILL)
-    for p, q in runs(ok):
-        lay_pieces(r, [(r.s[p], r.s[min(q, len(r.s) - 1)], "shoulder")], lambda s: r.interp(shoulder, s), paint,
-                   stats, "lane")
+    for e in range(int(more.max(initial=0)) + 1):
+        shoulder = left - (n + e) * lw
+        ok = clean_mask((shoulder - r.eR >= MOTORWAY_SHOULDER_MIN) & (more == e), STEP, RUN_MIN, GAP_FILL)
+        for p, q in runs(ok):
+            lay_pieces(r, [(r.s[p], r.s[min(q, len(r.s) - 1)], "shoulder")],
+                       lambda s, shoulder=shoulder: r.interp(shoulder, s), paint, stats, "lane")
     stats["motorway_carriageways"] = stats.get("motorway_carriageways", 0) + 1
 
 
@@ -1521,6 +1527,9 @@ def arrows(roads, cx, paint, stats):
                         else:
                             lw = W / n
                             tl = r.c[i] + travel * (W / 2 - (k + 0.5) * lw)
+                            if getattr(r, "lane_w", None) is not None:        # in the middle of the painted lanes
+                                lw = float(r.lane_w[i])
+                                tl = float(r.lanes_between[0][i]) - (k + 0.5) * lw
                         if lw < 2.5:
                             break
                         g = shapely.affinity.scale(A[name], R["arrow_len"] / 5.0, R["arrow_len"] / 5.0, origin=(0, 0))
@@ -1528,6 +1537,10 @@ def arrows(roads, cx, paint, stats):
                         lft = np.array([-fwd[1], fwd[0]])
                         base = r.at(s_tail, tl)
                         Q = np.asarray(g.exterior.coords)[:-1]
+                        if getattr(r, "lane_w", None) is not None:            # the head of a turn arrow keeps off the lines
+                            a, b = Q[:, 1].min(), Q[:, 1].max()
+                            half = max(lw / 2 - 0.3, (b - a) / 2)
+                            Q = Q + [0.0, max(-half - a, 0.0) + min(half - b, 0.0)]
                         ring = base + Q[:, :1] * fwd + Q[:, 1:2] * lft
                         paint.poly(ring, float(r.z[i]) - 0.1, "white", "arrow")
                         paint.add("arrow")

@@ -2172,3 +2172,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A road under the wall of the motorway in the same survey polygon** was measured as part of the motorway's carriageway: the A2 south of Lugano
   (ti_1_m2, 8955,-9435 to 8740,-9990) had its line 2 m over the lower road for 300 m. `carriageways.Beside` ends the carriageway where a two-way
   road at another height (1.5 m) runs along. Not on bridges: there the road runs under the deck, and a sound A2 viaduct lost 1 m in the first try.
+- **Hills inside a tunnel in render3d** (2026-12-25): the far terrain is drawn 1 m lower and coarser under the near one, also round the camera, so a
+  tunnel in a steep slope shows a green wall that is not there. Check with `drive_check` ("ground") or leave out the terrain with `lower`.
+- **Lane arrows on a line before an exit** (Lugano Nord): the arrows split the whole asphalt by the lanes of OSM (3), the lines took the 2 lanes of
+  the network and drew the exit lane as a hard shoulder. `lay_lanes` now adds the lane OSM counts where 3 m are left, the arrows use the same lanes.
+- **Lugano ti_1_0 with all of it** (local build, 450 km of roads, paths left out): void 0, step 21 m, low 32 m, wall 4 m, narrow 6 m (published v37:
+  37, 130, 276, 23 and 191 m). Rails of the motorways: 5 of 8,256 modules more than 30 cm over the ground (at most 41), 7 in the asphalt.
