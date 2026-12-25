@@ -1051,12 +1051,41 @@ def shut(sg):
     return (k if sg > 0 else 0), (k if sg < 0 else 0)
 
 
-def inside_inner(tb, P, margin=0.05):
+def inside_inner(tb, P, margin=0.05, low=None):
     """Points (k, 3) inside the tube's clear space (walls and vault, over the floor), between its end stations."""
     s, n, i = tb.local(P[:, :2])
     z = P[:, 2] - tb.floor[i]
     vault = tb.wall + (tb.crown - tb.wall) * tb.arch(n / tb.hw)
-    return (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) < tb.hw - margin) & (z > margin) & (z < vault - margin)
+    return (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) < tb.hw - margin) & (z > (margin if low is None else low)) & (z < vault - margin)
+
+
+def carve(X, tubes, size=0.25, margin=0.05):
+    """The faces X (k, 3, 3 or more: x, y, z, colours) without what stands in the clear space of the tubes, and how many it took
+    something from. A face that only reaches into it is cut in pieces of `size` m: dropped whole by its middle, the 2-10 m faces
+    of a vault left the sky open beside the service access of the Vedeggio-Cassarate (2026-12-25)."""
+    if not len(X) or not tubes:
+        return X, 0
+    axes = [(ot, cKDTree(np.column_stack([ot.P[:, :2], ot.floor + ot.crown / 2])), np.hypot(ot.hw + ot.grow, ot.crown / 2) + STEP) for ot in tubes]
+    hit, out, todo, who = np.zeros(len(X), bool), [], X, np.arange(len(X))
+    while len(todo):
+        lo, hi = todo[:, :, :3].min(1), todo[:, :, :3].max(1)
+        r = np.linalg.norm(hi - lo, axis=1) / 2
+        near = np.any([tree.query((lo + hi) / 2)[0] < r + far for _, tree, far in axes], axis=0)
+        out.append((todo[~near], who[~near]))
+        T, who = todo[near], who[near]
+        e = np.linalg.norm(T[:, :, :3] - T[:, [1, 2, 0], :3], axis=2)
+        small = e.max(1) <= size
+        inside = np.zeros(small.sum(), bool)
+        for ot in tubes if small.any() else ():
+            inside |= inside_inner(ot, T[small][:, :, :3].mean(1), margin, 0.0)
+        hit[who[small][inside]] = True
+        out.append((T[small][~inside], who[small][~inside]))
+        T, who, e = T[~small], who[~small], e[~small].argmax(1)     # in two across the longest edge
+        k = np.arange(len(T))
+        a, b, c = T[k, e], T[k, (e + 1) % 3], T[k, (e + 2) % 3]
+        m = (a + b) / 2
+        todo, who = np.concatenate([np.stack([a, m, c], 1), np.stack([m, b, c], 1)]), np.r_[who, who]
+    return np.concatenate([X[~hit]] + [T[hit[w]] for T, w in out]), int(hit.sum())
 
 
 def open_junction(tb, parts, tubes):
@@ -1067,6 +1096,16 @@ def open_junction(tb, parts, tubes):
     gone = 0
     for m in list(parts):
         T = parts[m]
+        deck = tb.kind != "road" or m in ("mp_road_asphalt", "mp_tunnel_walk")
+        if ZONE and not deck:
+            longer = [ot for ot in mates if ot.length > tb.length]          # of a branch nothing stays on the wall of the tube
+            T, n = carve(T, longer, margin=0.0)
+            parts[m], k = carve(T, [ot for ot in mates if ot.length <= tb.length], margin=0.2)
+            n += k
+            gone += n
+            if not len(parts[m]):
+                del parts[m]
+            continue
         c = T.mean(1)
         drop = np.zeros(len(T), bool)
         for ot in mates:
@@ -1548,6 +1587,10 @@ def tunnels_step(root, report=None):
             res["floor_cleared"] = res.get("floor_cleared", 0) + clear_floor(tb, ter)
         R, C = holes(tb, ter)
         capT, capC = cap(tb, ter, R, C, colours)
+        mates = [ot for ot in tubes if ot is not tb and ot.group == tb.group] if ZONE and len(capT) else []
+        if mates:                                           # the ground closed round a branch stood across the tube it opens into
+            X = carve(np.concatenate([capT, capC], 2), mates, margin=-0.15)[0]
+            capT, capC = X[:, :, :3], X[:, :, 3:]
         origin = np.r_[tb.P[len(tb.P) // 2, :2], 0.0]
         mb = bng.MeshBuilder()
         for m, V, uv, nr in getattr(tb, "plates", ()):       # the signs, with the pictures on them

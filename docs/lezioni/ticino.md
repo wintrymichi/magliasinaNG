@@ -2275,7 +2275,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A portal missing in a render**: `render3d` left out shapes whose position is more than 560 m away, and a tunnel is one shape placed at its middle
   (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
-  at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
+  at all.
+- **Sky through the vault beside a service access (Vedeggio-Cassarate, 7463, 4493)**: `open_junction` dropped whole faces by their middle, and the ground
+  closed round the branch stood across the main tube. `carve` cuts them in 0.25 m pieces; the branch ends on the wall of the tube (margin 0) and the
+  opening in that wall is 0.2 m smaller than the branch, or a slit of sky stays all round it.
+- **Trying `tunnels` on a released zone**: it reads Collada and a released level has .cdae. A small script that reads the .cdae through `cdae.py`, keeps only
+  the lines near one place and stores what the step would cut for the render does it in 45 s instead of a 3 h build.
 
 ## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
 

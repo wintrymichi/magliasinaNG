@@ -244,3 +244,17 @@ def test_a_road_tunnel_fits_under_the_tracks_of_a_station():
     far = tunnels.Tube("road", {"OBJEKTART": "4m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
     far.under_roads(track + [0, 0, 30, 0], High())          # deep under them: a vault
     assert not far.low and far.crown > 5
+
+
+def test_a_branch_opens_the_vault_no_more_than_its_width():
+    """The Vedeggio-Cassarate (ti_1_0, 2026-12-25): whole faces of the vault went where the service access opens into it."""
+    y = np.linspace(-6, 6, 7)
+    branch = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
+    x, z = 30.0, 512.0                                      # a wall 60 m long across the branch, in two faces
+    wall = np.array([[[-x, 0, 499], [x, 0, 499], [x, 0, z]], [[-x, 0, 499], [x, 0, z], [-x, 0, z]]], float)
+    left, n = tunnels.carve(wall, [branch])
+    area = np.linalg.norm(np.cross(left[:, 1] - left[:, 0], left[:, 2] - left[:, 0]), axis=1).sum() / 2
+    inside = 2 * branch.hw * branch.crown
+    assert n and 60 * 13 - 1.1 * inside < area < 60 * 13 - 0.6 * inside
+    far = wall + [0, 100, 0]
+    assert tunnels.carve(far, [branch])[1] == 0 and len(tunnels.carve(far, [branch])[0]) == 2
