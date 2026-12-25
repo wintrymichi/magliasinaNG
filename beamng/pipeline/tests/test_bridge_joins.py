@@ -27,3 +27,47 @@ def test_no_parapet_where_a_lane_joins():
 def test_below():
     a, b = deck(0, 10), deck(1, 16)
     assert bridges._below(a, b) and not bridges._below(b, a)
+
+
+def road_deck(x0, z, tlm, hw=3.0, id=0):
+    d = deck(x0, z, hw)
+    d["s"].update(tlm=tlm, id=id, length=40.0)
+    return d
+
+
+def test_twins_only_at_one_height(monkeypatch):
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    a, low, twin = road_deck(0, 10, "a"), road_deck(10, 5, "low"), road_deck(-10, 10.2, "twin")
+    bridges.twin_pairs([a, low, twin])
+    assert not a["no_parapet"][0].any() and a["no_parapet"][1].all()     # the deck 5 m lower keeps the parapet
+    assert bridges.median_geometry(a, low) is None
+    foot = bridges.median_geometry(a, twin)[2]
+    lane = road_deck(-5, 7, "lane", hw=1.0)                               # and a lane between the two stays free
+    assert foot.area > 150 and bridges.median_geometry(a, twin, [lane["foot"]])[2].intersection(lane["foot"]).area < 0.1
+
+
+def test_a_deck_raised_to_the_ground_takes_its_line_along(monkeypatch):
+    """The bridge at the Brueggwaldbodengalerie (ti_m3_9): its open end went up 2 m to the gallery, the AI road did not."""
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    monkeypatch.setattr(bridges, "load_overrides", lambda: {})
+    monkeypatch.setattr(bridges, "survey_decks", lambda *a: [])
+    kept = []
+    monkeypatch.setattr(bridges, "_keep_heights", lambda z: kept.append(z.copy()))
+    n = 21
+
+    class Net:
+        ptree = None
+        x, y, z, g = np.zeros(n), np.linspace(0, 40, n), np.full(n, 100.0), np.zeros(n)
+        nx, ny, w, seg = np.ones(n), np.zeros(n), np.full(n, 6.0), np.zeros(n, int)
+        deck_tops = []
+        segs = [dict(id=0, tlm="t", bridge=True, kind="road", first=0, n=n, nodes=[0, 1], length=40.0, surface="hard",
+                     name="", **{"class": "6m Strasse"}),
+                dict(id=1, tlm="u", bridge=False, kind="road", first=0, n=0, nodes=[0, 2], length=9.0)]
+    monkeypatch.setattr(bridges, "deck_edges", lambda *a: {})
+    ground = lambda x, y: np.where(np.asarray(y, float) > 39, 102.0, 80.0)
+    tops = []
+    bridges.build(Net, ground, lambda x, y, m, uv, T, kind: tops.append(T) if kind == "top" else None, lambda *a: None,
+                  np.arange(-10, 60.0), np.arange(-10, 60.0))
+    assert abs(Net.z[-1] - 102.0) < 1e-6 and abs(Net.z[0] - 100.0) < 1e-6 and len(kept) == 1
+    top = np.concatenate(tops).reshape(-1, 3)
+    assert np.abs(np.interp(top[:, 1], Net.y, Net.z) - top[:, 2]).max() < 0.01

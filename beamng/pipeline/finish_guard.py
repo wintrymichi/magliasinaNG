@@ -148,7 +148,7 @@ STEPS = {
     "stazioni_ticino": step(False, after=["wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts"]),
     "case_auto": step(False, after=["luoghi", "lugano", "stazioni_ticino"]),
     "catene": step(False),
-    "cartelloni": step(False),
+    "cartelloni": step(True),
     "benzinai_auto": step(False),
     "vanilla_plants": step(False),
     "vanilla_palms": step(False),

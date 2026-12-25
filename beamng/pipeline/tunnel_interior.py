@@ -117,7 +117,7 @@ def boards(tubes):
         n = tb.length
         txt = "%d m" % (round(n / 10) * 10) if n < 1000 else "%.1f km" % (n / 1000)
         name = plate_name(tb)
-        tb.board = "mp_tunnel_board_%s" % "".join(c if c.isalnum() else "_" for c in (name + "_" + txt)).lower()
+        tb.board = "mp_tunnel_board_%s" % "".join(c if c.isascii() and c.isalnum() else "_" for c in (name + "_" + txt)).lower()
         out[tb.board] = (name, txt)
     return out
 
@@ -316,7 +316,7 @@ def furnish(tb, add, i0, i1):
         for sg in (1, -1):
             n = sg * (c + 0.12)
             pen.box("mp_tunnel_guide", s - 0.07, s + 0.07, n - 0.05, n + 0.05, KERB_Z, KERB_Z + 0.07)
-    if tb.length < 80.0:
+    if tb.length < 80.0 or getattr(tb, "way", False):       # nor in a footway's (tunnels.WAYS)
         return
     # escape signs, SOS cabinets, emergency exits
     for k, s in enumerate(places(s0, s1, ESCAPE)):

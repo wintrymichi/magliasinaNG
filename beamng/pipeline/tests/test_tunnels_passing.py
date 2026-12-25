@@ -126,3 +126,21 @@ def test_the_ai_road_follows_its_portal(tmp_path):
     a, b = tunnels.read_items(str(f))
     assert abs(a["nodes"][-1][0] - tb.P[0, 0]) < 0.01 and a["nodes"][-1][3] < 5.5 and a["nodes"][0] == [0, -80, 500, 9]
     assert b["nodes"][-1][0] == 0
+
+
+def test_a_footway_is_no_road_tunnel(monkeypatch):
+    """The Visierstollen (1 m wide) 3.5 m under a road: its roof stays under it. Outside the zones as before."""
+    Q = np.array([[0, 0, 500], [0, 60, 500]], float)
+    monkeypatch.setattr(tunnels, "ZONE", {"name": "x"})
+    way = tunnels.Tube("road", {"OBJEKTART": "1m Weg", "KUNSTBAUTE": "Tunnel"}, Q)
+    assert way.extrados(0.0) < 3.3 and way.wall < way.crown
+    assert tunnels.Tube("road", {"OBJEKTART": "4m Strasse", "KUNSTBAUTE": "Tunnel"}, Q).crown > 5
+    monkeypatch.setattr(tunnels, "ZONE", None)
+    assert tunnels.Tube("road", {"OBJEKTART": "1m Weg", "KUNSTBAUTE": "Tunnel"}, Q).crown > 5
+
+
+def test_what_hangs_into_an_underpass():
+    tb = tunnels.Tube("road", {"OBJEKTART": "4m Strasse", "KUNSTBAUTE": tunnels.UNDER}, np.array([[0, 0, 500], [0, 40, 500]], float))
+    tb.live = [True, False]
+    P = np.array([[0, 20, 500.4], [0, -2, 500.4], [0, 42, 500.4], [0, 20, 500 + tb.crown + 0.3], [tb.hw + 1, 20, 500.4]])
+    assert tunnels.way_in(tb, P).tolist() == [True, True, False, False, False]

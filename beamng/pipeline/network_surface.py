@@ -24,7 +24,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.sparse.csgraph import connected_components
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
-from config import WORK
+from config import WORK, ZONE
 from geo import Grid
 import network
 
@@ -153,6 +153,21 @@ def runaway(z, d, zt, w0, hold, seg):
     return sel, np.where(near, zt, d)
 
 
+def hinges(st, segs):
+    """The nodes where only bridges meet and none goes straight on (two footbridges in a V, a ramp off a viaduct): nothing
+    holds them, the grade of a bridge is free at such a node. At Wassen (ti_m3_9, -22674, 72333) the deck ended 2100 m under
+    the ground, and the terrain was carved after it."""
+    at = {}
+    for s in segs:
+        a, n = s["first"], s["n"]
+        for nd, i0, i1 in ((s["nodes"][0], a, a + 1), (s["nodes"][1], a + n - 1, a + n - 2)) if n >= 2 else ():
+            d = np.array([st["x"][i1] - st["x"][i0], st["y"][i1] - st["y"][i0]])
+            at.setdefault(nd, []).append((s["bridge"], d / max(np.linalg.norm(d), 1e-9)))
+    c = np.cos(np.radians(STRAIGHT))
+    return {nd for nd, l in at.items() if len(l) > 1 and all(b for b, _ in l)
+            and all(l[i][1] @ l[j][1] > c for i in range(len(l)) for j in range(i))}
+
+
 def manual_bridges():
     """The corrections of dati/ponti.json by swissTLM3D id (bridges.py keeps them there)."""
     f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "ponti.json")
@@ -220,6 +235,9 @@ def solve(verbose=True):
     # ends keeps the curve between them.
     degree = collections.Counter(nd for q in segs for nd in q["nodes"])
     loose = np.array([segs[k]["bridge"] and min(degree[nd] for nd in segs[k]["nodes"]) == 1 for k in range(len(segs))])
+    if ZONE:                                            # v3.8: and one that ends where only bridges meet, at an angle
+        free = hinges(st, segs)
+        loose |= np.array([s["bridge"] and bool(free & set(s["nodes"])) for s in segs], bool)
     deck = loose[seg] & (w0 == 0) & ~hold & ~fixed & np.isfinite(zt) & (np.abs(np.nan_to_num(zt) - d) < 30)
     zdata[deck] = zt[deck]
     w_deck = np.where(deck, W_DECK, 0.0)

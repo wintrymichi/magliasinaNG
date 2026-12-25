@@ -2159,3 +2159,13 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   stopped at the first piece. The asphalt also "opens" at the edge of the built area: a nose needs the two roads joined before it.
 - **Motorway guard rails**: old panorama runs crossed the lanes (dropped on motorways), joints in the asphalt were taken for its edge (gaps up to 1 m
   are bridged, on ramps only: between two carriageways the slit is the median), posts stood on the survey DTM instead of the terrain as built.
+- **drive_check on a finished level was wrong until 2026-12-25 04:00Z**: perf_collision moves the road collision into `x_col.cdae` ("Collision Mesh")
+  and the check read the finest drawn detail, empty there: every bridge counted as a hole (ti_m3_9: 2.896 km of void, really 0.021). The "8.2 km without a
+  floor" of the published ti_1_0 above comes from the same fault. Test it on a level that went through perf_collision, not only on fresh stages.
+- **Links between two lanes on a viaduct** (Goeschenen tlm_80, a "Verbindung" not marked as a bridge) take the height of the ground and pull the decks
+  down with them: `network.deck_links`. Marking it is not enough, both its ends must share a height.
+- **A node where only bridges meet at an angle** is held by nothing: the deck ended 2 km under the ground, the terrain was carved after it and the height
+  range of the zone went to 3926 m (`network_surface.hinges`).
+- File names from place names: `isalnum()` is true for umlauts, the pictures were missing from the level: add `isascii()`.
+- Never run drive_check on a whole published zone (3.5 GB and more) while a build runs: the kernel killed the build (15 GB container).
+- The tests must run without MAGLIASO_ZONE in the environment (test_config fails with it).

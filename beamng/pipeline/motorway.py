@@ -555,7 +555,7 @@ def gantry(y, road, W, k, s, panels, rep):
 
 
 def slug(*v):
-    return "".join(c if c.isalnum() else "_" for c in "_".join(str(x) for x in v if x)).lower()[:60]
+    return "".join(c if c.isascii() and c.isalnum() else "_" for c in "_".join(str(x) for x in v if x)).lower()[:60]
 
 
 def nose(road, W, j, k, reach=500.0):

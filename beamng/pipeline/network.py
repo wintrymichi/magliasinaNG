@@ -51,6 +51,8 @@ SKIP = {"Tunnel", "Unterfuehrung", "Unterfuehrung mit Treppe", "Galerie"}
 BRIDGE = {"Bruecke", "Bruecke mit Treppe", "Steg", "Bruecke mit Galerie"}
 UNDER = "Unterfuehrung"     # kept where it passes under a railway and under no road (underpasses())
 UNDER_COVER = 1.0           # m of ground over an underpass (median, dtm05): more and tunnels.py builds it (Ticino zones)
+LINK_MAX = 15.0             # m: a line this short between two bridges, in the air, is a piece of their deck (deck_links)
+LINK_AIR, LINK_DZ = 1.0, 1.0        # m it hangs over the ground at least; m its two ends differ in height at most
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
@@ -442,6 +444,38 @@ class LakeCut:
         return g.difference(shapely.union_all(wet))
 
 
+def deck_links(lines, ends):
+    """Ticino zones: the short lines that join two lanes on a bridge (swissTLM3D "Verbindung", where a slip road leaves a
+    viaduct) are no bridges in swissTLM3D. Such a line took the height of the ground under the deck and pulled the
+    viaducts it joins down to it: at Goeschenen (ti_m3_9, -22477, 75527) the slip road ran 1.5 m over the motorway it crosses
+    and 1.1 m over the lane that leaves it. A road of LINK_MAX m or less between the ends of two road bridges that runs
+    LINK_AIR m or more over the ground is a bridge too, and its two ends (two lanes side by side) are on one height.
+    Changes the lines in place; returns {node: the node whose height it shares}."""
+    on = set()
+    for (p, _), e in zip(lines, ends):
+        if (p.get("KUNSTBAUTE") or "Keine") in BRIDGE and CLASSES[p["OBJEKTART"]][1] == "road":
+            on.update(int(n) for n in e)
+    same = {}
+
+    def root(n):
+        while n in same:
+            n = same[n]
+        return n
+    for k, (p, L) in enumerate(lines):
+        a, b = (int(n) for n in ends[k])
+        if (p.get("KUNSTBAUTE") or "Keine") in BRIDGE | SKIP or CLASSES[p["OBJEKTART"]][1] != "road" or a == b or \
+                a not in on or b not in on or abs(L[0, 2] - L[-1, 2]) > LINK_DZ or \
+                np.linalg.norm(np.diff(L[:, :2], axis=0), axis=1).sum() > LINK_MAX or ground_over(L) > -LINK_AIR:
+            continue
+        lines[k] = (dict(p, KUNSTBAUTE="Bruecke"), L)
+        a, b = sorted((root(a), root(b)))
+        if a != b:
+            same[b] = a
+    if same:
+        print("links between lanes on a bridge, bridges too: %d" % len(same), flush=True)
+    return {n: root(n) for n in same}
+
+
 def dry_ends(lines, ends, node_pos):
     """v3.0.40: cut every dead end that runs down into the lake where the ground (dtm05) reaches the lake level + WET;
     its node moves to the cut. A line wholly in the water is dropped. Returns the lines and their ends."""
@@ -486,7 +520,9 @@ def build():
     lines, ends = dry_ends(lines, ends, node_pos)
     polys = av_carriageway()
     bpolys = av_bridges()
-    fits = {}
+    fits, same = {}, {}
+    if ZONE:
+        same = deck_links(lines, ends)
     if ZONE:                                            # v3.8: one-way lines are drawn on the left edge
         import carriageways
         lines, fits = carriageways.fit(lines, ends, node_pos, CLASSES, polys, bpolys,
@@ -554,7 +590,7 @@ def build():
         sx.append(Q[:, 0]); sy.append(Q[:, 1]); sz.append(Q[:, 2]); sss.append(s)
         sseg.append(np.full(len(Q), len(segs) - 1)); sidx.append(np.arange(len(Q)))
         nd = np.full(len(Q), -1)
-        nd[0], nd[-1] = na, nb
+        nd[0], nd[-1] = same.get(int(na), na), same.get(int(nb), nb)     # whose height it shares (network_surface.unknowns)
         snode.append(nd); sw.append(width); sgood.append(good if good.sum() >= 3 else np.zeros(len(Q), bool))
         spoly.append(bool(fill.mean() >= 0.5) and good.sum() >= 3)
     capped = cap_bridge_polygons(segs, sx, sy, sw, spoly)

@@ -51,3 +51,19 @@ def test_narrow():
 def test_pieces():
     road = lambda *n: {"nodes": [[x, y, 0, 6] for x, y in n]}
     assert d.pieces([road((0, 0), (0, 500), (0, 1000)), road((0.5, 500), (400, 500)), road((900, 0), (900, 100))]) == [1.4, 0.1]
+
+
+def test_the_collision_detail_is_what_a_car_stands_on():
+    """x_col.cdae of perf_collision.py: nothing is drawn, all of it collides. With "None"/visible kinds the drawn detail counts."""
+    import cdae
+    T = quad(-4, 4, 0, 60, 10)
+    data = cdae.encode(T.reshape(-1, 3), np.arange(6).reshape(-1, 3), material="mp_road_asphalt", collision_only=True)
+    parts = d.solid(data, "road_col.cdae", "Collision Mesh")
+    assert [m for m, _, _ in parts] == ["mp_road_asphalt"]
+    V, F = parts[0][1:]
+    n = np.cross(V[F][:, 1] - V[F][:, 0], V[F][:, 2] - V[F][:, 0])
+    assert len(F) == 2 and (n[:, 2] > 0).all() and np.allclose(V[:, 2], 10)
+    assert sum(len(t) for _, _, t in d.solid(data, "road_col.cdae", "Visible Mesh Final")) == 0
+    seen = cdae.encode(T.reshape(-1, 3), np.arange(6).reshape(-1, 3), material="mp_road_asphalt")
+    assert sum(len(t) for _, _, t in d.solid(seen, "road.cdae", None)) == 2
+    assert d.solid(seen, "road.cdae", "Collision Mesh") == []            # no collision detail: a car falls through

@@ -62,6 +62,30 @@ def levels_over(P, T, ter, hole):
     return np.r_[p, g], np.r_[z, ter[g]], np.r_[np.zeros(len(p), bool), np.ones(len(g), bool)]
 
 
+def solid(data, name, kind):
+    """[(material, V, T)] of what a shape collides with. "Collision Mesh" is the collision detail alone: parts_of reads the
+    finest drawn one, a null mesh in the x_col.cdae of perf_collision.py, so on a finished level the roads were not there
+    at all and the check drove on the ground under them: every bridge a "void", a step at every stone (2026-12-25, ti_m3_9)."""
+    if kind != "Collision Mesh" or not name.endswith(".cdae"):
+        return ls.parts_of(data, name)
+    import cdae
+    d = cdae.decode(data)
+    mats = [m["name"] for m in d["materials"]]
+    det = np.frombuffer(d["details"][2], "<i4").reshape(-1, 13)
+    out = []
+    for k in [int(r[2]) for r in det if str(d["names"][r[0]]).lower().startswith("col")]:
+        for ob in np.frombuffer(d["objects"][2], "<i4").reshape(-1, 6):
+            if k >= ob[1] or d["meshes"][ob[2] + k]["type"] != 0:
+                continue
+            a = cdae.mesh_arrays(d["meshes"][ob[2] + k])
+            V, I = a["verts"].astype(np.float64), a["indices"].astype(np.int64)
+            for st, cnt, f in a["primitives"]:
+                m = int(f) & cdae.PRIM_MATERIAL_MASK
+                named = not f & cdae.PRIM_NO_MATERIAL and m < len(mats)
+                out.append((mats[m] if named else "?", V, I[st:st + cnt].reshape(-1, 3)[:, ::-1]))
+    return out
+
+
 def nearest(p, z, ref, n, lo, hi):
     """For every point the height nearest to ref[p] within lo..hi of it (nan: none)."""
     d = z - ref[p]
@@ -208,7 +232,7 @@ def check(zi, lv):
 
     def read(o):
         s = ls.Shape(o["shapeName"].lstrip("/"), o.get("position"), o.get("rotationMatrix"), o.get("scale"), "", None, None)
-        t = [s.world(V)[T] for _, V, T in ls.parts_of(zi.read(s.file), s.file) if len(T)]
+        t = [s.world(V)[T] for _, V, T in solid(zi.read(s.file), s.file, o.get("collisionType")) if len(T)]
         if not t:
             return np.zeros((0, 3, 3), np.float32)
         t = np.concatenate(t)

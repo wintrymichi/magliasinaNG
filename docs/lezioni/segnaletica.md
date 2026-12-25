@@ -90,3 +90,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - A step that reads the coordinates of one junction must do nothing without roads, and must not fail on a small level.
 - The middle edge of a triangle runs along a strip, except in the sliver at the end of a dash (0.05 m of 0.53 m): that sliver
   went to the side road and drew its line 4 m on into the main road. A short dash has the way of its corners together.
+
+## Billboards in the way (cartelloni, 2026-12-25)
+
+- michi: billboards in the middle of the road in the Malcantone too. On v3.6.1, 69 of 74 places were wrong, 12 on the carriageway. `place` kept clear
+  only of the AI lines with their nominal width: the asphalt as built is up to 3 m wider, and yards, pavements and paths were never looked at.
+- Now every post and panel end needs free ground (2 m from the asphalt, 1.2 m at least), slides up to 28 m along the road, else it is dropped. The step
+  is idempotent: run again on a level it moves or drops only the bad boards; `python cartelloni.py --check <root>` lists them.
+- Slides of 16 m kept 36 places, 28 m 44. Testing the spots one by one took over 10 min on ti_1_0: drop those on asphalt in one bulk query first.
+
+## Traffic lights newer than OSM (2026-12-25)
+
+- `dati/semafori_aggiunti.json`: signals that OSM lacks, with their source; an entry is ignored once OSM has a signal there. First ones: the four new
+  junctions of Cadenazzo (A13, on since August and November 2026; five more follow in 2027 between Contone and Quartino).

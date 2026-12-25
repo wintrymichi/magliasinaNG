@@ -99,6 +99,8 @@ BOX_SINK_MAX = 0.15     # ... where that is still not enough
 BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
 BOX_SMALL = 4.6         # m: a narrower way whose box would cut the road over it is not built (a subway, a cellar ramp)
 BOX_SINK = 0.10         # grade of the dip an underpass makes from its portals where the road over it leaves less than that
+WAYS = ("1m Weg", "2m Weg")     # a footway's tunnel in the zones: WAY_CROWN m high and BOX_SHELL m thick, not a road's 5.7 m
+WAY_CROWN = 2.8
 GAL_LOW = 1.0           # m: a gallery opens to the side where the ground is lower than this over its floor
 GAL_ANGLE = 48.0        # deg up its vault from the open side to the edge beam
 GAL_POST = 5.0          # m between the posts of the open side
@@ -119,6 +121,7 @@ LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its lin
 LID_BESIDE = 6.0        # m beside the AI road where the paving the cut takes over the tube is laid again
 LID_FRONT = 8.0         # m in front of a portal, beside its way out, where that road keeps its width too
 CUT_GROUPS = ("terrain_skin", "walls", "fences", "roads")    # roads: the yards meshed on the DTM over a tube
+BALLAST = "mp_ballast"  # zones: the shoulder of a railway over an underpass hung 0.5 m into its mouth (Goeschenen, 2026-12-25)
 
 
 # ------------------------------------------------------------------ the data
@@ -575,11 +578,15 @@ class Tube:
             if self.box:
                 self.set_crown(BOX_CROWN[1])
             self.half = w / 2                               # m, half the carriageway at every station
+            # the Visierstollen at Wassen (1 m wide, ti_m3_9) passes 3.5 m under a road: its vault stood 2.6 m over it
+            self.way = bool(ZONE) and not self.box and art in WAYS
+            if self.way:
+                self.set_crown(WAY_CROWN)
         else:
             self.hw, self.wall, self.crown = PROFILE.get(art, PROFILE["Normalspur"])
             self.cw = 0.0
             self.half = np.zeros(len(s))
-        self.shell = BOX_SHELL if self.box else SHELL
+        self.shell = BOX_SHELL if self.box or getattr(self, "way", False) else SHELL
         self.head_up = 0.4 if self.box else HEAD_UP
         self.hw_out = self.hw + self.shell
         self.s, self.P = s, P
@@ -1210,7 +1217,7 @@ def mound(tb, ter, tops=None):
     h = ter.h[R, C]
     k &= want > h
     if tops is not None:
-        for j in np.where(k & (an > tb.hw_out))[0]:      # over the tube the level's own track goes into it anyway
+        for j in np.where(k & ((an > tb.hw_out) | getattr(tb, "way", False)))[0]:      # over the tube the level's own track goes into it anyway
             for kind in ("road", "rail"):
                 # the rails are looked for 2.5 m around already
                 off = (0.0,) if kind == "rail" else (0.0, -ter.sq, ter.sq)
@@ -1591,6 +1598,14 @@ def in_volume(tb, P, margin=0.05, front=True):
     return body | (out & (np.abs(n) <= tb.hw) & (z > CLEAR + 0.15) & (z < vault))
 
 
+def way_in(tb, P, front=3.0):
+    """Points (k, 3) in the clear space of the way: between the walls, under the ceiling, front m out of the live portals too."""
+    s, n, i = tb.local(P[:, :2])
+    z = P[:, 2] - tb.floor[i]
+    a, b = tb.s[0] - front * tb.live[0], tb.s[-1] + front * tb.live[1]
+    return (s >= a) & (s <= b) & (np.abs(n) < tb.hw) & (z > 0.02) & (z < tb.crown - 0.05)
+
+
 def cut_meshes(lv, tubes, ter, hole_sq):
     """Triangles of the skin, the walls and the fences inside a tube, and of the skin over a hole, taken out."""
     holes = set()
@@ -1602,7 +1617,7 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         boxes.append((tb.P[:, 0].min() - e, tb.P[:, 1].min() - e, tb.P[:, 0].max() + e, tb.P[:, 1].max() + e))
     near = cKDTree(np.concatenate([tb.P[:, :2] for tb in tubes]))
     places = {}                                          # {shape: where it stands}
-    for _, o, path in find_shapes(lv, CUT_GROUPS):
+    for _, o, path in find_shapes(lv, CUT_GROUPS + (("railway",) if ZONE else ())):
         if not os.path.exists(path):
             continue
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
@@ -1617,14 +1632,24 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skin = "terrain_skin" in path
+        rail = "/shapes/railway/" in path.replace(os.sep, "/")
         front = "/shapes/roads/road_" not in path.replace(os.sep, "/")       # another road over the way out stays whole (v3.8)
 
         def drop(mat, T, pos=pos, skin=skin):
             c = T.mean(1) + pos
             d = np.zeros(len(T), bool)
+            if rail and not mat.startswith(BALLAST):
+                return d
             for (x0, y0, x1, y1), tb in zip(boxes, tubes):
+                if rail and not tb.box:
+                    continue
                 m = (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
                 if not m.any():
+                    continue
+                if rail:                                    # only what hangs into the way, not the bed over the slab
+                    for f in (0.0, 0.5, 1.0):
+                        for k in range(3):
+                            d[m] |= way_in(tb, f * T[m, k] + (1 - f) * T[m].mean(1) + pos)
                     continue
                 for k in range(3):
                     d[m] |= in_volume(tb, T[m, k] + pos, front=front)

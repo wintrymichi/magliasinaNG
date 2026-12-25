@@ -9,6 +9,7 @@ The game then switches the lamps and tells the AI cars to stop.
 1. junctions(): each OSM node -> the approach(es) it stands on: the nearest edge of the AI graph running the way the
    signal looks at, then along the graph to the junction ahead. Junctions within JOIN_J m are one. An arm of a
    signalled junction that OSM left without a node gets its light too (`inferred`), when at least two have one.
+   Lights newer than OSM's data: dati/semafori_aggiunti.json (added_signals), with the source of each junction.
 2. The stop point: the OSM node's place along the approach, before the crossing carriageway and at least CLEAR m
    from it, or the white stop line painted there already.
 3. bind(): the instance must hang on its own road. The game takes the edge nearest to the point (map.findClosestRoad,
@@ -33,10 +34,11 @@ import shapely
 from scipy.spatial import cKDTree
 import bng
 import osm
-from config import LEVEL_NAME
+from config import LEVEL_NAME, lv95_to_local
 from markings_net import CARRIAGE_MATS, TILE, read_items, up_faces
 from road_mesh import TriSurface
 
+ADDED = os.path.join(osm.DATI, "semafori_aggiunti.json")
 AI_ITEMS = "main/MissionGroup/AIRoads/items.level.json"
 GROUP = "traffic_lights"
 PAINT = "art/shapes/roads/signal_lines_"
@@ -50,6 +52,7 @@ WELD, WELD_DZ = 0.06, 0.5        # m: AI nodes this close are one (ai_graph.JOIN
 MATCH = 9.0                      # m from an OSM node to the AI road it stands on
 AHEAD = 45.0                     # m along the approach to the junction a signal belongs to
 JOIN_J = 35.0                    # m: signalled junctions this close run as one
+OSM_HAS_IT = 45.0                # m: a car signal of OSM this close to an added junction: OSM knows it now, its own count
 FACING = 55.0                    # m: signals this close that look at each other belong to one junction
 CLEAR = 2.0                      # m from the crossing carriageway to the stop line, at least
 WAIT_IN = 15.0                   # m: an approach that begins this close to a node of its own junction is inside it
@@ -329,6 +332,33 @@ def osm_signals(ways, nodes):
     return out, dict(skipped)
 
 
+def added_signals(signals, lo, hi, rep, path=None):
+    """The signals of dati/semafori_aggiunti.json inside the box lo-hi, in the form of osm_signals: junctions lit so
+    recently that OSM lacks them. An entry: name, at [E, N] (LV95), approaches [{at: [E, N], heading: degrees of travel
+    from north, clockwise}], source, date. An entry with a car signal of OSM within OSM_HAS_IT m is left out. The ids are
+    negative: OSM's never are."""
+    path = path or ADDED
+    out = []
+    if not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        entries = json.load(f)["junctions"]
+    for i, o in enumerate(entries, 1):
+        c = lv95_to_local(*o["at"])
+        if not (lo[0] < c[0] < hi[0] and lo[1] < c[1] < hi[1]):
+            continue
+        known = [q["id"] for q in signals if q["car"] and np.hypot(q["x"] - c[0], q["y"] - c[1]) < OSM_HAS_IT]
+        rep.setdefault("added", {})[o["name"]] = {"osm_has_it": known} if known else {"approaches": len(o["approaches"])}
+        if known:
+            continue
+        for k, a in enumerate(o["approaches"], 1):
+            x, y = lv95_to_local(*a["at"])
+            h = math.radians(a["heading"])
+            out.append({"id": -(100 * i + k), "x": float(x), "y": float(y), "ped": False, "car": True, "at_junction": False,
+                        "dirs": [(np.array([math.sin(h), math.cos(h)]), True)]})
+    return out
+
+
 def _approach(g, e, a, b, at, sig, how):
     """The approach travelling edge e from a to b with a signal at the point `at` (plan)."""
     na, ea, target = walk(g, e, a, b, AHEAD)
@@ -443,7 +473,8 @@ def junctions(g, signals, rep):
     for root, A in sorted(groups.items()):
         C = {ap["target"] for ap in A if ap["target"] is not None}
         A = _tidy(g, A, C, rep)
-        if len({i for ap in A for i in ap["osm"]}) >= 2 or any(ap["how"] == "junction node" for ap in A):
+        ids = {i for ap in A for i in ap["osm"]}           # an added junction (ids < 0) lists all its arms
+        if any(i > 0 for i in ids) and (len(ids) >= 2 or any(ap["how"] == "junction node" for ap in A)):
             A += _missing(g, A, C, rep)
         if len(A) == 1:
             singles += A
@@ -827,6 +858,8 @@ def plan(roads, ways, nodes, rep):
         lo, hi = g.P[:, :2].min(0) - 20, g.P[:, :2].max(0) + 20
         signals = [q for q in signals if lo[0] < q["x"] < hi[0] and lo[1] < q["y"] < hi[1]]
     rep["osm_signals"] = len(signals)
+    if len(g.P):
+        signals = signals + added_signals(signals, lo, hi, rep)
     rep["streets_opened"] = g.open_streets(signals, ways)
     js = junctions(g, signals, rep)
     rep["not_bound"] = 0
