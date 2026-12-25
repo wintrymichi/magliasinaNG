@@ -537,11 +537,12 @@ namespace MagliasinaLauncher
             Message(T.Get("nogame.found"));
         }
 
-        void Play()
+        async void Play()
         {
             try
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
+                if (!await SafetyRead()) return;
                 BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
                 TicinoMods.Off(user);

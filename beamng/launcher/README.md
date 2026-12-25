@@ -104,7 +104,11 @@ installs, updates and starts the Malcantone map.
   hours, kilometres and marked defects (Ctrl+Shift+D while driving) on our levels to `settings\magliasina`; the panel shows
   them, and a defect becomes a GitHub issue only when the player sends it. Nothing else leaves the PC.
 - **Discord status** (1.16, `Core/Discord.cs`): the nearest village and a «Join the server» button, through Discord's local
-  pipe while the launcher is open. The button opens
+  pipe while the launcher is open; since 1.20 also «In the launcher» with the game closed and «About to set off» while our
+  level loads. On another map or in the game's menu there is none of ours. On our levels the diary mod turns BeamNG's own
+  Discord status off while `settings\magliasina\discord.json` is fresh, and on again after.
+- **It's a game** (`MainWindow.Safety.cs`): the notice at the first start and, since 1.20, before every start of a map from
+  the window (Malcantone, hill climbs, Ticino, «Play online»): no start without «I understand». The button opens
   `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
 - **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
   has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
