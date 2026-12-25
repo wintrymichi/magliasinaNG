@@ -2263,3 +2263,25 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - To see a change of the road mesh without a 3 h build: the probe's `work_<zone>.tar.zst`, then `mesh_tile` + `bridges.build` of the chunks round the place
   into a hard-linked copy of the zone, and render3d (3 minutes).
 - A zone whose railway is all in a tunnel had no track materials (ti_0_7): `railway.write_materials` from tunnels.py too.
+
+## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
+
+About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
+Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
+
+- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
+  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
+- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
+  left the old yellow walls showing at the corner of the stone house.
+- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
+- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
+- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
+- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
+- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
+- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
+- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
+- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
+  `tests/test_lugano.py` checks each front against them.
+- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
+  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
+  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
