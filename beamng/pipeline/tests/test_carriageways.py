@@ -12,3 +12,22 @@ def test_measure_finds_the_middle():
     assert np.abs(left).max() < 0.3 and np.abs(right - 8).max() < 0.3
     left, right = c.measure(Q, 8.0, shapely.box(0, -5, 40, 65))     # a square: no carriageway to measure
     assert np.isnan(left).all()
+
+
+def test_a_lower_road_in_the_same_polygon_is_not_the_motorway():
+    """The A2 at Maroggia: a lane 4 m under the motorway beside its left edge, one survey polygon for both."""
+    y = np.linspace(0, 200, 101)
+    classes = {"Autobahn": (12.0, "road"), "4m Strasse": (4.0, "road")}
+
+    def run(dz):
+        lines = [({"OBJEKTART": "Autobahn", "RICHTUNGSG": "Wahr"}, np.column_stack([0 * y, y, 0 * y + 310.0])),
+                 ({"OBJEKTART": "4m Strasse"}, np.column_stack([0 * y, y, 0 * y + 310.0 - dz]))]
+        ends = np.array([[0, 1], [2, 3]])
+        pos = np.array([[0.0, 0], [0, 200], [0, 0], [0, 200]])
+        out, fits = c.fit(lines, ends, pos, classes, [shapely.box(-2, -5, 14, 205)], [], lambda p: False)
+        i = np.argmin(np.abs(out[0][1][:, 1] - 100))
+        return out[0][1][i, 0], fits[0][0][i]
+    x, w = run(4.0)
+    assert abs(x - 8.0) < 0.3 and abs(w - 12.0) < 0.4          # 2..14
+    x, w = run(0.5)                                             # at the same height: as before
+    assert x < 7.5

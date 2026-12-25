@@ -6,3 +6,4 @@
 2026-12-24T15:49:42Z ti_2_9 finishing steps again
 2026-12-24T18:59:00Z ti_m3_9 finishing steps: the Gotthard tunnel's fork in one piece
 2026-12-25T01:10:00Z v38 test zones ti_1_0 ti_1_m2 ti_m3_9
+2026-12-25T04:22:22Z ti_1_m2: the A2 beside a lower road

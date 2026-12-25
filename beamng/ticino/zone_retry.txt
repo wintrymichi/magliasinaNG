@@ -1,4 +1,2 @@
-# 2026-12-25: test zones of v38 (motorway and junctions, tunnels, Mendrisio)
-ti_1_0
+# 2026-12-25: Mendrisio again (A2 beside a lower road)
 ti_1_m2
-ti_m3_9

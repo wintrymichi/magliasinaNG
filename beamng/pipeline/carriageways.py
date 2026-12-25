@@ -25,6 +25,8 @@ RANGE = (0.6, 1.9)      # of the nominal width: a believable carriageway
 RAMP = ("Ausfahrt", "Einfahrt")
 RAMP_MAX = 2.6          # the same for the ramps, nominal 6 m: two lanes and the shoulder are 14 m
 LEVEL = 3.0             # m of height: lines closer than this are on the same level
+BESIDE_DZ = 1.5         # m of height: a road running along at more than this is another one, behind a wall
+BURIED = ("Tunnel", "Unterfuehrung", "Unterführung")
 RIM = 0.3               # m of a survey bridge polygon outside the carriageway (network.BRIDGE_RIM)
 
 
@@ -93,6 +95,51 @@ def _next_right(Q, T, own, pts, tans, zs, owner, reach):
     return out
 
 
+class Beside:
+    """The two-way roads and paths that run along a one-way line at another height: a road under the wall of the motorway is often
+    in one survey polygon with it, and its lane was measured as the motorway's (Maroggia: the A2 stood 2 m over the road below it;
+    Lugano Nord: a ramp 9 m wide for 5)."""
+
+    def __init__(self, lines, moved, classes):
+        P, T, H = [], [], []
+        for k, (p, L) in enumerate(lines):
+            if k in moved or len(L) < 2 or p.get("KUNSTBAUTE") in BURIED:
+                continue
+            L = np.asarray(L, np.float64)
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L[:, :2], axis=0), axis=1))]
+            if s[-1] < 1.0:
+                continue
+            u = np.linspace(0, s[-1], int(s[-1] / STEP) + 2)
+            Q = np.column_stack([np.interp(u, s, L[:, c]) for c in range(3)])
+            P.append(Q)
+            T.append(tangents(Q))
+            H.append(np.full(len(Q), classes[p["OBJEKTART"]][0] / 2))
+        self.P = np.concatenate(P) if P else np.zeros((0, 3))
+        self.T = np.concatenate(T) if P else np.zeros((0, 2))
+        self.H = np.concatenate(H) if P else np.zeros(0)
+        self.tree = cKDTree(self.P[:, :2]) if P else None
+
+    def edges(self, Q, T, nominal, reach):
+        """(left, right): m right of each point of Q where such a road ends on its left and begins on its right."""
+        lo, hi = np.full(len(Q), -np.inf), np.full(len(Q), np.inf)
+        if self.tree is None:
+            return lo, hi
+        for i, lst in enumerate(self.tree.query_ball_point(Q[:, :2], reach)):
+            j = np.asarray(lst, int)
+            if not len(j):
+                continue
+            d = self.P[j, :2] - Q[i, :2]
+            right = d @ np.array([T[i, 1], -T[i, 0]])
+            ok = (np.abs(d @ T[i]) < STEP) & (np.abs(self.T[j] @ T[i]) > 0.8) & (np.abs(self.P[j, 2] - Q[i, 2]) > BESIDE_DZ)
+            a, b = right + self.H[j], right - self.H[j]
+            seed = 0.3 * nominal
+            if (ok & (a < seed)).any():
+                lo[i] = a[ok & (a < seed)].max()
+            if (ok & (b > seed)).any():
+                hi[i] = b[ok & (b > seed)].min()
+        return lo, hi
+
+
 def _goes_on(at, dirs):
     """A node one-way lines pass through: one ends there and another begins in about the same direction."""
     ins = [dirs[k, 1] for k, e in at if e == 1]
@@ -144,6 +191,7 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
     P = np.concatenate([dense[k] for k in idx])
     tree, TT = cKDTree(P[:, :2]), np.concatenate([tans[k] for k in idx])
     shift, width, good, dirs = {}, {}, {}, {}
+    beside = Beside(lines, set(idx), classes)
     for k in idx:
         p, Q = lines[k][0], dense[k]
         nominal = classes[p["OBJEKTART"]][0]
@@ -154,6 +202,11 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
             a2, b2 = measure(Q, nominal, B, rim=RIM, limit=lim, wide=wide)
             miss = np.isnan(a)
             a[miss], b[miss] = a2[miss], b2[miss]
+        lo, hi = beside.edges(Q, tans[k], nominal, wide * nominal + 5.0)
+        a2, b2 = np.maximum(a, lo), np.minimum(b, hi)
+        # else the lines are too far off the survey to tell; a viaduct has the road under it, not beside it
+        ok = (b2 - a2 >= RANGE[0] * nominal * 0.8) & (not is_bridge(p))
+        a, b = np.where(ok, a2, a), np.where(ok, b2, b)
         good[k] = np.isfinite(a)
         width[k] = np.maximum(_smooth(b - a, nominal), 0.8 * nominal)
         shift[k] = _smooth((a + b) / 2, nominal / 2)

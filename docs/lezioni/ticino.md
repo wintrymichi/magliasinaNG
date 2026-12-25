@@ -2169,3 +2169,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - File names from place names: `isalnum()` is true for umlauts, the pictures were missing from the level: add `isascii()`.
 - Never run drive_check on a whole published zone (3.5 GB and more) while a build runs: the kernel killed the build (15 GB container).
 - The tests must run without MAGLIASO_ZONE in the environment (test_config fails with it).
+- **A road under the wall of the motorway in the same survey polygon** was measured as part of the motorway's carriageway: the A2 south of Lugano
+  (ti_1_m2, 8955,-9435 to 8740,-9990) had its line 2 m over the lower road for 300 m. `carriageways.Beside` ends the carriageway where a two-way
+  road at another height (1.5 m) runs along. Not on bridges: there the road runs under the deck, and a sound A2 viaduct lost 1 m in the first try.
