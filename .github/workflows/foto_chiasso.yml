@@ -1,0 +1,66 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the border crossing of Chiasso and
+# Corso San Gottardo, to model them by hand (2026-12-26): zips on the DRAFT release "foto-chiasso" (not public, never in
+# git). Started by beamng/verifica/chiasso/foto_stamp.txt.
+name: foto chiasso (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-1es8ux]
+    paths:
+      - beamng/verifica/chiasso/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-chiasso
+
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {n: rilievo, x: 12900, y: -17330, r: 440, h: 270, cats: ''}
+          - {n: dogana, x: 13205, y: -17500, r: 130, h: 130, cats: '"Chiasso border crossing" "Ponte Chiasso" "Border crossings of Chiasso" "Border crossings between Italy and Switzerland in Chiasso"'}
+          - {n: corso_sud, x: 13015, y: -17400, r: 105, h: 110, cats: '"Corso San Gottardo (Chiasso)"'}
+          - {n: indipendenza, x: 12865, y: -17335, r: 100, h: 110, cats: '"Piazza Indipendenza (Chiasso)" "Chiasso"'}
+          - {n: corso_nord, x: 12740, y: -17220, r: 105, h: 110, cats: '"Buildings in Chiasso"'}
+          - {n: municipio, x: 12610, y: -17165, r: 120, h: 120, cats: '"San Vitale (Chiasso)" "Chiesa di San Vitale (Chiasso)" "Cinema Teatro (Chiasso)" "Culture of Chiasso"'}
+          - {n: brogeda, x: 13480, y: -16980, r: 220, h: 220, cats: '"Brogeda" "Chiasso Brogeda" "Border crossing Chiasso Brogeda"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+        if: matrix.n == 'rilievo'
+      - name: Survey
+        if: matrix.n == 'rilievo'
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/rilievo" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }}
+          cd "$RUNNER_TEMP" && zip -qr rilievo.zip rilievo && gh release upload "$TAG" rilievo.zip --clobber
+      - name: Photos
+        if: matrix.n != 'rilievo'
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.n }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.n }}.zip" "${{ matrix.n }}" && ls -la "foto_${{ matrix.n }}.zip"
+          # the release is made by the survey's job
+          for k in $(seq 30); do gh release upload "$TAG" "foto_${{ matrix.n }}.zip" --clobber && exit 0; sleep 10; done; exit 1
