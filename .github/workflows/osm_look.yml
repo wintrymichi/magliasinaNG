@@ -1,0 +1,39 @@
+# The OpenStreetMap ways round a point, for the cloud session (no Overpass, no artifacts there): they are printed in the log.
+# beamng/ticino/osm_look.txt, one place a line: "<E> <N> <half side m>" in LV95. Reads the kept extracts of zone_build.yml.
+name: osm look
+
+on:
+  push:
+    paths:
+      - beamng/ticino/osm_look.txt
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get install -y -q osmium-tool > /dev/null && pip install -q pyproj
+          A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
+            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id')
+          gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > osm.zip && unzip -q osm.zip -d osm
+          grep -v '^#' beamng/ticino/osm_look.txt | while read E N H; do
+            [ -n "$H" ] || continue
+            B=$(python3 -c "
+          import sys, pyproj
+          e, n, h = map(float, sys.argv[1:])
+          t = pyproj.Transformer.from_crs(2056, 4326, always_xy=True).transform
+          print('%.6f,%.6f,%.6f,%.6f' % (*t(e - h, n - h), *t(e + h, n + h)))" $E $N $H)
+            echo "== $E $N $H: $B"
+            osmium extract -b $B -s complete_ways -O -o cut.osm.pbf osm/switzerland-latest.osm.pbf 2> /dev/null
+            osmium tags-filter -O -o ways.osm.pbf cut.osm.pbf w/highway n/highway=traffic_signals 2> /dev/null
+            osmium export -f geojsonseq -x print_record_separator=false -a id,timestamp ways.osm.pbf
+          done

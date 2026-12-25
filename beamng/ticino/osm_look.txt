@@ -1,0 +1,2 @@
+# E N half side (LV95, m): osm_look.yml prints the ways of OpenStreetMap there in its log
+2717375 1112262 90
