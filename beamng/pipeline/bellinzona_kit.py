@@ -4,8 +4,10 @@ walls of the survey's own building taken out of the level's shapes to be written
 
 Frame of a front as in facciate.py: u along a to b with the outside on the LEFT, v out of the wall, z absolute.
 """
+import glob
 import json
 import math
+import os
 import numpy as np
 import shapely
 from shapely.geometry import Polygon, box
@@ -18,6 +20,7 @@ import facciate as fc
 from buildings_mesh import WALL_TWO_SIDED, wall_uvs
 from config import LEVEL_NAME
 from facciate import DEPTH, STONE
+from lugano_lago import _replace
 
 ASHLAR = "mp_kit_concio"  # dressed blocks of uneven size and shade, vertex coloured
 ASHLAR_TILE = 4.0        # m
@@ -171,13 +174,7 @@ def take(root, classes):
             text, k, _ = dr.rewrite_dae(text, pos, lambda C, mat, near=near: np.any([c.takes(C, mat) for c in near], axis=0), by_mat=True)
             if k:
                 new[sn], n = text.encode("utf-8"), n + k
-    if new:
-        with zi.writer() as zo:
-            for inf in zi.infolist():
-                if inf.filename in new:
-                    zo.writestr(inf, new[inf.filename])
-                else:
-                    zo.keep(inf)
+    _rewrite(zi, new)
     print("bellinzona: %d triangles of old walls taken out for %s" % (n, ", ".join(c.__name__ for c in classes)), flush=True)
     return n
 
@@ -221,13 +218,100 @@ class Reskin:
         pass
 
 
-def step(group, buildings, textures, root, report=None, origin_z=230.0, near=60.0):
+def has(root, group):
+    """Whether the level has the group already."""
+    return f"levels/{LEVEL_NAME}/art/shapes/{group}/{group}.dae" in bng.LevelFiles(root).NameToInfo
+
+
+def take_ground(root, poly, mats, wear=("mp_wear_",), lift=0.012):
+    """The triangles of the level's road surfaces of the materials `mats` inside poly, taken out of their shapes to be written
+    again in another paving at the same height; with them the wear drawn on them (`wear`, prefixes). A triangle on the edge of
+    poly stays, and its part inside comes back `lift` m higher. -> [(k,3,3) world]"""
+    zi = bng.LevelFiles(root)
+    out, new, seen, n = [], {}, set(), 0
+    for f in zi.namelist():
+        if not f.endswith("items.level.json") or "/MissionGroup/roads/" not in f:
+            continue
+        for ln in zi.read(f).decode("utf-8").splitlines():
+            o = json.loads(ln) if ln.strip() else {}
+            sn = o.get("shapeName", "").lstrip("/")
+            if o.get("class") != "TSStatic" or not sn.endswith(".dae") or sn not in zi.NameToInfo or sn in seen \
+                    or any(abs(x) > 1e-6 for x in (o.get("rotationMatrix") or [1, 0, 0, 0])[1:4]):
+                continue
+            seen.add(sn)
+            pos = np.asarray(o.get("position", [0, 0, 0]), float)
+            if poly.distance(shapely.Point(pos[:2])) > 800.0:
+                continue
+            text = zi.read(sn).decode("utf-8")
+            V, _, _, _, parts, _ = fr.parse_near(text)
+            W = V + pos
+            edge = set()
+            for mat, ix in parts:
+                if mat not in mats:
+                    continue
+                tri = W[ix[:, 0]].reshape(-1, 3, 3)
+                P = shapely.polygons(tri[:, [0, 1, 2, 0], :2])
+                hit = shapely.area(P) > 1e-6
+                hit[hit] = shapely.intersects(poly, P[hit])
+                whole = hit.copy()
+                whole[hit] = shapely.covers(poly, P[hit])
+                out.append(tri[whole])
+                for t, p in zip(tri[hit & ~whole], P[hit & ~whole]):
+                    edge.add(tuple(np.round(t.mean(0), 2)))
+                    nn = np.cross(t[1] - t[0], t[2] - t[0])
+                    for g in shapely.constrained_delaunay_triangles(p.intersection(poly)).geoms:
+                        q = np.array(g.exterior.coords)[:3]
+                        z = t[0, 2] - ((q - t[0, :2]) @ nn[:2]) / nn[2] + lift
+                        out.append(np.c_[q, z][None])
+
+            def cut(C, mat, edge=edge):
+                if mat not in mats and not mat.startswith(wear):
+                    return np.zeros(len(C), bool)
+                k = shapely.contains_xy(poly, C[:, 0], C[:, 1])
+                if mat in mats:
+                    k[k] = [tuple(np.round(c, 2)) not in edge for c in C[k]]
+                return k
+
+            if shapely.contains_xy(poly, W[:, 0], W[:, 1]).any():
+                text, k, _ = dr.rewrite_dae(text, pos, cut, by_mat=True)
+                if k:
+                    new[sn], n = text.encode("utf-8"), n + k
+    _rewrite(zi, new)
+    print("bellinzona: %d triangles of paving taken out" % n, flush=True)
+    return out
+
+
+def _rewrite(zi, new):
+    if not new:
+        return
+    with zi.writer() as zo:
+        for inf in zi.infolist():
+            if inf.filename in new:
+                zo.writestr(inf, new[inf.filename])
+            else:
+                zo.keep(inf)
+
+
+def clear_plants(root, polys):
+    """The grass, trees and street objects of the forest whose foot stands in one of the plan polygons go."""
+    area, n = shapely.unary_union(polys), 0
+    for f in glob.glob(os.path.join(root, "levels", LEVEL_NAME, "forest", "*.forest4.json")):
+        L = [ln for ln in open(f).read().splitlines() if ln.strip()]
+        P = np.array([json.loads(ln)["pos"][:2] for ln in L]).reshape(-1, 2)
+        bad = shapely.contains_xy(area, P[:, 0], P[:, 1])
+        if bad.any():
+            _replace(f, "".join(ln + "\n" for ln, b in zip(L, bad) if not b))
+            n += int(bad.sum())
+    print(f"bellinzona: {n} plants in the new pieces taken away", flush=True)
+    return n
+
+
+def step(group, buildings, textures, root, report=None, origin_z=230.0, near=60.0, mats=None):
     """kit.run_step with the walls of the Reskin classes taken out first; nothing on a level that has the group."""
-    rel = f"levels/{LEVEL_NAME}/art/shapes/{group}/{group}.dae"
     skins = [c for c in buildings if issubclass(c, Reskin)]
-    if skins and rel not in bng.LevelFiles(root).NameToInfo:
+    if skins and not has(root, group):
         take(root, skins)
-    return kit.run_step(group, buildings, textures, root, report, origin_z=origin_z, near=near, mats=materials)
+    return kit.run_step(group, buildings, textures, root, report, origin_z=origin_z, near=near, mats=mats or materials)
 
 
 # ------------------------------------------------------------------ textures

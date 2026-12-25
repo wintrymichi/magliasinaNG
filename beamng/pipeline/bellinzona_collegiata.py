@@ -299,4 +299,6 @@ def textures():
 
 
 def collegiata_step(root, report=None):
+    F = Frame(A0, B0)
+    bk.clear_plants(root, [Polygon([F.W(u, v, 0)[:2] for u, v in ((-1.5, -1.0), (27.8, -1.0), (27.8, 10.5), (-1.5, 10.5))])])
     return bk.step("bellinzona_collegiata", FACADES, textures, root, report)
