@@ -418,7 +418,7 @@ WEST = [
     fc.building("CodeBar", (11489.3, 22497.5), (11489.2, 22489.9), 227.0, 243.0, codebar, balconies=True)]
 NORTH = wrap("Posta", [(11526.1, 22503.5), (11519.8, 22483.7), (11495.1, 22489.9), (11495.3, 22504.5)], 227.0, 244.5, [posta_est, posta_sud, posta_ovest])
 EAST = wrap("Ocra", [(11547.9, 22474.5), (11537.6, 22484.0), (11548.2, 22494.5)], 226.5, 244.0, [ocra_sud, ocra_ovest])
-_s = lambda t: tuple(np.array([11482.4, 22419.2]) + t * (np.array([11494.7, 22431.5]) - np.array([11482.4, 22419.2])))
+_s = lambda t: (11482.1 + 12.3 * t, 22419.5 + 12.3 * t)
 SOUTH = [*wrap("Ovali", [(11502.95, 22438.65), (11515.1, 22449.65), (11523.3, 22444.4)], 227.0, 243.9, [ovali, ovali_fianco]),
          fc.building("Rete", (11494.75, 22431.5), (11502.95, 22438.65), 227.0, 243.8, rete, balconies=True),
          fc.building("Vetro", _s(0.63), _s(1.0), 227.0, 244.2, vetro, balconies=True),
@@ -426,7 +426,7 @@ SOUTH = [*wrap("Ovali", [(11502.95, 22438.65), (11515.1, 22449.65), (11523.3, 22
 
 
 # ------------------------------------------------------------------ the square
-SQUARE = Polygon([(11400, 22350), (11400, 22425), (11470, 22440), (11470, 22505), (11530, 22505), (11548, 22495), (11530, 22470), (11530, 22445), (11500, 22400), (11470, 22350)])
+SQUARE = Polygon([(11461, 22412), (11470, 22403), (11484, 22409), (11500, 22420), (11530, 22445), (11530, 22470), (11548, 22495), (11530, 22505), (11478, 22505), (11478, 22440)])
 
 
 class Porfido(Extra):
@@ -609,7 +609,7 @@ def net(rng, n=512):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
-def setts(rng, n=1024):
+def setts(rng, n=1024, tone=(166, 124, 110)):
     """Porfido.TILE m of porphyry setts, 10 cm, in fans: each fan's arcs are circles round its foot, the rows half a fan apart."""
     fw = n // 2                                              # two fans across, their rows fw / 2 high
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
@@ -638,7 +638,7 @@ def setts(rng, n=1024):
     key = (ring.astype(np.int64) * 131 + np.floor(a).astype(np.int64) * 17 + fan * 977) % 4096
     shade = rng.normal(0, 1, 4096).astype(np.float32)[key]
     hue = rng.normal(0, 1, 4096).astype(np.float32)[(key * 7 + 3) % 4096]
-    col = np.stack([166 + 11 * shade + 4 * hue, 124 + 10 * shade - 1 * hue, 110 + 9 * shade - 3 * hue], -1)
+    col = np.stack([tone[0] + 11 * shade + 4 * hue, tone[1] + 10 * shade - hue, tone[2] + 9 * shade - 3 * hue], -1)
     col += rng.normal(0, 5, (n, n, 1))
     j = np.clip((edge - 1.4) / 2.2, 0, 1)[..., None]
     col = col * j + np.array([96, 82, 74], np.float32) * (1 - j)

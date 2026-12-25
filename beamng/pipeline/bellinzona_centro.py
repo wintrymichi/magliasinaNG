@@ -11,7 +11,7 @@ import importlib
 import sys
 import luoghi
 
-PARTS = ("collegiata", "piazza")
+PARTS = ("collegiata", "piazza", "nosetto", "castello")
 
 
 def centro_step(root, report=None):

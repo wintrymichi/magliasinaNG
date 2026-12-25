@@ -17,6 +17,7 @@ import case_kit as kit
 import da_renato as dr
 import facade_relief as fr
 import facciate as fc
+from breno import Ground
 from buildings_mesh import WALL_TWO_SIDED, wall_uvs
 from config import LEVEL_NAME
 from facciate import DEPTH, STONE
@@ -85,6 +86,14 @@ def baluster_row(d, u0, u1, z, h, v, col, step=0.3, thick=0.3, piers=0.0):
         for i in range(k):
             lathe(d, STONE, p + 0.16 + (q - p - 0.32) * (i + 0.5) / k, v,
                   [(0.06, b), (0.105, b + 0.3 * t), (0.045, b + 0.72 * t), (0.075, b + t)], col, 5)
+
+
+def merge(mesh, other):
+    """The pieces of another mesh (in a frame of its own) into this one."""
+    for mat, L in other.parts.items():
+        D = mesh.parts.setdefault(mat, ([], [], [], []))
+        for k in range(4):
+            D[k].extend(L[k])
 
 
 def outline_wall(f, poly, holes, col, mat, v=DEPTH, back=None, tile=2.0, top=None):
@@ -306,6 +315,21 @@ def clear_plants(root, polys):
     return n
 
 
+def plant(root, spots, kind, scale=1.0):
+    """Trees of a kind the level has at spots = [(x, y, m over the ground)]."""
+    lvl = os.path.join(root, "levels", LEVEL_NAME)
+    f, g = os.path.join(lvl, "forest", f"{kind}.forest4.json"), Ground(root, f"levels/{LEVEL_NAME}")
+    if not os.path.exists(f):
+        print(f"bellinzona: the level has no {kind}, nothing planted", flush=True)
+        return 0
+    L = [ln for ln in open(f).read().splitlines() if ln.strip()]
+    for k, (x, y, up) in enumerate(spots):
+        L.append(json.dumps({"ctxid": 1, "pos": [x, y, round(float(g(x, y)) + up, 3)], "rotationMatrix": bng.rot_local_x_to(0.7 + 2.1 * k),
+                             "scale": scale, "type": kind}, separators=(",", ":")))
+    _replace(f, "\n".join(L) + "\n")
+    return len(spots)
+
+
 def step(group, buildings, textures, root, report=None, origin_z=230.0, near=60.0, mats=None):
     """kit.run_step with the walls of the Reskin classes taken out first; nothing on a level that has the group."""
     skins = [c for c in buildings if issubclass(c, Reskin)]
@@ -315,23 +339,23 @@ def step(group, buildings, textures, root, report=None, origin_z=230.0, near=60.
 
 
 # ------------------------------------------------------------------ textures
-def ashlar(rng, n=1024, courses=10):
+def ashlar(rng, n=1024, courses=10, blocks=9, shade=(232, 252), joint=0.7):
     """ASHLAR_TILE m of dressed stone: courses of blocks of uneven length, each with its own shade, thin joints."""
     im = np.zeros((n, n, 3), np.float32)
     ys = np.round(np.linspace(0, n, courses + 1)).astype(int)
     noise = lambda k, s: np.asarray(Image.fromarray((rng.random((k, k)) * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC), np.float32) * s / 255 - s / 2
     for y0, y1 in zip(ys[:-1], ys[1:]):
-        w = rng.uniform(0.6, 1.5, 9)
+        w = rng.uniform(0.6, 1.5, blocks)
         xs = np.round(np.cumsum(w) / w.sum() * n).astype(int)
         off, x0 = int(rng.integers(0, n)), 0
         for x1 in xs:
-            t, s = rng.uniform(-1, 1), rng.uniform(232, 252)
+            t, s = rng.uniform(-1, 1), rng.uniform(*shade)
             c = np.array([s + 5 * t, s, s - 8 * t - 4])
             X = (np.arange(x0, x1) + off) % n
             im[y0:y1, X] = c
             im[y0:y1, X[:2]] *= 0.72
             x0 = x1
-        im[y0:y0 + 3] *= 0.7
+        im[y0:y0 + 3] *= joint
         im[y0 + 3:y0 + 5] *= 1.03
     im += (noise(16, 16) + noise(96, 10) + rng.normal(0, 3, (n, n)))[..., None]
     return Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))

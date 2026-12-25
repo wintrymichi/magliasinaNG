@@ -222,10 +222,7 @@ class Stairs(Extra):
             fr = Frame(tuple(self.F.W(e, 0.35, 0)[:2]), tuple(self.F.W(e, v, 0)[:2]))
             side = kit.Mesh(fr)
             bk.baluster_row(side, 0.0, v - 0.5, FLOOR + 0.06, 0.95, 0.0, (168, 166, 158), piers=2.5)
-            for mat, L in side.parts.items():
-                D = d.parts.setdefault(mat, ([], [], [], []))
-                for k in range(4):
-                    D[k].extend(L[k])
+            bk.merge(d, side)
             h = b - 0.35 if s < 0 else a + 0.35                # the handrails beside the steps
             for z0, z1, v0, v1 in ((FLOOR, FLOOR - 1.3, 2.6, 5.6),):
                 pts = [d.F.W(h + (0.45 if s < 0 else -0.45), v0, z0 + 0.95), d.F.W(h + (0.45 if s < 0 else -0.45), v1, z1 + 0.95)]
