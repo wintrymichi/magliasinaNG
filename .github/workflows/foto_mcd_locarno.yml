@@ -37,7 +37,7 @@ jobs:
         continue-on-error: true
         working-directory: beamng/pipeline
         run: |
-          python site_survey.py "$RUNNER_TEMP/dati_mcd" -5593 19950 220 160
+          python site_survey.py "$RUNNER_TEMP/dati_mcd" -5690 19905 130 110
           cd "$RUNNER_TEMP" && zip -qr dati_mcd.zip dati_mcd
           gh release upload foto-mcd-locarno dati_mcd.zip --clobber
       - name: Photos
@@ -51,5 +51,5 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-mcd-locarno "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          stazione -5600 19935 110 160
+          mcd -5695 19905 100 90
           L
