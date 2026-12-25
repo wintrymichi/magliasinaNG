@@ -173,8 +173,10 @@ def catene_step(root, report=None):
         print("catene: the level has the chain stores already, nothing done", flush=True)
         return 0
     places, _ = sf.load_places(sf.swiss_area())
+    import luoghi
     import stazioni_ticino
-    own = shapely.unary_union(stazioni_ticino.areas())          # the stations by hand carry their own shop signs
+    own = shapely.unary_union(stazioni_ticino.areas()           # the stations and this restaurant by hand carry their own signs
+                              + [luoghi.outline(p).buffer(2) for p in luoghi.places("mcd_locarno")])
     stores = [p for p in places if p.brand in CHAINS and not own.contains(shapely.Point(*p.p))]
     if os.environ.get("CATENE_ONLY"):
         stores = [p for p in stores if p.id in os.environ["CATENE_ONLY"].split(",")]

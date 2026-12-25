@@ -129,6 +129,26 @@ def test_nothing_old_is_left_above_the_floors(level, compiled, monkeypatch):
     assert again["terrain_vertices"] == 0 and not again["cut"]
 
 
+def test_a_stand_in_is_left_whole_and_the_compiled_shape_cut(level, monkeypatch):
+    """swap_buildings.py: a cut makes new corners, which a stand-in cannot carry back to its compiled shape."""
+    import dae2cdae
+    import swap_buildings as sb
+    dae = os.path.join(level, LV, "art", "shapes", "road.dae")
+    was = open(dae, "rb").read()
+    open(dae[:-4] + ".cdae", "wb").write(dae2cdae.compile_bytes(was))
+    monkeypatch.setattr(so, "PUT_OFF", [])
+    so.clear(level, LV, F, [DECK])
+    assert open(dae, "rb").read() == was and so.PUT_OFF
+    os.remove(dae)
+    cut = so.cut_put_off(level)
+    assert cut[f"{LV}/art/shapes/road.cdae"] > 0
+    V, _, T, _, _ = sb.corners(sb.cdae.read(dae[:-4] + ".cdae"), sb.level_meshes(sb.cdae.read(dae[:-4] + ".cdae"))[0])
+    X = V[T] + (0, 0, 0)
+    uv = np.stack(F.uv(X.mean(1)[:, :2]), 1)
+    inside = shapely.contains_xy(DECK.poly.buffer(-0.05), uv[:, 0], uv[:, 1])
+    assert len(T) and not (inside & (X[:, :, 2].mean(1) > DECK.z(uv[:, 0], uv[:, 1]))).any()
+
+
 def test_the_cut_shape_can_be_compiled(level):
     import dae2cdae
     so.clear(level, LV, F, [DECK, RAMP])

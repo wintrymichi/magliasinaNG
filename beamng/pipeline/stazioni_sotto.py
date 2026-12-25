@@ -454,6 +454,24 @@ def lower_terrain(ter, F, decks):
     return len(n), deep, left
 
 
+PUT_OFF = None      # swap_buildings.py makes it a list: the cuts of shapes that only stand in for a compiled one, see cut_put_off()
+
+
+def cut_put_off(root):
+    """The cuts that clear() put off, done to the compiled shapes themselves (swap_buildings.py: a cut makes new triangles,
+    which a stand-in cannot carry back). Returns {compiled shape: triangles cut}."""
+    out = {}
+    for sn, pos, F, decks, kw in PUT_OFF or []:
+        p = os.path.join(root, sn[:-4] + ".cdae")
+        if not os.path.exists(p):                                # the step took it out whole
+            continue
+        k = cut_cdae(p, pos, F, decks, **kw)
+        out[sn[:-4] + ".cdae"] = out.get(sn[:-4] + ".cdae", 0) + abs(k)
+        if k < 0:
+            os.remove(p)
+    return {k: v for k, v in out.items() if v}
+
+
 def clear(root, lv, F, decks, name=""):
     """Lower the terrain and cut the old surfaces under `decks` in the level folder. Returns the counts."""
     if not decks:
@@ -471,6 +489,9 @@ def clear(root, lv, F, decks, name=""):
         if sn.endswith(".cdae"):
             k = cut_cdae(zi.path(sn), pos, F, decks, **kw)
             empty = k < 0
+        elif PUT_OFF is not None and os.path.exists(zi.path(sn)[:-4] + ".cdae"):
+            PUT_OFF.append((sn, pos, F, decks, kw))
+            continue
         else:
             s, k = cut_dae(zi.read(sn).decode("utf-8"), pos, F, decks, **kw)
             empty = k and "<triangles" not in s

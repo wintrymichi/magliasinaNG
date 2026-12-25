@@ -1,5 +1,5 @@
 {
- "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle, and every wall without windows that goes on from it outside (luoghi.follow, 2026-12-23); more = other polygons of the same castle that a gap or a road cuts off (the Murata down to the river, the tower under Castelgrande, the end of the town wall of Montebello); windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses. cadenazzo: the same for cadenazzo.py (2026-12-25), the outlines of cadenazzo.footprints().",
+ "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle, and every wall without windows that goes on from it outside (luoghi.follow, 2026-12-23); more = other polygons of the same castle that a gap or a road cuts off (the Murata down to the river, the tower under Castelgrande, the end of the town wall of Montebello); windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses. cadenazzo: the same for cadenazzo.py (2026-12-25), the outlines of cadenazzo.footprints(). mcd_locarno: the same for mcd_locarno.py (2026-12-25), Piece.footprint().",
  "places": [
   {
    "name": "castelgrande",
@@ -117,6 +117,16 @@
     [[5015.1, 17959.3], [5026.1, 17962.5], [5023.5, 17971.5], [5023.6, 17971.9], [5023.8, 17972.2], [5056.8, 17984.8], [5065.8, 17987.0], [5066.2, 17986.9], [5066.4, 17986.7], [5066.5, 17986.4], [5066.4, 17982.1], [5066.3, 17981.8], [5066.2, 17981.6], [5065.8, 17981.5], [5058.9, 17981.0], [5070.4, 17942.1], [5070.4, 17941.7], [5070.1, 17941.4], [5039.8, 17932.6], [5034.9, 17933.0], [5034.7, 17933.2], [5034.5, 17933.4], [5030.4, 17947.6], [5019.5, 17944.3], [5019.1, 17944.3], [5018.8, 17944.5], [5014.7, 17958.5], [5014.8, 17959.0]],
     [[5084.3, 17947.0], [5080.3, 17959.6], [5080.3, 17959.9], [5080.4, 17960.1], [5080.7, 17960.4], [5095.2, 17964.8], [5095.5, 17964.8], [5095.7, 17964.7], [5096.0, 17964.4], [5099.8, 17951.8], [5099.8, 17951.5], [5099.7, 17951.3], [5099.4, 17951.0], [5085.1, 17946.6], [5084.6, 17946.7]],
     [[5106.8, 17953.6], [5105.6, 17974.6], [5105.7, 17974.9], [5105.9, 17975.1], [5155.2, 17977.6], [5155.5, 17977.5], [5155.7, 17977.3], [5156.8, 17956.1], [5156.7, 17955.8], [5156.5, 17955.6], [5107.4, 17953.0], [5107.0, 17953.2]]
+   ]
+  },
+  {
+   "name": "mcd_locarno",
+   "kind": "mcd_locarno",
+   "where": "Muralto, Via Stazione 1: the restaurant beside the station of Locarno, the portal of the old Grand Hotel, the shops",
+   "poly": [[-5705.7, 19870.2], [-5694.2, 19898.5], [-5712.0, 19905.7], [-5716.6, 19894.4], [-5720.3, 19895.9], [-5726.3, 19881.1], [-5722.1, 19876.8]],
+   "more": [
+    [[-5695.1, 19898.3], [-5690.5, 19909.9], [-5706.8, 19916.4], [-5711.5, 19904.9]],
+    [[-5689.6, 19909.5], [-5680.0, 19939.5], [-5691.6, 19943.2], [-5691.8, 19942.6], [-5706.1, 19947.1], [-5713.4, 19924.4], [-5705.8, 19921.9], [-5707.9, 19915.4]]
    ]
   }
  ]
