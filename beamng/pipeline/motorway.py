@@ -9,6 +9,9 @@ numbers of the exits on the motorway_junction nodes, what the signs say in desti
   the general one (120, 100 on a trunk motorway); the limit of the ramp at its start;
 - 4.01 (motorway) where a ramp enters from the other roads, 2.02 (no entry) seen from the end of an exit;
 - delineators every 50 m on both sides, an SOS post every 1500 m.
+- an exit without a name (a rest area, the ramp from an expressway to the motorway) says what its ramp leads to.
+An exit over the border of the zone's core is signed in full by the zone it lies in (the slicer cuts every zone at its core):
+the line "motorway exit" of the log says of each exit what it got and why the rest is missing.
 Everything stands beside the asphalt as built (the road faces of the level), behind the guard rail; what finds no room
 within SLIDE m is left out. Meshes in MissionGroup/props/motorway.
 
@@ -20,7 +23,7 @@ import numpy as np
 import bng
 import osm
 import signs_ch
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 from road_mesh import TriSurface
 
 L = f"/levels/{LEVEL_NAME}"
@@ -33,8 +36,12 @@ SLIDE = 80.0                # m a sign may move along the road to find its place
 BEHIND = 1.5                # m from the asphalt to the pole (the rail stands in between)
 DELINEATOR, SOS = 50.0, 1500.0
 GANTRY_CLEAR = 5.6          # m under the panels
+TUNNEL_SHIFT = 200.0        # m an advance board may go back to stand before a tunnel
+PORTAL_CLEAR = 30.0         # m after a tunnel: nearer, the portal hides the panels until one is under them
+LANE, SHOULDERS = 3.75, 4.0  # m, the width of a carriageway from its lanes, where its asphalt goes on into the other one
+NOSE = 3.0                  # m of free ground between ramp and motorway for the sign of the gore
 GANTRY_MAX = 32.0           # m, a wider carriageway gets its boards on the side
-LEVEL_DZ = 2.0
+WALL_TILE = 260.0           # m, a tile of the walls (128 m) further than this from every motorway holds none near it
 DEFAULT = {"motorway": 120, "trunk": 100, "motorway_link": 60, "trunk_link": 60}
 # where a motorway leads, by its number: (towards growing northing, towards falling northing) / (east, west)
 LEADS = {"A2": ("Bellinzona;S. Gottardo", "Chiasso;Milano"), "A13": ("S. Bernardino;Coira", "Bellinzona;Locarno")}
@@ -120,6 +127,17 @@ def start_sign():
     return c.done()
 
 
+def parking_sign(below=None):
+    """The way to a rest area: the white P on blue, with the distance."""
+    c = signs_ch.Canvas(256, 330 if below else 256)
+    c.rect(0, 0, 256, 330 if below else 256, WHITE, radius=12)
+    c.rect(5, 5, 251, 325 if below else 251, (0, 80, 160), radius=9)
+    c.text(128, 128, "P", 190, WHITE, max_w=200)
+    if below:
+        c.text(128, 282, below, 52, WHITE, max_w=220)
+    return c.done()
+
+
 def sos_sign():
     c = signs_ch.Canvas(256, 256)
     c.rect(0, 0, 256, 256, (232, 92, 16), radius=10)
@@ -148,6 +166,7 @@ class Ways:
                   and (w["tags"].get("highway") != "trunk" or w["tags"].get("motorroad") == "yes")
                   and (w["tags"].get("oneway") in ("yes", "1", "true") or w["tags"]["highway"] == "motorway")]
         self.main = [w["tags"]["highway"] in MAIN for w in self.w]
+        self.rest = [w["line"] for w in ways if w["tags"].get("highway") in ("rest_area", "services")]
         self.tunnel = [w["tags"].get("tunnel", "no") != "no" for w in self.w]
         self.first, self.last = {}, {}
         for k, w in enumerate(self.w):
@@ -155,18 +174,81 @@ class Ways:
             self.last.setdefault(w["nodes"][-1], []).append(k)
         self.name = {n["id"]: n["tags"] for n in nodes if n["tags"].get("highway") == "motorway_junction"}
 
+    def goes_on(self, j, k):
+        """True where way k carries on from way j: at the mouth of a two-way tunnel the carriageway that goes in and the one
+        that comes out share a node, and that is no road from one to the other."""
+        return float(self.at(j, self.w[j]["line"].length)[1] @ self.at(k, 0.0)[1]) > 0.0
+
     def back(self, k, s, dist):
         """[(way, m along it)] walking dist m back from s m along way k over the main carriageway; None if it ends."""
         for _ in range(200):
             if s >= dist:
                 return k, s - dist
             dist -= s
-            prev = [j for j in self.last.get(self.w[k]["nodes"][0], []) if self.main[j]]
+            prev = [j for j in self.last.get(self.w[k]["nodes"][0], []) if self.main[j] and self.goes_on(j, k)]
             if not prev:
                 return None
             k = prev[0]
             s = self.w[k]["line"].length
         return None
+
+    def walk(self, k, s, ds):
+        """(way, m along it) ds m on from s m along way k (back when negative) over the ways of its kind, the straightest
+        one at a fork; None where they end."""
+        s += ds
+        for _ in range(200):
+            n = self.w[k]["line"].length
+            if 0 <= s <= n:
+                return k, s
+            on = s > n
+            js = (self.first.get(self.w[k]["nodes"][-1], []) if on else self.last.get(self.w[k]["nodes"][0], []))
+            js = [j for j in js if self.main[j] == self.main[k] and j != k and (self.goes_on(k, j) if on else self.goes_on(j, k))]
+            if not js:
+                return None
+            t = self.at(k, n if on else 0.0)[1]
+            j = max(js, key=lambda j: float(self.at(j, 0.0 if on else self.w[j]["line"].length)[1] @ t))
+            s = s - n if on else s + self.w[j]["line"].length
+            k = j
+        return None
+
+    def after_tunnel(self, k, s):
+        """True in a tunnel or less than PORTAL_CLEAR m after one."""
+        return any(h is not None and self.tunnel[h[0]] for h in (self.walk(k, s, -d) for d in np.arange(0.0, PORTAL_CLEAR + 1, 10.0)))
+
+    def chain(self, k, reach):
+        """The ways from way k on, over its kind, up to reach m: OSM cuts a ramp or a carriageway at every change of a tag,
+        and the first piece of a ramp is often shorter than the way to its nose."""
+        out, n = [k], self.w[k]["line"].length
+        while n < reach:
+            hit = self.walk(out[-1], self.w[out[-1]]["line"].length, 0.01)
+            if hit is None or hit[0] in out:
+                break
+            out.append(hit[0])
+            n += self.w[hit[0]]["line"].length
+        return out
+
+    def line(self, ks):
+        """One line of the ways ks, end to end."""
+        import shapely
+        return shapely.LineString(np.concatenate([self.w[k]["xy"][(1 if i else 0):] for i, k in enumerate(ks)]))
+
+    def leads(self, j, reach=3000.0):
+        """(places, motorway) that the ramp j leads to where its first piece does not say it: the destination of a later
+        piece, else what the motorway it joins says; ([], None) from a fork on, where it is not known."""
+        n = 0.0
+        while n < reach:
+            v = self.w[j]["tags"].get("destination")
+            if v:
+                return places_of(v), None
+            n += self.w[j]["line"].length
+            nxt = self.first.get(self.w[j]["nodes"][-1], [])
+            if len(nxt) != 1:
+                break
+            j = nxt[0]
+            if self.main[j]:
+                ref = self.w[j]["tags"].get("ref", "").split(";")[0].replace(" ", "")
+                return (self.goes_to(j, 0.0), ref) if ref in LEADS else ([], None)
+        return [], None
 
     def before(self, k, s, dist):
         """back(), and out of a tunnel on the way: (way, m along it, metres to the exit)."""
@@ -175,7 +257,7 @@ class Ways:
             if hit is None:
                 return None
             if not self.tunnel[hit[0]]:
-                return hit + (d if d == dist else round((d + 30.0) / 100.0) * 100.0,)
+                return hit + (float(d),)
         return None
 
     def at(self, k, s):
@@ -197,6 +279,8 @@ class Ways:
             for i, n in enumerate(w["nodes"]):
                 if i == 0 and any(self.main[j] for j in self.last.get(n, [])):
                     continue                             # counted on the way before
+                if i == len(w["nodes"]) - 1 and not any(self.main[j] for j in self.first.get(n, [])):
+                    continue                             # the motorway ends there and goes on as a ramp: no exit
                 for j in self.first.get(n, []):
                     if not self.main[j]:
                         out.append((k, float(d[i]), j, self.name.get(n, {})))
@@ -237,13 +321,35 @@ def limit(tags):
 class Road:
     """The asphalt as built: where the carriageway round a point ends on either side."""
 
-    def __init__(self, tops, terrain):
+    def __init__(self, tops, terrain, solid=None):
+        """solid: (k, 3, 3) faces of the walls and parapets, where no sign may stand."""
         self.S, self.ter = TriSurface(tops), terrain
+        self.solid = None
+        if solid is not None and len(solid):
+            from scipy.spatial import cKDTree
+            c = solid[:, :, :2].mean(1)
+            self.solid, self.solid_r = solid, float(np.hypot(*(solid[:, :, :2] - c[:, None]).reshape(-1, 2).T).max())
+            self.solid_tree = cKDTree(c)
 
-    def across(self, p, t, reach=22.0):
-        """(left, right) m to the edges of the asphalt round p (direction t) and its height; None off the road."""
+    def walled(self, a, b, z0, z1, r=0.3):
+        """True where a wall or a parapet comes within r m of the line a-b (2D) between the heights z0 and z1."""
+        if self.solid is None:
+            return False
+        import shapely
+        m = (np.asarray(a) + np.asarray(b)) / 2
+        k = np.array(self.solid_tree.query_ball_point(m, np.hypot(*(np.asarray(b) - a)) / 2 + r + self.solid_r), int)
+        if not len(k):
+            return False
+        T = self.solid[k]
+        T = T[(T[:, :, 2].max(1) > z0) & (T[:, :, 2].min(1) < z1)]
+        if not len(T):
+            return False
+        edge = shapely.linestrings(T[:, [0, 1, 2, 0], :2])
+        return bool((shapely.distance(edge, shapely.linestrings([a, b])) < r).any())
+
+    def deck(self, p, t):
+        """(m to the right of p, height) of the asphalt nearest to p; None off the road."""
         nrm = np.array([t[1], -t[0]])                      # right
-        o = np.arange(-reach, reach + 0.01, 0.25)
         g = float(self.ter([p[0]], [p[1]])[0])
         near = np.arange(-3.0, 3.1, 0.5)
         h0 = self.S.height(p[0] + nrm[0] * near, p[1] + nrm[1] * near, "high")
@@ -257,9 +363,19 @@ class Road:
             low = self.S.height([p[0] + nrm[0] * near[m]], [p[1] + nrm[1] * near[m]], "low")[0]
             if np.isfinite(low) and z - low > 4.0:
                 return None
+        return float(near[m]), z
+
+    def across(self, p, t, reach=22.0):
+        """(left, right) m to the edges of the asphalt round p (direction t) and its height; None off the road."""
+        hit = self.deck(p, t)
+        if hit is None:
+            return None
+        off, z = hit
+        nrm = np.array([t[1], -t[0]])                      # right
+        o = np.arange(-reach, reach + 0.01, 0.25)
         h = self.S.height(p[0] + nrm[0] * o, p[1] + nrm[1] * o, "near", zhint=np.full(len(o), z))
         on = np.isfinite(h) & (np.abs(h - z) < 1.2)
-        i = int(np.argmin(np.abs(o - near[m])))
+        i = int(np.argmin(np.abs(o - off)))
         if not on[i]:
             return None
         a = b = i
@@ -337,6 +453,12 @@ class Yard:
         self.solid(mat, T.reshape(-1, 3))
 
 
+def outside(p):
+    """True over the border of the zone's core: the next zone builds what stands there."""
+    x0, y0, x1, y1 = ZONE["core_local"] if ZONE else (-np.inf, -np.inf, np.inf, np.inf)
+    return not (x0 <= p[0] <= x1 and y0 <= p[1] <= y1)
+
+
 def slides(d=SLIDE, step=10.0):
     yield 0.0
     for k in np.arange(step, d + 1, step):
@@ -344,22 +466,23 @@ def slides(d=SLIDE, step=10.0):
         yield k
 
 
-def side_place(road, W, k, s, side, span=0.0, slide=SLIDE):
-    """(spot, z, direction, m along) beside way k near s: off the asphalt by BEHIND, free for `span` m outwards."""
+def side_place(road, W, k, s, side, span=0.0, slide=SLIDE, on=False):
+    """(spot, z, direction, m slid along) beside way k near s: off the asphalt by BEHIND, free for `span` m outwards.
+    on: the slide goes on over the ways before and after (an OSM way can be 3 m long)."""
     for ds in slides(slide):
-        if W.tunnel[k]:
-            return None
-        if not 0 <= s + ds <= W.w[k]["line"].length:
+        hit = W.walk(k, s, ds) if on else (k, s + ds) if 0 <= s + ds <= W.w[k]["line"].length else None
+        if hit is None or W.tunnel[hit[0]] or on and W.after_tunnel(*hit):
             continue
-        p, t = W.at(k, s + ds)
+        p, t = W.at(*hit)
         e = road.across(p, t)
         if e is None:
             continue
         r = tangent_right(t)
         off = e[1] + BEHIND if side > 0 else e[0] - BEHIND
         q = p + r * off
-        if all(road.free(q + r * side * x, e[2]) for x in np.arange(0, span + 0.1, 1.0)):
-            return q, e[2], t, s + ds
+        if (all(road.free(q + r * side * x, e[2]) for x in np.arange(0, span + 0.1, 1.0))
+                and not road.walled(q, q + r * side * max(span, 0.1), e[2] - 0.3, e[2] + 3.5)):
+            return q, e[2], t, ds
     return None
 
 
@@ -392,17 +515,18 @@ def speed(y, road, W, k, s, v, rep, big=True):
 def gantry(y, road, W, k, s, panels, rep):
     """A portal over the carriageway with its panels [(material, w, h, "left"|"right")]; False where it does not fit."""
     for ds in slides(60.0):
-        if W.tunnel[k]:
-            return False
-        if not 0 <= s + ds <= W.w[k]["line"].length:
+        hit = W.walk(k, s, ds)
+        if hit is None or W.after_tunnel(*hit):
             continue
-        p, t = W.at(k, s + ds)
+        p, t = W.at(*hit)
         e = road.across(p, t, reach=GANTRY_MAX)
         if e is None or e[1] - e[0] > GANTRY_MAX - 4.0:
             continue
         r = tangent_right(t)
         a, b = p + r * (e[0] - 1.1), p + r * (e[1] + BEHIND)
         if not (road.free(a, e[2], 0.3) and road.free(b, e[2], 0.4)):
+            continue
+        if any(road.walled(q - t * 0.16, q + t * 0.16, e[2] - 0.3, e[2] + 7.0) for q in (a, b)):
             continue
         hi = max(h for _, _, h, _ in panels)
         z = e[2]
@@ -416,9 +540,12 @@ def gantry(y, road, W, k, s, panels, rep):
         for i in range(n + 1):
             q = a + (b - a) * i / n
             y.beam(q - r * 0.04, q + r * 0.04, zb + 0.1, zb + 0.8, 0.08)
-        width = e[1] - e[0]
+        lanes = str(W.w[hit[0]]["tags"].get("lanes", ""))
+        # one asphalt for both directions: the panels hang over the own lanes
+        own = max(int(lanes) if lanes.isdigit() else 2, 2) * LANE + SHOULDERS
+        width = min(e[1] - e[0], own) if e[1] - e[0] > own + 8.0 else e[1] - e[0]
         for mat, w, h, where in panels:
-            x = e[1] - w / 2 - 0.2 if where == "right" else e[0] + max(width * 0.32, w / 2 + 0.2)
+            x = e[1] - w / 2 - 0.2 if where == "right" else e[1] - width + max(width * 0.32, w / 2 + 0.2)
             if where == "left" and len(panels) > 1:
                 x = min(x, e[1] - sum(q[1] for q in panels) + w / 2 - 0.6)
             y.plate(mat, p + r * x, -t, z + GANTRY_CLEAR + h / 2, w, h, off=0.26)
@@ -431,74 +558,140 @@ def slug(*v):
     return "".join(c if c.isalnum() else "_" for c in "_".join(str(x) for x in v if x)).lower()[:60]
 
 
-def build(ways, nodes, road, y):
-    W = Ways(ways, nodes)
-    rep = {"ways": len(W.w), "exits": 0, "boards": 0, "gantries": 0, "limits": 0, "gores": 0, "starts": 0, "no_entry": 0,
-           "delineators": 0, "sos": 0, "no_room": 0}
-    for k, s, j, tags in W.exits():
-        rep["exits"] += 1
-        name, ref = tags.get("name"), tags.get("ref")
-        dest = places_of(W.w[j]["tags"].get("destination", "")) or ([name] if name else [])
-        if not dest:
+def nose(road, W, j, k, reach=500.0):
+    """(spot, height, direction of the ramp) of the first free ground between the ramp j and the motorway k it leaves, wide
+    enough for the arrow; None where the two run on side by side or part over a drop. Looked for in the asphalt as built:
+    the middle between the two lines of OSM is still asphalt where one road is wider than the other."""
+    ramp = W.line(W.chain(j, reach))
+    main = W.line(W.chain(k, reach + 200.0))
+    joined = False                  # the two were one asphalt before: else the nose lies further back, where nothing is built
+    for d in np.arange(10.0, min(ramp.length, reach), 2.5):
+        a, b = ramp.interpolate(max(d - 3.0, 0)), ramp.interpolate(min(d + 3.0, ramp.length))
+        t = np.array([b.x - a.x, b.y - a.y])
+        t /= max(np.hypot(*t), 1e-9)
+        q = ramp.interpolate(d)
+        p = np.array([q.x, q.y])
+        m = main.interpolate(main.project(q))
+        u = np.array([m.x, m.y]) - p
+        far = float(np.hypot(*u))
+        hit = road.deck(p, t)
+        if far > 45.0:
+            return None
+        if hit is None or far < 3.0:
             continue
-        name = name or dest[0]
-        told = set()
-        for d in BOARDS:
-            hit = W.before(k, s, d)
-            if hit is None or hit[2] in told:
-                continue
-            d = hit[2]
-            told.add(d)
-            place = side_place(road, W, *hit[:2], 1, span=3.5)
-            if place is None:
-                rep["no_room"] += 1
-                continue
-            img = panel([name], ref=ref, below="%d m" % d)
-            q, z, t, _ = place
-            board(y, road, q, z, t, y.picture(slug("b", ref, name, int(d)), img), 4.0, 4.0 * img.height / img.width, 1)
-            rep["boards"] += 1
-        on = W.goes_to(k, s)
-        ex = panel(dest, ref=ref, arrow="right")
-        panels = [(y.picture(slug("x", ref, *dest), ex), 4.2, 4.2 * ex.height / ex.width, "right")]
+        z, u = hit[1], u / far
+        x = np.arange(0.0, far + 0.01, 0.25)
+        h = road.S.height(p[0] + u[0] * x, p[1] + u[1] * x, "near", zhint=np.full(len(x), z))
+        on = np.r_[True, np.isfinite(h) & (np.abs(h - z) < 3.0), True]
+        edge = np.flatnonzero(on)
+        i = int(np.argmax(np.diff(edge)))
+        if (np.diff(edge)[i] - 2) * 0.25 < NOSE:
+            joined = True
+            continue
+        if not joined:
+            return None
+        c = p + u * (x[edge[i]] + x[edge[i + 1] - 2]) / 2
+        r = tangent_right(t)
+        if road.free(c, z, 1.2) and not road.walled(c - r * 1.1, c + r * 1.1, z - 0.3, z + 3.0):
+            return c, z, t
+    return None
+
+
+def exit_signs(y, road, W, k, s, j, tags, rep):
+    """The signs of one exit (main way k, m along it, ramp j, tags of its node): the row of the report."""
+    rep["exits"] += 1
+    at = W.at(k, s)[0]
+    name, ref = tags.get("name"), tags.get("ref")
+    row = {"at": [round(float(v)) for v in at], "ref": ref, "name": name, "next_zone": outside(at), "boards": [], "exit": None,
+           "gore": False, "missing": []}
+
+    def missing(what, p):
+        rep["next_zone" if outside(p) else "no_room"] += 1
+        row["missing"].append(what + (": over the border of the zone" if outside(p) else ": no room"))
+    dest, motorway = places_of(W.w[j]["tags"].get("destination", "")), None
+    if not dest and name:
+        dest = [name]
+    if not dest:
+        dest, motorway = W.leads(j)
+    end = W.chain(j, 200.0)[-1]
+    rest = not dest and any(a.distance(_pt(W.w[end]["xy"][-1])) < 60.0 for a in W.rest)
+    if not dest and not rest:
+        row["missing"].append("no destination in OSM")
+    row["to"] = dest or (["P"] if rest else [])
+    told = set()
+    for d in BOARDS if name or rest else ():
+        hit = W.before(k, s, d)
+        if hit is None:
+            row["missing"].append("%d m: the carriageway of OSM begins nearer" % d)
+            continue
+        if hit[2] - d > TUNNEL_SHIFT:
+            row["missing"].append("%d m: in a tunnel" % d)
+            continue
+        place = side_place(road, W, *hit[:2], 1, span=3.5, on=True)
+        if place is None:
+            missing("%d m" % d, W.at(*hit[:2])[0])
+            continue
+        q, z, t, ds = place
+        true = hit[2] - ds
+        d = int(d if abs(true - d) < 30.0 else round(true / 100.0) * 100)
+        if d in told:
+            continue
+        told.add(d)
+        img = parking_sign("%d m" % d) if rest else panel([name], ref=ref, below="%d m" % d)
+        w = 1.8 if rest else 4.0
+        board(y, road, q, z, t, y.picture("p_%d" % d if rest else slug("b", ref, name, d), img), w, w * img.height / img.width, 1)
+        rep["boards"] += 1
+        row["boards"].append(d)
+    nxt = [i for i in W.first.get(W.w[j]["nodes"][0], []) if W.main[i]]
+    if dest or rest:
+        if rest:
+            ex, w = parking_sign(), 1.8
+            panels = [(y.picture("p", ex), w, w * ex.height / ex.width, "right")]
+        else:
+            ex = panel(dest, ref=ref, road=motorway, arrow="right")
+            panels = [(y.picture(slug("x", ref or motorway, *dest), ex), 4.2, 4.2 * ex.height / ex.width, "right")]
+        on = [] if rest else W.goes_to(k, s)
         if on:
             road_ref = W.w[k]["tags"].get("ref", "").split(";")[0]
             st = panel(on, road=road_ref or None, arrow="up")
             panels.insert(0, (y.picture(slug("s", road_ref, *on), st), 4.2, 4.2 * st.height / st.width, "left"))
-        nxt = [i for i in W.first.get(W.w[j]["nodes"][0], []) if W.main[i]]
         spots = [h for h in [W.back(k, s, 40.0), (k, s)] + [(i, 5.0) for i in nxt] if h is not None and not W.tunnel[h[0]]]
-        if not any(gantry(y, road, W, *h, panels, rep) for h in spots):
-            place = next((q for q in (side_place(road, W, *h, 1, span=3.5) for h in spots) if q is not None), None)
+        if not rest and any(gantry(y, road, W, *h, panels, rep) for h in spots):
+            row["exit"] = "gantry"
+        else:
+            m, w, h, _ = panels[-1]
+            place = next((q for q in (side_place(road, W, *g, 1, span=w - 0.5, slide=60.0, on=True) for g in spots)
+                          if q is not None), None)
             if place is not None:
-                q, z, t, _ = place
-                m, w, h, _ = panels[-1]
-                board(y, road, q, z, t, m, w, h, 1)
+                board(y, road, *place[:3], m, w, h, 1)
                 rep["boards"] += 1
+                row["exit"] = "board"
             else:
-                rep["no_room"] += 1
-        # the gore: the first free ground between the ramp and the motorway
-        L_ = W.w[j]["line"]
-        mains = [W.w[i]["line"] for i in ([k] + nxt)]
-        for d in np.arange(20.0, min(L_.length, 260.0), 5.0):
-            p, t = W.at(j, d)
-            near = min(mains, key=lambda ln: ln.distance(_pt(p)))
-            m = near.interpolate(near.project(_pt(p)))
-            m = np.array([m.x, m.y])
-            c = (p + m) / 2
-            z = road.S.height([p[0]], [p[1]], "high")[0]
-            if not np.isfinite(z) or np.hypot(*(p - m)) > 30.0:
-                continue
-            if road.free(c, z, 0.9):
-                g = float(road.ter([c[0]], [c[1]])[0])
-                for x in (-0.9, 0.9):
-                    y.pole(c + tangent_right(t) * x, min(g, z) - 0.4, z + 2.9, r=0.045)
-                y.plate(y.picture("uscita", exit_arrow()), c, -t, z + 2.45, 2.2, 0.92)
-                y.plate(y.picture("chevrons", chevrons()), c, -t, z + 1.25, 1.3, 1.3)
-                rep["gores"] += 1
-                break
-        # the ramp's own limit
-        ln = L_.length
-        if ln > 120.0:
-            speed(y, road, W, j, 90.0, limit(W.w[j]["tags"]), rep, big=False)
+                missing("board at the exit", at)
+    spot = nose(road, W, j, nxt[0] if nxt else k)
+    if spot is not None:
+        c, z, t = spot
+        g = float(road.ter([c[0]], [c[1]])[0])
+        for x in (-0.9, 0.9):
+            y.pole(c + tangent_right(t) * x, min(g, z) - 0.4, z + 2.9, r=0.045)
+        y.plate(y.picture("uscita", exit_arrow()), c, -t, z + 2.45, 2.2, 0.92)
+        y.plate(y.picture("chevrons", chevrons()), c, -t, z + 1.25, 1.3, 1.3)
+        rep["gores"] += 1
+        row["gore"] = [round(float(v), 1) for v in (*c, z)]
+    else:
+        missing("gore", at)
+    # the ramp's own limit
+    ramp = W.walk(j, 0.0, 90.0)
+    if ramp is not None and W.line(W.chain(j, 130.0)).length > 120.0:
+        speed(y, road, W, *ramp, limit(W.w[ramp[0]]["tags"]), rep, big=False)
+    return row
+
+
+def build(ways, nodes, road, y):
+    W = Ways(ways, nodes)
+    rep = {"ways": len(W.w), "exits": 0, "boards": 0, "gantries": 0, "limits": 0, "gores": 0, "starts": 0, "no_entry": 0,
+           "delineators": 0, "sos": 0, "no_room": 0, "next_zone": 0}
+    rep["rows"] = [exit_signs(y, road, W, *e, rep) for e in W.exits()]
     done = []
 
     def far(p, d):
@@ -507,7 +700,7 @@ def build(ways, nodes, road, y):
         done.append(p)
         return True
     for k, s in W.entries() + [(k, 60.0) for k in range(len(W.w)) if W.main[k] and not any(
-            W.main[j] for j in W.last.get(W.w[k]["nodes"][0], []))]:
+            W.main[j] and W.goes_on(j, k) for j in W.last.get(W.w[k]["nodes"][0], []))]:
         k2, s2 = k, s + 150.0
         while s2 > W.w[k2]["line"].length:
             nxt = [j for j in W.first.get(W.w[k2]["nodes"][-1], []) if W.main[j]]
@@ -612,7 +805,18 @@ def motorway_step(root, report=None):
     tops = np.concatenate([up_faces(t) for m, t in surf.items() if m in CARRIAGE_MATS or m.startswith("mp_hard_")])
     d, _ = tree.query(tops.mean(1)[:, :2], distance_upper_bound=60.0)
     y = Yard()
-    road = Road(tops[np.isfinite(d)], signs_net.Terrain(zi))
+    # the walls and parapets near them
+    walls = [t for m, t in surf.items() if m in ("mp_road_wall", "mp_bridge_parapet")]
+    p_walls = f"{lv}/main/MissionGroup/walls/items.level.json"
+    if p_walls in zi.NameToInfo:
+        near = [o for o in read_items(zi, p_walls)
+                if "position" not in o or tree.query(np.array(o["position"][:2], float))[0] < WALL_TILE]
+        walls += list(shape_tris(zi, lv, near).values())
+    walls = np.concatenate(walls) if walls else np.zeros((0, 3, 3))
+    if len(walls):
+        dw, _ = tree.query(walls.mean(1)[:, :2], distance_upper_bound=60.0)
+        walls = walls[np.isfinite(dw)]
+    road = Road(tops[np.isfinite(d)], signs_net.Terrain(zi), walls)
     rep = build(ways, nodes, road, y)
     y.mats.update({
         "mp_mw_steel": bng.material("mp_mw_steel", base_color=[0.55, 0.57, 0.58, 1], roughness=0.5, metallic=0.6, ground_type="METAL"),
@@ -647,7 +851,9 @@ def motorway_step(root, report=None):
             zo.writestr(n, data)
     rep["triangles"] = y.mb.triangle_count()
     rep["seconds"] = round(time.time() - t0)
-    print("motorway:", rep, flush=True)
+    print("motorway:", {k: v for k, v in rep.items() if k != "rows"}, flush=True)
+    for r in rep["rows"]:
+        print("motorway exit", r, flush=True)
     if report:
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)
         json.dump(rep, open(report, "w"), indent=1)

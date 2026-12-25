@@ -109,6 +109,15 @@ ROAD_WALL, ROAD_CLEARANCE = 2.2, 4.8
 VAULT_N = 12
 L = f"/levels/{LEVEL_NAME}"
 SHAPE_REACH = 700.0     # m: a shape whose position is further from every tube is not read (merged tiles: 384 m)
+# A road over a tube's mouth (Lugano Nord, 2026-12-25): zones only, see Tube.room and lids
+ROOM_OVER = 2.5         # m: a mesh this far over the way out of a portal is another road, not its shoulder
+ROOM_MIN = 1.0          # m of the carriageway another road must take before the tube is moved beside it
+ROOM_BACK = (1.0, 2.0, 3.0, 4.0, 6.0)      # m in front of the portal where the room beside that road is measured
+LID_LOW = 0.6           # m a road may lie under the top of the shell and still count as over the tube
+LID_HIGH = 2.5          # m over the shell's top up to which its missing strip is paved (higher: a bridge, a hill)
+LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its line (crossfall)
+LID_BESIDE = 6.0        # m beside the AI road where the paving the cut takes over the tube is laid again
+LID_FRONT = 8.0         # m in front of a portal, beside its way out, where that road keeps its width too
 CUT_GROUPS = ("terrain_skin", "walls", "fences", "roads")    # roads: the yards meshed on the DTM over a tube
 
 
@@ -577,6 +586,7 @@ class Tube:
         self.turn()
         self.live = [False, False]
         self.ahead = [None, None]                           # heights of the road in front of each portal, at AHEAD m (join)
+        self.room_at = [None, None]                         # (middle, width) left beside a road over the way out (room)
         self.head_w = [{1: None, -1: None}, {1: None, -1: None}]   # per end, per side: headwall width (twin_heads)
         # the floor: the carriageway (road) or the top of the ballast (rail: swissTLM3D gives the rails)
         import railway
@@ -648,6 +658,67 @@ class Tube:
             self.cw, self.half = w, np.full(len(self.s), w / 2)
             self.hw = w / 2 + WALK
             self.hw_out = self.hw + self.shell
+
+    def room(self, tops):
+        """A road standing over one side of the way out of a portal: the tube starts in the middle of what is left beside
+        it, as wide as that, and goes to its own line and width over EASE m. One survey polygon held the slip road of
+        Lugano Nord and the road on the wall beside it: 9 m were measured for a lane of 5 m, and half the mouth stood
+        under the other road. After join (the heights in front)."""
+        if self.kind != "road":
+            return
+        D, want = np.zeros((len(self.s), 2)), [None, None]
+        for e, (i, sgn) in enumerate(((0, -1), (len(self.s) - 1, 1))):
+            if not self.live[e]:
+                continue
+            t, nrm, half = self.T[i] * sgn, self.N[i], float(self.half[i])
+            lo, hi, over = [], [], {1: 0, -1: 0}
+            for back in ROOM_BACK:
+                z0 = float(np.interp(back, AHEAD, self.ahead[e])) + self.rail_drop
+                n = np.arange(-half - 1.0, half + 1.01, 0.25)
+                q = self.P[i, :2] + t * back + nrm * n[:, None]
+                z = np.array([tops.height(x, y, self.kind, z0, dz=12.0) for x, y in q]) - z0
+                flat = np.abs(z) < 0.35 + 0.05 * np.abs(n)
+                if not flat.any():
+                    continue
+                k = np.flatnonzero(flat)
+                a = b = k[np.argmin(np.abs(n[k]))]          # the flat piece nearest the line
+                while a - 1 in k:
+                    a -= 1
+                while b + 1 in k:
+                    b += 1
+                lo.append(n[a])
+                hi.append(n[b])
+                with np.errstate(invalid="ignore"):
+                    high = z > ROOM_OVER
+                over[-1] += bool(high[:a].any())
+                over[1] += bool(high[b + 1:].any())
+            if len(lo) < 3:
+                continue
+            a = float(np.median(lo)) if 2 * over[-1] > len(lo) else -half
+            b = float(np.median(hi)) if 2 * over[1] > len(lo) else half
+            a, b = max(a, -half), min(b, half)
+            if 2 * half - (b - a) < ROOM_MIN:
+                continue
+            b = min(b, float(np.median(hi)) + 0.5) if a > -half else b      # and no wider than the lane on the other side
+            a = max(a, float(np.median(lo)) - 0.5) if b < half else a
+            w = max(b - a, 3.0)
+            self.room_at[e] = ((a + b) / 2, w)
+            u = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / min(EASE, 0.5 * self.length), 0, 1)
+            D += nrm * (a + b) / 2 * (u * u * (3 - 2 * u))[:, None]
+            want[e] = w
+        if want == [None, None]:
+            return
+        w0, w1 = (2 * float(self.half[i]) if w is None else w for i, w in ((0, want[0]), (-1, want[1])))
+        u = np.clip(self.s / self.s[-1], 0, 1)
+        self.half = (w0 + (w1 - w0) * u * u * (3 - 2 * u)) / 2
+        self.cw = float(np.median(2 * self.half))
+        self.hw = self.cw / 2 + WALK
+        self.hw_out = self.hw + self.shell
+        self.P[:, :2] += D
+        self.turn()
+        print("tunnels: %s at %s starts beside the road over its mouth: %s" % (
+            self.props.get("OBJEKTART"), self.P[0, :2].round().tolist(),
+            ["%.1f m aside, %.1f m wide" % r if r else "-" for r in self.room_at]), flush=True)
 
     def under(self, ter):
         """An underpass as high as the ground over it lets it (BOX_CROWN), the top of its slab under the road above."""
@@ -1279,6 +1350,8 @@ def tunnels_step(root, report=None):
     for tb in cand:
         tb.ease(outside)
         tb.join(tops)
+        if ZONE:
+            tb.room(tops)
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
@@ -1369,6 +1442,8 @@ def tunnels_step(root, report=None):
                             "live": tb.live, "from": tb.P[1, :2].round(1).tolist(), "to": tb.P[-2, :2].round(1).tolist(),
                             "holes": len(R)})
         if tb.kind == "road":
+            if any(tb.room_at):
+                ai_aside(tb, lv)
             items.append(ai_road(tb, lv))
             res["ai_roads"] += 1
     # the terrain: holes
@@ -1376,7 +1451,12 @@ def tunnels_step(root, report=None):
         ter.lay[R, C] = 255
     ter.save()
     # the meshes in the way and the forest
+    plan = lid_plan(lv, volumes) if ZONE else None          # read before the cut: what the roads over the tubes had
     res["cut_triangles"] = cut_meshes(lv, volumes, ter, hole_sq)
+    if ZONE:
+        lid = lids(lv, plan, ter)
+        res["lids"], res["lid_m2"] = len(lid), round(sum(a for _, a in lid), 1)
+        items += [o for o, _ in lid]
     res["forest_removed"] = cut_forest(lv, volumes, ter)
     # the scene
     g = os.path.join(lv, "main", "MissionGroup", "tunnels")
@@ -1422,6 +1502,9 @@ def tunnel_light(p):
 def ai_road(tb, lv):
     """A DecalRoad along the carriageway, its ends on the nearest AI road ends at the portals."""
     idx = np.unique(np.r_[np.arange(1, len(tb.s) - 1, max(1, int(10 / STEP))), len(tb.s) - 2])
+    for e in (0, 1):                    # a tube moved beside a road (room): the traffic goes over to its middle in 10 m
+        if tb.room_at[e] and len(idx) > 3:
+            idx = idx[1:] if e == 0 else idx[:-1]
     nodes = [[float(tb.P[i, 0]), float(tb.P[i, 1]), float(tb.floor[i]), float(tb.cw)] for i in idx]
     ends = []
     for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")):
@@ -1446,6 +1529,46 @@ def ai_road(tb, lv):
     if tb.one_way:                      # v3.8: up to v3.7 the traffic met itself in the one-way tubes
         out.update(oneWay=True, lanesLeft=0, lanesRight=2 if tb.cw >= 6.5 else 1)
     return out
+
+
+def ai_aside(tb, lv, reach=30.0):
+    """The AI road that comes to a portal moved beside another road (room) goes over to the middle of the tube with it: it
+    ended on the line of the survey, in the jamb of the opening."""
+    path = os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")
+    rows, n = read_items(path), 0
+    for e, i in ((0, 0), (1, -1)):
+        if not tb.room_at[e]:
+            continue
+        a, w = tb.room_at[e]
+        p, nrm, t = tb.P[i], tb.N[i], tb.T[i] * (-1 if e == 0 else 1)
+        for o in rows:
+            nodes = np.array(o.get("nodes") or np.zeros((0, 4)), np.float64)
+            if o.get("class") != "DecalRoad" or len(nodes) < 2:
+                continue
+            for end in (0, -1):
+                d = nodes[end, :2] - p[:2]
+                if np.hypot(*d) > abs(a) + 4.0 or abs(nodes[end, 2] - p[2]) > LINK_DZ or abs(d @ nrm) < 0.5:
+                    continue
+                q = nodes if end == 0 else nodes[::-1]
+                s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))]
+                if ((q[1, :2] - q[0, :2]) @ t) / max(s[1], 1e-6) < 0.8:      # not the road on the way out
+                    continue
+                u = np.clip(1 - s / reach, 0, 1)
+                u = u * u * (3 - 2 * u)
+                q[:, :2] -= nrm * (d @ nrm) * u[:, None]
+                q[:, 3] = np.where(u > 0, np.minimum(q[:, 3], w + (q[:, 3] - w) * (1 - u)), q[:, 3])
+                nodes = q if end == 0 else q[::-1]
+                o["nodes"] = [[float(v) for v in r] for r in nodes]
+                if "position" in o:
+                    o["position"] = o["nodes"][0][:3]
+                n += 1
+                break
+    if n:
+        with open(path + ".part", "w") as f:
+            for o in rows:
+                f.write(json.dumps(o, separators=(",", ":")) + "\n")
+        os.replace(path + ".part", path)
+    return n
 
 
 def in_volume(tb, P, margin=0.05, front=True):
@@ -1507,6 +1630,11 @@ def cut_meshes(lv, tubes, ter, hole_sq):
                     d[m] |= in_volume(tb, T[m, k] + pos, front=front)
                     d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos, front=front)
                 d[m] |= in_volume(tb, c[m], front=front)
+                if ZONE and not front and any(tb.room_at):
+                    # the mesh between two roads at different heights falls into the way out: only its steep faces go
+                    nz = np.cross(T[m, 1] - T[m, 0], T[m, 2] - T[m, 0])
+                    steep = np.abs(nz[:, 2]) < 0.8 * np.linalg.norm(nz, axis=1)
+                    d[m] |= steep & (in_volume(tb, c[m]) | np.any([in_volume(tb, T[m, k] + pos) for k in range(3)], axis=0))
                 if skin and holes:
                     r = np.floor((c[m, 1] - ter.y0) / ter.sq).astype(int)
                     cc = np.floor((c[m, 0] - ter.x0) / ter.sq).astype(int)
@@ -1521,6 +1649,193 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         return n
     import tilepool
     return sum(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
+
+
+def lid_area(tb, line):
+    """(the strip of a road over a tube, its line, the tube's own footprint), or None. line: its AI road, [(x, y, z, width)].
+    Only where it runs over the shell and its headwalls, or in front of a portal beside the way out."""
+    import shapely
+    N = np.asarray(line, np.float64)
+    d = np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1)
+    N = N[np.r_[True, d > 1e-3]]
+    if len(N) < 2:
+        return None
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1))]
+    q = np.unique(np.r_[np.arange(0.0, s[-1], 1.0), s[-1]])
+    A = np.stack([np.interp(q, s, N[:, k]) for k in range(4)], 1)
+    ts, tn, i = tb.local(A[:, :2])
+    up = A[:, 2] - tb.floor[i] - tb.crown - tb.shell
+    ok = (up > -LID_LOW) & (up < LID_HIGH) & (np.abs(tn) < tb.hw_out + HEAD_W + A[:, 3] / 2) & \
+        (ts > tb.s[0] - LID_FRONT - A[:, 3] / 2) & (ts < tb.s[-1] + LID_FRONT + A[:, 3] / 2)
+    if ok.sum() < 2:
+        return None
+    T = np.gradient(A[:, :2], axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    side = np.column_stack([-T[:, 1], T[:, 0]]) * A[:, 3:4] / 2
+    L, R = A[:, :2] + side, A[:, :2] - side
+    band = shapely.union_all([shapely.MultiPoint(np.array([L[k], L[k + 1], R[k + 1], R[k]])).convex_hull
+                              for k in np.flatnonzero(ok[:-1] & ok[1:])])
+
+    def quad(rows):
+        return shapely.Polygon([tb.frame(st, n, 0.0)[:2] + tb.T[st] * a for st, n, a in rows])
+    m, body, b = len(tb.s), [], tb.hw_out + HEAD_W + 2.0
+    for k in range(m - 1):                                  # and beside it: the ground there falls to the mouth
+        a = 0.03 if k == 0 else 0.0, -0.03 if k == m - 2 else 0.0
+        body.append(quad([(k, -b, a[0]), (k + 1, -b, a[1]), (k + 1, b, a[1]), (k, b, a[0])]))
+    over = shapely.union_all([shapely.make_valid(b) for b in body])
+    for e, (st, way) in enumerate(((0, 1), (m - 1, -1))):
+        if not tb.live[e]:
+            continue
+        # in front: outside the walls of the way out only, never over it
+        a = tb.cw / 2 + 0.3
+        for g in (1, -1):
+            body.append(quad([(st, g * a, way * 0.03), (st, g * a, -way * LID_FRONT), (st, g * b, -way * LID_FRONT), (st, g * b, way * 0.03)]))
+    body = shapely.union_all([shapely.make_valid(b) for b in body])
+    return shapely.intersection(band, body), A, over
+
+
+def lid_plan(lv, tubes):
+    """The strips of road that may need a lid: [(tube number, tube, road name, strip, its line)]. A strip also has what the
+    cut takes of the same paving beside the AI road, over the tube (the corner of a junction)."""
+    import shapely
+    ai = [o for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json"))
+          if o.get("class") == "DecalRoad" and len(o.get("nodes") or ()) > 1]
+    boxes = np.array([np.r_[o_[:, :2].min(0), o_[:, :2].max(0)] for o_ in (np.array(o["nodes"], float) for o in ai)])
+    todo = []
+    for k, tb in enumerate(tubes if ai else ()):
+        r = tb.hw_out + tb.grow + HEAD_W + LID_FRONT + 8.0
+        lo, hi = tb.P[:, :2].min(0) - r, tb.P[:, :2].max(0) + r
+        for j in np.flatnonzero((boxes[:, :2] < hi).all(1) & (boxes[:, 2:] > lo).all(1)):
+            hit = lid_area(tb, ai[j]["nodes"])
+            if hit is not None and not hit[0].is_empty and hit[0].area > 0.3:
+                todo.append((k, tb, ai[j].get("name", ""), *hit))
+    if not todo:
+        return []
+    F = up_faces(lv, shapely.union_all([t[3] for t in todo]), 0.02)
+    out = []
+    for k, tb, name, area, A, over in todo:
+        more = shapely.intersection(shapely.intersection(high_faces(tb, F), over), area.buffer(LID_BESIDE))
+        out.append((k, tb, name, area, more, A))
+    return out
+
+
+def high_faces(tb, F):
+    """The ground plan (shapely) of the faces F that reach up to a road over the tube, the steep ones too."""
+    import shapely
+    s, n, i = tb.local(F.mean(1)[:, :2])
+    top, z = tb.floor[i] + tb.crown + tb.shell, F[:, :, 2].max(1)
+    t = F[(np.abs(n) < tb.hw_out + HEAD_W + 6) & (s > tb.s[0] - 4) & (s < tb.s[-1] + 4) & (z > top - LID_LOW) & (z < top + LID_HIGH + 1.0)]
+    return shapely.union_all(shapely.buffer(shapely.polygons(t[:, :, :2]), 0.01))
+
+
+def lids(lv, todo, ter):
+    """A road over a tube or beside its mouth keeps its width (Lugano Nord, 2026-12-25). Where two roads at different heights
+    meet in one polygon the mesh of the upper one falls to the lower one: cut_meshes takes those faces out of the tube, and
+    under them came the roof of the tube, 1.7 m lower. What is missing of the AI road's width there is paved at the
+    road's height, with a wall down to the shell (over the headwall: the headwall goes on up to the road).
+    Returns [(TSStatic, m2)]."""
+    import shapely
+    if not todo:
+        return []
+    every = up_faces(lv, shapely.union_all([t[3] for t in todo]), 0.02)
+    nz = np.cross(every[:, 1] - every[:, 0], every[:, 2] - every[:, 0])
+    F = every[nz[:, 2] > 0.9 * np.linalg.norm(nz, axis=1)]
+    out, done = [], None
+    for k, tb, name, area, more, A in todo:
+        area = shapely.union(area, shapely.difference(more, high_faces(tb, every)))     # and what the cut took beside it
+        line = shapely.LineString(A[:, :2])
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A[:, :2], axis=0), axis=1))]
+
+        def height(xy):
+            return np.interp(shapely.line_locate_point(line, shapely.points(xy)), s, A[:, 2])
+        # what is left of the road at its height; a face that falls away beside it is none
+        x0, y0, x1, y1 = area.bounds
+        T = F[(F[:, :, 0].max(1) > x0) & (F[:, :, 0].min(1) < x1) & (F[:, :, 1].max(1) > y0) & (F[:, :, 1].min(1) < y1)]
+        if len(T):
+            xy = T[:, :, :2].reshape(-1, 2)
+            far = np.maximum(shapely.distance(line, shapely.points(xy)) - np.interp(shapely.line_locate_point(
+                line, shapely.points(xy)), s, A[:, 3]) / 2, 0.0)
+            T = T[(np.abs(T[:, :, 2].ravel() - height(xy)) < LID_SLOPE + 0.06 * far).reshape(-1, 3).all(1)]
+        if not len(T):                                      # a road that is not there at all (a bridge of its own, a path)
+            continue
+        there = shapely.union_all(shapely.buffer(shapely.polygons(T[:, :, :2]), 0.01))
+        gap = shapely.difference(area, there).buffer(-0.1).buffer(0.1, join_style="mitre")
+        gap = gap if done is None else shapely.difference(gap, done)
+        parts = [g for g in shapely.get_parts(gap) if g.geom_type == "Polygon" and g.area > 0.3 and g.distance(there) < 0.2]
+        if not parts:
+            continue
+        near = np.unique(T.reshape(-1, 3), axis=0)
+        off = near[:, 2] - height(near[:, :2])
+        tree = cKDTree(near[:, :2])
+
+        def surface(xy):
+            """The height of the line there, and the crossfall of the mesh beside it at its edge."""
+            d, j = tree.query(xy, k=min(4, len(near)))
+            d, j = d.reshape(len(xy), -1), j.reshape(len(xy), -1)
+            w = 1 / np.maximum(d, 0.02) ** 2
+            return height(xy) + (off[j] * w).sum(1) / (w.sum(1) + 0.25)
+        slab, wall = [], []
+        for g in parts:
+            g = shapely.segmentize(g, 0.8)
+            for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g)):
+                xy = shapely.get_coordinates(t)[:3]
+                slab.append(np.column_stack([xy, surface(xy)]))
+            for ring in (g.exterior, *g.interiors):
+                xy = shapely.get_coordinates(ring)
+                z = surface(xy)
+                mid = shapely.points((xy[1:] + xy[:-1]) / 2)
+                for a in np.flatnonzero(shapely.distance(mid, there) > 0.12):       # an open edge
+                    foot = [lid_foot(tb, ter, xy[b]) for b in (a, a + 1)]
+                    p, q = np.r_[xy[a], z[a]], np.r_[xy[a + 1], z[a + 1]]
+                    p2, q2 = np.r_[xy[a], min(foot[0], z[a] - 0.3)], np.r_[xy[a + 1], min(foot[1], z[a + 1] - 0.3)]
+                    wall += [[p, q, q2], [p, q2, p2], [p, q2, q], [p, p2, q2]]
+        done = shapely.union_all(parts + ([] if done is None else [done]))
+        slab = up(np.array(slab))
+        origin = np.r_[slab.reshape(-1, 3)[:, :2].mean(0), 0.0]
+        mb = bng.MeshBuilder()
+        for m, X in (("mp_road_asphalt", slab), ("mp_tunnel_portal", np.array(wall, np.float64).reshape(-1, 3, 3))):
+            if len(X):
+                V = X.reshape(-1, 3)
+                mb.add(m, V, uvs=V[:, :2] / 4.0 if m == "mp_road_asphalt" else bng.box_uvs_soup(V, 2.0), normals=bng.flat_normals_soup(V))
+        shape = f"lid_{k:03d}_{len(out):03d}"
+        mb.write_dae(os.path.join(lv, "art", "shapes", "tunnels", shape + ".dae"), name=shape, origin=origin)
+        m2 = sum(g.area for g in parts)
+        print("tunnels: %s over the tube %d at %s: %.1f m2 of its width paved" % (name, k, origin[:2].round().tolist(), m2), flush=True)
+        out.append((dict(bng.tsstatic(f"{L}/art/shapes/tunnels/{shape}.dae", origin, collision=True), __parent="tunnels"), m2))
+    return out
+
+
+def lid_foot(tb, ter, xy):
+    """How far down the wall under the open edge of a lid goes: into the shell, or into the ground beside it."""
+    s, n, i = (v[0] for v in tb.local(np.asarray(xy, np.float64)[None]))
+    if tb.s[0] <= s <= tb.s[-1] and abs(n) <= tb.hw_out:
+        return float(tb.floor[i] + tb.extrados(abs(n)) - 0.1)
+    g = float(ter.sample(xy[:1], xy[1:2])[0])
+    return min(g, float(tb.floor[i]) + (tb.crown if tb.s[0] <= s <= tb.s[-1] else 0.0)) - FOOT     # in front: down to the way out
+
+
+def up_faces(lv, area, steep=0.9):
+    """The upward faces (k, 3, 3) of the roads and bridges near an area (shapely); steep: the least z of their normal."""
+    import shapely
+    x0, y0, x1, y1 = area.bounds
+    out = []
+    for group in ("roads", "bridges"):
+        for _, o, path in group_shapes(lv, group):
+            if o.get("collisionType") == "None" or not os.path.exists(path):
+                continue
+            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+            if pos.any() and shapely.distance(shapely.Point(pos[:2]), area) > SHAPE_REACH:
+                continue
+            for parts in dae_triangles(open(path, encoding="utf-8").read()).values():
+                for _, T in parts:
+                    T = T + pos
+                    c = T.mean(1)
+                    T = T[(c[:, 0] > x0 - 9) & (c[:, 0] < x1 + 9) & (c[:, 1] > y0 - 9) & (c[:, 1] < y1 + 9)]
+                    nz = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+                    T = T[nz[:, 2] > steep * np.linalg.norm(nz, axis=1)]
+                    if len(T):
+                        out.append(T)
+    return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
 def cut_forest(lv, tubes, ter):

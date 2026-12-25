@@ -30,6 +30,59 @@ def test_no_wall_no_sides():
     assert (nm.wall_sides(np.zeros((20, 20)), np.zeros((20, 20), int), np.zeros((20, 20)), L, L, m) == -1).all()
 
 
+def small_net():
+    """Two roads, 0 ending 2 m short of the middle of 1, and 2 going on from the end of 1; w 4 m."""
+    net = nm.Network.__new__(nm.Network)
+    P = [np.c_[np.zeros(11), np.linspace(-22, -2, 11)], np.c_[np.linspace(-20, 20, 21), np.zeros(21)],
+         np.c_[np.full(11, 20.0), np.linspace(0, 20, 11)]]
+    nodes = [(0, 1), (2, 3), (3, 4)]
+    first = np.r_[0, np.cumsum([len(p) for p in P])]
+    net.segs = [{"id": i, "kind": "road", "bridge": False, "nodes": n, "first": int(first[i]), "n": len(p)}
+                for i, (p, n) in enumerate(zip(P, nodes))]
+    net.x, net.y = np.concatenate(P).T
+    net.arc = np.concatenate([np.linspace(0, 2.0 * (len(p) - 1), len(p)) for p in P])
+    net.w = np.full(len(net.x), 4.0)
+    net.n0, net.n1 = np.array(nodes).T
+    net.node_xy = np.array([P[0][0], P[0][-1], P[1][0], P[1][-1], P[2][-1]])
+    net.path = np.zeros(3, bool)
+    return net
+
+
+def test_a_road_that_ends_short_of_another_one_joins_it():
+    net = small_net()
+    assert set(net.touches()) == {(0, 1), (1, 0)} and np.allclose(net.touches()[0, 1], (0, 0))
+    G = np.array([[1, 1], [0, 1]])
+    assert net._touch_links(G[:, :1], G[:, 1:], np.array([0.0]), np.array([0.0, -2.0]))[:, 0].tolist() == [False, True]
+    assert not net._touch_links(G[:, :1], G[:, 1:], np.array([15.0]), np.array([0.0, -2.0])).any()       # far from the end
+
+
+def test_the_lane_goes_round_a_node_but_not_past_an_open_end():
+    net = small_net()
+    G, U = np.array([[1, 1, 1, 0, 1]]), np.array([[0.5, 0.5, 2.0, 0.5, 0.5]])
+    E, A = np.array([[0.0, 2.0, 0.0, 2.0, 2.0]]), np.array([[20.0, 40.0, 20.0, 20.0, 0.0]])
+    # on the lane, past the end where road 2 goes on, beside the lane, past the end of 0, past the open end of 1
+    assert net.lane_cells(G, U, E, A).tolist() == [[True, True, False, False, False]]
+
+
+def test_a_lane_in_the_ground_is_not_raised_cell_by_cell():
+    own = np.zeros((20, 20), np.int32)
+    L = np.ones((20, 20), bool)
+    S = nm.surface_fit.Surface(own, np.full((20, 20), 98.0), L, L, 0.0, 10.0, 0.5)
+    x, y, low = np.array([2.0, 8.0]), np.array([5.0, 5.0]), np.array([99.0, 99.0])
+    assert np.allclose(nm.not_sunk(S, x, y, 0, 0, low), 99.0)
+    S.lane = np.zeros((20, 20), bool)
+    S.lane[:, :10] = True
+    assert np.allclose(nm.not_sunk(S, x, y, 0, 0, low), [98.0, 99.0])
+
+
+def test_a_tongue_between_two_parts_goes_to_one_of_them():
+    left, right = shapely.box(0, 0, 5, 10), shapely.box(5.3, 0, 10, 10)
+    top = shapely.union_all([shapely.box(0, 10, 10, 12), shapely.box(5, 0, 5.3, 10)])
+    out = dict((k, g) for g, k in nm.no_slivers([(left, 1), (right, 2), (top, 3)]))
+    assert abs(sum(g.area for g in out.values()) - 120) < 1e-6
+    assert out[3].bounds[1] > 9.5 and max(out[1].area - left.area, out[2].area - right.area) > 2.8
+
+
 def test_no_kerb_of_a_subway_wall_across_the_road_over_it(monkeypatch):
     import walls
     F = shapely.box(0, 0, 100, 12)

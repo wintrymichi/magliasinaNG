@@ -582,7 +582,8 @@ def stage_guardrails(scene, ctx):
     """v3.0: the rails go to the edge of the roads as built, every road (up to v2.8 the height function of the
     corridor only: the rails of the rest of the network stayed where the panoramas put them)."""
     import guardrail_mesh
-    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, road_fn=guardrail_mesh.edge_fn(LEVEL_DIR))
+    built = new_ground(ctx) if ZONE and "H" in ctx else None        # v3.8, zones: the posts on the terrain as built
+    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, road_fn=guardrail_mesh.edge_fn(LEVEL_DIR), built=built)
 
 
 def stage_fences(scene, ctx):

@@ -2148,3 +2148,14 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - The whole of ti_1_0 can be built in the cloud container: 25 min of stages with NET_WORKERS=4 (one worker: over an hour), it needs work/ortho.tif
   (a flat colour does), then markings, motorway, tunnels and drive_check in 8 min.
 - Two extents that overlap give the same roads to the centimetre (lugsud inside ti_1_0, 4158 nodes): zones meet at their edges.
+- **Sawtooth asphalt on small roads (steps 0.5-1.5 m)** came mostly from the rule "no paving deeper than 0.75 m under the bare ground" (SUNK), not from
+  the walls: it lifted single cells of a lane whose smoothed line runs lower. Lanes keep their line down to 3 m deeper (`LANE_CUT`). Also: a line won
+  cells past its own end (`road_ends`), blades where three facets meet (`no_slivers`; collect all the tongues first, widen with round corners), a line
+  that ends short of the road it meets (`touches`), a wide road that took the lane of a small one beside it (`WIDE_OWN`; without limits it broke a fork).
+- **A road over a tunnel's mouth lost its edge** (Lugano Nord 4863,2774): one survey polygon holds both roads, the mesh of the upper one falls to the lower
+  one and `cut_meshes` took the slope. "Never cut above the shell" does not help, the lost faces slope between the two: the gap is paved after the cut
+  (`tunnels.lids`), only where faces were cut (an earlier version paved an intact yard), and the tube starts in the lane that is left (`Tube.room`).
+- **Motorway exits**: OSM cuts ramps and carriageways at every tag change, one way is never the whole ramp: the gore signs were 0 because the search
+  stopped at the first piece. The asphalt also "opens" at the edge of the built area: a nose needs the two roads joined before it.
+- **Motorway guard rails**: old panorama runs crossed the lanes (dropped on motorways), joints in the asphalt were taken for its edge (gaps up to 1 m
+  are bridged, on ramps only: between two carriageways the slit is the median), posts stood on the survey DTM instead of the terrain as built.

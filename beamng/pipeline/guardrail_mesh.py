@@ -529,27 +529,77 @@ MOTORWAY_STEP = 2.0      # m between the points of a motorway rail
 MW_IN, MW_OUT = 2.0, 5.0        # m inside and outside the line's half width where the edge of the asphalt is looked for
 MW_LEVEL = 0.8           # m: a face further than this from the line's height is another road
 MW_STEP = 0.12           # m of height between two probes 0.25 m apart: a kerb or another road
+MW_ON, MW_DROP = -0.25, 0.4     # m: where the ground lies MW_DROP under the foot (a wall, an underpass) the rail stands this
+#                                 far from the edge, on the asphalt: beyond it the posts hung in the air
+MW_SLIT = 1.0            # m: a gap of the asphalt this narrow across a ramp is the joint of two pieces (a bridge, a tile), not its edge
+MW_APART = 3.0           # m of height: a rail this far over or under a motorway belongs to another road
 RAMP_FALL = 1.2          # m the ground falls within 6 m beside a ramp: a rail there
 
 
-def _probe(P, out, z, half, surface):
+def _bridged(on, H, n):
+    """The mask on (rows, probes) with the gaps of at most n probes closed where the asphalt goes on beyond at the same height."""
+    on = on.copy()
+    for i in np.flatnonzero((np.diff(on.astype(int), axis=1) == 1).any(1)):
+        k = np.flatnonzero(on[i])
+        for a, b in zip(k[:-1], k[1:]):
+            if 1 < b - a <= n + 1 and abs(H[i, b] - H[i, a]) < 0.3:
+                on[i, a:b] = True
+    return on
+
+
+def _probe(P, out, z, half, surface, slit=0.0):
     """(edge m outside the line, height of the road there) of the points P (n, 2): the asphalt followed outwards from
     MW_IN m inside its half width while it goes on without a step; NaN where there is none at the line's height or
-    where it goes on past MW_OUT (another road joins, a square)."""
+    where it goes on past MW_OUT (another road joins, a square). slit: m of a gap to go over (not on the main carriageways:
+    there it is the median, and the rail stands in it)."""
     offs = np.arange(-MW_IN, MW_OUT + 1e-6, 0.25)
     d = half[:, None] + offs[None]
     H = surface.height((P[:, None, 0] + out[:, None, 0] * d).ravel(), (P[:, None, 1] + out[:, None, 1] * d).ravel(),
                        "near", zhint=np.repeat(z, len(offs))).reshape(d.shape)
     on = np.isfinite(H) & (np.abs(H - z[:, None]) < MW_LEVEL)
     on[:, 1:] &= ~(np.abs(np.diff(H, axis=1)) > MW_STEP)
+    if slit:
+        on = _bridged(on, H, int(round(slit / 0.25)))
     run = np.cumprod(on, axis=1).sum(1)
     ok = (run > 0) & (run < len(offs))
     k = np.clip(run - 1, 0, None)
     i = np.arange(len(P))
+    ok &= np.isfinite(H[i, k])
     return np.where(ok, d[i, k], np.nan), np.where(ok, H[i, k], np.nan)
 
 
-def motorway_rails(level_dir, ground):
+def edge_offset(drop):
+    """Offset from the edge of the asphalt of the points of a rail, `drop` m of its foot over the ground at each: EDGE_OUT, MW_ON
+    along a drop and two points before and after it, the change eased over the points beside."""
+    hung = np.asarray(drop) > MW_DROP
+    if not hung.any():
+        return np.full(len(hung), EDGE_OUT)
+    p = np.pad(hung, 2)
+    wide = (p[:-4] | p[1:-3] | p[2:-2] | p[3:-1] | p[4:])
+    off = np.where(wide, MW_ON, EDGE_OUT)
+    q = np.pad(off, 1, mode="edge")
+    return np.where(hung, MW_ON, (q[:-2] + q[1:-1] + q[2:]) / 3)
+
+
+def off_motorways(runs, xy, z, half):
+    """The runs seen in the panoramas (sv_runs) without the points on a motorway carriageway or beside it, within MW_OUT m of its
+    edge (stations xy, their heights z and half widths): motorway_rails lays the rails of the motorways, and the panoramas, set by
+    the lines of the first survey, had put one of the A2 at Gravesano in the middle of the lanes (2026-12-25)."""
+    from scipy.spatial import cKDTree
+    if not len(xy):
+        return runs
+    tree = cKDTree(xy)
+    out = []
+    for r in runs:
+        P = np.asarray(r["pts"], float)
+        near = tree.query_ball_point(P[:, :2], float(half.max()) + MW_OUT)
+        keep = np.array([not any(abs(z[j] - p[2]) < MW_APART and np.hypot(*(p[:2] - xy[j])) < half[j] + MW_OUT for j in js)
+                         for p, js in zip(P, near)], bool)
+        out += [{**r, "pts": P[q]} for q in pieces(keep) if len(q) >= 3]
+    return out
+
+
+def motorway_rails(level_dir, ground, built=None):
     """Rails along both edges of every motorway carriageway of a zone (swissTLM3D Autobahn / Autostrasse), and along its
     ramps where the ground falls away beside them (RAMP_FALL): the Ticino zones' motorways had none, nothing measured
     them (2026-10-28). [{pts (n, 5) x, y, z, top, ground, side, seg}].
@@ -557,7 +607,9 @@ def motorway_rails(level_dir, ground):
     road only where edge_fn had read road faces, near the rails of the panoramas: the motorways have none, so the rails
     floated beside and over the asphalt. Now the edge is the end of the asphalt of the line's own road as built, at its
     own height; where there is none, no rail. None on a bridge (its deck has parapets), nor where another road comes
-    within its half width + MOTORWAY_CLEAR (the ramps leave and join there) or the asphalt goes on."""
+    within its half width + MOTORWAY_CLEAR (the ramps leave and join there) or the asphalt goes on.
+    built: (x, y) -> height of the terrain as built (`ground` is the survey's: it does not know the cut of an underpass)."""
+    built = built or ground
     import network
     import network_surface
     import markings_net
@@ -592,7 +644,7 @@ def motorway_rails(level_dir, ground):
         T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
         Nl = np.column_stack([-T[:, 1], T[:, 0]])
         for side in (1, -1):
-            e, ze = _probe(Q[:, :2], side * Nl, Q[:, 2], 0.5 * Q[:, 3], surface)
+            e, ze = _probe(Q[:, :2], side * Nl, Q[:, 2], 0.5 * Q[:, 3], surface, MW_SLIT if ramp else 0.0)
             for piece in pieces(np.isfinite(e)):
                 if len(piece) < 4:
                     continue
@@ -602,7 +654,12 @@ def motorway_rails(level_dir, ground):
                 if w >= 5:
                     f, h = savgol_filter(f, w, 2, mode="interp"), savgol_filter(h, w, 2, mode="interp")
                 P = Q[piece, :2] + side * Nl[piece] * (f + EDGE_OUT)[:, None]
+                P = Q[piece, :2] + side * Nl[piece] * (f + edge_offset(h - built(P[:, 0], P[:, 1])))[:, None]
                 keep = np.abs(h - ze[piece]) < 0.15
+                hung = h - built(P[:, 0], P[:, 1]) > MW_DROP
+                if hung.any():                       # still over a drop: only where the asphalt carries it
+                    on = surface.height(P[hung, 0], P[hung, 1], "near", zhint=h[hung])
+                    keep[np.flatnonzero(hung)[~(np.abs(on - h[hung]) < 0.3)]] = False
                 for k, lst in enumerate(tree.query_ball_point(P, 12.0)):
                     for j in lst:
                         if st["seg"][j] == sg["id"] or kind[j] == "path" or abs(zl[j] - h[k]) > 3.0:
@@ -624,7 +681,7 @@ def motorway_rails(level_dir, ground):
     return out
 
 
-def build(level_dir, level_name, scene, road_fn=None):
+def build(level_dir, level_name, scene, road_fn=None, built=None):
     import area
     runs = [r for r in json.load(open(os.path.join(WORK, "guardrails_final.json")))
             if len(r["pts"]) and area.in_zone(np.array(r["pts"])[:, 0], np.array(r["pts"])[:, 1]).all()]
@@ -648,13 +705,20 @@ def build(level_dir, level_name, scene, road_fn=None):
     for r in measured:
         items += modules(r["pts"], r["side"])
     # the rest of the network: the rails seen in the panoramas, on the edge of the road as built
-    extra = join_runs(sv_runs(runs))
+    seen = sv_runs(runs)
+    if ZONE:
+        import network
+        import network_surface
+        segs, st, _ = network.load()
+        m = np.isin([segs[k]["class"] for k in st["seg"]], MOTORWAY_CLASSES)
+        seen = off_motorways(seen, np.column_stack([st["x"], st["y"]])[m], network_surface.load()["z"][m], 0.5 * st["width"][m])
+    extra = join_runs(seen)
     if road_fn is not None and extra:
         for r in extra:
             r["pts"] = to_edge(r["pts"], r["side"], road_fn, dtm.sample)
     extra = open_crossings(extra)
     if ZONE:                                  # the motorways of a Ticino zone (not in the Malcantone build)
-        mw = motorway_rails(level_dir, dtm.sample)
+        mw = motorway_rails(level_dir, dtm.sample, built)
         extra += mw
         print("motorway guard rails: %d runs, %.1f km" % (len(mw), sum(length(r["pts"]) for r in mw) / 1000))
     # where a panorama run lies along a rail laid already (on the edge of the road as built, two runs can

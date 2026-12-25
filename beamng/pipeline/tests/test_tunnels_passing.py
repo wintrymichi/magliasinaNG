@@ -66,3 +66,63 @@ def test_an_underpass_stays_under_the_road_over_it():
     tb = box(30.0)                                          # and here its ends are too near
     tb.under(Flat(1.8))
     assert tb.sticks > tunnels.BOX_STICKS
+
+
+class Beside:
+    """The meshes in front of a portal at y = 0: a lane 5 m wide right of the line (x 0 to 5), a road 6.5 m over it left of x = -1."""
+
+    def __init__(self, wall=-1.0):
+        self.wall = wall
+
+    def height(self, x, y, kind, zhint, dz=3.0):
+        z = 506.5 if x < self.wall else 500.0 if (self.wall < -9 or x >= 0) and x <= 5 else np.nan
+        return z if abs(z - zhint) < dz else np.nan
+
+
+def portal():
+    tb = box(60.0)
+    tb.live = [True, False]
+    tb.cw, tb.half = 9.0, np.full(len(tb.s), 4.5)
+    tb.hw = tb.cw / 2 + tunnels.WALK
+    tb.hw_out = tb.hw + tb.shell
+    tb.ahead[0] = np.full(len(tunnels.AHEAD), 500.0)
+    return tb
+
+
+def test_a_tube_starts_beside_the_road_over_its_mouth():
+    tb = portal()
+    tb.room(Beside())
+    assert 1.5 < tb.P[0, 0] < 3.0 and abs(tb.P[-1, 0]) < 1e-6           # the mouth goes to the lane, the far end stays
+    assert tb.half[0] < 2.6 and tb.half[-1] == 4.5
+    assert tb.P[0, 0] - tb.half[0] > -0.6
+    tb = portal()                                                       # nothing over it: as it was
+    tb.room(Beside(wall=-50.0))
+    assert tb.room_at == [None, None] and abs(tb.P[0, 0]) < 1e-6 and tb.half[0] == 4.5
+
+
+def test_the_strip_of_a_road_over_a_tube():
+    tb = portal()
+    top = 500.0 + tb.crown + tb.shell
+    across = [[-30, 20, top + 1, 8], [30, 20, top + 1, 8]]
+    area, _, over = tunnels.lid_area(tb, across)
+    assert abs(area.area - 8 * 2 * (tb.hw_out + tunnels.HEAD_W + 2)) < 1.0 and over.contains(area.buffer(-0.01))
+    assert tunnels.lid_area(tb, [[x, y, z + 5, w] for x, y, z, w in across]) is None        # a bridge far over it
+    assert tunnels.lid_area(tb, [[x, y, 500, w] for x, y, _, w in across]) is None          # a road at its floor
+    front = tunnels.lid_area(tb, [[-30, -4, top + 1, 6], [30, -4, top + 1, 6]])[0]
+    import shapely
+    assert not front.intersects(shapely.box(-4.5, -8, 4.5, -0.1))                           # never over the way out
+
+
+def test_the_ai_road_follows_its_portal(tmp_path):
+    import json
+    d = tmp_path / "main" / "MissionGroup" / "AIRoads"
+    d.mkdir(parents=True)
+    f = d / "items.level.json"
+    f.write_text("".join(json.dumps({"class": "DecalRoad", "name": n, "nodes": q}) + "\n" for n, q in (
+        ("in", [[0, y, 500, 9] for y in (-80, -60, -40, -20, -10, 0)]), ("across", [[-20, 1, 500, 5], [0, 1, 500, 5]]))))
+    tb = portal()
+    tb.room(Beside())
+    assert tunnels.ai_aside(tb, str(tmp_path)) == 1
+    a, b = tunnels.read_items(str(f))
+    assert abs(a["nodes"][-1][0] - tb.P[0, 0]) < 0.01 and a["nodes"][-1][3] < 5.5 and a["nodes"][0] == [0, -80, 500, 9]
+    assert b["nodes"][-1][0] == 0
