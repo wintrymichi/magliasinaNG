@@ -150,3 +150,21 @@ def test_signals_json():
     assert len(ids) == len(set(ids))
     ctrl = {c["id"] for c in out["controllers"]}
     assert all(i["controllerId"] in ctrl and i["dir"][2] == 0.0 for i in out["instances"])
+
+
+def test_motorway_lanes_ease_over_a_jump_of_the_edge():
+    """A bridge of 15 m where the measured edge jumps 3 m: the lanes go aside slowly, stay inside the edge and do not break at the joins."""
+    from types import SimpleNamespace as NS
+
+    def road(x0, x1, eL):
+        s = np.arange(0.0, x1 - x0 + 0.01, 0.5)
+        return NS(oneway=True, n_lanes=2, X=np.c_[x0 + s, 0 * s], s=s, eL=np.full(len(s), eL), eR=np.full(len(s), -5.0))
+    roads = [road(0, 200, 5.0), road(200, 215, 8.0), road(215, 400, 6.0)]
+    mr.ease_lanes(roads[::-1])
+    off = mr.R["edge_off"]
+    for r in roads:
+        a, b = r.lanes_between
+        assert (a <= r.eL - off + 0.17).all() and (b >= r.eR + off - 0.17).all()      # the rounding of a corner, on the asphalt
+        assert np.abs(np.diff(a) / np.diff(r.s)).max() <= 1 / mr.MOTORWAY_EASE + 1e-6
+    for p, q in zip(roads, roads[1:]):
+        assert abs(p.lanes_between[0][-1] - q.lanes_between[0][0]) < 0.05

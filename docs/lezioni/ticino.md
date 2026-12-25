@@ -2136,3 +2136,7 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   8.2 km of 456 without a floor, 4.7 km with steps. Mistakes made while writing it: the ground just under a road can be nearer to the line
   than the road (take the highest within 0.6 m); a line up to 1 m beside the middle of a narrow road is no fault (try +-0.5 and 1 m beside it).
 - A shell that has sourced a file with MAGLIASO_LEVEL_DIR hands it to the build started from it: the build wrote over another copy.
+- **Lane lines of the motorways** followed the measured edge and made an S wherever it jumps (a bridge whose deck goes on over the median, a lay-by,
+  a slip road). `markings_rules.ease_lanes` joins the carriageways that follow one another and lets the lanes go aside by 1 m in 40 m at most.
+  First tried road by road: a bridge of 15 m is a road of its own, so the jump stayed at its two ends.
+- `--finish markings` on a level that already has its markings stops with "invalid literal for int()": rerun it on a copy of the stages.
