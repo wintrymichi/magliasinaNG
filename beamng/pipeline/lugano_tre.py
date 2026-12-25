@@ -31,6 +31,21 @@ def glow(picture, k=0.6):
     return {"emissiveMap": picture, "emissiveFactor": [k, k, k]}
 
 
+def packed(rng, fill):
+    """riva.atlas with the pictures put in by height, so that more of them fit: fill(A, rng) as there."""
+    class Tray:
+        def __init__(self):
+            self.all = []
+
+        def put(self, name, img):
+            self.all.append((name, img))
+
+    t = Tray()
+    fill(t, rng)
+    t.all.sort(key=lambda x: -x[1].size[1])
+    return atlas(rng, lambda A, _: [A.put(*x) for x in t.all])
+
+
 def slab(mesh, mat, poly, z, col, tile=1.0, up=True):
     """A flat shape of the (u, v) plane, holes allowed, at the height z."""
     for g in getattr(poly, "geoms", [poly]):

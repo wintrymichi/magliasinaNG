@@ -2289,7 +2289,21 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   `drive_check` counted it as `ground` 0.015 km: a small number can be a closed main road, look at every event of a 6 m road. Now the mound ends
   `ROAD_OVER` under the AI roads that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
 
-<<<<<<< HEAD
+## The arena, the campus and the funicular of Lugano (2026-12-25, `lugano_tre`)
+
+- **Look for the news of a place before the model**: the survey still has the old stadium of Cornaredo and only the raw volume of the new arena. Asked of the
+  web, the old one came down from July 2026 and the new one opened. The survey's ring had become plastered houses with shutters round a yard.
+- **Coordinates guessed for the photo run were wrong** (the lower station of the funicular 130 m off): 648 pictures of the wrong street. Take the place from the
+  OpenStreetMap data of a first small run, then ask for the photos.
+- The dressing of case_auto stands up to 1.5 m before a wall: the outline of a building made anew needs 1.4-1.8 m round it, or shutters and
+  window frames stay in the air. `FACADES` that keep the walls take 2.2 m already.
+- A camera of render3d set at "ground + 1.7 m" is UNDER a floor laid above the ground (the pitch, 0-2 m over the terrain): it shows the asphalt below.
+- `Frame(a, b)`: v is on the left of a -> b. The rows of solar panels of the hall went over the pitch because they were laid at negative v (outside).
+- One shape for the whole funicular would be 1.3 km long and never culled: three groups (`lugano_funi_basso`, `_medio`, `_alto`), each with its own atlas.
+- An atlas overflows sooner when tall and flat pictures come mixed: `lugano_tre.packed` puts them in by height (2,310 rows became fewer than 2,048).
+- `from comp import *` in a scratch script brought the pipeline's `osm` module in place of my own `osm.py`: never name a scratch file like a pipeline module.
+- The track of the funicular was in the level already (railway.py): look with `level_shapes` before modelling something that "is missing".
+
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
