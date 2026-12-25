@@ -62,3 +62,7 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
   bare variable.
 - `macos-14` runners do not exist any more ("The configuration 'macos-14-arm64-us-default' is not supported"): the second Apple Silicon
   machine in the test matrix is `macos-26`.
+- BeamMac 0.1.1 could not be installed by anybody on 2026-12-25: its setup downloads `Template-1.0.24.tar.xz` from Sikarugir-App/Wrapper, which
+  keeps only the newest ones (1.0.30 and 1.0.31 then): 404. Found only by the test with the real BeamMac on Apple Silicon. The app now takes the parts
+  from a Template that is online (`BeamMac.libraries`). `install_mac.sh` and the guide on the site send people to BeamMac's own Install button: that
+  still stops until its author updates it.

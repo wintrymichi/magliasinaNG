@@ -84,13 +84,14 @@ final class MacSetup: ObservableObject {
 
     private func tools() async throws -> BeamMac {
         let b: BeamMac
-        if let there = BeamMac.find() { b = there } else { b = try await BeamMac.install { self.parts[.tools] = $0 * 0.1 } }
+        if let there = BeamMac.find() { b = there } else { b = try await BeamMac.install { self.parts[.tools] = $0 * 0.05 } }
         beamMac = b
         if !b.toolsReady {
             if !URL(fileURLWithPath: "/Library/Apple/usr/libexec/oah/libRosettaRuntime").exists, Env["MAGLIASINA_FORCE_ARM"] == nil {
                 // macOS asks for the password itself, as when BeamMac installs it
                 try await Shell.run("/usr/bin/osascript", ["-e", "do shell script \"/usr/sbin/softwareupdate --install-rosetta --agree-to-license\" with administrator privileges"])
             }
+            try await b.libraries { self.parts[.tools] = 0.05 + $0 * 0.25 }
             let lines = Lines()
             let code = try await b.run("setup") { l in
                 lines.add(l)
@@ -98,7 +99,7 @@ final class MacSetup: ObservableObject {
                 if let r = l.range(of: #"\[\d+/\d+\]"#, options: .regularExpression) {
                     let n = l[r].dropFirst().dropLast().split(separator: "/").compactMap { Double($0) }
                     Log.write("BeamMac: " + l)
-                    Task { @MainActor in self.parts[.tools] = 0.1 + 0.9 * (n[0] - 1) / max(1, n[1]) }
+                    Task { @MainActor in self.parts[.tools] = 0.3 + 0.7 * (n[0] - 1) / max(1, n[1]) }
                 }
             }
             guard code == 0, b.toolsReady else {

@@ -143,6 +143,43 @@ struct BeamMac {
 
     // ---------------------------------------------------------------------------------------------- installing BeamMac
 
+    /// Wine's libraries and D3DMetal come out of a "Template" of the Sikarugir project, which deletes the old ones: the one BeamMac
+    /// 0.1.1 asks for (1.0.24) is gone and its setup stops with a 404 (2026-12-25). Then the parts come from one that is still
+    /// there, put where bin/setup looks for them first. Nothing of BeamMac is changed.
+    func libraries(_ progress: @escaping @MainActor (Double) -> Void) async throws {
+        let engines = root.folder("engines"), parts = ["frameworks": "Frameworks", "dxmt": "SharedSupport/renderer/dxmt", "d3dmetal": "SharedSupport/renderer/d3dmetal"]
+        if parts.keys.allSatisfy({ engines.folder($0).isFolder }) { return }
+        let script = (try? String(contentsOf: bin.deletingLastPathComponent().file("lib/common.sh"), encoding: .utf8)) ?? ""
+        guard let line = script.range(of: #"TEMPLATE_VERSION="[0-9.]+""#, options: .regularExpression) else { return }
+        let wanted = "Template-" + script[line].split(separator: "\"")[1] + ".tar.xz"
+        guard let r = try await GitHub.byTag("v1.0", of: "Sikarugir-App/Wrapper"), !r.assets.contains(where: { $0.name == wanted }) else { return }
+        let there = r.assets.filter { $0.name.hasPrefix("Template-") && $0.name.hasSuffix(".tar.xz") && $0.sha256 != nil }
+        // 1.0.31 is the one tried with BeamMac 0.1.1
+        guard let a = there.first(where: { $0.name == "Template-1.0.31.tar.xz" }) ?? there.max(by: { $0.updated < $1.updated }) else { return }
+        Log.write("\(wanted) is not online any more, taking \(a.name)")
+        let data = try await Self.download(a, progress)
+        let tmp = root.folder("downloads/template-" + UUID().uuidString)
+        try Folder.make(tmp)
+        try Folder.make(engines)
+        defer { tmp.remove() }
+        try data.write(to: tmp.file(a.name))
+        guard try await Shell.run("/usr/bin/tar", ["-xJf", tmp.file(a.name).path, "-C", tmp.path]) == 0,
+              let contents = tmp.contents.first(where: { $0.pathExtension == "app" })?.folder("Contents") else { throw Failure("\(a.name) does not open") }
+        for (name, path) in parts {
+            engines.folder(name).remove()
+            try FileManager.default.moveItem(at: contents.folder(path), to: engines.folder(name))
+        }
+    }
+
+    private static func download(_ a: Asset, _ progress: @escaping @MainActor (Double) -> Void) async throws -> Data {
+        let ranges = Ranges(a)
+        let watch = Task { @MainActor in
+            while !Task.isCancelled { progress(Double(ranges.bytes) / Double(max(1, a.size))); try await Task.sleep(nanoseconds: 300_000_000) }
+        }
+        defer { watch.cancel() }
+        return try await ranges.all()
+    }
+
     /// The newest BeamMac from its author's releases, checked by GitHub's sha256, into Applications.
     static func install(_ progress: @escaping @MainActor (Double) -> Void) async throws -> BeamMac {
         guard let r = try await GitHub.latest("jx-grxf/BeamMac"), let dmg = r.assets.first(where: { $0.name.hasSuffix(".dmg") }), dmg.sha256 != nil
@@ -151,13 +188,8 @@ struct BeamMac {
         let tmp = FileManager.default.temporaryDirectory.folder("beammac-" + UUID().uuidString)
         try Folder.make(tmp)
         defer { tmp.remove() }
-        let ranges = Ranges(dmg)
-        let watch = Task { @MainActor in
-            while !Task.isCancelled { progress(Double(ranges.bytes) / Double(max(1, dmg.size))); try await Task.sleep(nanoseconds: 300_000_000) }
-        }
-        defer { watch.cancel() }
         let file = tmp.file("BeamMac.dmg"), mount = tmp.folder("disk")
-        try await ranges.all().write(to: file)
+        try await download(dmg, progress).write(to: file)
         try Folder.make(mount)
         guard try await Shell.run("/usr/bin/hdiutil", ["attach", file.path, "-nobrowse", "-readonly", "-mountpoint", mount.path]) == 0 else { throw Failure("the disk image does not open") }
         do {

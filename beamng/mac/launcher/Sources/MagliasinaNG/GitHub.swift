@@ -102,6 +102,7 @@ enum GitHub {
 
     /// The newest release of another repository.
     static func latest(_ repo: String) async throws -> Release? { release(try await json("releases/latest", repo)) }
+    static func byTag(_ tag: String, of repo: String) async throws -> Release? { release(try await json("releases/tags/" + tag, repo)) }
 
     static func byTag(_ tag: String) async throws -> Release? {
         if let r = release(try await json("releases/tags/" + tag)) { return r }
