@@ -4,7 +4,8 @@ The project website, at **https://wintrymichi.ch**. The domain is hosted at orcw
 
 | File | What it is |
 |---|---|
-| `index.html` | the home page: hero, what is new in the latest version, the roadmap |
+| `index.html` | the home page: the 3D journey, Ticino, what is new in the latest version, the roadmap |
+| `home3d.js`, `model/` | the 3D model behind the first part of the home page (WebGL 2, no library): scrolling takes the Malcantone apart and builds it again (outline, ground, roads, houses, woods), then drives from Magliaso to Pura at night. `POSES` holds the camera and the layers of each `.stage` of `index.html`. The data are the released level's own, thinned out by `tools/make_model.py`; a browser without WebGL 2 gets pictures. After a new release rerun the tool if the ground, the houses or the trees changed, and raise `V` in `home3d.js` and the `?v=` of the preload |
 | `showcase.html`, `map.html`, `gallery.html`, `how-its-made.html`, `download.html` | one page per part of the site (trailer and community video; the map, its numbers and the drives; the screenshots; how it is made and the known limits; install, requirements and support). Old one-page links (`/#map`, `/#install`...) are sent to them by a script in the head of `index.html` |
 | `style.css` | the one style sheet of every page; no build step, no framework |
 | `sitemap.xml`, `robots.txt` | the pages and their language addresses (`?lang=xx`) for search engines; update `lastmod` when a page changes |
