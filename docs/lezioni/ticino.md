@@ -2140,3 +2140,11 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   a slip road). `markings_rules.ease_lanes` joins the carriageways that follow one another and lets the lanes go aside by 1 m in 40 m at most.
   First tried road by road: a bridge of 15 m is a road of its own, so the jump stayed at its two ends.
 - `--finish markings` on a level that already has its markings stops with "invalid literal for int()": rerun it on a copy of the stages.
+- **Walls of a subway across the road over it**: three kerbs of 0.2 m over the A2 at Lugano Nord. The survey draws the walls of a stream or
+  subway under the road too, and `walls.measure` makes a wall 0.25 m high at least, under the 0.3 m of FREE_OVER. In the zones such a piece is cut
+  (`walls.kerb_across`). First tried with the height of the paving (`ctx["surface"]`): it has no data in a zone, use the way's own stations.
+- **An underpass too high under a road** although `under` lowers it: its line ran on under a hill, and only the stations under the hill counted
+  (0.7 of the highest ground). Its AI road was also tied to a street 15 m over its closed end (now LINK_DZ).
+- The whole of ti_1_0 can be built in the cloud container: 25 min of stages with NET_WORKERS=4 (one worker: over an hour), it needs work/ortho.tif
+  (a flat colour does), then markings, motorway, tunnels and drive_check in 8 min.
+- Two extents that overlap give the same roads to the centimetre (lugsud inside ti_1_0, 4158 nodes): zones meet at their edges.

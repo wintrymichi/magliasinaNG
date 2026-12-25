@@ -54,6 +54,7 @@ HEAD_W = 1.6            # m of headwall beside the shell
 HEAD_UP = 1.4           # m of headwall over the shell
 AHEAD = np.arange(0.0, 14.0)       # m in front of a portal where the height of the road is read (Tube.ahead)
 JOIN_REACH = 6.0        # m: a portal with no road or track this near is closed
+LINK_DZ = 1.5           # m between a portal and the AI road its own one is joined to
 LINK = 5.0              # m of floor in front of a road portal, under the road's own mesh
 APRON = 1.6            # m of floor in front of a headwall's face (one terrain square and a bit)
 FOOT = 0.4              # m a headwall's side goes under the lowest ground at its edge
@@ -92,6 +93,7 @@ EASE = 40.0             # m along which a tube goes from its own line to the mid
 EASE_MAX = 5.0          # m, no more than this
 BOX = 12.0              # exponent of the flat ceiling of an underpass (2: the round vault)
 BOX_CROWN = (2.5, 4.6)  # m, its clear height, by the ground over it
+BOX_OVER = 5.0          # m of ground over its floor that make it an underpass of full height
 BOX_SHELL = 0.3         # m of concrete round it
 BOX_SINK_MAX = 0.15     # ... where that is still not enough
 BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
@@ -653,7 +655,8 @@ class Tube:
             return
         g = np.max([ter.sample(self.P[:, 0] + self.N[:, 0] * o, self.P[:, 1] + self.N[:, 1] * o)
                     for o in (0.0, -self.hw / 2, self.hw / 2)], axis=0) - self.floor
-        over = g > max(1.5, 0.7 * float(g.max()))           # the stations under the road, not the slopes at the portals
+        # the stations under the road, not the slopes at the portals (nor only those under a hill higher than the road)
+        over = g > max(1.5, 0.7 * min(float(g.max()), BOX_OVER))
         if not over.any():
             return
         room = g - self.shell - 0.3
@@ -1288,9 +1291,12 @@ def tunnels_step(root, report=None):
         ends = [(tb.P[i], tb.T[i]) for i, e in ((0, 0), (-1, 1)) if tb.live[e]]
         why = "%.1f m too high for the road over it" % tb.sticks if tb.sticks > BOX_STICKS else \
             "a portal on another road" if outside and any(outside.across(p, t, tb.hw_out) for p, t in ends) else None
+        dead = sum(tb.live) == 1 and not any(tb.joined) and not getattr(tb, "through", False)
+        if dead and why is None:                            # a garage or a cellar: a concrete box into the edge of the road over it
+            why = "one end leads nowhere"
         if why is None:
             continue
-        small = tb.cw < BOX_SMALL and not any(tb.joined)
+        small = (tb.cw < BOX_SMALL or dead and tb.cw <= BOX_SMALL + 0.1) and not any(tb.joined)
         if small:
             shallow.append(tb)
         print("tunnels: underpass at %s, %.1f m wide, %s: %s" % (tb.P[len(tb.P) // 2, :2].round().tolist(), tb.cw, why,
@@ -1425,8 +1431,11 @@ def ai_road(tb, lv):
         E = np.array(ends)
         tree = cKDTree(E[:, :2])
         for j in (0, -1):
-            d, k = tree.query(nodes[j][:2])
-            if d < 15.0:
+            d, k = tree.query(nodes[j][:2], k=min(12, len(E)))
+            d, k = np.atleast_1d(d), np.atleast_1d(k)       # at the height of the portal: a street 15 m over a closed end is none
+            ok = np.flatnonzero((d < 15.0) & (np.abs(E[k, 2] - nodes[j][2]) < LINK_DZ + 0.15 * d))
+            if len(ok):
+                k = k[ok[0]]
                 nodes.insert(0 if j == 0 else len(nodes), [float(E[k, 0]), float(E[k, 1]), float(E[k, 2]), float(tb.cw)])
     art = tb.props.get("OBJEKTART", "")
     out = {"name": "tunnel_" + re.sub(r"\W+", "_", tb.props.get("NAME") or art).strip("_").lower(), "class": "DecalRoad",
