@@ -65,7 +65,8 @@ AREA_R, AREA_MAX = 400.0, 8  # at most this many spots within AREA_R of one anot
 BLD_GAP = 0.6               # m from any wall point
 TILE = 512.0
 NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
-    "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
+    "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0),          # Piazza Riforma, Lugano
+               (6655.0, 1590.0, 6800.0, 1668.0)],         # the Palazzo dei Congressi and Piazza Castello
     "ti_1_2": [(5010.0, 17870.0, 5945.0, 17992.0)],       # Cadenazzo by hand: its boards stand where the photos show them
 }
 CELL = (1024, 488)          # px per poster

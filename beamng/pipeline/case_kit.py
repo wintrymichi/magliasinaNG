@@ -263,9 +263,10 @@ def push_back(s, pos, blds):
     return s[:m.start(2)] + text + s[m.end(2):], n
 
 
-def run_step(group, buildings, textures, root, report=None, origin_z=None, near=60.0, mats=None):
+def run_step(group, buildings, textures, root, report=None, origin_z=None, near=60.0, mats=None, wide=()):
     """Cut the old pieces under `buildings` and write the group's shapes, textures, materials and items.
-    textures(): (files {key: PIL image}, Atlas); the files become t_<group>_<key>.png."""
+    textures(): (files {key: PIL image}, Atlas); the files become t_<group>_<key>.png. wide: more groups of the level
+    (fences, garden walls, boards), cut only by the buildings with WIDE = True."""
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
@@ -297,7 +298,7 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
 
     centres = [b.F.W(*np.asarray(o.centroid.coords[0]), 0)[:2] for b, o in outlines]
     for f in zi.namelist() if near > 0 else ():      # near=0: a group that cuts nothing
-        if not f.endswith("items.level.json") or not any(f"/MissionGroup/{grp}/" in f for grp in CUT_GROUPS):
+        if not f.endswith("items.level.json") or not any(f"/MissionGroup/{grp}/" in f for grp in (*CUT_GROUPS, *wide)):
             continue
         for l in zi.read(f).decode("utf-8").splitlines():
             if not l.strip():
@@ -313,7 +314,9 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
             V = optimize_level.parse(s)[0] + pos
             if not any((np.hypot(V[:, 0] - c[0], V[:, 1] - c[1]) < near).any() for c in centres):
                 continue
-            if "/MissionGroup/props/" in f:
+            if any(f"/MissionGroup/{grp}/" in f for grp in wide):
+                outs = [(b, o) for b, o in outlines if getattr(b, "WIDE", False)]
+            elif "/MissionGroup/props/" in f:
                 outs = prop_outlines
             elif f.endswith("/MissionGroup/buildings/items.level.json"):
                 # the building shells: a shop front laid on a kept building (KEEP_WALLS) leaves them whole, or a
