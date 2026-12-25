@@ -58,6 +58,31 @@ namespace MagliasinaLauncher
             StartPerfWatch();
             StartDiaryWatch();
             StartChecks();
+            TopBar.SizeChanged += (o, e) => FitTopBar();
+            foreach (FrameworkElement c in TopBar.Children) c.SizeChanged += (o, e) => FitTopBar();
+        }
+
+        /// <summary>The bar with the tabs and the buttons is wider than the window (screenshots: an error).</summary>
+        public bool TopBarCut { get; private set; }
+
+        /// <summary>Three tabs and long words (French, Portuguese, Russian) pushed the settings button out of the bar: the
+        /// leaderboards are then only their icon, with the word as tooltip.</summary>
+        void FitTopBar()
+        {
+            if (TopBar.ActualWidth <= 0) return;
+            double Needed()
+            {
+                // a Measure does nothing while the element itself is not marked: the word's change only marks its own parent
+                for (DependencyObject d = BoardsText; d != null && d != TopBar; d = VisualTreeHelper.GetParent(d)) (d as UIElement)?.InvalidateMeasure();
+                double sum = 0;
+                foreach (UIElement c in TopBar.Children) { c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)); sum += c.DesiredSize.Width; }
+                return sum;
+            }
+            BoardsText.Visibility = Visibility.Visible;
+            if (Needed() > TopBar.ActualWidth) BoardsText.Visibility = Visibility.Collapsed;
+            TopBarCut = Needed() > TopBar.ActualWidth;
+            foreach (UIElement c in TopBar.Children) c.InvalidateMeasure();
+            TopBar.InvalidateMeasure();
         }
 
         // ------------------------------------------------------------------------------------------------ texts
@@ -176,8 +201,8 @@ namespace MagliasinaLauncher
             user = BeamNG.FindUserFolder(s, game);
             inst = new Installer(s, user);
             inst.Prune();
-            // hidden from everybody since 1.17.1, also with the Ticino installed (its mods stay off): only `--ticino-tab on` shows it
-            TicinoTab.Visibility = s.ShowTicino && TicinoMods.Installed(user) ? Visibility.Visible : Visibility.Collapsed;
+            // for everybody since 1.19 (michi 2026-12-24), installed or not
+            TicinoTab.Visibility = s.TicinoHidden ? Visibility.Collapsed : Visibility.Visible;
             CountFast();
             _ = FindOthers();
         }
@@ -512,11 +537,12 @@ namespace MagliasinaLauncher
             Message(T.Get("nogame.found"));
         }
 
-        void Play()
+        async void Play()
         {
             try
             {
                 if (BeamNG.Running()) { Message(T.Get("game.starting")); return; }
+                if (!await SafetyRead()) return;
                 BeamMP.ClearJoinRequest(user);     // a «Gioca online» whose game never started must not join now
                 inst.FixDb();
                 TicinoMods.Off(user);

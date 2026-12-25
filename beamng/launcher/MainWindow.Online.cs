@@ -445,6 +445,7 @@ namespace MagliasinaLauncher
                 if (!GameThere()) return;
                 if (BeamMP.Running()) { OnlineMsg(T.Get("online.running")); return; }
                 if (BeamNG.Running()) { OnlineMsg(T.Get("online.game.running"), true); return; }
+                if (!await SafetyRead()) return;
                 onlineExe = BeamMP.FindLauncher(s);
                 Stats.Send(s, "online_play", new Dictionary<string, object> { ["same_map"] = SameMapAsServer(onlineInfo) ? 1 : 0, ["beammp"] = onlineExe != null ? 1 : 0 });
             }

@@ -57,6 +57,9 @@ namespace MagliasinaLauncher
             TicinoDot.Fill = B(colour);
         }
 
+        /// <summary>The whole Ticino, as big as the release is now.</summary>
+        string TicinoSize => T.Size(ticinoRel == null ? 55L << 30 : Ticino.Zips(ticinoRel).Sum(a => a.Size));
+
         /// <summary>The Ticino card instead of the map's; the notes below show the Ticino release's.</summary>
         void RenderTicino()
         {
@@ -65,7 +68,7 @@ namespace MagliasinaLauncher
             TicinoCard.Visibility = Visibility.Visible;
             ChannelHint.Text = T.Get("ticino.hint");
             TicinoTitle.Text = T.Get("ticino");
-            TicinoWarn.Text = T.Get("ticino.warn");
+            TicinoWarn.Text = T.F("ticino.warn", TicinoSize);
             TicinoPageText.Text = T.Get("ticino.page");
             TicinoRemoveText.Text = T.Get("ticino.remove");
             TicinoUpdateText.Text = T.Get("ticino.reinstall");
@@ -205,21 +208,29 @@ namespace MagliasinaLauncher
             _ = TicinoRunInstaller(true);
         }
 
-        void TicinoPlay()
+        async void TicinoPlay()
         {
             try
             {
                 if (BeamNG.Running() || TicinoMods.Watching()) { TicinoMsg(T.Get("game.starting")); return; }
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
+                if (!await SafetyRead()) return;
                 BeamMP.ClearJoinRequest(user);
                 Perf.Started(s, user, "ticino");
                 FastStart.RestoreIfIdle();
-                TicinoMods.Play(user);     // its mods on, and off again when the game ends
+                var start = TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
                 Stats.Send(s, "ticino_start");
                 TicinoMsg(T.Get("ticino.starting"));
+                string u = user;
+                if (await Task.Run(() => start.WaitForExit(180000)) && start.ExitCode != 0)
+                {
+                    string why = Ticino.StartError(u);
+                    Log.Write($"ticino start failed ({start.ExitCode}): {why}");
+                    TicinoMsg(T.F("ticino.start.failed", why, Ticino.StartLog(u)), true);
+                }
             }
             catch (Exception x)
             {
@@ -297,7 +308,7 @@ namespace MagliasinaLauncher
 
         void TicinoFolder_Click(object sender, RoutedEventArgs e)
         {
-            string p = PickFolder(T.Get("ticino.folder.pick"), s.TicinoFolder ?? inst.Mods);
+            string p = PickFolder(T.F("ticino.folder.pick", TicinoSize), s.TicinoFolder ?? inst.Mods);
             if (p == null) return;
             // mods itself (or a folder in it) is the default: no junction needed
             if (p.TrimEnd('\\').StartsWith(inst.Mods.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) p = null;

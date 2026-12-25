@@ -78,8 +78,8 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Stable | Nightly, and the settings -->
-      <DockPanel Grid.Row="0" LastChildFill="False">
+      <!-- Stable | Nightly, and the settings; the word beside the leaderboards goes when it does not fit (FitTopBar) -->
+      <DockPanel x:Name="TopBar" Grid.Row="0" LastChildFill="False">
         <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
@@ -1038,7 +1038,7 @@
       </Border>
     </Border>
 
-    <!-- «it's a game»: at the first start, above everything else, and from the line on the photo (MainWindow.Safety.cs) -->
+    <!-- «it's a game»: at the first start and before every start of a map, above everything else, and from the line on the photo (MainWindow.Safety.cs) -->
     <Border x:Name="SafetyPanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="30">
       <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,28" Width="560"
               HorizontalAlignment="Center" VerticalAlignment="Center">

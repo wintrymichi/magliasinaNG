@@ -70,6 +70,7 @@ namespace MagliasinaLauncher
             diaryTimer.Tick += async (o, e) => await DiaryTick();
             diaryTimer.Start();
             Closed += (o, e) => { MarkKey(false); discord.Dispose(); };
+            _ = DiaryTick();
         }
 
         async Task DiaryTick()
@@ -83,8 +84,7 @@ namespace MagliasinaLauncher
                 MarkKey(now != null);
                 if (now == null) drivingSince = null;
                 else if (drivingSince == null) drivingSince = DateTime.UtcNow;
-                if (now != null && s.DiscordStatus && (now.Level != "ticino" || s.ShowTicino)) await discord.Show(now.Place == null ? T.Get("discord.driving") : T.F("discord.near", now.Place), LevelName(now.Level), drivingSince);
-                else await discord.Show(null, null, null);
+                await ShowOnDiscord(running, now);
                 if (running) diaryGame = true;
                 else if (diaryGame)
                 {
@@ -96,6 +96,22 @@ namespace MagliasinaLauncher
             }
             catch (Exception x) { Log.Write("diary: " + x.Message); }
             finally { diaryBusy = false; }
+        }
+
+        /// <summary>Driving on our levels: where. Loading one: that. Game closed: the launcher is open. Another map or the
+        /// game's menu: nothing, there BeamNG's own status is the right one.</summary>
+        async Task ShowOnDiscord(bool running, Diary.Now now)
+        {
+            string loading = running && now == null ? Diary.Loading(user, s.GameStartedAt) : null;
+            if (!s.Diary || !s.DiscordStatus || running && now == null && loading == null || s.TicinoHidden && (now?.Level ?? loading) == "ticino")
+            {
+                await discord.Show(null, null, null);
+                return;
+            }
+            if (now != null) await discord.Show(now.Place == null ? T.Get("discord.driving") : T.F("discord.near", now.Place), LevelName(now.Level), drivingSince);
+            else if (loading != null) await discord.Show(T.Get("discord.loading"), LevelName(loading), null);
+            else await discord.Show(T.Get("discord.idle"), T.Get("discord.ready"), null);
+            if (running && discord.Showing) Diary.DiscordShown(user);
         }
 
         /// <summary>The second line of the Discord status, in the launcher's language like the first and the button.</summary>
