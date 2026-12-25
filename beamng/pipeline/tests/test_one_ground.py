@@ -2,6 +2,7 @@
 road_humps, pavements, wall_tops and ground_colours."""
 import json
 import os
+from types import SimpleNamespace
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -353,3 +354,15 @@ def test_a_zone_keeps_the_bank_material_for_the_tunnels_built_later(tmp_path, mo
     out = {}
     og.drop_skin(types.SimpleNamespace(zi=zi, lv=LV, shapes=types.SimpleNamespace(tiles=[])), out)
     assert list(json.loads(out[f"{LV}/art/shapes/terrain_skin/terrain_skin.materials.json"])) == ["mp_steep_bank"]
+
+
+def test_a_shape_that_was_all_bank_goes_with_its_object(tmp_path):
+    import bng
+    P, T = sheet(0, 10, 0, 10, lambda x, y: 30 + 0 * x)
+    root = level(tmp_path, lambda x, y: 30 + 0 * x, [("roads/surfaces", f, "mp_road_asphalt", (P, T)) for f in ("road_a", "road_b")])
+    zi = bng.LevelFiles(root)
+    shp, items = f"{LV}/art/shapes/road_a.cdae", f"{LV}/main/MissionGroup/roads/surfaces/items.level.json"
+    out = {shp: b"", "x/keep.json": b""}
+    og.drop_emptied(SimpleNamespace(zi=zi, lv=LV), out)
+    assert out[shp] is None and out["x/keep.json"] == b""
+    assert [json.loads(r)["name"] for r in out[items].decode().splitlines()] == ["road_b"]

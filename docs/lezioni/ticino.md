@@ -2187,5 +2187,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the A2 in swissTLM3D and was a slab across both carriageways: `dati/quote_svincoli.json` + `network.lifted`. Look at "low" on a motorway first.
 - **"left out::" in a log is a fault too**: `lod` and `perf_collision` of ti_1_2 were skipped for the whole zone because the tunnels step had cut a
   traffic island down to no triangle. The job stays green and there is no failed step. Search for `Traceback`, `is not defined` AND `left out::`.
+- **A hand-made step must not find its place by the name of an AI road.** colomba_tornanti took "strada_cantonale_i1_0"; ai_graph cuts the
+  roads and in ti_0_0 and ti_0_m1 that name was a piece a few metres long: 27 posts in one point, tubes with no length, NaN vertices. The
+  step ended well and the fault came out an hour later in cartelloni ("'x' must be finite"). Look for the first RuntimeWarning "invalid
+  value encountered in divide" in the finishing log: it names the step. The line is a constant now (AXIS).
+- **An empty bytes object is not "no change"**: `level_shapes.mended` returns b"" for a .dae with no face left and one_ground wrote it as an
+  empty road shape (ti_m3_5, a tile that was only a bank): props_off_road stopped. `drop_emptied` takes the file and its object out. The
+  kept level of the failed job already has such a fault in it: redo it with `[from stages]`.
 - The floor of a fork of two tubes had wedges 1 m long and 4 m wide open (faces dropped by their middle): `open_junction` keeps a face of the floor
   unless all of it lies on the other's. `drive_check` misses a hole this short; a test samples the fork.

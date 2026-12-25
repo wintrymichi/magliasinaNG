@@ -1,2 +1,4 @@
-# 2026-12-25: the north fork of the Gotthard, finishing steps only
-ti_m3_9
+# 2026-12-25: colomba_tornanti (NaN) and one_ground (empty shape)
+ti_0_0
+ti_0_m1
+ti_m3_5

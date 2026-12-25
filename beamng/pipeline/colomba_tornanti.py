@@ -608,19 +608,13 @@ class Cantiere:
 
 
 # ------------------------------------------------------------------ 1d. the old railing and the hedge on the left pavement
-ROAD = "strada_cantonale_i1_0"
-
-
-def _road(root):
-    p = os.path.join(root, "levels", LEVEL_NAME, "main", "MissionGroup", "AIRoads", "items.level.json")
-    for l in open(p):
-        if l.strip():
-            o = json.loads(l)
-            if o.get("name") == ROAD:
-                N = np.array(o["nodes"], float)
-                s = np.r_[0, np.cumsum(np.hypot(*np.diff(N[:, :2], axis=0).T))]
-                return N, s
-    raise KeyError(ROAD)
+# the middle of the Cantonale, 28-94 m from its first junction, every 3 m. Not read from the level: ai_graph cuts the AI road in
+# pieces of a few metres whose names depend on the build (a Ticino zone's was 5 m long: rails of no length, vertices NaN)
+AXIS = np.array([(726.86, -1078.85), (724.56, -1076.93), (722.22, -1075.04), (719.88, -1073.17), (717.51, -1071.33), (715.11, -1069.53),
+                 (712.70, -1067.75), (710.26, -1066.00), (707.81, -1064.26), (705.34, -1062.57), (702.84, -1060.90), (700.33, -1059.26),
+                 (697.85, -1057.57), (695.63, -1055.65), (694.24, -1052.99), (692.67, -1050.45), (690.82, -1048.09), (688.78, -1045.89),
+                 (686.74, -1043.70), (684.98, -1041.27), (683.45, -1038.71), (682.21, -1035.98), (681.77, -1033.05)])
+AXIS_S = 28.0 + 3.0 * np.arange(len(AXIS))
 
 
 class Strada:
@@ -635,7 +629,7 @@ class Strada:
 
     def build(self, A, g):
         m = self.m
-        N, s = _road(Strada.ROOT)
+        N, s = AXIS, AXIS_S
 
         def side(si, off):
             x, y = np.interp(si, s, N[:, 0]), np.interp(si, s, N[:, 1])
