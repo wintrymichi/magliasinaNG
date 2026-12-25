@@ -2224,3 +2224,5 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   ends of the A2 viaducts (4616, 17017; 8334, 18001; 6655, 17627; 7781, 17783) up to 5.6 m of the 13-14 m carriageway had no floor and the guard rail stood
   across the outer lane: the decks were built round the line at the left edge. v3.8 has them whole. `drive_check` had passed: it follows the AI
   road, which ran on the wrong line too. Measure across the SURVEYED width as well. A published zone can have a second zip with half of its cells.
+- **Geofabrik down (2026-12-25)**: the 87-zone run died in its first job after 8 min and nobody looked for 15. `zone_build.yml` falls back on the OSM
+  extracts of the last run (artifact shared-osm, 2 days). Look at a run once its zones have started, not only when it is pushed.
