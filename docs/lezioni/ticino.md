@@ -2111,3 +2111,28 @@ Mistakes of the comparison itself, to not repeat:
 - A collision triangle belongs to the cell of its centre, and the game has only the 3 x 3 cells round the car: triangles with a corner more
   than 64 m from their centre (a few hundred in the tunnel zones) could be missing under the car, and the longest (1,650 in seven zones,
   most in ti_0_6 and ti_m1_8) did not fit their cell at all. `collision.short` cuts edges over 90 m; counts from the next slices.
+
+## Roads, bridges, motorways and tunnels of the zones (2026-12-25, v38)
+
+michi: motorways and bridges wrong and narrower than the roads, no signs, guard rails in the air, tunnels one falls out of.
+
+- **swissTLM3D draws a one-way line on the LEFT edge of its carriageway**, not in the middle (337 lines of ti_1_0: 4.5 m in the median).
+  Everything was built round the line: bridge decks half beside the road, rails and AI lanes in the median. `carriageways.py` measures
+  the carriageway in the survey right of the line and puts line, width and nodes there. The first repair (network.separate_carriageways,
+  October: move the two lines apart by half a width) guessed, and is gone. The direction of the line is the direction of travel.
+- **Bridge decks take their edges from the survey**, station by station (`bridges.deck_edges`): a width per class was too narrow for
+  the shoulders. No parapet where another deck or a road joins at the same height (`no_parapet_at_joins`), no pier on a deck below.
+- **An underpass is either a gap under a bridge or a box, never both.** Ground over it <= 1 m: the road above becomes a bridge;
+  more: `tunnels.py` builds a box. A small way whose box would stand in a road or whose portal stands on one is not built.
+- **Two roads at different heights in one survey polygon** (a lane on a wall beside the main road) were one surface as soon as they met
+  somewhere in the 512 m tile: the mesh between them was a row of teeth, 5 m high. `network_mesh.wall_sides` gives the two sides.
+  A test window of 44 m did not show it (there they do not meet): look at such things in a window as big as the tile.
+- **Tunnel portals**: the floor went on flat in front of the portal and everything "over" that floor was cut, also the road that climbs
+  from it, and a second road above the way out. The height of the road ahead is now read (Tube.ahead) and road meshes are cut only inside the tube.
+  The change of height of a short tube faded over 60 m, longer than the tube: one portal moved the other.
+- **Motorway guard rails** stood half a width beside the road at the height of the line: `edge_fn` answered only near panorama rails, none on
+  motorways. They now look for the edge of the asphalt that was built (`guardrail_mesh.motorway_rails`), none on bridges (parapets) or where a road joins.
+- **drive_check.py** drives every AI road over what the car collides with; run it on any finished folder or zip. The published ti_1_0 (v37):
+  8.2 km of 456 without a floor, 4.7 km with steps. Mistakes made while writing it: the ground just under a road can be nearer to the line
+  than the road (take the highest within 0.6 m); a line up to 1 m beside the middle of a narrow road is no fault (try +-0.5 and 1 m beside it).
+- A shell that has sourced a file with MAGLIASO_LEVEL_DIR hands it to the build started from it: the build wrote over another copy.
