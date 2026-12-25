@@ -79,7 +79,7 @@ def gioielliere(f):
 def stucco(f):
     """Pale yellow with white lesenes and shell hats over the windows; the portal, a balcony over it on both floors."""
     G, T, d = 229.1, f.z1, f.d
-    Y, W = (250, 230, 190), WHITE
+    Y, W = (240, 222, 194), WHITE
     c = f.x(0.42)
     z = G + 3.75
     portal = arch(c, G, 1.75, 3.1)
@@ -165,9 +165,9 @@ def dipinta(f):
 def verde(f):
     """Yellow, green shutters, painted friezes between the floors, the long iron balcony under the roof."""
     G, T = 228.85, f.z1
-    Y, W = (246, 212, 132), WHITE
+    Y, W = (240, 206, 142), WHITE
     z = G + 4.0
-    f.wall(f.z0, z, (238, 204, 128), PLASTER, [(rect(f.x(0.2), G + 0.35, 1.95, 2.85), "vetrina_b"), (rect(f.x(0.5), G, 1.35, 3.2), "scura"),
+    f.wall(f.z0, z, (234, 200, 138), PLASTER, [(rect(f.x(0.2), G + 0.35, 1.95, 2.85), "vetrina_b"), (rect(f.x(0.5), G, 1.35, 3.2), "scura"),
                                                (rect(f.x(0.8), G + 0.35, 1.85, 2.85), "vetrina_b")])
     for i in range(9):                                       # the grooves of the ground floor
         f.relief(box(0, G + 0.3 + i * 0.42, f.L, G + 0.325 + i * 0.42), DEPTH, DEPTH + 0.006, (196, 172, 104))
@@ -209,7 +209,7 @@ def codebar(f):
 # ------------------------------------------------------------------ north: the palace of the old post
 def _posta(f, arcs, balcony=False):
     G, T, d = 228.75, f.z1, f.d
-    Y, W = (250, 216, 164), (226, 224, 216)
+    Y, W = (240, 206, 172), (226, 224, 216)
     n = arcs
     z1, zs = G + 4.75, G + 2.75
     p = f.L / n

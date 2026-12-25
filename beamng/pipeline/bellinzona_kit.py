@@ -149,6 +149,9 @@ def steps(m, mat, outline, n, z_top, rise, col, foot=0.6):
 
 
 # ------------------------------------------------------------------ the survey's walls again in stone
+COL = "_col.dae"        # a collision shape (perf_collision, on a finished level): cut like the drawn one, never written again
+
+
 def take(root, classes):
     """The walls of the survey inside each class's `poly` (Reskin) out of the shells: their triangles into cls.parts, to be
     written again by build(), and out of the level's shapes, with the drawn windows and doors of DROP. Roofs stay in the shape
@@ -174,7 +177,7 @@ def take(root, classes):
         near = [c for c in classes if shapely.contains_xy(c.poly, W[:, 0], W[:, 1]).any()]
         for c in near:
             for mat, ix in parts:
-                if mat in WALLS:
+                if mat in WALLS and not sn.endswith(COL):
                     tri = W[ix[:, 0]].reshape(-1, 3, 3)
                     k = c.takes(tri.mean(1), mat)
                     if k.any():
@@ -264,9 +267,13 @@ def take_ground(root, poly, mats, wear=("mp_wear_",), lift=0.012):
                 hit[hit] = shapely.intersects(poly, P[hit])
                 whole = hit.copy()
                 whole[hit] = shapely.covers(poly, P[hit])
-                out.append(tri[whole])
+                drawn = not sn.endswith(COL)
+                if drawn:
+                    out.append(tri[whole])
                 for t, p in zip(tri[hit & ~whole], P[hit & ~whole]):
                     edge.add(tuple(np.round(t.mean(0), 2)))
+                    if not drawn:
+                        continue
                     nn = np.cross(t[1] - t[0], t[2] - t[0])
                     for g in shapely.constrained_delaunay_triangles(p.intersection(poly)).geoms:
                         q = np.array(g.exterior.coords)[:3]
