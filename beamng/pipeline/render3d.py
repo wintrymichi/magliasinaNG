@@ -789,7 +789,8 @@ class Renderer:
             if g == "level_objects/backdrop":
                 continue
             whole = np.allclose(pos, 0)
-            if not whole and not (far_x0 < pos[0] < far_x1 and far_y0 < pos[1] < far_y1):
+            # a tunnel is one shape, its position in the middle of up to 17 km: its portals were missing (2026-12-25)
+            if not whole and "/tunnels/" not in shape and not (far_x0 < pos[0] < far_x1 and far_y0 < pos[1] < far_y1):
                 continue
             tex, flat = self._shape(shape)
             for mat, info, tri, uv, col in tex:
