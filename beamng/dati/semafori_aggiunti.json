@@ -79,7 +79,7 @@
    "approaches": [
     {
      "road": "Via San Gottardo from the west",
-     "at": [2716476.3, 1112288.3],
+     "at": [2716468.8, 1112286.5],
      "heading": 90
     },
     {
@@ -110,23 +110,23 @@
    "approaches": [
     {
      "road": "Via San Gottardo from the west",
-     "at": [2715979.7, 1112305.9],
-     "heading": 88
+     "at": [2715981.1, 1112299.7],
+     "heading": 90
     },
     {
      "road": "Via San Gottardo from the east",
-     "at": [2716021.7, 1112306.8],
+     "at": [2716028.3, 1112305.0],
      "heading": 262
     },
     {
      "road": "north arm",
-     "at": [2715999.3, 1112321.0],
-     "heading": 205
+     "at": [2715998.3, 1112320.7],
+     "heading": 180
     },
     {
      "road": "south arm",
-     "at": [2716001.4, 1112281.2],
-     "heading": 25
+     "at": [2716000.9, 1112282.1],
+     "heading": 5
     }
    ]
   }

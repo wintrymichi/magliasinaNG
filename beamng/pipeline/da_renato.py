@@ -709,9 +709,9 @@ def retag_rule(c):
     return (u > -7) & (u < HOUSE[1] + 0.5) & (v > -22) & (v < 1.5) & (c[..., 2] > 305.6)
 
 
-def rewrite_dae(s, pos, cut, retag=None):
+def rewrite_dae(s, pos, cut, retag=None, by_mat=False):
     """The DAE text with the triangles whose centroid cut() takes removed (every geometry), and, with retag
-    (src material, dst material, rule), those of src that the rule takes moved to dst. Returns (text, removed, moved)."""
+    (src material, dst material, rule), those of src that the rule takes moved to dst; by_mat: cut(centroids, material). Returns (text, removed, moved)."""
     removed = moved = 0
     out, last = [], 0
     for gm in re.finditer(r'<geometry id="([^"]+)".*?</geometry>', s, re.S):
@@ -727,7 +727,7 @@ def rewrite_dae(s, pos, cut, retag=None):
             stride = len(re.findall(r'<input ', body))
             idx = np.fromstring(b.group(4), np.int64, sep=" ").reshape(-1, 3, stride)
             C = V[idx[:, :, 0]].mean(1)
-            kill = cut(C)
+            kill = cut(C, mat.removesuffix("-mat")) if by_mat else cut(C)
             removed += int(kill.sum())
             keep = idx[~kill]
             if retag and mat == retag[0] + "-mat":

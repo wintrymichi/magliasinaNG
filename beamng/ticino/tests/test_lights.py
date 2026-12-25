@@ -94,6 +94,32 @@ def test_lights_lua(merged):
     lua(merged, open(os.path.join(HERE, "lights_test.lua")).read())
 
 
+@pytest.fixture
+def lenses(tmp_path):
+    """A zone whose second light is made by hand (pipeline/cadenazzo.py): three lenses instead of the game's head."""
+    z = zone(tmp_path, "c", 0)
+    k = "MissionGroup/props/traffic_lights"
+    head = z.scene[k][1]
+    z.scene[k][1:] = [dict(head, shapeName=f"/levels/ticino/art/shapes/semaforo/lente_{c}.dae", signalLamp=b)
+                      for c, b in (("rosso", 1), ("giallo", 2), ("verde", 4))]
+    return [z], region_net.merge_signals([z])[0]
+
+
+def test_lenses_carry_their_lamp(lenses):
+    d = region_net.light_heads(*lenses)
+    assert sorted(h[9] for h in d["heads"] if len(h) == 10) == [1, 2, 4] and sum(len(h) == 9 for h in d["heads"]) == 1
+
+
+def test_the_lenses_are_in_the_mod():
+    """traffic_lights.py names the shapes; the mod brings them with their materials."""
+    d = os.path.join(ROOT, "mod", "levels", "ticino", "art", "shapes", "semaforo")
+    assert {f"lente_{c}{a}.dae" for c in ("rosso", "giallo", "verde") for a in ("", "_sx", "_su", "_dx")} <= set(os.listdir(d))
+
+
+def test_lights_lua_lenses(lenses):
+    lua(lenses, open(os.path.join(HERE, "lights_test.lua")).read(), LENSES=True)
+
+
 GAME = os.environ.get("BEAMNG_TRAFFIC_SIGNALS_LUA", "")
 
 

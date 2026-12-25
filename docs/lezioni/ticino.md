@@ -2226,3 +2226,23 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   road, which ran on the wrong line too. Measure across the SURVEYED width as well. A published zone can have a second zip with half of its cells.
 - **Geofabrik down (2026-12-25)**: the 87-zone run died in its first job after 8 min and nobody looked for 15. `zone_build.yml` falls back on the OSM
   extracts of the last run (artifact shared-osm, 2 days). Look at a run once its zones have started, not only when it is pushed.
+
+## Cadenazzo by hand, the place of the new traffic lights (2026-12-25, step `cadenazzo`; renders and tests only, not seen in the game)
+
+- **Compare with the photos from the driver's seat, both ways, before calling a place done.** The first round modelled the houses named in the
+  plan; the photo sheet (photo | before | after) then showed that what makes the station junction recognizable was missing: the
+  silo of 51 m, which the automatic build had made a block of flats, and the workshop with the round windows. Look at the skyline first.
+- **Lights that are part of a house's shape cannot be lit by the game**: the heads stand in my shapes with dark lenses, and each lit lens is a
+  small emissive shape of the mod (`art/shapes/semaforo/lente_*.dae`) that `ticino/lights.lua` hides and shows (`signalLamp`, tenth value
+  of a head in lights.json). render3d draws shapes outside the level folder as grey posts: copy them into the bench level for a picture.
+- **`traffic_lights` lost the approach from the west**: the new AI road had inherited `gatedRoad` from the old ring, and gated roads are not in its graph.
+  A road made from old ones must not take their flags without a look.
+- **A roundabout that became a junction**: cutting its islands left holes in the asphalt (`patches` fills them, but only small ones near the edge:
+  its first version paved the verges too), the terrain under the old island stood out of the road, and its paint and AI ring had to go as well.
+- **The old footbridge lay across the road** (OSM bridge without a height in the automatic build): the "wall" at u 311. Cut and built again.
+- **An atlas that overflows gives wrong pictures, silently** (4096 px, west part): `files_of` raises an error now. A hip roof over a square has a ridge
+  of length 0 and gave NaN corners.
+- **`ruff check --fix` without `--select` on the whole tree changed 439 files that were not mine** and removed names that other modules import from
+  `cadenazzo_kit` (F401). Undone with git the same minute. Lint with `tests/ruff_check.py`; `--fix` only on named files, then run the step again.
+- **Renders show lawns brown**: the base texture of the grass layers is the soil under the blades, which render3d does not draw. Not a fault of the map.
+- Two render jobs at once ran out of memory (15 GB, each loads the bench level twice): no more than three browsers together.

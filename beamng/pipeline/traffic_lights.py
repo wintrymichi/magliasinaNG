@@ -46,6 +46,11 @@ WHITE = "mp_road_paint"
 # the game's head, always loaded; its arm reaches to local -x and the lamps look to local -y: local +x to the right of
 # the travel turns them to the driver (BeamNG.Earth stands it so, seen in the game)
 HEAD = "/art/shapes/objects/s_trafficlight_boom_sn.dae"
+# heads modelled by hand (cadenazzo.py) stand in the level's shapes with dark lenses; this file of the level lists the lenses
+# and the lit ones are objects of their own that ticino/lights.lua shows and hides (field signalLamp: 1 red, 2 yellow, 4 green)
+BY_HAND = "semafori_a_mano.json"
+LENS = "/levels/ticino/art/shapes/semaforo/lente_%s%s.dae"
+LENS_BIT = {"rosso": 1, "giallo": 2, "verde": 4}
 LAMP_STATES = ("greenTrafficLight", "yellowTrafficLight", "redTrafficLight", "redYellowTrafficLight")
 
 WELD, WELD_DZ = 0.06, 0.5        # m: AI nodes this close are one (ai_graph.JOIN)
@@ -824,6 +829,22 @@ def set_line(pl, ap):
     return False
 
 
+def hand_lenses(aps, lenses):
+    """[(approach, lens)]: each lens of a hand-made head with the approach whose drivers look at it: the same direction, the
+    head 8 m before to 32 m after the stop point, the nearest to its axis. None for a lens nobody has."""
+    out = []
+    for q in lenses:
+        p, d, best = np.asarray(q["at"], float), np.asarray(q["dir"], float), None
+        for ap in aps:
+            t = np.asarray(ap["look"], float)
+            r = p[:2] - np.asarray(ap["pos"], float)[:2]
+            on, off = float(r @ t), abs(float(r[0] * t[1] - r[1] * t[0]))
+            if float(d @ t) > 0.7 and -8.0 < on < 32.0 and off < 12.0 and (best is None or off + abs(on) < best[0]):
+                best = (off + abs(on), ap)
+        out.append((best[1] if best else None, q))
+    return out
+
+
 def paint_lines(pl, aps, lift=0.02):
     """{tile: MeshBuilder} of the new stop lines, 0.5 m wide (SSV 6.10), on the carriageway."""
     out, n = {}, 0
@@ -948,6 +969,13 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
                 if not ap["heads"]:
                     rep["no_place_for_a_head"].append([round(float(v), 1) for v in ap["pos"]])
                 ap["_rot"] = rot
+    lenses = []
+    if aps and f"{lv}/{BY_HAND}" in zi.NameToInfo:
+        found = hand_lenses(aps, json.loads(zi.read(f"{lv}/{BY_HAND}"))["lamps"])
+        lenses = [(ap, q) for ap, q in found if ap is not None]
+        rep["hand_made"] = {"lenses": len(lenses), "without_an_approach": len(found) - len(lenses)}
+        for ap, _ in lenses:                          # no head of the game beside the hand-made ones
+            ap["heads"] = []
     write_signals(sig, js)
     # the stop / give-way points on the approaches that have a light now
     lamp = [(np.asarray(ap["pos"]), np.asarray(ap["dir"])) for ap in aps]
@@ -971,6 +999,13 @@ def traffic_lights_step(root, report=None, level=LEVEL_NAME, osm_data=None):
             o["useInstanceRenderData"] = False            # instanceColor is the lamps' switch
             o["__parent"] = GROUP
             heads.append(o)
+    for ap, q in lenses:
+        d = q["dir"]
+        o = bng.tsstatic(LENS % (q["lamp"], q["arrow"]), np.round(q["at"], 3), rot=bng.rot_local_x_to(math.atan2(-d[0], d[1])),
+                         collision=False, annotation="TRAFFIC_SIGNALS", dynamic=True, signalInstance=ap["name"],
+                         signalLamp=LENS_BIT[q["lamp"]])
+        o["__parent"] = GROUP
+        heads.append(o)
     p_items = f"{lv}/main/MissionGroup/props/items.level.json"
     rows = files[p_items] if p_items in files else read_items(zi, p_items)
     if heads and not any(r.get("name") == GROUP and r.get("class") == "SimGroup" for r in rows):

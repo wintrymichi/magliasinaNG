@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">
+<asset><contributor><authoring_tool>magliaso_pura pipeline</authoring_tool></contributor><unit name="meter" meter="1"/><up_axis>Z_UP</up_axis></asset>
+<library_effects><effect id="mp_semaforo_giallo-fx"><profile_COMMON><technique sid="common"><lambert><diffuse><color>0.8 0.8 0.8 1</color></diffuse></lambert></technique></profile_COMMON></effect></library_effects>
+<library_materials><material id="mp_semaforo_giallo-mat" name="mp_semaforo_giallo"><instance_effect url="#mp_semaforo_giallo-fx"/></material></library_materials>
+<library_geometries><geometry id="g" name="lente_giallo_dx_a2"><mesh>
+<source id="g-p"><float_array id="g-pa" count="21">-0.074 0 -0.016 -0.074 0 0.016 0.012 0 -0.056 0.012 0 -0.016 0.012 0 0.016 0.012 0 0.056 0.078 0 0</float_array>
+<technique_common><accessor source="#g-pa" count="7" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+<source id="g-n"><float_array id="g-na" count="21">0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0 0 -1 0</float_array>
+<technique_common><accessor source="#g-na" count="7" stride="3"><param name="X" type="float"/><param name="Y" type="float"/><param name="Z" type="float"/></accessor></technique_common></source>
+<source id="g-t"><float_array id="g-ta" count="14">0 0 0 0 0 0 0 0 0 0 0 0 0 0</float_array>
+<technique_common><accessor source="#g-ta" count="7" stride="2"><param name="S" type="float"/><param name="T" type="float"/></accessor></technique_common></source>
+
+<vertices id="g-v"><input semantic="POSITION" source="#g-p"/></vertices>
+<triangles material="mp_semaforo_giallo-mat" count="3"><input semantic="VERTEX" source="#g-v" offset="0"/><input semantic="NORMAL" source="#g-n" offset="1"/><input semantic="TEXCOORD" source="#g-t" offset="2" set="0"/><p>5 5 5 2 2 2 6 6 6 1 1 1 0 0 0 3 3 3 1 1 1 3 3 3 4 4 4</p></triangles>
+</mesh></geometry></library_geometries>
+<library_visual_scenes><visual_scene id="Scene" name="Scene">
+<node id="base00" name="base00" type="NODE"><node id="start01" name="start01" type="NODE">
+<node id="lente_giallo_dx_a2" name="lente_giallo_dx_a2" type="NODE"><instance_geometry url="#g" name="lente_giallo_dx_a2"><bind_material><technique_common><instance_material symbol="mp_semaforo_giallo-mat" target="#mp_semaforo_giallo-mat"><bind_vertex_input semantic="UVMap" input_semantic="TEXCOORD" input_set="0"/></instance_material></technique_common></bind_material></instance_geometry></node>
+</node></node>
+</visual_scene></library_visual_scenes>
+<scene><instance_visual_scene url="#Scene"/></scene>
+</COLLADA>
