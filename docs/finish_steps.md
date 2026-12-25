@@ -18,6 +18,8 @@ docs/lezioni.
 - **Order.** `check_order` fails when FINISH puts a step before one listed in its *After* column, when a step has no
   entry in `STEPS`, or when it is in FINISH twice. `build_level.py` runs it before the first stage, so a wrong order
   stops a build at once (not after 3.5 h of stages). `*` means "after every step that does not have `*` itself".
+- **Hand-made steps on a finished level.** Not with `--finish` (they read Collada, a finished level is compiled): `swap_buildings.py` runs
+  them there and marks them `done` in the record with a note.
 - **Unknown names.** `--finish typo` used to skip the misspelt step without a word; now it stops with an error.
 - **Not covered.** `nightly_patch.yml` calls `MOD.FN` directly, not through `finish()`: it neither checks nor writes
   the record (see "Open points").

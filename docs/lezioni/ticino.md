@@ -2285,3 +2285,32 @@ Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step
 - **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
   between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
   front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
+
+## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
+
+A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
+runs on the FINISHED level: Lugano 44 s, Cadenazzo 62 s, the released Malcantone 37 s, plus downloading, checking and packing.
+
+- **Use it**: write the zone (or `malcantone`), the steps and the groups to make again into `beamng/swap/list.txt`, change `beamng/swap/stamp.txt`, commit
+  with `[swap]` in the message and push, from any branch. Result: `<zone>.zip` on the draft `ticino-zones-swap`, the Malcantone on `malcantone-swap`.
+  The source is always the last full build, so the list names EVERY step that build lacks. `ticino_all.yml` (slices, base) takes the swapped zone while
+  it is newer than the full build: put the zone alone into `all_list.txt`. On a level folder: `python swap_buildings.py ROOT --steps x [--redo group]`.
+- **A new hand-made step needs**: its entry in `build_level.FINISH` and its box in `zone_steps.PLACES`. The step itself needs nothing special as long as it
+  only takes triangles out of the old shapes (or moves vertices) and writes its own group. Writing an old shape anew stops the swap with an error.
+- **Still a full build**: changed ground, roads, junctions, AI graph, working lights; a step that builds with the walls of the old houses
+  (`pura_cantonale`); a building smaller than its last version (the gap of the old one stays); changes of the pipeline for all houses.
+- **Proof**: the two groups of Lugano taken out and made again on the finished zone, against the full build: 68 written files identical, 9 differ in the order of
+  bytes or in 4 triangles / 10 vertices; the same view of `perf_view.py compare` 0.0 % changed. `level_check` finds no fault on any of the three levels.
+
+Errors on the way:
+- The first Cadenazzo run hung for 9 minutes: a hand-made step reads every shape of a group as Collada and met a `.cdae` (UnicodeDecodeError), and the
+  pool of tilepool kept Python from ending. Compiled shapes without a stand-in are hidden from the item lists while the step runs; `main` ends with `os._exit`.
+- `perf_far` joins the walls and roofs of the far levels into `mp_far_blur`. A step that keeps `bld_roof*` took the roofs out of the far view with the walls
+  (Pura: 1,150 m2). The stand-in calls the faces of that material that look up `bld_roof_far`.
+- `--redo pura_cantonale` gave back 2,011 of 11,382 m2 without a word: the step puts the old houses' walls into its own shape, and they are gone. Under 70 %
+  (`REDO_AREA`) it is an error now.
+- `--redo caslano_giro2`: another group (distributori_magliaso) shows its atlas, already cropped by perf_textures; a new uncropped one under the same name
+  would have broken it. Pictures others show stay as `<name>_old`. Its two petrol stations stood in the lists twice: `one_each`.
+- Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
+  after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
+  `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.

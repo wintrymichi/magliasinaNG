@@ -1,0 +1,170 @@
+# Only some houses changed: put the new hand-made buildings on the finished level instead of building it again
+# (beamng/pipeline/swap_buildings.py). Minutes, not hours; everything else stays byte for byte as it was.
+# beamng/swap/list.txt names the levels (a Ticino zone or "malcantone"), the steps and the groups to make again.
+#   Ticino zone  from the first draft of beamng/ticino/zones_release.txt that has it, to the draft `ticino-zones-swap`.
+#                ticino_all.yml takes a zone from there when it is newer than the full build (region_plan.zone_assets).
+#   malcantone   from the latest stable release, to the draft `malcantone-swap`. Players get it only through a release
+#                (beamng/release/publish_zips.py) after michi's OK.
+# Started by a change of beamng/swap/stamp.txt with "[swap]" in the commit message, on any branch: a branch restarted from
+# another one brings old stamp commits along and must not start it.
+name: swap buildings
+
+on:
+  push:
+    paths:
+      - beamng/swap/stamp.txt
+
+# a group of its own: it never waits for a zone build and never stops one
+concurrency:
+  group: swap-buildings-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    if: contains(github.event.head_commit.message, '[swap]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      levels: ${{ steps.l.outputs.levels }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: l
+        run: |
+          L=$(python3 beamng/swap/read_list.py)
+          echo "$L"
+          echo "levels=$L" >> "$GITHUB_OUTPUT"
+          for t in ticino-zones-swap malcantone-swap; do
+            gh release view "$t" >/dev/null 2>&1 || \
+              gh release create "$t" --draft --target "$GITHUB_SHA" --title "$t (draft, not a release)" \
+                --notes "Finished levels with some buildings changed (swap_buildings.yml). Not a release."
+          done
+
+  swap:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        level: ${{ fromJson(needs.setup.outputs.levels) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      MAGLIASO_ZONE: ${{ matrix.level.name != 'malcantone' && format('{0}/beamng/ticino/zones/ti/{1}.json', github.workspace, matrix.level.name) || '' }}
+      MAGLIASO_CDAE: "1"
+      PYTHONHASHSEED: "0"
+      PYTHONUNBUFFERED: "1"
+      TILE_WORKERS: "4"
+      PATCH_WORKERS: "3"
+      N: ${{ matrix.level.name }}
+      OUT_TAG: ${{ matrix.level.name != 'malcantone' && 'ticino-zones-swap' || 'malcantone-swap' }}
+    steps:
+      - name: Disk space and swap
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Dependencies
+        run: |
+          pip install --progress-bar off -r beamng/pipeline/requirements.txt meshoptimizer==0.2.30a0 libigl==2.6.3
+          mkdir -p "$MAGLIASO_ROOT/logs" "$MAGLIASO_ROOT/dist" "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/zip"
+
+      # the level of the last full build, never one this workflow wrote
+      - name: The finished level
+        run: |
+          if [ "$N" = malcantone ]; then
+            TAGS=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
+            RE='^magliaso_pura_v[0-9.]+(_skin)?\\.zip$'
+          else
+            TAGS=$(grep -v '^\s*#' beamng/ticino/zones_release.txt | awk 'NF {print $1}')
+            RE="^${N}(_part[0-9]+)?\\\\.zip$"
+          fi
+          for tag in $TAGS; do
+            id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -1)
+            [ -n "$id" ] || continue
+            for p in 1 2 3 4; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p"; done | \
+              jq -r ".[] | select(.name | test(\"$RE\")) | \"\(.id) \(.name)\"" > "$RUNNER_TEMP/assets.txt"
+            if [ -s "$RUNNER_TEMP/assets.txt" ]; then echo "$N: from $tag" | tee -a "$GITHUB_STEP_SUMMARY"; break; fi
+          done
+          test -s "$RUNNER_TEMP/assets.txt"
+          while read -r aid name; do
+            curl -sSfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GH_REPO/releases/assets/$aid" -o "$RUNNER_TEMP/zip/$name"
+            unzip -q -o "$RUNNER_TEMP/zip/$name" -d "$MAGLIASO_BEAMNG_USER"
+            [ "$N" = malcantone ] || rm "$RUNNER_TEMP/zip/$name"
+          done < "$RUNNER_TEMP/assets.txt"
+          du -sh "$MAGLIASO_BEAMNG_USER"/levels/*
+          touch "$RUNNER_TEMP/marker"; sleep 2
+
+      - name: The buildings
+        timeout-minutes: 40
+        working-directory: beamng/pipeline
+        env:
+          STEPS: ${{ matrix.level.steps }}
+          REDO: ${{ matrix.level.redo }}
+        run: |
+          R=""; [ -z "$REDO" ] || R="--redo $REDO"
+          python swap_buildings.py "$MAGLIASO_BEAMNG_USER" --steps $STEPS $R --report "$MAGLIASO_ROOT/swap.json" \
+            2>&1 | tee "$MAGLIASO_ROOT/logs/swap.log"
+          grep '^::warning\|^swap: ' "$MAGLIASO_ROOT/logs/swap.log" | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+
+      # a fault stops it here: nothing is uploaded
+      - name: Check
+        timeout-minutes: 20
+        working-directory: beamng/pipeline
+        run: python level_check.py "$MAGLIASO_BEAMNG_USER" "$MAGLIASO_ROOT/level_check.json"
+
+      - name: Package a zone
+        if: matrix.level.name != 'malcantone'
+        working-directory: beamng/pipeline
+        run: python package.py "$N"
+
+      # the released zip with the changed files put in: the mod's Lua, the vehicle and the missions stay as released
+      - name: Package the Malcantone
+        if: matrix.level.name == 'malcantone'
+        run: |
+          python beamng/swap/rezip.py "$MAGLIASO_BEAMNG_USER" "$RUNNER_TEMP/marker" "$RUNNER_TEMP"/zip/*.zip
+          mv "$RUNNER_TEMP"/zip/*.zip "$MAGLIASO_ROOT/dist/"
+
+      - name: Upload to the draft
+        run: |
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$OUT_TAG\") | .id" | head -1)
+          cd "$MAGLIASO_ROOT/dist"; ls -l
+          P="$N"; [ "$N" != malcantone ] || P=magliaso_pura_v
+          for f in *.zip; do
+            [ "$(stat -c %s "$f")" -lt 2147483648 ] || { echo "$f is over 2 GiB"; exit 1; }
+          done
+          # parts an earlier swap had and this one does not: a stale part would be read as the zone's
+          for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p"; done | \
+            jq -r '.[] | "\(.id) \(.name)"' > "$RUNNER_TEMP/there.txt"
+          while read -r aid name; do
+            case "$name" in "$P"_part*.zip|magliaso_pura_v*.zip) ;; *) continue ;; esac
+            [ "$N" = malcantone ] || case "$name" in magliaso_pura_v*) continue ;; esac
+            [ -f "$name" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid"
+          done < "$RUNNER_TEMP/there.txt"
+          up() { for t in 30 120 300 0; do gh release upload "$OUT_TAG" "$1" --clobber && return 0; sleep $t; done; return 1; }
+          for f in *.zip; do up "$f"; done
+          cp "$MAGLIASO_ROOT/swap.json" "swap_$N.json"; up "swap_$N.json"
+          echo "- $N: on the draft \`$OUT_TAG\`" >> "$GITHUB_STEP_SUMMARY"
