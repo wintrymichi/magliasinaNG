@@ -39,3 +39,12 @@ def test_a_low_cell_stays_as_it_was(tmp_path):
     p = str(tmp_path / "c.bin")
     collision.write_cell(p, 0.0, 0.0, {"default": [quad(300.0)]}, ["default"])
     assert open(p, "rb").read()[:4] == b"TCC1"
+
+
+def test_long_triangles_are_cut():
+    P = np.array([[0.0, 0, 500], [900, 30, 520], [900, 38, 520], [0, 8, 500]])
+    T = np.array([[0, 1, 2], [0, 2, 3]])
+    Q, U = collision.short(P, T)
+    n = lambda P, T: np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    assert np.isclose(np.linalg.norm(n(P, T), axis=1).sum(), np.linalg.norm(n(Q, U), axis=1).sum())
+    assert (n(Q, U)[:, 2] > 0).all() and np.linalg.norm(Q[U] - Q[U].mean(1)[:, None], axis=2).max() < 64
