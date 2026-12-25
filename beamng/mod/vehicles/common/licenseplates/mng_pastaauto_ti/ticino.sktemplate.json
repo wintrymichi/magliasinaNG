@@ -5,9 +5,9 @@
   "vars": {
     "plate": {
       "type": "string",
-      "default": "562804",
+      "default": "wintrymichi",
       "minLength": 1,
-      "maxLength": 6
+      "maxLength": 11
     }
   },
   "format": {
@@ -34,7 +34,7 @@
             "type": "text",
             "name": "canton",
             "text": "TI",
-            "font": "plate",
+            "font": "vehicles/common/licenseplates/fonts/NotoSans-ExtraBold.ttf",
             "fontSize": 145,
             "fit": "shrink",
             "color": "#111111",
@@ -50,7 +50,7 @@
             "type": "text",
             "name": "plate",
             "text": "{plate}",
-            "font": "plate",
+            "font": "vehicles/common/licenseplates/fonts/NotoSans-ExtraBold.ttf",
             "fontSize": 145,
             "fit": "shrink",
             "color": "#111111",
