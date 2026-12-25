@@ -13,8 +13,7 @@ import os
 import sys
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
-import facciate as fc
+from shapely.geometry import Polygon
 import luoghi
 from breno import Frame
 from config import LEVEL_NAME
@@ -138,6 +137,11 @@ def stair(m, d, u, w, v, ztop, g, tread=0.32, rise=0.165, col=(190, 187, 180), c
     return end
 
 
+def _inside(area, o):
+    p = o.get("position")
+    return o.get("class") == "TSStatic" and bool(p) and bool(shapely.contains_xy(area, *p[:2]))
+
+
 def clear_trees(root, areas):
     """Trees and bushes of the level that stand inside the areas (shapely shapes of level points)."""
     U, n = shapely.unary_union(areas), 0
@@ -150,7 +154,14 @@ def clear_trees(root, areas):
         if bad.any():
             _replace(f, "\n".join(ln for ln, b in zip(L, bad) if not b) + "\n")
             n += int(bad.sum())
-    print(f"lugano_tre: {n} trees inside the new buildings taken away", flush=True)
+    k = 0                                                    # drums and bins too
+    for f in glob.glob(os.path.join(root, "levels", LEVEL_NAME, "main", "MissionGroup", "**", "items.level.json"), recursive=True):
+        L = [ln for ln in open(f).read().splitlines() if ln.strip()]
+        keep = [ln for ln in L if "clutter" not in ln or not _inside(U, json.loads(ln))]
+        if len(keep) < len(L):
+            _replace(f, "\n".join(keep) + "\n")
+            k += len(L) - len(keep)
+    print(f"lugano_tre: {k} drums and bins, {n} trees inside the new buildings taken away", flush=True)
     return n
 
 

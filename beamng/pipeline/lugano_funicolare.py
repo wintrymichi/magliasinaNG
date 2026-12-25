@@ -12,14 +12,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 import shapely
 from shapely.geometry import Polygon, box
-import bng
 import case_kit as kit
 import facciate as fc
 import lugano_riva as riva
 import lugano_tre as tre
 from breno import Frame
-from config import LEVEL_NAME
-from facciate import DEPTH, Front, PLASTER, STONE, arch, rect
+from facciate import DEPTH, PLASTER, STONE, arch, rect
 from lugano_riva import Extra
 
 METAL, ATLAS, CUT = "mp_kit_metal", "mp_kit_atlas", "mp_kit_cut"

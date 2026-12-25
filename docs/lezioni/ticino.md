@@ -2312,6 +2312,11 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - An atlas overflows sooner when tall and flat pictures come mixed: `lugano_tre.packed` puts them in by height (2,310 rows became fewer than 2,048).
 - `from comp import *` in a scratch script brought the pipeline's `osm` module in place of my own `osm.py`: never name a scratch file like a pipeline module.
 - The track of the funicular was in the level already (railway.py): look with `level_shapes` before modelling something that "is missing".
+- The first trial of the swap left 162 collision triangles of the old stands in the arena (invisible walls on the pitch): `swap_buildings.py` did
+  not touch the `_col.cdae` shapes before commit 8108cde2. After a swap count the `_col` triangles inside the new outlines: it must be 0.
+- Street props (drums, bins) are in `main/**/items.level.json`, not in the forest, while the level is built: `clear_trees` takes them there too.
+- `level_check.py` started before the swap had ended listed 200 shapes "not compiled": they are the swap's stand-ins. Wait for the line `swap: `.
+- The tests run with the variables of a zone in the shell (MAGLIASO_ZONE...) fail 8 of 500: run them in a clean shell.
 
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
