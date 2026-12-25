@@ -82,7 +82,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   cannot be told missing from the object: Settings.Load looks for the key ("AutoUpdateDefault13") in the text.
 - Ads in the launcher (michi asked for Google Ads, 2026-12-20): AdSense forbids ads in desktop software, also in an
   embedded browser, and AdMob is for mobile apps only. The launcher's «Notizie sul sito» link opens web/news.html in the browser
-  instead, where AdSense runs. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
+  instead, where AdSense ran until 2026-12-25. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
 
