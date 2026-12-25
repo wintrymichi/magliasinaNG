@@ -385,6 +385,15 @@ runner (backend) and in the game.
 - The launcher must not come out before the release it reads is complete, or the players download 50 GB of the old map.
 - The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
   as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
+- BeamNG's Discord status in place of ours "now and then" (michi, 2026-12-25): both programs give Discord an activity and
+  Discord shows one of them as it likes. The hint "turn BeamNG's off in the game's options" was not enough. BeamNG's comes from
+  `lua/ge/extensions/util/richPresence.lua` (0.41): it calls the engine's global `Discord` (`setActivity`, `clearActivity`,
+  `setEnabled`, `isWorking`) and only sets an activity while `Discord.isWorking()`. Since 1.20 our diary mod calls
+  `clearActivity` + `setEnabled(false)` on our levels while the launcher shows its status, then gives it back by the
+  player's settings (`richPresence`, `richPresenceDiscord`). settings.json is not touched. Not covered: Discord's own
+  detection of the running game (Discord's «Registered Games»), which no program can turn off, and BeamMP's status.
+- A status that never changes («In the launcher») is not sent again when Discord is closed and reopened, because the dead
+  pipe is only noticed on a write: `Discord.Show` sends the same status again once a minute.
 - In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs
   `MagliasinaLauncher.MainWindow.X` (build failed, CS1061).
 - A push can start more than one workflow (launcher.yml and update_test_release.yml): take the run id by the workflow's name,

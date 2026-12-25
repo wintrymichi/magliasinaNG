@@ -215,6 +215,7 @@ namespace MagliasinaLauncher
                 if (BeamNG.Running() || TicinoMods.Watching()) { TicinoMsg(T.Get("game.starting")); return; }
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
+                if (!await SafetyRead()) return;
                 BeamMP.ClearJoinRequest(user);
                 Perf.Started(s, user, "ticino");
                 FastStart.RestoreIfIdle();

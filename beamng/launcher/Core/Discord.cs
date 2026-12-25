@@ -27,14 +27,19 @@ namespace MagliasinaLauncher.Core
 
         NamedPipeClientStream pipe;
         string shown;                       // what Discord has now
+        DateTime sentAt;
         DateTime tryAgain = DateTime.MinValue;
         int nonce;
 
-        /// <summary>Shows a status, or takes it away (null). Safe to call often: only a change is sent.</summary>
+        /// <summary>Discord has a status of ours now.</summary>
+        public bool Showing => shown != null && pipe?.IsConnected == true;
+
+        /// <summary>Shows a status, or takes it away (null). Safe to call often: only a change is sent, and once a minute the
+        /// same status again (a pipe whose Discord was closed and opened again is only noticed when something is sent).</summary>
         public async Task Show(string details, string state, DateTime? since)
         {
             string key = details == null ? null : details + "|" + state + "|" + since;
-            if (key == shown && (key == null || pipe?.IsConnected == true)) return;
+            if (key == shown && (key == null || pipe?.IsConnected == true && (DateTime.UtcNow - sentAt).TotalSeconds < 60)) return;
             if (key == null) { Close(); return; }
             if (!Ready || pipe == null && DateTime.UtcNow < tryAgain) return;
             try
@@ -58,6 +63,7 @@ namespace MagliasinaLauncher.Core
                     if (answer.Contains("\"evt\":\"ERROR\"")) throw new IOException(answer);
                 }
                 shown = key;
+                sentAt = DateTime.UtcNow;
             }
             catch (Exception e)
             {

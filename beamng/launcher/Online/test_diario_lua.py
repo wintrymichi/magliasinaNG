@@ -88,6 +88,33 @@ check(g.eval('#files[S .. "difetti.json"].marks') == 1 and g.eval('files[S .. "d
 g.execute('for k = 1, 60 do unix = unix + 1; files[S .. "difetto_richiesta.json"] = {at = unix}; drive(1, 0) end')
 check(g.eval('#files[S .. "difetti.json"].marks') == 50, 'marks kept')
 
+# BeamNG's Discord status: aside while the launcher says it shows its own, back when it stops, at the end, never elsewhere
+DISCORD = '''
+enabled, cleared, on = true, 0, {richPresence = true, richPresenceDiscord = true}
+Discord = {setEnabled = function(v) enabled = v end, clearActivity = function() cleared = cleared + 1 end}
+settings = {getValue = function(k) return on[k] end}
+util_richPresence = {richPresenceEnabled = true}
+files[S .. "discord.json"] = {at = unix}
+'''
+g = game()
+g.execute(DISCORD + 'ext.onClientPreStartMission("/levels/magliaso_pura/main.level.json")')
+s = g.eval('files[S .. "stato.json"]')
+check(s['loading'] is True and s['driving'] is False and s['level'] == 'magliaso_pura', 'state while loading')
+check(g.eval('enabled') is False and g.eval('cleared') == 1, "BeamNG's status while loading")
+g.execute('ext.onWorldReadyState(2); drive(20, 10)')
+check(g.eval('enabled') is False and g.eval('cleared') == 1 and g.eval('files[S .. "stato.json"].loading') is None, "BeamNG's status while driving")
+g.execute('unix = unix + 60; drive(6, 10)')
+check(g.eval('enabled') is True, "BeamNG's status after the launcher was closed")
+g.execute('files[S .. "discord.json"] = {at = unix}; drive(6, 10)')
+check(g.eval('enabled') is False, "the launcher's status again")
+g.execute('ext.onClientEndMission("x")')
+check(g.eval('enabled') is True, "BeamNG's status after our level")
+g.execute('ext.onClientPreStartMission("/levels/italy/main.level.json"); drive(20, 10)')
+check(g.eval('enabled') is True and g.eval('cleared') == 2, "BeamNG's status on another map")
+g = game()
+g.execute(DISCORD + 'on.richPresenceDiscord = false; enabled = false; ext.onClientPreStartMission("/levels/ticino/main.level.json"); ext.onExit()')
+check(g.eval('enabled') is False, "turned on for a player who has it off")
+
 # no car, no engine functions: no error
 g = game()
 g.execute('pos = nil; core_camera = nil; FS = nil; scenetree = nil; guihooks = nil; '

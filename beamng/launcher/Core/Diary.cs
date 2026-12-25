@@ -67,6 +67,30 @@ namespace MagliasinaLauncher.Core
             return new Now { Level = Get(d, "level") as string, Place = bracket > 0 ? name.Substring(0, bracket) : name };
         }
 
+        /// <summary>The level of ours that is loading («» = the launcher has just started the game, no level known yet), or
+        /// null. The mod says so when a level starts to load; it cannot write again before the level is there.</summary>
+        public static string Loading(string user, DateTime? gameStarted)
+        {
+            var d = Read(user, "stato.json");
+            double now = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), at = Num(Get(d, "at"));
+            double started = gameStarted is DateTime t ? new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeSeconds() : 0;
+            if (at < started) return now - started < LoadingS ? "" : null;       // the file is of the game before
+            return Get(d, "loading") is bool on && on && now - at < LoadingS ? Get(d, "level") as string : null;
+        }
+
+        const int LoadingS = 300;
+
+        /// <summary>Tells the mod that Discord has the launcher's status: on our levels it takes BeamNG's own away, or Discord
+        /// shows one of the two as it likes. Said again every 10 s; when it stops, the mod gives BeamNG's back.</summary>
+        public static void DiscordShown(string user)
+        {
+            Directory.CreateDirectory(Dir(user));
+            File.WriteAllText(Path.Combine(Dir(user), "discord.json"), Settings.Json.Serialize(new Dictionary<string, object>
+            {
+                ["at"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+            }), new UTF8Encoding(false));
+        }
+
         // ------------------------------------------------------------------------------------------------ statistics
 
         public sealed class Totals
