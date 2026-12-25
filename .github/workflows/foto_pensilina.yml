@@ -38,7 +38,7 @@ jobs:
       - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
       - working-directory: beamng/pipeline
         run: |
-          python site_survey.py "$RUNNER_TEMP/dati_pensilina" 6390 1780 260 240
+          python site_survey.py "$RUNNER_TEMP/dati_pensilina" 6410 1710 230 200
           cd "$RUNNER_TEMP" && zip -qr dati_pensilina.zip dati_pensilina
           gh release upload foto-pensilina dati_pensilina.zip --clobber
   photos:
@@ -49,9 +49,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: terminale, x: 6380, y: 1800, r: 90, h: 130, cats: '"Lugano Centro (bus terminal)" "Bus stops in Lugano" "Trasporti Pubblici Luganesi" "Mario Botta" "Buildings by Mario Botta in Lugano" "Works by Mario Botta" "Buildings in Lugano"'}
-          - {name: ovest, x: 6270, y: 1780, r: 80, h: 130, cats: ''}
-          - {name: est, x: 6500, y: 1800, r: 80, h: 130, cats: ''}
+          - {name: terminale, x: 6412, y: 1708, r: 85, h: 130, cats: '"Lugano Centro (bus terminal)" "Bus stops in Lugano" "Trasporti Pubblici Luganesi" "Mario Botta" "Buildings by Mario Botta in Lugano" "Works by Mario Botta" "Buildings in Lugano"'}
+          - {name: ovest, x: 6325, y: 1735, r: 65, h: 130, cats: ''}
+          - {name: est, x: 6500, y: 1690, r: 70, h: 130, cats: ''}
     steps:
       - uses: actions/checkout@v4
         with:
