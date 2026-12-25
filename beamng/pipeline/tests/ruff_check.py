@@ -20,7 +20,7 @@ SELECT = "F821,F811,F401"
 def findings():
     r = subprocess.run([sys.executable, "-m", "ruff", "check", "--select", SELECT, "--output-format", "json",
                         "--no-cache", "."], cwd=PIPELINE, capture_output=True, text=True)
-    if r.returncode not in (0, 1):
+    if r.returncode not in (0, 1) or not r.stdout.strip():      # no ruff in this Python: exit 1 and nothing on stdout
         sys.exit(f"ruff failed:\n{r.stderr}")
     out = json.loads(r.stdout or "[]")
     rel = lambda f: os.path.relpath(f, PIPELINE).replace(os.sep, "/")
