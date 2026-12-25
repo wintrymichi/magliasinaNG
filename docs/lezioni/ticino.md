@@ -2263,6 +2263,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - To see a change of the road mesh without a 3 h build: the probe's `work_<zone>.tar.zst`, then `mesh_tile` + `bridges.build` of the chunks round the place
   into a hard-linked copy of the zone, and render3d (3 minutes).
 - A zone whose railway is all in a tunnel had no track materials (ti_0_7): `railway.write_materials` from tunnels.py too.
+- **A road buried over a railway gallery (Biaschina, ti_0_6, -1849, 47904, 2026-12-25)**: `tunnels.mound` raises the ground `COVER_MIN` over the shell and
+  spared roads only beside the tube, never over it: where the cantonal road crosses 0-0.1 m over the vault, 15 m of it lay under up to 0.8 m of grass.
+  `drive_check` counted it as `ground` 0.015 km: a small number can be a closed main road, look at every event of a 6 m road. Now the mound ends
+  `ROAD_OVER` under the AI roads that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
 
 ## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
 

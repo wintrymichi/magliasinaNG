@@ -16,3 +16,4 @@
 2026-12-25T19:35:00Z the exit of the Ceneri, the deck between bent viaducts: from the start ti_1_2 ti_1_0 ti_1_m1 ti_1_m2 ti_2_3 ti_2_m3 ti_0_6 ti_m1_4 ti_m1_5 ti_m1_6 ti_m1_7 ti_3_3 ti_3_4
 2026-12-25T19:36:00Z the same 13 zones, ti_1_0 with the lake road of Lugano by hand
 2026-12-25T19:55:00Z the rest of the zones with those two faults: from the start ti_1_4 ti_0_5 ti_1_5 ti_m1_2 ti_m1_9 ti_3_5 ti_0_0 ti_0_1 ti_1_1 ti_m2_3
+2026-12-25T22:20:00Z ti_0_6: the cantonal road over the railway in the Biaschina was under the mound of the tube: finishing steps
