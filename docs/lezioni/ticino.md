@@ -2318,3 +2318,22 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+
+## Mendrisio by hand: the KFG and the FoxTawn (2026-12-25, step `mendrisio`; renders and tests only, not seen in the game)
+
+- **Old pieces stay beside the new walls when the outline is only the new building.** `run_step` cuts what stands inside `outline()`: a lean-to
+  roof, an OSM bridge polygon built as a house, a porch and flower boxes just outside it stayed. List the triangles left in a ring of 6 m round
+  the outline after the swap and widen the outline with boxes where they are. A blanket buffer of 2.2 m cut into the neighbour: 0.9 m there.
+- **An outline can have a hole (the plaza)**, `luoghi_ticino.json` holds outer rings only: compare exteriors. Both are in level coordinates (no ORIGIN shift,
+  unlike `cadenazzo.footprints()`; the first test shifted them and failed).
+- **Letters wider than their cell lose the first and last one** without any error: `lettere()` lowers the size until the text fits. The kit's atlas has
+  opaque white gaps, which drew a white line at the edge of cut-out pictures: `atlante()` makes them clear.
+- **Pale plaster comes out yellow-green when `tint` goes over 255** in one channel (clipped at 255, the hue shifts): pick a colour under the
+  plaster's mean (227, 226, 224).
+- Thin decoration vanishes from the road: the casino's horses had to be 3 m high and thick. The boulders of the game need a bank under them: with
+  a box behind the water they hung in the air; `monte(u, v)` gives both the bank's mesh and the boulders' height.
+- The free photos of the restaurant are from 2017, before it opened: where its signs hang is a guess. GPS positions of the car photos are up to 30 m off.
+- Run pytest in a shell without the `MAGLIASO_*` variables of a zone: 7 tests that expect the Malcantone defaults failed only for that.
+- `perf_view.py` draws the game's plants as blobs and the game's rocks not at all: judge the garden and the waterfall in the game.
+- A new branch cut from `ticino` must be pushed with `[skip ci]` first and the stamp in a second push. In `index.json` of the photo sets a panorama's file name
+  holds a literal `{bearing:03d}`: format it for each of its `views`.
