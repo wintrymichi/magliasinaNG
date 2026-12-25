@@ -23,6 +23,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   October 2026"), found while adding the PayPal donation block (2026-12-14). On a release, grep web/ for the old version
   number, not only the sections you edit.
 
+- Changing beamng/launcher/README.md on main starts launcher.yml, which publishes the exe again (cancelled by hand on
+  2026-12-25, PR #199): leave that file out of a site PR. Ticino zone builds can keep the Website deploy queued for
+  10 minutes and more: it is waiting, not failed.
+- A community video (2026-12-25) goes in showcase.html (a `.cols.video` block, text in the nine languages), in the README
+  (Community showcase and Credits) and in docs/sources_and_licences.md. YouTube is blocked in the cloud: title, channel
+  and length come from the page opened in the built-in browser of the PC.
+
 ## Trailer, ads and consent
 
 - The site's trailer (#showcase) is streamed from raw.githubusercontent.com (trailer/Malcantone_trailer.mp4, remuxed with

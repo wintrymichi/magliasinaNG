@@ -24,4 +24,6 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 - [**LoJaeggli09**](https://github.com/LoJaeggli09) (Elia Jaeggli): the v2.8 additions (street lamps, catenary, piers and boats, house details, roadside furniture, the release workflow).
 - [**ginobaby**](https://github.com/ginobaby) (popular cat): the first v3 build (smooth curved roads and walls, the v3 polish).
 - **rayselmoni**: the livery and the Ticino number plate of the yellow bus (*PastaAuto*, a configuration of the Wentward DT40L).
+- **Thin Soldier**: the video "Lost in Switzerland: Malcantone" ([watch it on YouTube](https://www.youtube.com/watch?v=611OeMxV-nE)).
+- **Christian Demarta**: the video "Magliaso – Novaggio" ([watch it on YouTube](https://www.youtube.com/watch?v=XpfJc0TNXfE)).
 - **passengerpigeon20**: a showcase video of the map, made on their own ([watch it on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)).

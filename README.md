@@ -227,11 +227,23 @@ A known limitation is fixed? It leaves this table and goes into the [CHANGELOG](
 
 <div align="center">
 
+<a href="https://www.youtube.com/watch?v=611OeMxV-nE"><img src="https://img.youtube.com/vi/611OeMxV-nE/maxresdefault.jpg" alt="Lost in Switzerland: Malcantone in BeamNG.drive, video by Thin Soldier on YouTube" width="720"></a>
+
+**▶ [Watch "Lost in Switzerland: Malcantone" by Thin Soldier on YouTube](https://www.youtube.com/watch?v=611OeMxV-nE)**
+
+<a href="https://www.youtube.com/watch?v=XpfJc0TNXfE"><img src="https://img.youtube.com/vi/XpfJc0TNXfE/maxresdefault.jpg" alt="From Magliaso to Novaggio in BeamNG.drive, video by Christian Demarta on YouTube" width="720"></a>
+
+**▶ [Watch "Magliaso – Novaggio" by Christian Demarta on YouTube](https://www.youtube.com/watch?v=XpfJc0TNXfE)**
+
 <a href="https://www.youtube.com/watch?v=QTmGnOD0CQQ"><img src="https://img.youtube.com/vi/QTmGnOD0CQQ/maxresdefault.jpg" alt="Malcantone in BeamNG.drive: showcase video by passengerpigeon20 on YouTube" width="720"></a>
 
 **▶ [Watch the showcase by passengerpigeon20 on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)**
 
 </div>
+
+A big **thank you to [Thin Soldier](https://www.youtube.com/watch?v=611OeMxV-nE)** for 24 minutes around Magliaso, Pura and the places nearby.
+
+**Thank you to [Christian Demarta](https://www.youtube.com/watch?v=XpfJc0TNXfE)** for the drive from Magliaso to Novaggio, six minutes with a few crunched gears.
 
 A big **thank you to [passengerpigeon20](https://www.youtube.com/watch?v=QTmGnOD0CQQ)**, who took the map for a drive and made this showcase on their own. Seeing the Malcantone through someone else's eyes, on roads built one wall and one kerb at a time, is the best reward this project could get. Grazie mille! 🙏
 
@@ -243,6 +255,8 @@ Made your own video, screenshots or a cruise on the map? Open an [issue](https:/
 - [**LoJaeggli09**](https://github.com/LoJaeggli09) (Elia Jaeggli): the v2.8 additions (street lamps, catenary, piers and boats, house details, roadside furniture, the release workflow).
 - [**ginobaby**](https://github.com/ginobaby) (popular cat): the first v3 build (smooth curved roads and walls, the v3 polish).
 - **rayselmoni**: the livery and the Ticino number plate of the yellow bus (*PastaAuto*, a configuration of the Wentward DT40L).
+- **Thin Soldier**: the video "Lost in Switzerland: Malcantone" ([watch it on YouTube](https://www.youtube.com/watch?v=611OeMxV-nE)).
+- **Christian Demarta**: the video "Magliaso – Novaggio" ([watch it on YouTube](https://www.youtube.com/watch?v=XpfJc0TNXfE)).
 - **passengerpigeon20**: a showcase video of the map, made on their own ([watch it on YouTube](https://www.youtube.com/watch?v=QTmGnOD0CQQ)).
 
 ## Licence
