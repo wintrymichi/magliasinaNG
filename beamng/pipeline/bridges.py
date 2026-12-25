@@ -37,7 +37,8 @@ No pier stands on a road or path of the network (the one under the bridge).
 import json, os
 import numpy as np
 import shapely
-from config import WORK
+from scipy.spatial import cKDTree
+from config import WORK, ZONE
 import network
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -79,6 +80,117 @@ def load_overrides():
 def half_width(st, s):
     a, n = s["first"], s["n"]
     return 0.5 * float(np.median(st["width"][a:a + n])) + EXTRA_W
+
+
+_edges = {}
+EDGE_OUT = 4.5         # m of deck beyond the carriageway at most (sidewalk, hard shoulder, parapet)
+EDGE_JOIN = 8.0        # m over which a deck goes from the width of the road it meets to its own
+EDGE_PROBE = (1.5, 3.0, 5.0)    # m before a deck's end where the road that meets it is measured
+
+
+def _reach(area, C, D, far, step=0.1):
+    """m from the points C along the directions D (n, 2) to the edge of `area` (prepared), NaN where C is not in it or
+    the edge is further than `far` (n,)."""
+    tt = np.arange(0.0, float(np.max(far)) + step, step)
+    X = C[:, None] + D[:, None] * tt[None, :, None]
+    ins = shapely.contains_xy(area, X[..., 0].ravel(), X[..., 1].ravel()).reshape(len(C), len(tt))
+    gone = ins.all(1)
+    r = tt[np.argmin(ins, axis=1)]
+    return np.where(ins[:, 0] & ~gone & (r <= far), r, np.nan)
+
+
+def deck_edges(segs, x, y, nx, ny, w, z):
+    """v3.8, Ticino zones: {line id: (left, right)} m from the line to the edges of the deck of every road bridge, per
+    station. Up to v3.7 a deck was a strip of one width, that of the carriageway, while the road that meets it is
+    meshed on the survey's polygons, sidewalks and hard shoulders included: every bridge was narrower than its road.
+    The edges are those of the survey's bridge polygon (SOSF ponte_passerella) around the line, else of its carriageway
+    and sidewalks, never within the carriageway nor more than EDGE_OUT m outside it; at an end at least as far out as
+    the road that joins there. Two decks side by side on one level meet halfway."""
+    if "all" in _edges:
+        return _edges["all"]
+    import pickle
+    from scipy.ndimage import gaussian_filter1d, median_filter
+    av = pickle.load(open(os.path.join(WORK, "av_local.pkl"), "rb"))
+    todo = [s for s in segs if s["bridge"] and s["kind"] == "road" and s["n"] >= 2]
+    out = {}
+    if not todo:
+        _edges["all"] = out
+        return out
+    lines = [shapely.LineString(np.column_stack([x[s["first"]:s["first"] + s["n"]], y[s["first"]:s["first"] + s["n"]]]))
+             for s in todo]
+    tree = shapely.STRtree(lines)
+
+    def near(polys):
+        if not polys:
+            return shapely.Polygon()
+        hit = np.unique(tree.query(polys, predicate="dwithin", distance=25.0)[0])
+        g = shapely.union_all([polys[i] for i in hit]).buffer(0.05) if len(hit) else shapely.Polygon()
+        shapely.prepare(g)
+        return g
+    B = near([g for g, _ in av.get("SOSF", {}).get("ponte_passerella", []) if g.area > 1.0])
+    R = near([g for c in ("strada_sentiero", "marciapiede", "spartitraffico") for g, _ in av["LCSF"].get(c, [])])
+    other = np.concatenate([np.arange(s["first"], s["first"] + s["n"]) for s in todo])
+    from scipy.spatial import cKDTree
+    kt = cKDTree(np.column_stack([x[other], y[other]]))
+    seg_o = np.concatenate([np.full(s["n"], s["id"]) for s in todo])
+    for s in todo:
+        a, n = s["first"], s["n"]
+        P = np.column_stack([x[a:a + n], y[a:a + n]])
+        N = np.column_stack([nx[a:a + n], ny[a:a + n]])
+        T = np.column_stack([N[:, 1], -N[:, 0]])
+        hw = 0.5 * np.maximum(w[a:a + n], 0.9 * float(np.median(w[a:a + n])))
+        arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        # the free room on each side: halfway to the carriageway of the next deck on this level
+        room = np.full((n, 2), np.inf)
+        for i, lst in enumerate(kt.query_ball_point(P, 2 * float(hw.max()) + 2 * EDGE_OUT + 8.0)):
+            j = other[[k for k in lst if seg_o[k] != s["id"]]] if len(lst) else other[:0]
+            if not len(j):
+                continue
+            d = np.column_stack([x[j], y[j]]) - P[i]
+            off, along = d @ N[i], d @ T[i]
+            par = np.abs(nx[j] * N[i, 0] + ny[j] * N[i, 1]) > 0.9
+            ok = (np.abs(along) < 1.5) & par & (np.abs(z[j] - z[a + i]) < 2.0) & (np.abs(off) > 1.0)
+            for side, sg in ((0, 1.0), (1, -1.0)):
+                m = ok & (off * sg > 0)
+                if m.any():
+                    room[i, side] = max(0.0, float(np.min(off[m] * sg - 0.5 * w[j[m]])) - hw[i]) / 2
+        res = []
+        for side, sg in ((0, 1.0), (1, -1.0)):
+            far = hw + EDGE_OUT
+            r = _reach(B, P, N * sg, far)
+            r2 = _reach(R, P, N * sg, far)
+            on_b = shapely.contains_xy(B, P[:, 0], P[:, 1])
+            r = np.where(on_b, r, r2)
+            ok = np.isfinite(r)
+            if ok.sum() >= 3:
+                i = np.arange(n)
+                r = np.interp(i, i[ok], r[ok])
+                r = gaussian_filter1d(median_filter(r, min(9, n | 1), mode="nearest"), 1.5, mode="nearest")
+            else:
+                r = hw + EXTRA_W
+            r = np.maximum(r, hw + EXTRA_W)
+            for e, dist in ((0, arc), (-1, arc[-1] - arc)):       # the road that meets the deck
+                t = -T[e] if e == 0 else T[e]
+                C = P[e] + t * np.array(EDGE_PROBE)[:, None]
+                q = _reach(R, C, np.repeat((N[e] * sg)[None], len(C), 0), np.full(len(C), hw[e] + EDGE_OUT))
+                if np.isfinite(q).any():
+                    q = float(np.nanmax(q))
+                    r = np.maximum(r, r + (q - r) * np.clip(1.0 - dist / EDGE_JOIN, 0.0, 1.0))
+            res.append(np.minimum(r, hw + np.maximum(room[:, side], 0.0)))
+        out[s["id"]] = (res[0], res[1])
+    _edges["all"] = out
+    d = np.concatenate([a + b for a, b in out.values()]) - np.concatenate(
+        [w[s["first"]:s["first"] + s["n"]] for s in todo])
+    print("bridge decks on the edges of the survey: %d, wider than their carriageway by %.1f m (p50), %.1f m (p95)"
+          % (len(out), np.percentile(d, 50), np.percentile(d, 95)), flush=True)
+    return out
+
+
+def deck_foot(P, N, left, right, more=0.0):
+    """The footprint of a deck with its edges left and right of the line, `more` m wider on each side."""
+    A, B = P + N * (np.asarray(left) + more)[:, None], P - N * (np.asarray(right) + more)[:, None]
+    quads = shapely.polygons(np.stack([A[:-1], A[1:], B[1:], B[:-1]], 1))
+    return shapely.union_all(shapely.make_valid(quads)).buffer(0.01, join_style="mitre")
 
 
 def survey_decks(segs=None, x=None, y=None, w=None):
@@ -306,11 +418,12 @@ def _quad(a, b, c, d, out):
 def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None):
     """Triangles (k, 3, 3) of a deck along stations P (n, 2) with normals N and deck heights z:
     (top, sides and underside, parapets, piers), each facing outwards. avoid: the drivable surfaces
-    under the bridge (no pier on them). no_parapet: (left, right) masks of the stations where that side
+    under the bridge (no pier on them). hw: half the width, or (left, right) per station. no_parapet: (left, right) masks of the stations where that side
     of the deck joins a twin deck (no parapet there)."""
     n = len(P)
-    L = P + N * hw
-    R = P - N * hw
+    hl, hr = hw if isinstance(hw, tuple) else (np.full(n, hw), np.full(n, hw))      # v3.8: an edge per station
+    L = P + N * hl[:, None]
+    R = P - N * hr[:, None]
     up, down = np.array([0, 0, 1.0]), np.array([0, 0, -1.0])
     top = [_quad(np.r_[L[i], z[i]], np.r_[R[i], z[i]], np.r_[R[i + 1], z[i + 1]], np.r_[L[i + 1], z[i + 1]], up)
            for i in range(n - 1)]
@@ -371,7 +484,8 @@ def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None):
             if zc - g < PIER_H:
                 continue
             Nn, Tt = N[i], T[i]
-            hw_p, ht = hw * 0.8, PIER_W / 2
+            c = c + Nn * 0.5 * (hl[i] - hr[i])
+            hw_p, ht = 0.4 * (hl[i] + hr[i]), PIER_W / 2
             if avoid is not None and avoid.distance(shapely.Point(c)) < hw_p + ht + 0.3:
                 continue
             cs = [c + Nn * hw_p + Tt * ht, c - Nn * hw_p + Tt * ht, c - Nn * hw_p - Tt * ht, c + Nn * hw_p - Tt * ht]
@@ -443,6 +557,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             degree[nd] = degree.get(nd, 0) + 1
     sdecks = survey_decks(segs, st_x, st_y, net.w)   # v3.1: decks on the survey's outline
     on_survey = {i: k for k, (_, ids) in enumerate(sdecks) for i in ids}
+    edges = deck_edges(segs, st_x, st_y, net.nx, net.ny, net.w, net.z) if ZONE else {}
 
     def carve(foot, zf):
         """The ground under a deck no higher than the underside of its slab (zf: its top)."""
@@ -478,8 +593,13 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         notes = []
         if not ("z0" in o or "z1" in o or o.get("profile")):
             P, N, z, notes = ends_to_ground(P, N, z, s, degree, ground)
-        todo.append(dict(s=s, a=a, n=n, P=P, N=N, z=z, o=o, hw=hw, z_line=z_line, notes=notes,
-                         foot=shapely.LineString(P).buffer(hw, cap_style="flat"), survey=on_survey.get(s["id"])))
+        lr = None
+        if s["id"] in edges and s["id"] not in on_survey:
+            k = cKDTree(np.column_stack([st_x[a:a + n], st_y[a:a + n]])).query(P)[1]       # P may go on past the line
+            lr = tuple(e[k] for e in edges[s["id"]])
+        todo.append(dict(s=s, a=a, n=n, P=P, N=N, z=z, o=o, hw=hw, z_line=z_line, notes=notes, lr=lr,
+                         foot=shapely.LineString(P).buffer(hw, cap_style="flat") if lr is None else deck_foot(P, N, *lr),
+                         survey=on_survey.get(s["id"])))
     plain = [i for i, b in enumerate(todo) if b["survey"] is None]      # the survey decks have no twins
     twins = [(plain[i], plain[j]) for i, j in twin_pairs([todo[i] for i in plain])]
     for b in todo:
@@ -489,7 +609,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         typ = o.get("type") or ("culvert" if clear.max() < LOW else "open")
         avoid = None
         if getattr(net, "ptree", None) is not None:
-            under = net.ptree.query(shapely.LineString(P).buffer(hw + 3.0), predicate="intersects")
+            under = net.ptree.query(b["foot"].buffer(3.0), predicate="intersects")
             if len(under):
                 avoid = shapely.union_all([net.polys[i]["geom"] for i in under])
         mat_top = {("road", "hard"): "mp_road_asphalt", ("road", "natural"): "mp_road_gravel",
@@ -502,7 +622,8 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             notes = notes + ["survey deck"]
             top = None
         else:
-            top, sides, par, piers = deck_geometry(P, N, z, hw, ground, s["kind"], typ, avoid, b.get("no_parapet"))
+            top, sides, par, piers = deck_geometry(P, N, z, b["lr"] or hw, ground, s["kind"], typ, avoid,
+                                                b.get("no_parapet"))
         if top is not None:
             on_mesh(cxy[0], cxy[1], mat_top, 6.0 if mat_top in ("mp_road_asphalt", "mp_path_paved", "mp_sidewalk", "mp_hard_asphalt") else 1.25, top, "top")   # v3.0: the asphalt over 6 m
             on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
@@ -511,10 +632,9 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             if len(piers):
                 on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, piers, "side")
             net.deck_tops.append(top)
-            foot = shapely.LineString(P).buffer(hw, cap_style="flat")
+            foot = b["foot"]
             if hasattr(net, "deck_feet"):
                 net.deck_feet.append((s["kind"], foot))
-            from scipy.spatial import cKDTree
             kt = cKDTree(P)
             carve(foot, lambda x, y, kt=kt, z=z: z[kt.query(np.column_stack([x, y]))[1]])
         # checks for the review: deck against the 3D line of swissTLM3D (on a bridge its height is the
@@ -538,7 +658,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
                         "dz_tlm_m": round(dtlm, 2) if np.isfinite(dtlm) else None,
                         "max_grade": round(float(np.abs(grade).max()), 3), "flags": flags,
                         "x": round(float(cxy[0]), 1), "y": round(float(cxy[1]), 1),
-                        "length_m": round(s["length"], 1), "width_m": round(2 * hw, 1),
+                        "length_m": round(s["length"], 1), "width_m": round(2 * hw if b["lr"] is None else float(np.median(b["lr"][0] + b["lr"][1])), 1),
                         "z_ends": [round(float(z[0]), 2), round(float(z[-1]), 2)],
                         "max_height_m": round(float(clear.max() + SLAB), 1), "auto_type": typ,
                         "override": {k: v for k, v in o.items() if k in ("z0", "z1", "profile", "type", "skip", "deck", "width")}})
@@ -581,6 +701,11 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
     return records
 
 
+def _side(b, sign):
+    """m from the line of deck b to its left (sign 1) or right edge: one number, or (n, 1) per station."""
+    return b["hw"] if b.get("lr") is None else b["lr"][0 if sign > 0 else 1][:, None]
+
+
 def twin_pairs(todo):
     """Pairs (i, j) of road decks side by side (less than TWIN_GAP m apart, directions within TWIN_ANGLE degrees,
     alongside each other over most of the shorter one); marks on every deck the stations of the side that faces
@@ -605,10 +730,10 @@ def twin_pairs(todo):
             pairs.append((i, j))
     for i, j in pairs:
         for me, tw in ((todo[i], todo[j]), (todo[j], todo[i])):
-            P, N, hw = me["P"], me["N"], me["hw"]
+            P, N = me["P"], me["N"]
             masks = []
             for sign in (1.0, -1.0):
-                E = P + N * hw * sign
+                E = P + N * _side(me, sign) * sign
                 probe = E + N * sign * (TWIN_GAP / 2)
                 d = shapely.distance(tw["foot"], shapely.points(probe))
                 masks.append(d <= TWIN_GAP / 2 + 0.5)
@@ -627,7 +752,7 @@ def median_geometry(bi, bj):
         for side, sign in ((0, 1.0), (1, -1.0)):
             m = b["no_parapet"][side]
             if m.any():
-                E.append(b["P"][m] + b["N"][m] * b["hw"] * sign)
+                E.append(b["P"][m] + b["N"][m] * (_side(b, sign) * np.ones((len(m), 1)))[m] * sign)
     if len(E) < 2:
         return None
     hull = shapely.MultiPoint(np.vstack(E)).convex_hull

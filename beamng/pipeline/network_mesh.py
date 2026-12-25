@@ -32,7 +32,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 from rasterio import features
 from rasterio.transform import Affine
-from config import WORK
+from config import WORK, ZONE
 from geo import Grid
 import area
 import network
@@ -132,6 +132,7 @@ class Network:
         decks, decks_av, node_decks, deck_hw = [], [], {}, []
         # v3.1: the decks on the survey's outline (bridges.survey_decks) as they are, the survey's roads up to them
         survey = {i: foot for foot, ids in bridges.survey_decks(segs, self.x, self.y, self.w) for i in ids}
+        edges = bridges.deck_edges(segs, self.x, self.y, self.nx, self.ny, self.w, self.z) if ZONE else {}
         for s in segs:
             if not s["bridge"]:
                 continue
@@ -144,6 +145,13 @@ class Network:
             if s["id"] in survey:
                 decks.append(survey[s["id"]])
                 decks_av.append(survey[s["id"]])
+                continue
+            if s["id"] in edges:                         # v3.8: as wide as the survey's bridge
+                a = slice(s["first"], s["first"] + s["n"])
+                P, N = np.column_stack([self.x[a], self.y[a]]), np.column_stack([self.nx[a], self.ny[a]])
+                decks.append(bridges.deck_foot(P, N, *edges[s["id"]]))
+                decks_av.append(bridges.deck_foot(P, N, *edges[s["id"]], more=1.0))
+                deck_hw[-1] = max(hw, float(max(e.max() for e in edges[s["id"]])))
                 continue
             decks.append(L.buffer(hw, cap_style="flat"))
             decks_av.append(L.buffer(hw + 1.0, cap_style="flat"))
