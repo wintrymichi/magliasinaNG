@@ -37,3 +37,29 @@ draft release `foto-lugano`, made by `.github/workflows/foto_lugano.yml`.
 | [Lugano, Piazza Riforma 1967.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Piazza_Riforma_1967.jpg) | Renehaas | CC BY-SA 4.0 |
 | [Lugano, Piazza della Riforma con Palazzo Civico e Via Nassa 3 (2026).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Piazza_della_Riforma_con_Palazzo_Civico_e_Via_Nassa_3_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
 | [Via Nassa 3 a Lugano, facciata su Piazza della Riforma (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa_3_a_Lugano,_facciata_su_Piazza_della_Riforma_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+
+## The lake road from Piazza Luini to Villa Ciani (2026-12-25, step `lugano_riva`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code. Shop, bank and hotel names in the map are parodies. The houses
+between the ones of these photos come from street pictures of the Mapillary contributors (CC BY-SA 4.0) and Panoramax.
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Hotel International au Lac SA, Via Nassa 68 Lugano 1.JPG](https://commons.wikimedia.org/wiki/File:Hotel_International_au_Lac_SA,_Via_Nassa_68_Lugano_1.JPG) | böhringer friedrich | CC BY-SA 3.0 at |
+| [Via Nassa 31 Lugano 1.JPG](https://commons.wikimedia.org/wiki/File:Via_Nassa_31_Lugano_1.JPG) | böhringer friedrich | CC BY-SA 3.0 at |
+| [Lugano (50888107787).jpg](https://commons.wikimedia.org/wiki/File:Lugano_(50888107787).jpg) | Thomas Woodtli from Zürich, Switzerland | CC BY-SA 2.0 |
+| [Via Nassa 17 in Lugano.JPG](https://commons.wikimedia.org/wiki/File:Via_Nassa_17_in_Lugano.JPG) | böhringer friedrich | CC BY-SA 3.0 at |
+| [Lugano - panoramio (200).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(200).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (198).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(198).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (194).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(194).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano, Switzerland - panoramio (6).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Switzerland_-_panoramio_(6).jpg) | marco mini | CC BY 3.0 |
+| [HSBC in Lugano.jpg](https://commons.wikimedia.org/wiki/File:HSBC_in_Lugano.jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Lugano - panoramio (305).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(305).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Nespresso store in Lugano Switzerland.jpg](https://commons.wikimedia.org/wiki/File:Nespresso_store_in_Lugano_Switzerland.jpg) | Amin | CC BY-SA 4.0 |
+| [BSI in Lugano.jpg](https://commons.wikimedia.org/wiki/File:BSI_in_Lugano.jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Lugano, Switzerland - panoramio (25).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Switzerland_-_panoramio_(25).jpg) | marco mini | CC BY 3.0 |
+| [Lugano City Tour - Riva Giocondo Albertolli, Lugano - Casino Lugano.jpg](https://commons.wikimedia.org/wiki/File:Lugano_City_Tour_-_Riva_Giocondo_Albertolli,_Lugano_-_Casino_Lugano.jpg) | Elliott Brown from Birmingham, United Kingdom | CC BY-SA 2.0 |
+| [Riva Giocondo Albertolli, Lugano - Casino Lugano.jpg](https://commons.wikimedia.org/wiki/File:Riva_Giocondo_Albertolli,_Lugano_-_Casino_Lugano.jpg) | Elliott Brown from Birmingham, United Kingdom | CC BY-SA 2.0 |
+| [Villa Ciani Lugano.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_Lugano.jpg) | Amin | CC BY-SA 4.0 |
+| [Villa Ciani - Lugano - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_-_Lugano_-_panoramio.jpg) | Raimondo Perrina | CC BY-SA 3.0 |
+| [BancaStato a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:BancaStato_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
