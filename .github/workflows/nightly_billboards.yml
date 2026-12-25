@@ -1,0 +1,97 @@
+# The nightly of 2026-12-25 (michi: "Sì, prepara la nightly"): the zip of the stable release v3.6.1 with the finishing step cartelloni
+# run again on it, which takes the billboards off the roads, pavements and yards, and nothing else. It goes on the pre-release
+# "nightly" (never latest) with its update files. Runs when beamng/nightly/billboards_stamp.txt changes on this branch.
+name: nightly billboards
+
+on:
+  push:
+    branches: [claude/project-thread-qm6i3u]
+    paths: [beamng/nightly/billboards_stamp.txt]
+
+concurrency:
+  group: nightly-billboards
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  billboards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      BASE: v3.6.1
+      NAME: magliaso_pura_v3.6.1_nightly
+    steps:
+      - name: Disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencies
+        run: pip install --progress-bar off -r beamng/pipeline/requirements.txt
+      - name: The zip of the stable release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports" "$MAGLIASO_ROOT"
+          cd "$RUNNER_TEMP/z"
+          gh release download "$BASE" --pattern "magliaso_pura_$BASE.zip"
+          D=$(gh api "repos/$GH_REPO/releases/tags/$BASE" --jq ".assets[] | select(.name == \"magliaso_pura_$BASE.zip\") | .digest")
+          echo "${D#sha256:}  magliaso_pura_$BASE.zip" | sha256sum -c -
+          mv "magliaso_pura_$BASE.zip" "$NAME.zip"
+          unzip -q "$NAME.zip" -d "$RUNNER_TEMP/level"
+          touch "$RUNNER_TEMP/marker"
+          sleep 2
+      - name: The billboards, and what the step may touch
+        working-directory: beamng/pipeline
+        run: |
+          set -euo pipefail
+          python -c "import sys, cartelloni; cartelloni.cartelloni_step(sys.argv[1], sys.argv[2])" "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/cartelloni.json"
+          python cartelloni.py --check "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/cartelloni_after.json"
+          python level_check.py "$RUNNER_TEMP/level" "$RUNNER_TEMP/reports/level_check.json"
+          cd "$RUNNER_TEMP/level"
+          find . -type f -newer "$RUNNER_TEMP/marker" | sed 's|^\./||' | sort > "$RUNNER_TEMP/changed.txt"
+          python - "$RUNNER_TEMP" "$NAME" <<'PY'
+          import json, os, sys, zipfile
+          tmp, name = sys.argv[1:]
+          have = [n for n in zipfile.ZipFile(f"{tmp}/z/{name}.zip").namelist() if not n.endswith("/")]
+          gone = [n for n in have if not os.path.exists(n)]
+          changed = open(f"{tmp}/changed.txt").read().split("\n")[:-1]
+          after = json.load(open(f"{tmp}/reports/cartelloni_after.json"))
+          print(len(changed), "files changed,", len(gone), "gone; bad billboards after the step:", after["bad"])
+          assert after["bad"] == 0 and changed
+          assert all("cartelloni" in n for n in changed + gone), [n for n in changed + gone if "cartelloni" not in n][:9]
+          open(f"{tmp}/gone.txt", "w").write("".join(n + "\n" for n in gone))
+          PY
+      - name: Pack
+        run: |
+          set -euo pipefail
+          Z="$RUNNER_TEMP/z/$NAME.zip"
+          if [ -s "$RUNNER_TEMP/gone.txt" ]; then zip -q -d "$Z" -@ < "$RUNNER_TEMP/gone.txt"; fi
+          (cd "$RUNNER_TEMP/level" && zip -q -9 "$Z" -@ < "$RUNNER_TEMP/changed.txt")
+          rm -rf "$RUNNER_TEMP/level"
+          # as publish_zips.py would do: here, so that the bytes checked are the ones that go out
+          python beamng/release/zip_patch.py normalise "$Z" "$Z.n"
+          if [ -f "$Z.n" ]; then mv "$Z.n" "$Z"; fi
+          python -c "import zipfile, sys; z = zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(len(z.namelist()), 'entries, zip ok')" "$Z"
+          ls -l "$Z"; sha256sum "$Z" | tee "$RUNNER_TEMP/reports/sha256.txt"
+          (cd "$RUNNER_TEMP/reports" && zip -q -r "$RUNNER_TEMP/nightly_reports.zip" .)
+      - name: On the pre-release nightly, with its update files
+        run: |
+          set -euo pipefail
+          (cd beamng/release && python publish_zips.py --tag nightly --old-tag "$BASE" --match 'magliaso_pura*.zip' --as-is --prune \
+            "$RUNNER_TEMP/z/$NAME.zip")
+          gh release upload nightly "$RUNNER_TEMP/nightly_reports.zip" --clobber
+          gh release edit nightly --prerelease --latest=false --title "Nightly v3.6.1 + billboards ($(date -u +%Y-%m-%d))" \
+            --notes-file beamng/nightly/billboards_notes.md
+          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'
