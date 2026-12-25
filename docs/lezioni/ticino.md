@@ -2329,3 +2329,5 @@ Errors on the way:
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
 - A merge of a zone branch brings its `zone_retry_stamp.txt` along: pushed together with a commit without `[skip ci]` it started a whole zone
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
+- A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
+  base; the final one starts only when no zone is still being uploaded.
