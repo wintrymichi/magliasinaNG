@@ -205,4 +205,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - No level was built: `beamng/nightly/add_vehicles.py` writes the files of `beamng/mod` into a copy of the released zip and checks that
   every other entry stays the same. Run on the cloud container (2 minutes with the download) it gives the same sha256 as on the
   GitHub runner, so the result can be checked before the runner is free.
-- The hill climb levels were not cut again: nothing of the map changed, only vehicles.
+- The hill climb levels were first left out because only vehicles changed: wrong, michi's rule has no exception. Every stable
+  release: change `beamng/cronoscalata/stamp.txt` in the same branch.
