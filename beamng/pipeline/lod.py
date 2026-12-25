@@ -266,7 +266,7 @@ def process(args):
     if rc is None and rf is None:
         return name, None, None
     parts = parse_geom(s, "g")
-    if not parts:
+    if not sum(len(p[1]) for p in parts):       # nothing left in it (ti_1_2, 2026-12-25: the whole step was left out for one such shape)
         return name, None, None
     radius = _radius(parts)
     if rc is not None:

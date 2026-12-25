@@ -99,7 +99,7 @@ SUNK = 0.75            # m, deepest a survey surface may lie under the lowest ba
 # v3.8 (Ticino zones): the lane of a road keeps its line's height also where that lies deeper than SUNK under the bare
 # ground (a line smoothed through a steep bend, a lane cut into the slope), down to this many m: raised to the ground
 # cell by cell it was a row of teeth up to 1.5 m high in the asphalt, over the AI road.
-LANE_CUT = 3.0
+LANE_CUT = 3.5
 WIDE_OWN = 3.5         # m from its line that a wide road never gives to a small one beside it (heights)
 # v3.8 (Ticino zones): a road line that ends up to TOUCH_GAP m short of another road, heading to it, is a junction as for
 # the traffic (ai_roads.weld): the step between the two, up to TOUCH_DZ m, becomes a ramp.

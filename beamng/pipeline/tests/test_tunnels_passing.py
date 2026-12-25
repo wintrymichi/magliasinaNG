@@ -159,3 +159,49 @@ def test_the_bores_of_a_motorway_end_on_the_tube_they_meet(monkeypatch):
         assert np.linalg.norm(N[-1 - near, :2] - Q[-1 - near, :2]) > 3              # on its carriageway at the portal
         assert np.degrees(np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(N[:, :2], axis=0).T))))).max() < 8
     assert len({g for *_, g in tunnels.chain(rows)}) == 1
+
+
+def test_the_floor_of_a_fork_has_no_wedges():
+    """The two bores and the tube of the Gotthard at their fork: every place of the carriageways within 60 m of it has a floor, and no wall
+    stands across it."""
+    import shapely
+    two = ("road", {"OBJEKTART": "Autostrasse", "RICHTUNGSG": "Falsch"}, np.array([[0, -400, 1080], [0, 0, 1080]], float))
+    y = np.linspace(0, 390, 15)
+    bores = [("road", {"OBJEKTART": "Autostrasse", "RICHTUNGSG": "Wahr"}, np.column_stack([x + k * y / 6, y, 1080 - y / 26])[::d])
+             for x, k, d in ((-1.4, -1, -1), (1.3, 1, 1))]
+    tubes = []
+    for kind, props, Q, joined, group in tunnels.chain(tunnels.on_the_lane([two] + bores)):
+        tb = tunnels.Tube(kind, props, Q, joined, group)
+        tb.live = [False, False]
+        tubes.append(tb)
+    floor, walls = [], []
+    for tb in tubes:
+        parts = tunnels.build_tube(tb, [])
+        tunnels.open_junction(tb, parts, tubes)
+        floor.append(parts["mp_road_asphalt"])
+        walls += [parts[m] for m in ("mp_tunnel_wall", "mp_tunnel_panel") if m in parts]
+    F = np.concatenate(floor)
+    area = shapely.union_all(shapely.polygons(F[np.abs(F[:, :, 1]).max(1) < 90][:, :, :2]))
+    for tb in tubes:
+        s = np.flatnonzero(np.abs(tb.P[:, 1]) < 60)
+        lane = shapely.LineString(tb.P[s, :2]).buffer(tb.cw / 2 - 0.3, cap_style="flat")
+        assert lane.difference(area.buffer(0.02)).area < 0.05
+        C = np.concatenate(walls).mean(1)
+        C = C[C[:, 2] < 1080 - np.maximum(C[:, 1], 0) / 26 + 3.0]          # what a car would hit
+        near = shapely.contains_xy(shapely.LineString(tb.P[s, :2]).buffer(tb.cw / 2 - 0.5, cap_style="flat"), C[:, 0], C[:, 1])
+        assert not near.any()
+
+
+def test_an_emptied_shape_goes_with_its_object(tmp_path):
+    import json
+    lv = tmp_path
+    d = lv / "main" / "MissionGroup" / "roads"
+    d.mkdir(parents=True)
+    rows = [{"class": "TSStatic", "shapeName": "/levels/x/art/%s.dae" % n} for n in ("a", "b")] + [{"class": "SimGroup", "name": "g"}]
+    (d / "items.level.json").write_text("".join(json.dumps(o) + "\n" for o in rows))
+    (lv / "art").mkdir()
+    (lv / "art" / "a.dae").write_text('<triangles material="m-mat" count="0"><p></p></triangles>')
+    (lv / "art" / "b.dae").write_text('<triangles material="m-mat" count="0"></triangles><triangles material="n-mat" count="12"></triangles>')
+    tunnels.drop_empty(str(lv), [str(lv / "art" / "a.dae"), str(lv / "art" / "b.dae")])
+    assert [json.loads(l) for l in open(d / "items.level.json")] == rows[1:]
+    assert not (lv / "art" / "a.dae").exists() and (lv / "art" / "b.dae").exists()

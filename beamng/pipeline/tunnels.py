@@ -128,12 +128,18 @@ BALLAST = "mp_ballast"  # zones: the shoulder of a railway over an underpass hun
 # ------------------------------------------------------------------ the data
 def lines():
     """[(kind 'road' | 'rail', props, Q (n, 3) level coordinates)] of the tunnels and galleries."""
-    src = {}
+    src, sunk = {}, []
     for key, layer in (("roads", "TLM_STRASSE"), ("rail", "TLM_EISENBAHN")):
         p = os.path.join(DATA, "tlm", layer + ".json")
         if os.path.exists(p):
-            src[key] = [f for f in json.load(open(p))["features"]
-                        if f["props"].get("KUNSTBAUTE") in KINDS | ({UNDER} if key == "roads" else set())]
+            feats = json.load(open(p))["features"]
+            src[key] = [f for f in feats if f["props"].get("KUNSTBAUTE") in KINDS | ({UNDER} if key == "roads" else set())]
+            if key == "roads" and ZONE:                     # the plain roads that run under an embankment
+                import network
+                for f in feats:
+                    for part in f["parts"] if (f["props"].get("KUNSTBAUTE") or "Keine") == "Keine" else ():
+                        if len(part) > 1:
+                            sunk += [("road", p2, q) for p2, q in network.sunk(f["props"], network._local(part)) if p2 is not f["props"]]
     if len(src) < 2 and os.path.exists(PACK):
         pack = json.load(gzip.open(PACK, "rt"))
         for key in ("roads", "rail"):
@@ -146,7 +152,7 @@ def lines():
                 p = np.asarray(part, np.float64)
                 xy = np.array([lv95_to_local(e, n) for e, n in p[:, :2]])
                 out.append(("road" if key == "roads" else "rail", f["props"], np.column_stack([xy, p[:, 2]])))
-    return on_the_lane(buried(out))
+    return on_the_lane(buried(out + sunk))
 
 
 def buried(found):
@@ -1036,7 +1042,13 @@ def open_junction(tb, parts, tubes):
             if tb.length < ot.length and m in ("mp_road_asphalt", "mp_ballast", "mp_tunnel_walk"):
                 s, n, i = ot.local(c[k, :2])
                 z = c[k, 2] - ot.floor[i]
-                hit |= (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) < max(ot.cw / 2, ot.hw - 1.0)) & (np.abs(z) < 0.5)
+                on = (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) < max(ot.cw / 2, ot.hw - 1.0)) & (np.abs(z) < 0.5)
+                if m != "mp_tunnel_walk":       # the floor only where the other's lies under all of the face: dropped by its
+                    for v in range(3):          # middle, wedges 1 m long and 4 m wide were left open at the Gotthard's north fork
+                        s, n, _ = ot.local(T[k, v, :2])
+                        on &= (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) <= ot.cw / 2 + 0.05)
+                    hit &= np.abs(z) > 0.5      # ... nor for standing in the other's clear space
+                hit |= on
             drop[k[hit]] = True
         if drop.any():
             gone += int(drop.sum())
@@ -1686,7 +1698,31 @@ def cut_meshes(lv, tubes, ter, hole_sq):
             os.replace(tmp, path)
         return n
     import tilepool
-    return sum(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
+    n = list(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
+    drop_empty(lv, [p for p, k in zip(places, n) if k])
+    return sum(n)
+
+
+def drop_empty(lv, paths):
+    """The objects of the shapes of paths with no triangle left, and those shapes, go: one empty shape (a traffic island in a portal,
+    ti_1_2) stopped the steps lod and perf_collision for the whole zone."""
+    gone = {p for p in paths if not re.search(r'<triangles [^>]*count="[1-9]', open(p, encoding="utf-8").read())}
+    if not gone:
+        return
+    for dp, _, fs in os.walk(os.path.join(lv, "main", "MissionGroup")):
+        if "items.level.json" not in fs:
+            continue
+        f = os.path.join(dp, "items.level.json")
+        rows = read_items(f)
+        keep = [o for o in rows if not (o.get("shapeName", "").startswith("/levels/")
+                                        and os.path.join(lv, *o["shapeName"].split("/")[3:]) in gone)]
+        if len(keep) < len(rows):
+            with open(f + ".part", "w", encoding="utf-8") as g:
+                g.writelines(json.dumps(o) + "\n" for o in keep)
+            os.replace(f + ".part", f)
+    for p in gone:
+        os.remove(p)
+    print("tunnels: %d shapes with nothing left taken out" % len(gone), flush=True)
 
 
 def lid_area(tb, line):

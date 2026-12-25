@@ -2181,3 +2181,11 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Göschenen ti_m3_9** (GitHub, run 51722938338): 76 km, void 0, steps, walls, low and narrow 1 m each. But the profile of the north fork of the
   Gotthard showed the floors 2.8 m apart: `on_the_lane` (v38) had moved the ends of the two bores 5 m aside, out of JOIN, and undone the fix of
   2026-12-24. `drive_check` follows each AI road by itself and does not see that. The ends now stay on the two-way tube (FORK_EASE).
+- **Bellinzona ti_1_2** (test build, 349 km: void 43 m, step 27, low 86): every one a road that could not be driven. (1) Three plain roads under the
+  railway, where the terrain model shows the embankment, went 5 m up onto the tracks: `network.sunk` makes such a stretch an underpass (a railway or
+  road crosses it and the ground lies 3.5 m over it) and `tunnels.lines` builds it. (2) The new raised roundabout of Bellinzona Centro lies 1.4 m over
+  the A2 in swissTLM3D and was a slab across both carriageways: `dati/quote_svincoli.json` + `network.lifted`. Look at "low" on a motorway first.
+- **"left out::" in a log is a fault too**: `lod` and `perf_collision` of ti_1_2 were skipped for the whole zone because the tunnels step had cut a
+  traffic island down to no triangle. The job stays green and there is no failed step. Search for `Traceback`, `is not defined` AND `left out::`.
+- The floor of a fork of two tubes had wedges 1 m long and 4 m wide open (faces dropped by their middle): `open_junction` keeps a face of the floor
+  unless all of it lies on the other's. `drive_check` misses a hole this short; a test samples the fork.

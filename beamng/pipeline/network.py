@@ -28,6 +28,8 @@ from scipy.spatial import cKDTree
 from config import DATA, WORK, ZONE, lv95_to_local
 import area
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 STEP = 2.0              # m between stations
 SNAP = 0.6              # m, line ends closer than this are one node
 CLIP = 30.0             # m, the network continues this far beyond the area
@@ -51,6 +53,10 @@ SKIP = {"Tunnel", "Unterfuehrung", "Unterfuehrung mit Treppe", "Galerie"}
 BRIDGE = {"Bruecke", "Bruecke mit Treppe", "Steg", "Bruecke mit Galerie"}
 UNDER = "Unterfuehrung"     # kept where it passes under a railway and under no road (underpasses())
 UNDER_COVER = 1.0           # m of ground over an underpass (median, dtm05): more and tunnels.py builds it (Ticino zones)
+SUNK_COVER, SUNK_DEEP = 2.0, 3.5    # m of ground over a plain road under a railway or a road: a buried stretch, its deepest place
+SUNK_MAX = 80.0             # m: longest such stretch; longer is no underpass
+SUNK_OVER = 3.5             # m between it and the line that crosses over it
+LIFT_BRIDGE = 1.0           # m a corrected road (lifted) goes up before it is a bridge
 LINK_MAX = 15.0             # m: a line this short between two bridges, in the air, is a piece of their deck (deck_links)
 LINK_AIR, LINK_DZ = 1.0, 1.0        # m it hangs over the ground at least; m its two ends differ in height at most
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
@@ -64,10 +70,13 @@ def load_lines():
     kept = {p.get("UUID") for p, _ in underpasses()[0]}
     keep = area.polygon().buffer(CLIP)
     shapely.prepare(keep)
-    out = []
+    out, high = [], lifted(d["features"])
     for f in d["features"]:
         p = f["props"]
         if p.get("OBJEKTART") not in CLASSES or p.get("KUNSTBAUTE") in SKIP and p.get("UUID") not in kept:
+            continue
+        if id(f) in high:
+            out += high[id(f)]
             continue
         for part in f["parts"]:
             P = np.array(part, np.float64)
@@ -81,13 +90,130 @@ def load_lines():
             if not ins.any():
                 continue
             if ins.all():
-                out += over_underpass(p, Q)
+                out += plain(p, Q)
                 continue
             edges = np.flatnonzero(np.diff(np.r_[0, ins.astype(int), 0]))
             for a, b in zip(edges[::2], edges[1::2]):
                 if b - a >= 3:
-                    out += over_underpass(p, Qd[a:b])
+                    out += plain(p, Qd[a:b])
     return out
+
+
+def lifted(feats):
+    """Ticino zones: {id(feature): [(props, Q)]} of the lines whose heights dati/quote_svincoli.json corrects. A roundabout goes up
+    to its true height with the roads that hang together with it (not the motorway under it), which come down from it at a grade
+    until they meet their own height; what stands more than LIFT_BRIDGE m over its old height is a bridge."""
+    path = os.path.join(HERE, "..", "dati", "quote_svincoli.json")
+    if not ZONE or not os.path.exists(path):
+        return {}
+    out, zone = {}, area.polygon().buffer(CLIP)
+    for c in json.load(open(path, encoding="utf-8"))["raise"]:
+        if not zone.contains(shapely.Point(c["at"]).buffer(c["reach"])):        # the zones that see all of it: no two shapes of it
+            if zone.intersects(shapely.Point(c["at"]).buffer(c["reach"])):
+                print("%s: at the edge of this zone, its heights stay" % c["name"], flush=True)
+            continue
+        at, L = np.array(c["at"], float), {}
+        for k, f in enumerate(feats):
+            p = f["props"]
+            if CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] != "road" or p["OBJEKTART"] == "Autobahn" or p.get("KUNSTBAUTE") in SKIP:
+                continue
+            for part in f["parts"]:
+                Q = _local(part)
+                if len(Q) > 1 and np.hypot(*(Q[:, :2] - at).T).min() < c["reach"]:
+                    L.setdefault(k, []).append(Q)
+        def ends(k):
+            return np.array([q[e] for q in L[k] for e in (0, -1)])
+        ring = [k for k in L if all(np.abs(np.hypot(*(q[:, :2] - at).T) - c["ring_r"]).max() < 6.0 for q in L[k])]
+        got, todo = set(ring), list(ring)
+        while todo:                                         # what hangs together with it, inside the reach
+            E = np.concatenate(L[todo.pop()])
+            E = E[np.hypot(*(E[:, :2] - at).T) < c["reach"]]
+            for k in L:
+                if k not in got and len(E) and np.linalg.norm(ends(k)[:, None] - E[None], axis=2).min() < 0.5:
+                    got.add(k)
+                    todo.append(k)
+        for k in got:
+            p, rows = feats[k]["props"], []
+            for Q in L[k]:
+                P = densify(Q, 1.0)
+                up = np.maximum(c["z"] - c["grade"] * np.maximum(np.hypot(*(P[:, :2] - at).T) - c["ring_r"] - 6.0, 0) - P[:, 2], 0)
+                P[:, 2] += up
+                hi = up > LIFT_BRIDGE
+                cuts = np.r_[0, np.flatnonzero(np.diff(hi.astype(int))) + 1, len(P) - 1]
+                for a, b in zip(cuts[:-1], cuts[1:]):
+                    if b > a:
+                        rows.append((dict(p, KUNSTBAUTE="Bruecke") if hi[a] and (p.get("KUNSTBAUTE") or "Keine") == "Keine" else p, P[a:b + 1]))
+            out[id(feats[k])] = rows
+        print("%s: %d lines raised to %.1f m" % (c["name"], len(got), c["z"]), flush=True)
+    return out
+
+
+def plain(props, Q):
+    """over_underpass of the line without its stretches under an embankment (sunk: tunnels.py builds them)."""
+    return [o for p, q in sunk(props, Q) if p is props for o in over_underpass(p, q)]
+
+
+_CROSSING = None
+
+
+def _crossing():
+    """(STRtree, [(n, 3)]) of the railways and roads that are in no tunnel: what a sunk road can pass under."""
+    global _CROSSING
+    if _CROSSING is None:
+        L = []
+        for layer in ("TLM_EISENBAHN", "TLM_STRASSE"):
+            f = os.path.join(DATA, "tlm", layer + ".json")
+            for ft in json.load(open(f))["features"] if os.path.exists(f) else ():
+                p = ft["props"]
+                if p.get("KUNSTBAUTE") not in SKIP and (p.get("OBJEKTART") in RAIL_KINDS
+                                                        or CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] == "road"):
+                    L += [_local(part) for part in ft["parts"] if len(part) > 1]
+        _CROSSING = (shapely.STRtree([shapely.LineString(q[:, :2]) for q in L]), L)
+    return _CROSSING
+
+
+def sunk(props, Q):
+    """Ticino zones, v3.8: [(props, piece)] of the line Q (n, 3), cut where it runs under an embankment that the terrain model
+    shows though swissTLM3D calls it no underpass: a railway or a road crosses over the stretch and the ground lies SUNK_DEEP over
+    it. Those pieces are underpasses (KUNSTBAUTE Unterfuehrung). Three roads of Bellinzona went up 5 m onto the tracks."""
+    if not ZONE or (props.get("KUNSTBAUTE") or "Keine") != "Keine" or CLASSES.get(props.get("OBJEKTART"), (0, ""))[1] != "road":
+        return [(props, Q)]
+    ground_over(Q[:2])
+    if _DTM is None:
+        return [(props, Q)]
+    P = densify(np.asarray(Q, np.float64)[:, :3], 1.0)
+    up = np.nan_to_num(np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64) - P[:, 2])
+    if up.max() < SUNK_DEEP:
+        return [(props, Q)]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
+    deep = up >= SUNK_COVER
+    e = np.flatnonzero(np.diff(np.r_[0, deep.astype(int), 0]))
+    cuts = []
+    for a, b in zip(e[::2], e[1::2]):
+        a, b = max(a - 1, 0), min(b, len(P) - 1)            # from the ground beside it
+        if s[a] < 2.0 or s[-1] - s[b] < 2.0 or s[b] - s[a] > SUNK_MAX or up[a:b + 1].max() < SUNK_DEEP:
+            continue
+        g = shapely.LineString(P[a:b + 1, :2])
+        tree, L = _crossing()
+        for i in tree.query(g, predicate="crosses"):
+            c = shapely.LineString(L[i][:, :2])
+            x = shapely.get_coordinates(g.intersection(c))
+            if len(x):
+                pt = shapely.Point(x[0])
+                z = [np.interp(h.project(pt), np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))], q[:, 2])
+                     for h, q in ((c, L[i]), (g, P[a:b + 1]))]
+                if z[0] - z[1] >= SUNK_OVER:
+                    cuts.append((a, b))
+                    break
+    if not cuts:
+        return [(props, Q)]
+    out, last = [], 0
+    for a, b in cuts:
+        out += [(props, P[last:a + 1]), (dict(props, KUNSTBAUTE=UNDER), P[a:b + 1])]
+        last = b
+        print("under an embankment: %s %s at %.0f, %.0f, %.0f m long" % (props.get("OBJEKTART"), props.get("STRNAME") or "", *P[(a + b) // 2, :2],
+                                                                        s[b] - s[a]), flush=True)
+    return out + [(props, P[last:])]
 
 
 _UNDER = None
