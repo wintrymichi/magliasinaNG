@@ -35,3 +35,34 @@ def test_a_fork_whose_lanes_start_beside_the_line():
     # the lanes of a portal 4.6 m apart stay apart
     rows = tunnels.chain([("road", p, np.array(q, float)) for q in ([[0, 0, 500], [0, 900, 500]], [[4.6, 0, 500], [4.6, 900, 500]])])
     assert [r[3] for r in rows] == [[False, False]] * 2
+
+
+class Flat:
+    """The ground: a road 5 m over the way in its middle."""
+
+    def __init__(self, up=5.0):
+        self.up = up
+
+    def sample(self, x, y):
+        y = np.asarray(y, float)
+        return np.where((y > 12) & (y < 28), 500.0 + self.up, 500.5)
+
+
+def box(length=40.0, art="3m Strasse"):
+    # chain() keeps the cross-section in columns 3 to 5: carriageway, gallery, underpass
+    y = np.linspace(0, length, 9)
+    Q = np.column_stack([0 * y, y, 0 * y + 500, 0 * y + 3.6, 0 * y, 0 * y + 1])
+    return tunnels.Tube("road", {"OBJEKTART": art}, Q)
+
+
+def test_an_underpass_stays_under_the_road_over_it():
+    tb = box()
+    tb.under(Flat())
+    assert tb.sticks == 0 and tunnels.BOX_CROWN[0] <= tb.crown <= tunnels.BOX_CROWN[1]
+    assert (tb.floor + tb.crown + tb.shell)[len(tb.s) // 2] <= 505.0
+    tb = box()
+    tb.under(Flat(3.0))                                     # too low: it dips, its ends stay
+    assert tb.sticks <= tunnels.BOX_STICKS and tb.floor[len(tb.s) // 2] < 500.0 and tb.floor[0] == tb.floor[-1] == 500.0
+    tb = box(30.0)                                          # and here its ends are too near
+    tb.under(Flat(1.8))
+    assert tb.sticks > tunnels.BOX_STICKS

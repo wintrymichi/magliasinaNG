@@ -1196,6 +1196,7 @@ FINISH = [
     ("rails_fix", "rails_fix", "rails_fix_step", {"report": True}),   # v3.6: the guard rails in one line, along the edge of the finished road (reads the streamed shapes)
     ("race_ground", "race_ground", "race_ground_step", {"report": True}),   # v3.6: the time trials a released level lacks, all of them at the height of its roads
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
+    ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without
     # (2026-12-24, docs/lezioni/strade_e_cordoli.md)

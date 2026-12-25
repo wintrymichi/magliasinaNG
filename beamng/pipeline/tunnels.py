@@ -52,6 +52,9 @@ MOUND_W = 8.0           # m beside the shell over which the mound falls back to 
 HEAD = 1.0              # m, thickness of a headwall
 HEAD_W = 1.6            # m of headwall beside the shell
 HEAD_UP = 1.4           # m of headwall over the shell
+AHEAD = np.arange(0.0, 14.0)       # m in front of a portal where the height of the road is read (Tube.ahead)
+JOIN_REACH = 6.0        # m: a portal with no road or track this near is closed
+LINK = 5.0              # m of floor in front of a road portal, under the road's own mesh
 APRON = 1.6            # m of floor in front of a headwall's face (one terrain square and a bit)
 FOOT = 0.4              # m a headwall's side goes under the lowest ground at its edge
 PORTAL_OUT = 1.5        # m: the headwall stands this far out of the swissTLM3D portal (one terrain square)
@@ -90,6 +93,9 @@ EASE_MAX = 5.0          # m, no more than this
 BOX = 12.0              # exponent of the flat ceiling of an underpass (2: the round vault)
 BOX_CROWN = (2.5, 4.6)  # m, its clear height, by the ground over it
 BOX_SHELL = 0.3         # m of concrete round it
+BOX_SINK_MAX = 0.15     # ... where that is still not enough
+BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
+BOX_SMALL = 4.6         # m: a narrower way whose box would cut the road over it is not built (a subway, a cellar ramp)
 BOX_SINK = 0.10         # grade of the dip an underpass makes from its portals where the road over it leaves less than that
 GAL_LOW = 1.0           # m: a gallery opens to the side where the ground is lower than this over its floor
 GAL_ANGLE = 48.0        # deg up its vault from the open side to the edge beam
@@ -510,6 +516,19 @@ class Outside:
         return nrm * across[j], float(self.w[i[j]])
 
 
+    def across(self, p, t, half):
+        """Does a road that goes elsewhere pass where the headwall of the portal p stands (half: half its width)?"""
+        if self.tree is None:
+            return False
+        i = np.asarray(self.tree.query_ball_point(p[:2], half + 2.0), int)
+        if not len(i):
+            return False
+        d = self.xy[i] - p[:2]
+        nrm = np.array([-t[1], t[0]])
+        return bool(np.any((np.abs(self.T[i] @ t) < 0.85) & (np.abs(self.z[i] - p[2]) < 1.5) & (np.abs(d @ t) < 2.0) &
+                           (np.abs(d @ nrm) < half + 0.5 * self.w[i])))
+
+
 # ------------------------------------------------------------------ one tunnel
 class Tube:
     """One tunnel. Its cross-section is drawn once, for the carriageway of most of its length (cw); where the carriageway is
@@ -535,6 +554,7 @@ class Tube:
         self.open_side = np.zeros(len(s), int)              # 1 / -1: the side of a gallery without a wall (look_out)
         self.box = kind == "road" and float(np.mean(sect[:, 2])) > 0.5
         self.power = BOX if self.box else 2.0
+        self.sticks = 0.0                                   # m a box stands into the road over it (under)
         if kind == "road":
             w = maximum_filter1d(sect[:, 0], 3, mode="nearest")
             w = np.maximum(gaussian_filter1d(w, 4.0, mode="nearest"), sect[:, 0]) if len(w) > 3 else w
@@ -554,6 +574,7 @@ class Tube:
         self.s, self.P = s, P
         self.turn()
         self.live = [False, False]
+        self.ahead = [None, None]                           # heights of the road in front of each portal, at AHEAD m (join)
         self.head_w = [{1: None, -1: None}, {1: None, -1: None}]   # per end, per side: headwall width (twin_heads)
         # the floor: the carriageway (road) or the top of the ballast (rail: swissTLM3D gives the rails)
         import railway
@@ -638,13 +659,18 @@ class Tube:
         room = g - self.shell - 0.3
         self.set_crown(np.clip(np.percentile(room[over], 20), *BOX_CROWN))
         lack = np.where(over, np.maximum(self.crown - room, 0.0), 0.0)
-        if lack.max() > 0.05:                               # a dip: the deepest the grade allows, no more than is missing
-            ends = np.minimum(self.s, self.s[-1] - self.s)
-            dip = np.minimum(BOX_SINK * np.maximum(ends - 1.0, 0), lack.max())
+        if lack.max() <= 0.05:
+            return
+        ends = np.minimum(self.s, self.s[-1] - self.s)
+        for sink in (BOX_SINK, BOX_SINK_MAX):               # a dip: the deepest the grade allows, no more than is missing
+            dip = np.minimum(sink * np.maximum(ends - 1.0, 0), lack.max())
             dip = gaussian_filter1d(dip, 1.5, mode="constant") if len(dip) > 8 else dip
             dip[[0, -1]] = 0.0
-            self.P[:, 2] -= dip
-            self.floor = self.P[:, 2] - self.rail_drop
+            self.sticks = float((lack - dip).max())
+            if self.sticks <= BOX_STICKS:
+                break
+        self.P[:, 2] -= dip
+        self.floor = self.P[:, 2] - self.rail_drop
 
     def look_out(self, ter):
         """The open side of a gallery: where the ground beside it falls away on one side."""
@@ -671,20 +697,26 @@ class Tube:
             if self.joined[e]:                  # another tunnel line goes on there: no portal
                 continue
             p, t = self.P[i], self.T[i] * sgn
-            zs = []
+            zs = np.full(len(AHEAD), np.nan)
+            hint = p[2]
             # beside the axis too: the two lanes of a portal made one piece (chain) may have an island between them
             nrm = np.r_[-t[1], t[0]]
-            for back in (1.5, 3.0, 4.5, 6.0):
+            for j, back in enumerate(AHEAD):
                 for off in (0.0, self.cw / 4, -self.cw / 4):
                     q = p[:2] + t * back + nrm * off
-                    z = tops.height(q[0], q[1], self.kind, p[2])
+                    z = tops.height(q[0], q[1], self.kind, hint)
                     if np.isfinite(z):
-                        zs.append(z)
+                        zs[j] = hint = z
                         break
-            if zs:
+            ok = np.isfinite(zs)
+            if ok[AHEAD <= JOIN_REACH].any():
                 self.live[e] = True
-                change = (zs[0] - p[2])
-                w = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / FADE, 0, 1)
+                k = np.flatnonzero(ok)[:4]                  # the line of the road up to the portal, where its mesh ends before it
+                g = np.polyfit(AHEAD[k], zs[k], 1)[0] if len(k) > 1 else 0.0
+                z0 = float(zs[k[0]] - np.clip(g, -0.15, 0.15) * AHEAD[k[0]])
+                self.ahead[e] = np.interp(AHEAD, np.r_[0.0, AHEAD[ok]], np.r_[z0, zs[ok]]) - self.rail_drop
+                change = z0 - p[2]
+                w = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / min(FADE, self.s[-1]), 0, 1)
                 dz += change * w
         self.P[:, 2] += dz
         self.floor = self.P[:, 2] - self.rail_drop
@@ -768,11 +800,15 @@ def build_tube(tb, mats, ter=None):
     P = tb.P
     pre = P[0] - np.r_[tb.T[0] * ext[0], 0]
     post = P[-1] + np.r_[tb.T[-1] * ext[1], 0]
+    for e, q in enumerate((pre, post)):                     # on the grade of the road outside
+        if tb.ahead[e] is not None:
+            q[2] = np.interp(ext[e], AHEAD, tb.ahead[e]) + tb.rail_drop
+            tb.ahead[e] = np.interp(AHEAD + ext[e], AHEAD, tb.ahead[e])
     tb.P = np.vstack([pre, P, post])
     tb.s = np.r_[-ext[0], tb.s, tb.s[-1] + ext[1]]
     tb.T = np.vstack([tb.T[0], tb.T, tb.T[-1]])
     tb.N = np.vstack([tb.N[0], tb.N, tb.N[-1]])
-    tb.floor = np.r_[tb.floor[0], tb.floor, tb.floor[-1]]
+    tb.floor = np.r_[pre[2] - tb.rail_drop, tb.floor, post[2] - tb.rail_drop]
     tb.half = np.r_[tb.half[0], tb.half, tb.half[-1]]
     tb.gallery = np.r_[tb.gallery[0], tb.gallery, tb.gallery[-1]]
     tb.open_side = np.r_[0, tb.open_side, 0]
@@ -825,7 +861,9 @@ def build_tube(tb, mats, ter=None):
     # beside the level's narrower track bed one saw the lake through them at the jamb feet (laptop run 7)
     W = tb.hw_out + HEAD_W
     for st, way in ((0, -1), (m - 1, 1)):
-        d = np.r_[tb.T[st] * way * APRON, 0.0]
+        far = tb.ahead[0 if st == 0 else 1]
+        drop = 0.0 if far is None else float(np.clip(np.interp(APRON, AHEAD, far) - tb.floor[st], -0.3, 0.3))
+        d = np.r_[tb.T[st] * way * APRON, drop]
         a0, a1 = tb.frame(st, W, -0.03), tb.frame(st, -W, -0.03)
         add("mp_ballast" if tb.kind != "road" else "mp_road_asphalt", up(np.array([[a0, a1, a1 + d], [a0, a1 + d, a0 + d]])))
         if ter is None:
@@ -841,6 +879,12 @@ def build_tube(tb, mats, ter=None):
                 p2, q2 = np.r_[p[:2], z], np.r_[q[:2], z]
                 quad = np.array([[p, q, q2], [p, q2, p2]])
                 add("mp_tunnel_portal", np.concatenate([quad, quad[:, ::-1]]))
+        if road and far is not None:                         # on along the road: its triangles that reach into the tube are cut
+            c = tb.frame(st, 0.0, 0.0)
+            L = [np.r_[c[:2] + tb.T[st] * way * a, h - 0.03] for a, h in zip(AHEAD, far) if a <= LINK]
+            side = np.r_[tb.N[st] * tb.half[st], 0.0]
+            for p, q in zip(L[:-1], L[1:]):
+                add("mp_road_asphalt", up(np.array([[p + side, p - side, q - side], [p + side, q - side, q + side]])))
     if road:                               # paint, lamps, signs, niches, fans
         import tunnel_interior
         tunnel_interior.furnish(tb, add, i0, i1)
@@ -1235,6 +1279,24 @@ def tunnels_step(root, report=None):
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
+    for tb in tubes:
+        tb.under(ter)
+    shallow = []
+    for tb in tubes:                                        # small underpasses that would spoil a road
+        if not tb.box:
+            continue
+        ends = [(tb.P[i], tb.T[i]) for i, e in ((0, 0), (-1, 1)) if tb.live[e]]
+        why = "%.1f m too high for the road over it" % tb.sticks if tb.sticks > BOX_STICKS else \
+            "a portal on another road" if outside and any(outside.across(p, t, tb.hw_out) for p, t in ends) else None
+        if why is None:
+            continue
+        small = tb.cw < BOX_SMALL and not any(tb.joined)
+        if small:
+            shallow.append(tb)
+        print("tunnels: underpass at %s, %.1f m wide, %s: %s" % (tb.P[len(tb.P) // 2, :2].round().tolist(), tb.cw, why,
+                                                                "not built" if small else "built all the same"), flush=True)
+    tubes = [tb for tb in tubes if tb not in shallow]
+    res["shallow"] = len(shallow)
     print("tunnels: %d lines, %d with a live portal or passing (%.0f s)" % (len(cand), len(tubes), time.time() - t0), flush=True)
     twin_heads(tubes)
     if not tubes:                                       # lines in the zone, none joins a road or track (ti_m2_3)
@@ -1262,7 +1324,6 @@ def tunnels_step(root, report=None):
     shp_dir = os.path.join(lv, "art", "shapes", "tunnels")
     os.makedirs(shp_dir, exist_ok=True)
     for k, tb in enumerate(tubes):
-        tb.under(ter)
         tb.look_out(ter)
         res["mound_vertices"] = res.get("mound_vertices", 0) + mound(tb, ter, tops)
         parts = build_tube(tb, mats, ter)
@@ -1378,8 +1439,8 @@ def ai_road(tb, lv):
     return out
 
 
-def in_volume(tb, P, margin=0.05):
-    """Points (k, 3) inside the tube's body (shell included) from its headwalls in."""
+def in_volume(tb, P, margin=0.05, front=True):
+    """Points (k, 3) inside the tube's body (shell included) from its headwalls in; front: and in the way before them."""
     s, n, i = tb.local(P[:, :2])
     z = P[:, 2] - tb.floor[i]
     top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=-1.0)
@@ -1391,6 +1452,10 @@ def in_volume(tb, P, margin=0.05):
         if live:
             a = (s < tb.s[0]) & (s >= tb.s[0] - APPROACH) if e == 0 else (s > tb.s[-1]) & (s <= tb.s[-1] + APPROACH)
             out |= a
+            if a.any() and tb.ahead[e] is not None:         # over the road there: one that climbs from the portal was cut away
+                z[a] = P[a, 2] - np.interp(tb.s[0] - s[a] if e == 0 else s[a] - tb.s[-1], AHEAD, tb.ahead[e])
+    if not front:
+        return body
     return body | (out & (np.abs(n) <= tb.hw) & (z > CLEAR + 0.15) & (z < vault))
 
 
@@ -1420,6 +1485,7 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skin = "terrain_skin" in path
+        front = "/shapes/roads/road_" not in path.replace(os.sep, "/")       # another road over the way out stays whole (v3.8)
 
         def drop(mat, T, pos=pos, skin=skin):
             c = T.mean(1) + pos
@@ -1429,9 +1495,9 @@ def cut_meshes(lv, tubes, ter, hole_sq):
                 if not m.any():
                     continue
                 for k in range(3):
-                    d[m] |= in_volume(tb, T[m, k] + pos)
-                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos)
-                d[m] |= in_volume(tb, c[m])
+                    d[m] |= in_volume(tb, T[m, k] + pos, front=front)
+                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos, front=front)
+                d[m] |= in_volume(tb, c[m], front=front)
                 if skin and holes:
                     r = np.floor((c[m, 1] - ter.y0) / ter.sq).astype(int)
                     cc = np.floor((c[m, 0] - ter.x0) / ter.sq).astype(int)

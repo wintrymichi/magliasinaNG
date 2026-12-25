@@ -81,7 +81,8 @@ def _mound(road_edge):
     ter = types.SimpleNamespace(x0=-30.0, y0=-30.0, sq=sq, n=n, z0=0.0, maxh=100.0, h=np.zeros((n, n)),
                                 q=np.zeros((n, n), np.uint16))
     s = np.arange(-30.0, 30.1, 1.0)
-    tb = types.SimpleNamespace(s=s, P=np.column_stack([s, 0 * s, 0 * s]), hw_out=3.0, wall=4.0, floor=np.zeros(len(s)),
+    tb = types.SimpleNamespace(s=s, P=np.column_stack([s, 0 * s, 0 * s]), hw_out=3.0, wall=4.0, floor=np.zeros(len(s)), box=False,
+                               gallery=np.zeros(len(s), bool), grow=0.0,
                                extrados=lambda a: np.full(np.shape(a), 6.0),
                                local=lambda p: (p[:, 0], p[:, 1], np.clip(np.round(p[:, 0] + 30).astype(int), 0, len(s) - 1)))
     tops = types.SimpleNamespace(height=lambda x, y, kind, z, dz: 0.0 if kind == "road" and y >= road_edge else np.nan)

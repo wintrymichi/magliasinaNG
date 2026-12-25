@@ -45,7 +45,7 @@ FOREST_ROW_DIGITS = 2
 SKIP_FILES = ("theTerrain.ter", "theTerrain.terrain.json", "signals.json", "signalControllerDefinitions.json",
               "city.sites.json", "facilities.sites.json", "main.decals.json", "facilities/facilities.facilities.json")
 # the marks the pipeline's perf_* steps leave in a level (perf_clean: art/clean.txt)
-SKIP_MARKS = ("art/perf_", "art/clean.txt", "finish_steps.json")
+SKIP_MARKS = ("art/perf_", "art/clean.txt", "finish_steps.json", "drive_check.json")
 # the game's street lamps, benches and delineators: the zones built before carryover.zone_materials have no definition
 # of their materials (red "missing texture" models in the first region, 2026-10-28)
 VANILLA_SHAPES = os.path.join(HERE, "..", "dati", "vanilla_shape_materials.json")

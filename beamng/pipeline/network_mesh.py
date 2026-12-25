@@ -70,6 +70,9 @@ JUNCTION_DZ = 1.0      # m, the cells of two lines meeting at a node within JUNC
 # the hairpins. Now, up to FOLD_DZ apart, the link is a seam spread by relax_seams (farther apart they stay as they were).
 FOLD_GAP = 3.0
 FOLD_DZ = 1.5
+WALL_PIECE = 8.0       # m of a line in one piece of a surface that has a wall in it (wall_sides, Ticino zones)
+STRAIGHT_CUT = {"simplify": 0.55} if ZONE else {}      # m, the stairs of the cells along such a wall drawn straight
+WALL_MIN = 4           # pairs of cells: a shorter wall is none
 # v3.0 fix round: a path line (a "1m Weg" ending at a road, a flight of steps beside it) gives no height to a cell that
 # a road line also reaches: up to v3.0 the line nearest the cell in half widths won, and a path, with its half width
 # of 0.5 m, won the cells right over it inside the carriageway, at its own height (0.3-2 m off the road's). Its score
@@ -597,7 +600,72 @@ class Network:
         # them take up the difference (a main road does not bend to a side road)
         pin_r, pin_d = pin[:, :-1] != pin[:, 1:], pin[:-1, :] != pin[1:, :]
         Z = relax_seams(Z, G, owner, LR, LD, main_cell | pin, (fold_r | pin_r, fold_d | pin_d), pin)
-        return surface_fit.Surface(owner, np.nan_to_num(Z), LR, LD, x0, y1, RES), ids
+        side = wall_sides(np.nan_to_num(Z), G, A, LR, LD, m) if ZONE else None
+        return surface_fit.Surface(owner, np.nan_to_num(Z), LR, LD, x0, y1, RES, side=side), ids
+
+
+def wall_sides(Z, G, A, LR, LD, m):
+    """The two sides of the walls inside one surface, for surface_fit.Surface (v3.8): a label per cell, -1 where there is none.
+
+    Two roads side by side in one survey polygon, one of them on a wall, are one surface as soon as they meet somewhere
+    in the tile: the triangles across the wall then took their corners from both, and the upper road was a row of
+    teeth a car falls through (Lugano Sud: the lane over the road to Paradiso, 160 m). A surface with a wall in it is cut
+    into the pieces of its lines (WALL_PIECE m of each); the pieces are put together again, those with the longest common
+    border first, but never two with a wall between them."""
+    comp = surface_fit.cell_components(m, LR, LD)
+    side = np.full(Z.shape, -1, np.int32)
+    H, W = Z.shape
+    idx = np.arange(H * W).reshape(H, W)
+    a = np.concatenate([idx[:, :-1].ravel(), idx[:-1].ravel()])
+    b = np.concatenate([idx[:, 1:].ravel(), idx[1:].ravel()])
+    link = np.concatenate([LR[:, :-1].ravel(), LD[:-1].ravel()])
+    C, z = comp.ravel(), Z.ravel()
+    k = (C[a] >= 0) & (C[a] == C[b])
+    a, b, link = a[k], b[k], link[k]
+    dz = np.abs(z[a] - z[b])
+    # a fold of one line (the legs of a hairpin) higher than a car climbs is a wall too, linked or not
+    arc = np.abs(np.nan_to_num(A.ravel()[a]) - np.nan_to_num(A.ravel()[b])) > FOLD_GAP
+    wall = (dz > STEP_Z) & (~link | (arc & (G.ravel()[a] >= 0) & (G.ravel()[a] == G.ravel()[b]) & (dz >= FOLD_DZ)))
+    hit = np.flatnonzero(np.bincount(C[a[wall]], minlength=comp.max() + 1) >= WALL_MIN)
+    k = np.isin(C[a], hit)
+    if not k.any():
+        return side
+    a, b, link, wall = a[k], b[k], link[k], wall[k]
+    cells = np.flatnonzero(np.isin(C, hit))
+    part = np.where(G.ravel()[cells] >= 0, np.floor(np.nan_to_num(A.ravel()[cells]) / WALL_PIECE),
+                    (cells // W // 16) * 10_000 + cells % W // 16)
+    key = np.column_stack([C[cells], G.ravel()[cells], part]).astype(np.int64)
+    _, lab = np.unique(key, axis=0, return_inverse=True)
+    pc = np.full(H * W, -1, np.int64)
+    pc[cells] = lab.ravel()
+    n = int(lab.max()) + 1
+    p, q = np.minimum(pc[a], pc[b]), np.maximum(pc[a], pc[b])
+    k = p != q
+    pq, inv = np.unique(p[k] * n + q[k], return_inverse=True)
+    links = np.bincount(inv, (link & ~wall)[k])
+    walls = np.bincount(inv, wall[k])
+    up = np.arange(n)
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    apart = [set() for _ in range(n)]
+    for j in np.flatnonzero(walls >= WALL_MIN):
+        i, o = divmod(int(pq[j]), n)
+        apart[i].add(o)
+        apart[o].add(i)
+    for j in np.argsort(-links, kind="stable"):
+        if links[j] == 0:
+            break
+        i, o = (root(int(v)) for v in divmod(int(pq[j]), n))
+        if i == o or o in {root(v) for v in apart[i]}:
+            continue
+        up[o] = i
+        apart[i] |= apart[o]
+    side.ravel()[cells] = [root(int(i)) for i in lab.ravel()]
+    return side
 
 
 def relax_seams(Z, G, owner, LR, LD, fixed_cells=None, folds=None, pinned=None):
@@ -806,7 +874,7 @@ def mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, on_tops):
                 zf = (lambda pid_: (lambda x, y, comp: np.maximum(S.height(x, y, pid=pid_, comp=int(comp)),
                                                                   lo.sample(x, y))))(int(pid))
                 kf_all = (lambda pid_: (lambda x, y: S.surfaces_at_polygon(x, y, pid_)))(int(pid))
-                for part, comp in road_mesh.split_by_surface(piece, S, int(pid), cut=cbox.exterior):
+                for part, comp in road_mesh.split_by_surface(piece, S, int(pid), cut=cbox.exterior, **STRAIGHT_CUT):
                     kf = kf_all if comp is None else (lambda x, y, c=comp: np.full(np.shape(x), c))
                     for surf, zg in zones:
                         zpart = part if zg is None else road_mesh.polygonal(part.intersection(zg))
