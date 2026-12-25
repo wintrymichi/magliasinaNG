@@ -1,0 +1,63 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the stadium of Cornaredo, the USI campus and
+# the funicular of Monte Brè at Lugano, to model them by hand (2026-12-26): zips on the DRAFT release "foto-lugano-tre" (not
+# public, never in git). Started by beamng/verifica/lugano_tre/foto_stamp.txt.
+name: foto lugano tre (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-1qod5w]
+    paths:
+      - beamng/verifica/lugano_tre/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-lugano-tre >/dev/null 2>&1 || gh release create foto-lugano-tre --draft --target "$GITHUB_SHA" \
+            --title "foto-lugano-tre (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: stadio, x: 7085, y: 3678, r: 260, h: 260, hx: 330, hy: 330, cats: '"Stadio di Cornaredo" "Cornaredo Stadium" "AIL Arena" "Cornareda"'}
+          - {name: usi, x: 6872, y: 2262, r: 200, h: 200, hx: 260, hy: 260, cats: '"Università della Svizzera italiana" "USI Lugano" "University of Lugano" "Campus USI (Lugano)"'}
+          - {name: funi_valle, x: 7930, y: 1649, r: 160, h: 160, hx: 200, hy: 200, cats: '"Funicolare Cassarate-Monte Brè" "Funicolare Monte Brè" "Standseilbahn Cassarate–Monte Brè" "Standseilbahn Cassarate–Suvigliana–Monte Brè"'}
+          - {name: funi_mezzo, x: 8312, y: 1946, r: 200, h: 220, hx: 260, hy: 260, cats: ''}
+          - {name: funi_monte, x: 9068, y: 2083, r: 220, h: 220, hx: 420, hy: 300, cats: '"Monte Brè"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          N=${{ matrix.name }}
+          python site_survey.py "$RUNNER_TEMP/rilievo_$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.hx }} ${{ matrix.hy }}
+          cd "$RUNNER_TEMP" && zip -qr "rilievo_$N.zip" "rilievo_$N" && gh release upload foto-lugano-tre "rilievo_$N.zip" --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          N=${{ matrix.name }}
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_$N.zip" "$N" && gh release upload foto-lugano-tre "foto_$N.zip" --clobber
