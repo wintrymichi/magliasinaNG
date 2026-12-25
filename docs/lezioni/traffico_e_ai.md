@@ -46,7 +46,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Parking spots (city.sites.json) can reach over a pavement: a car spawned on a raised kerb jumps. The build keeps the
   pavement flush under them; the nightly patched before that had its 8 spots removed (patch_parking_kerbs.py).
 
-## Vehicles of the mod: skins, plates and patrol cars (2026-12-25, read in the Lua of the game 0.41; not tried in the game yet)
+## Vehicles of the mod: skins, plates and patrol cars (2026-12-25, read in the Lua of the game 0.41)
 
 - A `.pc` needs only the parts that differ from the defaults of the model: `slotSystem.lua` fills the other slots with
   their default. Check it by resolving the slots of the short file and of the full one and comparing the two lists.
@@ -61,3 +61,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the setting `trafficSmartSelections` (or `autoLoadFromFile`). Without it the game picks by "Config Type": "Police", and cars
   of mods only with `trafficAllowMods`. A level with a group file no longer reads `/vehicleGroups/`; the civil traffic
   then falls back to the generated group, as before.
+- An overlay zip for a test must not hold a folder `levels/<name>` of a level whose mod is off: `core/levels.lua` lists every
+  folder under `/levels/`, so an empty level would show in the menu.

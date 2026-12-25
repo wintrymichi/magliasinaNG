@@ -4,7 +4,7 @@ What changed in each version of the map, newest first, with the requirements and
 
 ## Not released yet
 
-Drawn and checked outside the game; not tried in it.
+In the nightly of 25 December 2026 (`nightly_police.yml`: the zip of v3.6.2 with these files, no level built); michi has tried the cars in the game.
 
 - **Police cars of Ticino** (`pasta_bus`): the cantonal police as an ETK 800 wagon (no. 5273) and a municipal force as a Cherrier Tograc (no. 7182), with our own white and orange livery, the game's blue light bar with the sign POLIZIA and a two-tone siren. They are in the vehicle selector, and with the game's "smart selections" for traffic on they are the patrol cars.
 - **Number plate** of the police cars and the PastaAuto: TI and `wintrymichi`, between the Swiss and the Ticino arms (the bus had 562804).
