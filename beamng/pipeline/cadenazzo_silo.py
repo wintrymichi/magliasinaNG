@@ -33,7 +33,7 @@ from PIL import Image, ImageDraw
 from shapely.geometry import Point
 
 CONCRETE, SEAM = (176, 172, 160), (120, 117, 108)
-PEBBLE = (172, 160, 134)                                 # exposed aggregate, warm grey
+PEBBLE = (186, 178, 158)                                 # exposed aggregate, warm grey
 SHEET = (150, 156, 160)
 GREEN = (34, 92, 58)
 
@@ -178,7 +178,6 @@ def officina(m, d, A, z):
     for a in (0.9, 5.0, 9.1):
         awning(d, s, a, a + 3.9, g + 3.05, 2.2, 0.6, (206, 212, 218), 0.25)
     flat_sign(m, d, A, s, 6.6, g + 3.15, 4.6, 0.62, "of_ristorante", 0.12, (70, 62, 50))
-    way = k.Way((157.6, 54.2), 268)
     k.billboard(m, d, A, 157.8, 53.9, z(157.8, 53.9), 285, "of_poster", 5.0, 2.3, 1.5)
     # the wire fence along the pavement
     F = [(100.5, 50.4), (112.0, 50.9), (124.0, 51.5), (136.0, 52.1), (148.0, 52.7)]
@@ -192,7 +191,6 @@ def officina(m, d, A, z):
         tube(d, [(p[0], p[1], p[2] - 0.2), (p[0], p[1], p[2] + 1.35)], 0.032, (150, 152, 148))
     for h in (0.12, 0.5, 0.9, 1.3):
         tube(d, [(p[0], p[1], p[2] + h) for p in P], 0.008, (140, 142, 138), 4)
-    del way
 
 
 BUILDINGS = [
