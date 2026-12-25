@@ -89,6 +89,12 @@
    ]
   },
   {
+   "name": "collegiata",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the church on Piazza Collegiata",
+   "poly": [[11518.2, 22450.4], [11531.7, 22473.8], [11558.7, 22458.6], [11567.3, 22454.1], [11574.4, 22449.7], [11571.0, 22442.9], [11573.2, 22442.4], [11577.3, 22436.4], [11573.0, 22429.3], [11562.8, 22425.0], [11555.0, 22429.2], [11545.0, 22435.1]]
+  },
+  {
    "name": "cadenazzo",
    "kind": "cadenazzo",
    "where": "Cadenazzo, the Cantonale from the station to Al Ponte (new traffic lights of autumn 2026)",
