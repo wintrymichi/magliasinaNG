@@ -1,0 +1,50 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the Verzasca dam (Contra), to model it by
+# hand (2026-12-26): zips on the DRAFT release "foto-verzasca" (not public, never in git).
+# Started by beamng/verifica/verzasca/foto_stamp.txt.
+name: foto verzasca (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-9upg2b]
+    paths:
+      - beamng/verifica/verzasca/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-verzasca >/dev/null 2>&1 || gh release create foto-verzasca --draft --target "$GITHUB_SHA" \
+            --title "foto-verzasca (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_verzasca" -2000 22700 420 420
+          cd "$RUNNER_TEMP" && zip -qr dati_verzasca.zip dati_verzasca && gh release upload foto-verzasca dati_verzasca.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/verzasca" -2000 22700 420 330 "Verzasca Dam" "Contra Dam" "Diga di Contra" \
+            "Diga della Verzasca" "Verzasca-Staudamm" "Staumauer Contra" "Verzasca dam" "Lago di Vogorno"
+          cd "$RUNNER_TEMP" && zip -qr foto_verzasca.zip verzasca && gh release upload foto-verzasca foto_verzasca.zip --clobber
