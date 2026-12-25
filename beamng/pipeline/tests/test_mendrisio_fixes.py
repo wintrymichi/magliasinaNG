@@ -69,7 +69,7 @@ def test_runaway_takes_the_whole_line_but_not_held_or_bridge_stations():
     z = np.array([0.0, 50.0, 0.0, 0.0, 90.0])
     d = np.zeros(5)
     zt = np.array([1.0, np.nan, 40.0, 1.0, 1.0])
-    sel, h = network_surface.runaway(z, d, zt, np.array([1.0, 1, 1, 1, 0]), np.zeros(5, bool), np.array([0, 0, 0, 1, 1]))
+    sel, h = network_surface.runaway(z, d, zt, np.array([1.0, 1, 1, 1, 0]), np.zeros(5, bool), np.array([0, 0, 0, 1, 1]), np.zeros(5, bool))
     assert sel.tolist() == [True, True, True, False, False]
     assert h[:3].tolist() == [1.0, 0.0, 0.0]                    # no TLM height, or one far off the ground: the DTM
 

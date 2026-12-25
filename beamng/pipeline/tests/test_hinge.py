@@ -67,3 +67,13 @@ def test_a_deck_keeps_to_its_height(monkeypatch, tmp_path):
     assert ns.solve(verbose=False)[0][top].min() > 104.5
     monkeypatch.setattr(ns, "ZONE", None)
     assert ns.solve(verbose=False)[0][top].max() < 103                          # what happened before
+
+
+def test_a_deck_high_over_the_valley(monkeypatch):
+    """The A2 in the Leventina, 45 m over the ground: only a bridge of a Ticino zone may be so far from it."""
+    zt, d = np.array([800.0, 800, 800, np.nan]), np.array([755.0, 755, 790, 755])
+    bridge = np.array([True, False, False, True])
+    monkeypatch.setattr(ns, "ZONE", {"name": "x"})
+    assert ns.deck_known(zt, d, bridge).tolist() == [True, False, True, False]
+    monkeypatch.setattr(ns, "ZONE", None)
+    assert ns.deck_known(zt, d, bridge).tolist() == [False, False, True, False]

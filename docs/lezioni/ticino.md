@@ -2214,7 +2214,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   terrain model's height, the ground under the deck, and pulled the viaduct down with it. `network.hanging` makes such stretches bridges; a
   motorway needs no bridge beside it (the A2 at Maroggia stands 1-6 m over the slope for 750 m). (2) Bridges had no height data but their ends:
   now every deck is held to swissTLM3D (`network_surface.W_DECK_ZONE`, footbridges with stairs `W_STAIRS`). Road bridges off the TLM deck, p95:
-  ti_1_2 3.52 -> 0.33 m, ti_1_m2 2.54 -> 0.38, ti_m1_2 2.10 -> 0.34. The swissTLM3D heights were right everywhere we looked: compare with them BEFORE
+  ti_1_2 3.52 -> 0.33 m, ti_1_m2 2.54 -> 0.38, ti_m1_2 2.10 -> 0.34.
+  (3) A swissTLM3D height more than 30 m over the ground was thrown away: the A2 viaducts of the Leventina (ti_m1_7, 45 m high) fell into the
+  valley in the middle (`network_surface.deck_known`). The swissTLM3D heights were right everywhere we looked: compare with them BEFORE
   correcting one by hand. `dati/quote_svincoli.json` + `network.lifted` matched no line and are gone. The fault was in v3.7 and before too.
 - **Names like "Bu00fcu00e8e" on the Ticino map**: json.dump writes accents as \u00fc and the game's reader seems to drop the backslash (from the
   code, not tried in the game). `worldmap.py` and `region_base.py` write UTF-8 with ensure_ascii=False.
