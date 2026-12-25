@@ -8,6 +8,7 @@ import cadenazzo_centro
 import cadenazzo_kit as k
 import cadenazzo_ovest
 import cadenazzo_ponte
+import cadenazzo_silo
 import cadenazzo_strada as st
 import cartelloni
 import case_kit
@@ -26,7 +27,7 @@ def test_nothing_outside_cadenazzo(tmp_path, capsys):
     assert "nothing done" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("mod", [cadenazzo_ovest, cadenazzo_centro, cadenazzo_ponte, st])
+@pytest.mark.parametrize("mod", [cadenazzo_ovest, cadenazzo_centro, cadenazzo_ponte, cadenazzo_silo, st])
 def test_every_part_builds_with_its_pictures(mod, monkeypatch):
     """All cells inside the atlas (the first west part ran over it: wrong pictures), every material defined, no broken
     number in a corner."""
@@ -42,7 +43,7 @@ def test_every_part_builds_with_its_pictures(mod, monkeypatch):
         b.m, b.d = case_kit.Mesh(b.F), case_kit.Mesh(b.F)
         b.build(A, None)
         assert b.outline().is_valid
-        assert set(b.m.parts) | set(b.d.parts) <= known | level, P.__name__
+        assert set(b.m.parts) | set(b.d.parts) <= known | level, (P.__name__, set(b.m.parts) | set(b.d.parts))
         for part in (*b.m.parts.values(), *b.d.parts.values()):
             assert np.isfinite(np.asarray(part[0], float)).all(), P.__name__
 

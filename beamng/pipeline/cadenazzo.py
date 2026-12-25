@@ -1,6 +1,6 @@
 """Cadenazzo by hand (2026-12-25, michi: the place of the new traffic lights "deve essere proprio riconoscibile e
 perfetta"): the Cantonale from the station junction over the Centro roundabout to Al Ponte, zone ti_1_2. Buildings,
-petrol stations and shops as the street photos show them (cadenazzo_ovest, _centro, _ponte), the road with its lights,
+petrol stations and shops as the street photos show them (cadenazzo_ovest, _centro, _ponte, _silo), the road with its lights,
 lanes, signs and trees (cadenazzo_strada). Credits: docs/cadenazzo_foto.md.
 
 A no-op outside its zone: the place is the one of kind "cadenazzo" in dati/luoghi_ticino.json, whose polygons case_auto
@@ -21,7 +21,8 @@ def parts():
     import cadenazzo_centro
     import cadenazzo_ovest
     import cadenazzo_ponte
-    return {"ovest": cadenazzo_ovest, "centro": cadenazzo_centro, "ponte": cadenazzo_ponte}
+    import cadenazzo_silo
+    return {"ovest": cadenazzo_ovest, "centro": cadenazzo_centro, "ponte": cadenazzo_ponte, "silo": cadenazzo_silo}
 
 
 def footprints():

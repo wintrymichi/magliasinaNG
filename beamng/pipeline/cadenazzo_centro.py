@@ -35,7 +35,7 @@ from cadenazzo_kit import (
 from case_kit import INTER_BL
 from stazioni_kit import WHITE
 from cadenazzo_ovest import comuni, totem
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from shapely.geometry import Point, Polygon, box
 
 C = (661.0, 26.0)            # the middle of the roundabout
@@ -501,18 +501,19 @@ def _lettera(ch, w=104, h=144):
 
 
 def _vetrina_auto(rng, j):
-    """The showroom's glass with a car behind it."""
-    im = k.vetrina(260, 355, rng, (60, 64, 70), 1, inside=None, base=(58, 68, 76), sky=44)
+    """The showroom's glass by day: the lights of the hall, and behind the reflections the dim shapes of the cars."""
+    im = k.vetrina(260, 355, rng, (60, 64, 70), 1, inside=None, base=(50, 58, 66), sky=50)
+    over = Image.new("RGBA", im.size)
+    q = ImageDraw.Draw(over)
+    for x in range(20 + 9 * j, 250, 60):
+        q.rectangle([x, 34, x + 34, 38], fill=(226, 230, 226, 170))
+    q.rectangle([6, 300, 254, 349], fill=(112, 114, 116, 120))
+    c = ((116, 60, 62), (150, 152, 154), (66, 80, 104))[j]
+    x = 26 * j - 40
+    q.polygon([(x, 306), (x + 4, 276), (x + 60, 266), (x + 104, 240), (x + 176, 240), (x + 222, 268), (x + 262, 278), (x + 264, 306)], fill=(*c, 130))
+    q.polygon([(x + 74, 265), (x + 108, 245), (x + 170, 245), (x + 204, 267)], fill=(30, 36, 42, 150))
+    im = Image.alpha_composite(im.convert("RGBA"), over.filter(ImageFilter.GaussianBlur(1.6)))
     q = ImageDraw.Draw(im)
-    for x in range(20, 250, 60):
-        q.rectangle([x, 30, x + 34, 36], fill=(226, 230, 226))
-    q.rectangle([6, 296, 254, 349], fill=(116, 118, 118))
-    c = ((168, 36, 38), (190, 190, 192), (40, 74, 120))[j]
-    q.polygon([(8, 300), (8, 258), (50, 250), (96, 214), (176, 214), (222, 252), (252, 262), (252, 300)], fill=c)
-    q.polygon([(66, 250), (102, 222), (170, 222), (204, 252)], fill=(28, 34, 42))
-    for x in (54, 204):
-        q.ellipse([x - 26, 274, x + 26, 326], fill=(22, 22, 24))
-        q.ellipse([x - 15, 285, x + 15, 315], fill=(160, 164, 168))
     q.line([(0, 90), (260, 90)], fill=(60, 64, 70), width=5)
     return im
 

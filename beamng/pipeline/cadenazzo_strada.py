@@ -36,6 +36,7 @@ CORRIDOR = Polygon([(118, 14), (240, 28), (410, 24), (600, 12), (655, 2), (690, 
                     (842, 48), (700, 48), (600, 50), (330, 50), (206, 58), (180, 68), (150, 68), (118, 50)])
 STRIPS = (box(336, 44, 470, 49.5), box(480, 41.5, 606, 45.5), box(696, 34.5, 824, 40.5))   # the rows of poplars stand here
 VIEW = (box(408, 26, 432, 33), box(392, 28, 404, 34))   # bushes before the poster boards
+RAIL_EAST = ((697.0, 38.4), (726.0, 37.8), (764.0, 37.0))  # the poplars' line; the rail stands before it
 OLD_PROPS = ("props/osm", "props/direction_signs", "props/delineators", "props/cartelloni", "props/photo_details")
 WHITE_P, YELLOW_P, ASPHALT = "mp_road_paint", "mp_road_paint_yellow", "mp_road_asphalt"
 UV = 4.0                                                 # m of road per repeat of the asphalt
@@ -478,6 +479,7 @@ class Strada:
 def Verde(m, d, A, z):
     """The clipped hedges, the double guard rail before Al Ponte and the benches on the grass bank."""
     k.guardrail(m, d, [(766.0, 34.9), (800.0, 34.0), (822.0, 33.6)][::-1], z, double=True)
+    k.guardrail(m, d, [(p[0], p[1] - 1.3) for p in RAIL_EAST][::-1], z, double=True)
     for u in (236.0, 251.0):
         v = 51.6
         g = z(u, v)
