@@ -1,0 +1,11 @@
+{
+  "etk800_skin_mng_polizia_cantonale": {
+    "information": {
+      "authors": "MagliasinaNG",
+      "name": "Polizia cantonale (Ticino)",
+      "value": 500
+    },
+    "slotType": "paint_design",
+    "globalSkin": "mng_polizia_cantonale"
+  }
+}

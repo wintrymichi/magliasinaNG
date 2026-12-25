@@ -1,0 +1,13 @@
+{
+  "name": "mng_police",
+  "data": [
+    {
+      "model": "etk800",
+      "config": "mng_polizia_cantonale"
+    },
+    {
+      "model": "vivace",
+      "config": "mng_polizia_comunale"
+    }
+  ]
+}

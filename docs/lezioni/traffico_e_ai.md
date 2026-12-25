@@ -69,3 +69,19 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 - Parking spots (city.sites.json) can reach over a pavement: a car spawned on a raised kerb jumps. The build keeps the
   pavement flush under them; the nightly patched before that had its 8 spots removed (patch_parking_kerbs.py).
+
+## Vehicles of the mod: skins, plates and patrol cars (2026-12-25, read in the Lua of the game 0.41; not tried in the game yet)
+
+- A `.pc` needs only the parts that differ from the defaults of the model: `slotSystem.lua` fills the other slots with
+  their default. Check it by resolving the slots of the short file and of the full one and comparing the two lists.
+- The livery uses the second UV set (`diffuseMapUseUV: 1`), which is cut in many islands, several mirrored. Paint it by the
+  3D position: rasterise the mesh in UV space, take x, y, z of every texel, decide the colour there; text needs its
+  direction flipped on one side. In a preview renderer with no backface culling thin plates show both faces mixed: drop
+  the triangles that look away.
+- Plate text: `licenseName` of the `.pc` wins; without it, with the setting `useSteamName`, the first car takes the Steam
+  name; else `vars.plate.default` of the template. The text is cut at `vars.plate.maxLength` (it was 6 for the bus).
+  The template's `font` may be a path; Noto Sans ExtraBold (stock, used by other plates) is there in lower case.
+- Patrol cars: `gameplay/police.lua` takes `*.vehGroup.json` in the level's own folder whose name contains "police", only with
+  the setting `trafficSmartSelections` (or `autoLoadFromFile`). Without it the game picks by "Config Type": "Police", and cars
+  of mods only with `trafficAllowMods`. A level with a group file no longer reads `/vehicleGroups/`; the civil traffic
+  then falls back to the generated group, as before.
