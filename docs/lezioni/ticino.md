@@ -2287,7 +2287,16 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A road buried over a railway gallery (Biaschina, ti_0_6, -1849, 47904, 2026-12-25)**: `tunnels.mound` raises the ground `COVER_MIN` over the shell and
   spared roads only beside the tube, never over it: where the cantonal road crosses 0-0.1 m over the vault, 15 m of it lay under up to 0.8 m of grass.
   `drive_check` counted it as `ground` 0.015 km: a small number can be a closed main road, look at every event of a 6 m road. Now the mound ends
-  `ROAD_OVER` under the AI roads that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
+  `ROAD_OVER` under the AI roads and the tracks that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
+  The same in ti_1_m1 (Castagnola, 81 m of a street), ti_m1_6 (over the A2), ti_m2_2 (cantonal road of the Centovalli) and ti_2_m3: the underpasses of the
+  station of Chiasso are "tunnels" of swissTLM3D, 5.7 m high under 3 m of ground, with a dam of grass over all the tracks. A road tunnel of up to
+  `LOW_LENGTH` now fits under the ground, the roads and the tracks over it (`LOW_CROWN` at least, flat ceiling under `LOW_FLAT`).
+
+- **`drive_check` never looked inside the tunnels (2026-12-25)**: their AI roads are in the group `tunnels`, not in `AIRoads`; it reads both now.
+- **A portal missing in a render**: `render3d` left out shapes whose position is more than 560 m away, and a tunnel is one shape placed at its middle
+  (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
+- **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
+  at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
@@ -2317,6 +2326,8 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+- A merge of a zone branch brings its `zone_retry_stamp.txt` along: pushed together with a commit without `[skip ci]` it started a whole zone
+  build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 
 ## The Liceo of Mendrisio by hand (2026-12-25, step `liceo_mendrisio`; renders and tests only, not seen in the game)
 
