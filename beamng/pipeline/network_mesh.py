@@ -93,6 +93,9 @@ MAIN_CLASSES = ("Autobahn", "Autostrasse", "10m Strasse", "8m Strasse", "6m Stra
 REACH = 6.0            # m beyond its half width a station still gives heights (junction corners)
 NEAR_NET = 25.0        # m, hard surfaces (yards, car parks) farther from any line are left out
 FILL_OFF = 2.0         # m, largest offset of a square or car park from the smoothed ground
+GAP_REACH = 6.0        # m from the lanes to a paved cell between a bridge deck and the next road (between_decks) ...
+GAP_DZ = 1.0           # ... whose heights there differ by no more than this ...
+GAP_DEEP = 6.0         # ... and lie no more than this over the ground (deeper: the survey drew what is under the bridge)
 OFF_LINE = 1.5         # half widths from its line: beyond, a cell far from the ground keeps to the ground
 FILLED = -2            # line code of the cells of squares and car parks (harmonic fill)
 SUNK = 0.75            # m, deepest a survey surface may lie under the lowest bare ground within 1 m
@@ -563,6 +566,32 @@ class Network:
             return z
         return fn
 
+    def between_decks(self, X, Y, ground):
+        """Heights of the points of a carriageway between a bridge deck and another road at its height (Ticino zones); NaN
+        elsewhere. No line of the survey polygon is near them (those of the bridges are taken out of it), and they fell to
+        the ground: a hole 3 m deep where the slip road leaves the A2 viaduct on the Monte Ceneri (2026-12-25)."""
+        X, Y, ground = (np.asarray(v, np.float64) for v in (X, Y, ground))
+        out = np.full(len(X), np.nan)
+        if not len(X) or not self.bridge.any():
+            return out
+        d, j = self.tree.query(np.column_stack([X, Y]), k=32, distance_upper_bound=12.0 + GAP_REACH)
+        ok = j < len(self.x)
+        j = np.where(ok, j, 0)
+        seg = self.seg[j]
+        ok &= ~self.path[seg] & (d <= 0.5 * self.w[j] + GAP_REACH)
+        deck = ok & self.bridge[seg]
+        first = np.argmin(np.where(deck, d, np.inf), axis=1)[:, None]
+        zd = np.take_along_axis(self.z[j], first, 1)
+        other = ok & (seg != np.take_along_axis(seg, first, 1))
+        level = np.abs(self.z[j] - zd) <= GAP_DZ
+        good = deck.any(1) & (other & level).any(1) & ~(other & (self.z[j] < zd - GAP_DZ)).any(1)
+        # each line by its nearest station, less the farther it is
+        wt = np.where(ok & level, 1.0 / np.maximum(d, 0.3) ** 3, 0.0)
+        z = (wt * self.z[j]).sum(1) / np.maximum(wt.sum(1), 1e-12)
+        good &= (z > ground) & (z - ground <= GAP_DEEP)
+        out[good] = z[good]
+        return out
+
     def road_ends(self, seg, arc):
         """For points on the lines seg, arc m along them: does another road go on at the end nearest to them, and half
         the width of the line there."""
@@ -641,6 +670,9 @@ class Network:
         G[off] = -1
         # squares and car parks: smoothed DTM, corrected to meet the roads around
         hole = m & np.isnan(Z)
+        if ZONE and hole.any():
+            r, c = np.nonzero(hole & np.isin(owner, [i for i in ids if self.polys[i]["cls"] == "road"]))
+            Z[r, c] = self.between_decks(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, Ds[r, c])
         if hole.any():
             Z = harmonic_fill(Z, m, Ds)
             G[hole] = FILLED                  # one smooth field: its cells are one surface however steep

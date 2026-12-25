@@ -242,14 +242,8 @@ def _box(a, b, half_w, z0, z1, nrm):
     return T
 
 
-def build(level_dir, scene, terrain_top, road_surface, ground):
-    """terrain_top(x, y): the terrain surface (the higher way a square is split); road_surface: a
-    road_mesh.TriSurface of the road top faces; ground(x, y): the bare ground (DTM) for the piers."""
-    import bridges
-    lines = tracks()
-    if not lines:
-        print("no railway data (download_tlm.py TLM_EISENBAHN)")
-        return {}
+def write_materials(level_dir):
+    """The materials of the track (tunnels.py too: a zone whose railway is all in a tunnel had none, ti_0_7)."""
     bng.write_materials(os.path.join(level_dir, "art", "shapes", "railway", "main.materials.json"), [
         bng.material("mp_rail_steel", base_color=[0.33, 0.30, 0.28, 1], roughness=0.55, metallic=0.8, ground_type="METAL"),
         bng.material("mp_rail_head", base_color=[0.62, 0.62, 0.63, 1], roughness=0.3, metallic=0.9, ground_type="METAL"),
@@ -261,6 +255,17 @@ def build(level_dir, scene, terrain_top, road_surface, ground):
         # v3.1 review: the concrete of the road bridges' parapets (Italy's m_concrete_old); a plain colour up to v3.1, the
         # deck over the Via Golf underpass was a flat grey slab with no texture in the game
         italy_mats.material("mp_rail_deck", "m_concrete_old", "CONCRETE", base_color=[0.86, 0.85, 0.82, 1])])
+
+
+def build(level_dir, scene, terrain_top, road_surface, ground):
+    """terrain_top(x, y): the terrain surface (the higher way a square is split); road_surface: a
+    road_mesh.TriSurface of the road top faces; ground(x, y): the bare ground (DTM) for the piers."""
+    import bridges
+    lines = tracks()
+    if not lines:
+        print("no railway data (download_tlm.py TLM_EISENBAHN)")
+        return {}
+    write_materials(level_dir)
     tiles = {}
     stats = {"tracks": 0, "km": 0.0, "level_crossing_m": 0.0, "bridge_m": 0.0, "covered_m": 0.0, "sleepers": 0}
 
@@ -760,7 +765,7 @@ def catenary_step(root, report=None):
         res = {"sleepers": int(len(C)), "electrified_km": round(km, 2),
                "chains": chain_rep,
                "masts": n_masts, "skipped_places": skipped, "skipped_why": why,
-               "span_m": {"median": float(np.median(spans)), "max": int(spans.max()),
+               "span_m": {"median": float(np.median(spans)) if len(spans) else 0.0, "max": int(spans.max(initial=0)),
                           "over_max_without_wires": int((spans > MAX_SPAN).sum())},
                "mast_tiles": nt_m, "wire_tiles": nt_w}
         os.makedirs(os.path.dirname(os.path.abspath(report)), exist_ok=True)

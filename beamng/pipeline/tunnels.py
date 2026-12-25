@@ -1451,6 +1451,10 @@ def tunnels_step(root, report=None):
     tunnel_interior.write(lv, tubes)
     mats += tunnel_interior.materials(tubes)
     bng.write_materials(os.path.join(lv, "art", "shapes", "tunnels", "main.materials.json"), mats)
+    if any(tb.kind != "road" for tb in tubes) and not os.path.exists(os.path.join(lv, "art", "shapes", "railway", "main.materials.json")):
+        import railway
+        os.makedirs(os.path.join(lv, "art", "shapes", "railway"), exist_ok=True)
+        railway.write_materials(lv)
     sys.path.insert(0, HERE)
     try:
         import steep_skin

@@ -630,7 +630,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
     plain = [i for i, b in enumerate(todo) if b["survey"] is None]      # the survey decks have no twins
     twins = [(plain[i], plain[j]) for i, j in twin_pairs([todo[i] for i in plain])]
     if ZONE:
-        no_parapet_at_joins([todo[i] for i in plain], net)
+        no_parapet_at_joins([todo[i] for i in plain], net, ground)
     for b in todo:
         s, a, n, P, N, z, o, hw, z_line, notes = (b[k] for k in ("s", "a", "n", "P", "N", "z", "o", "hw", "z_line", "notes"))
         g = ground(P[:, 0], P[:, 1])
@@ -765,7 +765,7 @@ def _either(a, b):
     return a if b is None else b if a is None else tuple(p | q for p, q in zip(a, b))
 
 
-def no_parapet_at_joins(todo, net):
+def no_parapet_at_joins(todo, net, ground=None):
     """No parapet where a deck and another deck, or a road, are one surface: a lane that joins on the bridge had the
     parapets of both decks across it (v3.8, the slip road onto the A2 viaduct at Lugano Sud). Marks (joins) the
     stations whose edge lies on, or within JOIN_NEAR m of, a deck or a road less than JOIN_DZ m higher or lower."""
@@ -793,6 +793,9 @@ def no_parapet_at_joins(todo, net):
                 if len(k) and k.any():
                     p, d = p[k], d[k]
                     z = net.heights(Q[p, 0], Q[p, 1], d)
+                    gone = np.isnan(z)
+                    if ground is not None and gone.any():       # the carriageway between two decks has no line of its own
+                        z[gone] = net.between_decks(Q[p[gone], 0], Q[p[gone], 1], ground(Q[p[gone], 0], Q[p[gone], 1]))
                     hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
             masks.append(hit)
         me["joins"] = tuple(masks)
