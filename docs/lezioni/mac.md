@@ -60,3 +60,5 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
 - A command with a long heredoc was refused because the script inside ended with `rm -f "$M"/*.zip` (an empty variable would point
   at `/`), and with it every other file of that command was lost: write files in several commands, and never delete through a
   bare variable.
+- `macos-14` runners do not exist any more ("The configuration 'macos-14-arm64-us-default' is not supported"): the second Apple Silicon
+  machine in the test matrix is `macos-26`.
