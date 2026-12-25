@@ -78,6 +78,7 @@ TWIN_GAP = 0.3          # m a headwall keeps from the twin tube's inside wall
 # tube it meets (open_junctions).
 # At a fork the lanes' lines can start beside the end of the tunnel's line, not on it: 1.4 m at the north end of the Gotthard road
 # tunnel (2026-12-24). At 1 m each of the three was a tunnel with portals of its own, inside the mountain.
+FORK_EASE = 80.0        # m along which a one-way bore comes from its carriageway to the end of the two-way tube it meets
 JOIN = 1.6              # m: line ends this close (or in a row of such steps) are one node
 BRANCH_MAX = 60.0       # m: lanes of a portal this short (or shorter) that end at portals PORTAL_SPAN apart are one
 PORTAL_SPAN = 15.0
@@ -173,8 +174,20 @@ def on_the_lane(found):
     ends, pos = network.nodes_of(ln)
     ln, _ = carriageways.fit(ln, ends, pos, {p.get("OBJEKTART"): (CARRIAGEWAY.get(p.get("OBJEKTART"), 4.6), "road") for p, _ in ln},
                              [], [], lambda p: False)
+    # where the bores of a motorway meet the two-way tube (the north fork of the Gotthard) their ends stay on its end: 5 m
+    # aside each of the three was a tunnel with portals of its own again, one floor 3 m over the other
+    fixed = np.array([found[k][2][e][:2] for k in roads if not carriageways.one_way(found[k][1]) for e in (0, -1)])
     out = list(found)
     for k, (p, Q) in zip(roads, ln):
+        if len(fixed) and carriageways.one_way(p):
+            Q = np.array(Q, np.float64)
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]
+            for e in (0, -1):
+                was = np.asarray(found[k][2][e][:2], np.float64)
+                back = was - Q[e, :2]
+                if np.linalg.norm(fixed - was, axis=1).min() <= JOIN and np.linalg.norm(back) > 1e-6:
+                    t = np.clip(1 - np.abs(s - s[e]) / max(min(FORK_EASE, 0.8 * s[-1]), 1e-6), 0, 1)
+                    Q[:, :2] += back * (t * t * (3 - 2 * t))[:, None]
         out[k] = ("road", p, Q)
     return out
 

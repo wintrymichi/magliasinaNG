@@ -1,2 +1,2 @@
-# 2026-12-25: Mendrisio again (A2 beside a lower road)
-ti_1_m2
+# 2026-12-25: the north fork of the Gotthard, finishing steps only
+ti_m3_9

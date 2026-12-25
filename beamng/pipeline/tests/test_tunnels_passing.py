@@ -144,3 +144,18 @@ def test_what_hangs_into_an_underpass():
     tb.live = [True, False]
     P = np.array([[0, 20, 500.4], [0, -2, 500.4], [0, 42, 500.4], [0, 20, 500 + tb.crown + 0.3], [tb.hw + 1, 20, 500.4]])
     assert tunnels.way_in(tb, P).tolist() == [True, True, False, False, False]
+
+
+def test_the_bores_of_a_motorway_end_on_the_tube_they_meet(monkeypatch):
+    """The north fork of the Gotthard: the bores move onto their carriageways, 5 m aside, but not at the end of the two-way tube."""
+    two = ("road", {"OBJEKTART": "Autostrasse", "RICHTUNGSG": "Falsch"}, np.array([[0, -5000, 1080], [0, 0, 1080]], float))
+    y = np.linspace(0, 390, 15)
+    bores = [("road", {"OBJEKTART": "Autostrasse", "RICHTUNGSG": "Wahr"}, np.column_stack([x + k * y / 6, y, 1080 - y / 26])[::d])
+             for x, k, d in ((-1.4, -1, -1), (1.3, 1, 1))]
+    rows = tunnels.on_the_lane([two] + bores)
+    for (_, _, Q), (_, _, N) in zip(bores, rows[1:]):
+        near = 0 if Q[0, 1] == 0 else -1
+        assert np.abs(N[near, :2] - Q[near, :2]).max() < 0.01                       # on the end of the tube
+        assert np.linalg.norm(N[-1 - near, :2] - Q[-1 - near, :2]) > 3              # on its carriageway at the portal
+        assert np.degrees(np.abs(np.diff(np.unwrap(np.arctan2(*np.diff(N[:, :2], axis=0).T))))).max() < 8
+    assert len({g for *_, g in tunnels.chain(rows)}) == 1

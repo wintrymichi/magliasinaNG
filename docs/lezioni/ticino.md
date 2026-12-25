@@ -2178,3 +2178,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the network and drew the exit lane as a hard shoulder. `lay_lanes` now adds the lane OSM counts where 3 m are left, the arrows use the same lanes.
 - **Lugano ti_1_0 with all of it** (local build, 450 km of roads, paths left out): void 0, step 21 m, low 32 m, wall 4 m, narrow 6 m (published v37:
   37, 130, 276, 23 and 191 m). Rails of the motorways: 5 of 8,256 modules more than 30 cm over the ground (at most 41), 7 in the asphalt.
+- **Göschenen ti_m3_9** (GitHub, run 51722938338): 76 km, void 0, steps, walls, low and narrow 1 m each. But the profile of the north fork of the
+  Gotthard showed the floors 2.8 m apart: `on_the_lane` (v38) had moved the ends of the two bores 5 m aside, out of JOIN, and undone the fix of
+  2026-12-24. `drive_check` follows each AI road by itself and does not see that. The ends now stay on the two-way tube (FORK_EASE).
