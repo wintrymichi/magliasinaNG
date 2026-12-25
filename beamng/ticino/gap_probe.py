@@ -1,5 +1,7 @@
 """Where a zone's carriageway between a bridge deck and the next road fell to the ground (network_mesh.Network.between_decks):
-python gap_probe.py -> one line "gaps <zone> <m2> [[x, y, m2, m deep], ...]" to tell which zones need a rebuild."""
+python gap_probe.py -> one line "gaps <zone> <m2> [[x, y, m2, m deep], ...]" to tell which zones need a rebuild, and one
+"shelves <zone> <m2> [[x, y, m2], ...]": what the deck between two bent twin decks reached past them, and the kerbed slabs
+between a lane and its slip road (bridges.median_geometry)."""
 import json, os, sys
 import numpy as np
 import shapely
@@ -44,3 +46,25 @@ if cells:
             c = (K[m].mean(0) + 0.5) * R
             spots.append([round(float(c[0])), round(float(c[1])), round(float(m.sum() * R * R), 1), round(float(d[m].max()), 1)])
 print("gaps", ZONE["name"] if ZONE else "-", round(sum(s[2] for s in spots), 1), json.dumps(sorted(spots, key=lambda s: -s[2])), flush=True)
+
+import bridges
+real, wide = bridges.median_geometry, []
+
+
+def median(bi, bj, others=()):
+    new = real(bi, bj, others)
+    gap, bridges.TWIN_GAP = bridges.TWIN_GAP, 400.0
+    old = real(bi, bj, others)
+    bridges.TWIN_GAP = gap
+    if old is not None:
+        gone = old[2] if bridges.slip_road(bi, bj) else old[2].difference(new[2]) if new is not None else old[2]
+        if gone.buffer(-0.3).area > 2.0:
+            c = gone.representative_point()
+            wide.append([round(c.x), round(c.y), round(gone.area, 1)])
+    return new
+
+
+bridges.median_geometry = median
+e = np.arange(0.0, 2.0)
+bridges.build(net, lambda x, y: dtm.sample(x, y), lambda *a: None, lambda *a: None, e, e)
+print("shelves", ZONE["name"] if ZONE else "-", round(sum(s[2] for s in wide), 1), json.dumps(sorted(wide, key=lambda s: -s[2])), flush=True)

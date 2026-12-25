@@ -71,3 +71,30 @@ def test_a_deck_raised_to_the_ground_takes_its_line_along(monkeypatch):
     assert abs(Net.z[-1] - 102.0) < 1e-6 and abs(Net.z[0] - 100.0) < 1e-6 and len(kept) == 1
     top = np.concatenate(tops).reshape(-1, 3)
     assert np.abs(np.interp(top[:, 1], Net.y, Net.z) - top[:, 2]).max() < 0.01
+
+
+def bent(r, tlm):
+    a = np.linspace(0, 1.2, 40)
+    N = np.column_stack([np.cos(a), np.sin(a)])
+    d = road_deck(0, 10, tlm, hw=5.0)
+    d.update(P=N * r, N=N, z=np.full(40, 10.0), foot=shapely.LineString(N * r).buffer(5.0, cap_style="flat"))
+    return d
+
+
+def test_the_deck_between_two_bent_twins_stays_between_them(monkeypatch):
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    a, b = bent(200, "a"), bent(212, "b")
+    bridges.twin_pairs([a, b])
+    foot = bridges.median_geometry(a, b)[2]
+    r = np.hypot(*np.array(foot.exterior.coords).T)
+    assert foot.area > 0.9 * 2 * 206 * 1.2 and r.min() > 204.5 and r.max() < 207.5
+
+
+def test_between_a_lane_and_its_slip_road_no_kerb(monkeypatch):
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    for other, up in (("Autobahn", bridges.MEDIAN_KERB), ("Ausfahrt", 0.0)):
+        a, b = road_deck(0, 10, "a", hw=4.0), road_deck(12, 10, "b", hw=4.0)
+        a["s"]["class"], b["s"]["class"] = "Autobahn", other
+        bridges.twin_pairs([a, b])
+        top = bridges.median_geometry(a, b)[0]
+        assert np.allclose(top[:, :, 2], 10 + up)
