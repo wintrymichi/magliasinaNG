@@ -45,8 +45,8 @@ installs, updates and starts the Malcantone map.
   summary; the zip is shown in Explorer to drag into it. Nothing is sent by the launcher.
 - **Check the map files** (Settings): hashes the installed zips again; a damaged one is forgotten so «Install» fetches it.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
-  inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
-  on the website.
+  inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), and the
+  website has none either since 2026-12-25.
 - **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
   without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left

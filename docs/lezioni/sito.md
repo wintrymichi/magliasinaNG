@@ -47,6 +47,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Twenty minutes later michi asked to put AdSense back ("rimetti adsense"): the ads-off merge was reverted, so the
   site is again on Google's CMP (no banner at all until AdSense approves the site). Ask before removing a paid/ads
   feature whether it is for good.
+- Ads off again (2026-12-25, michi: "disattiva adsense dal sito"; AdSense had been approved and live since 2026-12-17).
+  Google's consent banner comes from the AdSense script, so taking out the script alone leaves Analytics without any
+  consent question: the own banner (consent.js, now in the nine languages) came back in the same change. michi wants
+  Analytics on by default: gtag.js loads for everyone who has not rejected it, cookieless in the EEA/UK/CH until
+  "Accept" (as before), and the banner shows by time zone, since the page cannot know the country.
+  To put the ads back, revert that PR: head snippet, consent.js, ads.txt with its cp entry and without the `rm -f`, privacy policy.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.

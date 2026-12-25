@@ -31,23 +31,19 @@
   })();
 </script>
 <link rel="stylesheet" href="fonts/fonts.css?v=3.1.2-3">
-<meta name="google-adsense-account" content="ca-pub-6167680812534151">
 <script>
-  /* Google tag (gtag.js) GA4 G-9TX18W9YN3 and Google AdSense. Consent is asked by Google's own certified banner
-     (AdSense "Privacy & messaging", IAB TCF), shown to visitors from the EEA, the UK and Switzerland; it sets the
-     consent mode signals below. There everything is denied until the visitor chooses: Analytics then sends only
-     cookieless pings and AdSense shows limited, non-personalised ads without cookies. */
+  /* Google tag (gtag.js), GA4 G-9TX18W9YN3, on by default: consent.js loads gtag.js unless the visitor rejected it.
+     Its cookies wait for a yes in the EEA, the UK and Switzerland (until then only cookieless pings are sent) and
+     are allowed elsewhere. No ads on this site. */
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
-  gtag('consent', 'default', {analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', wait_for_update: 500,
+  gtag('consent', 'default', {analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
     region: ['AT','BE','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR','HU','IS','IE','IT','LV','LI','LT','LU','MT','NL','NO','PL','PT','RO','SK','SI','ES','SE','GB','CH']});
-  gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: 'granted', ad_user_data: 'granted', ad_personalization: 'granted'});
+  gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'});
   gtag('js', new Date());
   gtag('config', 'G-9TX18W9YN3');
 </script>
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-9TX18W9YN3"></script>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6167680812534151" crossorigin="anonymous"></script>
-<script src="consent.js?v=3.4" defer></script>
+<script src="consent.js?v=3.6.1-3" defer></script>
 <script src="i18n.js?v=3.6.1-2"></script>
 <link rel="stylesheet" href="style.css?v=3.6.1-2">
 <link rel="icon" href="favicon.ico" sizes="any">
