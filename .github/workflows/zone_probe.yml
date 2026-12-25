@@ -61,8 +61,9 @@ jobs:
             rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
             ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id')
             gh api "repos/$GH_REPO/actions/artifacts/$ID/zip" > a.zip
-            unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' || true
+            unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' '*data/tlm/TLM_*' || true
             rm a.zip; find "$MAGLIASO_ROOT" -type f | head -20
             MAGLIASO_ZONE=$PWD/beamng/ticino/zones/ti/$Z.json python beamng/ticino/net_probe.py "net_$Z.npz" || continue
-            gh release upload zone-probe "net_$Z.npz" --clobber
+            find "$MAGLIASO_ROOT" -name TLM_STRASSE.json -exec gzip -c {} \; > "tlm_$Z.json.gz"
+            gh release upload zone-probe "net_$Z.npz" "tlm_$Z.json.gz" --clobber
           done

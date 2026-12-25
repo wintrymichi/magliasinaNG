@@ -2200,3 +2200,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   kept level of the failed job already has such a fault in it: redo it with `[from stages]`.
 - The floor of a fork of two tubes had wedges 1 m long and 4 m wide open (faces dropped by their middle): `open_junction` keeps a face of the floor
   unless all of it lies on the other's. `drive_check` misses a hole this short; a test samples the fork.
+- **The probe of a zone (2026-12-25)**: the cloud session cannot download the 7 GB of a zone's build. `beamng/ticino/zone_probe.txt`
+  (first line the run, then the zones, one group a line) starts `zone_probe.yml`: the road network, what `network_surface.solve`
+  reads of the terrain and the swissTLM3D roads of each zone go to the draft release `zone-probe`.
+- **"Dosso di Taverne" (ti_1_1, 4809, 8977; a player's photo, 2026-12-25)**: the Cantonale goes under a road there in a 60 m box;
+  up to v3.7 underpasses were left out and two tall walls with a bank of earth stood across the road. v3.8 builds it. render3d drew
+  the holes of the terrain as ground, so every tube looked shut in our pictures: it leaves them open now. What `holes()` did not open
+  (ground less than CLEAR over the floor) showed as patches of grass on the asphalt at the mouths: `tunnels.clear_floor`.
+- **`ai_graph.ring_snap`, IndexError (ti_2_m3, 2026-12-25)**: a road between two roundabouts lost its nodes in the first ring and the
+  index of the nodes was not made again for the second.

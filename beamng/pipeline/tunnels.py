@@ -60,6 +60,7 @@ APRON = 1.6            # m of floor in front of a headwall's face (one terrain s
 FOOT = 0.4              # m a headwall's side goes under the lowest ground at its edge
 PORTAL_OUT = 1.5        # m: the headwall stands this far out of the swissTLM3D portal (one terrain square)
 CLEAR = 0.25            # m: ground this far over the floor is in the way
+SINK = 0.10             # m the ground lies under the floor where it was lower than that (clear_floor)
 APPROACH = 10.0         # m out of a live portal where meshes in the opening's clearance are taken out
 CAP_RES = 0.25          # m, grid of the cap over the holes
 LIGHT_STEP = 20.0
@@ -1256,6 +1257,39 @@ def mound(tb, ter, tops=None):
     return int(k.sum())
 
 
+def clear_floor(tb, ter):
+    """Ticino zones: the ground between SINK under the floor and CLEAR over it goes down to SINK under it, inside the tube and
+    on the way out of its live portals. holes() opens only the squares that stand CLEAR over the floor: the rest showed as
+    patches of grass on the asphalt at the mouths (Taverne, 4840, 8964, 2026-12-25). Returns the vertices lowered."""
+    if tb.kind != "road":
+        return 0
+    n = 0
+    half, reach = tb.cw / 2 + ter.sq, AHEAD[-1]
+    for a in range(0, len(tb.P), 200):
+        P = tb.P[a:a + 200, :2]
+        lo, hi = P.min(0) - half - reach, P.max(0) + half + reach
+        c0, r0 = (max(int((lo[k] - o) // ter.sq), 0) for k, o in ((0, ter.x0), (1, ter.y0)))
+        c1, r1 = (min(int((hi[k] - o) // ter.sq) + 2, ter.n) for k, o in ((0, ter.x0), (1, ter.y0)))
+        if c1 <= c0 or r1 <= r0:
+            continue
+        R, C = (a.ravel() for a in np.mgrid[r0:r1, c0:c1])
+        s, off, i = tb.local(np.column_stack([ter.x0 + C * ter.sq, ter.y0 + R * ter.sq]))
+        floor = np.where((s >= tb.s[0]) & (s <= tb.s[-1]), tb.floor[i], np.nan)
+        for e, out in ((0, tb.s[0] - s), (1, s - tb.s[-1])):
+            if tb.live[e] and tb.ahead[e] is not None:
+                k = (out > 0) & (out <= reach)
+                floor[k] = np.interp(out[k], AHEAD, tb.ahead[e])
+        h = ter.h[R, C]
+        lane = (np.abs(off) <= tb.cw / 2) & ((s < tb.s[0]) | (s > tb.s[-1]))
+        k = (np.abs(off) <= half) & (h > floor - SINK) & (h <= floor + np.where(lane, LIVE_DZ, CLEAR))
+        R, C, w = R[k], C[k], floor[k] - SINK
+        ter.h[R, C] = w
+        ter.q = ter.q.copy() if not ter.q.flags.writeable else ter.q
+        ter.q[R, C] = np.clip(np.floor((w - ter.z0) / ter.maxh * 65535.0), 0, 65535).astype(np.uint16)
+        n += int(k.sum())
+    return n
+
+
 def holes(tb, ter):
     """Terrain samples to hole: squares (lower-left sample) meeting the footprint of the tube from the headwall in,
     where the ground stands between the floor + CLEAR and the shell's top. Returns (rows, cols)."""
@@ -1288,7 +1322,7 @@ def holes(tb, ter):
             g = ter.sample(x, y)
             z = g - tb.floor[i]
             top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=0.0)
-            hit |= inside & (z > CLEAR) & (z < top + 0.3)
+            hit |= inside & (z > (0.0 if ZONE and tb.kind == "road" else CLEAR)) & (z < top + 0.3)
     return R[hit], C[hit]
 
 
@@ -1440,6 +1474,8 @@ def tunnels_step(root, report=None):
         parts = build_tube(tb, mats, ter)
         if any(ot is not tb and ot.group == tb.group for ot in tubes):
             res["junction_cut_triangles"] = res.get("junction_cut_triangles", 0) + open_junction(tb, parts, tubes)
+        if ZONE:
+            res["floor_cleared"] = res.get("floor_cleared", 0) + clear_floor(tb, ter)
         R, C = holes(tb, ter)
         capT, capC = cap(tb, ter, R, C, colours)
         origin = np.r_[tb.P[len(tb.P) // 2, :2], 0.0]

@@ -26,3 +26,24 @@ def test_rejoin_road_with_both_ends_in_the_joint():
             rr = [dict(o, nodes=[list(v) for v in o["nodes"]]) for o in roads]
             ai_graph._rejoin(rr, list(order), ins, [5, 0, 0])
             assert min(len(o["nodes"]) for o in rr) >= 2
+
+
+def test_a_road_between_two_roundabouts():
+    """ti_2_m3: the road lost its nodes inside the first ring and the second one still counted them (IndexError)."""
+    import numpy as np
+
+    def ring(name, cx, r=14.0):
+        a = np.radians(np.arange(0, 361, 20))
+        return [road(name + str(k), [[cx + r * np.cos(t), r * np.sin(t), 0, 6] for t in a[i:j + 1]], oneWay=True)
+                for k, (i, j) in enumerate(((0, 9), (9, 18)))]
+    arm = road("arm", [[x, 0, 0, 6] for x in (9, 11, 13, 15, 40, 65, 85, 87, 89, 91)])
+    for q in (9.0, 91.0):                                           # swissTLM3D: the arms end 5 m inside the ring
+        arm["nodes"][0 if q < 50 else -1][0] = q
+    roads = ring("a", 0) + ring("b", 100) + [arm]
+    for o, i, x in ((roads[0], 0, 9.0), (roads[1], -1, 9.0), (roads[2], -1, 91.0), (roads[3], 0, 91.0)):
+        o["nodes"][i][0] = x
+    rep = {}
+    ai_graph.ring_snap(roads, rep)
+    assert rep["rings"] == 2
+    x = [v[0] for v in roads[-1]["nodes"]]
+    assert abs(x[0] - 14) < 1.0 and abs(x[-1] - 86) < 1.0 and len(x) < 10
