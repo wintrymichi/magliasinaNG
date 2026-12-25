@@ -63,3 +63,25 @@ between the ones of these photos come from street pictures of the Mapillary cont
 | [Villa Ciani Lugano.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_Lugano.jpg) | Amin | CC BY-SA 4.0 |
 | [Villa Ciani - Lugano - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_-_Lugano_-_panoramio.jpg) | Raimondo Perrina | CC BY-SA 3.0 |
 | [BancaStato a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:BancaStato_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+
+## The bus terminal on Corso Pestalozzi and the houses round it (2026-12-25, step `pensilina`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code. Shop, bank, hotel and transport names in the map are parodies.
+Street pictures of the Mapillary contributors borovac, miguel_andrade, thx, chrisbeddow and ivanbranco (CC BY-SA 4.0) served for the rest. Heights and
+widths: swisstopo, swissSURFACE3D and swissBUILDINGS3D.
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Lugano - Pensilina TPL.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Pensilina_TPL.jpg) | Francesco PIRANEO G. | CC BY 3.0 |
+| [Lugano - Pensilina - TPL Interno.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Pensilina_-_TPL_Interno.jpg) | Francesco PIRANEO G. | CC BY 3.0 |
+| [Buses in Lugano in October 2012 02.jpg](https://commons.wikimedia.org/wiki/File:Buses_in_Lugano_in_October_2012_02.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Buses in Lugano in October 2012 04.jpg](https://commons.wikimedia.org/wiki/File:Buses_in_Lugano_in_October_2012_04.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Buses in Lugano in October 2012 01.jpg](https://commons.wikimedia.org/wiki/File:Buses_in_Lugano_in_October_2012_01.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Buses in Lugano in October 2012 08.jpg](https://commons.wikimedia.org/wiki/File:Buses_in_Lugano_in_October_2012_08.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [TPL 201, Lugano Centro.jpg](https://commons.wikimedia.org/wiki/File:TPL_201,_Lugano_Centro.jpg) | Alfenaar | CC BY-SA 2.0 |
+| [ARL 20 Mercedes Citaro Lugano autostazione 20240708.jpg](https://commons.wikimedia.org/wiki/File:ARL_20_Mercedes_Citaro_Lugano_autostazione_20240708.jpg) | Moliva | CC BY-SA 4.0 |
+| [TPL Mercedes Citaro 460 Lugano autostazione 20250822.jpg](https://commons.wikimedia.org/wiki/File:TPL_Mercedes_Citaro_460_Lugano_autostazione_20250822.jpg) | Moliva | CC BY-SA 4.0 |
+| [SNL Mercedes Citaro TI234999 Lugano Centro via Pretorio 20250822.jpg](https://commons.wikimedia.org/wiki/File:SNL_Mercedes_Citaro_TI234999_Lugano_Centro_via_Pretorio_20250822.jpg) | Moliva | CC BY-SA 4.0 |
+| [Palazzo Riva 2012-09-21 12-47-34.jpg](https://commons.wikimedia.org/wiki/File:Palazzo_Riva_2012-09-21_12-47-34.jpg) | FrancescoMagni | CC BY-SA 3.0 |
+| [Lugano - panoramio (276).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(276).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Corso Enrico Pestalozzi, Lugano - bendy bus - route 5 to Viganello (28493433425).jpg](https://commons.wikimedia.org/wiki/File:Corso_Enrico_Pestalozzi,_Lugano_-_bendy_bus_-_route_5_to_Viganello_(28493433425).jpg) | Elliott Brown | CC BY-SA 2.0 |

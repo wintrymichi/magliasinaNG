@@ -1147,6 +1147,7 @@ FINISH = [
     ("luoghi", "luoghi", "luoghi_step", {"report": True}),   # Ticino zones: the castles of Bellinzona (dati/luoghi_ticino.json)
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
+    ("pensilina", "pensilina", "pensilina_step", {"report": True}),   # Lugano by hand: the bus terminal on Corso Pestalozzi and the houses round it
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
@@ -1167,6 +1168,7 @@ FINISH = [
     ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
     ("traffic_lights", "traffic_lights", "traffic_lights_step", {"report": True}),   # v3.6: working lights at the OSM signals (on the final AI roads)
+    ("pensilina_lights", "pensilina", "lights_step", {"report": True}),   # the lights at the bus terminal of Lugano out from under the canopy
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
     ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
     ("bank_ground", "bank_ground", "bank_ground_step", {"report": True}),   # v3.6: the banks in one look, their ground not stretched

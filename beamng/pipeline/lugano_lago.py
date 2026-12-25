@@ -140,8 +140,9 @@ def tree_plan(roads):
     return out
 
 
-def plant(root):
-    """Write the trees into the forest files; returns how many. New files replace the old ones (never written in place)."""
+def plant(root, plan=None):
+    """Write the trees into the forest files; returns how many. New files replace the old ones (never written in place).
+    plan: (x, y, height, index of MODEL) of each; without it the trees of the promenade."""
     lvl = os.path.join(root, "levels", LEVEL_NAME)
     g = Ground(root, f"levels/{LEVEL_NAME}")
     rng = np.random.default_rng(1928)
@@ -158,7 +159,7 @@ def plant(root):
             have += [p[:2] for p in P]
     have = np.array(have).reshape(-1, 2)
     n = 0
-    for x, y, h, m in tree_plan(carriageways(root)):
+    for x, y, h, m in plan or tree_plan(carriageways(root)):
         if len(have) and np.hypot(have[:, 0] - x, have[:, 1] - y).min() < 3.0:
             continue
         z = g(x, y)

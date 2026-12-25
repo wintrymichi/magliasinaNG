@@ -2318,3 +2318,21 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+
+## The bus terminal of Lugano by hand (2026-12-25, step `pensilina`; renders and tests only, not seen in the game)
+
+- What it is: Botta's canopy on Corso Pestalozzi (OSM "Lugano Centro"), 13 buildings round it, the hotel garden, 21 trees. `pensilina.py` (canopy),
+  `pensilina_case.py` (houses). Photos and survey: workflow `foto_pensilina.yml`, draft release `foto-pensilina`.
+- Wrong place first: the photo job was started for a guessed point 100 m to the north. The right one took a minute with a top render of the level and the
+  OSM names. Look the place up in the level before starting a job that waits for GitHub.
+- Sizes from a photo: with seven known corners of the surface model the camera of a Commons photo comes out by least squares within 2 pixels; then columns,
+  kerbs and lamp posts can be read off the picture. That is how the four pairs of columns were found (the first guess was a column every 12 m).
+- Photos of different years contradict each other: in 2009 the kiosks stood under the nave, since 2012 under a canopy of their own. The survey decides.
+- The level's canopy left a white triangle: its wall went down to 271.3 m, 3 m under the ground, and the cut (`ZLO`) judges a triangle by its middle.
+  Put `ZLO` 4-5 m under the ground, then look for what is left with a list of the triangles in the area, not only with renders.
+- Traffic lights stood inside the beams (the map has them at the stop line under the roof). They are moved, and again after `traffic_lights`, which
+  sets them up anew in a full build (step `pensilina_lights`).
+- Kerbs of the platforms reached 0.2-0.3 m into the width of the AI lanes: check every raised thing against the AIRoads nodes and their widths.
+- New hand-made houses need their outline in `dati/luoghi_ticino.json`, or `case_auto` dresses them a second time in the next full build.
+- `case_kit` must not import `buildings_mesh` (it loads cv2 and rasterio): the fast tests run without them.
+- perf_view draws no daylight through the milky roof: it looks grey there. In the game the soffit has a faint light of its own; to be judged in the game.
