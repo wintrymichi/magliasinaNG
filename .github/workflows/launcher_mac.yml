@@ -47,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-14, macos-15, macos-15-intel]     # two Apple Silicon ones: often no runner is free for one of them
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
