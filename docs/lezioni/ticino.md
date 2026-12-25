@@ -2318,3 +2318,25 @@ Errors on the way:
 - Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
   after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+
+## Centro Lugano Sud and the shops of Grancia by hand (2026-12-25, step `lugano_sud`, zone ti_1_m1; renders and tests only, not seen in the game)
+
+About 27,000 triangles in four groups (`lugano_sud_centro`, `_tondo`, `_parco`, `_nord`), put in with `swap_buildings.py`. The frame is the
+level itself. Outlines and heights were read from swisstopo's surface model and orthophoto, faces from free street photos.
+
+- **Old low wings stayed round the new buildings** (a white ring with house windows round the Centro Centro, pale blocks by the park): the old
+  model's canopies and annexes stood outside the new outline, and case_kit cuts only inside it. List the old wall pieces within 9 m of each
+  outline and add boxes for them (`impronta(..., vecchi=[...])`).
+- **An old road deck lay inside the new ramps.** The build makes a bare deck with parapets (`mp_bridge_parapet`, `mp_road_wall`,
+  `mp_road_asphalt`, wear strips) from the OSM ramp of a multi-storey car park, up to 1.6 m off the real slope. Its parapets would have stood
+  in the lane. `clear_ground` cuts the deck materials more than 0.3 m above the terrain, before the height function of the paved ground is made.
+- **Garden walls, trees and tufts inside the halls and across a ramp**: the wall across the way up to the roof parking (0.4 m) was only seen from the
+  driver's eye. Always render from the start and from the middle of every ramp.
+- **The posts of the big totem stood taller than its boards**: their top was taken from the thin rim strips too; only boards higher than 0.5 m count.
+- **Doors in the air on the sheds' gables**: a fixed ground height (296.4) on a sloping yard. Ask the height function at each face.
+- `run_step(near=...)` is measured from the outline's centroid: a 290 m long mall needs `near=260`.
+- Solar rows: the depth goes to the left of the row's direction (the panels lay outside the round roof at first).
+- `luoghi_ticino.json` written with `json.dump(indent=...)` changed 8,700 lines: write one place in the file's own style.
+- `catene` leaves the place alone (`luoghi.places("lugano_sud")`), or a full build would put a second set of chain signs on the shops.
+- Open: the AI road to the covered car park runs 72 m under the mall behind closed fronts (as before); the AI nodes on the round centre's ramp lie up
+  to 1.6 m under the new deck.

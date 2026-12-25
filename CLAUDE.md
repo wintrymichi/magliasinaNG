@@ -121,6 +121,7 @@ files when a new mistake costs time (see "Documenting errors" below).
 | docs/lezioni/sito.md | The website (web/) |
 | docs/lezioni/luci_e_suoni.md | Night lights and ambient sounds |
 | docs/lezioni/foto_di_riferimento.md | Street photo reference (Mapillary, Panoramax), reference crops |
+| docs/cadenazzo_foto.md, docs/lugano_sud_foto.md | Photo credits of the places by hand (Ticino) |
 | docs/lezioni/ticino.md | Only on branch `ticino`: the streaming level of all Ticino (zones, slices, base, Lua streamer, helper, installer, tests). Push Ticino work only to `ticino` |
 | docs/finish_steps.md | The FINISH steps: reads, writes, idempotent, dependencies; the record finish_steps.json and --force |
 | docs/tests.md, docs/lezioni/test_automatici.md | Fast pytest suite of the pipeline (`python -m pytest beamng/pipeline/tests`, ~1 s) and the ruff lint |

@@ -17,7 +17,7 @@ from case_kit import FLAT_MAT, FLAT_MEAN, INTER_B, PLASTER, Frame, tint
 from config import LEVEL_NAME
 from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box
-from stazioni_kit import ATLAS, CUT, METAL, Side, pl
+from stazioni_kit import CUT, METAL, Side, pl
 
 FRAME = Frame((0.0, 0.0), (1.0, 0.0))
 PIEGA, LAMIERA, PV = "mp_kit_piega", "mp_kit_lamiera", "mp_kit_pv"

@@ -5,9 +5,8 @@ import math
 import cadenazzo_kit as k
 import lugano_sud_kit as c
 import numpy as np
-import shapely
 import stazioni_kit as sk
-from cadenazzo_kit import bx, row, sides
+from cadenazzo_kit import row, sides
 from case_kit import INTER_B, INTER_BL, PLASTER
 from lugano_sud_kit import LAMIERA, METAL, PIEGA, WHITE, lato, pl
 from PIL import Image, ImageDraw
@@ -48,8 +47,6 @@ def sport(m, d, A, z):
                     g = z(*s.uv(x, 1.5))
                     s.box(d, x - 1.8, x + 1.8, g, g + 3.6, (196, 200, 204), 0.06, 0.0, LAMIERA)
         c.tetto(m, P, top - 0.3, (196, 198, 196))
-    n = np.array([0.0703, -0.9975])
-    t = np.array([0.9975, 0.0703]) * np.array([1, -1])
     P = [(4591.6, -1721.5), (4613.4, -1723.0), (4611.2, -1754.0), (4589.4, -1752.5)]
     for s in sides(P):
         s.panel(m, PLASTER, box(0, 301.5, s.L, 304.9), pl((232, 234, 236)))
@@ -80,7 +77,6 @@ def sport(m, d, A, z):
 def torre(m, d, A, z):
     """The black office tower on its grey foot, with the antennas on its core."""
     for s in sides(TORRE_B):
-        g = z(*s.uv(s.L / 2, 1.0))
         s.panel(m, PLASTER, box(0, 293.0, s.L, 306.3), pl((66, 70, 76)))
         for j in range(2):
             c.vetrine(m, d, A, s, 299.6 + j * 3.3, 2.9, ("nero", "nero2"), 0.6, s.L - 0.6, 3.4, 0.12)
@@ -187,7 +183,7 @@ def capannoni(m, d, A, z):
     """The builder's sheds: salmon plaster on concrete blocks, blue-grey barred windows, the open timber roof between."""
     for P, ze, zr, n in ((CAP_A, 301.3, 302.6, 9), (CAP_C, 299.5, 300.95, 9), (CAP_D, 302.2, 303.4, 6)):
         for i, s in enumerate(sides(P)):
-            g = z(*s.uv(s.L / 2, 1.0)) if s.n[0] < -0.5 else 296.4
+            g = z(*s.uv(s.L / 2, 1.0))
             op = []
             if s.n[0] < -0.5:
                 op = row(s.L, n, g + 1.5, 1.15, 2.0, "f_sbarre", 2.0, s.L - 1.5)
@@ -229,7 +225,7 @@ def capannoni(m, d, A, z):
             m.poly_flat(METAL, P, g + j * 0.5 + 0.42, True, col)
     # the board of the firm on the south gable
     s = lato(CAP_C[1], CAP_C[2])
-    c.insegna(m, d, A, s, s.L * 0.5, 297.0, 4.6, 2.4, "impresa", 0.06)
+    c.insegna(m, d, A, s, s.L * 0.5, 298.2, 4.6, 2.4, "impresa", 0.06)
 
 
 def ricarica(m, d, A, z):

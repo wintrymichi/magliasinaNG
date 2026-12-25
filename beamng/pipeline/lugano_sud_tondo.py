@@ -7,7 +7,7 @@ import lugano_sud_kit as c
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from cadenazzo_kit import bx, facing, row, sides
+from cadenazzo_kit import bx, row, sides
 from case_kit import INTER_B, INTER_BL, PLASTER
 from lugano_sud_kit import METAL, RED, WHITE, lato, pl
 from PIL import Image, ImageDraw
@@ -33,7 +33,6 @@ def _ang(s):
 
 
 def tondo(m, d, A, z):
-    g = z(4575.0, -2069.0)
     W = ("n0", "n1", "n2", "n3", "n4", "n5", "v0", "v2", "v4")
     # the ground floor under the parking ring, its red band, the white parapet with the boards of the shops
     for i, s in enumerate(sides(_ring(R))):
@@ -170,7 +169,6 @@ def camini(m, d, A, z):
         m.poly_flat(METAL, over, top, False, (120, 122, 120))
         c.tetto(m, over, top + 0.55, (92, 102, 98))
     e = np.array([0.842, -0.539])
-    n = np.array([0.539, 0.842])
     for a, L, D, r, zz in (((4481.6, -2107.0), 28.4, 25.2, 12, 307.95), ((4508.0, -2123.4), 43.2, 13.6, 6, 305.25), ((4523.6, -2116.6), 34.2, 9.8, 4, 305.25)):
         c.solare(m, a, e, L, D, zz, r, 5.0)
     for i in range(15):                                                                       # the chimneys along the ridge
@@ -180,8 +178,6 @@ def camini(m, d, A, z):
     # the outside stair on the north-east side
     s = lato((4558.8, -2126.4), (4528.0, -2105.8))
     g = z(*s.uv(14, 2))
-    pts = [(*s.uv(6.0, 1.0), 300.6), (*s.uv(15.0, 1.0), g + 0.1)]
-    n_, t_ = s.n, s.d
     for i in range(18):
         t = (i + 0.5) / 18
         q = s.uv(6.0 + 9.0 * t, 1.0)

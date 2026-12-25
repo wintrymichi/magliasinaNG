@@ -8,12 +8,11 @@ import lugano_sud_tondo as t_
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from cadenazzo_kit import bx, row, sides
+from cadenazzo_kit import bx, sides
 from case_kit import INTER_B, INTER_BL, PLASTER
-from lugano_sud_kit import LAMIERA, METAL, PIEGA, RED, WHITE, lato, pl
+from lugano_sud_kit import LAMIERA, METAL, PIEGA, WHITE, lato, pl
 from PIL import Image, ImageDraw
-from shapely.geometry import Polygon, box
-from stazioni_kit import CUT, rect
+from shapely.geometry import box
 
 # the furniture store: its roof is a car park
 MOBILI = [(4477.4, -2122.6), (4512.8, -2143.3), (4488.8, -2186.4), (4435.8, -2158.2), (4455.4, -2122.0), (4471.0, -2131.0)]
@@ -60,7 +59,7 @@ def mobili(m, d, A, z):
     c.tetto(m, [tuple(n.uv(24, 0)), tuple(n.uv(40, 0)), tuple(n.uv(40, -4)), tuple(n.uv(24, -4))], 308.4)
     lato(n.uv(40, -4), n.uv(24, -4)).panel(m, LAMIERA, box(0, TETTO_M, 16, 308.4), (206, 206, 202))
     # the bays on the roof
-    u, v = f.d, -f.n
+    v = -f.n
     for r in (5.0, 21.0, 26.0, 42.0):
         for i in range(12):
             p = f.uv(6.0 + i * 2.6, -r)
@@ -110,7 +109,6 @@ def parco(m, d, A, z):
             s.panel(m, PLASTER, box(0, 291.0, s.L, 295.8), pl((140, 142, 144)))
             c.coping(m, s, top, top + 0.4, (226, 230, 232))
         c.tetto(m, P, top, (206, 206, 200))
-    n = lato(PARCO[2], PARCO[1])
     a, b = np.array(PARCO[6]), np.array(PARCO[5])
     t = (b - a) / np.hypot(*(b - a))
     q = np.array([-t[1], t[0]])
@@ -153,7 +151,7 @@ def parco(m, d, A, z):
         c.insegna(m, d, A, w, x, 307.4, wd, 3.3, cell, 1.2)
     RS = (178, 40, 34)
     top = 309.0
-    pa, pb = lato(PARCO_E[1], PARCO_E[0]), lato(TESTA[2], TESTA[3])
+    pa = lato(PARCO_E[1], PARCO_E[0])
     for x in np.linspace(0.6, 31.6, 7):
         p, o = pa.uv(x, 1.0), pa.uv(x, 11.5)
         k.tube(m, [m.F.W(*p, top), m.F.W(*o, top)], 0.17, RS, 6)
