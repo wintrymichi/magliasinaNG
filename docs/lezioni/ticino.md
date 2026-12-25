@@ -2220,3 +2220,7 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   correcting one by hand. `dati/quote_svincoli.json` + `network.lifted` matched no line and are gone. The fault was in v3.7 and before too.
 - **Names like "Bu00fcu00e8e" on the Ticino map**: json.dump writes accents as \u00fc and the game's reader seems to drop the backslash (from the
   code, not tried in the game). `worldmap.py` and `region_base.py` write UTF-8 with ensure_ascii=False.
+- **"Pieces are missing on the way down from the Ceneri" (players, 2026-12-25)**: measured on the collision cells of the published level: at the
+  ends of the A2 viaducts (4616, 17017; 8334, 18001; 6655, 17627; 7781, 17783) up to 5.6 m of the 13-14 m carriageway had no floor and the guard rail stood
+  across the outer lane: the decks were built round the line at the left edge. v3.8 has them whole. `drive_check` had passed: it follows the AI
+  road, which ran on the wrong line too. Measure across the SURVEYED width as well. A published zone can have a second zip with half of its cells.
