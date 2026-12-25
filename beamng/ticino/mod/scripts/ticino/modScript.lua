@@ -12,3 +12,7 @@ extensions.load('ticino_base')
 -- the traffic lights (lights.lua): heads round the camera, their lamps, the signals for the AI cars
 setExtensionUnloadMode('ticino_lights', 'manual')
 extensions.load('ticino_lights')
+
+-- the finished hill climbs and rally stages (tempi.lua): kept for the leaderboards of the launcher and the website
+setExtensionUnloadMode('ticino_tempi', 'manual')
+extensions.load('ticino_tempi')

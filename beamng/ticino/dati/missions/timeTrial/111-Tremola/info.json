@@ -1,0 +1,146 @@
+{
+ "additionalAttributes": {},
+ "author": "michi (pipeline: Claude)",
+ "careerSetup": {
+  "defaultStarKeys": [
+   "bronzeTime",
+   "bronzeTime2",
+   "bronzeTime3",
+   "silverTime",
+   "silverTime2",
+   "silverTime3",
+   "goldTime",
+   "goldTime2",
+   "goldTime3"
+  ],
+  "showInFreeroam": true,
+  "skill": "(none)",
+  "starOutroTexts": {},
+  "starRewards": {},
+  "starsActive": {
+   "bronzeTime": true,
+   "bronzeTime2": true,
+   "bronzeTime3": true,
+   "silverTime": true,
+   "silverTime2": true,
+   "silverTime3": true,
+   "goldTime": true,
+   "goldTime2": true,
+   "goldTime3": true
+  }
+ },
+ "customAdditionalAttributes": {},
+ "date": 1792800000,
+ "description": "La strada più famosa del cantone: da Airolo per i ventiquattro tornanti in pavé della Tremola fino all'ospizio.",
+ "devMission": false,
+ "grouping": {
+  "id": "",
+  "label": ""
+ },
+ "layers": [
+  {
+   "dir": "/gameplay/missions/ticino/timeTrial/111-Tremola/",
+   "fixed": true,
+   "isMissionFolderDir": true,
+   "isMissionTypeDir": false
+  },
+  {
+   "dir": "/gameplay/missionTypes/timeTrial/",
+   "fixed": true,
+   "isMissionFolderDir": false,
+   "isMissionTypeDir": true
+  }
+ ],
+ "missionType": "timeTrial",
+ "missionTypeData": {
+  "allowFlip": true,
+  "allowRecover": true,
+  "allowRollingStart": false,
+  "bronze1Laps": -1,
+  "bronze2Laps": -1,
+  "bronze3Laps": -1,
+  "bronzeDynamicLapTimeBase": 10,
+  "bronzeDynamicLapTimePerLap": 40,
+  "bronzeTimePenalty": 20,
+  "bronzeTimeTotal": 180,
+  "canChangeLapAmount": false,
+  "closed": false,
+  "defaultLaps": 1,
+  "dynamicRewardsExponentForLaps": 1,
+  "flipLimit": -1,
+  "flipPenalty": 5,
+  "gold1Laps": -1,
+  "gold2Laps": -1,
+  "gold3Laps": -1,
+  "goldDynamicLapTimeBase": 6,
+  "goldDynamicLapTimePerLap": 30,
+  "goldTimePenalty": 0,
+  "goldTimeTotal": 60,
+  "justFinishPenalty": 30,
+  "lapTime1": 55,
+  "lapTime2": 50,
+  "lapTime3": 45,
+  "lapTime4": 40,
+  "lapTime5": 35,
+  "mapPreviewMode": "navgraph",
+  "recoverLimit": -1,
+  "recoverPenalty": 5,
+  "reversible": true,
+  "silver1Laps": -1,
+  "silver2Laps": -1,
+  "silver3Laps": -1,
+  "silverDynamicLapTimeBase": 8,
+  "silverDynamicLapTimePerLap": 35,
+  "silverTimePenalty": 10,
+  "silverTimeTotal": 120,
+  "startScreenText": "",
+  "bronzeTime": 1102.0,
+  "bronzeTime2": 947.0,
+  "bronzeTime3": 843.0,
+  "silverTime": 772.0,
+  "silverTime2": 726.0,
+  "silverTime3": 687.0,
+  "goldTime": 648.0,
+  "goldTime2": 635.0,
+  "goldTime3": 623.0
+ },
+ "name": "Cronoscalata Airolo – San Gottardo per la Tremola",
+ "retryBehaviour": "infiniteRetries",
+ "setupModules": {
+  "environment": {
+   "enabled": false
+  },
+  "traffic": {
+   "enabled": false
+  },
+  "vehicles": {
+   "enabled": true,
+   "includePlayerVehicle": true,
+   "playerVehicleDiffs": {},
+   "prioritizePlayerVehicle": true,
+   "vehicles": {}
+  }
+ },
+ "startCondition": {
+  "type": "automatic"
+ },
+ "startTrigger": {
+  "level": "ticino",
+  "pos": [
+   -21054.355,
+   59413.679,
+   1174.301
+  ],
+  "radius": 4.0,
+  "rot": [
+   0.0,
+   0.0,
+   -0.670565,
+   0.741851
+  ],
+  "type": "coordinates"
+ },
+ "visibleCondition": {
+  "type": "always"
+ }
+}

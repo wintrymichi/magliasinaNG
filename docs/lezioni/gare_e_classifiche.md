@@ -84,3 +84,26 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the scene and the stream, and the 94 shapes of the undergrowth stand in `art/forest/managedItemData.json` alone. Nobody saw it,
   the report counted plants and not their shapes (found on 2026-12-24 by reading the report beside the folder). Now
   `plant_shapes` adds them; the report says `own_shapes`.
+
+## Hill climbs and rally stages of the Ticino (beamng/ticino/races.py, 2026-12-26)
+
+- 12 hill climbs (ids 1xx) and the stages of the Rally del Ticino since 2002 (2xx), plus the Malcantone's own 005 with its
+  checkpoints, so its times go to one leaderboard from both maps. Not driven in the game yet.
+- The missions are FROZEN in `beamng/ticino/dati/missions/timeTrial`: `races.py make <roads.json> [ids]` writes them once from the
+  base's `ai/roads.json`, the base only copies them and puts the heights on its own AI roads (`install`). Working a route out again
+  on newer roads moves the checkpoints and the server refuses the runs. `races.py check <roads.json>` tells whether the frozen
+  ones still lie on the roads of a new base: run it when the zones are rebuilt. The set made on the v38 roads fits the
+  published base of 2026-12-24 too.
+- After `make`: `python3 beamng/classifiche/make_routes.py ticino`, copy `dati/races.json` to `beamng/launcher/Assets/ticino_races.json`
+  (tests/test_races.py fails otherwise), deploy the worker.
+- The server took at most 64 splits a run ("format"): Nara has 83 checkpoints, three laps of Isone 69. Now MAX_SPLITS 160.
+  Found by sending a made-up run of every route to a local worker (test/run.mjs), not by reading.
+- A waypoint beside the road snaps to the side lane next to it and the route goes there and back. `make` prints "over itself N m" (0
+  for every route without laps) and the climb over 15 m steps showed a start on a ramp (28 %, Paradiso). Always look at the plot.
+- The cheapest way over the graph is not the old road: Airolo - Gotthard took the new pass road up to Motto Bartola and only then the
+  Tremola; Bosco Gurin ended 1.5 km before the village because the spawn point "Bosco/Gurin" stands there. Compare the end's
+  height with the real place's (1,319 m against 1,500 m).
+- Lengths of the real stages were enough to place most of them: Nara 24.46 km ends on the junction of Olivone, Penz 6.57 of 6.6 km,
+  Isone 6.7 km a lap. Guesses: the end of Valcolla Mini, the loop of Balerna. Not traced for lack of a course: Monte Ceneri
+  (2007-2011, inside the barracks), Mendrisio San Martino and Rancate (2002), the short stage of 2023.
+- 1xx/2xx of the Ticino need no translation in the launcher: their names are place names, from the catalogue.

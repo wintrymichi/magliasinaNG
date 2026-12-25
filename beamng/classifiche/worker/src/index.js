@@ -23,6 +23,7 @@ const CLASSES = ["D", "C", "B", "A", "S", "X"];
 const MIN_OF_GOLD = 0.45;                   // no time under 45 % of the gold time (gold = a quick run at 110 km/h max)
 const MAX_SEG_KMH = 330;                    // no checkpoint gap driven faster than this on average
 const MAX_TIME_MS = 2 * 3600 * 1000;
+const MAX_SPLITS = 160;                     // checkpoints of a run: the Nara stage of the Ticino has 83
 const MAX_RUNS_PER_POST = 50;
 const PLAYER_RUNS_PER_HOUR = 120;
 const IP_RUNS_PER_HOUR = 300;
@@ -68,7 +69,7 @@ export async function checkRun(r) {
   if (r.dir === "rev" && !route.reversible) return ["dir"];
   if (typeof r.id !== "string" || !/^[0-9a-f]{8,24}$/.test(r.id)) return ["id"];
   if (!isInt(r.time_ms) || !isInt(r.recoveries) || !Array.isArray(r.splits_ms) || !r.vehicle) return ["format"];
-  if (r.splits_ms.length > 64 || !r.splits_ms.every(isInt)) return ["format"];
+  if (r.splits_ms.length > MAX_SPLITS || !r.splits_ms.every(isInt)) return ["format"];
   if (typeof r.date !== "string" || isNaN(Date.parse(r.date))) return ["format"];
   if (Date.parse(r.date) > Date.now() + 36 * 3600 * 1000) why.push("date_future");
   const v = r.vehicle;
