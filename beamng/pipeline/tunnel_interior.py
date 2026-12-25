@@ -112,7 +112,7 @@ def boards(tubes):
     """{material name: (tunnel name, length text)} of the signs before the portals."""
     out = {}
     for tb in tubes:
-        if tb.kind != "road" or tb.box or tb.length < 80.0 or not any(tb.live):
+        if tb.kind != "road" or tb.box or tb.low or tb.length < 80.0 or not any(tb.live):
             continue
         n = tb.length
         txt = "%d m" % (round(n / 10) * 10) if n < 1000 else "%.1f km" % (n / 1000)
@@ -277,7 +277,7 @@ def furnish(tb, add, i0, i1):
             else:
                 _open(tb, pen, add, i0 + a, i0 + b, sg)
     closed = lambda s, sg: tb.open_side[int(np.clip(np.searchsorted(tb.s, s, "right") - 1, 0, len(tb.s) - 1))] != sg
-    if tb.box:                                              # an underpass: paint and a few lamps
+    if tb.box or tb.low:                                    # an underpass: paint and a few lamps
         for s in places(s0, s1, 10.0):
             for sg in (1, -1):
                 pen.box("mp_tunnel_fixture", s - 0.6, s + 0.6, sg * (hw - 0.5) - 0.12, sg * (hw - 0.5) + 0.12,
