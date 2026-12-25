@@ -13,3 +13,13 @@ def test_tyres_are_in_the_mod_and_know_the_level(tmp_path):
     with open(got["lua/ge/extensions/magliaso/gomme.lua"], encoding="utf-8") as f:
         assert '"^ticino$"' in re.search(r"local LEVELS = \{(.*)\}", f.read())[1]
     assert "lua/ge/extensions/ticino/stream.lua" in got
+
+
+def test_bus_and_police_are_in_the_mod(tmp_path):
+    names = [name for _, name in package.entries(str(tmp_path))]
+    assert len(names) == len(set(names))
+    for n in ("vehicles/citybus/mng_pastaauto.pc", "vehicles/etk800/mng_polizia_cantonale.pc",
+              "vehicles/vivace/mng_polizia_comunale.pc", "levels/ticino/mng_police.vehGroup.json"):
+        assert n in names
+    mod = os.path.join(package.SHARED_MOD, "vehicles")
+    assert sum(n.startswith("vehicles/") for n in names) == sum(len(fs) for _, _, fs in os.walk(mod))
