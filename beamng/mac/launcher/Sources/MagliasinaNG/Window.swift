@@ -246,6 +246,8 @@ enum Shots {
     static func take(_ folder: URL) async {
         try? Folder.make(folder)
         let m = AppModel(quiet: true)
+        let before = m.settings.language
+        m.setLanguage("it")
         await m.refresh()
         await m.loadCrono()
         await m.askServer()
@@ -271,7 +273,6 @@ enum Shots {
         m.safety = true
         await shot("6_safety")
         m.safety = false
-        let before = m.settings.language
         for l in ["en", "de", "ru"] {
             m.setLanguage(l)
             await shot("7_" + l)

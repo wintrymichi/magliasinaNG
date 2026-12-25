@@ -34,6 +34,13 @@ jobs:
           path: |
             beamng/mac/launcher/build/MagliasinaNG-mac.zip
             beamng/mac/launcher/build/launcher_mac_version.txt
+      - name: Draft release (branches)
+        if: github.ref_name != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view launcher-test > /dev/null 2>&1 || gh release create launcher-test --draft --title "Launcher test builds (draft, not public)" --notes "Test builds."
+          gh release upload launcher-test beamng/mac/launcher/build/MagliasinaNG-mac.zip beamng/mac/launcher/build/launcher_mac_version.txt --clobber
 
   test:
     needs: build
@@ -63,29 +70,20 @@ jobs:
           kill $p 2>/dev/null || true
           ls -l shots
           zip -qr "shots_${{ matrix.os }}.zip" shots
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots-${{ matrix.os }}
-          path: shots_${{ matrix.os }}.zip
+          # Actions artifacts cannot be read from the cloud sessions, release files can
+          if [ "$GITHUB_REF_NAME" != main ]; then gh release upload launcher-test "shots_${{ matrix.os }}.zip" --clobber; fi
 
-  upload:
+  publish:
     needs: [build, test]
-    if: always() && needs.build.result == 'success' && (needs.test.result == 'success' || github.ref_name != 'main')
+    if: github.ref_name == 'main'
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@v4
-        with: {path: dl, merge-multiple: true}
+        with: {name: app, path: dl}
+      # the zip first: an app that reads the new version must find it
       - run: |
-          ls -l dl
-          if [ "$GITHUB_REF_NAME" = main ]; then
-            # the zip first: an app that reads the new version must find it
-            gh release upload launcher dl/MagliasinaNG-mac.zip --clobber
-            gh release upload launcher dl/launcher_mac_version.txt --clobber
-          else
-            gh release view launcher-test > /dev/null 2>&1 || gh release create launcher-test --draft --title "Launcher test builds (draft, not public)" --notes "Test builds."
-            gh release upload launcher-test dl/*.zip dl/launcher_mac_version.txt --clobber
-          fi
+          gh release upload launcher dl/MagliasinaNG-mac.zip --clobber
+          gh release upload launcher dl/launcher_mac_version.txt --clobber
