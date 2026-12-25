@@ -4,3 +4,4 @@
 2026-12-24T13:01:06Z the 31 border zones, survey exports of TI and GR/UR/VS
 2026-12-24T14:29:44Z border zones again: register of the four cantons, tunnels through a zone
 2026-12-25T04:15:03Z ti_m3_9 ti_1_2: deck links, billboards, Cadenazzo lights
+2026-12-25T06:35:59Z all 87 zones, v38: motorways, bridges, tunnels, signs, rails, exit lanes, Cadenazzo lights
