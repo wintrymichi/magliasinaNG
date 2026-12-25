@@ -430,7 +430,9 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
 .is-3d .bar { background: rgba(243, 240, 232, .97); border-color: transparent; transition: background-color .25s, color .25s; }
 .is-3d.past .bar { border-color: var(--rule); }
 .is-3d .journey { margin-top: calc(-1 * var(--bar, 57px)); background: var(--paper); }
-.is-3d .scene { display: block; position: sticky; top: 0; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; overflow: hidden; }
+.is-3d .scene { display: block; position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+/* the track is as long as the journey and takes no room itself (a negative margin on .scene let it stick one window too long) */
+.is-3d .track { position: absolute; inset: 0; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s; }
 .scene canvas.loaded { opacity: 1; }
 .scene .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; visibility: hidden; }
@@ -450,7 +452,7 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
 .labels .big { font-weight: 700; font-size: 15px; }
 
 /* under the model: Ticino across the whole window, the other pages with a picture each */
-.home-ticino { padding-top: 72px; }
+.home-ticino { padding-top: 72px; scroll-margin-top: -12px; }
 .home-ticino figure { margin: 0 0 40px; }
 .home-ticino figure img { width: 100%; height: auto; min-height: 46vh; object-fit: cover; }
 .home-ticino figcaption { padding: 0 24px; text-align: right; }
