@@ -2266,7 +2266,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A road buried over a railway gallery (Biaschina, ti_0_6, -1849, 47904, 2026-12-25)**: `tunnels.mound` raises the ground `COVER_MIN` over the shell and
   spared roads only beside the tube, never over it: where the cantonal road crosses 0-0.1 m over the vault, 15 m of it lay under up to 0.8 m of grass.
   `drive_check` counted it as `ground` 0.015 km: a small number can be a closed main road, look at every event of a 6 m road. Now the mound ends
-  `ROAD_OVER` under the AI roads that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
+  `ROAD_OVER` under the AI roads and the tracks that cross a tube, and `Tube.under_roads` lowers the vault of a railway tube a little (up to `LID_LOW`).
+  The same in ti_1_m1 (Castagnola, 81 m of a street), ti_m1_6 (over the A2), ti_m2_2 (cantonal road of the Centovalli) and ti_2_m3: the underpasses of the
+  station of Chiasso are "tunnels" of swissTLM3D, 5.7 m high under 3 m of ground, with a dam of grass over all the tracks. A road tunnel of up to
+  `LOW_LENGTH` now fits under the ground, the roads and the tracks over it (`LOW_CROWN` at least, flat ceiling under `LOW_FLAT`).
 
 ## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
 
