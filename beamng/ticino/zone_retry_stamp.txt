@@ -11,3 +11,4 @@
 2026-12-25T11:10:42Z ti_0_0 ti_0_m1 ti_m3_5: rails with no length, an empty road shape
 2026-12-25T14:56:00Z ti_0_6: its runner was lost
 2026-12-25T16:30:00Z ti_m1_2: lids of a tunnel
+2026-12-25T16:35:00Z ti_1_2 from the start: Cadenazzo by hand, Via Camoghe both ways
