@@ -1,0 +1,72 @@
+# Freely licensed photos (foto_libere.py), open survey data (site_survey.py) and a few published pictures to look at, of the
+# cantonal school of commerce (ICEC, once SCC) in Bellinzona and what stands round it, to model it by hand (2026-12-25): zips
+# on the DRAFT release "foto-icec" (not public, never in git). Started by beamng/verifica/icec/foto_stamp.txt.
+name: foto icec (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-5dm61f]
+    paths:
+      - beamng/verifica/icec/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-icec >/dev/null 2>&1 || gh release create foto-icec --draft --target "$GITHUB_SHA" \
+            --title "foto-icec (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  all:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [survey, photos]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            beamng/pipeline
+            beamng/verifica/icec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        if: matrix.what == 'survey'
+        working-directory: beamng/pipeline
+        run: |
+          mkdir -p "$RUNNER_TEMP/guida"
+          while read -r n u; do curl -sL -m 60 -o "$RUNNER_TEMP/guida/$n.jpg" "$u" || echo "::warning::$n"; done < ../verifica/icec/guida.txt
+          python site_survey.py "$RUNNER_TEMP/dati_icec" 10600 22650 420 420
+          cd "$RUNNER_TEMP" && zip -qr dati_icec.zip dati_icec guida && gh release upload foto-icec dati_icec.zip --clobber
+      - name: Photos
+        if: matrix.what == 'photos'
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          while read -r n x y r h; do
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h </dev/null || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-icec "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          biblioteca 10632 22608 130 200
+          ovest 10440 22600 130 200
+          nordovest 10480 22830 130 200
+          nord 10690 22830 130 200
+          est 10820 22620 110 200
+          sudovest 10480 22390 130 200
+          sud 10700 22390 130 200
+          L
