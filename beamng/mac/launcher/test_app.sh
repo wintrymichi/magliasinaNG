@@ -1,8 +1,9 @@
 #!/bin/bash
 # Tries the built app without its window, with the real releases (launcher_mac.yml; on any Mac: ./test_app.sh build/MagliasinaNG-mac.zip,
-# it only writes into a new temporary folder). Needs about 8 GB of free disk and downloads about 2.5 GB.
+# it only writes into a new temporary folder). Needs about 10 GB of free disk and downloads about 5 GB.
 set -euo pipefail
 zip=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+here=$(cd "$(dirname "$0")" && pwd)
 T="${RUNNER_TEMP:-$(mktemp -d)}/t"
 mkdir "$T"; cd "$T"
 ditto -xk "$zip" .
@@ -81,6 +82,35 @@ if ls "$M" | grep part; then die "parts left"; fi
 ok "resumed from $part bytes"
 
 "$X" --server || die "server"
+
+# «Install everything». First BeamMac itself, the real one: the download, the check, the copy. Its own setup only runs on Apple Silicon.
+export MAGLIASINA_FORCE_ARM=1 MAGLIASINA_NO_SPACE_CHECK=1 MAGLIASINA_APPS="$T/apps1" BEAMMAC_HOME="$T/real" MAGLIASINA_LAUNCHER_DIR="$T/own1"
+code=0; "$X" --setup-tools | tee tools.txt || code=$?
+[ -x "$T/apps1/BeamMac.app/Contents/Resources/BeamMac/bin/setup" ] || die "BeamMac not installed"
+if [ "$(uname -m)" = arm64 ]; then
+  [ $code = 0 ] || die "BeamMac's setup: exit $code"
+  [ -f "$T/real/data/prefix/drive_c/Program Files (x86)/Steam/steam.exe" ] || die "Steam"
+  "$X" --places | tee places.txt; grep -q "BeamNG.drive/current" places.txt || die "user folder"
+  ok "BeamMac, Wine and Steam installed"
+else
+  [ $code = 1 ] && grep -q "Apple-Silicon" tools.txt || die "BeamMac's setup on Intel: exit $code"
+  ok "BeamMac installed, and its refusal of Intel understood"
+fi
+
+# then the whole way with stand-ins for BeamMac's scripts, Steam and the game (nobody can sign in to Steam here)
+export MAGLIASINA_APPS="$T/apps2" BEAMMAC_HOME="$T/stub" MAGLIASINA_LAUNCHER_DIR="$T/own2" MAGLIASINA_WAIT=20
+"$here/test_beammac.sh" "$MAGLIASINA_APPS"
+"$X" --setup | tee setup.txt || die "setup"
+U="$T/stub/data/prefix/drive_c/users/runner/AppData/Local/BeamNG/BeamNG.drive/current"
+[ -e "$U/mods/$name" ] || die "the map is not in the new user folder"
+"$X" --play magliaso_pura | tee play.txt; grep -q "started: map" play.txt || die "play"
+cat "$T/stub/calls.txt"
+grep -q -- "wine .*steam.exe -silent -applaunch 284160 -gfx dx11 -level magliaso_pura/main.level.json" "$T/stub/calls.txt" || die "the game's arguments"
+sleep 9                                     # the stand-in for the game ends
+STUB_NO_GAME=1 "$X" --play magliaso_pura | tee play.txt; grep -q "started: menu" play.txt || die "play through BeamMac's script"
+ok "from nothing to the game with one job"
+unset MAGLIASINA_FORCE_ARM MAGLIASINA_APPS
+export MAGLIASINA_LAUNCHER_DIR="$T/own"
 
 # the self-update: the app takes itself for 0.0.1 and finds the same app on the draft release, when it is there already
 code=0; MAGLIASINA_LAUNCHER_TAG=launcher-test MAGLIASINA_PRETEND_VERSION=0.0.1 "$X" --update-only || code=$?

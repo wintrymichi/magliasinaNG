@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The window, or a job without one (the build's tests):
 ///   --install stable|nightly|<tag>   --crono 001-Magliaso_Pura   --rollback   --verify   --remove   --cost
-///   --places   --server   --update-only   --texts   --shots <folder>
+///   --places   --setup   --setup-tools   --play <level>   --server   --update-only   --texts   --shots <folder>
 /// MAGLIASINA_STOP_AFTER=<bytes> stops an install there, as the Cancel button does.
 @main
 enum Main {
@@ -99,6 +99,18 @@ enum Headless {
                 }
             }
             return wrong == 0 ? 0 : 1
+        case "--setup", "--setup-tools":
+            let releases = try await GitHub.releases()
+            let m = MacSetup()
+            try await m.run(toolsOnly: job == "--setup-tools") { report in
+                guard let r = GitHub.pick(releases, s.channel), let user = Place.find(s)?.user else { throw UserError(T["game.missing"]) }
+                try await Installer(Settings.load(), user).install(r, s.channel, report)
+            }
+            return 0
+        case "--play":
+            guard let p = Place.find(s) else { throw UserError(T["game.missing"]) }
+            print("started: \(try await p.start(level: value ?? Installer.level))")
+            return 0
         case "--server":
             let r = await Server.ask()
             print(r.map { "online: \($0)" } ?? "offline")

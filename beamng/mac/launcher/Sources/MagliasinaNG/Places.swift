@@ -21,6 +21,7 @@ struct Place: Equatable {
 
     /// Apple Silicon, also when this process runs through Rosetta.
     static let appleSilicon: Bool = {
+        if Env["MAGLIASINA_FORCE_ARM"] != nil { return true }       // tests
         var v: Int32 = 0
         var n = MemoryLayout<Int32>.size
         return sysctlbyname("hw.optional.arm64", &v, &n, nil, 0) == 0 && v == 1
@@ -52,13 +53,7 @@ struct Place: Equatable {
             // a bottle for something else does not count
             if kind == .beamMac || p.user != nil || p.hasGame { list.append(p) }
         }
-        var roots: [URL] = []
-        if let h = Env["BEAMMAC_HOME"] { roots.append(URL(fileURLWithPath: h, isDirectory: true)) }
-        for key in ["dataRoot", "beamMacRoot"] {      // BeamMac's own settings: its data on another disk
-            if let h = CFPreferencesCopyAppValue(key as CFString, beamMacId as CFString) as? String { roots.append(URL(fileURLWithPath: h, isDirectory: true)) }
-        }
-        roots.append(support.folder("BeamMac"))
-        for r in roots { add(.beamMac, "BeamMac", r.folder("data/prefix")) }
+        for r in BeamMac.roots { add(.beamMac, "BeamMac", r.folder("data/prefix")) }
         for b in support.folder("CrossOver/Bottles").contents { add(.crossOver, "CrossOver: " + b.lastPathComponent, b) }
         add(.wine, "Wine", home.folder(".wine"))
         // one where the game was started already comes first
@@ -95,11 +90,12 @@ struct Place: Equatable {
         return p.terminationStatus == 0
     }
 
-    enum Start { case map, app(String), byHand }
+    enum Start { case map, menu, app(String), byHand }
 
-    /// Starts the game. In CrossOver straight into the level, through Steam; BeamMac takes no arguments for the game, so its window
-    /// is opened and the player starts from there.
+    /// Starts the game straight into the level, through Steam. When the program around it is not found where it should be, its
+    /// window is opened and the player starts from there.
     func start(level: String) async throws -> Start {
+        if kind == .beamMac, let b = BeamMac.find(), b.gameReady { return try await b.play(level) ? .map : .menu }
         if kind == .crossOver, let app = Place.crossOverApp, let steam = steam, steam.exists, let prefix = prefix {
             let wine = app.file("Contents/SharedSupport/CrossOver/bin/wine")
             if wine.exists {

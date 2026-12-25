@@ -93,6 +93,7 @@ struct Settings: Codable, Equatable {
     var cronoRace: String?
     var spawn: String?
     var safetySeen = false
+    var setup = false                   // «Install everything» was started and is not finished
     var boardSend = false
     var boardNickname: String?
     var boardPlayerId: String?
@@ -115,6 +116,7 @@ struct Settings: Codable, Equatable {
         cronoRace = try c.decodeIfPresent(String.self, forKey: .cronoRace)
         spawn = try c.decodeIfPresent(String.self, forKey: .spawn)
         safetySeen = try c.decodeIfPresent(Bool.self, forKey: .safetySeen) ?? false
+        setup = try c.decodeIfPresent(Bool.self, forKey: .setup) ?? false
         boardSend = try c.decodeIfPresent(Bool.self, forKey: .boardSend) ?? false
         boardNickname = try c.decodeIfPresent(String.self, forKey: .boardNickname)
         boardPlayerId = try c.decodeIfPresent(String.self, forKey: .boardPlayerId)

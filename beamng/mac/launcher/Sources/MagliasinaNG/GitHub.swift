@@ -70,7 +70,7 @@ enum GitHub {
         return r
     }
 
-    private static func json(_ path: String) async throws -> Any? {
+    private static func json(_ path: String, _ repo: String = repo) async throws -> Any? {
         let (d, resp) = try await session.data(for: request("https://api.github.com/repos/\(repo)/" + path, accept: "application/vnd.github+json"),
                                                delegate: DropToken())
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
@@ -99,6 +99,9 @@ enum GitHub {
         if !list.contains(where: { $0.tag == "nightly" }), let n = release(try await json("releases/tags/nightly")) { list.append(n) }
         return list
     }
+
+    /// The newest release of another repository.
+    static func latest(_ repo: String) async throws -> Release? { release(try await json("releases/latest", repo)) }
 
     static func byTag(_ tag: String) async throws -> Release? {
         if let r = release(try await json("releases/tags/" + tag)) { return r }

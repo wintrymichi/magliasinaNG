@@ -6,7 +6,7 @@ struct MapPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if model.place?.user == nil { NoPlace(model: model) } else { card }
+            if model.settingUp || model.needsSetup { SetupCard(model: model, setup: model.setup) } else if model.place?.user == nil { NoPlace(model: model) } else { card }
             HStack(alignment: .firstTextBaseline) {
                 Text(T["news"]).font(heading(19))
                 Spacer()
@@ -38,7 +38,7 @@ struct MapPage: View {
         if model.releases == nil && model.installed == nil {
             if model.loadError != nil { Button(T["retry"]) { Task { await model.refresh() } }.buttonStyle(Primary()) }
         } else if model.upToDate || model.release == nil || held {
-            Button(T["btn.play"]) { model.play(Installer.level) }.buttonStyle(Primary()).disabled(model.busy || model.installed == nil)
+            Button(T["btn.play"]) { model.play(Installer.level) }.buttonStyle(Primary()).disabled(model.busy || model.starting || model.installed == nil)
             if held, !model.upToDate, model.release != nil { TextLink(text: T["btn.switch"]) { model.install() } }
         } else {
             Button(installLabel) { model.install() }.buttonStyle(Primary()).disabled(model.busy || model.checking)
@@ -147,7 +147,7 @@ struct CronoPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(T["crono.hint"]).foregroundColor(.muted).wraps()
-                if model.place?.user == nil { NoPlace(model: model) } else { card }
+                if model.settingUp || model.needsSetup { SetupCard(model: model, setup: model.setup) } else if model.place?.user == nil { NoPlace(model: model) } else { card }
             }
         }
     }
@@ -187,7 +187,7 @@ struct CronoPage: View {
 
     @ViewBuilder private var buttons: some View {
         if model.cronoCurrent {
-            Button(T["btn.play"]) { model.play(model.race.level) }.buttonStyle(Primary()).disabled(model.busy)
+            Button(T["btn.play"]) { model.play(model.race.level) }.buttonStyle(Primary()).disabled(model.busy || model.starting)
         } else {
             Button(model.cronoInstalled == nil ? T["btn.install"] : T["btn.update"]) { model.installCrono() }.buttonStyle(Primary()).disabled(model.busy || zip == nil)
             if model.cronoInstalled != nil { TextLink(text: T["btn.play"]) { model.play(model.race.level) } }

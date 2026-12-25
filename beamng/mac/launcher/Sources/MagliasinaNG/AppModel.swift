@@ -38,6 +38,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var boardError: String?
     @Published private(set) var boardNote: String?
 
+    let setup = MacSetup()
+    @Published private(set) var settingUp = false
+    @Published private(set) var starting = false
     private(set) var installer: Installer?
     private var work: Task<Void, Never>?
     private var afterSafety: (() -> Void)?
@@ -71,6 +74,10 @@ final class AppModel: ObservableObject {
 
     func locate() {
         place = Place.find(settings)
+        // the game is there but was never started: its user folder can be made now
+        if let p = place, p.kind == .beamMac, p.user == nil, let b = BeamMac.find(), b.gameReady {
+            do { try b.makeUser(); place = Place.find(settings) } catch { Log.write("user folder: \(error.localizedDescription)") }
+        }
         installer = place?.user.map { Installer(settings, $0) }
     }
 
@@ -80,6 +87,7 @@ final class AppModel: ObservableObject {
         async let loading: Void = refresh()
         async let climbs: Void = loadCrono()
         _ = await (update, loading, climbs)
+        if settings.setup, needsSetup, !quiet, !busy { setUp() }     // goes on where it was
         while !Task.isCancelled {
             await askServer()
             try? await Task.sleep(nanoseconds: 60_000_000_000)
@@ -109,7 +117,7 @@ final class AppModel: ObservableObject {
         }
         await look()
         // a newer version of the installed channel comes by itself
-        if settings.autoUpdate, !quiet, !busy, let i = installed, i.channel == channel, settings.holdTag == nil, release != nil, !upToDate, !Place.running() { install() }
+        if settings.autoUpdate, !needsSetup, !quiet, !busy, let i = installed, i.channel == channel, settings.holdTag == nil, release != nil, !upToDate, !Place.running() { install() }
     }
 
     /// What is in mods, against the release shown.
@@ -135,6 +143,37 @@ final class AppModel: ObservableObject {
     }
 
     // ---------------------------------------------------------------------------------------------- place
+
+    var needsSetup: Bool { MacSetup.needed(place) }
+
+    /// BeamMac, Steam, the game and the map with one click, then the game starts.
+    func setUp() {
+        run { [self] in
+            settingUp = true
+            defer { settingUp = false }
+            edit { $0.setup = true }
+            do {
+                if release == nil { releases = try await GitHub.releases() }
+                guard let r = release else { throw UserError(T["none.channel"]) }
+                try await setup.run { report in
+                    self.locate()
+                    guard let inst = self.installer else { throw UserError(T["game.missing"]) }
+                    if inst.matches(r) { return }
+                    if await inst.adopt(r, self.channel) { return }
+                    try await inst.install(r, self.channel, report)
+                }
+                pull()
+                edit { $0.setup = false }
+                locate()
+                await look()
+                page = .map
+                play(Installer.level)
+            } catch {
+                if Task.isCancelled { pull(); edit { $0.setup = false } }
+                failed(error)
+            }
+        }
+    }
 
     func searchAgain() {
         locate()
@@ -279,14 +318,18 @@ final class AppModel: ObservableObject {
 
     /// Every start of a map shows the notice first (michi, launcher 1.20).
     func play(_ level: String) {
-        guard let place = place, let inst = installer else { return }
+        guard let place = place, let inst = installer, !starting else { return }
         afterSafety = { [self] in
             inst.fixDb()
             if level == Installer.level, let s = settings.spawn, spawns.contains(where: { $0.id == s }) { inst.apply(spawn: s) }
             Task {
+                starting = true
+                defer { starting = false }
+                if place.kind == .beamMac { say(T["mac.play.map"]) }
                 do {
                     switch try await place.start(level: level) {
                     case .map: say(T["mac.play.map"])
+                    case .menu: say(T["mac.play.menu"])
                     case .app(let name): say(T.f("mac.play.app", name))
                     case .byHand: say(T["mac.play.hand"])
                     }

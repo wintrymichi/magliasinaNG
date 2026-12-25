@@ -200,11 +200,8 @@ struct NoPlace: View {
     var body: some View {
         Card {
             Text(model.place == nil ? T["mac.none.title"] : T["mac.once.title"]).font(heading(24)).padding(.bottom, 8)
-            Text(model.place != nil ? T["mac.once.text"] : Place.appleSilicon ? T["mac.none.arm"] : T["mac.none.intel"]).foregroundColor(.muted).wraps().padding(.bottom, 16)
+            Text(model.place != nil ? T["mac.once.text"] : T["mac.none.intel"]).foregroundColor(.muted).wraps().padding(.bottom, 16)
             HStack(spacing: 12) {
-                if model.place == nil, Place.appleSilicon {
-                    Button(T["mac.none.get"]) { openPage("https://github.com/jx-grxf/BeamMac/releases/latest") }.buttonStyle(Primary(small: true))
-                }
                 Button(T["mac.again"]) { model.searchAgain() }.buttonStyle(Secondary())
                 Button(T["mac.pick.button"]) { model.pickFolder() }.buttonStyle(Secondary())
             }
@@ -259,6 +256,13 @@ enum Shots {
             guard let v = w.contentView, let b = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }
             v.cacheDisplay(in: v.bounds, to: b)
             try? b.representation(using: .png, properties: [:])?.write(to: folder.file(name + ".png"))
+        }
+        if m.needsSetup {
+            await shot("8_setup", 3)
+            m.setUp()
+            await shot("9_setup_running", 6)
+            m.cancel()
+            return
         }
         await shot("1_map", 6)
         m.page = .crono

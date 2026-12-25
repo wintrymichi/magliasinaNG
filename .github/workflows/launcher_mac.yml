@@ -68,6 +68,13 @@ jobs:
           "$RUNNER_TEMP/t/MagliasinaNG.app/Contents/MacOS/MagliasinaNG" --shots "$PWD/shots" & p=$!
           for i in $(seq 90); do kill -0 $p 2>/dev/null || break; sleep 1; done
           kill $p 2>/dev/null || true
+          # the Mac without anything, with the stand-in for BeamMac
+          beamng/mac/launcher/test_beammac.sh "$RUNNER_TEMP/apps3"
+          env -u MAGLIASINA_USER HOME="$RUNNER_TEMP/home3" MAGLIASINA_FORCE_ARM=1 MAGLIASINA_NO_SPACE_CHECK=1 STUB_NO_LOGIN=1 MAGLIASINA_APPS="$RUNNER_TEMP/apps3" \
+            BEAMMAC_HOME="$RUNNER_TEMP/home3/beammac" MAGLIASINA_LAUNCHER_DIR="$RUNNER_TEMP/own3" \
+            "$RUNNER_TEMP/t/MagliasinaNG.app/Contents/MacOS/MagliasinaNG" --shots "$PWD/shots" & p=$!
+          for i in $(seq 60); do kill -0 $p 2>/dev/null || break; sleep 1; done
+          kill $p 2>/dev/null || true
           ls -l shots
           zip -qr "shots_${{ matrix.os }}.zip" shots
           # Actions artifacts cannot be read from the cloud sessions, release files can
