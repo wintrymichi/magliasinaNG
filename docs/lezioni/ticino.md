@@ -2298,7 +2298,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
@@ -2331,3 +2330,25 @@ Errors on the way:
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 - A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
   base; the final one starts only when no zone is still being uploaded.
+
+
+## The centre of Bellinzona by hand (2026-12-25, step `bellinzona_centro`, zone ti_1_3)
+
+Collegiata, Piazza Collegiata, Piazza Nosetto with Palazzo Civico, Castelgrande's plaster and tower openings: four parts, a group each.
+Tried on the finished zone v38 with `swap_buildings.py` (62 s); checked with renders, `level_check` and rays, not in the game.
+
+- **Collision shapes come back as drawn ones**: since `swap_buildings` shows the steps the `x_col` shapes too, a step that takes triangles and writes
+  them AGAIN (`bellinzona_kit.take`, `take_ground`) got every wall and paving stone twice (paving 5,502 triangles instead of 3,707). Cut `_col.dae`,
+  never collect from it. Without that version of swap_buildings 10 of 720 rays at bumper height met an invisible old wall; with it none.
+- To find invisible walls without the game: cast level rays 1.2 m over the ground from a few points, once at the collidable triangles, once at the
+  drawn ones; a nearer collidable hit is one. Test `endswith("_col.cdae")`: the text "_col" is also in "bellinzona_collegiata".
+- **Roofs written again on a finished level are white**: the stand-ins carry no uvs or colours. Take walls and openings only, leave roofs in their shape.
+- **The ground came through the lower church steps**: the terrain rises towards the old door. The flight was moved out and its fan made wider;
+  compare every step's top with the terrain below it.
+- `buffer(-r)` with a radius larger than half a thin step gives an empty polygon: the step was gone without an error.
+- `push_back = None` still counts for `hasattr`: a piece with no facade to push must not have the attribute.
+- **A facade line taken 0.4 m too far in** left the old party wall standing in front of two new houses: measure the line on the shell, not on the ortho.
+- Porphyry first covered Piazza Nosetto too: the photos show grey setts there. Look at the ground of each square, not only at the walls.
+- A facade cut as deep as the whole wing took the curtain walls of Castelgrande: keep the outline narrow (0.9 m) and the props' outline apart.
+- Tower squares from the hull of all triangles include eaves and merlons, and the window frames stood off the wall: check them in a render from two sides.
+- Render cameras inside houses gave empty pictures: check the eye against the building outlines first.

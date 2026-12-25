@@ -89,6 +89,42 @@
    ]
   },
   {
+   "name": "collegiata",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the church on Piazza Collegiata",
+   "poly": [[11518.2, 22450.4], [11531.7, 22473.8], [11558.7, 22458.6], [11567.3, 22454.1], [11574.4, 22449.7], [11571.0, 22442.9], [11573.2, 22442.4], [11577.3, 22436.4], [11573.0, 22429.3], [11562.8, 22425.0], [11555.0, 22429.2], [11545.0, 22435.1]]
+  },
+  {
+   "name": "piazza_collegiata_ovest",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the houses west of Piazza Collegiata",
+   "poly": [[11480, 22425.5], [11469.5, 22429], [11474.5, 22444], [11478.5, 22453], [11480, 22498], [11489.8, 22498], [11491.6, 22486], [11492.6, 22475], [11492, 22464], [11488.6, 22448.5], [11486, 22440]]
+  },
+  {
+   "name": "piazza_collegiata_nord",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the palace north of Piazza Collegiata",
+   "poly": [[11520.4, 22483], [11494.5, 22489.4], [11494.8, 22505], [11526.8, 22505.5]]
+  },
+  {
+   "name": "piazza_collegiata_est",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the ochre house behind the Collegiata",
+   "poly": [[11548, 22473.8], [11537, 22484], [11548.5, 22495.5], [11559.5, 22485.5]]
+  },
+  {
+   "name": "piazza_collegiata_sud",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the houses south-east of Piazza Collegiata",
+   "poly": [[11481.8, 22419.3], [11494.3, 22432.1], [11515, 22450.4], [11524, 22444.6], [11515, 22431], [11505, 22423], [11491, 22409.5]]
+  },
+  {
+   "name": "palazzo_civico_bellinzona",
+   "kind": "bellinzona",
+   "where": "Bellinzona, the town hall on Piazza Nosetto",
+   "poly": [[11421, 22379.2], [11446.4, 22369], [11445.6, 22341.2], [11427, 22341], [11408, 22349], [11412, 22361]]
+  },
+  {
    "name": "cadenazzo",
    "kind": "cadenazzo",
    "where": "Cadenazzo, the Cantonale from the station to Al Ponte (new traffic lights of autumn 2026)",
