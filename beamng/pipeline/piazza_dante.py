@@ -15,7 +15,7 @@ import sys
 from contextlib import contextmanager
 import numpy as np
 import shapely
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString, Polygon
 from PIL import Image, ImageDraw
 import bng
 import case_kit as kit
@@ -474,16 +474,16 @@ def poster(w=640, h=484):
     return Image.blend(im, Image.new("RGB", (w, h), (170, 206, 210)), 0.24).convert("RGBA")
 
 
-def triple(w, h, rng, letters=0, n=3):
+def triple(w, h, rng, n=3, frame=(232, 234, 236), glass=((70, 128, 122), (34, 66, 52))):
     """The window of a bay: n panes with white frames and a transom."""
-    im = Image.new("RGBA", (w, h), (232, 234, 236, 255))
+    im = Image.new("RGBA", (w, h), frame + (255,))
     d = ImageDraw.Draw(im)
     pw = w / n
     y = int(h * 0.64)
     for i in range(n):
         for y0, y1 in ((6, y - 4), (y + 4, h - 6)):
             x0, x1 = int(i * pw + 7), int((i + 1) * pw - 7)
-            g = pane(x1 - x0, y1 - y0, (70, 128, 122), (34, 66, 52), rng, (40, 60, 56))
+            g = pane(x1 - x0, y1 - y0, *glass, rng, (40, 60, 56))
             im.paste(g, (x0, y0))
             if rng.random() < 0.3 and y0 == 6:
                 d.rectangle([x0 + 1, y0 + 1, x1 - 2, y0 + int((y1 - y0) * rng.uniform(0.2, 0.7))], fill=(170, 194, 188))

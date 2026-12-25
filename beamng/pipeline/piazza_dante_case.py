@@ -68,7 +68,7 @@ GIALLA = [*wrap("Gialla", YL, 273.0, 292.0, [yellow("front"), None, None, None],
 
 
 # ---------------------------------------------------------------- the red house with the arcade
-RED, RT = (212, 118, 86), (236, 224, 200)
+RED, RT = (208, 104, 88), (236, 224, 200)
 
 
 def red(n, rows, G=274.1, sign=None, fresco=False, corner=()):
@@ -101,28 +101,37 @@ ROSSA = [*wrap("Rossa", RL, 273.0, 287.3, [red(4, 3, corner=(1,)), None, None, N
 
 
 # ---------------------------------------------------------------- the granite palace
-GR, GT = (150, 152, 144), (174, 175, 166)
+GR, GT = (128, 138, 131), (158, 168, 160)
 
 
 def granite(n, front):
+    """Smooth slabs, wide windows set deep, a wedge of stone leaning out over each of them."""
     def draw(f):
-        L, G = f.L, 273.95
+        L, G, S, d = f.L, 273.95, "mp_kit_lastre", f.d
         w = L / n
-        z = street(f, 4.4, (136, 138, 130), [(s, w - 0.9, 3.4, "tavoli" if front else c) for s, c in shops(n, 3)], RUST, GT, G)
+        z = G + 4.3
+        f.wall(f.z0, z, (112, 122, 116), S, [(rect(f.x(s), G + 0.1, w - 0.95, 3.0), "tavoli" if front else c) for s, c in shops(n, 3)])
         if front:
-            f.sign("pepper", f.x(0.3), G + 3.6, 3.0, 0.6)
-        H = (f.z1 - 0.9 - z) / 4
-        holes = [(rect(f.x(s), z + i * H + 0.75, 1.35, H - 1.35), "f_scura") for i in range(4) for s in even(n)]
-        f.wall(z, f.z1 - 0.9, GR, RUST, holes)
-        for h, _ in holes:                                   # deep windows under a sloping hood
+            f.sign("pepper", f.x(0.5 / n), G + 3.35, 2.1, 0.42)
+        m = 5
+        H = (f.z1 - 0.35 - z) / m
+        holes = [(rect(f.x(s), z + i * H + 0.55, w - 0.8, 1.5), "f_gran") for i in range(m) for s in even(n)]
+        f.wall(z, f.z1, GR, S, holes, v=DEPTH + 0.1)
+        v = DEPTH + 0.1
+        for h, _ in holes:
             a, b, c, e = h.bounds
-            d, v = f.d, DEPTH
-            d.box(STONE, a - 0.22, a, v, v + 0.22, b - 0.1, e + 0.3, GT, 2.0, skip=("-v",))
-            d.box(STONE, c, c + 0.22, v, v + 0.22, b - 0.1, e + 0.3, GT, 2.0, skip=("-v",))
-            d.box(STONE, a - 0.3, c + 0.3, v, v + 0.34, b - 0.28, b - 0.08, GT, 2.0, skip=("-v",))
-            d.face(STONE, (a - 0.3, v + 0.42, e), (c + 0.3, v + 0.42, e), (c + 0.3, v, e + 0.5), (a - 0.3, v, e + 0.5), (0, 0.77, 0.64), GT, 2.0)
-            d.face(STONE, (a - 0.3, v + 0.42, e), (c + 0.3, v + 0.42, e), (c + 0.3, v, e), (a - 0.3, v, e), (0, 0, -1), GT, 2.0)
-        f.cornice(f.z1 - 0.9, 0.9, 0.7, GT, dentil=0.9)
+            top = min(e + 1.0, f.z1 - 0.3)
+            P = [(a, v + 0.62, e + 0.08), (c, v + 0.62, e + 0.08), (c, v + 0.02, top), (a, v + 0.02, top)]
+            d.face(S, *P, (0, 0.8, 0.6), GT, 2.0)
+            d.face(S, (a, v + 0.62, e - 0.06), (c, v + 0.62, e - 0.06), (c, v + 0.62, e + 0.08), (a, v + 0.62, e + 0.08), (0, 1, 0), GT, 2.0)
+            d.face(S, (a, v, e - 0.06), (c, v, e - 0.06), (c, v + 0.62, e - 0.06), (a, v + 0.62, e - 0.06), (0, 0, -1), GT, 2.0)
+            for x, s in ((a, -1), (c, 1)):
+                d.tri(S, [d.F.W(x, v, e - 0.06), d.F.W(x, v + 0.62, e), d.F.W(x, v, top)], (*(s * d.F.T), 0), [(0, 0), (0.3, 0), (0, 0.5)], GT)
+            d.box(S, a - 0.05, c + 0.05, v, v + 0.12, b - 0.14, b, GT, 2.0, skip=("-v",))
+        for i in range(n + 1):                               # flat piers between the bays
+            u = min(max(i * w, 0.2), L - 0.2)
+            d.box(S, u - 0.2, u + 0.2, v, v + 0.16, G - 0.5, f.z1, GR, 2.0, skip=("-v",))
+        f.band(f.z1 - 0.12, 0.2, 0.2, GT)
     return draw
 
 
@@ -236,7 +245,7 @@ def munn(f):
     f.cornice(f.z1 - 0.4, 0.4, 0.7, S, dentil=0.5)
 
 
-WHITE, WT = (238, 234, 224), (222, 216, 202)
+WHITE, WT = (232, 222, 198), (214, 204, 180)
 
 
 def pretorio(n, corner=False):
@@ -244,9 +253,9 @@ def pretorio(n, corner=False):
         L, G = f.L, 273.95
         z = street(f, 4.3, (208, 202, 190), [(s, L / n - 0.6, 3.6, c if n > 1 else "porta", "arch") for s, c in shops(n, n)], RUST, WT, G)
         k = Row(1, 1.15, 0.62, 0.14, frame=0.22, cell="f_scura")
-        mid = (n // 2,)
-        rows = [k._replace(hat="curve", run=(0.03, 0.97, "stone") if n < 3 else (), stone=mid if n > 2 else ()),
-                k._replace(hat="tri", iron=mid if n < 3 else (1, n - 2)), k._replace(hat="flat", iron=mid), k._replace(h=0.8, shape="arch")]
+        each, bw = tuple(range(n)), min(2.0, L / n - 0.5)
+        rows = [k._replace(hat="curve", run=(0.03, 0.97, "stone") if n < 3 else (), stone=(1, 3, 5) if n > 2 else (), bw=bw),
+                k._replace(hat="tri", iron=each, bw=bw), k._replace(hat="flat", iron=each, bw=bw), k._replace(h=0.8)]
         us = floors(f, z, f.z1 - 0.8, even(n), rows, WHITE, WT)
         rng = np.random.default_rng(44)
         for u in us:                                         # garlands under the cornice
@@ -383,6 +392,7 @@ def pictures(A, rng):
         A.put("nastro_" + k, ribbon(170, 180, rng, b))
     A.put("f_tre", pd.triple(270, 172, rng))
     A.put("vetrata", kit.curtain_cell(280, 300, rng, frame=(70, 72, 74), mull=3, trans=0.22, base=(56, 62, 64), sky=34, inside=kit.office_inside))
+    A.put("f_gran", pd.triple(300, 160, rng, frame=(70, 78, 76), glass=((112, 134, 138), (46, 58, 60))))
     A.put("portone", fc.panel_door(190, 340, (104, 74, 50)))
     A.put("termale", thermal(340, 170, rng))
     A.put("meridiana", sundial())
