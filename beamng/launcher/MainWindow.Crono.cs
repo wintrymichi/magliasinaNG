@@ -40,7 +40,17 @@ namespace MagliasinaLauncher
 
         void CronoRace_Changed(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
         {
-            if (cronoFilling || !((CronoRaceBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag is CronoRace c)) return;
+            if (cronoFilling) return;
+            object tag = (CronoRaceBox.SelectedItem as System.Windows.Controls.ComboBoxItem)?.Tag;
+            if (tag is TicinoRace t)
+            {
+                s.CronoTicinoRace = t.Id;
+                s.Save();
+                CronoMsg(null);
+                RenderCrono();
+                return;
+            }
+            if (!(tag is CronoRace c)) return;
             if (cronoDownload != null) { FillCronoRaces(); return; }      // not while a level downloads
             s.CronoRace = c.Id;
             s.Save();
@@ -79,9 +89,12 @@ namespace MagliasinaLauncher
             MapCard.Visibility = Visibility.Collapsed;
             TicinoCard.Visibility = Visibility.Collapsed;
             CronoCard.Visibility = Visibility.Visible;
+            CronoRaceLabel.Text = T.Get("crono.race");
+            RenderCronoMaps();
+            if (CronoOnTicino) { RenderCronoTicino(); return; }
+            CronoNeed.Visibility = Visibility.Collapsed;
             ChannelHint.Text = T.Get("crono.hint");
             var c = Race;
-            CronoRaceLabel.Text = T.Get("crono.race");
             FillCronoRaces();
             CronoTitle.Text = c.Name;
             CronoInfo.Text = T.Get("crono.info");
@@ -137,6 +150,7 @@ namespace MagliasinaLauncher
 
         async void CronoPrimary_Click(object sender, RoutedEventArgs e)
         {
+            if (CronoOnTicino) { CronoTicinoPrimary(); return; }
             if (cronoDownload != null) return;
             if (game == null) { ShowNoGame(true); return; }
             if (cronoRel == null) await LoadCrono(true);
@@ -167,6 +181,7 @@ namespace MagliasinaLauncher
                     cronoDone = total > 0 ? done / (double)total : 0;
                     speed.Track(done);
                     cronoProgress = done < total ? T.F("crono.progress", T.Size(done), T.Size(total)) + "  ·  " + speed.Text(total - done) : T.Get("dl.verify");
+                    if (CronoOnTicino) return;       // the level goes on downloading behind the Ticino's races
                     CronoBar.Value = cronoDone;
                     CronoDetail.Text = cronoProgress;
                 })), cronoDownload.Token);

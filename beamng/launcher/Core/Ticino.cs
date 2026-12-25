@@ -103,13 +103,21 @@ namespace MagliasinaLauncher.Core
             var picked = Chosen(towns);
             if (picked.Count == 0) return null;
             var want = new HashSet<string>(Present(places));
-            foreach (var at in picked.SelectMany(t => t.At))
-                for (int c = -1; c <= 1; c++)
-                    for (int w = -1; w <= 1; w++) want.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+            foreach (var t in picked) want.UnionWith(Around(t));
             return Zips(r).Select(a => ZoneOf(a.Name)).Distinct().Where(want.Contains).OrderBy(z => z, StringComparer.Ordinal).ToList();
         }
 
-        static IEnumerable<string> Present(string[] places)
+        /// <summary>A town's zones and the ones round them.</summary>
+        internal static HashSet<string> Around(Town t)
+        {
+            var zones = new HashSet<string>();
+            foreach (var at in t.At)
+                for (int c = -1; c <= 1; c++)
+                    for (int w = -1; w <= 1; w++) zones.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+            return zones;
+        }
+
+        internal static IEnumerable<string> Present(string[] places)
         {
             var found = new List<string>();
             foreach (var p in places)
