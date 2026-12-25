@@ -2,9 +2,9 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
-## Not released yet
+## v3.6.3 (25 December 2026)
 
-In the nightly of 25 December 2026 (`nightly_police.yml`: the zip of v3.6.2 with these files, no level built); michi has tried the cars in the game.
+For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.3.zip` (sha256 aa1a01fb...1d760656, 1,897,293,913 bytes): the zip of v3.6.2 with the files of the vehicles (`nightly_police.yml`), no level built. The requirements are those of v3.6 and the cache need not be cleared. michi has looked at the cars in the game; the patrols in the traffic have not been tried.
 
 - **Police cars of Ticino** (`pasta_bus`): the cantonal police as an ETK 800 wagon (no. 5273) and a municipal force as a Cherrier Tograc (no. 7182), with our own white and orange livery, the game's blue light bar with the sign POLIZIA and a two-tone siren. They are in the vehicle selector, and with the game's "smart selections" for traffic on they are the patrol cars.
 - **Number plate** of the police cars and the PastaAuto: TI and `wintrymichi`, between the Swiss and the Ticino arms (the bus had 562804).

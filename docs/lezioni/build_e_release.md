@@ -199,3 +199,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   progress before promising a time.
 - The step's new code could not come to main with the release: `cartelloni.py` of the Ticino branch imports `ZONE` from its
   `config.py`. The place that says so is row 24 of docs/problemi_noti.md.
+
+## v3.6.3, vehicle files added to a released zip (2026-12-25)
+
+- No level was built: `beamng/nightly/add_vehicles.py` writes the files of `beamng/mod` into a copy of the released zip and checks that
+  every other entry stays the same. Run on the cloud container (2 minutes with the download) it gives the same sha256 as on the
+  GitHub runner, so the result can be checked before the runner is free.
+- The hill climb levels were not cut again: nothing of the map changed, only vehicles.
