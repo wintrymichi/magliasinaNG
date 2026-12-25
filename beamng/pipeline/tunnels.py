@@ -26,7 +26,7 @@ It also runs on a released level folder (not twice: the holes and cuts of a firs
 """
 import gzip, json, math, os, re, sys, time
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter1d, map_coordinates, maximum_filter1d
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
@@ -37,6 +37,7 @@ from config import DATA, LEVEL_NAME, ZONE, lv95_to_local
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.join(HERE, "..", "ticino", "dati", "tunnels_tlm.json.gz")
 KINDS = {"Tunnel", "Galerie"}
+UNDER = "Unterfuehrung"  # v3.8: a road under an embankment (network.ground_over) is a short tunnel with a flat ceiling
 STEP = 2.0              # m between the stations of a tube
 LIVE = 8.0              # m: a portal this close to a road or track mesh of the level (at the line's height) is live
 LIVE_DZ = 3.0
@@ -51,10 +52,15 @@ MOUND_W = 8.0           # m beside the shell over which the mound falls back to 
 HEAD = 1.0              # m, thickness of a headwall
 HEAD_W = 1.6            # m of headwall beside the shell
 HEAD_UP = 1.4           # m of headwall over the shell
+AHEAD = np.arange(0.0, 14.0)       # m in front of a portal where the height of the road is read (Tube.ahead)
+JOIN_REACH = 6.0        # m: a portal with no road or track this near is closed
+LINK_DZ = 1.5           # m between a portal and the AI road its own one is joined to
+LINK = 5.0              # m of floor in front of a road portal, under the road's own mesh
 APRON = 1.6            # m of floor in front of a headwall's face (one terrain square and a bit)
 FOOT = 0.4              # m a headwall's side goes under the lowest ground at its edge
 PORTAL_OUT = 1.5        # m: the headwall stands this far out of the swissTLM3D portal (one terrain square)
 CLEAR = 0.25            # m: ground this far over the floor is in the way
+SINK = 0.10             # m the ground lies under the floor where it was lower than that (clear_floor)
 APPROACH = 10.0         # m out of a live portal where meshes in the opening's clearance are taken out
 CAP_RES = 0.25          # m, grid of the cap over the holes
 LIGHT_STEP = 20.0
@@ -73,14 +79,33 @@ TWIN_GAP = 0.3          # m a headwall keeps from the twin tube's inside wall
 # tube it meets (open_junctions).
 # At a fork the lanes' lines can start beside the end of the tunnel's line, not on it: 1.4 m at the north end of the Gotthard road
 # tunnel (2026-12-24). At 1 m each of the three was a tunnel with portals of its own, inside the mountain.
+FORK_EASE = 80.0        # m along which a one-way bore comes from its carriageway to the end of the two-way tube it meets
 JOIN = 1.6              # m: line ends this close (or in a row of such steps) are one node
 BRANCH_MAX = 60.0       # m: lanes of a portal this short (or shorter) that end at portals PORTAL_SPAN apart are one
 PORTAL_SPAN = 15.0
 CHAIN_TURN = 50.0       # deg: at a node of three or more lines, the pair turning less than this is chained
-# carriageway width (m) by swissTLM3D class; the rest of the classes are paths, never in a tunnel of the level
-CARRIAGEWAY = {"1m Weg": 1.6, "2m Weg": 2.6, "3m Strasse": 3.6, "4m Strasse": 4.6, "6m Strasse": 6.6,
-               "8m Strasse": 8.0, "10m Strasse": 10.0, "Autostrasse": 8.0, "Autobahn": 8.0, "Ausfahrt": 4.6,
-               "Einfahrt": 4.6, "Autozug": 4.6, "Verbindung": 4.6, "Zufahrt": 4.6}
+# carriageway width (m) by swissTLM3D class; the rest of the classes are paths, never in a tunnel of the level. A road to
+# a motorway in both directions (Zufahrt: 2.7 km of the Vedeggio-Cassarate) has two lanes, a one-way ramp one and a shoulder.
+CARRIAGEWAY = {"1m Weg": 1.6, "2m Weg": 2.6, "3m Strasse": 3.6, "4m Strasse": 4.6, "6m Strasse": 7.0,
+               "8m Strasse": 8.0, "10m Strasse": 10.0, "Autostrasse": 8.0, "Autobahn": 8.0, "Ausfahrt": 5.5,
+               "Einfahrt": 5.5, "Autozug": 4.6, "Verbindung": 5.5, "Zufahrt": 7.5}
+# v3.8: a line carries its cross-section along: x, y, z, carriageway width, gallery (0/1), underpass (0/1)
+W, GAL, UND = 3, 4, 5
+EASE = 40.0             # m along which a tube goes from its own line to the middle of the road at its portal
+EASE_MAX = 5.0          # m, no more than this
+BOX = 12.0              # exponent of the flat ceiling of an underpass (2: the round vault)
+BOX_CROWN = (2.5, 4.6)  # m, its clear height, by the ground over it
+BOX_OVER = 5.0          # m of ground over its floor that make it an underpass of full height
+BOX_SHELL = 0.3         # m of concrete round it
+BOX_SINK_MAX = 0.15     # ... where that is still not enough
+BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
+BOX_SMALL = 4.6         # m: a narrower way whose box would cut the road over it is not built (a subway, a cellar ramp)
+BOX_SINK = 0.10         # grade of the dip an underpass makes from its portals where the road over it leaves less than that
+WAYS = ("1m Weg", "2m Weg")     # a footway's tunnel in the zones: WAY_CROWN m high and BOX_SHELL m thick, not a road's 5.7 m
+WAY_CROWN = 2.8
+GAL_LOW = 1.0           # m: a gallery opens to the side where the ground is lower than this over its floor
+GAL_ANGLE = 48.0        # deg up its vault from the open side to the edge beam
+GAL_POST = 5.0          # m between the posts of the open side
 DRIVABILITY = {"1m Weg": 0.3, "2m Weg": 0.4, "3m Strasse": 0.75, "4m Strasse": 0.9}
 # (half width inside, height of the straight walls, crown over the floor) by kind
 PROFILE = {"Schmalspur": (2.6, 2.0, 5.8), "Normalspur": (3.0, 2.2, 6.8)}
@@ -88,21 +113,39 @@ ROAD_WALL, ROAD_CLEARANCE = 2.2, 4.8
 VAULT_N = 12
 L = f"/levels/{LEVEL_NAME}"
 SHAPE_REACH = 700.0     # m: a shape whose position is further from every tube is not read (merged tiles: 384 m)
+# A road over a tube's mouth (Lugano Nord, 2026-12-25): zones only, see Tube.room and lids
+ROOM_OVER = 2.5         # m: a mesh this far over the way out of a portal is another road, not its shoulder
+ROOM_MIN = 1.0          # m of the carriageway another road must take before the tube is moved beside it
+ROOM_BACK = (1.0, 2.0, 3.0, 4.0, 6.0)      # m in front of the portal where the room beside that road is measured
+LID_LOW = 0.6           # m a road may lie under the top of the shell and still count as over the tube
+LID_HIGH = 2.5          # m over the shell's top up to which its missing strip is paved (higher: a bridge, a hill)
+LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its line (crossfall)
+LID_BESIDE = 6.0        # m beside the AI road where the paving the cut takes over the tube is laid again
+LID_FRONT = 8.0         # m in front of a portal, beside its way out, where that road keeps its width too
 CUT_GROUPS = ("terrain_skin", "walls", "fences", "roads")    # roads: the yards meshed on the DTM over a tube
+BALLAST = "mp_ballast"  # zones: the shoulder of a railway over an underpass hung 0.5 m into its mouth (Goeschenen, 2026-12-25)
 
 
 # ------------------------------------------------------------------ the data
 def lines():
     """[(kind 'road' | 'rail', props, Q (n, 3) level coordinates)] of the tunnels and galleries."""
-    src = {}
+    src, sunk = {}, []
     for key, layer in (("roads", "TLM_STRASSE"), ("rail", "TLM_EISENBAHN")):
         p = os.path.join(DATA, "tlm", layer + ".json")
         if os.path.exists(p):
-            src[key] = [f for f in json.load(open(p))["features"] if f["props"].get("KUNSTBAUTE") in KINDS]
+            feats = json.load(open(p))["features"]
+            src[key] = [f for f in feats if f["props"].get("KUNSTBAUTE") in KINDS | ({UNDER} if key == "roads" else set())]
+            if key == "roads" and ZONE:                     # the plain roads that run under an embankment
+                import network
+                for f in feats:
+                    for part in f["parts"] if (f["props"].get("KUNSTBAUTE") or "Keine") == "Keine" else ():
+                        if len(part) > 1:
+                            sunk += [("road", p2, q) for p2, q in network.sunk(f["props"], network._local(part)) if p2 is not f["props"]]
     if len(src) < 2 and os.path.exists(PACK):
         pack = json.load(gzip.open(PACK, "rt"))
         for key in ("roads", "rail"):
-            src.setdefault(key, [f for f in pack[key]["features"] if f["props"].get("KUNSTBAUTE") in KINDS])
+            src.setdefault(key, [f for f in pack[key]["features"]
+                                 if f["props"].get("KUNSTBAUTE") in KINDS | ({UNDER} if key == "roads" else set())])
     out = []
     for key, feats in src.items():
         for f in feats:
@@ -110,16 +153,68 @@ def lines():
                 p = np.asarray(part, np.float64)
                 xy = np.array([lv95_to_local(e, n) for e, n in p[:, :2]])
                 out.append(("road" if key == "roads" else "rail", f["props"], np.column_stack([xy, p[:, 2]])))
+    return on_the_lane(buried(out + sunk))
+
+
+def buried(found):
+    """The lines without the underpasses that network.py keeps as roads (the terrain model shows them) or that are paths."""
+    import network
+    out = []
+    for kind, props, Q in found:
+        if props.get("KUNSTBAUTE") == UNDER and (
+                len(Q) < 2 or network.CLASSES.get(props.get("OBJEKTART"), (0, ""))[1] != "road"
+                or network.ground_over(Q) <= network.UNDER_COVER):
+            continue
+        out.append((kind, props, Q))
     return out
 
 
+def on_the_lane(found):
+    """The one-way road lines, drawn on the left edge of their carriageway, on its middle (carriageways.fit, without a
+    survey: half the width of the tube's carriageway)."""
+    import carriageways
+    import network
+    roads = [k for k, (kind, p, Q) in enumerate(found) if kind == "road" and len(Q) > 1]
+    if not any(carriageways.one_way(found[k][1]) for k in roads):
+        return found
+    ln = [(found[k][1], np.asarray(found[k][2], np.float64)) for k in roads]
+    ends, pos = network.nodes_of(ln)
+    ln, _ = carriageways.fit(ln, ends, pos, {p.get("OBJEKTART"): (CARRIAGEWAY.get(p.get("OBJEKTART"), 4.6), "road") for p, _ in ln},
+                             [], [], lambda p: False)
+    # where the bores of a motorway meet the two-way tube (the north fork of the Gotthard) their ends stay on its end: 5 m
+    # aside each of the three was a tunnel with portals of its own again, one floor 3 m over the other
+    fixed = np.array([found[k][2][e][:2] for k in roads if not carriageways.one_way(found[k][1]) for e in (0, -1)])
+    out = list(found)
+    for k, (p, Q) in zip(roads, ln):
+        if len(fixed) and carriageways.one_way(p):
+            Q = np.array(Q, np.float64)
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]
+            for e in (0, -1):
+                was = np.asarray(found[k][2][e][:2], np.float64)
+                back = was - Q[e, :2]
+                if np.linalg.norm(fixed - was, axis=1).min() <= JOIN and np.linalg.norm(back) > 1e-6:
+                    t = np.clip(1 - np.abs(s - s[e]) / max(min(FORK_EASE, 0.8 * s[-1]), 1e-6), 0, 1)
+                    Q[:, :2] += back * (t * t * (3 - 2 * t))[:, None]
+        out[k] = ("road", p, Q)
+    return out
+
+
+def sections(kind, props, Q):
+    """The line (n, 3) with its cross-section columns (W, GAL, UND)."""
+    if Q.shape[1] > 3:
+        return Q
+    st = props.get("KUNSTBAUTE")
+    w = CARRIAGEWAY.get(props.get("OBJEKTART", ""), 4.6) if kind == "road" else 0.0
+    return np.column_stack([Q, np.full(len(Q), w), np.full(len(Q), float(st == "Galerie")), np.full(len(Q), float(st == UNDER))])
+
+
 def chain(found):
-    """[(kind, props, Q, joined [start, end], group)]: the lines of one tunnel joined end to end. A line's props get
-    "_CW" (carriageway) when two lanes of a portal were made one; joined says which ends meet another tunnel line
+    """[(kind, props, Q, joined [start, end], group)]: the lines of one tunnel joined end to end, Q with its
+    cross-section along it (sections); joined says which ends meet another tunnel line
     (no portal there), group numbers the lines that meet (a group is built if any of its lines has a live portal)."""
     out = []
     for kind in ("road", "rail"):
-        L = [[props, np.asarray(Q, np.float64)] for k, props, Q in found if k == kind and len(Q) >= 2]
+        L = [[props, sections(kind, props, np.asarray(Q, np.float64))] for k, props, Q in found if k == kind and len(Q) >= 2]
         if not L:
             continue
         ends = np.array([Q[e, :2] for _, Q in L for e in (0, -1)])
@@ -158,13 +253,12 @@ def chain(found):
 
                         def res(Q):
                             d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]
-                            return np.column_stack([np.interp(t * d[-1], d, Q[:, c]) for c in range(3)])
-                        M = (res(A) + res(B)) / 2
+                            return np.column_stack([np.interp(t * d[-1], d, Q[:, c]) for c in range(A.shape[1])])
+                        Ra, Rb = res(A), res(B)
+                        M = (Ra + Rb) / 2               # as wide as both and the island between them, all along
+                        M[:, W] += np.hypot(*(Ra[:, :2] - Rb[:, :2]).T)
                         props = dict(L[ja][0] if length(A) >= length(B) else L[jb][0])
-                        cw = max(CARRIAGEWAY.get(L[ja][0].get("OBJEKTART", ""), 4.6),
-                                 CARRIAGEWAY.get(L[jb][0].get("OBJEKTART", ""), 4.6))
-                        props["_CW"] = cw + span
-                        props["OBJEKTART"] = props.get("OBJEKTART", "")
+                        props["RICHTUNGSG"] = "Falsch"  # in and out
                         L[ja] = [props, M]
                         E[ja] = [k, node_of(M[-1, :2])]
                         alive[jb] = False
@@ -211,11 +305,12 @@ def chain(found):
                 pa, pb = L[ja][0], L[jb][0]
                 props = dict(pa if length(A) >= length(B) else pb)
                 props["NAME"] = pa.get("NAME") or pb.get("NAME") or ""
-                cws = [p.get("_CW", CARRIAGEWAY.get(p.get("OBJEKTART", ""), 4.6)) for p in (pa, pb)]
-                if kind == "road":
-                    props["_CW"] = max(cws)
+                en = [E[ja][1 - ea], E[jb][1 - eb]]
+                # a one-way tube keeps the direction of its traffic, that of the longer line
+                if (ea == 0 if length(A) >= length(B) else eb == 1) and props.get("RICHTUNGSG") == "Wahr":
+                    Q, en = Q[::-1], en[::-1]
                 L[ja] = [props, Q]
-                E[ja] = [E[ja][1 - ea], E[jb][1 - eb]]
+                E[ja] = en
                 alive[jb] = False
                 changed = True
         base = len(out) and max(o[4] for o in out) + 1 or 0
@@ -409,39 +504,292 @@ class Tops:
         return best
 
 
+class Outside:
+    """The roads of the network (work/network.npz) that a portal joins: the middle and the width of the one that goes on."""
+
+    def __init__(self, segs, st):
+        k = np.array([s["kind"] == "road" for s in segs], bool)[st["seg"]]
+        same = st["seg"][1:] == st["seg"][:-1]
+        x, y = st["x"], st["y"]
+        d = np.column_stack([np.diff(x), np.diff(y)])
+        d[~same] = 0
+        T = np.zeros((len(x), 2))
+        T[:-1] += d
+        T[1:] += d
+        T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        self.xy, self.z = np.column_stack([x, y])[k], st["z_tlm"][k]
+        self.T, self.w = T[k], st["width"][k]
+        self.tree = cKDTree(self.xy) if k.any() else None
+
+    @classmethod
+    def load(cls):
+        import network
+        try:
+            segs, st, _ = network.load()
+        except (FileNotFoundError, OSError):
+            print("tunnels: no work/network.npz, the portals stay on the lines of swissTLM3D", flush=True)
+            return None
+        return cls(segs, st)
+
+    def __call__(self, p, t):
+        """(move (2,), width) of the road outside the portal p (3,), t the direction out of the tunnel; None without one."""
+        if self.tree is None:
+            return None
+        q = p[:2] + t * 3.0
+        i = np.asarray(self.tree.query_ball_point(q, EASE_MAX + 4.0), int)
+        if not len(i):
+            return None
+        i = i[(np.abs(self.T[i] @ t) > 0.8) & (np.abs(self.z[i] - p[2]) < LIVE_DZ)]
+        d = self.xy[i] - q
+        nrm = np.array([-t[1], t[0]])
+        across = d @ nrm
+        ok = (np.abs(d @ t) < 4.0) & (np.abs(across) <= EASE_MAX)
+        if not ok.any():
+            return None
+        j = np.flatnonzero(ok)[np.argmin(np.abs(across[ok]))]
+        return nrm * across[j], float(self.w[i[j]])
+
+
+    def across(self, p, t, half):
+        """Does a road that goes elsewhere pass where the headwall of the portal p stands (half: half its width)?"""
+        if self.tree is None:
+            return False
+        i = np.asarray(self.tree.query_ball_point(p[:2], half + 2.0), int)
+        if not len(i):
+            return False
+        d = self.xy[i] - p[:2]
+        nrm = np.array([-t[1], t[0]])
+        return bool(np.any((np.abs(self.T[i] @ t) < 0.85) & (np.abs(self.z[i] - p[2]) < 1.5) & (np.abs(d @ t) < 2.0) &
+                           (np.abs(d @ nrm) < half + 0.5 * self.w[i])))
+
+
 # ------------------------------------------------------------------ one tunnel
 class Tube:
+    """One tunnel. Its cross-section is drawn once, for the carriageway of most of its length (cw); where the carriageway is
+    wider (the two lanes of a portal, a width that changes) frame() and local() stretch it: across the carriageway in
+    proportion, the walkways and walls moved out as they are. Everything else speaks of the drawn cross-section."""
+
     def __init__(self, kind, props, Q, joined=(False, False), group=None):
         self.kind, self.props = kind, props
         self.joined, self.group = list(joined), group
+        Q = sections(kind, props, np.asarray(Q, np.float64))
         art = props.get("OBJEKTART", "")
-        if kind == "road":
-            self.cw = float(props.get("_CW", CARRIAGEWAY.get(art, 4.6)))
-            self.hw = self.cw / 2 + WALK
-            self.wall, self.crown = ROAD_WALL, ROAD_CLEARANCE + 0.9
-        else:
-            self.hw, self.wall, self.crown = PROFILE.get(art, PROFILE["Normalspur"])
-            self.cw = 0.0
-        self.hw_out = self.hw + SHELL
         # stations every STEP m along the line (xy smoothed a little), its own z
         d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q[:, :2], axis=0), axis=1))]
         self.length = float(d[-1])
         s = np.linspace(0, d[-1], max(2, int(math.ceil(d[-1] / STEP)) + 1))
-        P = np.column_stack([np.interp(s, d, Q[:, k]) for k in range(3)])
+        P = np.column_stack([np.interp(s, d, Q[:, k]) for k in range(Q.shape[1])])
+        sect, P = P[:, 3:], P[:, :3]
         if len(P) > 4:
             for k in (0, 1):
                 inner = gaussian_filter1d(P[:, k], 1.0, mode="nearest")
                 P[1:-1, k] = inner[1:-1]
+        self.gallery = sect[:, 1] > 0.5
+        self.open_side = np.zeros(len(s), int)              # 1 / -1: the side of a gallery without a wall (look_out)
+        self.box = kind == "road" and float(np.mean(sect[:, 2])) > 0.5
+        self.power = BOX if self.box else 2.0
+        self.sticks = 0.0                                   # m a box stands into the road over it (under)
+        if kind == "road":
+            w = maximum_filter1d(sect[:, 0], 3, mode="nearest")
+            w = np.maximum(gaussian_filter1d(w, 4.0, mode="nearest"), sect[:, 0]) if len(w) > 3 else w
+            self.cw = float(np.median(w))
+            self.hw = self.cw / 2 + WALK
+            self.wall, self.crown = ROAD_WALL, ROAD_CLEARANCE + 0.9
+            if self.box:
+                self.set_crown(BOX_CROWN[1])
+            self.half = w / 2                               # m, half the carriageway at every station
+            # the Visierstollen at Wassen (1 m wide, ti_m3_9) passes 3.5 m under a road: its vault stood 2.6 m over it
+            self.way = bool(ZONE) and not self.box and art in WAYS
+            if self.way:
+                self.set_crown(WAY_CROWN)
+        else:
+            self.hw, self.wall, self.crown = PROFILE.get(art, PROFILE["Normalspur"])
+            self.cw = 0.0
+            self.half = np.zeros(len(s))
+        self.shell = BOX_SHELL if self.box or getattr(self, "way", False) else SHELL
+        self.head_up = 0.4 if self.box else HEAD_UP
+        self.hw_out = self.hw + self.shell
         self.s, self.P = s, P
-        T = np.gradient(P[:, :2], axis=0)
-        self.T = T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
-        self.N = np.column_stack([-self.T[:, 1], self.T[:, 0]])
+        self.turn()
         self.live = [False, False]
+        self.ahead = [None, None]                           # heights of the road in front of each portal, at AHEAD m (join)
+        self.room_at = [None, None]                         # (middle, width) left beside a road over the way out (room)
         self.head_w = [{1: None, -1: None}, {1: None, -1: None}]   # per end, per side: headwall width (twin_heads)
         # the floor: the carriageway (road) or the top of the ballast (rail: swissTLM3D gives the rails)
         import railway
         self.rail_drop = 0.0 if kind == "road" else railway.RAIL_H + railway.SLEEPER_H
         self.floor = P[:, 2] - self.rail_drop
+
+    def turn(self):
+        """The directions along and across the line from its points."""
+        T = np.gradient(self.P[:, :2], axis=0)
+        self.T = T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+        self.N = np.column_stack([-self.T[:, 1], self.T[:, 0]])
+        self._tree = None
+
+    def set_crown(self, crown):
+        self.crown = float(crown)
+        self.wall = max(self.crown - 0.6, 1.0)
+
+    @property
+    def grow(self):
+        """m the widest place of the tube is wider on each side than the drawn cross-section."""
+        return float(max(0.0, self.half.max() - self.cw / 2))
+
+    @property
+    def one_way(self):
+        return self.props.get("RICHTUNGSG") == "Wahr"
+
+    def out(self, i, n):
+        """m across at station(s) i of the place n of the drawn cross-section."""
+        c = self.cw / 2
+        if c <= 0:
+            return n
+        a, h = np.abs(n), self.half[i]
+        return np.where(a <= c, n * h / c, np.sign(n) * (a + h - c))
+
+    def back(self, i, n):
+        """The place of the drawn cross-section of a point n m across at station(s) i."""
+        c = self.cw / 2
+        if c <= 0:
+            return n
+        a, h = np.abs(n), self.half[i]
+        return np.where(a <= h, n * c / np.maximum(h, 1e-6), np.sign(n) * (a - h + c))
+
+    def arch(self, t):
+        """Height of the vault over the walls, 0-1, at t (0 the axis, 1 the wall)."""
+        p = self.power
+        return np.maximum(1 - np.clip(np.abs(t), 0, 1) ** p, 0) ** (1 / p)
+
+    def ease(self, outside):
+        """v3.8: at a portal the tube starts on the middle of the road outside, and goes to its own line over EASE m; an
+        underpass is as wide as the roads it joins."""
+        if self.kind != "road" or outside is None:
+            return
+        D, wide = np.zeros((len(self.s), 2)), []
+        reach = min(EASE, 0.5 * self.length)
+        for e, (i, sgn) in enumerate(((0, -1), (len(self.s) - 1, 1))):
+            if self.joined[e]:
+                continue
+            hit = outside(self.P[i], self.T[i] * sgn)
+            if hit is None:
+                continue
+            move, w = hit
+            wide.append(w)
+            u = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / reach, 0, 1)
+            D += move * (u * u * (3 - 2 * u))[:, None]
+        self.P[:, :2] += D
+        self.turn()
+        if self.box and wide:
+            w = float(np.clip(np.mean(wide), self.cw, 2.2 * self.cw))
+            self.cw, self.half = w, np.full(len(self.s), w / 2)
+            self.hw = w / 2 + WALK
+            self.hw_out = self.hw + self.shell
+
+    def room(self, tops):
+        """A road standing over one side of the way out of a portal: the tube starts in the middle of what is left beside
+        it, as wide as that, and goes to its own line and width over EASE m. One survey polygon held the slip road of
+        Lugano Nord and the road on the wall beside it: 9 m were measured for a lane of 5 m, and half the mouth stood
+        under the other road. After join (the heights in front)."""
+        if self.kind != "road":
+            return
+        D, want = np.zeros((len(self.s), 2)), [None, None]
+        for e, (i, sgn) in enumerate(((0, -1), (len(self.s) - 1, 1))):
+            if not self.live[e]:
+                continue
+            t, nrm, half = self.T[i] * sgn, self.N[i], float(self.half[i])
+            lo, hi, over = [], [], {1: 0, -1: 0}
+            for back in ROOM_BACK:
+                z0 = float(np.interp(back, AHEAD, self.ahead[e])) + self.rail_drop
+                n = np.arange(-half - 1.0, half + 1.01, 0.25)
+                q = self.P[i, :2] + t * back + nrm * n[:, None]
+                z = np.array([tops.height(x, y, self.kind, z0, dz=12.0) for x, y in q]) - z0
+                flat = np.abs(z) < 0.35 + 0.05 * np.abs(n)
+                if not flat.any():
+                    continue
+                k = np.flatnonzero(flat)
+                a = b = k[np.argmin(np.abs(n[k]))]          # the flat piece nearest the line
+                while a - 1 in k:
+                    a -= 1
+                while b + 1 in k:
+                    b += 1
+                lo.append(n[a])
+                hi.append(n[b])
+                with np.errstate(invalid="ignore"):
+                    high = z > ROOM_OVER
+                over[-1] += bool(high[:a].any())
+                over[1] += bool(high[b + 1:].any())
+            if len(lo) < 3:
+                continue
+            a = float(np.median(lo)) if 2 * over[-1] > len(lo) else -half
+            b = float(np.median(hi)) if 2 * over[1] > len(lo) else half
+            a, b = max(a, -half), min(b, half)
+            if 2 * half - (b - a) < ROOM_MIN:
+                continue
+            b = min(b, float(np.median(hi)) + 0.5) if a > -half else b      # and no wider than the lane on the other side
+            a = max(a, float(np.median(lo)) - 0.5) if b < half else a
+            w = max(b - a, 3.0)
+            self.room_at[e] = ((a + b) / 2, w)
+            u = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / min(EASE, 0.5 * self.length), 0, 1)
+            D += nrm * (a + b) / 2 * (u * u * (3 - 2 * u))[:, None]
+            want[e] = w
+        if want == [None, None]:
+            return
+        w0, w1 = (2 * float(self.half[i]) if w is None else w for i, w in ((0, want[0]), (-1, want[1])))
+        u = np.clip(self.s / self.s[-1], 0, 1)
+        self.half = (w0 + (w1 - w0) * u * u * (3 - 2 * u)) / 2
+        self.cw = float(np.median(2 * self.half))
+        self.hw = self.cw / 2 + WALK
+        self.hw_out = self.hw + self.shell
+        self.P[:, :2] += D
+        self.turn()
+        print("tunnels: %s at %s starts beside the road over its mouth: %s" % (
+            self.props.get("OBJEKTART"), self.P[0, :2].round().tolist(),
+            ["%.1f m aside, %.1f m wide" % r if r else "-" for r in self.room_at]), flush=True)
+
+    def under(self, ter):
+        """An underpass as high as the ground over it lets it (BOX_CROWN), the top of its slab under the road above."""
+        if not self.box:
+            return
+        g = np.max([ter.sample(self.P[:, 0] + self.N[:, 0] * o, self.P[:, 1] + self.N[:, 1] * o)
+                    for o in (0.0, -self.hw / 2, self.hw / 2)], axis=0) - self.floor
+        # the stations under the road, not the slopes at the portals (nor only those under a hill higher than the road)
+        over = g > max(1.5, 0.7 * min(float(g.max()), BOX_OVER))
+        if not over.any():
+            return
+        room = g - self.shell - 0.3
+        self.set_crown(np.clip(np.percentile(room[over], 20), *BOX_CROWN))
+        lack = np.where(over, np.maximum(self.crown - room, 0.0), 0.0)
+        if lack.max() <= 0.05:
+            return
+        ends = np.minimum(self.s, self.s[-1] - self.s)
+        for sink in (BOX_SINK, BOX_SINK_MAX):               # a dip: the deepest the grade allows, no more than is missing
+            dip = np.minimum(sink * np.maximum(ends - 1.0, 0), lack.max())
+            dip = gaussian_filter1d(dip, 1.5, mode="constant") if len(dip) > 8 else dip
+            dip[[0, -1]] = 0.0
+            self.sticks = float((lack - dip).max())
+            if self.sticks <= BOX_STICKS:
+                break
+        self.P[:, 2] -= dip
+        self.floor = self.P[:, 2] - self.rail_drop
+
+    def look_out(self, ter):
+        """The open side of a gallery: where the ground beside it falls away on one side."""
+        if self.kind != "road" or not self.gallery.any():
+            return
+        low = {}
+        for sg in (1, -1):
+            g = np.full(len(self.s), np.inf)                # the terrain model is smoothed over the gallery's roof: up to 8 m out
+            for more in (3.0, 5.5, 8.0):
+                n = sg * (self.hw_out + more + self.half - self.cw / 2)
+                g = np.minimum(g, ter.sample(self.P[:, 0] + self.N[:, 0] * n, self.P[:, 1] + self.N[:, 1] * n))
+            low[sg] = np.where(self.gallery & (g < self.floor + GAL_LOW), self.floor - g, -np.inf)
+        side = np.where(low[1] >= low[-1], 1, -1) * (np.maximum(low[1], low[-1]) > -np.inf)
+        for sg in (1, -1):                                  # runs of 10 m and more, 4 m from the portals
+            k = np.flatnonzero((side == sg) & (self.s > 4.0) & (self.s < self.s[-1] - 4.0))
+            for a, b in runs(k) if len(k) else []:
+                if self.s[b] - self.s[a] >= 10.0:
+                    self.open_side[a:b + 1] = sg
 
     def join(self, tops):
         """Live portals: the line moved to the mesh it joins there, the change faded over FADE m."""
@@ -450,20 +798,26 @@ class Tube:
             if self.joined[e]:                  # another tunnel line goes on there: no portal
                 continue
             p, t = self.P[i], self.T[i] * sgn
-            zs = []
+            zs = np.full(len(AHEAD), np.nan)
+            hint = p[2]
             # beside the axis too: the two lanes of a portal made one piece (chain) may have an island between them
             nrm = np.r_[-t[1], t[0]]
-            for back in (1.5, 3.0, 4.5, 6.0):
+            for j, back in enumerate(AHEAD):
                 for off in (0.0, self.cw / 4, -self.cw / 4):
                     q = p[:2] + t * back + nrm * off
-                    z = tops.height(q[0], q[1], self.kind, p[2])
+                    z = tops.height(q[0], q[1], self.kind, hint)
                     if np.isfinite(z):
-                        zs.append(z)
+                        zs[j] = hint = z
                         break
-            if zs:
+            ok = np.isfinite(zs)
+            if ok[AHEAD <= JOIN_REACH].any():
                 self.live[e] = True
-                change = (zs[0] - p[2])
-                w = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / FADE, 0, 1)
+                k = np.flatnonzero(ok)[:4]                  # the line of the road up to the portal, where its mesh ends before it
+                g = np.polyfit(AHEAD[k], zs[k], 1)[0] if len(k) > 1 else 0.0
+                z0 = float(zs[k[0]] - np.clip(g, -0.15, 0.15) * AHEAD[k[0]])
+                self.ahead[e] = np.interp(AHEAD, np.r_[0.0, AHEAD[ok]], np.r_[z0, zs[ok]]) - self.rail_drop
+                change = z0 - p[2]
+                w = np.clip(1 - (self.s if e == 0 else self.s[-1] - self.s) / min(FADE, self.s[-1]), 0, 1)
                 dz += change * w
         self.P[:, 2] += dz
         self.floor = self.P[:, 2] - self.rail_drop
@@ -472,20 +826,21 @@ class Tube:
     def ring(self):
         """Inside outline of the cross-section: (n across, z over the floor), right floor corner to left floor corner."""
         a = np.linspace(0, math.pi, VAULT_N + 1)
-        vault = np.column_stack([self.hw * np.cos(a), self.wall + (self.crown - self.wall) * np.sin(a)])
+        co, si, q = np.cos(a), np.sin(a), 2 / self.power
+        vault = np.column_stack([self.hw * np.sign(np.round(co, 9)) * np.abs(co) ** q,
+                                 self.wall + (self.crown - self.wall) * np.maximum(si, 0) ** q])
         return np.vstack([[self.hw, 0.0], vault, [-self.hw, 0.0]])
 
     def extrados(self, n):
         """Height of the top of the shell over the floor at n across (nan outside it)."""
         n = np.abs(np.asarray(n, np.float64))
         r = self.hw_out
-        t = np.clip(n / r, 0, 1)
-        z = self.wall + (self.crown + SHELL - self.wall) * np.sqrt(np.maximum(1 - t ** 2, 0))
+        z = self.wall + (self.crown + self.shell - self.wall) * self.arch(n / r)
         return np.where(n <= r, z, np.nan)
 
     def frame(self, i, n, z):
         """Level coordinates of (n across, z over the floor) at station i."""
-        c = self.P[i, :2] + self.N[i] * n
+        c = self.P[i, :2] + self.N[i] * self.out(i, n)
         return np.r_[c, self.floor[i] + z]
 
     def sweep(self, outline, i0, i1, inward):
@@ -528,7 +883,7 @@ class Tube:
         _, i = tree.query(xy)
         d = xy - self.P[i, :2]
         along = (d * self.T[i]).sum(1)
-        return self.s[i] + along, (d * self.N[i]).sum(1), i
+        return self.s[i] + along, self.back(i, (d * self.N[i]).sum(1)), i
 
 
 # ------------------------------------------------------------------ the step
@@ -546,18 +901,33 @@ def build_tube(tb, mats, ter=None):
     P = tb.P
     pre = P[0] - np.r_[tb.T[0] * ext[0], 0]
     post = P[-1] + np.r_[tb.T[-1] * ext[1], 0]
+    for e, q in enumerate((pre, post)):                     # on the grade of the road outside
+        if tb.ahead[e] is not None:
+            q[2] = np.interp(ext[e], AHEAD, tb.ahead[e]) + tb.rail_drop
+            tb.ahead[e] = np.interp(AHEAD + ext[e], AHEAD, tb.ahead[e])
     tb.P = np.vstack([pre, P, post])
     tb.s = np.r_[-ext[0], tb.s, tb.s[-1] + ext[1]]
     tb.T = np.vstack([tb.T[0], tb.T, tb.T[-1]])
     tb.N = np.vstack([tb.N[0], tb.N, tb.N[-1]])
-    tb.floor = np.r_[tb.floor[0], tb.floor, tb.floor[-1]]
+    tb.floor = np.r_[pre[2] - tb.rail_drop, tb.floor, post[2] - tb.rail_drop]
+    tb.half = np.r_[tb.half[0], tb.half, tb.half[-1]]
+    tb.gallery = np.r_[tb.gallery[0], tb.gallery, tb.gallery[-1]]
+    tb.open_side = np.r_[0, tb.open_side, 0]
     tb._tree = None
     m = len(tb.s)
     ring = tb.ring()
-    add("mp_tunnel_wall", tb.orient(tb.sweep(ring, 0, m - 1, False), 0, True))
+    # the walls and the vault, without the open side of a gallery (its rim: the edge beam and the posts, tunnel_interior)
+    road = tb.kind == "road"
+    for a, b, sg in stretches(tb.open_side):
+        k0, k1 = shut(sg)
+        if sg <= 0:
+            add("mp_tunnel_panel" if road else "mp_tunnel_wall", tb.orient(tb.sweep(ring[:2], a, b, False), 0, True))
+        if sg >= 0:
+            add("mp_tunnel_panel" if road else "mp_tunnel_wall", tb.orient(tb.sweep(ring[-2:], a, b, False), 0, True))
+        add("mp_tunnel_wall", tb.orient(tb.sweep(ring[1 + k0:len(ring) - 1 - k1], a, b, False), 0, True))
     # outer shell near the portals
     outer = np.column_stack([ring[1:-1, 0] * tb.hw_out / tb.hw,
-                             tb.wall + (ring[1:-1, 1] - tb.wall) * (tb.crown + SHELL - tb.wall) / (tb.crown - tb.wall)])
+                             tb.wall + (ring[1:-1, 1] - tb.wall) * (tb.crown + tb.shell - tb.wall) / (tb.crown - tb.wall)])
     outer[0, 1] = outer[-1, 1] = tb.wall
     outer = np.vstack([[tb.hw_out, -0.6], outer, [-tb.hw_out, -0.6]])
     thin = np.zeros(m, bool)
@@ -569,7 +939,10 @@ def build_tube(tb, mats, ter=None):
     near = np.where((tb.s <= SHELL_NEAR) | (tb.s >= tb.s[-1] - SHELL_NEAR) | thin)[0]
     if len(near):
         for a, b in runs(near):
-            add("mp_tunnel_wall", tb.orient(tb.sweep(outer, a, b, False), 0, False))
+            for c0, c1, sg in stretches(tb.open_side[a:b + 1]):
+                k0, k1 = shut(sg)
+                k0, k1 = (k0 + 1 if k0 else 0), (k1 + 1 if k1 else 0)
+                add("mp_tunnel_wall", tb.orient(tb.sweep(outer[k0:len(outer) - k1], a + c0, a + c1, False), 0, False))
     # the deck: inside the tube only (the road or track of the level runs up to the swissTLM3D portal)
     i0, i1 = 1, m - 2
     if tb.kind == "road":
@@ -589,7 +962,9 @@ def build_tube(tb, mats, ter=None):
     # beside the level's narrower track bed one saw the lake through them at the jamb feet (laptop run 7)
     W = tb.hw_out + HEAD_W
     for st, way in ((0, -1), (m - 1, 1)):
-        d = np.r_[tb.T[st] * way * APRON, 0.0]
+        far = tb.ahead[0 if st == 0 else 1]
+        drop = 0.0 if far is None else float(np.clip(np.interp(APRON, AHEAD, far) - tb.floor[st], -0.3, 0.3))
+        d = np.r_[tb.T[st] * way * APRON, drop]
         a0, a1 = tb.frame(st, W, -0.03), tb.frame(st, -W, -0.03)
         add("mp_ballast" if tb.kind != "road" else "mp_road_asphalt", up(np.array([[a0, a1, a1 + d], [a0, a1 + d, a0 + d]])))
         if ter is None:
@@ -605,12 +980,21 @@ def build_tube(tb, mats, ter=None):
                 p2, q2 = np.r_[p[:2], z], np.r_[q[:2], z]
                 quad = np.array([[p, q, q2], [p, q2, p2]])
                 add("mp_tunnel_portal", np.concatenate([quad, quad[:, ::-1]]))
-    # lamp strips along both sides of the vault
-    a = math.radians(55)
-    for sg in (1, -1):
-        n0 = sg * tb.hw * math.cos(a)
-        z0 = tb.wall + (tb.crown - tb.wall) * math.sin(a) - 0.06
-        add("mp_tunnel_lamp", tb.orient(tb.sweep([(n0 + 0.12, z0), (n0 - 0.12, z0)], i0, i1, False), 0, True))
+        if road and far is not None:                         # on along the road: its triangles that reach into the tube are cut
+            c = tb.frame(st, 0.0, 0.0)
+            L = [np.r_[c[:2] + tb.T[st] * way * a, h - 0.03] for a, h in zip(AHEAD, far) if a <= LINK]
+            side = np.r_[tb.N[st] * tb.half[st], 0.0]
+            for p, q in zip(L[:-1], L[1:]):
+                add("mp_road_asphalt", up(np.array([[p + side, p - side, q - side], [p + side, q - side, q + side]])))
+    if road:                               # paint, lamps, signs, niches, fans
+        import tunnel_interior
+        tunnel_interior.furnish(tb, add, i0, i1)
+    else:                                  # lamp strips along both sides of the vault
+        a = math.radians(55)
+        for sg in (1, -1):
+            n0 = sg * tb.hw * math.cos(a)
+            z0 = tb.wall + (tb.crown - tb.wall) * math.sin(a) - 0.06
+            add("mp_tunnel_lamp", tb.orient(tb.sweep([(n0 + 0.12, z0), (n0 - 0.12, z0)], i0, i1, False), 0, True))
     # headwalls at the live portals
     for e, live in enumerate(tb.live):
         if live:
@@ -618,11 +1002,24 @@ def build_tube(tb, mats, ter=None):
     return {k: np.concatenate(v) for k, v in out.items()}
 
 
+def stretches(side):
+    """[(first, last, value)]: the station intervals of equal open side (an interval takes its first station's)."""
+    v = np.asarray(side)[:-1]
+    cut = np.r_[0, np.flatnonzero(np.diff(v)) + 1, len(v)]
+    return [(int(a), int(b), int(v[a])) for a, b in zip(cut[:-1], cut[1:]) if b > a]
+
+
+def shut(sg):
+    """Vault pieces left out from the right and from the left where side sg of a gallery is open."""
+    k = int(round(GAL_ANGLE / (180.0 / VAULT_N)))
+    return (k if sg > 0 else 0), (k if sg < 0 else 0)
+
+
 def inside_inner(tb, P, margin=0.05):
     """Points (k, 3) inside the tube's clear space (walls and vault, over the floor), between its end stations."""
     s, n, i = tb.local(P[:, :2])
     z = P[:, 2] - tb.floor[i]
-    vault = tb.wall + (tb.crown - tb.wall) * np.sqrt(np.maximum(1 - (np.minimum(np.abs(n), tb.hw) / tb.hw) ** 2, 0))
+    vault = tb.wall + (tb.crown - tb.wall) * tb.arch(n / tb.hw)
     return (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) < tb.hw - margin) & (z > margin) & (z < vault - margin)
 
 
@@ -646,7 +1043,13 @@ def open_junction(tb, parts, tubes):
             if tb.length < ot.length and m in ("mp_road_asphalt", "mp_ballast", "mp_tunnel_walk"):
                 s, n, i = ot.local(c[k, :2])
                 z = c[k, 2] - ot.floor[i]
-                hit |= (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) < max(ot.cw / 2, ot.hw - 1.0)) & (np.abs(z) < 0.5)
+                on = (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) < max(ot.cw / 2, ot.hw - 1.0)) & (np.abs(z) < 0.5)
+                if m != "mp_tunnel_walk":       # the floor only where the other's lies under all of the face: dropped by its
+                    for v in range(3):          # middle, wedges 1 m long and 4 m wide were left open at the Gotthard's north fork
+                        s, n, _ = ot.local(T[k, v, :2])
+                        on &= (s >= ot.s[0]) & (s <= ot.s[-1]) & (np.abs(n) <= ot.cw / 2 + 0.05)
+                    hit &= np.abs(z) > 0.5      # ... nor for standing in the other's clear space
+                hit |= on
             drop[k[hit]] = True
         if drop.any():
             gone += int(drop.sum())
@@ -727,7 +1130,7 @@ def twin_heads(tubes, reach=40.0):
                     side = n[np.sign(n) == sg]
                     if not len(side):
                         continue
-                    lim = float(np.min(np.abs(side))) - ot.hw - TWIN_GAP
+                    lim = float(np.min(np.abs(side))) - ot.hw - TWIN_GAP - ot.grow - (tb.half[i] - tb.cw / 2)
                     cur = tb.head_w[e][sg]
                     tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
 
@@ -741,7 +1144,7 @@ def headwall(tb, i, inward, ter=None, widths=None):
     # each side as wide as the twin beside it leaves (never narrower than the shell round the opening)
     Ws = {sg: Wf if not widths or widths.get(sg) is None else float(np.clip(widths[sg], tb.hw + 0.2, Wf))
           for sg in (1, -1)}
-    top = tb.crown + SHELL + HEAD_UP
+    top = tb.crown + tb.shell + tb.head_up
     j = i + inward
     bot = {1: -0.6, -1: -0.6}
     if ter is not None:
@@ -814,8 +1217,12 @@ def mound(tb, ter, tops=None):
     the terrain is flat between its vertices, a raised one just off the carriageway laid a slope over its edge
     (Mendrisio 2026-12-23, portal at 11373, -15431: 2.8 m of ground over half the road beside it). Returns the number
     of terrain vertices raised."""
-    ok = np.ones(len(tb.s), bool)
-    ext = tb.hw_out + MOUND_W
+    if tb.box:                              # an underpass has a road over it, not a hill
+        return 0
+    ok = ~tb.gallery                        # a gallery stands in the open
+    if not ok.any():
+        return 0
+    ext = tb.hw_out + MOUND_W + tb.grow
     xs, ys = tb.P[ok, 0], tb.P[ok, 1]
     c0 = int(max(0, math.floor((xs.min() - ext - ter.x0) / ter.sq)))
     c1 = int(min(ter.n - 1, math.ceil((xs.max() + ext - ter.x0) / ter.sq)))
@@ -836,7 +1243,7 @@ def mound(tb, ter, tops=None):
     h = ter.h[R, C]
     k &= want > h
     if tops is not None:
-        for j in np.where(k & (an > tb.hw_out))[0]:      # over the tube the level's own track goes into it anyway
+        for j in np.where(k & ((an > tb.hw_out) | getattr(tb, "way", False)))[0]:      # over the tube the level's own track goes into it anyway
             for kind in ("road", "rail"):
                 # the rails are looked for 2.5 m around already
                 off = (0.0,) if kind == "rail" else (0.0, -ter.sq, ter.sq)
@@ -850,10 +1257,43 @@ def mound(tb, ter, tops=None):
     return int(k.sum())
 
 
+def clear_floor(tb, ter):
+    """Ticino zones: the ground between SINK under the floor and CLEAR over it goes down to SINK under it, inside the tube and
+    on the way out of its live portals. holes() opens only the squares that stand CLEAR over the floor: the rest showed as
+    patches of grass on the asphalt at the mouths (Taverne, 4840, 8964, 2026-12-25). Returns the vertices lowered."""
+    if tb.kind != "road":
+        return 0
+    n = 0
+    half, reach = tb.cw / 2 + ter.sq, AHEAD[-1]
+    for a in range(0, len(tb.P), 200):
+        P = tb.P[a:a + 200, :2]
+        lo, hi = P.min(0) - half - reach, P.max(0) + half + reach
+        c0, r0 = (max(int((lo[k] - o) // ter.sq), 0) for k, o in ((0, ter.x0), (1, ter.y0)))
+        c1, r1 = (min(int((hi[k] - o) // ter.sq) + 2, ter.n) for k, o in ((0, ter.x0), (1, ter.y0)))
+        if c1 <= c0 or r1 <= r0:
+            continue
+        R, C = (a.ravel() for a in np.mgrid[r0:r1, c0:c1])
+        s, off, i = tb.local(np.column_stack([ter.x0 + C * ter.sq, ter.y0 + R * ter.sq]))
+        floor = np.where((s >= tb.s[0]) & (s <= tb.s[-1]), tb.floor[i], np.nan)
+        for e, out in ((0, tb.s[0] - s), (1, s - tb.s[-1])):
+            if tb.live[e] and tb.ahead[e] is not None:
+                k = (out > 0) & (out <= reach)
+                floor[k] = np.interp(out[k], AHEAD, tb.ahead[e])
+        h = ter.h[R, C]
+        lane = (np.abs(off) <= tb.cw / 2) & ((s < tb.s[0]) | (s > tb.s[-1]))
+        k = (np.abs(off) <= half) & (h > floor - SINK) & (h <= floor + np.where(lane, LIVE_DZ, CLEAR))
+        R, C, w = R[k], C[k], floor[k] - SINK
+        ter.h[R, C] = w
+        ter.q = ter.q.copy() if not ter.q.flags.writeable else ter.q
+        ter.q[R, C] = np.clip(np.floor((w - ter.z0) / ter.maxh * 65535.0), 0, 65535).astype(np.uint16)
+        n += int(k.sum())
+    return n
+
+
 def holes(tb, ter):
     """Terrain samples to hole: squares (lower-left sample) meeting the footprint of the tube from the headwall in,
     where the ground stands between the floor + CLEAR and the shell's top. Returns (rows, cols)."""
-    ext = tb.hw_out + HEAD_W
+    ext = tb.hw_out + HEAD_W + tb.grow
     xs, ys = tb.P[:, 0], tb.P[:, 1]
     c0 = int(max(0, math.floor((xs.min() - ext - ter.x0) / ter.sq) - 2))
     c1 = int(min(ter.n - 2, math.ceil((xs.max() + ext - ter.x0) / ter.sq) + 2))
@@ -882,7 +1322,7 @@ def holes(tb, ter):
             g = ter.sample(x, y)
             z = g - tb.floor[i]
             top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=0.0)
-            hit |= inside & (z > CLEAR) & (z < top + 0.3)
+            hit |= inside & (z > (0.0 if ZONE and tb.kind == "road" else CLEAR)) & (z < top + 0.3)
     return R[hit], C[hit]
 
 
@@ -972,17 +1412,49 @@ def tunnels_step(root, report=None):
         return res
     ends = np.array([tb.P[i, :2] for tb in cand for i in (0, -1)])
     tops = Tops(lv, ends)
+    outside = Outside.load()
     for tb in cand:
+        tb.ease(outside)
         tb.join(tops)
+        if ZONE:
+            tb.room(tops)
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
+    for tb in tubes:
+        tb.under(ter)
+    shallow = []
+    for tb in tubes:                                        # small underpasses that would spoil a road
+        if not tb.box:
+            continue
+        ends = [(tb.P[i], tb.T[i]) for i, e in ((0, 0), (-1, 1)) if tb.live[e]]
+        why = "%.1f m too high for the road over it" % tb.sticks if tb.sticks > BOX_STICKS else \
+            "a portal on another road" if outside and any(outside.across(p, t, tb.hw_out) for p, t in ends) else None
+        dead = sum(tb.live) == 1 and not any(tb.joined) and not getattr(tb, "through", False)
+        if dead and why is None:                            # a garage or a cellar: a concrete box into the edge of the road over it
+            why = "one end leads nowhere"
+        if why is None:
+            continue
+        small = (tb.cw < BOX_SMALL or dead and tb.cw <= BOX_SMALL + 0.1) and not any(tb.joined)
+        if small:
+            shallow.append(tb)
+        print("tunnels: underpass at %s, %.1f m wide, %s: %s" % (tb.P[len(tb.P) // 2, :2].round().tolist(), tb.cw, why,
+                                                                "not built" if small else "built all the same"), flush=True)
+    tubes = [tb for tb in tubes if tb not in shallow]
+    res["shallow"] = len(shallow)
     print("tunnels: %d lines, %d with a live portal or passing (%.0f s)" % (len(cand), len(tubes), time.time() - t0), flush=True)
     twin_heads(tubes)
     if not tubes:                                       # lines in the zone, none joins a road or track (ti_m2_3)
         return res
     mats = materials()
+    import tunnel_interior
+    tunnel_interior.write(lv, tubes)
+    mats += tunnel_interior.materials(tubes)
     bng.write_materials(os.path.join(lv, "art", "shapes", "tunnels", "main.materials.json"), mats)
+    if any(tb.kind != "road" for tb in tubes) and not os.path.exists(os.path.join(lv, "art", "shapes", "railway", "main.materials.json")):
+        import railway
+        os.makedirs(os.path.join(lv, "art", "shapes", "railway"), exist_ok=True)
+        railway.write_materials(lv)
     sys.path.insert(0, HERE)
     try:
         import steep_skin
@@ -1001,17 +1473,22 @@ def tunnels_step(root, report=None):
     shp_dir = os.path.join(lv, "art", "shapes", "tunnels")
     os.makedirs(shp_dir, exist_ok=True)
     for k, tb in enumerate(tubes):
+        tb.look_out(ter)
         res["mound_vertices"] = res.get("mound_vertices", 0) + mound(tb, ter, tops)
         parts = build_tube(tb, mats, ter)
         if any(ot is not tb and ot.group == tb.group for ot in tubes):
             res["junction_cut_triangles"] = res.get("junction_cut_triangles", 0) + open_junction(tb, parts, tubes)
+        if ZONE:
+            res["floor_cleared"] = res.get("floor_cleared", 0) + clear_floor(tb, ter)
         R, C = holes(tb, ter)
         capT, capC = cap(tb, ter, R, C, colours)
         origin = np.r_[tb.P[len(tb.P) // 2, :2], 0.0]
         mb = bng.MeshBuilder()
+        for m, V, uv, nr in getattr(tb, "plates", ()):       # the signs, with the pictures on them
+            mb.add(m, V, uvs=uv, normals=nr)
         for m, T in parts.items():
             V = T.reshape(-1, 3)
-            uv = bng.box_uvs_soup(V, 2.0) if m in ("mp_tunnel_wall", "mp_tunnel_portal", "mp_tunnel_walk") \
+            uv = bng.box_uvs_soup(V, 2.0) if m in ("mp_tunnel_wall", "mp_tunnel_portal", "mp_tunnel_walk", "mp_tunnel_panel") \
                 else V[:, :2] / 4.0
             mb.add(m, V, uvs=uv, normals=bng.flat_normals_soup(V))
         if len(capT):
@@ -1037,6 +1514,8 @@ def tunnels_step(root, report=None):
                             "live": tb.live, "from": tb.P[1, :2].round(1).tolist(), "to": tb.P[-2, :2].round(1).tolist(),
                             "holes": len(R)})
         if tb.kind == "road":
+            if any(tb.room_at):
+                ai_aside(tb, lv)
             items.append(ai_road(tb, lv))
             res["ai_roads"] += 1
     # the terrain: holes
@@ -1044,7 +1523,12 @@ def tunnels_step(root, report=None):
         ter.lay[R, C] = 255
     ter.save()
     # the meshes in the way and the forest
+    plan = lid_plan(lv, volumes) if ZONE else None          # read before the cut: what the roads over the tubes had
     res["cut_triangles"] = cut_meshes(lv, volumes, ter, hole_sq)
+    if ZONE:
+        lid = lids(lv, plan, ter)
+        res["lids"], res["lid_m2"] = len(lid), round(sum(a for _, a in lid), 1)
+        items += [o for o, _ in lid]
     res["forest_removed"] = cut_forest(lv, volumes, ter)
     # the scene
     g = os.path.join(lv, "main", "MissionGroup", "tunnels")
@@ -1074,6 +1558,7 @@ def tunnels_step(root, report=None):
 def materials():
     return [italy_mats.material("mp_tunnel_wall", "m_concrete_old", "CONCRETE", base_color=[0.78, 0.77, 0.74, 1]),
             italy_mats.material("mp_tunnel_portal", "m_concrete_old", "CONCRETE", base_color=[0.86, 0.85, 0.82, 1]),
+            bng.material("mp_tunnel_panel", base_color=[0.80, 0.80, 0.75, 1], roughness=0.45, ground_type="CONCRETE"),
             italy_mats.material("mp_tunnel_walk", "m_concrete_old", "CONCRETE", base_color=[0.70, 0.70, 0.68, 1]),
             bng.material("mp_tunnel_lamp", base_color=[1.0, 0.86, 0.62, 1], roughness=0.4,
                          detail={"emissiveFactor": [1.0, 0.82, 0.55], "instanceEmissive": True})]
@@ -1089,6 +1574,9 @@ def tunnel_light(p):
 def ai_road(tb, lv):
     """A DecalRoad along the carriageway, its ends on the nearest AI road ends at the portals."""
     idx = np.unique(np.r_[np.arange(1, len(tb.s) - 1, max(1, int(10 / STEP))), len(tb.s) - 2])
+    for e in (0, 1):                    # a tube moved beside a road (room): the traffic goes over to its middle in 10 m
+        if tb.room_at[e] and len(idx) > 3:
+            idx = idx[1:] if e == 0 else idx[:-1]
     nodes = [[float(tb.P[i, 0]), float(tb.P[i, 1]), float(tb.floor[i]), float(tb.cw)] for i in idx]
     ends = []
     for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")):
@@ -1098,30 +1586,89 @@ def ai_road(tb, lv):
         E = np.array(ends)
         tree = cKDTree(E[:, :2])
         for j in (0, -1):
-            d, k = tree.query(nodes[j][:2])
-            if d < 15.0:
+            d, k = tree.query(nodes[j][:2], k=min(12, len(E)))
+            d, k = np.atleast_1d(d), np.atleast_1d(k)       # at the height of the portal: a street 15 m over a closed end is none
+            ok = np.flatnonzero((d < 15.0) & (np.abs(E[k, 2] - nodes[j][2]) < LINK_DZ + 0.15 * d))
+            if len(ok):
+                k = k[ok[0]]
                 nodes.insert(0 if j == 0 else len(nodes), [float(E[k, 0]), float(E[k, 1]), float(E[k, 2]), float(tb.cw)])
     art = tb.props.get("OBJEKTART", "")
-    return {"name": "tunnel_" + re.sub(r"\W+", "_", tb.props.get("NAME") or art).strip("_").lower(), "class": "DecalRoad",
-            "persistentId": bng.pid(), "position": nodes[0][:3], "drivability": DRIVABILITY.get(art, 1),
-            "improvedSpline": True, "material": "road_invisible", "nodes": nodes, "speedLimit": 13.89 if tb.cw < 6 else 22.22,
-            "autoLanes": False, "lanesLeft": 1, "lanesRight": 1, "__parent": "tunnels"}
+    out = {"name": "tunnel_" + re.sub(r"\W+", "_", tb.props.get("NAME") or art).strip("_").lower(), "class": "DecalRoad",
+           "persistentId": bng.pid(), "position": nodes[0][:3], "drivability": DRIVABILITY.get(art, 1),
+           "improvedSpline": True, "material": "road_invisible", "nodes": nodes,
+           "speedLimit": 27.78 if art == "Autobahn" else 13.89 if tb.cw < 5 else 22.22,
+           "autoLanes": False, "lanesLeft": 1, "lanesRight": 1, "__parent": "tunnels"}
+    if tb.one_way:                      # v3.8: up to v3.7 the traffic met itself in the one-way tubes
+        out.update(oneWay=True, lanesLeft=0, lanesRight=2 if tb.cw >= 6.5 else 1)
+    return out
 
 
-def in_volume(tb, P, margin=0.05):
-    """Points (k, 3) inside the tube's body (shell included) from its headwalls in."""
+def ai_aside(tb, lv, reach=30.0):
+    """The AI road that comes to a portal moved beside another road (room) goes over to the middle of the tube with it: it
+    ended on the line of the survey, in the jamb of the opening."""
+    path = os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")
+    rows, n = read_items(path), 0
+    for e, i in ((0, 0), (1, -1)):
+        if not tb.room_at[e]:
+            continue
+        a, w = tb.room_at[e]
+        p, nrm, t = tb.P[i], tb.N[i], tb.T[i] * (-1 if e == 0 else 1)
+        for o in rows:
+            nodes = np.array(o.get("nodes") or np.zeros((0, 4)), np.float64)
+            if o.get("class") != "DecalRoad" or len(nodes) < 2:
+                continue
+            for end in (0, -1):
+                d = nodes[end, :2] - p[:2]
+                if np.hypot(*d) > abs(a) + 4.0 or abs(nodes[end, 2] - p[2]) > LINK_DZ or abs(d @ nrm) < 0.5:
+                    continue
+                q = nodes if end == 0 else nodes[::-1]
+                s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))]
+                if ((q[1, :2] - q[0, :2]) @ t) / max(s[1], 1e-6) < 0.8:      # not the road on the way out
+                    continue
+                u = np.clip(1 - s / reach, 0, 1)
+                u = u * u * (3 - 2 * u)
+                q[:, :2] -= nrm * (d @ nrm) * u[:, None]
+                q[:, 3] = np.where(u > 0, np.minimum(q[:, 3], w + (q[:, 3] - w) * (1 - u)), q[:, 3])
+                nodes = q if end == 0 else q[::-1]
+                o["nodes"] = [[float(v) for v in r] for r in nodes]
+                if "position" in o:
+                    o["position"] = o["nodes"][0][:3]
+                n += 1
+                break
+    if n:
+        with open(path + ".part", "w") as f:
+            for o in rows:
+                f.write(json.dumps(o, separators=(",", ":")) + "\n")
+        os.replace(path + ".part", path)
+    return n
+
+
+def in_volume(tb, P, margin=0.05, front=True):
+    """Points (k, 3) inside the tube's body (shell included) from its headwalls in; front: and in the way before them."""
     s, n, i = tb.local(P[:, :2])
     z = P[:, 2] - tb.floor[i]
     top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=-1.0)
     body = (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) <= tb.hw_out + margin) & (z > -0.7) & (z < top + margin)
     # in front of a live portal: the opening's clearance, APPROACH m out (a bank or skin standing in the way)
-    vault = np.nan_to_num(tb.wall + (tb.crown - tb.wall) * np.sqrt(np.maximum(1 - (n / tb.hw) ** 2, 0)), nan=0.0)
+    vault = tb.wall + (tb.crown - tb.wall) * tb.arch(n / tb.hw)
     out = np.zeros(len(P), bool)
     for e, live in enumerate(tb.live):
         if live:
             a = (s < tb.s[0]) & (s >= tb.s[0] - APPROACH) if e == 0 else (s > tb.s[-1]) & (s <= tb.s[-1] + APPROACH)
             out |= a
+            if a.any() and tb.ahead[e] is not None:         # over the road there: one that climbs from the portal was cut away
+                z[a] = P[a, 2] - np.interp(tb.s[0] - s[a] if e == 0 else s[a] - tb.s[-1], AHEAD, tb.ahead[e])
+    if not front:
+        return body
     return body | (out & (np.abs(n) <= tb.hw) & (z > CLEAR + 0.15) & (z < vault))
+
+
+def way_in(tb, P, front=3.0):
+    """Points (k, 3) in the clear space of the way: between the walls, under the ceiling, front m out of the live portals too."""
+    s, n, i = tb.local(P[:, :2])
+    z = P[:, 2] - tb.floor[i]
+    a, b = tb.s[0] - front * tb.live[0], tb.s[-1] + front * tb.live[1]
+    return (s >= a) & (s <= b) & (np.abs(n) < tb.hw) & (z > 0.02) & (z < tb.crown - 0.05)
 
 
 def cut_meshes(lv, tubes, ter, hole_sq):
@@ -1131,11 +1678,11 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         holes.update(zip(R.tolist(), C.tolist()))
     boxes = []
     for tb in tubes:
-        e = tb.hw_out + HEAD_W + APPROACH + 2
+        e = tb.hw_out + tb.grow + HEAD_W + APPROACH + 2
         boxes.append((tb.P[:, 0].min() - e, tb.P[:, 1].min() - e, tb.P[:, 0].max() + e, tb.P[:, 1].max() + e))
     near = cKDTree(np.concatenate([tb.P[:, :2] for tb in tubes]))
     places = {}                                          # {shape: where it stands}
-    for _, o, path in find_shapes(lv, CUT_GROUPS):
+    for _, o, path in find_shapes(lv, CUT_GROUPS + (("railway",) if ZONE else ())):
         if not os.path.exists(path):
             continue
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
@@ -1150,18 +1697,34 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         with open(path, encoding="utf-8") as f:
             text = f.read()
         skin = "terrain_skin" in path
+        rail = "/shapes/railway/" in path.replace(os.sep, "/")
+        front = "/shapes/roads/road_" not in path.replace(os.sep, "/")       # another road over the way out stays whole (v3.8)
 
         def drop(mat, T, pos=pos, skin=skin):
             c = T.mean(1) + pos
             d = np.zeros(len(T), bool)
+            if rail and not mat.startswith(BALLAST):
+                return d
             for (x0, y0, x1, y1), tb in zip(boxes, tubes):
+                if rail and not tb.box:
+                    continue
                 m = (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
                 if not m.any():
                     continue
+                if rail:                                    # only what hangs into the way, not the bed over the slab
+                    for f in (0.0, 0.5, 1.0):
+                        for k in range(3):
+                            d[m] |= way_in(tb, f * T[m, k] + (1 - f) * T[m].mean(1) + pos)
+                    continue
                 for k in range(3):
-                    d[m] |= in_volume(tb, T[m, k] + pos)
-                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos)
-                d[m] |= in_volume(tb, c[m])
+                    d[m] |= in_volume(tb, T[m, k] + pos, front=front)
+                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos, front=front)
+                d[m] |= in_volume(tb, c[m], front=front)
+                if ZONE and not front and any(tb.room_at):
+                    # the mesh between two roads at different heights falls into the way out: only its steep faces go
+                    nz = np.cross(T[m, 1] - T[m, 0], T[m, 2] - T[m, 0])
+                    steep = np.abs(nz[:, 2]) < 0.8 * np.linalg.norm(nz, axis=1)
+                    d[m] |= steep & (in_volume(tb, c[m]) | np.any([in_volume(tb, T[m, k] + pos) for k in range(3)], axis=0))
                 if skin and holes:
                     r = np.floor((c[m, 1] - ter.y0) / ter.sq).astype(int)
                     cc = np.floor((c[m, 0] - ter.x0) / ter.sq).astype(int)
@@ -1175,7 +1738,217 @@ def cut_meshes(lv, tubes, ter, hole_sq):
             os.replace(tmp, path)
         return n
     import tilepool
-    return sum(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
+    n = list(tilepool.pmap(cut, list(places), tilepool.workers(), chunksize=4, label="tunnels, cut meshes"))
+    drop_empty(lv, [p for p, k in zip(places, n) if k])
+    return sum(n)
+
+
+def drop_empty(lv, paths):
+    """The objects of the shapes of paths with no triangle left, and those shapes, go: one empty shape (a traffic island in a portal,
+    ti_1_2) stopped the steps lod and perf_collision for the whole zone."""
+    gone = {p for p in paths if not re.search(r'<triangles [^>]*count="[1-9]', open(p, encoding="utf-8").read())}
+    if not gone:
+        return
+    for dp, _, fs in os.walk(os.path.join(lv, "main", "MissionGroup")):
+        if "items.level.json" not in fs:
+            continue
+        f = os.path.join(dp, "items.level.json")
+        rows = read_items(f)
+        keep = [o for o in rows if not (o.get("shapeName", "").startswith("/levels/")
+                                        and os.path.join(lv, *o["shapeName"].split("/")[3:]) in gone)]
+        if len(keep) < len(rows):
+            with open(f + ".part", "w", encoding="utf-8") as g:
+                g.writelines(json.dumps(o) + "\n" for o in keep)
+            os.replace(f + ".part", f)
+    for p in gone:
+        os.remove(p)
+    print("tunnels: %d shapes with nothing left taken out" % len(gone), flush=True)
+
+
+def lid_area(tb, line):
+    """(the strip of a road over a tube, its line, the tube's own footprint), or None. line: its AI road, [(x, y, z, width)].
+    Only where it runs over the shell and its headwalls, or in front of a portal beside the way out."""
+    import shapely
+    N = np.asarray(line, np.float64)
+    d = np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1)
+    N = N[np.r_[True, d > 1e-3]]
+    if len(N) < 2:
+        return None
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1))]
+    q = np.unique(np.r_[np.arange(0.0, s[-1], 1.0), s[-1]])
+    A = np.stack([np.interp(q, s, N[:, k]) for k in range(4)], 1)
+    ts, tn, i = tb.local(A[:, :2])
+    up = A[:, 2] - tb.floor[i] - tb.crown - tb.shell
+    ok = (up > -LID_LOW) & (up < LID_HIGH) & (np.abs(tn) < tb.hw_out + HEAD_W + A[:, 3] / 2) & \
+        (ts > tb.s[0] - LID_FRONT - A[:, 3] / 2) & (ts < tb.s[-1] + LID_FRONT + A[:, 3] / 2)
+    if ok.sum() < 2:
+        return None
+    T = np.gradient(A[:, :2], axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+    side = np.column_stack([-T[:, 1], T[:, 0]]) * A[:, 3:4] / 2
+    L, R = A[:, :2] + side, A[:, :2] - side
+    band = shapely.union_all([shapely.MultiPoint(np.array([L[k], L[k + 1], R[k + 1], R[k]])).convex_hull
+                              for k in np.flatnonzero(ok[:-1] & ok[1:])])
+
+    def quad(rows):
+        return shapely.Polygon([tb.frame(st, n, 0.0)[:2] + tb.T[st] * a for st, n, a in rows])
+    m, body, b = len(tb.s), [], tb.hw_out + HEAD_W + 2.0
+    for k in range(m - 1):                                  # and beside it: the ground there falls to the mouth
+        a = 0.03 if k == 0 else 0.0, -0.03 if k == m - 2 else 0.0
+        body.append(quad([(k, -b, a[0]), (k + 1, -b, a[1]), (k + 1, b, a[1]), (k, b, a[0])]))
+    over = shapely.union_all([shapely.make_valid(b) for b in body])
+    for e, (st, way) in enumerate(((0, 1), (m - 1, -1))):
+        if not tb.live[e]:
+            continue
+        # in front: outside the walls of the way out only, never over it
+        a = tb.cw / 2 + 0.3
+        for g in (1, -1):
+            body.append(quad([(st, g * a, way * 0.03), (st, g * a, -way * LID_FRONT), (st, g * b, -way * LID_FRONT), (st, g * b, way * 0.03)]))
+    body = shapely.union_all([shapely.make_valid(b) for b in body])
+    return shapely.intersection(band, body), A, over
+
+
+def lid_plan(lv, tubes):
+    """The strips of road that may need a lid: [(tube number, tube, road name, strip, its line)]. A strip also has what the
+    cut takes of the same paving beside the AI road, over the tube (the corner of a junction)."""
+    import shapely
+    ai = [o for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json"))
+          if o.get("class") == "DecalRoad" and len(o.get("nodes") or ()) > 1]
+    boxes = np.array([np.r_[o_[:, :2].min(0), o_[:, :2].max(0)] for o_ in (np.array(o["nodes"], float) for o in ai)])
+    todo = []
+    for k, tb in enumerate(tubes if ai else ()):
+        r = tb.hw_out + tb.grow + HEAD_W + LID_FRONT + 8.0
+        lo, hi = tb.P[:, :2].min(0) - r, tb.P[:, :2].max(0) + r
+        for j in np.flatnonzero((boxes[:, :2] < hi).all(1) & (boxes[:, 2:] > lo).all(1)):
+            hit = lid_area(tb, ai[j]["nodes"])
+            if hit is not None and not hit[0].is_empty and hit[0].area > 0.3:
+                todo.append((k, tb, ai[j].get("name", ""), *hit))
+    if not todo:
+        return []
+    F = up_faces(lv, shapely.union_all([t[3] for t in todo]), 0.02)
+    out = []
+    for k, tb, name, area, A, over in todo:
+        more = shapely.intersection(shapely.intersection(high_faces(tb, F), over), area.buffer(LID_BESIDE))
+        out.append((k, tb, name, area, more, A))
+    return out
+
+
+def high_faces(tb, F):
+    """The ground plan (shapely) of the faces F that reach up to a road over the tube, the steep ones too."""
+    import shapely
+    s, n, i = tb.local(F.mean(1)[:, :2])
+    top, z = tb.floor[i] + tb.crown + tb.shell, F[:, :, 2].max(1)
+    t = F[(np.abs(n) < tb.hw_out + HEAD_W + 6) & (s > tb.s[0] - 4) & (s < tb.s[-1] + 4) & (z > top - LID_LOW) & (z < top + LID_HIGH + 1.0)]
+    return shapely.union_all(shapely.buffer(shapely.polygons(t[:, :, :2]), 0.01))
+
+
+def lids(lv, todo, ter):
+    """A road over a tube or beside its mouth keeps its width (Lugano Nord, 2026-12-25). Where two roads at different heights
+    meet in one polygon the mesh of the upper one falls to the lower one: cut_meshes takes those faces out of the tube, and
+    under them came the roof of the tube, 1.7 m lower. What is missing of the AI road's width there is paved at the
+    road's height, with a wall down to the shell (over the headwall: the headwall goes on up to the road).
+    Returns [(TSStatic, m2)]."""
+    import shapely
+    if not todo:
+        return []
+    every = up_faces(lv, shapely.union_all([t[3] for t in todo]), 0.02)
+    nz = np.cross(every[:, 1] - every[:, 0], every[:, 2] - every[:, 0])
+    F = every[nz[:, 2] > 0.9 * np.linalg.norm(nz, axis=1)]
+    out, done = [], None
+    for k, tb, name, area, more, A in todo:
+        area = shapely.union(area, shapely.difference(more, high_faces(tb, every)))     # and what the cut took beside it
+        line = shapely.LineString(A[:, :2])
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(A[:, :2], axis=0), axis=1))]
+
+        def height(xy):
+            return np.interp(shapely.line_locate_point(line, shapely.points(xy)), s, A[:, 2])
+        # what is left of the road at its height; a face that falls away beside it is none
+        x0, y0, x1, y1 = area.bounds
+        T = F[(F[:, :, 0].max(1) > x0) & (F[:, :, 0].min(1) < x1) & (F[:, :, 1].max(1) > y0) & (F[:, :, 1].min(1) < y1)]
+        if len(T):
+            xy = T[:, :, :2].reshape(-1, 2)
+            far = np.maximum(shapely.distance(line, shapely.points(xy)) - np.interp(shapely.line_locate_point(
+                line, shapely.points(xy)), s, A[:, 3]) / 2, 0.0)
+            T = T[(np.abs(T[:, :, 2].ravel() - height(xy)) < LID_SLOPE + 0.06 * far).reshape(-1, 3).all(1)]
+        if not len(T):                                      # a road that is not there at all (a bridge of its own, a path)
+            continue
+        there = shapely.union_all(shapely.buffer(shapely.polygons(T[:, :, :2]), 0.01))
+        gap = shapely.difference(area, there).buffer(-0.1).buffer(0.1, join_style="mitre")
+        gap = gap if done is None else shapely.difference(gap, done)
+        parts = [g for g in shapely.get_parts(gap) if g.geom_type == "Polygon" and g.area > 0.3 and g.distance(there) < 0.2]
+        if not parts:
+            continue
+        near = np.unique(T.reshape(-1, 3), axis=0)
+        off = near[:, 2] - height(near[:, :2])
+        tree = cKDTree(near[:, :2])
+
+        def surface(xy):
+            """The height of the line there, and the crossfall of the mesh beside it at its edge."""
+            d, j = tree.query(xy, k=min(4, len(near)))
+            d, j = d.reshape(len(xy), -1), j.reshape(len(xy), -1)
+            w = 1 / np.maximum(d, 0.02) ** 2
+            return height(xy) + (off[j] * w).sum(1) / (w.sum(1) + 0.25)
+        slab, wall = [], []
+        for g in shapely.get_parts(shapely.segmentize(parts, 0.8)):      # (a polygon that touches itself comes back in parts)
+            for t in shapely.get_parts(shapely.constrained_delaunay_triangles(g)):
+                xy = shapely.get_coordinates(t)[:3]
+                slab.append(np.column_stack([xy, surface(xy)]))
+            for ring in (g.exterior, *g.interiors):
+                xy = shapely.get_coordinates(ring)
+                z = surface(xy)
+                mid = shapely.points((xy[1:] + xy[:-1]) / 2)
+                for a in np.flatnonzero(shapely.distance(mid, there) > 0.12):       # an open edge
+                    foot = [lid_foot(tb, ter, xy[b]) for b in (a, a + 1)]
+                    p, q = np.r_[xy[a], z[a]], np.r_[xy[a + 1], z[a + 1]]
+                    p2, q2 = np.r_[xy[a], min(foot[0], z[a] - 0.3)], np.r_[xy[a + 1], min(foot[1], z[a + 1] - 0.3)]
+                    wall += [[p, q, q2], [p, q2, p2], [p, q2, q], [p, p2, q2]]
+        done = shapely.union_all(parts + ([] if done is None else [done]))
+        slab = up(np.array(slab))
+        origin = np.r_[slab.reshape(-1, 3)[:, :2].mean(0), 0.0]
+        mb = bng.MeshBuilder()
+        for m, X in (("mp_road_asphalt", slab), ("mp_tunnel_portal", np.array(wall, np.float64).reshape(-1, 3, 3))):
+            if len(X):
+                V = X.reshape(-1, 3)
+                mb.add(m, V, uvs=V[:, :2] / 4.0 if m == "mp_road_asphalt" else bng.box_uvs_soup(V, 2.0), normals=bng.flat_normals_soup(V))
+        shape = f"lid_{k:03d}_{len(out):03d}"
+        mb.write_dae(os.path.join(lv, "art", "shapes", "tunnels", shape + ".dae"), name=shape, origin=origin)
+        m2 = sum(g.area for g in parts)
+        print("tunnels: %s over the tube %d at %s: %.1f m2 of its width paved" % (name, k, origin[:2].round().tolist(), m2), flush=True)
+        out.append((dict(bng.tsstatic(f"{L}/art/shapes/tunnels/{shape}.dae", origin, collision=True), __parent="tunnels"), m2))
+    return out
+
+
+def lid_foot(tb, ter, xy):
+    """How far down the wall under the open edge of a lid goes: into the shell, or into the ground beside it."""
+    s, n, i = (v[0] for v in tb.local(np.asarray(xy, np.float64)[None]))
+    if tb.s[0] <= s <= tb.s[-1] and abs(n) <= tb.hw_out:
+        return float(tb.floor[i] + tb.extrados(abs(n)) - 0.1)
+    g = float(ter.sample(xy[:1], xy[1:2])[0])
+    return min(g, float(tb.floor[i]) + (tb.crown if tb.s[0] <= s <= tb.s[-1] else 0.0)) - FOOT     # in front: down to the way out
+
+
+def up_faces(lv, area, steep=0.9):
+    """The upward faces (k, 3, 3) of the roads and bridges near an area (shapely); steep: the least z of their normal."""
+    import shapely
+    x0, y0, x1, y1 = area.bounds
+    out = []
+    for group in ("roads", "bridges"):
+        for _, o, path in group_shapes(lv, group):
+            if o.get("collisionType") == "None" or not os.path.exists(path):
+                continue
+            pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)
+            if pos.any() and shapely.distance(shapely.Point(pos[:2]), area) > SHAPE_REACH:
+                continue
+            for parts in dae_triangles(open(path, encoding="utf-8").read()).values():
+                for _, T in parts:
+                    T = T + pos
+                    c = T.mean(1)
+                    T = T[(c[:, 0] > x0 - 9) & (c[:, 0] < x1 + 9) & (c[:, 1] > y0 - 9) & (c[:, 1] < y1 + 9)]
+                    nz = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+                    T = T[nz[:, 2] > steep * np.linalg.norm(nz, axis=1)]
+                    if len(T):
+                        out.append(T)
+    return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
 def cut_forest(lv, tubes, ter):
@@ -1194,7 +1967,7 @@ def cut_forest(lv, tubes, ter):
         P = np.array([r["pos"] for r in rows], np.float64)
         bad = np.zeros(len(rows), bool)
         for tb in tubes:
-            e = tb.hw_out + HEAD_W + 2
+            e = tb.hw_out + tb.grow + HEAD_W + 2
             m = (P[:, 0] > tb.P[:, 0].min() - e) & (P[:, 0] < tb.P[:, 0].max() + e) & \
                 (P[:, 1] > tb.P[:, 1].min() - e) & (P[:, 1] < tb.P[:, 1].max() + e)
             if not m.any():

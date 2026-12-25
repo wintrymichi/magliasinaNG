@@ -782,7 +782,28 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   pack with a rename first and moves nothing while one is open, and a cross-disk copy goes to .part and is removed
   again if the original cannot be.
 - PR #104 was merged with conflict markers left in beamng/ticino/README.md (the merge of ticino into the thread branch:
-  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^<<<<<<< \|^>>>>>>> "` before every
+  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
+
+About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
+Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
+
+- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
+  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
+- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
+  left the old yellow walls showing at the corner of the stone house.
+- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
+- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
+- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
+- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
+- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
+- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
+- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
+- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
+  `tests/test_lugano.py` checks each front against them.
+- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
+  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
+  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
+
   commit of a merge.
 - Restarting the thread branch from ticino after the merge and pushing started ticino_all.yml on the thread branch
   (the ticino commits new to the branch touch all_stamp.txt): force-cancel at once. ticino_tools.yml now runs only on
@@ -2111,3 +2132,185 @@ Mistakes of the comparison itself, to not repeat:
 - A collision triangle belongs to the cell of its centre, and the game has only the 3 x 3 cells round the car: triangles with a corner more
   than 64 m from their centre (a few hundred in the tunnel zones) could be missing under the car, and the longest (1,650 in seven zones,
   most in ti_0_6 and ti_m1_8) did not fit their cell at all. `collision.short` cuts edges over 90 m; counts from the next slices.
+
+## Roads, bridges, motorways and tunnels of the zones (2026-12-25, v38)
+
+michi: motorways and bridges wrong and narrower than the roads, no signs, guard rails in the air, tunnels one falls out of.
+
+- **swissTLM3D draws a one-way line on the LEFT edge of its carriageway**, not in the middle (337 lines of ti_1_0: 4.5 m in the median).
+  Everything was built round the line: bridge decks half beside the road, rails and AI lanes in the median. `carriageways.py` measures
+  the carriageway in the survey right of the line and puts line, width and nodes there. The first repair (network.separate_carriageways,
+  October: move the two lines apart by half a width) guessed, and is gone. The direction of the line is the direction of travel.
+- **Bridge decks take their edges from the survey**, station by station (`bridges.deck_edges`): a width per class was too narrow for
+  the shoulders. No parapet where another deck or a road joins at the same height (`no_parapet_at_joins`), no pier on a deck below.
+- **An underpass is either a gap under a bridge or a box, never both.** Ground over it <= 1 m: the road above becomes a bridge;
+  more: `tunnels.py` builds a box. A small way whose box would stand in a road or whose portal stands on one is not built.
+- **Two roads at different heights in one survey polygon** (a lane on a wall beside the main road) were one surface as soon as they met
+  somewhere in the 512 m tile: the mesh between them was a row of teeth, 5 m high. `network_mesh.wall_sides` gives the two sides.
+  A test window of 44 m did not show it (there they do not meet): look at such things in a window as big as the tile.
+- **Tunnel portals**: the floor went on flat in front of the portal and everything "over" that floor was cut, also the road that climbs
+  from it, and a second road above the way out. The height of the road ahead is now read (Tube.ahead) and road meshes are cut only inside the tube.
+  The change of height of a short tube faded over 60 m, longer than the tube: one portal moved the other.
+- **Motorway guard rails** stood half a width beside the road at the height of the line: `edge_fn` answered only near panorama rails, none on
+  motorways. They now look for the edge of the asphalt that was built (`guardrail_mesh.motorway_rails`), none on bridges (parapets) or where a road joins.
+- **drive_check.py** drives every AI road over what the car collides with; run it on any finished folder or zip. The published ti_1_0 (v37):
+  8.2 km of 456 without a floor, 4.7 km with steps. Mistakes made while writing it: the ground just under a road can be nearer to the line
+  than the road (take the highest within 0.6 m); a line up to 1 m beside the middle of a narrow road is no fault (try +-0.5 and 1 m beside it).
+- A shell that has sourced a file with MAGLIASO_LEVEL_DIR hands it to the build started from it: the build wrote over another copy.
+- **Lane lines of the motorways** followed the measured edge and made an S wherever it jumps (a bridge whose deck goes on over the median, a lay-by,
+  a slip road). `markings_rules.ease_lanes` joins the carriageways that follow one another and lets the lanes go aside by 1 m in 40 m at most.
+  First tried road by road: a bridge of 15 m is a road of its own, so the jump stayed at its two ends.
+- `--finish markings` on a level that already has its markings stops with "invalid literal for int()": rerun it on a copy of the stages.
+- **Walls of a subway across the road over it**: three kerbs of 0.2 m over the A2 at Lugano Nord. The survey draws the walls of a stream or
+  subway under the road too, and `walls.measure` makes a wall 0.25 m high at least, under the 0.3 m of FREE_OVER. In the zones such a piece is cut
+  (`walls.kerb_across`). First tried with the height of the paving (`ctx["surface"]`): it has no data in a zone, use the way's own stations.
+- **An underpass too high under a road** although `under` lowers it: its line ran on under a hill, and only the stations under the hill counted
+  (0.7 of the highest ground). Its AI road was also tied to a street 15 m over its closed end (now LINK_DZ).
+- The whole of ti_1_0 can be built in the cloud container: 25 min of stages with NET_WORKERS=4 (one worker: over an hour), it needs work/ortho.tif
+  (a flat colour does), then markings, motorway, tunnels and drive_check in 8 min.
+- Two extents that overlap give the same roads to the centimetre (lugsud inside ti_1_0, 4158 nodes): zones meet at their edges.
+- **Sawtooth asphalt on small roads (steps 0.5-1.5 m)** came mostly from the rule "no paving deeper than 0.75 m under the bare ground" (SUNK), not from
+  the walls: it lifted single cells of a lane whose smoothed line runs lower. Lanes keep their line down to 3 m deeper (`LANE_CUT`). Also: a line won
+  cells past its own end (`road_ends`), blades where three facets meet (`no_slivers`; collect all the tongues first, widen with round corners), a line
+  that ends short of the road it meets (`touches`), a wide road that took the lane of a small one beside it (`WIDE_OWN`; without limits it broke a fork).
+- **A road over a tunnel's mouth lost its edge** (Lugano Nord 4863,2774): one survey polygon holds both roads, the mesh of the upper one falls to the lower
+  one and `cut_meshes` took the slope. "Never cut above the shell" does not help, the lost faces slope between the two: the gap is paved after the cut
+  (`tunnels.lids`), only where faces were cut (an earlier version paved an intact yard), and the tube starts in the lane that is left (`Tube.room`).
+- **Motorway exits**: OSM cuts ramps and carriageways at every tag change, one way is never the whole ramp: the gore signs were 0 because the search
+  stopped at the first piece. The asphalt also "opens" at the edge of the built area: a nose needs the two roads joined before it.
+- **Motorway guard rails**: old panorama runs crossed the lanes (dropped on motorways), joints in the asphalt were taken for its edge (gaps up to 1 m
+  are bridged, on ramps only: between two carriageways the slit is the median), posts stood on the survey DTM instead of the terrain as built.
+- **drive_check on a finished level was wrong until 2026-12-25 04:00Z**: perf_collision moves the road collision into `x_col.cdae` ("Collision Mesh")
+  and the check read the finest drawn detail, empty there: every bridge counted as a hole (ti_m3_9: 2.896 km of void, really 0.021). The "8.2 km without a
+  floor" of the published ti_1_0 above comes from the same fault. Test it on a level that went through perf_collision, not only on fresh stages.
+- **Links between two lanes on a viaduct** (Goeschenen tlm_80, a "Verbindung" not marked as a bridge) take the height of the ground and pull the decks
+  down with them: `network.deck_links`. Marking it is not enough, both its ends must share a height.
+- **A node where only bridges meet at an angle** is held by nothing: the deck ended 2 km under the ground, the terrain was carved after it and the height
+  range of the zone went to 3926 m (`network_surface.hinges`).
+- File names from place names: `isalnum()` is true for umlauts, the pictures were missing from the level: add `isascii()`.
+- Never run drive_check on a whole published zone (3.5 GB and more) while a build runs: the kernel killed the build (15 GB container).
+- The tests must run without MAGLIASO_ZONE in the environment (test_config fails with it).
+- **A road under the wall of the motorway in the same survey polygon** was measured as part of the motorway's carriageway: the A2 south of Lugano
+  (ti_1_m2, 8955,-9435 to 8740,-9990) had its line 2 m over the lower road for 300 m. `carriageways.Beside` ends the carriageway where a two-way
+  road at another height (1.5 m) runs along. Not on bridges: there the road runs under the deck, and a sound A2 viaduct lost 1 m in the first try.
+- **Hills inside a tunnel in render3d** (2026-12-25): the far terrain is drawn 1 m lower and coarser under the near one, also round the camera, so a
+  tunnel in a steep slope shows a green wall that is not there. Check with `drive_check` ("ground") or leave out the terrain with `lower`.
+- **Lane arrows on a line before an exit** (Lugano Nord): the arrows split the whole asphalt by the lanes of OSM (3), the lines took the 2 lanes of
+  the network and drew the exit lane as a hard shoulder. `lay_lanes` now adds the lane OSM counts where 3 m are left, the arrows use the same lanes.
+- **Lugano ti_1_0 with all of it** (local build, 450 km of roads, paths left out): void 0, step 21 m, low 32 m, wall 4 m, narrow 6 m (published v37:
+  37, 130, 276, 23 and 191 m). Rails of the motorways: 5 of 8,256 modules more than 30 cm over the ground (at most 41), 7 in the asphalt.
+- **Göschenen ti_m3_9** (GitHub, run 51722938338): 76 km, void 0, steps, walls, low and narrow 1 m each. But the profile of the north fork of the
+  Gotthard showed the floors 2.8 m apart: `on_the_lane` (v38) had moved the ends of the two bores 5 m aside, out of JOIN, and undone the fix of
+  2026-12-24. `drive_check` follows each AI road by itself and does not see that. The ends now stay on the two-way tube (FORK_EASE).
+- **Bellinzona ti_1_2** (test build, 349 km: void 43 m, step 27, low 86): every one a road that could not be driven. (1) Three plain roads under the
+  railway, where the terrain model shows the embankment, went 5 m up onto the tracks: `network.sunk` makes such a stretch an underpass (a railway or
+  road crosses it and the ground lies 3.5 m over it) and `tunnels.lines` builds it. (2) The new raised roundabout of Bellinzona Centro lay 1.4 m over
+  the A2, a slab across both carriageways: first blamed on swissTLM3D and "corrected" by hand, wrongly (see "Bridges sank" below). Look at "low" on a motorway first.
+- **"left out::" in a log is a fault too**: `lod` and `perf_collision` of ti_1_2 were skipped for the whole zone because the tunnels step had cut a
+  traffic island down to no triangle. The job stays green and there is no failed step. Search for `Traceback`, `is not defined` AND `left out::`.
+- **A hand-made step must not find its place by the name of an AI road.** colomba_tornanti took "strada_cantonale_i1_0"; ai_graph cuts the
+  roads and in ti_0_0 and ti_0_m1 that name was a piece a few metres long: 27 posts in one point, tubes with no length, NaN vertices. The
+  step ended well and the fault came out an hour later in cartelloni ("'x' must be finite"). Look for the first RuntimeWarning "invalid
+  value encountered in divide" in the finishing log: it names the step. The line is a constant now (AXIS).
+- **Ramps of two lanes and the access roads of the motorways had no lines** (seen in the renders of Lugano Nord, michi's ask): the network gives a
+  ramp one lane, so nothing was painted between the two, and a "Zufahrt" (the trunk road out of the Vedeggio-Cassarate tunnel) has an AI road of
+  4 m on 14 m of asphalt, so its edges lay outside EDGE_REACH. `link_lanes` takes the lanes from OSM, `LINK_REACH` looks further. The checks
+  by numbers (drive_check, rails) do not see missing paint: render every junction of a motorway from the driver's seat.
+- **An empty bytes object is not "no change"**: `level_shapes.mended` returns b"" for a .dae with no face left and one_ground wrote it as an
+  empty road shape (ti_m3_5, a tile that was only a bank): props_off_road stopped. `drop_emptied` takes the file and its object out. The
+  kept level of the failed job already has such a fault in it: redo it with `[from stages]`.
+- The floor of a fork of two tubes had wedges 1 m long and 4 m wide open (faces dropped by their middle): `open_junction` keeps a face of the floor
+  unless all of it lies on the other's. `drive_check` misses a hole this short; a test samples the fork.
+- **The probe of a zone (2026-12-25)**: the cloud session cannot download the 7 GB of a zone's build. `beamng/ticino/zone_probe.txt`
+  (first line the run, then the zones, one group a line) starts `zone_probe.yml`: the road network, what `network_surface.solve`
+  reads of the terrain and the swissTLM3D roads of each zone go to the draft release `zone-probe`.
+- **"Dosso di Taverne" (ti_1_1, 4809, 8977; a player's photo, 2026-12-25)**: the Cantonale goes under a road there in a 60 m box;
+  up to v3.7 underpasses were left out and two tall walls with a bank of earth stood across the road. v3.8 builds it. render3d drew
+  the holes of the terrain as ground, so every tube looked shut in our pictures: it leaves them open now. What `holes()` did not open
+  (ground less than CLEAR over the floor) showed as patches of grass on the asphalt at the mouths: `tunnels.clear_floor`.
+- **`ai_graph.ring_snap`, IndexError (ti_2_m3, 2026-12-25)**: a road between two roundabouts lost its nodes in the first ring and the
+  index of the nodes was not made again for the second.
+- **Bridges sank, slip roads fell off viaducts (2026-12-25, almost every zone; the Ceneri exit at 6808, 17733, Bellinzona Centro, Biasca,
+  Chiasso, Mendrisio).** Two causes. (1) A road leaving a viaduct is no bridge in swissTLM3D though it runs on in the air for 5-80 m: it took the
+  terrain model's height, the ground under the deck, and pulled the viaduct down with it. `network.hanging` makes such stretches bridges; a
+  motorway needs no bridge beside it (the A2 at Maroggia stands 1-6 m over the slope for 750 m). (2) Bridges had no height data but their ends:
+  now every deck is held to swissTLM3D (`network_surface.W_DECK_ZONE`, footbridges with stairs `W_STAIRS`). Road bridges off the TLM deck, p95:
+  ti_1_2 3.52 -> 0.33 m, ti_1_m2 2.54 -> 0.38, ti_m1_2 2.10 -> 0.34.
+  (3) A swissTLM3D height more than 30 m over the ground was thrown away: the A2 viaducts of the Leventina (ti_m1_7, 45 m high) fell into the
+  valley in the middle (`network_surface.deck_known`). The swissTLM3D heights were right everywhere we looked: compare with them BEFORE
+  correcting one by hand. `dati/quote_svincoli.json` + `network.lifted` matched no line and are gone. The fault was in v3.7 and before too.
+- **Names like "Bu00fcu00e8e" on the Ticino map**: json.dump writes accents as \u00fc and the game's reader seems to drop the backslash (from the
+  code, not tried in the game). `worldmap.py` and `region_base.py` write UTF-8 with ensure_ascii=False.
+- **"Pieces are missing on the way down from the Ceneri" (players, 2026-12-25)**: measured on the collision cells of the published level: at the
+  ends of the A2 viaducts (4616, 17017; 8334, 18001; 6655, 17627; 7781, 17783) up to 5.6 m of the 13-14 m carriageway had no floor and the guard rail stood
+  across the outer lane: the decks were built round the line at the left edge. v3.8 has them whole. `drive_check` had passed: it follows the AI
+  road, which ran on the wrong line too. Measure across the SURVEYED width as well. A published zone can have a second zip with half of its cells.
+- **Geofabrik down (2026-12-25)**: the 87-zone run died in its first job after 8 min and nobody looked for 15. `zone_build.yml` falls back on the OSM
+  extracts of the last run (artifact shared-osm, 2 days). Look at a run once its zones have started, not only when it is pushed.
+
+## Cadenazzo by hand, the place of the new traffic lights (2026-12-25, step `cadenazzo`; renders and tests only, not seen in the game)
+
+- **Compare with the photos from the driver's seat, both ways, before calling a place done.** The first round modelled the houses named in the
+  plan; the photo sheet (photo | before | after) then showed that what makes the station junction recognizable was missing: the
+  silo of 51 m, which the automatic build had made a block of flats, and the workshop with the round windows. Look at the skyline first.
+- **Lights that are part of a house's shape cannot be lit by the game**: the heads stand in my shapes with dark lenses, and each lit lens is a
+  small emissive shape of the mod (`art/shapes/semaforo/lente_*.dae`) that `ticino/lights.lua` hides and shows (`signalLamp`, tenth value
+  of a head in lights.json). render3d draws shapes outside the level folder as grey posts: copy them into the bench level for a picture.
+- **`traffic_lights` lost the approach from the west**: the new AI road had inherited `gatedRoad` from the old ring, and gated roads are not in its graph.
+  A road made from old ones must not take their flags without a look.
+- **A roundabout that became a junction**: cutting its islands left holes in the asphalt (`patches` fills them, but only small ones near the edge:
+  its first version paved the verges too), the terrain under the old island stood out of the road, and its paint and AI ring had to go as well.
+- **The old footbridge lay across the road** (OSM bridge without a height in the automatic build): the "wall" at u 311. Cut and built again.
+- **An atlas that overflows gives wrong pictures, silently** (4096 px, west part): `files_of` raises an error now. A hip roof over a square has a ridge
+  of length 0 and gave NaN corners.
+- **`ruff check --fix` without `--select` on the whole tree changed 439 files that were not mine** and removed names that other modules import from
+  `cadenazzo_kit` (F401). Undone with git the same minute. Lint with `tests/ruff_check.py`; `--fix` only on named files, then run the step again.
+- **Renders show lawns brown**: the base texture of the grass layers is the soil under the blades, which render3d does not draw. Not a fault of the map.
+- Two render jobs at once ran out of memory (15 GB, each loads the bench level twice): no more than three browsers together.
+- **A road one-way against swissTLM3D (Cadenazzo, Via Camoghè, ti_1_2)**: OSM draws two carriageways, swissTLM3D one line, and `ai_roads.one_ways` took
+  the nearer one: nobody could arrive at two of the three lights. `both_ways_apart` looks for the opposite carriageway. `osm_look.yml` prints
+  the OSM ways round a point (the cloud session has neither Overpass nor artifacts).
+- **`tunnels.lids`, 'MultiPolygon' has no 'exterior' (ti_m1_2)**: shapely.segmentize gives a polygon that touches itself back in parts.
+- `drive_check` counts "void" on strada_cantonale_1 in ti_0_m1 (1.4 km): the route goes on north of the zone's area, where ti_0_0 has the road.
+- **The hole at the exit of the Monte Ceneri (ti_1_2, 6812, 17739; 2026-12-25)**: between the end of the A2 viaduct and the deck of the slip road the
+  survey has carriageway but no line of its polygon is near (the bridges' lines are taken out), so 50 m2 fell to the ground 10 m lower.
+  `drive_check` drives the AI roads only and saw nothing: look at every fork beside a viaduct in a render. `Network.between_decks` gives those cells the
+  height of the two roads. Tried and wrong: every cell near a deck (flat yards beside small bridges went up 0.8 m), the nearest second road only (the 3 m
+  link "Verbindung" hid the ramp), a limit of 6 m over the ground (the place is 10 m high), a lower road from 1 m (the descending A2 itself is).
+  The link's deck, as wide as the survey, was a level slab 0.5 m over the sloping lane: `LINK_HW`.
+- **A shelf beside bent twin viaducts (Leventina, 2026-12-25)**: `bridges.median_geometry` filled the convex hull of the two edges, up to 15 m
+  outside the outer deck. Now only what lies within half `TWIN_GAP` of both.
+- `beamng/ticino/gap_probe.py` (zone_probe.txt, lines "gaps <zones>") lists per zone both faults from the stages a run kept: only those zones are rebuilt.
+- To see a change of the road mesh without a 3 h build: the probe's `work_<zone>.tar.zst`, then `mesh_tile` + `bridges.build` of the chunks round the place
+  into a hard-linked copy of the zone, and render3d (3 minutes).
+- A zone whose railway is all in a tunnel had no track materials (ti_0_7): `railway.write_materials` from tunnels.py too.
+
+<<<<<<< HEAD
+## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
+
+A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
+runs on the FINISHED level: Lugano 44 s, Cadenazzo 62 s, the released Malcantone 37 s, plus downloading, checking and packing.
+
+- **Use it**: write the zone (or `malcantone`), the steps and the groups to make again into `beamng/swap/list.txt`, change `beamng/swap/stamp.txt`, commit
+  with `[swap]` in the message and push, from any branch. Result: `<zone>.zip` on the draft `ticino-zones-swap`, the Malcantone on `malcantone-swap`.
+  The source is always the last full build, so the list names EVERY step that build lacks. `ticino_all.yml` (slices, base) takes the swapped zone while
+  it is newer than the full build: put the zone alone into `all_list.txt`. On a level folder: `python swap_buildings.py ROOT --steps x [--redo group]`.
+- **A new hand-made step needs**: its entry in `build_level.FINISH` and its box in `zone_steps.PLACES`. The step itself needs nothing special as long as it
+  only takes triangles out of the old shapes (or moves vertices) and writes its own group. Writing an old shape anew stops the swap with an error.
+- **Still a full build**: changed ground, roads, junctions, AI graph, working lights; a step that builds with the walls of the old houses
+  (`pura_cantonale`); a building smaller than its last version (the gap of the old one stays); changes of the pipeline for all houses.
+- **Proof**: the two groups of Lugano taken out and made again on the finished zone, against the full build: 68 written files identical, 9 differ in the order of
+  bytes or in 4 triangles / 10 vertices; the same view of `perf_view.py compare` 0.0 % changed. `level_check` finds no fault on any of the three levels.
+
+Errors on the way:
+- The first Cadenazzo run hung for 9 minutes: a hand-made step reads every shape of a group as Collada and met a `.cdae` (UnicodeDecodeError), and the
+  pool of tilepool kept Python from ending. Compiled shapes without a stand-in are hidden from the item lists while the step runs; `main` ends with `os._exit`.
+- `perf_far` joins the walls and roofs of the far levels into `mp_far_blur`. A step that keeps `bld_roof*` took the roofs out of the far view with the walls
+  (Pura: 1,150 m2). The stand-in calls the faces of that material that look up `bld_roof_far`.
+- `--redo pura_cantonale` gave back 2,011 of 11,382 m2 without a word: the step puts the old houses' walls into its own shape, and they are gone. Under 70 %
+  (`REDO_AREA`) it is an error now.
+- `--redo caslano_giro2`: another group (distributori_magliaso) shows its atlas, already cropped by perf_textures; a new uncropped one under the same name
+  would have broken it. Pictures others show stay as `<name>_old`. Its two petrol stations stood in the lists twice: `one_each`.
+- Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
+  after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
+  `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.

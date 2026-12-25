@@ -9,6 +9,7 @@ local function newObj(class)
   function o:addObject(c) self.kids[#self.kids + 1] = c end
   function o:setPosition(p) self.p = p end
   function o:setPosRot(...) self.pr = { ... } end
+  function o:setHidden(v) self.hidden = v end
   function o:getID() return self.id end
   function o:delete() objects[self.id] = nil end
   return o
@@ -54,16 +55,29 @@ local want = 0
 for _, h in ipairs(d.heads) do if (h[1] - camX) ^ 2 + (h[2] - camY) ^ 2 <= 600 * 600 then want = want + 1 end end
 assert(#statics() == want and want > 0, #statics() .. ' heads, wanted ' .. want)
 assert(given == nil and #logs == 1, table.concat(logs, '\n'))
-local seen = {}
+local seen, lens = {}, {}
 for _ = 1, 240 do
   run(0.5)
   for _, o in ipairs(statics()) do
+    if o.hidden == nil then
     local s = (o.f.instanceColor == '1 1 1 1' and 'R' or '-') .. (o.f.instanceColor1 == '1 1 1 1' and 'Y' or '-') ..
       (o.f.instanceColor2 == '1 1 1 1' and 'G' or '-')
     seen[s] = (seen[s] or 0) + 1
+    end
   end
+  -- the lenses of a hand-made light: of the three at its place there is one, red with yellow two, never green with red
+  local lit = {}
+  for _, o in ipairs(statics()) do
+    if o.hidden == false then lit[#lit + 1] = o.f.shapeName:match('lente_(%a+)') end
+  end
+  table.sort(lit)
+  lens[table.concat(lit, '+')] = true
 end
 assert(seen['R--'] and seen['RY-'] and seen['--G'] and seen['-Y-'] and not seen['---'] and not seen['R-G'])
+if LENSES then
+  for k in pairs(lens) do assert(k == 'rosso' or k == 'giallo' or k == 'verde' or k == 'giallo+rosso', k) end
+  assert(lens['rosso'] and lens['giallo'] and lens['verde'] and lens['giallo+rosso'])
+end
 -- the clock stands while the game is paused
 local c = M.stats().clock
 for _ = 1, 100 do M.onUpdate(0.05, 0) end

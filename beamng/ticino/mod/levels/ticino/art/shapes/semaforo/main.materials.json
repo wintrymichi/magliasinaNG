@@ -1,0 +1,92 @@
+{
+ "mp_semaforo_rosso": {
+  "name": "mp_semaforo_rosso",
+  "mapTo": "mp_semaforo_rosso",
+  "class": "Material",
+  "persistentId": "5e3af0c0-0000-4000-8000-000000000566",
+  "Stages": [
+   {
+    "baseColorMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "baseColorFactor": [
+     1.0,
+     0.03,
+     0.02,
+     1.0
+    ],
+    "roughnessFactor": 0.4,
+    "emissiveMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "emissiveFactor": [
+     1.0,
+     0.03,
+     0.02
+    ]
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5,
+  "doubleSided": true
+ },
+ "mp_semaforo_giallo": {
+  "name": "mp_semaforo_giallo",
+  "mapTo": "mp_semaforo_giallo",
+  "class": "Material",
+  "persistentId": "5e3af0c0-0000-4000-8000-000000000632",
+  "Stages": [
+   {
+    "baseColorMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "baseColorFactor": [
+     1.0,
+     0.42,
+     0.0,
+     1.0
+    ],
+    "roughnessFactor": 0.4,
+    "emissiveMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "emissiveFactor": [
+     1.0,
+     0.42,
+     0.0
+    ]
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5,
+  "doubleSided": true
+ },
+ "mp_semaforo_verde": {
+  "name": "mp_semaforo_verde",
+  "mapTo": "mp_semaforo_verde",
+  "class": "Material",
+  "persistentId": "5e3af0c0-0000-4000-8000-000000000534",
+  "Stages": [
+   {
+    "baseColorMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "baseColorFactor": [
+     0.0,
+     1.0,
+     0.42,
+     1.0
+    ],
+    "roughnessFactor": 0.4,
+    "emissiveMap": "/levels/ticino/art/shapes/semaforo/t_semaforo_white.color.png",
+    "emissiveFactor": [
+     0.0,
+     1.0,
+     0.42
+    ]
+   },
+   {},
+   {},
+   {}
+  ],
+  "materialTag0": "beamng",
+  "version": 1.5,
+  "doubleSided": true
+ }
+}

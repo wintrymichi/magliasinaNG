@@ -32,6 +32,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `optimize_level` used os.cpu_count() - 2 processes (14) and the OOM killer took the build and the Claude session on
   the 14 GB PC (2026-10-17): now OPT_WORKERS (default 4). Keep PATCH_WORKERS=2 and nothing else heavy meanwhile.
 
+- **Only some houses changed**: no full build. `beamng/swap/list.txt` + `beamng/swap/stamp.txt` with `[swap]` in the commit message puts them on the latest
+  stable release (`malcantone`) or on a finished Ticino zone in minutes (swap_buildings.yml). What it cannot do: docs/lezioni/ticino.md, "Only the changed
+  buildings". The Malcantone's zip lands on the draft `malcantone-swap`; it goes to the players with `publish_zips.py`, after michi's OK.
+
 ## Branches, merges and rounds
 
 - Started a full build on GitHub Actions for one thread while the other v3.0.40 threads were still working;

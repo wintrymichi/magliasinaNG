@@ -17,7 +17,7 @@ on:
 # the whole list, which it must not cancel. A retry is told by "[zone retry]" in the commit message: a test of
 # head_commit.added/modified for the stamp came out false and the first retry built the whole list (cancelled)
 concurrency:
-  group: ticino-zones-${{ github.ref }}-${{ contains(github.event.head_commit.message, '[zone finish ') && format('finish-{0}', github.run_id) || contains(github.event.head_commit.message, '[zone retry]') && 'retry' || 'all' }}
+  group: ticino-zones-${{ github.ref }}-${{ (contains(github.event.head_commit.message, '[zone finish ') || contains(github.event.head_commit.message, '[zone beside]')) && format('finish-{0}', github.run_id) || contains(github.event.head_commit.message, '[zone retry]') && 'retry' || 'all' }}
   cancel-in-progress: false
 
 permissions:
@@ -27,7 +27,8 @@ permissions:
 # "[zone finish <run id>]" in the commit message: only the finishing steps, on the stages of that run (their artifacts,
 # kept 2 days), with the code of this commit: a fix of a finishing step needs no new 2 h of stages for every zone. A zone
 # whose finishing steps failed in that run goes on from the step that failed, unless the message has "[from stages]" too.
-# With "[zone retry]" too it takes the zones of zone_retry.txt; such a run waits for no other run (its own group)
+# With "[zone retry]" too it takes the zones of zone_retry.txt; such a run waits for no other run (its own group);
+# so does "[zone retry] [zone beside]", other zones from the start beside a retry that still runs
 
 jobs:
   setup:
@@ -72,21 +73,37 @@ jobs:
     steps:
       - name: OpenStreetMap extracts, cut to the zones
         if: needs.setup.outputs.from_run == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q osmium-tool
           mkdir -p "$RUNNER_TEMP/osm"
-          for u in europe/switzerland-latest europe/italy/nord-ovest-latest; do
-            f=$(basename $u).osm.pbf
-            for t in 1 2 3 4 5 6; do
-              curl -sSfL --max-time 900 "https://download.geofabrik.de/$u.osm.pbf" -o "$RUNNER_TEMP/$f" && break
-              [ $t = 6 ] && exit 1
-              sleep $((t * 30))
+          fetch() {
+            sudo apt-get update -q && sudo apt-get install -y -q osmium-tool || return 1
+            for u in europe/switzerland-latest europe/italy/nord-ovest-latest; do
+              f=$(basename $u).osm.pbf
+              for t in 1 2 3; do
+                curl -sSfL --max-time 900 "https://download.geofabrik.de/$u.osm.pbf" -o "$RUNNER_TEMP/$f" && break
+                [ $t = 3 ] && return 1
+                sleep $((t * 20))
+              done
+              # the zones reach from 8.32 to 9.25 E and from 45.77 to 46.69 N; whole boundary relations (the municipalities)
+              osmium extract -b 8.25,45.70,9.33,46.76 -s smart -S types=boundary,multipolygon -o "$RUNNER_TEMP/osm/$f" "$RUNNER_TEMP/$f" || return 1
+              rm "$RUNNER_TEMP/$f"
             done
-            # the zones reach from 8.32 to 9.25 E and from 45.77 to 46.69 N; whole boundary relations (the municipalities)
-            osmium extract -b 8.25,45.70,9.33,46.76 -s smart -S types=boundary,multipolygon -o "$RUNNER_TEMP/osm/$f" "$RUNNER_TEMP/$f"
-            rm "$RUNNER_TEMP/$f"
-          done
+          }
+          # Geofabrik down (2026-12-25, six tries in 8 min): the extracts of the last run, kept 2 days
+          if ! fetch; then
+            A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
+              --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+            [ -n "$A" ] || { echo "::error::Geofabrik unreachable and no extract kept"; exit 1; }
+            echo "::warning::Geofabrik unreachable: extracts of artifact $A"
+            rm -rf "$RUNNER_TEMP/osm" && mkdir "$RUNNER_TEMP/osm"
+            gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > "$RUNNER_TEMP/osm.zip"
+            unzip -o "$RUNNER_TEMP/osm.zip" -d "$RUNNER_TEMP/osm"
+          fi
           ls -la "$RUNNER_TEMP/osm"
+          [ $(ls "$RUNNER_TEMP/osm" | wc -l) = 2 ]
       - uses: actions/upload-artifact@v4
         if: needs.setup.outputs.from_run == ''
         with:

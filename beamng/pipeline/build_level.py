@@ -582,7 +582,8 @@ def stage_guardrails(scene, ctx):
     """v3.0: the rails go to the edge of the roads as built, every road (up to v2.8 the height function of the
     corridor only: the rails of the rest of the network stayed where the panoramas put them)."""
     import guardrail_mesh
-    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, road_fn=guardrail_mesh.edge_fn(LEVEL_DIR))
+    built = new_ground(ctx) if ZONE and "H" in ctx else None        # v3.8, zones: the posts on the terrain as built
+    guardrail_mesh.build(LEVEL_DIR, LEVEL_NAME, scene, road_fn=guardrail_mesh.edge_fn(LEVEL_DIR), built=built)
 
 
 def stage_fences(scene, ctx):
@@ -1066,6 +1067,7 @@ FINISH = [
     ("catenary", "railway", "catenary_step", {"report": True}),
     ("signs_more", "signs_more", "signs_more_step", {"report": True}),
     ("direction_signs", "direction_signs", "direction_signs_step", {"report": True}),   # v3.0: at the roundabouts
+    ("motorway", "motorway", "motorway_step", {"report": True}),   # Ticino zones only: signs, gantries, delineators, SOS posts of the motorways
     ("lake", "water", "lake_step", {"report": True}),
     ("house_details", "buildings_mesh", "house_details_step", {"report": True}),
     ("edifici_veri", "edifici_veri", "edifici_veri_step", {"report": True}),   # v3.1: 19 buildings as the photos show them
@@ -1144,7 +1146,9 @@ FINISH = [
     ("ristoranti", "ristoranti", "ristoranti_step", {"report": True}),   # v3.4.1: the restaurants, grottos and bars by hand (dati/ristoranti.json)
     ("luoghi", "luoghi", "luoghi_step", {"report": True}),   # Ticino zones: the castles of Bellinzona (dati/luoghi_ticino.json)
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
+    ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
+    ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
@@ -1195,6 +1199,7 @@ FINISH = [
     ("rails_fix", "rails_fix", "rails_fix_step", {"report": True}),   # v3.6: the guard rails in one line, along the edge of the finished road (reads the streamed shapes)
     ("race_ground", "race_ground", "race_ground_step", {"report": True}),   # v3.6: the time trials a released level lacks, all of them at the height of its roads
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
+    ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without
     # (2026-12-24, docs/lezioni/strade_e_cordoli.md)

@@ -1,15 +1,20 @@
 """lugano.py and its parts: Piazza della Riforma, the LAC and the lake promenade (Ticino zone ti_1_0)."""
-import json, math
+import json, math, os
 import numpy as np
 import shapely
+import pytest
 import bng
 import cartelloni
 import case_kit
 import facciate
+import luoghi
 import lugano
 import lugano_lac
 import lugano_lago
+import lugano_manzoni
 import lugano_riforma
+import lugano_riva
+import lugano_vela
 import optimize_level
 import zone_steps
 
@@ -32,7 +37,8 @@ def test_facades_look_away_from_their_house():
 
 
 def test_every_part_builds_with_its_textures():
-    for mod, parts in ((lugano_riforma, lugano_riforma.FACADES), (lugano_lac, lugano_lac.PARTS)):
+    for mod, parts in ((lugano_riforma, lugano_riforma.FACADES), (lugano_lac, lugano_lac.PARTS),
+                       (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES)):
         files, A = mod.textures()
         mats = getattr(mod, "materials", facciate.materials)("g", "art/shapes/g")
         known = {m["name"].replace("mp_g_", "mp_kit_") for m in mats}
@@ -41,6 +47,45 @@ def test_every_part_builds_with_its_textures():
             b.m, b.d = case_kit.Mesh(b.F), case_kit.Mesh(b.F)
             b.build(A, Flat())
             assert b.outline().is_valid and set(b.m.parts) | set(b.d.parts) <= known | {"mp_plaster", facciate.PLASTER}, P.__name__
+
+
+def test_the_new_fronts_of_the_lake_road_are_kept_from_case_auto():
+    """Every front lies on a house of dati/luoghi_ticino.json: 2 m behind it is ground that case_auto leaves alone."""
+    P = json.load(open(luoghi.PLACES))["places"]
+    area = shapely.unary_union([luoghi.outline(p) for p in P if p["kind"] == "lugano"]).buffer(0.5)
+    box = shapely.box(*zone_steps.PLACES["lugano_riva"][0])
+    fronts = [b for b in (F() for F in lugano_vela.FACADES + lugano_manzoni.FACADES) if hasattr(b, "push_back")]
+    assert len(fronts) > 60
+    for b in fronts:
+        q = shapely.Point(b.F.W(b.outline().bounds[2] / 2, -2.0, 0.0)[:2])
+        assert area.contains(q) and box.contains(q), type(b).__name__
+
+
+def test_the_fronts_of_a_house_meet_at_its_corners():
+    """wrap(): walking round a house with the outside on the left, the new walls end on the same outer corner."""
+    square = [(0, 0), (0, 10), (10, 10)]                      # up, then right: the outside on the left, one outer corner
+    a, b = (F() for F in lugano_riva.wrap("C", square, 0.0, 9.0, [lambda f: None] * 2))
+    La = a.outline().bounds[2] - 0.2
+    assert np.allclose(a.F.W(La, facciate.DEPTH, 0)[:2], (-facciate.DEPTH, 10 + facciate.DEPTH))
+    assert np.allclose(b.F.W(0, facciate.DEPTH, 0)[:2], (0, 10 + facciate.DEPTH))
+
+
+def test_an_atlas_that_is_too_small_is_refused():
+    with pytest.raises(ValueError):
+        lugano_riva.atlas(np.random.default_rng(1), lambda A, rng: [A.put(str(i), case_kit.Image.new("RGBA", (1500, 700))) for i in range(4)])
+
+
+def test_trees_in_the_new_fronts_go(tmp_path):
+    d = tmp_path / "levels" / lugano_lago.LEVEL_NAME / "forest"
+    d.mkdir(parents=True)
+    F = lugano_vela.FACADES[0]().F
+    inside, road = [*map(float, F.W(5, -2, 272)),], [*map(float, F.W(5, 6, 272))]
+    f = d / "tree_beech_small_b.forest4.json"
+    f.write_text("".join(json.dumps({"pos": p}) + "\n" for p in (inside, road)))
+    os.link(f, tmp_path / "original.json")
+    assert lugano_riva.clear_trees(str(tmp_path), lugano_vela.FACADES) == 1
+    assert [json.loads(l)["pos"] for l in f.read_text().splitlines()] == [road]
+    assert len((tmp_path / "original.json").read_text().splitlines()) == 2
 
 
 def test_quay_and_trees_lie_in_the_box_of_the_step():

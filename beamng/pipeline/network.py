@@ -28,6 +28,8 @@ from scipy.spatial import cKDTree
 from config import DATA, WORK, ZONE, lv95_to_local
 import area
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+
 STEP = 2.0              # m between stations
 SNAP = 0.6              # m, line ends closer than this are one node
 CLIP = 30.0             # m, the network continues this far beyond the area
@@ -50,6 +52,15 @@ POLY_OVER = 2.0         # m a bridge measured in a survey bridge polygon may be 
 SKIP = {"Tunnel", "Unterfuehrung", "Unterfuehrung mit Treppe", "Galerie"}
 BRIDGE = {"Bruecke", "Bruecke mit Treppe", "Steg", "Bruecke mit Galerie"}
 UNDER = "Unterfuehrung"     # kept where it passes under a railway and under no road (underpasses())
+UNDER_COVER = 1.0           # m of ground over an underpass (median, dtm05): more and tunnels.py builds it (Ticino zones)
+SUNK_COVER, SUNK_DEEP = 2.0, 3.5    # m of ground over a plain road under a railway or a road: a buried stretch, its deepest place
+SUNK_MAX = 80.0             # m: longest such stretch; longer is no underpass
+SUNK_OVER = 3.5             # m between it and the line that crosses over it
+LINK_MAX = 15.0             # m: a line this short between two bridges, in the air, is a piece of their deck (deck_links)
+LINK_AIR, LINK_DZ = 1.0, 1.0        # m it hangs over the ground at least; m its two ends differ in height at most
+HANG, HANG_MAX = 1.0, 80.0          # m a road runs over the ground beside a bridge before it is one too; its longest stretch (hanging)
+HANG_NEAR, HANG_REST = 25.0, 4.0    # m to that bridge; m: a shorter rest of the line goes with it
+HANG_LONG, HANG_REST_A = 12.0, 30.0 # m of a motorway in the air that need no bridge beside them; its shorter rests
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
@@ -78,13 +89,146 @@ def load_lines():
             if not ins.any():
                 continue
             if ins.all():
-                out += over_underpass(p, Q)
+                out += plain(p, Q)
                 continue
             edges = np.flatnonzero(np.diff(np.r_[0, ins.astype(int), 0]))
             for a, b in zip(edges[::2], edges[1::2]):
                 if b - a >= 3:
-                    out += over_underpass(p, Qd[a:b])
+                    out += plain(p, Qd[a:b])
     return out
+
+
+def plain(props, Q):
+    """over_underpass of the line without its stretches under an embankment (sunk: tunnels.py builds them), its stretches in
+    the air beside a bridge made bridges (hanging)."""
+    return [o for p, q in sunk(props, Q) if p is props for h, r in hanging(p, q) for o in over_underpass(h, r)]
+
+
+_DECK_ENDS = None
+
+
+def deck_ends():
+    """cKDTree of the points, 2 m apart, of the road bridges of swissTLM3D in x, y, z; None without any."""
+    global _DECK_ENDS
+    if _DECK_ENDS is None:
+        f = os.path.join(DATA, "tlm", "TLM_STRASSE.json")
+        P = [densify(_local(part), 2.0) for ft in (json.load(open(f))["features"] if os.path.exists(f) else ())
+             if ft["props"].get("KUNSTBAUTE") in BRIDGE and CLASSES.get(ft["props"].get("OBJEKTART"), (0, ""))[1] == "road"
+             for part in ft["parts"] if len(part) > 1]
+        _DECK_ENDS = (cKDTree(np.concatenate(P)[:, :3]) if P else None,)
+    return _DECK_ENDS[0]
+
+
+def hanging(props, Q):
+    """Ticino zones, v3.8: [(props, piece)] of the road Q (n, 3), its stretches in the air beside a bridge as bridges (KUNSTBAUTE
+    Bruecke). swissTLM3D ends the bridge where the slip road leaves it: the slip road runs on HANG m or more over the terrain
+    model, which shows the ground under the deck, and took that height: 2.8 m down within 5 m at the exit of the A2 on the way
+    down from the Ceneri (ti_1_2, 6808, 17733), 3.6 and 4 m at Biasca (ti_2_3), 2.9 m at Mendrisio. A motorway needs no bridge
+    beside it and no limit: at Maroggia (ti_1_m2, 8922, -9536) the A2 stands on a structure along the slope for 750 m, the
+    terrain model shows the slope and the carriageway lay up to 5 m too low with a side of it missing."""
+    if not ZONE or (props.get("KUNSTBAUTE") or "Keine") not in ("Keine", "k_W") or \
+            CLASSES.get(props.get("OBJEKTART"), (0, ""))[1] != "road" or deck_ends() is None:
+        return [(props, Q)]
+    ground_over(Q[:2])
+    if _DTM is None:
+        return [(props, Q)]
+    P = densify(np.asarray(Q, np.float64)[:, :3], 1.0)
+    up = np.nan_to_num(P[:, 2] - np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64))
+    air = up >= HANG
+    if not air.any():
+        return [(props, Q)]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
+    e = np.flatnonzero(np.diff(np.r_[0, air.astype(int), 0]))
+    motorway = props["OBJEKTART"] in ("Autobahn", "Autostrasse")
+    rest = HANG_REST_A if motorway else HANG_REST
+    cuts = []
+    for a, b in zip(e[::2], e[1::2]):
+        b = min(b, len(P) - 1)
+        a = max(a - 1, 0)
+        if up[a:b + 1].max() > 30 or not (motorway and s[b] - s[a] >= HANG_LONG) and \
+                (s[b] - s[a] > HANG_MAX or deck_ends().query(P[a:b + 1, :3])[0].min() > HANG_NEAR):
+            continue
+        a, b = 0 if s[a] < HANG_REST else a, len(P) - 1 if s[-1] - s[b] < HANG_REST else b      # no crumbs of road
+        if cuts and s[a] - s[cuts[-1][1]] < rest:
+            cuts[-1] = (cuts[-1][0], b)
+        else:
+            cuts.append((a, b))
+    if not cuts:
+        return [(props, Q)]
+    out, last = [], 0
+    for a, b in cuts:
+        if a > last:
+            out.append((props, P[last:a + 1]))
+        out.append((dict(props, KUNSTBAUTE="Bruecke"), P[a:b + 1]))
+        last = b
+    if last < len(P) - 1:
+        out.append((props, P[last:]))
+    print("in the air beside a bridge: %s at %s" % (props.get("OBJEKTART"), ", ".join(
+        "%.0f, %.0f (%.0f m)" % (*P[(a + b) // 2, :2], s[b] - s[a]) for a, b in cuts)), flush=True)
+    return out
+
+
+_CROSSING = None
+
+
+def _crossing():
+    """(STRtree, [(n, 3)]) of the railways and roads that are in no tunnel: what a sunk road can pass under."""
+    global _CROSSING
+    if _CROSSING is None:
+        L = []
+        for layer in ("TLM_EISENBAHN", "TLM_STRASSE"):
+            f = os.path.join(DATA, "tlm", layer + ".json")
+            for ft in json.load(open(f))["features"] if os.path.exists(f) else ():
+                p = ft["props"]
+                if p.get("KUNSTBAUTE") not in SKIP and (p.get("OBJEKTART") in RAIL_KINDS
+                                                        or CLASSES.get(p.get("OBJEKTART"), (0, ""))[1] == "road"):
+                    L += [_local(part) for part in ft["parts"] if len(part) > 1]
+        _CROSSING = (shapely.STRtree([shapely.LineString(q[:, :2]) for q in L]), L)
+    return _CROSSING
+
+
+def sunk(props, Q):
+    """Ticino zones, v3.8: [(props, piece)] of the line Q (n, 3), cut where it runs under an embankment that the terrain model
+    shows though swissTLM3D calls it no underpass: a railway or a road crosses over the stretch and the ground lies SUNK_DEEP over
+    it. Those pieces are underpasses (KUNSTBAUTE Unterfuehrung). Three roads of Bellinzona went up 5 m onto the tracks."""
+    if not ZONE or (props.get("KUNSTBAUTE") or "Keine") != "Keine" or CLASSES.get(props.get("OBJEKTART"), (0, ""))[1] != "road":
+        return [(props, Q)]
+    ground_over(Q[:2])
+    if _DTM is None:
+        return [(props, Q)]
+    P = densify(np.asarray(Q, np.float64)[:, :3], 1.0)
+    up = np.nan_to_num(np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64) - P[:, 2])
+    if up.max() < SUNK_DEEP:
+        return [(props, Q)]
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
+    deep = up >= SUNK_COVER
+    e = np.flatnonzero(np.diff(np.r_[0, deep.astype(int), 0]))
+    cuts = []
+    for a, b in zip(e[::2], e[1::2]):
+        a, b = max(a - 1, 0), min(b, len(P) - 1)            # from the ground beside it
+        if s[a] < 2.0 or s[-1] - s[b] < 2.0 or s[b] - s[a] > SUNK_MAX or up[a:b + 1].max() < SUNK_DEEP:
+            continue
+        g = shapely.LineString(P[a:b + 1, :2])
+        tree, L = _crossing()
+        for i in tree.query(g, predicate="crosses"):
+            c = shapely.LineString(L[i][:, :2])
+            x = shapely.get_coordinates(g.intersection(c))
+            if len(x):
+                pt = shapely.Point(x[0])
+                z = [np.interp(h.project(pt), np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))], q[:, 2])
+                     for h, q in ((c, L[i]), (g, P[a:b + 1]))]
+                if z[0] - z[1] >= SUNK_OVER:
+                    cuts.append((a, b))
+                    break
+    if not cuts:
+        return [(props, Q)]
+    out, last = [], 0
+    for a, b in cuts:
+        out += [(props, P[last:a + 1]), (dict(props, KUNSTBAUTE=UNDER), P[a:b + 1])]
+        last = b
+        print("under an embankment: %s %s at %.0f, %.0f, %.0f m long" % (props.get("OBJEKTART"), props.get("STRNAME") or "", *P[(a + b) // 2, :2],
+                                                                        s[b] - s[a]), flush=True)
+    return out + [(props, P[last:])]
 
 
 _UNDER = None
@@ -96,11 +240,31 @@ def _local(part):
     return np.column_stack([x, y, P[:, 2]])
 
 
+_DTM = None
+
+
+def ground_over(Q):
+    """Median height of the ground (dtm05) over the line Q (n, 3), m; 0 without the terrain model."""
+    global _DTM
+    from geo import Grid
+    if _DTM is None:
+        try:
+            _DTM = Grid.load(os.path.join(WORK, "dtm05.npz"))
+        except (FileNotFoundError, OSError):
+            return 0.0
+    P = densify(Q, 1.0)
+    return float(np.nanmedian(np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64) - P[:, 2]))
+
+
 def underpasses():
     """v3.0.40 patch: the underpasses of swissTLM3D kept in the network: KUNSTBAUTE Unterfuehrung lines that cross a
     railway (TLM_EISENBAHN, not in a tunnel) and cross no road (a line of kind "road"; a path beside the tracks may
     pass over them). The underpass of Caslano station also runs under the Via Cantonale and stays out (a road over it
-    would be cut). Returns ([(props, (n, 3) local x, y, z)], the area over them where a line higher by UNDER_Z m is a
+    would be cut).
+    Ticino zones, v3.8: the ground decides, not what passes over. Where the terrain model shows the lower road (a cutting
+    under a motorway bridge that swissTLM3D does not call one) a road underpass is kept, whatever crosses it; where it
+    shows the embankment over it, it is a short tunnel (tunnels.py). Up to v3.7 every road under another road was left
+    out: Via Senago at Lugano Sud ended three times against the A2 and its ramps. Returns ([(props, (n, 3) local x, y, z)], the area over them where a line higher by UNDER_Z m is a
     bridge (shapely, None without any), cKDTree and heights of their points every metre). Once per process."""
     global _UNDER
     if _UNDER is not None:
@@ -130,18 +294,29 @@ def underpasses():
             g = shapely.LineString(Q[:, :2])
             if not g.intersects(zone):
                 continue
+            if ZONE and CLASSES[p["OBJEKTART"]][1] == "road":
+                if ground_over(Q) <= UNDER_COVER:
+                    kept.append((p, Q))
+                continue
             under_rail = any(g.crosses(rails[i]) for i in rt.query(g))
             under_road = any(g.crosses(roads[i]) for i in ot.query(g))
             if under_rail and not under_road:
                 kept.append((p, Q))
     if not kept:
         return _UNDER
-    over = shapely.union_all([shapely.LineString(Q[:, :2]).buffer(CLASSES[p["OBJEKTART"]][0] / 2 + UNDER_CLEAR)
-                              for p, Q in kept])
+    over = []
+    for p, Q in kept:
+        g, half = shapely.LineString(Q[:, :2]), CLASSES[p["OBJEKTART"]][0] / 2 + UNDER_CLEAR
+        if ZONE and CLASSES[p["OBJEKTART"]][1] == "road":
+            half += 0.2 * CLASSES[p["OBJEKTART"]][0] + 0.5   # as wide as the survey may find it (the lines' width comes later)
+            if p.get("RICHTUNGSG") == "Wahr":           # drawn on the left edge (carriageways.py)
+                g = g.offset_curve(-CLASSES[p["OBJEKTART"]][0] / 2)
+        over.append(g.buffer(half))
+    over = shapely.union_all(over)
     pts = np.concatenate([densify(Q, 1.0) for _, Q in kept])
     shapely.prepare(over)
     _UNDER = (kept, over, cKDTree(pts[:, :2]), pts[:, 2])
-    print("underpasses under the railway kept: %s" % ", ".join("%s %s at %.0f, %.0f" % (
+    print("underpasses kept: %s" % ", ".join("%s %s at %.0f, %.0f" % (
         p.get("OBJEKTART"), p.get("STRNAME") or "", Q[:, 0].mean(), Q[:, 1].mean()) for p, Q in kept), flush=True)
     return _UNDER
 
@@ -410,6 +585,38 @@ class LakeCut:
         return g.difference(shapely.union_all(wet))
 
 
+def deck_links(lines, ends):
+    """Ticino zones: the short lines that join two lanes on a bridge (swissTLM3D "Verbindung", where a slip road leaves a
+    viaduct) are no bridges in swissTLM3D. Such a line took the height of the ground under the deck and pulled the
+    viaducts it joins down to it: at Goeschenen (ti_m3_9, -22477, 75527) the slip road ran 1.5 m over the motorway it crosses
+    and 1.1 m over the lane that leaves it. A road of LINK_MAX m or less between the ends of two road bridges that runs
+    LINK_AIR m or more over the ground is a bridge too, and its two ends (two lanes side by side) are on one height.
+    Changes the lines in place; returns {node: the node whose height it shares}."""
+    on = set()
+    for (p, _), e in zip(lines, ends):
+        if (p.get("KUNSTBAUTE") or "Keine") in BRIDGE and CLASSES[p["OBJEKTART"]][1] == "road":
+            on.update(int(n) for n in e)
+    same = {}
+
+    def root(n):
+        while n in same:
+            n = same[n]
+        return n
+    for k, (p, L) in enumerate(lines):
+        a, b = (int(n) for n in ends[k])
+        if (p.get("KUNSTBAUTE") or "Keine") in BRIDGE | SKIP or CLASSES[p["OBJEKTART"]][1] != "road" or a == b or \
+                a not in on or b not in on or abs(L[0, 2] - L[-1, 2]) > LINK_DZ or \
+                np.linalg.norm(np.diff(L[:, :2], axis=0), axis=1).sum() > LINK_MAX or ground_over(L) > -LINK_AIR:
+            continue
+        lines[k] = (dict(p, KUNSTBAUTE="Bruecke"), L)
+        a, b = sorted((root(a), root(b)))
+        if a != b:
+            same[b] = a
+    if same:
+        print("links between lanes on a bridge, bridges too: %d" % len(same), flush=True)
+    return {n: root(n) for n in same}
+
+
 def dry_ends(lines, ends, node_pos):
     """v3.0.40: cut every dead end that runs down into the lake where the ground (dtm05) reaches the lake level + WET;
     its node moves to the cut. A line wholly in the water is dropped. Returns the lines and their ends."""
@@ -448,76 +655,19 @@ def dry_ends(lines, ends, node_pos):
     return out_l, np.array(out_e).reshape(-1, 2)
 
 
-MOTORWAY_SEP = ("Autobahn", "Autostrasse")
-MEDIAN = 3.0            # m between the two carriageways of a motorway (Lugano, cadastral survey: 2.5-4 m)
-TWIN_REACH = 12.0       # m: the other carriageway's line this close is the twin
-
-
-def separate_carriageways(lines, ends, node_pos):
-    """The two carriageways of a motorway apart (Ticino zones, 2026-10-28). swissTLM3D draws a motorway as one line
-    per carriageway (RICHTUNGSG), but they lie 2.5-4 m apart along the median (the A2 at Lugano: survey carriageways
-    11 m wide at -11.5..-0.5 and 2.5..14.3 m across one line), not in the carriageways' middles: meshed 11 m wide on
-    them, the two overlapped into one 14 m slab and the motorway was half as wide as it is. Each line moves away from
-    its twin until the two are a carriageway + MEDIAN apart (measure_width then centres it on the survey); the end
-    nodes move by the mean of their lines' moves, so the ramps stay joined. Returns the lines (node_pos in place)."""
-    from scipy.ndimage import gaussian_filter1d
-    from scipy.spatial import cKDTree
-    mw = [k for k, (props, L) in enumerate(lines)
-          if props.get("OBJEKTART") in MOTORWAY_SEP and props.get("RICHTUNGSG") == "Wahr" and len(L) >= 2]
-    if len(mw) < 2:
-        return lines
-    dense = {k: densify(lines[k][1], 2.0) for k in mw}
-    pts = np.concatenate([dense[k][:, :2] for k in mw])
-    owner = np.concatenate([np.full(len(dense[k]), k) for k in mw])
-    zs = np.concatenate([dense[k][:, 2] for k in mw])
-    tree = cKDTree(pts)
-    node_moves = {}
-    out = list(lines)
-    moved = 0
-    for k in mw:
-        props, _ = lines[k]
-        Q = dense[k].copy()
-        nominal = CLASSES[props["OBJEKTART"]][0]
-        T = np.gradient(Q[:, :2], axis=0)
-        T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
-        N = np.column_stack([-T[:, 1], T[:, 0]])
-        shift = np.zeros(len(Q))
-        for i, lst in enumerate(tree.query_ball_point(Q[:, :2], TWIN_REACH)):
-            best = None
-            for j in lst:
-                if owner[j] == k or abs(zs[j] - Q[i, 2]) > 3.0:
-                    continue
-                d = pts[j] - Q[i, :2]
-                if abs(float(d @ T[i])) > 0.5 * TWIN_REACH:
-                    continue
-                n = float(d @ N[i])
-                if best is None or abs(n) < abs(best):
-                    best = n
-            if best is not None:
-                need = max(0.0, (nominal + MEDIAN - abs(best)) / 2)
-                shift[i] = -np.sign(best) * min(need, nominal / 2)
-        if not shift.any():
-            continue
-        shift = gaussian_filter1d(shift, 4.0, mode="nearest")
-        Q[:, :2] += N * shift[:, None]
-        out[k] = (props, Q)
-        moved += 1
-        for e, i in ((0, 0), (1, -1)):
-            node_moves.setdefault(int(ends[k][e]), []).append(N[i] * shift[i])
-    for nd, v in node_moves.items():
-        node_pos[nd] = node_pos[nd] + np.mean(v, axis=0)
-    print("motorway carriageways moved apart: %d of %d lines" % (moved, len(mw)), flush=True)
-    return out
-
-
 def build():
     lines = load_lines()
     ends, node_pos = nodes_of(lines)
     lines, ends = dry_ends(lines, ends, node_pos)
-    if ZONE:
-        lines = separate_carriageways(lines, ends, node_pos)
     polys = av_carriageway()
     bpolys = av_bridges()
+    fits, same = {}, {}
+    if ZONE:
+        same = deck_links(lines, ends)
+    if ZONE:                                            # v3.8: one-way lines are drawn on the left edge
+        import carriageways
+        lines, fits = carriageways.fit(lines, ends, node_pos, CLASSES, polys, bpolys,
+                                       lambda p: (p.get("KUNSTBAUTE") or "Keine") in BRIDGE)
     over = bridge_overrides()
     survey = {t for t, b in over.items() if b.get("deck") == "survey"}
     spoly = []
@@ -529,15 +679,19 @@ def build():
         nominal, kind, lc = CLASSES[cls]
         L = L.copy()
         L[0, :2], L[-1, :2] = node_pos[na], node_pos[nb]
+        if k in fits:                                   # its measured width goes along as columns
+            L = np.column_stack([L, fits[k][0], fits[k][1]])
         Q, s = resample(L, STEP)
         if len(Q) < 2:
             continue
+        fitted = Q[:, 3:] if k in fits else None
+        Q = Q[:, :3]
         T = np.gradient(Q[:, :2], axis=0)
         T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
         N = np.column_stack([-T[:, 1], T[:, 0]])
         structure = props.get("KUNSTBAUTE") or "Keine"
         width, off = measure_width(Q[:, :2], N, polys, nominal) if kind == "road" else (np.full(len(Q), np.nan),) * 2
-        on_bridge = kind == "road" and structure in BRIDGE and props.get("UUID") not in survey
+        on_bridge = fitted is None and kind == "road" and structure in BRIDGE and props.get("UUID") not in survey
         if on_bridge and bpolys and np.isnan(width).any():  # v3.1: the bridge polygons where there is no carriageway
             wb, ob = measure_width(Q[:, :2], N, bpolys, nominal)
             fill = np.isnan(width) & np.isfinite(wb) & (wb - 2 * BRIDGE_RIM > 0.5 * nominal)
@@ -546,7 +700,9 @@ def build():
             fill = np.zeros(len(Q), bool)
         # smooth the measurements along the line; ends stay on the nodes
         good = ~np.isnan(width)
-        if good.sum() >= 3:
+        if fitted is not None:
+            width, good = fitted[:, 0], fitted[:, 1] > 0.5
+        elif good.sum() >= 3:
             wf = np.where(good, width, np.nanmedian(width))
             of = np.where(good, off, 0.0)
             wf = median_filter(wf, 7, mode="nearest")
@@ -575,7 +731,7 @@ def build():
         sx.append(Q[:, 0]); sy.append(Q[:, 1]); sz.append(Q[:, 2]); sss.append(s)
         sseg.append(np.full(len(Q), len(segs) - 1)); sidx.append(np.arange(len(Q)))
         nd = np.full(len(Q), -1)
-        nd[0], nd[-1] = na, nb
+        nd[0], nd[-1] = same.get(int(na), na), same.get(int(nb), nb)     # whose height it shares (network_surface.unknowns)
         snode.append(nd); sw.append(width); sgood.append(good if good.sum() >= 3 else np.zeros(len(Q), bool))
         spoly.append(bool(fill.mean() >= 0.5) and good.sum() >= 3)
     capped = cap_bridge_polygons(segs, sx, sy, sw, spoly)

@@ -3,8 +3,11 @@ malcantone e per tutto il ticino fai una specie di media"): finishing step `cart
 
 Where: only where Mapillary saw a billboard (map feature object--billboard, triangulated from several photos,
 dati/billboards_mly.json from mly_points.py), never invented spots. The point is snapped to the nearest AI road
-(within SNAP m) and the board stands beside the carriageway, parallel to it, facing the traffic, at least CLEAR m
-from the road edge; a board that would touch a building is slid along the road, else left out.
+(within SNAP m) and the board stands beside the carriageway, parallel to it, facing the traffic, on free ground of the
+level as built (class Around): CLEAR m from the asphalt (at least CLEAR_MIN), off yards, pavements, paths, rails and
+water, clear of houses, walls, rails, signs, lamps and trunks, seen from the road and out of the sight of whoever comes
+out of a side road. Where the first place is not free it slides along or away from the road, else it is left out.
+(Until 2026-12-25 it kept clear of the AI lines with their nominal width only, and boards stood on the asphalt.)
 
 What: the Swiss roadside "F12" board (268.5 x 128 cm poster, the common format of the APG|SGA type boards seen on
 the photos of the Malcantone, and the LA SELVAGGINA board of pura_cantonale): a grey aluminium frame 6 cm proud, two
@@ -12,10 +15,13 @@ grey posts, the poster from 1.0 m over the ground, a plain grey back. Two boards
 group (points within PAIR m). The posters are parody ads of the chains of shopfronts.BRANDS (the same names as the
 hand-made shops: MIGRUS, DINNER, Coup, LIDAL ...) with generic Italian slogans: no made-up local business.
 
-Pieces go in MissionGroup/props/cartelloni (one shape per 512 m tile). Not idempotent (refuses a level that has it).
-    python cartelloni.py <level root>
+Pieces go in MissionGroup/props/cartelloni (one shape per 512 m tile). On a level that has the boards already (a
+released one too, with .cdae shapes and streamed tiles) the step reads them from their shapes, leaves those that stand
+well, moves the others to the nearest free place or takes them away: a second run finds nothing to do and writes nothing.
+    python cartelloni.py <level root> [report.json]
+    python cartelloni.py --check <level root> [report.json]     the boards that stand badly, and why; writes nothing
 """
-import json, math, os, shutil, sys, tempfile, time, zipfile
+import json, math, os, re, sys, tempfile, time, uuid
 import numpy as np
 import shapely
 from scipy.spatial import cKDTree
@@ -23,8 +29,8 @@ import bng
 import case_auto as ca
 import catene
 import lamps as pl
+import level_shapes as ls
 import shopfronts as sf
-import sidewalks
 from config import ZONE
 
 LEVEL_NAME = ca.LEVEL_NAME
@@ -33,8 +39,21 @@ D = "art/shapes/props/cartelloni"
 DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 POINTS = os.path.join(DATI, "billboards_mly.json")
 SNAP = 18.0                 # m: a Mapillary point further from any AI road is left out
-CLEAR = 1.3                 # m from the road edge to the board
-BACK = 4.0                  # m: at most this far from the road edge
+# distances: guides of the cantons for boards up to 7 m2 (an F12 is 3.4): 2 m from the carriageway (SZ), 3 m (AG); the
+# federal rule (OSStr/SSV art. 96) forbids what hides road users at junctions and exits or stands in the way on pavements
+CLEAR = 2.0                 # m from the asphalt to the board
+CLEAR_MIN = 1.2             # m: where there is no room for CLEAR; a board that stands already stays from here on
+BACK = 6.0                  # m: at most this far from the asphalt, to be read from a car
+REACH = 40.0                # m round a board: what is looked at, also how far a side road's mouth matters
+SLIDES = (0.0, 2.5, -2.5, 5.0, -5.0, 7.5, -7.5, 10.0, -10.0, 13.0, -13.0, 16.0, -16.0, 20.0, -20.0, 24.0, -24.0, 28.0,
+          -28.0)            # m along the road
+PAVED_GAP = 0.3             # m from yards, parking bays, pavements, paths, islands, tracks, water
+THING_GAP = 0.3             # m from walls, rails, signs, lamps
+TRUNK_GAP = 0.6             # m from the middle of a trunk
+EYE = 3.0                   # m behind the main road's edge: the eyes of who comes out of a side road (VSS 40 273a)
+SIGHT = 30.0                # m along the main road that they must see past a board
+LEVEL_ROAD = (-1.2, 2.0)    # m, the board's ground under / over the road
+TILT = 0.8                  # m, the most its two ends may differ
 POSTER = (2.685, 1.28)      # m, F12
 FRAME = 0.06
 FOOT = 1.0                  # m: poster bottom over the ground
@@ -47,6 +66,7 @@ BLD_GAP = 0.6               # m from any wall point
 TILE = 512.0
 NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
     "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
+    "ti_1_2": [(5010.0, 17870.0, 5945.0, 17992.0)],       # Cadenazzo by hand: its boards stand where the photos show them
 }
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)
@@ -178,47 +198,250 @@ def groups(pts):
     return [(pts[lab == g].mean(0), int((lab == g).sum())) for g in range(k)]
 
 
-def place(c0, ai, aitree, wtree, wpts, n_boards):
-    """(centre (2,), t (2,) along the road, f (2,) facing the road, width) of the boards, or None."""
-    d, i = aitree.query(c0)
-    if d > SNAP:
-        return None
-    q = ai[i, :2]
-    near = ai[aitree.query_ball_point(q, 6.0), :2]
-    if len(near) < 2:
-        return None
-    u, s, vt = np.linalg.svd(near - near.mean(0))
-    t = vt[0] / np.linalg.norm(vt[0])
-    n = np.array([-t[1], t[0]])
-    side = 1.0 if (c0 - q) @ n >= 0 else -1.0
-    hw = ai[i, 2]
-    off = float(np.clip(abs((c0 - q) @ n), hw + CLEAR, hw + BACK))
-    width = n_boards * (POSTER[0] + 2 * FRAME) + (n_boards - 1) * 0.3
-    for slide in (0.0, 2.5, -2.5, 5.0, -5.0):
-        for extra in (0.0, 0.8, 1.6):
-            c = q + n * side * (off + extra) + t * slide
-            ends = [c + t * (width / 2 + 0.3), c - t * (width / 2 + 0.3), c]
-            # every end clear of the carriageway of any road
-            ok = True
-            for e in ends:
-                for j in aitree.query_ball_point(e, 15.0):
-                    if np.hypot(*(ai[j, :2] - e)) - ai[j, 2] < CLEAR - 0.2:
-                        ok = False
-                        break
-                if not ok:
-                    break
-            if not ok:
+def axes(rows):
+    """(x, y, z, half width, tangent x, y, road) every 1 m along the AI roads."""
+    out = []
+    for k, r in enumerate(rows):
+        if r.get("class") != "DecalRoad" or len(r.get("nodes", [])) < 2:
+            continue
+        N = np.asarray(r["nodes"], np.float64)
+        d = np.diff(N[:, :2], axis=0)
+        L = np.hypot(*d.T)
+        for a, b, v, l in zip(N[:-1], N[1:], d, L):
+            if l > 1e-6:
+                q = a + (b - a) * np.linspace(0, 1, max(int(math.ceil(l)), 1) + 1)[:, None]
+                out.append(np.c_[q[:, :3], q[:, 3] / 2, np.tile(v / l, (len(q), 1)), np.full(len(q), k)])
+    return np.concatenate(out) if out else np.zeros((0, 7))
+
+
+def mouths(rows, ax, tree):
+    """[(mouth (2,), eye (2,), direction (2,) of the main road)] of the side roads that end at a road that goes on."""
+    out = []
+    for k, r in enumerate(rows):
+        N = np.asarray(r.get("nodes", []), np.float64)
+        if r.get("class") != "DecalRoad" or len(N) < 2:
+            continue
+        for M in (N, N[::-1]):
+            e = M[0, :2]
+            far = M[np.hypot(*(M[:, :2] - e).T) > 3.0]
+            if not len(far):
                 continue
-            if wtree is not None:
-                hit = False
-                for e in np.linspace(c - t * width / 2, c + t * width / 2, 7):
-                    if wtree.query_ball_point(e, BLD_GAP + 0.15):
-                        hit = True
-                        break
-                if hit:
+            u = (far[0, :2] - e) / np.hypot(*(far[0, :2] - e))
+            near = [i for i in tree.query_ball_point(e, 3.0) if ax[i, 6] != k and abs(ax[i, 4:6] @ u) < 0.8
+                    and abs(ax[i, 2] - M[0, 2]) < 2.0]
+            for i in sorted(near, key=lambda i: np.hypot(*(ax[i, :2] - e))):
+                t = ax[i, 4:6]
+                on = [any(abs(ax[j, 4:6] @ t) > 0.8 for j in tree.query_ball_point(e + s * 8.0 * t, 3.0)) for s in (1, -1)]
+                if all(on):
+                    out.append((e, e + u * (ax[i, 3] + EYE), t))
+                    break
+    return out
+
+
+CARRIAGE = re.compile(r"^mp_road_(?!wall)")
+FLAT = re.compile(r"^mp_(hard_|path_|sidewalk|island_top|island_kerb|rb_grass)")
+SKIP_GROUPS = re.compile(r"^(roads/markings|level_objects/(backdrop|terrain_skin)|landmarks$|props/cartelloni$)")
+LOW_PLANTS = re.compile(r"^(edge_|lush_|italy_guardrails)")
+BUSH = re.compile(r"^(skin_|fluffy|generibush|cypress_hedge)")
+THINGS = "road paved building thing trunk bush".split()
+
+
+def footprint(c, t, f, width):
+    """The ground a board takes: frame in front, posts behind."""
+    a, b = c + f * 0.06, c - f * 0.16
+    return shapely.polygons([a - t * width / 2, a + t * width / 2, b + t * width / 2, b - t * width / 2])
+
+
+def board_width(n):
+    return n * (POSTER[0] + 2 * FRAME) + (n - 1) * 0.3
+
+
+class Around:
+    """What the level has round the places C (k, 2): the asphalt and the paved ground as built, and everything a board
+    must not touch, as outlines seen from above with their heights."""
+
+    def __init__(self, zi, lv, C, ground, L=None):
+        self.ground = ground
+        L = L or ls.LevelShapes(zi, lv)
+        f = f"{lv}/main/MissionGroup/AIRoads/items.level.json"
+        rows = ls.read_rows(zi, f) if f in zi.NameToInfo else []
+        self.ax = axes(rows)
+        self.tree = cKDTree(self.ax[:, :2] if len(self.ax) else np.full((1, 2), 1e9))
+        self.mouths = mouths(rows, self.ax, self.tree)
+        self.mtree = cKDTree([m[0] for m in self.mouths]) if self.mouths else None
+        C = np.asarray(C, float).reshape(-1, 2)
+        near = cKDTree(C if len(C) else np.full((1, 2), 1e9))
+        geo, zs, kind = [], [], []
+
+        def add(k, g, z0, z1):
+            geo.append(g), zs.append(np.c_[z0, z1]), kind.append(np.full(len(g), THINGS.index(k)))
+        for s in L.shapes:
+            if SKIP_GROUPS.match(s.group) or "backfill" in s.file:
+                continue
+            if s.file.endswith(".cdae"):              # (a .dae has no bounds of its own: it is read)
+                b = L.bounds(s)
+                if b is not None and near.query((b[0] + b[1])[:2] / 2)[0] > np.hypot(*(b[1] - b[0])[:2]) / 2 + REACH:
                     continue
-            return c, t, -n * side, width
-    return None
+            for mat, V, T in ls.parts_of(zi.read(s.file), s.file):
+                if not len(T):
+                    continue
+                t = s.world(V)[T]
+                m = t.mean(1)[:, :2]
+                t = t[near.query(m)[0] <= np.linalg.norm(t[:, :, :2] - m[:, None], axis=2).max(1) + REACH]
+                k = self.kind(s.group, ls.plain(mat))
+                if k is None or not len(t):
+                    continue
+                if k in ("road", "paved"):
+                    n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+                    t = t[np.abs(n[:, 2]) > 0.3 * np.maximum(np.linalg.norm(n, axis=1), 1e-12)]
+                if len(t):
+                    g = shapely.convex_hull(shapely.multipoints(t[:, :, :2].reshape(-1, 2), indices=np.repeat(np.arange(len(t)), 3)))
+                    add(k, g, t[:, :, 2].min(1), t[:, :, 2].max(1))
+        for P, k in self.models(zi, lv):
+            P = P[near.query(P[:, :2])[0] <= REACH] if len(P) else P
+            if len(P):
+                add(k, shapely.points(P[:, :2]), P[:, 2], P[:, 2] + 3.0)
+        self.geo = np.concatenate(geo) if geo else np.zeros(0, object)
+        self.z = np.concatenate(zs) if zs else np.zeros((0, 2))
+        self.kinds = np.concatenate(kind) if kind else np.zeros(0, int)
+        self.index = shapely.STRtree(self.geo)
+
+    @staticmethod
+    def kind(group, mat):
+        if group.startswith("roads/"):
+            return "road" if CARRIAGE.match(mat) else "paved" if FLAT.match(mat) else None if mat.startswith("mp_wear") else "thing"
+        if group.startswith("level_objects/Water"):
+            return "paved"
+        return "building" if group.startswith("buildings") else "thing"
+
+    @staticmethod
+    def models(zi, lv):
+        """[(positions (k, 3), kind)] of the game's own models, the trunks and the guard rails."""
+        out, P = [], []
+        for n in zi.namelist():
+            if n.startswith(f"{lv}/main/MissionGroup/") and n.endswith("items.level.json"):
+                P += [o["position"] for o in ls.read_rows(zi, n) if o.get("class") == "TSStatic" and o.get("position")
+                      and o.get("shapeName", "").lstrip("/") not in zi.NameToInfo]
+            elif n.startswith(f"{lv}/forest/") and n.endswith(".forest4.json") and not LOW_PLANTS.match(os.path.basename(n)):
+                Q = [o["pos"] for o in ls.read_rows(zi, n) if o.get("pos")]
+                b = os.path.basename(n)
+                out.append((np.asarray(Q, float).reshape(-1, 3),
+                            "thing" if b.startswith("prop_") else "bush" if BUSH.match(b) else "trunk"))
+        out.append((np.asarray(P, float).reshape(-1, 3), "thing"))
+        import guardrail_mesh
+        p, R, _ = guardrail_mesh.read_modules(zi)
+        if len(p):
+            u = np.arange(-1.5, 1.51, 0.25)
+            out.append(((p[None] + u[:, None, None] * R[None, :, 0]).reshape(-1, 3), "thing"))
+        return out
+
+    def near(self, g, dist, k, z0, z1):
+        """The things of kind k within dist m of the outline g whose heights meet z0..z1."""
+        i = self.index.query(g, predicate="dwithin", distance=dist)
+        i = i[self.kinds[i] == THINGS.index(k)]
+        return i[(self.z[i, 1] > z0) & (self.z[i, 0] < z1)]
+
+    def faults(self, c, t, f, width, clear=CLEAR_MIN, first=False):
+        """Why a board must not stand here ([]: it may). first: the first reason will do."""
+        out = []
+        g = footprint(c, t, f, width)
+        hs = [self.ground(*(c + t * width * u)) for u in (-0.5, 0.0, 0.5)]
+        z, top = hs[1], max(hs) + FOOT + POSTER[1] + FRAME
+
+        def bad(why):
+            out.append(why)
+            return first
+        i = self.near(g, clear, "road", z - 2.5, z + 3.5)
+        if len(i):
+            d = float(shapely.distance(g, self.geo[i]).min())
+            if bad("on the road" if d <= 0 else "under 0.5 m from the road" if d < 0.5 else "near the road"):
+                return out
+        # a road without asphalt of its own: its nominal width
+        a = self.ax[self.tree.query_ball_point(c, width / 2 + 15.0)] if len(self.ax) else self.ax
+        a = a[np.abs(a[:, 2] - z) < 3.5]
+        if (shapely.distance(g, shapely.points(a[:, :2])) < a[:, 3] + clear - 0.2).any() and not any(
+                w.endswith("road") for w in out) and bad("near the road"):
+            return out
+        if len(self.near(g, PAVED_GAP, "paved", z - 1.5, z + 1.5)) and bad("on paved ground"):
+            return out
+        if len(self.near(g, BLD_GAP + 0.15, "building", min(hs) + 0.25, top)) and bad("in a house"):
+            return out
+        if (len(self.near(g, THING_GAP, "thing", min(hs) + 0.25, top)) or len(self.near(g, TRUNK_GAP, "trunk", z - 2, top))) \
+                and bad("in another object"):
+            return out
+        d, j = self.tree.query(c)
+        if np.isfinite(d) and d < 100:
+            if (max(hs) - min(hs) > TILT or not LEVEL_ROAD[0] <= z - self.ax[j, 2] <= LEVEL_ROAD[1]) and bad("on a bank"):
+                return out
+            eye = shapely.linestrings([c + f * 0.4, self.ax[j, :2]])
+            hides = max(hs) + FOOT + 0.4
+            if any(len(k[self.z[k, 1] > hides]) for k in (self.near(eye, 0.0, w, z, top) for w in ("building", "thing"))) \
+                    and bad("behind something"):
+                return out
+        if self.mtree is not None:
+            for j in self.mtree.query_ball_point(c, REACH):
+                m, eye, t2 = self.mouths[j]
+                if any(shapely.intersects(g, shapely.linestrings([eye, m + s * SIGHT * t2])) for s in (1, -1)):
+                    bad("hides a junction")
+                    break
+        return out
+
+    def hidden(self, c, t, f, width):
+        """Whether a bush stands between the board and the road (a place without one is looked for first)."""
+        z = self.ground(*c)
+        d, j = self.tree.query(c)
+        q = self.ax[j, :2]
+        strip = shapely.polygons([c - t * width / 2, c + t * width / 2, q + t * 2.0, q - t * 2.0])
+        return len(self.near(strip, 0.5, "bush", z - 2.0, z + 3.0)) > 0
+
+    def place(self, c0, n_boards, others=()):
+        """(centre (2,), t (2,) along the road, f (2,) facing the road, width) of the boards, or None. others: [(centre,
+        facing)] of boards to keep the distances of thin() from."""
+        d, i = self.tree.query(c0)
+        if d > SNAP:
+            return None
+        width = board_width(n_boards)
+        q0, t0 = self.ax[i, :2], self.ax[i, 4:6]
+        side = 1.0 if (c0 - q0) @ np.array([-t0[1], t0[0]]) >= 0 else -1.0
+        tries = []
+        for slide in SLIDES:                          # the road's own bend is followed: its nearest point there
+            d, j = self.tree.query(q0 + t0 * slide)
+            if d > 4.0:
+                continue
+            near = self.ax[self.tree.query_ball_point(self.ax[j, :2], 6.0)]
+            near = near[near[:, 6] == self.ax[j, 6]]
+            t = near[:, 4:6].mean(0)
+            t = t / max(np.hypot(*t), 1e-9) if np.hypot(*t) > 0.5 else self.ax[j, 4:6]
+            t = t if t @ t0 >= 0 else -t
+            n = np.array([-t[1], t[0]]) * side
+            q, hw = self.ax[j, :2], self.ax[j, 3]
+            first = hw + CLEAR_MIN
+            want = max(float(abs((c0 - q0) @ np.array([-t0[1], t0[0]]))), first)
+            for off in np.arange(first, hw + BACK + 3.01, 0.4):       # (the asphalt may be 3 m wider than the AI road)
+                tries.append((abs(slide) + 2.0 * abs(off - want), slide, q + n * off, t, -n))
+        tries.sort(key=lambda r: (r[0], r[1]))
+        others = [o for o in others if np.hypot(*(o[0] - c0)) < 100.0]
+        tries = [r for r in tries if not crowded(r[2], r[4], others)]
+        # most places lie on asphalt: those go at once, the others are looked at one by one
+        z = np.array([self.ground(*r[2]) for r in tries])
+        G = np.array([footprint(c, t, f, width) for _, _, c, t, f in tries])
+        on = np.zeros(len(tries), bool)
+        for k, dist, lo, hi in (("road", CLEAR_MIN, 2.5, 3.5), ("paved", PAVED_GAP, 1.5, 1.5)) if len(tries) else ():
+            i, j = self.index.query(G, predicate="dwithin", distance=dist)
+            on[i[(self.kinds[j] == THINGS.index(k)) & (self.z[j, 1] > z[i] - lo) & (self.z[j, 0] < z[i] + hi)]] = True
+        tries = [r for r, o in zip(tries, on) if not o]
+        for clear, bushes in ((CLEAR, False), (CLEAR_MIN, False), (CLEAR_MIN, True)):
+            for _, _, c, t, f in tries:
+                if not self.faults(c, t, f, width, clear, first=True) and len(self.near(
+                        footprint(c, t, f, width), BACK, "road", -1e9, 1e9)) and (bushes or not self.hidden(c, t, f, width)):
+                    return c, t, f, width
+        return None
+
+
+def crowded(c, f, others):
+    """Whether a board at c facing f stands too near one of others: [(centre, facing)]."""
+    return any(math.hypot(c[0] - o[0], c[1] - o[1]) < (SAME_SIDE if f[0] * g[0] + f[1] * g[1] > 0.5 else ANY_SIDE)
+               for o, g in others)
 
 
 def thin(spots):
@@ -246,14 +469,187 @@ def in_square(c, zone):
     return any(x0 <= c[0] <= x1 and y0 <= c[1] <= y1 for x0, y0, x1, y1 in NO_BOARDS.get(zone, ()))
 
 
+def spots_there(zi, L):
+    """The boards of a level, read from their shapes: ([(centre, t, f, boards, [poster index])], {material: its name here})."""
+    P, names = [], {}
+    for s in L.shapes:
+        if s.group != f"props/{GROUP}":
+            continue
+        for mat, V, T, U in _poster_parts(zi.read(s.file), s.file):
+            names[ls.plain(mat)] = mat
+            if ls.plain(mat) != "mp_cart_poster":
+                continue
+            W, U = s.world(V)[T], U[T]
+            for k in range(0, len(T) - 1, 2):
+                q, u = W[k:k + 2].reshape(-1, 3), U[k:k + 2].reshape(-1, 2)
+                n = np.cross(q[1] - q[0], q[2] - q[0])[:2]
+                f = n / np.hypot(*n)
+                P.append(((q[:, :2].min(0) + q[:, :2].max(0)) / 2 - f * 0.051, f, (u.min(0) + u.max(0)) / 2))
+    out, used = [], set()
+    for i, (c, f, u) in enumerate(P):
+        if i in used:
+            continue
+        t = np.array([f[1], -f[0]])
+        pair = next((j for j in range(len(P)) if j > i and j not in used and P[j][1] @ f > 0.999
+                     and abs(np.hypot(*(P[j][0] - c)) - POSTER[0] - 2 * FRAME - 0.3) < 0.05), None)
+        two = [i] if pair is None else sorted((i, pair), key=lambda j: P[j][0] @ t)
+        used.update(two)
+        out.append((np.mean([P[j][0] for j in two], 0), t, f, len(two), [P[j][2] for j in two]))
+    return out, names
+
+
+def _poster_parts(data, name):
+    """[(material, V, T counter-clockwise, U with v up)] of a board shape, .dae or .cdae."""
+    if name.endswith(".cdae"):
+        import cdae
+        d = cdae.decode(data)
+        out = []
+        for m in cdae.finest_meshes(d):
+            a = cdae.mesh_arrays(m)
+            I = a["indices"].astype(np.int64)
+            for st, cnt, k in a["primitives"]:
+                U = a["tverts"].astype(float) * (1, -1) + (0, 1)
+                out.append((d["materials"][int(k) & cdae.PRIM_MATERIAL_MASK]["name"], a["verts"].astype(float),
+                            I[st:st + cnt].reshape(-1, 3)[:, ::-1], U))
+        return out
+    import optimize_level
+    V, _, U, _, parts, _ = optimize_level.parse(data.decode("utf-8"))
+    out = []
+    for mat, ix in parts:
+        out.append((mat, V[ix[:, 0]], np.arange(len(ix)).reshape(-1, 3), U[ix[:, 2]]))
+    return out
+
+
+def tiles_of(spots, ground, names=None):
+    """{tile: catene.Shape} of the boards; spots: [(centre, t, f, boards, [(u0, v0, u1, v1)])]."""
+    metal, sheet = ((names or {}).get(m, m) for m in ("mp_cart_metal", "mp_cart_poster"))
+    tiles = {}
+    bw = POSTER[0] + 2 * FRAME
+    for c, t, f, nb, uvs in spots:
+        key = (int(math.floor(c[0] / TILE)), int(math.floor(c[1] / TILE)))
+        S = tiles.get(key)
+        if S is None:
+            S = tiles[key] = catene.Shape(((key[0] + 0.5) * TILE, (key[1] + 0.5) * TILE, 0.0))
+        for b in range(nb):
+            bc = c + t * ((b - (nb - 1) / 2) * (bw + 0.3))
+            pl_ = [bc - t * (bw / 2 - 0.25), bc + t * (bw / 2 - 0.25)]
+            gs = [ground(*p) for p in pl_]
+            z0 = max(gs) + FOOT
+            z1 = z0 + POSTER[1]
+            # the frame: a slab 10 cm deep, the poster on its face towards the road
+            S.box(metal, bc, t, bw, 0.1, z0 - FRAME, z1 + FRAME, FRAME_COL)
+            for p, g in zip(pl_, gs):
+                S.box(metal, p - f * 0.1, t, 0.1, 0.1, g - 0.3, z0 - FRAME, POST_COL, skip=("-z",))
+            # a viewer on the road looks along -f: his right is (-f_y, f_x), and right x up = f (the quad's normal)
+            right = np.array([-f[1], f[0]])
+            fc = bc + f * 0.051
+            pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
+            u0, v0, u1, v1 = uvs[b]
+            S.quad(sheet, [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
+                   [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
+    return tiles
+
+
+def shape_files(lv, tiles, compiled=False, old=None):
+    """({file: bytes}, rows) of the tiles. old: {shape file: row} of the level, whose rows are kept."""
+    files, objs = {}, []
+    with tempfile.TemporaryDirectory(prefix="magliaso_cartelloni_") as tmp:
+        for key, S in sorted(tiles.items()):
+            rel = f"{D}/cart_{key[0]:+03d}_{key[1]:+03d}" + (".cdae" if compiled else ".dae")
+            path = os.path.join(tmp, "m.dae")
+            S.builder().write_dae(path, name="cartelloni", origin=(0, 0, 0), detail=2)
+            with open(path, "rb") as h:
+                data = h.read()
+            if compiled:
+                import dae2cdae
+                data = dae2cdae.compile_bytes(data)
+            files[f"{lv}/{rel}"] = data
+            ob = bng.tsstatic(f"/{lv}/{rel}", tuple(S.o), collision=True)
+            # the same id at every run: a second one writes the same file
+            ob["persistentId"] = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{lv}/{rel}"))
+            if old and f"{lv}/{rel}" in old:
+                ob = {**old[f"{lv}/{rel}"], "position": ob["position"]}
+            ob["__parent"] = GROUP
+            objs.append(ob)
+    return files, objs
+
+
+def lines(rows):
+    return ("\n".join(json.dumps(x, separators=(",", ":")) for x in rows) + "\n").encode("utf-8")
+
+
+def _done(rep, report, t0):
+    rep["seconds"] = round(time.time() - t0)
+    print("cartelloni:", rep, flush=True)
+    if report:
+        with open(report, "w") as h:
+            json.dump(rep, h, indent=1)
+    return rep
+
+
+def check(zi, lv, L, ground, spots):
+    """[(place, why)] of the boards that stand badly, and what stands round all of them."""
+    A = Around(zi, lv, [s[0] for s in spots], ground, L)
+    return [A.faults(c, t, f, board_width(nb)) for c, t, f, nb, _ in spots], A
+
+
+def correct(zi, lv, root, report, t0, write=True):
+    """The boards a level has: the bad ones moved or taken away."""
+    L = ls.LevelShapes(zi, lv)
+    ground = ca.pc.Ground(root, lv)
+    spots, names = spots_there(zi, L)
+    why, A = check(zi, lv, L, ground, spots)
+    at = lambda c: [round(float(v), 1) for v in c]
+    rep = {"spots": len(spots), "boards": sum(s[3] for s in spots), "bad": sum(map(bool, why)), "moved": [], "dropped": []}
+    if not write:
+        rep["bad_places"] = [{"at": at(s[0]), "boards": s[3], "why": w} for s, w in zip(spots, why) if w]
+        return _done(rep, report, t0)
+    if not rep["bad"]:
+        return _done(rep, report, t0)
+    new = [None if w else s for s, w in zip(spots, why)]
+    for i, (s, w) in enumerate(zip(spots, why)):
+        if not w:
+            continue
+        for nb in range(s[3], 0, -1):
+            r = A.place(s[0], nb, [(o[0], o[2]) for o in new if o is not None])
+            if r is not None and not in_square(r[0], LEVEL_NAME):
+                new[i] = (*r[:3], nb, s[4][:nb])
+                rep["moved"].append({"from": at(s[0]), "to": at(r[0]), "boards": [s[3], nb], "why": w})
+                break
+        else:
+            rep["dropped"].append({"at": at(s[0]), "boards": s[3], "why": w})
+    new = [s for s in new if s is not None]
+    rep["spots_after"], rep["boards_after"] = len(new), sum(s[3] for s in new)
+    gi = f"{lv}/main/MissionGroup/props/{GROUP}/items.level.json"
+    rows = ls.read_rows(zi, gi)
+    old = {o["shapeName"].lstrip("/"): o for o in rows if o.get("shapeName")}
+    half = np.array([CELL[0] / 2 / (4 * CELL[0]), 0.0])       # the poster's place on the sheet, from its middle
+    sheet_h = sheet_height(zi, lv)
+    half[1] = CELL[1] / 2 / sheet_h
+    cells = [(c, t, f, nb, [(*(u - half), *(u + half)) for u in us]) for c, t, f, nb, us in new]
+    files, objs = shape_files(lv, tiles_of(cells, ground, names), any(n.endswith(".cdae") for n in old), old)
+    out = {n: None for n in old if n in zi.NameToInfo and n not in files}
+    out.update(files)
+    out[gi] = lines(objs) if objs else b""
+    ls.write_files(zi, out)
+    return _done(rep, report, t0)
+
+
+def sheet_height(zi, lv):
+    """px, the height of the posters' sheet of a level."""
+    from PIL import Image
+    n = next(n for n in zi.NameToInfo if n.startswith(f"{lv}/{D}/t_cart_posters") and n.endswith(".png"))
+    with Image.open(zi.path(n)) as im:
+        return im.size[1] * 4 * CELL[0] / im.size[0]
+
+
 def cartelloni_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
     gi = f"{lv}/main/MissionGroup/props/{GROUP}/items.level.json"
     if gi in zi.NameToInfo:
-        print("cartelloni: the level has the billboards already, nothing done", flush=True)
-        return 0
+        return correct(zi, lv, root, report, t0)
     if ZONE:
         import zone_data
         pts = zone_data.billboards()
@@ -270,33 +666,32 @@ def cartelloni_step(root, report=None):
     # the shop signs on facades. A free-standing board is one whose point lies FREE_M from any wall.
     P = np.array([[o["x"], o["y"]] for o in pts if o["v"] in ("billboard", "advertisement")], float).reshape(-1, 2)
     rep = {"mapillary_points": len(P), "groups": 0, "boards": 0, "skipped_far": 0, "skipped_no_room": 0}
-    ai = sidewalks.ai_lines(zi, lv)
-    aitree = cKDTree(ai[:, :2])
     blds = catene.buildings(zi, lv)
     wpts = np.concatenate([b[1][:, :2] for b in blds]) if blds else np.zeros((0, 2))
-    wtree = cKDTree(wpts) if len(wpts) else None
-    if wtree is not None and len(P):
-        dw, _ = wtree.query(P)
+    if len(wpts) and len(P):
+        dw, _ = cKDTree(wpts).query(P)
         rep["on_facades"] = int((dw < FREE_M).sum())
         P = P[dw >= FREE_M]
+    del blds, wpts
     ground = ca.pc.Ground(root, lv)
     posts = posters()
     A = Atlas()
     for img, _ in posts:
         A.add(img)
     atlas = A.image()
-    tiles = {}
+    where = groups(P)
+    G = Around(zi, lv, [c for c, _ in where], ground)
     rng = np.random.default_rng(1221)
     spots = []
-    for c0, cnt in groups(P):
+    for c0, cnt in where:
         rep["groups"] += 1
         nb = 2 if cnt >= 2 else 1
-        r = place(c0, ai, aitree, wtree, wpts, nb)
+        r = G.place(c0, nb)
         if r is None and nb == 2:
             nb = 1
-            r = place(c0, ai, aitree, wtree, wpts, nb)
+            r = G.place(c0, nb)
         if r is None:
-            d, _ = aitree.query(c0)
+            d, _ = G.tree.query(c0)
             rep["skipped_far" if d > SNAP else "skipped_no_room"] += 1
             continue
         if in_square(r[0], LEVEL_NAME):
@@ -305,75 +700,31 @@ def cartelloni_step(root, report=None):
         spots.append((cnt, nb, r))
     kept = thin([(r[0], r[2], cnt) for cnt, _, r in spots])
     rep["spots"], rep["too_dense"] = len(kept), len(spots) - len(kept)
+    boards = []
     for _, nb, (c, t, f, width) in (spots[i] for i in kept):
         rep.setdefault("where", []).append([round(float(c[0]), 1), round(float(c[1]), 1), round(float(f[0]), 3),
                                             round(float(f[1]), 3), nb])
-        key = (int(math.floor(c[0] / TILE)), int(math.floor(c[1] / TILE)))
-        S = tiles.get(key)
-        if S is None:
-            S = tiles[key] = catene.Shape(((key[0] + 0.5) * TILE, (key[1] + 0.5) * TILE, 0.0))
-        bw = POSTER[0] + 2 * FRAME
-        for b in range(nb):
-            bc = c + t * ((b - (nb - 1) / 2) * (bw + 0.3))
-            pl_ = [bc - t * (bw / 2 - 0.25), bc + t * (bw / 2 - 0.25)]
-            gs = [ground(*p) for p in pl_]
-            z0 = max(gs) + FOOT
-            z1 = z0 + POSTER[1]
-            # the frame: a slab 10 cm deep, the poster on its face towards the road
-            S.box("mp_cart_metal", bc, t, bw, 0.1, z0 - FRAME, z1 + FRAME, FRAME_COL)
-            for p, g in zip(pl_, gs):
-                S.box("mp_cart_metal", p - f * 0.1, t, 0.1, 0.1, g - 0.3, z0 - FRAME, POST_COL, skip=("-z",))
-            k = int(rng.integers(len(posts)))
-            # a viewer on the road looks along -f: his right is (-f_y, f_x), and right x up = f (the quad's normal)
-            right = np.array([-f[1], f[0]])
-            fc = bc + f * 0.051
-            pa, pb = fc - right * POSTER[0] / 2, fc + right * POSTER[0] / 2
-            u0, v0, u1, v1 = A.uv(k)
-            S.quad("mp_cart_poster", [np.r_[pa, z0], np.r_[pb, z0], np.r_[pb, z1], np.r_[pa, z1]],
-                   [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (255, 255, 255))
-            rep["boards"] += 1
-    tmp = tempfile.mkdtemp(prefix="magliaso_cartelloni_")
-    new_files = {}
-    try:
-        objs = []
-        for key, S in sorted(tiles.items()):
-            mb = S.builder()
-            rel = f"{D}/cart_{key[0]:+03d}_{key[1]:+03d}.dae"
-            fpath = os.path.join(tmp, os.path.basename(rel))
-            mb.write_dae(fpath, name="cartelloni", origin=(0, 0, 0), detail=2)
-            new_files[f"{lv}/{rel}"] = open(fpath, "rb").read()
-            ob = bng.tsstatic(f"/levels/{LEVEL_NAME}/{rel}", tuple(S.o), collision=True)
-            ob["__parent"] = GROUP
-            objs.append(ob)
-        from PIL import Image
+        boards.append((c, t, f, nb, [A.uv(int(rng.integers(len(posts)))) for _ in range(nb)]))
+        rep["boards"] += nb
+    new_files, objs = shape_files(lv, tiles_of(boards, ground))
+    from PIL import Image
+    with tempfile.TemporaryDirectory(prefix="magliaso_cartelloni_") as tmp:
         for fn, im in (("t_cart_posters.png", atlas), ("t_cart_white.png", Image.new("RGB", (16, 16), (255,) * 3))):
             ap = os.path.join(tmp, fn)
             im.save(ap)
-            new_files[f"{lv}/{D}/{fn}"] = open(ap, "rb").read()
+            with open(ap, "rb") as h:
+                new_files[f"{lv}/{D}/{fn}"] = h.read()
         mf = os.path.join(tmp, "m.json")
         bng.write_materials(mf, materials(D))
-        new_files[f"{lv}/{D}/{GROUP}.materials.json"] = open(mf, "rb").read()
-        grp = f"{lv}/main/MissionGroup/props/items.level.json"
-        gitems = [g for g in pl.read_items(zi, grp) if g.get("name") != GROUP]
-        gitems.append({"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"})
-        enc = lambda objs_: ("\n".join(json.dumps(x, separators=(",", ":")) for x in objs_) + "\n").encode("utf-8")
-        new_files[grp] = enc(gitems)
-        new_files[gi] = enc(objs)
-        with zi.writer() as zo:
-            for inf in zi.infolist():
-                if inf.filename in new_files:
-                    continue
-                zo.keep(inf)
-            now = time.localtime()[:6]
-            for name, data in sorted(new_files.items()):
-                zo.writestr(zipfile.ZipInfo(name, now), data)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    rep["seconds"] = round(time.time() - t0)
-    print("cartelloni:", rep, flush=True)
-    if report:
-        json.dump(rep, open(report, "w"), indent=1)
-    return rep
+        with open(mf, "rb") as h:
+            new_files[f"{lv}/{D}/{GROUP}.materials.json"] = h.read()
+    grp = f"{lv}/main/MissionGroup/props/items.level.json"
+    gitems = [g for g in pl.read_items(zi, grp) if g.get("name") != GROUP]
+    gitems.append({"name": GROUP, "class": "SimGroup", "persistentId": bng.pid(), "__parent": "props"})
+    new_files[grp] = lines(gitems)
+    new_files[gi] = lines(objs)
+    ls.write_files(zi, new_files)
+    return _done(rep, report, t0)
 
 
 def materials(rel):
@@ -386,4 +737,8 @@ def materials(rel):
 
 
 if __name__ == "__main__":
-    cartelloni_step(sys.argv[1])
+    args = [a for a in sys.argv[1:] if a != "--check"]
+    if len(args) < len(sys.argv) - 1:
+        correct(bng.LevelFiles(args[0]), f"levels/{LEVEL_NAME}", args[0], args[1] if len(args) > 1 else None, time.time(), write=False)
+    else:
+        cartelloni_step(*args[:2])

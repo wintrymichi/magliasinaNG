@@ -24,7 +24,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.sparse.csgraph import connected_components
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
-from config import WORK
+from config import WORK, ZONE
 from geo import Grid
 import network
 
@@ -34,6 +34,7 @@ CROSS_SMOOTH = {"road": 8.0, "path": 4.0}      # m, Gaussian smoothing of the cr
 TAPER = 10.0                                    # m, cross slope fades to 0 at the ends of a bridge
 W_HOLD = 100.0                                  # weight of the Strada Cantonale surface
 W_DECK = 1e-3                                   # weight of the swissTLM3D deck height on a bridge
+W_DECK_ZONE, W_STAIRS = 1e-2, 1.0               # ... on every bridge of the Ticino zones; on a footbridge with stairs
 STRAIGHT = 145.0                                # deg, two lines leaving a node this far apart carry on
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
@@ -141,7 +142,13 @@ def cantonale_hold(st):
     return near & np.isfinite(z), z
 
 
-def runaway(z, d, zt, w0, hold, seg):
+def deck_known(zt, d, bridge):
+    """The stations whose swissTLM3D height is taken: near the ground, and in the Ticino zones (v3.8) every bridge. The deck of the A2
+    in the Leventina stands 45 m over the valley (ti_m1_7, -7766, 54503): its middle fell to the ground, its ends did not."""
+    return np.isfinite(zt) & ((np.abs(np.nan_to_num(zt, nan=1e9) - d) < 30) | (bool(ZONE) & bridge))
+
+
+def runaway(z, d, zt, w0, hold, seg, bridge):
     """The lines the fit ran away from: (stations of them, their heights). A path that dives under a railway has most
     of its DTM data on the embankment; the reweighting rejects them and the few kept at one end leave the line free to
     run on along their slope (Mendrisio 2026-12-23: a footpath at 10295, -15685 went 410 m under the ground and stood
@@ -149,8 +156,22 @@ def runaway(z, d, zt, w0, hold, seg):
     that is near the ground, else the DTM. Bridges without data (w0 0) and the stations held are left alone."""
     lost = (w0 > 0) & ~hold & (np.abs(z - d) > RUNAWAY)
     sel = np.isin(seg, np.unique(seg[lost])) & (w0 > 0) & ~hold
-    near = np.isfinite(zt) & (np.abs(np.nan_to_num(zt, nan=1e9) - d) < 30)
-    return sel, np.where(near, zt, d)
+    return sel, np.where(deck_known(zt, d, bridge), zt, d)
+
+
+def hinges(st, segs):
+    """The nodes where only bridges meet and none goes straight on (two footbridges in a V, a ramp off a viaduct): nothing
+    holds them, the grade of a bridge is free at such a node. At Wassen (ti_m3_9, -22674, 72333) the deck ended 2100 m under
+    the ground, and the terrain was carved after it."""
+    at = {}
+    for s in segs:
+        a, n = s["first"], s["n"]
+        for nd, i0, i1 in ((s["nodes"][0], a, a + 1), (s["nodes"][1], a + n - 1, a + n - 2)) if n >= 2 else ():
+            d = np.array([st["x"][i1] - st["x"][i0], st["y"][i1] - st["y"][i0]])
+            at.setdefault(nd, []).append((s["bridge"], d / max(np.linalg.norm(d), 1e-9)))
+    c = np.cos(np.radians(STRAIGHT))
+    return {nd for nd, l in at.items() if len(l) > 1 and all(b for b, _ in l)
+            and all(l[i][1] @ l[j][1] > c for i in range(len(l)) for j in range(i))}
 
 
 def manual_bridges():
@@ -212,7 +233,7 @@ def solve(verbose=True):
     has = np.bincount(lab[u], weights=w0 + hold, minlength=ncomp) > 0
     fixed = ~has[lab[u]]
     zt = st["z_tlm"]
-    zdata[fixed] = np.where(np.isfinite(zt[fixed]) & (np.abs(zt[fixed] - d[fixed]) < 30), zt[fixed], d[fixed])
+    zdata[fixed] = np.where(deck_known(zt, d, bridge), zt, d)[fixed]
     w0[fixed] = 1.0
     # a bridge with an end that joins nothing (a dead end, or the network cut at the edge of the area)
     # has only the smoothness to hold it, which leaves its grade free (the deck would run on along
@@ -220,9 +241,19 @@ def solve(verbose=True):
     # ends keeps the curve between them.
     degree = collections.Counter(nd for q in segs for nd in q["nodes"])
     loose = np.array([segs[k]["bridge"] and min(degree[nd] for nd in segs[k]["nodes"]) == 1 for k in range(len(segs))])
+    if ZONE:                                            # v3.8: and one that ends where only bridges meet, at an angle
+        free = hinges(st, segs)
+        loose |= np.array([s["bridge"] and bool(free & set(s["nodes"])) for s in segs], bool)
     deck = loose[seg] & (w0 == 0) & ~hold & ~fixed & np.isfinite(zt) & (np.abs(np.nan_to_num(zt) - d) < 30)
-    zdata[deck] = zt[deck]
     w_deck = np.where(deck, W_DECK, 0.0)
+    if ZONE:
+        # v3.8: every bridge keeps to its swissTLM3D deck, a footbridge with stairs goes up them. With nothing but the ends to
+        # hold them the roundabout over the A2 at Bellinzona sank 5.6 m, down to 0.6 m over the lanes (ti_1_2, 10252, 22390), and
+        # the footbridge of Cadenazzo lay across the Cantonale (5312, 17940)
+        stairs = np.array([s["bridge"] and s["structure"] == "Bruecke mit Treppe" for s in segs], bool)[seg]
+        deck = bridge & (w0 == 0) & ~hold & ~fixed & np.isfinite(zt)
+        w_deck = np.where(deck, np.where(stairs, W_STAIRS, W_DECK_ZONE), 0.0)
+    zdata[deck] = zt[deck]
     wt = w0.copy()
 
     def fit():
@@ -246,7 +277,7 @@ def solve(verbose=True):
         if verbose:
             print("  IRLS %d (%.1f m): data kept %.1f %%, |z - DTM| p50 %.3f p99 %.2f" %
                   (it, c, 100 * (wt[w0 > 0] > 0).mean(), np.median(np.abs(r[w0 > 0])), np.percentile(np.abs(r[w0 > 0]), 99)), flush=True)
-    away, z_away = runaway(z, zdata, zt, w0, hold, seg)
+    away, z_away = runaway(z, zdata, zt, w0, hold, seg, bridge)
     if away.any():
         zdata[away], wt[away] = z_away[away], 1.0
         z = fit()

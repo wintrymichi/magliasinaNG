@@ -1,0 +1,134 @@
+{
+ "about": "Traffic lights newer than OpenStreetMap's data, read by traffic_lights.added_signals. at: [E, N] in LV95, read off the AI roads (swissTLM3D) at the junction the sources describe; heading: direction of travel, degrees from north, clockwise. An entry is ignored once OSM has a signal at the junction.",
+ "junctions": [
+  {
+   "name": "Cadenazzo, Via Camoghè",
+   "in_service": "2026-08-29",
+   "checked": "2026-12-25",
+   "place": "Via San Gottardo x Via Camoghè: the one road that leaves the Monte Ceneri road and comes out on Via San Gottardo",
+   "source": [
+    "https://www.astra.admin.ch/it/a13-cadenazzo-prima-attivazione-di-alcuni-impianti-semaforici-it",
+    "https://www.laregione.ch/1894378",
+    "https://www.tio.ch/ticino/cronaca/1597605/traffico-disagi-via-ferito-cadenazzo"
+   ],
+   "at": [2717375.9, 1112261.5],
+   "approaches": [
+    {
+     "road": "Via San Gottardo from the west",
+     "at": [2717364.9, 1112261.0],
+     "heading": 90
+    },
+    {
+     "road": "Via San Gottardo from the east",
+     "at": [2717394.9, 1112269.5],
+     "heading": 262
+    },
+    {
+     "road": "Via Camoghè",
+     "at": [2717369.5, 1112254.5],
+     "heading": 20
+    }
+   ]
+  },
+  {
+   "name": "Cadenazzo, Al Ponte",
+   "in_service": "2026-08-29",
+   "checked": "2026-12-25",
+   "place": "Via San Gottardo x Via Al Pian (north, from the industrial zone; its left turn goes to Bellinzona) x Via delle Scuole (south)",
+   "source": [
+    "https://www.astra.admin.ch/it/a13-cadenazzo-prima-attivazione-di-alcuni-impianti-semaforici-it",
+    "https://www.laregione.ch/1894378",
+    "https://www.cadenazzo.ch/lavori-di-risanamento-pavimentazione-tratto-Sant-Antonino-Cadenazzo-2eb05b00?i=1&vis=2"
+   ],
+   "at": [2716676.1, 1112287.3],
+   "approaches": [
+    {
+     "road": "Via San Gottardo from the west",
+     "at": [2716664.8, 1112287.7],
+     "heading": 91
+    },
+    {
+     "road": "Via San Gottardo from the east",
+     "at": [2716688.8, 1112286.9],
+     "heading": 272
+    },
+    {
+     "road": "Via Al Pian",
+     "at": [2716672.3, 1112294.5],
+     "heading": 165
+    },
+    {
+     "road": "Via delle Scuole",
+     "at": [2716679.8, 1112277.9],
+     "heading": 339
+    }
+   ]
+  },
+  {
+   "name": "Cadenazzo Centro",
+   "in_service": "2026-08-29",
+   "checked": "2026-12-25",
+   "place": "Roundabout Via San Gottardo x Via Monte Ceneri, kept as a roundabout; its lights meter the traffic at busy times only",
+   "source": [
+    "https://www.astra.admin.ch/it/a13-cadenazzo-prima-attivazione-di-alcuni-impianti-semaforici-it",
+    "https://www.laregione.ch/1894378",
+    "https://www.cadenazzo.ch/lavori-di-risanamento-pavimentazione-tratto-Sant-Antonino-Cadenazzo-2eb05b00?i=1&vis=2",
+    "https://www.cdt.ch/news/ticino/semafori-intelligenti-sul-piano-di-magadino-confidiamo-nella-loro-efficacia-436170"
+   ],
+   "at": [2716491.8, 1112288.5],
+   "approaches": [
+    {
+     "road": "Via San Gottardo from the west",
+     "at": [2716468.8, 1112286.5],
+     "heading": 90
+    },
+    {
+     "road": "Via San Gottardo from the east",
+     "at": [2716511.8, 1112296.1],
+     "heading": 265
+    },
+    {
+     "road": "Via Monte Ceneri",
+     "at": [2716508.8, 1112274.0],
+     "heading": 318
+    }
+   ]
+  },
+  {
+   "name": "Cadenazzo FFS",
+   "in_service": "2026-11",
+   "checked": "2026-12-25",
+   "place": "Via San Gottardo x Via Ala Capelina x Via alle Stalle at the station; the roundabout there was replaced by a signalled junction in autumn 2026",
+   "source": [
+    "https://www.astra.admin.ch/it/a13-cadenazzo-attivazione-semaforo-incrocio-ffs-it",
+    "https://www.tio.ch/ticino/attualita/1962372/ustra-cadenazzo",
+    "https://www.laregione.ch/1894378",
+    "https://www.cadenazzo.ch/lavori-di-risanamento-pavimentazione-tratto-Sant-Antonino-Cadenazzo-2eb05b00?i=1&vis=2",
+    "https://www.cdt.ch/news/ticino/semafori-intelligenti-sul-piano-di-magadino-confidiamo-nella-loro-efficacia-436170"
+   ],
+   "at": [2716001.7, 1112302.0],
+   "approaches": [
+    {
+     "road": "Via San Gottardo from the west",
+     "at": [2715981.1, 1112299.7],
+     "heading": 90
+    },
+    {
+     "road": "Via San Gottardo from the east",
+     "at": [2716028.3, 1112305.0],
+     "heading": 262
+    },
+    {
+     "road": "north arm",
+     "at": [2715998.3, 1112320.7],
+     "heading": 180
+    },
+    {
+     "road": "south arm",
+     "at": [2716000.9, 1112282.1],
+     "heading": 5
+    }
+   ]
+  }
+ ]
+}

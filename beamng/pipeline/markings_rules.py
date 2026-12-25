@@ -49,7 +49,7 @@ import numpy as np
 import shapely
 import shapely.affinity
 from scipy.interpolate import splev, splprep
-from scipy.ndimage import binary_dilation, median_filter
+from scipy.ndimage import binary_dilation, gaussian_filter1d, median_filter
 from scipy.signal import savgol_filter
 from scipy.spatial import cKDTree
 import bng
@@ -73,6 +73,7 @@ MIN_ROAD = 8.0         # m, shorter AI roads get no paint
 MIN_DRIVE = 0.3        # drivability: the roads closed to general traffic (0.1, ai_roads.BANNED) get none
 EDGE_STEP = 2.0        # m between the measured cross sections
 EDGE_REACH = 3.0       # m beyond the AI road's half width where the edge is looked for
+LINK_REACH = 9.0       # m, the same for the access roads of the motorways: their AI road is 4 m wide, the asphalt up to 15 m
 EDGE_DT = 0.1          # m between the samples of a cross section
 Z_TOL = 1.2            # m: a face this far from the road's height is another level (a bridge)
 MOUTH_JUMP = 0.9       # m beyond the edge around it: an opening of the edge (a side road, a forecourt)
@@ -360,14 +361,14 @@ def load_roads(objs, bbox=None):
 
 
 # ---------------------------------------------------------------------- 2. the carriageway
-def measure_edges(roads, carr, chunk=600000):
+def measure_edges(roads, carr, chunk=600000, reach=EDGE_REACH):
     """Both edges of the carriageway (faces of `carr`, TriSurface) across every EDGE_STEP m of every road:
     raw, the openings, and smoothed (interpolated across the openings, median and quadratic fit)."""
     k = int(round(EDGE_STEP / STEP))
     jobs = []
     for r in roads:
         ii = np.r_[np.arange(0, len(r.X), k), len(r.X) - 1] if (len(r.X) - 1) % k else np.arange(0, len(r.X), k)
-        R = min(float(r.w.max()) / 2 + EDGE_REACH, 14.0)
+        R = min(float(r.w.max()) / 2 + reach, 14.0)
         t = np.arange(-R, R + 1e-9, EDGE_DT)
         jobs.append((r, ii, t))
     res = {}
@@ -1124,7 +1125,7 @@ def centre_line(r, tr, stats):
         ok = base & (W >= wmin)
         why = "main"
     else:
-        vis = tr["seg_visible"].get(int(r.name[4:]), 0.0) if r.name.startswith("tlm_") else 0.0
+        vis = tr["seg_visible"].get(int(r.name[4:].split("_")[0]), 0.0) if r.name.startswith("tlm_") else 0.0
         hit = covered(tr["net"], P)
         conf = hit.mean() / max(vis, 0.3) if vis > 0 else 0.0
         ok = base & (W >= wmin) & (conf >= CONFIRM)
@@ -1220,7 +1221,60 @@ def lay_pieces(r, pieces, offset, paint, stats, family, width=None, colour="whit
 
 MOTORWAY_DASH = (6.0, 12.0)    # m, the lane line of a Swiss motorway (SSV 6.02, Leitlinie 6/12)
 MOTORWAY_LANE = 3.75            # m
+MOTORWAY_EASE = 40.0            # m along the road for 1 m across: a lane line goes aside no faster
+MOTORWAY_EXTRA = 3.0            # m of asphalt beside the lanes for one more that OSM counts
+LINK_LANE = 2.75                # m, the narrowest lane of a ramp with two of them
 MOTORWAY_SHOULDER_MIN = 1.5     # m left beside the lanes: a hard shoulder, set off by a continuous line
+
+
+def eased(off, s):
+    """An offset with no kink (v3.8): the highest line under `off` that swings no more than 1 : MOTORWAY_EASE along the road.
+    The measured edge of a motorway jumps where a lane or a lay-by begins, and the lanes had an S at each of them."""
+    k = np.arange(0, len(s), max(1, int(round(2.0 / max(s[-1] / max(len(s) - 1, 1), 1e-6)))))
+    a, c = off[k] - s[k] / MOTORWAY_EASE, off[k] + s[k] / MOTORWAY_EASE
+    j = np.searchsorted(s[k], s, side="right")                   # the lowest one behind, the lowest one ahead
+    low = np.minimum(np.minimum.accumulate(a)[j - 1] + s / MOTORWAY_EASE,
+                     np.r_[np.minimum.accumulate(c[::-1])[::-1], np.inf][j] - s / MOTORWAY_EASE)
+    low = np.minimum(low, off)
+    sg = 8.0 / max(s[-1] / max(len(s) - 1, 1), 1e-6)
+    return gaussian_filter1d(low, sg, mode="nearest") if len(s) > 8 else low
+
+
+def ease_lanes(roads):
+    """lanes_between of every carriageway of two or more lanes: the offsets its lanes lie between, eased along the roads that
+    follow one another (a bridge of 15 m is a road of its own, and its deck goes on over the median)."""
+    R2 = [r for r in roads if r.oneway and r.n_lanes > 1]
+    if not R2:
+        return
+    A, B = np.array([r.X[0] for r in R2]), np.array([r.X[-1] for r in R2])
+    TA, TB = np.array([r.X[min(3, len(r.X) - 1)] - r.X[0] for r in R2]), np.array([r.X[-1] - r.X[-min(4, len(r.X))] for r in R2])
+    TA, TB = (T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9) for T in (TA, TB))
+    nxt = {}
+    for i in range(len(R2)):
+        k = np.flatnonzero((np.linalg.norm(A - B[i], axis=1) < 1.5) & (TA @ TB[i] > 0.9))
+        k = k[k != i]
+        if len(k):
+            nxt[i] = int(k[np.argmax(TA[k] @ TB[i])])
+    prev = {}
+    for i, j in nxt.items():
+        if j not in prev:
+            prev[j] = i
+    nxt = {i: j for j, i in prev.items()}
+    seen = set()
+    for i in sorted(range(len(R2)), key=lambda i: i in prev):          # the first ones of a row, then the closed rows
+        row = []
+        while i is not None and i not in seen:
+            seen.add(i)
+            row.append(R2[i])
+            i = nxt.get(i)
+        if not row:
+            continue
+        cut = np.cumsum([len(r.s) for r in row])[:-1]
+        s = np.concatenate([r.s + o for r, o in zip(row, np.r_[0, np.cumsum([r.s[-1] + 0.01 for r in row])[:-1]])])
+        left = eased(np.concatenate([r.eL for r in row]) - R["edge_off"], s)
+        right = -eased(-(np.concatenate([r.eR for r in row]) + R["edge_off"]), s)
+        for r, a, b in zip(row, np.split(left, cut), np.split(right, cut)):
+            r.lanes_between = a, b
 
 
 def lay_lanes(r, paint, stats):
@@ -1228,19 +1282,40 @@ def lay_lanes(r, paint, stats):
     the centre-line rules draw nothing on a one-way road, so the carriageways had no lane lines. Dashed lines between
     the lanes counted from the left edge (the overtaking side), a continuous line before the hard shoulder."""
     n = r.n_lanes
-    lw = np.clip((r.W - R["edge_off"]) / n, 2.75, MOTORWAY_LANE)
-    left = r.eL - R["edge_off"]
-    for k in range(1, n):
+    left, right = r.lanes_between
+    lw = np.clip((left - right) / n, 2.75, MOTORWAY_LANE)
+    r.lane_w = lw
+    # an exit lane that OSM counts and that has the room is a lane, not a hard shoulder (v3.8, Lugano Nord)
+    more = np.minimum(np.asarray(r.lanes) - n, np.floor((left - right - n * lw) / MOTORWAY_EXTRA)).clip(0, 3).astype(int)
+    for k in range(1, n + int(more.max(initial=0))):
         off = left - k * lw
-        pieces = [(p, q, "lane") for p, q in dashes(0.0, r.L, *MOTORWAY_DASH)]
+        on = [(0.0, r.L)] if k < n else [(r.s[p], r.s[min(q, len(r.s) - 1)])
+                                         for p, q in runs(clean_mask(more > k - n, STEP, RUN_MIN, GAP_FILL))]
+        pieces = [(max(a, p), min(b, q), "lane") for a, b in on for p, q in dashes(0.0, r.L, *MOTORWAY_DASH) if min(b, q) > max(a, p)]
         lay_pieces(r, pieces, lambda s, off=off: r.interp(off, s), paint, stats, "lane")
-    shoulder = left - n * lw
-    room = shoulder - r.eR
-    ok = clean_mask(room >= MOTORWAY_SHOULDER_MIN, STEP, RUN_MIN, GAP_FILL)
-    for p, q in runs(ok):
-        lay_pieces(r, [(r.s[p], r.s[min(q, len(r.s) - 1)], "shoulder")], lambda s: r.interp(shoulder, s), paint,
-                   stats, "lane")
+    for e in range(int(more.max(initial=0)) + 1):
+        shoulder = left - (n + e) * lw
+        ok = clean_mask((shoulder - r.eR >= MOTORWAY_SHOULDER_MIN) & (more == e), STEP, RUN_MIN, GAP_FILL)
+        for p, q in runs(ok):
+            lay_pieces(r, [(r.s[p], r.s[min(q, len(r.s) - 1)], "shoulder")],
+                       lambda s, shoulder=shoulder: r.interp(shoulder, s), paint, stats, "lane")
     stats["motorway_carriageways"] = stats.get("motorway_carriageways", 0) + 1
+
+
+def link_lanes(r, paint, stats):
+    """The lines between the lanes of a ramp or an access road of a motorway (one lane in the network) where OSM counts two or
+    more and they have the room: the entry of Lugano Nord had 9 m of bare asphalt (2026-12-25)."""
+    lanes = np.asarray(r.lanes)
+    left, right = r.eL - R["edge_off"], r.eR + R["edge_off"]
+    for n in sorted({int(v) for v in lanes if v >= 2}):
+        ok = clean_mask((lanes == n) & (r.rank >= RANK["trunk"]) & r.paved & ~r.block & (left - right >= n * LINK_LANE), STEP, RUN_MIN, GAP_FILL)
+        for p, q in runs(ok):
+            a, b = r.s[p], r.s[min(q, len(r.s) - 1)]
+            for k in range(1, n):
+                off = eased(left + (right - left) * k / n, r.s)
+                pieces = [(max(a, u), min(b, v), "lane") for u, v in dashes(0.0, r.L, *MOTORWAY_DASH) if min(b, v) > max(a, u)]
+                lay_pieces(r, pieces, lambda s, off=off: r.interp(off, s), paint, stats, "lane")
+            stats["link_lanes"] = stats.get("link_lanes", 0) + 1
 
 
 def edge_lines(r, tr, centre, stats):
@@ -1261,7 +1336,7 @@ def edge_lines(r, tr, centre, stats):
         elif r.main:
             ok = base & ~vil
         else:
-            vis = tr["seg_visible"].get(int(r.name[4:]), 0.0) if r.name.startswith("tlm_") else 0.0
+            vis = tr["seg_visible"].get(int(r.name[4:].split("_")[0]), 0.0) if r.name.startswith("tlm_") else 0.0
             hit = covered(tr["net"], P)
             conf = hit.mean() / max(vis, 0.3) if vis > 0 else 0.0
             ok = base & ~vil & (conf >= 0.5)
@@ -1470,6 +1545,9 @@ def arrows(roads, cx, paint, stats):
                         else:
                             lw = W / n
                             tl = r.c[i] + travel * (W / 2 - (k + 0.5) * lw)
+                            if getattr(r, "lane_w", None) is not None:        # in the middle of the painted lanes
+                                lw = float(r.lane_w[i])
+                                tl = float(r.lanes_between[0][i]) - (k + 0.5) * lw
                         if lw < 2.5:
                             break
                         g = shapely.affinity.scale(A[name], R["arrow_len"] / 5.0, R["arrow_len"] / 5.0, origin=(0, 0))
@@ -1477,6 +1555,10 @@ def arrows(roads, cx, paint, stats):
                         lft = np.array([-fwd[1], fwd[0]])
                         base = r.at(s_tail, tl)
                         Q = np.asarray(g.exterior.coords)[:-1]
+                        if getattr(r, "lane_w", None) is not None:            # the head of a turn arrow keeps off the lines
+                            a, b = Q[:, 1].min(), Q[:, 1].max()
+                            half = max(lw / 2 - 0.3, (b - a) / 2)
+                            Q = Q + [0.0, max(-half - a, 0.0) + min(half - b, 0.0)]
                         ring = base + Q[:, :1] * fwd + Q[:, 1:2] * lft
                         paint.poly(ring, float(r.z[i]) - 0.1, "white", "arrow")
                         paint.add("arrow")
@@ -1883,6 +1965,8 @@ def paint_level(zi, bbox=None, stats=None):
     print("edges measured (%.0f s)" % (time.time() - t0), flush=True)
     cx = Context()
     road_context(roads, cx)
+    if ZONE:
+        measure_edges([r for r in roads if r.oneway and np.median(r.rank) >= RANK["trunk"] and r.w.max() < 5.0], CARR, reach=LINK_REACH)
     print("context (%.0f s)" % (time.time() - t0), flush=True)
     tr = trace_index(roads)
     paint = Paint()
@@ -1914,6 +1998,7 @@ def paint_level(zi, bbox=None, stats=None):
             for a in J["arms"]:
                 if a not in J["main"]:
                     dominated.add((id(m.r), id(a.r)))
+    ease_lanes(roads)
     for r in roads:
         segs = centre_line(r, tr, stats)
         lay_centre(r, segs, paint, stats)
@@ -1923,6 +2008,8 @@ def paint_level(zi, bbox=None, stats=None):
         lay_edges(r, edge_lines(r, tr, centre, stats), paint, stats)
         if r.oneway and r.n_lanes >= 2:
             lay_lanes(r, paint, stats)
+        elif ZONE and r.oneway and not r.ring:
+            link_lanes(r, paint, stats)
     arrows(roads, cx, paint, stats)
     islands(roads, junc, paint, stats)
     zone_texts(roads, junc, paint, stats)

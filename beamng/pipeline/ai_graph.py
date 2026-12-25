@@ -434,13 +434,12 @@ def ring_snap(roads, rep):
     """The nodes of each ring (junction nodes with every road that shares them, the arms' ends 5 m inside the ring
     in swissTLM3D) moved radially onto the ring's circle when they lie more than RING_OFF m off it."""
     rs = rings(roads)
-    nodes = Nodes(roads)
-    grp = {}
-    for g in nodes.groups:
-        for k in g:
-            grp[k] = g
+    nodes = None
     moved = 0
     for ring, c, rad in rs:
+        if nodes is None:                                   # and again after an arm lost nodes: the arm of the next ring too
+            nodes = Nodes(roads)
+            grp = {k: g for g in nodes.groups for k in g}
         c, rad, _ = _ring_circle(roads, ring, nodes)
         for r in ring:
             for i, v in enumerate(roads[r]["nodes"]):
@@ -455,7 +454,7 @@ def ring_snap(roads, rep):
                 moved += 1
         # the arms: their nodes inside the ring or along its lane (they ran to the junction 5 m inside it) go, or
         # the arm turns back on itself at the ring (a spike into the middle) or runs beside it (map.lua joins it)
-        ring_set = set(ring)
+        ring_set, cut = set(ring), False
         for r, o in enumerate(roads):
             if r in ring_set:
                 continue
@@ -465,6 +464,9 @@ def ring_snap(roads, rep):
             if drop and (d[0] <= rad + RING_OFF or d[-1] <= rad + RING_OFF):
                 o["nodes"] = [v for i, v in enumerate(N) if i not in drop]
                 moved += len(drop)
+                cut = True
+        if cut:
+            nodes = None
     for o in roads:
         o["position"] = o["nodes"][0][:3]
     rep["rings"] = max(rep.get("rings", 0), len(rs))

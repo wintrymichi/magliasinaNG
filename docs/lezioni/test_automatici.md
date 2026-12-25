@@ -13,3 +13,5 @@
   is ~1 degree off true north here (20 m over 1.1 km).
 - A new workflow that only runs on main cannot be dispatched from the cloud before it is merged: to check it once,
   add the thread branch to its push branches, push, read the run, then take the branch out again.
+- **`ruff_check.py` passed without ruff (2026-12-25)**: `python -m ruff` with no such module ends with code 1 and prints nothing on stdout, which was
+  read as "no findings" ("0 in the baseline", the whole baseline listed as fixed). It stops with an error now: `pip install ruff` first.

@@ -30,7 +30,7 @@ from shapely.geometry import Polygon, MultiPolygon
 from scipy.ndimage import minimum_filter, maximum_filter, map_coordinates
 from scipy.spatial import cKDTree
 import area
-from config import WORK, NO_PHOTO
+from config import WORK, NO_PHOTO, ZONE
 from geo import Grid
 import bng
 import argparse, collections, json, os, re, struct, sys, tempfile, time, zipfile
@@ -338,11 +338,19 @@ def above_way(w, ctx):
         if i not in trees:
             trees[i] = cKDTree(Z[:, :2])
         zway = Z[trees[i].query(V[near])[1], 2]
-        if np.max(w["ztop"][near] - zway) > FREE_OVER:
+        if np.max(w["ztop"][near] - zway) > FREE_OVER or kerb_across(V[near], w["ztop"][near], zway, F):
             cut.append(F)
     return shapely.union_all(cut) if cut else None
 
 
+def kerb_across(V, ztop, zway, F):
+    """Zones (v3.8): a wall comes up through the paving inside the way F (V, ztop: its outline and top, zway: the way there).
+    The walls of a subway or a stream run on in the survey under the road over it; `measure` makes every wall 0.25 m high at
+    least, less than FREE_OVER over the way, and three kerbs of 0.2 m stood across the A2 at Lugano Nord."""
+    return bool(ZONE) and bool(np.any(shapely.contains_xy(F, V[:, 0], V[:, 1]) & (ztop - zway > KERB_OVER)))
+
+
+KERB_OVER = -0.05   # m
 CAP_R = 0.75     # m: a wall vertex takes the photo caps (wall_caps.json) measured at least this near
 
 

@@ -19,6 +19,8 @@ NEAR = 100.0
 
 ZONE_ONLY = {
     "tunnels": "tunnels and galleries of the Ticino zones; the Malcantone level v3.5 has none and its look must not change",
+    "motorway": "the signs and posts of the motorways; the Malcantone has none",
+    "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
 }
 
@@ -84,6 +86,8 @@ PLACES = {
                         (8688, -13524, 8862, -13351)],
     "via_golf": [(820, -1360, 930, -1250)],
     "lugano": [(6080, 890, 6700, 1510)],
+    "lugano_riva": [(6170, 1050, 6770, 1585)],
+    "cadenazzo": [(5010, 17870, 5945, 17992)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES

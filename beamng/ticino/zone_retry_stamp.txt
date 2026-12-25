@@ -5,3 +5,14 @@
 2026-12-24T14:29:59Z ti_1_1 finishing steps: Ceneri base tunnel
 2026-12-24T15:49:42Z ti_2_9 finishing steps again
 2026-12-24T18:59:00Z ti_m3_9 finishing steps: the Gotthard tunnel's fork in one piece
+2026-12-25T01:10:00Z v38 test zones ti_1_0 ti_1_m2 ti_m3_9
+2026-12-25T04:22:22Z ti_1_m2: the A2 beside a lower road
+2026-12-25T05:47:04Z ti_m3_9: the north fork of the Gotthard
+2026-12-25T11:10:42Z ti_0_0 ti_0_m1 ti_m3_5: rails with no length, an empty road shape
+2026-12-25T14:56:00Z ti_0_6: its runner was lost
+2026-12-25T16:30:00Z ti_m1_2: lids of a tunnel
+2026-12-25T16:35:00Z ti_1_2 from the start: Cadenazzo by hand, Via Camoghe both ways
+2026-12-25T19:05:00Z ti_0_6 (runner lost twice), ti_0_7 (track materials), ti_3_8 (lids): finishing steps
+2026-12-25T19:35:00Z the exit of the Ceneri, the deck between bent viaducts: from the start ti_1_2 ti_1_0 ti_1_m1 ti_1_m2 ti_2_3 ti_2_m3 ti_0_6 ti_m1_4 ti_m1_5 ti_m1_6 ti_m1_7 ti_3_3 ti_3_4
+2026-12-25T19:36:00Z the same 13 zones, ti_1_0 with the lake road of Lugano by hand
+2026-12-25T19:55:00Z the rest of the zones with those two faults: from the start ti_1_4 ti_0_5 ti_1_5 ti_m1_2 ti_m1_9 ti_3_5 ti_0_0 ti_0_1 ti_1_1 ti_m2_3

@@ -32,7 +32,7 @@ from scipy.sparse.linalg import spsolve
 from scipy.spatial import cKDTree
 from rasterio import features
 from rasterio.transform import Affine
-from config import WORK
+from config import WORK, ZONE
 from geo import Grid
 import area
 import network
@@ -70,6 +70,10 @@ JUNCTION_DZ = 1.0      # m, the cells of two lines meeting at a node within JUNC
 # the hairpins. Now, up to FOLD_DZ apart, the link is a seam spread by relax_seams (farther apart they stay as they were).
 FOLD_GAP = 3.0
 FOLD_DZ = 1.5
+WALL_PIECE = 8.0       # m of a line in one piece of a surface that has a wall in it (wall_sides, Ticino zones)
+SLIVER = 0.45          # m, narrower tongues of a facet go to the one beside them (no_slivers)
+STRAIGHT_CUT = {"simplify": 0.55} if ZONE else {}      # m, the stairs of the cells along such a wall drawn straight
+WALL_MIN = 4           # pairs of cells: a shorter wall is none
 # v3.0 fix round: a path line (a "1m Weg" ending at a road, a flight of steps beside it) gives no height to a cell that
 # a road line also reaches: up to v3.0 the line nearest the cell in half widths won, and a path, with its half width
 # of 0.5 m, won the cells right over it inside the carriageway, at its own height (0.3-2 m off the road's). Its score
@@ -89,9 +93,25 @@ MAIN_CLASSES = ("Autobahn", "Autostrasse", "10m Strasse", "8m Strasse", "6m Stra
 REACH = 6.0            # m beyond its half width a station still gives heights (junction corners)
 NEAR_NET = 25.0        # m, hard surfaces (yards, car parks) farther from any line are left out
 FILL_OFF = 2.0         # m, largest offset of a square or car park from the smoothed ground
+GAP_REACH = 6.0        # m from the lanes to a paved cell between a bridge deck and the next road (between_decks) ...
+GAP_DZ = 1.0           # ... whose heights there differ by no more than this ...
+GAP_COS = 0.3          # ... on two sides of the cell: at least 73 degrees between the ways to them ...
+GAP_UNDER = 2.0        # ... with no road this much lower beside them ...
+GAP_EDGE = 2.5         # m from such cells to what is left of the carriageway round them, which takes their height too
+STRIP_AIR = 1.0        # m over the ground from which the strip of a line takes their height as well
+GAP_DEEP = 25.0        # ... and lie no more than this over the ground
 OFF_LINE = 1.5         # half widths from its line: beyond, a cell far from the ground keeps to the ground
 FILLED = -2            # line code of the cells of squares and car parks (harmonic fill)
 SUNK = 0.75            # m, deepest a survey surface may lie under the lowest bare ground within 1 m
+# v3.8 (Ticino zones): the lane of a road keeps its line's height also where that lies deeper than SUNK under the bare
+# ground (a line smoothed through a steep bend, a lane cut into the slope), down to this many m: raised to the ground
+# cell by cell it was a row of teeth up to 1.5 m high in the asphalt, over the AI road.
+LANE_CUT = 3.5
+WIDE_OWN = 3.5         # m from its line that a wide road never gives to a small one beside it (heights)
+# v3.8 (Ticino zones): a road line that ends up to TOUCH_GAP m short of another road, heading to it, is a junction as for
+# the traffic (ai_roads.weld): the step between the two, up to TOUCH_DZ m, becomes a ramp.
+TOUCH_GAP = 8.0
+TOUCH_DZ = 1.5
 AV_CLASSES = {"strada_sentiero": "road", "marciapiede": "sidewalk", "spartitraffico": "island",
               "altro_rivestimento_duro": "hard"}
 
@@ -101,6 +121,9 @@ class Network:
 
     def __init__(self, exclude=None):
         self.segs, st, node_pos = network.load()
+        for s in self.segs if ZONE else ():        # a link drawn across a carriageway, "natural" in swissTLM3D: a gravel patch
+            if s["class"] == "Verbindung":
+                s["surface"] = "hard"
         self.node_xy = np.asarray(node_pos, np.float64)
         ns = network_surface.load()
         self.x, self.y, self.w = st["x"], st["y"], st["width"]
@@ -132,6 +155,7 @@ class Network:
         decks, decks_av, node_decks, deck_hw = [], [], {}, []
         # v3.1: the decks on the survey's outline (bridges.survey_decks) as they are, the survey's roads up to them
         survey = {i: foot for foot, ids in bridges.survey_decks(segs, self.x, self.y, self.w) for i in ids}
+        edges = bridges.deck_edges(segs, self.x, self.y, self.nx, self.ny, self.w, self.z) if ZONE else {}
         for s in segs:
             if not s["bridge"]:
                 continue
@@ -144,6 +168,13 @@ class Network:
             if s["id"] in survey:
                 decks.append(survey[s["id"]])
                 decks_av.append(survey[s["id"]])
+                continue
+            if s["id"] in edges:                         # v3.8: as wide as the survey's bridge
+                a = slice(s["first"], s["first"] + s["n"])
+                P, N = np.column_stack([self.x[a], self.y[a]]), np.column_stack([self.nx[a], self.ny[a]])
+                decks.append(bridges.deck_foot(P, N, *edges[s["id"]]))
+                decks_av.append(bridges.deck_foot(P, N, *edges[s["id"]], more=1.0))
+                deck_hw[-1] = max(hw, float(max(e.max() for e in edges[s["id"]])))
                 continue
             decks.append(L.buffer(hw, cap_style="flat"))
             decks_av.append(L.buffer(hw + 1.0, cap_style="flat"))
@@ -353,7 +384,20 @@ class Network:
         h_o = np.take_along_axis(h, order, 1)
         u = np.abs(np.take_along_axis(off, order, 1)) / np.maximum(np.take_along_axis(hw, order, 1), 0.3)
         e_o = np.abs(np.take_along_axis(ext, order, 1))
-        score = np.where(ok_o, u + 0.05 * e_o + PATH_YIELD * self.path[seg_o], np.inf)
+        near = u
+        if ZONE:          # v3.8: past an end where another road goes on, a line is as far as its end (it won the other's lane)
+            joined, hw_end = self.road_ends(seg_o, np.take_along_axis(arc, order, 1))
+            near = np.where(joined, np.hypot(u, e_o / hw_end), u)
+            # a small road (up to 6 m) on a wall beside a wide one whose width was measured over it keeps its own cells,
+            # but none within WIDE_OWN m of the wide one's line
+            hw_o = np.take_along_axis(hw, order, 1)
+            inside = ok_o & (near <= 1.0) & (e_o <= 1.0) & ~self.path[seg_o]
+            small = inside & (hw_o <= 3.0)
+            slim = np.argmin(np.where(small, hw_o, np.inf), axis=1)[:, None]
+            apart = np.abs(np.nan_to_num(h_o) - np.take_along_axis(np.nan_to_num(h_o), slim, 1)) > FOLD_DZ
+            yields = inside & apart & (u * hw_o > WIDE_OWN) & (hw_o > 1.5 * np.take_along_axis(hw_o, slim, 1))
+            near = near + (yields & np.take_along_axis(small, slim, 1))
+        score = np.where(ok_o, near + 0.05 * e_o + PATH_YIELD * self.path[seg_o], np.inf)
         best = np.argmin(score, axis=1)
         has = ok_o.any(1)
         zb = h_o[np.arange(n), best]
@@ -402,8 +446,44 @@ class Network:
         out[r[ok & (d < JUNCTION_R0)], c[ok & (d < JUNCTION_R0)]] = True
         return out
 
-    def _pin_strips(self, box, x0, y1, W, H, m, Z, G):
-        """Mask of the cells (m: the polygons' cells that may) beside a strip that take its height (Z set in place)."""
+    def touches(self):
+        """{(line, other line): (x, y)} of the road lines that end short of another road (TOUCH_GAP), both ways round."""
+        if getattr(self, "_touches", None) is None:
+            roads = [s for s in self.segs if s["kind"] != "path" and not s["bridge"] and s["n"] > 1]
+            xy = lambda s: np.column_stack([self.x[s["first"]:s["first"] + s["n"]], self.y[s["first"]:s["first"] + s["n"]]])
+            lines = [shapely.LineString(xy(s)) for s in roads]
+            tree = shapely.STRtree(lines)
+            n = np.bincount([nd for s in self.segs if s["kind"] != "path" for nd in (s["nodes"][0], s["nodes"][-1])],
+                            minlength=len(self.node_xy))
+            out = {}
+            for i, s in enumerate(roads):
+                P = xy(s)
+                for nd, e, back in ((s["nodes"][0], P[0], P[1]), (s["nodes"][-1], P[-1], P[-2])):
+                    if n[nd] != 1:
+                        continue
+                    near = [int(j) for j in tree.query(shapely.Point(e), predicate="dwithin", distance=TOUCH_GAP) if j != i]
+                    for j in sorted(near, key=lambda j: lines[j].distance(shapely.Point(e)))[:1]:
+                        q = lines[j].interpolate(lines[j].project(shapely.Point(e)))
+                        to = np.array([q.x, q.y]) - e
+                        if to @ (e - back) >= 0.5 * np.linalg.norm(to) * np.linalg.norm(e - back):
+                            out[s["id"], roads[j]["id"]] = out[roads[j]["id"], s["id"]] = (q.x, q.y)
+            self._touches = out
+        return self._touches
+
+    def _touch_links(self, Ga, Gb, xs, ys):
+        """As _junction_links, for a road that ends short of the other one (touches)."""
+        out = np.zeros(Ga.shape, bool)
+        r, c = np.nonzero((Ga >= 0) & (Gb >= 0) & (Ga != Gb))
+        t = self.touches()
+        if len(r) and t:
+            q = np.array([t.get(k, (np.inf, np.inf)) for k in zip(Ga[r, c].tolist(), Gb[r, c].tolist())])
+            ok = np.hypot(xs[c] - q[:, 0], ys[r] - q[:, 1]) < JUNCTION_R0
+            out[r[ok], c[ok]] = True
+        return out
+
+    def _pin_strips(self, box, x0, y1, W, H, m, Z, G, lane=None):
+        """Mask of the cells (m: the polygons' cells that may) beside a strip that take its height (Z set in place).
+        lane: cells that do not bend to the strip of a path."""
         pin = np.zeros((H, W), bool)
         sids = [int(i) for i in self.ptree.query(box, predicate="intersects") if self.polys[i]["cls"].startswith("strip")]
         if not sids:
@@ -430,6 +510,8 @@ class Network:
             gi = np.maximum(g, 0)
             meet = (g == line) | (g < 0) | (self.n0[gi] == self.n0[line]) | (self.n0[gi] == self.n1[line]) \
                 | (self.n1[gi] == self.n0[line]) | (self.n1[gi] == self.n1[line])
+            if lane is not None and self.path[line]:
+                meet &= ~lane[rr[k], cc[k]]
             zs = self.strip_height(int(pid))(X[k], Y[k])
             ok = meet & np.isfinite(zs) & (np.abs(zs - Z[rr[k], cc[k]]) < JUNCTION_DZ)
             Z[rr[k][ok], cc[k][ok]] = zs[ok]
@@ -480,6 +562,10 @@ class Network:
                         den += wl
                     zb = np.where(den > 1e-9, num / np.maximum(den, 1e-12), z[k])
                     z[k] = z[k] + f[k] * (zb - z[k])
+            if ZONE and own is not None and not self.path[own] and getattr(self, "ground", None) is not None:
+                # in the air beside a deck its strip and the cells round it are one surface (between_decks)
+                zg = self.between_decks(x, y, self.ground.sample(x, y) + STRIP_AIR)
+                z = np.where(np.isfinite(zg), zg, z)
             bad = np.isnan(z)
             if bad.any():
                 segs = np.array(sorted(self.polys[pid]["segs"]), int)
@@ -491,9 +577,63 @@ class Network:
             return z
         return fn
 
+    def between_decks(self, X, Y, ground):
+        """Heights of the points of a carriageway between a bridge deck and another road at its height (Ticino zones); NaN
+        elsewhere. No line of the survey polygon is near them (those of the bridges are taken out of it), and they fell to
+        the ground: a hole 3 m deep where the slip road leaves the A2 viaduct on the Monte Ceneri (2026-12-25)."""
+        X, Y, ground = (np.asarray(v, np.float64) for v in (X, Y, ground))
+        out = np.full(len(X), np.nan)
+        if not len(X) or not self.bridge.any():
+            return out
+        d, j = self.tree.query(np.column_stack([X, Y]), k=64, distance_upper_bound=12.0 + GAP_REACH)
+        ok = j < len(self.x)
+        j = np.where(ok, j, 0)
+        seg = self.seg[j]
+        ok &= ~self.path[seg] & (d <= 0.5 * self.w[j] + GAP_REACH)
+        if getattr(self, "_class", None) is None:
+            self._class = np.unique([s["class"] for s in self.segs], return_inverse=True)[1]
+        pick = lambda v, k: np.take_along_axis(v, k, 1)
+        k1 = np.argmin(np.where(ok & self.bridge[seg], d, np.inf), axis=1)[:, None]
+        zd = pick(self.z[j], k1)
+        level = np.abs(self.z[j] - zd) <= GAP_DZ
+        # the other road: one of another class (between the two carriageways of a motorway: bridges.median_geometry) ...
+        other = ok & level & (self._class[seg] != pick(self._class[seg], k1))
+        # ... on the other side of the point (a yard beside a road and its bridge keeps to its ground)
+        vx, vy = self.x[j] - X[:, None], self.y[j] - Y[:, None]
+        other &= pick(vx, k1) * vx + pick(vy, k1) * vy < GAP_COS * pick(d, k1) * d
+        good = (ok & self.bridge[seg]).any(1) & other.any(1) & ~(ok & (self.z[j] < zd - GAP_UNDER)).any(1)
+        # each line by its nearest station, less the farther it is
+        wt = np.where(ok & level, 1.0 / np.maximum(d, 0.3) ** 3, 0.0)
+        z = (wt * self.z[j]).sum(1) / np.maximum(wt.sum(1), 1e-12)
+        good &= (z > ground) & (z - ground <= GAP_DEEP)
+        out[good] = z[good]
+        return out
+
+    def road_ends(self, seg, arc):
+        """For points on the lines seg, arc m along them: does another road go on at the end nearest to them, and half
+        the width of the line there."""
+        if getattr(self, "_ends", None) is None:
+            roads = np.flatnonzero(~self.path)
+            n = np.bincount(np.concatenate([self.n0[roads], self.n1[roads]]), minlength=len(self.node_xy))
+            first = np.array([s["first"] for s in self.segs])
+            last = first + np.array([s["n"] for s in self.segs]) - 1
+            hw = np.maximum(0.5 * np.stack([self.w[first], self.w[last]]), 0.3)
+            self._ends = np.stack([n[self.n0] > 1, n[self.n1] > 1]) & ~self.path, hw, 0.5 * self.arc[last]
+        joined, hw, half = self._ends
+        end = (np.nan_to_num(arc) >= half[seg]).astype(np.int64)
+        return joined[end, seg], hw[end, seg]
+
+    def lane_cells(self, G, U, E, A):
+        """The cells of the lanes of the roads: within OFF_LINE half widths of their line, and past its end only as far
+        round a node where another road goes on. G, U, E, A: line, half widths, m past its end, m along it (heights)."""
+        g = np.maximum(G, 0)
+        joined, hw = self.road_ends(g, A)
+        return (G >= 0) & ~self.path[g] & (U <= OFF_LINE) & ((E <= 1.0) | (joined & (np.hypot(U * hw, E) <= OFF_LINE * hw)))
+
     # ------------------------------------------------------------------ tiles
     def tile_surface(self, x0, y0, x1, y1, dtm):
         """surface_fit.Surface of the drivable cells of the window, and the polygon indices in it."""
+        self.ground = dtm
         box = shapely.box(x0, y0, x1, y1)
         ids = self.ptree.query(box, predicate="intersects")
         ids = np.array([i for i in ids if not self.polys[i]["cls"].startswith("strip")], int)
@@ -538,6 +678,9 @@ class Network:
             dq, _ = self.bridge_ends.query(np.column_stack([np.tile(Xc, H), np.repeat(Yc, W)]), distance_upper_bound=BRIDGE_HEAD)
             at_bridge = (G >= 0) & np.isfinite(dq).reshape(H, W)
         off = m & ((U > OFF_LINE) | (E > 1.0)) & (np.abs(Z - Ds) > FILL_OFF) & ~at_bridge
+        lane = self.lane_cells(G, U, E, A) if ZONE else None
+        if lane is not None:
+            off &= ~lane
         if getattr(self, "explain", False):           # fix_probe.py: why a cell left its line
             self.tile_explained = dict(Z=Z.copy(), G=G.copy(), U=U.copy(), E=E.copy(), A=A.copy(), Ds=Ds.copy(),
                                        Dlo=Dlo.copy(), off=off.copy(), at_bridge=at_bridge.copy())
@@ -545,6 +688,15 @@ class Network:
         G[off] = -1
         # squares and car parks: smoothed DTM, corrected to meet the roads around
         hole = m & np.isnan(Z)
+        if ZONE and hole.any():
+            r, c = np.nonzero(hole)
+            Z[r, c] = self.between_decks(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, Ds[r, c])
+            done = np.zeros(Z.shape, bool)
+            done[r, c] = np.isfinite(Z[r, c])
+            if done.any():              # the corners the test above leaves out fell to the ground: a dip along the deck
+                dist, (kr, kc) = ndi.distance_transform_edt(~done, return_indices=True)
+                k = dist[r, c] * RES <= GAP_EDGE
+                Z[r[k], c[k]] = Z[kr[r[k], c[k]], kc[r[k], c[k]]]
         if hole.any():
             Z = harmonic_fill(Z, m, Ds)
             G[hole] = FILLED                  # one smooth field: its cells are one surface however steep
@@ -552,6 +704,9 @@ class Network:
         # of the polygon that runs lower, a hairpin's lower leg, the fill pulled down by it) comes up
         # to SUNK under it, as a surface of its own with a step to the rest
         low = m & (Z < Dlo)
+        if lane is not None:
+            lane &= Dlo - Z <= LANE_CUT
+            low &= ~lane
         Z[low] = Dlo[low]
         G[low] = FILLED
         # v3.0 fix round: the cells beside the strip of a line (its mesh outside the survey polygons, at the line's
@@ -560,7 +715,8 @@ class Network:
         # moves into the polygon and is spread there. Up to v3.0 a strip met a polygon whose cells had been given
         # another line's height, or relaxed towards a junction, with a step (0.3-0.6 m: Astano, Arosio).
         main_cell = (G >= 0) & self.main[np.maximum(G, 0)] & (U <= 1.0)
-        pin = self._pin_strips(box, x0, y1, W, H, m & ~main_cell, Z, G)     # a main road does not bend to a strip
+        # a main road does not bend to a strip, and in the zones no lane to the strip of a path (v3.8)
+        pin = self._pin_strips(box, x0, y1, W, H, m & ~main_cell, Z, G, lane & (U <= 1.0) if ZONE else None)
         if getattr(self, "explain", False):
             self.tile_explained.update(pin=pin.copy(), Z_pinned=Z.copy(), G_final=G.copy())
         # neighbouring cells of a polygon are one surface when their heights come from the same line
@@ -577,6 +733,9 @@ class Network:
             & (np.abs(Z[:, :-1] - Z[:, 1:]) < FOLD_DZ)
         fold_d = same_d & (G[:-1, :] >= 0) & (np.abs(A[:-1, :] - A[1:, :]) > FOLD_GAP) \
             & (np.abs(Z[:-1, :] - Z[1:, :]) < FOLD_DZ)
+        if ZONE:          # v3.8: the two legs of a hairpin with a wall between them: no link (it pulled the lower lane up)
+            same_r &= ~((np.abs(A[:, :-1] - A[:, 1:]) > FOLD_GAP) & (np.abs(Z[:, :-1] - Z[:, 1:]) >= FOLD_DZ))
+            same_d &= ~((np.abs(A[:-1, :] - A[1:, :]) > FOLD_GAP) & (np.abs(Z[:-1, :] - Z[1:, :]) >= FOLD_DZ))
         # two lines that meet at a node near the cells are one junction: their cells are linked up to
         # JUNCTION_DZ apart (the step between them is spread by relax_seams, not left as a kerb)
         jun_r = self._junction_links(G[:, :-1], G[:, 1:], x0 + (np.arange(W - 1) + 1.0) * RES,
@@ -585,11 +744,120 @@ class Network:
                                      y1 - (np.arange(H - 1) + 1.0) * RES)
         LR[:, :-1] &= same_r | (np.abs(Z[:, :-1] - Z[:, 1:]) < STEP_Z) | (jun_r & (np.abs(Z[:, :-1] - Z[:, 1:]) < JUNCTION_DZ))
         LD[:-1, :] &= same_d | (np.abs(Z[:-1, :] - Z[1:, :]) < STEP_Z) | (jun_d & (np.abs(Z[:-1, :] - Z[1:, :]) < JUNCTION_DZ))
+        if ZONE:
+            LR[:, :-1] |= m[:, :-1] & m[:, 1:] & (np.abs(Z[:, :-1] - Z[:, 1:]) < TOUCH_DZ) & self._touch_links(
+                G[:, :-1], G[:, 1:], x0 + (np.arange(W - 1) + 1.0) * RES, y1 - (np.arange(H) + 0.5) * RES)
+            LD[:-1, :] |= m[:-1, :] & m[1:, :] & (np.abs(Z[:-1, :] - Z[1:, :]) < TOUCH_DZ) & self._touch_links(
+                G[:-1, :], G[1:, :], x0 + (np.arange(W) + 0.5) * RES, y1 - (np.arange(H - 1) + 1.0) * RES)
         # the carriageways of the main roads keep their surface: the side roads, yards and paths meeting
         # them take up the difference (a main road does not bend to a side road)
         pin_r, pin_d = pin[:, :-1] != pin[:, 1:], pin[:-1, :] != pin[1:, :]
-        Z = relax_seams(Z, G, owner, LR, LD, main_cell | pin, (fold_r | pin_r, fold_d | pin_d), pin)
-        return surface_fit.Surface(owner, np.nan_to_num(Z), LR, LD, x0, y1, RES), ids
+        # (in the zones the lanes of all the roads: a path or yard on a wall beside one pulled it up to 0.8 m off its line)
+        fixed = main_cell | pin if lane is None else main_cell | pin | (lane & (U <= 1.0))
+        Z = relax_seams(Z, G, owner, LR, LD, fixed, (fold_r | pin_r, fold_d | pin_d), pin)
+        side = wall_sides(np.nan_to_num(Z), G, A, LR, LD, m) if ZONE else None
+        S = surface_fit.Surface(owner, np.nan_to_num(Z), LR, LD, x0, y1, RES, side=side)
+        S.lane = lane
+        return S, ids
+
+
+def not_sunk(S, x, y, pid, comp, lowest):
+    """Height of the facet `comp` of polygon `pid` at (x, y), not under `lowest` but on the lanes (lane_cells)."""
+    z = S.height(x, y, pid=pid, comp=comp)
+    if getattr(S, "lane", None) is not None:
+        k = np.flatnonzero(z < lowest)
+        tree, rr, cc = S._tree((pid, comp))
+        if len(k) and tree is not None:
+            r, c = S._rc(np.asarray(x, np.float64)[k], np.asarray(y, np.float64)[k])
+            j = tree.query(np.column_stack([r, c]))[1]
+            lowest = np.array(lowest, np.float64)
+            lowest[k[S.lane[rr[j], cc[j]]]] = -np.inf
+    return np.maximum(z, lowest)
+
+
+def no_slivers(parts):
+    """The parts [(geometry, facet)] of a polygon (road_mesh.split_by_surface) without tongues narrower than SLIVER m: where
+    three facets meet, the straightened lines between them leave some, and one at the height of a facet 2 m higher stands
+    as a blade in the lane. A tongue goes to the part it has the longest edge with, if that is longer than with its own."""
+    if len(parts) < 2:
+        return parts
+    geo = [g for g, _ in parts]
+    body = [g.buffer(-0.5 * SLIVER, join_style="mitre").buffer(0.5 * SLIVER + 0.01) for g in geo]
+    tongues = [shapely.get_parts(g.difference(b)) for g, b in zip(geo, body)]
+    for i in range(len(geo)):
+        for q in tongues[i]:
+            if q.geom_type != "Polygon" or q.area < 0.05:          # (the corners)
+                continue
+            edge = [q.boundary.intersection((body[i] if j == i else g).buffer(0.03)).length for j, g in enumerate(geo)]
+            j = int(np.argmax(edge))
+            if j != i and edge[j] > 0.1:
+                geo[i] = road_mesh.polygonal(geo[i].difference(q))
+                geo[j] = road_mesh.polygonal(shapely.union_all([geo[j], q]))
+    return [(g, k) for g, (_, k) in zip(geo, parts) if not g.is_empty]
+
+
+def wall_sides(Z, G, A, LR, LD, m):
+    """The two sides of the walls inside one surface, for surface_fit.Surface (v3.8): a label per cell, -1 where there is none.
+
+    Two roads side by side in one survey polygon, one of them on a wall, are one surface as soon as they meet somewhere
+    in the tile: the triangles across the wall then took their corners from both, and the upper road was a row of
+    teeth a car falls through (Lugano Sud: the lane over the road to Paradiso, 160 m). A surface with a wall in it is cut
+    into the pieces of its lines (WALL_PIECE m of each); the pieces are put together again, those with the longest common
+    border first, but never two with a wall between them."""
+    comp = surface_fit.cell_components(m, LR, LD)
+    side = np.full(Z.shape, -1, np.int32)
+    H, W = Z.shape
+    idx = np.arange(H * W).reshape(H, W)
+    a = np.concatenate([idx[:, :-1].ravel(), idx[:-1].ravel()])
+    b = np.concatenate([idx[:, 1:].ravel(), idx[1:].ravel()])
+    link = np.concatenate([LR[:, :-1].ravel(), LD[:-1].ravel()])
+    C, z = comp.ravel(), Z.ravel()
+    k = (C[a] >= 0) & (C[a] == C[b])
+    a, b, link = a[k], b[k], link[k]
+    dz = np.abs(z[a] - z[b])
+    # a fold of one line (the legs of a hairpin) higher than a car climbs is a wall too, linked or not
+    arc = np.abs(np.nan_to_num(A.ravel()[a]) - np.nan_to_num(A.ravel()[b])) > FOLD_GAP
+    wall = (dz > STEP_Z) & (~link | (arc & (G.ravel()[a] >= 0) & (G.ravel()[a] == G.ravel()[b]) & (dz >= FOLD_DZ)))
+    hit = np.flatnonzero(np.bincount(C[a[wall]], minlength=comp.max() + 1) >= WALL_MIN)
+    k = np.isin(C[a], hit)
+    if not k.any():
+        return side
+    a, b, link, wall = a[k], b[k], link[k], wall[k]
+    cells = np.flatnonzero(np.isin(C, hit))
+    part = np.where(G.ravel()[cells] >= 0, np.floor(np.nan_to_num(A.ravel()[cells]) / WALL_PIECE),
+                    (cells // W // 16) * 10_000 + cells % W // 16)
+    key = np.column_stack([C[cells], G.ravel()[cells], part]).astype(np.int64)
+    _, lab = np.unique(key, axis=0, return_inverse=True)
+    pc = np.full(H * W, -1, np.int64)
+    pc[cells] = lab.ravel()
+    n = int(lab.max()) + 1
+    p, q = np.minimum(pc[a], pc[b]), np.maximum(pc[a], pc[b])
+    k = p != q
+    pq, inv = np.unique(p[k] * n + q[k], return_inverse=True)
+    links = np.bincount(inv, (link & ~wall)[k])
+    walls = np.bincount(inv, wall[k])
+    up = np.arange(n)
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+    apart = [set() for _ in range(n)]
+    for j in np.flatnonzero(walls >= WALL_MIN):
+        i, o = divmod(int(pq[j]), n)
+        apart[i].add(o)
+        apart[o].add(i)
+    for j in np.argsort(-links, kind="stable"):
+        if links[j] == 0:
+            break
+        i, o = (root(int(v)) for v in divmod(int(pq[j]), n))
+        if i == o or o in {root(v) for v in apart[i]}:
+            continue
+        up[o] = i
+        apart[i] |= apart[o]
+    side.ravel()[cells] = [root(int(i)) for i in lab.ravel()]
+    return side
 
 
 def relax_seams(Z, G, owner, LR, LD, fixed_cells=None, folds=None, pinned=None):
@@ -795,10 +1063,10 @@ def mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, on_tops):
                     continue
                 # the vertices too: no deeper than SUNK under the bare ground (an edge extrapolated
                 # from far cells of its surface)
-                zf = (lambda pid_: (lambda x, y, comp: np.maximum(S.height(x, y, pid=pid_, comp=int(comp)),
-                                                                  lo.sample(x, y))))(int(pid))
+                zf = (lambda pid_: (lambda x, y, comp: not_sunk(S, x, y, pid_, int(comp), lo.sample(x, y))))(int(pid))
                 kf_all = (lambda pid_: (lambda x, y: S.surfaces_at_polygon(x, y, pid_)))(int(pid))
-                for part, comp in road_mesh.split_by_surface(piece, S, int(pid), cut=cbox.exterior):
+                split = road_mesh.split_by_surface(piece, S, int(pid), cut=cbox.exterior, **STRAIGHT_CUT)
+                for part, comp in no_slivers(split) if ZONE else split:
                     kf = kf_all if comp is None else (lambda x, y, c=comp: np.full(np.shape(x), c))
                     for surf, zg in zones:
                         zpart = part if zg is None else road_mesh.polygonal(part.intersection(zg))

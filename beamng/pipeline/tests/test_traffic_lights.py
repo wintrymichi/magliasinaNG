@@ -10,7 +10,7 @@ import pytest
 
 import bng
 import traffic_lights as tl
-from config import LEVEL_NAME
+from config import LEVEL_NAME, local_to_lv95
 from road_mesh import TriSurface
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -218,6 +218,58 @@ def test_no_osm_signals_no_lights(tmp_path):
     sig = json.load(open(lv / "signals.json"))
     assert [i["name"] for i in sig["instances"]] == ["stop 1", "stop 2"] and not sig["sequences"]
     assert not any(o.get("signalInstance") for o in rows_of(lv))
+
+
+def added(tmp_path, monkeypatch, dx=0.0):
+    """semafori_aggiunti.json with the T at (200, 0), whose side street is left out, moved dx m east."""
+    def at(x, y):
+        return list(local_to_lv95(x + dx, y))
+    f = tmp_path / "semafori_aggiunti.json"
+    f.write_text(json.dumps({"junctions": [{"name": "T", "at": at(200, 0), "source": ["x"], "approaches": [
+        {"at": at(186, 0), "heading": 90}, {"at": at(214, 0), "heading": 270}]}]}))
+    monkeypatch.setattr(tl, "ADDED", str(f))
+
+
+def lit_with(tmp_path, nodes):
+    lv = level(tmp_path)
+    return lv, tl.traffic_lights_step(str(tmp_path), osm_data=(WAYS, nodes))
+
+
+def test_added_junction(tmp_path, monkeypatch):
+    added(tmp_path, monkeypatch)
+    lv, rep = lit_with(tmp_path, [])
+    check(lv)
+    assert rep["added"] == {"T": {"approaches": 2}} and rep["osm_signals"] == 0 and not rep.get("inferred")
+    (j,) = rep["list"]
+    assert j["kind"] == "junction" and sorted(a["osm"][0] for a in j["approaches"]) == [-102, -101]
+    east = next(a for a in j["approaches"] if a["osm"] == [-101])      # heading 90: travels east, waits west of the T
+    assert east["dir"][0] > 0.99 and east["pos"][0] < 200
+
+
+def test_added_junction_osm_has_by_now(tmp_path, monkeypatch):
+    added(tmp_path, monkeypatch)
+    _, rep = lit_with(tmp_path, NODES)
+    assert rep["added"] == {"T": {"osm_has_it": [14, 31]}}
+    assert rep["approaches"] == 9 and all(i > 0 for j in rep["list"] for a in j["approaches"] for i in a["osm"])
+
+
+def test_added_junction_of_another_map(tmp_path, monkeypatch):
+    added(tmp_path, monkeypatch, dx=5000.0)
+    _, rep = lit_with(tmp_path, NODES)
+    assert "added" not in rep and rep["approaches"] == 9
+
+
+def test_added_file():
+    """Every entry of the file in the repository: sources, and its approaches round the junction, looking at it."""
+    with open(tl.ADDED, encoding="utf-8") as f:
+        J = json.load(f)["junctions"]
+    assert len({j["name"] for j in J}) == len(J)
+    for j in J:
+        assert j["source"] and all(u.startswith("https://") for u in j["source"]) and len(j["approaches"]) >= 2
+        for a in j["approaches"]:
+            v = np.subtract(j["at"], a["at"])
+            h = np.radians(a["heading"])
+            assert 3 < np.hypot(*v) < 40 and float(tl.unit(v) @ [np.sin(h), np.cos(h)]) > 0.6, (j["name"], a["road"])
 
 
 def test_split_round_an_island_is_no_junction():

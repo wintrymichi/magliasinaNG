@@ -11,7 +11,7 @@ from the street u runs from right to left: Front.x(share) takes the share of the
 import math
 import numpy as np
 import shapely
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Polygon, box
 from PIL import Image, ImageDraw
 import bng
 import case_kit as kit

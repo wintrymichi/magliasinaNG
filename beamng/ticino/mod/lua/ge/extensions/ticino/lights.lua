@@ -8,6 +8,8 @@
 --   lights.json      the heads are made round the camera (RADIUS_M, dropped beyond it + HYST_M) and their lamps switched
 --                    from the junction's program: the state is a function of this extension's clock (simulation time,
 --                    so it stops with the pause), a head made later shows what its junction shows.
+--                    The hand-made lights (pipeline/cadenazzo.py) are part of the houses' shapes and dark: of them only the
+--                    lenses are here, one object each, hidden while the lamp is off.
 --   ai/signals.json  only with an AI map: the signals within AI_RADIUS_M of the camera go to core_trafficSignals, which
 --                    makes the AI cars stop, at the same point of the cycle as the lamps; again after AI_MOVE_M and after
 --                    every new AI map. An instance without a road of its own is left out, so nothing is logged.
@@ -135,9 +137,14 @@ local function group()
   return g
 end
 
+-- lamp: the bit of a single lens (lights.json, tenth value of a head): drawn while its lamp is lit, else hidden
 local function show(o, rec, s)
   if rec.s == s then return end
   rec.s = s
+  if rec.lamp then
+    o:setHidden(s % (2 * rec.lamp) < rec.lamp)
+    return
+  end
   o:setField(KEYS[1], 0, s % 2 >= 1 and ON or OFF)
   o:setField(KEYS[2], 0, s % 4 >= 2 and ON or OFF)
   o:setField(KEYS[3], 0, s >= 4 and ON or OFF)
@@ -147,7 +154,7 @@ local function make(i)
   local h = L.heads[i]
   local o = createObject('TSStatic')
   if not o then return end
-  o.useInstanceRenderData = false          -- as the game's createSignalObject: instanceColor is ours
+  if not h[10] then o.useInstanceRenderData = false end    -- as the game's createSignalObject: instanceColor is ours
   o:setField('shapeName', 0, L.shapes[h[9] + 1])
   o:setField('dynamic', 0, 'true')
   o:setField('collisionType', 0, 'None')
@@ -158,7 +165,7 @@ local function make(i)
   o:registerObject('')
   o:setPosRot(h[1], h[2], h[3], h[4], h[5], h[6], h[7])
   group():addObject(o)
-  local rec = { id = o:getID() }
+  local rec = { id = o:getID(), lamp = h[10] }
   live[i], liveCount = rec, liveCount + 1
   show(o, rec, M.lamps(L.programs[h[8] + 1], clock))
 end

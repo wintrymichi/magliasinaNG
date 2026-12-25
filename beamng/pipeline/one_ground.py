@@ -771,6 +771,24 @@ def drop_skin(G, out):
             out[n] = None
 
 
+def drop_emptied(G, out):
+    """out: the shapes of a build that were nothing but banks (b"") go, with their objects in the scene: an empty file stopped
+    the step props_off_road of the zone ti_m3_5."""
+    gone = {f"/{n}" for n, v in out.items() if v == b"" and n.endswith((".dae", ".cdae"))}
+    if not gone:
+        return
+    out.update({n[1:]: None for n in gone})
+    zi = G.zi
+    for n in zi.NameToInfo:
+        if not (n.startswith(f"{G.lv}/main/MissionGroup/") and n.endswith("items.level.json")):
+            continue
+        data = out[n] if n in out else zi.read(n)
+        if data and any(g.encode() in data for g in gone):
+            keep = [r for r in data.decode("utf-8").splitlines() if r.strip() and json.loads(r).get("shapeName") not in gone]
+            out[n] = "".join(r + "\n" for r in keep).encode("utf-8")
+    print("one_ground: %d shapes with nothing left taken out" % len(gone), flush=True)
+
+
 def materials_of(zi, names, but):
     """The names (of materials) that a compiled or .dae shape outside the folder `but` uses."""
     found = set()
@@ -961,6 +979,7 @@ def one_ground_step(root, report=None, workers=None):
     out = mend_shapes(G, root, workers, rep, fell)
     print("one_ground: shapes of the roads and the walls done (%.0f s)" % (time.time() - t0), flush=True)
     drop_skin(G, out)
+    drop_emptied(G, out)
     freed = sum(G.zi.NameToInfo[a].file_size for a, v in out.items() if v is None)
     rep.update(removed_files=sum(v is None for v in out.values()), removed_mb=round(freed / 1e6))
     write_files(G.zi, out)

@@ -550,6 +550,12 @@ class Level:
             self._ortho = fn
         return self._ortho
 
+    def holes(self, r0, r1, c0, c1):
+        """True where the square of the terrain from vertex (row, column) to the next is a hole (layer 255)."""
+        n = self.n
+        lay = np.memmap(self.ter_path, np.uint8, "r", offset=5 + 2 * n * n, shape=(n, n))
+        return np.asarray(lay[r0:r1, c0:c1]) == 255
+
     def _layer_colors(self):
         """In place of the orthophoto: (x, y) -> sRGB uint8 (3, k), the colour of the terrain layer at the
         nearest terrain vertex: the median of its base colour texture in the level, else LAYER_COLORS."""
@@ -717,7 +723,10 @@ class Renderer:
         uv = np.stack([u, v], -1).reshape(-1, 2).astype(np.float32)
         i = np.arange(ny * nx, dtype=np.uint32).reshape(ny, nx)
         a, b, c, d = i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]
-        idx = np.stack([a, b, c, a, c, d], -1).reshape(-1).astype(np.uint32)
+        idx = np.stack([a, b, c, a, c, d], -1)
+        if step == 1:                                                # the holes of the ground (tunnels) are open
+            idx = idx[~L.holes(r0, r0 + ny - 1, c0, c0 + nx - 1)]
+        idx = idx.reshape(-1).astype(np.uint32)
         tw = int(min(4096, max(2, round((xs[-1] - xs[0]) / texres))))
         th = int(min(4096, max(2, round((ys[-1] - ys[0]) / texres))))
         tx = np.linspace(xs[0], xs[-1], tw)

@@ -1,0 +1,84 @@
+# The road networks of some zones (beamng/ticino/net_probe.py), from the builds a zone run kept: small files on the draft release
+# zone-probe, to work on a fault of the heights in the cloud session, which cannot download the artifacts themselves.
+# Started by a change of beamng/ticino/zone_probe.txt: first line the run, then one group of zones a line (one job each).
+name: ticino zone probe
+
+on:
+  push:
+    paths: [beamng/ticino/zone_probe.txt]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    outputs:
+      groups: ${{ steps.g.outputs.groups }}
+      run: ${{ steps.g.outputs.run }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: g
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          L = [l.strip() for l in open("beamng/ticino/zone_probe.txt") if l.strip() and l[0] != "#"]
+          print("run=" + L[0])
+          print("groups=" + json.dumps(L[1:]))
+          PY
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -qx zone-probe \
+            || gh release create zone-probe --draft --title "zone probe" --notes "Work files, not for players"
+  probe:
+    needs: setup
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        zones: ${{ fromJson(needs.setup.outputs.groups) }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ needs.setup.outputs.run }}
+      MAGLIASO_ROOT: ${{ github.workspace }}/../bm
+      MAGLIASO_DATASET: ${{ github.workspace }}
+      MAGLIASO_BEAMNG_USER: ${{ github.workspace }}/../bm/beamng_user
+      MAGLIASO_BEAMNG_GAME: /nonexistent
+      MAGLIASO_NO_PHOTO_TEXTURES: "1"
+      ZONES: ${{ matrix.zones }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r beamng/pipeline/requirements.txt
+      - run: |
+          set -o pipefail
+          if [ "${ZONES%% *}" = gaps ]; then          # only the report of gap_probe.py, of many zones
+            for Z in ${ZONES#gaps }; do
+              rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
+              ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id // empty') || true
+              if [ -z "$ID" ]; then echo "gaps $Z no data"; continue; fi
+              gh api "repos/$GH_REPO/actions/artifacts/$ID/zip" > a.zip || { echo "gaps $Z no download"; continue; }
+              unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' '*work/av_local.pkl' || true
+              rm a.zip
+              MAGLIASO_ZONE=$PWD/beamng/ticino/zones/ti/$Z.json timeout 900 python beamng/ticino/gap_probe.py > p.log 2>&1 || tail -5 p.log
+              grep -E "^(gaps|shelves) " p.log || echo "gaps $Z failed"
+            done
+            exit 0
+          fi
+          for Z in $ZONES; do
+            rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
+            ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id')
+            gh api "repos/$GH_REPO/actions/artifacts/$ID/zip" > a.zip
+            unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' '*data/tlm/TLM_*' '*work/av_local.pkl' || true
+            rm a.zip; find "$MAGLIASO_ROOT" -type f | head -20
+            MAGLIASO_ZONE=$PWD/beamng/ticino/zones/ti/$Z.json python beamng/ticino/net_probe.py "net_$Z.npz" "av_$Z.wkb" || continue
+            find "$MAGLIASO_ROOT" -name TLM_STRASSE.json -exec gzip -c {} \; > "tlm_$Z.json.gz"
+            tar -C "$MAGLIASO_ROOT" -cf - $(cd "$MAGLIASO_ROOT"; find . -path '*work/network*' -o -path '*work/dtm05*' -o -path '*work/av_local.pkl') | zstd -q -T0 > "work_$Z.tar.zst"
+            ls -la "work_$Z.tar.zst"; [ "$(stat -c %s "work_$Z.tar.zst")" -lt 2000000000 ] && gh release upload zone-probe "work_$Z.tar.zst" --clobber
+            gh release upload zone-probe "net_$Z.npz" "tlm_$Z.json.gz" "av_$Z.wkb" --clobber
+          done
