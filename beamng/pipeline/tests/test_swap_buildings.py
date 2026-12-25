@@ -172,6 +172,16 @@ def test_list():
             read_list.read(bad)
 
 
+def test_newer_swap_wins(monkeypatch):
+    """The joined level takes a swapped zone while it is newer than the full build, with all its parts and no old ones."""
+    sys.path.insert(0, os.path.join(HERE, "..", "..", "ticino"))
+    import region_plan as rp
+    rel = {"v38": {"ti_1_0.zip": 10, "ti_1_0_part2.zip": 11, "ti_1_2.zip": 50}, "v37": {"ti_1_0.zip": 5, "ti_0_0.zip": 6},
+           rp.SWAP: {"ti_1_0.zip": 20, "ti_1_2.zip": 40, "swap_ti_1_0.json": 21}}
+    monkeypatch.setattr(rp.zipremote, "assets", lambda tag: rel[tag])
+    assert rp.zone_assets(["v38", "v37"]) == {"ti_1_0.zip": 20, "ti_1_2.zip": 50, "ti_0_0.zip": 6}
+
+
 def test_rezip(tmp_path):
     for n in ("levels/a", "levels/b", "levels/c"):
         _write(f"{tmp_path}/u/{n}", b"old")

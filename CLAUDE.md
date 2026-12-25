@@ -74,6 +74,8 @@ files when a new mistake costs time (see "Documenting errors" below).
   OPT_WORKERS at 4 and PATCH_WORKERS at 2 on the 14 GB PC; michi wants about 3 parallel workers at most.
 - The build rewrites files in `beamng/dati` (e.g. `ponti.json`): `git checkout -- beamng/dati` before committing.
 - In a combined round, build only once, when every thread is ready.
+- Only hand-made buildings changed (a zone or the Malcantone): do NOT build again, use `swap_buildings.yml` (minutes; docs/lezioni/ticino.md, "Only the
+  changed buildings"). Changed ground, roads or AI still need the full build.
 - Finish steps are not all idempotent (skin_grass, sidewalks, road_seams, steep_skin on a released level...): ask
   whether a step is idempotent before running it again on a zip that already has it. `build_level.py --finish`
   refuses such a step when the level's `finish_steps.json` has it or the level has no record (`--force` overrides);
