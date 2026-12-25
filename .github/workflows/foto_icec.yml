@@ -24,7 +24,21 @@ jobs:
       - run: |
           gh release view foto-icec >/dev/null 2>&1 || gh release create foto-icec --draft --target "$GITHUB_SHA" \
             --title "foto-icec (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  # pictures only to look at (commit message with [guida]): nothing of them goes into the map or into git
+  guida:
+    if: contains(github.event.head_commit.message, '[guida]')
+    needs: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/verifica/icec
+      - run: |
+          mkdir guida2
+          while read -r n u; do curl -sL -m 60 -o "guida2/$n.jpg" "$u" || echo "::warning::$n"; done < beamng/verifica/icec/guida2.txt
+          zip -qr guida2.zip guida2 && gh release upload foto-icec guida2.zip --clobber
   all:
+    if: ${{ !contains(github.event.head_commit.message, '[guida]') }}
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 120
