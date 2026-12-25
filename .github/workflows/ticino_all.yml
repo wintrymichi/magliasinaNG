@@ -7,6 +7,7 @@
 # A zone with no slice (failed) is left out of the base. Started by a change of beamng/ticino/all_stamp.txt on a push
 # (the cloud session cannot dispatch a workflow off the default branch). beamng/ticino/all_list.txt: the zones to slice
 # ("all" = the whole plan); "[all base]" in the commit message: no slices, only the base (on the slices there are).
+# "[no base]": only the slices, when more zones follow.
 # beamng/ticino/all_release.txt (optional): another draft release tag for a test build beside ticino-all.
 name: ticino all
 
@@ -124,7 +125,7 @@ jobs:
 
   base:
     needs: [setup, slice]
-    if: always() && needs.setup.result == 'success'
+    if: always() && needs.setup.result == 'success' && !contains(github.event.head_commit.message, '[no base]')
     runs-on: ubuntu-24.04
     timeout-minutes: 330
     defaults:
