@@ -156,3 +156,35 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   traffic from v3.3 to v3.5. Look for the road in the step's report ("blocked") after adding something on the asphalt.
 - ai_graph run again on the released v3.5 changes about 90 roads all over the map: for one local change edit the AI roads in
   the step itself, do not rerun it.
+
+## The houses of a city (citta.py, 2026-12-25, michi: "Capisci come sono le strutture a Lugano, e in base a quello modella tutta la città proceduralmente")
+
+`facades.py` and `case_auto.py` dress every house as a village house: in Lugano blocks of eight storeys had shutters, windows at random and orange walls.
+`citta.py` writes the walls of 3,110 larger houses anew; volumes and roofs stay the survey's, small houses stay with `case_auto`.
+
+**What Lugano looks like** (about 3,300 free street photos of ten quarters, Mapillary, plus the federal register for year, use and storeys):
+
+| Kind | Years | Seen in the photos |
+|---|---|---|
+| borgo, palazzo | to 1945 | pale stone ground floor, tall windows with stone surrounds, green or grey shutters, string courses, cornice, small iron balconies on the axis; yellow, ochre, salmon |
+| dopoguerra | 1946-60 | plain plaster, square windows, roller blinds, stacked small balconies |
+| condominio | 1961-80, the most common | long balconies with solid, metal or glass parapets, awnings, white floor edges, some brick |
+| mattone | 1981-2000 | brick or stone panels, dark frames in a grid |
+| nuovo | from 2001 | windows from floor to ceiling, glass balustrades, white and grey |
+| ufficio | any after 1945 | ribbon windows or a deep grid, glazed ground floor |
+
+- **Another city**: its box in `dati/citta.json`, its buildings in `dati/citta_gwr.json.gz` (`lugano_dati.yml` makes the extract), then the step on the zone.
+- **On a finished zone**: `swap_buildings.py ROOT --steps citta` (4 min; `swap_buildings.yml` too). It is made once, from the old walls: a second run needs a
+  fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
+- **Weight**: near level 9.3 M triangles in, 12 M (of all levels) of old walls, openings, relief and case_auto pieces out; see the table in ticino.md.
+- **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never `facade_colors.json`. Small houses in the city keep their hue, chroma at most 0.42.
+
+Errors on the way:
+- Windows missing on whole sides: the neighbour test read the roof heights, and eaves reach 2.5 m out here. Roofs count only over the plans of the houses.
+- The register extract had no `gbauj` for some records (KeyError): every field may be missing.
+- Brick reveals round the windows of a plastered ground floor: the reveal takes the material of the wall at its own height.
+- `bld_ashlar` for the ground floors came out as dark rubble (texture mean 0.59, the tint clips at 1): drawn stone panels instead.
+- Bays with a shop front where the glazing did not fit (sloping ground) stayed blind: they get a normal window.
+- Neighbours of hand-made houses were left out because their plans touch: a house is left alone from 20 % overlap on.
+- Renders taken while the step was still running showed floating roofs (walls out, new ones not in yet). Wait for the end of the log.
+- One process took 129 s to sort the houses: plans, facades and tiles run in a fork pool now.

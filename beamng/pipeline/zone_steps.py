@@ -21,6 +21,7 @@ ZONE_ONLY = {
     "tunnels": "tunnels and galleries of the Ticino zones; the Malcantone level v3.5 has none and its look must not change",
     "motorway": "the signs and posts of the motorways; the Malcantone has none",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
+    "citta": "the blocks of the cities in dati/citta.json (Lugano); the Malcantone has villages and its shapes are streamed",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
 }
 

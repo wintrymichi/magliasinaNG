@@ -63,3 +63,10 @@ between the ones of these photos come from street pictures of the Mapillary cont
 | [Villa Ciani Lugano.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_Lugano.jpg) | Amin | CC BY-SA 4.0 |
 | [Villa Ciani - Lugano - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_-_Lugano_-_panoramio.jpg) | Raimondo Perrina | CC BY-SA 3.0 |
 | [BancaStato a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:BancaStato_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+
+## The whole city (`beamng/pipeline/citta.py`)
+
+The kinds of house, their storeys, balconies and tones come from looking at about 3,300 Mapillary photos (CC BY-SA 4.0, Mapillary contributors) of Molino
+Nuovo, Massagno, Pregassona, Besso, Cassarate, Viale Cattaneo, Loreto, Paradiso, Corso Pestalozzi and Viganello, and from the photos above. The windows,
+bricks and panels are drawn by the code (`citta_disegni.py`). Years, uses and storeys: Federal Register of Buildings and Dwellings (BFS). The photos are in
+the draft release `foto-lugano` (`.github/workflows/lugano_dati.yml`), with the author of each in its `index.json`.

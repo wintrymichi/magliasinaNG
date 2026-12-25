@@ -194,6 +194,7 @@ SystemExit when it finds its own group in the level.
 | `race_ground` | race_ground.race_ground_step | dati/missions, gameplay/missions/<level>/timeTrial, road shapes, theTerrain.ter | gameplay/missions/<level>/timeTrial (missing missions, heights of the positions) | yes | *, perf_stream, races, road_humps, pavements, one_ground | A second run on the v3.5 level adds and moves nothing (2026-12-24). |
 | `perf_race` | perf_race.race_step | gameplay/missions, AI roads, stream/t_*.json, far shapes | stream/races.json | no | *, perf_stream, race_ground | Came with the v3.5 merge (2026-12-22), not reviewed yet: `no` until a run twice on a copy shows otherwise. Runs on the finished level, after game_paths, in the order of FINISH. |
 | `drive_check` | drive_check.drive_check_step | every shape that collides, the terrain, AI roads | drive_check.json in the level folder (a report, nothing else) | yes | tunnels, perf_race | Ticino zones only. Drives every AI road over the finished level: void, step, ground over the road, low, wall, narrow; the worst ones in the log. |
+| `citta` | citta.citta_step | dati/citta.json, dati/citta_gwr.json.gz, luoghi_ticino.json, building shells, shop fronts, theTerrain.ter | art/shapes/buildings/citta/*, MG/buildings items; the walls, openings and pieces of the treated houses out of the shells, case_auto, relief, details and extras; strong wall colours of the small houses in the city toned down | no | *, perf_race | Ticino zones with a city only. Reads .cdae, so it also runs alone on a finished zone: `python citta.py <folder>`. A level that has its shapes is left alone. |
 | `zone_names` | zone_names.zone_names_step | every materials.json, the pictures they name, all shapes | the names of the materials and pictures the zone made itself (x -> x__<hash of the content>), in the shapes too | yes | *, perf_race | Ticino zones only: the region merges the zones' materials and pictures by name. A name that ends in a hash stays. |
 
 ## Ticino zones (zone_steps.py, 2026-12-22)
@@ -205,7 +206,7 @@ otherwise**, so what is improved in the Malcantone comes to Ticino with the zone
 
 | In a zone | Steps |
 |---|---|
-| only in zones | `motorway`, `tunnels`, `drive_check`, `zone_names` |
+| only in zones | `motorway`, `tunnels`, `drive_check`, `citta`, `zone_names` |
 | left out (`ZONE_SKIP`) | `races`, `perf_race` (time trials: Malcantone), `spawn_previews` (region_base.py names the spawns), `perf_stream` (the region has its own streamer), `perf_textures`, `perf_atlas` (they make pictures of one level's own, the zones share theirs), `perf_forest` (pair shapes of one level's own plants; the region's forest types are one fixed list) |
 | only where the place is (`PLACES`) | the steps made by hand for one place (`ponte_magliaso`, `coop_caslano`, `bioggio`, `ristoranti`...): in the zones whose core touches the place's box + 100 m. A step with places in several villages also filters its own list with `area.here(x, y)` |
 | everywhere | all the others, with `MAGLIASO_CDAE=1`: `compile_shapes` and the `perf_*` steps work on the zone's `.cdae`, which the slicer cuts (beamng/ticino/cdae_cut.py) |
