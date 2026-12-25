@@ -240,16 +240,16 @@
         <StackPanel>
           <!-- which map (1.21: the Ticino has hill climbs and rally stages of its own), then which time trial (1.9: every
                time trial of the Malcantone is a level of its own) -->
-          <WrapPanel Margin="0,0,0,12">
-            <Border x:Name="CronoMaps" Background="#E7E2D5" CornerRadius="8" Margin="0,0,20,0">
+          <DockPanel Margin="0,0,0,12">
+            <Border x:Name="CronoMaps" DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8" Margin="0,0,14,0">
               <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="CronoMalcantoneMap" Content="Malcantone" Style="{StaticResource Segment}" GroupName="cronomap" Checked="CronoMap_Checked"/>
                 <RadioButton x:Name="CronoTicinoMap" Content="Ticino" Style="{StaticResource Segment}" GroupName="cronomap" Checked="CronoMap_Checked"/>
               </StackPanel>
             </Border>
             <TextBlock x:Name="CronoRaceLabel" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <ComboBox x:Name="CronoRaceBox" Width="360" FontSize="13.5" SelectionChanged="CronoRace_Changed" VerticalAlignment="Center" MaxDropDownHeight="460"/>
-          </WrapPanel>
+            <ComboBox x:Name="CronoRaceBox" FontSize="13.5" SelectionChanged="CronoRace_Changed" VerticalAlignment="Center" MaxDropDownHeight="460"/>
+          </DockPanel>
           <DockPanel>
             <Border DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
               <StackPanel Orientation="Horizontal">
@@ -262,40 +262,34 @@
           </DockPanel>
           <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
           <!-- a race of the Ticino: the road from above, its numbers and its heights (MainWindow.CronoTicino.cs) -->
-          <Border x:Name="CronoTrack" Visibility="Collapsed" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,14">
+          <Border x:Name="CronoTrack" Visibility="Collapsed" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,12">
             <DockPanel>
-              <Canvas x:Name="CronoTrackMap" DockPanel.Dock="Left" Width="250" Height="150" ClipToBounds="True"/>
-              <Grid Margin="10,14,18,10">
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto"/>
-                  <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-                <UniformGrid Columns="4" Rows="1">
-                  <StackPanel>
-                    <TextBlock x:Name="CronoLengthLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                    <TextBlock x:Name="CronoLength" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock x:Name="CronoClimbLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                    <TextBlock x:Name="CronoClimb" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock x:Name="CronoHeightLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                    <TextBlock x:Name="CronoHeight" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                  </StackPanel>
-                  <StackPanel>
-                    <TextBlock x:Name="CronoGoldLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                    <TextBlock x:Name="CronoGold" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-                  </StackPanel>
-                </UniformGrid>
-                <Path x:Name="CronoTrackHeights" Grid.Row="1" Stretch="Fill" Opacity="0.55" Margin="0,8,0,0"/>
-              </Grid>
+              <UniformGrid DockPanel.Dock="Top" Columns="4" Rows="1" Margin="16,10,8,0">
+              <StackPanel>
+                <TextBlock x:Name="CronoLengthLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoLength" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoClimbLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoClimb" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoHeightLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoHeight" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoGoldLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoGold" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+            </UniformGrid>
+              <Canvas x:Name="CronoTrackMap" DockPanel.Dock="Left" Width="250" Height="120" ClipToBounds="True"/>
+              <Path x:Name="CronoTrackHeights" Stretch="Fill" Height="92" Opacity="0.55" Margin="10,6,18,10"/>
             </DockPanel>
           </Border>
           <TextBlock x:Name="CronoNeed" Visibility="Collapsed" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
           <!-- for weak PCs (michi 2026-12-22): the hill climb loads where the main map does not -->
           <TextBlock x:Name="CronoWeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
-          <Border Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+          <Border x:Name="CronoInfoBox" Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0"/>
               <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
@@ -393,7 +387,7 @@
       </Border>
 
       <!-- the release notes -->
-      <Grid Grid.Row="3" Margin="0,22,0,10">
+      <Grid x:Name="NewsArea" Grid.Row="3" Margin="0,22,0,10">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>

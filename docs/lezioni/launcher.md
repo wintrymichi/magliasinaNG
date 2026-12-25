@@ -419,3 +419,5 @@ runner (backend) and in the game.
   Ticino clears it (`TicinoRaces.ForgetStart`).
 - The Malcantone level's download goes on behind the Ticino view: its progress callback must not write into the card then.
 - `git push` of several commits: `[skip ci]` counts only in the newest one.
+- The window has about 450 px for a card above the footer, and a taller one pushes the news and the footer out without an error (first
+  screenshots of this view: «Play» cut in half). Look at the longest state (a missing zone, in German or Russian), not only at the good one.

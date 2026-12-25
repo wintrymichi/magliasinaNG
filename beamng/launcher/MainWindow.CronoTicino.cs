@@ -13,7 +13,7 @@ namespace MagliasinaLauncher
     /// Nothing to download here: the race starts in the installed Ticino, and the Ticino tab gets what is missing.</summary>
     public partial class MainWindow
     {
-        const double TrackW = 250, TrackH = 150;
+        const double TrackW = 250, TrackH = 120;
 
         bool CronoOnTicino => !s.TicinoHidden && s.CronoMap == "ticino";
         TicinoRace TRace => TicinoRaces.Find(s.CronoTicinoRace) ?? TicinoRaces.All[0];
@@ -35,6 +35,9 @@ namespace MagliasinaLauncher
             CronoMalcantoneMap.IsChecked = !CronoOnTicino;
             cronoFilling = false;
             CronoTrack.Visibility = CronoOnTicino ? Visibility.Visible : Visibility.Collapsed;
+            CronoRaceLabel.Visibility = s.TicinoHidden ? Visibility.Visible : Visibility.Collapsed;     // no room beside the maps
+            CronoInfoBox.Visibility = Visibility.Visible;
+            NewsArea.Visibility = CronoOnTicino ? Visibility.Collapsed : Visibility.Visible;      // no news of a race, and no room
             CronoWeak.Visibility = CronoOnTicino ? Visibility.Collapsed : Visibility.Visible;
         }
 
@@ -78,7 +81,7 @@ namespace MagliasinaLauncher
             string need = null;
             switch (state)
             {
-                case TicinoRaces.State.Ready: CronoSetState(T.Get("state.ok"), "Green"); break;
+                case TicinoRaces.State.Ready: CronoSetState(T.Get("crono.t.ready"), "Green"); break;
                 case TicinoRaces.State.Old: CronoSetState(T.Get("state.update"), "Orange"); need = T.Get("crono.t.old"); break;
                 case TicinoRaces.State.Zones:
                     CronoSetState(T.Get("crono.t.incomplete"), "Orange");
@@ -88,6 +91,7 @@ namespace MagliasinaLauncher
             }
             CronoNeed.Text = need ?? "";
             CronoNeed.Visibility = need == null ? Visibility.Collapsed : Visibility.Visible;
+            CronoInfoBox.Visibility = need == null ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void CronoTicinoPrimary()
