@@ -1,15 +1,42 @@
 """Cadenazzo by hand, middle part: the blocks before the Centro roundabout, the roundabout's island with the giant
 flowers, the car showroom and the glass building behind it (cadenazzo.py). Every company name is a parody."""
 import math
-import numpy as np
-from shapely.geometry import box, Polygon, Point
-from PIL import Image, ImageDraw
-import case_kit as ck
-import stazioni_kit as sk
+
 import cadenazzo_kit as k
-from cadenazzo_kit import (ccw, sides, row, facing, house, balcony, awning, flat, tile_roof, chimney, letters3d, flat_sign, bx, testo, finestra,
-                           vetrina, METAL, ATLAS, CUT, STONE_M, LEAF, PLASTER, pl, rect, Side, font, INTER_B, INTER_BL, WHITE, DARK)
+import case_kit as ck
+import numpy as np
+import stazioni_kit as sk
+from cadenazzo_kit import (
+    CUT,
+    INTER_B,
+    LEAF,
+    METAL,
+    PLASTER,
+    Side,
+    awning,
+    balcony,
+    bx,
+    ccw,
+    chimney,
+    facing,
+    flat,
+    flat_sign,
+    font,
+    house,
+    letters3d,
+    pl,
+    rect,
+    row,
+    sides,
+    testo,
+    tile_roof,
+    vetrina,
+)
+from case_kit import INTER_BL
+from stazioni_kit import WHITE
 from cadenazzo_ovest import comuni, totem
+from PIL import Image, ImageDraw
+from shapely.geometry import Point, Polygon, box
 
 C = (661.0, 26.0)            # the middle of the roundabout
 
@@ -139,14 +166,14 @@ def palazzi_triangoli(m, d, A, z):
         flat(m, P, zt, 0.45, W)
     # the stone garden and the car park along the pavement
     rng = np.random.default_rng(70)
-    for j in range(16):
-        u, v = 601.5 + 2.3 * j + rng.uniform(-0.5, 0.5), 23.6 - 0.04 * j + rng.uniform(-0.6, 0.6)
+    for j in range(12):
+        u, v = 601.5 + 2.3 * j + rng.uniform(-0.5, 0.5), 25.5 - 0.085 * j + rng.uniform(-0.35, 0.35)
         zz = z(u, v)
         if j % 3 == 0:
-            r = rng.uniform(0.35, 0.65)
+            r = rng.uniform(0.22, 0.38)
             m.blob("mp_kit_sasso", m.F.W(u, v, zz + r * 0.3), (r * 1.2, r, r * 0.9), (150, 148, 142), rng, k=6)
         else:
-            k.shrubs(m, [(u, v)], z, rng, 0.42, ((92, 112, 60), (120, 62, 58), (70, 100, 52))[j % 3])
+            k.shrubs(m, [(u, v)], z, rng, 0.3, ((92, 112, 60), (120, 62, 58), (70, 100, 52))[j % 3])
     k.bins(m, 597.0, 24.4, z(598, 24), n=2)
     totem(m, d, A, 640.6, 14.6, z(640.6, 14.6), 1.5, 4.6, "chicco_totem", (236, 236, 232), heading=95)
     for j, c in enumerate(((186, 28, 32), (232, 234, 236), (44, 46, 50), (120, 128, 136))):
@@ -272,16 +299,15 @@ def isola(m, d, A, z):
     W = m.F.W
     cu, cv = C
     rng = np.random.default_rng(1885)
-    zg = z(*C)
     H = lambda r: 0.55 * (1 - (r / 6.9) ** 2)                # a low mound over the island's grass
     low = min(z(cu + 6.6 * math.cos(t), cv + 6.6 * math.sin(t)) for t in np.linspace(0, 6.28, 9))
     zz = lambda u, v: max(low, z(u, v)) + max(0.0, H(math.hypot(u - cu, v - cv)))
     th = np.linspace(0, 2 * math.pi, 33)
-    rs = (0.0, 2.2, 4.4, 6.0, 6.9)
+    rs = (0.0, 2.2, 4.4, 6.0, 6.9, 7.3)
     pt = lambda r, t: (cu + r * math.cos(t), cv + r * math.sin(t))
     for r0, r1 in zip(rs[:-1], rs[1:]):
         for t0, t1 in zip(th[:-1], th[1:]):
-            q = [(*pt(r, t), zz(*pt(r, t)) - (0.35 if r > 6.8 else 0)) for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]
+            q = [(*pt(r, t), zz(*pt(r, t)) - (0.3 if r > 7 else 0)) for r, t in ((r0, t0), (r1, t0), (r1, t1), (r0, t1))]
             c = (86, 118, 52) if r0 >= 4.4 else (98, 84, 62)
             m.face(LEAF, *q, (0, 0, 1), c, 1.0)
     # the beds: lavender, sage, white stones, an agave

@@ -398,7 +398,8 @@ def light_heads(srcs, sig):
     """lights.json (mod ticino/lights.lua): the lamps of the region, for the mod to make and switch by itself, with or
     without an AI map. heads [[x, y, z, qx, qy, qz, qw, controller index]] (setPosRot's quaternion), shapes and the
     shape index of each head after it, programs: per controller {start, cycle, steps [[s from the start, lamps]]} with
-    lamps = 1 red + 2 yellow + 4 green. From the merged signals.json and the zones'
+    lamps = 1 red + 2 yellow + 4 green. A head of ten values is one lens of a hand-made light (signalLamp, the same bits), an
+    object that is there only while its lamp is lit. From the merged signals.json and the zones'
     own heads (TSStatics with a signalInstance), so zones built before the step traffic_lights work too."""
     from blocks import quat_conj_from_rows
     ctrl = {c["id"]: c for c in sig["controllers"]}
@@ -431,7 +432,8 @@ def light_heads(srcs, sig):
                     shapes.append(o["shapeName"])
                 p, r = o["position"], o.get("rotationMatrix", [1, 0, 0, 0, 1, 0, 0, 0, 1])
                 heads.append([round(float(v), 3) for v in p] + [round(float(v), 6) for v in quat_conj_from_rows(r)]
-                             + [prog[i["controllerId"]], shapes.index(o["shapeName"])])
+                             + [prog[i["controllerId"]], shapes.index(o["shapeName"])]
+                             + ([int(o["signalLamp"])] if o.get("signalLamp") else []))
     return {"radius": 600, "shapes": shapes, "programs": programs, "heads": sorted(heads)}
 
 

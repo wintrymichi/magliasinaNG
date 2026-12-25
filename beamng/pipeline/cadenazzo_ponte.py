@@ -1,16 +1,39 @@
 """Cadenazzo by hand, east part: from the car showroom to the Al Ponte junction and the blocks after it (cadenazzo.py).
 Every company name is a parody."""
-import math
-import numpy as np
-from shapely.geometry import box, Polygon
-from PIL import Image, ImageDraw
-import case_kit as ck
-import stazioni_kit as sk
 import cadenazzo_kit as k
-from cadenazzo_kit import (ccw, sides, row, facing, house, balcony, awning, flat, tile_roof, chimney, letters3d, flat_sign, bx, testo, finestra,
-                           vetrina, METAL, ATLAS, CUT, STONE_M, PLASTER, pl, rect, Side, font, INTER_B, INTER_BL, WHITE)
-from cadenazzo_ovest import comuni, totem, poster
+import case_kit as ck
+import numpy as np
+import stazioni_kit as sk
 from cadenazzo_centro import lane_cells
+from cadenazzo_kit import (
+    CUT,
+    INTER_B,
+    METAL,
+    PLASTER,
+    Side,
+    awning,
+    bx,
+    ccw,
+    chimney,
+    facing,
+    finestra,
+    flat,
+    flat_sign,
+    font,
+    house,
+    pl,
+    rect,
+    row,
+    sides,
+    testo,
+    tile_roof,
+    vetrina,
+)
+from case_kit import INTER_BL
+from stazioni_kit import WHITE
+from cadenazzo_ovest import comuni, poster, totem
+from PIL import Image, ImageDraw
+from shapely.geometry import box
 
 
 def casa_vecchia(m, d, A, z):
@@ -24,14 +47,14 @@ def casa_vecchia(m, d, A, z):
     for u, v in ((765.5, 16.0), (767.6, 8.5), (768.6, 2.6)):
         chimney(m, u, v, g + 6.8, g + 9.2, 0.6, (170, 160, 148))
     rng = np.random.default_rng(87)
-    k.hedge(m, [(748.4, 22.2), (757.6, 21.4)], z, 2.5, rng, 1.2, (50, 80, 42))
-    s = Side((790.0, 21.6), (778.0, 22.6))
-    zz = z(784, 22)
+    k.hedge(m, [(748.4, 19.9), (757.6, 19.6)], z, 2.5, rng, 1.2, (50, 80, 42))
+    s = Side((790.0, 19.0), (778.0, 19.4))
+    zz = z(784, 19)
     for x in (0.05, 3.0, 6.0, 9.0, 11.9):
         m.tube(METAL, [m.F.W(*s.P(x, zz - 0.3)), m.F.W(*s.P(x, zz + 1.9))], 0.03, (150, 154, 156), 5)
     s.fill(d, A, "bauland", box(2.0, zz + 0.7, 10.0, zz + 1.8), 0.04)
     Side(s.b, s.a).panel(d, METAL, box(2.0, zz + 0.7, 10.0, zz + 1.8), (222, 218, 210), -0.03)
-    k.hedge(m, [(777.0, 20.6), (791.0, 19.4)], z, 1.5, rng, 1.0, (66, 92, 48))
+    k.hedge(m, [(777.0, 18.3), (791.0, 17.9)], z, 1.5, rng, 1.0, (66, 92, 48))
 
 
 def garage(m, d, A, z):
@@ -75,7 +98,7 @@ def blocco_beige(m, d, A, z):
     g = z(892, 13.4)
     n, h = 4, 2.85
     zt = g + n * h + 0.6
-    i, iw, ie = facing(P, "N"), facing(P, "W"), facing(P, "E")
+    i, iw = facing(P, "N"), facing(P, "W")
     op = {i: [q for f in range(n) for q in row(17, 4, g + h * f + 0.9, 2.3, 1.45, ["gr_a", "gr_b", "gr_a"][f % 2:])],
           iw: [q for f in range(n) for q in ((rect(3.2, g + h * f + 1.1, 0.8, 1.0), "gr_s"), (rect(8.4, g + h * f + 1.1, 0.8, 1.0), "gr_s"))]}
     S = house(m, d, A, P, g - 3.5, zt, (206, 200, 186), op, auto=lambda s, j: [q for f in range(n) for q in row(s.L, max(2, int(s.L / 4)), g + h * f + 0.95, 1.5, 1.4, ["gr_a", "gr_b"])], plinth=(g + 0.5, (140, 134, 126)))

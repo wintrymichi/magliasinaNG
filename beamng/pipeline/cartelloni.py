@@ -66,6 +66,7 @@ BLD_GAP = 0.6               # m from any wall point
 TILE = 512.0
 NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
     "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
+    "ti_1_2": [(5118.0, 17870.0, 5945.0, 17975.0)],       # Cadenazzo by hand: its boards stand where the photos show them
 }
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)

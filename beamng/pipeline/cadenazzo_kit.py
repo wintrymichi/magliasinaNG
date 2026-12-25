@@ -5,18 +5,18 @@ One frame for everything: u = level x - 5000 (east), v = level y - 17900 (north)
 A house is its outline (counterclockwise) and, for each side of it, the rows of its openings; Side (stazioni_kit) cuts
 them into the wall with a reveal. Seen from the street s runs from left to right along a side.
 """
-import json
 import math
-import numpy as np
-import shapely
-from shapely.geometry import box, Polygon
-from PIL import Image, ImageDraw
+
 import bng
 import case_kit as ck
+import numpy as np
+import shapely
 import stazioni_kit as sk
-from case_kit import Frame, PLASTER, PLASTER_MEAN, ROOF, ROOF_TILE, TEGOLE_MEAN, tint, INTER_B, INTER_BL, font
-from stazioni_kit import Side, METAL, STONE_M, ATLAS, CUT, RIB, WHITE, rect, pl, m_flat
+from case_kit import INTER_B, PLASTER, ROOF, ROOF_TILE, TEGOLE_MEAN, Frame, font, tint
 from config import LEVEL_NAME
+from PIL import Image, ImageDraw
+from shapely.geometry import Polygon, box
+from stazioni_kit import CUT, METAL, Side, pl, rect
 
 ORIGIN = (5000.0, 17900.0)
 FRAME = Frame(ORIGIN, (ORIGIN[0] + 1.0, ORIGIN[1]))
@@ -29,7 +29,7 @@ ALU = (196, 199, 202)
 def ground(root):
     """height(u, v): the top of the paved surfaces, else the terrain."""
     from breno import Ground
-    from markings_net import shape_tris, up_faces, read_items
+    from markings_net import read_items, shape_tris, up_faces
     from road_mesh import TriSurface
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"

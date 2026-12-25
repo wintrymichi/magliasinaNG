@@ -2,14 +2,40 @@
 (cadenazzo.py). Read off street photos (Mapillary, 2021-2026): colours, storeys, openings, what stands before the houses.
 Every company name is a parody."""
 import math
-import numpy as np
-from shapely.geometry import box, Polygon
-from PIL import Image, ImageDraw
-import case_kit as ck
-import stazioni_kit as sk
+
 import cadenazzo_kit as k
-from cadenazzo_kit import (ccw, sides, row, facing, house, balcony, flat, tile_roof, chimney, letters3d, flat_sign, bx, testo, finestra,
-                           vetrina, METAL, ATLAS, CUT, STONE_M, PLASTER, pl, rect, Side, font, INTER_B, INTER_BL, WHITE, ALU, DARK)
+import case_kit as ck
+import numpy as np
+import stazioni_kit as sk
+from cadenazzo_kit import (
+    CUT,
+    INTER_B,
+    METAL,
+    PLASTER,
+    Side,
+    balcony,
+    bx,
+    ccw,
+    chimney,
+    facing,
+    finestra,
+    flat,
+    flat_sign,
+    font,
+    house,
+    letters3d,
+    pl,
+    rect,
+    row,
+    sides,
+    testo,
+    tile_roof,
+    vetrina,
+)
+from case_kit import INTER_BL
+from stazioni_kit import ATLAS, STONE_M, WHITE
+from PIL import Image, ImageDraw
+from shapely.geometry import Polygon, box
 
 ORANGE, RED = (240, 122, 24), (206, 30, 36)
 COUNT = {}
@@ -198,7 +224,6 @@ def stair(m, d, top, dr, z, zf, st, lt, turn=-1, w=1.5):
     ns = int(round(H / 2 / 0.17))
     r, t = H / 2 / ns, 0.29
     F = lambda a, b, zz: (*(p + e * a + n * b), zz)
-    run = ns * t
 
     def flight(a0, sg, b0, z0):
         """Steps down from height z0 at a0 in the direction sg."""
@@ -298,7 +323,7 @@ def coup(m, d, A, z):
             m.box(METAL, u + q - 0.16, u + q + 0.16, 24.85, 25.15, zg - 0.3, zb, (236, 236, 234), skip=("-z", "+z"))
             m.box(METAL, u + q - 0.17, u + q + 0.17, 24.84, 25.16, zg, zg + 0.9, ORANGE, skip=("-z",))
         pumps(m, d, A, u, 25.0, zg, "pompa", ORANGE)
-    totem(m, d, A, 329.4, 34.3, z(329.4, 34.3), 1.75, 5.2, "cp_totem", (244, 244, 242))
+    totem(m, d, A, 329.4, 32.2, z(329.4, 32.2), 1.75, 5.2, "cp_totem", (244, 244, 242))
 
 
 def sokar(m, d, A, z):
@@ -333,7 +358,7 @@ def sokar(m, d, A, z):
         pumps(m, d, A, u, 22.05, zg, "pompa", (214, 34, 38))
         for v in (19.0, 25.4):
             d.box(METAL, u - 0.5, u + 0.5, v - 0.3, v + 0.3, zb - 0.02, zb + 0.01, (255, 255, 250), skip=("+z",))
-    totem(m, d, A, 459.6, 31.6, z(459.6, 31.6), 1.9, 7.4, "sk_totem", (40, 42, 48))
+    totem(m, d, A, 459.6, 29.2, z(459.6, 29.2), 1.9, 7.4, "sk_totem", (40, 42, 48))
     zp = z(468, 31.4)
     m.prism(STONE_M, sk.box_outline(463.6, 474.0, 30.7, 32.0), zp - 0.3, zp + 0.42, (168, 164, 156))
     rng = np.random.default_rng(4)
@@ -368,7 +393,7 @@ def casa_gialla(m, d, A, z):
     flat(m, sk.box_outline(380, 386, 9, 14), zt + 2.4, 0.0)
     way = k.Way((370.4, 33.4), 90)
     k.pole(m, d, A, way, z, [("parch", 0.6, 0.6)], h=2.7)
-    k.billboard(m, d, A, 398.2, 33.6, z(398.2, 33.6), 90, "poster_blu")
+    k.billboard(m, d, A, 398.2, 30.6, z(398.2, 30.6), 90, "poster_blu")
     k.bins(m, 394.4, 30.4, z(396, 30.4), n=4)
     k.billboard(m, d, A, 402.6, 31.6, z(402.6, 31.6), 90, "lombarda", 2.2, 1.0, 0.6)
 
@@ -383,7 +408,7 @@ def casa_rossa(m, d, A, z):
     for s in S:
         s.box(d, 0, s.L, g + 3.1, g + 3.28, pl((226, 214, 200)), 0.04)
     flat(m, P, zt, over=0.5, slab=0.28, edge=(224, 218, 208), roof=(140, 134, 128))
-    k.billboard(m, d, A, 426.2, 32.2, z(426.2, 32.2), 90, "poster_giallo")
+    k.billboard(m, d, A, 426.2, 29.6, z(426.2, 29.6), 90, "poster_giallo")
 
 
 def palazzina_retro(m, d, A, z):
