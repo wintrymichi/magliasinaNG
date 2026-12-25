@@ -18,6 +18,9 @@ Points 1 and 8 of ISTRUZIONI.md hold (nothing of the owner's is closed, settings
    or step in the asphalt at the station junction. Five pictures from the driver's seat, two of them with a red and a green light.
 8. Motorway: 60 s by car through a junction near Lugano and over a bridge. Guard rails stand on the ground, the bridge is as wide as
    the road, exit signs are there, nothing of the road has a hole.
+9. Vehicles: spawn the two police cars (etk800 mng_polizia_cantonale, vivace mng_polizia_comunale) and the bus (citybus
+   mng_pastaauto) with the setting useSteamName as the owner has it. Livery whole on both sides and readable, plate "TI wintrymichi" with
+   the Swiss cross on all three, flashing lights and siren on and off. A picture of each, front and side; no missing texture in the log.
 
 Before the join: `ticino` has merged the branches claude/project-thread-qm6i3u (roads, all 87 zones) and claude/project-thread-lxn8rg
 (Cadenazzo: region_net.py, lights.lua, the shapes in mod/levels/ticino/art/shapes/semaforo), or the lights of Cadenazzo stay dark.
