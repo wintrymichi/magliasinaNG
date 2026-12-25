@@ -1,0 +1,11 @@
+{
+  "vivace_skin_mng_polizia_comunale": {
+    "information": {
+      "authors": "MagliasinaNG",
+      "name": "Polizia comunale (Ticino)",
+      "value": 500
+    },
+    "slotType": "paint_design",
+    "globalSkin": "mng_polizia_comunale"
+  }
+}

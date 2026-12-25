@@ -2,6 +2,13 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## Not released yet
+
+Drawn and checked outside the game; not tried in it.
+
+- **Police cars of Ticino** (`pasta_bus`): the cantonal police as an ETK 800 wagon (no. 5273) and a municipal force as a Cherrier Tograc (no. 7182), with our own white and orange livery, the game's blue light bar with the sign POLIZIA and a two-tone siren. They are in the vehicle selector, and with the game's "smart selections" for traffic on they are the patrol cars.
+- **Number plate** of the police cars and the PastaAuto: TI and `wintrymichi`, between the Swiss and the Ticino arms (the bus had 562804).
+
 ## v3.6.2 (25 December 2026)
 
 For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.2.zip` (sha256 c916c4a6...62c79d02, 1,896,767,315 bytes): v3.6.1 with the step `cartelloni` run again on it (`nightly_billboards.yml`, run 51777322693, release tag at `2302956` of `claude/project-thread-qm6i3u`), the nightly of the same day byte for byte. Compared with v3.6.1 file by file, only the shapes and the object list of the billboards differ. The requirements are those of v3.6 and the cache need not be cleared. Not driven in the game before the release.

@@ -75,7 +75,7 @@ def main(name):
                         continue                         # only the mod's own files, never a test script left there
                     add(z, src, rel, zipfile.ZIP_DEFLATED, when)
                     n += 1; size += os.path.getsize(src)
-        # v3.6: the mod's vehicle files (pasta_bus.py), only those of beamng/mod/vehicles
+        # v3.6: the mod's vehicle files (pasta_bus.py: bus, police cars), only those of beamng/mod/vehicles
         for rel in pasta_bus.mod_files():
             src = os.path.join(base, *rel.split("/"))
             if os.path.exists(src):
