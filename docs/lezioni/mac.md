@@ -23,7 +23,12 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
   is compiled and tried only by `launcher_mac.yml` on GitHub's Macs, both kinds.
 - BeamMac refuses to install on Intel (`bin/setup` wants `arm64`). On an Intel Mac or hackintosh the app can be tried
   (any empty folder, «Choose the folder»), the game cannot.
-- BeamMac takes no arguments for the game, so the app can only open BeamMac; with CrossOver or Wine it starts the level itself (untested).
+- «Install everything» (michi: "deve essere un click and run"): the app installs BeamMac and drives its scripts (`Resources/BeamMac/bin`)
+  itself. `bin/beamng` takes no `-level`: the app starts Steam with `--background`, waits for the login (`bin/wine reg query ... ActiveUser`),
+  then `bin/wine steam.exe -silent -applaunch 284160 -gfx dx11 -level ...`; when the game does not come it falls back to `bin/beamng`.
+  The user folder `BeamNG.drive/current/mods` is made before the game's first start (BeamMac writes its settings there the same way).
+- Tested with the real BeamMac download, but with stand-ins for Steam and the game (`test_beammac.sh`): nobody has done the Steam login, the
+  game's install or `-level` through it on a real Mac yet. With CrossOver the start into the level is untested too.
 - The updates need zlib 1.3.1's exact output (level 6): the app carries its own zlib. macOS's own is not guaranteed to give the same bytes.
 - Tried on GitHub's Macs with the real releases: v3.6.2 to v3.6.3 with 1.2 MB downloaded instead of 1.9 GB, in 20 s, sha256 right.
   Never tried with the real game.

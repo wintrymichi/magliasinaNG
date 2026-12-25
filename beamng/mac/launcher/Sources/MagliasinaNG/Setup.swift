@@ -12,7 +12,7 @@ final class MacSetup: ObservableObject {
     @Published private(set) var done: Set<Step> = []
     @Published private(set) var beamMac = BeamMac.find()
 
-    static let space: Int64 = 75_000_000_000         // the game 55 GB, BeamMac and Steam, the map and its cache
+    static let space: Int64 = 70 << 30                 // the game 55 GB, BeamMac and Steam, the map and its cache
 
     /// Apple Silicon, no other BeamNG found or chosen, and BeamMac's is not complete.
     static func needed(_ place: Place?) -> Bool {
