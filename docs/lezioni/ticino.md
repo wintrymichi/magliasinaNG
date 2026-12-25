@@ -2311,6 +2311,22 @@ Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step
   between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
   front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
 
+## The two high schools of Lugano by hand (2026-12-25, step `licei_lugano`; renders and tests only, not seen in the game)
+
+Liceo 1 with the cantonal library and the science building (liceo_uno.py), Liceo 2 at Savosa (liceo_due.py), 44,000 triangles; licei_kit.py draws
+whole flat-roofed buildings volume by volume. Zone ti_1_0, only buildings.
+
+- Positions typed from memory were 250 m and 780 m off and the first photo search looked at the wrong streets. Take the
+  building from the federal register (GWR) or the survey first, then search photos round it.
+- The outline of a building taken out must come from the survey's ROOFS and walls, not from an orthophoto reading: the library
+  was 1.2 m deeper than drawn and its old coping hung in the air; the notch of the Savosa pavilion, the end of the gym's glass
+  ridge and a wall behind the science building stayed in their old colours. Render every side after a swap and look for the old colour.
+- With new fronts on a kept shell (KEEP_WALLS) every little step of the wall line needs its own front, up to the full height
+  of the higher part: a side of 0.7 m left at the height of the wing showed as a white slit over its roof.
+- The panoramas of Mapillary with compass 0 are not turned to the north: the `_b000` cut shows another direction than its name says. Try all four.
+- Tests run with MAGLIASO_ZONE set fail in test_nothing_outside_lugano and test_malcantone_has_no_places: unset it for pytest.
+- Not modelled: the gym and canteen of the Liceo 1 (only its roof is on a free picture), the prefabs beside it.
+
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step

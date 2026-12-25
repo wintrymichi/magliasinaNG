@@ -8,6 +8,9 @@ import cartelloni
 import case_kit
 import facciate
 import luoghi
+import licei_lugano
+import liceo_due
+import liceo_uno
 import lugano
 import lugano_lac
 import lugano_lago
@@ -143,3 +146,56 @@ def test_no_billboard_in_piazza_riforma():
         assert cartelloni.in_square(c, "ti_1_0") and not cartelloni.in_square(c, "magliaso_pura")
     for c in ((6352, 1388), (6400, 1420), (6432, 1460), (6362, 1530)):
         assert not cartelloni.in_square(c, "ti_1_0")
+
+
+def test_the_schools_build_with_their_textures():
+    for textures, parts in ((liceo_uno.textures_studi, liceo_uno.STUDI), (liceo_uno.textures_parco, liceo_uno.PARCO),
+                            (liceo_due.textures, (liceo_due.LiceoDue,))):
+        files, A = textures()
+        known = {m["name"].replace("mp_g_", "mp_kit_") for m in liceo_uno.lk.materials("g", "art/shapes/g")} | {facciate.PLASTER}
+        for P in parts:
+            b = P()
+            b.m, b.d = case_kit.Mesh(b.F), case_kit.Mesh(b.F)
+            b.build(A, Flat())
+            assert b.outline().is_valid and set(b.m.parts) | set(b.d.parts) <= known, P.__name__
+
+
+def test_the_fronts_of_the_palazzo_degli_studi_look_out():
+    house = licei_lugano.footprints()["palazzo_degli_studi"]
+    fronts = [b for b in (F() for F in liceo_uno.STUDI) if hasattr(b, "push_back") and "Sopra" not in type(b).__name__]
+    assert len(fronts) == len(liceo_uno.SIDES) - 1
+    for b in fronts:
+        m = b.outline().bounds[2] / 2 - 0.1
+        assert not house.contains(shapely.Point(b.F.W(m, 0.3, 0)[:2])) and house.contains(shapely.Point(b.F.W(m, -0.3, 0)[:2])), type(b).__name__
+
+
+def test_the_walls_of_a_volume_lie_on_the_survey_and_meet():
+    """Volume walls are DEPTH thick: the outer face stays on the polygon and the corners are closed."""
+    kit = liceo_uno.lk
+    P = [(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (0.0, 6.0)]
+    M = [case_kit.Mesh(kit.Pen.world) for _ in range(2)]
+    kit.Pen(*M, None, Flat()).volume(P, 270.0, 276.0, kit.plain((200, 200, 200)))
+    V = np.concatenate(M[0].parts[kit.BOARDS][0])
+    assert np.allclose([V[:, 0].min(), V[:, 0].max(), V[:, 1].min(), V[:, 1].max()], [0, 12, 0, 6])
+    for c in P:
+        assert np.hypot(*(V[:, :2] - c).T).min() < 1e-6
+
+
+def test_a_wing_has_no_windows_behind_its_neighbour():
+    kit = liceo_uno.lk
+    tall, low = [(0, 0), (20, 0), (20, 10), (0, 10)], [(0, 10), (20, 10), (20, 20), (0, 20)]
+    A = liceo_due.textures()[1]
+    seen = []
+    pen = kit.Pen(case_kit.Mesh(kit.Pen.world), case_kit.Mesh(kit.Pen.world), A, Flat())
+    pen.plan([(tall, 284.0), (low, 279.0)])
+    pen.volume(tall, 271.0, 284.0, lambda f: seen.append((tuple(f.m.F.N.round()), kit.bays(f, (200, 200, 200)))))
+    z = {n: min(h.bounds[1] for h, _ in holes) for n, holes in seen}
+    assert z[(0.0, 1.0)] > 279.0 and z[(0.0, -1.0)] < 275.0
+
+
+def test_the_schools_are_kept_from_case_auto():
+    P = json.load(open(luoghi.PLACES))["places"]
+    area = shapely.unary_union([luoghi.outline(p) for p in P if p["kind"] == "lugano"])
+    boxes = shapely.unary_union([shapely.box(*b) for b in zone_steps.PLACES["licei_lugano"]])
+    for name, q in licei_lugano.footprints().items():
+        assert q.difference(area.buffer(0.1)).area < 1.0 and boxes.contains(q), name
