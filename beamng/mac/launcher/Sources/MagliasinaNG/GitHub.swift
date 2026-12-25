@@ -100,6 +100,13 @@ enum GitHub {
         return list
     }
 
+    /// The download is not there any more (404); any other trouble does not count.
+    static func gone(_ url: String) async -> Bool {
+        guard var r = try? request(url, accept: "*/*") else { return false }
+        r.httpMethod = "HEAD"
+        return ((try? await session.data(for: r))?.1 as? HTTPURLResponse)?.statusCode == 404
+    }
+
     /// The newest release of another repository.
     static func latest(_ repo: String) async throws -> Release? { release(try await json("releases/latest", repo)) }
     static func byTag(_ tag: String, of repo: String) async throws -> Release? { release(try await json("releases/tags/" + tag, repo)) }

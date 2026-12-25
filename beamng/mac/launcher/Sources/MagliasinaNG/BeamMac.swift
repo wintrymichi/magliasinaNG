@@ -152,10 +152,17 @@ struct BeamMac {
         let script = (try? String(contentsOf: bin.deletingLastPathComponent().file("lib/common.sh"), encoding: .utf8)) ?? ""
         guard let line = script.range(of: #"TEMPLATE_VERSION="[0-9.]+""#, options: .regularExpression) else { return }
         let wanted = "Template-" + script[line].split(separator: "\"")[1] + ".tar.xz"
-        guard let r = try await GitHub.byTag("v1.0", of: "Sikarugir-App/Wrapper"), !r.assets.contains(where: { $0.name == wanted }) else { return }
-        let there = r.assets.filter { $0.name.hasPrefix("Template-") && $0.name.hasSuffix(".tar.xz") && $0.sha256 != nil }
-        // 1.0.31 is the one tried with BeamMac 0.1.1
-        guard let a = there.first(where: { $0.name == "Template-1.0.31.tar.xz" }) ?? there.max(by: { $0.updated < $1.updated }) else { return }
+        let links = "https://github.com/Sikarugir-App/Wrapper/releases/download/v1.0/"
+        if await !GitHub.gone(links + wanted) { return }
+        // the one tried with BeamMac 0.1.1; asked for by its link, because GitHub's API refuses after a few questions
+        var a = Asset(name: "Template-1.0.31.tar.xz", size: 103_184_164, sha256: "39f8d3ee1bfbb6f106cddef7a6106159b49d4ac5427e7f138f1284e7091a81f5",
+                      url: links + "Template-1.0.31.tar.xz", apiUrl: "", updated: .distantPast)
+        if await GitHub.gone(a.url) {
+            let r = try await GitHub.byTag("v1.0", of: "Sikarugir-App/Wrapper")
+            guard let newest = r?.assets.filter({ $0.name.hasPrefix("Template-") && $0.name.hasSuffix(".tar.xz") && $0.sha256 != nil }).max(by: { $0.updated < $1.updated })
+            else { return }
+            a = newest
+        }
         Log.write("\(wanted) is not online any more, taking \(a.name)")
         let data = try await Self.download(a, progress)
         let tmp = root.folder("downloads/template-" + UUID().uuidString)
