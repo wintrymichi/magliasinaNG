@@ -2246,3 +2246,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   `cadenazzo_kit` (F401). Undone with git the same minute. Lint with `tests/ruff_check.py`; `--fix` only on named files, then run the step again.
 - **Renders show lawns brown**: the base texture of the grass layers is the soil under the blades, which render3d does not draw. Not a fault of the map.
 - Two render jobs at once ran out of memory (15 GB, each loads the bench level twice): no more than three browsers together.
+- **A road one-way against swissTLM3D (Cadenazzo, Via Camoghè, ti_1_2)**: OSM draws two carriageways, swissTLM3D one line, and `ai_roads.one_ways` took
+  the nearer one: nobody could arrive at two of the three lights. `both_ways_apart` looks for the opposite carriageway. `osm_look.yml` prints
+  the OSM ways round a point (the cloud session has neither Overpass nor artifacts).
+- **`tunnels.lids`, 'MultiPolygon' has no 'exterior' (ti_m1_2)**: shapely.segmentize gives a polygon that touches itself back in parts.
+- `drive_check` counts "void" on strada_cantonale_1 in ti_0_m1 (1.4 km): the route goes on north of the zone's area, where ti_0_0 has the road.

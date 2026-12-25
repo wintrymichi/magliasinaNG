@@ -127,6 +127,37 @@ def separated_dir(net, s, reach=40.0):
     return 1 if sum(near) > 0 else -1
 
 
+def both_ways_apart(P, ways, d, reach=16.0):
+    """True where OSM draws the line P (n, 2) as two carriageways: one-way roads against the direction d (+1 along P) run beside at
+    least half of it, within `reach` m. swissTLM3D has one line for both there (Cadenazzo, Via Camoghè, ti_1_2, 6544, 17903): the
+    nearer carriageway made the whole road one-way and nobody could arrive at the traffic lights."""
+    import osm
+    against = [w for w in ways if osm.oneway_dir(w["tags"])]
+    if not against:
+        return False
+    import shapely
+    L = shapely.LineString(P)
+    near = [w for w in against if w["line"].dwithin(L, reach)]
+    if not near:
+        return False
+    n = max(int(np.ceil(L.length / 4.0)), 1)
+    s = (np.arange(n) + 0.5) * L.length / n
+    pts = shapely.line_interpolate_point(L, s)
+    t = shapely.get_coordinates(shapely.line_interpolate_point(L, np.minimum(s + 1, L.length))) - \
+        shapely.get_coordinates(shapely.line_interpolate_point(L, np.maximum(s - 1, 0)))
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    hit = np.zeros(n, bool)
+    for w in near:
+        g = w["line"]
+        a = shapely.line_locate_point(g, pts)
+        u = shapely.get_coordinates(shapely.line_interpolate_point(g, np.minimum(a + 1, g.length))) - \
+            shapely.get_coordinates(shapely.line_interpolate_point(g, np.maximum(a - 1, 0)))
+        u /= np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9)
+        beside = (a > 0.01) & (a < g.length - 0.01)                 # not on past its end
+        hit |= beside & (shapely.distance(g, pts) < reach) & ((u * t).sum(1) * osm.oneway_dir(w["tags"]) * d < -np.cos(np.radians(35)))
+    return hit.mean() >= 0.5
+
+
 def one_ways(net):
     """Direction of travel of every drivable line: +1 along its stations, -1 against, 0 both ways.
     Roundabouts from swissTLM3D (counter-clockwise); roads drawn as two carriageways (swissTLM3D
@@ -168,6 +199,9 @@ def one_ways(net):
         vals, cnt = np.unique(d, return_counts=True)
         best = vals[np.argmax(cnt)]
         if best != 0 and cnt.max() >= OSM_AGREE * m.sum():
+            if ZONE and both_ways_apart(P, ways, int(best)):
+                stats["two_ways"] = stats.get("two_ways", 0) + 1
+                continue
             out[s["id"]] = int(best)
             stats["osm"] += 1
     print("one-way AI roads:", stats)
