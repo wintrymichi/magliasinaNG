@@ -17,7 +17,9 @@ the step runs on the FINISHED level instead:
 
 What a swap does not do: the ground, the AI roads and the paint are not worked out again (what the step itself writes of them
 counts); a building made smaller than its last version leaves the gap of the old one, a street object taken out for it does not
-come back. Then the zone needs its full build. Every new nightly or release round may still start with one.
+come back. A step that builds with the walls of the old houses (pura_cantonale) cannot run here: it finds them without their
+textures, and on a --redo not at all (an error). --redo plants a step's trees a second time (lugano_lago). Then the zone needs its
+full build. Every new nightly or release round may still start with one.
 
 On a level cut into tiles by perf_stream (the released Malcantone) the near shapes of stream/ take part in the same way; the
 new shapes stay ordinary objects of the scene.
@@ -40,6 +42,8 @@ MARGIN = 60.0            # m round the places of the step: the shapes and object
 WALL_NEAR = 0.8          # m on plan between a piece of dressing and the wall it belongs to
 DRESSING = ("buildings/case_auto", "buildings/catene")
 NO_STAND_IN = re.compile(r"/(vineyards|terrain_skin|backdrop|water|trees|groundcover|tunnels)/")
+FAR, FAR_ROOF = "mp_far_blur", "bld_roof_far"
+REDO_AREA = 0.7          # of the faces a group made again must have, or its step needed the old walls
 PROXY = "swap_props"     # the group of the street objects taken out of the forest for the step
 MARK = "<!-- swap_buildings stand-in -->"
 FOREST_PROP = "prop_"
@@ -113,6 +117,16 @@ def corners(d, ks):
     return np.concatenate(V), np.concatenate(N), np.concatenate(T), np.concatenate(M), at
 
 
+def named(d, V, T, M):
+    """(material names of the stand-in, material number of each triangle). perf_far joined the far levels' roofs and walls into
+    one material: what faces up there is called a roof again, or a step that keeps roofs would take them from the far view."""
+    names = [bng.escape(plain(m["name"])) for m in d["materials"]] + ["none", FAR_ROOF]
+    n = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    up = n[:, 2] > 0.35 * np.linalg.norm(n, axis=1)
+    M = np.where(M < 0, len(names) - 2, M)
+    return names, np.where(up & np.isin(M, [k for k, x in enumerate(names) if x == FAR]), len(names) - 1, M)
+
+
 def _text(A, form):
     return " ".join([form] * A.size) % tuple(A.ravel().tolist()) if A.size else ""
 
@@ -121,7 +135,7 @@ def _geometry(gid, V, N, T, M, names):
     tri = []
     for k in np.unique(M):
         t = T[M == k].ravel()
-        tri.append(f'<triangles material="{bng.escape(names[k])}-mat" count="{len(t) // 3}">'
+        tri.append(f'<triangles material="{names[k]}-mat" count="{len(t) // 3}">'
                    f'<input semantic="VERTEX" source="#{gid}-v" offset="0"/><input semantic="NORMAL" source="#{gid}-n" offset="1"/>'
                    f'<input semantic="TEXCOORD" source="#{gid}-t" offset="2" set="0"/>'
                    f'<p>{_text(np.repeat(t, 3), "%d")}</p></triangles>')
@@ -139,14 +153,14 @@ def _geometry(gid, V, N, T, M, names):
 
 def stand_in(d):
     """The Collada text of a decoded shape: geometry g is its finest detail (what the steps read), g1 all the others."""
-    names = [plain(m["name"]) for m in d["materials"]] + ["none"]
-    geoms = []
+    names, geoms = ["none"], []
     for gid, ks in zip(("g", "g1"), level_meshes(d)):
         V, N, T, M, _ = corners(d, ks)
+        names, M = named(d, V, T, M)
         if len(T) or gid == "g":
             geoms.append(_geometry(gid, V, N, T, M, names))
     mats = "".join(f'<material id="{m}-mat" name="{m}"><instance_effect url="#{m}-fx"/></material>'
-                   for m in sorted({bng.escape(n) for n in names}))
+                   for m in sorted(set(names)))
     return (f'<?xml version="1.0" encoding="utf-8"?>\n<COLLADA version="1.4.1">{MARK}'
             f'<library_materials>{mats}</library_materials><library_geometries>{"".join(geoms)}</library_geometries>'
             '<library_visual_scenes><visual_scene id="Scene" name="Scene"><node id="base00" name="base00" type="NODE">'
@@ -177,7 +191,6 @@ def carry_over(d, text, name="shape"):
     finest detail's triangles that went and that stayed, as (k, 3, 3) with the vertices of before)."""
     if MARK not in text:
         raise SwapError(f"{name}: the step wrote this shape anew, not only took pieces out of it")
-    names = [bng.escape(plain(m["name"])) for m in d["materials"]] + ["none"]
     ngone = nmoved = 0
     out = np.zeros((0, 3, 3)), np.zeros((0, 3, 3))
     shift = None
@@ -185,6 +198,7 @@ def carry_over(d, text, name="shape"):
         V, _, T, M, at = corners(d, ks)
         if not len(T):
             continue
+        names, M = named(d, V, T, M)
         back = read_back(text, gid)
         V1, tris = back if back is not None else (V, {})
         if len(V1) != len(V):
@@ -410,20 +424,8 @@ class Level:
 
     def _stream_back(self, drop_files):
         """The tiles without the shapes that have nothing left."""
-        by = {}
-        for t, k, s in self.streamed.values():
-            if file_of(self.root, s) in drop_files:
-                by.setdefault(t, {}).setdefault(k, set()).add(s)
-        for t, ks in by.items():
-            old, new = json.load(open(t, encoding="utf-8")), []
-            for k, e in enumerate(old):
-                if k in ks:
-                    left = [s for s in (e["s"] if isinstance(e["s"], list) else [e["s"]]) if s not in ks[k]]
-                    if not left:
-                        continue
-                    e["s"] = left if isinstance(e["s"], list) else left[0]
-                new.append(e)
-            put(t, json.dumps(new, separators=(",", ":")).encode("utf-8"))
+        if self.streamed:
+            stream_drop(self.lv, lambda s: file_of(self.root, s) in drop_files)
 
     @property
     def at(self):
@@ -455,47 +457,42 @@ def undress(level, gone, kept):
     reach = shapely.box(*shapely.total_bounds(tg.geometries)).buffer(5)
     kept = kept[shapely.intersects(reach, plan(kept))] if len(kept) else kept
     tk = shapely.STRtree(plan(kept)) if len(kept) else None
-    out = {}
-    for f in items_files(level.lv):
-        if not any(f.replace(os.sep, "/").endswith(f"/MissionGroup/{g}/items.level.json") for g in DRESSING):
+    out, emptied = {}, set()
+    for p, pos in level.at.items():
+        if not any(f"/{g}/" in p.replace(os.sep, "/") for g in DRESSING) or not os.path.exists(p):
             continue
-        rows, left = rows_of(f), []
-        for o in rows:
-            p = file_of(level.root, o.get("shapeName", ""))
-            if not p.endswith(".cdae") or not os.path.exists(p) or not level.near(o, p):
-                left.append(o)
+        d, n = cdae.read(p), 0
+        for k, m in enumerate(d["meshes"]):
+            if m["type"] != 0 or not m["verts"][0]:
                 continue
-            d, n = cdae.read(p), 0
-            pos = np.asarray(o.get("position", [0, 0, 0]), float)
-            for k, m in enumerate(d["meshes"]):
-                if m["type"] != 0 or not m["verts"][0]:
-                    continue
-                V, _, T, _, _ = corners(d, [k])
-                W = V[T] + pos
-                lab = components(W)
-                size = np.bincount(lab)
-                mid = np.stack([np.bincount(lab, W[:, :, c].mean(1)) / size for c in (0, 1)], 1)
-                pts = shapely.points(mid)
-                i, dg = tg.query_nearest(pts, max_distance=WALL_NEAR, return_distance=True, all_matches=False)
-                far = np.full(len(pts), np.inf)
-                far[i[0]] = dg
-                near = np.full(len(pts), np.inf)
-                if tk is not None:
-                    i, dk = tk.query_nearest(pts, max_distance=WALL_NEAR, return_distance=True, all_matches=False)
-                    near[i[0]] = dk
-                bad = np.isfinite(far) & (far < near)
-                if bad.any():
-                    n += int(bad[lab].sum())
-                    _change(d, k, np.zeros((len(V), 3)), bad[lab])
-            if n:
-                out[os.path.relpath(p, level.lv).replace(os.sep, "/")] = n
-                if empty(d):
-                    os.remove(p)
-                    continue
+            V, _, T, _, _ = corners(d, [k])
+            W = V[T] + pos
+            lab = components(W)
+            size = np.bincount(lab)
+            pts = shapely.points(np.stack([np.bincount(lab, W[:, :, c].mean(1)) / size for c in (0, 1)], 1))
+            far, near = np.full(len(pts), np.inf), np.full(len(pts), np.inf)
+            for tree_, dist in ((tg, far), (tk, near)):
+                if tree_ is not None:
+                    i, dd = tree_.query_nearest(pts, max_distance=WALL_NEAR, return_distance=True, all_matches=False)
+                    dist[i[0]] = dd
+            bad = np.isfinite(far) & (far < near)
+            if bad.any():
+                n += int(bad[lab].sum())
+                _change(d, k, np.zeros((len(V), 3)), bad[lab])
+        if n:
+            out[os.path.relpath(p, level.lv).replace(os.sep, "/")] = n
+            if empty(d):
+                os.remove(p)
+                emptied.add(p)
+            else:
                 put(p, cdae.encode_raw(d))
-            left.append(o)
-        if len(left) != len(rows):
-            put_rows(f, left)
+    if emptied:
+        for f in items_files(level.lv):
+            rows = rows_of(f)
+            left = [o for o in rows if file_of(level.root, o.get("shapeName", "")) not in emptied]
+            if len(left) != len(rows):
+                put_rows(f, left)
+        stream_drop(level.lv, lambda s: file_of(level.root, s) in emptied)
     return out
 
 
@@ -643,15 +640,99 @@ def link_materials(level, names):
 
 
 # ------------------------------------------------------------------ the whole
+def stream_drop(lv, out):
+    """The tiles of a streamed level (perf_stream) without the shapes for which out(shapeName) is true, and their counts."""
+    n = 0
+    for t in sorted(glob.glob(f"{lv}/stream/t_*.json")):
+        old, new = json.load(open(t, encoding="utf-8")), []
+        for e in old:
+            ss = e["s"] if isinstance(e["s"], list) else [e["s"]]
+            left = [s for s in ss if not out(s)]
+            if len(left) < len(ss):
+                n += len(ss) - len(left)
+                if not left:
+                    continue
+                e = dict(e, s=left if isinstance(e["s"], list) else left[0])
+            new.append(e)
+        if new != old:
+            put(t, json.dumps(new, separators=(",", ":")).encode("utf-8"))
+            f = f"{lv}/stream/index.json"
+            idx = json.load(open(f, encoding="utf-8"))
+            idx["tiles"][os.path.basename(t)[2:-5]] = len(new)
+            idx["objects"] = sum(idx["tiles"].values())
+            put(f, json.dumps(idx, separators=(",", ":")).encode("utf-8"))
+    return n
+
+
+def area_of(lv, group):
+    """Square metres of the finest detail of a group's shapes."""
+    a = 0.0
+    for p in glob.glob(f"{lv}/art/shapes/{group}/*.cdae"):
+        if not p.endswith("_far.cdae"):                      # the far half of a streamed shape shows the same faces again
+            d = cdae.read(p)
+            V, _, T, _, _ = corners(d, level_meshes(d)[0])
+            a += float(np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1).sum()) / 2
+    return a
+
+
+def _roads(lv):
+    return {f: open(f, "rb").read() for f in sorted(glob.glob(f"{lv}/main/MissionGroup/AIRoads/**/*.json", recursive=True))
+            + [f"{lv}/semafori_a_mano.json"] if os.path.exists(f)}
+
+
+def _facilities(lv):
+    return {f: json.load(open(f, encoding="utf-8"))
+            for f in sorted(glob.glob(f"{lv}/*.sites.json") + glob.glob(f"{lv}/facilities/*.facilities.json"))}
+
+
+def one_each(lv, was):
+    """The petrol stations of a step that ran a second time are in the lists twice: the new entry stays."""
+    for f, d in _facilities(lv).items():
+        old = was.get(f, {})
+        for k, v in d.items():
+            n = len(old.get(k, [])) if isinstance(v, list) else 0
+            if not n or v[:n] != old[k] or len(v) == n:
+                continue
+            new = {e["name"] for e in v[n:] if isinstance(e, dict) and e.get("name")}
+            d[k] = [e for e in v[:n] if not (isinstance(e, dict) and e.get("name") in new)] + v[n:]
+        put(f, json.dumps(d, indent=1).encode("utf-8")) if d != old else None
+
+
 def take_out(lv, group):
-    """A hand-made group of an earlier build out of the level: its shapes, its objects and its line in the scene."""
+    """A hand-made group of an earlier build out of the level: its shapes (the streamed ones too), its objects and its line in
+    the scene. Its pictures that other materials show stay, under another name: the step writes its own again."""
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", group):
+        raise SwapError(f"--redo {group}: not a name of a group")
     shapes, items = f"{lv}/art/shapes/{group}", f"{lv}/main/MissionGroup/props/{group}"
-    if not re.fullmatch(r"[a-z][a-z0-9_]*", group) or not os.path.isdir(shapes) or not os.path.isdir(items):
+    if not os.path.isdir(shapes) or not os.path.isdir(items):
         raise SwapError(f"--redo {group}: the level has no hand-made group of this name")
-    shutil.rmtree(shapes)
+    own = set()
+    for f in glob.glob(f"{shapes}/*.materials.json"):
+        own |= set(json.load(open(f, encoding="utf-8")))
+    others = {m["name"] for p in glob.glob(f"{lv}/art/shapes/**/*.cdae", recursive=True) if os.path.dirname(p) != shapes
+              for m in cdae.read(p)["materials"]}
+    if own & others:
+        raise SwapError(f"--redo {group}: other shapes use its materials {sorted(own & others)[:5]}")
+    ref = re.compile(rf"(/art/shapes/{group}/)([^\"/]+?)((?:\.data|\.color|\.normal)?\.(?:png|dds|jpg))")
+    keep = set()
+    for f in glob.glob(f"{lv}/art/**/*.materials.json", recursive=True):
+        text = open(f, encoding="utf-8").read()
+        if os.path.dirname(f) == shapes or f"/art/shapes/{group}/" not in text:
+            continue
+        keep |= {(m[2] + m[3], m[2] + "_old" + m[3]) for m in ref.finditer(text)}
+        put(f, ref.sub(r"\1\2_old\3", text).encode("utf-8"))
+    for f in glob.glob(f"{shapes}/*"):
+        new = [b for a, b in keep if a == os.path.basename(f)]
+        if new:
+            os.replace(f, f"{shapes}/{new[0]}")
+        else:
+            os.remove(f)
+    if not os.listdir(shapes):
+        os.rmdir(shapes)
     shutil.rmtree(items)
     f = f"{lv}/main/MissionGroup/props/items.level.json"
     put_rows(f, [o for o in rows_of(f) if o.get("name") != group])
+    stream_drop(lv, lambda s: f"/art/shapes/{group}/" in s)
 
 
 def swap(root, steps, redo=(), report=None):
@@ -671,6 +752,8 @@ def swap(root, steps, redo=(), report=None):
             raise SwapError(f"{n}: {zone_steps.skip(n)}")
         boxes += [b for b in zone_steps.PLACES[n] if zone_steps.here(*b, r=zone_steps.NEAR)]
     lv = os.path.join(root, "levels", LEVEL_NAME)
+    areas, sites = {g: area_of(lv, g) for g in redo}, _facilities(lv)
+    roads = _roads(lv)
     reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
     for g in redo:
         take_out(lv, g)
@@ -687,6 +770,15 @@ def swap(root, steps, redo=(), report=None):
         getattr(importlib.import_module(mod), fn)(root, **kw)
         rep["seconds"][n] = round(time.time() - t1)
     names = finish_new(level, before)
+    one_each(lv, sites)
+    rep["roads_changed"] = _roads(lv) != roads
+    if rep["roads_changed"]:
+        print(f"::warning title={LEVEL_NAME} {' '.join(todo)}::the step changed the AI roads or placed traffic lights: the AI graph "
+              "and the working lights are made only by a full build", flush=True)
+    for g, a in areas.items():
+        if area_of(lv, g) < REDO_AREA * a:
+            raise SwapError(f"--redo {g}: {area_of(lv, g):.0f} m2 of faces come back for {a:.0f}: the step builds with the walls "
+                            "of the old houses, which are gone from a finished level; this one needs the full build")
     got, gone, kept = level.back()
     rep.update(got)
     rep["undressed"] = undress(level, gone, kept)

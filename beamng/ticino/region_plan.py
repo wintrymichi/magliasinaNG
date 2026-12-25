@@ -29,6 +29,9 @@ import blocks  # noqa: E402
 import zipremote  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
+SWAP = "ticino-zones-swap"       # the draft of swap_buildings.yml: finished zones with some buildings changed
+
+
 def zones_tags():
     """The draft releases with the zone zips (zones_release.txt, the file the workflows read too): the first is the one
     the builds write to; a zone that is not there yet is taken from the next ones."""
@@ -41,13 +44,20 @@ def zones_tags():
 
 
 def zone_assets(tags):
-    """{zip name: asset id}: every zone with all its parts from the first release that has it."""
+    """{zip name: asset id}: every zone with all its parts from the first release that has it, or from the SWAP draft when the
+    zip there is newer than that (asset ids grow with time): a zone built whole again leaves an older swap behind."""
     out, have = {}, set()
     for tag in tags:
         ids = {n: i for n, i in zipremote.assets(tag).items() if re.fullmatch(r"ti_[m0-9]+_[m0-9]+(_part\d+)?\.zip", n)}
         new = {re.sub(r"(_part\d+)?\.zip$", "", n) for n in ids} - have
         out.update({n: i for n, i in ids.items() if re.sub(r"(_part\d+)?\.zip$", "", n) in new})
         have |= new
+    ids = {n: i for n, i in zipremote.assets(SWAP).items() if re.fullmatch(r"ti_[m0-9]+_[m0-9]+(_part\d+)?\.zip", n)}
+    for zone in zone_names(ids):
+        if ids[zone + ".zip"] > out.get(zone + ".zip", 0):
+            own = re.compile(rf"{zone}(_part\d+)?\.zip")
+            out = {n: i for n, i in out.items() if not own.fullmatch(n)}
+            out.update({n: i for n, i in ids.items() if own.fullmatch(n)})
     return out
 
 
@@ -115,7 +125,12 @@ def main():
     ap.add_argument("--add", action="store_true", help="keep the plan's lists and append what is new")
     ap.add_argument("--cache", default=os.path.join(os.environ.get("TMPDIR", "/tmp"), "ticino_plan_cache"))
     ap.add_argument("--level", nargs="+", help="level folders whose layers and types join the plan's lists")
+    ap.add_argument("--assets", metavar="ZONE", help="print the asset ids of the zone's zips, the first one first")
     a = ap.parse_args()
+    if a.assets:
+        own = {n: i for n, i in zone_assets(zones_tags()).items() if re.fullmatch(rf"{a.assets}(_part\d+)?\.zip", n)}
+        print(*(own[n] for n in sorted(own)))
+        return
     if a.level:
         plan = json.load(open(PLAN))
         n = [len(plan[k]) for k in ("layers", "forestTypes", "groundTypes")]
