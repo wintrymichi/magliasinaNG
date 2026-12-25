@@ -31,11 +31,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: stadio, x: 7085, y: 3678, r: 260, h: 260, hx: 330, hy: 330, cats: '"Stadio di Cornaredo" "Cornaredo Stadium" "AIL Arena" "Cornareda"'}
-          - {name: usi, x: 6872, y: 2262, r: 200, h: 200, hx: 260, hy: 260, cats: '"Università della Svizzera italiana" "USI Lugano" "University of Lugano" "Campus USI (Lugano)"'}
-          - {name: funi_valle, x: 7930, y: 1649, r: 160, h: 160, hx: 200, hy: 200, cats: '"Funicolare Cassarate-Monte Brè" "Funicolare Monte Brè" "Standseilbahn Cassarate–Monte Brè" "Standseilbahn Cassarate–Suvigliana–Monte Brè"'}
-          - {name: funi_mezzo, x: 8312, y: 1946, r: 200, h: 220, hx: 260, hy: 260, cats: ''}
-          - {name: funi_monte, x: 9068, y: 2083, r: 220, h: 220, hx: 420, hy: 300, cats: '"Monte Brè"'}
+          # first run (2026-12-25): stadio 7085 3678 r 260, usi 6872 2262 r 200, funi_valle 7930 1649, funi_mezzo 8312 1946, funi_monte 9068 2083
+          - {name: funi_cassarate, x: 7803, y: 1786, r: 120, h: 120, hx: 150, hy: 150, cats: ''}
+          - {name: funi_suvigliana, x: 8005, y: 1858, r: 130, h: 130, hx: 150, hy: 150, cats: ''}
+          - {name: funi_linea, x: 8420, y: 2080, r: 60, h: 320, hx: 650, hy: 340, cats: ''}
     steps:
       - uses: actions/checkout@v4
         with:
