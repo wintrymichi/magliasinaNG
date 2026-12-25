@@ -2191,6 +2191,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   roads and in ti_0_0 and ti_0_m1 that name was a piece a few metres long: 27 posts in one point, tubes with no length, NaN vertices. The
   step ended well and the fault came out an hour later in cartelloni ("'x' must be finite"). Look for the first RuntimeWarning "invalid
   value encountered in divide" in the finishing log: it names the step. The line is a constant now (AXIS).
+- **Ramps of two lanes and the access roads of the motorways had no lines** (seen in the renders of Lugano Nord, michi's ask): the network gives a
+  ramp one lane, so nothing was painted between the two, and a "Zufahrt" (the trunk road out of the Vedeggio-Cassarate tunnel) has an AI road of
+  4 m on 14 m of asphalt, so its edges lay outside EDGE_REACH. `link_lanes` takes the lanes from OSM, `LINK_REACH` looks further. The checks
+  by numbers (drive_check, rails) do not see missing paint: render every junction of a motorway from the driver's seat.
 - **An empty bytes object is not "no change"**: `level_shapes.mended` returns b"" for a .dae with no face left and one_ground wrote it as an
   empty road shape (ti_m3_5, a tile that was only a bank): props_off_road stopped. `drop_emptied` takes the file and its object out. The
   kept level of the failed job already has such a fault in it: redo it with `[from stages]`.

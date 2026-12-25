@@ -189,3 +189,21 @@ def test_an_exit_lane_is_no_hard_shoulder(monkeypatch):
     assert [(round(p), round(q)) for k, p, q, o in got if k == "shoulder"] == [(0, 100)]
     got = lines(-2.0)
     assert [(round(p), round(q)) for k, p, q, o in got if k == "shoulder"] == [(0, 200)]
+
+
+def test_a_ramp_of_two_lanes_has_a_line_between_them(monkeypatch):
+    """The entry of Lugano Nord: one lane in the network, two for OSM. No line where the second lane has no room."""
+    from types import SimpleNamespace as NS
+    s = np.arange(0.0, 200.5, 0.5)
+    n = len(s)
+    r = NS(s=s, L=200.0, eL=np.full(n, 4.5), eR=np.where(s < 100, -4.5, -1.0), lanes=np.where(s < 150, 2, 1), rank=np.full(n, 6),
+           paved=np.ones(n, bool), block=np.zeros(n, bool), interp=lambda v, at: np.interp(at, s, v))
+    got = []
+    monkeypatch.setattr(mr, "lay_pieces", lambda r, pieces, off, *a: got.extend((p, q, float(off(p))) for p, q, _ in pieces))
+    mr.link_lanes(r, None, {})
+    assert len(got) >= 5 and max(q for _, q, _ in got) <= 100.5
+    assert all(abs(o) < 1.0 for _, _, o in got) and abs(got[0][2]) < 0.1
+    got.clear()
+    r.rank = np.full(n, 3)                      # a street of a town: its own rules
+    mr.link_lanes(r, None, {})
+    assert not got

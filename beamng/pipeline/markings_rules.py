@@ -73,6 +73,7 @@ MIN_ROAD = 8.0         # m, shorter AI roads get no paint
 MIN_DRIVE = 0.3        # drivability: the roads closed to general traffic (0.1, ai_roads.BANNED) get none
 EDGE_STEP = 2.0        # m between the measured cross sections
 EDGE_REACH = 3.0       # m beyond the AI road's half width where the edge is looked for
+LINK_REACH = 9.0       # m, the same for the access roads of the motorways: their AI road is 4 m wide, the asphalt up to 15 m
 EDGE_DT = 0.1          # m between the samples of a cross section
 Z_TOL = 1.2            # m: a face this far from the road's height is another level (a bridge)
 MOUTH_JUMP = 0.9       # m beyond the edge around it: an opening of the edge (a side road, a forecourt)
@@ -360,14 +361,14 @@ def load_roads(objs, bbox=None):
 
 
 # ---------------------------------------------------------------------- 2. the carriageway
-def measure_edges(roads, carr, chunk=600000):
+def measure_edges(roads, carr, chunk=600000, reach=EDGE_REACH):
     """Both edges of the carriageway (faces of `carr`, TriSurface) across every EDGE_STEP m of every road:
     raw, the openings, and smoothed (interpolated across the openings, median and quadratic fit)."""
     k = int(round(EDGE_STEP / STEP))
     jobs = []
     for r in roads:
         ii = np.r_[np.arange(0, len(r.X), k), len(r.X) - 1] if (len(r.X) - 1) % k else np.arange(0, len(r.X), k)
-        R = min(float(r.w.max()) / 2 + EDGE_REACH, 14.0)
+        R = min(float(r.w.max()) / 2 + reach, 14.0)
         t = np.arange(-R, R + 1e-9, EDGE_DT)
         jobs.append((r, ii, t))
     res = {}
@@ -1124,7 +1125,7 @@ def centre_line(r, tr, stats):
         ok = base & (W >= wmin)
         why = "main"
     else:
-        vis = tr["seg_visible"].get(int(r.name[4:]), 0.0) if r.name.startswith("tlm_") else 0.0
+        vis = tr["seg_visible"].get(int(r.name[4:].split("_")[0]), 0.0) if r.name.startswith("tlm_") else 0.0
         hit = covered(tr["net"], P)
         conf = hit.mean() / max(vis, 0.3) if vis > 0 else 0.0
         ok = base & (W >= wmin) & (conf >= CONFIRM)
@@ -1222,6 +1223,7 @@ MOTORWAY_DASH = (6.0, 12.0)    # m, the lane line of a Swiss motorway (SSV 6.02,
 MOTORWAY_LANE = 3.75            # m
 MOTORWAY_EASE = 40.0            # m along the road for 1 m across: a lane line goes aside no faster
 MOTORWAY_EXTRA = 3.0            # m of asphalt beside the lanes for one more that OSM counts
+LINK_LANE = 2.75                # m, the narrowest lane of a ramp with two of them
 MOTORWAY_SHOULDER_MIN = 1.5     # m left beside the lanes: a hard shoulder, set off by a continuous line
 
 
@@ -1300,6 +1302,22 @@ def lay_lanes(r, paint, stats):
     stats["motorway_carriageways"] = stats.get("motorway_carriageways", 0) + 1
 
 
+def link_lanes(r, paint, stats):
+    """The lines between the lanes of a ramp or an access road of a motorway (one lane in the network) where OSM counts two or
+    more and they have the room: the entry of Lugano Nord had 9 m of bare asphalt (2026-12-25)."""
+    lanes = np.asarray(r.lanes)
+    left, right = r.eL - R["edge_off"], r.eR + R["edge_off"]
+    for n in sorted({int(v) for v in lanes if v >= 2}):
+        ok = clean_mask((lanes == n) & (r.rank >= RANK["trunk"]) & r.paved & ~r.block & (left - right >= n * LINK_LANE), STEP, RUN_MIN, GAP_FILL)
+        for p, q in runs(ok):
+            a, b = r.s[p], r.s[min(q, len(r.s) - 1)]
+            for k in range(1, n):
+                off = eased(left + (right - left) * k / n, r.s)
+                pieces = [(max(a, u), min(b, v), "lane") for u, v in dashes(0.0, r.L, *MOTORWAY_DASH) if min(b, v) > max(a, u)]
+                lay_pieces(r, pieces, lambda s, off=off: r.interp(off, s), paint, stats, "lane")
+            stats["link_lanes"] = stats.get("link_lanes", 0) + 1
+
+
 def edge_lines(r, tr, centre, stats):
     """Edge lines of road r: {side: mask (n,)} where they are painted; centre: (n,) where it has a centre line."""
     out = {}
@@ -1318,7 +1336,7 @@ def edge_lines(r, tr, centre, stats):
         elif r.main:
             ok = base & ~vil
         else:
-            vis = tr["seg_visible"].get(int(r.name[4:]), 0.0) if r.name.startswith("tlm_") else 0.0
+            vis = tr["seg_visible"].get(int(r.name[4:].split("_")[0]), 0.0) if r.name.startswith("tlm_") else 0.0
             hit = covered(tr["net"], P)
             conf = hit.mean() / max(vis, 0.3) if vis > 0 else 0.0
             ok = base & ~vil & (conf >= 0.5)
@@ -1947,6 +1965,8 @@ def paint_level(zi, bbox=None, stats=None):
     print("edges measured (%.0f s)" % (time.time() - t0), flush=True)
     cx = Context()
     road_context(roads, cx)
+    if ZONE:
+        measure_edges([r for r in roads if r.oneway and np.median(r.rank) >= RANK["trunk"] and r.w.max() < 5.0], CARR, reach=LINK_REACH)
     print("context (%.0f s)" % (time.time() - t0), flush=True)
     tr = trace_index(roads)
     paint = Paint()
@@ -1988,6 +2008,8 @@ def paint_level(zi, bbox=None, stats=None):
         lay_edges(r, edge_lines(r, tr, centre, stats), paint, stats)
         if r.oneway and r.n_lanes >= 2:
             lay_lanes(r, paint, stats)
+        elif ZONE and r.oneway and not r.ring:
+            link_lanes(r, paint, stats)
     arrows(roads, cx, paint, stats)
     islands(roads, junc, paint, stats)
     zone_texts(roads, junc, paint, stats)
