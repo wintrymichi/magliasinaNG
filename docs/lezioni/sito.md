@@ -136,3 +136,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   meadows): `centroid` in both shaders.
 - Test it headless with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` and `reducedMotion: 'reduce'` (no easing:
   the scene is at its place at once). Measure real frame rates on a real graphics card, not there.
+- A claude.ai artifact's preview check answers 415 for a `.bin` file: the preview copy carried the two model files as base64 in `.json`.
+  The site itself keeps the `.bin` files.
+- Merging main into a `claude/**` branch brings new files of `beamng/release/*.json` and the push starts release.yml: end the merge
+  commit's title with `[skip ci]`.

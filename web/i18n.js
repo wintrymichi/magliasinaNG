@@ -6,7 +6,7 @@
    the canonical link names that address, as the page's hreflang links list it. Loaded in the head without defer, so the html class is set before the first paint. */
 (function () {
   var LANGS = { en: 'English', it: 'Italiano', de: 'Deutsch', fr: 'Français', es: 'Español', pt: 'Português', pl: 'Polski', ru: 'Русский', uk: 'Українська' };
-  var VERSION = '3.6.2-3';
+  var VERSION = '3.6.3-1';
   var KEY = 'mng-lang';
   var root = document.documentElement;
   var fromQuery = false;

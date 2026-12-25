@@ -1,0 +1,75 @@
+{
+  "format": 2,
+  "mainPartName": "etk800",
+  "model": "etk800",
+  "licenseName": "wintrymichi",
+  "parts": {
+    "etk800_differential_F": "etk800_differential_F",
+    "etk800_diffuser_R": "etk800_diffuser_R_854",
+    "etk800_fueltank": "etk800_fueltank_diesel",
+    "etk800_headlight_L": "etk800_headlight_halogen_L",
+    "etk800_headlight_R": "etk800_headlight_halogen_R",
+    "etk800_lettering_4": "",
+    "etk800_lettering_85x": "",
+    "etk800_licenseplate_F": "etk800_licenseplate_F_EU",
+    "etk800_licenseplate_R": "etk800_licenseplate_R_EU",
+    "etk800_lightbar": "etk800_lightbar",
+    "etk800_roof_wagon": "etk800_roof_wagon",
+    "etk800_shifter": "etk800_shifter_A",
+    "etk800_steer": "etk800_steer_paddles",
+    "etk_DSE_TC": "etk_DSE_TC_AWD",
+    "etk_engine": "etk_engine_i4_2.0_diesel",
+    "etk_engine_i4_2.0_diesel_ecu": "etk_engine_i4_2.0_diesel_ecu_230",
+    "etk_finaldrive_F": "etk_finaldrive_F_281",
+    "etk_finaldrive_R": "etk_finaldrive_R_281",
+    "etk_transfer_case": "etk_transfer_case_AWD",
+    "etk_transmission": "etk_transmission_8A_diesel",
+    "licenseplate_design_2_1": "mng_pastaauto_ticino_2_1",
+    "lightbar_color_eu": "lightbar_color_eu_blue",
+    "lightbar_sign_eu": "lightbar_sign_eu_polizia",
+    "paint_design": "etk800_skin_mng_polizia_cantonale",
+    "skin_gauges": "etk800_gauges_metric_diesel",
+    "soundscape_siren": "soundscape_siren_25"
+  },
+  "vars": {
+    "$headlightPitchComp": 0.7
+  },
+  "paints": [
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    }
+  ]
+}
