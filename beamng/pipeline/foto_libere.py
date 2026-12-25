@@ -20,8 +20,12 @@ def query(s, **par):
     """All pages of a generator query with their picture, licence and position."""
     out, more = {}, {}
     while True:
-        r = s.get(API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
-                               "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more}, timeout=120)
+        for k in range(6):                                   # several jobs at once: 429 Too Many Requests
+            r = s.get(API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
+                                   "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more}, timeout=120)
+            if r.status_code != 429:
+                break
+            time.sleep(min(90, int(r.headers.get("Retry-After") or 0) or 10 * (k + 1)))
         r.raise_for_status()
         j = r.json()
         for k, p in (j.get("query", {}).get("pages") or {}).items():

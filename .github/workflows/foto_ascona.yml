@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: motta, x: -8110, y: 17910, r: 140, h: 150, cats: '"Ascona" "Lungolago (Ascona)" "Piazza Giuseppe Motta (Ascona)" "Piazza Motta (Ascona)" "Lungolago di Ascona" "Lakefront in Ascona" "Views of Ascona"'}
+          - {name: motta, x: -8110, y: 17910, r: 140, h: 150, cats: '"Ascona"'}
           - {name: castello, x: -7880, y: 17790, r: 150, h: 150, cats: '"Castello dei Ghiriglioni" "Castello San Materno (Ascona)" "Buildings in Ascona" "Hotels in Ascona"'}
           - {name: borgo, x: -8060, y: 18080, r: 150, h: 150, cats: '"Santi Pietro e Paolo (Ascona)" "Casa Serodine (Ascona)" "Casa Serodine" "Collegio Papio" "Santa Maria della Misericordia (Ascona)"'}
           - {name: porto, x: -7580, y: 17520, r: 230, h: 200, cats: '"Port of Ascona" "Porto Patriziale Ascona" "Ships in Ascona" "Ascona landing stage"'}
@@ -59,6 +59,7 @@ jobs:
           SITE_PANO_RAW: "1"
           SITE_ALL: "1"
         run: |
+          if gh release view foto-ascona --json assets -q '.assets[].name' | grep -qx "foto_${{ matrix.name }}.zip"; then echo there already; exit 0; fi
           python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
           cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
           gh release upload foto-ascona "foto_${{ matrix.name }}.zip" --clobber
