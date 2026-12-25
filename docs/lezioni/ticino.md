@@ -2271,6 +2271,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   station of Chiasso are "tunnels" of swissTLM3D, 5.7 m high under 3 m of ground, with a dam of grass over all the tracks. A road tunnel of up to
   `LOW_LENGTH` now fits under the ground, the roads and the tracks over it (`LOW_CROWN` at least, flat ceiling under `LOW_FLAT`).
 
+- **`drive_check` never looked inside the tunnels (2026-12-25)**: their AI roads are in the group `tunnels`, not in `AIRoads`; it reads both now.
+- **A portal missing in a render**: `render3d` left out shapes whose position is more than 560 m away, and a tunnel is one shape placed at its middle
+  (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
+- **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
+  at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
+
 ## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
 
 About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza

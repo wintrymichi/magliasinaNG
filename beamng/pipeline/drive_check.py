@@ -215,7 +215,7 @@ def pieces(objs, tol=1.5):
 
 
 def check(zi, lv):
-    objs = [o for n in zi.NameToInfo if n.startswith(f"{lv}/main/MissionGroup/AIRoads/") and n.endswith("items.level.json")
+    objs = [o for n in zi.NameToInfo if n.startswith((f"{lv}/main/MissionGroup/AIRoads/", f"{lv}/main/MissionGroup/tunnels/")) and n.endswith("items.level.json")
             for o in ls.read_rows(zi, n) if o.get("class") == "DecalRoad" and len(o.get("nodes", [])) > 1]
     S = stations(objs)
     ter = ls.Terrain(zi, lv)
