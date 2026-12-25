@@ -9,8 +9,8 @@ import math
 import da_renato as dr
 import numpy as np
 import trevano_kit as t
-from trevano_kit import CEM, FLAT_MAT, GREY, METAL, PORFIDO, Image, ImageDraw, Polygon, Side, box, cem, font, lati, pl, posa, rect, rett
-from stazioni_kit import ATLAS, PLASTER, RIB, m_flat
+from trevano_kit import CEM, FLAT_MAT, METAL, PORFIDO, Image, ImageDraw, Polygon, Side, box, cem, font, lati, pl, posa, rett
+from stazioni_kit import PLASTER, RIB, m_flat
 
 F = t.frame(142.8, 412.3, -13.96)
 G0, STOREY, BAY = 344.05, 3.55, 2.1

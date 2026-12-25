@@ -8,7 +8,7 @@ Frame F: u to the east, v to the north, turned 4.4 degrees, its origin in the pl
 import da_renato as dr
 import numpy as np
 import trevano_kit as t
-from trevano_kit import CEM, GREY, METAL, WHITE_C, Image, ImageDraw, Polygon, Side, box, cem, font, lati, pl, rect, rett
+from trevano_kit import CEM, GREY, METAL, WHITE_C, Image, ImageDraw, Polygon, Side, box, cem, font, lati, pl, rett
 from stazioni_kit import PLASTER
 from trevano_cpt import lampione
 
@@ -25,6 +25,8 @@ SALA = rett(-17.2, 8.6, -64.6, -38.0)
 SCALEA = rett(-9.2, 3.4, -38.0, -29.6)
 ALA_S, ALA_N = rett(-36.8, -21.5, 8.7, 47.0), rett(-36.6, -21.5, 47.0, 71.0)
 MENSA, TORRE = rett(-26.6, 4.0, 46.5, 62.8), rett(-41.8, -36.7, 46.8, 52.0)
+BASSA = (rett(-43.9, -26.4, 71.0, 96.0), rett(-43.9, -36.6, 53.0, 71.0))      # the kitchen's yard on the road below
+PENSILINA = rett(-37.0, -28.2, 121.2, 129.2)
 PADIGLIONE, ANNESSO = rett(-28.2, -9.7, 118.4, 180.8), rett(-22.4, 0.0, 184.0, 194.0)
 
 
@@ -105,7 +107,7 @@ def bar(m, d, A, z):
             t.montanti(m, s, (0.25, s.L - 0.25), GL - 0.5, top, 0.5, 0.25, cem(), CEM)
             continue
         b = s.L / n
-        t.montanti(m, s, [min(max(i * b, 0.2), s.L - 0.2) for i in range(n + 1)], GL - (5 if k == "E" else 0.5), top - 0.15, 0.4, 0.42, cem((172, 170, 162)), CEM)
+        t.montanti(m, s, [min(max(i * b, 0.2), s.L - 0.2) for i in range(n + 1)], low_ground(z, s) - 1.0 if k == "E" else GL - 0.5, top - 0.15, 0.4, 0.42, cem((172, 170, 162)), CEM)
         for j in range(5):
             y = GL + 0.95 + j * h
             for i in range(n):
@@ -260,6 +262,37 @@ def torre(m, d, A, z):
     t.tetto(m, TORRE, 350.0, (176, 174, 166), 0.2)
     s = lati(TORRE)["W"]
     s.fill(d, A, "scala", box(s.L / 2 - 0.8, 334.0, s.L / 2 + 0.8, 349.0), 0.03)
+
+
+def bassa(m, d, A, z):
+    """The low body at the foot of the wings: its roof stands out over the ramp on concrete posts."""
+    top, u1 = 336.75, -41.4
+    P = Polygon(BASSA[0]).union(Polygon(BASSA[1]))
+    R = np.array(P.exterior.coords)[:-1]
+    m.ring(CEM, R, 335.55, top, cem(), 4.0)
+    m.poly_flat(CEM, R, 335.55, False, cem((166, 164, 158)), 4.0)
+    t.m_flat(m, t.FLAT_MAT, P, top - 0.3, t.tint((112, 110, 104), t.FLAT_MEAN), 4.0)
+    m.ring(CEM, np.array(P.buffer(-0.3, join_style="mitre").exterior.coords)[:-1], top - 0.3, top, cem(), 4.0, inward=True)
+    t.m_flat(m, METAL, P.difference(P.buffer(-0.3, join_style="mitre")), top, (196, 198, 198))
+    for a, b in (((u1, 96.0), (u1, 53.0)), ((-26.4, 96.0), (u1, 96.0)), ((-26.4, 71.0), (-26.4, 96.0)), ((u1, 53.0), (-36.6, 53.0))):
+        s = Side(a, b)
+        s.panel(m, CEM, box(0, low_ground(z, s) - 2.0, s.L, 335.6), cem((160, 158, 152)))
+        if s.L > 30:
+            for i in range(9):
+                y = low_ground(z, s) if i % 4 == 1 else 333.4
+                s.fill(d, A, "sala_porta" if i % 4 == 1 else f"nastro_l{i % 3}", box(1.6 + 4.7 * i, y, 4.6 + 4.7 * i, y + 2.0 + 0.4 * (i % 4 == 1)), 0.03)
+    for v in np.arange(53.6, 96.0, 6.0):
+        m.box(CEM, -43.6, -43.2, v - 0.2, v + 0.2, min(z(-43.4, v), 335.0) - 0.6, 335.55, cem(), 4.0)
+    for v in (76.0, 83.0, 88.0):
+        t.cassone(m, -33.0, v, top - 0.3, 1.8, 2.6, 1.1)
+        t.sfiato(m, -38.5, v + 1.5, top - 0.3)
+
+
+def pensilina(m, d, A, z):
+    """The canopy of the lower door of the pavilion, towards the road."""
+    m.box(CEM, -37.0, -28.2, 121.2, 129.2, 336.0, 336.45, cem(), 4.0)
+    for v in (121.7, 128.7):
+        m.box(CEM, -36.7, -36.4, v - 0.15, v + 0.15, z(-36.5, v) - 0.6, 336.0, cem(), 4.0)
 
 
 # ------------------------------------------------------------------ the pavilion on the main road
@@ -423,15 +456,17 @@ def textures():
 
 
 BUILDINGS = [
-    t.edificio("Blocco", F, [BLOCK], 326.0, 366.0, block),
-    t.edificio("Barra", F, [BARRA], 328.0, 366.0, bar),
-    t.edificio("Scale", F, list(SCALE), 326.0, 366.0, stairs),
-    t.edificio("Sala", F, [SALA, SCALEA], 330.0, 357.0, hall),
-    t.edificio("AlaSud", F, [ALA_S], 326.0, 353.0, wing(ALA_S, "ES")),
-    t.edificio("AlaNord", F, [ALA_N], 326.0, 353.0, wing(ALA_N, "NE")),
-    t.edificio("Mensa", F, [MENSA], 330.0, 357.0, mensa),
+    t.edificio("Blocco", F, [BLOCK], 326.0, 366.0, block, cut=1.8),
+    t.edificio("Barra", F, [BARRA], 328.0, 366.0, bar, cut=1.8),
+    t.edificio("Scale", F, list(SCALE), 326.0, 366.0, stairs, cut=1.8),
+    t.edificio("Sala", F, [SALA, SCALEA], 330.0, 357.0, hall, cut=1.8),
+    t.edificio("AlaSud", F, [ALA_S], 326.0, 353.0, wing(ALA_S, "ES"), cut=3.0),
+    t.edificio("AlaNord", F, [ALA_N], 326.0, 353.0, wing(ALA_N, "NE"), cut=1.8),
+    t.edificio("Mensa", F, [MENSA], 330.0, 357.0, mensa, cut=4.0),
+    t.edificio("Bassa", F, list(BASSA), 326.0, 340.0, bassa, cut=1.8),
+    t.edificio("Pensilina", F, [PENSILINA], 326.0, 338.5, pensilina, cut=2.5),
     t.edificio("Torre", F, [TORRE], 326.0, 354.0, torre),
-    t.edificio("Padiglione", F, [PADIGLIONE], 330.0, 350.0, pavilion),
-    t.edificio("Annesso", F, [ANNESSO], 332.0, 349.0, annex),
+    t.edificio("Padiglione", F, [PADIGLIONE], 330.0, 350.0, pavilion, cut=2.0),
+    t.edificio("Annesso", F, [ANNESSO], 332.0, 349.0, annex, cut=1.8),
 ]
 GROUND_PARTS = [t.edificio("Piazza", F, [rett(0, 1, 0, 1)], 0.0, 0.1, plaza)]

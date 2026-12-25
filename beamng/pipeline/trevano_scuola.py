@@ -8,7 +8,7 @@ import da_renato as dr
 import numpy as np
 import trevano_kit as t
 from stazioni_kit import PLASTER
-from trevano_kit import Image, METAL, Polygon, WHITE_C, box, lati, pl, rett
+from trevano_kit import METAL, WHITE_C, box, lati, pl, rett
 
 F = t.frame(210.8, 519.7, 57.2)
 H = 3.7
@@ -89,13 +89,13 @@ def textures():
 
 
 BUILDINGS = [
-    t.edificio("Cubo1", F, [CUBES[0]], 340.0, 366.0, body(CUBES[0], 4, "E")),
-    t.edificio("Cubo2", F, [CUBES[1]], 340.0, 366.0, cube2),
-    t.edificio("Cubo3", F, [CUBES[2]], 340.0, 366.0, body(CUBES[2], 4, "E")),
-    t.edificio("Cubo4", F, [CUBES[3]], 340.0, 366.0, body(CUBES[3], 4, "W")),
-    t.edificio("Basso1", F, [LOW[0]], 340.0, 366.0, body(LOW[0], 2, "EW")),
-    t.edificio("Basso2", F, [LOW[1]], 340.0, 366.0, body(LOW[1], 2, "W")),
-    t.edificio("Basso3", F, [LOW[2]], 340.0, 366.0, body(LOW[2], 2, "EWS")),
-    t.edificio("Atrio", F, [LOW[3]], 340.0, 366.0, plate),
+    t.edificio("Cubo1", F, [CUBES[0]], 340.0, 366.0, body(CUBES[0], 4, "E"), cut=1.8),
+    t.edificio("Cubo2", F, [CUBES[1]], 340.0, 366.0, cube2, cut=1.8),
+    t.edificio("Cubo3", F, [CUBES[2]], 340.0, 366.0, body(CUBES[2], 4, "E"), cut=1.8),
+    t.edificio("Cubo4", F, [CUBES[3]], 340.0, 366.0, body(CUBES[3], 4, "W"), cut=1.8),
+    t.edificio("Basso1", F, [LOW[0]], 340.0, 366.0, body(LOW[0], 2, "EW"), cut=1.8),
+    t.edificio("Basso2", F, [LOW[1]], 340.0, 366.0, body(LOW[1], 2, "W"), cut=1.8),
+    t.edificio("Basso3", F, [LOW[2]], 340.0, 366.0, body(LOW[2], 2, "EWS"), cut=1.8),
+    t.edificio("Atrio", F, [LOW[3]], 340.0, 366.0, plate, cut=4.8),
 ]
 GROUND_PARTS = []
