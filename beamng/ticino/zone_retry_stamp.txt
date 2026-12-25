@@ -9,3 +9,4 @@
 2026-12-25T04:22:22Z ti_1_m2: the A2 beside a lower road
 2026-12-25T05:47:04Z ti_m3_9: the north fork of the Gotthard
 2026-12-25T11:10:42Z ti_0_0 ti_0_m1 ti_m3_5: rails with no length, an empty road shape
+2026-12-25T14:56:00Z ti_0_6: its runner was lost

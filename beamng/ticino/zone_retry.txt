@@ -1,4 +1,2 @@
-# 2026-12-25: colomba_tornanti (NaN) and one_ground (empty shape)
-ti_0_0
-ti_0_m1
-ti_m3_5
+# zones of a retry
+ti_0_6
