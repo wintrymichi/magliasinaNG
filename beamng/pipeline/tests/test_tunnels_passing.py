@@ -205,3 +205,25 @@ def test_an_emptied_shape_goes_with_its_object(tmp_path):
     tunnels.drop_empty(str(lv), [str(lv / "art" / "a.dae"), str(lv / "art" / "b.dae")])
     assert [json.loads(l) for l in open(d / "items.level.json")] == rows[1:]
     assert not (lv / "art" / "a.dae").exists() and (lv / "art" / "b.dae").exists()
+
+
+def test_the_mound_of_a_railway_tube_stays_under_the_road_over_it():
+    """Biaschina (ti_0_6, 2026-12-25): the road crosses 0.4 m over the shell and was buried under the mound."""
+    from types import SimpleNamespace
+    y = np.linspace(0, 90, 19)
+    tb = tunnels.Tube("rail", {"OBJEKTART": "Normalspur"}, np.column_stack([0 * y + 60, y + 10, 0 * y + 500]))
+    wall, z = tb.wall, float(tb.floor[0]) + tb.crown + tb.shell + 0.05
+    x = np.arange(20.0, 101.0)
+    road = np.column_stack([x, 0 * x + 55, 0 * x + z, 0 * x + 6])
+    n = 80
+    ter = SimpleNamespace(x0=0.0, y0=0.0, z0=0.0, sq=1.5, maxh=1000.0, n=n, h=np.full((n, n), z - 0.3), q=np.zeros((n, n), np.uint16))
+    tb.under_roads(road)
+    assert tb.wall == wall and tb.floor[0] + tb.crown + tb.shell < z - 0.1
+    assert tunnels.mound(tb, ter, None, road) > 0
+    yy = np.arange(n) * 1.5
+    on = np.abs(yy - 55) < 3.0
+    assert ter.h[on].max() < z - 0.1 and ter.h[~on].max() > z
+    low = road + [0, 0, -3.0, 0]                            # a road that goes through the hill at the height of the tube: none of its business
+    crown = tb.crown
+    tb.under_roads(low)
+    assert tb.crown == crown

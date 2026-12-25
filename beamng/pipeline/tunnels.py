@@ -120,6 +120,7 @@ ROOM_BACK = (1.0, 2.0, 3.0, 4.0, 6.0)      # m in front of the portal where the 
 LID_LOW = 0.6           # m a road may lie under the top of the shell and still count as over the tube
 LID_HIGH = 2.5          # m over the shell's top up to which its missing strip is paved (higher: a bridge, a hill)
 LID_SLOPE = 0.45        # m the mesh of a road may lie off the height of its line (crossfall)
+ROAD_OVER = 0.12        # m the mound and the shell of a tube stay under a road that crosses it (Biaschina, 2026-12-25)
 LID_BESIDE = 6.0        # m beside the AI road where the paving the cut takes over the tube is laid again
 LID_FRONT = 8.0         # m in front of a portal, beside its way out, where that road keeps its width too
 CUT_GROUPS = ("terrain_skin", "walls", "fences", "roads")    # roads: the yards meshed on the DTM over a tube
@@ -773,6 +774,16 @@ class Tube:
         self.P[:, 2] -= dip
         self.floor = self.P[:, 2] - self.rail_drop
 
+    def under_roads(self, roads):
+        """The vault of a railway tube a little lower where a road runs just over its shell: up to LID_LOW, the contact wire keeps its room."""
+        if self.kind == "road" or not len(roads):
+            return
+        s, n, i = self.local(roads[:, :2])
+        room = roads[:, 2] - self.floor[i] - self.shell - ROAD_OVER
+        k = (np.abs(n) < roads[:, 3] / 2 + 1.0) & (s >= self.s[0]) & (s <= self.s[-1]) & (room > self.crown - LID_LOW)
+        if k.any() and room[k].min() < self.crown:
+            self.crown = float(room[k].min())
+
     def look_out(self, ter):
         """The open side of a gallery: where the ground beside it falls away on one side."""
         if self.kind != "road" or not self.gallery.any():
@@ -1208,15 +1219,28 @@ def headwall(tb, i, inward, ter=None, widths=None):
     return T
 
 
-def mound(tb, ter, tops=None):
+def roads_over(lv):
+    """(k, 4) x, y, z, width every metre along the AI roads of the level."""
+    out = [np.zeros((0, 4))]
+    for o in read_items(os.path.join(lv, "main", "MissionGroup", "AIRoads", "items.level.json")):
+        N = np.asarray(o.get("nodes") or (), np.float64)
+        if o.get("class") == "DecalRoad" and len(N) > 1:
+            s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(N[:, :2], axis=0), axis=1))]
+            q = np.arange(0.0, s[-1] + 0.5, 1.0)
+            out.append(np.stack([np.interp(q, s, N[:, k]) for k in range(4)], 1))
+    return np.concatenate(out)
+
+
+def mound(tb, ter, tops=None, roads=()):
     """Raise the ground over the tube where it runs in the hill but its side or top stands out of the slope (laptop
     run 3 of the Ticino test, 2026-10-26: the lake side of the Vallone d'Agno vault stood out as a grey hump; the
     DTM there is the slope smeared over a tube that is in rock, and the portal cuttings of the DTM reach 4-8 m into
     the swissTLM3D tube, so the vault stood bare behind the headwalls). From the swissTLM3D portals in, COVER_MIN
     over the shell, then 1:1 down over MOUND_W. Never under a road or track face, nor one square beside a road:
     the terrain is flat between its vertices, a raised one just off the carriageway laid a slope over its edge
-    (Mendrisio 2026-12-23, portal at 11373, -15431: 2.8 m of ground over half the road beside it). Returns the number
-    of terrain vertices raised."""
+    (Mendrisio 2026-12-23, portal at 11373, -15431: 2.8 m of ground over half the road beside it). roads (roads_over): under a
+    road that crosses the tube the mound ends ROAD_OVER under it (the cantonal road over the railway in the Biaschina was
+    buried for 15 m, ti_0_6, -1849, 47904, 2026-12-25). Returns the number of terrain vertices raised."""
     if tb.box:                              # an underpass has a road over it, not a hill
         return 0
     ok = ~tb.gallery                        # a gallery stands in the open
@@ -1240,6 +1264,14 @@ def mound(tb, ter, tops=None):
     near = np.maximum(an - ter.sq, 0.0)
     want = tb.floor[i] + np.nan_to_num(tb.extrados(np.minimum(near, tb.hw_out)), nan=tb.wall) + COVER_MIN \
         - np.maximum(near - tb.hw_out, 0.0)
+    if len(roads):
+        near = roads[(roads[:, :2] > [x.min() - 9, y.min() - 9]).all(1) & (roads[:, :2] < [x.max() + 9, y.max() + 9]).all(1)]
+        if len(near):
+            d, j = cKDTree(near[:, :2]).query(np.column_stack([x, y]), k=min(6, len(near)))
+            d, j = d.reshape(len(x), -1), j.reshape(len(x), -1)
+            z = near[j, 2]                                  # over the vault, not the road in the tube itself
+            on = (d < near[j, 3] / 2 + ter.sq) & (z > (tb.floor[i] + tb.crown - LID_LOW)[:, None])
+            want = np.minimum(want, np.where(on, z - ROAD_OVER, np.inf).min(1))
     h = ter.h[R, C]
     k &= want > h
     if tops is not None:
@@ -1421,8 +1453,10 @@ def tunnels_step(root, report=None):
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
+    roads = roads_over(lv) if ZONE else np.zeros((0, 4))
     for tb in tubes:
         tb.under(ter)
+        tb.under_roads(roads)
     shallow = []
     for tb in tubes:                                        # small underpasses that would spoil a road
         if not tb.box:
@@ -1474,7 +1508,7 @@ def tunnels_step(root, report=None):
     os.makedirs(shp_dir, exist_ok=True)
     for k, tb in enumerate(tubes):
         tb.look_out(ter)
-        res["mound_vertices"] = res.get("mound_vertices", 0) + mound(tb, ter, tops)
+        res["mound_vertices"] = res.get("mound_vertices", 0) + mound(tb, ter, tops, roads)
         parts = build_tube(tb, mats, ter)
         if any(ot is not tb and ot.group == tb.group for ot in tubes):
             res["junction_cut_triangles"] = res.get("junction_cut_triangles", 0) + open_junction(tb, parts, tubes)
