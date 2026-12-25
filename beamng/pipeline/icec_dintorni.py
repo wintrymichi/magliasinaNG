@@ -6,7 +6,7 @@ import numpy as np
 import shapely
 import stazioni_kit as sk
 from cadenazzo_kit import awning, bx, chimney, finestra, rect, row, testo, tile_roof
-from icec_kit import CONC, CONCRETE, SLABS, Bar
+from icec_kit import CONCRETE, SLABS, Bar
 from icec_scuola import outline
 from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box

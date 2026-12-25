@@ -6,13 +6,13 @@ import icec_kit as k
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from cadenazzo_kit import bx, chimney, finestra, rect, row
+from cadenazzo_kit import bx, chimney, finestra, rect, row, testo
 from icec_kit import CONC, CONCRETE, SEDUM, SLABS, ZINC, Bar
 from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box
-from stazioni_kit import CUT, METAL, PLASTER, Side, pl
+from stazioni_kit import METAL, PLASTER, Side, pl
 
-SALMON, CREAM, GABLE = (206, 134, 112), (214, 205, 180), (202, 196, 176)
+SALMON, CREAM, GABLE = (232, 166, 142), (214, 205, 180), (202, 196, 176)
 TILES, NEW_TILES = (124, 82, 66), (204, 108, 66)
 GREY_ROOF = (124, 122, 118)
 
@@ -74,6 +74,9 @@ def torre(m, d, A, z):
     # to the yard: four floors over the open ground floor
     s = Side(a.p(A0, E), a.p(A1, E))
     grid(m, d, A, s, 14, 4, ze_low(E) - 0.2, wins, 1.42, 1.98)
+    x = 13.5 * s.L / 14                                      # the inscription over the last bay of the portico
+    s.box(m, x - 3.0, x + 3.0, FLOOR[0] - 0.36, FLOOR[0] + 0.16, pl((226, 224, 214)), 0.26, 0)
+    s.fill(d, A, "scritta", box(x - 2.9, FLOOR[0] - 0.31, x + 2.9, FLOOR[0] + 0.11), 0.272)
     x0, x1, back = A0, A1, 6.2
     for b in range(15):
         x = np.clip(b * s.L / 14, 0.22, s.L - 0.22)
@@ -509,7 +512,7 @@ def piazzale(m, d, A, z):
     a = A_
     keep = Polygon(YARD).buffer(0).difference(shapely.union_all([Polygon(a.quad(A0, A1, E - 0.95, WE)), Polygon(D_.quad(-1, 77, 0, 24))]))
     for q in sk._polys(keep):
-        k.drape(d, q.exterior.coords[:-1], z, SLABS, (246, 246, 242), up=0.05, node=2.0)
+        k.drape(d, q.exterior.coords[:-1], z, SLABS, (246, 246, 242), up=0.05, node=2.0, tile=2.6)
     for s in np.arange(S0 + 2.0, S1, 2.5):
         k.line(d, a.p(s, W1 - 5.4), a.p(s, W1 - 0.3), z)
     k.line(d, a.p(S0 + 2.0, W1 - 5.4), a.p(S1 - 2.1, W1 - 5.4), z)
@@ -537,6 +540,7 @@ def textures():
     rng = np.random.default_rng(1960)
     A = k.atlas()
     fr = (106, 104, 100)
+    A.put("scritta", testo("Istituto cantonale di economia e commercio", 1160, 84, (226, 224, 214, 255), (58, 58, 60), 50))
     A.put("bl_a", finestra(256, 200, rng, fr, 2, blind=0.0, base=(46, 54, 60)))
     A.put("bl_b", finestra(256, 200, rng, fr, 2, blind=0.98, blind_col=(196, 194, 186)))
     A.put("bl_c", finestra(256, 200, rng, fr, 2, blind=0.45, blind_col=(196, 194, 186)))
