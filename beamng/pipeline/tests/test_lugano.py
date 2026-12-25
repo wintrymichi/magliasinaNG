@@ -16,6 +16,8 @@ import lugano_riforma
 import lugano_riva
 import lugano_vela
 import optimize_level
+import piazza_dante
+import piazza_dante_case
 import zone_steps
 
 
@@ -38,9 +40,10 @@ def test_facades_look_away_from_their_house():
 
 def test_every_part_builds_with_its_textures():
     for mod, parts in ((lugano_riforma, lugano_riforma.FACADES), (lugano_lac, lugano_lac.PARTS),
-                       (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES)):
+                       (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES),
+                       (piazza_dante, piazza_dante.FACADES), (piazza_dante_case, piazza_dante_case.FACADES)):
         files, A = mod.textures()
-        mats = getattr(mod, "materials", facciate.materials)("g", "art/shapes/g")
+        mats = getattr(mod, "materials", piazza_dante.materials if mod is piazza_dante_case else facciate.materials)("g", "art/shapes/g")
         known = {m["name"].replace("mp_g_", "mp_kit_") for m in mats}
         for P in parts:
             b = P()
@@ -59,6 +62,32 @@ def test_the_new_fronts_of_the_lake_road_are_kept_from_case_auto():
     for b in fronts:
         q = shapely.Point(b.F.W(b.outline().bounds[2] / 2, -2.0, 0.0)[:2])
         assert area.contains(q) and box.contains(q), type(b).__name__
+
+
+def test_piazza_dante_is_kept_from_case_auto():
+    """The same for the square: the new fronts, and the walls the two houses with an open arcade are cut along."""
+    P = json.load(open(luoghi.PLACES))["places"]
+    area = shapely.unary_union([luoghi.outline(p) for p in P if p["kind"] == "lugano"]).buffer(0.5)
+    box = shapely.box(*zone_steps.PLACES["piazza_dante"][0])
+    fronts = [b for b in (F() for F in piazza_dante_case.FACADES) if hasattr(b, "push_back")]
+    assert len(fronts) == len(piazza_dante_case.FACADES) - 1 > 20      # all but the side of the church that cuts nothing
+    Q = [b.F.W(b.outline().bounds[2] / 2, -2.0, 0.0)[:2] for b in fronts]
+    for B in (piazza_dante.Minor, piazza_dante.Terravecchia):
+        for p, q in zip(B.LINE[:-1], B.LINE[1:]):
+            F = case_kit.Frame(p, q)
+            Q.append(F.W(math.dist(p, q) / 2, -2.0 if math.dist(p, q) > 4 else -0.5, 0.0)[:2])
+    assert all(area.contains(shapely.Point(q)) and box.contains(shapely.Point(q)) for q in Q)
+
+
+def test_the_open_arcades_take_the_street_wall_and_leave_the_roof():
+    """An arcade can be driven under: the wall quads of the level go from the foundations to the eaves, all of them go."""
+    for B in (piazza_dante.Minor, piazza_dante.Terravecchia):
+        b = B()
+        cut = b.shell_outline()
+        for p, q in zip(B.LINE[:-1], B.LINE[1:]):
+            m = np.array([[(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.0]])
+            assert shapely.contains_xy(cut, *b.F.uv(m)).all()
+        assert cut.is_valid and b.ZHI < b.Z1 and 268.0 <= b.ZLO < 273.0
 
 
 def test_the_fronts_of_a_house_meet_at_its_corners():
