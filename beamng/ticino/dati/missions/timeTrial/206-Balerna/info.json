@@ -104,7 +104,7 @@
   "goldTime2": 179.0,
   "goldTime3": 175.0
  },
- "name": "Prova speciale Balerna, prova spettacolo",
+ "name": "Prova speciale Balerna",
  "retryBehaviour": "infiniteRetries",
  "setupModules": {
   "environment": {

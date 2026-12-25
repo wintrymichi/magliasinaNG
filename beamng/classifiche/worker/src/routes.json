@@ -556,7 +556,7 @@
   "reversible": true
  },
  "111-Tremola": {
-  "name": "Cronoscalata Airolo – San Gottardo per la Tremola",
+  "name": "Cronoscalata Airolo – Tremola – San Gottardo",
   "checkpoints": 44,
   "gaps_m": [
    298.3,
@@ -879,7 +879,7 @@
   "reversible": true
  },
  "206-Balerna": {
-  "name": "Prova speciale Balerna, prova spettacolo",
+  "name": "Prova speciale Balerna",
   "checkpoints": 12,
   "gaps_m": [
    299.8,

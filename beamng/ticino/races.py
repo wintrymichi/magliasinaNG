@@ -75,7 +75,7 @@ RACES = [
     ("110-Cari", "climb", "Faido – Carì",
      "La salita dei ciclisti: da Faido per Calpiogna e Campello fino a Carì, 900 m di dislivello e tornanti larghi.",
      [(-6540, 54188), (-4500, 55700), (-4870, 55700)], 50, {}),
-    ("111-Tremola", "climb", "Airolo – San Gottardo per la Tremola",
+    ("111-Tremola", "climb", "Airolo – Tremola – San Gottardo",
      "La strada più famosa del cantone: da Airolo per i ventiquattro tornanti in pavé della Tremola fino all'ospizio.",
      [(-21050, 59430), (-21700, 59405), (-22400, 59170), (-22370, 59330), (-22720, 59530), (-22500, 59920),
       (-23060, 59838), (-23550, 60650), (-24100, 61500), (-24350, 62250)], 70, {}),
@@ -101,7 +101,7 @@ RACES = [
      "Il Mendrisiotto del Rally del Ticino 2022-2024: la zona industriale di Balerna, Seseglio, Pedrinate e la discesa "
      "su Chiasso.",
      [(10950, -16870), (10320, -16700), (10484, -18107), (11565, -18237), (12950, -17760)], 55, {"length": 6600}),
-    ("206-Balerna", "rally", "Balerna, prova spettacolo",
+    ("206-Balerna", "rally", "Balerna",
      "La prova spettacolo tra i capannoni di Balerna: due giri, 3,5 km. Il tracciato dell'anello è una stima sulle "
      "strade della zona.",
      [(11000, -16924), (11362, -17045), (11131, -17053), (10898, -17078), (10800, -17052), (10722, -17023), (10709, -16945),
