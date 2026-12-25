@@ -753,12 +753,22 @@ class Tube:
             self.props.get("OBJEKTART"), self.P[0, :2].round().tolist(),
             ["%.1f m aside, %.1f m wide" % r if r else "-" for r in self.room_at]), flush=True)
 
-    def under(self, ter):
-        """An underpass as high as the ground over it lets it (BOX_CROWN), the top of its slab under the road above."""
+    def under(self, ter, roads=()):
+        """An underpass as high as the ground over it lets it (BOX_CROWN), the top of its slab under the road above. roads (roads_over):
+        where a road crosses it on a bridge the ground says nothing, it lies on the floor: the box took its full 4.6 m and stood
+        1.6 m out of the lake road of Morcote, a wall from side to side (ti_1_m1, 5508, -7000, 2026-12-26)."""
         if not self.box:
             return
         g = np.max([ter.sample(self.P[:, 0] + self.N[:, 0] * o, self.P[:, 1] + self.N[:, 1] * o)
                     for o in (0.0, -self.hw / 2, self.hw / 2)], axis=0) - self.floor
+        if len(roads):
+            s, n, i = self.local(roads[:, :2])
+            z = roads[:, 2] - self.floor[i]
+            k = (np.abs(n) < roads[:, 3] / 2 + 1.0) & (s >= self.s[0]) & (s <= self.s[-1]) & (z > LOW_CROWN - LID_LOW) & (z < BOX_CROWN[1] + 1.0)
+            for j in np.unique(i[k]):
+                road = float(z[k & (i == j)].min())
+                if g[j] < road - 0.5:
+                    g[j] = road
         # the stations under the road, not the slopes at the portals (nor only those under a hill higher than the road)
         over = g > max(1.5, 0.7 * min(float(g.max()), BOX_OVER))
         if not over.any():
@@ -1525,7 +1535,7 @@ def tunnels_step(root, report=None):
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]
     roads = roads_over(lv) if ZONE else np.zeros((0, 4))
     for tb in tubes:
-        tb.under(ter)
+        tb.under(ter, roads)
         if ZONE:
             tb.under_roads(roads, ter)
     shallow = []

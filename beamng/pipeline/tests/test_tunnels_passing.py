@@ -66,6 +66,13 @@ def test_an_underpass_stays_under_the_road_over_it():
     tb = box(30.0)                                          # and here its ends are too near
     tb.under(Flat(1.8))
     assert tb.sticks > tunnels.BOX_STICKS
+    # the road over it stands on a bridge, the ground lies on the floor (Morcote): it is the road that says how high
+    road = np.column_stack([np.arange(-20.0, 21.0), np.full(41, tb.P[len(tb.s) // 2, 1]), np.full(41, 503.3), np.full(41, 6.8)])
+    high, low = box(10.0), box(10.0)
+    road[:, 1] = high.P[len(high.s) // 2, 1]
+    high.under(Flat(0.0))
+    low.under(Flat(0.0), road)
+    assert high.crown > 4.5 and 500.0 + low.crown + low.shell <= 503.3
 
 
 class Beside:

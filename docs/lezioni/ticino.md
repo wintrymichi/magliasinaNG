@@ -2276,6 +2276,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all.
+- **A wall across the lake road (Morcote, ti_1_m1, 5508, -7000, 2026-12-26)**: `Tube.under` measured the height of an underpass by the ground over it. Where
+  the road above stands on a bridge the ground lies on the floor of the way below: the box took its full 4.6 m and stood 1.6 m out of the
+  road. The roads over it count too now (`roads_over`). drive_check had said `void`, 8.5 m, in v3.7 already: a `void` of a main road is always to be looked at.
 - **Sky through the vault beside a service access (Vedeggio-Cassarate, 7463, 4493)**: `open_junction` dropped whole faces by their middle, and the ground
   closed round the branch stood across the main tube. `carve` cuts them in 0.25 m pieces; the branch ends on the wall of the tube (margin 0) and the
   opening in that wall is 0.2 m smaller than the branch, or a slit of sky stays all round it.
