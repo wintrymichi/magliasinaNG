@@ -1163,7 +1163,7 @@ FINISH = [
     ("ambient_sounds", "ambient_sounds", "ambient_sounds_step", {"report": True}),   # v3.0.40: rivers, streams, the lake
     ("races", "races", "races_step", {"report": True}),          # v3.0.40: time trials over the AI roads
     ("radars", "radars", "radars_step", {"report": True}),        # v3.2: fixed speed cameras with Swiss fines
-    ("pasta_bus", "pasta_bus", "pasta_bus_step", {"report": True}),   # v3.6: the yellow bus, vehicles/ beside levels/
+    ("pasta_bus", "pasta_bus", "pasta_bus_step", {"report": True}),   # v3.6: the yellow bus and the police cars, vehicles/ beside levels/
     ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
     ("traffic_lights", "traffic_lights", "traffic_lights_step", {"report": True}),   # v3.6: working lights at the OSM signals (on the final AI roads)

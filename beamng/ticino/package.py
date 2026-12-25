@@ -3,8 +3,8 @@
     python package.py --out <blocks.py output> --zip <path>/ticino_test.zip
     python package.py --out <blocks.py output> --folder <mods>/unpacked/ticino     (hard links where possible)
 
-The zip holds levels/ticino/, gameplay/missions/ticino/ (if any), lua/ge/extensions/ticino/, scripts/ticino/ and
-THIRD_PARTY.md. It never contains levels/magliaso_pura: the Malcantone mod stays as it is, the two are installed side by
+The zip holds levels/ticino/, gameplay/missions/ticino/ (if any), lua/ge/extensions/ticino/, scripts/ticino/, vehicles/
+(the bus and the police cars, shared with the Malcantone) and THIRD_PARTY.md. It never contains levels/magliaso_pura: the Malcantone mod stays as it is, the two are installed side by
 side. Test files of the mod go under the user folder's temp/ticino/ and ticino_perf.csv (README.md, after a test).
 """
 import argparse
@@ -19,6 +19,10 @@ MOD = os.path.join(HERE, "mod")
 SHARED_MOD = os.path.join(HERE, "..", "mod")
 SHARED = ("lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
           "scripts/magliaso_gomme/modScript.lua")               # v3.6.1: tyres that do not burst
+# the vehicles (the yellow bus, the police cars) and the traffic group of the patrol cars, whole folders: what is added
+# to the Malcantone's mod there comes along by itself
+SHARED_VEHICLES = os.path.join(SHARED_MOD, "vehicles")
+SHARED_LEVEL = os.path.join(SHARED_MOD, "level")
 # already compressed or small gain: stored
 STORED = (".png", ".jpg", ".ogg", ".zip")          # .dds: an atlas of 4096 px goes from 22 MB to about 1 MB
 
@@ -37,6 +41,11 @@ def entries(out):
             yield p, os.path.relpath(p, MOD).replace(os.sep, "/")
     for name in SHARED:
         yield os.path.join(SHARED_MOD, *name.split("/")), name
+    for top, base in ((SHARED_VEHICLES, "vehicles"), (SHARED_LEVEL, "levels/ticino")):
+        for dp, _, fs in os.walk(top):
+            for f in sorted(fs):
+                p = os.path.join(dp, f)
+                yield p, base + "/" + os.path.relpath(p, top).replace(os.sep, "/")
 
 
 def main():
