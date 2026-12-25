@@ -2329,3 +2329,18 @@ Errors on the way:
   `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
 - A merge of a zone branch brings its `zone_retry_stamp.txt` along: pushed together with a commit without `[skip ci]` it started a whole zone
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
+
+## The school of commerce of Bellinzona by hand (2026-12-25, step `icec`, zone ti_1_3; renders and tests only, not seen in the game)
+
+- **The survey can show a building site.** swissSURFACE3D of the new wing was flown during the works (formwork 2 m over the slab): the heights come
+  from its slab and from the photos. No 1 of Via Chicherio stands in scaffolding on the only free photos (2020): its look is a guess.
+- **An outline as wide as the new house leaves a strip of the old one.** The automatic workshop stood 2 m nearer to the avenue: a yellow wall stayed in
+  front of the green one. Look for what is left with the vertices of the compiled shapes (position of the row + verts), not by eye.
+- **The automatic build had laid asphalt over the steps of the Franscini building** (a gated path through the arch): steps built from the pictures
+  alone lay under it. Read the ground (`breno.Ground`) under every step or yard first, then cut the road *and* wear triangles there
+  (the wear lies in `roads/markings`).
+- **Rows of street trees make an avenue recognizable, and the survey shows them**: dots every 6 m, 4.5 m high, in surface minus terrain
+  (flown in winter, pollarded). Without them the houses were right and the street was not.
+- A hedge that hides a sign in the render hid it in the photo too: compare before lowering it.
+- `perf_view.py` draws no back faces: a camera inside a house or under the ground sees through. Take the eye's height from the ground (+1.9 m).
+- Tests run in a shell with the zone's MAGLIASO_* variables fail (`test_malcantone_has_no_places`): use a clean shell.

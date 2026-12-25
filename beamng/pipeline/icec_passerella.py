@@ -49,7 +49,21 @@ def surfaces(root):
         sn = o.get("shapeName", "").lstrip("/")
         if o.get("class") == "TSStatic" and sn.endswith(".dae") and sn in zi.NameToInfo:
             out.append((sn, np.asarray(o.get("position", [0, 0, 0]), float)))
+    f = f.replace("/surfaces/", "/markings/")               # the wear painted on the asphalt lies in shapes of its own
+    for ln in zi.read(f).decode("utf-8").splitlines() if f in zi.NameToInfo else []:
+        o = json.loads(ln) if ln.strip() else {}
+        sn = o.get("shapeName", "").lstrip("/")
+        if "_wear_" in sn and sn.endswith(".dae") and sn in zi.NameToInfo:
+            out.append((sn, np.asarray(o.get("position", [0, 0, 0]), float)))
     return zi, out
+
+
+def passage(C):
+    """What lies on the steps of the Franscini building: the automatic build had laid asphalt up the slope."""
+    from icec_dintorni import F_, STEPS
+    q = np.asarray(C)[..., :2] - np.array(k.ORIGIN) - F_.o
+    s, w = q @ F_.t, q @ F_.n
+    return (s > 63.6) & (s < 70.5) & (w > STEPS[0] - 0.2) & (w < STEPS[1])
 
 
 def takes(C, mat):
@@ -60,7 +74,7 @@ def takes(C, mat):
         r = (s > OLD[0] - 0.5) & (s < NEW[1]) & (np.abs(w + 0.3) < np.where(s < NEW[0] + 1, 4.6, 3.6))
     if mat in ("mp_road_wall", "mp_bridge_parapet", "mp_path_paved"):
         r |= (np.hypot(s - PIER + 1.0, w) < 7.0) & (C[:, 2] > 225.2)
-    return r
+    return r | passage(C)
 
 
 def clean(root):
@@ -261,6 +275,40 @@ def paint(root, asphalt):
         lay[yy, xx] = np.where(on, names.index("Asphalt"), lay[yy, xx])
     p = 5 + 2 * n * n
     write(zi, {name: data[:p] + lay.astype(np.uint8).tobytes() + data[p + n * n:]})
+
+
+# the pollarded limes of the avenue, read off the survey: (first, last, across) along the workshop's frame, every 6 m
+LIMES = ((-141.5, -21.5, -15.3), (17.0, 41.0, -15.4), (53.0, 71.0, -15.8), (101.0, 107.0, -16.0), (2.5, 59.0, -5.0), (-170.0, -164.0, -6.3), (-170.0, -164.0, -14.5))
+LIME, LIME_H = "tree_beech_small_d", 11.71
+
+
+def limes(root, houses):
+    """The rows of low trees on both sides of the avenue; what stood in their place goes."""
+    from breno import Ground
+    from icec_dintorni import W_
+    from lugano_lago import _replace
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    f = os.path.join(lv, "forest", f"{LIME}.forest4.json")
+    managed = os.path.join(lv, "art", "forest", "managedItemData.json")
+    if not os.path.exists(f) or LIME not in json.load(open(managed)):
+        print("icec: no forest of", LIME, "in this level, the avenue stays without its rows", flush=True)
+        return
+    houses = shapely.union_all(houses)
+    P = [W_.p(s, w) for s0, s1, w in LIMES for s in np.linspace(s0, s1, round((s1 - s0) / 6.0) + 1)]
+    P = np.array([p for p in P if shapely.distance(houses, Point(p)) > 0.4]) + k.ORIGIN
+    for t in glob.glob(os.path.join(lv, "forest", "tree_*.forest4.json")):
+        L = [x for x in open(t, encoding="utf-8").read().splitlines() if x.strip()]
+        if L:
+            Q = np.array([json.loads(x)["pos"][:2] for x in L])
+            far = np.array([np.hypot(*(P - q).T).min() if abs(q - P[0]).max() < 400 else 99.0 for q in Q])
+            if (far < 3.5).any():
+                _replace(t, "".join(x + "\n" for x, e in zip(L, far) if e >= 3.5))
+    g, rng = Ground(root, f"levels/{LEVEL_NAME}"), np.random.default_rng(32)
+    new = [json.dumps({"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(float(g(x, y)) - 0.1, 3)], "rotationMatrix": bng.rot_local_x_to(rng.uniform(0, 2 * np.pi)),
+                       "scale": round(rng.uniform(5.4, 6.2) / LIME_H, 4), "type": LIME}, separators=(",", ":")) for x, y in P.tolist()]
+    old = open(f, encoding="utf-8").read()
+    _replace(f, old + ("" if not old or old.endswith("\n") else "\n") + "\n".join(new) + "\n")
+    print(f"icec: {len(new)} limes along the avenue", flush=True)
 
 
 def weed(root, houses, paved):

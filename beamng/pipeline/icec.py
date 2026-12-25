@@ -40,6 +40,7 @@ def icec_step(root, report=None):
     icec_passerella.clean(root)
     icec_passerella.paint(root, paved)
     icec_passerella.weed(root, footprints(), paved)
+    icec_passerella.limes(root, footprints())
     k.GROUND[0] = k.ground(root)
     for n, m in parts().items():
         ck.run_step(f"icec_{n}", [k.edificio(*b) for b in m.BUILDINGS], m.textures, root,

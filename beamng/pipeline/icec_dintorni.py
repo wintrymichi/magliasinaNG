@@ -13,6 +13,7 @@ from shapely.geometry import Polygon, box
 from stazioni_kit import CUT, METAL, PLASTER, Side, pl
 
 F_ = Bar((10606.5, 22598.1), (10638.8, 22583.8))            # Palazzo Franscini: s along the avenue, w away from it
+STEPS = (-2.2, 15.4)                                       # the passage of the Franscini building, along w of F_
 W_ = Bar((10694.0, 22560.6), (10759.8, 22531.6))            # the workshop, the same way
 WHITE, STONE, COPPER = (236, 238, 234), (150, 152, 152), (96, 156, 138)
 GREEN, GREEN_D = (92, 114, 94), (70, 90, 74)
@@ -96,26 +97,27 @@ def franscini(m, d, A, z):
             c = np.array(t.exterior.coords)[:3]
             m.tri(k.ck.FLAT_MAT, [m.F.W(x, y, zw + 0.14) for x, y in c], (0, 0, 1), [(x / 4, y / 4) for x, y in c], k.tint((148, 144, 138), k.ck.FLAT_MEAN))
             m.tri(PLASTER, [m.F.W(x, y, zw) for x, y in c], (0, 0, -1), [(x / 4, y / 4) for x, y in c], pl((226, 226, 220)))
-    # the passage: broad steps up to the arch between the wings
-    for i in range(9):
-        w0 = -2.2 + 1.2 * i
-        a.box(m, 63.7, 70.4, w0, 11.2, 222.0, g + 0.2 + 0.16 * (i + 1), (196, 194, 186), CONCRETE)
-    zp = g + 0.2 + 0.16 * 9
-    a.box(m, 63.7, 70.4, 11.0, 60.0, 222.0, zp, (196, 194, 186), CONCRETE)
+    # the passage: ten long steps up to the arch between the wings, on the ground of the survey; the court behind is asphalt
+    for i in range(10):
+        a.box(m, 63.7, 70.4, STEPS[0] + 1.32 * i, 15.4, 222.0, 225.28 + 0.145 * i, (196, 194, 186), CONCRETE)
+    zp = 226.6
+    k.drape(d, a.quad(64.0, 70.1, -5.4, STEPS[0] + 0.05), z, CONCRETE, (196, 194, 186), up=0.05, node=2.0)
+    for q in (63.7, 70.1):                                  # the low walls beside them
+        a.box(m, q, q + 0.3, -2.6, 0.2 if q < 67 else 1.2, 222.0, 226.2, (208, 208, 200), CONCRETE)
     for w, sg in ((11.0, -1), (15.2, 1)):
         s = Side(a.p(63.7, w), a.p(70.4, w)) if sg < 0 else Side(a.p(70.4, w), a.p(63.7, w))
-        o = sk.arch(s.L / 2, zp - 0.02, 5.6, 4.3)
+        o = sk.arch(s.L / 2, zp - 0.02, 5.6, 3.7)
         s.wall(m, d, A, [(zp - 0.5, zw, WHITE)], [(o, None), *row(s.L, 2, g + 7.6, 1.9, 1.7, "fr_d")], reveal=0.3)
-        s.archivolt(d, s.L / 2, zp, 5.6, 4.3, pl((176, 176, 170)), width=0.16, o=0.03, key=False)
+        s.archivolt(d, s.L / 2, zp, 5.6, 3.7, pl((176, 176, 170)), width=0.16, o=0.03, key=False)
     t = np.linspace(-np.pi / 2, np.pi / 2, 13)
     for t0, t1 in zip(t[:-1], t[1:]):                       # the vault
-        q = [(67.05 + 2.8 * np.sin(x), zp + 1.5 + 2.8 * np.cos(x)) for x in (t0, t1)]
+        q = [(67.05 + 2.8 * np.sin(x), zp + 0.9 + 2.8 * np.cos(x)) for x in (t0, t1)]
         tm = (t0 + t1) / 2
         m.face(PLASTER, a.P(q[0][0], 11.0, q[0][1]), a.P(q[1][0], 11.0, q[1][1]), a.P(q[1][0], 15.2, q[1][1]), a.P(q[0][0], 15.2, q[0][1]),
                (*(-np.sin(tm) * a.t), -np.cos(tm)), pl((222, 222, 214)), 4.0)
     for q in (64.25, 69.85):
         sg = 1 if q < 67 else -1
-        m.face(PLASTER, a.P(q, 11.0, zp), a.P(q, 15.2, zp), a.P(q, 15.2, zp + 1.5), a.P(q, 11.0, zp + 1.5), (*(sg * a.t), 0), pl(WHITE), 4.0)
+        m.face(PLASTER, a.P(q, 11.0, zp), a.P(q, 15.2, zp), a.P(q, 15.2, zp + 0.9), a.P(q, 11.0, zp + 0.9), (*(sg * a.t), 0), pl(WHITE), 4.0)
     sk.rail(m, d, [a.p(70.2, -1.8), a.p(78.5, -0.6)], g + 0.35, 1.0, (120, 124, 126))
     # the back wing's door under its steel canopy, the bike shelter with round hoops at its north end
     s = a.sides(70.4, 78.7, 1.2, 61.2)[1]
@@ -293,7 +295,7 @@ def scugnizzi(m, d, A, z):
     awning(d, s, 1.0, 9.0, g + 2.75, 2.2, 0.5, (196, 48, 38))
     cad.flat_sign(m, d, A, s, 12.6, g + 2.85, 5.2, 0.8, "scugnizzi2", 0.08, (208, 84, 58))
     rng = np.random.default_rng(55)
-    cad.hedge(m, [a.p(-13.0, 13.6), a.p(-13.0, 3.0), a.p(-13.0, -4.0)], z, 1.4, rng, 1.0)
+    cad.hedge(m, [a.p(-13.0, 13.6), a.p(-13.0, 3.0), a.p(-13.0, -4.0)], z, 1.9, rng, 1.0)
 
 
 def bruno(m, d, A, z):
@@ -349,7 +351,7 @@ def bianca(m, d, A, z):
 def gialla(m, d, A, z):
     """No 49: the yellow block of six floors, its balconies behind grey sun screens, the red shop at the foot."""
     a = Bar((10633.5, 22541.2), (10653.4, 22532.5))
-    g, col, zt = 224.1, (232, 196, 96), 242.1
+    g, col, zt = 224.1, (226, 204, 122), 242.1
     fl = [g + 0.5 + 2.95 * f for f in range(6)]
     grey = (118, 124, 130)
     L, D = 21.7, 20.0
