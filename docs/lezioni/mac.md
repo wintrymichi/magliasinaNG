@@ -16,6 +16,30 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
 - Never tested on a real Mac (none available). The cloud test runs it on Linux with stubs for stat (BSD `-f %m`),
   sysctl, pgrep, curl downloads and osascript (node with a small `$`/ObjC shim): see the thread for the recipe.
 
+## The launcher for macOS (2026-12-25, beamng/mac/launcher)
+
+- SwiftUI app, one binary for Intel and Apple Silicon (two `swift build --triple`, then `lipo`), macOS 12+. What it does and how to
+  build it: `beamng/mac/launcher/README.md`. There is no Swift compiler in the cloud container (download.swift.org is blocked): it
+  is compiled and tried only by `launcher_mac.yml` on GitHub's Macs, both kinds.
+- BeamMac refuses to install on Intel (`bin/setup` wants `arm64`). On an Intel Mac or hackintosh the app can be tried
+  (any empty folder, «Choose the folder»), the game cannot.
+- BeamMac takes no arguments for the game, so the app can only open BeamMac; with CrossOver or Wine it starts the level itself (untested).
+- The updates need zlib 1.3.1's exact output (level 6): the app carries its own zlib. macOS's own is not guaranteed to give the same bytes.
+- Tried on GitHub's Macs with the real releases: v3.6.2 to v3.6.3 with 1.2 MB downloaded instead of 1.9 GB, in 20 s, sha256 right.
+  Never tried with the real game.
+
+## What the Ticino would need (read from the code of branch `ticino`, 2026-12-25; not tried)
+
+- The map itself: nothing. Every `ticino_*.zip` in `mods` works without any program beside the game ("packs" mode, `ticino/README.md`).
+  About 52 GB, plus 15 GB of cache, and 1-2 minutes to mount at each start.
+- The program beside it is optional and talks to the game only through files in the user folder (`temp/ticino/`), so it can run as a
+  normal Mac program next to the game in Wine. `ticino_helper.py` and `ticino_server.py` are Python + numpy with the
+  Windows calls behind `os.name == "nt"`: they need a Mac build (PyInstaller on a Mac runner, one per chip) and `--user <folder>`,
+  because the default folder is the Windows one. `--game-pid` must be left out: a Wine process id is not a Mac one.
+- To write anew: the installer and the start script (PowerShell: download, sha256, `db.json`, `settings/ticino.json`).
+- Unknown until somebody tries on Apple Silicon: speed and memory (32 GB advised on Windows, shared with the graphics on a Mac), and
+  whether the streaming's tricks (cooked textures in the game's cache, `.cdae`) work under DXMT.
+
 ## Mistakes
 
 - A function whose stdout is captured (`gone=$(remove_others ...)`) must print its messages to stderr: the first
@@ -25,3 +49,9 @@ Running the map on a Mac (2026-12-21, thread "Aggiungere il supporto per Mac"). 
 - `read </dev/tty` fails where there is no terminal (test runs): read from stdin. Players run it as
   `bash <(curl -fsSL URL)` (one line to paste, stdin stays the terminal); `curl ... | bash` would feed the script
   itself to `read`. `$0` is /dev/fd/NN then, so --help cannot print the script's own header.
+- A push of `launcher_mac.yml` sat 15 minutes in the queue and was then cancelled by GitHub ("The job was not acquired by Runner of type
+  hosted"): Apple Silicon runners were short. The build job runs on `macos-15-intel`, which compiles both kinds; only the
+  test waits for the other machine.
+- A command with a long heredoc was refused because the script inside ended with `rm -f "$M"/*.zip` (an empty variable would point
+  at `/`), and with it every other file of that command was lost: write files in several commands, and never delete through a
+  bare variable.
