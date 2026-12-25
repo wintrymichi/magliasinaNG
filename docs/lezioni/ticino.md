@@ -2251,3 +2251,15 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the OSM ways round a point (the cloud session has neither Overpass nor artifacts).
 - **`tunnels.lids`, 'MultiPolygon' has no 'exterior' (ti_m1_2)**: shapely.segmentize gives a polygon that touches itself back in parts.
 - `drive_check` counts "void" on strada_cantonale_1 in ti_0_m1 (1.4 km): the route goes on north of the zone's area, where ti_0_0 has the road.
+- **The hole at the exit of the Monte Ceneri (ti_1_2, 6812, 17739; 2026-12-25)**: between the end of the A2 viaduct and the deck of the slip road the
+  survey has carriageway but no line of its polygon is near (the bridges' lines are taken out), so 50 m2 fell to the ground 10 m lower.
+  `drive_check` drives the AI roads only and saw nothing: look at every fork beside a viaduct in a render. `Network.between_decks` gives those cells the
+  height of the two roads. Tried and wrong: every cell near a deck (flat yards beside small bridges went up 0.8 m), the nearest second road only (the 3 m
+  link "Verbindung" hid the ramp), a limit of 6 m over the ground (the place is 10 m high), a lower road from 1 m (the descending A2 itself is).
+  The link's deck, as wide as the survey, was a level slab 0.5 m over the sloping lane: `LINK_HW`.
+- **A shelf beside bent twin viaducts (Leventina, 2026-12-25)**: `bridges.median_geometry` filled the convex hull of the two edges, up to 15 m
+  outside the outer deck. Now only what lies within half `TWIN_GAP` of both.
+- `beamng/ticino/gap_probe.py` (zone_probe.txt, lines "gaps <zones>") lists per zone both faults from the stages a run kept: only those zones are rebuilt.
+- To see a change of the road mesh without a 3 h build: the probe's `work_<zone>.tar.zst`, then `mesh_tile` + `bridges.build` of the chunks round the place
+  into a hard-linked copy of the zone, and render3d (3 minutes).
+- A zone whose railway is all in a tunnel had no track materials (ti_0_7): `railway.write_materials` from tunnels.py too.

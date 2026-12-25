@@ -57,6 +57,19 @@ jobs:
       - run: pip install -q numpy scipy shapely rasterio pyproj pillow
       - run: |
           set -o pipefail
+          if [ "${ZONES%% *}" = gaps ]; then          # only the report of gap_probe.py, of many zones
+            for Z in ${ZONES#gaps }; do
+              rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
+              ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id // empty') || true
+              if [ -z "$ID" ]; then echo "gaps $Z no data"; continue; fi
+              gh api "repos/$GH_REPO/actions/artifacts/$ID/zip" > a.zip || { echo "gaps $Z no download"; continue; }
+              unzip -p a.zip root.tar.zst | zstd -dc | tar -C "$MAGLIASO_ROOT" -xf - --wildcards '*work/network*' '*work/dtm05*' '*work/av_local.pkl' || true
+              rm a.zip
+              MAGLIASO_ZONE=$PWD/beamng/ticino/zones/ti/$Z.json timeout 900 python beamng/ticino/gap_probe.py > p.log 2>&1 || tail -5 p.log
+              grep -E "^(gaps|shelves) " p.log || echo "gaps $Z failed"
+            done
+            exit 0
+          fi
           for Z in $ZONES; do
             rm -rf "$MAGLIASO_ROOT"; mkdir -p "$MAGLIASO_ROOT"
             ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN/artifacts?name=root-$Z" --jq '.artifacts[0].id')

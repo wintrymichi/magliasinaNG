@@ -95,7 +95,11 @@ NEAR_NET = 25.0        # m, hard surfaces (yards, car parks) farther from any li
 FILL_OFF = 2.0         # m, largest offset of a square or car park from the smoothed ground
 GAP_REACH = 6.0        # m from the lanes to a paved cell between a bridge deck and the next road (between_decks) ...
 GAP_DZ = 1.0           # ... whose heights there differ by no more than this ...
-GAP_DEEP = 6.0         # ... and lie no more than this over the ground (deeper: the survey drew what is under the bridge)
+GAP_COS = 0.3          # ... on two sides of the cell: at least 73 degrees between the ways to them ...
+GAP_UNDER = 2.0        # ... with no road this much lower beside them ...
+GAP_EDGE = 2.5         # m from such cells to what is left of the carriageway round them, which takes their height too
+STRIP_AIR = 1.0        # m over the ground from which the strip of a line takes their height as well
+GAP_DEEP = 25.0        # ... and lie no more than this over the ground
 OFF_LINE = 1.5         # half widths from its line: beyond, a cell far from the ground keeps to the ground
 FILLED = -2            # line code of the cells of squares and car parks (harmonic fill)
 SUNK = 0.75            # m, deepest a survey surface may lie under the lowest bare ground within 1 m
@@ -117,6 +121,9 @@ class Network:
 
     def __init__(self, exclude=None):
         self.segs, st, node_pos = network.load()
+        for s in self.segs if ZONE else ():        # a link drawn across a carriageway, "natural" in swissTLM3D: a gravel patch
+            if s["class"] == "Verbindung":
+                s["surface"] = "hard"
         self.node_xy = np.asarray(node_pos, np.float64)
         ns = network_surface.load()
         self.x, self.y, self.w = st["x"], st["y"], st["width"]
@@ -555,6 +562,10 @@ class Network:
                         den += wl
                     zb = np.where(den > 1e-9, num / np.maximum(den, 1e-12), z[k])
                     z[k] = z[k] + f[k] * (zb - z[k])
+            if ZONE and own is not None and not self.path[own] and getattr(self, "ground", None) is not None:
+                # in the air beside a deck its strip and the cells round it are one surface (between_decks)
+                zg = self.between_decks(x, y, self.ground.sample(x, y) + STRIP_AIR)
+                z = np.where(np.isfinite(zg), zg, z)
             bad = np.isnan(z)
             if bad.any():
                 segs = np.array(sorted(self.polys[pid]["segs"]), int)
@@ -574,17 +585,23 @@ class Network:
         out = np.full(len(X), np.nan)
         if not len(X) or not self.bridge.any():
             return out
-        d, j = self.tree.query(np.column_stack([X, Y]), k=32, distance_upper_bound=12.0 + GAP_REACH)
+        d, j = self.tree.query(np.column_stack([X, Y]), k=64, distance_upper_bound=12.0 + GAP_REACH)
         ok = j < len(self.x)
         j = np.where(ok, j, 0)
         seg = self.seg[j]
         ok &= ~self.path[seg] & (d <= 0.5 * self.w[j] + GAP_REACH)
-        deck = ok & self.bridge[seg]
-        first = np.argmin(np.where(deck, d, np.inf), axis=1)[:, None]
-        zd = np.take_along_axis(self.z[j], first, 1)
-        other = ok & (seg != np.take_along_axis(seg, first, 1))
+        if getattr(self, "_class", None) is None:
+            self._class = np.unique([s["class"] for s in self.segs], return_inverse=True)[1]
+        pick = lambda v, k: np.take_along_axis(v, k, 1)
+        k1 = np.argmin(np.where(ok & self.bridge[seg], d, np.inf), axis=1)[:, None]
+        zd = pick(self.z[j], k1)
         level = np.abs(self.z[j] - zd) <= GAP_DZ
-        good = deck.any(1) & (other & level).any(1) & ~(other & (self.z[j] < zd - GAP_DZ)).any(1)
+        # the other road: one of another class (between the two carriageways of a motorway: bridges.median_geometry) ...
+        other = ok & level & (self._class[seg] != pick(self._class[seg], k1))
+        # ... on the other side of the point (a yard beside a road and its bridge keeps to its ground)
+        vx, vy = self.x[j] - X[:, None], self.y[j] - Y[:, None]
+        other &= pick(vx, k1) * vx + pick(vy, k1) * vy < GAP_COS * pick(d, k1) * d
+        good = (ok & self.bridge[seg]).any(1) & other.any(1) & ~(ok & (self.z[j] < zd - GAP_UNDER)).any(1)
         # each line by its nearest station, less the farther it is
         wt = np.where(ok & level, 1.0 / np.maximum(d, 0.3) ** 3, 0.0)
         z = (wt * self.z[j]).sum(1) / np.maximum(wt.sum(1), 1e-12)
@@ -616,6 +633,7 @@ class Network:
     # ------------------------------------------------------------------ tiles
     def tile_surface(self, x0, y0, x1, y1, dtm):
         """surface_fit.Surface of the drivable cells of the window, and the polygon indices in it."""
+        self.ground = dtm
         box = shapely.box(x0, y0, x1, y1)
         ids = self.ptree.query(box, predicate="intersects")
         ids = np.array([i for i in ids if not self.polys[i]["cls"].startswith("strip")], int)
@@ -671,8 +689,14 @@ class Network:
         # squares and car parks: smoothed DTM, corrected to meet the roads around
         hole = m & np.isnan(Z)
         if ZONE and hole.any():
-            r, c = np.nonzero(hole & np.isin(owner, [i for i in ids if self.polys[i]["cls"] == "road"]))
+            r, c = np.nonzero(hole)
             Z[r, c] = self.between_decks(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, Ds[r, c])
+            done = np.zeros(Z.shape, bool)
+            done[r, c] = np.isfinite(Z[r, c])
+            if done.any():              # the corners the test above leaves out fell to the ground: a dip along the deck
+                dist, (kr, kc) = ndi.distance_transform_edt(~done, return_indices=True)
+                k = dist[r, c] * RES <= GAP_EDGE
+                Z[r[k], c[k]] = Z[kr[r[k], c[k]], kc[r[k], c[k]]]
         if hole.any():
             Z = harmonic_fill(Z, m, Ds)
             G[hole] = FILLED                  # one smooth field: its cells are one surface however steep

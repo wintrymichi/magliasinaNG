@@ -54,6 +54,7 @@ LOW = 1.5
 EXTRA_W = 0.3          # m of deck beyond the carriageway on each side
 PARAPET_DROP = 0.6     # m of drop beside the deck edge that needs a parapet
 JOIN_NEAR = 0.6        # m beyond the edge of a deck: another deck or a road there, at its height, is one surface with it
+LINK_HW = 1.5          # m from a link across a surveyed carriageway to the edge of its deck, at most
 JOIN_DZ = 0.6
 PARAPET_RUN = 2.0      # m the parapet goes on beyond it
 TWIN_GAP = 10.0        # m between two road decks side by side that are one bridge
@@ -186,6 +187,11 @@ def deck_edges(segs, x, y, nx, ny, w, z):
                     q = float(np.nanmax(q))
                     r = np.maximum(r, r + (q - r) * np.clip(1.0 - dist / EDGE_JOIN, 0.0, 1.0))
             res.append(np.minimum(r, hw + room[:, side]))
+        if s["class"] == "Verbindung" and s["length"] <= network.LINK_MAX and not on_b.any() and \
+                shapely.contains_xy(R, P[:, 0], P[:, 1]).any():
+            # a link across a surveyed carriageway: the road round it has the slope of the lanes, a wide level deck
+            # stood 0.5 m over it (Monte Ceneri, 2026-12-25)
+            res = [np.minimum(e, LINK_HW) for e in res]
         out[s["id"]] = (res[0], res[1])
     _edges["all"] = out
     d = np.concatenate([a + b for a, b in out.values()]) - np.concatenate(
@@ -793,10 +799,11 @@ def no_parapet_at_joins(todo, net, ground=None):
                 if len(k) and k.any():
                     p, d = p[k], d[k]
                     z = net.heights(Q[p, 0], Q[p, 1], d)
-                    gone = np.isnan(z)
-                    if ground is not None and gone.any():       # the carriageway between two decks has no line of its own
-                        z[gone] = net.between_decks(Q[p[gone], 0], Q[p[gone], 1], ground(Q[p[gone], 0], Q[p[gone], 1]))
                     hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
+                    p = np.unique(p[~hit[p]])
+                    if ground is not None and len(p):       # the carriageway between two decks has no line of its own
+                        z = net.between_decks(Q[p, 0], Q[p, 1], ground(Q[p, 0], Q[p, 1]))
+                        hit[p] |= np.abs(np.nan_to_num(z, nan=1e9) - me["z"][p]) < JOIN_DZ
             masks.append(hit)
         me["joins"] = tuple(masks)
 

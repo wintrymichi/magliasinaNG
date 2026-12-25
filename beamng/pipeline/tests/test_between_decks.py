@@ -15,6 +15,7 @@ def net(lines):
     n.w = np.full(len(n.x), 6.0)
     n.seg = np.repeat(np.arange(len(lines)), 21)
     n.bridge = np.array([b for _, _, b, _ in lines])
+    n.segs = [{"class": "Autobahn" if k == "road" and x == 0 else "Ausfahrt"} for x, *_, k in lines]
     n.path = np.array([k == "path" for *_, k in lines])
     n.tree = cKDTree(np.column_stack([n.x, n.y]))
     return n
@@ -35,7 +36,14 @@ def test_only_beside_a_bridge_and_between_two_roads():
     assert np.isnan(at([(0, 100, True, "road"), (25, 100, False, "road")]))
 
 
+def test_a_yard_beside_both_and_the_middle_of_a_motorway_stay():
+    assert np.isnan(at([(0, 100, True, "road"), (12, 100, False, "road")], x=16.0))
+    n = net([(0, 100, True, "road"), (12, 100, True, "road")])
+    n.segs[1]["class"] = "Autobahn"
+    assert np.isnan(n.between_decks([6.0], [20.0], [97.0])[0])
+
+
 def test_what_lies_under_the_bridge_stays_there():
     decks = [(0, 100, True, "road"), (12, 100, True, "road")]
-    assert np.isnan(at(decks, ground=90.0))                                   # a car park under a high viaduct
+    assert np.isnan(at(decks, ground=60.0))                                   # a high viaduct
     assert np.isnan(at(decks + [(8, 96, False, "road")]))                     # a road that passes below
