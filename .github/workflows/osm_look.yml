@@ -21,7 +21,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sudo apt-get install -y -q osmium-tool > /dev/null && pip install -q pyproj
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q osmium-tool > /dev/null
+          python3 -m pip install -q --break-system-packages pyproj
           A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
             --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id')
           gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > osm.zip && unzip -q osm.zip -d osm
