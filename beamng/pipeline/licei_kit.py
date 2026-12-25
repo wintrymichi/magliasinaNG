@@ -11,7 +11,6 @@ from PIL import Image
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.geometry.polygon import orient
 import bng
-import case_kit as kit
 import facciate as fc
 from breno import Frame
 from config import LEVEL_NAME

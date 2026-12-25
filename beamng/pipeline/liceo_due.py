@@ -7,14 +7,12 @@ free photo shows the fronts: pale concrete with bands of windows and a white roo
 when a photo turns up. Company names: none.
 """
 import numpy as np
-from PIL import Image, ImageDraw
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Point
 import case_kit as kit
-import facciate as fc
 import licei_kit as lk
 import lugano_riva as lr
 from breno import Frame
-from facciate import DEPTH, STONE, rect
+from facciate import DEPTH, rect
 from licei_kit import ATLAS, METAL, House, bays, plain
 
 PALE, WHITE, CREAM, ORANGE = (212, 208, 196), (238, 238, 234), (238, 226, 196), (206, 84, 44)
