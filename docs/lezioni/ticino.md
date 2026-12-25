@@ -2108,3 +2108,6 @@ Mistakes of the comparison itself, to not repeat:
   31 tunnel shapes of the new ti_m3_9 without `mp_steep_bank`. In a zone the material now always stays (test_one_ground.py).
 - The base gives `mp_steep_bank` a definition by its plain name when only the renamed ones exist (region.plain_names), for ti_m3_9 of that
   evening, and `mp_ballast` for the railway tunnels of ti_m1_8 and ti_m4_7 (missing in the public build of 2026-12-24 too). Before a base goes out, compare the material names in the zones' shapes with those the base defines.
+- A collision triangle belongs to the cell of its centre, and the game has only the 3 x 3 cells round the car: triangles with a corner more
+  than 64 m from their centre (a few hundred in the tunnel zones) could be missing under the car, and the longest (1,650 in seven zones,
+  most in ti_0_6 and ti_m1_8) did not fit their cell at all. `collision.short` cuts edges over 90 m; counts from the next slices.

@@ -193,6 +193,23 @@ def pieces(P, T):
 
 
 DROPPED = [0]
+LONG_M = 90.0        # a triangle belongs to the cell of its centre and the game has the 3 x 3 cells round the car: a longer edge (the straight
+#                      floors of tunnels, up to 1 km) left the car on a floor whose cell was not there
+
+
+def short(P, T):
+    """(P, T) with every edge over LONG_M cut in the middle, until none is left."""
+    while len(T):
+        e = np.linalg.norm(P[T[:, [1, 2, 0]]] - P[T], axis=2)
+        k = np.flatnonzero(e.max(1) > LONG_M)
+        if not len(k):
+            break
+        a = e[k].argmax(1)
+        i, j, o = T[k, a], T[k, (a + 1) % 3], T[k, (a + 2) % 3]
+        m = len(P) + np.arange(len(k))
+        P = np.concatenate([P, (P[i] + P[j]) / 2])
+        T = np.concatenate([np.delete(T, k, 0), np.stack([i, m, o], 1), np.stack([m, j, o], 1)])
+    return P, T
 
 
 def write_cell(path, x0, y0, parts, types):
@@ -315,6 +332,7 @@ def build(zone, tiles, level_dir, src_level, out_dir, workers=4, types=None, gty
             gs[1] += n1
             for g, P, T in parts:
                 stats["by_ground"][g] = stats["by_ground"].get(g, 0) + len(T)
+                P, T = short(P, T)
                 c = P[T].mean(1)
                 ci = np.floor((c[:, 0] - zone.x0) / CELL_M).astype(np.int64)
                 cj = np.floor((c[:, 1] - zone.y0) / CELL_M).astype(np.int64)
