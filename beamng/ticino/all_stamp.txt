@@ -51,3 +51,4 @@
 2026-12-24T23:18:00Z only the base: the ballast of two zones' railway tunnels
 2026-12-25T22:16:00Z 73 final zones of v38 (roads, bridges, motorways, tunnels), no base yet
 2026-12-25T23:10:00Z seven more final zones of v38, no base yet
+2026-12-25T23:16:00Z only the base, on 80 zones of v38 and 7 of v37: a rehearsal for the materials
