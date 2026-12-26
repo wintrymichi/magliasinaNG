@@ -59,3 +59,4 @@
 2026-12-26T08:32:00Z three zones with buildings across a tunnel, and the base, without the swapped zones
 2026-12-26T08:33:00Z the three slices again: the step had asked for cv2
 2026-12-26T10:58:00Z ten zones with hand-made places (swap on v38), no base yet
+2026-12-26T11:07:00Z Rivera again: its ground types were not in the plan, no base yet

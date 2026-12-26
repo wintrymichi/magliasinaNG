@@ -1,12 +1,2 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
-# 2026-12-26: the zones with hand-made places put in by swap_buildings.yml, on v38
-ti_m1_2
-ti_1_m2
-ti_1_3
 ti_0_2
-ti_0_1
-ti_0_m1
-ti_2_m3
-ti_0_3
-ti_0_4
-ti_m3_8
