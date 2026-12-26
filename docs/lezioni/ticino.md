@@ -2298,7 +2298,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
@@ -2331,3 +2330,27 @@ Errors on the way:
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 - A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
   base; the final one starts only when no zone is still being uploaded.
+
+## Lavertezzo and the Ponte dei Salti by hand (2026-12-26, step `lavertezzo`; renders and tests only, not seen in the game)
+
+- Files: `lavertezzo.py` (step, pictures), `lavertezzo_gola.py` (gorge: rock, cliffs, water, ground), `lavertezzo_ponte.py`, `lavertezzo_chiesa.py`,
+  `lavertezzo_case.py` (28 houses), `lavertezzo_kit.py`; `lavertezzo_dati.py` made the two data files once from the survey (0.5 m points, 10 cm picture).
+  Zone ti_0_4, on a finished zone with `swap_buildings.py ROOT --steps lavertezzo` in 25 s. Photos: `docs/lavertezzo_foto.md`.
+- **Rivers were not reachable from a swap**: the .cdae of `/shapes/water/` were left out of the item lists, so a step found no river to cut (0 triangles
+  removed). `swap_buildings.py` keeps them in the lists during the steps now.
+- **Trees in the surface model become grey rock spikes**: where the surface lies more than 0.6 m over the terrain model take the terrain model, unless the
+  picture is pale grey there (a boulder). Forest shadows look like water by colour: a pool is flat, drop what spreads in height. The deck of the bridge
+  was taken for a plant and left a hole in the pool under it.
+- **Triangulation (RTIN)**: errors set to zero outside the polygon stopped all splitting and gave empty meshes. The error of a point must be the greatest of all
+  that hang on it, and the rim must be forced to split.
+- **Teeth where the rock comes out of the 1.5 m ground**: a rim of 1.8 m and the ground lowered from 0.4 m inside, by the LOWEST rock of the neighbourhood. Tried and
+  worse: lowering by the point's own height near the rim (longer teeth), sinking both deeper (no change). A few are left on the west bank under the trees (-3080, 29735).
+- **A vertex colour cannot make a texture brighter than it is**: the sides of the church came out too dark until the wall picture itself was made brighter (mean 190).
+- **Old pieces that stick out of the new outline**: podium, parapet, quoins and umbrellas of the generic houses. `GROW`, `OLD` (more polygons to cut), a lower `ZLO` and
+  `prop_outline` on the piece; list what is left in a box by connected components, a render from one side does not show it.
+- Rafters that stood over a hipped roof: they must go down by the roof's slope over their own length.
+- The coordinates of `outline()` are those of the place's frame (u = x + 2846, v = y - 29588); `luoghi_ticino.json` wants level metres (written in the frame at first, seen
+  by reading the diff; `test_houses_are_kept_from_case_auto` checks it now).
+- `MAGLIASO_ZONE` wants the path of the zone's .json, not its name; with it set, `test_luoghi.py::test_malcantone_has_no_places` fails: run pytest without it.
+- Photos: the broad Commons categories (Verzasca river, valley) made the job longer than 20 minutes: only the village and the bridge.
+- `perf_view`/`render3d` draw trees as blobs and water without reflections: colour of the pools and the bridge between the trees must be judged in the game.
