@@ -1,0 +1,64 @@
+# Freely licensed photos (foto_libere.py), open survey data (site_survey.py) and the published papers and picture to look at, of the
+# Liceo of Mendrisio, to model it by hand (2026-12-25): zips on the DRAFT release "foto-liceo-mendrisio" (not public, never in
+# git). Started by beamng/verifica/liceo_mendrisio/foto_stamp.txt.
+name: foto liceo mendrisio (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-k74zlq]
+    paths:
+      - beamng/verifica/liceo_mendrisio/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-liceo-mendrisio
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            beamng/pipeline
+            beamng/verifica/liceo_mendrisio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Guide and place
+        run: |
+          mkdir -p "$RUNNER_TEMP/guida"
+          while read -r n u; do curl -sSfL -m 90 -o "$RUNNER_TEMP/guida/$n" "$u" || echo "::warning::$n"; done < beamng/verifica/liceo_mendrisio/guida.txt
+          python beamng/verifica/liceo_mendrisio/dove.py "$RUNNER_TEMP/guida/dove.json" > "$RUNNER_TEMP/xy"
+          cat "$RUNNER_TEMP/xy"
+          cd "$RUNNER_TEMP" && zip -qr guida.zip guida && gh release upload $TAG guida.zip --clobber
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          read -r X Y < "$RUNNER_TEMP/xy"
+          python site_survey.py "$RUNNER_TEMP/dati_liceo" $X $Y 420 420
+          cd "$RUNNER_TEMP" && zip -qr dati_liceo.zip dati_liceo && gh release upload $TAG dati_liceo.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          read -r X Y < "$RUNNER_TEMP/xy"
+          for d in "centro 0 0" "nord 0 200" "sud 0 -200" "est 200 0" "ovest -200 0"; do
+            set -- $d
+            python foto_libere.py "$RUNNER_TEMP/$1" $((X + $2)) $((Y + $3)) 150 200 "Mendrisio" </dev/null || { echo "::warning::$1 failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$1.zip" "$1" && ls -la "foto_$1.zip" && gh release upload $TAG "foto_$1.zip" --clobber && rm -rf "$1" "foto_$1.zip")
+          done

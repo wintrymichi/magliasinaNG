@@ -2506,3 +2506,20 @@ The church on its hill, Piazza del Ponte, Corso Bello, Via San Damiano, Via Stel
 - Checked on the finished zone v38 with `swap_buildings.py` (about 95 s): renders, `level_check` (no fault), 1,020 rays at bumper height (no
   invisible wall, no hole; only café furniture, plants and awnings let a car through), pytest. NOT seen in the game: look at the lanterns with a
   lorry, the café tables beside the lane, the stairs of the church and the fps in Via Stella (about 162,000 triangles in three groups).
+
+## The Liceo of Mendrisio by hand (2026-12-25, step `liceo_mendrisio`; renders and tests only, not seen in the game)
+
+- One drone picture and the survey were enough: a camera fitted to the picture (about 20 points: roof corners of
+  swissBUILDINGS3D, skylights) turns every pixel on a known wall into its height, to 0.2-0.3 m. Fitting it to the edges of the
+  surface model at half height was worse: the edges of a 0.5 m raster are smeared. Take the outlines of swissBUILDINGS3D.
+- The decks of a half sunk car park are GROUND in the terrain model (last pulses): the level's terrain already lies at the
+  height of the decks, and the house builder had put a house on top. Only the walls, the paving and the lines were missing.
+- A step that puts new walls where the old house was smaller must take the plants out too: 232 grass clumps and trees stood
+  inside the walls and under the pillars, an oak in the escape stair (`clear_plants`). The first render showed it.
+- Small covered stairs drawn as buildings in OpenStreetMap give odd leftovers beside a hand-made house (a slab on one
+  pillar at the terrace): look at the free sides of a new building too, and add their outline to what is cut.
+- perf_view.py (reads the compiled shapes) draws the tree crowns as big solids: a camera beside a tree sees only green,
+  use `--no-forest`. render3d cannot read a finished zone (UnicodeDecodeError on .cdae).
+- The photo search round a point 200 m apart (three runs, 40 minutes, 420 MB) found nothing of the school itself: ask first
+  how many photos lie within 100 m, then download.
+- 14,800 + 5,200 triangles for the whole campus; the swap on the finished zone takes 30 s.

@@ -95,6 +95,7 @@ PLACES = {
     "cadenazzo": [(5010, 17870, 5945, 17992)],
     "trevano": [(7015, 3965, 7290, 4625)],
     "icec": [(10300, 22380, 10900, 22860)],
+    "liceo_mendrisio": [(8690, -14312, 8890, -14092)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
