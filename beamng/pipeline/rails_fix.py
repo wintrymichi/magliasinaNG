@@ -20,6 +20,7 @@ Every run of pieces is taken as a line and laid again:
   away, one along a yard with nothing to fall into too;
 - it is open where a carriageway, a path or a yard goes through at the same level, where an AI road crosses, and where a
   wall or a building stands up in its place; a rail along another rail is laid once;
+- and where the ground rises beside the road so that the rail would lie in the bank (BURIED);
 - a lamp, hydrant or bin that stands in the new rail goes behind it, the lamp with its light;
 - two runs in line with a hole of up to FILL m between them, and nothing passing there, become one; what is left with
   less than MIN_PIECES pieces goes.
@@ -57,6 +58,7 @@ LEVEL_FAR = 2.0       # m, but for a rail that has no road at all (it slid down 
 SMOOTH_XY, SMOOTH_E, SMOOTH_Z = 9.0, 10.0, 60.0     # m, m, weight of the smoothing of the height
 CAP_LOW = 0.25        # m, a wall this much over the road under the rail only hides its posts
 CAP_HIGH = 0.50       # m, a wall higher than this over the road stands in the beam
+BURIED = 0.4          # m, ground this much over the edge of the road where the rail would stand: no rail, there is nothing to fall into
 HOLLOW = 0.6          # m, ground deeper than this under the foot does not carry a post
 THROUGH = 1.6         # m behind the rail that must be paved, at its level, for a passage
 STEP_THROUGH = 0.35   # m, and at most this much higher or lower
@@ -526,6 +528,10 @@ def guide(W, L):
     for o in (-0.4, -0.8, -1.2):
         between = np.isfinite(e1b) & (e1b < o) & (W.cap_over(*(L[:, :2] + outward(L) * o).T, z) > CAP_HIGH)
         why[between & (why == "")] = "wall"
+    # a bank that rises from the edge of the road: the rail lay in it with the back of its beam out (the motorway at Maroggia)
+    for a, b in stretches(closed(W.ground(*L[:, :2].T) - z > BURIED, 4)):
+        if (b - a) * STEP > NET:
+            why[a:b] = np.where(why[a:b] == "", "bank", why[a:b])
     # a side surface may jump (another piece of road, a pavement): heights far from the curve count little
     w = np.ones(n)
     for _ in range(4):

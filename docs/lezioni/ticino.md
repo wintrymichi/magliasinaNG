@@ -2287,6 +2287,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   dam (10863, 48275). network_mesh.off_the_cliff: paved cells on ground steeper than CLIFF keep to the nearest paving on flat ground, and rock does not bleed into
   the smoothed ground in front. Tried on all of ti_1_6 with the zone's work files (zone_probe): steep cells halved, lanes changed by 0.37 m at most.
   Render trap: green blades beside a mountain road were the hill seen from INSIDE (the camera stood under the ground): read the .ter height at the camera first.
+- **Guard rails lying in the bank (2026-12-26)**: 750 m of the motorway at Maroggia (ti_1_m2, 8949, -9454), rails placed at the edge of the asphalt where the slope
+  starts right there: only the back of the beam showed. rails_fix opens the rail where the ground stands more than BURIED over the edge. To count them: height of the
+  .ter at each rail piece of forest/italy_guardrails_basic (254 of 9,871 in that zone).
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and
