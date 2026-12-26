@@ -105,3 +105,13 @@ No free photo shows the fronts of the Liceo 2 at Savosa or the court side of the
 |---|---|---|
 | [Lugano - Biblioteca cantonale.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Biblioteca_cantonale.jpg) | Francesco PIRANEO G. | CC BY 3.0 |
 | [Tami Brüder, Brutarchitekt.jpg](https://commons.wikimedia.org/wiki/File:Tami_Br%C3%BCder,_Brutarchitekt.jpg) | Brutarchitekt | CC BY-SA 4.0 |
+## Piazza Dante with the department store (2026-12-25, step `piazza_dante`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code, the poster on the glass is an own drawing, all names are
+parodies. The framing comes from a picture michi sent; the other sides of the square from street pictures of the Mapillary contributors
+(CC BY-SA 4.0).
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Chiesa di Sant'Antonio Abate a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Chiesa_di_Sant%27Antonio_Abate_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Via Pretorio 1 a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Pretorio_1_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |

@@ -1156,6 +1156,7 @@ FINISH = [
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
+    ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school

@@ -156,3 +156,21 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   traffic from v3.3 to v3.5. Look for the road in the step's report ("blocked") after adding something on the asphalt.
 - ai_graph run again on the released v3.5 changes about 90 roads all over the map: for one local change edit the AI roads in
   the step itself, do not rerun it.
+
+## Piazza Dante a Lugano (2026-12-25, passo `piazza_dante`)
+
+- **La chiesa disegnata a memoria era sbagliata.** Il primo giro aveva una facciata a due ordini; la foto libera di Sant'Antonio mostra un ordine
+  solo, con il timpano largo quanto la facciata, e mattoni anche sui fianchi. Il confronto fianco a fianco (render accanto alla foto) va fatto per
+  OGNI edificio prima di consegnare, non solo per quello chiesto.
+- **Il ritmo si conta sulla foto.** La vetrata aveva 14 colonne per 9 file: contando i vetri nella foto sono 10 per 8, e il manifesto e
+  l'insegna sono andati a posto da soli. Contare le campate prima di scegliere il passo.
+- **Portico vero sotto una casa del rilievo:** i muri del guscio sono quadrilateri alti dalle fondamenta alla gronda, quindi non si toglie solo
+  il piano terra. Si taglia tutto il muro su strada (`Open.shell_outline`, 0,35 m dentro) con ZHI appena sotto il tetto e si ridisegna fino in
+  cima. Restano i muri arretrati dietro il filo e quelli trasversali: cercarli nel guscio e tagliarli (`CUT`) o coprirli.
+- **Il fianco di una facciata taglia anche la casa vicina.** `outline()` arriva 2,2 m davanti al muro e `push_back` sposta i muri fino a 0,9 m: su
+  un angolo rientrante spariscono le finestre della casa accanto. Li' ZLO = ZHI = 1e6 e niente `push_back`.
+- **Le finestre del guscio (`bld_openings`) restano con KEEP_WALLS** anche dentro `outline()`, che toglie solo le aggiunte (persiane, rilievi):
+  coprirle con un rivestimento 15 cm piu' avanti.
+- Con l'ambiente di una zona (`MAGLIASO_ZONE`) `test_nothing_outside_lugano` fallisce per costruzione: far girare i test senza quella variabile.
+- `perf_view.py` con l'occhio a pochi centimetri da un muro va bene finche' il muro non prende spessore: dopo una facciata nuova (0,32 m) la vista
+  finisce dentro. Tenere le viste a 1 m dai muri.
