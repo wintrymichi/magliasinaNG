@@ -2908,3 +2908,28 @@ level itself. Outlines and heights were read from swisstopo's surface model and 
 - `tamaro_linea` writes to MG/landmarks, a **static group** of the streaming level (`static_groups`): each object goes whole into the slice of
   the zone its position is in, and its shape is copied into the base. After it both slices (ti_0_2, ti_0_1) AND the base must be made again.
 - Wikimedia Commons answers 429 to the photo workflow for many minutes: ask for one place a job, the ones without Commons end first.
+
+## Gandria by hand, the village on the lake (step `gandria`, 2026-12-26)
+
+Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`. Group shapes `gandria_ovest`, `gandria_est`,
+`gandria_alto`, `gandria_riva`; photo credits in docs/gandria_foto.md; plans of the 122 houses in beamng/dati/gandria_piante.json (OSM).
+
+- **The photo job died on Commons' HTTP 429**: `foto_libere.with_subcategories` did not try again. `ask()` does now. This is probably also
+  why Morcote's `riva` job never made a zip.
+- **Doors floating over the quay**: the ground is pressed down under the slabs, so `gandria_riva.sink` has to run before the fronts are
+  built, not after them.
+- **Cones and smears of ground through the slabs**: the ground behind the crest needs a flat strip 7.5 m wide (one terrain cell more than
+  the slabs), with no limit on how much it is lowered.
+- **Boat sheds and stairs of the survey hid the arches**: they are "houses" in the survey. `gandria_kit.gone(name, poly, z1)` takes them out
+  up to a height. Look at the "before" render for boxes before the first front is drawn.
+- **A strip of rubble on the pink house**: a wall between two houses was given the wrong house's colour. The taller house wins; the plan
+  heights (`top`) come from the survey's walls, two of them (64, 67) were set by hand.
+- **One `Reskin` over the whole village has a MultiPolygon as plan** and `Reskin.outline` fails on it: `gandria_kit.Tinte` has a tiny outline
+  of its own and an open height range.
+- **Large roofs stayed pale**: they are `bld_roof_metal`, not `bld_roof`. Both are written again with barrel tiles.
+- **`lr.clear_trees` does nothing for `locarno_case.house` classes** (no `push_back`): use `bk.clear_plants`, as `gandria_riva.clear` does.
+- **Half of the quay's paving was missing**: `largest(difference)` again (see Morcote). Keep every piece that touches the crest.
+- **Colours far too bright at first**: the values read off sunny photos go through `muted()`.
+- **`perf_view` with more than four 1200x700 views does not fit in 120 s**: two calls.
+- Checked with `swap_buildings.py` on a copy of the finished zone, renders, `level_check`, pytest. **Not seen in the game**: look at the fps
+  from the lake and from the Cantonale above (about 131,000 triangles in all), at the landing stage and at the water before the quay.

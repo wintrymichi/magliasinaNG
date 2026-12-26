@@ -177,7 +177,7 @@ def take(root, classes):
         near = [c for c in classes if shapely.contains_xy(c.poly, W[:, 0], W[:, 1]).any()]
         for c in near:
             for mat, ix in parts:
-                if mat in WALLS and not sn.endswith(COL):
+                if mat in c.AGAIN and not sn.endswith(COL):
                     tri = W[ix[:, 0]].reshape(-1, 3, 3)
                     k = c.takes(tri.mean(1), mat)
                     if k.any():
@@ -196,6 +196,7 @@ class Reskin:
     dress(A) adds what a subclass wants. take() comes before the kit's run_step."""
     KEEP_WALLS = True
     ZLO, ZHI = -1e6, 1e6
+    AGAIN = WALLS                                            # the materials whose triangles come back in MAT
     parts = ()
     poly, F = None, None
     MAT, COL, TILE = ASHLAR, (204, 200, 188), ASHLAR_TILE
@@ -235,14 +236,15 @@ def has(root, group):
     return f"levels/{LEVEL_NAME}/art/shapes/{group}/{group}.dae" in bng.LevelFiles(root).NameToInfo
 
 
-def take_ground(root, poly, mats, wear=("mp_wear_",), lift=0.012):
+def take_ground(root, poly, mats, wear=("mp_wear_",), lift=0.012, group="roads"):
     """The triangles of the level's road surfaces of the materials `mats` inside poly, taken out of their shapes to be written
     again in another paving at the same height; with them the wear drawn on them (`wear`, prefixes). A triangle on the edge of
-    poly stays, and its part inside comes back `lift` m higher. -> [(k,3,3) world]"""
+    poly stays, and its part inside comes back `lift` m higher. group: another group of the scene (walls).
+    -> [(k,3,3) world]"""
     zi = bng.LevelFiles(root)
     out, new, seen, n = [], {}, set(), 0
     for f in zi.namelist():
-        if not f.endswith("items.level.json") or "/MissionGroup/roads/" not in f:
+        if not f.endswith("items.level.json") or f"/MissionGroup/{group}/" not in f:
             continue
         for ln in zi.read(f).decode("utf-8").splitlines():
             o = json.loads(ln) if ln.strip() else {}

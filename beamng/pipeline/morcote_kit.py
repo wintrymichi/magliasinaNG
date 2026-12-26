@@ -55,7 +55,7 @@ def left(f, m):
     return f.L - m
 
 
-def rows(f, z0, z1, col, trim, R, mat=PLASTER, u0=0.0, u1=None, slab=None):
+def rows(f, z0, z1, col, trim, R, mat=PLASTER, u0=0.0, u1=None, slab=None, tile=2.0):
     """The wall from z0 to z1 with its rows of windows, lowest first."""
     unit = (z1 - z0) / sum(r.h for r in R)
     z, holes, jobs = z0, [], []
@@ -67,7 +67,7 @@ def rows(f, z0, z1, col, trim, R, mat=PLASTER, u0=0.0, u1=None, slab=None):
         holes += list(zip(hs, cells))
         jobs.append((r, z, zs, hs))
         z += H
-    f.wall(z0, z1, col, mat, holes, u0=u0, u1=u1)
+    f.wall(z0, z1, col, mat, holes, u0=u0, u1=u1, tile=tile)
     for r, zf, zs, hs in jobs:
         for i, (a, h) in enumerate(zip(r.ax, hs)):
             on = i in r.iron or (r.run and r.run[0] <= a <= r.run[1])

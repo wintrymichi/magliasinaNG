@@ -16,18 +16,22 @@ FREE = re.compile(r"^(cc|public domain|pd|attribution|fal|gfdl)", re.I)
 SIDE = 1600
 
 
+def ask(s, **par):
+    """One answer of the API, asked again when it says 429 Too Many Requests (several jobs at once, many categories)."""
+    for k in range(6):
+        r = s.get(API, params={"action": "query", "format": "json", **par}, timeout=120)
+        if r.status_code != 429:
+            break
+        time.sleep(min(90, int(r.headers.get("Retry-After") or 0) or 10 * (k + 1)))
+    r.raise_for_status()
+    return r.json()
+
+
 def query(s, **par):
     """All pages of a generator query with their picture, licence and position."""
     out, more = {}, {}
     while True:
-        for k in range(6):                                   # several jobs at once: 429 Too Many Requests
-            r = s.get(API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
-                                   "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more}, timeout=120)
-            if r.status_code != 429:
-                break
-            time.sleep(min(90, int(r.headers.get("Retry-After") or 0) or 10 * (k + 1)))
-        r.raise_for_status()
-        j = r.json()
+        j = ask(s, prop="imageinfo|coordinates", colimit="max", iiprop="url|extmetadata|mime", iiurlwidth=SIDE, **par, **more)
         for k, p in (j.get("query", {}).get("pages") or {}).items():
             old = out.setdefault(k, {})
             old.update(p)
@@ -42,10 +46,8 @@ def with_subcategories(s, name, depth=3):
     for _ in range(depth):
         found = []
         for c in level:
-            r = s.get(API, params={"action": "query", "format": "json", "list": "categorymembers", "cmtitle": "Category:" + c, "cmtype": "subcat",
-                                   "cmlimit": 200}, timeout=120)
-            r.raise_for_status()
-            found += [m["title"].split(":", 1)[1] for m in r.json().get("query", {}).get("categorymembers", [])]
+            j = ask(s, list="categorymembers", cmtitle="Category:" + c, cmtype="subcat", cmlimit=200)
+            found += [m["title"].split(":", 1)[1] for m in j.get("query", {}).get("categorymembers", [])]
         level = [c for c in dict.fromkeys(found) if c not in seen]
         seen += level
     return seen
