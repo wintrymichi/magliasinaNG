@@ -2706,3 +2706,19 @@ hotel, two palaces, arcade, San Rocco, corner palace behind the Casinò). 107,00
 - **Text on a banner is mirrored from one side**: turn the sheet so that it reads from the road.
 - `run_step(..., wide=(...))`: buildings with WIDE = True also cut fences, garden walls and roadside boards; the others leave them alone.
 - The orthophoto of the thread (places `congressi`) is right within 0.5 m, the one of `lungolago_nord` lies 4.3 m too far south at the Casinò.
+## Via Nassa and the cathedral of Lugano by hand (2026-12-26, step `via_nassa`; renders and tests only, not seen in the game)
+
+Files: `via_nassa.py` (the step), `san_lorenzo.py`, `via_nassa_nord.py`, `via_nassa_sud.py`, `portici.py` (houses on arcades one can enter: `house(...)`).
+Swap line: `ti_1_0 steps=lugano,via_nassa redo=lugano_riforma` (the step `lugano` makes only the group again that was taken out).
+
+- **The wrong house for two days**: `lugano_riforma` had put the white house of Via Nassa 3 on the block of Piazza della Riforma 5, and the coral bank of
+  number 5 on the small white house beside it. The photos were right, the block was guessed from the view. Check a house number against the address points
+  (OSM `addr:housenumber`, the federal register) before modelling; a panorama gives the ORDER of the houses along a square, count them from a sure corner.
+- **Arcades**: the street wall goes from the pavement to the eaves, the roof stays. Four things stood in the first arcades: the party walls (one triangle runs
+  from the street to the courtyard: cut the whole wall and draw it again, `Party` with the roof line measured on the shell), the level's own LOW walls with
+  their collision (`wall_outline()`, case_kit cuts MissionGroup/walls too), the ground (slabs take the highest ground within 0.6 m + 3.5 cm), and a piece of
+  the old front that bends 0.4 m inward (`BAY`). Look from inside every arcade in both directions: a missing end wall shows as see-through (`close`).
+- **A front somebody has made already**: the white hotel at the end was in `lugano_vela`. Two fronts in one plane flicker through each other. Print the group of the
+  shapes on the plan (red = hand-made) before writing a list of houses.
+- One picture of a show window on forty shops reads as a copy at once: `via_nassa_nord.shop()` draws bags, shoes, jewellery, suits and books; use them mixed.
+- A camera of the check stood inside a house four times and showed a wall: take the point from the plan, 1.5 m off the fronts.

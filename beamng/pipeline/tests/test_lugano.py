@@ -23,6 +23,10 @@ import lugano_vela
 import optimize_level
 import piazza_dante
 import piazza_dante_case
+import portici
+import san_lorenzo
+import via_nassa_nord
+import via_nassa_sud
 import zone_steps
 
 
@@ -47,9 +51,10 @@ def test_every_part_builds_with_its_textures():
     for mod, parts in ((lugano_riforma, lugano_riforma.FACADES), (lugano_lac, lugano_lac.PARTS),
                        (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES),
                        (lugano_casino, lugano_casino.PARTS), (lugano_indipendenza, lugano_indipendenza.FACADES),
-                       (piazza_dante, piazza_dante.FACADES), (piazza_dante_case, piazza_dante_case.FACADES)):
+                       (piazza_dante, piazza_dante.FACADES), (piazza_dante_case, piazza_dante_case.FACADES),
+                       (san_lorenzo, san_lorenzo.FACADES), (via_nassa_nord, via_nassa_nord.CASE), (via_nassa_sud, via_nassa_sud.CASE)):
         files, A = mod.textures()
-        mats = getattr(mod, "materials", piazza_dante.materials if mod is piazza_dante_case else facciate.materials)("g", "art/shapes/g")
+        mats = getattr(mod, "materials", piazza_dante.materials if mod in (piazza_dante_case, via_nassa_nord, via_nassa_sud) else facciate.materials)("g", "art/shapes/g")
         known = {m["name"].replace("mp_g_", "mp_kit_") for m in mats}
         for P in parts:
             b = P()
@@ -97,6 +102,30 @@ def test_piazza_dante_is_kept_from_case_auto():
             F = case_kit.Frame(p, q)
             Q.append(F.W(math.dist(p, q) / 2, -2.0 if math.dist(p, q) > 4 else -0.5, 0.0)[:2])
     assert all(area.contains(shapely.Point(q)) and box.contains(shapely.Point(q)) for q in Q)
+
+
+def test_via_nassa_and_the_cathedral_are_kept_from_case_auto():
+    P = json.load(open(luoghi.PLACES))["places"]
+    area = shapely.unary_union([luoghi.outline(p) for p in P if p["kind"] == "lugano"]).buffer(0.5)
+    boxes = shapely.unary_union([shapely.box(*b) for b in zone_steps.PLACES["via_nassa"]])
+    Q = [b.F.W(b.outline().bounds[2] / 2, -2.0, 0.0)[:2] for b in (F() for F in (*san_lorenzo.FACADES, *via_nassa_nord.CASE, *via_nassa_sud.CASE)) if hasattr(b, "push_back")]
+    houses = [H for H in (*via_nassa_nord.CASE, *via_nassa_sud.CASE) if issubclass(H, portici.Portico)]
+    for H in houses:
+        for p, q in zip(H.LINE[:-1], H.LINE[1:]):
+            Q.append(case_kit.Frame(p, q).W(math.dist(p, q) / 2, -min(2.0, math.dist(p, q) / 4), 0.0)[:2])
+    assert len(Q) > 60 and len(houses) == 16
+    assert not [q for q in Q if not (area.contains(shapely.Point(q)) and boxes.contains(shapely.Point(q)))]
+
+
+def test_the_arcades_of_via_nassa_are_open():
+    """The walls come out from the ground to over the ceiling, a car fits through every house's arches (the passage under the house that stands out is for walkers)."""
+    for H in (*via_nassa_nord.CASE, *via_nassa_sud.CASE):
+        if issubclass(H, portici.Portico):
+            h = H()
+            for p, q, n in zip(H.LINE[:-1], H.LINE[1:], H.SIDES):
+                if n:
+                    assert h.bays(math.dist(p, q), n)[1] > (1.4 if H.TUNNEL else 1.7) and H.ARC.spring > 2.2 and H.ARC.deep >= 2.4, H.__name__
+            assert h.G < h.crown() < H.ARC.top < H.Z1, H.__name__
 
 
 def test_the_open_arcades_take_the_street_wall_and_leave_the_roof():

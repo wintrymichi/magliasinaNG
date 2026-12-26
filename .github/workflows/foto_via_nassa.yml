@@ -1,0 +1,73 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of Via Nassa and the cathedral of San Lorenzo at
+# Lugano, to model them by hand (2026-12-25): zips on the DRAFT
+# release "foto-via-nassa" (not public, never in git). Started by beamng/verifica/via_nassa/foto_stamp.txt.
+name: foto Via Nassa e San Lorenzo di Lugano (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-vutxbn]
+    paths:
+      - beamng/verifica/via_nassa/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-via-nassa >/dev/null 2>&1 || gh release create foto-via-nassa --draft --target "$GITHUB_SHA" \
+            --title "foto-via-nassa (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  survey:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_via_nassa" 6225 1400 200 360
+          cd "$RUNNER_TEMP" && zip -qr dati_via_nassa.zip dati_via_nassa
+          gh release upload foto-via-nassa dati_via_nassa.zip --clobber
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: cattedrale, x: 6140, y: 1545, r: 90, h: 110, cats: '"Cathedral of Saint Lawrence (Lugano)" "Cattedrale di San Lorenzo (Lugano)" "San Lorenzo (Lugano)" "Lugano Cathedral" "Exterior of the Cathedral of Saint Lawrence (Lugano)" "Via Cattedrale (Lugano)" "Via San Lorenzo (Lugano)"'}
+          - {name: nassa_nord, x: 6290, y: 1400, r: 60, h: 110, cats: '"Via Nassa (Lugano)" "Via Nassa" "Piazza Cioccaro (Lugano)"'}
+          - {name: nassa_centro, x: 6245, y: 1300, r: 60, h: 110, cats: '"San Carlo Borromeo (Lugano)" "Chiesa di San Carlo Borromeo (Lugano)" "Piazza San Carlo (Lugano)"'}
+          - {name: nassa_sud, x: 6190, y: 1180, r: 80, h: 110, cats: '"Santa Maria degli Angeli (Lugano)" "Santa Maria degli Angioli (Lugano)"'}
+          - {name: cioccaro, x: 6235, y: 1520, r: 70, h: 110, cats: '"Funicolare Lugano-Stazione" "Palazzo Riva (Lugano)"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && gh release upload foto-via-nassa "foto_${{ matrix.name }}.zip" --clobber
