@@ -1157,6 +1157,7 @@ FINISH = [
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school
     ("icec", "icec", "icec_step", {"report": True}),   # Bellinzona by hand: the school of commerce by the river and what stands round it (zone ti_1_3)
     ("liceo_mendrisio", "liceo_mendrisio", "liceo_step", {"report": True}),   # Mendrisio by hand: the Liceo cantonale, its gymnasiums and car park deck
+    ("mendrisio", "mendrisio", "mendrisio_step", {"report": True}),   # Mendrisio by hand: the KFC at the motorway exit, the FoxTown with its casino
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
