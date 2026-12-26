@@ -23,7 +23,16 @@ jobs:
       - run: |
           gh release view foto-civico >/dev/null 2>&1 || gh release create foto-civico --draft --target "$GITHUB_SHA" \
             --title "foto-civico (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  # author and licence of the pictures used (the index of run 2 was cut off by its time limit): printed in the log
+  credits:
+    if: github.run_number > 2
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          curl -sS --retry 5 -A "map-photo-credits/1.0" "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Ccategories&iiprop=url%7Cextmetadata&pageids=193249773%7C60540781%7C60540929%7C204957497" |
+          jq -c '.query.pages[] | {pageid, title, cats: [.categories[]?.title], page: .imageinfo[0].descriptionurl} + (.imageinfo[0].extmetadata | {lic: .LicenseShortName.value, author: .Artist.value, date: .DateTimeOriginal.value, credit: .Credit.value, about: .ImageDescription.value})' | sed 's/^/CREDIT /'
   photos:
+    if: github.run_number < 3
     needs: release
     runs-on: ubuntu-24.04
     timeout-minutes: 60
