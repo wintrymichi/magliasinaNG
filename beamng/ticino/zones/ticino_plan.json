@@ -171,7 +171,9 @@
   "PLASTIC",
   "ROCK",
   "SOFT_COLLISION_GENERAL",
-  "WOOD"
+  "WOOD",
+  "GLASS",
+  "WATER"
  ],
  "zones": [
   "ti_0_0",

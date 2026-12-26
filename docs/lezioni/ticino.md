@@ -3024,3 +3024,8 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   terrain window was hidden, but it still held back every new tile over its square (up to 12 km) until all of them were made. Now such a tile goes at once and
   each empty level 2 square gets its coarse tile first (objects.farCovers); tests/far_lod.lua bounds the frames with a hole after a teleport. Seen in the
   simulation only: 86 frames of 3 shapes, without the covers more than 150. Look at it in the game.
+- **Swapped zones need the plan too (2026-12-26):** Rivera's water and glass brought the ground types WATER and GLASS, which `ticino_plan.json` did not have, and the
+  slice stopped after five minutes. A place that uses a new ground type, layer or forest type: `region_plan.py --add` (or the name at the END of the list) before the slices.
+- **drive_check on the swapped zones** (compare with the list of the full build) shows where a hand-made house stands in the carriageway. 2026-12-26: only narrow lanes
+  (Locarno north of the Piazza Grande 3.3 m free, Mendrisio Santo Stella 2.3 m at a post, x 9500, y -13278), flights of steps and squares without cars.
+- **20 jobs at a time on GitHub for all the threads together:** a round of zones with `max-parallel: 20` keeps every short job in the queue for hours. Leave eight free.
