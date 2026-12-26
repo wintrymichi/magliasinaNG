@@ -46,6 +46,7 @@ namespace MagliasinaLauncher
                     w.ShotOnline(shot.StartsWith("online"), shot == "online_same", shot == "online_install");
                     if (shot == "stable" || shot == "viewer") await Task.Delay(2500);   // the screenshots of the notes come from GitHub
                     w.ShotViewer(shot == "viewer");
+                    if (shot.StartsWith("crono_big")) w.ShotCronoBig();
                     if (shot == "viewer") await Task.Delay(2500);
                     if (shot == "nightly_update") await Task.Delay(6000);       // what the update really downloads: its small update files
                     w.FakeDownload(shot == "progress" || shot == "nightly_patch", shot == "nightly_patch");

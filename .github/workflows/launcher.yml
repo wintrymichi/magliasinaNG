@@ -696,7 +696,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_big,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)

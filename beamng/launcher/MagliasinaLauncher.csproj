@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- the one version of the launcher: the self-update compares it with launcher_version.txt on the release -->
-    <Version>1.21.0</Version>
+    <Version>1.22.0</Version>
     <Product>MagliasinaNG Launcher</Product>
     <Company>MagliasinaNG</Company>
     <Copyright>CC BY-NC 4.0</Copyright>
@@ -44,11 +44,14 @@
     <Resource Include="Assets\logo_sign.png" />
     <Resource Include="Assets\hero.jpg" />
     <Resource Include="Assets\map.png" />
+    <!-- the races on the aerial photo (beamng/ticino/race_maps.py) -->
+    <Resource Include="Assets\races\*.jpg" />
     <Resource Include="Assets\Archivo-Bold.ttf" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- the hill climbs and rally stages of the Ticino (Core/TicinoRaces.cs) -->
+    <EmbeddedResource Include="Assets\malcantone_races.json" LogicalName="MagliasinaLauncher.malcantone_races.json" />
     <EmbeddedResource Include="Assets\ticino_races.json" LogicalName="MagliasinaLauncher.ticino_races.json" />
     <!-- the in-game piece of «Gioca online», written into mods\magliasina_online.zip (Core/BeamMPJoin.cs) -->
     <EmbeddedResource Include="Lang\*.txt" LogicalName="MagliasinaLauncher.Lang.%(Filename).txt" />
