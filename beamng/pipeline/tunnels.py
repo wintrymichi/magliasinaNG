@@ -118,6 +118,8 @@ VAULT_N = 12
 L = f"/levels/{LEVEL_NAME}"
 SHAPE_REACH = 700.0     # m: a shape whose position is further from every tube is not read (merged tiles: 384 m)
 # A road over a tube's mouth (Lugano Nord, 2026-12-25): zones only, see Tube.room and lids
+TRIM = 8.0             # m a portal that stands on another road goes back, at most (Tube.trim)
+TRIM_LANE = 3.0        # m, half the carriageway of that road it leaves free, at most (junctions are measured wider)
 ROOM_OVER = 2.5         # m: a mesh this far over the way out of a portal is another road, not its shoulder
 ROOM_MIN = 1.0          # m of the carriageway another road must take before the tube is moved beside it
 ROOM_BACK = (1.0, 2.0, 3.0, 4.0, 6.0)      # m in front of the portal where the room beside that road is measured
@@ -528,6 +530,8 @@ class Outside:
         T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
         self.xy, self.z = np.column_stack([x, y])[k], st["z_tlm"][k]
         self.T, self.w = T[k], st["width"][k]
+        self.lane = np.array([bool(s.get("separated")) for s in segs], bool)[st["seg"]][k]      # of a road with one line for each way
+        self.link = np.array([s.get("class") == "Verbindung" for s in segs], bool)[st["seg"]][k]       # joins the lines of one road
         self.tree = cKDTree(self.xy) if k.any() else None
 
     @classmethod
@@ -540,8 +544,10 @@ class Outside:
             return None
         return cls(segs, st)
 
-    def __call__(self, p, t):
-        """(move (2,), width) of the road outside the portal p (3,), t the direction out of the tunnel; None without one."""
+    def __call__(self, p, t, one_way=True):
+        """(move (2,), width) of the road outside the portal p (3,), t the direction out of the tunnel; None without one.
+        A two-way tube (not one_way) between the two one-way lines of its road starts in the middle of them: on the nearer one a
+        jamb of the Mappo-Morettina tunnel stood in the other lane (ti_m1_2, -6727, 19137, 2026-12-26)."""
         if self.tree is None:
             return None
         q = p[:2] + t * 3.0
@@ -556,6 +562,11 @@ class Outside:
         if not ok.any():
             return None
         j = np.flatnonzero(ok)[np.argmin(np.abs(across[ok]))]
+        if not one_way and self.lane[i[j]]:
+            other = np.flatnonzero(ok & self.lane[i] & (across * across[j] < 0) & (self.T[i] @ self.T[i[j]] < 0))
+            if len(other):
+                o = other[np.argmin(np.abs(across[other]))]
+                return nrm * (across[j] + across[o]) / 2, float(abs(across[j] - across[o]) + (self.w[i[j]] + self.w[i[o]]) / 2)
         return nrm * across[j], float(self.w[i[j]])
 
 
@@ -628,6 +639,7 @@ class Tube:
             self.half = np.zeros(len(s))
         self.shell = BOX_SHELL if self.box or getattr(self, "way", False) else SHELL
         self.head_up = 0.4 if self.box else HEAD_UP
+        self.head_up_at = [self.head_up, self.head_up]      # at each end (low_heads)
         self.hw_out = self.hw + self.shell
         self.s, self.P = s, P
         self.turn()
@@ -691,7 +703,7 @@ class Tube:
         for e, (i, sgn) in enumerate(((0, -1), (len(self.s) - 1, 1))):
             if self.joined[e]:
                 continue
-            hit = outside(self.P[i], self.T[i] * sgn)
+            hit = outside(self.P[i], self.T[i] * sgn, self.one_way or not ZONE)
             if hit is None:
                 continue
             move, w = hit
@@ -705,6 +717,45 @@ class Tube:
             self.cw, self.half = w, np.full(len(self.s), w / 2)
             self.hw = w / 2 + WALK
             self.hw_out = self.hw + self.shell
+
+    def trim(self, outside):
+        """Ticino zones: a portal in the middle of another road goes back into the hill until its headwall is clear of that road
+        (no more than TRIM m). swissTLM3D ends the short tunnel of a house on the axis of the street: 8 m of concrete stood across
+        the whole street (ti_m1_2, -5494, 20733, 2026-12-26). Before join. Returns the metres taken off at each end."""
+        off = [0.0, 0.0]
+        if self.kind != "road" or outside is None or outside.tree is None:
+            return off
+        W = self.hw_out + HEAD_W
+        for e, sgn in ((0, -1), (1, 1)):
+            i = 0 if e == 0 else len(self.s) - 1
+            if self.joined[e]:
+                continue
+            p, t = self.P[i], self.T[i] * sgn
+            k = np.asarray(outside.tree.query_ball_point(p[:2], W + TRIM), int)
+            if not len(k):
+                continue
+            d = outside.xy[k] - p[:2]
+            along, across, half = d @ t, d @ np.array([-t[1], t[0]]), np.minimum(outside.w[k] / 2, TRIM_LANE)
+            cross = np.abs(outside.T[k] @ t)
+            ok = (cross < 0.7) & ~outside.link[k] & (np.abs(across) < W) & (np.abs(outside.z[k] - p[2]) < 1.5) & (along > -TRIM)
+            if not ok.any():
+                continue
+            lack = PORTAL_OUT + HEAD + 0.3 - float((along - half * np.sqrt(1 - cross ** 2))[ok].min())
+            if lack < 0.3:
+                continue
+            n = int(math.ceil(lack / STEP))
+            if lack > TRIM or len(self.s) - n < 6:
+                print("tunnels: the portal at %s stands on another road, %.1f m too far out: left there" % (p[:2].round().tolist(), lack), flush=True)
+                continue
+            keep = slice(n, None) if e == 0 else slice(None, -n)
+            for a in ("s", "P", "T", "N", "half", "floor", "gallery", "open_side"):
+                setattr(self, a, getattr(self, a)[keep])
+            self.s = self.s - self.s[0]
+            self._tree = None
+            off[e] = n * STEP
+            print("tunnels: the portal at %s stood on another road: %.0f m back" % (p[:2].round().tolist(), n * STEP), flush=True)
+        self.length = float(self.s[-1])
+        return off
 
     def room(self, tops):
         """A road standing over one side of the way out of a portal: the tube starts in the middle of what is left beside
@@ -821,7 +872,8 @@ class Tube:
         if len(over):
             s, n, i = self.local(over[:, :2])
             room = over[:, 2] - self.floor[i] - self.shell - ROAD_OVER
-            k = (np.abs(n) < over[:, 3] / 2 + 1.0) & (s >= self.s[0]) & (s <= self.s[-1]) & (room > (LOW_CROWN if road else self.crown) - LID_LOW)
+            mouth = PORTAL_OUT + HEAD + over[:, 3] / 2      # the headwall too stands under the road that passes over the portal
+            k = (np.abs(n) < over[:, 3] / 2 + 1.0) & (s >= self.s[0] - mouth) & (s <= self.s[-1] + mouth) & (room > (LOW_CROWN if road else self.crown) - LID_LOW)
             if k.any():
                 least = self.crown - LID_LOW if not road else LOW_CROWN if self.length <= LOW_LENGTH else ROAD_CLEARANCE
                 want = min(want, max(float(room[k].min()), least))
@@ -1268,6 +1320,22 @@ def twin_heads(tubes, reach=40.0):
                     tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
 
 
+def low_heads(tubes, over):
+    """Ticino zones: a headwall no higher than the road that passes over its portal (over: roads_over). Its top stood 1.7 m out of the
+    carriageway of a bridge at Chiasso (ti_2_m3, 12870, -16766, 2026-12-26)."""
+    for tb in tubes:
+        for e, i, sgn in ((0, 0, -1), (1, -1, 1)):
+            if tb.joined[e] or not len(over):
+                continue
+            d = over[:, :2] - tb.P[i, :2]
+            along, across, half = d @ tb.T[i] * sgn, d @ tb.N[i], over[:, 3] / 2
+            z = over[:, 2] - tb.floor[i]
+            k = (along > -half) & (along < PORTAL_OUT + HEAD + half) & (np.abs(across) < tb.hw_out + HEAD_W + half) & \
+                (z > tb.crown) & (z < tb.crown + tb.shell + tb.head_up + 0.3)
+            if k.any():
+                tb.head_up_at[e] = max(0.0, float(z[k].min()) - ROAD_OVER - 0.3 - tb.crown - tb.shell)      # 0.3: the cornice
+
+
 def headwall(tb, i, inward, ter=None, widths=None):
     """A headwall HEAD m thick from station i inwards (inward +1 / -1 along the stations), round the opening. Each
     side goes down to FOOT under the lowest ground at its outer edge: on the lake side of the Vallone d'Agno the
@@ -1277,7 +1345,7 @@ def headwall(tb, i, inward, ter=None, widths=None):
     # each side as wide as the twin beside it leaves (never narrower than the shell round the opening)
     Ws = {sg: Wf if not widths or widths.get(sg) is None else float(np.clip(widths[sg], tb.hw + 0.2, Wf))
           for sg in (1, -1)}
-    top = tb.crown + tb.shell + tb.head_up
+    top = tb.crown + tb.shell + tb.head_up_at[0 if inward > 0 else 1]
     j = i + inward
     bot = {1: -0.6, -1: -0.6}
     if ter is not None:
@@ -1642,6 +1710,8 @@ def tunnels_step(root, report=None):
     outside = Outside.load()
     for tb in cand:
         tb.ease(outside)
+        if ZONE:
+            tb.trim(outside)
         tb.join(tops)
         if ZONE:
             tb.room(tops)
@@ -1676,6 +1746,8 @@ def tunnels_step(root, report=None):
     res["shallow"] = len(shallow)
     print("tunnels: %d lines, %d with a live portal or passing (%.0f s)" % (len(cand), len(tubes), time.time() - t0), flush=True)
     twin_heads(tubes)
+    if ZONE:
+        low_heads(tubes, roads)
     if not tubes:                                       # lines in the zone, none joins a road or track (ti_m2_3)
         return res
     mats = materials()

@@ -2337,6 +2337,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   higher (Castione, ti_2_3, 13067, 25790): `no_tongues`. A slip road beside the end of a bridge was "under the ground" by more than LANE_CUT, because the terrain
   model there is the abutment, and was lifted onto it, 5 m (A13 at Roveredo, 12486, 25395): `under_a_bridge`.
 - Trying the paving of one place takes a minute, not a build: the work files of a zone (`zone_probe.txt`) and mesh_tile on the one or two tiles round the point.
+- **Portals on other roads (2026-12-26, drive_check)**: the tube of Mappo-Morettina started on the nearer one of the two one-way lines of its road, 2.7 m off
+  the middle, and a jamb stood in the other lane (`Outside`: a two-way tube starts between them). swissTLM3D ends the short tunnel of a house on the axis of the
+  street: 8 m of concrete across the street (ti_m1_2, -5494, 20733); `Tube.trim` moves the portal back into the hill, up to TRIM m. The class "Verbindung"
+  only joins the lines of one road and crosses it: never count it as a road that passes. A headwall under a bridge stood 1.7 m out of its carriageway (Chiasso, 12870, -16766): `low_heads`.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
