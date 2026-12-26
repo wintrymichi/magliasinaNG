@@ -162,6 +162,7 @@ STEPS = {
     "liceo_mendrisio": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts"]),
     "mendrisio": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts", "street_life",
                                     "far_trees"]),
+    "diga_verzasca": step(False, after=["markings", "road_wear", "stop_paint", "sidewalks", "rock_faces"]),
     "case_auto": step(False, after=["luoghi", "lugano", "lugano_riva", "gottardo", "bellinzona_centro", "chiasso", "locarno_centro", "morcote", "mendrisio_centro", "madonna_sasso", "stazioni_ticino", "cadenazzo", "mendrisio", "liceo_mendrisio", "icec", "trevano"]),
     "catene": step(False),
     "cartelloni": step(True),
