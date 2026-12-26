@@ -2377,9 +2377,13 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A 2 m box across the Cantonale (Contone, ti_1_2 4088, 17714).** An underpass box was built although the street it "passes under" runs
   at the height of its floor. `tunnels.street_through` measures the lowest street over the floor: under BOX_ABOVE (2 m) no box is built.
 - **The A2 5 m too low at Capolago, a step at the roundabout of Balerna (ti_1_m2 8770, -9935; 11311, -16186).** network_surface rejects the
-  terrain model beside a bridge (it falls to the valley), and then nothing held the road: only the smoothness. Now, in the last pass, the
+  terrain model beside a bridge (it falls to the valley), and then nothing held the road: only the smoothness. Now, at the end, the
   rejected stations go to their swissTLM3D height (W_LOST 0.5, `lost_ground`). Not in every pass: a line pulled off its ground too early
   rejects more of it. A weight of 0.01 moved nothing. The same fault: 11767, 22762 (Bellinzona, 3 m) and 4171, 10024 (Taverne, 5 m).
+- **The first version of it broke the A2 junction of Faido (ti_0_5 803, 44298: 56 m without a floor).** The junction is newer than the
+  terrain model, the two differ by 5-9 m on the ground that was kept too. Lines pulled that far counted as run away and went to swissTLM3D
+  whole, 5 m under the ground. Now: after `runaway`, only upwards (beside a bridge the terrain model falls, it does not rise), and not
+  where kept ground beside the gap differs by more than LOST_AGREE. Check a change of the heights on ti_0_5, ti_1_m2, ti_1_3 and ti_0_1.
 - **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
   surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
   Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
