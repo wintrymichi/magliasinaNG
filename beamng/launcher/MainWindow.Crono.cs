@@ -92,13 +92,11 @@ namespace MagliasinaLauncher
             CronoRaceLabel.Text = T.Get("crono.race");
             RenderCronoMaps();
             if (CronoOnTicino) { RenderCronoTicino(); return; }
-            CronoNeed.Visibility = Visibility.Collapsed;
             ChannelHint.Text = T.Get("crono.hint");
             var c = Race;
             FillCronoRaces();
             CronoTitle.Text = c.Name;
-            CronoInfo.Text = T.Get("crono.info");
-            CronoWeak.Text = T.Get("crono.weak");
+            DrawTrack(TicinoRaces.Malcantone.FirstOrDefault(x => x.Id == c.Id));
             CronoRemoveText.Text = T.Get("crono.remove");
             CronoCancel.Content = T.Get("btn.cancel");
 
@@ -106,6 +104,7 @@ namespace MagliasinaLauncher
             var a = Crono.Zip(c, r);
             bool busy = cronoDownload != null;
             bool installed = Crono.Installed(s, c, inst.Mods);
+            CronoNote(busy ? "" : T.Get(installed ? "crono.info" : "crono.weak"));
             CronoRemoveLink.Visibility = installed && !busy ? Visibility.Visible : Visibility.Collapsed;
             CronoCancel.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
             CronoBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -115,12 +114,10 @@ namespace MagliasinaLauncher
             if (a != null)
             {
                 CronoDetail.Text = busy && cronoProgress != null ? cronoProgress : T.F("crono.detail", T.Date(a.Updated), T.Size(a.Size));
-                News.Document = Markdown.Render(r.Body ?? "", B("Ink"), B("Muted"), B("Blue"), (FontFamily)FindResource("Heading"));
             }
             else
             {
                 CronoDetail.Text = cronoLoading ? T.Get("checking") : (cronoError ?? T.Get("crono.none"));
-                News.Document = Markdown.Render("", B("Ink"), B("Muted"), B("Blue"), (FontFamily)FindResource("Heading"));
             }
             ShowGallery(null);
 
