@@ -65,6 +65,10 @@ in the diary and decide whether to report it on GitHub. All of it stays on your 
 the towns you want with the area around them. It loads and runs in the game, but has not been driven from end to end: expect
 stutters and bugs. Known: the Gotthard motorway tunnel may have holes in the road and entrances covered by the ground. The Malcantone map stays as it is.
 
+**Hill climbs and rally stages of the Ticino** (1.21): the tab «Cronoscalate» now has a second map, Ticino: twelve hill climbs (Monte
+Brè, Tremola, Alpe di Neggia, Bosco Gurin…) and the stages of the Rally del Ticino. You see the road and its heights, and the
+game starts on the start line. They are inside the Ticino map and come with its next update.
+
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
 **Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server; since 1.20 also that you are in the launcher, when no map is running, and on our maps BeamNG's own status steps aside. The switch is in Settings.
