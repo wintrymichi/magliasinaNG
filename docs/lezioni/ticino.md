@@ -2206,6 +2206,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the AI roads of the group `tunnels`, so its log speaks of 76 km instead of 89: compare the km; (2) `SHIFTS` drops a fault that is gone a metre
   beside the line, and a wall 12 degrees askew is crossed one station further on there, so every station was "well" somewhere: each slanting wall of
   the map was lost. `beside_too` now keeps a wall that is still near by (SLANT). "wall 1 m" in a log is not small: it is a closed road.
+- **Cancelling a run of `ticino_all.yml` does not stop its base** (`if: always()`): the base went on with the slices of before. Use the API's
+  `force-cancel`, and check the jobs.
+- **A slice or a base made again for a version under test took the swapped zones of the NEXT version** (region_plan.zone_assets prefers the draft
+  `ticino-zones-swap` when it is newer; seen in time, 2026-12-26). While `beamng/ticino/swap_off.txt` is there, it does not look at that draft.
 - `level_shapes.mended` threw away the new faces of a mesh whose old faces all went (now it keeps them).
 - **Göschenen ti_m3_9** (GitHub, run 51722938338): 76 km, void 0, steps, walls, low and narrow 1 m each. But the profile of the north fork of the
   Gotthard showed the floors 2.8 m apart: `on_the_lane` (v38) had moved the ends of the two bores 5 m aside, out of JOIN, and undone the fix of
