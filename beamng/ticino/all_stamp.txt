@@ -55,3 +55,6 @@
 2026-12-25T23:53:00Z four more final zones of v38, no base yet
 2026-12-26T06:31:00Z the last three zones of v38 and the final base
 2026-12-26T07:02:00Z only the base: the banks' pictures were missing [all base]
+2026-12-26T08:25:00Z three zones with buildings across a tunnel, and the base
+2026-12-26T08:32:00Z three zones with buildings across a tunnel, and the base, without the swapped zones
+2026-12-26T08:33:00Z the three slices again: the step had asked for cv2

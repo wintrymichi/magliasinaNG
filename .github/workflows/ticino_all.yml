@@ -116,7 +116,7 @@ jobs:
           du -sh "$W/out"
       - name: Upload to the draft release "ticino-all"
         run: |
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           # the zone's zips of an earlier run first (a slice of more parts would leave a stale part behind)
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^ticino_${Z}_[0-9]+\\\\.zip$\")) | .id"); do
             # a 502 of the API lost a whole slice (ti_0_7, run 41142809094): try again
@@ -161,7 +161,7 @@ jobs:
           (cd "$W/dist" && sha256sum *.zip > ticino_base.sha256 && cat ticino_base.sha256)
       - name: Upload to the draft release "ticino-all"
         run: |
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq '.[] | select(.name | test("^ticino_base_[0-9]+\\.zip$")) | .id'); do
             # a 502 of the API lost a whole slice (ti_0_7, run 41142809094): try again
             for t in 1 2 3 4 5; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$old" && break; [ $t = 5 ] && exit 1; sleep $((t * 10)); done

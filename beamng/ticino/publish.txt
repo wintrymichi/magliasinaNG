@@ -7,5 +7,5 @@ zips=ticino-completo
 # installer_ticino.zip (its release.txt is rewritten to the tag above), helper_ticino.zip, server_ticino.zip if there
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
-level=notes
-stamp=2026-12-24 20:02 notes: what is wrong in the Gotthard tunnel
+level=copy
+stamp=2026-12-26 10:20 again, the lookup of the release: the complete update: new roads and tunnels in 87 zones
