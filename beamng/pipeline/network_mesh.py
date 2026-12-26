@@ -116,6 +116,12 @@ TOUCH_GAP = 8.0
 TOUCH_DZ = 1.5
 AV_CLASSES = {"strada_sentiero": "road", "marciapiede": "sidewalk", "spartitraffico": "island",
               "altro_rivestimento_duro": "hard"}
+OVER_LANE = 3.0       # m over the carriageway of another road: what stands there is over it, a wall under it closes the lane
+LANE_EDGE = 0.7       # m inside its edge (a wall along the edge of the lower road holds up the upper one)
+LANE_ALONG = 1.5      # m along it from one of its stations (every 2 m)
+BRIDGE_NEAR = 12.0    # m from the line of a bridge to a lane that passes under it, or beside its end
+TONGUE = 1.5          # m a steep face climbs, at least, to be one of those between a lane and a deck
+HANG = 0.6            # m the side of such a piece goes down (as the slab of a deck)
 
 
 class Network:
@@ -617,6 +623,59 @@ class Network:
         out[good] = z[good]
         return out
 
+    def under_a_bridge(self, x, y, seg):
+        """Does the line seg of the points (its nearest station, within BRIDGE_NEAR m) pass under a bridge or beside its end?
+        There the terrain model is the abutment, not the ground the lane is cut into: raised to it, a block of asphalt 5 m
+        high stood in the slip road of the A13 at Roveredo (ti_2_3, 12486, 25395, 2026-12-26)."""
+        if getattr(self, "_under", None) is None:
+            b = np.flatnonzero(self.bridge[self.seg])
+            k = np.flatnonzero(~self.bridge[self.seg] & ~self.path[self.seg])
+            low = np.zeros(len(self.x), bool)
+            if len(b) and len(k):
+                t = cKDTree(np.column_stack([self.x[b], self.y[b]]))
+                d, j = t.query(np.column_stack([self.x[k], self.y[k]]), k=min(32, len(b)), distance_upper_bound=BRIDGE_NEAR)
+                d, j = d.reshape(len(k), -1), j.reshape(len(k), -1)
+                ok = j < len(b)
+                low[k] = (ok & (self.z[b[np.where(ok, j, 0)]] - self.z[k][:, None] >= OVER_LANE)).any(1)
+            self._under = np.flatnonzero(low)
+        out = np.zeros(len(x), bool)
+        for g in np.unique(seg):
+            q = self._under[self.seg[self._under] == g]
+            if len(q):
+                m = seg == g
+                d, _ = cKDTree(np.column_stack([self.x[q], self.y[q]])).query(np.column_stack([x[m], y[m]]))
+                out[m] = d <= BRIDGE_NEAR
+        return out
+
+    def over_a_lane(self, x, y, z):
+        """Ticino zones: do the points stand over the carriageway of another road that passes OVER_LANE m or more under them, not
+        just at its edge? The wall under a piece of paving between two decks went down to the ground there: a pier of stone in the
+        lane under the motorway at Castione (ti_2_3, 13067, 25790) and at Chiasso (ti_2_m3, 13073, -16761; 2026-12-26)."""
+        q = np.column_stack([x, y])
+        if not len(q) or not len(self.x):
+            return np.zeros(len(q), bool)
+        d, j = self.tree.query(q, k=min(96, len(self.x)), distance_upper_bound=12.0)
+        d, j = d.reshape(len(q), -1), j.reshape(len(q), -1)
+        ok = j < len(self.x)
+        j = np.where(ok, j, 0)
+        across = np.abs((q[:, None, 0] - self.x[j]) * self.nx[j] + (q[:, None, 1] - self.y[j]) * self.ny[j])
+        along = np.sqrt(np.maximum(np.where(ok, d, 0.0) ** 2 - across ** 2, 0.0))
+        ok &= ~self.path[self.seg[j]] & (across < 0.5 * self.w[j] - LANE_EDGE) & (along < LANE_ALONG)
+        return (ok & (np.asarray(z)[:, None] - self.z[j] >= OVER_LANE)).any(1)
+
+    def no_tongues(self, V, T):
+        """The faces T without those that climb out of a lane to something that stands over it: a sliver of the survey polygon
+        between two decks had one corner on the lane and one on the bridge (Castione, ti_2_3, 13067, 25790)."""
+        F = V[T]
+        n = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
+        k = np.flatnonzero((np.ptp(F[:, :, 2], axis=1) > TONGUE) & (np.abs(n[:, 2]) < 0.8 * np.linalg.norm(n, axis=1)))
+        if not len(k):
+            return T
+        v = np.unique(T[k])
+        over = np.zeros(len(V), bool)
+        over[v] = self.over_a_lane(*V[v].T)
+        return np.delete(T, k[over[T[k]].any(1)], axis=0)
+
     def road_ends(self, seg, arc):
         """For points on the lines seg, arc m along them: does another road go on at the end nearest to them, and half
         the width of the line there."""
@@ -717,7 +776,10 @@ class Network:
         # to SUNK under it, as a surface of its own with a step to the rest
         low = m & (Z < Dlo)
         if lane is not None:
-            lane &= Dlo - Z <= LANE_CUT
+            deep = lane & (Dlo - Z > LANE_CUT)
+            if deep.any():
+                r, c = np.nonzero(deep)
+                lane[r, c] = self.under_a_bridge(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, G[r, c])
             low &= ~lane
         if rock is not None:                    # the foot of a cliff: the paving ends in it, it does not climb it
             low &= ~rock
@@ -1109,6 +1171,8 @@ def mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, on_tops):
                             continue
                         mat, cell, uvt = material(p["cls"], surf)
                         for comp_, V, T in road_mesh.mesh_polygon_surfaces(zpart, zf, kf, cell=cell):
+                            if ZONE and len(T):
+                                T = net.no_tongues(V, T)
                             if len(T) and np.isfinite(V[:, 2]).all():
                                 emit(cx, cy, mat, uvt, V, T)
                                 n_tri += len(T)

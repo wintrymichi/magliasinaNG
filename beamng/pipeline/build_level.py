@@ -332,12 +332,22 @@ def stage_roads(scene, ctx):
     import railway
     bed = railway.bed_fn() if "railway" in ctx.get("stages", STAGES) else None
 
+    lanes = []                                       # the network, once built (Ticino zones: walls over a lane)
+
     def surface_parts(mat, uvt, V, T, S_, ground_):
         """The MeshBuilder.add calls of one surface with its skirts: [(material, verts, kwargs)]."""
         parts = [(mat, V, {"uvs": V[:, :2] / uvt, "tris": T})]
         gr = ground_ if bed is None else (lambda x, y: np.minimum(ground_(x, y), bed(x, y)))
-        kerb, wall = road_mesh.skirt_bands(V, T, road_mesh.skirt_depth(V, T, S_, gr))
+        depth = road_mesh.skirt_depth(V, T, S_, gr)
+        hang = np.flatnonzero(depth > network_mesh.HANG) if lanes else np.zeros(0, int)
+        under = np.zeros((0, 3))
+        if len(hang):
+            hang = hang[lanes[0].over_a_lane(*V[hang].T)]
+            depth[hang] = network_mesh.HANG
+            under = road_mesh.underside(V, T, hang, network_mesh.HANG)
+        kerb, wall = road_mesh.skirt_bands(V, T, depth)
         parts.append((mat, kerb, {"uvs": bng.box_uvs_soup(kerb, uvt), "normals": bng.flat_normals_soup(kerb)}))
+        wall = np.concatenate([wall, under]) if len(under) else wall
         if len(wall):
             parts.append(("mp_road_wall", wall, {"uvs": bng.box_uvs_soup(wall, 1.6),
                                                  "normals": bng.flat_normals_soup(wall)}))
@@ -394,6 +404,8 @@ def stage_roads(scene, ctx):
     # the rest of the network, tile by tile
     net = network_mesh.Network(exclude=corridor)
     ctx["surfaces"] = net.assign_surfaces()
+    if ZONE:
+        lanes.append(net)
 
     def on_carve(r, c, z):
         ov[r, c] = np.fmin(ov[r, c], z)

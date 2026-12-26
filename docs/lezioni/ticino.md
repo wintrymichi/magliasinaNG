@@ -2331,6 +2331,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   square that meets the shell, `cap()` closed only what lay beside the tube, so the hillside ended up to 1.5 m over the shell with nothing under its
   edge. In a zone the cap now also covers the tube where the ground is higher than the shell, and comes down onto it. A test that looks from
   straight above (highest up face on a grid) finds no hole there: look from the driver's eye. Caps no longer reach into ANY tube beside (`beside`).
+- **Walls of an upper road standing in the lane under it (2026-12-26, drive_check on the 87 zones)**: three causes. The side wall of a piece of paving that
+  belongs to the bridge (between two decks) went down to the ground through the lower lane (Chiasso, ti_2_m3, 13073, -16761): over a lane it now ends HANG m
+  under the piece, with an underside (`Network.over_a_lane`, `road_mesh.underside`). A sliver 1 cm wide had one corner on the lane and one on the deck, 6 m
+  higher (Castione, ti_2_3, 13067, 25790): `no_tongues`. A slip road beside the end of a bridge was "under the ground" by more than LANE_CUT, because the terrain
+  model there is the abutment, and was lifted onto it, 5 m (A13 at Roveredo, 12486, 25395): `under_a_bridge`.
+- Trying the paving of one place takes a minute, not a build: the work files of a zone (`zone_probe.txt`) and mesh_tile on the one or two tiles round the point.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
