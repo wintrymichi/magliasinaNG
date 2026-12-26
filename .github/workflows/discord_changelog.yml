@@ -1,10 +1,11 @@
-# Posts the short changelog of every new stable version of the map in michi's Discord channel, through a webhook of
-# that channel (beamng/release/discord_changelog.py, no server needed). It runs
+# Posts the announcement of every new stable version of the map (docs/discord/vX.Y.md, written by hand in Italian) in
+# michi's Discord channel, through a webhook of that channel (beamng/release/discord_changelog.py, no server). It runs
 #   - after release.yml: a release created with the GITHUB_TOKEN of a workflow starts no "release" event, so this
 #     follows the run instead. A run can fail after it has created the release (v3.4), so its result does not matter:
 #     what counts is that the latest release was published after the run started. Otherwise nothing is sent.
 #   - when a person publishes a release by hand;
-#   - by hand, for one tag; "dry_run" only prints the message in the log.
+#   - by hand, for one tag; "dry_run" only prints the message in the log, "edit" rewrites a message sent before (its id is
+#     in the log of the run that sent it).
 # Nightlies, the launcher and the other tags that are not vX.Y are never announced.
 # The address of the webhook is the repository secret DISCORD_CHANGELOG_WEBHOOK; without it nothing is sent.
 name: Discord changelog
@@ -19,11 +20,17 @@ on:
     inputs:
       tag:
         description: "Release tag, for example v3.5"
-        required: true
+        default: ""
+      news:
+        description: "Or a text that is no release: the name of a file in docs/discord, for example ticino"
+        default: ""
       dry_run:
         description: "Only print the message, send nothing"
         type: boolean
         default: true
+      edit:
+        description: "Id of a message to rewrite (empty: a new message)"
+        default: ""
 
 permissions:
   contents: read
@@ -41,15 +48,20 @@ jobs:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
       SINCE: ${{ github.event.workflow_run.run_started_at }}
-      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+      NEWS: ${{ inputs.news }}
+      EDIT: ${{ inputs.edit }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
       - name: Post
         run: |
           args=()
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -z "$TAG$NEWS" ]; then echo "::error::give a tag or a news"; exit 1; fi
+          if [ -n "$NEWS" ]; then args+=(--news "$NEWS"); fi
           if [ -n "$TAG" ]; then args+=(--tag "$TAG"); fi
           if [ -n "$SINCE" ]; then args+=(--since "$SINCE"); fi
           if [ -n "$COMMIT" ]; then args+=(--commit "$COMMIT"); fi
+          if [ -n "$EDIT" ]; then args+=(--edit "$EDIT"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           python3 beamng/release/discord_changelog.py "${args[@]}"
