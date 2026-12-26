@@ -263,7 +263,8 @@
           <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
           <!-- the race on the aerial photo (Assets/races, a click makes it bigger), its numbers and its heights (MainWindow.CronoTicino.cs) -->
           <Border x:Name="CronoTrack" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,14">
-            <DockPanel>
+            <!-- a fixed height: the stretched heights would ask for their own size and push the footer out -->
+            <DockPanel Height="192">
               <Border x:Name="CronoPhoto" DockPanel.Dock="Left" Width="352" Height="192" CornerRadius="8,0,0,8" Cursor="Hand" MouseLeftButtonUp="CronoPhoto_Click">
                 <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="#B3101110" CornerRadius="6" Padding="7,5" Margin="8">
                   <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="White"/>

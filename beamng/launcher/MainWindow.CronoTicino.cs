@@ -156,7 +156,7 @@ namespace MagliasinaLauncher
             if (shownRace == null) return;
             var all = CronoOnTicino ? TicinoRaces.All : TicinoRaces.Malcantone;
             viewerPhotos = null;
-            pictures = all.Select(r => new KeyValuePair<string, string>(r.Name + "  ·  " + Km(r.Length), PictureOf(r))).ToList();
+            pictures = all.Select(r => new KeyValuePair<string, string>((CronoOnTicino ? r.Name : Crono.Find(r.Id).Name) + "  ·  " + Km(r.Length), PictureOf(r))).ToList();
             galleryFor = null;
             OpenViewer(all.IndexOf(shownRace));
         }
