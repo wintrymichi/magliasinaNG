@@ -2298,7 +2298,26 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
+## The arena, the campus and the funicular of Lugano (2026-12-25, `lugano_tre`)
+
+- **Look for the news of a place before the model**: the survey still has the old stadium of Cornaredo and only the raw volume of the new arena. Asked of the
+  web, the old one came down from July 2026 and the new one opened. The survey's ring had become plastered houses with shutters round a yard.
+- **Coordinates guessed for the photo run were wrong** (the lower station of the funicular 130 m off): 648 pictures of the wrong street. Take the place from the
+  OpenStreetMap data of a first small run, then ask for the photos.
+- The dressing of case_auto stands up to 1.5 m before a wall: the outline of a building made anew needs 1.4-1.8 m round it, or shutters and
+  window frames stay in the air. `FACADES` that keep the walls take 2.2 m already.
+- A camera of render3d set at "ground + 1.7 m" is UNDER a floor laid above the ground (the pitch, 0-2 m over the terrain): it shows the asphalt below.
+- `Frame(a, b)`: v is on the left of a -> b. The rows of solar panels of the hall went over the pitch because they were laid at negative v (outside).
+- One shape for the whole funicular would be 1.3 km long and never culled: three groups (`lugano_funi_basso`, `_medio`, `_alto`), each with its own atlas.
+- An atlas overflows sooner when tall and flat pictures come mixed: `lugano_tre.packed` puts them in by height (2,310 rows became fewer than 2,048).
+- `from comp import *` in a scratch script brought the pipeline's `osm` module in place of my own `osm.py`: never name a scratch file like a pipeline module.
+- The track of the funicular was in the level already (railway.py): look with `level_shapes` before modelling something that "is missing".
+- The first trial of the swap left 162 collision triangles of the old stands in the arena (invisible walls on the pitch): `swap_buildings.py` did
+  not touch the `_col.cdae` shapes before commit 8108cde2. After a swap count the `_col` triangles inside the new outlines: it must be 0.
+- Street props (drums, bins) are in `main/**/items.level.json`, not in the forest, while the level is built: `clear_trees` takes them there too.
+- `level_check.py` started before the swap had ended listed 200 shapes "not compiled": they are the swap's stand-ins. Wait for the line `swap: `.
+- The tests run with the variables of a zone in the shell (MAGLIASO_ZONE...) fail 8 of 500: run them in a clean shell.
+
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step

@@ -1,0 +1,62 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the stadium of Cornaredo, the USI campus and
+# the funicular of Monte Brè at Lugano, to model them by hand (2026-12-26): zips on the DRAFT release "foto-lugano-tre" (not
+# public, never in git). Started by beamng/verifica/lugano_tre/foto_stamp.txt.
+name: foto lugano tre (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-1qod5w]
+    paths:
+      - beamng/verifica/lugano_tre/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-lugano-tre >/dev/null 2>&1 || gh release create foto-lugano-tre --draft --target "$GITHUB_SHA" \
+            --title "foto-lugano-tre (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # first run (2026-12-25): stadio 7085 3678 r 260, usi 6872 2262 r 200, funi_valle 7930 1649, funi_mezzo 8312 1946, funi_monte 9068 2083
+          - {name: funi_cassarate, x: 7803, y: 1786, r: 120, h: 120, hx: 150, hy: 150, cats: ''}
+          - {name: funi_suvigliana, x: 8005, y: 1858, r: 130, h: 130, hx: 150, hy: 150, cats: ''}
+          - {name: funi_linea, x: 8420, y: 2080, r: 60, h: 320, hx: 650, hy: 340, cats: ''}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          N=${{ matrix.name }}
+          python site_survey.py "$RUNNER_TEMP/rilievo_$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.hx }} ${{ matrix.hy }}
+          cd "$RUNNER_TEMP" && zip -qr "rilievo_$N.zip" "rilievo_$N" && gh release upload foto-lugano-tre "rilievo_$N.zip" --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          N=${{ matrix.name }}
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_$N.zip" "$N" && gh release upload foto-lugano-tre "foto_$N.zip" --clobber
