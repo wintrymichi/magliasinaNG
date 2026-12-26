@@ -34,7 +34,7 @@ def textures():
     A.put("fin", cz.finestra(170, 240, rng, frame=brown, leaves=2, trans=0.4, curtain=0.25))
     A.put("fin_s", cz.finestra(120, 140, rng, frame=(82, 60, 46), leaves=1, base=(34, 34, 34), sky=14))
     A.put("fin_b", cz.finestra(170, 240, rng, frame=white, leaves=2, trans=0.4, curtain=0.3))
-    A.put("vetrata", cz.vetrina(220, 370, rng, frame=brown, panes=2, trans=0.24))
+    A.put("vetrata", cz.vetrina(220, 370, rng, frame=brown, panes=2, trans=0.24, inside=None, base=(44, 46, 48), sky=20))
     A.put("porta", panel_door(180, 370, (92, 62, 44), leaves=1))
     A.put("portone", panel_door(260, 480, (84, 44, 34)))
     A.put("vetro", ck.glass(200, 240, rng, base=(38, 40, 44), sky=18))
@@ -90,11 +90,11 @@ def affresco(rng):
     """The faded fresco of the lunette: the Madonna among angels and clouds."""
     im = soft(rng, 420, 340, [(206, 196, 176), (188, 184, 176), (216, 190, 160), (196, 170, 146), (170, 178, 184)])
     k = ImageDraw.Draw(im)
-    figure(k, 210, 110, 170, (150, 78, 66), (92, 112, 140))
+    figure(k, 210, 110, 170, (176, 122, 104), (132, 142, 154))
     for x, y in ((90, 200), (330, 200), (130, 110), (296, 112)):
         k.ellipse([x - 15, y - 16, x + 15, y + 16], fill=(212, 174, 144))
         k.ellipse([x - 32, y + 12, x + 32, y + 64], fill=(196, 160, 118))
-    im = im.filter(ImageFilter.GaussianBlur(2.4))
+    im = im.filter(ImageFilter.GaussianBlur(5))
     a = np.asarray(im, float) + rng.normal(0, 7, (340, 420, 1))
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
 
@@ -159,9 +159,10 @@ def lavertezzo_step(root, report=None):
         return None
     from cadenazzo_strada import write
     from lavertezzo_gola import gorge_in
-    from lavertezzo_chiesa import old_square
+    from lavertezzo_chiesa import lower, old_square
     from lavertezzo_ponte import old_bridge
     rep = {"gorge": gorge_in(root)}
+    rep["ground_square"] = lower(root)
     zi = bng.LevelFiles(root)
     new, rep["old_pieces"] = lk.clean(zi, lv, lambda c, grp: old_bridge(c, grp) | old_square(c, grp))
     write(zi, new)

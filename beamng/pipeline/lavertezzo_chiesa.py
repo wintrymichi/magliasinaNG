@@ -1,6 +1,7 @@
 """The church of the Beata Vergine degli Angeli at Lavertezzo with its bell tower, the cobbled ramp and the wall round
 the square, the ossuary and the small chapel (step "lavertezzo"). Outline, heights and roof from swisstopo's survey,
 looks from free photos (docs/lavertezzo_foto.md)."""
+import json
 import math
 
 import gottardo_kit as gk
@@ -29,7 +30,7 @@ def qs(*P):
 
 # the ramp and the square; its south-west edge is the top of the wall along the road
 RAMP_S = ((-21.0, 1.4), (-18.2, 0.0), (-15.0, -1.7), (-12.0, -3.2), (-9.0, -4.4), (-5.0, -5.6), (-1.5, -6.5), (4.0, -7.7), (10.0, -8.8), (15.0, -9.5), (18.5, -9.5))
-RAMP_N = ((-23.5, 8.6), (-19.0, 8.8), (-14.0, 9.0), (-9.0, 9.2), (-1.2, 9.4), (4.0, 9.4))
+RAMP_N = ((-23.5, 6.2), (-19.0, 6.3), (-14.0, 6.6), (-9.0, 7.6), (-5.0, 8.6), (-1.2, 9.4), (4.0, 9.4))
 STEPS = ((-18.6, 538.5, 538.85), (-15.4, 539.2, 539.5), (-12.2, 539.85, 540.2), (-9.0, 540.55, 540.85), (-5.8, 541.2, 541.45))   # a of the steps, foot, top
 
 
@@ -55,8 +56,8 @@ class Chiesa(Casa):
     K = gk.ccw(qs((18.3, 5.3), (27.6, 5.3), (27.6, 10.1), (18.3, 10.1)))
     E = gk.ccw(qs((0.4, 5.3), (6.3, 5.3), (6.3, 6.9), (0.4, 6.9)))
     W = gk.ccw(qs((6.3, 5.3), (10.8, 5.3), (10.8, 9.8), (6.3, 9.8)))                    # the tower
-    MORE = (S, N, K, E, W)
-    ZLO, ZHI = 537.6, 580.0
+    MORE = (S, N, K, E, W, qs((-3.8, -7.4), (0.0, -7.4), (0.0, 7.4), (-3.8, 7.4)))
+    ZLO, ZHI = 530.0, 580.0
 
     def draw(self, m, d, A):
         ln = lambda p, r: (q(*p), q(*r))
@@ -107,7 +108,7 @@ class Chiesa(Casa):
         c, L = s.L / 2, s.L
         mid, up, top = 547.95, 552.05, 556.35
         base = SQUARE - 0.02
-        shape = Polygon([(0, z0), (L, z0), (L, up + 0.3), (c, top), (0, up + 0.3)])
+        shape = Polygon([(0, z0), (L, z0), (L, up + 0.45), (c, top + 0.17), (0, up + 0.45)])
         door = rect(c, base + 0.22, 1.7, 3.15)
         eye, high = shapely.Point(c, 546.75).buffer(0.38), shapely.Point(c, 554.55).buffer(0.34)
         tre = trefoil(c, 548.85, 0.95)
@@ -146,7 +147,7 @@ class Chiesa(Casa):
         ring = Polygon([(c - 1.5, z - 0.5), *[(c + 1.5 * math.cos(x), z + 1.5 * math.sin(x)) for x in t], (c + 1.5, z - 0.5)]).difference(fresco)
         plate(ring, 0.12)
         # the pediment under its slabs
-        self.band(m, s, [(-0.35, up + 0.02), (c, top - 0.02), (L + 0.35, up + 0.02)], 0.5, pc, h=0.34)
+        self.band(m, s, [(-0.5, up - 0.15), (c, top - 0.06), (L + 0.5, up - 0.15)], 0.5, pc, h=0.34)
         for g in self.slabs([(-0.55, up + 0.05), (c, top + 0.18), (L + 0.55, up + 0.05)]):
             s.plate(m, g, hue(LASTRA, ROOF), -0.6, 0.66, LASTRA, 2.0)
         # the stucco round the windows, the door between its scrolls
@@ -240,8 +241,8 @@ def trefoil(x, z, r):
 # ------------------------------------------------------------------ the ramp, the square, the wall along the road
 class Sagrato(Casa):
     P = [tuple(p) for p in np.array(ramp_area().exterior.coords)[:-1]]
-    GROW = 0.0
-    ZLO, ZHI = 536.0, 543.5
+    GROW = 0.7
+    ZLO, ZHI = 530.0, 543.5
 
     def prop_outline(self):
         return self.outline()
@@ -287,8 +288,8 @@ class Sagrato(Casa):
                 self.slab_on(m, s, x0, x1, zz(x0), zz(x1), slab)
         # the low wall on the garden's side and its handrail
         N = [q(*p) for p in RAMP_N]
-        zz = lambda u, v: level((np.array([u, v]) - F0) @ T)
-        gk.low_wall(m, N, zz, 0.55, 0.4, (140, 137, 130), MURO, 2.2, 1.0, GRANITE)
+        zz = lambda u, v: max(level((np.array([u, v]) - F0) @ T), g(*(np.array([u, v]) + 1.6 * B)) - 0.2)       # it holds the garden
+        gk.low_wall(m, N, zz, 0.55, 0.4, (140, 137, 130), MURO, 2.2, 3.2, GRANITE)
         for i in range(len(N) - 2):
             p, r = np.array(N[i]), np.array(N[i + 1])
             n = max(1, int(np.hypot(*(r - p)) / 1.8))
@@ -331,6 +332,7 @@ class Ossario(Casa):
 
 
 class Cappella(Casa):
+    GROW = 2.2
     P = turned((-2866.8, 29615.0), 5.1, 4.7, 162)
 
     def draw(self, m, d, A):
@@ -342,6 +344,37 @@ class Cappella(Casa):
             ops = [(arch(s.L / 2, gz + 0.2, 1.9, 2.7), "affresco")] if i == k else []
             gk.wall(m, d, A, s, roof.under(s, z0), ops, (224, 216, 200), PLASTER, reveal=0.5, frame=((196, 188, 172), 0.16, PLASTER))
         roof.build(m, PIODE, ROOF, th=0.18, trim=(104, 100, 94), soffit=(150, 142, 128), trim_mat=MURO)
+
+
+def lower(root):
+    """The ground under the ramp and the square goes below their stones; the plants on it go; returns (vertices changed, plants gone)."""
+    import bng
+    import stazione_ponte_tresa as spt
+    from cadenazzo_strada import write
+    from config import LEVEL_NAME
+    zi = bng.LevelFiles(root)
+    ter = spt.Terrain(zi, f"levels/{LEVEL_NAME}")
+    area = shapely.affinity.translate(ramp_area(), -2846.0, 29588.0)
+    r, c, X, Y, H = ter.window(area.bounds)
+    a = (X + 2846.0 - F0[0]) * T[0] + (Y - 29588.0 - F0[1]) * T[1]
+    low = np.vectorize(lambda x: level(x - ter.sq))(a) - 0.3
+    k = shapely.contains_xy(area.buffer(0.3), X, Y) & (low < H)
+    q_ = np.round((np.where(k, low, H) - ter.z0) / ter.maxh * 65535).clip(0, 65535).astype("<u2")
+    ter.q[r, c] = np.where(k, q_, ter.q[r, c])
+    new, gone = {ter.name: bytes(ter.data)}, 0
+    for f in zi.namelist():                                   # no tufts through the cobbles
+        if not (f.startswith(f"levels/{LEVEL_NAME}/forest/") and f.endswith(".forest4.json")):
+            continue
+        L = [x for x in zi.read(f).decode("utf-8").splitlines() if x.strip()]
+        if not L:
+            continue
+        P = np.array([json.loads(x)["pos"] for x in L], float).reshape(-1, 3)
+        bad = shapely.contains_xy(area.buffer(0.4), P[:, 0], P[:, 1])
+        if bad.any():
+            gone += int(bad.sum())
+            new[f] = "".join(x + "\n" for x, b in zip(L, bad) if not b).encode("utf-8")
+    write(zi, new)
+    return int(k.sum()), gone
 
 
 def old_square(c, group):

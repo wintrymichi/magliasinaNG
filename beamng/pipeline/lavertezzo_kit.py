@@ -25,7 +25,7 @@ GROUP = "lavertezzo"
 ORIGIN = (-2846.0, 29588.0)
 FRAME = Frame(ORIGIN, (ORIGIN[0] + 1.0, ORIGIN[1]))
 MURO, LASTRA, PIODE = "mp_kit_muro", "mp_kit_lastra", "bld_roof_piode"
-gk.MEAN.update({MURO: (150.0, 147.0, 140.0), LASTRA: (170.0, 170.0, 168.0)})
+gk.MEAN.update({MURO: (190.0, 187.0, 180.0), LASTRA: (170.0, 170.0, 168.0)})
 gk.TILE.update({MURO: 2.6, LASTRA: 2.0})
 GNEISS = (158, 154, 145)                        # the walls of the village
 ROOF = (122, 118, 112)                          # its piode
@@ -56,7 +56,7 @@ class Casa:
     P = ()
     MORE = ()                             # further outlines to cut
     ZLO, ZHI = 505.0, 590.0
-    GROW = 0.9
+    GROW = 1.5
 
     def outline(self):
         return shapely.unary_union([Polygon(p).buffer(self.GROW) for p in (self.P, *self.MORE)])
@@ -201,7 +201,7 @@ def muro(rng, n=1024):
     joint = np.clip(1 - hgt / 0.55, 0, 1)
     v = v * (1 - 0.52 * joint)
     c = np.stack([v + warm[ids], v, v - warm[ids] - 6 * (1 - joint)], -1)
-    c *= (np.array([150.0, 147.0, 140.0]) / c.reshape(-1, 3).mean(0))
+    c *= (np.array([190.0, 187.0, 180.0]) / c.reshape(-1, 3).mean(0))
     H = hgt * 5.0 + fine * 0.35
     dx, dy = (np.roll(H, 1, 1) - np.roll(H, -1, 1)) / 2, (np.roll(H, 1, 0) - np.roll(H, -1, 0)) / 2
     N = np.stack([dx, -dy, np.ones_like(dx) * 1.6], -1)

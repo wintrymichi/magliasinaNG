@@ -39,23 +39,37 @@ class Casetta(Casa):
         for i, (c, L, W, az, ze, zr, kind) in enumerate(self.BLOCKS):
             P = turned(self.level(c), L, W, az)
             h = heading(az)
+            if kind == "flat":                                # a terrace of stone slabs
+                self.terrace(m, d, A, i, P, h, ze)
+                continue
             if kind == "gable":
                 roof = gk.gable(P, h, ze, zr, over=self.OVER)
             else:
                 roof = gk.eaves(P, ze, (zr - ze) / (W / 2), over=self.OVER)
             self.roofs.append(roof)
             z0 = self.foot(P)
-            right = np.array([h[1], -h[0]])
             for s in gk.sides(P):
-                name = max(("f", h), ("b", -h), ("r", right), ("l", -right), key=lambda x: x[1] @ s.n)[0]
-                self.sides[i, name] = s
+                name = self.named(i, s, h)
                 self.wall(m, d, A, s, roof.under(s, z0), self.WIN.get((i, name), ()))
                 if kind == "hip" or name in "rl":
-                    self.rafters(s, ze - 0.05, self.OVER - 0.08)
+                    self.rafters(s, ze - 0.17 - self.OVER * (zr - ze) / (W / 2), self.OVER - 0.08)
             self.slabs(m, d, roof)
         for x, y, z0, z1 in self.FLUES:
             self.flue(x, y, z0, z1)
         self.more(m, d, A)
+
+    def named(self, i, s, h):
+        right = np.array([h[1], -h[0]])
+        name = max(("f", h), ("b", -h), ("r", right), ("l", -right), key=lambda x: x[1] @ s.n)[0]
+        self.sides[i, name] = s
+        return name
+
+    def terrace(self, m, d, A, i, P, h, z):
+        z0 = self.foot(P)
+        for s in gk.sides(P):
+            self.wall(m, d, A, s, box(0, z0, s.L, z), self.WIN.get((i, self.named(i, s, h)), ()))
+        rim = [tuple(x) for x in np.array(Polygon(P).buffer(0.12, join_style="mitre").exterior.coords)[:-1]]
+        m.prism(LASTRA, rim, z, z + 0.12, hue(LASTRA, (164, 160, 152)), 2.0, bottom=True)
 
     def slabs(self, m, d, roof):
         roof.build(m, PIODE, tuple(np.array(ROOF) * self.rng.uniform(0.9, 1.08)), th=0.17, trim=(108, 104, 98), soffit=(112, 88, 66), trim_mat=MURO)
@@ -142,7 +156,7 @@ def _bassa(self, m, d, A):
 
 
 BASSA = house("CasaBassa", [((12.6, -12.2), 19.0, 5.8, 73, 540.8, 543.0, "gable")],
-              {(0, "r"): [(537.0, "n.p.n"), (539.0, "n.n.n.n")], (0, "l"): [(539.2, "n..n..n")], (0, "b"): [(537.4, "ff"), (0, "p.")], (0, "f"): [(538.8, "n")]},
+              {(0, "r"): [(537.0, "n.p.n"), (539.0, "n.n.n.n")], (0, "l"): [(539.2, "n..n..n")], (0, "b"): [(537.6, "..n."), (0, "p..")], (0, "f"): [(538.8, "n")]},
               more=_bassa, MAT=MURO, COL=GNEISS, FLUES=((16.0, -10.6, 542.0, 544.0),),
               OLD=([(8.4, -9.4), (7.0, -12.0), (3.2, -13.5), (4.0, -17.7), (22.6, -12.0), (21.4, -6.2)],))
 BEIGE_ = house("CasaBeige", [((15.9, 0.6), 13.4, 6.4, 168, 549.0, 551.6, "hip")],
@@ -169,7 +183,7 @@ GRIGIA = house("CasaGrigia", [((24.4, 1.8), 9.0, 5.0, 80, 544.3, 545.9, "gable")
                OLD=([(17.9, 3.9), (19.5, -4.6), (28.6, -4.5), (34.5, -1.8), (33.3, 3.2), (32.4, 6.5)],))
 SASSI = house("CasaSassi", [((28.0, -14.1), 8.2, 6.0, 158, 539.4, 541.4, "gable")],
               {(0, "f"): [(535.6, "np"), (538.6, "n")], (0, "r"): [(537.0, "s.n")], (0, "l"): [(537.0, "n.s")], (0, "b"): [(537.4, "p")]},
-              MAT=MURO, COL=DARK, OLD=([(26.6, -19.2), (23.5, -11.4), (29.3, -9.0), (32.5, -16.8)],))
+              MAT=MURO, COL=DARK, OLD=([(26.6, -19.2), (23.5, -11.4), (29.3, -9.0), (32.5, -16.8)], [(33.9, -11.0), (29.3, -12.5), (28.1, -8.6), (32.7, -7.2)]))
 
 
 def _loggia(self, m, d, A):
@@ -224,9 +238,11 @@ def _posta(self, m, d, A):
         a.box(m, x - 0.04, x + 0.04, 536.0, 539.2, (214, 214, 210), 0.2, 0.12, METAL)
 
 
-POSTA = house("RistorantePosta", [((-24.5, -8.6), 12.6, 10.3, 147, 543.3, 546.7, "hip"), ((-17.4, -16.5), 7.4, 4.0, 62, 537.2, 537.5, "gable")],
+POSTA = house("RistorantePosta", [((-24.5, -8.6), 12.6, 10.3, 147, 543.3, 546.7, "hip"), ((-17.4, -16.5), 7.4, 4.0, 62, 537.1, 537.1, "flat"),
+                                 ((-27.7, -16.0), 7.6, 6.6, 147, 540.4, 540.4, "flat")],
               {(0, "l"): [(0, "g.p.g"), (540.9, "wwwww")], (0, "f"): [(537.8, "w..w"), (540.9, "wwww")], (0, "b"): [(537.8, "ww"), (540.9, "www")],
-               (0, "r"): [(533.6, "v.v.v"), (537.8, "wwwww"), (540.9, "wwwww")]},
+               (0, "r"): [(533.6, "v.v.v"), (537.8, "wwwww"), (541.1, "wwwww")], (2, "f"): [(534.4, "v.v"), (537.7, "w.w")],
+               (2, "r"): [(531.6, "v.v"), (534.4, "v.v"), (537.7, "ww")]},
               more=_posta, COL=(228, 216, 200), SURROUND=(238, 234, 226), SHUT=(118, 72, 50), FLUES=((-26.0, -5.0, 545.0, 547.4), (-22.6, -11.4, 544.9, 547.3)),
               OLD=([(-32.5, -6.2), (-25.4, -17.0), (-16.5, -11.2), (-23.5, -0.2)], [(-21.9, -16.4), (-14.8, -12.7), (-12.8, -16.6), (-19.8, -20.3)]))
 VICINA = house("CasaVicina", [((-34.2, -0.5), 7.6, 5.7, 66, 542.4, 544.5, "gable")],
@@ -249,6 +265,8 @@ NEGOZIO = house("CasaNegozio", [((-39.6, 69.6), 8.2, 6.4, 124, 543.7, 545.7, "ga
                 {(0, "b"): [(0, "g.p"), (541.6, "ff")], (0, "l"): [(541.0, "f.f")], (0, "r"): [(541.0, "f")], (1, "r"): [(541.8, "f.f.f")], (1, "b"): [(0, "g"), (541.6, "ff")]},
                 COL=(226, 212, 186), FEET=(538.9, GNEISS),
                 OLD=([(-32.1, 73.1), (-34.7, 69.2), (-39.5, 72.5), (-43.1, 67.2), (-38.2, 63.9), (-40.0, 61.3), (-35.5, 58.3), (-27.6, 70.1)],))
+FERMATA = house("Fermata", [((-47.6, 67.2), 5.4, 4.0, 57, 542.4, 544.1, "gable")], {(0, "r"): [(0, "aa")], (0, "f"): [(539.6, "s")]}, MAT=MURO, COL=GNEISS,
+                OLD=([(-51.6, 67.8), (-46.0, 71.1), (-43.5, 66.8), (-49.0, 63.5)],))
 POSTEGGIO = house("CasaPosteggio", [((-46.6, 83.0), 8.8, 11.6, 44, 544.3, 548.0, "gable")],
                   {(0, "b"): [(0, "a.p.a"), (541.7, "f.g.f"), (545.0, "f")], (0, "l"): [(541.7, "ff")], (0, "r"): [(541.7, "ff")], (0, "f"): [(544.8, "f")]},
                   COL=WHITE, FEET=(541.0, GNEISS))
@@ -296,14 +314,16 @@ def _grotto(self, m, d, A):
 GROTTO = house("GrottoPonte", [((-287.4, 161.6), 14.0, 8.0, 122, 553.9, 555.9, "gable")],
                {(0, "r"): [(0, "g.p.g"), (551.8, "f.f.f.f")], (0, "l"): [(552.0, "f.f.f")], (0, "f"): [(551.6, "ff")], (0, "b"): [(551.6, "ff")]},
                more=_grotto, MAT=MURO, COL=PALE, FLUES=((-290.0, 163.6, 555.0, 557.2),),
-               OLD=([(-277.8, 164.8), (-284.6, 154.0), (-290.9, 157.9), (-296.2, 163.1), (-292.8, 168.5), (-286.9, 164.9), (-284.4, 168.9)],))
+               OLD=([(-277.8, 164.8), (-284.6, 154.0), (-290.9, 157.9), (-296.2, 163.1), (-292.8, 168.5), (-286.9, 164.9), (-284.4, 168.9)],
+                    [(-298.4, 162.6), (-294.4, 170.0), (-291.0, 168.4), (-295.4, 161.0)], [(-284.8, 151.0), (-297.4, 158.8), (-295.0, 162.0), (-283.0, 154.6)]))
 OVIGA = [
     house("Oviga1", [((-334.3, 166.7), 11.6, 7.2, 111, 560.8, 562.4, "gable")], {(0, "r"): [(558.6, "f.f.f")], (0, "f"): [(558.6, "ff")], (0, "b"): [(558.6, "f")]}, MAT=MURO, COL=PALE),
     house("Oviga2", [((-316.3, 151.2), 11.0, 7.4, 132, 565.4, 567.5, "gable")],
           {(0, "r"): [(560.6, "f.p.f"), (563.2, "f.f.f")], (0, "f"): [(560.8, "ff"), (563.2, "ff")], (0, "b"): [(563.2, "f")]}, COL=WHITE, FEET=(560.4, GNEISS),
-          OLD=([(-318.7, 158.1), (-309.8, 150.3), (-316.0, 143.3), (-319.6, 146.4), (-317.7, 148.6), (-323.0, 153.2)],)),
+          OLD=([(-318.7, 158.1), (-309.8, 150.3), (-316.0, 143.3), (-319.6, 146.4), (-317.7, 148.6), (-323.0, 153.2)], [(-322.2, 148.8), (-317.6, 144.6), (-316.8, 145.6), (-321.4, 149.6)])),
     house("Oviga3", [((-331.0, 144.9), 15.4, 7.8, 30, 566.7, 569.8, "gable")],
-          {(0, "r"): [(562.0, "f.f.f"), (564.6, "f.f.f.f")], (0, "f"): [(564.6, "ff"), (567.2, "n")], (0, "b"): [(564.6, "ff")]}, MAT=MURO, COL=GNEISS),
+          {(0, "r"): [(562.0, "f.f.f"), (564.6, "f.f.f.f")], (0, "f"): [(564.6, "ff"), (567.2, "n")], (0, "b"): [(564.6, "ff")]}, MAT=MURO, COL=GNEISS,
+          OLD=([(-331.0, 155.6), (-322.8, 150.8), (-323.4, 149.6), (-331.6, 154.4)],)),
     house("Oviga4", [((-302.7, 152.3), 6.2, 5.2, 139, 562.4, 564.6, "gable")], {(0, "r"): [(557.8, "p"), (560.4, "f.f")], (0, "f"): [(557.6, "n"), (560.4, "n")]}, MAT=MURO, COL=DARK),
     house("Oviga5", [((-320.2, 165.0), 8.2, 5.8, 27, 560.7, 562.1, "gable")], {(0, "r"): [(558.4, "f.f")], (0, "f"): [(558.6, "n")]}, MAT=MURO, COL=GNEISS),
     house("Oviga6", [((-325.3, 156.8), 5.8, 5.6, 28, 565.8, 568.5, "gable")], {(0, "r"): [(560.8, "p"), (563.4, "ff")], (0, "f"): [(563.4, "f")], (0, "b"): [(563.4, "f")]}, COL=(224, 214, 196)),
@@ -311,5 +331,6 @@ OVIGA = [
           MAT=MURO, COL=PALE, OLD=([(-328.5, 178.6), (-331.3, 171.3), (-341.6, 175.3), (-338.3, 183.2)],)),
     house("Oviga8", [((-326.1, 178.6), 8.2, 5.0, 20, 558.3, 560.3, "gable")], {(0, "r"): [(556.0, "f.p")], (0, "f"): [(556.4, "n")]}, MAT=MURO, COL=GNEISS)]
 
-PIECES = (ALTA, FIENILE, BASSA, BEIGE_, DIETRO, GRIGIA, SASSI, LOGGIA, PORTICO, LEGNAIA, BALCONATA, POSTA, VICINA, RUSTICO, LUNGA, NEGOZIO, POSTEGGIO, PONTE,
+OSTERIA.prop_outline = lambda self: self.outline().buffer(7.0)
+PIECES = (ALTA, FIENILE, BASSA, BEIGE_, DIETRO, GRIGIA, SASSI, LOGGIA, PORTICO, LEGNAIA, BALCONATA, POSTA, VICINA, RUSTICO, LUNGA, NEGOZIO, FERMATA, POSTEGGIO, PONTE,
           OSTERIA, GROTTO, *OVIGA)
