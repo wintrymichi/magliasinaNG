@@ -63,3 +63,11 @@ def test_a_face_without_a_surface_in_the_gate_goes_and_beside_it_stays():
     P = np.array([[-10, 30, 101.0], [10, 30, 101], [0, 30, 101], [9, 40, 99], [12, 40, 99], [9, 40, 102], [9, 41, 99], [11, 41, 99], [10, 41, 99]], float)
     F = run(P, np.arange(9).reshape(-1, 3), tp.opened(g, shapely.STRtree([b[0] for b in g])))
     assert len(F) == 2 and F[:, :, 0].min() >= 9
+
+
+def test_an_embankment_is_cut_as_wide_as_the_road_and_further_along():
+    e = event(kind="low", width=8.2)
+    (narrow, _, _), = lc.gates([e], [ROAD])
+    (wide, _, _), = lc.gates([e], [ROAD], lc.RAIL_LANE, lc.RAIL_MORE)
+    assert np.allclose(narrow.bounds[::2], (-2.2, 2.2)) and np.allclose(wide.bounds[::2], (-4.1, 4.1))
+    assert wide.bounds[3] - wide.bounds[1] > narrow.bounds[3] - narrow.bounds[1] + 10

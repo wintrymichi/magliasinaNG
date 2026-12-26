@@ -2402,6 +2402,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Left**: the A2's paving reaches 0.4 m from the line of the lane under it at Chiasso (12870, -16765: 0.6 m high for 7 m, the lane's other half is free):
   the survey's border runs along that line. The outer 1-2 m of a hairpin (ti_m3_8 -23895, 60818) hang down to the lane 7 m under it: a survey strip
   between the two is filled from both and pulls the road's edge along; the middle of the road is right.
+- **The ballast of a railway hung into the motorway tunnel under it (Piottino, ti_m1_7 -10311, 55113)**: `cut_meshes` cleared it only from underpass boxes,
+  now from every road tube. The side of an embankment over half the road beside its bridge (Dazio, -4895, 52954): `lane_clear` cuts railway shapes too.
+- **Two copies of my check script ran at once and deleted each other's folders**: 11 zones came out with "0 faults" that nobody had read, among them the
+  Piottino. One instance only (`flock`), a folder of its own, and FAILED where the log has no `drive_check: {` line.
 - **"All zones built" was said while ti_1_0 still ran**: a zip that is missing gives drive_check nothing to read and the comparison then prints "v39 0".
   Count the zips in the draft against the 87 names before the check, and look for a Traceback in every log.
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and

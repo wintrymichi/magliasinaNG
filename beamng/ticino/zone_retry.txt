@@ -1,4 +1,3 @@
 # zones of a retry
-ti_m1_2
-ti_2_m3
-ti_m2_9
+ti_m1_7
+ti_m5_8

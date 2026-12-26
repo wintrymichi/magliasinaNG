@@ -22,11 +22,14 @@ CLEAR = 3.4                 # m over the road up to which it goes
 MORE = 1.5                  # m along the road before and after the place
 PLAIN = 2.7                 # m, least width of a road (paths stay as they are)
 WHOLE = 6.0                 # m, a loose piece up to this size goes as a whole
-CUT = ("/shapes/buildings/", "/shapes/walls/", "/shapes/fences/")
+RAIL = "/shapes/railway/"   # the side of an embankment beside its bridge lay over half the road (ti_m1_7 -4895, 52954): cut as wide as the
+RAIL_LANE = (1.5, 6.0)      # road, half of it within these, and RAIL_MORE m before and after the place
+RAIL_MORE = 8.0
+CUT = ("/shapes/buildings/", "/shapes/walls/", "/shapes/fences/", RAIL)
 LOOSE = ("/props/shopfronts/", "/props/street_life/")
 
 
-def gates(events, objs):
+def gates(events, objs, lane=LANE, more=MORE):
     """[(polygon, bottom, top)] of the lanes to clear, from the events of drive_check and the AI roads."""
     out = []
     for e in events:
@@ -40,11 +43,11 @@ def gates(events, objs):
             if not len(d) or d.min() > 1.0:
                 continue
             i = int(d.argmin())
-            n = int(np.ceil((e["length"] + MORE) / drive_check.STEP))
+            n = int(np.ceil((e["length"] + more) / drive_check.STEP))
             P = S[max(0, i - n):i + n + 1]
             if len(P) < 2:
                 continue
-            band = shapely.LineString(P[:, :2]).buffer(float(np.clip(e["width"] / 2, *LANE)), cap_style="flat", join_style="mitre")
+            band = shapely.LineString(P[:, :2]).buffer(float(np.clip(e["width"] / 2, *lane)), cap_style="flat", join_style="mitre")
             out.append((band, float(P[:, 2].min()) + KNEE, float(P[:, 2].max()) + CLEAR))
             break
     return out
@@ -89,10 +92,12 @@ def clear_level(zi, lv):
     rows = {n: ls.read_rows(zi, n) for n in names}
     roads = [o for n in names if "/MissionGroup/AIRoads/" in n for o in rows[n]
              if o.get("class") == "DecalRoad" and len(o.get("nodes", [])) > 1]
-    boxes = gates(drive_check.check(zi, lv)["events"], roads)
+    events = drive_check.check(zi, lv)["events"]
+    boxes = gates(events, roads)
     if not boxes:
         return {}, {"gates": 0, "shapes": []}
-    tree = shapely.STRtree([b[0] for b in boxes])
+    wide = gates(events, roads, RAIL_LANE, RAIL_MORE)
+    tree, wide_tree = (shapely.STRtree([b[0] for b in q]) for q in (boxes, wide))
     place = {}
     for n in names:
         for o in rows[n]:
@@ -108,6 +113,8 @@ def clear_level(zi, lv):
         s = ls.Shape(f, o.get("position"), o.get("rotationMatrix"), o.get("scale"), "", None, None)
         if s.rot is not None and not np.allclose(s.rot, np.eye(3)):
             return f, None
+        if RAIL in f:
+            return f, ls.mended(zi, s, tp.opened(wide, wide_tree))
         return f, ls.mended(zi, s, without(gate, tree) if any(g in f for g in LOOSE) else tp.opened(gate, tree))
     todo = [(f, r[0]) for f, r in sorted(place.items()) if len(r) == 1]
     out = {f: b for f, b in tilepool.pmap(work, todo, tilepool.level_workers(zi), chunksize=4, label="lane_clear") if b}

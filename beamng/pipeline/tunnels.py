@@ -2188,7 +2188,7 @@ def cut_meshes(lv, tubes, ter, hole_sq):
             if rail and not mat.startswith(BALLAST):
                 return d
             for (x0, y0, x1, y1), tb in zip(boxes, tubes):
-                if rail and not tb.box:
+                if rail and not tb.box and (not ZONE or tb.kind == "rail"):
                     continue
                 m = (c[:, 0] > x0) & (c[:, 0] < x1) & (c[:, 1] > y0) & (c[:, 1] < y1)
                 if not m.any():
