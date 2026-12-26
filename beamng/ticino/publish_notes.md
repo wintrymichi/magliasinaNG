@@ -30,6 +30,7 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 ## Known limitations
 
 - Some short tunnels may still miss a few metres of floor (Göschenen, Steglauitunnel, Brüggwaldbodengalerie).
+- Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - In the other towns too the last buildings appear a little after you arrive.
