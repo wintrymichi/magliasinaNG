@@ -2,7 +2,7 @@
 by category, only CC / public domain files), then site_photos.py (Mapillary, Panoramax, KartaView and the SWISSIMAGE crop).
 Run on GitHub (foto_lugano.yml): the zip goes to a DRAFT release and never into git. Author, licence and page of every
 Commons photo stay in its index_commons.json.
-    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category ...]      (X, Y level coordinates)
+    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category | search:words ...]      (X, Y level coordinates)
 """
 import html, io, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -16,24 +16,18 @@ FREE = re.compile(r"^(cc|public domain|pd|attribution|fal|gfdl)", re.I)
 SIDE = 1600
 
 
-def ask(s, par):
-    """One answer of the API; when it says "too many requests" it is asked again after the time it names."""
-    for k in range(6):
-        time.sleep(1.0)
-        r = s.get(API, params=par, timeout=120)
-        if r.status_code != 429 or k == 5:
-            r.raise_for_status()
-            return r.json()
-        wait = r.headers.get("Retry-After", "")
-        time.sleep(min(int(wait) if wait.isdigit() else 20 * (k + 1), 300))
-
-
 def query(s, **par):
     """All pages of a generator query with their picture, licence and position."""
     out, more = {}, {}
     while True:
-        j = ask(s, {"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
-                    "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more})
+        for k in range(6):                                   # several jobs at once: 429 Too Many Requests
+            r = s.get(API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
+                                   "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more}, timeout=120)
+            if r.status_code != 429:
+                break
+            time.sleep(min(90, int(r.headers.get("Retry-After") or 0) or 10 * (k + 1)))
+        r.raise_for_status()
+        j = r.json()
         for k, p in (j.get("query", {}).get("pages") or {}).items():
             old = out.setdefault(k, {})
             old.update(p)
@@ -51,7 +45,10 @@ def commons(s, x, y, radius, categories):
     pages = query(s, generator="geosearch", ggscoord=f"{lat}|{lon}", ggsradius=int(radius), ggslimit=300, ggsnamespace=6)
     print("commons near:", len(pages), flush=True)
     for c in categories:
-        got = query(s, generator="categorymembers", gcmtitle="Category:" + c, gcmtype="file", gcmlimit=200)
+        if c.startswith("search:"):                          # words of the title or description instead of a category
+            got = query(s, generator="search", gsrsearch=c[7:], gsrnamespace=6, gsrlimit=200)
+        else:
+            got = query(s, generator="categorymembers", gcmtitle="Category:" + c, gcmtype="file", gcmlimit=200)
         print("commons category", c, len(got), flush=True)
         pages += got
     out = {}
