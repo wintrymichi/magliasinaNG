@@ -1148,6 +1148,7 @@ FINISH = [
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
+    ("generoso", "generoso", "generoso_step", {"report": True}),   # the top of Monte Generoso by hand: Fiore di pietra, station, chapel, summit
     ("airolo", "airolo", "airolo_step", {"report": True}),   # Airolo by hand: the station, the church, the houses along the main street
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
