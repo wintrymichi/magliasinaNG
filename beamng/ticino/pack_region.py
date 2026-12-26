@@ -12,12 +12,42 @@ Every zip is complete on its own terms (no file split across two); all of them g
 """
 import argparse
 import os
+import sys
 import time
 import zipfile
 
 import package
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pipeline"))
+import cdae  # noqa: E402
+
 LIMIT_GB = 1.9
+
+
+def _round_shape(path):
+    with open(path, "rb") as f:
+        old = f.read()
+    try:
+        new = cdae.round_directions(old)
+    except cdae.CdaeError:                               # a kind cdae.py does not read (sequences): as it is
+        return 0
+    if new == old:
+        return 0
+    os.remove(path)                                      # a new file: never into a hard-linked original
+    with open(path, "wb") as f:
+        f.write(new)
+    return 1
+
+
+def round_shapes(paths, workers=4):
+    """The normals and tangents of the .cdae files among `paths` rounded (cdae.round_directions, at most 0.012 degrees
+    off; nothing else changes): a fifth less in the zips. Returns the number of files written again."""
+    import multiprocessing as mp
+    todo = sorted({p for p in paths if p.lower().endswith(".cdae")})
+    if workers > 1 and len(todo) > 64:
+        with mp.Pool(workers) as pool:
+            return sum(pool.imap_unordered(_round_shape, todo, chunksize=32))
+    return sum(map(_round_shape, todo))
 
 
 def ordered(out):
@@ -46,8 +76,7 @@ def pack(files, dist, name, limit_gb=LIMIT_GB, level=6):
                 made.append(path)
             path = os.path.join(dist, "%s_%d.zip" % (name, len(made) + 1))
             z = zipfile.ZipFile(path + ".part", "w", zipfile.ZIP_DEFLATED, compresslevel=level, allowZip64=True)
-        z.write(p, n, compress_type=zipfile.ZIP_STORED if n.lower().endswith(package.STORED) or "/blocks/" in n
-                else None)
+        z.write(p, n, compress_type=zipfile.ZIP_STORED if n.lower().endswith(package.STORED) else None)
     if z:
         z.close()
         os.replace(path + ".part", path)
@@ -71,7 +100,7 @@ def pack_fixed(files, path, level=6, limit_gb=LIMIT_GB):
         for p, n in sorted(files, key=lambda t: t[1]):
             zi = zipfile.ZipInfo(n, date_time=FIXED_DATE)
             zi.external_attr = 0o644 << 16
-            stored = n.lower().endswith(package.STORED) or "/blocks/" in n
+            stored = n.lower().endswith(package.STORED)
             zi.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
             with open(p, "rb") as f:
                 z.writestr(zi, f.read(), compresslevel=None if stored else level)
@@ -110,7 +139,7 @@ def main():
         # the bytes written so far (the open zip's file) + this file uncompressed: never over the limit
         if state["z"].fp.tell() + os.path.getsize(p) > limit:
             start()
-        state["z"].write(p, name, compress_type=zipfile.ZIP_STORED if name.lower().endswith(package.STORED) or "/blocks/" in name else None)
+        state["z"].write(p, name, compress_type=zipfile.ZIP_STORED if name.lower().endswith(package.STORED) else None)
 
     start()
     for p, name in base:

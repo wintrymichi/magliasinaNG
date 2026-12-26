@@ -70,12 +70,12 @@ class Slices:
         if folder:
             return
         ids = zipremote.assets(tag)
-        by_zone = collections.defaultdict(list)
+        by_zone, self.far_ids = collections.defaultdict(list), collections.defaultdict(list)
         for n, i in ids.items():
-            m = re.fullmatch(r"ticino_(ti_[m0-9]+_[m0-9]+)_(\d+)\.zip", n)
+            m = re.fullmatch(r"(ticino|far)_(ti_[m0-9]+_[m0-9]+)_(\d+)\.zip", n)
             if m:
-                by_zone[m.group(1)].append(i)
-        self.ids = by_zone
+                (by_zone if m.group(1) == "ticino" else self.far_ids)[m.group(2)].append(i)
+        self.ids = by_zone            # far_ids: the zone's far tiles (region_slice), inside ids' zips until 2026-12-26
 
     def _open(self, zone):
         if zone not in self.zips:
@@ -603,6 +603,8 @@ def main():
         # map, textures and the rest; 2 the far ground (farlod, levels 0-5); 3 the far trees; 4 the far houses. A base
         # rebuilt for its Lua changes part 1 alone (~0.3 GB), and the installer keeps the parts that did not change
         os.makedirs(a.dist, exist_ok=True)
+        log("shapes with rounded normals:", pack_region.round_shapes(
+            [p for p, _ in package.entries(a.out) if p.startswith(os.path.join(a.out, ""))]))
         kinds = {farlod.DIR: 2, fartrees.DIR: 3, farbld.DIR: 4}
         parts = collections.defaultdict(list)
         for p, n in package.entries(a.out):

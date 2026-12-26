@@ -234,7 +234,13 @@ def main():
         s.name, len(owner), len(tiles), len(ftiles), len(keys), len(far), time.time() - t0))
     if a.dist:
         import pack_region
-        pack_region.pack(level_files(a.out), a.dist, f"ticino_{s.name}")
+        files = list(level_files(a.out))
+        log("shapes with rounded normals:", pack_region.round_shapes([p for p, _ in files], a.workers))
+        # the far tiles are only the source of the base's own (farlod.build_fine): in a zip of their own, which stays on
+        # the draft (ticino_publish.yml copies ticino_*.zip); in the zones' zips they were 1.2 GB no player ever drew
+        far_pre = f"levels/{LEVEL}/far/"
+        pack_region.pack([f for f in files if not f[1].startswith(far_pre)], a.dist, f"ticino_{s.name}")
+        pack_region.pack([f for f in files if f[1].startswith(far_pre)], a.dist, f"far_{s.name}")
 
 
 def level_files(out):

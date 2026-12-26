@@ -3042,3 +3042,22 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   game yet: look at "far houses ... over real ones" 10, 30 and 60 s after the jumps to Lugano, Bellinzona and Locarno.
 - The object tiles (`tiles/o_*.json`) are in the LAST zip of a zone (`ticino_ti_1_0_2.zip`), not in the base: read them with HTTP
   ranges (zipfile on a seekable reader), in seconds, instead of downloading 2 GB.
+
+## Smaller zips without losing detail (2026-12-26)
+
+- Measured on the public nightly (94 zips, 40.8 GB, 697,000 files): shapes 24.7 GB packed (74.7 unpacked; roads alone 12.4), terrain blocks 7.7
+  and their colour maps 4.8, both stored WITHOUT compression, collision 1.7, tile lists 1.1, textures 0.5. Repeated files are only 1.0 GB, nearly
+  all of it colour maps of one colour.
+- `pack_region` deflates `blocks/` now: 12.6 -> about 4.6 GB (sample of 90 terrain blocks 0.50, 250 colour maps 0.15), the same bytes once read.
+  They were stored since October because a 4.9 MB block was read in one frame; terwin reads 256 KB at a time since 2026-12-23 and unpacking a whole
+  block takes 20 ms, about 1 ms a piece. NOT measured in the game yet: compare the frames at the terrain moves (Lugano, 120 km/h) before publishing.
+- The slices' `far/` tiles (1.2 GB) were in every player's zips although the game draws the base's `farlod/l0_*` since `farFine`: they go in
+  `far_<zone>_1.zip`, which stays on the draft. region_base stops when a far tile is missing. A draft with old slices still works.
+- `cdae.round_directions`: normals and tangents in steps of 1/4096 (at most 0.012 degrees; measured 0.0118), the rest of the shape bit for bit: shapes
+  of the zones about 19 % smaller. Rounding positions and uvs too would give 1 to 3 % more: not worth touching the geometry.
+- Real zones packed again: ti_1_m1 826.6 -> 613.6 MB, ti_0_4 212.2 -> 112.9 MB.
+- **Updates:** the blocks and the far tiles cost players nothing (update file 0.6 MB for ti_1_m1: the launcher packs its own copy again). The rounding costs
+  once: 175 MB for ti_1_m1, 17 MB for ti_0_4. So it goes out together with a version whose zones change anyway.
+- Looked at and left out: zstd inside the .cdae (the format has it, `compression: true`) packs 13 to 40 % better than deflate on shapes, but zip_patch
+  cannot make the same bytes again on the player's PC, so every changed shape would be downloaded whole; heights as two byte planes (about 1.5 GB more)
+  need a loop over 1.6 million samples in Lua at each block.

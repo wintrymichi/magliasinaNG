@@ -452,7 +452,7 @@ def read_release(tag, keys, tile_m, cache=None, workers=6):
     if cache and os.path.exists(cache):
         log("far ground from", cache)
         return Ground.load(cache, keys)
-    ids = {n: i for n, i in zipremote.assets(tag).items() if re.fullmatch(r"ticino_ti_[m0-9]+_[m0-9]+_\d+\.zip", n)}
+    ids = {n: i for n, i in zipremote.assets(tag).items() if re.fullmatch(r"(ticino|far)_ti_[m0-9]+_[m0-9]+_\d+\.zip", n)}
     g = Ground(keys, tile_m)
 
     def one(item):
@@ -481,7 +481,7 @@ def read_slices(sl, zones, keys, tile_m, workers=6):
         import zipremote
         from concurrent.futures import ThreadPoolExecutor
         g = Ground(keys, tile_m)
-        items = [(z, aid) for z in zones for aid in sl.ids.get(z, [])]
+        items = [(z, aid) for z in zones for aid in sl.far_ids.get(z) or sl.ids.get(z, [])]
 
         def one(item):
             zf = zipremote.open_zip(item[1])
@@ -492,6 +492,8 @@ def read_slices(sl, zones, keys, tile_m, workers=6):
                 for key, data in got:
                     g.put(key, data)
         log("far ground: %d far tiles read (%.0f s)" % (g.n, time.time() - t0))
+        if g.n < len(g.has):                             # a far_<zone>_1.zip missing on the draft: holes in the horizon
+            raise SystemExit("far ground: %d of %d far tiles are on no slice zip" % (len(g.has) - g.n, len(g.has)))
         return g
     g = Ground(keys, tile_m)
     for z in zones:

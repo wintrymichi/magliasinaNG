@@ -358,6 +358,29 @@ def encode_raw(d):
     return struct.pack("<II", d["version"], len(header)) + header + bytes(out)
 
 
+DIRECTION_BITS = 12     # round_directions: steps of 1/4096, at most 0.012 degrees off
+
+
+def round_directions(data, bits=DIRECTION_BITS):
+    """The bytes of a shape with its normals and tangents rounded to steps of 2^-bits: the same length, everything else
+    (positions, uvs, colours, triangles, details, names) bit for bit. They are float32 whose last bits are noise that no
+    zip can pack: about a fifth of the Ticino's shapes on the disk. Rounding twice changes nothing."""
+    d = decode(data)
+    k = np.float32(2.0 ** bits)
+    for m in d["meshes"]:
+        if m["type"] == 4:
+            continue
+        for name in ("norms", "tangents"):
+            n, size, raw = m[name]
+            if n:
+                a = np.frombuffer(raw, "<f4")
+                m[name] = (n, size, (np.round(a * k) / k + np.float32(0)).astype("<f4").tobytes())     # + 0: no -0
+    out = encode_raw(d)
+    if len(out) != len(data):
+        raise CdaeError("round_directions: the shape was not laid out as the engine does")
+    return out
+
+
 def finest_meshes(d):
     """The standard meshes of the finest detail, one per object (a mesh over MAX_MESH_VERTS is several objects)."""
     det = np.frombuffer(d["details"][2], "<i4").reshape(-1, 13)
