@@ -2319,6 +2319,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   reach of its line (`heights` gives nan 7.3 m out); `strip_height` then took the nearest station of any line, the bridge's. In the zones: the nearest one of its own line.
 - Sheets of river water across a road tunnel (ti_1_3, 11575, 21943): the water of a stream follows the ground down into the cut of the underpass. `tunnels.cut_meshes`
   now cuts the shapes of the group Water too.
+- A white hole between the hillside and the road over a shallow tube (Biaschina, ti_0_6, -1849, 47904, first game test of v38): `holes()` opens every
+  square that meets the shell, `cap()` closed only what lay beside the tube, so the hillside ended up to 1.5 m over the shell with nothing under its
+  edge. In a zone the cap now also covers the tube where the ground is higher than the shell, and comes down onto it. A test that looks from
+  straight above (highest up face on a grid) finds no hole there: look from the driver's eye. Caps no longer reach into ANY tube beside (`beside`).
+- Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
+  Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

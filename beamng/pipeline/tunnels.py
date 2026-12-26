@@ -1487,7 +1487,9 @@ def holes(tb, ter):
 
 
 def cap(tb, ter, R, C, colours):
-    """Triangles (and vertex colours) closing the hole squares outside the tube at the ground's own heights."""
+    """Triangles (and vertex colours) closing the hole squares outside the tube at the ground's own heights. In a zone also
+    over the tube where the ground stands higher than its shell: left open, the hillside ended 1.5 m over the shell with
+    nothing under its edge (a white hole beside the cantonal road in the Biaschina, ti_0_6, -1849, 47904, 2026-12-26)."""
     if not len(R):
         return np.zeros((0, 3, 3)), np.zeros((0, 3, 4))
     k = int(round(ter.sq / CAP_RES))
@@ -1503,19 +1505,38 @@ def cap(tb, ter, R, C, colours):
         xc, yc = ter.x0 + (c + uc) * ter.sq, ter.y0 + (r + vc) * ter.sq
         s, n, _ = tb.local(np.column_stack([xc.ravel(), yc.ravel()]))
         taken = ((s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) <= tb.hw_out - 0.05)).reshape(k, k)
+        lid = np.zeros_like(taken)
+        if ZONE and taken.any():
+            sv, nv, i = tb.local(np.column_stack([x.ravel(), y.ravel()]))
+            top = np.where((sv >= tb.s[0]) & (sv <= tb.s[-1]), tb.floor[i] + tb.extrados(nv), np.nan).reshape(x.shape)
+            behind = ((sv >= tb.s[0]) & (sv <= tb.s[-1])).reshape(x.shape)      # nothing before the face of a portal
+            over, corners = z > top, (slice(None, -1), slice(1, None))
+            lid = taken & np.any([over[p, q] for p in corners for q in corners], axis=0) \
+                & np.all([behind[p, q] for p in corners for q in corners], axis=0)
+            on_shell = np.fmax(z, top - 0.02)               # the last cells end on the shell, not in the tube
         col = colours(r, c)
         for a in range(k):
             for b in range(k):
-                if taken[a, b]:
+                if taken[a, b] and not lid[a, b]:
                     continue
-                p00 = (x[a, b], y[a, b], z[a, b])
-                p10 = (x[a, b + 1], y[a, b + 1], z[a, b + 1])
-                p01 = (x[a + 1, b], y[a + 1, b], z[a + 1, b])
-                p11 = (x[a + 1, b + 1], y[a + 1, b + 1], z[a + 1, b + 1])
+                h = on_shell if lid[a, b] else z
+                p00 = (x[a, b], y[a, b], h[a, b])
+                p10 = (x[a, b + 1], y[a, b + 1], h[a, b + 1])
+                p01 = (x[a + 1, b], y[a + 1, b], h[a + 1, b])
+                p11 = (x[a + 1, b + 1], y[a + 1, b + 1], h[a + 1, b + 1])
                 tris += [p00, p10, p11, p00, p11, p01]
                 cols += [col] * 6
     T = np.array(tris, np.float64).reshape(-1, 3, 3)
     return up(T), np.array(cols, np.float64).reshape(-1, 3, 4)
+
+
+def beside(tb, tubes):
+    """The other tubes whose box meets the box of tb."""
+    def box(t):
+        e = t.hw_out + t.grow + STEP
+        return t.P[:, :2].min(0) - e, t.P[:, :2].max(0) + e
+    lo, hi = box(tb)
+    return [ot for ot in tubes if ot is not tb and (box(ot)[0] < hi).all() and (box(ot)[1] > lo).all()]
 
 
 def square_height(ter, r, c, u, v):
@@ -1686,7 +1707,7 @@ def tunnels_step(root, report=None):
             res["floor_cleared"] = res.get("floor_cleared", 0) + clear_floor(tb, ter)
         R, C = holes(tb, ter)
         capT, capC = cap(tb, ter, R, C, colours)
-        mates = [ot for ot in tubes if ot is not tb and ot.group == tb.group] if ZONE and len(capT) else []
+        mates = beside(tb, tubes) if ZONE and len(capT) else []
         if mates:                                           # the ground closed round a branch stood across the tube it opens into
             X = carve(np.concatenate([capT, capC], 2), mates, margin=-0.15)[0]
             capT, capC = X[:, :, :3], X[:, :, 3:]
