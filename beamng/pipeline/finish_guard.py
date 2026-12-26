@@ -149,6 +149,7 @@ STEPS = {
     "stazioni_ticino": step(False, after=["wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts"]),
     "cadenazzo": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "markings", "road_wear",
                                     "islands", "roundabouts", "sidewalks", "signs_more", "direction_signs", "photo_details", "far_trees"]),
+    "diga_verzasca": step(False, after=["markings", "road_wear", "stop_paint", "sidewalks", "rock_faces"]),
     "case_auto": step(False, after=["luoghi", "lugano", "lugano_riva", "stazioni_ticino", "cadenazzo"]),
     "catene": step(False),
     "cartelloni": step(True),

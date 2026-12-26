@@ -1157,6 +1157,7 @@ FINISH = [
     ("vanilla_palms", "palms", "vanilla_palms_step", {"report": True}),   # v3.3.1: Italy's fan palms, not the drawn ones
     ("tall_hedges", "vanilla_plants", "tall_hedges_step", {"report": True}),   # v3.4.1: photo hedges over 2.2 m as Italy's bushes
     ("rock_faces", "rock_faces", "rock_faces_step", {"report": True}),   # v3.4.1: the cut rock as Italy's rockface meshes, as the game's cliffs
+    ("diga_verzasca", "diga_verzasca", "diga_step", {"report": True}),   # the Verzasca dam by hand: arch, crest road, spillways
     ("opacity_maps", "opacity_maps", "opacity_maps_step", {"report": True}),   # v3.3.1: cut-outs need an opacityMap (palms, plants, letters)
     ("via_golf", "via_golf", "via_golf_step", {"report": True}),   # v3.4: Via Golf underpass under the FLP by hand (abutments, deck, railing)
     ("one_ground", "one_ground", "one_ground_step", {"report": True}),   # v3.6: the terrain takes the place of the terrain skin (after all that stands on it)
