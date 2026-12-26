@@ -336,6 +336,17 @@ def read_items(path):
     return [json.loads(l) for l in open(path) if l.strip()]
 
 
+def layer_names(b):
+    """The names of the layers in the tail of a .ter: their number, then every name after its length."""
+    out, p = [], 4
+    for _ in range(int(np.frombuffer(b[:4], "<u4")[0]) if len(b) >= 4 else 0):
+        if p >= len(b):
+            return []
+        out.append(b[p + 1:p + 1 + b[p]].decode("utf-8", "replace"))
+        p += 1 + b[p]
+    return out
+
+
 class Terrain:
     """The level's .ter: heights (row 0 south), layers, and holes written back with save()."""
 
@@ -352,6 +363,7 @@ class Terrain:
         self.q = np.frombuffer(raw[5:5 + 2 * n * n], "<u2").reshape(n, n)
         self.lay = np.frombuffer(raw[5 + 2 * n * n:5 + 3 * n * n], "u1").reshape(n, n).copy()
         self.tail = raw[5 + 3 * n * n:]
+        self.layers = layer_names(self.tail)
         self.h = self.z0 + self.q.astype(np.float64) / 65535.0 * self.maxh
 
     def sample(self, x, y):
@@ -1169,9 +1181,15 @@ def inside_inner(tb, P, margin=0.05, low=None):
     return (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) < tb.hw - margin) & (z > (margin if low is None else low)) & (z < vault - margin)
 
 
-def carve(X, tubes, size=0.25, margin=0.05):
+def on_lanes(tb, P):
+    """Points (k, 3) at the height of the carriageway of the tube and over it."""
+    s, n, i = tb.local(P[:, :2])
+    return (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) < tb.cw / 2) & (np.abs(P[:, 2] - tb.floor[i]) < 0.5)
+
+
+def carve(X, tubes, size=0.25, margin=0.05, low=0.0, test=None):
     """The faces X (k, 3, 3 or more: x, y, z, colours) without what stands in the clear space of the tubes, and how many it took
-    something from. A face that only reaches into it is cut in pieces of `size` m: dropped whole by its middle, the 2-10 m faces
+    something from (test(tube, points): what goes, instead of the clear space). A face that only reaches into it is cut in pieces of `size` m: dropped whole by its middle, the 2-10 m faces
     of a vault left the sky open beside the service access of the Vedeggio-Cassarate (2026-12-25)."""
     if not len(X) or not tubes:
         return X, 0
@@ -1187,7 +1205,8 @@ def carve(X, tubes, size=0.25, margin=0.05):
         small = e.max(1) <= size
         inside = np.zeros(small.sum(), bool)
         for ot in tubes if small.any() else ():
-            inside |= inside_inner(ot, T[small][:, :, :3].mean(1), margin, 0.0)
+            c = T[small][:, :, :3].mean(1)
+            inside |= inside_inner(ot, c, margin, low) if test is None else test(ot, c)
         hit[who[small][inside]] = True
         out.append((T[small][~inside], who[small][~inside]))
         T, who, e = T[~small], who[~small], e[~small].argmax(1)     # in two across the longest edge
@@ -1209,9 +1228,19 @@ def open_junction(tb, parts, tubes):
         deck = tb.kind != "road" or m in ("mp_road_asphalt", "mp_tunnel_walk")
         if ZONE and not deck:
             longer = [ot for ot in mates if ot.length > tb.length]          # of a branch nothing stays on the wall of the tube
-            T, n = carve(T, longer, margin=0.0)
-            parts[m], k = carve(T, [ot for ot in mates if ot.length <= tb.length], margin=0.2)
-            n += k
+            shorter = [ot for ot in mates if ot.length <= tb.length]
+            if m == "mp_tunnel_paint":                  # the lines of the tube go on over the mouth, those of the branch end there
+                parts[m], n = carve(T, longer, test=on_lanes)
+            else:                                       # (low: the feet of the walls go down under the floor, their tips stood on the road)
+                T, n = carve(T, longer, margin=0.0, low=-0.4)
+                parts[m], k = carve(T, shorter, margin=0.2, low=-0.4)
+                n += k
+            gone += n
+            if not len(parts[m]):
+                del parts[m]
+            continue
+        if ZONE and m == "mp_tunnel_walk":              # the walkways to the edge of the other's carriageway: a point between the two
+            parts[m], n = carve(T, mates, test=on_lanes)
             gone += n
             if not len(parts[m]):
                 del parts[m]
@@ -1244,7 +1273,71 @@ def open_junction(tb, parts, tubes):
             parts[m] = T[~drop]
             if not len(parts[m]):
                 del parts[m]
+    if ZONE and tb.kind == "road":
+        for ot in mates:
+            if ot.kind == "road" and ot.length > tb.length:
+                for m, T in crotch(tb, ot).items():
+                    parts[m] = np.concatenate([parts[m], T]) if m in parts else T
     return gone
+
+
+def crotch(tb, ot, res=0.25):
+    """{material: triangles} behind the edge where the vaults of two road tubes meet, and under the floor between their carriageways.
+    The two tubes are cut out of each other in small pieces: between these one saw the sky, the hill and the grass of the gore
+    (Gotthard, north fork, -22570, 74880; Vedeggio-Cassarate at Cassarate; in the game, 2026-12-26)."""
+    near = cKDTree(ot.P[:, :2]).query(tb.P[:, :2])[0] < tb.hw + ot.hw + 3.0
+    out = {}
+    if near.sum() < 2:
+        return out
+    P = tb.P[near, :2]
+    reach = tb.hw + tb.grow + 1.0
+    (x0, y0), (x1, y1) = np.floor(P.min(0) - reach), np.ceil(P.max(0) + reach)
+    X, Y = np.meshgrid(np.arange(x0, x1 + res / 2, res), np.arange(y0, y1 + res / 2, res))
+    q = np.column_stack([X.ravel(), Y.ravel()])
+    both, tops, floors, off = np.ones(len(q), bool), [], [], []
+    for t in (tb, ot):
+        s, n, i = t.local(q)
+        n = np.abs(n)
+        both &= (s >= t.s[0]) & (s <= t.s[-1]) & (n < t.hw + 0.8)
+        # the vault, a little wider and higher; beside it down to the floor
+        v = t.wall + (t.crown + 0.15 - t.wall) * t.arch(n / (t.hw + 0.2))
+        v = np.where(n < t.hw + 0.2, v, np.maximum(t.wall * (1 - (n - t.hw - 0.2) / 0.3), -0.2))
+        tops.append(t.floor[i] + v)
+        floors.append(t.floor[i])
+        off.append(n - t.hw)
+    level = np.abs(floors[0] - floors[1]) < 0.5             # not where one passes over the other
+    roof = np.maximum(*tops)
+    edge = both & level & (np.abs(tops[0] - tops[1]) < 1.5)
+    # the floor: under all that is inside either tube
+    bed = both & level & (np.minimum(*off) < 0.1)
+    ground = np.where(off[0] < off[1], floors[0], floors[1]) - 0.02
+    h, w = X.shape
+    idx = np.arange(h * w).reshape(h, w)
+    a, b, c, d = (idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel())
+    for m, k, z, sides in (("mp_tunnel_wall", edge, roof, 2), ("mp_road_asphalt", bed, ground, 1)):
+        V = np.column_stack([q, z])
+        sq = k[a] & k[b] & k[c] & k[d]
+        T = np.concatenate([V[np.column_stack([a, b, c])[sq]], V[np.column_stack([a, c, d])[sq]]])
+        if len(T):
+            out[m] = np.concatenate([T, T[:, ::-1]]) if sides == 2 else up(T)
+    # where the branch begins it is wider than the tube on one side: that side is closed across
+    for e, i in ((0, 0), (1, -1)):
+        s, n, _ = ot.local(tb.P[i:i + 1 or None, :2])
+        if not tb.joined[e] or not ot.s[0] + 1 < s[0] < ot.s[-1] - 1 or abs(n[0]) > ot.hw:
+            continue
+        g = np.arange(-tb.hw, tb.hw + res / 2, res)
+        for za, zb, m in ((0.0, tb.wall, "mp_tunnel_panel"), (tb.wall, tb.crown, "mp_tunnel_wall")):
+            N, Z = np.meshgrid(g, np.linspace(za, zb, int(np.ceil((zb - za) / res)) + 1))
+            V = np.column_stack([tb.P[i, :2] + np.outer(N.ravel(), tb.N[i]), tb.floor[i] + Z.ravel()])
+            h, w = N.shape
+            idx = np.arange(h * w).reshape(h, w)
+            a, b, c, d = (idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, 1:].ravel(), idx[1:, :-1].ravel())
+            k = ~inside_inner(ot, (V[a] + V[c]) / 2, 0.15, -0.4)
+            T = np.concatenate([V[np.column_stack([a, b, c])[k]], V[np.column_stack([a, c, d])[k]]])
+            if len(T):
+                T = np.concatenate([T, T[:, ::-1]])
+                out[m] = np.concatenate([out[m], T]) if m in out else T
+    return out
 
 
 def runs(idx):
@@ -1516,10 +1609,14 @@ def mound(tb, ter, tops=None, roads=()):
 def clear_floor(tb, ter):
     """Ticino zones: the ground between SINK under the floor and CLEAR over it goes down to SINK under it, inside the tube and
     on the way out of its live portals. holes() opens only the squares that stand CLEAR over the floor: the rest showed as
-    patches of grass on the asphalt at the mouths (Taverne, 4840, 8964, 2026-12-25). Returns the vertices lowered."""
+    patches of grass on the asphalt at the mouths (Taverne, 4840, 8964, 2026-12-25). Whatever ground is close under the floor gets the
+    layer of the asphalt: the blades of a lawn 10 cm under it grew through the carriageway at the north portal of the San
+    Bernardino (in the game, 2026-12-26). Returns the vertices lowered."""
     if tb.kind != "road":
         return 0
     n = 0
+    names = getattr(ter, "layers", [])
+    bare = names.index("Asphalt") if "Asphalt" in names else None
     half, reach = tb.cw / 2 + ter.sq, AHEAD[-1]
     for a in range(0, len(tb.P), 200):
         P = tb.P[a:a + 200, :2]
@@ -1538,6 +1635,10 @@ def clear_floor(tb, ter):
         h = ter.h[R, C]
         lane = (np.abs(off) <= tb.cw / 2) & ((s < tb.s[0]) | (s > tb.s[-1]))
         k = (np.abs(off) <= half) & (h > floor - SINK) & (h <= floor + np.where(lane, LIVE_DZ, CLEAR))
+        if bare is not None:
+            g = (np.abs(off) <= half) & (h > floor - 1.0) & (h <= floor + np.where(lane, LIVE_DZ, CLEAR))
+            g &= ter.lay[R, C] != 255
+            ter.lay[R[g], C[g]] = bare
         R, C, w = R[k], C[k], floor[k] - SINK
         ter.h[R, C] = w
         ter.q = ter.q.copy() if not ter.q.flags.writeable else ter.q
@@ -1566,6 +1667,9 @@ def holes(tb, ter):
     near = shapely.contains_xy(band, ter.x0 + (C + 0.5) * ter.sq, ter.y0 + (R + 0.5) * ter.sq)
     R, C = R[near], C[near]
     hit = np.zeros(len(R), bool)
+    # (in a zone also the squares all under the floor: seen from afar the game draws the ground coarser, and it came up through
+    # the carriageway as a green band just inside the mouths: Vedeggio-Cassarate, Gotthard, San Bernardino, 2026-12-26)
+    under = np.full(len(R), bool(ZONE) and tb.kind == "road")
     # every square tested on a 4 x 4 grid of points in it
     for u in (0.1, 0.37, 0.63, 0.9):
         for v in (0.1, 0.37, 0.63, 0.9):
@@ -1574,11 +1678,14 @@ def holes(tb, ter):
             s, n, i = tb.local(np.column_stack([x, y]))
             inside = (s >= tb.s[0]) & (s <= tb.s[-1]) & (np.abs(n) <= tb.hw_out + 0.1)
             if not inside.any():
+                under[:] = False
                 continue
             g = ter.sample(x, y)
             z = g - tb.floor[i]
             top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=0.0)
             hit |= inside & (z > (0.0 if ZONE and tb.kind == "road" else CLEAR)) & (z < top + 0.3)
+            under &= inside & (np.abs(n) <= tb.hw - 0.3) & (z > -2.0) & (z < top + 0.3)
+    hit |= under
     return R[hit], C[hit]
 
 

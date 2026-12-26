@@ -79,3 +79,26 @@ def test_the_carriageway_goes_on_over_the_mouth_of_a_branch(monkeypatch):
     for y in (-2.0, 0.0, 2.0):
         z = s.height(x, np.full(len(x), y), mode="near", zhint=np.full(len(x), 100.0))
         assert np.all(np.abs(z - 100.0) < 0.3)
+
+
+def test_where_two_tubes_part_there_is_floor_and_wall_everywhere(monkeypatch):
+    import road_mesh
+    monkeypatch.setattr(tunnels, "ZONE", {"name": "test"})
+    a = tunnels.Tube("road", {"OBJEKTART": "8m Strasse"}, [[-80, 0, 100.0], [80, 0, 100]], group=0)
+    b = tunnels.Tube("road", {"OBJEKTART": "8m Strasse"}, [[0, 1, 100.0], [70, 15, 100]], (True, False), 0)
+    tubes, mats = [a, b], tunnels.materials()
+    a.live, b.live = [True, True], [False, True]
+    parts = [tunnels.build_tube(t, mats) for t in tubes]
+    for t, p in zip(tubes, parts):
+        tunnels.open_junction(t, p, tubes)
+    floor = road_mesh.TriSurface(np.concatenate([p[m] for p in parts for m in ("mp_road_asphalt", "mp_tunnel_walk") if m in p]))
+    x, y = (v.ravel() for v in np.meshgrid(np.arange(2, 60, 0.5), np.arange(-3, 14, 0.5)))
+    p = np.column_stack([x, y, np.full(len(x), 101.0)])
+    k = tunnels.inside_inner(a, p) | tunnels.inside_inner(b, p)
+    z = floor.height(x[k], y[k], mode="near", zhint=np.full(k.sum(), 100.0))
+    assert k.sum() > 1000 and np.isfinite(z).all() and np.abs(z - 100).max() < 0.2
+    # nothing of either tube stands on the lanes of the other
+    for t, other in ((a, parts[1]), (b, parts[0])):
+        for m in ("mp_tunnel_wall", "mp_tunnel_panel"):
+            c = other[m].mean(1)
+            assert not tunnels.inside_inner(t, c, 0.45, 0.05).any(), m

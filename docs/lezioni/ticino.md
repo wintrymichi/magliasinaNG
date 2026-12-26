@@ -2361,6 +2361,13 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   exact result), use mitre only to grow. When a mesh is wrong and the raster is right, print the parts after each cut.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
+- **Where two tubes meet (`tunnels.crotch`, 2026-12-26)**: at the north fork of the Gotthard and at the service access of the Vedeggio-Cassarate one saw
+  green triangles, white splinters and teeth on the road. The tubes are cut out of each other in pieces of 0.25 m: gaps between the pieces showed the sky and the
+  ground, the feet of the walls (they go under the floor) kept their tips, whole walkway faces were missing between the two carriageways, painted lines were cut into
+  dashes. Now there is a skin behind the edge of the two vaults, a floor under everything, a wall across the wider side of the branch, and lines and walkways end at the
+  other's carriageway. To see it without a build: rebuild only the two tubes in a finished zone and look from inside, 5-40 m from the fork.
+- **Ground under a tunnel floor**: lying 10 cm under it is not enough. The grass of a lawn layer grows through the asphalt (San Bernardino north), and the game draws the
+  ground coarser from afar, so it came up as a green band just inside the mouths. Squares all under the floor are holes now, the ones at its edge have the Asphalt layer.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and
