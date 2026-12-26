@@ -1,70 +1,115 @@
 <template>
   <div class="tmap" ref="rootEl" tabindex="-1" @keydown.stop="onKey">
     <div class="view" ref="viewEl" @mousedown="onDown" @wheel.prevent="onWheel" @dblclick.prevent="zoomAt($event, 2)">
-      <!-- the coarsest level under everything (no holes while the finer tiles load) -->
+      <!-- coarser tiles under everything: no holes while the finer ones load, or where there are none -->
       <img v-for="t in underTiles" :key="'u' + t.key" class="tile" :src="t.src" draggable="false"
            :style="{ left: t.left + 'px', top: t.top + 'px', width: t.size + 1 + 'px', height: t.size + 1 + 'px' }" />
-      <img v-for="t in tiles" :key="t.key" class="tile" :src="t.src" draggable="false"
+      <img v-for="t in tiles.list" :key="t.key" class="tile" :src="t.src" draggable="false"
            :style="{ left: t.left + 'px', top: t.top + 'px', width: t.size + 1 + 'px', height: t.size + 1 + 'px' }" />
-      <!-- the hill climbs and rally stages: their lines (races.py), the one under the mouse on top -->
+      <!-- the hill climbs and rally stages (races.py): points in metres, the group brings them to the screen -->
       <svg v-if="showRaces" class="lines" :width="w" :height="h">
-        <template v-for="r in raceLines" :key="r.name">
+        <g v-for="r in raceLines" :key="r.name" :transform="lineTransform" :class="{ dim: active && active.name !== r.name }">
           <polyline class="case" :points="r.pts" />
-          <polyline :class="['line', r.kind, { hot: hover === r.name }]" :points="r.pts" />
-        </template>
+          <polyline :class="['line', r.kind, { hot: active && active.name === r.name }]" :points="r.pts" />
+          <polyline class="grab" :points="r.pts" @mousedown.stop @click.stop="select(r)" @mouseenter="hover = r.name"
+                    @mouseleave="hover = null" />
+        </g>
       </svg>
-      <div v-for="r in raceStarts" :key="'r' + r.name" class="flag" :class="[r.kind, { hot: hover === r.name }]"
-           :style="{ left: r.sx + 'px', top: r.sy + 'px' }"
-           @mousedown.stop @click.stop="go(r)" @mouseenter="hover = r.name" @mouseleave="hover = null">
-        <div class="pin"></div>
-        <div class="label" v-if="hover === r.name || view.mpp < 40">{{ r.label }}</div>
-      </div>
+      <div v-for="l in marks.waters" :key="'w' + l.label" class="water" :style="{ left: l.sx + 'px', top: l.sy + 'px' }">{{ l.label }}</div>
       <!-- the places (spawn points by name): a click takes the car there -->
-      <div v-for="p in shownPlaces" :key="p.name" class="place" :class="{ hot: hover === p.name }"
+      <div v-for="p in marks.places" :key="p.name" class="place" :class="['rank' + p.rank, { hot: hover === p.name, left: p.left }]"
            :style="{ left: p.sx + 'px', top: p.sy + 'px' }"
            @mousedown.stop @click.stop="go(p)" @mouseenter="hover = p.name" @mouseleave="hover = null">
         <div class="dot"></div>
-        <div class="label">{{ p.label }}</div>
+        <div class="label" :style="p.dy ? { marginTop: p.dy + 'px' } : null">{{ p.label }}</div>
       </div>
+      <!-- the starts of the races: a click takes the car there -->
+      <div v-for="r in marks.races" :key="'r' + r.name" class="flag" :class="[r.kind, { hot: active && active.name === r.name }]"
+           :style="{ left: r.sx + 'px', top: r.sy + 'px' }"
+           @mousedown.stop @click.stop="go(r)" @mouseenter="hover = r.name" @mouseleave="hover = null">
+        <svg class="pin" viewBox="0 0 28 36" :style="{ '--k': pin }">
+          <path class="drop" d="M14 1C6.8 1 1 6.8 1 14c0 9 13 21 13 21s13-12 13-21C27 6.800 21.200 1 14 1z" />
+          <path v-if="r.kind === 'climb'" class="sign" d="M6 19l5.500-9 3.200 5 1.800-2.600L22 19z" />
+          <path v-else class="sign" d="M9 7h11l-2.500 3.700L20 14.500h-9.200V21H9z" />
+        </svg>
+        <div class="label" v-if="r.named">{{ r.label }}</div>
+      </div>
+      <div v-if="finish" class="finish" :style="{ left: finish.x + 'px', top: finish.y + 'px' }"></div>
       <!-- the car -->
       <div v-if="carScreen" class="car" :style="{ left: carScreen.x + 'px', top: carScreen.y + 'px' }">
-        <div class="arrow" :style="{ transform: 'rotate(' + carScreen.h + 'deg)' }"></div>
+        <div class="halo"></div>
+        <svg class="arrow" viewBox="0 0 24 24" :style="{ transform: 'rotate(' + carScreen.h + 'deg)' }">
+          <path d="M12 1.500L20.500 22 12 17.500 3.500 22z" />
+        </svg>
       </div>
     </div>
 
-    <div class="top">
-      <div class="title">Ticino</div>
-      <input class="search" v-model="query" placeholder="Search a place..." @mousedown.stop
+    <!-- the panel: races and places -->
+    <div class="side">
+      <div class="head">
+        <div class="title">Ticino</div>
+        <button class="btn" @click="close" title="Close (M / Esc)">&times;</button>
+      </div>
+      <input class="search" v-model="query" placeholder="Search a place or a race..."
              @focus="typing(true)" @blur="typing(false)" @keydown.enter.stop.prevent="goFirst" />
+      <div v-if="!query" class="tabs">
+        <button :class="{ on: tab === 'races' }" @click="tab = 'races'">Races <b>{{ races.length }}</b></button>
+        <button :class="{ on: tab === 'places' }" @click="tab = 'places'">Places <b>{{ places.length }}</b></button>
+      </div>
+      <div class="list">
+        <template v-if="query || tab === 'races'">
+          <template v-for="g in raceGroups" :key="g.kind">
+            <div class="group"><span class="chip" :class="g.kind"></span>{{ g.title }}</div>
+            <div v-for="r in g.list" :key="'l' + r.name" class="race" :class="{ hot: active && active.name === r.name }"
+                 title="Show the route" @click="select(r)" @mouseenter="hover = r.name" @mouseleave="hover = null">
+              <div class="rtext">
+                <div class="rname">{{ r.label }}</div>
+                <div class="rinfo">{{ km(r) }} km &middot; {{ r.climb_m }} m up</div>
+              </div>
+              <button class="gobtn" title="Take the car to the start" @click.stop="go(r)">Go</button>
+            </div>
+          </template>
+        </template>
+        <template v-if="query || tab === 'places'">
+          <div v-if="query && found.length" class="group">Places</div>
+          <div v-for="p in found" :key="'f' + p.name" class="race" :class="{ hot: hover === p.name }"
+               title="Take the car there" @click="go(p)" @mouseenter="hover = p.name" @mouseleave="hover = null">
+            <div class="rtext"><div class="rname">{{ p.label }}</div></div>
+          </div>
+        </template>
+        <div v-if="query && !found.length && !raceGroups.length" class="none">Nothing found</div>
+      </div>
+      <label class="toggle"><input type="checkbox" v-model="showRaces" /> Show the races on the map</label>
+    </div>
+
+    <!-- the race under the mouse, or the one picked -->
+    <div v-if="active" class="card" :class="active.kind">
+      <div class="kind">{{ active.kind === 'climb' ? 'Hill climb' : 'Rally stage' }}</div>
+      <div class="cname">{{ active.label }}</div>
+      <div class="facts">
+        <div><b>{{ km(active) }}</b> km</div>
+        <div><b>{{ active.climb_m }}</b> m up</div>
+        <div v-if="active.laps > 1"><b>{{ active.laps }}</b> laps</div>
+        <div v-if="active.gold_s"><b>{{ clock(active.gold_s) }}</b> gold</div>
+      </div>
+      <svg v-if="profile" class="profile" viewBox="0 0 300 70" preserveAspectRatio="none">
+        <polygon :points="profile.area" />
+        <polyline :points="profile.line" />
+      </svg>
+      <div v-if="profile" class="ends"><span>{{ active.from_m }} m</span><span>{{ active.to_m }} m</span></div>
+      <button class="start" @click="go(active)">Go to the start</button>
+    </div>
+
+    <div class="tools">
       <button class="btn" @click="zoomBy(2)" title="Zoom in">+</button>
       <button class="btn" @click="zoomBy(0.5)" title="Zoom out">&minus;</button>
       <button class="btn wide" @click="centreCar" title="Centre on the car">Car</button>
-      <button class="btn wide" @click="fitAll" title="All of Ticino">Ticino</button>
-      <button v-if="races.length" class="btn wide" :class="{ on: showRaces }" @click="showRaces = !showRaces"
-              title="Hill climbs and rally stages">Races</button>
-      <button class="btn" @click="close" title="Close (M / Esc)">&times;</button>
-    </div>
-    <div v-if="query" class="results">
-      <div v-for="p in found" :key="'f' + p.name" class="result" @mousedown.stop @click="go(p)"
-           @mouseenter="hover = p.name" @mouseleave="hover = null">{{ p.label }}</div>
-      <div v-if="!found.length" class="result none">No place found</div>
-    </div>
-    <div v-if="showRaces && !query" class="races">
-      <template v-for="g in raceGroups" :key="g.kind">
-        <div class="group">{{ g.title }}</div>
-        <div v-for="r in g.list" :key="'l' + r.name" class="race" :class="{ hot: hover === r.name }" @mousedown.stop
-             @click="go(r)" @mouseenter="hover = r.name" @mouseleave="hover = null">
-          <span class="chip" :class="r.kind"></span>
-          <span class="rname">{{ r.label }}</span>
-          <span class="rinfo">{{ (r.length_m / 1000).toFixed(1) }} km &middot; +{{ r.climb_m }} m</span>
-          <button class="see" title="Show it on the map" @click.stop="see(r)">&#9678;</button>
-        </div>
-      </template>
-      <div class="hint">Click a race to go to its start: the game offers it there.</div>
+      <button class="btn wide" @click="fitAll" title="All of Ticino">All</button>
     </div>
     <div v-if="msg" class="msg">{{ msg }}</div>
     <div class="bottom">
-      <span>Click a place to take the car there. Drag to move, wheel to zoom, M or Esc to close.</span>
+      <span class="scale"><i :style="{ width: scale.px + 'px' }"></i>{{ scale.text }}</span>
+      <span>Click a place or a race flag to take the car there. Drag to move, wheel to zoom, M or Esc to close.</span>
       <span class="credits">{{ info && info.credits }}</span>
     </div>
   </div>
@@ -74,6 +119,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from "vue"
 
 const ROOT = "/levels/ticino/map/"
+const SIDE = 330                               // px of the panel on the left
 const rootEl = ref(null), viewEl = ref(null)
 const w = ref(1280), h = ref(720)
 const info = ref(null)
@@ -93,7 +139,7 @@ function typing(on) { engineLua(`if setCEFTyping then setCEFTyping(${on ? "true"
 const levels = computed(() => (info.value ? info.value.levels : []))
 const have = computed(() => levels.value.map(L => new Set(L.tiles)))
 const maxMpp = computed(() => (levels.value.length ? levels.value[levels.value.length - 1].mpp * 2 : 1000))
-const minMpp = computed(() => (info.value ? info.value.mpp0 / 3 : 1))
+const minMpp = computed(() => (info.value ? info.value.mpp0 / 2 : 1))
 
 function toScreen(x, y) {
   const v = view.value
@@ -104,24 +150,26 @@ function toWorld(sx, sy) {
   return { x: v.x + (sx - w.value / 2) * v.mpp, y: v.y - (sy - h.value / 2) * v.mpp }
 }
 
-function tilesOf(z) {
+// the tiles of level z on the screen, and the tiles of level z + 1 where z has none
+function tilesOf(z, only) {
   const I = info.value, L = levels.value[z]
-  if (!I || !L) return []
+  if (!I || !L) return { list: [], gaps: [] }
   const size = (I.tile * L.mpp) / view.value.mpp          // screen px of one tile
   const a = toWorld(0, 0), b = toWorld(w.value, h.value)
   const tm = I.tile * L.mpp
   const i0 = Math.max(0, Math.floor((a.x - I.x0) / tm)), i1 = Math.min(L.nx - 1, Math.floor((b.x - I.x0) / tm))
   const j0 = Math.max(0, Math.floor((I.y1 - a.y) / tm)), j1 = Math.min(L.ny - 1, Math.floor((I.y1 - b.y) / tm))
-  const out = []
+  const out = [], gaps = new Set()
   for (let j = j0; j <= j1; j++) {
     for (let i = i0; i <= i1; i++) {
       const key = `${i}_${j}`
-      if (!have.value[z].has(key)) continue
+      if (only && !only.has(key)) continue
+      if (!have.value[z].has(key)) { gaps.add(`${i >> 1}_${j >> 1}`); continue }
       const s = toScreen(I.x0 + i * tm, I.y1 - j * tm)
       out.push({ key: `${z}/${key}`, src: `${ROOT}${z}/${key}.jpg`, left: Math.floor(s.x), top: Math.floor(s.y), size })
     }
   }
-  return out
+  return { list: out, gaps }
 }
 // the level whose pixels are the screen's or a little finer
 const level = computed(() => {
@@ -133,60 +181,122 @@ const level = computed(() => {
 })
 const tiles = computed(() => tilesOf(level.value))
 const underTiles = computed(() => {
-  const n = levels.value.length
-  return n && level.value < n - 1 ? tilesOf(Math.min(n - 1, level.value + 3)) : []
+  const n = levels.value.length, z = level.value
+  if (!n || z >= n - 1) return []
+  const out = tilesOf(Math.min(n - 1, z + 3)).list
+  return tiles.value.gaps.size ? out.concat(tilesOf(z + 1, tiles.value.gaps).list) : out
 })
 
-// ---- places: a label only where it has room (the list order is alphabetical: bigger gaps first would be nicer)
+// ---- places and race starts: a label only where it has room, the towns first, then the races, then the villages
 const places = computed(() => (info.value ? info.value.places || [] : []))
-const shownPlaces = computed(() => {
-  const out = [], taken = []
-  const gap = 70
-  for (const p of places.value) {
-    const s = toScreen(p.x, p.y)
-    if (s.x < -50 || s.y < -20 || s.x > w.value + 50 || s.y > h.value + 20) continue
-    const hot = hover.value === p.name
-    if (!hot && taken.some(t => Math.abs(t.x - s.x) < gap * 1.6 && Math.abs(t.y - s.y) < gap * 0.35)) continue
-    taken.push(s)
-    out.push({ ...p, sx: s.x, sy: s.y })
+const byRank = computed(() => places.value.map(p => ({ ...p, rank: p.rank === undefined ? 1 : p.rank }))
+  .sort((a, b) => b.rank - a.rank))
+const RANK_MPP = [22, 60, 130, 1e9]            // metres a pixel up to which a place of rank 0, 1, 2, 3 is shown
+const RANK_PX = [6.5, 7, 7.8, 9.5]             // about the width of a letter
+const pin = computed(() => (view.value.mpp > 60 ? 0.7 : 1))        // the flags are smaller seen from afar
+const marks = computed(() => {
+  const outP = [], outR = [], taken = []
+  const free = b => !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
+  const onScreen = s => s.x > -60 && s.y > -20 && s.x < w.value + 20 && s.y < h.value + 40
+  const starts = (showRaces.value ? races.value : []).map(r => ({ r, s: toScreen(r.x, r.y) })).filter(q => onScreen(q.s))
+  for (const { s } of starts) taken.push([s.x - 12 * pin.value, s.y - 34 * pin.value, s.x + 12 * pin.value, s.y])
+  const putPlaces = list => {
+    for (const p of list) {
+      const hot = hover.value === p.name
+      if (!hot && view.value.mpp > RANK_MPP[p.rank]) continue
+      const s = toScreen(p.x, p.y)
+      if (!onScreen(s)) continue
+      const len = 16 + p.label.length * RANK_PX[p.rank]
+      // a town looks for room on both sides, higher and lower too
+      const tries = (p.rank === 3 ? [0, 15, -15] : [0]).flatMap(dy => (p.rank === 3 ? [false, true] : [false]).map(left => ({
+        left, dy, box: left ? [s.x - len, s.y + dy - 9, s.x - 6, s.y + dy + 9] : [s.x + 6, s.y + dy - 9, s.x + len, s.y + dy + 9],
+      })))
+      const at = tries.find(t => free(t.box)) || (hot && tries[0])
+      if (!at) continue
+      taken.push(at.box, [s.x - 6, s.y - 6, s.x + 6, s.y + 6])
+      outP.push({ ...p, sx: s.x, sy: s.y, left: at.left, dy: at.dy })
+    }
   }
-  return out
+  putPlaces(byRank.value.filter(p => p.rank === 3))
+  for (const { r, s } of starts) {
+    const box = [s.x + 14, s.y - 32, s.x + 24 + r.label.length * 7.4, s.y - 10]
+    const named = (active.value && active.value.name === r.name) || (view.value.mpp < 90 && free(box))
+    if (named) taken.push(box)
+    outR.push({ ...r, sx: s.x, sy: s.y, named })
+  }
+  putPlaces(byRank.value.filter(p => p.rank < 3))
+  const outW = []
+  for (const l of (info.value && info.value.waters) || []) {
+    const s = toScreen(l.x, l.y), half = l.label.length * 4.8
+    if (view.value.mpp <= l.mpp && free([s.x - half, s.y - 9, s.x + half, s.y + 9])) outW.push({ ...l, sx: s.x, sy: s.y })
+  }
+  return { places: outP, races: outR, waters: outW }
 })
 // ---- the hill climbs and rally stages
 const races = computed(() => (info.value ? info.value.races || [] : []))
-const showRaces = ref(false)
-const raceGroups = computed(() => [
-  { kind: "climb", title: "Hill climbs", list: races.value.filter(r => r.kind === "climb") },
-  { kind: "rally", title: "Rally stages", list: races.value.filter(r => r.kind === "rally") },
-].filter(g => g.list.length))
-const raceLines = computed(() => (showRaces.value ? races.value : []).map(r => ({
-  name: r.name, kind: r.kind,
-  pts: r.line.map(p => { const s = toScreen(p[0], p[1]); return s.x.toFixed(1) + "," + s.y.toFixed(1) }).join(" "),
-})).sort((a, b) => (a.name === hover.value) - (b.name === hover.value)))
-const raceStarts = computed(() => (showRaces.value ? races.value : []).map(r => {
-  const s = toScreen(r.x, r.y)
-  return { ...r, sx: s.x, sy: s.y }
-}).filter(r => r.sx > -20 && r.sy > -20 && r.sx < w.value + 20 && r.sy < h.value + 20))
-// the whole route in view, beside the list
-function see(r) {
-  const xs = r.line.map(p => p[0]), ys = r.line.map(p => p[1])
+const showRaces = ref(true)
+const tab = ref("races")
+const picked = ref(null)
+const active = computed(() => races.value.find(r => r.name === hover.value) ||
+  races.value.find(r => r.name === picked.value) || null)
+const raceGroups = computed(() => {
+  const q = norm(query.value.trim())
+  const list = races.value.filter(r => !q || norm(r.label).includes(q))
+  return [
+    { kind: "climb", title: "Hill climbs", list: list.filter(r => r.kind === "climb") },
+    { kind: "rally", title: "Rally stages", list: list.filter(r => r.kind === "rally") },
+  ].filter(g => g.list.length)
+})
+const raceLines = computed(() => races.value.map(r => ({
+  name: r.name, kind: r.kind, line: r.line, pts: r.line.map(p => p[0] + "," + p[1]).join(" "),
+})))
+const lineTransform = computed(() => {
+  const k = 1 / view.value.mpp, o = toScreen(0, 0)
+  return `matrix(${k} 0 0 ${-k} ${o.x} ${o.y})`
+})
+const finish = computed(() => {
+  const r = active.value
+  if (!r || !showRaces.value) return null
+  const e = r.line[r.line.length - 1]
+  return Math.hypot(e[0] - r.x, e[1] - r.y) > 60 ? toScreen(e[0], e[1]) : null
+})
+const profile = computed(() => {
+  const z = active.value && active.value.profile
+  if (!z || z.length < 2) return null
+  const lo = Math.min(...z), span = Math.max(Math.max(...z) - lo, 60)
+  const line = z.map((v, i) => `${((i * 300) / (z.length - 1)).toFixed(1)},${(66 - ((v - lo) / span) * 60).toFixed(1)}`).join(" ")
+  return { line, area: `0,70 ${line} 300,70` }
+})
+function km(r) { return (r.length_m / 1000).toFixed(1) }
+function clock(s) { return Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0") }
+// the whole route in view, beside the panel
+function select(r) {
+  const race = races.value.find(q => q.name === r.name)
+  const xs = race.line.map(p => p[0]), ys = race.line.map(p => p[1])
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-  const mpp = Math.max((x1 - x0) / Math.max(w.value - 460, 200), (y1 - y0) / Math.max(h.value - 160, 200), 1)
-  view.value = clampView({ x: (x0 + x1) / 2 + 170 * mpp, y: (y0 + y1) / 2, mpp })
-  hover.value = r.name
+  const mpp = Math.max((x1 - x0) / Math.max(w.value - SIDE - 380, 200), (y1 - y0) / Math.max(h.value - 200, 200), 3)
+  view.value = clampView({ x: (x0 + x1) / 2 - (SIDE / 2 - 130) * mpp, y: (y0 + y1) / 2, mpp })
+  picked.value = race.name
+  showRaces.value = true
 }
 
 function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() }
 const found = computed(() => {
   const q = norm(query.value.trim())
-  if (!q) return []
-  return places.value.filter(p => norm(p.label).includes(q)).slice(0, 12)
+  return q ? places.value.filter(p => norm(p.label).includes(q)).slice(0, 30) : places.value
 })
 
 const carScreen = computed(() => {
   if (!car.value) return null
   const s = toScreen(car.value.x, car.value.y)
   return { x: s.x, y: s.y, h: car.value.h }
+})
+
+const scale = computed(() => {
+  const max = view.value.mpp * 130
+  const e = Math.pow(10, Math.floor(Math.log10(max)))
+  const m = [5, 2, 1].map(k => k * e).find(v => v <= max) || e
+  return { px: m / view.value.mpp, text: m >= 1000 ? m / 1000 + " km" : m + " m" }
 })
 
 // ---- moving
@@ -208,10 +318,11 @@ function zoomAt(e, f) {
   const r = viewEl.value.getBoundingClientRect()
   zoomAround(e.clientX - r.left, e.clientY - r.top, f)
 }
-function zoomBy(f) { zoomAround(w.value / 2, h.value / 2, f) }
+function zoomBy(f) { zoomAround((w.value + SIDE) / 2, h.value / 2, f) }
 function onWheel(e) { zoomAt(e, e.deltaY < 0 ? 1.25 : 0.8) }
 function onDown(e) {
   if (e.button !== 0) return
+  picked.value = null
   drag = { x: e.clientX, y: e.clientY, v: { ...view.value } }
   window.addEventListener("mousemove", onMove)
   window.addEventListener("mouseup", onUp)
@@ -229,12 +340,14 @@ function onUp() {
 function fitAll() {
   const I = info.value
   if (!I) return
-  view.value = clampView({ x: I.x0 + I.width_m / 2, y: I.y1 - I.height_m / 2,
-                           mpp: Math.max(I.width_m / w.value, I.height_m / h.value) * 1.05 })
+  const mpp = Math.max(I.width_m / (w.value - SIDE), I.height_m / Math.max(h.value - 60, 200)) * 1.02
+  view.value = clampView({ x: I.x0 + I.width_m / 2 - (SIDE / 2) * mpp, y: I.y1 - I.height_m / 2 - 16 * mpp, mpp })
 }
 function centreCar() {
   if (!car.value) return
-  view.value = clampView({ x: car.value.x, y: car.value.y, mpp: Math.min(view.value.mpp, 20) })
+  picked.value = null
+  const mpp = Math.min(view.value.mpp, 12)
+  view.value = clampView({ x: car.value.x - (SIDE / 2) * mpp, y: car.value.y, mpp })
 }
 
 // ---- actions
@@ -244,14 +357,19 @@ function go(p) {
     if (!r || !r.ok) msg.value = (r && r.error) || "Failed"
   })
 }
-function goFirst() { if (found.value.length) go(found.value[0]) }
+function goFirst() {
+  if (!query.value.trim()) return
+  if (found.value.length) go(found.value[0])
+  else if (raceGroups.value.length) go(raceGroups.value[0].list[0])
+}
 function close() { engineLua("if ticino_worldmap then ticino_worldmap.close() end") }
 function onKey(e) {
   if (e.target && e.target.tagName === "INPUT") {
     if (e.key === "Escape") query.value = ""
     return
   }
-  if (e.key === "Escape" || e.key === "m" || e.key === "M") close()
+  if (e.key === "Escape" && picked.value) picked.value = null
+  else if (e.key === "Escape" || e.key === "m" || e.key === "M") close()
   else if (e.key === "+") zoomBy(2)
   else if (e.key === "-") zoomBy(0.5)
 }
@@ -264,7 +382,7 @@ function poll() {
       centred = true
       // the whole of Ticino first, as the stock map shows the whole level; the car in the middle
       fitAll()
-      view.value = clampView({ ...view.value, x: car.value.x, y: car.value.y, mpp: view.value.mpp / 2 })
+      view.value = clampView({ ...view.value, x: car.value.x - (SIDE / 4) * view.value.mpp, y: car.value.y, mpp: view.value.mpp / 2 })
     }
   })
 }
@@ -303,65 +421,122 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.tmap { position: absolute; inset: 0; background: rgb(38, 40, 42); color: #f2f2f2; font-family: inherit;
+.tmap { --panel: rgba(18, 24, 30, 0.93); --edge: rgba(255, 255, 255, 0.1); --climb: #e5352b; --rally: #1f7fe0;
+  --accent: #ff7a1a; position: absolute; inset: 0; background: rgb(24, 31, 38); color: #f4f5f6; font-family: inherit;
   overflow: hidden; outline: none; user-select: none; }
+.tmap button { font-family: inherit; }
 .view { position: absolute; inset: 0; overflow: hidden; cursor: grab; }
 .view:active { cursor: grabbing; }
 .tile { position: absolute; pointer-events: none; image-rendering: auto; }
+.water { position: absolute; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap; font-size: 14px;
+  font-style: italic; letter-spacing: 2px; color: #e6f3fa; text-shadow: 0 0 4px rgba(20, 60, 90, 0.9); }
+
 .place { position: absolute; transform: translate(-4px, -4px); cursor: pointer; white-space: nowrap; z-index: 2; }
-.place .dot { width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7); }
-.place .label { position: absolute; left: 12px; top: -7px; font-size: 13px; font-weight: 600;
-  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
+.place .dot { width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2px solid #1d2730; }
+.place .label { position: absolute; left: 12px; top: -6px; font-size: 13px; line-height: 20px; font-weight: 600;
+  color: #16202a; text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 6px rgba(255, 255, 255, 0.8); }
+.place.rank0 .label { font-size: 12px; font-weight: 500; }
+.place.rank2 .label { font-size: 14px; }
+.place.rank3 { transform: translate(-5px, -5px); }
+.place.rank3 .dot { width: 11px; height: 11px; }
+.place.rank3 .label { font-size: 17px; font-weight: 700; left: 15px; }
+.place.left .label { left: auto; right: 0; }
 .place.hot { z-index: 4; }
-.place.hot .dot { background: #ffcc33; }
-.place.hot .label { color: #ffdd66; font-size: 15px; }
+.place.hot .dot { background: var(--accent); }
+.place.hot .label { color: #fff; background: var(--accent); text-shadow: none; padding: 0 8px; border-radius: 4px; }
+
 .lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-.lines polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.lines .case { stroke: rgba(0, 0, 0, 0.6); stroke-width: 7; }
-.lines .line { stroke-width: 4; }
-.lines .line.climb { stroke: #ff5a4d; }
-.lines .line.rally { stroke: #4db4ff; }
-.lines .line.hot { stroke: #ffdd66; stroke-width: 6; }
+.lines polyline { fill: none; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.lines .case { stroke: #fff; stroke-width: 8; }
+.lines .line { stroke-width: 4.5; }
+.lines .line.climb { stroke: var(--climb); }
+.lines .line.rally { stroke: var(--rally); }
+.lines .line.hot { stroke-width: 6; }
+.lines .grab { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
+.lines .dim .case, .lines .dim .line { opacity: 0.45; }
+
 .flag { position: absolute; cursor: pointer; white-space: nowrap; z-index: 3; }
-.flag .pin { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 3px solid #fff;
-  box-sizing: border-box; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.7); }
-.flag.climb .pin, .chip.climb { background: #ff5a4d; }
-.flag.rally .pin, .chip.rally { background: #4db4ff; }
-.flag .label { position: absolute; left: 12px; top: -9px; font-size: 13px; font-weight: 700;
-  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 1px 2px #000; }
-.flag.hot { z-index: 5; }
-.flag.hot .label { color: #ffdd66; }
-.races { position: absolute; top: 56px; right: 12px; bottom: 40px; width: 340px; overflow-y: auto; z-index: 6;
-  background: rgba(20, 20, 20, 0.88); border-radius: 6px; padding: 6px 0; }
-.races .group { padding: 8px 12px 4px; font-size: 12px; font-weight: 700; color: #bbb; text-transform: uppercase; }
-.race { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 14px; cursor: pointer; }
-.race.hot { background: rgba(255, 204, 51, 0.25); }
-.chip { flex: none; width: 10px; height: 10px; border-radius: 50%; }
-.rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rinfo { color: #bbb; font-size: 12px; white-space: nowrap; }
-.see { background: none; border: none; color: #ddd; font-size: 15px; cursor: pointer; padding: 0 2px; }
-.races .hint { padding: 8px 12px; font-size: 12px; color: #aaa; }
-.btn.on { background: #ffcc33; color: #111; }
+.flag .pin { position: absolute; left: -14px; top: -35px; width: 28px; height: 36px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+  transform-origin: 50% 97%; transform: scale(var(--k)); }
+.flag .drop { stroke: #fff; stroke-width: 2; }
+.flag .sign { fill: #fff; }
+.flag.climb .drop { fill: var(--climb); }
+.flag.rally .drop { fill: var(--rally); }
+.flag .label { position: absolute; left: 15px; top: -32px; padding: 0 7px; font-size: 13px; line-height: 21px; font-weight: 700;
+  color: #fff; border-radius: 4px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+.flag.climb .label { background: var(--climb); }
+.flag.rally .label { background: var(--rally); }
+.flag.hot { z-index: 6; }
+.flag.hot .pin { transform: scale(1.2); }
+.finish { position: absolute; width: 16px; height: 16px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2px solid #fff; z-index: 3;
+  pointer-events: none; box-shadow: 0 0 0 2px #111; background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0); }
+
 .car { position: absolute; z-index: 5; pointer-events: none; }
-.car .arrow { width: 0; height: 0; margin: -13px 0 0 -9px; border-left: 9px solid transparent;
-  border-right: 9px solid transparent; border-bottom: 26px solid #ff4040; transform-origin: 9px 13px;
-  filter: drop-shadow(0 0 2px #000) drop-shadow(0 0 1px #fff); }
-.top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; align-items: center; z-index: 6; }
-.title { font-size: 22px; font-weight: 700; padding: 4px 12px; background: rgba(0, 0, 0, 0.6); border-radius: 6px; }
-.search { width: 260px; font-size: 15px; padding: 6px 10px; border-radius: 6px; border: 1px solid #666;
-  background: rgba(20, 20, 20, 0.85); color: #fff; }
-.btn { min-width: 34px; height: 32px; font-size: 18px; border-radius: 6px; border: 1px solid #666;
-  background: rgba(20, 20, 20, 0.85); color: #fff; cursor: pointer; }
-.btn.wide { font-size: 14px; padding: 0 10px; }
-.btn:hover { background: rgba(70, 70, 70, 0.9); }
-.results { position: absolute; top: 52px; left: 112px; width: 300px; max-height: 60%; overflow-y: auto; z-index: 7;
-  background: rgba(20, 20, 20, 0.92); border-radius: 6px; }
-.result { padding: 6px 10px; cursor: pointer; font-size: 14px; }
-.result:hover { background: rgba(255, 204, 51, 0.25); }
-.result.none { color: #aaa; cursor: default; }
-.msg { position: absolute; top: 56px; left: 12px; padding: 6px 12px; background: rgba(0, 0, 0, 0.7); border-radius: 6px;
-  z-index: 6; }
-.bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 12px; display: flex; justify-content: space-between;
-  gap: 20px; font-size: 12px; background: rgba(0, 0, 0, 0.55); z-index: 6; }
-.credits { color: #bbb; }
+.car .halo { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; border-radius: 50%; background: rgba(255, 122, 26, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.85); box-sizing: border-box; }
+.car .arrow { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; }
+.car .arrow path { fill: var(--accent); stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
+
+.side { position: absolute; left: 14px; top: 14px; bottom: 46px; width: 316px; display: flex; flex-direction: column; z-index: 6;
+  background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; overflow: hidden; }
+.head { display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 8px 16px; }
+.title { font-size: 24px; font-weight: 700; }
+.search { margin: 0 12px 10px; font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.35); color: #fff; outline: none; }
+.search:focus { border-color: var(--accent); }
+.tabs { display: flex; margin: 0 12px 6px; background: rgba(0, 0, 0, 0.35); border-radius: 6px; padding: 3px; }
+.tabs button { flex: 1; height: 30px; border: none; border-radius: 4px; background: none; color: #c3cad0; font-size: 14px; cursor: pointer; }
+.tabs button b { font-weight: 400; opacity: 0.7; margin-left: 4px; }
+.tabs button.on { background: var(--accent); color: #1a1206; font-weight: 700; }
+.list { flex: 1; min-height: 0; overflow-y: auto; }
+.list::-webkit-scrollbar { width: 8px; }
+.list::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 4px; }
+.group { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; font-size: 13px; font-weight: 700; color: #aeb7be; }
+.chip { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.chip.climb { background: var(--climb); }
+.chip.rally { background: var(--rally); }
+.race { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 16px; cursor: pointer; }
+.race.hot { background: rgba(255, 255, 255, 0.1); }
+.rtext { flex: 1; min-width: 0; }
+.rname { font-size: 14px; line-height: 18px; }
+.rinfo { font-size: 12px; line-height: 16px; color: #aeb7be; }
+.gobtn { flex: none; height: 26px; padding: 0 12px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.28); background: none; color: #fff;
+  font-size: 13px; font-weight: 700; cursor: pointer; }
+.race.hot .gobtn { border-color: var(--accent); }
+.gobtn:hover { background: var(--accent); color: #1a1206; }
+.none { padding: 14px 16px; font-size: 14px; color: #aeb7be; }
+.toggle { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13px; border-top: 1px solid var(--edge); cursor: pointer; }
+.toggle input { accent-color: var(--accent); margin: 0; }
+
+.card { position: absolute; right: 14px; top: 14px; width: 276px; padding: 14px 16px 16px; box-sizing: border-box; z-index: 6; background: var(--panel);
+  border: 1px solid var(--edge); border-radius: 10px; }
+.card .kind { font-size: 13px; font-weight: 700; }
+.card.climb .kind { color: #ff7d74; }
+.card.rally .kind { color: #74b6ff; }
+.cname { font-size: 19px; line-height: 24px; font-weight: 700; margin: 2px 0 10px; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #c3cad0; }
+.facts b { font-size: 16px; color: #fff; }
+.profile { display: block; width: 100%; height: 70px; margin-top: 12px; }
+.profile polyline { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.card.climb .profile polyline { stroke: #ff7d74; }
+.card.rally .profile polyline { stroke: #74b6ff; }
+.card.climb .profile polygon { fill: rgba(229, 53, 43, 0.35); }
+.card.rally .profile polygon { fill: rgba(31, 127, 224, 0.35); }
+.ends { display: flex; justify-content: space-between; margin-top: 4px; font-size: 12px; color: #aeb7be; }
+.start { width: 100%; height: 38px; margin-top: 12px; border: none; border-radius: 6px; background: var(--accent); color: #1a1206; font-size: 15px;
+  font-weight: 700; cursor: pointer; }
+.start:hover { background: #ff9447; }
+
+.tools { position: absolute; right: 14px; bottom: 46px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 6; }
+.btn { min-width: 36px; height: 34px; font-size: 19px; line-height: 1; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--panel); color: #fff; cursor: pointer; }
+.btn.wide { font-size: 13px; width: 48px; padding: 0; }
+.btn:hover { background: #38444f; }
+.msg { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 10px 18px; background: var(--panel); border-radius: 8px; z-index: 7;
+  font-size: 15px; }
+.bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 32px; padding: 0 16px; display: flex; align-items: center;
+  justify-content: space-between; gap: 24px; font-size: 12px; background: var(--panel); z-index: 6; white-space: nowrap; }
+.scale { display: flex; align-items: center; gap: 8px; width: 200px; }
+.scale i { height: 5px; border: 2px solid #fff; border-top: none; box-sizing: border-box; }
+.credits { color: #aeb7be; overflow: hidden; text-overflow: ellipsis; }
 </style>
