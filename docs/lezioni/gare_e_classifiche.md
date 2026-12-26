@@ -107,3 +107,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Isone 6.7 km a lap. Guesses: the end of Valcolla Mini, the loop of Balerna. Not traced for lack of a course: Monte Ceneri
   (2007-2011, inside the barracks), Mendrisio San Martino and Rancate (2002), the short stage of 2023.
 - 1xx/2xx of the Ticino need no translation in the launcher: their names are place names, from the catalogue.
+- `copy_scripts` gives the mod's Lua files names of the race. A new one in `lua/ge/extensions/magliaso/` without `local LEVEL = ...` stopped
+  the cut ("no LEVEL line", gomme.lua, found 2026-12-24 before v3.6.1), its name must be in the renaming pattern, and files under
+  `lua/vehicle/extensions/magliaso/` were not copied at all. Test: `test_cronoscalata.py`.

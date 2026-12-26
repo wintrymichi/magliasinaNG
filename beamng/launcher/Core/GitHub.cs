@@ -148,15 +148,22 @@ namespace MagliasinaLauncher.Core
                 System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var t)
                 ? t : DateTime.MinValue;
 
-        /// <summary>The newest releases (one page of 100), and the nightly by its tag when that page does not hold it:
-        /// with a token (the build's tests) the draft releases of the reference photos count too, and on 2026-12-18
-        /// they pushed the nightly to place 44 of a page of 40 ("no release for nightly").</summary>
+        /// <summary>All releases, 100 a page (a player's launcher sees about 40: one request), and the nightly by its tag if
+        /// it is not there. With a token (the build's tests) the drafts count too and come first: since 2026-12-26 they fill
+        /// the first page and every published release is on the second ("no release for stable").</summary>
         public async Task<List<Release>> Releases(CancellationToken ct)
         {
             var list = new List<Release>();
-            if (await GetJson($"repos/{repo}/releases?per_page=100", ct) is IEnumerable arr)
-                foreach (var o in arr)
-                    if (o is IDictionary<string, object> d) list.Add(ToRelease(d));
+            for (int page = 1, got = 100; page <= 10 && got == 100; page++)
+            {
+                got = 0;
+                if (await GetJson($"repos/{repo}/releases?per_page=100&page={page}", ct) is IEnumerable arr)
+                    foreach (var o in arr)
+                    {
+                        got++;
+                        if (o is IDictionary<string, object> d) list.Add(ToRelease(d));
+                    }
+            }
             if (!list.Any(r => r.Tag == NightlyTag)
                 && await GetJson($"repos/{repo}/releases/tags/{NightlyTag}", ct) is IDictionary<string, object> n)
                 list.Add(ToRelease(n));

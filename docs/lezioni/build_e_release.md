@@ -126,6 +126,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   and the Ticino's publishing were hit). Read every page: `gh api --paginate ... --jq '.[] | ...'`; the filter runs once per page, so a
   "first two" goes outside it (`| awk 'NR <= 2'`). In PowerShell: `--jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }`. The
   launchers and the BeamMP server ask without a login: they see only the published ones (about 40).
+  `Core/GitHub.cs` reads every page too: the build's tests use a token and see the drafts.
 
 ## One release workflow (release.yml, 2026-12-21)
 
@@ -147,6 +148,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The pictures of the notes point to main and are there only after the docs PR is merged: the script then takes them
   at the commit of the release run.
 - discord.com is blocked in the cloud container (403): try the text with `--dry-run`, send only from GitHub Actions.
+- The text cut automatically out of the English notes was correct and dull (v3.5, v3.6): since 2026-12-24 every version
+  has its own text, `docs/discord/<version>.md`, in Italian, with jokes and swear words (michi).
+- News that is no release (the Ticino): input `news`, started with `ref` = the branch, so it goes out before a merge. The
+  workflow's inputs are read from that branch.
+- A branch set back to main and pushed starts every push workflow whose paths main has changed since (Release, "exists
+  already", harmless): `[skip ci]` in the head commit. It also skips the tests of a PR: the last commit before a PR must not have it.
 - The first cut of long bullets ended lists at a comma as if they were complete ("77 lamps, far fewer pallets"): now "…".
 
 ## Publish zips with publish_zips.py (2026-12-24)
@@ -197,3 +204,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   with pipefail it ends the step with 141) and take a published release before a draft of the same tag. launcher.yml has three such lookups left.
 - Discord news (2026-12-26): a dry run before the push makes raw.githubusercontent.com answer 404 for the pictures for some minutes, and a message can go out
   without them. Push first, dry run until the pictures are in it, then send; a message without pictures is mended with `edit`, not sent again.
+- release.yml stopped at `mv` ("are the same file") when the zip on the draft already had its final name (first run of v3.6.1, 2026-12-24;
+  nothing was published). It renames only when the names differ now. To start it again the json must change in the same push.
+
+## v3.6.2, a nightly published as it is (2026-12-25)
+
+- Look at which nightly is the last one before taking the draft for it: it was named after v3.6.1 (`magliaso_pura_v3.6.1_nightly.zip`) and
+  its notes said what was in it. A comparison of names and CRCs in the two zips (a minute after both downloads) showed that only
+  files of the billboards differ from v3.6.1, and that the tyre script is still in.
+- The release run waits in the queue behind the zone builds of the Ticino, which hold all the runners: look at the runs in
+  progress before promising a time.
+- The step's new code could not come to main with the release: `cartelloni.py` of the Ticino branch imports `ZONE` from its
+  `config.py`. The place that says so is row 24 of docs/problemi_noti.md.
+
+## v3.6.3, vehicle files added to a released zip (2026-12-25)
+
+- No level was built: `beamng/nightly/add_vehicles.py` writes the files of `beamng/mod` into a copy of the released zip and checks that
+  every other entry stays the same. Run on the cloud container (2 minutes with the download) it gives the same sha256 as on the
+  GitHub runner, so the result can be checked before the runner is free.
+- The hill climb levels were not cut again: nothing of the map changed, only vehicles.

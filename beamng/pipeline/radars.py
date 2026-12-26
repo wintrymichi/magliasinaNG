@@ -387,7 +387,10 @@ def radars_step(root, report=None):
     # the game's Lua, beside levels/ (package.py zips lua/ and scripts/ with the level)
     # v3.5: the time trial recorder of the leaderboards (tempi.lua) travels with the radar's Lua
     for rel in ("lua/ge/extensions/magliaso/radar.lua", "scripts/magliaso_radar/modScript.lua",
-                "lua/ge/extensions/magliaso/tempi.lua", "scripts/magliaso_tempi/modScript.lua"):
+                "lua/ge/extensions/magliaso/tempi.lua", "scripts/magliaso_tempi/modScript.lua",
+                # no burst tyres on our maps (issue #15)
+                "lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
+                "scripts/magliaso_gomme/modScript.lua"):
         dst = os.path.join(root, rel)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copyfile(os.path.join(MOD, rel), dst)

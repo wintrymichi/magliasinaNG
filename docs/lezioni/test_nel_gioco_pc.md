@@ -156,3 +156,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   far ground was still missing after 30 s (sky between the trees above Bellinzona). Wait until the log says `far ground ... 0 to make` before a far view.
 - Never take the road's height in a tunnel from `getSurfaceHeightBelow` from above (it finds the mountain): give the script the points of the AI road with
   their z. Freeze the car during the wait before a drive too.
+- Never pipe a script that changes things into `Select-Object -First n`: PowerShell stops the script at that line (gomme_v36, 2026-12-24:
+  `prep` had made no backup). `kit.ps1 run` ended twice with code 255 although all went well (cause not found): `done.txt` counts.
+- `levels\magliaso_pura` in the user folder can hold files of other mods: remove only the files the test put there, never the folder.
+- The launcher (MagliasinaNG.exe) installs a new version by itself when it opens, rewrites mods\db.json and deletes the magliaso_pura_* zips
+  it does not know, a test zip included. 2026-12-24: michi opened it and started the game between a kit's `prep` and `run`, and played with the
+  master volume at 0. Check that process too, give a test zip another name, silence the game only just before starting it, and do
+  not restore an old db.json over the launcher's new one.
+- Starting a Remote Control session without `folder` can land on another machine (the Linux server): always give the folder.
+- A launcher that is open and idle writes nothing into mods (it installs when it opens or on a click): the kit's `-LauncherIdle` lets the
+  test run beside it. Not while a new release goes out.
+- A running Remote Control session takes no messages from the thread (`send_message` is refused): new work needs stop and start with new
+  `instructions`. Put every step of the test and of the clean-up into the first instructions.

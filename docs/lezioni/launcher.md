@@ -82,7 +82,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   cannot be told missing from the object: Settings.Load looks for the key ("AutoUpdateDefault13") in the text.
 - Ads in the launcher (michi asked for Google Ads, 2026-12-20): AdSense forbids ads in desktop software, also in an
   embedded browser, and AdMob is for mobile apps only. The launcher's «Notizie sul sito» link opens web/news.html in the browser
-  instead, where AdSense runs. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
+  instead, where AdSense ran until 2026-12-25. A sixth item in the site's top bar (News) wrapped the 1280 px header onto two lines and
   pushed German past 1100 px: News is a footer link, not a top-bar item. Measure the header at 1100/1280/1440 after
   adding a page.
 
@@ -375,8 +375,28 @@ runner (backend) and in the game.
   the 8 zones round it. Zones already on the disk stay in the choice, or an update would leave them behind the base.
 - A made-up Discord in the build's test stopped with both sides writing: a named pipe made with the default sizes has no
   buffer, a write waits for the other side to read. The fake server reads the pong before it writes the next answer.
+- 1.19: the Ticino is shown to everybody again (michi, 2026-12-24). A setting whose default must change needs a NEW name: every
+  launcher.json written by 1.17.1 to 1.18.1 holds `"ShowTicino": false`, so changing the default would have changed nothing
+  for them. Now `TicinoHidden`.
+- With the third tab the settings button was cut or gone in French, Portuguese, Russian and Ukrainian: a DockPanel cuts its last
+  children without a word. `FitTopBar` takes the word off the leaderboards when it does not fit, and the screenshots now fail when
+  the bar is too wide. Look at EVERY language after adding something to that bar.
+  WPF: `Measure` of a button after hiding a text deep inside gives the old width; mark every parent up to it (InvalidateMeasure) first.
+- The launcher must not come out before the release it reads is complete, or the players download 50 GB of the old map.
 - The Discord status follows the launcher's language (1.18.1: also the second line, «Malcantone, Tessin»; it is sent again as soon
   as the language changes). Two other statuses are not ours and stay in their own language: BeamNG's and BeamMP's.
+- BeamNG's Discord status in place of ours "now and then" (michi, 2026-12-25): both programs give Discord an activity and
+  Discord shows one of them as it likes. The hint "turn BeamNG's off in the game's options" was not enough. BeamNG's comes from
+  `lua/ge/extensions/util/richPresence.lua` (0.41): it calls the engine's global `Discord` (`setActivity`, `clearActivity`,
+  `setEnabled`, `isWorking`) and only sets an activity while `Discord.isWorking()`. Since 1.20 our diary mod calls
+  `clearActivity` + `setEnabled(false)` on our levels while the launcher shows its status, then gives it back by the
+  player's settings (`richPresence`, `richPresenceDiscord`). settings.json is not touched. Not covered: Discord's own
+  detection of the running game (Discord's «Registered Games»), which no program can turn off, and BeamMP's status.
+- The first publishing run of 1.20 hung in the new window test, after all its checks had passed: `Stop-Job` waits for a thread job that
+  sits in `NamedPipeServerStream.WaitForConnection()`, forever. It had passed on the branch only by luck (the job was between two
+  waits). Use `WaitForConnectionAsync()` with short waits and a stop file, and give such a step `timeout-minutes`.
+- A status that never changes («In the launcher») is not sent again when Discord is closed and reopened, because the dead
+  pipe is only noticed on a write: `Discord.Show` sends the same status again once a minute.
 - In App.xaml.cs `MainWindow` is the application's own property (a Window), not our class: a static member needs
   `MagliasinaLauncher.MainWindow.X` (build failed, CS1061).
 - A push can start more than one workflow (launcher.yml and update_test_release.yml): take the run id by the workflow's name,

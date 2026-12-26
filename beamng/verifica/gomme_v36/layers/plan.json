@@ -1,0 +1,72 @@
+{
+"back": 8.0,
+"speeds": [
+50,
+80
+],
+"drifts": [
+50
+],
+"repeats": 2,
+"ramps": 0,
+"steps": [
+{
+"name": "v10",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_v10_col.cdae",
+"height": 0.1,
+"slope": 90
+},
+{
+"name": "map",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_map_col.cdae",
+"height": 0.1,
+"slope": 12
+},
+{
+"name": "noface",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_noface_col.cdae",
+"height": 0.1,
+"slope": 12
+},
+{
+"name": "cut",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_cut_col.cdae",
+"height": 0.1,
+"slope": 12
+},
+{
+"name": "one12",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_one12_col.cdae",
+"height": 0.1,
+"slope": 12
+},
+{
+"name": "one24",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_one24_col.cdae",
+"height": 0.1,
+"slope": 24
+},
+{
+"name": "one45",
+"shape": "/levels/magliaso_pura/art/shapes/roads/ramps/step_one45_col.cdae",
+"height": 0.1,
+"slope": 45
+}
+],
+"origin": [
+698.588,
+-1276.373,
+296.083
+],
+"dir": [
+-0.4448129954448601,
+-0.895623469479988
+],
+"at": [
+698.588,
+-1276.373,
+296.23220769363115
+],
+"start_z": 296.3860226124544,
+"fall": -0.019226864852904816
+}

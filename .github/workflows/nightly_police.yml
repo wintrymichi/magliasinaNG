@@ -1,0 +1,58 @@
+# The nightly of 2026-12-25 evening (michi, after trying the cars in the game: "bello aggiungi"): the zip of the stable release
+# v3.6.2 with the vehicles of the mod as they are now (beamng/mod: the two police cars, the number plate wintrymichi on them and on
+# the bus, the patrol group), and nothing else. No level is built. It goes on the pre-release "nightly" (never latest) with its
+# update files. Runs when beamng/nightly/police_stamp.txt changes on this branch.
+name: nightly police cars
+
+on:
+  push:
+    branches: [claude/project-thread-jkfh7s]
+    paths: [beamng/nightly/police_stamp.txt]
+
+concurrency:
+  group: nightly-police
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  police:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BASE: v3.6.2
+      BASE_SHA: c916c4a6cc0a2ee7a920826719698d66f6aa6d75a49056c55ebebe3c62c79d02
+      NAME: magliaso_pura_v3.6.2_nightly
+    steps:
+      - name: Disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+      - name: The zip of the stable release
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/z" "$RUNNER_TEMP/old"
+          cd "$RUNNER_TEMP/old"
+          gh release download "$BASE" --pattern "magliaso_pura_$BASE.zip"
+          echo "$BASE_SHA  magliaso_pura_$BASE.zip" | sha256sum -c -
+          cp "magliaso_pura_$BASE.zip" "$RUNNER_TEMP/z/$NAME.zip"
+      - name: The vehicles
+        run: |
+          set -euo pipefail
+          python3 beamng/nightly/add_vehicles.py "$RUNNER_TEMP/old/magliaso_pura_$BASE.zip" "$RUNNER_TEMP/z/$NAME.zip"
+          ls -l "$RUNNER_TEMP/z"; sha256sum "$RUNNER_TEMP/z/$NAME.zip"
+      - name: On the pre-release nightly, with its update files
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/old"
+          (cd beamng/release && python3 publish_zips.py --tag nightly --old-tag "$BASE" --old-tag v3.6.1 --match 'magliaso_pura*.zip' \
+            --as-is --prune "$RUNNER_TEMP/z/$NAME.zip")
+          gh release delete-asset nightly nightly_reports.zip --yes || true      # the report of the nightly before
+          gh release edit nightly --prerelease --latest=false --title "Nightly v3.6.2 + police cars ($(date -u +%Y-%m-%d))" \
+            --notes-file beamng/nightly/police_notes.md
+          gh release view nightly --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'

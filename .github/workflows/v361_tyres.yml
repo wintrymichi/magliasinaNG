@@ -1,0 +1,88 @@
+# v3.6.1: the zip of v3.6 with the three files of the script against burst tyres (beamng/mod, magliaso/gomme), nothing else.
+# No level is built. The zip and its update files for the launcher go on the draft release "v361-prova"; nothing is
+# published here. Once it is tested in the game, beamng/release/v3.6.1.json (release.yml) publishes the same bytes.
+#
+# Files are added at the end with Python's zipfile: every byte of v3.6's data stays, so the update file is tiny.
+# It runs when beamng/nightly/v361_stamp.txt changes (a cloud session cannot dispatch a workflow that is not on main).
+name: v3.6.1 tyres (draft)
+
+on:
+  push:
+    branches: [claude/project-thread-yjm2iv]
+    paths: [beamng/nightly/v361_stamp.txt]
+
+concurrency:
+  group: v361-tyres
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DRAFT: v361-prova
+      NAME: magliaso_pura_v3.6.1.zip
+      OLD: magliaso_pura_v3.6.zip
+      OLD_SHA: 94c2530822612a744a9499850012a593ec08c256f333528fcb9082736c6c736e
+    steps:
+      - uses: actions/checkout@v4
+      - name: The zip of v3.6
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          mkdir "$RUNNER_TEMP/old" "$RUNNER_TEMP/z"
+          curl -sSL --fail --retry 3 -o "$RUNNER_TEMP/old/$OLD" "https://github.com/$GH_REPO/releases/download/v3.6/$OLD"
+          echo "$OLD_SHA  $RUNNER_TEMP/old/$OLD" | sha256sum -c -
+          cp "$RUNNER_TEMP/old/$OLD" "$RUNNER_TEMP/z/$NAME"
+      - name: Add the script
+        run: |
+          python3 - "$RUNNER_TEMP/old/$OLD" "$RUNNER_TEMP/z/$NAME" <<'PY'
+          import sys, zipfile
+          old, new = sys.argv[1:]
+          files = ("lua/ge/extensions/magliaso/gomme.lua", "lua/vehicle/extensions/magliaso/gomme.lua",
+                   "scripts/magliaso_gomme/modScript.lua")
+          with zipfile.ZipFile(new, "a") as z:
+              for n in files:
+                  assert n not in z.namelist(), n
+                  i = zipfile.ZipInfo(n, (2026, 12, 24, 18, 0, 0))    # fixed: the same bytes at every run
+                  i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+                  with open("beamng/mod/" + n, "rb") as f:
+                      z.writestr(i, f.read(), compresslevel=6)
+          with zipfile.ZipFile(old) as a, zipfile.ZipFile(new) as b:
+              assert b.testzip() is None
+              def rows(z):
+                  return [(i.filename, i.CRC, i.file_size, i.compress_size, i.header_offset) for i in z.infolist()]
+              assert rows(b)[:-3] == rows(a) and tuple(b.namelist()[-3:]) == files
+              for n in files:
+                  assert b.read(n) == open("beamng/mod/" + n, "rb").read()
+              print(len(a.namelist()), "->", len(b.namelist()), "entries, zip ok")
+          PY
+          ls -l "$RUNNER_TEMP/z"; sha256sum "$RUNNER_TEMP/z/$NAME"
+      - name: Update files for the launcher, from v3.6 and v3.5
+        run: |
+          set -euo pipefail
+          python3 beamng/release/publish_zips.py --tag v3.6.1 --old-tag v3.6 --old-tag v3.5 --match 'magliaso_pura*.zip' \
+            --as-is --dry-run "$RUNNER_TEMP/z/$NAME"
+          ls -l "$RUNNER_TEMP/z"
+          # the launcher's side: v3.6 and the small file give the new zip, byte for byte
+          P=$(ls "$RUNNER_TEMP/z/$NAME".*.mngpatch | grep -F "$(stat -c %s "$RUNNER_TEMP/old/$OLD")")
+          python3 beamng/release/zip_patch.py apply --patch "$P" --new "$RUNNER_TEMP/z/$NAME" --old "$RUNNER_TEMP/old/$OLD" \
+            --out "$RUNNER_TEMP/built.zip"
+          cmp "$RUNNER_TEMP/built.zip" "$RUNNER_TEMP/z/$NAME"
+      - name: Draft release (not for players)
+        run: |
+          set -euo pipefail
+          gh release view "$DRAFT" > /dev/null 2>&1 || gh release create "$DRAFT" --draft \
+            --title "$DRAFT (test of v3.6.1, not for players)" --notes "v361_tyres.yml: v3.6 with the script against burst tyres."
+          for F in "$RUNNER_TEMP/z/"*; do
+            for i in 1 2 3; do gh release upload "$DRAFT" "$F" --clobber && break; [ "$i" = 3 ] && exit 1; sleep 30; done
+          done
+          gh release view "$DRAFT" --json assets -q '.assets[] | "\(.name) \(.size) \(.digest)"'

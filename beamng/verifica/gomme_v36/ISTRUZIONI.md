@@ -28,3 +28,17 @@ written without a PowerShell to try it: read a step before running it.
    were not there, or were not taken out, and the test says nothing); `drift_before` a few cm, `game_speed` 1; `speed_at_edge` -1 = the car did not reach the edge (does
    not count); `deflated0` must be 0. Compare `deflated` of the same place and speed.
 4. `.\kit.ps1 results`, `.\kit.ps1 clean`.
+
+## The six tests (`-Test`, default `noburst`; the same value for every step of the kit)
+
+- `edges` (first): with and without the ramps, 32 places. `where` (second): where the first tyre goes flat, and flat asphalt.
+- `steps` (third, about 10 min; michi wants the PC tests short): on the flat road place f1 a smooth test floor 15 cm over the road with one step, 12 of them (0-12 cm,
+  3-90 degrees), 4 throws each. Look at the log after the first step: "s00_90: floor 0.000, after the step 0.000"; an error there means that
+  the floor did not come up and the run ends at once. No throw over `s00_90` may flatten a tyre (else the floor itself is wrong).
+- `again` (fourth, about 15 min): 18 places, 50 degrees, 50 and 80 km/h, with the ramps of 12 degrees and then without. The log says
+  "ramps in the level" and later "ramps taken out", both the number `ramps` of again/plan.json.
+- `layers` (fifth, about 6 min of game): a 10 cm step on the test floor built in seven ways, one surface or several sheets; `v10` must
+  flatten tyres, `one12` must not.
+- `noburst` (sixth, `use installed`): the mod's magliaso_gomme as a small mod of its own over the installed map, 16 throws, no tyre may go flat.
+- Never pipe a step of the kit into `Select-Object -First`: PowerShell stops the script at that line, half done.
+- `run` can end with code 255 although all went well (cause not found): `done.txt` counts.

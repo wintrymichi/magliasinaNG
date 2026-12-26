@@ -35,7 +35,7 @@ jobs:
       - name: Copy the site without its build scripts
         run: |
           mkdir _site
-          cp -r web/favicon.ico web/index.html web/showcase.html web/map.html web/gallery.html web/how-its-made.html web/download.html web/online.html web/news.html web/leaderboards.html web/leaderboards.js web/privacy.html web/sitemap.xml web/robots.txt web/style.css web/consent.js web/i18n.js web/i18n web/ads.txt web/map.svg web/img web/fonts _site/
+          cp -r web/favicon.ico web/index.html web/showcase.html web/map.html web/gallery.html web/how-its-made.html web/download.html web/online.html web/news.html web/leaderboards.html web/leaderboards.js web/privacy.html web/sitemap.xml web/robots.txt web/style.css web/consent.js web/i18n.js web/home3d.js web/model web/i18n web/map.svg web/img web/fonts _site/
           # the leaderboard server's address for leaderboards.js (classifiche_deploy.yml writes it); none: "open soon"
           if [ -f beamng/classifiche/deployed.json ]; then jq '{url: .url}' beamng/classifiche/deployed.json > _site/board-api.json; fi
       - name: Install lftp
@@ -79,13 +79,19 @@ jobs:
           fi
           export LFTP_PASSWORD="$FTP_PASSWORD"
           lftp -e "set ftp:ssl-force true; set ftp:ssl-protect-data true; set net:max-retries 3; set net:timeout 30; \
-            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; bye" \
+            mirror --reverse --verbose --parallel=4 _site '${FTP_DIR:-wintrymichi.ch}'; \
+            rm -f '${FTP_DIR:-wintrymichi.ch}/ads.txt'; bye" \
             --env-password -u "$FTP_USERNAME" "$FTP_SERVER" 2>&1 || { echo "::error::lftp failed (exit $?)"; exit 1; }
       - name: Check the live site
         run: |
           sleep 5
           curl -fsS https://wintrymichi.ch/ | grep -q "G-9TX18W9YN3" && echo "index.html is live"
-          curl -fsS https://wintrymichi.ch/ads.txt
+          for p in "" showcase.html map.html gallery.html how-its-made.html download.html news.html leaderboards.html privacy.html; do
+            page="$(curl -fsS "https://wintrymichi.ch/$p?check=$GITHUB_RUN_ID")" || { echo "::error::/$p does not load"; exit 1; }
+            if grep -q "googlesyndication" <<< "$page"; then echo "::error::AdSense still on /$p"; exit 1; fi
+          done
+          echo "no AdSense on the pages"
+          echo "ads.txt $(curl -sS -o /dev/null -w '%{http_code}' "https://wintrymichi.ch/ads.txt?check=$GITHUB_RUN_ID") (404 expected)"
           for p in showcase.html map.html gallery.html how-its-made.html download.html privacy.html sitemap.xml robots.txt; do
             curl -fsS -o /dev/null -w "$p %{http_code}\n" "https://wintrymichi.ch/$p"
           done

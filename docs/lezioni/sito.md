@@ -23,6 +23,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   October 2026"), found while adding the PayPal donation block (2026-12-14). On a release, grep web/ for the old version
   number, not only the sections you edit.
 
+- Changing beamng/launcher/README.md on main starts launcher.yml, which publishes the exe again (cancelled by hand on
+  2026-12-25, PR #199): leave that file out of a site PR. Ticino zone builds can keep the Website deploy queued for
+  10 minutes and more: it is waiting, not failed.
+- A community video (2026-12-25) goes in showcase.html (a `.cols.video` block, text in the nine languages), in the README
+  (Community showcase and Credits) and in docs/sources_and_licences.md. YouTube is blocked in the cloud: title, channel
+  and length come from the page opened in the built-in browser of the PC.
+
 ## Trailer, ads and consent
 
 - The site's trailer (#showcase) is streamed from raw.githubusercontent.com (trailer/Malcantone_trailer.mp4, remuxed with
@@ -47,6 +54,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Twenty minutes later michi asked to put AdSense back ("rimetti adsense"): the ads-off merge was reverted, so the
   site is again on Google's CMP (no banner at all until AdSense approves the site). Ask before removing a paid/ads
   feature whether it is for good.
+- Ads off again (2026-12-25, michi: "disattiva adsense dal sito"; AdSense had been approved and live since 2026-12-17).
+  Google's consent banner comes from the AdSense script, so taking out the script alone leaves Analytics without any
+  consent question: the own banner (consent.js, now in the nine languages) came back in the same change. michi wants
+  Analytics on by default: gtag.js loads for everyone who has not rejected it, cookieless in the EEA/UK/CH until
+  "Accept" (as before), and the banner shows by time zone, since the page cannot know the country.
+  To put the ads back, revert that PR: head snippet, consent.js, ads.txt with its cp entry and without the `rm -f`, privacy policy.
 - Claude in Chrome does not see michi's own tabs (only its own tab group): open the AdSense page in a new tab, it uses
   his signed-in session. On 2026-12-11 the AdSense account (pub-6167680812534151) was deactivated for inactivity;
   michi reactivated it himself.
@@ -84,8 +97,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the repo (web/, beamng/) for its anchor. When cutting the README with line ranges, a range one line too long
   copied the AI traffic paragraph twice: `docs/tools/check_readme_split.py` and a look at the result caught it.
 
-- "Ticino incoming" (2026-12-24): plate in the hero, section #ticino on the home page, a line on download.html. The Ticino
-  is not public: the texts give no date and say it can't be downloaded; change them (nine languages) when it comes out.
+- Ticino on the site (2026-12-24): plate in the hero, section #ticino on the home page, a line on download.html, a News item
+  (it reuses ticino.0, ticino.2, ticino.3). "Ticino incoming" in the morning, "available (experimental)" from launcher 1.19.0 on.
+  The Gotthard tunnel fault is in ticino.3 in nine languages: take it out when the update with the fix is public.
   The added plate made the hero panel taller than the photo on low windows and it slid under the top bar (ru/uk at
   1280x800): the hero now grows with its text. Check the hero at 1280x720 too, not only its width.
 - make_images.py rewrites every picture of the site, some with new bytes: `git checkout` the ones you did not change.
@@ -108,3 +122,21 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - The notice (2026-12-24, michi) is `<aside id="safety">` above the footer of every page but online.html, a line on
   download.html and leaderboards.html. The launcher has the same texts (`safety.*` in Core/Text.cs and Lang/*.txt,
   MainWindow.Safety.cs): change both together, in all nine languages. A new page needs the aside too.
+
+## The 3D home page (home3d.js, 2026-12-25)
+
+- michi asked for a home page like manifold3d.ch: the idea taken from it is the scene that is built while you scroll; design,
+  texts, data and code are our own. The model comes from the released zip (`web/tools/make_model.py`, about 25 s), 1.5 MB in all.
+- An opaque box over a WebGL canvas (the top bar, a text panel) made Chromium's software compositor cut a strip as high as the box
+  off the OTHER end of the canvas (headless, SwiftShader). It looked like a wrong camera or a clip plane; hiding the bar did not
+  help because the text panel did the same. Every box over the canvas is slightly see-through (alpha .97-.985) for this.
+- The lake is not "everything under 271 m": the Tresa valley lies lower and was flooded. The level's WaterBlocks say where it is.
+- Joined roofs of an old village came out as one box of 150 m: roofs of tiles are cut into houses (make_model.boxes).
+- A vertex attribute interpolated over a triangle smaller than a pixel goes past its range at the edges (blue specks of "lake" on the
+  meadows): `centroid` in both shaders.
+- Test it headless with `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader` and `reducedMotion: 'reduce'` (no easing:
+  the scene is at its place at once). Measure real frame rates on a real graphics card, not there.
+- A claude.ai artifact's preview check answers 415 for a `.bin` file: the preview copy carried the two model files as base64 in `.json`.
+  The site itself keeps the `.bin` files.
+- Merging main into a `claude/**` branch brings new files of `beamng/release/*.json` and the push starts release.yml: end the merge
+  commit's title with `[skip ci]`.

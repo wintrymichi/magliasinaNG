@@ -1,0 +1,9 @@
+{
+  "version": "v3.6.2",
+  "target": "2302956ed4b42efc1cfc2aefc025111f424dc870",
+  "notes": "docs/release/RELEASE_v3.6.2.md",
+  "source_tag": "nightly",
+  "assets": [
+    {"from": "magliaso_pura_v3.6.1_nightly.zip", "to": "magliaso_pura_v3.6.2.zip", "sha256": "c916c4a6cc0a2ee7a920826719698d66f6aa6d75a49056c55ebebe3c62c79d02"}
+  ]
+}
