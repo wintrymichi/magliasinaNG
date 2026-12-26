@@ -95,3 +95,13 @@ come from pictures of the Mapillary contributors (CC BY-SA 4.0); outlines from S
 | [Lugano, chiesa di San Rocco 01.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Rocco_01.jpg) | Syrio | CC BY-SA 4.0 |
 | [Lugano, chiesa di San Rocco 02.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Rocco_02.jpg) | Syrio | CC BY-SA 4.0 |
 | [San Rocco (Lugano).jpg](https://commons.wikimedia.org/wiki/File:San_Rocco_(Lugano).jpg) | John Samuel | CC BY-SA 4.0 |
+## The two cantonal high schools (2026-12-25, step `licei_lugano`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code. The Palazzo degli Studi and the science building come from
+street pictures of the Mapillary contributors kaitu, marcuscalabresus and thx (2017-2022, CC BY-SA 4.0), the roofs from swisstopo's orthophoto.
+No free photo shows the fronts of the Liceo 2 at Savosa or the court side of the Palazzo degli Studi: those are assumptions.
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Lugano - Biblioteca cantonale.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Biblioteca_cantonale.jpg) | Francesco PIRANEO G. | CC BY 3.0 |
+| [Tami Brüder, Brutarchitekt.jpg](https://commons.wikimedia.org/wiki/File:Tami_Br%C3%BCder,_Brutarchitekt.jpg) | Brutarchitekt | CC BY-SA 4.0 |

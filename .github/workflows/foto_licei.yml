@@ -1,0 +1,56 @@
+# Freely licensed photos (Wikimedia Commons, Mapillary, Panoramax, KartaView) and a SWISSIMAGE crop of the two Licei
+# cantonali of Lugano, to model them by hand (2026-12-26): foto_libere.py, one zip a place on the DRAFT release
+# "foto-licei" (not public, never in git). Started by beamng/verifica/licei/foto_stamp.txt.
+name: foto licei (free photos)
+
+on:
+  push:
+    branches: [claude/project-thread-3gbj0a]
+    paths:
+      - beamng/verifica/licei/foto_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          gh release view foto-licei >/dev/null 2>&1 || gh release create foto-licei --draft --target "$GITHUB_SHA" \
+            --title "foto-licei (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: liceo1, x: 7005, y: 1600, r: 160, h: 150, cats: '"Palazzo degli Studi (Lugano)" "Biblioteca cantonale (Lugano)" "Parco Ciani"'}
+          - {name: liceo2, x: 5080, y: 2970, r: 230, h: 190, cats: '"Savosa"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
+      - name: To the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload foto-licei "$RUNNER_TEMP"/foto_*.zip --clobber
