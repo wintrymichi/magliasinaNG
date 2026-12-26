@@ -2344,3 +2344,7 @@ Errors on the way:
 - A hedge that hides a sign in the render hid it in the photo too: compare before lowering it.
 - `perf_view.py` draws no back faces: a camera inside a house or under the ground sees through. Take the eye's height from the ground (+1.9 m).
 - Tests run in a shell with the zone's MAGLIASO_* variables fail (`test_malcantone_has_no_places`): use a clean shell.
+- **Merging `ticino` into this branch started a build of 20 zones by mistake** (run 51864806682, 23:32Z, cancelled 50 minutes later; it held up the
+  night's version and would have written over final zones in the draft): my commit had `[skip ci]`, the merge commit on top of it did not, and it
+  carried the stamp files of `ticino`. The LAST commit of a push counts: `git merge -m "... [skip ci]"`, and look at
+  `actions/runs?branch=` after every push.
