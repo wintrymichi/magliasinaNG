@@ -380,7 +380,7 @@ class Castello(bk.Reskin):
             for s in (0.2, 0.62):                            # what is left of the painted net
                 f.d.picture("mp_kit_cut", f.x(s), DEPTH, 210.6, 2.6, 3.2, "+v", self.A, "graticcio", off=0.012)
         with self.side((-6203.6, 19491.4), (-6199.45, 19488.6)) as f:
-            slope = Polygon([(0, 204.5), (f.L, 204.5), (f.L, 214.5), (0, 218.7)])        # under the one-sided roof
+            slope = Polygon([(0, 204.5), (f.L, 204.5), (f.L, 218.7), (0, 214.5)])        # under the one-sided roof
             bk.outline_wall(f, slope, [(arch(f.x(0.5), 211.0, 0.8, 1.5), "f_scura")], kit.tint(OCHRE, kit.PLASTER_MEAN), PLASTER)
         chimney(self.d, *self.uv(-6208.4, 19482.6), 214.0, 218.4, spire=True)
 
