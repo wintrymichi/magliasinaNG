@@ -2376,3 +2376,7 @@ Castello Visconteo and the four sides of Piazza Grande with its paving, zone ti_
   tests/test_locarno.py.
 - Throwaway scripts named like a pipeline module (`walls.py`, `osm.py`) in the same folder as the running script hide the module.
 - Wikimedia Commons answers 429 to fast downloads: the photo workflow needs about 20 minutes for 180 pictures.
+- **Glass is only drawn**: with the survey's wall taken out, a shop window at street level is a hole into the empty house (81 of 720 rays went
+  through). `house()` now puts a solid plate behind every ground floor that is not an arcade; a test asks for it.
+- Checked with `swap_buildings.py` on the finished zone v38 (about 95 s), renders, `level_check` (no fault), 720 rays (no invisible wall), pytest.
+  Not seen in the game: look at the arcades, the café tables beside the lanes of the square and the fps there (about 125,000 triangles).

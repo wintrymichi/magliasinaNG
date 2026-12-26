@@ -55,7 +55,10 @@ def house(name, a, b, z0, z1, draw, keep_above=0.35, ends=(0.0, 0.0), back=0.9):
             f = fc.Front(self.m, self.d, A, L, z0, z1)
             f.g = lambda u, v: float(g(*F_.W(u, v, 0)[:2]))
             f.G = max(f.g(L * s, DEPTH + 0.3) for s in (0.1, 0.3, 0.5, 0.7, 0.9)) + 0.03
+            f.arcade = False
             draw(f)
+            if not f.arcade:                                 # the glass is only drawn: without this one drives into the empty house
+                f.plate(self.m, PLASTER, box(0, z0, L, min(z1, f.G + 4.2)), fc.GLASS - 0.05, (90, 88, 84))
     House.shell_outline = lambda self: box(-0.1, 0.05, L + 0.1, 2.4)
     House.__name__ = name
     return House
@@ -100,6 +103,7 @@ def portico(f, z1, n, col, shops, spring=2.35, rise=None, pier=0.7, column=None,
     u1 = f.L if u1 is None else u1
     p = (u1 - u0 - pier) / n                                  # a full pier at both ends
     G, m, d = f.G, f.m, f.d
+    f.arcade = True
     w = p - pier
     r = {"arch": w / 2, "segment": rise or w * 0.25, "rect": 0.0}[kind]
     mk = {"arch": lambda u: arch(u, G - 1.2, w, spring + r + 1.2, 11), "segment": lambda u: segment_arch(u, G - 1.2, w, spring + r + 1.2, r, 9),

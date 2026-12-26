@@ -19,7 +19,7 @@ from case_kit import Frame, PLASTER
 from facciate import DEPTH, STONE, arch, rect
 from locarno_case import CIOTTOLI, GRANITE, PALE, WHITE, corners, inset, materials, shared_cells, shared_textures
 from locarno_nord import grooves
-from locarno_ovest import CREAM as SAND, SHADE
+from locarno_ovest import SHADE
 from lugano_riva import METAL, Extra, Row, atlas, eaves, even, floors, stone_balcony, text
 
 YELLOW, STEEL, PEACH, RED = (242, 218, 156), (198, 198, 194), (240, 216, 176), (212, 128, 100)
@@ -231,6 +231,7 @@ def posta(f):
     """Six floors of glass in shallow points between fins of light granite, over a dark ground floor set back."""
     G, T, m, d, A = f.G, f.z1, f.m, f.d, f.A
     z = G + 3.1
+    f.arcade = True                                          # its own wall stands 1.2 m back
     n = max(4, int(round(f.L / 5.0)))
     p, w = (f.L - 0.9) / n, 0.9
     f.plate(m, STONE, box(0, f.z0, f.L, z), -1.2, (74, 72, 70))

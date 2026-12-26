@@ -78,3 +78,21 @@ def test_benches_and_pots_stand_off_the_strips():
     keep = shapely.union(locarno_sud.SLABS, locarno_sud.RAILS)
     for x, y, *_ in [*locarno_sud.BENCHES, *locarno_sud.POTS]:
         assert keep.distance(shapely.Point(x, y)) > 0.6, (x, y)
+
+
+def test_no_ground_floor_is_an_open_hole():
+    """The survey's wall is gone behind the new fronts: at bumper height every one stops a car (an arcade at its back wall)."""
+    for mod in (locarno_ovest, locarno_nord, locarno_sud):
+        _, A = mod.textures()
+        for P in mod.BUILDINGS:
+            if P.__name__ in ("ManorAlto",) or not P.__qualname__.startswith("house."):
+                continue
+            b = P()
+            b.m, b.d = case_kit.Mesh(b.F), case_kit.Mesh(b.F)
+            b.build(A, flat)
+            T = np.concatenate([np.asarray(L[0], float).reshape(-1, 3, 3) for L in b.m.parts.values()])
+            Q = np.array(b.F.uv(T.reshape(-1, 3))).T.reshape(-1, 3, 2)
+            tri = shapely.polygons(np.stack([Q[..., 0], T[..., 2]], -1)[:, [0, 1, 2, 0]])
+            L = b.outline().bounds[2]
+            for u in np.linspace(0.4, L - 0.6, 15):
+                assert shapely.intersects(tri, shapely.Point(u, 198.35)).any(), (P.__name__, u)
