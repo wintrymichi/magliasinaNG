@@ -2,6 +2,12 @@
  "_": "Places of Ticino the generic pipeline draws as houses. Read by pipeline/luoghi.py. Coordinates: level metres. castle: poly = everything of the buildings inside it is the castle, and every wall without windows that goes on from it outside (luoghi.follow, 2026-12-23); more = other polygons of the same castle that a gap or a road cuts off (the Murata down to the river, the tower under Castelgrande, the end of the town wall of Montebello); windows = the wings whose windows, gutters and roofs stay (houses inside the walls); plain = flat tops without battlements; false_above = where the survey's model stands a slab over the wall walk that does not exist (the Murata: 1.6 m thick, level at 277.2 m over a walk that climbs from 246 to 268 m): what rises more than 2.5 m over the walk goes. The shapes come from the survey's own 3D buildings (swissBUILDINGS3D), polygons drawn on their plan 2026-12-22. lugano: built by hand in lugano.py (2026-12-23); the polygon only keeps case_auto off those houses. cadenazzo: the same for cadenazzo.py (2026-12-25), the outlines of cadenazzo.footprints().",
  "places": [
   {
+   "name": "ponte_dei_salti",
+   "kind": "lavertezzo",
+   "where": "Lavertezzo, Ponte dei Salti",
+   "poly": [[-3108.4, 29754.5], [-3106.2, 29753.1], [-3084.0, 29789.0], [-3086.2, 29790.4]]
+  },
+  {
    "name": "castelgrande",
    "kind": "castle",
    "where": "Bellinzona, the west rock with the Torre Bianca and the Torre Nera; the Murata runs west from it",

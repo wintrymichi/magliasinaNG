@@ -300,7 +300,8 @@ class Level:
         self._forest_rows(files)
         # the steps read every shape of a group as Collada: the compiled ones far away are not in the lists meanwhile
         for f, rows in files.items():
-            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae")])
+            # (the rivers stay: a step that takes a piece out of one edits the compiled shape itself, lavertezzo_gola.old_river)
+            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae") or "/shapes/water/" in o["shapeName"]])
         print(f"swap: {len(self.stand)} shapes with a stand-in, {len(self.streamed)} of the stream, {len(self.loose)} street "
               "objects", flush=True)
 

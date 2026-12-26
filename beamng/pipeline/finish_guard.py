@@ -157,6 +157,8 @@ STEPS = {
     "vanilla_palms": step(False),
     "tall_hedges": step(False),
     "rock_faces": step(False),
+    "lavertezzo": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details",
+                                     "markings", "road_wear", "photo_details", "far_trees", "rock_faces"]),
     "opacity_maps": step(False),
     "via_golf": step(False),
     "radars": step(False),

@@ -18,11 +18,11 @@ from scipy import ndimage as ndi
 GROUP = "lavertezzo_gola"
 REL = f"art/shapes/{GROUP}"
 ERROR = 0.09                                    # m: how far the rock may lie from the survey's points
-RIM = 3.5                                       # m: over this it comes up from under the ground
+RIM = 1.8                                       # m: over this it comes up from under the ground
 SINK = 0.45
 TILE = 128.0                                    # m: the squares the shapes are cut into
 ROCK, CLIFF, WATER = "mp_lavertezzo_roccia", "mp_lavertezzo_parete", "mp_lavertezzo_acqua"
-STEEP = 0.56                                    # the upward part of the normal under which a face is a cliff
+STEEP = 0.62                                    # the upward part of the normal under which a face is a cliff
 BANDS = (6.0, 4.0)                              # m of one repeat of the cliffs' picture
 GNEISS = 172.0                                  # its mean
 
@@ -130,6 +130,9 @@ class Gorge:
         gy, gx = np.gradient(ndi.gaussian_filter(self.z, 0.7), CELL)
         nr = np.stack([-gx, -gy, np.ones_like(gx)], -1)
         nr /= np.linalg.norm(nr, axis=-1, keepdims=True)
+        sy, sx = np.gradient(ndi.gaussian_filter(self.z, 1.8), CELL)
+        smooth = np.stack([-sx, -sy, np.ones_like(sx)], -1)
+        smooth /= np.linalg.norm(smooth, axis=-1, keepdims=True)
         out = {}
         wet = self.w > 0
         parts = [("roccia", ROCK, triangulate(self.z, self.inside, ERROR), self.z, nr)]
@@ -140,9 +143,8 @@ class Gorge:
             for k in sorted({tuple(x) for x in key}):
                 t = T[(key == k).all(1)]
                 mb, seen = bng.MeshBuilder(), []
-                P3 = np.stack([self.X[t[..., 1], t[..., 0]], self.Y[t[..., 1], t[..., 0]], z[t[..., 1], t[..., 0]]], -1)
-                fn = np.cross(P3[:, 1] - P3[:, 0], P3[:, 2] - P3[:, 0])
-                fn /= np.linalg.norm(fn, axis=1, keepdims=True)
+                at = np.rint(t.mean(1)).astype(int)
+                fn = smooth[at[:, 1], at[:, 0]]              # of the rock at large, or single faces speckle
                 steep = (fn[:, 2] < STEEP) & (kind == "roccia")
                 for use, q in ((mat, ~steep), (CLIFF + "x", steep & (np.abs(fn[:, 0]) > np.abs(fn[:, 1]))),
                                (CLIFF + "y", steep & (np.abs(fn[:, 0]) <= np.abs(fn[:, 1])))):
@@ -227,12 +229,12 @@ def lower(ter, gorge):
     k = int(round(ter.sq / CELL))
     low = ndi.minimum_filter(np.where(gorge.inside, gorge.z, 1e4), size=2 * k + 1)
     j, i = np.rint((Y - Y0) / CELL - 0.5).astype(int), np.rint((X - X0) / CELL - 0.5).astype(int)
-    d, new = gorge.d[j, i], low[j, i] - 0.35
-    down = (d > RIM * 0.6) & (new < H)
+    d, new = gorge.d[j, i], low[j, i] - 0.3
+    down = (d > 0.4) & (new < H)
     q = np.round((np.where(down, new, H) - ter.z0) / ter.maxh * 65535).clip(0, 65535).astype("<u2")
     ter.q[r, c] = np.where(down, q, ter.q[r, c])
     if "Rock" in ter.names:
-        ter.lay[r, c] = np.where(d > RIM * 0.6, ter.names.index("Rock"), ter.lay[r, c])
+        ter.lay[r, c] = np.where(d > 0.4, ter.names.index("Rock"), ter.lay[r, c])
     return int(down.sum())
 
 
@@ -298,7 +300,7 @@ def plants(zi, lv, gorge):
                 gone += 1
                 continue
             o = json.loads(s)
-            if d > RIM * 0.6:
+            if d > 0.6:
                 o["pos"][2] = round(z - 0.08, 3)
             kept += 1
             out.append(json.dumps(o, separators=(",", ":")))

@@ -137,6 +137,22 @@ def main(survey, ortho):
     k = ndi.distance_transform_edt(under, return_distances=False, return_indices=True)
     P = P[k[0], k[1]]                                       # the bridge's own picture goes: the nearest colour beside it
     P = np.where(under[..., None], np.stack([ndi.gaussian_filter(P[..., c], 3) for c in range(3)], -1), P)
+    # the bathers' towels go; the deep shadows are lifted, the game casts its own
+    M = np.stack([ndi.median_filter(P[..., c], 25) for c in range(3)], -1)
+    gay = (P.max(2) - P.min(2) > 42) & (P[..., 1] < P.max(2) - 6) & (np.abs(P - M).max(2) > 26)
+    gay = ndi.gaussian_filter(ndi.binary_dilation(gay, iterations=3).astype(np.float32), 1.0)[..., None]
+    P = P * (1 - gay) + M * gay
+    lum = P.mean(2, keepdims=True)
+    lift = np.where(lum < 125, 62 + 0.504 * lum, lum)
+    dark = np.clip((125 - lum) / 80, 0, 1)
+    plain = np.clip(1 - (P[..., 1:2] - P[..., 0:1]) / 14, 0, 1)                  # not the green
+    P = P * lift / np.maximum(lum, 1) * plain + P * (1 + 0.5 * dark) * (1 - plain)
+    P += (P.mean(2, keepdims=True) * np.array([1.02, 1.0, 0.96]) - P) * dark * plain * 0.75
+    # the beds of the gneiss run along the river: streaks finer than the picture's own pixels show
+    rng = np.random.default_rng(7)
+    bed = sum(a * (q / q.std()) for a, q in ((0.055, ndi.gaussian_filter(rng.normal(0, 1, u.shape), (0.7, 7))), (0.045, ndi.gaussian_filter(rng.normal(0, 1, u.shape), (2, 26))),
+                                             (0.04, ndi.gaussian_filter(rng.normal(0, 1, u.shape), 0.6))))
+    P = P * (1 + bed[..., None] * (0.35 + 0.65 * plain))
     # the pools: the pale rock seen through emerald water, dark where it is deep
     t = np.clip(ndi.map_coordinates(teal.astype(float), at, order=1), 0, 1)[..., None]
     d = np.clip(ndi.map_coordinates(np.where(teal, deep, 0), at, order=1) / 3.6, 0, 1)[..., None]
