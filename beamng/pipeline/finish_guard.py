@@ -168,6 +168,7 @@ STEPS = {
     "edge_blend": step(False),
     "road_lips": step(False),
     "tunnels": step(False, after=["steep_skin", "vineyards_ground", "edge_blend", "road_lips"]),
+    "passaggi": step(False, after=["stazioni_ticino", "tunnels"]),
     "edge_lips": step(False, after=["edge_bites", "one_ground"]),
     "forest_props": step(False, after=["tunnels"]),
     "lod": step(False),

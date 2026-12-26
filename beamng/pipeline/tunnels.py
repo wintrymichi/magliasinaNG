@@ -1505,6 +1505,18 @@ def passing(rows, core):
     return out
 
 
+def ground_colours(root, ter):
+    """The colours of the terrain's own maps (steep_skin.BaseColours: layers, rows, columns), None where they cannot be read."""
+    sys.path.insert(0, HERE)
+    try:
+        import steep_skin
+        names = json.load(open(os.path.join(root, "levels", LEVEL_NAME, "theTerrain.terrain.json")))["materials"]
+        return steep_skin.BaseColours(bng.LevelFiles(root), f"levels/{LEVEL_NAME}", names, ter.n)
+    except Exception as e:
+        print("tunnels: terrain colours not read:", e, flush=True)
+        return None
+
+
 def tunnels_step(root, report=None):
     t0 = time.time()
     lv = os.path.join(root, "levels", LEVEL_NAME)
@@ -1570,20 +1582,13 @@ def tunnels_step(root, report=None):
         import railway
         os.makedirs(os.path.join(lv, "art", "shapes", "railway"), exist_ok=True)
         railway.write_materials(lv)
-    sys.path.insert(0, HERE)
-    try:
-        import steep_skin
-        names = json.load(open(os.path.join(lv, "theTerrain.terrain.json")))["materials"]
-        zi = bng.LevelFiles(root)
-        base = steep_skin.BaseColours(zi, f"levels/{LEVEL_NAME}", names, ter.n)
+    base = ground_colours(root, ter)
 
-        def colours(r, c):
-            col = base(np.array([ter.lay[r, c]]), np.array([r]), np.array([c]))[0]
-            col = steep_skin.earth_colour(col[None])[0]
-            return np.r_[col, 1.0]
-    except Exception as e:                     # no colour maps: a neutral earth
-        print("tunnels: terrain colours not read:", e, flush=True)
-        colours = lambda r, c: np.array([0.5, 0.45, 0.38, 1.0])
+    def colours(r, c):
+        import steep_skin
+        if base is None:                       # no colour maps: a neutral earth
+            return np.array([0.5, 0.45, 0.38, 1.0])
+        return np.r_[steep_skin.earth_colour(base(np.array([ter.lay[r, c]]), np.array([r]), np.array([c]))[0][None])[0], 1.0]
     items, hole_sq, volumes = [], [], []
     shp_dir = os.path.join(lv, "art", "shapes", "tunnels")
     os.makedirs(shp_dir, exist_ok=True)

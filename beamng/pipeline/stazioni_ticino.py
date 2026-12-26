@@ -15,6 +15,7 @@ import shapely
 from PIL import Image, ImageDraw
 import bng
 import case_kit as ck
+import passaggi
 import stazioni_kit as sk
 import stazioni_sotto as sotto
 from breno import Frame, ROOF_TILE
@@ -104,6 +105,7 @@ class Lugano(Station):
 
     def build(self, A, g):
         m, d, self.g = self.m, self.d, g
+        self.wells = passaggi.wells(self.NAME)               # the stairs down to the passages under the tracks
         w = pl(WH)
         self.main(m, d, A, w)
         self.big_canopy(m, d, A)
@@ -389,20 +391,19 @@ class Lugano(Station):
         # the floor under it, down to the square, and the well of the underpass with its glass railing
         zp = self.zp
         g = self.ground
-        P2 = [(-31.6, 5.0), (3.0, 5.0), (3.0, 14.7), (-31.6, 14.7)]
-        m_flat(m, STONE_M, shapely.Polygon(P2), zp, (168, 166, 162))
-        sk.deck(m, shapely.Polygon(P2), zp)
+        P2 = shapely.box(-31.6, -0.8, 3.0, 14.7)
+        m_flat(m, STONE_M, P2.difference(self.wells), zp, (168, 166, 162))
+        sk.deck(m, P2, zp)
         lo = g + 0.05
-        sk.ramp(m, STONE_M, ((-31.6, -8.0), (3.0, -8.0)), ((-31.6, 5.0), (3.0, 5.0)), self.foot(lo), zp, (168, 166, 162), 1.0)
-        stair_well(m, d, A, -23.0, -10.0, 6.6, 11.4, zp, "+u")
+        sk.ramp(m, STONE_M, ((-31.6, -8.0), (3.0, -8.0)), ((-31.6, -0.8), (3.0, -0.8)), self.foot(lo), zp, (168, 166, 162), 1.0)
         machine(m, d, A, -2.2, 9.0, zp, "-u")
         machine(m, d, A, -2.2, 10.2, zp, "-u")
         two_faced(m, d, A, "departures", -7.0, 9.0, zp + 2.6, 2.6, 1.46)
         hangers(m, -7.0, 9.0, 2.6, zp + 4.06, zs)
         for u in (-29.0, -24.0):
             two_faced(m, d, A, "timetable", u, 3.5, zp + 0.5, 1.1, 1.56, axis="v")
-        for u in (-21.0, -17.5, -14.0):
-            bench(m, u, 4.6, zp - 0.02)
+        for u in (-28.5, -25.0, -21.5):
+            bench(m, u, 4.6, zp)
 
     def bus_shelter(self, m, d, A):
         """The green glass roof of the bus stop at the edge of the square (OSM 1074910261)."""
@@ -453,28 +454,29 @@ class Lugano(Station):
         zp, zb = self.zp, 334.3
         far = lambda lo, hi: shapely.box(-200, lo, 300, hi)
         p1 = shapely.Polygon(self.osm("w619424793")).intersection(shapely.box(-144, 0, 147, 30))
-        platform(m, np.array(p1.exterior.coords)[:-1], zp, zb, edge=far(18.0, 25))
-        platform(m, self.osm("r8590259"), zp, zb)
+        platform(m, np.array(p1.exterior.coords)[:-1], zp, zb, edge=far(18.0, 25), wells=self.wells)
+        platform(m, self.osm("r8590259"), zp, zb, wells=self.wells)
         # platform 4: its outline leaves out two pieces (the stairs) where the canopy's columns and benches stand
         q = shapely.unary_union([shapely.Polygon(self.osm("w368958158")).buffer(0), shapely.box(-29.0, 47.0, -19.0, 51.1), shapely.box(-1.0, 47.0, 25.0, 51.1)])
-        platform(m, np.array(q.exterior.coords)[:-1], zp, zb, edge=far(40, 47.5))
+        platform(m, np.array(q.exterior.coords)[:-1], zp, zb, edge=far(40, 47.5), wells=self.wells)
         zt = 340.1
         cu = lambda a, b, n: np.linspace(a, b, n)
         # platforms 2/3 and 4: flat canopies on one line of columns
         us = cu(-79, 115, 21)
-        canopy(m, d, self.osm("w177231023"), zt, 0.32, [(u, 32.8) for u in us], zp, arm=4.4, lamps=(30.6, 35.0), purlin=(29.2, 36.4))
-        self.track_furniture(m, d, A, us, 32.8, zp, zt - 0.32, (2, 3), w=2.6, keep=((-46, -38.5), (-14.3, -4.2), (40, 47.5)))
+        # where a well lies on the line of the columns, one stands on each side of it
+        beside = lambda us, v: [(u, w) for u in us for w in ((v - 1.6, v + 1.6) if self.wells.intersects(shapely.box(u - 0.4, v - 0.4, u + 0.4, v + 0.4)) else (v,))]
+        open_u = lambda v: tuple(tuple(np.array(g.bounds)[[0, 2]]) for g in sk._polys(self.wells.intersection(shapely.box(-90, v - 1, 130, v + 1))))
+        canopy(m, d, self.osm("w177231023"), zt, 0.32, beside(us, 32.8), zp, arm=4.4, lamps=(30.6, 35.0), purlin=(29.2, 36.4))
+        self.track_furniture(m, d, A, us, 32.8, zp, zt - 0.32, (2, 3), w=2.6, keep=((-14.3, -4.2), *open_u(32.8)))
         us4 = cu(-79, 67.5, 16)
-        canopy(m, d, self.osm("w306262153"), 339.75, 0.32, [(u, 49.4) for u in us4], zp, arm=3.8, lamps=(47.2,), purlin=(46.4,))
-        self.track_furniture(m, d, A, us4, 48.3, zp, 339.43, (4, 4), w=0.6)
+        canopy(m, d, self.osm("w306262153"), 339.75, 0.32, beside(us4, 49.2), zp, arm=3.8, lamps=(47.2,), purlin=(46.4,))
+        self.track_furniture(m, d, A, us4, 47.6, zp, 339.43, (4, 4), w=0.6)
         # platform 1: along the buildings
         for k, a, b, n in (("w1393640509", -79, -34, 6), ("w1393640511", 6, 118, 13)):
             u1 = cu(a, b, n)
             canopy(m, d, self.osm(k), 340.0, 0.32, [(u, 17.6) for u in u1], zp, arm=2.7, lamps=(16.2,), purlin=(18.9,))
             self.track_furniture(m, d, A, u1, 17.6, zp, 339.68, (1, 1), w=0.5)
-        # stairs of the underpasses, the glass waiting room of platforms 2/3
-        for u in (-46.0, 40.0):
-            stair_well(m, d, A, u, u + 7.5, 31.4, 34.2, zp, "+u")
+        # the glass waiting room of platforms 2/3
         P = box_outline(-14.0, -4.5, 31.0, 34.6)
         for a, b in zip(P, P[1:] + P[:1]):
             sd = Side(a, b)

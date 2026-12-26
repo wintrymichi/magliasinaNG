@@ -2276,6 +2276,11 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all.
+- **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
+  `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
+  The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and
+  `clear` keeps every flight of steps that climbs over a deck (`landings`): the heap of paving of the survey in the northern exit went only with
+  a Deck that has `hi`. A deck with `ceil` cuts a wall only between floor and ceiling. To try it: copy (`cp -al`) of the released zone, 70 s.
 - **A wall across the lake road (Morcote, ti_1_m1, 5508, -7000, 2026-12-26)**: `Tube.under` measured the height of an underpass by the ground over it. Where
   the road above stands on a bridge the ground lies on the floor of the way below: the box took its full 4.6 m and stood 1.6 m out of the
   road. The roads over it count too now (`roads_over`). drive_check had said `void`, 8.5 m, in v3.7 already: a `void` of a main road is always to be looked at.
