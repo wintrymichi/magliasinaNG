@@ -3,5 +3,7 @@
 # steps: hand-made steps of build_level.FINISH with a box in zone_steps.PLACES; the code comes from the pushed branch.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
-ti_0_2 steps=rivera,tamaro_linea
-ti_0_1 steps=tamaro_linea
+ti_1_0 steps=lugano,lugano_riva,lugano_casino,licei_lugano,piazza_dante,via_nassa,pensilina,lugano_tre,ospedale_civico,trevano,cinestar,gandria,citta redo=lugano_riforma,lugano_vela,lugano_manzoni
+ti_1_m1 steps=lugano_sud,melide,generoso
+ti_1_5 steps=biasca
+ti_m3_7 steps=airolo,airolo_portale
