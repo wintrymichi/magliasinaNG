@@ -25,6 +25,7 @@ JUMP = 0.22
 OVER = 0.10
 CLEAR = 2.3
 SHIFTS = (-0.5, 0.5, -1.0, 1.0)    # m beside the line: a fault that is gone there is none
+SLANT = 3                   # stations a slanting wall may move by at a shift (45 degrees and a bit at 1 m)
 KNEE = 0.45
 EDGE = 0.6
 DROP = 0.35                 # m the floor may fall towards the edge of the road
@@ -179,6 +180,29 @@ def look(S, T, up, ter_at):
     return out
 
 
+def beside_too(S, T, up, ter_at, r):
+    """The faults r of look() at the stations S that a car cannot pass a little beside the line either."""
+    bad = np.flatnonzero(np.any([v > 0 for v in r.values()], axis=0))
+    if not len(bad):
+        return r
+    near = np.zeros(len(S), bool)                           # a line of swissTLM3D runs up to a metre beside the middle of its road
+    for j in range(-SLANT - 1, SLANT + 2):
+        near[np.clip(bad + j, 0, len(S) - 1)] = True
+    m = np.flatnonzero(near)
+    worst = np.max([r[q] > 0 for q in KINDS], axis=0).astype(float)
+    for shift in SHIFTS:
+        M = S[m].copy()
+        M[:, :2] += M[:, 4:6] * np.minimum(shift, M[:, 3] / 4)[:, None] if shift > 0 else M[:, 4:6] * np.maximum(shift, -M[:, 3] / 4)[:, None]
+        q = look(M, T, up, ter_at)
+        w = q["wall"] > 0                                   # a slanting wall is crossed a station or two further on beside the line:
+        for j in range(1, SLANT + 1):                       # it is still there
+            w[j:] |= q["wall"][:-j] > 0
+            w[:-j] |= q["wall"][j:] > 0
+        well = ~w & (np.max([v > 0 for v in q.values()], axis=0) == 0)
+        worst[m[well]] = 0
+    return {kind: np.where(worst > 0, r[kind], 0) for kind in KINDS}
+
+
 def events(S, objs, res):
     """The stations with a fault, joined: one event for those of a road and kind less than 2 m apart."""
     ev = []
@@ -258,21 +282,7 @@ def check(zi, lv):
     for k in np.split(order, np.flatnonzero(np.diff(b[order])) + 1):
         f = index.near(S[k, :2].min(0) - 12, S[k, :2].max(0) + 12)
         r = look(S[k], T[f], up[f], ter_at)
-        bad = np.flatnonzero(np.any([v > 0 for v in r.values()], axis=0))
-        if len(bad):                                        # a line of swissTLM3D runs up to a metre beside the middle of its road
-            near = np.zeros(len(k), bool)
-            for j in (-1, 0, 1):
-                near[np.clip(bad + j, 0, len(k) - 1)] = True
-            m = np.flatnonzero(near)
-            worst = np.max([r[q] > 0 for q in KINDS], axis=0).astype(float)
-            for shift in SHIFTS:
-                M = S[k[m]].copy()
-                M[:, :2] += M[:, 4:6] * np.minimum(shift, M[:, 3] / 4)[:, None] if shift > 0 else M[:, 4:6] * np.maximum(shift, -M[:, 3] / 4)[:, None]
-                q = look(M, T[f], up[f], ter_at)
-                well = np.max([v > 0 for v in q.values()], axis=0) == 0
-                worst[m[well]] = 0
-            for kind in KINDS:
-                r[kind] = np.where(worst > 0, r[kind], 0)
+        r = beside_too(S[k], T[f], up[f], ter_at, r)
         for kind, v in r.items():
             res[kind][k] = v
     ev = events(S, objs, res)

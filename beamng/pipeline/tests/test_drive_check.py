@@ -67,3 +67,24 @@ def test_the_collision_detail_is_what_a_car_stands_on():
     seen = cdae.encode(T.reshape(-1, 3), np.arange(6).reshape(-1, 3), material="mp_road_asphalt")
     assert sum(len(t) for _, _, t in d.solid(seen, "road.cdae", None)) == 2
     assert d.solid(seen, "road.cdae", "Collision Mesh") == []            # no collision detail: a car falls through
+
+
+def test_a_slanting_wall_is_not_lost_beside_the_line():
+    """The end wall of the portal building of Goeschenen stood 12 degrees askew over both lanes: at every shift another station
+    crossed it, so each one had a shift where it was "well" (2026-12-26). The shift counts only with no wall near by."""
+    S = d.stations([{"nodes": [[0, 0, 10, 8], [0, 60, 10, 8]]}])
+    a, b, c, e = [-5, 27.7, 9], [5, 32.3, 9], [5, 32.3, 16], [-5, 27.7, 16]
+    T = np.concatenate([quad(-5, 5, -1, 61, 10), np.array([[a, b, c], [a, c, e]], float)])
+    up = np.array([1, 1, 0, 0], bool)
+    ground = lambda x, y: (np.full(len(x), 5.0), np.zeros(len(x), bool))
+    r = d.beside_too(S, T, up, ground, d.look(S, T, up, ground))
+    assert (r["wall"] > 0).any()
+
+
+def test_a_post_beside_the_line_is_no_wall():
+    S = d.stations([{"nodes": [[0, 0, 10, 8], [0, 60, 10, 8]]}])
+    T = np.concatenate([quad(-5, 5, -1, 61, 10), upright(-0.2, 0.2, 30.2, 10, 11)])
+    up = np.array([1, 1, 0, 0], bool)
+    ground = lambda x, y: (np.full(len(x), 5.0), np.zeros(len(x), bool))
+    r = d.beside_too(S, T, up, ground, d.look(S, T, up, ground))
+    assert not (r["wall"] > 0).any()
