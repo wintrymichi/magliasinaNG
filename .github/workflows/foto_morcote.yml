@@ -52,9 +52,7 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          riva|3660|-7600|150|160|"Morcote+" "search:Morcote lungolago" "search:Morcote portici"
-          chiesa|3740|-7400|140|140|"search:Santa Maria del Sasso Morcote" "search:Sant'Antonio Morcote"
-          est|3860|-7640|140|140|"search:Morcote lake"
-          ovest|3420|-7500|160|160|"search:Parco Scherrer"
-          garavello|3240|-7360|120|120|"search:Morcote Garavello"
+          borgo|3890|-7560|140|130|"search:Morcote Ticino"
+          borgo_est|4010|-7450|140|130|"search:Morcote Lago di Lugano"
+          sasso|3625|-7560|110|110|"search:Chiesa di Santa Maria del Sasso" "search:Morcote chiesa"
           L
