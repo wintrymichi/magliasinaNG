@@ -24,3 +24,4 @@
 2026-12-26T07:45:00Z ti_2_m3 ti_1_1 ti_1_3 ti_1_6: a try of the next version (v39) from the start
 2026-12-26T09:08:00Z ti_0_2 ti_m1_2 ti_2_3 ti_0_5 ti_1_m2 ti_1_2 ti_3_7 ti_0_3: second try of v39 (walls over lanes, portals) from the start
 2026-12-26T09:59:00Z ti_1_3 ti_0_1 ti_1_6 ti_m3_9 ti_1_0 ti_3_8: third try of v39 (lane_clear, tunnel branches, cliffs, lost carriageways) from the start
+2026-12-26T12:28:00Z the 75 zones of v39 that run 51938686785 (at most 12 at once) has not begun, from the start: that run is stopped after its first 12
