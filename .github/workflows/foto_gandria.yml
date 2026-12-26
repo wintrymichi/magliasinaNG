@@ -53,5 +53,4 @@ jobs:
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
           borgo|10400|1780|200|170|"Gandria+" "search:Gandria Lugano"
-          strada|10480|1950|170|170|"search:Gandria Lago di Lugano"
           L
