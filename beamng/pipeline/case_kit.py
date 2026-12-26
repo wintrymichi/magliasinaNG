@@ -285,6 +285,10 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
     # (prop_outline(), frame polygon: the automatic shop front of its shop on another face, its props)
     prop_outlines = [(b, b.prop_outline() if hasattr(b, "prop_outline") else o) for b, o in outlines]
 
+    # low walls of the level that run through an open ground floor: wall_outline(), frame polygon
+    yards = [(b, b.wall_outline()) for b in blds if hasattr(b, "wall_outline")]
+    groups = CUT_GROUPS + (("walls",) if yards else ())
+
     def rule_of(outs):
         def rule(c):
             r = np.zeros(c.shape[:-1], bool)
@@ -297,7 +301,7 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
 
     centres = [b.F.W(*np.asarray(o.centroid.coords[0]), 0)[:2] for b, o in outlines]
     for f in zi.namelist() if near > 0 else ():      # near=0: a group that cuts nothing
-        if not f.endswith("items.level.json") or not any(f"/MissionGroup/{grp}/" in f for grp in CUT_GROUPS):
+        if not f.endswith("items.level.json") or not any(f"/MissionGroup/{grp}/" in f for grp in groups):
             continue
         for l in zi.read(f).decode("utf-8").splitlines():
             if not l.strip():
@@ -313,7 +317,9 @@ def run_step(group, buildings, textures, root, report=None, origin_z=None, near=
             V = optimize_level.parse(s)[0] + pos
             if not any((np.hypot(V[:, 0] - c[0], V[:, 1] - c[1]) < near).any() for c in centres):
                 continue
-            if "/MissionGroup/props/" in f:
+            if "/MissionGroup/walls/" in f:
+                outs = yards
+            elif "/MissionGroup/props/" in f:
                 outs = prop_outlines
             elif f.endswith("/MissionGroup/buildings/items.level.json"):
                 # the building shells: a shop front laid on a kept building (KEEP_WALLS) leaves them whole, or a

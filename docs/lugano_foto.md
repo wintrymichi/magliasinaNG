@@ -74,3 +74,43 @@ parodies. The framing comes from a picture michi sent; the other sides of the sq
 |---|---|---|
 | [Chiesa di Sant'Antonio Abate a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Chiesa_di_Sant%27Antonio_Abate_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
 | [Via Pretorio 1 a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Pretorio_1_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+
+## Via Nassa and the cathedral of San Lorenzo (2026-12-26, step `via_nassa`; the coral and the white house of Piazza della Riforma in `lugano`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code, all names are parodies. The houses between the ones of these
+photos come from street pictures of the Mapillary contributors (CC BY-SA 4.0; most of them miguel_andrade, 2022), the house numbers and outlines from
+OpenStreetMap (ODbL) and the federal register of buildings.
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Lugano, cattedrale di San Lorenzo 01.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_cattedrale_di_San_Lorenzo_01.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, cattedrale di San Lorenzo - Portale.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_cattedrale_di_San_Lorenzo_-_Portale.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, cattedrale di San Lorenzo - Campanile.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_cattedrale_di_San_Lorenzo_-_Campanile.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, cattedrale di San Lorenzo 02.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_cattedrale_di_San_Lorenzo_02.jpg) | Syrio | CC BY-SA 4.0 |
+| [Cattedrale di San Lorenzo (Lugano) 01.jpg](https://commons.wikimedia.org/wiki/File:Cattedrale_di_San_Lorenzo_(Lugano)_01.jpg) | Davide Mauro | CC BY-SA 4.0 |
+| [Cattedrale-di-San-Lorenzo-aerial-1.jpg](https://commons.wikimedia.org/wiki/File:Cattedrale-di-San-Lorenzo-aerial-1.jpg) | Alexey M. | CC BY-SA 4.0 |
+| [Cattedrale-di-San-Lorenzo-aerial-3.jpg](https://commons.wikimedia.org/wiki/File:Cattedrale-di-San-Lorenzo-aerial-3.jpg) | Alexey M. | CC BY-SA 4.0 |
+| [Cattedrale-di-San-Lorenzo-aerial-2.jpg](https://commons.wikimedia.org/wiki/File:Cattedrale-di-San-Lorenzo-aerial-2.jpg) | Alexey M. | CC BY-SA 4.0 |
+| [Cattedrale-di-San-Lorenzo-aerial-4.jpg](https://commons.wikimedia.org/wiki/File:Cattedrale-di-San-Lorenzo-aerial-4.jpg) | Alexey M. | CC BY-SA 4.0 |
+| [Lugano kabelbaan station 2017 1.jpg](https://commons.wikimedia.org/wiki/File:Lugano_kabelbaan_station_2017_1.jpg) | Smiley.toerist | CC BY-SA 4.0 |
+| [Lugano - Chiesa di San Carlo Borromeo.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Chiesa_di_San_Carlo_Borromeo.jpg) | Ruchira.biswas | CC BY-SA 3.0 |
+| [Lugano - Chiesa di San Carlo Borromeo - Portale.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Chiesa_di_San_Carlo_Borromeo_-_Portale.jpg) | Ruchira.biswas | CC BY-SA 3.0 |
+| [Lugano, chiesa di San Carlo Borromeo 01.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Carlo_Borromeo_01.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, chiesa di San Carlo Borromeo 02.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Carlo_Borromeo_02.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, chiesa di San Carlo Borromeo - Portale.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Carlo_Borromeo_-_Portale.jpg) | Syrio | CC BY-SA 4.0 |
+| [● 5544 Chiesa die San Carlo.JPG](https://commons.wikimedia.org/wiki/File:%E2%97%8F_5544_Chiesa_die_San_Carlo.JPG) | Domi-schnitz64 | CC BY-SA 3.0 |
+| [Piazza Riforma, Lugano 7.jpg](https://commons.wikimedia.org/wiki/File:Piazza_Riforma,_Lugano_7.jpg) | böhringer friedrich | CC BY-SA 2.5 |
+| [Lugano - panoramio (165).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(165).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (172).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(172).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano, Piazza della Riforma con Palazzo Civico e Via Nassa 3 (2026).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Piazza_della_Riforma_con_Palazzo_Civico_e_Via_Nassa_3_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Via Nassa 3 a Lugano, facciata su Piazza della Riforma (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa_3_a_Lugano,_facciata_su_Piazza_della_Riforma_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Via Nassa 5 ff. in Lugano TI (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa_5_ff._in_Lugano_TI_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Via Nassa a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Via Nassa in Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa_in_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Confiserie Vanini, Via Nassa.jpg](https://commons.wikimedia.org/wiki/File:Confiserie_Vanini,_Via_Nassa.jpg) | Paradise Chronicle | CC BY-SA 4.0 |
+| [Via Nassa, Lugano.jpg](https://commons.wikimedia.org/wiki/File:Via_Nassa,_Lugano.jpg) | Yasser Alghofily from Riyadh | CC BY 2.0 |
+| [Lugano, Switzerland - panoramio (48).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Switzerland_-_panoramio_(48).jpg) | marco mini | CC BY 3.0 |
+| [Lugano, Switzerland - panoramio (49).jpg](https://commons.wikimedia.org/wiki/File:Lugano,_Switzerland_-_panoramio_(49).jpg) | marco mini | CC BY 3.0 |
+| [La Via Nassa à Lugano (Suisse) (21972552775).jpg](https://commons.wikimedia.org/wiki/File:La_Via_Nassa_%C3%A0_Lugano_(Suisse)_(21972552775).jpg) | Jean-Pierre Dalbéra from Paris, France | CC BY 2.0 |
+| [Via Nassa 17 in Lugano.JPG](https://commons.wikimedia.org/wiki/File:Via_Nassa_17_in_Lugano.JPG) | böhringer friedrich | CC BY-SA 3.0 at |
+| [Via Nassa 17 in Lugano .JPG](https://commons.wikimedia.org/wiki/File:Via_Nassa_17_in_Lugano_.JPG) | böhringer friedrich | CC BY-SA 3.0 at |

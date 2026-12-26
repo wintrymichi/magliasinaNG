@@ -289,73 +289,113 @@ def vanini(f):
 
 
 # ------------------------------------------------------------------ the west side
-def nassa_front(f):
-    """Via Nassa 3 (1902): blocks of white marble, a band of reliefs, iron balconies, four arches."""
-    L, G, T = f.L, 272.7, f.z1
-    M, S = (238, 226, 214), (226, 212, 196)
-    us = [f.x(s) for s in (0.12, 0.33, 0.55, 0.81)]
-    ar = [(f.x(0.12), 2.6), (f.x(0.33), 2.7), (f.x(0.555), 2.9), (f.x(0.82), 4.0)]
-    f.wall(f.z0, G + 3.9, (240, 224, 206), PLASTER, [(segment_arch(u, G, w, 3.45, 0.95), "portico_chiaro") for u, w in ar])
-    f.relief(box(0, G + 3.9, L, G + 4.75), 0, DEPTH + 0.06, (146, 128, 92))
-    for i in range(int(L / 1.2)):                            # the frieze
-        f.d.blob(STONE, f.d.F.W(0.6 + i * 1.2, DEPTH + 0.06, G + 4.32), (0.46, 0.07, 0.3), (164, 146, 108), np.random.default_rng(i), k=5)
-    k = (T - G - 4.75) / 12.9
-    z = [G + 4.75 + k * v for v in (0.2, 3.2, 5.95, 8.85, 11.1)]
-    holes = [(rect(u, z[j], 0.95, k * h), "f_blu") for j, h in ((0, 1.75), (1, 1.75), (2, 1.9), (3, 1.9), (4, 1.05)) for u in us]
-    f.wall(G + 4.75, T, M, RUST, holes)
+CORAL, CORAL_S, CORAL_LOW = (206, 108, 90), (216, 210, 190), (216, 212, 194)
+
+
+def coral_low(f, G, shops):
+    """The panelled stone ground floor of the coral house: shops = [(u, width, cell)]."""
+    L = f.L
+    f.wall(f.z0, G + 4.35, CORAL_LOW, STONE, [(rect(u, G + 0.3, w, 2.9), c) for u, w, c in shops])
+    ends = [0.0, *[x for u, w, _ in sorted(shops) for x in (u - w / 2, u + w / 2)], L]
+    for a, b in zip(ends[::2], ends[1::2]):                  # the joints between the panels, the foot of the wall
+        if b - a > 0.3:
+            f.relief(box(a, G - 0.5, b, G + 0.45), 0, DEPTH + 0.05, (150, 148, 142))
+            for z in (1.0, 1.65, 2.3, 2.95):
+                f.relief(box(a + 0.06, G + z + 0.03, b - 0.06, G + z + 0.6), DEPTH - 0.01, DEPTH + 0.035, CORAL_LOW)
+    f.relief(box(0, G + 4.35, L, G + 4.85), 0, DEPTH, CORAL)
+    f.cornice(G + 4.85, 0.22, 0.25, CORAL_S)
+
+
+def coral_top(f, T):
+    """The frieze with its pairs of brackets and the wide roof edge."""
+    f.relief(box(0, T - 1.3, f.L, T - 1.15), DEPTH - 0.01, DEPTH + 0.08, CORAL_S)
+    n = max(3, int(round(f.L / 0.85)))
+    for i in range(n):
+        u = f.L * (i + 0.5) / n
+        f.d.box(STONE, u - 0.12, u + 0.12, DEPTH, DEPTH + 0.32, T - 1.15, T - 0.6, CORAL_S, 2.0, skip=("-v",))
+        f.d.box(STONE, u - 0.12, u + 0.12, DEPTH, DEPTH + 0.62, T - 0.6, T - 0.3, CORAL_S, 2.0, skip=("-v",))
+    f.cornice(T - 0.3, 0.3, 0.95, CORAL_S)
+
+
+def coral_front(f):
+    """Piazza della Riforma 5: coral plaster in grey stone, 1 + 3 + 1 windows between strips with hanging garlands."""
+    L, G, T, S = f.L, 272.8, f.z1, CORAL_S
+    rng = np.random.default_rng(5)
+    coral_low(f, G, [(f.x(0.15), L * 0.15, "scura"), (f.x(0.39), L * 0.075, "scura"), (f.x(0.505), L * 0.135, "scura"), (f.x(0.625), L * 0.075, "scura"), (f.x(0.86), L * 0.12, "scura")])
+    f.sign("stato", f.x(0.505), G + 3.72, 3.8, 0.55)
+    us = [f.x(s) for s in (0.147, 0.376, 0.497, 0.617, 0.837)]
+    holes = [(rect(u, G + z, 1.0, h), "f_blu") for z, h in ((5.95, 2.15), (10.75, 1.85)) for u in us]
+    top = [(segment_arch(u, G + 14.4, 1.0, 1.4, 0.16), "f_blu") for u in us]
+    f.wall(G + 5.07, T, CORAL, PLASTER, holes + top)
     for i, (h, _) in enumerate(holes):
-        f.surround(h, S, 0.2, 0.07, sill=0 if i // 4 in (2, 3) else 0.1, hat="curve" if i // 4 < 3 else None)
-    f.iron_balcony((us[1] + us[2]) / 2, z[1] - 0.05, us[1] - us[2] + 1.9, slab=S)
-    for u in us:
-        f.iron_balcony(u, z[2] - 0.05, 2.0, 0.6, slab=S)
-        f.iron_balcony(u, z[3] - 0.05, 2.0, 0.6, slab=S)
-    f.quoins(G + 4.8, T - 1.2, S, ((0, 1), (L, -1)), w=0.8)
-    f.cornice(T - 0.7, 0.7, 0.9, (240, 214, 176), dentil=0.75)
+        f.surround(h, S, 0.22, 0.12, sill=0.12, hat="curve")
+        x0, z0, x1, z1 = h.bounds
+        f.d.blob(STONE, f.d.F.W((x0 + x1) / 2, DEPTH + 0.1, z1 + 0.36), (0.3, 0.09, 0.16), S, rng, k=5)
+        for x in (x0 - 0.12, x1 + 0.12):                     # ears at the feet of the frame
+            f.relief(box(x - 0.16, z0 - 0.62, x + 0.16, z0 - 0.1), DEPTH - 0.01, DEPTH + 0.1, S)
+        if i in (0, 4):
+            f.relief(box(x0, z0 - 0.62, x1, z0 - 0.1), DEPTH - 0.01, DEPTH + 0.06, S)
+            f.d.blob(STONE, f.d.F.W((x0 + x1) / 2, DEPTH + 0.07, z0 - 0.36), (0.32, 0.06, 0.13), S, rng, k=5)
+    for h, _ in top:
+        f.surround(h, S, 0.16, 0.09, sill=0.13)
+    f.band(G + 9.65, 0.3, 0.14, S, 0.0, L)
+    f.band(G + 5.2, 0.12, 0.08, S, 0.0, L)
+    for u in (f.x(0.036), f.x(0.262), f.x(0.738), f.x(0.955)):
+        w = 0.36
+        f.relief(box(u - w, G + 5.07, u + w, G + 9.65), DEPTH - 0.01, DEPTH + 0.08, S)
+        for i in range(5):                                   # blocks below, a shield, the garland above
+            f.relief(box(u - w + 0.05, G + 5.4 + i * 0.6, u + w - 0.05, G + 5.9 + i * 0.6), DEPTH + 0.07, DEPTH + 0.14, S)
+        f.d.blob(STONE, f.d.F.W(u, DEPTH + 0.1, G + 8.9), (0.26, 0.09, 0.42), S, rng, k=6)
+        f.relief(box(u - w, G + 9.95, u + w, T - 1.3), DEPTH - 0.01, DEPTH + 0.08, S)
+        f.relief(box(u - w + 0.1, G + 10.2, u + w - 0.1, T - 1.5), DEPTH + 0.07, DEPTH + 0.1, (212, 206, 188))
+        for i in range(8):
+            f.d.blob(STONE, f.d.F.W(u, DEPTH + 0.12, T - 1.85 - i * 0.33), (0.17 - 0.012 * i, 0.06, 0.15), (150, 146, 130), rng, k=5)
+    a, b = sorted((f.x(0.3), f.x(0.7)))
+    f.d.box(STONE, a, b, DEPTH, DEPTH + 0.95, G + 5.05, G + 5.28, S, 2.0, skip=("-v",))
+    f.balustrade(a, b, G + 5.28, 0.9, DEPTH + 0.85, S)
+    for i in range(4):
+        u = a + (b - a) * (i + 0.12 + 0.02 * i) / 3.4
+        f.d.box(STONE, u - 0.15, u + 0.15, DEPTH, DEPTH + 0.75, G + 4.7, G + 5.05, S, 2.0, skip=("-v",))
+    for u in (us[0], us[4]):
+        f.iron_balcony(u, G + 10.68, 2.0, 0.75, slab=S)
+        for x in (u - 1.0, u + 1.0):
+            f.d.box(STONE, x - 0.16, x + 0.16, DEPTH + 0.45, DEPTH + 0.77, G + 10.68, G + 11.6, S, 2.0)
+    coral_top(f, T)
 
 
-def nassa_side(f):
-    """Its long side on Via Nassa: salmon plaster, five arches."""
-    L, G, T = f.L, 272.9, f.z1
-    C, S = (244, 188, 160), (232, 206, 184)
-    f.wall(f.z0, G + 3.9, (240, 224, 206), PLASTER,
-           [(segment_arch(L * (i + 0.5) / 6, G, L / 6 - 0.9, 3.4, 0.8), "portico_chiaro") for i in range(6)])
-    f.relief(box(0, G + 3.9, L, G + 4.75), 0, DEPTH + 0.06, (146, 128, 92))
-    k = (T - G - 4.75) / 12.9
-    us = [L * (i + 0.5) / 7 for i in range(7)]
-    holes = [(rect(u, G + 4.75 + k * v, 0.95, k * h), "f_media") for v, h in ((0.2, 1.75), (3.2, 1.75), (5.95, 1.9), (8.85, 1.9), (11.1, 1.05)) for u in us]
-    f.wall(G + 4.75, T, C, PLASTER, holes)
-    for h, _ in holes:
-        f.surround(h, S, 0.13, 0.05, sill=0.08)
-    for u, v in ((us[2], 3.2), (us[2], 5.95), (us[4], 3.2)):
-        f.iron_balcony(u, G + 4.7 + k * v, 2.2, 0.6, slab=S)
-    f.quoins(G + 4.8, T - 1.2, S, ((0, 1), (L, -1)), w=0.8)
-    f.cornice(T - 0.7, 0.7, 0.9, (240, 214, 176), dentil=0.75)
+def coral_side(n, shops):
+    """The sides of the coral house: plain, n windows in plain frames."""
+    def draw(f):
+        L, G, T = f.L, 272.9, f.z1
+        coral_low(f, G, [(L * (i + 0.5) / len(shops), min(2.4, L / len(shops) - 0.9), c) for i, c in enumerate(shops)])
+        holes = [(rect(L * (i + 0.5) / n, G + z, 0.95, h), "f_blu") for z, h in ((5.95, 1.95), (10.6, 1.85), (14.3, 1.4)) for i in range(n)]
+        f.wall(G + 5.07, T, CORAL, PLASTER, holes)
+        for h, _ in holes:
+            f.surround(h, CORAL_S, 0.15, 0.06, sill=0.1)
+        f.band(G + 9.65, 0.3, 0.1, CORAL_S, 0.0, L)
+        coral_top(f, T)
+    return draw
 
 
-def red_house(n, main):
+def assicura(n, front):
+    """The white house beside it with grey blue shutters and black iron balconies; an insurance under the blind."""
     def draw(f):
         L, G, T = f.L, 273.2, f.z1
-        C, S = (206, 82, 56), (222, 208, 182)
+        C, S = (232, 230, 220), (200, 196, 184)
         us = [L * (i + 0.5) / n for i in range(n)]
-        low = [(rect(u, G, L / n - 1.0, 2.9), "vetrina") for u in us]
-        f.wall(f.z0, G + 3.7, (224, 220, 204), PLASTER, low)
-        if main:
-            f.sign("stato", L / 2, G + 3.02, 3.6, 0.55)
-        f.cornice(G + 3.7, 0.35, 0.25, S)
-        k = (T - G - 4.05) / 8.6
-        z = [G + 4.05 + k * v for v in (0.45, 3.35, 6.1)]
-        holes = [(rect(u, z[j], 1.05, k * h), "f_blu") for j, h in ((0, 1.95), (1, 1.8), (2, 1.5)) for u in us]
-        f.wall(G + 4.05, T, C, PLASTER, holes)
+        f.wall(f.z0, G + 3.9, (222, 218, 206), PLASTER, [(rect(u, G + 0.1, L / n - 0.8, 2.6), "vetrina" if i % 2 else "scura") for i, u in enumerate(us)])
+        k = (T - G - 3.9) / 8.2
+        holes = [(rect(u, G + 3.9 + k * z, 1.0, k * 1.6), "f_blu") for z in (0.35, 3.1, 5.8) for u in us]
+        f.wall(G + 3.9, T, C, PLASTER, holes)
         for i, (h, _) in enumerate(holes):
-            f.surround(h, S, 0.2, 0.08, hat=("tri", "curve", None)[i // n])
-        f.band(z[1] - 0.45, 0.2, 0.08, S, 0.0, L)
-        if main:
-            f.d.box(STONE, us[1] - 0.9, us[-2] + 0.9, DEPTH, DEPTH + 0.8, z[0] - 0.25, z[0] - 0.05, S, 2.0)
-            f.balustrade(us[1] - 0.9, us[-2] + 0.9, z[0] - 0.05, 0.85, DEPTH + 0.7, S)
-            for u in (us[0], us[-1]):
-                f.iron_balcony(u, z[1] - 0.05, 1.8, 0.6, slab=S)
-        f.quoins(G + 4.1, T - 0.7, S, ((0, 1), (L, -1)), w=0.55)
-        f.cornice(T - 0.5, 0.5, 0.65, S, dentil=0.5)
+            f.surround(h, S, 0.08, 0.03, sill=0.08)
+            f.shutters(h, "persiana_grigia")
+            if front and i >= n:
+                f.iron_balcony((h.bounds[0] + h.bounds[2]) / 2, h.bounds[1] - 0.05, 1.7 if i >= 2 * n else L / n - 0.1, 0.5, slab=S)
+        if front:
+            f.awning(L / 2, G + 3.1, L - 0.6, 1.8, (236, 232, 222))
+            f.sign("assicura", L / 2, G + 3.25, 2.6, 0.5)
+        f.d.box("mp_kit_metal", -0.1, L + 0.1, DEPTH, DEPTH + 0.6, T - 0.12, T, (72, 58, 50), 2.0, skip=("-v",))
     return draw
 
 
@@ -456,10 +496,12 @@ FACADES = (
     B("Torre", (6327.0, 1484.14), (6320.2, 1483.55), 270.4, 291.0, tower, -3.0),
     B("Federale", (6338.41, 1485.54), (6327.0, 1484.14), 270.4, 286.4, federale),
     B("Vanini", (6347.03, 1486.5), (6338.41, 1485.54), 270.4, 287.9, vanini),
-    B("NassaPiazza", (6298.16, 1463.63), (6306.65, 1450.08), 270.2, 290.2, nassa_front),
-    B("NassaLunga", (6279.22, 1451.77), (6298.16, 1463.63), 270.2, 290.2, nassa_side),
-    B("RossaPiazza", (6292.56, 1461.32), (6279.98, 1458.93), 270.8, 285.3, red_house(5, True)),
-    B("RossaLato", (6290.78, 1470.81), (6292.58, 1461.36), 270.8, 285.3, red_house(3, False)),
+    B("CorallaPiazza", (6298.16, 1463.63), (6306.65, 1450.08), 270.2, 290.2, coral_front),
+    B("CorallaNord", (6279.22, 1451.77), (6298.16, 1463.63), 270.2, 290.2, coral_side(6, ("scura",) * 5)),
+    B("CorallaVicolo", (6306.8, 1449.8), (6287.7, 1437.9), 270.2, 290.2, coral_side(5, ("scura",) * 5)),
+    B("CorallaSera", (6287.7, 1437.9), (6280.5, 1449.3), 270.2, 290.2, coral_side(4, ("scura",) * 3)),
+    B("BiancaVicolo", (6292.56, 1461.32), (6279.98, 1458.93), 270.8, 285.3, assicura(5, False)),
+    B("BiancaPiazza", (6290.78, 1470.81), (6292.58, 1461.36), 270.8, 285.3, assicura(3, True)),
     B("EstOcra", (6358.05, 1483.9), (6356.44, 1497.22), 270.0, 288.0,
       plain_house((234, 184, 92), 5, 4, balconies=((1, 1), (1, 3)))),
     B("EstRosa", (6359.12, 1475.04), (6358.05, 1483.9), 270.0, 288.0, plain_house((226, 178, 158), 3, 4, sign="farmacia")),
@@ -497,7 +539,11 @@ def pictures(A, rng):
         d.line([(0, y), (150, y)], fill=(12, 12, 14), width=6)
     A.put("cancello", im)
     A.put("portico", _porch(rng, (70, 68, 62), (168, 158, 134)))
-    A.put("portico_chiaro", _porch(rng, (120, 108, 92), (206, 188, 158)))
+    im = kit.glass(220, 330, np.random.default_rng(5), base=(70, 92, 96), sky=90)        # the bank's glass in grey bars
+    d = ImageDraw.Draw(im)
+    for q in ((0, 0, 220, 12), (0, 0, 10, 330), (210, 0, 220, 330), (106, 0, 114, 330), (0, 72, 220, 80), (0, 318, 220, 330)):
+        d.rectangle(q, fill=(112, 114, 116))
+    A.put("scura", im)
     A.put("persiana_verde", fc.louvre(60, 230, (92, 104, 84)))
     A.put("persiana_grigia", fc.louvre(60, 220, (124, 130, 136)))
     A.put("ferro", fc.ironwork())
@@ -518,6 +564,7 @@ def pictures(A, rng):
     A.put("vanini", T("VANONI", 340, 68, (250, 246, 236), 58, sp=8))
     A.put("vanini_t", T("Vanoni        Vanoni", 420, 36, (250, 232, 210), 30))
     A.put("sasso", T("RISTORANTE  Sasso Caffè", 420, 36, (246, 232, 214), 28))
+    A.put("assicura", T("AXO assicura", 300, 60, (30, 50, 130), 44, kit.INTER_B))
     A.put("stato", T("Banca Statale di Mezzo", 420, 60, (180, 34, 36), 38, kit.INTER_B))
     A.put("farmacia", T("FARMACIA", 380, 66, (176, 30, 34), 56, kit.INTER_B, 6))
     A.put("olimpia", T("BAR  Olimpio  PIZZERIA", 420, 36, (250, 240, 226), 28))
