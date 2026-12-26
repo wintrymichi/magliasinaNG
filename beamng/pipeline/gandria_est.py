@@ -12,9 +12,9 @@ import gandria_kit as gk
 import lugano_riva as lr
 from case_kit import PLASTER
 from facciate import DEPTH, STONE, arch, rect
-from gandria_kit import GREY, LIME, RUBBLE, WHITE, casa, creeper, even, flag, front, left, pergola, pipe, shade, terrace, washing
+from gandria_kit import GREY, LIME, RUBBLE, WHITE, casa, creeper, even, flag, front, left, pergola, shade, terrace, washing
 from lugano_riva import METAL
-from morcote_kit import Row, lettering, roof_edge, rows
+from morcote_kit import Row, lettering
 
 YELLOW, GOLD, SALMON, CHALK = (238, 214, 150), (230, 182, 88), (222, 164, 132), (240, 240, 234)
 BRICK, STRIPE = (182, 112, 88), ((236, 226, 200), (222, 184, 158))

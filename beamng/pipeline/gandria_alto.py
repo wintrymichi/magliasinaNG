@@ -5,7 +5,7 @@ import json
 import os
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 import bellinzona_kit as bk
 import case_kit as kit
 import facciate as fc
@@ -14,7 +14,7 @@ import lugano_riva as lr
 from case_kit import PLASTER, Frame
 from luoghi import DATI
 from facciate import DEPTH, STONE, arch, rect
-from gandria_kit import GREY, LIME, RUBBLE, WHITE, casa, even, front, left
+from gandria_kit import GREY, RUBBLE, WHITE, casa, even, front, left
 from morcote_kit import Row, lettering, roof_edge, rows
 
 CHURCH, TRIM = (190, 180, 158), (206, 200, 186)

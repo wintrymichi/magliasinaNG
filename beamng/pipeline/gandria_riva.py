@@ -6,9 +6,7 @@ CREST is the edge of the quay from west to east, the lake on the right, with its
 ground in the water, bits of wall and asphalt over them. All of that before the crest goes (sink, take_ground); behind it lie slabs that
 follow the ground. No road and no lane of the AI cars is near.
 """
-import json
 import math
-import os
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
@@ -28,7 +26,7 @@ from config import LEVEL_NAME
 from facciate import STONE
 from gandria_kit import GREY, LIME, RUBBLE, WHITE
 from lugano_riva import METAL
-from morcote_riva import LAKE, place, post, put_bytes, rail, umbrella
+from morcote_riva import LAKE, place, post, put_bytes, umbrella
 
 CREST = np.array((
     (10214.0, 1650.4, 272.0), (10221.0, 1649.6, 272.0), (10229.0, 1648.6, 272.0), (10234.5, 1649.2, 271.9), (10236.0, 1652.4, 271.9), (10247.0, 1656.0, 271.9), (10257.0, 1655.0, 271.6), (10268.0, 1658.6, 271.8),

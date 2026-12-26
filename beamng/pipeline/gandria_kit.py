@@ -18,7 +18,7 @@ from config import LEVEL_NAME
 from facciate import DEPTH, STONE, arch, rect
 from locarno_castello import rubble
 from lugano_riva import METAL
-from morcote_kit import Row, left, rows
+from morcote_kit import left, rows
 
 RUBBLE, LIME = "mp_kit_pietrame", "mp_kit_calce"         # both two-sided: the survey's walls are not all wound outwards
 GREY = (196, 190, 180)                                   # the tint of a wall of field stones

@@ -1,14 +1,11 @@
 """The lake front of Gandria by hand from free photos, the west part (2026-12-26): from the long ochre house to the tall yellow one beside the
 boat slip. Coordinates from the viewer's left to the right (the viewer is on the lake). Photos: docs/gandria_foto.md; names are parodies.
 """
-import numpy as np
-from shapely.geometry import box
 import bellinzona_kit as bk
 import gandria_kit as gk
-import lugano_riva as lr
 from case_kit import PLASTER
 from facciate import DEPTH, STONE, arch, rect
-from gandria_kit import GREY, LIME, RUBBLE, WHITE, casa, creeper, even, front, ground, left, loggia, pergola, pipe, terrace, wood_balcony
+from gandria_kit import GREY, LIME, RUBBLE, WHITE, casa, creeper, even, front, left, loggia, pergola, pipe, terrace, wood_balcony
 from morcote_kit import Row, roof_edge, rows
 
 OCHRE, BEIGE, CREAM = (222, 194, 140), (204, 194, 174), (232, 220, 188)
