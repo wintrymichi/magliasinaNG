@@ -2480,3 +2480,29 @@ the finished zone with `swap_buildings.py` (110 s); checked with renders, `level
   night's version and would have written over final zones in the draft): my commit had `[skip ci]`, the merge commit on top of it did not, and it
   carried the stamp files of `ticino`. The LAST commit of a push counts: `git merge -m "... [skip ci]"`, and look at
   `actions/runs?branch=` after every push.
+## Mendrisio, the old centre by hand (step `mendrisio_centro`, 2026-12-26)
+
+The church on its hill, Piazza del Ponte, Corso Bello, Via San Damiano, Via Stella and San Giovanni, zone ti_1_m2. Group shapes
+`mendrisio_chiesa`, `mendrisio_ponte`, `mendrisio_stella`, what they share in `mendrisio_case.py`; photo credits in docs/mendrisio_centro_foto.md.
+
+- **The photo workflow first looked 250 m off**: its coordinates were guessed. Find the place on the zone's own plan or on OpenStreetMap first.
+- **The step run straight on a finished zone took 0 triangles**: its shapes are `.cdae`, `bellinzona_kit.take` reads `.dae`. Always go
+  through `swap_buildings.py`, which makes the stand-ins.
+- **The terrain came through the new staircase**, and the level's own blank steps (`mp_road_wall`, `mp_hard_asphalt`) stood in it: raise the
+  flights over the ground and take those pieces with `take_ground(..., wear=...)`.
+- **Advertising boards stayed before the new fronts**: `props/cartelloni` is not in `case_kit.CUT_GROUPS`, `mendrisio_case.take_props` takes them.
+- **A facade line can be the wrong one of two parallel walls**: in Via San Damiano the shell has two walls about 1 m apart (the upper floors
+  stand out). List all long walls near the line and take the outer one, `back` large enough for the inner one.
+- **`fc.Front.relief` draws only the side it looks at.** A piece seen from both sides (the lanterns over the street) is drawn from two
+  frames, a->b and b->a, and merged; the picture is then never mirrored either.
+- A plinth in one piece ran across the shop doors on sloping streets: `casa` cuts it at the doors (`f.doors`).
+- The palm model is 11.7 m tall (scale 0.6 used); an arcade whose back wall has the colour of the front looks closed: make it darker.
+- **Renders taken while the swap still runs show no houses at all**, and a module changed while it runs breaks the import of the next part:
+  wait for the last line of the log ("swap: ... shapes of the level changed") before either.
+- A test on flat ground at one height put the street under the foot of the higher houses: give each front its own ground (`ZLO`).
+- **Compare from the photo's own spot before the last render.** Written from notes, the orange palace was yellow, the chemist's had a green
+  ground floor, the corner house was a jeweller's and the oratory's door was on the wrong side. Photo, before and after side by side showed it at
+  once. Mapillary positions are 2-3 m off, often inside a house: move the camera into the street by hand.
+- Checked on the finished zone v38 with `swap_buildings.py` (about 95 s): renders, `level_check` (no fault), 1,020 rays at bumper height (no
+  invisible wall, no hole; only café furniture, plants and awnings let a car through), pytest. NOT seen in the game: look at the lanterns with a
+  lorry, the café tables beside the lane, the stairs of the church and the fps in Via Stella (about 162,000 triangles in three groups).
