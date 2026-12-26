@@ -1,0 +1,93 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the Ospedale Civico of Lugano and the
+# heart centre beside it, to model them by hand (2026-12-26): zips on the DRAFT release "foto-civico" (not public, never in
+# git). Started by beamng/verifica/civico/foto_stamp.txt.
+name: foto civico (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-6jynx5]
+    paths:
+      - beamng/verifica/civico/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-civico >/dev/null 2>&1 || gh release create foto-civico --draft --target "$GITHUB_SHA" \
+            --title "foto-civico (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  photos:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: civico, x: 6430, y: 3030, r: 230, h: 200, hx: 260, hy: 260, cats: '"Ospedale Civico (Lugano)" "Ospedale Civico di Lugano" "Ospedale regionale di Lugano" "Cardiocentro Ticino" "Hospitals in Lugano" "Hospitals in Ticino" "Ospedale Civico, Lugano"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          N=${{ matrix.name }}
+          python site_survey.py "$RUNNER_TEMP/rilievo_$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.hx }} ${{ matrix.hy }}
+          cd "$RUNNER_TEMP" && zip -qr "rilievo_$N.zip" "rilievo_$N" && gh release upload foto-civico "rilievo_$N.zip" --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          N=${{ matrix.name }}
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_$N.zip" "$N" && gh release upload foto-civico "foto_$N.zip" --clobber
+      # Commons by words and from further off (the tower is seen from the hills)
+      - name: Commons by words
+        if: always()
+        working-directory: beamng/pipeline
+        run: |
+          cat > cerca.py <<'P'
+          import json, os, sys
+          import requests
+          import foto_libere as fl
+          out = sys.argv[1]
+          os.makedirs(out, exist_ok=True)
+          s = requests.Session()
+          s.headers.update(fl.sp.UA)
+          pages = []
+          for t in ("Ospedale Civico Lugano", "Cardiocentro Ticino", "Cardiocentro Lugano", "hospital Lugano", "Spital Lugano", "Molino Nuovo Lugano",
+                    "Lugano aerial", "Lugano Luftbild", "Massagno Lugano panorama", "ETH-BIB Lugano Spital", "ETH-BIB Lugano Ospedale"):
+              got = fl.query(s, generator="search", gsrsearch=t, gsrnamespace=6, gsrlimit=50)
+              print(t, len(got), flush=True)
+              pages += [dict(p, q=t) for p in got[:60]]
+          pages += fl.query(s, generator="geosearch", ggscoord="46.01797|8.95278", ggsradius=900, ggslimit=300, ggsnamespace=6)
+          best = {}
+          for p in pages:
+              ii = (p.get("imageinfo") or [{}])[0]
+              md = ii.get("extmetadata", {})
+              lic = fl.plain(md, "LicenseShortName")
+              if ii.get("thumburl") and ii.get("mime", "").startswith("image/") and fl.FREE.match(lic):
+                  best[p["pageid"]] = {"id": p["pageid"], "title": p["title"], "page": ii.get("descriptionurl"), "url": ii["thumburl"], "licence": lic,
+                                       "author": fl.plain(md, "Artist")[:200], "date": fl.plain(md, "DateTimeOriginal")[:10], "q": p.get("q")}
+          print(len(best), "pictures", flush=True)
+          got = [q for q in (fl.save(s, p, out) for p in best.values()) if q]
+          json.dump(got, open(os.path.join(out, "index_commons.json"), "w"), indent=1, ensure_ascii=False)
+          P
+          timeout 1500 python cerca.py "$RUNNER_TEMP/commons" || true
+          cd "$RUNNER_TEMP" && zip -qr foto_commons.zip commons && gh release upload foto-civico foto_commons.zip --clobber
