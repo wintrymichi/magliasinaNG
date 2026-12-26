@@ -876,7 +876,8 @@ def median_geometry(bi, bj, others=()):
         gap = gap.intersection(both.buffer(r, quad_segs=4).buffer(-r - 0.02, quad_segs=4))
     if len(others):
         gap = gap.difference(shapely.union_all(others))
-    gap = gap.buffer(-0.05, join_style="mitre").buffer(0.05, join_style="mitre")     # no slivers along the decks
+    # no slivers along the decks (in the zones round joins inwards: with mitred ones GEOS can lose a whole piece)
+    gap = (gap.buffer(-0.05) if ZONE else gap.buffer(-0.05, join_style="mitre")).buffer(0.05, join_style="mitre")
     if gap.is_empty:
         return None
     parts = [g for g in getattr(gap, "geoms", [gap]) if g.geom_type == "Polygon" and g.area > 1.0]

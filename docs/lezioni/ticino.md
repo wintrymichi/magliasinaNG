@@ -2349,6 +2349,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **What stands across a lane in the finished level (`lane_clear.py`, 2026-12-26)**: garden walls of the survey over an entrance, houses dressed again after `buildings_mesh.passages`
   had opened them, tubs of the shops: some 80 places in 87 zones, each with a reason of its own. The step runs the drive check and cuts a gate where it finds a wall across a lane or
   something low over it; only buildings, walls, fences and loose props, never roads, tunnels, stations or hand-made places. ti_1_0: 41 shapes changed, 3 min 40 s.
+- A lane 2.4 m under its line for 15 m (Co' d'Denta, ti_0_1 3971, 8570) had correct heights in the raster: `no_slivers`
+  gave the whole carriageway (70 m2) to the facet beside it. Cause: GEOS loses a whole piece of a MultiPolygon in a
+  NEGATIVE buffer with `join_style="mitre"`, so the piece looked like a tongue narrower than 0.45 m. Erode with round joins (the
+  exact result), use mitre only to grow. When a mesh is wrong and the raster is right, print the parts after each cut.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,

@@ -858,7 +858,8 @@ def no_slivers(parts):
     if len(parts) < 2:
         return parts
     geo = [g for g, _ in parts]
-    body = [g.buffer(-0.5 * SLIVER, join_style="mitre").buffer(0.5 * SLIVER + 0.01) for g in geo]
+    # (round joins: with mitred ones GEOS lost a whole carriageway, 70 m2, which went to the facet 2.4 m lower)
+    body = [g.buffer(-0.5 * SLIVER).buffer(0.5 * SLIVER + 0.01) for g in geo]
     tongues = [shapely.get_parts(g.difference(b)) for g, b in zip(geo, body)]
     for i in range(len(geo)):
         for q in tongues[i]:
