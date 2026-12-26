@@ -31,7 +31,16 @@ LIMIT = 2147483648          # GitHub refuses an asset of 2 GiB
 
 
 def gh(*args, **kw):
-    return subprocess.run(["gh", *args], check=True, **kw)
+    """gh, again after a minute when it fails (GitHub's 503 stopped a copy of the Ticino, 2026-12-26). A DELETE that did go
+    through before its answer failed gives 404 the second time: done."""
+    for wait in (5, 20, 60, None):
+        r = subprocess.run(["gh", *args], **(kw if kw.get("capture_output") else {"stderr": subprocess.PIPE, **kw}))
+        if r.returncode == 0 or ("DELETE" in args and wait != 5 and b"404" in (r.stderr or b"")):
+            return r
+        print((r.stderr or b"").decode(errors="replace").strip(), file=sys.stderr, flush=True)
+        if wait is None:
+            r.check_returncode()
+        time.sleep(wait)
 
 
 def assets(tag):

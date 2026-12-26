@@ -185,3 +185,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Replacing a zip on a release takes minutes, and `gh release upload --clobber` deletes the old one first: with the new map
   under the name of the old one, a launcher that looked then would have found the old `_skin.zip` alone. publish_zips.py takes
   the old zips away first now, and uploads the new one last.
+- One 503 of GitHub stopped a copy job of `ticino_publish.yml` (2026-12-26) and with it the publishing, half the zones new and half old on the public
+  release: rerun the failed jobs at once (what is there already is skipped). `publish_zips.gh` now tries again by itself.
