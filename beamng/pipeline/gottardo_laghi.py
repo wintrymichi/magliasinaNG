@@ -26,6 +26,7 @@ CELL = 25.0              # m: water.GRID, region.WATER_GRID
 FINE = 4                 # quarters of a quarter: the smallest block is CELL / FINE
 DEEP, SILL = 3.5, 6.0    # m
 OVER = 0.06              # m of the sill over the water
+ISLET = 20.0             # m2: smaller ones are noise of the measure
 WET = 0.02               # m: ground this far under the level gets wet
 NAME = "LagoGottardo"
 
@@ -46,7 +47,10 @@ def bodies(ter, box):
             continue                                         # a slope or a stream, not a lake
         w = np.zeros(m.shape, bool)
         w[sl] = k & (H[sl] < z + FLAT)
-        w = ndi.binary_fill_holes(ndi.binary_opening(w, iterations=1)) & (H < z + FLAT)
+        w = ndi.binary_fill_holes(ndi.binary_opening(w, iterations=1))
+        dry, k = ndi.label(w & (H >= z + FLAT))              # an islet stays; a lone high vertex goes under water with the rest
+        size = ndi.sum_labels(dry > 0, dry, np.arange(k + 1)) * ter.sq ** 2
+        w &= (dry == 0) | ((size[dry] < ISLET) & (H < z + 1.0))
         out.append((w, round(z, 3)))
     return out, (r, c, X, Y, H)
 

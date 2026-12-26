@@ -87,3 +87,20 @@ def test_renders_know_the_rocks():
         P = T.reshape(-1, 3)
         assert len(N) == len(C) == len(T) and np.isfinite(N).all()
         assert (np.ptp(P, 0) < 1.4 * (np.array(hi) - lo)).all() and (np.ptp(P, 0) > 0.6 * (np.array(hi) - lo)).all()
+
+
+def test_a_lone_high_vertex_goes_under_and_an_islet_stays():
+    import gottardo_laghi as gl
+
+    class Ter:
+        sq, names, lay = 1.5, ["Grass", "Mud"], np.zeros((60, 60), np.uint8)
+
+        def window(self, box):
+            Y, X = np.mgrid[0:60, 0:60] * 1.5
+            H = np.full((60, 60), 10.0)
+            H[20, 20] += 0.4
+            H[35:42, 35:42] += 0.6
+            return slice(None), slice(None), X, Y, H
+    Ter.lay[5:55, 5:55] = 1
+    (w, z), = gl.bodies(Ter(), None)[0]
+    assert z == 10.0 and w[20, 20] and not w[38, 38]

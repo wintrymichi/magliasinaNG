@@ -3,8 +3,8 @@
 `beamng/pipeline/gottardo.py` (hospice, octagonal stable, museum, hotel, restaurant, stables, barracks, chapel, monuments, small
 lakes, bare granite and boulders; Ticino zone ti_m3_8) was modelled by eye from these photos on Wikimedia Commons, from Mapillary
 photos (CC BY-SA 4.0, Mapillary contributors: Yha1, chrisbeddow, crami, gpsmapper, kaitu, mknight, oeschinen, xdTAGCLAN) and from swisstopo data (SWISSIMAGE, swissBUILDINGS3D, swissALTI3D).
-The granite slabs and the boulders (`beamng/dati/gottardo_rocce.json`) are read from SWISSIMAGE, (c) swisstopo; the outlines of the
-small lakes come from OpenStreetMap contributors (ODbL). No photo is in the mod or in git: the textures are drawn by the code. The photos
+The granite slabs and the boulders (`beamng/dati/gottardo_rocce.json`) are read from SWISSIMAGE, (c) swisstopo; the
+small lakes are the flat patches of the level's own ground. No photo is in the mod or in git: the textures are drawn by the code. The photos
 are in the draft release `foto-gottardo`, made by `.github/workflows/foto_gottardo.yml`.
 
 | Photo | Author | Licence |

@@ -2338,8 +2338,9 @@ Errors on the way:
   `gottardo_dintorni.py` (monuments, chapel of the dead, square, snow wall), `gottardo_laghi.py`, `gottardo_rocce.py`. Zone ti_m3_8, goes on
   a finished zone with `swap_buildings.py ROOT --steps gottardo` in 18 s. Photos: `docs/gottardo_foto.md`.
 - **Small lakes have no water in ANY zone**: water.build fills only the largest one, the others are bare ground with the lake's outline.
-  `gottardo_laghi.lakes(root, box)` digs the bed and puts the water blocks for every OSM lake in a box; it has nothing of the Gotthard in
-  it and can be used elsewhere.
+  `gottardo_laghi.lakes(root, box)` digs the bed and puts the water blocks for every flat patch of the layer Mud in a box; it has nothing
+  of the Gotthard in it and can be used elsewhere. Lone high vertices of the measure near a quay stood out of the water as a row of
+  small islets: dry spots under 20 m2 go under now.
 - At 2,100 m the forest steps had put trees and shrubs; the step takes the trees above 1,950 m out in its box.
 - The survey draws terraces, court walls and snow walls as houses of their own, not as parts of the house: cutting by the house's
   outline left strips standing (a salmon wall before the hotel, ends of the barracks). After the first run list what is left of the old

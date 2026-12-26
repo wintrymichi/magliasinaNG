@@ -75,7 +75,7 @@ def textures():
     A.put("garage", r)
     A.put("buio", ck.glass(120, 80, rng, base=(24, 24, 24), sky=4))
     none = (0, 0, 0, 0)
-    A.put("ins_albergo", cz.testo("ALBERGO SAN GOTTARDINO", 1200, 92, none, (52, 40, 38, 255), 76, INTER_B, spacing=8))
+    A.put("ins_albergo", cz.testo("ALBERGO SAN GOTTARDINO", 1200, 92, none, (52, 40, 38, 255), 64, INTER_B, spacing=8))
     A.put("ins_cappella", cz.testo("CAPPELLA\nDI SAN GOTTARDO", 300, 80, none, (62, 58, 52, 255), 28, INTER_B, align="lm", x=6))
     A.put("ins_museo", cz.testo("MUSEO NAZIONALE\nDEL\nSAN GOTTARDO", 460, 170, none, (222, 218, 206, 255), 40, SERIF))
     A.put("ins_sosta", cz.testo("MUSEO\nRISTORANTE\nVECCHIA SOSTINA\nPOSTINA", 460, 240, none, (86, 48, 34, 255), 44, SERIF, align="lm", x=10))
