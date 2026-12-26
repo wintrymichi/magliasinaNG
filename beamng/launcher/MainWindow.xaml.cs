@@ -325,6 +325,7 @@ namespace MagliasinaLauncher
             UserReset.Visibility = s.UserFolder != null ? Visibility.Visible : Visibility.Collapsed;
             RemoveButton.IsEnabled = inst.LocalZips().Count > 0;
 
+            NewsArea.Visibility = Visibility.Visible;
             if (TicinoShown) { RenderTicino(); return; }
             if (CronoShown) { RenderCrono(); return; }
             ShowMapCard();

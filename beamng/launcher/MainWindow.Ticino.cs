@@ -208,34 +208,38 @@ namespace MagliasinaLauncher
             _ = TicinoRunInstaller(true);
         }
 
-        async void TicinoPlay()
+        /// <summary>The Ticino; race: from its start (the tab Cronoscalate, which then shows the messages).</summary>
+        async void TicinoPlay(TicinoRace race = null)
         {
+            void Say(string text, bool error = false) { if (race != null) CronoMsg(text, error); else TicinoMsg(text, error); }
             try
             {
-                if (BeamNG.Running() || TicinoMods.Watching()) { TicinoMsg(T.Get("game.starting")); return; }
+                if (BeamNG.Running() || TicinoMods.Watching()) { Say(T.Get("game.starting")); return; }
                 if (MessageBox.Show(this, T.Get("ticino.slow"), T.Get("ticino"), MessageBoxButton.OKCancel,
                         MessageBoxImage.Information) != MessageBoxResult.OK) return;
                 if (!await SafetyRead()) return;
                 BeamMP.ClearJoinRequest(user);
                 Perf.Started(s, user, "ticino");
                 FastStart.RestoreIfIdle();
+                if (race != null) Spawns.Apply(user, race.Spawn, "ticino"); else TicinoRaces.ForgetStart(user);
                 var start = TicinoMods.Play(user);     // its mods on, and off again when the game ends
                 s.GameStartedAt = DateTime.UtcNow;
                 s.Save();
+                if (race != null) Stats.Send(s, "crono_start", new System.Collections.Generic.Dictionary<string, object> { ["race"] = race.Id });
                 Stats.Send(s, "ticino_start");
-                TicinoMsg(T.Get("ticino.starting"));
+                Say(T.Get("ticino.starting"));
                 string u = user;
                 if (await Task.Run(() => start.WaitForExit(180000)) && start.ExitCode != 0)
                 {
                     string why = Ticino.StartError(u);
                     Log.Write($"ticino start failed ({start.ExitCode}): {why}");
-                    TicinoMsg(T.F("ticino.start.failed", why, Ticino.StartLog(u)), true);
+                    Say(T.F("ticino.start.failed", why, Ticino.StartLog(u)), true);
                 }
             }
             catch (Exception x)
             {
                 Log.Write("ticino start: " + x.Message);
-                TicinoMsg(x is UserError ? x.Message : T.F("game.start.failed", x.Message), true);
+                Say(x is UserError ? x.Message : T.F("game.start.failed", x.Message), true);
             }
         }
 

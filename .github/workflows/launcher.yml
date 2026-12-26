@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -696,7 +696,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)
@@ -743,6 +743,21 @@ jobs:
           }
           Shoot 'ticino_hidden' 'stable,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.TicinoHidden = $true }
           Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
+          # the races of the Ticino (1.21): the base with the missions, every zone of the Monte Bre and the Tremola on the disk, none of the Valcolla's
+          Shoot 'ticino_races' 'crono_ticino,crono_ticino_en,crono_ticino_pass,crono_ticino_rally,crono_ticino_rally_de,crono_ticino_rally_ru' {
+            param($cfg, $usr)
+            & $ticino $cfg $usr
+            $races = (Get-Content beamng/launcher/Assets/ticino_races.json -Raw -Encoding UTF8 | ConvertFrom-Json).races
+            Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Create')
+            foreach ($r in $races) { $null = $z.CreateEntry("gameplay/missions/ticino/timeTrial/$($r.id)/info.json") }
+            $z.Dispose()
+            $have = ($races | Where-Object { $_.id -like '101-*' -or $_.id -like '111-*' }).zones
+            foreach ($n in $have | Select-Object -Unique) { Set-Content (Join-Path $usr "mods/ticino_$($n)_1.zip") 'x' }
+          }
+          function Log-Has([string]$Case, [string]$Text) { if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP "app_$Case/launcher.log") -SimpleMatch $Text -Quiet)) { throw "$Case`: no '$Text' in the log" } }
+          Log-Has 'ticino_races' 'ticino races: 22 in'
+          foreach ($want in '101-Monte_Bre Ready', '111-Tremola Ready', '201-Valcolla Zones') { Log-Has 'ticino_races' "ticino race $want" }
 
       # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
       # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.

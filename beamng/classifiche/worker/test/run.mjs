@@ -3,7 +3,7 @@
 //   BASE=http://127.0.0.1:8787 ADMIN_TOKEN=<from .dev.vars> node test/run.mjs                    (another)
 // Runs are made the way tempi.lua writes them (same checksum), then sent as the launcher sends them.
 import {randomBytes, randomUUID} from "node:crypto";
-import {makeRun, sha} from "./runs.mjs";
+import {ROUTES, makeRun, sha} from "./runs.mjs";
 
 const BASE = process.env.BASE || "http://127.0.0.1:8787";
 const ADMIN = process.env.ADMIN_TOKEN || "test-admin";
@@ -35,6 +35,19 @@ ok(r.status === 200 && r.body.results[0].ok, "second driver kept");
   const noFinish = makeRun("003-Astano_Banco", "fwd", 151, {splits_ms: base.splits_ms.slice(0, -1)});
   const r2 = await post("/api/runs", {player: p1, runs: [withStart, noFinish]});
   ok(r2.body.results.every((x) => x.ok), "splits with the start line / without the finish kept " + JSON.stringify(r2.body.results));
+}
+
+// every route of the Ticino, both ways: the longest stages have more checkpoints than any route of the Malcantone
+{
+  const ids = Object.keys(ROUTES).filter((k) => /^[12]/.test(k));
+  const runs = ids.flatMap((k) => ["fwd", "rev"].map((d) => makeRun(k, d, ROUTES[k].gold_s)));
+  const kept = [];
+  for (let i = 0; i < runs.length; i += 20) {
+    const r2 = await post("/api/runs", {player: p2, runs: runs.slice(i, i + 20)});
+    kept.push(...(r2.body.results || [{ok: false, why: r2.body}]));
+  }
+  ok(ids.length === 21 && kept.length === 42 && kept.every((x) => x.ok),
+    "Ticino routes kept " + JSON.stringify(kept.filter((x) => !x.ok)));
 }
 
 const bad = [
@@ -73,8 +86,8 @@ ok(b.rows.findIndex((x) => x.nickname === p1.nickname) < b.rows.findIndex((x) =>
 b = await get("/api/board?route=001-Magliaso_Pura&dir=fwd&class=C");
 ok(b.rows.every((x) => x.class === "C") && b.rows.some((x) => x.nickname === p2.nickname), "board: class filter");
 const routes = await get("/api/routes");
-ok(routes.routes.length === 10 && routes.routes.find((x) => x.route === "001-Magliaso_Pura" && x.dir === "fwd").drivers >= 2,
-  "routes: 5 routes x 2 directions with counts");
+ok(routes.routes.length === 52 && routes.routes.find((x) => x.route === "001-Magliaso_Pura" && x.dir === "fwd").drivers >= 2,
+  "routes: 26 routes x 2 directions with counts");
 
 r = await post("/api/admin/hide", {nickname: p2.nickname}, {authorization: "Bearer wrong"});
 ok(r.status === 403, "admin: wrong token refused");
