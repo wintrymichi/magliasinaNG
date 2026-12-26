@@ -1890,7 +1890,7 @@ def cut_meshes(lv, tubes, ter, hole_sq):
         boxes.append((tb.P[:, 0].min() - e, tb.P[:, 1].min() - e, tb.P[:, 0].max() + e, tb.P[:, 1].max() + e))
     near = cKDTree(np.concatenate([tb.P[:, :2] for tb in tubes]))
     places = {}                                          # {shape: where it stands}
-    for _, o, path in find_shapes(lv, CUT_GROUPS + (("railway",) if ZONE else ())):
+    for _, o, path in find_shapes(lv, CUT_GROUPS + (("railway", "Water") if ZONE else ())):
         if not os.path.exists(path):
             continue
         pos = np.asarray(o.get("position", [0, 0, 0]), np.float64)

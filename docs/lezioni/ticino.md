@@ -2296,6 +2296,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   plate as wide as the headwall on a yard that falls to one side. Its outer corners now lie down on the ground (`tunnels.apron_corners`).
 - A wedge of asphalt 5 m high in the lane under a bridge (Chiasso, ti_2_m3, 12880, -16763 and 12152, -16657): the strip of a motorway lane is wider than the
   reach of its line (`heights` gives nan 7.3 m out); `strip_height` then took the nearest station of any line, the bridge's. In the zones: the nearest one of its own line.
+- Sheets of river water across a road tunnel (ti_1_3, 11575, 21943): the water of a stream follows the ground down into the cut of the underpass. `tunnels.cut_meshes`
+  now cuts the shapes of the group Water too.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and
