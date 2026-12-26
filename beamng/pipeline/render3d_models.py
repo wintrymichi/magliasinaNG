@@ -369,6 +369,26 @@ SHINY = {"italy_guardrails_basic", "italy_guardrails_basic_end_cw", "italy_guard
 _cache = {}
 
 
+def _rock(lo, hi):
+    """A faceted lump in the box of one of BeamNG's rocks (they were drawn as 10 m trees until 2026-12-26)."""
+    lo, hi = np.array(lo), np.array(hi)
+    T, _, C = ellipsoid((lo + hi) / 2, (hi - lo) / 2, (0.55, 0.54, 0.50), 1)
+    key = np.round(T.reshape(-1, 3), 3)
+    T = ((T - (lo + hi) / 2) * (1 + 0.16 * np.sin(key @ np.array([7.1, 5.3, 9.7]))).reshape(-1, 3, 1)) + (lo + hi) / 2
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    N = N * np.sign((N * (T.mean(1) - (lo + hi) / 2)).sum(1))[:, None]
+    N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
+    return [(T, np.repeat(N[:, None], 3, 1), C)]
+
+
+def _rocks():
+    import rock_faces
+    return {k: (lambda b=b: _rock(b[0], b[1])) for k, b in rock_faces.MODELS.items()}
+
+
+MODELS.update(_rocks())
+
+
 def name_of(shape):
     """Model name of a shape path or forest type: base name, lower case, without extension."""
     base = shape.replace("\\", "/").rsplit("/", 1)[-1]
