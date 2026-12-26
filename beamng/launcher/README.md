@@ -115,6 +115,9 @@ installs, updates and starts the Malcantone map.
   the road, the heights and the numbers of the race, says whether the installed base has it and which town's zones are missing,
   and «Play» starts the Ticino on the race's start (`Core/Spawns.cs`). The list is `Assets/ticino_races.json`, a copy of
   `beamng/ticino/dati/races.json` (branch `ticino`): copy it again when `races.py` changes.
+- **Races on the aerial photo** (1.22): every race of both maps is drawn on swisstopo's SWISSIMAGE (`Assets/races/<id>.jpg`, a click makes it
+  bigger), with its numbers and heights (`Assets/malcantone_races.json`, `Assets/ticino_races.json`). Made by
+  `beamng/ticino/race_maps.py` (branch `ticino`) and its workflow: run both again when a route changes.
 - **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
   has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
 - 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in

@@ -428,3 +428,22 @@ runner (backend) and in the game.
   ready (it checks that now); 27 files of a good old zip were downloaded again because Info-ZIP and zlib had packed the
   same content to the same length with other bytes: the sha256 of each packed file caught it, now it is packed again.
   The pictures found the Russian progress line written over the time left: keep texts of that row under about 45 letters.
+
+## The races of the Ticino in the tab «Cronoscalate» (1.21, 2026-12-26)
+
+- `Assets/ticino_races.json` is a copy of `beamng/ticino/dati/races.json` (branch `ticino`): after a change in `races.py`
+  copy it here and run `make_routes.py ticino` for the leaderboard, in the same commit.
+- Whether the player's Ticino has a race is read from the missions in `ticino_base_1.zip`, not from a version number: launcher
+  and Ticino are published apart, and a launcher that is ahead must say "comes with the next update" instead of starting nowhere.
+- A race's start is a spawn point written into the game's level state (`Spawns.Apply`), which stays there: a normal «Play» of the
+  Ticino clears it (`TicinoRaces.ForgetStart`).
+- The Malcantone level's download goes on behind the Ticino view: its progress callback must not write into the card then.
+- `git push` of several commits: `[skip ci]` counts only in the newest one.
+- The window has about 450 px for a card above the footer, and a taller one pushes the news and the footer out without an error (first
+  screenshots of this view: «Play» cut in half). Look at the longest state (a missing zone, in German or Russian), not only at the good one.
+- The race pictures (1.22) are drawn whole in Python, photo and line together, not as a WPF line over a photo: the same picture serves
+  the card and the big view. The cloud reaches no swisstopo: `race_maps.yml` fetches the photos.
+- A merge of main into this branch stopped on conflicts while a script went on editing: `git merge --abort` then undid the edits of the
+  files both had changed. Take single files or hunks from main (`git diff A B -- <files> | git apply -3`), and stop a chain of commands
+  when the merge fails (`&&`, not `;`).
+- A `Path` with `Stretch="Fill"` in a row without a height asks for its natural size: it made the race card 50 px too tall. Give the box a fixed height.
