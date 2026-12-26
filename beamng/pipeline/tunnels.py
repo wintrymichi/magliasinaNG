@@ -95,6 +95,7 @@ W, GAL, UND = 3, 4, 5
 EASE = 40.0             # m along which a tube goes from its own line to the middle of the road at its portal
 EASE_MAX = 5.0          # m, no more than this
 BOX = 12.0              # exponent of the flat ceiling of an underpass (2: the round vault)
+LEDGE = 0.35            # grade between two heights in front of a portal that no road has (no_ledge)
 BOX_CROWN = (2.5, 4.6)  # m, its clear height, by the ground over it
 BOX_OVER = 5.0          # m of ground over its floor that make it an underpass of full height
 BOX_SHELL = 0.3         # m of concrete round it
@@ -571,6 +572,16 @@ class Outside:
                            (np.abs(d @ nrm) < half + 0.5 * self.w[i])))
 
 
+def no_ledge(zs, z):
+    """Heights in front of a portal (at AHEAD): the nearest ones go (nan) where they stand on a ledge, steeper from the next than
+    any road (LEDGE) and farther from the height z of the line itself. At a portal the paving of the survey runs on under the hill and was lifted to the ground over it: the
+    floor of the tunnel of Mergoscia started 1.2 m over the road, with a step (ti_0_3, -3067, 23918)."""
+    k = np.flatnonzero(np.isfinite(zs))
+    for a, b in zip(k[:-1], k[1:]):
+        if AHEAD[b] <= JOIN_REACH and abs(zs[b] - zs[a]) > max(LEDGE * (AHEAD[b] - AHEAD[a]), 0.25) and abs(zs[a] - z) > abs(zs[b] - z):
+            zs[:b] = np.nan
+
+
 # ------------------------------------------------------------------ one tunnel
 class Tube:
     """One tunnel. Its cross-section is drawn once, for the carriageway of most of its length (cw); where the carriageway is
@@ -865,6 +876,8 @@ class Tube:
                     if np.isfinite(z):
                         zs[j] = hint = z
                         break
+            if ZONE:
+                no_ledge(zs, p[2])
             ok = np.isfinite(zs)
             if ok[AHEAD <= JOIN_REACH].any():
                 self.live[e] = True

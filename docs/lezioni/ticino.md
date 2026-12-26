@@ -2290,6 +2290,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Guard rails lying in the bank (2026-12-26)**: 750 m of the motorway at Maroggia (ti_1_m2, 8949, -9454), rails placed at the edge of the asphalt where the slope
   starts right there: only the back of the beam showed. rails_fix opens the rail where the ground stands more than BURIED over the edge. To count them: height of the
   .ter at each rail piece of forest/italy_guardrails_basic (254 of 9,871 in that zone).
+- **A ledge in front of a portal (2026-12-26)**: the paving of the survey runs on under the hill at a portal and is lifted to the ground over it (network_mesh, SUNK);
+  Tube.join took that for the road and the tunnel of Mergoscia started 1.2 m too high, with a step (ti_0_3, -3067, 23918). tunnels.no_ledge leaves such heights out.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

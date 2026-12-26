@@ -133,6 +133,18 @@ def test_a_tube_starts_beside_the_road_over_its_mouth():
     assert tb.room_at == [None, None] and abs(tb.P[0, 0]) < 1e-6 and tb.half[0] == 4.5
 
 
+def test_a_ledge_in_front_of_a_portal_is_no_road():
+    zs = np.r_[np.full(4, 621.9), np.full(10, 620.6)]                   # the paving under the hill, then the road
+    tunnels.no_ledge(zs, 620.4)
+    assert np.isnan(zs[:4]).all() and (zs[4:] == 620.6).all()
+    zs = np.r_[np.full(4, 620.5), np.full(10, 622.0)]                   # here the far one is another road
+    tunnels.no_ledge(zs, 620.4)
+    assert (zs[:4] == 620.5).all()
+    zs = 500.0 + 0.12 * tunnels.AHEAD                                   # a slope
+    tunnels.no_ledge(zs, 500.0)
+    assert np.isfinite(zs).all()
+
+
 def test_the_strip_of_a_road_over_a_tube():
     tb = portal()
     top = 500.0 + tb.crown + tb.shell
