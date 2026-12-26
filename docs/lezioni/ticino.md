@@ -2357,6 +2357,6 @@ Errors on the way:
 - Reservoir: 416.9 m as in the survey (it was low then); full is 470 m. Not changed: the shores of the zone would have to follow.
 - Not from this step: the gap in the stone wall east of the tunnel mouth (-1820, 22585) was there before.
 
-- **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured on the zone published on 2026-12-25. After a rebuild
-  of ti_0_3 with `network_mesh.off_the_cliff` (branch claude/project-thread-qm6i3u) the lanes move by centimetres but the lay-bys at both
+- **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured on the ti_0_3.zip of the draft
+  `ticino-zones-v38` (2026-12-25 14:30Z, sha256 b5a902d0), so the swap on that zip needs nothing. After a later rebuild of ti_0_3 with `network_mesh.off_the_cliff` (branch claude/project-thread-qm6i3u) the lanes move by centimetres but the lay-bys at both
   ends may move more: measure the three tables again on the rebuilt zone before running the step, then render both ends.
