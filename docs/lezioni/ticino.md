@@ -2332,6 +2332,26 @@ whole flat-roofed buildings volume by volume. Zone ti_1_0, only buildings.
 - `level_check.py` started before the swap had ended listed 200 shapes "not compiled": they are the swap's stand-ins. Wait for the line `swap: `.
 - The tests run with the variables of a zone in the shell (MAGLIASO_ZONE...) fail 8 of 500: run them in a clean shell.
 
+<<<<<<< HEAD
+## Melide by hand, the Swissminiatur (2026-12-25, step `melide`; renders and tests only, not seen in the game)
+
+- What it is: `melide_parco.py` (ground, ponds, creeks, mountains, about 130 models, trains, plants), `melide_mini.py` (the kit of the miniatures),
+  `melide_case.py` (18 buildings), `melide_dati.py` (writes `dati/melide.json` and `melide.npz` from OSM and the survey), `melide.py` (the step). Two shapes
+  carry the park, about 180,000 triangles, 104,000 of them with collision; cost when it streams in: not measured in the game.
+- **The park's ground is a mesh, the terrain under it is lowered by 0.4 m and gets a layer without ground cover.** With 1.5 m terrain squares neither
+  the paths nor the creeks can be terrain, and the level's grass would be taller than the models.
+- **A level slab on a rolling lawn shows the lawn through it** (port, airport, station): `under_slabs` presses the lawn 7 cm under every slab, so the
+  models are built before the ground. Bushes on the banks are kept off the paths and the water.
+- **Everything whose outline touches the fence is cut by `run_step`**: the old entrance houses and the sheds on the fence went with it and had to be
+  modelled too. A canopy modelled together with a hall but left out of its outline stayed twice (the old one round the new one): each roof its own building.
+- The height model cuts the tops of the miniature mountains flat (0.5 m squares): `PEAKS` adds the summits by hand.
+- OSM outlines are dense: edging them stone by stone gave 71,000 triangles. Simplify the line first, then cut it in steps.
+- A cell with alpha in an opaque atlas is drawn black: nets are bars, or use the cut-out material.
+- `osm.json` of the data workflow is a dict with `elements`; iterating the dict gives strings. First photo search 250 m off, in the lake: check the
+  centres on the map before starting the photo workflow. A download started in the background after `mkdir && cd` landed in the repository.
+- After changing an outline in `melide_case.py` or the fence, write `melide.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
+- Not modelled: the causeway's roads and bridges (rebuilt by the roads round of v38), the slatted fence beside the maintenance centre, the trains do not move.
+
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step

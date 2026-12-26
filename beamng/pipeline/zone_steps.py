@@ -114,6 +114,7 @@ PLACES = {
     "cpt_locarno": [(-6590, 18970, -6280, 19270)],
     "mcd_locarno": [(-5730, 19868, -5676, 19952)],
     "lugano_sud": [(4350, -2325, 4680, -1675)],
+    "melide": [(6290, -4190, 6700, -3985)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
