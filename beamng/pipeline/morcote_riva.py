@@ -33,14 +33,14 @@ from lugano_lago import _replace
 from lugano_riva import METAL
 from stazioni_sotto import _replace as put_bytes
 
-CREST = ((3602.0, -7642.4), (3617.8, -7647.1), (3625.0, -7648.4), (3633.2, -7648.2), (3642.0, -7646.3), (3653.2, -7643.3), (3657.5, -7642.4), (3660.0, -7644.0), (3668.0, -7644.2),
+CREST = ((3568.0, -7630.3), (3573.2, -7632.0), (3585.1, -7635.9), (3590.8, -7637.8), (3596.0, -7639.6), (3602.0, -7642.4), (3617.8, -7647.1), (3625.0, -7648.4), (3633.2, -7648.2), (3642.0, -7646.3), (3653.2, -7643.3), (3657.5, -7642.4), (3660.0, -7644.0), (3668.0, -7644.2),
          (3677.5, -7642.5), (3683.4, -7639.5), (3696.1, -7638.5), (3713.7, -7637.0), (3731.0, -7635.6), (3748.8, -7632.9), (3760.6, -7629.1), (3771.2, -7624.0), (3782.1, -7620.0),
          (3796.3, -7613.2), (3810.1, -7608.0), (3821.0, -7604.9), (3832.4, -7602.1), (3848.0, -7598.7), (3853.0, -7597.3), (3857.6, -7600.0), (3866.8, -7597.9), (3871.4, -7591.0),
          (3880.0, -7585.0), (3890.0, -7577.7), (3898.8, -7571.0), (3906.5, -7562.6), (3915.0, -7554.0), (3926.5, -7544.6), (3940.0, -7534.8), (3952.0, -7526.4), (3961.0, -7518.6),
          (3967.0, -7512.6), (3971.5, -7506.6), (3976.0, -7501.4))
 line = LineString(CREST)
 at_x = lambda x: line.project(line.intersection(LineString([(x, -7700), (x, -7400)])))
-EAST, RAIL = 3845.0, (3603.0, 3757.0)                        # x: where the slabs begin; the railing of the west road
+EAST, RAIL = 3845.0, (3569.0, 3757.0)                        # x: where the slabs begin; the railing of the west road
 LAKE, FOOT = 270.48, 1.5                                     # the water; m the slope goes out
 RUBBLE = "mp_kit_pietrame"
 SLAB, COPING, STONES = (198, 192, 182), (208, 204, 196), (206, 202, 194)
@@ -48,7 +48,7 @@ GREEN, PINK, RED = (62, 98, 42), (226, 120, 150), (206, 48, 44)
 PINES = (*[(x, 1.35, h) for x, h in ((3672, 10.5), (3681, 11.5), (3691, 11.0), (3753, 11.0), (3814, 9.0), (3822, 11.0), (3829.5, 11.5), (3837, 11.0), (3844.5, 11.5), (3875.5, 11.0), (3882.5, 11.5),
                                       (3889.5, 12.0), (3896.5, 11.0), (3903.5, 11.5), (3927.5, 10.0), (3944.5, 10.5), (3963.0, 10.0), (3968.0, 9.0))],)     # x on the crest, m inland, height
 TABLES = ((3800.5, 3814.5), (3778.0, 3788.0))                # x: umbrellas before the arcades
-PATCH = (3643.0, 3657.2)
+PATCHES = ((3594.0, 3619.0, -1.42), (3643.0, 3657.2, -0.45))
 PIERS = ((3685, 3701), (3809, 3815), (3837, 3842), (3856, 3868))         # x of the landing stages: no railing, no boats
 # the lake terraces under the level's barrel roofs: the corners, from the crest's west end round the lake side
 TERRACES = (((3718.7, -7637.2), (3718.7, -7642.4), (3733.3, -7641.3), (3733.3, -7636.0), "s_carioca"), ((3768.6, -7626.4), (3770.8, -7630.7), (3779.3, -7626.0), (3777.2, -7621.8), "s_vela"))
@@ -57,7 +57,7 @@ PROPS = {"prop_italy_clutter_round_mtable": IT + "italy_clutter_round_mtable.DAE
          "prop_italy_light_single": IT + "italy_light_single.dae", "prop_clutter_city_bench_wood": "/levels/east_coast_usa/art/shapes/clutter/clutter_city_bench_wood.dae"}
 
 
-WALL = np.array([(3602.0, 273.87), (3620.0, 273.70), (3633.0, 273.54), (3642.0, 273.40), (3656.5, 273.25), (3657.5, 271.72), (3680.0, 271.64), (3683.2, 272.82), (3696.0, 272.68),
+WALL = np.array([(3568.0, 273.83), (3588.0, 273.90), (3602.0, 273.87), (3620.0, 273.70), (3633.0, 273.54), (3642.0, 273.40), (3656.5, 273.25), (3657.5, 271.72), (3680.0, 271.64), (3683.2, 272.82), (3696.0, 272.68),
                  (3713.7, 272.58), (3731.0, 272.48), (3748.8, 272.39), (3760.6, 272.33), (3771.0, 272.28), (3783.0, 272.13)])     # x, the top of the level's quay wall
 
 
@@ -260,12 +260,16 @@ class Riva(lr.Extra):
             p, t = P[e]
             b = p + np.array([-t[1], t[0]]) * 6.0
             m.quad(RUBBLE, [(*p, LAKE - 1.0), (*b, LAKE - 1.0), (*b, top[e][2]), top[e]], (*(-t * k), 0), [(0, 0), (1.5, 0), (1.5, 0.7), (0, 0.7)], STONES)
-        S = np.linspace(at_x(PATCH[0]), at_x(PATCH[1]), 8)   # the level's pavement hangs over its quay wall here: a facing before it
-        for a, b in zip(S[:-1], S[1:]):
-            (p, t), (r, _) = at(a, -0.32), at(b, -0.32)
-            zp, zr = crest(q, p) - 0.02, crest(q, r) - 0.02
-            m.quad(RUBBLE, [(*p, LAKE - 1.0), (*r, LAKE - 1.0), (*r, zr), (*p, zp)], (t[1], -t[0], 0), [(a / 4, 0), (b / 4, 0), (b / 4, 1), (a / 4, 1)], STONES)
-            m.quad(STONE, [(*p, zp), (*r, zr), (*at(b, 0.1)[0], zr), (*at(a, 0.1)[0], zp)], (0, 0, 1), [(a / 2, 0), (b / 2, 0), (b / 2, 0.2), (a / 2, 0.2)], COPING)
+        for x0, x1, out in PATCHES:                          # the level's pavement hangs over its quay wall here: a facing before it
+            S = np.linspace(at_x(x0), at_x(x1), 9)
+            for a, b in zip(S[:-1], S[1:]):
+                (p, t), (r, _) = at(a, out), at(b, out)
+                zp, zr = crest(q, p), crest(q, r)
+                m.quad(RUBBLE, [(*p, LAKE - 1.0), (*r, LAKE - 1.0), (*r, zr), (*p, zp)], (t[1], -t[0], 0), [(a / 4, 0), (b / 4, 0), (b / 4, 1), (a / 4, 1)], STONES)
+                m.quad(STONE, [(*p, zp), (*r, zr), (*at(b, 0.2)[0], zr), (*at(a, 0.2)[0], zp)], (0, 0, 1), [(a / 2, 0), (b / 2, 0), (b / 2, 0.3), (a / 2, 0.3)], COPING)
+            for k, s in ((1, S[0]), (-1, S[-1])):
+                (p, t), z = at(s, out), crest(q, at(s)[0])
+                m.quad(RUBBLE, [(*p, LAKE - 1.0), (*at(s, 0.2)[0], LAKE - 1.0), (*at(s, 0.2)[0], z), (*p, z)], (*(-t * k), 0), [(0, 0), (0.05 - out / 4, 0), (0.05 - out / 4, 1), (0, 1)], STONES)
         for s in np.arange(s0 + 3.0, line.length - 1, 4.5):
             p, _ = at(s, 0.3)
             z = q(*p)

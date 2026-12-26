@@ -149,7 +149,7 @@ def comune(f):
 
 def comune_lago(f):
     comune(f)
-    lettering(f, "s_comune", f.L / 2, f.G + 4.62, 5.0, 0.42)
+    lettering(f, "s_comune", f.L / 2, f.G + 3.78, 5.0, 0.42)
     for s, stripes in ((-1, ((206, 40, 40), (240, 238, 230))), (1, ((206, 40, 40), (52, 92, 160)))):      # two flags
         u = f.L / 2 + s * 1.0
         W = f.d.F.W
