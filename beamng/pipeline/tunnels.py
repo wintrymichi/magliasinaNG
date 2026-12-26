@@ -1421,17 +1421,21 @@ def twin_heads(tubes, reach=40.0):
 def heads_beside_roads(tubes, over):
     """Ticino zones: the side of a headwall ends at the edge of a road that passes beside the portal, at its height (over: roads_over).
     The old road of Mergoscia leaves the new one right at the mouth of the tunnel: the wing of the headwall stood across it
-    (ti_0_3, -3063, 23920, 2026-12-26). Of a railway too: the gallery beside the Furka road (ti_m2_9, -16338, 73830)."""
+    (ti_0_3, -3063, 23920, 2026-12-26). Of a railway too: the gallery beside the Furka road (ti_m2_9, -16338, 73830).
+    A road higher up, but lower than the top of the headwall, too: then the wing ends no nearer than the shell (the hairpin of the
+    Furka pass over the mouth of the railway, ti_m5_8 -40448, 62297: the headwall stood as far as the middle of the road)."""
     for tb in tubes:
+        top = tb.crown + tb.shell + tb.head_up
         for e, i, sgn in ((0, 0, -1), (1, -1, 1)):
             if not tb.live[e] or not len(over):
                 continue
             d = over[:, :2] - tb.P[i, :2]
             along, across, z = d @ tb.T[i] * sgn, d @ tb.N[i], over[:, 2] - tb.floor[i]
             for sg in (1, -1):
-                k = (along > -1.5) & (along < PORTAL_OUT + 1.0) & (across * sg > tb.hw + 0.2) & (np.abs(z) < 1.5)
+                k = (along > -1.5) & (along < PORTAL_OUT + 1.0) & (across * sg > tb.hw + 0.2) & (z > -1.5) & (z < top)
                 if k.any():
-                    lim, cur = float((across[k] * sg - over[k, 3] / 2).min()), tb.head_w[e][sg]
+                    edge = across[k] * sg - over[k, 3] / 2
+                    lim, cur = float(np.where(z[k] < 1.5, edge, np.maximum(edge, tb.hw_out)).min()), tb.head_w[e][sg]
                     tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
 
 

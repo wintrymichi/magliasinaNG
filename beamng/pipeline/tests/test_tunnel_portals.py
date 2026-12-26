@@ -140,3 +140,15 @@ def test_the_edge_of_a_road_beside_the_portal_leans_on_the_shell(tube):
     assert tunnels.in_volume(tube, P, front=False).tolist() == [True, True, True]
     assert tunnels.in_volume(tube, P, front=False, clear=True).tolist() == [True, True, False]
     assert not tunnels.in_volume(tube, P + [0, 0, tube.crown], front=False, clear=True).any()     # a road on the slab
+
+
+def test_the_headwall_of_a_railway_ends_at_its_shell_under_a_road_higher_up(tube):
+    # the hairpin of the Furka pass over the mouth of the railway tunnel, ti_m5_8 -40448, 62297
+    tube.live = [True, True]
+    x = np.arange(-20.0, 3.0)
+    road = np.column_stack([x, np.full(len(x), tube.hw + 2.0), np.full(len(x), tube.floor[0] + 4.5), np.full(len(x), 7.5)])
+    tunnels.heads_beside_roads([tube], road)
+    assert [v for v in tube.head_w[0].values() if v is not None] == [pytest.approx(tube.hw_out)]
+    tube.head_w = [{1: None, -1: None}, {1: None, -1: None}]
+    tunnels.heads_beside_roads([tube], road + [0, 0, 10, 0])                      # far over it
+    assert tube.head_w[0] == {1: None, -1: None}

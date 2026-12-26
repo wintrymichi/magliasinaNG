@@ -2392,6 +2392,7 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A road on a deck that ends at the side of a wider one climbed on to its line (`arms`)**: the Cantonale met the edge of the ring of Bellinzona Nord 0.3 m
   too low, both lanes (ti_1_3 10218, 22402). Its stations under the ring's width share the height of its end now (W_STUB).
 - **The headwall of a railway gallery stood 1 m into the Furka road (ti_m2_9 -16338, 73830)**: `heads_beside_roads` looked at road tubes only.
+  Then only at roads at the height of the floor: on the hairpin of the pass (ti_m5_8 -40448, 62297) the road runs 4.5 m over it, and the wall stood 3 m out of it.
 - **Left as they are**: a steep path that pulls the corner of a 3 m road up 0.5 m (ti_m2_2 -11308, 16532); `network_mesh` gives both one height there.
 - **drive_check outside the core of a zone**: the neighbour serves that ground, so look at the same place in the NEIGHBOUR's own check before calling it
   harmless. The hole at Ascona was put aside as outside ti_m1_1; it was in the core of ti_m1_2 and real:
