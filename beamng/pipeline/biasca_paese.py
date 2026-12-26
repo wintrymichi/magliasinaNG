@@ -100,7 +100,7 @@ class House(ap.House):
     def outline(self):
         """What stands out of the old walls goes too (balconies with flowers), but nothing of a neighbour that stays."""
         case = BIASCA.data()["case"]
-        o = super().outline().union(Polygon(self.P).buffer(1.9))
+        o = super().outline().union(Polygon(BIASCA.uv(*case[str(self.N)]["poly"])).buffer(1.9))
         return o.difference(shapely.unary_union([Polygon(BIASCA.uv(*q["poly"])).buffer(0.12) for n, q in case.items() if int(n) != self.N and int(n) not in BIASCA.made]))
 
     def side(self, m, d, A, s, shape, main, mat, look):
@@ -193,7 +193,7 @@ def band(d, s, z, h, col, out, x0=0.0, x1=None):
 class Municipio(Palazzo):
     """The town hall, Via Lucomagno 14 (1855): nine windows in three groups, the arch under the balcony, three flags."""
     N, WALL, FRONT = 433, (224, 220, 212), W
-    SHUT, FRAME = (164, 200, 210), ((206, 202, 192), 0.12, PLASTER)
+    SHUT, FRAME = (168, 187, 192), ((206, 202, 192), 0.12, PLASTER)
     OPT = dict(roof=(PIODE, (116, 112, 106)), over=0.55, cornice=(206, 200, 188))
 
     def openings(self, s, g, main):
@@ -307,13 +307,7 @@ class Pellanda(Palazzo):
             for x in np.arange(0.3, s.L - 0.1, 0.85):
                 z = self.roof.near(s, x)
                 d.tube("mp_kit_bark", [d.F.W(*s.uv(x, 0.0), z - 0.3), d.F.W(*s.uv(x, 1.1), z - 0.3 + 1.1 * k)], 0.08, (92, 70, 54), 4)
-        if main:                                                  # the survey's roof ends at this wall without a rim: the eaves by hand
-            z0 = self.roof.near(s, s.L / 2)
-            a, b, c, e = s.uv(-0.3, -0.05), s.uv(s.L + 0.3, -0.05), s.uv(s.L + 0.3, 1.2), s.uv(-0.3, 1.2)
-            z1, n = z0 + 1.2 * k, (-k * s.n[0], -k * s.n[1], 1.0)
-            m.face(PIODE, (*a, z0), (*b, z0), (*c, z1), (*e, z1), n, hue(PIODE, (118, 112, 104)), 3.0)
-            m.face(PLASTER, (*a, z0 - 0.16), (*b, z0 - 0.16), (*c, z1 - 0.16), (*e, z1 - 0.16), tuple(-q for q in n), pl((112, 92, 74)), 4.0)
-            m.face(PLASTER, (*e, z1 - 0.16), (*c, z1 - 0.16), (*c, z1), (*e, z1), (*s.n, 0), pl((92, 74, 60)), 4.0)
+        if main:
             x = bays(s.L, 7, 0.4)[2]
             sh = box(x - 1.45, g, x + 1.45, g + 3.45).difference(arch(x, g + 0.08, 1.75, 2.9)).difference(box(x - 0.875, g - 1, x + 0.875, g + 0.1))
             s.plate(d, sh, hue(SMOOTH, (150, 146, 142)), 0.0, 0.16, SMOOTH, 2.0)

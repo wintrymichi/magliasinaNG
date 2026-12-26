@@ -420,11 +420,13 @@ class House(Casa):
             L = float(np.hypot(*e))
             if L < 2.0 or abs(a[2] - b[2]) > 0.12 * L or max(a[2], b[2]) > np.median(zz) + 0.8:
                 continue
-            o = np.array([e[1], -e[0]]) / L * (self.OVER + 0.05)
             mid = (a + b)[:2] / 2
+            o = np.array([e[1], -e[0]]) / L
+            over = self.roof.reach(mid, o, pln)
+            o = o * (over + 0.05)
             if self.blocked(mid + o) or self.roof.z(mid + o) is not None:
                 continue
-            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - max(0.2, float(np.hypot(*pln[:2])) * self.OVER)) for p in (a, b)], 0.065, (112, 92, 78), 6)
+            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - max(0.2, float(np.hypot(*pln[:2])) * over)) for p in (a, b)], 0.065, (112, 92, 78), 6)
         for x in (0.14, main.L - 0.14):
             if self.free(main, x) and main.L > 4:
                 g = self.g(*main.uv(x, 0.3))

@@ -62,7 +62,7 @@ class Survey:
         keep = n[:, 2] > 1e-4
         self.T, n = T[keep], n[keep]
         self.pl = np.c_[-n[:, 0] / n[:, 2], -n[:, 1] / n[:, 2], np.einsum("ij,ij->i", n, self.T[:, 0]) / n[:, 2]]   # z = a u + b v + c
-        self.over, self.blocked = over, blocked
+        self.over, self.blocked, self.eaves = over, blocked, None
 
     def z(self, p, default=None):
         """The lowest roof over the plan point p."""
@@ -89,6 +89,13 @@ class Survey:
         z = np.interp(x, x[list(have)], [z[k] for k in have])
         ln = LineString(np.c_[x, z - drop]).simplify(0.06)
         return Polygon([(0.0, z0), (s.L, z0)] + list(ln.coords)[::-1])
+
+    def reach(self, mid, o, pln):
+        """How far the roof goes on over the rim at the plan point mid, outwards along o: not at all where the measured roof has
+        its eaves, nor in a plane that climbs steeply outwards (a sliver that looks into the house: a horn over the roof)."""
+        if self.eaves is not None and self.eaves.contains(Point(*mid)) or pln[0] * o[0] + pln[1] * o[1] > 1.0:
+            return 0.0
+        return self.over
 
     def loops(self):
         """The rims of the roof: [((a, b), plane)] the edges that only one triangle has, on plan."""
@@ -200,8 +207,9 @@ class Survey:
             if low is not None and low < z(mid) - 0.25:           # this rim stands over another roof of the house: risers()
                 m.face(PLASTER, (*p, z(p) - th), (*q, z(q) - th), (*q, z(q)), (*p, z(p)), (*o, 0), pl(trim), 4.0)
                 continue
-            if free and self.over and self.z(mid) is None:
-                p1, q1 = p + o * self.over - e * 0.02, q + o * self.over + e * 0.02
+            over = self.reach((a + b)[:2] / 2, o, (pa, pb))
+            if free and over and self.z(mid) is None:
+                p1, q1 = p + o * over - e * 0.02, q + o * over + e * 0.02
                 for t in ((p, p1, q1), (p, q1, q)):
                     self._face(m, mat, np.array([[*x, z(x)] for x in t]), pa, pb, c, tl, th, soffit)
                 p, q = p1, q1
@@ -239,13 +247,16 @@ class Casa(_Casa):
     def __init__(self):
         if self.N is not None:
             d = self.V.data()["case"][str(self.N)]
-            self.P = gk.ccw(self.V.uv(*d["poly"]))
+            self.P = gk.ccw(self.V.uv(*d.get("wall", d["poly"])))
             others = [self.V.uv(*q["poly"]) for k, q in self.V.data()["case"].items() if k != str(self.N) and k not in self.V.canopies]
             self.near = shapely.unary_union([Polygon(q) for q in others if Polygon(q).distance(Polygon(self.P)) < 3.0])
             T = np.asarray(d["roof"], float).reshape(-1, 3, 3)
             T[..., 0] -= self.V.origin[0]
             T[..., 1] -= self.V.origin[1]
             self.roof = Survey(T, self.OVER, self.near)
+            if "wall" in d:                                       # the walls stand back under the roof: it has its eaves there
+                self.OLD = [*self.OLD, self.V.uv(*d["poly"])]
+                self.roof.eaves = shapely.difference(Polygon(self.OLD[-1]).buffer(0.3), Polygon(self.P).buffer(0.2))
             W = np.asarray(d.get("dormers", []), float).reshape(-1, 3, 3)
             W[..., 0] -= self.V.origin[0]
             W[..., 1] -= self.V.origin[1]
