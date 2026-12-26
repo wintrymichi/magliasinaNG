@@ -41,7 +41,7 @@ def paved():
     return shapely.transform(g, lambda q: c.F.W(q[:, 0], q[:, 1], 0)[:, :2])
 
 
-def clear_forest(root, houses, floor):
+def clear_forest(root, houses, floor, name="trevano"):
     """Out of the forest what stands inside the new buildings or on the setts. Returns how many."""
     from lugano_lago import _replace
     inside = shapely.union_all(houses)
@@ -55,7 +55,7 @@ def clear_forest(root, houses, floor):
         if kill.any():
             _replace(f, "".join(ln + "\n" for ln, k in zip(L, kill, strict=True) if not k))
             n += int(kill.sum())
-    print(f"trevano: {n} trees and plants in the new buildings taken away", flush=True)
+    print(f"{name}: {n} trees and plants in the new buildings taken away", flush=True)
     return n
 
 
