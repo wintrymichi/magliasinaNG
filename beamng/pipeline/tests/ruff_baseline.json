@@ -14,7 +14,6 @@
  "calibrate_attitude.py|F401|`sys` imported but unused": 1,
  "camera.py|F401|`config.lv95_to_local` imported but unused": 1,
  "cartelloni.py|F401|`PIL.Image` imported but unused": 1,
- "cartelloni.py|F401|`shapely` imported but unused": 1,
  "case_kit.py|F401|`breno.Frame` imported but unused": 1,
  "caslano_giro2.py|F401|`shopfronts` imported but unused": 1,
  "catene.py|F401|`PIL.Image` imported but unused": 1,

@@ -2298,7 +2298,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
@@ -2343,3 +2342,88 @@ Errors on the way:
 - A car moved by a script stands on its brakes (`postCrashBrake` of the etk800): switch that controller off before the drive.
 - The account's usage limit stopped the night's work at 02:30 and nobody took it up again for four hours: start the long downloads and the
   test in the game early, not after the last build.
+
+## The centre of Bellinzona by hand (2026-12-25, step `bellinzona_centro`, zone ti_1_3)
+
+Collegiata, Piazza Collegiata, Piazza Nosetto with Palazzo Civico, Castelgrande's plaster and tower openings: four parts, a group each.
+Tried on the finished zone v38 with `swap_buildings.py` (62 s); checked with renders, `level_check` and rays, not in the game.
+
+- **Collision shapes come back as drawn ones**: since `swap_buildings` shows the steps the `x_col` shapes too, a step that takes triangles and writes
+  them AGAIN (`bellinzona_kit.take`, `take_ground`) got every wall and paving stone twice (paving 5,502 triangles instead of 3,707). Cut `_col.dae`,
+  never collect from it. Without that version of swap_buildings 10 of 720 rays at bumper height met an invisible old wall; with it none.
+- To find invisible walls without the game: cast level rays 1.2 m over the ground from a few points, once at the collidable triangles, once at the
+  drawn ones; a nearer collidable hit is one. Test `endswith("_col.cdae")`: the text "_col" is also in "bellinzona_collegiata".
+- **Roofs written again on a finished level are white**: the stand-ins carry no uvs or colours. Take walls and openings only, leave roofs in their shape.
+- **The ground came through the lower church steps**: the terrain rises towards the old door. The flight was moved out and its fan made wider;
+  compare every step's top with the terrain below it.
+- `buffer(-r)` with a radius larger than half a thin step gives an empty polygon: the step was gone without an error.
+- `push_back = None` still counts for `hasattr`: a piece with no facade to push must not have the attribute.
+- **A facade line taken 0.4 m too far in** left the old party wall standing in front of two new houses: measure the line on the shell, not on the ortho.
+- Porphyry first covered Piazza Nosetto too: the photos show grey setts there. Look at the ground of each square, not only at the walls.
+- A facade cut as deep as the whole wing took the curtain walls of Castelgrande: keep the outline narrow (0.9 m) and the props' outline apart.
+- Tower squares from the hull of all triangles include eaves and merlons, and the window frames stood off the wall: check them in a render from two sides.
+- Render cameras inside houses gave empty pictures: check the eye against the building outlines first.
+
+## Locarno centre by hand (step `locarno_centro`, 2026-12-26)
+
+Castello Visconteo and the four sides of Piazza Grande with its paving, zone ti_m1_2. Group shapes `locarno_castello`, `locarno_ovest`,
+`locarno_nord`, `locarno_sud`; photo credits in docs/locarno_foto.md.
+
+- **Paving pieces that vanished**: `shapely.constrained_delaunay_triangles` gives CLOCKWISE triangles. Written as they come they face
+  down and the road shows a hole (here the whole strip along the granite slabs). Turning only the normal is not enough, the order of
+  the corners counts. `bellinzona_kit.take_ground` had the same mistake for the triangles cut at the edge of the square: fixed there
+  too, so the porphyry of Bellinzona needs its step run again on a fresh zone.
+- **Open arcades** (`locarno_case.portico`): `facciate.building` leaves the survey's wall behind the new front, so an open arch shows
+  a wall 10 cm behind it. `house()` takes the old wall out instead. The survey's walls stand 0.1 to 1.3 m behind the edge of the roof:
+  move the front back (`back`, `inset`) and look how far with a plan of the walls first.
+- **A height limit on `takes` works on the middle of a triangle**: a gable wall is often one triangle from the ground to the ridge, its
+  middle lies far below the eaves. "Only what is above 210 m" left it in its old colour over the new house.
+- **The survey makes a tower of a terrace** (the little shop before the corner house at Largo Zorzi: 16 m of wall over a one-storey
+  shop). Compare with a photo and take it out (`Bottega`).
+- The castle's place guessed from the map was wrong by 60 m; OpenStreetMap's outline gave it. The broken curtain wall had been closed by
+  a flat roof of the survey, taken out in `Castello.takes`.
+- u = 0 of a front is at its first corner, the viewer's RIGHT: a slope written from the left came out mirrored.
+- `zone_steps.PLACES` must hold the whole outline of every piece: the palace reached 10 m past the first box, found by
+  tests/test_locarno.py.
+- Throwaway scripts named like a pipeline module (`walls.py`, `osm.py`) in the same folder as the running script hide the module.
+- Wikimedia Commons answers 429 to fast downloads: the photo workflow needs about 20 minutes for 180 pictures.
+- **Glass is only drawn**: with the survey's wall taken out, a shop window at street level is a hole into the empty house (81 of 720 rays went
+  through). `house()` now puts a solid plate behind every ground floor that is not an arcade; a test asks for it.
+- Checked with `swap_buildings.py` on the finished zone v38 (about 95 s), renders, `level_check` (no fault), 720 rays (no invisible wall), pytest.
+  Not seen in the game: look at the arcades, the café tables beside the lanes of the square and the fps there (about 125,000 triangles).
+
+## Morcote by hand, the lake front and the church (step `morcote`, 2026-12-26)
+
+Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes `morcote_ovest`, `morcote_centro`, `morcote_est`,
+`morcote_riva`, `morcote_sasso`; photo credits in docs/morcote_foto.md.
+
+- **The zone was first guessed wrong** (ti_1_m1): work it out from the level coordinates before looking at a zone's zip.
+- **Old walls right behind the new arches**: the first guess was a second, recessed wall in the survey, and the arcades were cut 3.3 m
+  deep for nothing. The cause was `case_kit.run_step`, which knows nothing of `Reskin`: the old walls were never taken out. A module
+  with `Reskin` or `locarno_case.house` classes goes through `bellinzona_kit.step`.
+- **Walls between the houses run through an arcade**: `morcote_kit.casa(inset=...)` takes them out up to the first floor. Use it only
+  behind arcades: used on every front it cut a triangle out of the next house (Annesso).
+- **A white wall with holes shaped like triangles** after a `Reskin`: the survey's walls are not all wound outwards. Write them again in a
+  material with `WALL_TWO_SIDED`, not in `mp_kit_sasso`.
+- **`Reskin` takes the parapet of a roof terrace too** (the kit cuts what stands on the outline): the balustrade was drawn again.
+- **`Frame.uv` gives (u, v) as two arrays**, not rows: `[0]` is the u of all points.
+- **Heights for a quay beside a road**: the ground under the edge of the road dips by up to 1 m before the lake, a paving that follows it
+  looks like waves. The heights of the AI road's nodes are smooth (the asphalt lies about 0.09 m under them): use those.
+- **A railing that was not to be seen** stood inside the quay wall: its top is higher than the road's ground. Measure the top of the wall
+  (dump of `mp_wall_stone_top`) instead of guessing "ground + 0.14".
+- **Keep every piece of a polygon difference** (`strip - road`), not only the largest: 10 m of quay were missing at the end.
+- **The level's material names carry a hash on a finished zone** (`mp_wall_stone__1b96...`): a step for a swap brings its own stone.
+- **Teeth of ground in the water** before a quay: the ground up to 26 m out and 0.7 m behind the crest goes under water
+  (`morcote_riva.sink`); a vertex just behind the wall is enough to push a tooth through it.
+- **No umbrella pine among the game's models found so far**: drawn here (trunk, limbs, a dark body, crossed pictures of needles), about 1,600
+  triangles each. `cypress_tree` is 7.18 m high at scale 1 (ristoranti.CYPRESS); 4.4 was a guess and gave cypresses of 27 m.
+- **Drawn glass and drawn passages do not stop a car**: tests/test_morcote.py looks for solid at bumper height along every front.
+- **Mapillary panoramas set square on a wall** work only where the camera drove along that wall: west of the hotel they are from the lane
+  behind the houses, and the photos of the road were used by eye.
+- **The `riva` photo job never made a zip** (cause not proven; probably Commons' 429, `with_subcategories` does not try again).
+- **Tests of `luoghi` fail when `MAGLIASO_LEVEL` is a zone** (test_malcantone_has_no_places): run pytest in a shell without the build's `MAGLIASO_*` variables.
+- **A second `swap_buildings.py` with the same step stops with "the level has them already" and leaves the folder half unpacked** (grey
+  walls without materials in the renders): throw that copy away and start from a fresh one.
+- Checked with `swap_buildings.py` on a copy of the finished zone, renders, `level_check` (no fault), pytest. **Not seen in the game**: look at
+  the step between asphalt and slabs, the arcades, the tables on the two lake terraces, the light on the pines, and the fps (about 125,000
+  triangles in all).

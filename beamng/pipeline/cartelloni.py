@@ -67,6 +67,7 @@ TILE = 512.0
 NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares where a roadside board is out of place
     "ti_1_0": [(6295.0, 1444.0, 6376.0, 1500.0)],         # Piazza Riforma, Lugano
     "ti_1_2": [(5010.0, 17870.0, 5945.0, 17992.0)],       # Cadenazzo by hand: its boards stand where the photos show them
+    "ti_0_m1": [(3560.0, -7680.0, 4060.0, -7400.0)],      # the old village of Morcote and the church over it
 }
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)
