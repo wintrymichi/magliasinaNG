@@ -66,6 +66,7 @@ SURVEY_ON = 3.0        # m of a line over a survey bridge polygon for the polygo
 SURVEY_IN = 1.0        # m inside the outline: the surface model cells of the deck plane
 SURVEY_RMS = 0.35      # m: a plane further from the cells than this is not a deck (the lines' heights then)
 SURVEY_OFF = 1.5       # m: nor a plane further than this from the heights of the lines on it
+MOUTH_NEAR, MOUTH_DZ = 2.0, 3.0      # m: a bridge end this near the end of a tunnel (in plan, in height) is at its mouth
 SURVEY_JOIN = 0.5      # m: an edge with the ground within this of the deck 1-3 m out is a road joining the deck
 SURVEY_FADE = 6.0      # m: how far into the deck the joins pull its height
 SURVEY_CELL = 1.0      # m, the triangles of the top
@@ -512,16 +513,45 @@ def deck_geometry(P, N, z, hw, ground, kind, typ, avoid=None, no_parapet=None):
     return cat(top), cat(sides), cat(par), cat(piers)
 
 
-def ends_to_ground(P, N, z, s, degree, ground, max_ext=60.0):
+def tunnel_mouths():
+    """The ends of the tunnels and galleries, (n, 3) level coordinates: the network has no line there, the road goes on."""
+    import tunnels
+    E = [Q[i] for kind, _, Q in tunnels.lines() if kind == "road" and len(Q) > 1 for i in (0, -1)]
+    return np.array(E, np.float64).reshape(-1, 3)
+
+
+def _mouth(mouths, p, z):
+    """The height of the tunnel that goes on where a deck ends (p, z), None without one."""
+    if mouths is None or not len(mouths):
+        return None
+    d = np.hypot(mouths[:, 0] - p[0], mouths[:, 1] - p[1]) + 1e9 * (np.abs(mouths[:, 2] - z) >= MOUTH_DZ)
+    return float(mouths[d.argmin(), 2]) if d.min() < MOUTH_NEAR else None
+
+
+def _tilted(P, z, end, to):
+    """The heights z along P with their end 0 or 1 at the height `to`, the other end as it is."""
+    ss = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+    w = ss / max(ss[-1], 1e-9) if end == 1 else 1.0 - ss / max(ss[-1], 1e-9)
+    return z + (to - z[0 if end == 0 else -1]) * w
+
+
+def ends_to_ground(P, N, z, s, degree, ground, max_ext=60.0, mouths=None):
     """A bridge end where the network ends (the area cuts the line; a footbridge on its own):
     a deck end in the air carries on straight until the ground comes within 1 m of it, at most
     max_ext m, easing down onto it; a deck end below the ground rises to it (the deck is tilted
-    towards that end). Returns P, N, z and the notes of what was done."""
+    towards that end). An end at the mouth of a tunnel (`mouths`, tunnel_mouths) is no end: it goes to the tunnel's height, the
+    ground there is the hill over the portal (Mergoscia, ti_0_3 -3067, 23918: the deck rose 2.4 m in front of the tube).
+    Returns P, N, z and the notes of what was done."""
     notes = []
     for end in (0, 1):
         if degree.get(s["nodes"][end], 0) != 1 or len(P) < 2:
             continue
         i, j = (0, 1) if end == 0 else (len(P) - 1, len(P) - 2)
+        at = _mouth(mouths, P[i], z[i])
+        if at is not None:
+            z = _tilted(P, z, end, at)
+            notes.append("at a tunnel")
+            continue
         g = float(ground([P[i][0]], [P[i][1]])[0])
         if z[i] - g > 1.5:
             u = (P[i] - P[j]) / max(np.linalg.norm(P[i] - P[j]), 1e-9)
@@ -546,9 +576,7 @@ def ends_to_ground(P, N, z, s, degree, ground, max_ext=60.0):
                 z = np.r_[z, ze]
             notes.append("extended %d m" % round(2.0 * len(A)))
         elif z[i] - g < -0.5:
-            ss = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-            w = ss / max(ss[-1], 1e-9) if end == 1 else 1.0 - ss / max(ss[-1], 1e-9)
-            z = z + (g - z[i]) * w
+            z = _tilted(P, z, end, g)
             notes.append("joined to terrain")
     return P, N, z, notes
 
@@ -598,6 +626,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             rr, cc = np.nonzero(m)
             if len(rr):
                 on_carve_min(r0 + rr, c0 + cc, zf(xs[c0 + cc], ys[r0 + rr]) - SLAB - 0.15)
+    mouths = tunnel_mouths() if ZONE else None
     todo, moved = [], False
     for s in segs:
         if not s["bridge"]:
@@ -619,7 +648,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         z_line = z.copy()                              # on the stations (checks)
         notes = []
         if not ("z0" in o or "z1" in o or o.get("profile")):
-            P, N, z, notes = ends_to_ground(P, N, z, s, degree, ground)
+            P, N, z, notes = ends_to_ground(P, N, z, s, degree, ground, mouths=mouths)
         if ZONE:                                       # the AI road and the paint run on net.z: 2 m under a deck whose end was
             k = cKDTree(P).query(np.column_stack([st_x[a:a + n], st_y[a:a + n]]))[1]       # raised to a gallery's floor
             moved = moved or float(np.abs(z[k] - z_line).max()) > 0.01

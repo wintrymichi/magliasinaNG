@@ -2368,6 +2368,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   other's carriageway. To see it without a build: rebuild only the two tubes in a finished zone and look from inside, 5-40 m from the fork.
 - A headwall over whose portal a street passes ends 5 cm under it, without cornice, when the street lies on the slab of the box (Val Colla, ti_1_1, 8220, 8653: a bar
   of concrete across the lane; `low_heads` stopped at the top of the shell and the cornice stood 0.3 m over that).
+- A bridge that ends at a tunnel's mouth is a dead end of the network (the tunnel is no line of it): `bridges.ends_to_ground` raised it to the ground
+  there, the hill over the portal (Mergoscia, ti_0_3, -3067, 23918: 2.4 m in front of the tube, deck sides across the old road). It now goes to
+  the tunnel's height (`tunnel_mouths`), and the headwall's wing ends at a road that passes beside the portal (`tunnels.heads_beside_roads`).
 - **Ground under a tunnel floor**: lying 10 cm under it is not enough. The grass of a lawn layer grows through the asphalt (San Bernardino north), and the game draws the
   ground coarser from afar, so it came up as a green band just inside the mouths. Squares all under the floor are holes now, the ones at its edge have the Asphalt layer.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,

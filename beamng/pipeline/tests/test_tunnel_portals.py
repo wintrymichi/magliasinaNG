@@ -65,6 +65,17 @@ def test_no_cornice_where_the_road_lies_on_the_slab(tube):
     assert tube.floor[0] + tube.crown <= top < z
 
 
+def test_the_headwall_ends_at_the_road_beside_the_portal(tube):
+    tube.live = [True, True]
+    x = np.arange(-20.0, 3.0)
+    z = np.full(len(x), tube.floor[0])
+    beside = np.column_stack([x, np.full(len(x), tube.hw + 3.0), z, np.full(len(x), 4.0)])
+    own = np.column_stack([x, np.zeros(len(x)), z, np.full(len(x), 5.0)])
+    tunnels.heads_beside_roads([tube], np.concatenate([beside, own]))
+    sides = sorted((v for v in tube.head_w[0].values() if v is not None))
+    assert sides == [pytest.approx(tube.hw + 1.0)] and tube.head_w[1] == {1: None, -1: None}
+
+
 def test_a_side_road_opens_into_the_gallery():
     a = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[-60, 0, 100.0], [60, 0, 100]], group=0)
     b = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, [[1, 2.5, 99.6], [1, 40, 98]], group=1)

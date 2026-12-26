@@ -1417,6 +1417,23 @@ def twin_heads(tubes, reach=40.0):
                     tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
 
 
+def heads_beside_roads(tubes, over):
+    """Ticino zones: the side of a headwall ends at the edge of a road that passes beside the portal, at its height (over: roads_over).
+    The old road of Mergoscia leaves the new one right at the mouth of the tunnel: the wing of the headwall stood across it
+    (ti_0_3, -3063, 23920, 2026-12-26)."""
+    for tb in tubes:
+        for e, i, sgn in ((0, 0, -1), (1, -1, 1)):
+            if not tb.live[e] or tb.kind != "road" or not len(over):
+                continue
+            d = over[:, :2] - tb.P[i, :2]
+            along, across, z = d @ tb.T[i] * sgn, d @ tb.N[i], over[:, 2] - tb.floor[i]
+            for sg in (1, -1):
+                k = (along > -1.5) & (along < PORTAL_OUT + 1.0) & (across * sg > tb.hw + 0.2) & (np.abs(z) < 1.5)
+                if k.any():
+                    lim, cur = float((across[k] * sg - over[k, 3] / 2).min()), tb.head_w[e][sg]
+                    tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
+
+
 def branches(tubes):
     """Ticino zones: a road tube that ends inside a longer one is a branch of it (chain finds only those whose lines share a node):
     it opens into it, without a portal of its own there. Beside the Brueggwaldbodengalerie the headwall of a side road stood in the
@@ -1890,6 +1907,7 @@ def tunnels_step(root, report=None):
     twin_heads(tubes)
     if ZONE:
         low_heads(tubes, roads)
+        heads_beside_roads(tubes, roads)
     if not tubes:                                       # lines in the zone, none joins a road or track (ti_m2_3)
         return res
     mats = materials()
