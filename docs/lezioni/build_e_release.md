@@ -122,6 +122,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   and the Ticino's publishing were hit). Read every page: `gh api --paginate ... --jq '.[] | ...'`; the filter runs once per page, so a
   "first two" goes outside it (`| awk 'NR <= 2'`). In PowerShell: `--jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }`. The
   launchers and the BeamMP server ask without a login: they see only the published ones (about 40).
+  `Core/GitHub.cs` reads every page too: the build's tests use a token and see the drafts.
 
 ## One release workflow (release.yml, 2026-12-21)
 
