@@ -99,7 +99,22 @@ class Survey:
                 a, b = t[i], t[(i + 1) % 3]
                 k = tuple(sorted((key(a), key(b))))
                 seen.setdefault(k, []).append((a, b, pln))
-        return [v[0] for k, v in seen.items() if len(v) == 1 and k[0] != k[1]]
+        return [(a, b, self.inner(a, b, pln)) for k, v in seen.items() if len(v) == 1 and k[0] != k[1] for a, b, pln in v]
+
+    def inner(self, a, b, pln):
+        """The plane that goes on over the rim a-b: some roofs of the survey end in a sliver as steep as a wall, and an
+        overhang in its plane would hang down before the wall. Then the roof 0.6 m further in counts."""
+        L = np.hypot(*(b - a)[:2])
+        if np.hypot(*pln[:2]) < 1.3 or L < 0.12:
+            return pln
+        e = (b - a)[:2] / L
+        mid = (a + b)[:2] / 2
+        P = self.T[:, :, :2] - (mid - 0.6 * np.array([e[1], -e[0]]))
+        q = np.roll(P, -1, axis=1)
+        k = np.flatnonzero((P[..., 0] * q[..., 1] - P[..., 1] * q[..., 0] >= -0.02).all(1) & (np.hypot(*self.pl[:, :2].T) < 1.3))
+        at = lambda c: c[0] * mid[0] + c[1] * mid[1] + c[2]
+        near = [i for i in k if abs(at(self.pl[i]) - at(pln)) < 0.5]
+        return self.pl[near[0]] if near else pln
 
     def steps(self):
         """The edges where one roof ends above another: [((a, b), upper plane, lower plane)], b - a with the lower on the right."""

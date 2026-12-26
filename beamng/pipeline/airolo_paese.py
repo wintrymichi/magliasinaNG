@@ -9,7 +9,7 @@ import numpy as np
 import shapely
 import stazioni_kit as sk
 from airolo_kit import METAL, PIODE, SLATE, STONE, Casa, Side, Survey, box, from_roof
-from airolo_portale import BETON
+from airolo_portale import BETON, TINTA
 from shapely.geometry import Polygon
 from stazioni_kit import CUT, PLASTER, arch, pl, rect
 
@@ -244,7 +244,7 @@ class House(Casa):
         street = look(s, self.front) > 0.7
         ops, shuts = [], ("fin", "fin_b", "fin_t")
         hi = shape.bounds[3]
-        cells = ("fin_r", "fin_r", "fin_r2") if o.get("blind") else ("fin", "fin_t", "fin", "fin_b")
+        cells = o.get("cells") or (("fin_r", "fin_r", "fin_r2") if o.get("blind") else ("fin", "fin_t", "fin", "fin_b"))
         low = self.gmax + 2.95 if main else -9e9
         code = self.ground.split() if main else []
         if "garage" in o and look(s, o["garage"]) > 0.7 and s.L > 8:
@@ -283,8 +283,12 @@ class House(Casa):
             self.base(d, s, shape, ops, *o["base"])
         if o.get("quoins") and (street or s.L > 5):
             self.corner(d, s, o["quoins"])
+        self.extra(m, d, A, s, shape, ops, main)
         if main:
             self.trade(m, d, A, s)
+
+    def extra(self, m, d, A, s, shape, ops, main):
+        """What a village's own houses add to a finished wall."""
 
     def upper(self, m, d, A, s, shape, mat):
         """A wall over a lower roof: plaster, with the windows of its storeys when it is high enough."""
@@ -333,7 +337,7 @@ class House(Casa):
             for a in (x0 - f - w, x1 + f):
                 if a > 0.04 and a + w < s.L - 0.04:
                     s.box(d, a, a + w, z0 - 0.03, z1 + 0.03, self.shut, 0.06, 0.01, METAL)
-                    s.fill(d, A, "anta", box(a, z0 - 0.03, a + w, z1 + 0.03), 0.066, col=self.shut)
+                    s.fill(d, A, "anta", box(a, z0 - 0.03, a + w, z1 + 0.03), 0.066, TINTA, col=self.shut)
 
     def base(self, d, s, shape, ops, h, col):
         x = np.linspace(0, s.L, max(2, int(s.L / 2.5) + 1))
@@ -411,7 +415,7 @@ class House(Casa):
     def top(self, m, d, main, z0):
         """Gutters, down pipes, chimneys."""
         zz = self.roof.T[..., 2]
-        for (a, b, _) in self.roof.loops():
+        for (a, b, pln) in self.roof.loops():
             e = (b - a)[:2]
             L = float(np.hypot(*e))
             if L < 2.0 or abs(a[2] - b[2]) > 0.12 * L or max(a[2], b[2]) > np.median(zz) + 0.8:
@@ -420,7 +424,7 @@ class House(Casa):
             mid = (a + b)[:2] / 2
             if self.blocked(mid + o) or self.roof.z(mid + o) is not None:
                 continue
-            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - 0.2) for p in (a, b)], 0.065, (112, 92, 78), 6)
+            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - max(0.2, float(np.hypot(*pln[:2])) * self.OVER)) for p in (a, b)], 0.065, (112, 92, 78), 6)
         for x in (0.14, main.L - 0.14):
             if self.free(main, x) and main.L > 4:
                 g = self.g(*main.uv(x, 0.3))

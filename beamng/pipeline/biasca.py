@@ -176,11 +176,61 @@ def churches(A, rng):
     A.put("loggia3", loggia(3, 320, 270))
 
 
-def signs(A):
-    """The shop signs, every name a parody (michi: all company names)."""
+def signs(A, rng):
+    """The shop signs, every name a parody (michi: all company names), and the windows of the special houses."""
     board = lambda n, t, w, h, bg, fg, s, fnt=INTER_B, **kw: A.put(n, cz.testo(t, w, h, (*bg, 255) if len(bg) == 3 else bg, (*fg, 255), s, fnt, **kw))
-    board("municipio", "MUNICIPIO", 520, 74, (222, 218, 206), (74, 70, 66), 54, SERIF)
-    board("pretorio", "PRETORIO", 470, 84, (232, 226, 212), (120, 56, 40), 60, SERIF)
+    W, K = (240, 240, 234), (40, 38, 36)
+    board("comunale", "CASA COMUNALE", 420, 60, (196, 192, 184), (60, 58, 56), 44, SERIF)
+    board("pretorio", "PRETORIO", 470, 84, (206, 124, 92), (62, 34, 30), 68, SERIF)
+    board("statto", "BANCA STATTO", 620, 80, (112, 48, 44), W, 62)
+    board("farmacia", "FARMACIA", 620, 84, (236, 214, 190), (84, 88, 92), 74)
+    board("zurigo", "Z  ZURICCO", 440, 104, (240, 240, 238), (36, 98, 176), 60)
+    board("kebab", "PIZZERIA DA LEA", 700, 84, (32, 30, 32), (240, 204, 52), 60)
+    board("gambirinus", "gambirinus  SNACK BAR", 760, 102, (30, 30, 32), W, 56)
+    board("natura", "ERBE E NATURA", 420, 70, (92, 134, 76), W, 46)
+    board("cicala", "CICALA 99", 460, 76, (30, 30, 32), W, 54)
+    board("macelleria", "Macelleria Reginetta", 480, 120, W, (38, 54, 120), 44, SERIF)
+    board("snack", "SNACK BAR", 440, 72, (142, 40, 46), W, 54)
+    board("trattoria", "TRATTORIA", 440, 66, (214, 172, 138), (136, 88, 74), 50)
+    board("papi", "Caffe Papi", 280, 74, (236, 182, 162), (84, 58, 54), 48, SERIF)
+    board("conto", "F.lli Conto", 300, 58, (206, 82, 54), (246, 196, 140), 42, SERIF)
+    board("valiante", "VALIANTE\nBanca", 200, 200, (30, 62, 128), W, 34)
+    board("bellotto", "BELLOTTO\nottica", 200, 200, (178, 178, 120), (44, 50, 44), 32)
+    board("bisca", "Bar\nBisca", 180, 180, (34, 32, 34), W, 46, SERIF)
+    b = Image.new("RGBA", (200, 300), (*K, 255))                  # the beer sign with the coffee's yellow foot
+    k = ImageDraw.Draw(b)
+    k.rectangle([0, 0, 200, 84], fill=(238, 238, 232))
+    k.rectangle([0, 210, 200, 300], fill=(248, 214, 32))
+    k.text((100, 42), "ELCHHOF", font=cz.font(INTER_B, 36), fill=(196, 60, 40), anchor="mm")
+    k.multiline_text((100, 146), "SNACK BAR\nINDIANO", font=cz.font(INTER_B, 32), fill=W, anchor="mm", align="center")
+    k.multiline_text((100, 255), "CHICCO\nD'ARGENTO", font=cz.font(INTER_B, 28), fill=(150, 34, 34), anchor="mm", align="center")
+    A.put("indiano", b)
+    c = Image.new("RGBA", (120, 120), (0, 0, 0, 0))
+    k = ImageDraw.Draw(c)
+    k.rectangle([40, 2, 80, 118], fill=(24, 132, 66, 255))
+    k.rectangle([2, 40, 118, 80], fill=(24, 132, 66, 255))
+    A.put("croce", c)
+    f = Image.new("RGBA", (160, 160), (196, 34, 42, 255))         # the commune's colours
+    ImageDraw.Draw(f).polygon([(0, 160), (160, 0), (160, 160)], fill=(236, 200, 60))
+    A.put("bandiera_bi", f)
+    A.put("fin_g", cz.finestra(150, 170, rng, frame=(78, 80, 84), leaves=2, curtain=0.12))
+    v = cz.finestra(130, 180, rng, frame=(112, 72, 50), leaves=2, base=(150, 152, 150), curtain=0.3)
+    k = ImageDraw.Draw(v)
+    for x in (22, 42, 86, 106):
+        k.line([(x, 8), (x, 172)], fill=(112, 72, 50), width=3)
+    for y in (42, 76, 110, 144):
+        k.line([(6, y), (124, y)], fill=(112, 72, 50), width=3)
+    A.put("fin_br", v)
+    A.put("arco_m", cz.vetrina(220, 310, rng, frame=(54, 44, 40), panes=2, trans=0.3))
+    A.put("persiana", airolo.sk.louvre(150, 280, col=(226, 224, 218)))
+    A.put("tapparella", airolo.sk.louvre(240, 150, col=(86, 66, 56)))
+    g = Image.new("RGBA", (110, 500), (126, 146, 150, 255))
+    k = ImageDraw.Draw(g)
+    for x in range(0, 111, 27):
+        k.line([(x, 0), (x, 500)], fill=(84, 96, 98), width=4)
+    for y in range(0, 500, 62):
+        k.line([(0, y), (110, y)], fill=(84, 96, 98), width=4)
+    A.put("vetro", g)
 
 
 def textures():
@@ -188,7 +238,7 @@ def textures():
     A = airolo.Pictures()
     airolo.finestre(A, rng)
     churches(A, rng)
-    signs(A)
+    signs(A, rng)
     A, k = airolo.pack(A)
     print(f"biasca: pictures at {k:.2f} of their size", flush=True)
     f = gk.files_of(A, rng)
@@ -199,14 +249,9 @@ def textures():
 
 def buildings():
     from biasca_carlo import SanCarlo
+    from biasca_paese import CASE
     from biasca_pietro import SanPietro
-    out = [SanPietro, SanCarlo]
-    try:
-        from biasca_paese import CASE
-        out += CASE
-    except ImportError:
-        pass
-    return out
+    return [SanPietro, SanCarlo, *CASE]
 
 
 def biasca_step(root, report=None):

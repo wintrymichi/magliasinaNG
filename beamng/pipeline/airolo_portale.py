@@ -26,6 +26,7 @@ FRONT = (-21700.0, 59200.0)
 T = np.array([0.51, 0.86]) / math.hypot(0.51, 0.86)
 N = np.array([T[1], -T[0]])
 BETON = "mp_kit_beton"
+TINTA = "mp_kit_tinta"                      # the pictures again, in the colour of the vertices (shutters)
 gk.MEAN.setdefault(BETON, (193.0, 191.0, 186.0))
 gk.TILE.setdefault(BETON, 4.0)
 GREY, DARK, STEEL = (172, 166, 154), (112, 108, 101), (52, 56, 58)
@@ -244,7 +245,9 @@ def beton(rng, n=1024):
 
 def materials(group, rel):
     return gk.materials(group, rel) + [bng.material(f"mp_{group}_beton", color_map=f"/levels/{LEVEL_NAME}/{rel}/t_{group}_beton.png",
-                                                    roughness=0.9, vert_color=True, ground_type="ASPHALT")]
+                                                    roughness=0.9, vert_color=True, ground_type="ASPHALT"),
+                                        bng.material(f"mp_{group}_tinta", color_map=f"/levels/{LEVEL_NAME}/{rel}/t_{group}_atlas.png",
+                                                     roughness=0.6, vert_color=True, ground_type="METAL")]
 
 
-__all__ = ["Portale", "mouths", "beton", "materials", "BETON", "pl", "SMOOTH"]
+__all__ = ["Portale", "mouths", "beton", "materials", "BETON", "TINTA", "pl", "SMOOTH"]
