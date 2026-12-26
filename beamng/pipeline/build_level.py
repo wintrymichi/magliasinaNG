@@ -1148,6 +1148,7 @@ FINISH = [
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
     ("lugano_tre", "lugano_tre", "tre_step", {"report": True}),   # Lugano by hand: the arena of Cornaredo, the USI campus, the funicular of Monte Brè
+    ("ospedale_civico", "ospedale_civico", "ospedale_civico_step", {"report": True}),   # Lugano by hand: the Ospedale Civico, the heart centre, the helicopter pad
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
