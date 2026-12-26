@@ -1152,6 +1152,7 @@ FINISH = [
     ("madonna_sasso", "madonna_sasso", "madonna_step", {"report": True}),   # Locarno by hand: sanctuary of the Madonna del Sasso, its funicular
     ("chiasso", "chiasso", "chiasso_step", {"report": True}),   # Chiasso by hand: the road crossing, the Corso, Piazza Indipendenza, San Vitale and the town hall
     ("mendrisio_centro", "mendrisio_centro", "centro_step", {"report": True}),   # Mendrisio by hand: church, Corso Bello, Via Stella
+    ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school
