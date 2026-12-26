@@ -37,8 +37,9 @@ namespace MagliasinaLauncher.Core
             Set(user, false);
         }
 
-        /// <summary>Turns the mods on, starts the Ticino and the process that turns them off after the game.</summary>
-        public static void Play(string user)
+        /// <summary>Turns the mods on, starts the Ticino and the process that turns them off after the game.
+        /// Returns the start script: it ends once the game runs (0) or did not start (1).</summary>
+        public static Process Play(string user)
         {
             bool packs = Ticino.Read(user)?.Mode != "server";
             // the zips or the links to them were taken out of mods: the game would open without the map
@@ -49,9 +50,10 @@ namespace MagliasinaLauncher.Core
             try
             {
                 var p = Ticino.Start(user);
-                if (!packs) return;
+                if (!packs) return p;
                 watcher = Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "--ticino-watch " + p.Id)
                 { UseShellExecute = false, CreateNoWindow = true });
+                return p;
             }
             catch
             {

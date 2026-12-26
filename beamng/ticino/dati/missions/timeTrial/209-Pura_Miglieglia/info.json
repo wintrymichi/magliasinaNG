@@ -1,0 +1,146 @@
+{
+ "additionalAttributes": {},
+ "author": "michi (pipeline: Claude)",
+ "careerSetup": {
+  "defaultStarKeys": [
+   "bronzeTime",
+   "bronzeTime2",
+   "bronzeTime3",
+   "silverTime",
+   "silverTime2",
+   "silverTime3",
+   "goldTime",
+   "goldTime2",
+   "goldTime3"
+  ],
+  "showInFreeroam": true,
+  "skill": "(none)",
+  "starOutroTexts": {},
+  "starRewards": {},
+  "starsActive": {
+   "bronzeTime": true,
+   "bronzeTime2": true,
+   "bronzeTime3": true,
+   "silverTime": true,
+   "silverTime2": true,
+   "silverTime3": true,
+   "goldTime": true,
+   "goldTime2": true,
+   "goldTime3": true
+  }
+ },
+ "customAdditionalAttributes": {},
+ "date": 1792800000,
+ "description": "Dal Rally del Ticino del 2002: Pura, Curio, Novaggio e Miglieglia, sulla cantonale dell'Alto Malcantone.",
+ "devMission": false,
+ "grouping": {
+  "id": "",
+  "label": ""
+ },
+ "layers": [
+  {
+   "dir": "/gameplay/missions/ticino/timeTrial/209-Pura_Miglieglia/",
+   "fixed": true,
+   "isMissionFolderDir": true,
+   "isMissionTypeDir": false
+  },
+  {
+   "dir": "/gameplay/missionTypes/timeTrial/",
+   "fixed": true,
+   "isMissionFolderDir": false,
+   "isMissionTypeDir": true
+  }
+ ],
+ "missionType": "timeTrial",
+ "missionTypeData": {
+  "allowFlip": true,
+  "allowRecover": true,
+  "allowRollingStart": false,
+  "bronze1Laps": -1,
+  "bronze2Laps": -1,
+  "bronze3Laps": -1,
+  "bronzeDynamicLapTimeBase": 10,
+  "bronzeDynamicLapTimePerLap": 40,
+  "bronzeTimePenalty": 20,
+  "bronzeTimeTotal": 180,
+  "canChangeLapAmount": false,
+  "closed": false,
+  "defaultLaps": 1,
+  "dynamicRewardsExponentForLaps": 1,
+  "flipLimit": -1,
+  "flipPenalty": 5,
+  "gold1Laps": -1,
+  "gold2Laps": -1,
+  "gold3Laps": -1,
+  "goldDynamicLapTimeBase": 6,
+  "goldDynamicLapTimePerLap": 30,
+  "goldTimePenalty": 0,
+  "goldTimeTotal": 60,
+  "justFinishPenalty": 30,
+  "lapTime1": 55,
+  "lapTime2": 50,
+  "lapTime3": 45,
+  "lapTime4": 40,
+  "lapTime5": 35,
+  "mapPreviewMode": "navgraph",
+  "recoverLimit": -1,
+  "recoverPenalty": 5,
+  "reversible": true,
+  "silver1Laps": -1,
+  "silver2Laps": -1,
+  "silver3Laps": -1,
+  "silverDynamicLapTimeBase": 8,
+  "silverDynamicLapTimePerLap": 35,
+  "silverTimePenalty": 10,
+  "silverTimeTotal": 120,
+  "startScreenText": "",
+  "bronzeTime": 639.0,
+  "bronzeTime2": 549.0,
+  "bronzeTime3": 489.0,
+  "silverTime": 447.0,
+  "silverTime2": 421.0,
+  "silverTime3": 399.0,
+  "goldTime": 376.0,
+  "goldTime2": 368.0,
+  "goldTime3": 361.0
+ },
+ "name": "Prova speciale Pura – Miglieglia",
+ "retryBehaviour": "infiniteRetries",
+ "setupModules": {
+  "environment": {
+   "enabled": false
+  },
+  "traffic": {
+   "enabled": false
+  },
+  "vehicles": {
+   "enabled": true,
+   "includePlayerVehicle": true,
+   "playerVehicleDiffs": {},
+   "prioritizePlayerVehicle": true,
+   "vehicles": {}
+  }
+ },
+ "startCondition": {
+  "type": "automatic"
+ },
+ "startTrigger": {
+  "level": "ticino",
+  "pos": [
+   432.619,
+   -946.365,
+   352.816
+  ],
+  "radius": 4.0,
+  "rot": [
+   0.0,
+   0.0,
+   -0.383245,
+   0.923647
+  ],
+  "type": "coordinates"
+ },
+ "visibleCondition": {
+  "type": "always"
+ }
+}

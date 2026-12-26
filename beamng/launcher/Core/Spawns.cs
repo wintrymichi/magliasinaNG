@@ -128,6 +128,20 @@ namespace MagliasinaLauncher.Core
 
         static string StateFile(string user) => Path.Combine(user, "settings", "cloud", "game-state.json");
 
+        /// <summary>The start point chosen for a level, or null.</summary>
+        public static string Current(string user, string level)
+        {
+            try
+            {
+                string f = user == null ? null : StateFile(user);
+                return f != null && File.Exists(f) && Settings.Json.DeserializeObject(File.ReadAllText(f, Encoding.UTF8)) is Dictionary<string, object> d
+                    && d.TryGetValue("levels", out var l) && l is Dictionary<string, object> levels
+                    && levels.TryGetValue(level, out var m) && m is Dictionary<string, object> lev
+                    && lev.TryGetValue("defaultSpawnPointName", out var b) ? b as string : null;
+            }
+            catch (Exception e) { Log.Write("spawn point not read: " + e.Message); return null; }
+        }
+
         /// <summary>Writes the choice where the game reads it (null: the level's own default).</summary>
         public static void Apply(string user, string spawn, string level = null)
         {

@@ -45,9 +45,9 @@ installs, updates and starts the Malcantone map.
   summary; the zip is shown in Explorer to drag into it. Nothing is sent by the launcher.
 - **Check the map files** (Settings): hashes the installed zips again; a damaged one is forgotten so «Install» fetches it.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
-  inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), so the ads stay
-  on the website.
-- **Ticino (experimental)** (1.5; tab hidden since 1.5.1, michi: the Ticino did not start from it): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
+  inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), and the
+  website has none either since 2026-12-25.
+- **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
   without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
   (`Core/TicinoInstall.cs`: the installer's lines + the size of the .part), «Cancel» stops it and its curl; «Zones in» passes `-DataFolder` (another disk: the
@@ -60,9 +60,10 @@ installs, updates and starts the Malcantone map.
 - **Ticino mods only when needed** (1.11, `Core/TicinoMods.cs`): the ~90 Ticino zips are off in `mods\db.json` by
   default (with them on every start of the game waits about 85 s). «Play» in the Ticino tab turns them on;
   `--ticino-watch`, a second process without a window, turns them off when the game ends (crash and closed launcher
-  included); off again at the launcher's start and before every other map. The tab is hidden (next point).
-- **Ticino hidden from everybody** (1.17.1, michi 2026-12-24; the code stays): no tab, no line in the clean-up, no Discord status in it,
-  also with the Ticino installed; its mods stay off. `MagliasinaNG.exe --ticino-tab on` (or `off`) shows it on that PC, where the Ticino is installed.
+  included); off again at the launcher's start and before every other map.
+- **Ticino for everybody** (1.19, michi 2026-12-24): the tab, the line in the clean-up and the Discord status are there again, for who has
+  not installed it too. `MagliasinaNG.exe --ticino-tab off` (or `on`) hides it on that PC. A start that fails says why, from
+  `ticino_tools\start_log.txt`.
 - **Recommended graphics** (1.12, `Core/Advice.cs`): reads the graphics card, its memory (the driver's registry key:
   WMI stops at 4 GB) and the RAM, and offers one of the presets above in Settings; once, a notice when the game is set
   heavier than that. Rules: under 4.5 GB of video memory Lowest; under 20 GB of RAM the 16 GB preset; under 7.5 GB Low;
@@ -103,8 +104,17 @@ installs, updates and starts the Malcantone map.
   hours, kilometres and marked defects (Ctrl+Shift+D while driving) on our levels to `settings\magliasina`; the panel shows
   them, and a defect becomes a GitHub issue only when the player sends it. Nothing else leaves the PC.
 - **Discord status** (1.16, `Core/Discord.cs`): the nearest village and a «Join the server» button, through Discord's local
-  pipe while the launcher is open. The button opens
+  pipe while the launcher is open; since 1.20 also «In the launcher» with the game closed and «About to set off» while our
+  level loads. On another map or in the game's menu there is none of ours. On our levels the diary mod turns BeamNG's own
+  Discord status off while `settings\magliasina\discord.json` is fresh, and on again after.
+- **It's a game** (`MainWindow.Safety.cs`): the notice at the first start and, since 1.20, before every start of a map from
+  the window (Malcantone, hill climbs, Ticino, «Play online»): no start without «I understand». The button opens
   `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
+- **Races of the Ticino** (1.21, `Core/TicinoRaces.cs`, `MainWindow.CronoTicino.cs`): the tab «Cronoscalate» has two maps,
+  Malcantone and Ticino. The Ticino's hill climbs and rally stages are missions inside the Ticino, nothing to download: the tab shows
+  the road, the heights and the numbers of the race, says whether the installed base has it and which town's zones are missing,
+  and «Play» starts the Ticino on the race's start (`Core/Spawns.cs`). The list is `Assets/ticino_races.json`, a copy of
+  `beamng/ticino/dati/races.json` (branch `ticino`): copy it again when `races.py` changes.
 - **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
   has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
 - 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in

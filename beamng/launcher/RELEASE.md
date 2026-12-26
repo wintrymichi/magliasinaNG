@@ -45,8 +45,8 @@ website. It follows Windows; you can choose another one in Settings.
 ones you tick. **Check before playing** (1.15): a line under «Play» tells you when the disk is nearly full, too little
 memory is free or the graphics driver is old.
 
-**It's a game** (1.17.2): the launcher says once, at the first start, that the real roads are not a race track: keep to
-the limits and the traffic rules there. The line on the photo opens the notice again.
+**It's a game** (1.17.2, before every start since 1.20): each time you start a map the launcher reminds you that the real roads
+are not a race track: keep to the limits and the traffic rules there. The game starts when you press «I understand». The line on the photo opens the notice again.
 
 **Performance data**: the launcher asks once whether you want to send anonymous performance data (frame rate, loading time,
 memory, crashes, your PC's parts). Nothing is measured or sent without a yes, the exact text sent can be read in the
@@ -61,6 +61,14 @@ This release holds only the launcher; the map itself is in the [latest release](
 puts beside the map. See something wrong while driving? **Ctrl+Shift+D** keeps a picture and the exact place; you find it
 in the diary and decide whether to report it on GitHub. All of it stays on your PC and can be turned off in Settings.
 
+**Ticino (experimental)** (1.19): all of Canton Ticino as one map, in a tab of its own. Take everything (more than 50 GB) or only
+the towns you want with the area around them. It loads and runs in the game, but has not been driven from end to end: expect
+stutters and bugs. Known: the Gotthard motorway tunnel may have holes in the road and entrances covered by the ground. The Malcantone map stays as it is.
+
+**Hill climbs and rally stages of the Ticino** (1.21): the tab «Cronoscalate» now has a second map, Ticino: twelve hill climbs (Monte
+Brè, Tremola, Alpe di Neggia, Bosco Gurin…) and the stages of the Rally del Ticino. You see the road and its heights, and the
+game starts on the start line. They are inside the Ticino map and come with its next update.
+
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
-**Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server. The switch is in Settings.
+**Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server; since 1.20 also that you are in the launcher, when no map is running, and on our maps BeamNG's own status steps aside. The switch is in Settings.

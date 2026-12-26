@@ -9,7 +9,8 @@ that draws image tiles from the level's files. Those tiles are made here, from w
   - the roads: the AI roads of the base scene (DecalRoad nodes), drawn by class.
 No imagery service is needed (the build and the game stay offline).
 
-    map/map.json           { tile, x0, y1, mpp0, bg, levels: [{z, mpp, nx, ny, tiles: ["i_j", ...]}], places: [...] }
+    map/map.json           { tile, x0, y1, mpp0, bg, levels: [{z, mpp, nx, ny, tiles: ["i_j", ...]}], places: [...],
+                             races: [...] (races.py map_entries) }
     map/<z>/<i>_<j>.jpg    tile (i, j) of level z (mpp0 * 2^z metres a pixel), (0, 0) the north-west corner
 
 Spawn names (michi 2026-10-31: "voglio i nomi degli spawn accurati"): every zone's build put three spawn points on its
@@ -265,7 +266,7 @@ def draw_roads(img, roads, z, xa, yb, mpp):
             d.line(pts, fill=col, width=int(round(w)), joint="curve")
 
 
-def build(H, C, gx0, gy0, sq, roads, out_dir, places=()):
+def build(H, C, gx0, gy0, sq, roads, out_dir, places=(), races=()):
     """Every tile of every level into out_dir/<z>/<i>_<j>.jpg and out_dir/map.json; returns the json dict."""
     cv = Canvas(H, C, gx0, gy0, sq)
     levels, nbytes, t0 = [], 0, time.time()
@@ -293,6 +294,7 @@ def build(H, C, gx0, gy0, sq, roads, out_dir, places=()):
         z += 1
     info = {"version": 1, "tile": TILE, "x0": cv.x0, "y1": cv.y1, "mpp0": cv.mpp0, "bg": list(BG),
             "width_m": cv.nc * sq, "height_m": cv.nr * sq, "levels": levels, "places": list(places),
+            "races": list(races),
             "credits": "Map from the level's own ground and AI roads (swisstopo, OpenStreetMap contributors)"}
     with open(os.path.join(out_dir, "map.json"), "w", encoding="utf-8") as f:       # the game's reader drops the backslash of \u00fc
         json.dump(info, f, separators=(",", ":"), ensure_ascii=False)

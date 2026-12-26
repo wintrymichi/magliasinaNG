@@ -67,6 +67,13 @@ two minutes before the main menu. Wait; it is not a crash. The first time a plac
 shapes and textures (stutters in a new area); the second time they come from its cache. To convert them before
 driving, run the warm-up (below, "How it works").
 
+### Hill climbs and rally stages
+
+Twelve hill climbs (Monte Brè, Monte Ceneri, Tremola, Alpe di Neggia, Bosco Gurin...) and the stages of the Rally del Ticino since
+2002 (Valcolla, Isone, Penz, Nara...). Open the map with M, press **Races** and click one: the car goes to its start, drive onto the
+circle and the game offers the race. The launcher starts the game right there (tab Hill climbs, Ticino). Finished runs are kept in
+`settings/magliasina/tempi.json` for the online leaderboards. How they are made: `races.py`.
+
 ## Settings
 
 `<user folder>\settings\ticino.json` (default `%LOCALAPPDATA%\BeamNG\BeamNG.drive\current\settings\ticino.json`), read

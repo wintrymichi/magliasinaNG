@@ -37,6 +37,7 @@ namespace MagliasinaLauncher
                     w.SetLanguage(other.Success ? other.Groups[2].Value : shot == "en" || shot.EndsWith("_en") ? "en" : "it");
                     w.SetChannel(shot.StartsWith("nightly") ? "nightly" : "stable");
                     if (shot.StartsWith("ticino")) await w.ShotTicino();   // the Ticino nightly comes from GitHub
+                    w.ShotCronoTicino(shot);
                     if (shot.StartsWith("crono")) await w.ShotCrono();     // the hill climb release comes from GitHub
                     w.ShowSettings(shot == "settings" || shot == "settings2" || shot.StartsWith("advice_settings"));
                     if (shot == "settings2") { await Idle(); w.ScrollSettingsEnd(); }
@@ -60,6 +61,7 @@ namespace MagliasinaLauncher
                     if (shot == "playing") w.ShotMessage(T.Get("game.starting"));
                     await Task.Delay(400);
                     await Idle();
+                    if (w.TopBarCut) throw new InvalidOperationException(file + ": the buttons do not fit beside the tabs");
                     Save(w, Path.Combine(folder, file + ".png"));
                     w.ShotMessage(null);
                     w.FakeDownload(false);

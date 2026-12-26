@@ -1,0 +1,2773 @@
+{
+ "authors": "michi (pipeline: Claude)",
+ "classification": {
+  "reversible": true,
+  "allowRollingStart": false,
+  "branching": false,
+  "closed": false
+ },
+ "date": 1792800000,
+ "defaultLaps": 1,
+ "defaultStartPosition": 1,
+ "description": "La salita dei ciclisti: da Faido per Calpiogna e Campello fino a Carì, 900 m di dislivello e tornanti larghi.",
+ "difficulty": 50,
+ "endNode": 122,
+ "forwardPrefabs": {},
+ "hideMission": false,
+ "name": "Cronoscalata Faido – Carì",
+ "pacenotes": {},
+ "pathnodes": [
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Start",
+   "navRadiusScale": 1,
+   "normal": [
+    0.989555,
+    -0.130469,
+    -0.061312
+   ],
+   "oldId": 83,
+   "pos": [
+    -6525.2,
+    54184.515,
+    731.676
+   ],
+   "radius": 5.0,
+   "recovery": 3,
+   "reverseRecovery": 4,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 1",
+   "navRadiusScale": 1,
+   "normal": [
+    0.999235,
+    0.029768,
+    -0.025378
+   ],
+   "oldId": 84,
+   "pos": [
+    -6265.677,
+    54072.674,
+    721.201
+   ],
+   "radius": 5.0,
+   "recovery": 5,
+   "reverseRecovery": 6,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 2",
+   "navRadiusScale": 1,
+   "normal": [
+    0.525221,
+    -0.848046,
+    0.070432
+   ],
+   "oldId": 85,
+   "pos": [
+    -6010.172,
+    53980.064,
+    732.971
+   ],
+   "radius": 5.4,
+   "recovery": 7,
+   "reverseRecovery": 8,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 3",
+   "navRadiusScale": 1,
+   "normal": [
+    0.953906,
+    -0.288479,
+    0.082726
+   ],
+   "oldId": 86,
+   "pos": [
+    -5980.482,
+    54063.946,
+    750.6
+   ],
+   "radius": 5.0,
+   "recovery": 9,
+   "reverseRecovery": 10,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 4",
+   "navRadiusScale": 1,
+   "normal": [
+    0.991243,
+    0.120927,
+    0.053047
+   ],
+   "oldId": 87,
+   "pos": [
+    -5709.975,
+    53951.699,
+    771.246
+   ],
+   "radius": 5.2,
+   "recovery": 11,
+   "reverseRecovery": 12,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 5",
+   "navRadiusScale": 1,
+   "normal": [
+    0.937669,
+    -0.333744,
+    0.09691
+   ],
+   "oldId": 88,
+   "pos": [
+    -5415.111,
+    53911.894,
+    795.011
+   ],
+   "radius": 5.559,
+   "recovery": 13,
+   "reverseRecovery": 14,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 6",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.916918,
+    0.389657,
+    0.086196
+   ],
+   "oldId": 89,
+   "pos": [
+    -5277.584,
+    53974.095,
+    822.753
+   ],
+   "radius": 5.088,
+   "recovery": 15,
+   "reverseRecovery": 16,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 7",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.936259,
+    0.343014,
+    0.075904
+   ],
+   "oldId": 90,
+   "pos": [
+    -5567.425,
+    54038.033,
+    849.974
+   ],
+   "radius": 5.0,
+   "recovery": 17,
+   "reverseRecovery": 18,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 8",
+   "navRadiusScale": 1,
+   "normal": [
+    0.979892,
+    -0.185567,
+    0.073329
+   ],
+   "oldId": 91,
+   "pos": [
+    -5438.544,
+    54063.764,
+    874.263
+   ],
+   "radius": 5.0,
+   "recovery": 19,
+   "reverseRecovery": 20,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 9",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.969619,
+    0.227724,
+    0.089339
+   ],
+   "oldId": 92,
+   "pos": [
+    -5515.173,
+    54124.523,
+    897.583
+   ],
+   "radius": 5.03,
+   "recovery": 21,
+   "reverseRecovery": 22,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 10",
+   "navRadiusScale": 1,
+   "normal": [
+    0.995588,
+    -0.022443,
+    0.091114
+   ],
+   "oldId": 93,
+   "pos": [
+    -5472.245,
+    54160.226,
+    923.054
+   ],
+   "radius": 5.0,
+   "recovery": 23,
+   "reverseRecovery": 24,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 11",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.309236,
+    0.948206,
+    0.072654
+   ],
+   "oldId": 94,
+   "pos": [
+    -5561.909,
+    54308.865,
+    945.682
+   ],
+   "radius": 5.05,
+   "recovery": 25,
+   "reverseRecovery": 26,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 12",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.37151,
+    0.924276,
+    0.087714
+   ],
+   "oldId": 95,
+   "pos": [
+    -5728.362,
+    54410.708,
+    970.275
+   ],
+   "radius": 5.436,
+   "recovery": 27,
+   "reverseRecovery": 28,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 13",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.492797,
+    0.864805,
+    0.096244
+   ],
+   "oldId": 96,
+   "pos": [
+    -5974.812,
+    54551.271,
+    993.702
+   ],
+   "radius": 5.403,
+   "recovery": 29,
+   "reverseRecovery": 30,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 14",
+   "navRadiusScale": 1,
+   "normal": [
+    0.966898,
+    -0.241958,
+    0.081022
+   ],
+   "oldId": 97,
+   "pos": [
+    -5823.027,
+    54573.337,
+    1019.94
+   ],
+   "radius": 5.0,
+   "recovery": 31,
+   "reverseRecovery": 32,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 15",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.952709,
+    0.283074,
+    0.110525
+   ],
+   "oldId": 98,
+   "pos": [
+    -5646.898,
+    54579.089,
+    1048.246
+   ],
+   "radius": 5.85,
+   "recovery": 33,
+   "reverseRecovery": 34,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 16",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.770887,
+    0.62722,
+    0.111037
+   ],
+   "oldId": 99,
+   "pos": [
+    -5895.217,
+    54689.534,
+    1078.668
+   ],
+   "radius": 5.2,
+   "recovery": 35,
+   "reverseRecovery": 36,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 17",
+   "navRadiusScale": 1,
+   "normal": [
+    0.986244,
+    -0.125463,
+    0.107615
+   ],
+   "oldId": 100,
+   "pos": [
+    -5799.643,
+    54762.89,
+    1107.944
+   ],
+   "radius": 5.2,
+   "recovery": 37,
+   "reverseRecovery": 38,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 18",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.896275,
+    0.436891,
+    0.076276
+   ],
+   "oldId": 101,
+   "pos": [
+    -5898.566,
+    54879.227,
+    1134.639
+   ],
+   "radius": 5.0,
+   "recovery": 39,
+   "reverseRecovery": 40,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 19",
+   "navRadiusScale": 1,
+   "normal": [
+    0.86054,
+    -0.499146,
+    0.10161
+   ],
+   "oldId": 102,
+   "pos": [
+    -5682.328,
+    54859.897,
+    1159.583
+   ],
+   "radius": 5.2,
+   "recovery": 41,
+   "reverseRecovery": 42,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 20",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.651857,
+    0.753958,
+    0.081426
+   ],
+   "oldId": 103,
+   "pos": [
+    -5789.77,
+    54980.663,
+    1186.019
+   ],
+   "radius": 5.2,
+   "recovery": 43,
+   "reverseRecovery": 44,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 21",
+   "navRadiusScale": 1,
+   "normal": [
+    0.881512,
+    -0.461226,
+    0.10103
+   ],
+   "oldId": 104,
+   "pos": [
+    -5943.31,
+    55147.446,
+    1205.55
+   ],
+   "radius": 5.75,
+   "recovery": 45,
+   "reverseRecovery": 46,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 22",
+   "navRadiusScale": 1,
+   "normal": [
+    0.887021,
+    -0.450776,
+    0.099968
+   ],
+   "oldId": 105,
+   "pos": [
+    -5701.624,
+    54994.209,
+    1235.313
+   ],
+   "radius": 5.397,
+   "recovery": 47,
+   "reverseRecovery": 48,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 23",
+   "navRadiusScale": 1,
+   "normal": [
+    0.994589,
+    -0.044697,
+    0.093784
+   ],
+   "oldId": 106,
+   "pos": [
+    -5432.067,
+    54868.407,
+    1263.635
+   ],
+   "radius": 5.818,
+   "recovery": 49,
+   "reverseRecovery": 50,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 24",
+   "navRadiusScale": 1,
+   "normal": [
+    0.971399,
+    -0.215149,
+    0.100474
+   ],
+   "oldId": 107,
+   "pos": [
+    -5135.019,
+    54869.446,
+    1292.316
+   ],
+   "radius": 5.1,
+   "recovery": 51,
+   "reverseRecovery": 52,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 25",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.976368,
+    0.202899,
+    0.07441
+   ],
+   "oldId": 108,
+   "pos": [
+    -5324.912,
+    54947.438,
+    1317.778
+   ],
+   "radius": 5.0,
+   "recovery": 53,
+   "reverseRecovery": 54,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 26",
+   "navRadiusScale": 1,
+   "normal": [
+    0.963687,
+    -0.253392,
+    0.084267
+   ],
+   "oldId": 109,
+   "pos": [
+    -5223.829,
+    54971.67,
+    1341.354
+   ],
+   "radius": 5.453,
+   "recovery": 55,
+   "reverseRecovery": 56,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 27",
+   "navRadiusScale": 1,
+   "normal": [
+    0.967801,
+    -0.241088,
+    -0.072369
+   ],
+   "oldId": 110,
+   "pos": [
+    -4928.891,
+    54927.138,
+    1358.864
+   ],
+   "radius": 5.791,
+   "recovery": 57,
+   "reverseRecovery": 58,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 28",
+   "navRadiusScale": 1,
+   "normal": [
+    0.943405,
+    0.331639,
+    0.001562
+   ],
+   "oldId": 111,
+   "pos": [
+    -4662.916,
+    55016.19,
+    1355.087
+   ],
+   "radius": 5.2,
+   "recovery": 59,
+   "reverseRecovery": 60,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 29",
+   "navRadiusScale": 1,
+   "normal": [
+    0.454296,
+    -0.886071,
+    0.09216
+   ],
+   "oldId": 112,
+   "pos": [
+    -4483.388,
+    55017.01,
+    1367.345
+   ],
+   "radius": 5.0,
+   "recovery": 61,
+   "reverseRecovery": 62,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 30",
+   "navRadiusScale": 1,
+   "normal": [
+    0.225314,
+    -0.969305,
+    0.098391
+   ],
+   "oldId": 113,
+   "pos": [
+    -4266.433,
+    54850.82,
+    1396.702
+   ],
+   "radius": 5.35,
+   "recovery": 63,
+   "reverseRecovery": 64,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 31",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.121679,
+    0.990695,
+    0.060972
+   ],
+   "oldId": 114,
+   "pos": [
+    -4220.3,
+    54805.544,
+    1419.906
+   ],
+   "radius": 5.45,
+   "recovery": 65,
+   "reverseRecovery": 66,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 32",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.704029,
+    0.7081,
+    0.054198
+   ],
+   "oldId": 115,
+   "pos": [
+    -4300.393,
+    55073.742,
+    1438.932
+   ],
+   "radius": 5.25,
+   "recovery": 67,
+   "reverseRecovery": 68,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 33",
+   "navRadiusScale": 1,
+   "normal": [
+    0.89196,
+    -0.443677,
+    0.086933
+   ],
+   "oldId": 116,
+   "pos": [
+    -4292.161,
+    55239.551,
+    1458.685
+   ],
+   "radius": 6.0,
+   "recovery": 69,
+   "reverseRecovery": 70,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 34",
+   "navRadiusScale": 1,
+   "normal": [
+    0.321728,
+    -0.942696,
+    0.088409
+   ],
+   "oldId": 117,
+   "pos": [
+    -4126.712,
+    55003.497,
+    1483.262
+   ],
+   "radius": 5.35,
+   "recovery": 71,
+   "reverseRecovery": 72,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 35",
+   "navRadiusScale": 1,
+   "normal": [
+    0.295548,
+    0.950801,
+    0.092895
+   ],
+   "oldId": 118,
+   "pos": [
+    -4065.432,
+    55109.873,
+    1511.126
+   ],
+   "radius": 5.133,
+   "recovery": 73,
+   "reverseRecovery": 74,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 36",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.563796,
+    0.819546,
+    0.102363
+   ],
+   "oldId": 119,
+   "pos": [
+    -4199.36,
+    55368.993,
+    1536.738
+   ],
+   "radius": 5.228,
+   "recovery": 75,
+   "reverseRecovery": 76,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 37",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.724233,
+    0.679088,
+    0.119687
+   ],
+   "oldId": 120,
+   "pos": [
+    -4347.821,
+    55625.846,
+    1566.027
+   ],
+   "radius": 5.3,
+   "recovery": 77,
+   "reverseRecovery": 78,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Checkpoint 38",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.990199,
+    0.089617,
+    0.107122
+   ],
+   "oldId": 121,
+   "pos": [
+    -4564.709,
+    55718.21,
+    1595.944
+   ],
+   "radius": 5.0,
+   "recovery": 79,
+   "reverseRecovery": 80,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  },
+  {
+   "customFields": {
+    "values": {},
+    "names": {},
+    "tags": {},
+    "types": {}
+   },
+   "mode": "manual",
+   "name": "Finish",
+   "navRadiusScale": 1,
+   "normal": [
+    -0.999468,
+    0.020549,
+    0.025343
+   ],
+   "oldId": 122,
+   "pos": [
+    -4855.815,
+    55697.995,
+    1622.732
+   ],
+   "radius": 5.0,
+   "recovery": 81,
+   "reverseRecovery": 82,
+   "sidePadding": [
+    1,
+    3
+   ],
+   "visible": true
+  }
+ ],
+ "prefabs": {},
+ "reversePrefabs": {},
+ "reverseStartPosition": 2,
+ "rollingReverseStartPosition": -1,
+ "rollingStartPosition": -1,
+ "segments": [
+  {
+   "capsules": {},
+   "from": 83,
+   "mode": "waypoint",
+   "name": "Segment 1",
+   "oldId": 123,
+   "to": 84
+  },
+  {
+   "capsules": {},
+   "from": 84,
+   "mode": "waypoint",
+   "name": "Segment 2",
+   "oldId": 124,
+   "to": 85
+  },
+  {
+   "capsules": {},
+   "from": 85,
+   "mode": "waypoint",
+   "name": "Segment 3",
+   "oldId": 125,
+   "to": 86
+  },
+  {
+   "capsules": {},
+   "from": 86,
+   "mode": "waypoint",
+   "name": "Segment 4",
+   "oldId": 126,
+   "to": 87
+  },
+  {
+   "capsules": {},
+   "from": 87,
+   "mode": "waypoint",
+   "name": "Segment 5",
+   "oldId": 127,
+   "to": 88
+  },
+  {
+   "capsules": {},
+   "from": 88,
+   "mode": "waypoint",
+   "name": "Segment 6",
+   "oldId": 128,
+   "to": 89
+  },
+  {
+   "capsules": {},
+   "from": 89,
+   "mode": "waypoint",
+   "name": "Segment 7",
+   "oldId": 129,
+   "to": 90
+  },
+  {
+   "capsules": {},
+   "from": 90,
+   "mode": "waypoint",
+   "name": "Segment 8",
+   "oldId": 130,
+   "to": 91
+  },
+  {
+   "capsules": {},
+   "from": 91,
+   "mode": "waypoint",
+   "name": "Segment 9",
+   "oldId": 131,
+   "to": 92
+  },
+  {
+   "capsules": {},
+   "from": 92,
+   "mode": "waypoint",
+   "name": "Segment 10",
+   "oldId": 132,
+   "to": 93
+  },
+  {
+   "capsules": {},
+   "from": 93,
+   "mode": "waypoint",
+   "name": "Segment 11",
+   "oldId": 133,
+   "to": 94
+  },
+  {
+   "capsules": {},
+   "from": 94,
+   "mode": "waypoint",
+   "name": "Segment 12",
+   "oldId": 134,
+   "to": 95
+  },
+  {
+   "capsules": {},
+   "from": 95,
+   "mode": "waypoint",
+   "name": "Segment 13",
+   "oldId": 135,
+   "to": 96
+  },
+  {
+   "capsules": {},
+   "from": 96,
+   "mode": "waypoint",
+   "name": "Segment 14",
+   "oldId": 136,
+   "to": 97
+  },
+  {
+   "capsules": {},
+   "from": 97,
+   "mode": "waypoint",
+   "name": "Segment 15",
+   "oldId": 137,
+   "to": 98
+  },
+  {
+   "capsules": {},
+   "from": 98,
+   "mode": "waypoint",
+   "name": "Segment 16",
+   "oldId": 138,
+   "to": 99
+  },
+  {
+   "capsules": {},
+   "from": 99,
+   "mode": "waypoint",
+   "name": "Segment 17",
+   "oldId": 139,
+   "to": 100
+  },
+  {
+   "capsules": {},
+   "from": 100,
+   "mode": "waypoint",
+   "name": "Segment 18",
+   "oldId": 140,
+   "to": 101
+  },
+  {
+   "capsules": {},
+   "from": 101,
+   "mode": "waypoint",
+   "name": "Segment 19",
+   "oldId": 141,
+   "to": 102
+  },
+  {
+   "capsules": {},
+   "from": 102,
+   "mode": "waypoint",
+   "name": "Segment 20",
+   "oldId": 142,
+   "to": 103
+  },
+  {
+   "capsules": {},
+   "from": 103,
+   "mode": "waypoint",
+   "name": "Segment 21",
+   "oldId": 143,
+   "to": 104
+  },
+  {
+   "capsules": {},
+   "from": 104,
+   "mode": "waypoint",
+   "name": "Segment 22",
+   "oldId": 144,
+   "to": 105
+  },
+  {
+   "capsules": {},
+   "from": 105,
+   "mode": "waypoint",
+   "name": "Segment 23",
+   "oldId": 145,
+   "to": 106
+  },
+  {
+   "capsules": {},
+   "from": 106,
+   "mode": "waypoint",
+   "name": "Segment 24",
+   "oldId": 146,
+   "to": 107
+  },
+  {
+   "capsules": {},
+   "from": 107,
+   "mode": "waypoint",
+   "name": "Segment 25",
+   "oldId": 147,
+   "to": 108
+  },
+  {
+   "capsules": {},
+   "from": 108,
+   "mode": "waypoint",
+   "name": "Segment 26",
+   "oldId": 148,
+   "to": 109
+  },
+  {
+   "capsules": {},
+   "from": 109,
+   "mode": "waypoint",
+   "name": "Segment 27",
+   "oldId": 149,
+   "to": 110
+  },
+  {
+   "capsules": {},
+   "from": 110,
+   "mode": "waypoint",
+   "name": "Segment 28",
+   "oldId": 150,
+   "to": 111
+  },
+  {
+   "capsules": {},
+   "from": 111,
+   "mode": "waypoint",
+   "name": "Segment 29",
+   "oldId": 151,
+   "to": 112
+  },
+  {
+   "capsules": {},
+   "from": 112,
+   "mode": "waypoint",
+   "name": "Segment 30",
+   "oldId": 152,
+   "to": 113
+  },
+  {
+   "capsules": {},
+   "from": 113,
+   "mode": "waypoint",
+   "name": "Segment 31",
+   "oldId": 153,
+   "to": 114
+  },
+  {
+   "capsules": {},
+   "from": 114,
+   "mode": "waypoint",
+   "name": "Segment 32",
+   "oldId": 154,
+   "to": 115
+  },
+  {
+   "capsules": {},
+   "from": 115,
+   "mode": "waypoint",
+   "name": "Segment 33",
+   "oldId": 155,
+   "to": 116
+  },
+  {
+   "capsules": {},
+   "from": 116,
+   "mode": "waypoint",
+   "name": "Segment 34",
+   "oldId": 156,
+   "to": 117
+  },
+  {
+   "capsules": {},
+   "from": 117,
+   "mode": "waypoint",
+   "name": "Segment 35",
+   "oldId": 157,
+   "to": 118
+  },
+  {
+   "capsules": {},
+   "from": 118,
+   "mode": "waypoint",
+   "name": "Segment 36",
+   "oldId": 158,
+   "to": 119
+  },
+  {
+   "capsules": {},
+   "from": 119,
+   "mode": "waypoint",
+   "name": "Segment 37",
+   "oldId": 159,
+   "to": 120
+  },
+  {
+   "capsules": {},
+   "from": 120,
+   "mode": "waypoint",
+   "name": "Segment 38",
+   "oldId": 160,
+   "to": 121
+  },
+  {
+   "capsules": {},
+   "from": 121,
+   "mode": "waypoint",
+   "name": "Segment 39",
+   "oldId": 161,
+   "to": 122
+  }
+ ],
+ "startNode": 83,
+ "startPositions": [
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.751903,
+    0.659274
+   ],
+   "name": "Start Position fwd",
+   "oldId": 1,
+   "pos": [
+    -6539.96,
+    54187.085,
+    732.895
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.714337,
+    0.699801
+   ],
+   "name": "Start Position rev",
+   "oldId": 2,
+   "pos": [
+    -4870.525,
+    55698.47,
+    1623.378
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.751903,
+    0.659274
+   ],
+   "name": "Start Recovery Forward",
+   "oldId": 3,
+   "pos": [
+    -6525.2,
+    54184.515,
+    731.976
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.659274,
+    0.751903
+   ],
+   "name": "Start Recovery Reverse",
+   "oldId": 4,
+   "pos": [
+    -6525.2,
+    54184.515,
+    731.976
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.696499,
+    0.717557
+   ],
+   "name": "Checkpoint 1 Recovery Forward",
+   "oldId": 5,
+   "pos": [
+    -6265.677,
+    54072.674,
+    721.501
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.717557,
+    -0.696499
+   ],
+   "name": "Checkpoint 1 Recovery Reverse",
+   "oldId": 6,
+   "pos": [
+    -6265.677,
+    54072.674,
+    721.501
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.96181,
+    0.273717
+   ],
+   "name": "Checkpoint 2 Recovery Forward",
+   "oldId": 7,
+   "pos": [
+    -6010.172,
+    53980.064,
+    733.271
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.273717,
+    0.96181
+   ],
+   "name": "Checkpoint 2 Recovery Reverse",
+   "oldId": 8,
+   "pos": [
+    -6010.172,
+    53980.064,
+    733.271
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.802954,
+    0.596041
+   ],
+   "name": "Checkpoint 3 Recovery Forward",
+   "oldId": 9,
+   "pos": [
+    -5980.482,
+    54063.946,
+    750.9
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.596041,
+    0.802954
+   ],
+   "name": "Checkpoint 3 Recovery Reverse",
+   "oldId": 10,
+   "pos": [
+    -5980.482,
+    54063.946,
+    750.9
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.662911,
+    0.748698
+   ],
+   "name": "Checkpoint 4 Recovery Forward",
+   "oldId": 11,
+   "pos": [
+    -5709.975,
+    53951.699,
+    771.546
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.748698,
+    -0.662911
+   ],
+   "name": "Checkpoint 4 Recovery Reverse",
+   "oldId": 12,
+   "pos": [
+    -5709.975,
+    53951.699,
+    771.546
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.817105,
+    0.576489
+   ],
+   "name": "Checkpoint 5 Recovery Forward",
+   "oldId": 13,
+   "pos": [
+    -5415.111,
+    53911.894,
+    795.311
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.576489,
+    0.817105
+   ],
+   "name": "Checkpoint 5 Recovery Reverse",
+   "oldId": 14,
+   "pos": [
+    -5415.111,
+    53911.894,
+    795.311
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.551764,
+    0.834
+   ],
+   "name": "Checkpoint 6 Recovery Forward",
+   "oldId": 15,
+   "pos": [
+    -5277.584,
+    53974.095,
+    823.053
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.834,
+    0.551764
+   ],
+   "name": "Checkpoint 6 Recovery Reverse",
+   "oldId": 16,
+   "pos": [
+    -5277.584,
+    53974.095,
+    823.053
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.57271,
+    0.819758
+   ],
+   "name": "Checkpoint 7 Recovery Forward",
+   "oldId": 17,
+   "pos": [
+    -5567.425,
+    54038.033,
+    850.274
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.819758,
+    0.57271
+   ],
+   "name": "Checkpoint 7 Recovery Reverse",
+   "oldId": 18,
+   "pos": [
+    -5567.425,
+    54038.033,
+    850.274
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.770087,
+    0.637939
+   ],
+   "name": "Checkpoint 8 Recovery Forward",
+   "oldId": 19,
+   "pos": [
+    -5438.544,
+    54063.764,
+    874.563
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.637939,
+    0.770087
+   ],
+   "name": "Checkpoint 8 Recovery Reverse",
+   "oldId": 20,
+   "pos": [
+    -5438.544,
+    54063.764,
+    874.563
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.621032,
+    0.783785
+   ],
+   "name": "Checkpoint 9 Recovery Forward",
+   "oldId": 21,
+   "pos": [
+    -5515.173,
+    54124.523,
+    897.883
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.783785,
+    0.621032
+   ],
+   "name": "Checkpoint 9 Recovery Reverse",
+   "oldId": 22,
+   "pos": [
+    -5515.173,
+    54124.523,
+    897.883
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.71503,
+    0.699094
+   ],
+   "name": "Checkpoint 10 Recovery Forward",
+   "oldId": 23,
+   "pos": [
+    -5472.245,
+    54160.226,
+    923.354
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.699094,
+    0.71503
+   ],
+   "name": "Checkpoint 10 Recovery Reverse",
+   "oldId": 24,
+   "pos": [
+    -5472.245,
+    54160.226,
+    923.354
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.156974,
+    0.987603
+   ],
+   "name": "Checkpoint 11 Recovery Forward",
+   "oldId": 25,
+   "pos": [
+    -5561.909,
+    54308.865,
+    945.982
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.987603,
+    0.156974
+   ],
+   "name": "Checkpoint 11 Recovery Reverse",
+   "oldId": 26,
+   "pos": [
+    -5561.909,
+    54308.865,
+    945.982
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.189931,
+    0.981797
+   ],
+   "name": "Checkpoint 12 Recovery Forward",
+   "oldId": 27,
+   "pos": [
+    -5728.362,
+    54410.708,
+    970.575
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.981797,
+    0.189931
+   ],
+   "name": "Checkpoint 12 Recovery Reverse",
+   "oldId": 28,
+   "pos": [
+    -5728.362,
+    54410.708,
+    970.575
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.256087,
+    0.966654
+   ],
+   "name": "Checkpoint 13 Recovery Forward",
+   "oldId": 29,
+   "pos": [
+    -5974.812,
+    54551.271,
+    994.002
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.966654,
+    0.256087
+   ],
+   "name": "Checkpoint 13 Recovery Reverse",
+   "oldId": 30,
+   "pos": [
+    -5974.812,
+    54551.271,
+    994.002
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.788275,
+    0.615323
+   ],
+   "name": "Checkpoint 14 Recovery Forward",
+   "oldId": 31,
+   "pos": [
+    -5823.027,
+    54573.337,
+    1020.24
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.615323,
+    0.788275
+   ],
+   "name": "Checkpoint 14 Recovery Reverse",
+   "oldId": 32,
+   "pos": [
+    -5823.027,
+    54573.337,
+    1020.24
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.597989,
+    0.801504
+   ],
+   "name": "Checkpoint 15 Recovery Forward",
+   "oldId": 33,
+   "pos": [
+    -5646.898,
+    54579.089,
+    1048.546
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.801504,
+    0.597989
+   ],
+   "name": "Checkpoint 15 Recovery Reverse",
+   "oldId": 34,
+   "pos": [
+    -5646.898,
+    54579.089,
+    1048.546
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.429463,
+    0.903084
+   ],
+   "name": "Checkpoint 16 Recovery Forward",
+   "oldId": 35,
+   "pos": [
+    -5895.217,
+    54689.534,
+    1078.968
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.903084,
+    0.429463
+   ],
+   "name": "Checkpoint 16 Recovery Reverse",
+   "oldId": 36,
+   "pos": [
+    -5895.217,
+    54689.534,
+    1078.968
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.750398,
+    0.660986
+   ],
+   "name": "Checkpoint 17 Recovery Forward",
+   "oldId": 37,
+   "pos": [
+    -5799.643,
+    54762.89,
+    1108.244
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.660986,
+    0.750398
+   ],
+   "name": "Checkpoint 17 Recovery Reverse",
+   "oldId": 38,
+   "pos": [
+    -5799.643,
+    54762.89,
+    1108.244
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.530015,
+    0.847988
+   ],
+   "name": "Checkpoint 18 Recovery Forward",
+   "oldId": 39,
+   "pos": [
+    -5898.566,
+    54879.227,
+    1134.939
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.847988,
+    0.530015
+   ],
+   "name": "Checkpoint 18 Recovery Reverse",
+   "oldId": 40,
+   "pos": [
+    -5898.566,
+    54879.227,
+    1134.939
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.866528,
+    0.499128
+   ],
+   "name": "Checkpoint 19 Recovery Forward",
+   "oldId": 41,
+   "pos": [
+    -5682.328,
+    54859.897,
+    1159.883
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.499128,
+    0.866528
+   ],
+   "name": "Checkpoint 19 Recovery Reverse",
+   "oldId": 42,
+   "pos": [
+    -5682.328,
+    54859.897,
+    1159.883
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.348949,
+    0.937142
+   ],
+   "name": "Checkpoint 20 Recovery Forward",
+   "oldId": 43,
+   "pos": [
+    -5789.77,
+    54980.663,
+    1186.319
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.937142,
+    0.348949
+   ],
+   "name": "Checkpoint 20 Recovery Reverse",
+   "oldId": 44,
+   "pos": [
+    -5789.77,
+    54980.663,
+    1186.319
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.855453,
+    0.517881
+   ],
+   "name": "Checkpoint 21 Recovery Forward",
+   "oldId": 45,
+   "pos": [
+    -5943.31,
+    55147.446,
+    1205.85
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.517881,
+    0.855453
+   ],
+   "name": "Checkpoint 21 Recovery Reverse",
+   "oldId": 46,
+   "pos": [
+    -5943.31,
+    55147.446,
+    1205.85
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.852363,
+    0.52295
+   ],
+   "name": "Checkpoint 22 Recovery Forward",
+   "oldId": 47,
+   "pos": [
+    -5701.624,
+    54994.209,
+    1235.613
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.52295,
+    0.852363
+   ],
+   "name": "Checkpoint 22 Recovery Reverse",
+   "oldId": 48,
+   "pos": [
+    -5701.624,
+    54994.209,
+    1235.613
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.722805,
+    0.691052
+   ],
+   "name": "Checkpoint 23 Recovery Forward",
+   "oldId": 49,
+   "pos": [
+    -5432.067,
+    54868.407,
+    1263.935
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.691052,
+    0.722805
+   ],
+   "name": "Checkpoint 23 Recovery Reverse",
+   "oldId": 50,
+   "pos": [
+    -5432.067,
+    54868.407,
+    1263.935
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.779821,
+    0.626002
+   ],
+   "name": "Checkpoint 24 Recovery Forward",
+   "oldId": 51,
+   "pos": [
+    -5135.019,
+    54869.446,
+    1292.616
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.626002,
+    0.779821
+   ],
+   "name": "Checkpoint 24 Recovery Reverse",
+   "oldId": 52,
+   "pos": [
+    -5135.019,
+    54869.446,
+    1292.616
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.631085,
+    0.775713
+   ],
+   "name": "Checkpoint 25 Recovery Forward",
+   "oldId": 53,
+   "pos": [
+    -5324.912,
+    54947.438,
+    1318.078
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.775713,
+    0.631085
+   ],
+   "name": "Checkpoint 25 Recovery Reverse",
+   "oldId": 54,
+   "pos": [
+    -5324.912,
+    54947.438,
+    1318.078
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.791927,
+    0.610616
+   ],
+   "name": "Checkpoint 26 Recovery Forward",
+   "oldId": 55,
+   "pos": [
+    -5223.829,
+    54971.67,
+    1341.654
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.610616,
+    0.791927
+   ],
+   "name": "Checkpoint 26 Recovery Reverse",
+   "oldId": 56,
+   "pos": [
+    -5223.829,
+    54971.67,
+    1341.654
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.787947,
+    0.615743
+   ],
+   "name": "Checkpoint 27 Recovery Forward",
+   "oldId": 57,
+   "pos": [
+    -4928.891,
+    54927.138,
+    1359.164
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.615743,
+    0.787947
+   ],
+   "name": "Checkpoint 27 Recovery Reverse",
+   "oldId": 58,
+   "pos": [
+    -4928.891,
+    54927.138,
+    1359.164
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.578083,
+    0.815978
+   ],
+   "name": "Checkpoint 28 Recovery Forward",
+   "oldId": 59,
+   "pos": [
+    -4662.916,
+    55016.19,
+    1355.387
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.815978,
+    -0.578083
+   ],
+   "name": "Checkpoint 28 Recovery Reverse",
+   "oldId": 60,
+   "pos": [
+    -4662.916,
+    55016.19,
+    1355.387
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.972075,
+    0.234672
+   ],
+   "name": "Checkpoint 29 Recovery Forward",
+   "oldId": 61,
+   "pos": [
+    -4483.388,
+    55017.01,
+    1367.645
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.234672,
+    0.972075
+   ],
+   "name": "Checkpoint 29 Recovery Reverse",
+   "oldId": 62,
+   "pos": [
+    -4483.388,
+    55017.01,
+    1367.645
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.993487,
+    0.113948
+   ],
+   "name": "Checkpoint 30 Recovery Forward",
+   "oldId": 63,
+   "pos": [
+    -4266.433,
+    54850.82,
+    1397.002
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.113948,
+    0.993487
+   ],
+   "name": "Checkpoint 30 Recovery Reverse",
+   "oldId": 64,
+   "pos": [
+    -4266.433,
+    54850.82,
+    1397.002
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.061067,
+    0.998134
+   ],
+   "name": "Checkpoint 31 Recovery Forward",
+   "oldId": 65,
+   "pos": [
+    -4220.3,
+    54805.544,
+    1420.206
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.998134,
+    0.061067
+   ],
+   "name": "Checkpoint 31 Recovery Reverse",
+   "oldId": 66,
+   "pos": [
+    -4220.3,
+    54805.544,
+    1420.206
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.381351,
+    0.92443
+   ],
+   "name": "Checkpoint 32 Recovery Forward",
+   "oldId": 67,
+   "pos": [
+    -4300.393,
+    55073.742,
+    1439.232
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.92443,
+    0.381351
+   ],
+   "name": "Checkpoint 32 Recovery Reverse",
+   "oldId": 68,
+   "pos": [
+    -4300.393,
+    55073.742,
+    1439.232
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.850107,
+    0.52661
+   ],
+   "name": "Checkpoint 33 Recovery Forward",
+   "oldId": 69,
+   "pos": [
+    -4292.161,
+    55239.551,
+    1458.985
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.52661,
+    0.850107
+   ],
+   "name": "Checkpoint 33 Recovery Reverse",
+   "oldId": 70,
+   "pos": [
+    -4292.161,
+    55239.551,
+    1458.985
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.986509,
+    0.163705
+   ],
+   "name": "Checkpoint 34 Recovery Forward",
+   "oldId": 71,
+   "pos": [
+    -4126.712,
+    55003.497,
+    1483.562
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.163705,
+    0.986509
+   ],
+   "name": "Checkpoint 34 Recovery Reverse",
+   "oldId": 72,
+   "pos": [
+    -4126.712,
+    55003.497,
+    1483.562
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.150117,
+    0.988668
+   ],
+   "name": "Checkpoint 35 Recovery Forward",
+   "oldId": 73,
+   "pos": [
+    -4065.432,
+    55109.873,
+    1511.426
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.988668,
+    -0.150117
+   ],
+   "name": "Checkpoint 35 Recovery Reverse",
+   "oldId": 74,
+   "pos": [
+    -4065.432,
+    55109.873,
+    1511.426
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.296754,
+    0.954954
+   ],
+   "name": "Checkpoint 36 Recovery Forward",
+   "oldId": 75,
+   "pos": [
+    -4199.36,
+    55368.993,
+    1537.038
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.954954,
+    0.296754
+   ],
+   "name": "Checkpoint 36 Recovery Reverse",
+   "oldId": 76,
+   "pos": [
+    -4199.36,
+    55368.993,
+    1537.038
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.397489,
+    0.917607
+   ],
+   "name": "Checkpoint 37 Recovery Forward",
+   "oldId": 77,
+   "pos": [
+    -4347.821,
+    55625.846,
+    1566.327
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.917607,
+    0.397489
+   ],
+   "name": "Checkpoint 37 Recovery Reverse",
+   "oldId": 78,
+   "pos": [
+    -4347.821,
+    55625.846,
+    1566.327
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.674487,
+    0.738287
+   ],
+   "name": "Checkpoint 38 Recovery Forward",
+   "oldId": 79,
+   "pos": [
+    -4564.709,
+    55718.21,
+    1596.244
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.738287,
+    0.674487
+   ],
+   "name": "Checkpoint 38 Recovery Reverse",
+   "oldId": 80,
+   "pos": [
+    -4564.709,
+    55718.21,
+    1596.244
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    -0.699801,
+    0.714337
+   ],
+   "name": "Finish Recovery Forward",
+   "oldId": 81,
+   "pos": [
+    -4855.815,
+    55697.995,
+    1623.032
+   ]
+  },
+  {
+   "rot": [
+    0.0,
+    0.0,
+    0.714337,
+    0.699801
+   ],
+   "name": "Finish Recovery Reverse",
+   "oldId": 82,
+   "pos": [
+    -4855.815,
+    55697.995,
+    1623.032
+   ]
+  }
+ ]
+}

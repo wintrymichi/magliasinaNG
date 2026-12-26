@@ -243,7 +243,7 @@ namespace MagliasinaLauncher
                 new CleanItem { Key = "crono", Detail = "3", Size = 910_000_000 },
                 new CleanItem { Key = "ticino", Size = 55_800_000_000 },
             };
-            if (!s.ShowTicino) cleanItems.RemoveAll(i => i.Key == Cleanup.TicinoKey);
+            if (s.TicinoHidden) cleanItems.RemoveAll(i => i.Key == Cleanup.TicinoKey);
             RenderClean();
         }
     }

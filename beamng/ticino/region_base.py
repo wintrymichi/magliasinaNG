@@ -35,6 +35,7 @@ import dae2cdae  # noqa: E402
 import farbld  # noqa: E402
 import farlod  # noqa: E402
 import fartrees  # noqa: E402
+import races  # noqa: E402
 import worldmap  # noqa: E402
 import region  # noqa: E402
 import region_net  # noqa: E402
@@ -466,6 +467,11 @@ def main():
     tile_m = grid.C * grid.sq
     ground = farlod.read_slices(sl, zones, sorted(far), tile_m)
     log("lakes on one lattice:", region.unify_water(kept, lambda x, y: ground.heights(x, y, [grid.x0, grid.y0])))
+    # the hill climbs and rally stages (races.py): the missions, a spawn point at every start (after free_spawns: the
+    # game starts the race on this very spot)
+    race_list, race_spawns = races.install(a.out, [o for objs in kept.values() for o in objs if region_net.is_ai(o)], zones,
+                                           log=log)
+    kept.setdefault("MissionGroup/PlayerDropPoints", []).extend(race_spawns)
     scene, ai, sounds = split_scene(kept)
     log("AI roads out of the scene:", write_ai_roads(ai, os.path.join(dst, *AI_FILE.split("/"))))
     log("sound emitters out of the scene:", write_sounds(sounds, os.path.join(dst, SOUNDS_FILE)))
@@ -485,6 +491,7 @@ def main():
     spawn_labels = worldmap.spawn_names(spawns, worldmap.fetch_settlements(os.path.join(a.cache, "names")))
     places = worldmap.places_of(spawns, spawn_labels)
     info["spawnPoints"] = [{"objectname": p["name"], "translationId": p["label"]} for p in places]
+    info["spawnPoints"] += [{"objectname": e["spawn"], "translationId": e["name"]} for e in race_list]
     with wopen(os.path.join(a.out, "spawn_names.json"), "w", encoding="utf-8") as f:
         json.dump({p["name"]: p["label"] for p in places}, f, indent=1, ensure_ascii=False)
     info["previews"] = []
@@ -516,7 +523,8 @@ def main():
     # the Ticino map of the M key (worldmap.py, ui/ui-vue/mods/ticino): the far ground's colours and the AI roads
     worldmap.build(ground.H, ground.C, grid.x0 + ground.cx0 * tile_m, grid.y0 + ground.cy0 * tile_m, tile_m / farlod.K,
                    worldmap.roads_of([o for objs in kept.values() for o in objs]), os.path.join(dst, worldmap.DIR),
-                   places)
+                   places, races.map_entries(race_list))
+    races.previews(a.out, race_list, os.path.join(dst, worldmap.DIR))
     # the HUD minimap's roads (ticino/minimap.lua): the stock minimap draws the game's AI map, kept empty by the streamer
     worldmap.minimap_roads([o for objs in kept.values() for o in objs], os.path.join(dst, worldmap.DIR, worldmap.MINI_FILE))
     # the far ground of the villages: under the buildings the colour round them (the far houses stand there), the light

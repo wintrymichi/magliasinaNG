@@ -78,8 +78,8 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Stable | Nightly, and the settings -->
-      <DockPanel Grid.Row="0" LastChildFill="False">
+      <!-- Stable | Nightly, and the settings; the word beside the leaderboards goes when it does not fit (FitTopBar) -->
+      <DockPanel x:Name="TopBar" Grid.Row="0" LastChildFill="False">
         <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
@@ -238,11 +238,18 @@
       <Border x:Name="CronoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
               CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
         <StackPanel>
-          <!-- which time trial (1.9: every time trial of the map is a level of its own) -->
-          <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+          <!-- which map (1.21: the Ticino has hill climbs and rally stages of its own), then which time trial (1.9: every
+               time trial of the Malcantone is a level of its own) -->
+          <DockPanel Margin="0,0,0,12">
+            <Border x:Name="CronoMaps" DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8" Margin="0,0,14,0">
+              <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="CronoMalcantoneMap" Content="Malcantone" Style="{StaticResource Segment}" GroupName="cronomap" Checked="CronoMap_Checked"/>
+                <RadioButton x:Name="CronoTicinoMap" Content="Ticino" Style="{StaticResource Segment}" GroupName="cronomap" Checked="CronoMap_Checked"/>
+              </StackPanel>
+            </Border>
             <TextBlock x:Name="CronoRaceLabel" Foreground="{StaticResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <ComboBox x:Name="CronoRaceBox" Width="360" FontSize="13.5" SelectionChanged="CronoRace_Changed"/>
-          </StackPanel>
+            <ComboBox x:Name="CronoRaceBox" FontSize="13.5" SelectionChanged="CronoRace_Changed" VerticalAlignment="Center" MaxDropDownHeight="460"/>
+          </DockPanel>
           <DockPanel>
             <Border DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
               <StackPanel Orientation="Horizontal">
@@ -254,9 +261,35 @@
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
           <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
+          <!-- a race of the Ticino: the road from above, its numbers and its heights (MainWindow.CronoTicino.cs) -->
+          <Border x:Name="CronoTrack" Visibility="Collapsed" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,12">
+            <DockPanel>
+              <UniformGrid DockPanel.Dock="Top" Columns="4" Rows="1" Margin="16,10,8,0">
+              <StackPanel>
+                <TextBlock x:Name="CronoLengthLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoLength" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoClimbLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoClimb" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoHeightLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoHeight" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock x:Name="CronoGoldLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
+                <TextBlock x:Name="CronoGold" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              </StackPanel>
+            </UniformGrid>
+              <Canvas x:Name="CronoTrackMap" DockPanel.Dock="Left" Width="250" Height="120" ClipToBounds="True"/>
+              <Path x:Name="CronoTrackHeights" Stretch="Fill" Height="92" Opacity="0.55" Margin="10,6,18,10"/>
+            </DockPanel>
+          </Border>
+          <TextBlock x:Name="CronoNeed" Visibility="Collapsed" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
           <!-- for weak PCs (michi 2026-12-22): the hill climb loads where the main map does not -->
           <TextBlock x:Name="CronoWeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
-          <Border Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+          <Border x:Name="CronoInfoBox" Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0"/>
               <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
@@ -354,7 +387,7 @@
       </Border>
 
       <!-- the release notes -->
-      <Grid Grid.Row="3" Margin="0,22,0,10">
+      <Grid x:Name="NewsArea" Grid.Row="3" Margin="0,22,0,10">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto"/>
           <RowDefinition Height="Auto"/>
@@ -1038,7 +1071,7 @@
       </Border>
     </Border>
 
-    <!-- «it's a game»: at the first start, above everything else, and from the line on the photo (MainWindow.Safety.cs) -->
+    <!-- «it's a game»: at the first start and before every start of a map, above everything else, and from the line on the photo (MainWindow.Safety.cs) -->
     <Border x:Name="SafetyPanel" Grid.ColumnSpan="2" Background="#B3101110" Visibility="Collapsed" Panel.ZIndex="30">
       <Border Background="{StaticResource Card}" CornerRadius="14" Padding="32,28" Width="560"
               HorizontalAlignment="Center" VerticalAlignment="Center">

@@ -103,13 +103,21 @@ namespace MagliasinaLauncher.Core
             var picked = Chosen(towns);
             if (picked.Count == 0) return null;
             var want = new HashSet<string>(Present(places));
-            foreach (var at in picked.SelectMany(t => t.At))
-                for (int c = -1; c <= 1; c++)
-                    for (int w = -1; w <= 1; w++) want.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+            foreach (var t in picked) want.UnionWith(Around(t));
             return Zips(r).Select(a => ZoneOf(a.Name)).Distinct().Where(want.Contains).OrderBy(z => z, StringComparer.Ordinal).ToList();
         }
 
-        static IEnumerable<string> Present(string[] places)
+        /// <summary>A town's zones and the ones round them.</summary>
+        internal static HashSet<string> Around(Town t)
+        {
+            var zones = new HashSet<string>();
+            foreach (var at in t.At)
+                for (int c = -1; c <= 1; c++)
+                    for (int w = -1; w <= 1; w++) zones.Add("ti_" + N(at[0] + c) + "_" + N(at[1] + w));
+            return zones;
+        }
+
+        internal static IEnumerable<string> Present(string[] places)
         {
             var found = new List<string>();
             foreach (var p in places)
@@ -193,6 +201,21 @@ namespace MagliasinaLauncher.Core
             psi.EnvironmentVariables.Remove("PSModulePath");      // as in TicinoInstall.cs
             Log.Write("ticino started: " + ps1);
             return Process.Start(psi);
+        }
+
+        /// <summary>start_ticino.ps1 runs in a hidden window and writes what it does here.</summary>
+        public static string StartLog(string user) => Path.Combine(Tools(user), "start_log.txt");
+
+        /// <summary>The last lines of the start log that say what went wrong, or its last line.</summary>
+        public static string StartError(string user)
+        {
+            try
+            {
+                var lines = File.ReadAllLines(StartLog(user)).Where(l => l.Trim().Length > 0).ToList();
+                var bad = lines.Where(l => l.Contains("FAILED") || l.Contains("WARNING")).ToList();
+                return bad.Count > 0 ? string.Join("\n", bad.Skip(Math.Max(0, bad.Count - 3))) : lines.LastOrDefault() ?? "?";
+            }
+            catch (Exception e) { return e.Message; }
         }
 
         /// <summary>Free bytes on the disk of a folder (the first existing parent).</summary>

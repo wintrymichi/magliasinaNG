@@ -5,17 +5,22 @@
 --   statistiche.json  hours and kilometres by level and by day, for «Your statistics»
 --   difetti.json      defects marked by the player (the launcher's key): picture, car and camera position; the launcher
 --                     shows them, and only the player can send one
+--   discord.json      the launcher's word, every 10 s, that Discord has its status: BeamNG's own Discord status then steps
+--                     aside on our levels (Discord shows one of the two as it likes). The game's settings are not touched.
 -- The key is the launcher's: it writes difetto_richiesta.json, which is looked for twice a second while driving.
 local M = {}
 
 local DIR = "/settings/magliasina/"
 local STATE, STATS, MARKS, ASK = DIR .. "stato.json", DIR .. "statistiche.json", DIR .. "difetti.json", DIR .. "difetto_richiesta.json"
+local DISCORD = DIR .. "discord.json"
 local PICTURES = DIR .. "difetti"
 local TAG = "magliasina_diario"
 local VERSION = 1
 local STATE_S = 10
 local SAVE_S = 60
 local ASK_S = 0.5
+local DISCORD_S = 5
+local DISCORD_MAX_AGE = 40    -- seconds: the launcher was closed, or its status turned off
 local ASK_MAX_AGE = 30        -- seconds: an older request belongs to a game that was closed
 local MOVE_S = 0.25
 local MOVING = 0.5            -- m/s: a car standing still is time, not kilometres
@@ -28,6 +33,7 @@ local places = nil            -- {{name, x, y}, ...}
 local stats, dirty = nil, false
 local stateT, saveT, askT, moveT, moveDt = 0, 0, 0, 0, 0
 local last = nil
+local discordT, quiet = 0, false
 
 local function try(f, ...)
   local ok, v = pcall(f, ...)
@@ -82,8 +88,29 @@ local function nearest(p)
   return best, math.sqrt(bestD)
 end
 
-local function saveState(on)
-  local d = {version = VERSION, at = os.time(), driving = on and true or false, level = level}
+-- as lua/ge/extensions/util/richPresence.lua does it (0.41): it only sets an activity while Discord is enabled
+local function quietDiscord(on)
+  if on == quiet or not Discord then return end
+  quiet = on
+  if on then
+    try(function() Discord.clearActivity() end)
+    try(function() Discord.setEnabled(false) end)
+  else
+    try(function()
+      Discord.setEnabled(settings.getValue("richPresence") and settings.getValue("richPresenceDiscord")
+        and util_richPresence.richPresenceEnabled and true or false)
+    end)
+  end
+  log("I", TAG, "BeamNG's Discord status: " .. (on and "aside for the launcher's" or "back"))
+end
+
+local function checkDiscord()
+  local d = try(jsonReadFile, DISCORD)
+  quietDiscord(type(d) == "table" and math.abs(os.time() - (tonumber(d.at) or 0)) <= DISCORD_MAX_AGE)
+end
+
+local function saveState(on, loading)
+  local d = {version = VERSION, at = os.time(), driving = on and true or false, loading = loading, level = level}
   local p = on and carPos()
   if p then
     local s, dist = nearest(p)
@@ -167,6 +194,7 @@ local function lookForAsk()
 end
 
 local function finish()
+  quietDiscord(false)
   if not level then return end
   saveStats()
   saveState(false)
@@ -176,6 +204,10 @@ end
 M.onClientPreStartMission = function(path)
   finish()
   level = levelOf(path)
+  if not level then return end
+  saveState(false, true)
+  discordT = 0
+  checkDiscord()
 end
 
 M.onWorldReadyState = function(state)
@@ -185,8 +217,11 @@ M.onWorldReadyState = function(state)
 end
 
 M.onUpdate = function(dtReal, dtSim)
-  if not driving then return end
+  if not level then return end
   dtReal, dtSim = dtReal or 0, dtSim or 0
+  discordT = discordT + dtReal
+  if discordT >= DISCORD_S then discordT = 0; checkDiscord() end
+  if not driving then return end
   stateT, saveT, askT = stateT + dtReal, saveT + dtReal, askT + dtReal
   if M.sayAt then
     M.sayAt = M.sayAt - dtReal
@@ -206,5 +241,6 @@ end
 
 M.onClientEndMission = finish
 M.onExit = finish
+M.onExtensionUnloaded = function() quietDiscord(false) end
 
 return M

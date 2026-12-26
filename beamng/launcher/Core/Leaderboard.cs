@@ -50,7 +50,8 @@ namespace MagliasinaLauncher.Core
                 get
                 {
                     string key = "race." + (Id ?? "").Split('-')[0], text = T.Get(key);
-                    return text == key ? Name : text;
+                    if (text != key) return text;
+                    return TicinoRaces.Find(Id) is TicinoRace t ? "Ticino: " + t.Name : Name;
                 }
             }
         }

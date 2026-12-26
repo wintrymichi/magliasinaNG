@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -217,6 +217,92 @@ jobs:
           Get-Content (Join-Path $dir 'launcher.log')
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'fast start test: ok'
+
+      # The real window: the notice «it's a game» before EVERY start (the game does not start without «I understand»), and
+      # the Discord status in the launcher, while the game starts, while driving and after it (this step plays Discord).
+      - name: Window test (notice before every start, Discord status)
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_win'; $usr = Join-Path $env:RUNNER_TEMP 'user_win'; $game = Join-Path $env:RUNNER_TEMP 'game_fast'
+          $own = Join-Path $usr 'settings/magliasina'; $frames = Join-Path $dir 'frames.txt'
+          New-Item -ItemType Directory -Force -Path $dir, $own, "$usr/mods" | Out-Null
+          [IO.File]::WriteAllBytes("$usr/mods/magliaso_pura_v3.5.zip", [byte[]]::new(1000))
+          # an installed version older than the release: «Play vX» is there, whatever the release of today is
+          [ordered]@{ UserFolder = $usr; GameFolder = $game; Language = 'en'; Stats = $false; StatsNoticeSeen = $true; PerfAsked = $true; AdviceSeen = $true
+            SafetySeen = $true; AutoUpdate = $false; AutoUpdateDefault13 = $true; OpenMap = $true; InstalledTag = 'v3.5'; InstalledName = 'v3.5'; InstalledChannel = 'stable'
+            InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.5.zip'; Size = 1000 }) } | ConvertTo-Json -Depth 5 | Set-Content "$dir/launcher.json" -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_PRETEND_FREE = '100|20|40|30'
+          $env:MAGLIASINA_DISCORD_ID = '123'; $env:MAGLIASINA_DISCORD_PIPE = 'mng-win-'
+          Set-Content $frames ''
+          $fake = Start-ThreadJob -ArgumentList $frames {
+            param($file)
+            while (-not (Test-Path "$file.stop")) {
+              $p = [IO.Pipes.NamedPipeServerStream]::new('mng-win-0', 'InOut', 1, 'Byte', 'Asynchronous')
+              try {
+                # a job that waits in WaitForConnection() cannot be stopped: Stop-Job hung for as long as the runner lives
+                $c = $p.WaitForConnectionAsync()
+                while (-not $c.Wait(300)) { if (Test-Path "$file.stop") { return } }
+                function Take([int]$n) { $b = [byte[]]::new($n); $at = 0; while ($at -lt $n) { $k = $p.Read($b, $at, $n - $at); if ($k -eq 0) { throw 'closed' }; $at += $k }; , $b }
+                while ($true) {
+                  $h = Take 8; $op = [BitConverter]::ToInt32($h, 0)
+                  Add-Content $file ([Text.Encoding]::UTF8.GetString((Take ([BitConverter]::ToInt32($h, 4)))))
+                  $d = [Text.Encoding]::UTF8.GetBytes($(if ($op -eq 0) { '{"cmd":"DISPATCH","evt":"READY","data":{}}' } else { '{"cmd":"SET_ACTIVITY","evt":null}' }))
+                  $f = [BitConverter]::GetBytes(1) + [BitConverter]::GetBytes($d.Length) + $d; $p.Write($f, 0, $f.Length); $p.Flush()
+                }
+              } catch { } finally { $p.Dispose() }
+            }
+          }
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $bad = @()
+          $w = Start-Process out/MagliasinaNG.exe -PassThru
+          function Find([string]$id) {
+            $A = [Windows.Automation.AutomationElement]
+            $win = $A::RootElement.FindFirst('Children', [Windows.Automation.PropertyCondition]::new($A::ProcessIdProperty, $w.Id))
+            if ($win) { $win.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, $id)) }
+          }
+          function Wait([string]$what, [int]$within, [scriptblock]$until) {
+            $t = [Diagnostics.Stopwatch]::StartNew()
+            while ($t.Elapsed.TotalSeconds -lt $within) { if (& $until) { Write-Host ("ok: {0} ({1:0} s)" -f $what, $t.Elapsed.TotalSeconds); return }; Start-Sleep -Milliseconds 400 }
+            Write-Host "FAIL: $what"; $script:bad += $what
+          }
+          function Press([string]$id) { $e = Find $id; if (-not $e) { $script:bad += "no button $id"; return }; $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+          function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
+          function Last { (Get-Content $frames -Encoding UTF8 | Select-Object -Last 1) }
+          try {
+            Wait 'the window with Play' 60 { Find 'PlayOldButton' }
+            Wait 'Discord: in the launcher' 20 { (Last) -match 'In the launcher' }
+            if (Find 'SafetyOk') { $bad += 'the notice is there before Play' }
+            foreach ($round in 1, 2) {
+              Press 'PlayOldButton'
+              Wait "round ${round}: the notice" 10 { Find 'SafetyOk' }
+              Press 'PlayOldButton'
+              Start-Sleep 3
+              if (Game) { $bad += "round ${round}: the game started without the notice read" }
+              Press 'SafetyOk'
+              Wait "round ${round}: the game starts" 20 { Game }
+              if (Find 'SafetyOk') { $bad += "round ${round}: the notice is still there" }
+              if ($round -eq 1) {
+                Wait 'Discord: about to set off' 20 { (Last) -match 'About to set off' }
+                Wait 'the word for the mod' 5 { Test-Path "$own/discord.json" }
+                Set-Content "$own/stato.json" "{`"version`":1,`"at`":$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()),`"driving`":true,`"level`":`"magliaso_pura`",`"place`":`"spawn_pura`",`"name`":`"Pura`"}"
+                Wait 'Discord: near Pura' 20 { (Last) -match 'near Pura' }
+              }
+              Start-Sleep 2
+              Game | Stop-Process -Force
+              Wait "round ${round}: Discord: in the launcher again" 25 { (Last) -match 'Ready to drive' }
+            }
+          } finally {
+            Game | Stop-Process -Force
+            if (-not $w.HasExited) { $w.Kill() }
+            Get-Process MagliasinaNG -ErrorAction SilentlyContinue | Stop-Process -Force
+            Get-Content "$dir/launcher.log"; Get-Content $frames
+            Set-Content "$frames.stop" ''
+            $null = Wait-Job $fake -Timeout 10
+          }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'window test: ok'
 
       - name: Photo test
         shell: pwsh
@@ -610,7 +696,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)
@@ -646,7 +732,7 @@ jobs:
             $cfg.InstalledTag = 'v3.1.1'; $cfg.InstalledName = 'v3.1.1'; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @([ordered]@{ Name = 'magliaso_pura_v3.1.1.zip'; Size = 4096; Sha256 = 'x' })
           }
-          # the Ticino installed: hidden from everybody (1.17.1), its tab is there only after `--ticino-tab on`
+          # the Ticino installed: for everybody (1.19), also with the launcher.json of 1.18 ("ShowTicino": false); hidden after `--ticino-tab off`
           $ticino = {
             param($cfg, $usr)
             $b = (gh api "repos/$env:GH_REPO/releases/tags/ticino-nightly" | ConvertFrom-Json).assets | Where-Object name -eq 'ticino_base_1.zip'
@@ -655,8 +741,23 @@ jobs:
             [ordered]@{ tag = 'ticino-nightly'; base = "ticino_base_1.zip|$($b.digest.Substring(7))"; mode = 'packs' } | ConvertTo-Json |
               Set-Content (Join-Path $usr 'ticino_tools/install.json')
           }
-          Shoot 'ticino_hidden' 'stable,cleanup' $ticino
-          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $true }
+          Shoot 'ticino_hidden' 'stable,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.TicinoHidden = $true }
+          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
+          # the races of the Ticino (1.21): the base with the missions, every zone of the Monte Bre and the Tremola on the disk, none of the Valcolla's
+          Shoot 'ticino_races' 'crono_ticino,crono_ticino_en,crono_ticino_pass,crono_ticino_rally,crono_ticino_rally_de,crono_ticino_rally_ru' {
+            param($cfg, $usr)
+            & $ticino $cfg $usr
+            $races = (Get-Content beamng/launcher/Assets/ticino_races.json -Raw -Encoding UTF8 | ConvertFrom-Json).races
+            Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Create')
+            foreach ($r in $races) { $null = $z.CreateEntry("gameplay/missions/ticino/timeTrial/$($r.id)/info.json") }
+            $z.Dispose()
+            $have = ($races | Where-Object { $_.id -like '101-*' -or $_.id -like '111-*' }).zones
+            foreach ($n in $have | Select-Object -Unique) { Set-Content (Join-Path $usr "mods/ticino_$($n)_1.zip") 'x' }
+          }
+          function Log-Has([string]$Case, [string]$Text) { if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP "app_$Case/launcher.log") -SimpleMatch $Text -Quiet)) { throw "$Case`: no '$Text' in the log" } }
+          Log-Has 'ticino_races' 'ticino races: 22 in'
+          foreach ($want in '101-Monte_Bre Ready', '111-Tremola Ready', '201-Valcolla Zones') { Log-Has 'ticino_races' "ticino race $want" }
 
       # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
       # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.
@@ -693,10 +794,10 @@ jobs:
           }
           function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
           try {
-            foreach ($tab in 'on', 'off') {
+            foreach ($tab in 'off', 'on') {
               Launch "--ticino-tab $tab" | Out-Null
-              $shown = (Get-Content "$env:MAGLIASINA_LAUNCHER_DIR/launcher.json" -Raw | ConvertFrom-Json).ShowTicino
-              if ($shown -ne ($tab -eq 'on')) { $bad += "--ticino-tab $tab" }
+              $hidden = (Get-Content "$env:MAGLIASINA_LAUNCHER_DIR/launcher.json" -Raw | ConvertFrom-Json).TicinoHidden
+              if ($hidden -ne ($tab -eq 'off')) { $bad += "--ticino-tab $tab" }
             }
             Launch '--ticino-off' | Out-Null
             Expect 'off at the start (a zip the game does not know too)' $false 1
