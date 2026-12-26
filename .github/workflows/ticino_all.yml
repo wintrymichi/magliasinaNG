@@ -1,7 +1,8 @@
 # Ticino: every zone of beamng/ticino/zones/ticino_plan.json (built by zone_build.yml, zips on the DRAFT release
 # of zones_release.txt) as one streaming level `ticino`, on the DRAFT release "ticino-all" (not public):
 #   slice   one job per zone (region_slice.py): its terrain blocks, far ground, clipped shapes, tiles, forest and
-#           collision cells -> ticino_<zone>_<n>.zip. The jobs never see each other: the plan fixes what they share.
+#           collision cells -> ticino_<zone>_<n>.zip, and its far tiles, which only the base reads -> far_<zone>_1.zip
+#           (ticino_publish.yml leaves it on the draft). The jobs never see each other: the plan fixes what they share.
 #   base    after them (region_base.py): the scene with the welded AI roads, signals, sites, materials, info.json and
 #           stream.json, reading the zones' small files and the slices' slice.json by HTTP range -> ticino_base_<n>.zip.
 # A zone with no slice (failed) is left out of the base. Started by a change of beamng/ticino/all_stamp.txt on a push
