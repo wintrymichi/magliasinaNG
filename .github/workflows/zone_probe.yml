@@ -30,7 +30,7 @@ jobs:
           print("run=" + L[0])
           print("groups=" + json.dumps(L[1:]))
           PY
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -qx zone-probe \
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' | grep -qx zone-probe \
             || gh release create zone-probe --draft --title "zone probe" --notes "Work files, not for players"
   probe:
     needs: setup

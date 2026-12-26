@@ -44,7 +44,7 @@ jobs:
           cd "$RUNNER_TEMP"
           gh release download "$TAG" --pattern "$MAP" --dir .
           # a draft release is not found by tag: list the releases and take the asset by name
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$OVERLAY_TAG\") | .assets[] | select(.name==\"$OVERLAY\") | .id")
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name==\"$OVERLAY_TAG\") | .assets[] | select(.name==\"$OVERLAY\") | .id")
           gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$id" > "$OVERLAY"
           ls -la
       - name: Merge the overlay into the map zip

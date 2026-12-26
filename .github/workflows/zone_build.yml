@@ -50,7 +50,7 @@ jobs:
           Z=$(grep -v '^\s*#' $L | grep -v '^\s*$' | python3 -c 'import sys, json; print(json.dumps([l.split()[0] for l in sys.stdin]))')
           # GitHub runs 20 jobs at a time: with more zones than that the big ones start first (by the size of their zips
           # of October), so that no dense zone is left to run alone at the end; a zone without a zip counts as the biggest
-          OID=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "ticino-zones") | .id' | head -1)
+          OID=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "ticino-zones") | .id' | sed -n 1p)
           { [ -n "$OID" ] && gh api --paginate "repos/$GH_REPO/releases/$OID/assets?per_page=100" \
               --jq '.[] | [.name, .size] | @tsv'; } > "$RUNNER_TEMP/sizes.tsv" || true
           Z=$(python3 beamng/ticino/zone_order.py "$Z" "$RUNNER_TEMP/sizes.tsv")

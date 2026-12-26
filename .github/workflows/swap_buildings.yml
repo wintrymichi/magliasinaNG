@@ -102,7 +102,7 @@ jobs:
             RE="^${N}(_part[0-9]+)?\\\\.zip$"
           fi
           for tag in $TAGS; do
-            id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | head -1)
+            id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id" | sed -n 1p)
             [ -n "$id" ] || continue
             for p in 1 2 3 4; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p"; done | \
               jq -r ".[] | select(.name | test(\"$RE\")) | \"\(.id) \(.name)\"" > "$RUNNER_TEMP/assets.txt"
@@ -150,7 +150,7 @@ jobs:
 
       - name: Upload to the draft
         run: |
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$OUT_TAG\") | .id" | head -1)
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$OUT_TAG\") | .id" | sed -n 1p)
           cd "$MAGLIASO_ROOT/dist"; ls -l
           P="$N"; [ "$N" != malcantone ] || P=magliaso_pura_v
           for f in *.zip; do
