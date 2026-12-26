@@ -782,28 +782,7 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   pack with a rename first and moves nothing while one is open, and a cross-disk copy goes to .part and is removed
   again if the original cannot be.
 - PR #104 was merged with conflict markers left in beamng/ticino/README.md (the merge of ticino into the thread branch:
-  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
-
-About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
-Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
-
-- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
-  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
-- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
-  left the old yellow walls showing at the corner of the stone house.
-- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
-- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
-- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
-- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
-- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
-- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
-- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
-- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
-  `tests/test_lugano.py` checks each front against them.
-- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
-  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
-  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
-
+  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^<<<<<<<"` before every
   commit of a merge.
 - Restarting the thread branch from ticino after the merge and pushing started ticino_all.yml on the thread branch
   (the ticino commits new to the branch touch all_stamp.txt): force-cancel at once. ticino_tools.yml now runs only on
@@ -2670,3 +2649,44 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
 - **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured on the ti_0_3.zip of the draft
   `ticino-zones-v38` (2026-12-25 14:30Z, sha256 b5a902d0), so the swap on that zip needs nothing. After a later rebuild of ti_0_3 with `network_mesh.off_the_cliff` (branch claude/project-thread-qm6i3u) the lanes move by centimetres but the lay-bys at both
   ends may move more: measure the three tables again on the rebuilt zone before running the step, then render both ends.
+
+## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
+
+About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
+Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
+
+- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
+  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
+- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
+  left the old yellow walls showing at the corner of the stone house.
+- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
+- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
+- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
+- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
+- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
+- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
+- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
+- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
+  `tests/test_lugano.py` checks each front against them.
+- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
+  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
+  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
+
+## The Casinò of Lugano and its surroundings by hand (2026-12-26, step `lugano_casino`; renders and tests only, not seen in the game)
+
+`lugano_casino.py` (Casinò, Palazzo dei Congressi, Piazza Castello, monument, wall of the Parco Ciani) and `lugano_indipendenza.py` (long house,
+hotel, two palaces, arcade, San Rocco, corner palace behind the Casinò). 107,000 triangles, zone ti_1_0 only. The Casinò moved here from
+`lugano_manzoni.py`: a level that has lugano_riva already needs `steps=lugano_riva,lugano_casino redo=lugano_vela,lugano_manzoni`.
+
+- **`--redo` of one group of a step with two groups stopped at the end** ("the level has a file of this name already"): the step runs whole and makes
+  its other group again beside the compiled one. Name every group of the step in `redo` (lugano_riva: lugano_vela and lugano_manzoni).
+- **A modern building of the survey is better taken out whole** (Congressi: a class with its own outline() and KEEP_WALLS = False) than dressed:
+  the survey's body had house windows, plaster and white copings at six heights. The first cut (outline + 1.2 m) left the copings and a wing
+  standing: long roof edges have their middle outside the walls. Cut 2.4 m round it and list what is left with the triangles of the new level.
+- **A measured wall line may join two walls 0.1 m apart**: the west side of the hotel came out 2.7 m too far out, an open arch in the air. Check a
+  line against the openings of the level (their x, y) before laying a front on it.
+- **The end of the long wall of the Casinò lay 0.7 m before the old one** (a corner of the roof taken for a corner of the wall): from the lake one saw
+  the old yellow wall through the gap. Take wall corners, never eaves.
+- **Text on a banner is mirrored from one side**: turn the sheet so that it reads from the road.
+- `run_step(..., wide=(...))`: buildings with WIDE = True also cut fences, garden walls and roadside boards; the others leave them alone.
+- The orthophoto of the thread (places `congressi`) is right within 0.5 m, the one of `lungolago_nord` lies 4.3 m too far south at the Casinò.

@@ -1,20 +1,19 @@
-"""Piazza Rezzonico, Piazza Manzoni, the Casinò and Villa Ciani at Lugano by hand from free photos (2026-12-25).
+"""Piazza Rezzonico, Piazza Manzoni and Villa Ciani at Lugano by hand from free photos (2026-12-25).
 
 From the photos (docs/lugano_foto.md): the white palace with the bent front and the yellow house with the small pediment
 on Piazza Rezzonico, the red house and the white modern one beside it, the restaurant with the long iron balcony; on Piazza
 Manzoni the gold house with its carved balconies, the pale one with the wavy top, the pink one with the arched row under the
-eaves; the brown palace of rough stone, the new white block with its grid of deep windows; the Casinò with two hanging
-boxes of green glass, a dark steel frame and long walls of pale stone cut like a barcode; the salmon villa in the park with
-its belvedere and small copper dome. Company names are parodies.
+eaves; the brown palace of rough stone, the new white block with its grid of deep windows; the salmon villa in
+the park with its belvedere and small copper dome. The Casinò is in lugano_casino.py. Company names are parodies.
 """
 import numpy as np
 from PIL import Image, ImageDraw
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 import case_kit as kit
 import facciate as fc
 import lugano_riva as lr
 from facciate import DEPTH, PLASTER, RUST, STONE, arch, rect
-from lugano_riva import METAL, Row, bow, eaves, even, floors, stone_balcony, street, turret, wrap
+from lugano_riva import METAL, Row, eaves, even, floors, stone_balcony, street, turret, wrap
 
 # ---------------------------------------------------------------- Piazza Rezzonico
 PAL, PT = (232, 230, 222), (214, 210, 200)
@@ -240,70 +239,6 @@ def bank_side(f):
     f.cornice(T - 0.6, 0.6, 0.9, S, dentil=0.7)
 
 
-# ---------------------------------------------------------------- the Casinò
-SLATE, PALE = (62, 66, 70), (212, 208, 198)
-
-
-def glass_box(f):
-    """A box of pale green glass hanging out over the glazed ground floor."""
-    L, G = f.L, 272.0
-    f.wall(f.z0, 277.0, (92, 90, 88), PLASTER, [(rect(f.x(s), G + 0.7, L / 4 - 0.35, 3.6), "veranda_g") for s in even(4)])
-    f.wall(277.0, f.z1, (150, 186, 176), PLASTER, [])
-    v, z0, z1 = DEPTH + 1.5, 277.0, f.z1 - 0.7
-    f.d.box(METAL, 0.0, L, DEPTH, v, z0, z1, (150, 190, 180), 2.0, skip=("-v", "+v"))
-    n, m = 4, 3
-    for i in range(n):
-        for j in range(m):
-            f.d.picture("mp_kit_atlas", (i + 0.5) * L / n, v, z0 + j * (z1 - z0) / m, L / n, (z1 - z0) / m, "+v", f.A, "lastra", off=0.0)
-    f.d.box(METAL, 0.0, L, v, v + 0.05, z0 - 0.06, z0 + 0.06, SLATE)
-    f.d.box(METAL, 0.0, L, v, v + 0.05, z1 - 0.06, z1 + 0.06, SLATE)
-
-
-def steel_frame(f):
-    """The dark frame between the two boxes with its lit strip: laid round the shaft of the survey's shell, which stands
-    1.2 m out of the boxes and 6 m over them."""
-    L, T = f.L, 291.5
-    f.wall(f.z0, T, SLATE, PLASTER, [(rect(L / 2, 272.0, L - 1.8, 3.6), "scura"), (rect(L / 2, 277.0, 1.5, T - 278.0), "striscia")])
-    for u in (0.5, L - 0.5):
-        f.m.box(METAL, u - 0.45, u + 0.45, -2.1, DEPTH + 0.85, f.z0, T, (96, 98, 98), 2.0)
-    f.d.box(METAL, -0.1, L + 0.1, -2.2, DEPTH + 0.95, T, T + 0.25, SLATE, 2.0)
-    f.sign("casinone", L / 2, 276.0, 2.8, 0.58)
-
-
-def barcode(seed, entrance=False):
-    """The long walls: courses of pale stone, groups of upright slots."""
-    def draw(f):
-        rng = np.random.default_rng(seed)
-        L, G = f.L, 273.2
-        doors = [(rect(f.x(0.36), G, 7.5, 3.4), "vetrata_l")] if entrance else []
-        f.wall(f.z0, G + 0.5, (120, 118, 114), PLASTER, [(h, None) for h, _ in doors[:1]])
-        holes = []
-        if entrance:
-            doors.append((box(f.x(0.2) - 5.6, f.z1 - 3.4, f.x(0.2) + 5.6, f.z1 - 1.6), None))     # the place of the letters
-        rows = [G + 1.6 + 1.3 * i for i in range(int((f.z1 - 1.0 - G - 1.6) / 1.3))]
-        for z in rows:
-            u = float(rng.uniform(1.0, 5.0))
-            while u < L - 4.5:
-                h = box(u, z + 0.15, u + 3.0, z + 1.1)
-                if rng.random() < 0.62 and not any(h.intersects(q.buffer(0.6)) for q, _ in doors):
-                    holes.append((h, "barre"))
-                u += 3.0 + float(rng.uniform(1.4, 5.5))
-        f.wall(G + 0.5, f.z1, PALE, STONE, [*doors[:1], *holes])
-        for z in rows:                                       # the joints of the courses
-            f.d.box(STONE, 0, L, DEPTH - 0.01, DEPTH + 0.012, z - 0.02, z + 0.02, (150, 146, 138), skip=("-v",))
-        if entrance:
-            f.d.box(METAL, f.x(0.36) - 4.4, f.x(0.36) + 4.4, DEPTH, DEPTH + 1.2, G + 3.5, G + 3.8, SLATE, 2.0)
-            f.sign("casinone_g", f.x(0.2), f.z1 - 3.3, 11.0, 1.5)
-    return draw
-
-
-def stone_tower(f):
-    G, n = 272.6, max(3, int(f.L / 1.9))
-    holes = [(rect(f.x(s), G + 1.4 + 2.35 * i, 0.75, 0.95), "f_nera") for i in range(7) for s in even(n)]
-    f.wall(f.z0, f.z1, PALE, STONE, holes)
-    f.band(f.z1 - 0.1, 0.2, 0.1, (150, 148, 142))
-
-
 # ---------------------------------------------------------------- Villa Ciani
 SALMON, VT = (242, 172, 140), (232, 226, 212)
 
@@ -342,7 +277,6 @@ def ciani(n, front):
 CIANI_LINE = [(6734.81, 1576.41), (6761.16, 1580.04), (6764.46, 1553.97), (6738.14, 1550.82), (6734.81, 1576.41)]
 B = fc.building
 CAN_LINE = [(6462.95, 1516.92), (6476.08, 1482.10), (6463.6, 1477.7), (6449.17, 1512.64)]
-CAS_S = [(6653.01, 1473.49), (6628.46, 1469.35)]
 FACADES = (
     *wrap("Rezzonico", REZ_LINE, 269.6, 293.0, [white_palace(5), white_palace(1), white_palace(2), white_palace(2, True), white_palace(2, door=True), white_palace(6)]),
     B("RezzonicoCima", (6284.27, 1384.48), (6277.41, 1374.55), 293.0, 296.8, palace_top, -1.0),
@@ -359,16 +293,6 @@ FACADES = (
     B("SassoNuovo", (6432.2, 1486.72), (6426.15, 1503.66), 269.0, 290.2, grid(6, 6)),
     *wrap("Blocco", CAN_LINE, 269.2, 293.2, [grid(11, 7), grid(4, 7), grid(11, 7)]),
     B("PalazzoRivaSera", (6500.95, 1450.9), (6501.1, 1477.6), 269.4, 286.6, bank_side),
-    B("CasinoVetroEst", CAS_S[0], (6643.22, 1471.84), 269.8, 285.0, glass_box),
-    B("CasinoVetroOvest", (6638.17, 1470.99), CAS_S[1], 269.8, 285.0, glass_box),
-    B("CasinoFianco", (6652.29, 1477.73), (6653.01, 1473.49), 269.8, 285.0, lambda f: f.wall(f.z0, f.z1, SLATE, PLASTER, [])),
-    B("CasinoTelaio", (6643.43, 1470.61), (6638.38, 1469.76), 269.8, 285.0, steel_frame, -6.3),
-    bow("CasinoTetto", [(6657.9, 1474.3), (6623.7, 1468.55)], [(285.75, 0.55, 2.6, (54, 58, 62), None)]),
-    B("CasinoLungo", (6649.66, 1537.01), (6657.40, 1489.76), 270.3, 284.9, barcode(4, True)),
-    *wrap("CasinoTorre", [(6656.70, 1489.66), (6658.48, 1478.78), (6652.29, 1477.73)], 269.9, 289.2, [stone_tower] * 2),
-    bow("CasinoGronda", [(6649.66, 1537.01), (6657.40, 1489.76)], [(285.4, 0.5, 1.1, (54, 58, 62), None)]),
-    B("CasinoSeraA", (6628.46, 1469.35), (6626.04, 1483.64), 269.8, 285.0, barcode(7)),
-    B("CasinoSeraB", (6626.32, 1488.60), (6620.20, 1526.00), 269.9, 289.4, barcode(9)),
     *wrap("Ciani", CIANI_LINE, 271.6, 289.5, [ciani(8, False), ciani(8, False), ciani(8, True), ciani(8, False)], keep_above=-0.8),
     turret("CianiBelvedere", (6749.65, 1564.95), [(4.1, 293.6, 297.2, 8, SALMON, "f_arco", 1.5, 2.0), (1.75, 297.2, 300.9, 8, VT, "f_arco", 0.7, 1.7)],
            (1.8, 300.9, 1.9, (126, 178, 162))),
@@ -381,7 +305,6 @@ def pictures(A, rng):
     im = lr.boutique(200, 280, rng, (112, 116, 120))
     A.put("vetrina_g", im)
     A.put("vetrata", kit.curtain_cell(300, 220, rng, frame=(92, 96, 98), mull=3, base=(66, 86, 96), sky=62))
-    A.put("vetrata_l", kit.curtain_cell(400, 200, rng, frame=(52, 56, 60), mull=5, base=(56, 70, 78), sky=60))
     A.put("veranda_g", kit.curtain_cell(240, 240, rng, frame=(48, 52, 52), mull=2, trans=0.25, base=(52, 62, 62), sky=50))
     A.put("f_nera", fc.window(80, 200, rng, frame=(54, 56, 60), bars=1, curtain=False, sky=50))
     A.put("f_verde", kit.curtain_cell(170, 190, rng, frame=(150, 158, 156), mull=1, base=(74, 108, 112), sky=70))
@@ -399,25 +322,6 @@ def pictures(A, rng):
     d.line([(75, 10), (75, 200)], fill=VT, width=6)
     d.line([(15, 70), (135, 70)], fill=VT, width=5)
     A.put("f_arco", im)
-    g = np.zeros((200, 240, 3), np.float32) + (154, 200, 188)   # a pane of milky green glass
-    g += rng.normal(0, 2.5, (200, 240, 1)) + np.linspace(14, -10, 200)[:, None, None]
-    im = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).convert("RGBA")
-    ImageDraw.Draw(im).rectangle([0, 0, 239, 199], outline=(96, 134, 126), width=3)
-    A.put("lastra", im)
-    im = Image.new("RGBA", (300, 95), (176, 172, 162, 255))  # upright slots
-    d = ImageDraw.Draw(im)
-    x = 4
-    while x < 292:
-        w = int(rng.integers(5, 16))
-        d.rectangle([x, 0, x + w, 95], fill=(46, 50, 54))
-        x += w + int(rng.integers(7, 14))
-    A.put("barre", im)
-    im = Image.new("RGBA", (90, 500), (226, 230, 224, 255))
-    d = ImageDraw.Draw(im)
-    for y in range(0, 500, 50):
-        d.rectangle([0, y, 90, y + 7], fill=(84, 88, 90))
-        d.rectangle([26, y + 14, 64, y + 42], fill=(120, 132, 132))
-    A.put("striscia", im)
     T = lr.text
     T(A, "duttilo", "Massimo Duttilo", 420, 62, (60, 58, 54), 48, kit.SERIF)
     T(A, "repolli", "REPOLLI", 240, 52, (240, 238, 230), 40, kit.SERIF, 3)
@@ -426,8 +330,6 @@ def pictures(A, rng):
     T(A, "nespressa", "NESPRESSA", 360, 58, (236, 232, 222), 48, sp=5)
     T(A, "aerias", "BANCA AERIAS", 420, 58, (50, 60, 84), 46, sp=4)
     T(A, "uno", "UNO swiss bankino", 420, 72, (52, 72, 196), 42)
-    T(A, "casinone", "CASINONE", 360, 74, (240, 240, 236), 60, sp=4)
-    T(A, "casinone_g", "CASINONE LUGANO", 700, 96, (52, 58, 62), 74, sp=4)
     im = Image.new("RGBA", (330, 100), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.text((8, 50), "HSBZ", font=kit.font(kit.INTER_B, 88), fill=(28, 28, 30), anchor="lm")

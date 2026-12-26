@@ -63,3 +63,35 @@ between the ones of these photos come from street pictures of the Mapillary cont
 | [Villa Ciani Lugano.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_Lugano.jpg) | Amin | CC BY-SA 4.0 |
 | [Villa Ciani - Lugano - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Villa_Ciani_-_Lugano_-_panoramio.jpg) | Raimondo Perrina | CC BY-SA 3.0 |
 | [BancaStato a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:BancaStato_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+
+## The Casinò, the Palazzo dei Congressi and Piazza Indipendenza (2026-12-26, step `lugano_casino`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code, names in the map are parodies. The street views between them
+come from pictures of the Mapillary contributors (CC BY-SA 4.0); outlines from SWISSIMAGE and swissBUILDINGS3D (swisstopo).
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Lugano City Tour - Riva Giocondo Albertolli, Lugano - Casino Lugano.jpg](https://commons.wikimedia.org/wiki/File:Lugano_City_Tour_-_Riva_Giocondo_Albertolli,_Lugano_-_Casino_Lugano.jpg) | Elliott Brown from Birmingham, United Kingdom | CC BY-SA 2.0 |
+| [Riva Giocondo Albertolli, Lugano - Casino Lugano.jpg](https://commons.wikimedia.org/wiki/File:Riva_Giocondo_Albertolli,_Lugano_-_Casino_Lugano.jpg) | Elliott Brown from Birmingham, United Kingdom | CC BY-SA 2.0 |
+| [Lugano - Palazzo dei Congressi.jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_Palazzo_dei_Congressi.jpg) | Francesco PIRANEO G. | CC BY 3.0 |
+| [TPL Mercedes Citaro 429 Lugano piazza Castello 20250104.jpg](https://commons.wikimedia.org/wiki/File:TPL_Mercedes_Citaro_429_Lugano_piazza_Castello_20250104.jpg) | Moliva | CC BY-SA 4.0 |
+| [Piazza Castello Lugano Parking VMS.jpg](https://commons.wikimedia.org/wiki/File:Piazza_Castello_Lugano_Parking_VMS.jpg) | Edtrnchf | CC BY 4.0 |
+| [Lugano - panoramio (262).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(262).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (263).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(263).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (264).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(264).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (265).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(265).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (266).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(266).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (267).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(267).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (268).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(268).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (269).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(269).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (270).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(270).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (271).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(271).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (272).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(272).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (273).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(273).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (274).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(274).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Lugano - panoramio (275).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(275).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Monumento dell'Indipendenza, Lugano, in 2015 - panoramio (266) rotated.jpg](https://commons.wikimedia.org/wiki/File:Monumento_dell'Indipendenza,_Lugano,_in_2015_-_panoramio_(266)_rotated.jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
+| [Fila di case in Piazza dell'Indipendenza a Lugano (2026).jpg](https://commons.wikimedia.org/wiki/File:Fila_di_case_in_Piazza_dell'Indipendenza_a_Lugano_(2026).jpg) | JoachimKohler-HB | CC BY-SA 4.0 |
+| [Lugano, chiesa di San Rocco 01.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Rocco_01.jpg) | Syrio | CC BY-SA 4.0 |
+| [Lugano, chiesa di San Rocco 02.jpg](https://commons.wikimedia.org/wiki/File:Lugano,_chiesa_di_San_Rocco_02.jpg) | Syrio | CC BY-SA 4.0 |
+| [San Rocco (Lugano).jpg](https://commons.wikimedia.org/wiki/File:San_Rocco_(Lugano).jpg) | John Samuel | CC BY-SA 4.0 |

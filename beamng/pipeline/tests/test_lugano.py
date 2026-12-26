@@ -9,6 +9,8 @@ import case_kit
 import facciate
 import luoghi
 import lugano
+import lugano_casino
+import lugano_indipendenza
 import lugano_lac
 import lugano_lago
 import lugano_manzoni
@@ -38,7 +40,8 @@ def test_facades_look_away_from_their_house():
 
 def test_every_part_builds_with_its_textures():
     for mod, parts in ((lugano_riforma, lugano_riforma.FACADES), (lugano_lac, lugano_lac.PARTS),
-                       (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES)):
+                       (lugano_vela, lugano_vela.FACADES), (lugano_manzoni, lugano_manzoni.FACADES),
+                       (lugano_casino, lugano_casino.PARTS), (lugano_indipendenza, lugano_indipendenza.FACADES)):
         files, A = mod.textures()
         mats = getattr(mod, "materials", facciate.materials)("g", "art/shapes/g")
         known = {m["name"].replace("mp_g_", "mp_kit_") for m in mats}
@@ -49,16 +52,30 @@ def test_every_part_builds_with_its_textures():
             assert b.outline().is_valid and set(b.m.parts) | set(b.d.parts) <= known | {"mp_plaster", facciate.PLASTER}, P.__name__
 
 
-def test_the_new_fronts_of_the_lake_road_are_kept_from_case_auto():
+@pytest.mark.parametrize("step, parts, least", [("lugano_riva", lugano_vela.FACADES + lugano_manzoni.FACADES, 50),
+                                                ("lugano_casino", lugano_casino.PARTS + lugano_indipendenza.FACADES, 45)])
+def test_the_new_fronts_are_kept_from_case_auto(step, parts, least):
     """Every front lies on a house of dati/luoghi_ticino.json: 2 m behind it is ground that case_auto leaves alone."""
     P = json.load(open(luoghi.PLACES))["places"]
     area = shapely.unary_union([luoghi.outline(p) for p in P if p["kind"] == "lugano"]).buffer(0.5)
-    box = shapely.box(*zone_steps.PLACES["lugano_riva"][0])
-    fronts = [b for b in (F() for F in lugano_vela.FACADES + lugano_manzoni.FACADES) if hasattr(b, "push_back")]
-    assert len(fronts) > 60
+    box = shapely.box(*zone_steps.PLACES[step][0])
+    fronts = [b for b in (F() for F in parts) if hasattr(b, "push_back")]
+    assert len(fronts) > least
     for b in fronts:
         q = shapely.Point(b.F.W(b.outline().bounds[2] / 2, -2.0, 0.0)[:2])
         assert area.contains(q) and box.contains(q), type(b).__name__
+
+
+def test_the_congressi_leave_villa_ciani_alone():
+    """The survey's hall goes whole, the wing of the villa behind it and the canopies' neighbours stay."""
+    cut = lugano_casino.Congressi().outline()
+    assert cut.is_valid and all(cut.contains(shapely.Point(p)) for p in ((6690, 1600), (6715, 1610), (6765, 1625), (6740, 1617)))
+    assert not any(cut.contains(shapely.Point(p)) for p in ((6745, 1580), (6750, 1565), (6696, 1654)))
+
+
+def test_only_the_open_places_cut_fences_and_boards():
+    wide = {type(b).__name__ for b in (P() for P in lugano_casino.PARTS) if getattr(b, "WIDE", False)}
+    assert wide == {"CasinoForecourt", "Congressi", "Castello", "ParkWall"}
 
 
 def test_the_fronts_of_a_house_meet_at_its_corners():

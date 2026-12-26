@@ -1147,6 +1147,7 @@ FINISH = [
     ("luoghi", "luoghi", "luoghi_step", {"report": True}),   # Ticino zones: the castles of Bellinzona (dati/luoghi_ticino.json)
     ("lugano", "lugano", "lugano_step", {"report": True}),   # Lugano by hand from free photos: Piazza Riforma, Riva Albertolli, LAC, the lake promenade
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
+    ("lugano_casino", "lugano_casino", "casino_step", {"report": True}),   # Lugano by hand: Casinò, Palazzo dei Congressi, Piazza Castello, Piazza Indipendenza, Parco Ciani wall
     ("bellinzona_centro", "bellinzona_centro", "centro_step", {"report": True}),   # Bellinzona by hand: Collegiata, its square, Palazzo Civico, finish of Castelgrande
     ("locarno_centro", "locarno_centro", "centro_step", {"report": True}),   # Locarno by hand: Castello Visconteo, Piazza Grande
     ("madonna_sasso", "madonna_sasso", "madonna_step", {"report": True}),   # Locarno by hand: sanctuary of the Madonna del Sasso, its funicular
