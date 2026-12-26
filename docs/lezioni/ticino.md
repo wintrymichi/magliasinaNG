@@ -2340,7 +2340,6 @@ whole flat-roofed buildings volume by volume. Zone ti_1_0, only buildings.
 - `level_check.py` started before the swap had ended listed 200 shapes "not compiled": they are the swap's stand-ins. Wait for the line `swap: `.
 - The tests run with the variables of a zone in the shell (MAGLIASO_ZONE...) fail 8 of 500: run them in a clean shell.
 
-<<<<<<< HEAD
 ## Melide by hand, the Swissminiatur (2026-12-25, step `melide`; renders and tests only, not seen in the game)
 
 - What it is: `melide_parco.py` (ground, ponds, creeks, mountains, about 130 models, trains, plants), `melide_mini.py` (the kit of the miniatures),
