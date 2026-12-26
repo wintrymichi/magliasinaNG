@@ -19,6 +19,17 @@ env:
   TAG: foto-rivera
 
 jobs:
+  # the whole line of the gondola and its pylons
+  linea:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
+            curl -sSf -m 200 -A "map-survey-reference/1.0" --data-urlencode 'data=[out:json][timeout:120];(way["aerialway"](46.095,8.86,46.14,8.93);node["aerialway"](46.095,8.86,46.14,8.93);way["name"~"Splash|Tamaro"](46.12,8.91,46.135,8.93););out body geom;>;out;' "$u" -o osm_linea.json && break
+          done
+          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" osm_linea.json --clobber
+
   # one job for everything: the runners are shared with the zone builds
   all:
     runs-on: ubuntu-24.04
