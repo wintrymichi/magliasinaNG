@@ -7,13 +7,12 @@ shows whole, is the north one mirrored.
 """
 import math
 
-import cadenazzo_kit as k
 import da_renato as dr
 import numpy as np
 import stazioni_kit as sk
 import trevano_kit as t
 from case_kit import INTER_B, font
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box
 from stazioni_kit import PLASTER, arch, pl, rect
 from trevano_kit import FLAT_MAT, METAL, lati, rett
@@ -23,8 +22,8 @@ G = 298.95
 WEST = rett(-19.05, -5.2, -13.85, 13.95)
 EAST = rett(-5.2, 21.6, -12.5, 10.6)
 LODGE_N, LODGE_S = rett(21.6, 23.4, 7.0, 10.6), rett(21.6, 23.4, -12.5, -8.9)
-CREAM, CREAM_L, STONE, PLINTH = (229, 213, 168), (236, 223, 184), (176, 166, 146), (160, 154, 142)
-JOINT = pl((184, 168, 128))
+CREAM, CREAM_L, STONE, PLINTH = (241, 219, 174), (245, 228, 191), (184, 174, 154), (168, 163, 152)
+JOINT = pl((196, 181, 144))
 DARK, GALV = (44, 46, 50), (142, 148, 152)
 ROOF = (118, 116, 112)
 C, CL, ST = pl(CREAM), pl(CREAM_L), pl(STONE)
@@ -64,9 +63,10 @@ class Front:
     def ledge(self, z, holes):
         self.s.plate(self.m, box(0, G + z - 0.16, self.s.L, G + z).difference(holes), pl(PLINTH), 0, 0.12)
 
-    def pipe(self, x, z0, z1, o=0.2):
-        P = lambda zz: self.m.F.W(*self.s.P(x, G + zz, o))
-        self.d.tube(METAL, [P(z0), P(z1)], 0.07, DARK, 6)
+    def pipe(self, x, z0, z1, o=0.2, over=0.95):
+        """A downpipe, bent under the eaves out to the gutter."""
+        P = lambda zz, q: self.m.F.W(*self.s.P(x, G + zz, q))
+        self.d.tube(METAL, [P(z0, o), P(z1 - 1.5, o), P(z1 - 0.6, o + 0.3), P(z1, over)], 0.06, DARK, 6)
 
 
 # ------------------------------------------------------------------ the west block, 18 m
@@ -150,7 +150,7 @@ def west(m, d, A, z):
             pilaster_w(f, x)
         f.wall(16.0, 1.75, 5.3)
         for x in (4.42, L - 4.42):
-            f.pipe(x, 0.2, 17.0, 0.24)
+            f.pipe(x, 0.2, 17.8, 0.24)
     f = Front(m, d, A, S["W"], z)
     L = f.s.L
     for x in (2.2, L - 2.2):
@@ -161,7 +161,7 @@ def west(m, d, A, z):
         pilaster_w(f, x)
     f.wall(16.0, 1.75, 5.3)
     for x in (4.42, L - 4.42):
-        f.pipe(x, 0.2, 17.0, 0.24)
+        f.pipe(x, 0.2, 17.8, 0.24)
     f = Front(m, d, A, S["E"], z)                          # over the roof of the hall, and its two ends beside it
     for x in np.arange(4.5, L - 3, 4.7):
         f.box(x - 1.3, x + 1.3, 16.9 - 4.0, 14.6, CL, 0.05)
@@ -247,7 +247,7 @@ def hall(m, d, A, z):
             pilaster_e(f, at(x), 0.9 if x in (mid[0], mid[-1]) else 1.0)
         f.wall(13.0, 1.9, 5.4)
         for x in (0.3, 8.65 + 2.525 + 0.75):
-            f.pipe(at(x), 0.2, 14.0, 0.24)
+            f.pipe(at(x), 0.2, 14.8, 0.24, 0.8)
         stairs(m, d, S[n], n == "S", z)
     f = Front(m, d, A, S["E"], z)
     L = f.s.L
@@ -436,7 +436,7 @@ def scritta(w=900, h=293, red=(206, 22, 66), white=(245, 244, 240)):
             for q in np.linspace(0, 1, max(2, int(math.hypot(c[0] - a[0], c[1] - a[1]) / 3))):
                 x, y = a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q
                 d.ellipse([x - r, y - r, x + r, y + r], fill=red + (255,))
-    for R, c in ((0.36, red), (0.27, white)):
+    for R, c in ((0.46, red), (0.36, white)):
         d.polygon([P((STAR[0] + R * (1 if i % 2 == 0 else 0.45) * math.sin(i * math.pi / 5 + 0.2), STAR[1] + R * (1 if i % 2 == 0 else 0.45) * math.cos(i * math.pi / 5 + 0.2)))
                    for i in range(10)], fill=c + (255,))
     return im.resize((w, h), Image.LANCZOS)
@@ -500,7 +500,7 @@ def textures():
     c = Image.new("RGBA", (450, 180), (28, 28, 34, 255))
     b = scritta(400, 130, (228, 30, 76))
     c.alpha_composite(b, (12, 10))
-    c.alpha_composite(coda(120, 42), (312, 128)) if False else ImageDraw.Draw(c).text((372, 154), "4DZ", fill=(220, 222, 224, 255), font=font(INTER_B, 34), anchor="mm")
+    ImageDraw.Draw(c).text((372, 154), "4DZ", fill=(220, 222, 224, 255), font=font(INTER_B, 34), anchor="mm")
     A.put("cartello", c)
     return t.files_of(A, rng), A
 
@@ -514,4 +514,3 @@ BUILDINGS = [
     t.edificio("Tetto", F, [rett(-19.0, -18.0, -3, 3)], 290.0, 325.0, roof_sign),
 ]
 GROUND_PARTS = []
-__all__ = ["BUILDINGS", "EAST", "F", "G", "GROUND_PARTS", "ImageFilter", "WEST", "k", "textures"]

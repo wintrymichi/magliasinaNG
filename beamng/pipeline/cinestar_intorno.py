@@ -244,13 +244,13 @@ def house(m, d, A, z):
 
 
 # ------------------------------------------------------------------ pictures
-def rete(w=256, h=140, step=14):
+def rete(w=320, h=176, step=11):
     """Chain-link wire."""
     im = Image.new("RGBA", (w * 2, h * 2), (150, 154, 156, 0))
     d = ImageDraw.Draw(im)
     for x in range(-2 * h, 2 * w + 1, step * 2):
-        d.line([(x, 0), (x + 2 * h, 2 * h)], fill=(150, 154, 156, 255), width=3)
-        d.line([(x + 2 * h, 0), (x, 2 * h)], fill=(150, 154, 156, 255), width=3)
+        d.line([(x, 0), (x + 2 * h, 2 * h)], fill=(150, 154, 156, 255), width=2)
+        d.line([(x + 2 * h, 0), (x, 2 * h)], fill=(150, 154, 156, 255), width=2)
     return im.resize((w, h), Image.LANCZOS)
 
 
@@ -287,8 +287,8 @@ def textures():
     rng = np.random.default_rng(100)
     A = dr.Atlas()
     for i in range(2):
-        A.put(f"vetro{i}", k.vetrina(200, 270, rng, BLUE, 1, trans=0.0))
-    A.put("vetro_porta", k.vetrina(200, 270, rng, BLUE, 2, trans=0.16))
+        A.put(f"vetro{i}", t.telaio(200, 270, rng, 1, (), BLUE, 6, base=(70, 84, 94), sky=60))
+    A.put("vetro_porta", t.telaio(200, 270, rng, 2, (0.16,), BLUE, 8, base=(60, 72, 82), sky=60))
     A.put("ingresso", scritte(300, 70, (26, 30, 42), [("CINEMA MULTISALA", 0.5, 34, (240, 240, 240))]))
     A.put("rete", rete())
     A.put("cancello", sbarre())
@@ -333,4 +333,3 @@ BUILDINGS = [
 ]
 PIAZZALE = shapely.LineString(WALL).buffer(0.3, cap_style="flat")
 GROUND_PARTS = [t.edificio("Piazzale", F0, [np.array(PIAZZALE.exterior.coords)[:-1]], 290.0, 291.0, forecourt, cut=0.1)]
-__all__ = ["BUILDINGS", "GROUND_PARTS", "textures"]

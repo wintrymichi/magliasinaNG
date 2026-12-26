@@ -61,3 +61,18 @@ def test_the_writing_is_a_parody_and_rises():
     x = np.nonzero(a)[1]
     low = [np.nonzero(a[:, c:c + 60].any(1))[0].max() for c in (60, a.shape[1] - 100)]
     assert low[1] < low[0] and x.max() - x.min() > 0.8 * a.shape[1]
+
+
+def test_the_lane_and_the_stairs_are_free_of_garden_walls(tmp_path):
+    """The walls of the survey in the lane go, the ones beyond stay, and a second run finds nothing."""
+    import bng
+    d = tmp_path / "levels" / cinestar.LEVEL_NAME
+    (d / "main" / "MissionGroup" / "walls").mkdir(parents=True)
+    mb = bng.MeshBuilder()
+    for x, y in ((7256.6, 3783.3), (7265.3, 3780.5), (7225.0, 3830.0)):
+        mb.add("w", [(x - 1, y, 299), (x + 1, y, 299), (x + 1, y, 300), (x - 1, y, 299), (x + 1, y, 300), (x - 1, y, 300)], np.zeros((6, 2)))
+    mb.write_dae(str(d / "w.dae"), name="w", origin=(7200, 3800, 0))
+    (d / "main" / "MissionGroup" / "walls" / "items.level.json").write_text(
+        json.dumps({"class": "TSStatic", "shapeName": f"/levels/{cinestar.LEVEL_NAME}/w.dae", "position": [7200, 3800, 0]}) + "\n")
+    assert cinestar.clear_walls(str(tmp_path)) == 4
+    assert cinestar.clear_walls(str(tmp_path)) == 0
