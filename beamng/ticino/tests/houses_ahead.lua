@@ -2,7 +2,7 @@
 -- (objects.lua HOUSES_AHEAD), so that the far houses over them can go; the near ring still comes first, whole.
 --   python3 tests/luajit.py tests/houses_ahead.lua     (pip install lupa)
 EXT = (arg and arg[0] or ''):gsub('[^/]*$', '') .. '../mod/lua/ge/extensions'
-package.path = EXT .. '/?.lua;' .. package.path
+package.path = (EXT:match('^%.%.') and 'mod/lua/ge/extensions' or EXT) .. '/?.lua;' .. package.path
 function log() end
 local made, n = {}, 0
 function createObject()
