@@ -34,12 +34,12 @@ jobs:
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
             --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
-      - name: Survey
+      - name: Survey       # the first run (565bb587) made dati_sasso, santuario, funicolare, stazione_bassa, stazione_alta
         continue-on-error: true
         working-directory: beamng/pipeline
         run: |
-          python site_survey.py "$RUNNER_TEMP/dati_sasso" -6100 20090 330 460
-          cd "$RUNNER_TEMP" && zip -qr dati_sasso.zip dati_sasso && gh release upload "$TAG" dati_sasso.zip --clobber
+          python site_survey.py "$RUNNER_TEMP/dati_ramogna" -5740 19850 110 120
+          cd "$RUNNER_TEMP" && zip -qr dati_ramogna.zip dati_ramogna && gh release upload "$TAG" dati_ramogna.zip --clobber
       - name: Photos
         working-directory: beamng/pipeline
         env:
@@ -52,8 +52,5 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          santuario|-6195|20232|170|150|"Madonna del Sasso (Locarno)" "Madonna del Sasso" "Santuario della Madonna del Sasso (Orselina)" "search:Madonna del Sasso Locarno" "search:Madonna del Sasso Orselina"
-          funicolare|-6010|19960|160|200|"Funicolare Locarno–Madonna del Sasso" "Locarno–Madonna del Sasso funicular" "search:Locarno funicolare Madonna del Sasso" "search:Standseilbahn Locarno Madonna del Sasso"
-          stazione_bassa|-5905|19790|110|100|"search:Locarno Via della Ramogna"
-          stazione_alta|-6260|20380|130|120|"Orselina" "search:Orselina Cardada"
+          ramogna|-5744|19860|120|110|"Locarno railway station" "search:Locarno FLMS" "search:Locarno funicolare stazione"
           L
