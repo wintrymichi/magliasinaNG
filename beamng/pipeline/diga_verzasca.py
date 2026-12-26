@@ -18,7 +18,6 @@ it clears off the dam).
 """
 import json
 import math
-import os
 import sys
 
 import numpy as np
@@ -26,7 +25,7 @@ import shapely
 
 import bng
 import case_kit as kit
-import diga_dintorni as side
+import diga_dintorni as around
 import luoghi
 from breno import Frame
 from config import LEVEL_NAME
@@ -38,7 +37,7 @@ CREST = 473.5                          # m: the carriageway
 FOOT = 258.0                           # m: the bed of the river under the dam
 MID = 83.7                             # deg: the axis, the middle between the spillways
 ENDS = (40.0, 127.7)                   # deg: the shape; beyond it the road is the level's
-GATES = ((40.4, 53.4), (113.9, 127.0))  # deg: the spillways
+GATES = ((40.3, 53.5), (113.0, 126.6))  # deg: the spillways
 OPENINGS = 6
 SILL = 470.0                           # m: the full lake flows over from here
 SLAB = 0.7                             # m: the bridge over the openings
@@ -63,13 +62,16 @@ WALKS = (((28.0, -22.2, 474.50), (30.0, -19.5, 474.10), (32.0, -16.4, 473.80), (
           (132.0, -6.8, 473.31), (133.0, -7.55, 473.39), (134.0, -8.4, 473.41), (135.0, -8.95, 473.60)))
 # ... and the lay-bys on the lake side: a, road's edge, outer edge, z at the road, z outside
 YARDS = (((35.2, -0.6, 4.6, 473.50, 473.68), (36.0, 0.3, 6.0, 473.55, 473.68), (37.0, 1.6, 6.3, 473.62, 473.68), (38.0, 2.9, 6.2, 473.64, 473.67),
-          (39.0, 4.0, 5.7, 473.64, 473.66), (39.6, 4.7, 5.3, 473.65, 473.66)),
-         ((128.4, 4.6, 5.1, 473.56, 473.58), (129.0, 4.2, 5.3, 473.61, 473.63), (130.0, 3.5, 6.0, 473.64, 473.68), (131.0, 2.5, 6.8, 473.69, 473.80),
+          (39.0, 4.0, 5.7, 473.64, 473.66), (39.6, 4.7, 5.4, 473.65, 473.66), (40.05, 4.9, 5.6, 473.66, 473.67)),
+         ((127.65, 4.8, 5.5, 473.57, 473.58), (128.4, 4.6, 5.3, 473.57, 473.59), (129.0, 4.2, 5.3, 473.61, 473.63), (130.0, 3.5, 6.0, 473.64, 473.68), (131.0, 2.5, 6.8, 473.69, 473.80),
           (132.0, 1.7, 7.8, 473.73, 473.98), (133.0, 1.2, 8.6, 473.77, 474.05), (133.8, 0.6, 8.6, 473.83, 474.10)))
 SILL_HI = 6.0                          # m (d): the lake side of the piers and of the sill
-CHUTE = ((-2.0, 470.0), (-3.0, 468.6), (-4.2, 464.0), (-6.0, 455.5), (-8.0, 447.5), (-10.0, 440.0), (-13.0, 428.5), (-16.0, 419.0),
-         (-19.0, 412.5), (-22.0, 408.6), (-25.0, 407.0), (-27.0, 407.4))   # d, z of the slide's middle, with its lip
-CONCRETE, DARK, PALE = (188, 186, 178), (150, 149, 142), (204, 202, 195)
+# the six slides of a spillway, from the bank to the arch: where each ends (d) and how high its lip is (left bank, right bank)
+LIP_D = (-16.4, -19.5, -22.6, -25.8, -29.1, -32.3)
+LIP_Z = ((460.0, 453.0, 444.0, 433.5, 422.0, 411.0), (456.0, 449.0, 440.0, 429.0, 418.0, 407.0))
+FLARE = 4.6                            # m: the wall on the bank's side turns the water towards the middle of the valley
+CONCRETE, DARK, PALE = (186, 181, 168), (128, 125, 116), (208, 206, 198)
+STAINED, WHITISH = (160, 153, 138), (222, 220, 212)
 STEEL = (150, 155, 158)
 BODY, CEMENT, METAL = "mp_kit_muro", "mp_kit_cemento", "mp_kit_metal"
 ROAD = "mp_road_asphalt"
@@ -127,15 +129,38 @@ def lake_side(a, z):
 
 
 def valley_side(a, z):
-    """d of the front: the lake side less the thickness, 8.5 m at the crest and 25.5 m at the foot."""
+    """d of the front: the lake side less the thickness, 7.8 m at the crest and 25.5 m at the foot."""
     D = np.maximum(CREST - np.asarray(z, float), 0.0)
-    top = smooth_edge((5.6, 5.4, 4.6, 4.2, 4.5, 5.2, 5.6), a) - smooth_edge((-3.2, -3.2, -3.7, -4.3, -4.0, -3.4, -3.2), a)
-    return lake_side(a, z) - top - 17.0 * (D / 215.0) ** 0.85
+    top = smooth_edge((5.6, 5.4, 4.6, 4.2, 4.5, 5.2, 5.6), a) - smooth_edge((-3.2, -3.2, -3.7, -4.3, -4.0, -3.4, -3.2), a) - 0.75
+    return lake_side(a, z) - top - 17.7 * (D / 215.0) ** 0.85
 
 
-def chute_z(d):
-    dd, zz = np.array(CHUTE).T
-    return np.interp(d, dd[::-1], zz[::-1])
+def slide(side, k, n=15):
+    """(d, z) of the middle of slide k (0 at the bank) of the spillway `side` (0 left bank, 1 right): steep, then nearly flat to its lip."""
+    L, Z = LIP_D[k], LIP_Z[side][k]
+    D, H = -2.0 - L, SILL - Z
+    p = np.array([(-2.0, SILL), (-2.0 - 0.20 * D, SILL - 0.62 * H), (-2.0 - 0.62 * D, Z - 1.4), (L, Z)])
+    t = np.linspace(0, 1, n)[:, None]
+    return (1 - t) ** 3 * p[0] + 3 * t * (1 - t) ** 2 * p[1] + 3 * t * t * (1 - t) * p[2] + t ** 3 * p[3]
+
+
+def slide_z(side, k, d):
+    c = slide(side, k, 40)[::-1]
+    return np.interp(d, c[:, 0], c[:, 1])
+
+
+def slides_at(a, d):
+    """(lip d, floor z) of the slide at (a, d)."""
+    a, d = np.broadcast_arrays(np.asarray(a, float), np.asarray(d, float))
+    lip, z = np.zeros(a.shape), np.full(a.shape, 1e6)
+    for side, (g0, g1) in enumerate(GATES):
+        f = (a - g0) / (g1 - g0) * OPENINGS
+        k = np.clip(f if side == 0 else OPENINGS - f, 0, OPENINGS - 1e-6).astype(int)
+        here = np.abs(a - (g0 + g1) / 2) < 15
+        for j in range(OPENINGS):
+            m = here & (k == j)
+            lip, z = np.where(m, LIP_D[j], lip), np.where(m, slide_z(side, j, d), z)
+    return lip, z
 
 
 # ------------------------------------------------------------------ the mesh
@@ -213,18 +238,23 @@ class Diga:
         self.body()
         self.crest()
         self.yards()
-        for gate in GATES:
-            self.spillway(gate)
+        for side in (0, 1):
+            self.spillway(side)
         self.tower(A)
         self.platform(A)
 
     def body(self):
         s = lambda a: (a - GATES[0][1]) / (GATES[1][0] - GATES[0][1])
         aa = np.linspace(GATES[0][1], GATES[1][0], 74)
-        zz = np.concatenate([np.linspace(FOOT - 6, 440, 27), np.linspace(446, CREST - 0.9, 6)])
+        zz = np.concatenate([np.linspace(FOOT - 6, 440, 27), np.linspace(446, CREST - 2.3, 6)])
         a, z = np.meshgrid(aa, zz, indexing="ij")
         out = P(a, 1.0, 0.0) - P(a, 0.0, 0.0)
         self.grid(self.m, BODY, P(a, valley_side(a, z), z), np.stack([s(a), (z - 252.0) / (CREST - 252.0)], -1), (255, 255, 255), -out)
+        # the cornice under the walk
+        aa = np.linspace(GATES[0][1], GATES[1][0], 74)
+        out = P(aa, 1.0, 0.0) - P(aa, 0.0, 0.0)
+        down = np.stack([-out, -out], 1) - np.array([0, 0, 0.7])
+        self.strip(self.m, CEMENT, aa, edge(OUT_LO, aa) - 0.35, valley_side(aa, CREST - 2.3), CREST - 0.9, CREST - 2.3, CONCRETE, 6.0, down)
         aa = np.linspace(*ENDS, 100)
         zz = np.linspace(LOW_VIEW, SILL - 1.0, 14)
         a, z = np.meshgrid(aa, zz, indexing="ij")
@@ -251,13 +281,14 @@ class Diga:
         # the edge of the crest over the front and over the lake
         zl, zh = deck(aa, lo) + KERB, deck(aa, hi) + KERB * away
         self.bar(self.m, CEMENT, aa, olo - 0.35, olo, CREST - 0.9, zl, PALE, faces="tbr")
-        self.bar(self.m, CEMENT, aa, ohi, ohi + 0.35, CREST - 0.9, zh, PALE, faces="tbl")
+        self.bar(self.m, CEMENT, aa, ohi, ohi + 0.35, CREST - 0.9, zh + 0.95, PALE, faces="tblr")          # the parapet
+        for q in (lo + 0.12, hi - 0.24):                                            # the white edge lines
+            self.strip(self.d, METAL, aa, q, q + 0.12, deck(aa, q) + 0.012, deck(aa, q + 0.12) + 0.012, around.WHITE)
         for e in (0, -1):                                                           # closed towards the banks
             for u, v, zz in ((olo[e] - 0.35, lo[e], zl[e]), (hi[e], ohi[e] + 0.35, zh[e])):
                 n = P(aa[e], 0, 0) - P(aa[e] + (0.1 if e == 0 else -0.1), 0, 0)
                 self.m.quad(CEMENT, [P(aa[e], u, CREST - 0.9), P(aa[e], v, CREST - 0.9), P(aa[e], v, zz), P(aa[e], u, zz)], n / np.linalg.norm(n),
                             [(0, 0), (0.4, 0), (0.4, 0.3), (0, 0.3)], PALE)
-        self.railing(aa, ohi + 0.15, zh)
         (e, w) = (np.array(v).T for v in WALKS)                                     # one railing on the valley side, road to road
         ea, wa = np.linspace(28.6, 39.7, 24), np.linspace(128.0, 135.0, 15)
         k = (aa > 40.3) & (aa < 127.4)
@@ -281,63 +312,78 @@ class Diga:
                 self.m.quad(CEMENT, [P(aa[e], o[e] - 0.02, z1[e] - 2.5), P(aa[e], o[e] + 0.33, z1[e] - 2.5), P(aa[e], o[e] + 0.33, z1[e] + 0.8),
                                      P(aa[e], o[e] - 0.02, z1[e] + 0.8)], n / np.linalg.norm(n), [(0, 0), (0.06, 0), (0.06, 0.55), (0, 0.55)], CONCRETE)
 
-    def railing(self, aa, dd, z, step=2.0, h=1.1):
-        """Steel posts with three rails; the rails are solid."""
-        z = np.broadcast_to(np.asarray(z, float), np.shape(aa))
-        n = int((aa[-1] - aa[0]) / deg(step))
-        for a in np.linspace(aa[0] + 0.1, aa[-1] - 0.1, n):
-            d, z0 = float(np.interp(a, aa, dd)), float(np.interp(a, aa, z))
-            self.block(self.d, METAL, a, 0.06, d - 0.03, d + 0.03, z0, z0 + h, STEEL, skip=("bottom", "top"))
-        for zz, r in ((z + h - 0.03, 0.03), (z + h * 0.62, 0.018), (z + h * 0.3, 0.018)):
-            self.bar(self.m, METAL, aa, dd - r, dd + r, zz - r, zz + r, STEEL)
+    def railing(self, aa, dd, z):
+        around.fence(self.m, self.d, np.c_[P(aa, dd, z)][::-1], inset=0.0)
 
-    def spillway(self, gate):
-        inner = gate[1] if gate[0] < MID else gate[0]
-        outer = gate[0] if gate[0] < MID else gate[1]
+    def spillway(self, side):
+        gate = GATES[side]
+        rib = lambda k: gate[0] + (gate[1] - gate[0]) * k / OPENINGS if side == 0 else gate[1] - (gate[1] - gate[0]) * k / OPENINGS
+        s = 1 if side == 0 else -1                                        # towards the arch
+        for k in range(OPENINGS):
+            # the slide, its lip and the wall under it
+            c = slide(side, k)
+            aa = np.linspace(rib(k), rib(k + 1), 5)
+            a, d = np.meshgrid(aa, c[:, 0], indexing="ij")
+            z = np.broadcast_to(c[:, 1], a.shape)
+            q = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
+            self.grid(self.m, CEMENT, P(a, d, z), np.stack([np.radians(a) * R / 12, np.broadcast_to(-q / 12, a.shape)], -1), STAINED, (0, 0, 1))
+            out = P(aa, 1.0, 0.0) - P(aa, 0.0, 0.0)
+            out = np.stack([out, out], 1)
+            L, Z = LIP_D[k], LIP_Z[side][k]
+            self.strip(self.m, CEMENT, aa, L, L, Z, Z - 15.0, CONCRETE, 12.0, -out)
+            # the wall on the bank's side spreads over the slide before the lip: a level top, a curved face
+            t = np.linspace(0, 1, 7)
+            dd, ww = L + 6.6 * (1 - t), 0.4 + FLARE * t ** 2.2
+            ee = rib(k) + s * np.degrees(ww / (R + dd))
+            top = Z + 4.0
+            self.grid(self.m, CEMENT, np.stack([P(ee, dd, slide_z(side, k, dd) - 0.3), P(ee, dd, top)], 1),
+                      np.stack([np.c_[dd / 12, 0 * dd], np.c_[dd / 12, 0 * dd + 0.4]], 1), STAINED, P(rib(k) + s * 0.1, 0, 0) - P(rib(k), 0, 0))
+            self.grid(self.m, CEMENT, np.stack([P(np.full(7, rib(k)), dd, top), P(ee, dd, top)], 1),
+                      np.stack([np.c_[dd / 12, 0 * dd], np.c_[dd / 12, ww / 12]], 1), WHITISH, (0, 0, 1))
+            e = np.array([rib(k), ee[-1]])
+            self.strip(self.m, CEMENT, e, L, L, Z - 15.0, top, CONCRETE, 12.0, -out[:2])
         aa = np.linspace(*gate, 28)
-        # the slide, from the sill to the lip
-        dd = np.array([c[0] for c in CHUTE])
-        a, d = np.meshgrid(aa, dd, indexing="ij")
-        z = chute_z(d)
-        s = np.r_[0, np.cumsum(np.hypot(np.diff(dd), np.diff(chute_z(dd))))]
-        uv = np.stack([np.radians(a) * R / 12, np.broadcast_to(-s / 12, a.shape)], -1)
-        self.grid(self.m, CEMENT, P(a, d, z), uv, CONCRETE, (0, 0, 1))
-        out = P(aa, 1.0, 0.0) - P(aa, 0.0, 0.0)
-        out = np.stack([out, out], 1)
-        self.strip(self.m, CEMENT, aa, dd[-1], dd[-1] + 1.0, chute_z(dd[-1]), chute_z(dd[-1]) - 9.0, DARK, 12.0, -out)
         # the sill: a rounded crest, then the wall down to the body's lake side
         prof = [(-2.0, SILL), (0.5, SILL + 0.25), (3.0, SILL), (4.6, SILL - 0.8), (5.4, SILL - 1.0)]
         for (d0, z0), (d1, z1) in zip(prof[:-1], prof[1:]):
             self.strip(self.m, CEMENT, aa, d0, d1, z0, z1, CONCRETE, 6.0)
         self.strip(self.m, CEMENT, aa, 5.4, lake_side(aa, SILL - 1), SILL - 1.0, SILL - 1.0, CONCRETE, 6.0)
-        # the bridge and the piers
+        # the bridge, the piers and the ribs that go on down between the slides
         lo, hi = edge(OUT_LO, aa), edge(OUT_HI, aa)
         self.strip(self.m, CEMENT, aa, lo - 0.35, hi + 0.35, CREST - 0.9, CREST - 0.9, DARK, 6.0, (0, 0, -1))
         for k in range(OPENINGS + 1):
-            a = gate[0] + (gate[1] - gate[0]) * k / OPENINGS
-            self.block(self.m, CEMENT, a, 1.1, -4.6, SILL_HI + 0.8, SILL - 5.0, CREST - 0.85, CONCRETE, skip=("bottom",))
+            a = rib(k)
+            self.block(self.m, CEMENT, a, 0.9, -2.6, SILL_HI + 0.8, SILL - 5.0, CREST - 0.85, CONCRETE, skip=("bottom",))
             self.block(self.m, CEMENT, a, 0.5, SILL_HI + 0.8, SILL_HI + 1.5, SILL - 5.0, CREST - 0.85, CONCRETE, skip=("bottom", "valley"))
-        # the guide walls: a tall one towards the arch, a low one on the rock
-        for a, w, up, down in ((inner, 1.4, 3.6, 48.0), (outer, 0.9, 2.2, 14.0)):
-            self.guide(a, w, up, down)
+            self.rib(side, k, a)
 
-    def guide(self, a, w, up, down):
+    def rib(self, side, k, a):
+        """The wall between slide k - 1 and slide k: over the higher floor of the two, along the lower one to its lip."""
+        here = min(k, OPENINGS - 1)                                       # the last one only has a slide on the bank's side
+        L, w = LIP_D[here], 1.5 if k == OPENINGS else 0.9
+        dd = np.unique(np.r_[np.linspace(L, -2.6, 22), LIP_D[max(k - 1, 0)], LIP_D[max(k - 1, 0)] - 0.05])
+        dd = dd[dd >= L][::-1]
+        low = slide_z(side, here, dd)
+        high = np.where(dd >= LIP_D[max(k - 1, 0)], slide_z(side, max(k - 1, 0), dd) + 1.7, 0.0)
+        flat = np.where(dd < L + 7.5, LIP_Z[side][here] + 4.0, 0.0)
+        top = np.minimum(np.maximum(np.maximum(low + 2.6, high), flat), CREST - 0.9)
+        foot = np.maximum(low - (42.0 if k == OPENINGS else 15.0), 372.0)
         c0 = P(a, 0.0, 0.0)[:2]
         n = P(a, 1.0, 0.0)[:2] - c0
         t = np.array([-n[1], n[0]])
-        dd = np.array([c[0] for c in CHUTE if c[0] < -2.5])
-        top = np.minimum(chute_z(dd) + up, CREST - 0.9)
-        low = np.maximum(chute_z(dd) - down, 380.0)
-        for s in (-1, 1):
-            G = np.stack([np.stack([np.array([*(c0 + t * s * w / 2 + n * d), z]) for d, z in zip(dd, zz)]) for zz in (low, top)], 1)
-            uv = np.stack([np.c_[dd / 12, low / 12], np.c_[dd / 12, top / 12]], 1)
-            self.grid(self.m, CEMENT, G, uv, CONCRETE, np.array([*(t * s), 0.0]))
         q = lambda s, d, z: np.array([*(c0 + t * s * w / 2 + n * d), z])
+        for s in (-1, 1):
+            G = np.stack([np.stack([q(s, d, z) for d, z in zip(dd, zz)]) for zz in (foot, top)], 1)
+            uv = np.stack([np.c_[dd / 12, foot / 12], np.c_[dd / 12, top / 12]], 1)
+            self.grid(self.m, CEMENT, G, uv, CONCRETE, np.array([*(t * s), 0.0]))
         for i in range(len(dd) - 1):
-            self.m.quad(CEMENT, [q(-1, dd[i], top[i]), q(1, dd[i], top[i]), q(1, dd[i + 1], top[i + 1]), q(-1, dd[i + 1], top[i + 1])],
-                        np.array([*(n * -0.8), 0.6]), [(0, 0), (w / 4, 0), (w / 4, 1), (0, 1)], PALE)
-        self.m.quad(CEMENT, [q(-1, dd[-1], low[-1]), q(1, dd[-1], low[-1]), q(1, dd[-1], top[-1]), q(-1, dd[-1], top[-1])],
-                    np.array([*(-n), 0.0]), [(0, 0), (w / 12, 0), (w / 12, 4), (0, 4)], CONCRETE)
+            v = np.array([q(-1, dd[i], top[i]), q(1, dd[i], top[i]), q(1, dd[i + 1], top[i + 1]), q(-1, dd[i + 1], top[i + 1])])
+            u = np.cross(v[1] - v[0], v[3] - v[0])
+            u = u if u[2] > 0 else -u
+            if np.linalg.norm(u) > 1e-6:
+                self.m.quad(CEMENT, v, u / np.linalg.norm(u), [(0, 0), (w / 4, 0), (w / 4, 0.3), (0, 0.3)], WHITISH)
+        self.m.quad(CEMENT, [q(-1, L, foot[-1]), q(1, L, foot[-1]), q(1, L, top[-1]), q(-1, L, top[-1])],
+                    np.array([*(-n), 0.0]), [(0, 0), (w / 12, 0), (w / 12, 3), (0, 3)], CONCRETE)
 
     def tower(self, A):
         """The intake's lift tower on the lake side."""
@@ -347,24 +393,63 @@ class Diga:
         self.block(self.m, CEMENT, a, w - 0.8, 4.8, 8.4, CREST + 2.9, CREST + 3.12, DARK, 12.0)
 
     def platform(self, A):
-        """The steel platform over the front from which people jump."""
-        a, w, z = 83.2, 5.2, CREST + 0.15
-        d1, d0 = float(edge(OUT_LO, a)) - 0.3, -7.2
-        self.block(self.m, METAL, a, w, d0, d1, z - 0.18, z, (112, 116, 118))
-        h = w / 2
+        """The concrete balcony of the crest and beside it the steel tower of the bungee jumpers with its banner over the road."""
+        m, d = self.m, self.d
+        a = 83.2
+        d1 = float(edge(OUT_LO, a)) - 0.3
+        self.block(m, CEMENT, a, 5.2, d1 - 1.5, d1, CREST - 0.35, CREST + 0.15, CONCRETE, 6.0)
+        self.block(m, CEMENT, a, 4.0, d1 - 0.8, d1, CREST - 1.0, CREST - 0.35, CONCRETE, 6.0, skip=("top",))
+        a, w, z = 85.7, 2.3, CREST + 0.15
+        g1 = (106, 112, 116)
+        off = lambda s: a + s * deg(w / 2)
+        post = lambda s, q, z0, z1, r=0.08, mesh=m: mesh.tube(METAL, [P(off(s), q, z0), P(off(s), q, z1)], r, g1, k=4)
+        inner = d1 + 0.45
+        for s in (-1, 1):                                              # four legs on the walk, two of them the gate over it
+            for q in (d1 + 0.05, inner):
+                post(s, q, z - 0.02, z + 3.3)
+            post(s, inner, z + 3.3, z + 6.4, 0.07, d)
+            d.tube(METAL, [P(off(s), d1 + 0.05, z + 0.3), P(off(s), inner, z + 3.0)], 0.03, g1, k=4)
+        self.block(d, METAL, a, w + 0.2, inner - 0.08, inner + 0.08, z + 6.3, z + 6.45, g1)
+        # the upper floor, out over the valley, with its railing, and the ladder
+        q0 = d1 - 5.4
+        self.block(m, METAL, a, w, q0, inner + 0.3, z + 3.3, z + 3.42, (128, 134, 138))
         for s in (-1, 1):
-            b = a + s * deg(h - 0.1)
-            self.block(self.m, METAL, b, 0.16, d0, d1, z - 0.5, z - 0.18, (92, 96, 98))
-            for zz in (z + 0.55, z + 1.1):
-                self.block(self.m, METAL, b, 0.05, d0, d1, zz - 0.025, zz + 0.025, STEEL)
-            for d in np.linspace(d0 + 0.05, d1, 4):
-                self.block(self.d, METAL, b, 0.06, d - 0.03, d + 0.03, z, z + 1.1, STEEL, skip=("bottom",))
-            for d in (d0 + 0.6, d1 - 0.4):                                # struts back to the wall
-                p, q = P(b, d, z - 0.4), P(b, float(valley_side(a, z - 3.2)) + 0.05, z - 3.2)
-                self.d.tube(METAL, [p, q], 0.06, (92, 96, 98), k=6)
-        for zz in (z + 0.55, z + 1.1):
-            for s in (-1, 1):
-                self.block(self.m, METAL, a + s * deg(h / 2 + 0.45), h - 0.9, d0, d0 + 0.05, zz - 0.025, zz + 0.025, STEEL)
+            self.block(m, METAL, off(s), 0.14, q0 - 0.6, inner + 0.3, z + 3.08, z + 3.3, g1)
+            for zz in (0.55, 1.05):
+                self.block(d, METAL, off(s), 0.045, q0, inner + 0.3, z + 3.42 + zz - 0.02, z + 3.42 + zz + 0.02, STEEL)
+            for q in np.linspace(q0 + 0.03, inner + 0.25, 5):
+                d.tube(METAL, [P(off(s), q, z + 3.42), P(off(s), q, z + 4.47)], 0.025, STEEL, k=4)
+            d.tube(METAL, [P(off(s * 0.4), inner + 1.1, z), P(off(s * 0.4), inner + 0.25, z + 3.4)], 0.04, STEEL, k=4)
+            d.tube(METAL, [P(off(s), inner, z + 6.35), P(off(s), q0 + 0.1, z + 4.4)], 0.018, (230, 140, 40), k=4)
+        for zz in (0.55, 1.05):
+            self.block(d, METAL, a, w, q0 - 0.02, q0 + 0.02, z + 3.42 + zz - 0.02, z + 3.42 + zz + 0.02, STEEL)
+        # the jump-off board under it, hung from the upper floor
+        self.block(m, METAL, a, 1.8, q0 + 0.1, q0 + 2.3, z + 0.35, z + 0.45, (232, 150, 40))
+        for s in (-1, 1):
+            for q in (q0 + 0.2, q0 + 2.2):
+                d.tube(METAL, [P(a + s * deg(0.85), q, z + 0.45), P(a + s * deg(0.85), q, z + 3.1)], 0.03, g1, k=4)
+        for s, L in ((-0.5, 30.0), (0.35, 46.0)):                      # two ropes left hanging
+            d.tube(METAL, [P(a + s * deg(1.0), q0 - 0.4, z + 3.1), P(a + s * deg(1.0), q0 - 0.4, z - L)], 0.025, (226, 196, 90), k=4)
+        # the banner over the road, on the tower and on a lattice post by the parapet
+        far = float(edge(OUT_HI, a)) - 0.35
+        b = a - deg(w / 2 + 0.15)
+        for k in (-0.22, 0.22):
+            for q in (-0.22, 0.22):
+                m.tube(METAL, [P(b + deg(k), far + q, z - 0.02), P(b + deg(k), far + q, z + 7.4)], 0.03, STEEL, k=4)
+        for i in range(12):
+            q = 0.22 if i % 2 else -0.22
+            d.tube(METAL, [P(b - deg(0.22), far + q, z + 0.6 * i), P(b - deg(0.22), far - q, z + 0.6 * i + 0.6)], 0.016, STEEL, k=4)
+            d.tube(METAL, [P(b + deg(0.22), far + q, z + 0.6 * i), P(b + deg(0.22), far - q, z + 0.6 * i + 0.6)], 0.016, STEEL, k=4)
+        for zz in (4.75, 7.35):
+            d.tube(METAL, [P(b, inner, z + zz), P(b, far, z + zz)], 0.04, STEEL, k=4)
+        for s in (-1, 1):                                              # read from both sides
+            n = P(b + s * 0.1, 0, 0) - P(b, 0, 0)
+            n /= np.linalg.norm(n)
+            u0, u1 = (inner + 0.1, far - 0.3) if s < 0 else (far - 0.3, inner + 0.1)
+            v = [P(b, u0, z + 4.8) + n * 0.03, P(b, u1, z + 4.8) + n * 0.03, P(b, u1, z + 7.3) + n * 0.03, P(b, u0, z + 7.3) + n * 0.03]
+            d.quad("mp_kit_atlas", v, n, A.uv("salto"), (255, 255, 255))
+        v = [P(off(-1.02), q0 + 0.4, z + 3.5), P(off(-1.02), q0 + 2.0, z + 3.5), P(off(-1.02), q0 + 2.0, z + 4.5), P(off(-1.02), q0 + 0.4, z + 4.5)]
+        d.quad("mp_kit_cloth", v, P(a - 0.1, 0, 0) - P(a, 0, 0), A.uv("bandiera"), (255, 255, 255))
 
 
 # ------------------------------------------------------------------ pictures
@@ -375,27 +460,42 @@ def noise(rng, h, w, cells):
     return np.asarray(Image.fromarray(a).resize((w, h), Image.BICUBIC))
 
 
+FOOTLINE = []                          # (a, z): the ground along the foot of the front (lower), for the damp on the concrete
+
+
 def wall_picture(rng, w=4096, h=2048):
-    """The front as one picture (225 m x 221 m): the pours 3 m high, the blocks 16 m wide, water marks, the damp foot."""
+    """The front as one picture (225 m x 221 m) after the free photos: pale grey, the joints of the 16 m blocks, the pours 3 m high,
+    white and black runs of water, and the dark damp wedge that follows the rock on both sides."""
     from PIL import Image
-    k = np.zeros((h, w), np.float32)
     mx, my = w / 225.0, h / (CREST - 252.0)
     row, col = (np.arange(h) / (3.0 * my)).astype(int), (np.arange(w) / (16.07 * mx)).astype(int)
-    k += rng.normal(0, 3.2, (row.max() + 1, col.max() + 1)).astype(np.float32)[row][:, col]
-    k += noise(rng, h, w, (24, 26)) * 3.0 + noise(rng, h, w, (160, 180)) * 1.8 + noise(rng, h, w, (700, 1400)) * 1.6
-    # water marks: from the crest and from the joints of the pours downwards
+    k = rng.normal(0, 1.1, (row.max() + 1, 1)).astype(np.float32)[row] + rng.normal(0, 2.0, col.max() + 1).astype(np.float32)[col][None]
+    k = k + noise(rng, h, w, (10, 14)) * 2.5 + noise(rng, h, w, (30, 700)) * 2.6 + noise(rng, h, w, (700, 1400)) * 1.8
     y = np.arange(h, dtype=np.float32)[:, None]
+    # runs from the crest
     marks = noise(rng, 1, w, (1, 520))[0] * 0.6 + noise(rng, 1, w, (1, 1500))[0] * 0.5
-    k -= np.clip(marks, 0, 3)[None] * 8.0 * np.exp(-y / (26 * my))
-    for _ in range(260):
-        x, y0, ln, ww = rng.integers(0, w), rng.integers(0, h * 0.8), rng.uniform(6, 40) * my, int(rng.uniform(0.2, 1.4) * mx) + 1
-        s = rng.choice([-1, -1, 1]) * rng.uniform(3, 11)
+    k -= np.clip(marks, 0, 3)[None] * 9.0 * np.exp(-y / (22 * my))
+
+    def run(x, y0, ln, ww, s):
         n = int(min(ln, h - y0))
-        k[y0:y0 + n, x:x + ww] += (s * (1 - np.arange(n) / ln)[:, None] ** 1.5).astype(np.float32)
-    k[(np.arange(h) % (3.0 * my)) < 1.0] -= 7
-    k[:, (np.arange(w) % (16.07 * mx)) < 1.3] -= 15
-    damp = np.clip((y / h - 0.72) / 0.28, 0, 1) ** 1.5
-    im = np.stack([184 + k - 34 * damp, 182 + k - 26 * damp, 173 + k - 34 * damp], -1)
+        if n > 4 and 0 <= x < w - ww:
+            k[y0:y0 + n, x:x + ww] += (s * np.clip(np.arange(n) / 6.0, 0, 1) * (1 - np.arange(n) / ln) ** 0.8)[:, None].astype(np.float32)
+    for _ in range(420):                                              # white lime, anywhere
+        run(int(rng.integers(0, w)), int(rng.integers(0, h * 0.85)), rng.uniform(4, 26) * my, int(rng.uniform(0.1, 0.5) * mx) + 1, rng.uniform(5, 17))
+    for _ in range(26):                                               # black, out of the joints
+        j = int(rng.integers(1, 14) * 16.07 * mx + rng.normal(0, 0.8) * mx)
+        run(max(j, 0), int(rng.uniform(0.05, 0.75) * h), rng.uniform(8, 45) * my, int(rng.uniform(0.15, 0.6) * mx) + 1, -rng.uniform(30, 75))
+    k[(np.arange(h) % (3.0 * my)) < 1.0] -= 5
+    k[:, (np.arange(w) % (16.07 * mx)) < 2.2] -= 20
+    # the damp wedge along the rock
+    a = GATES[0][1] + (GATES[1][0] - GATES[0][1]) * np.arange(w) / w
+    fa, fz = FOOTLINE[-1] if FOOTLINE else (np.array([53.0, 84.0, 114.0]), np.array([400.0, 260.0, 400.0]))
+    foot = np.interp(a, fa, fz)
+    edge_ = 38 + 26 * np.abs(a - MID) / 30 + noise(rng, 1, w, (1, 60))[0] * 9 + noise(rng, 1, w, (1, 700))[0] * 9
+    over = CREST - y / my - foot[None]
+    damp = np.clip(1.15 - over / np.maximum(edge_, 6)[None], 0, 1) ** 0.7 * (0.75 + 0.25 * np.clip(noise(rng, h, w, (24, 900)), -1, 1))
+    im = np.stack([(204 + k) * (1 - 0.52 * damp), (200 + k) * (1 - 0.53 * damp), (188 + k) * (1 - 0.53 * damp)], -1)
+    im[..., 2] -= 7 * np.clip(noise(rng, h, w, (8, 20)), 0, 1.5) * (1 - damp)                # a breath of ochre
     return Image.fromarray(np.clip(im, 0, 255).astype(np.uint8))
 
 
@@ -415,14 +515,17 @@ def textures():
     rng = np.random.default_rng(1965)
     files = kit.base_files(rng)
     files["muro"], files["cemento"] = wall_picture(rng), cement_picture(rng)
-    A = kit.dr.Atlas(1024)
-    side.cells(A, rng)
+    files["ringhiera"], files["lamiera"] = around.bars_picture(), around.sheet_picture()
+    A = kit.dr.Atlas(2048)
+    around.cells(A, rng)
     return files, A
 
 
 def materials(group, rel):
     t = lambda k: f"/levels/{LEVEL_NAME}/{rel}/t_{group}_{k}.png"
     return kit.materials(group, rel) + [
+        bng.material(f"mp_{group}_ringhiera", color_map=t("ringhiera"), roughness=0.45, metallic=0.3, alpha_test=90, ground_type="METAL"),
+        bng.material(f"mp_{group}_lamiera", color_map=t("lamiera"), roughness=0.4, metallic=0.4, vert_color=True, ground_type="METAL"),
         bng.material(f"mp_{group}_muro", color_map=t("muro"), roughness=0.92, ground_type="ASPHALT"),
         bng.material(f"mp_{group}_cemento", color_map=t("cemento"), roughness=0.92, vert_color=True, ground_type="ASPHALT")]
 
@@ -431,7 +534,7 @@ def materials(group, rel):
 def footprint():
     """The polygon of dati/luoghi_ticino.json: the dam with its chutes."""
     aa = np.linspace(*ENDS, 45)
-    lo = np.where(in_gate(aa), -28.0, -7.0)
+    lo = np.where(in_gate(aa), -33.0, -7.0)
     return shapely.Polygon(np.round(np.r_[np.c_[xy(aa, np.full(45, 20.0))], np.c_[xy(aa, lo)][::-1]], 1))
 
 
@@ -442,7 +545,7 @@ def yard_area():
 def old_pieces(P3):
     """Which points of the level's road, wall and paint shapes are the old dam's."""
     a, d = polar(P3[..., 0], P3[..., 1])
-    dam = (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -28.0, -13.5)) & (P3[..., 2] > FOOT - 30)
+    dam = (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -33.0, -13.5)) & (P3[..., 2] > FOOT - 30)
     # the torn plates of the lay-bys beside the ends, and what hung on the banks under the walks
     hi, lo = (np.array([v[:2] for t in T for v in t]).T for T in (YARDS, WALKS))
     bank = ((a > 34.9) & (a <= OLD[0])) | ((a >= OLD[1]) & ((a < 134.6) | ((a < 136.0) & (d > 6.0))))
@@ -471,10 +574,10 @@ def clean(zi, lv):
             V = got[0] + pos
             if "surfaces" in f:
                 for _, T in got[4]:
-                    side.keep_surface(V[T[:, 0].reshape(-1, 3)])
-            if not (old_pieces(V) | side.old_paint(V)).any():
+                    around.keep_surface(V[T[:, 0].reshape(-1, 3)])
+            if not old_pieces(V).any():
                 continue
-            s2, n, _ = kit.dr.rewrite_dae(s, pos, (lambda P3: old_pieces(P3) | side.old_paint(P3)) if "markings" in f else old_pieces)
+            s2, n, _ = kit.dr.rewrite_dae(s, pos, old_pieces)
             if n:
                 gone += n
                 if "<triangles" in s2:
@@ -501,7 +604,8 @@ def core(a, d, H):
     # the body: a ridge under the lake side, nothing in front of it
     out = np.where(inside & ~gate & (d > front + reach), np.minimum(H, np.maximum(top - 1.0, 405.0)), out)
     out = np.where(inside & gate & (d > 0.0), np.minimum(H, np.maximum(np.minimum(top, SILL) - 2.0, 405.0)), out)
-    out = np.where(inside & gate & (d <= 0.0) & (d > -28.5), np.minimum(H, chute_z(np.clip(d - 1.0, -27, -2)) - 1.6), out)
+    lip, floor = slides_at(a, d - 1.0)                                # under the slides, and a step before each lip
+    out = np.where(inside & gate & (d <= 0.0) & (d > lip - 1.0), np.minimum(H, floor - 1.6), out)
     return out, inside & ~gate & (d <= front + reach) & (d > -10.0)
 
 
@@ -517,6 +621,7 @@ def lower(zi, lv):
     aa = np.linspace(*ENDS, 400)
     line = [map_coordinates(H, [(y - Y[0, 0]) / ter.sq, (x - X[0, 0]) / ter.sq], order=1) for x, y in (xy(aa, np.full(400, q)) for q in (-11.0, -17.0))]
     z0, z1 = (gaussian_filter1d(v, 4) for v in line)
+    FOOTLINE.append((aa, z1))
     rise = np.clip((z0 - z1) / 6.0, 0, 1.2)
     N = np.where(foot, np.minimum(H, np.interp(a, aa, z0) + np.interp(a, aa, rise) * np.clip(d + 11.0, 0, 6)), N)
     for yard in YARDS:                                                   # under the plates of the lay-bys
@@ -555,7 +660,7 @@ def plants(zi, lv, T):
         k = (a > ENDS[0] - 0.5) & (a < ENDS[1] + 0.5) & (d > -30) & (d < 22)
         if not k.any():
             continue
-        body = (d > np.where(in_gate(a, 0.7), -28.5, -8.5)) & (d < 19)
+        body = (d > np.where(in_gate(a, 0.7), -33.0, -8.5)) & (d < 19)
         z = on_ground(T, p[:, 0], p[:, 1])
         bad = k & (body | (p[:, 2] > z + 1.5))
         if bad.any():
@@ -632,7 +737,7 @@ def diga_step(root, report=None):
     new[f"{lv}/{DONE}"] = json.dumps({"terrain_vertices": nv, "old_triangles": cut, "plants": np_, "water_blocks": nw}).encode("utf-8")
     write(zi, new)
     print(f"diga_verzasca: {cut} triangles of the old dam, {np_} rocks and plants away, {nv} terrain vertices, {nw} water blocks", flush=True)
-    kit.run_step(GROUP, [Diga, side.ContraSide], textures, root, report, 400, near=60, mats=materials)
+    kit.run_step(GROUP, [Diga, around.ContraSide], textures, root, report, 400, near=60, mats=materials)
     return 0
 
 

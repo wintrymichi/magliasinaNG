@@ -2331,3 +2331,29 @@ Errors on the way:
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 - A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
   base; the final one starts only when no zone is still being uploaded.
+
+## The Verzasca dam by hand (2026-12-26, step `diga_verzasca`, zone ti_0_3; renders and tests only, not seen in the game)
+
+`diga_verzasca.py` (the dam) and `diga_dintorni.py` (information building, car park, railing, barrier). Works with
+`swap_buildings.py` in about 20 s; 23,600 triangles, one shape with collision and one without. Credits: docs/verzasca_foto.md.
+
+- **Everything on a circle goes in a polar frame** (degrees, metres out of the crest's circle). The aerial picture unrolled in the
+  same frame gave the piers and lips of the spillways at once; the height model is empty there (it only interpolates).
+- **First version of the spillways was wrong**: one wide slide a side, drawn before the photos came. The real ones are six slides
+  between ribs whose lips step down towards the arch, each with a flared wall. Do not finish such a detail before the photos.
+- **The terrain cannot be the dam, nor go away**: from afar, before the shape is loaded, the valley must stay shut. A ridge of the
+  terrain stays inside the body (`core`), a test holds it there. The ground at the foot also kept the old wall's paint layer.
+- **The lake's last WaterBlock came out of the front.** Blocks are upright boxes: it is cut into strips that end inside the
+  body (`pieces`). `region.py unify_water` keeps a zone's own blocks only where a 25 m square is wet and dry: look at the
+  water in front of and behind the dam once the base is made.
+- **The level's roads lean 7 % towards the valley at the dam's ends**: a level crest made a step of 0.3 m on one side. Sample the
+  old road's surface at the joint and blend (`deck`).
+- **`zone_steps.PLACES` must hold everything the step cuts**: swap_buildings gives a stand-in .dae only to the shapes near that
+  box, and the step silently leaves the others as they are (the paint on the car park).
+- **Paint on a sloping yard is laid on the yard's own triangles** (`lot_z`): a table of heights sank under it in half of the bays.
+- Mistakes that cost a run: `for Y in ...` over the terrain window's `Y`; one name for a material and a tuple; a step placed before
+  `rock_faces`, which would have put its rocks on the dam; an atlas of 1024 px too small (`Atlas.put` does not complain, the cells
+  overlap and signs show pieces of others).
+- Reservoir: 416.9 m as in the survey (it was low then); full is 470 m. Not changed: the shores of the zone would have to follow.
+- Not from this step: the gap in the stone wall east of the tunnel mouth (-1820, 22585) was there before.
+
