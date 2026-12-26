@@ -1225,6 +1225,9 @@ def open_junction(tb, parts, tubes):
                 continue
             k = np.where(box)[0]
             hit = inside_inner(ot, c[k])
+            if ZONE and m == "mp_road_asphalt" and tb.length >= ot.length:
+                # the carriageway of the tube goes on over the mouth of a lower branch: 3 m of it were missing in the Steglauitunnel
+                hit &= np.abs(c[k, 2] - ot.floor[ot.local(c[k, :2])[2]]) > 1.5
             if tb.length < ot.length and m in ("mp_road_asphalt", "mp_ballast", "mp_tunnel_walk"):
                 s, n, i = ot.local(c[k, :2])
                 z = c[k, 2] - ot.floor[i]
@@ -1318,6 +1321,31 @@ def twin_heads(tubes, reach=40.0):
                     lim = float(np.min(np.abs(side))) - ot.hw - TWIN_GAP - ot.grow - (tb.half[i] - tb.cw / 2)
                     cur = tb.head_w[e][sg]
                     tb.head_w[e][sg] = lim if cur is None else min(cur, lim)
+
+
+def branches(tubes):
+    """Ticino zones: a road tube that ends inside a longer one is a branch of it (chain finds only those whose lines share a node):
+    it opens into it, without a portal of its own there. Beside the Brueggwaldbodengalerie the headwall of a side road stood in the
+    gallery and its carriageway was missing (ti_m3_9, -22759, 72660, 2026-12-26). Before join. Returns how many ends."""
+    n = 0
+    for tb in tubes:
+        for e, i in ((0, 0), (1, -1)):
+            if tb.kind != "road" or tb.joined[e]:
+                continue
+            p = tb.P[i:i + 1 or None] + [0, 0, 1.0]
+            for ot in tubes:
+                if ot is not tb and ot.kind == "road" and ot.length > tb.length and ot.group != tb.group and \
+                        np.all(ot.P[:, :2].min(0) - 10 < p[0, :2]) and np.all(ot.P[:, :2].max(0) + 10 > p[0, :2]) and \
+                        inside_inner(ot, p, -0.5)[0] and abs(float(ot.floor[ot.local(p[:, :2])[2][0]]) - float(tb.floor[i])) < 1.5:
+                    old = tb.group
+                    for other in tubes:
+                        if other.group == old:
+                            other.group = ot.group
+                    tb.joined[e] = True
+                    n += 1
+                    print("tunnels: %s at %s opens into the tube beside it" % (tb.props.get("OBJEKTART"), p[0, :2].round().tolist()), flush=True)
+                    break
+    return n
 
 
 def low_heads(tubes, over):
@@ -1705,6 +1733,8 @@ def tunnels_step(root, report=None):
     if not cand:
         print("tunnels: none in the level", flush=True)
         return res
+    if ZONE:
+        res["branches"] = branches(cand)
     ends = np.array([tb.P[i, :2] for tb in cand for i in (0, -1)])
     tops = Tops(lv, ends)
     outside = Outside.load()

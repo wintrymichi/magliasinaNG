@@ -2315,6 +2315,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   carriageway take the smoothed ground (FILL_OFF, SUNK), there the rock: towers of asphalt up to 12 m at the edge (ti_1_6, 10451, 48280), 30 m spikes at the foot of a
   dam (10863, 48275). network_mesh.off_the_cliff: paved cells on ground steeper than CLIFF keep to the nearest paving on flat ground, and rock does not bleed into
   the smoothed ground in front. Tried on all of ti_1_6 with the zone's work files (zone_probe): steep cells halved, lanes changed by 0.37 m at most.
+  Not enough: the first zone built with it still had spikes 7 m high there. The cells were right, `not_sunk` lifted the mesh to the ground again: the cells on rock now count as `S.lane`.
+  Lesson: check the triangles (tile.py on the work files prints the surface along the lines), not only the raster.
   Render trap: green blades beside a mountain road were the hill seen from INSIDE (the camera stood under the ground): read the .ter height at the camera first.
 - **Guard rails lying in the bank (2026-12-26)**: 750 m of the motorway at Maroggia (ti_1_m2, 8949, -9454), rails placed at the edge of the asphalt where the slope
   starts right there: only the back of the beam showed. rails_fix opens the rail where the ground stands more than BURIED over the edge. To count them: height of the
@@ -2341,6 +2343,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the middle, and a jamb stood in the other lane (`Outside`: a two-way tube starts between them). swissTLM3D ends the short tunnel of a house on the axis of the
   street: 8 m of concrete across the street (ti_m1_2, -5494, 20733); `Tube.trim` moves the portal back into the hill, up to TRIM m. The class "Verbindung"
   only joins the lines of one road and crosses it: never count it as a road that passes. A headwall under a bridge stood 1.7 m out of its carriageway (Chiasso, 12870, -16766): `low_heads`.
+- **Side roads that open into a gallery (Schoellenen, ti_m3_9, 2026-12-26)**: the carriageway of the Steglauitunnel was missing for 3 m over the mouth of a branch whose floor lies
+  0.2 m lower (`open_junction` took it for something standing in the branch); it stays now. A side road that ends inside a gallery without sharing a node with its line was a tunnel
+  of its own, with a headwall in the gallery and its cut through the floor: `tunnels.branches` joins it.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,

@@ -54,3 +54,28 @@ def test_the_headwall_stays_under_the_road_over_the_portal(tube):
     road[:, 2] = 120.0
     tunnels.low_heads([tube], road)
     assert tube.head_up_at == [tube.head_up] * 2
+
+
+def test_a_side_road_opens_into_the_gallery():
+    a = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[-60, 0, 100.0], [60, 0, 100]], group=0)
+    b = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, [[1, 2.5, 99.6], [1, 40, 98]], group=1)
+    far = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, [[30, 2.5, 92.0], [30, 40, 92]], group=2)       # passes under it
+    assert tunnels.branches([a, b, far]) == 1
+    assert b.joined == [True, False] and b.group == 0 and far.group == 2 and a.joined == [False, False]
+
+
+def test_the_carriageway_goes_on_over_the_mouth_of_a_branch(monkeypatch):
+    import road_mesh
+    monkeypatch.setattr(tunnels, "ZONE", {"name": "test"})
+    a = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[-40, 0, 100.0], [40, 0, 100]], group=0)
+    b = tunnels.Tube("road", {"OBJEKTART": "4m Strasse"}, [[0, 0, 99.8], [1, 9, 99.3]], (True, False), 0)
+    tubes, mats = [a, b], tunnels.materials()
+    a.live, b.live = [True, True], [False, True]
+    parts = [tunnels.build_tube(t, mats) for t in tubes]
+    for t, p in zip(tubes, parts):
+        tunnels.open_junction(t, p, tubes)
+    s = road_mesh.TriSurface(np.concatenate([p["mp_road_asphalt"] for p in parts]))
+    x = np.arange(-20, 20, 0.25)
+    for y in (-2.0, 0.0, 2.0):
+        z = s.height(x, np.full(len(x), y), mode="near", zhint=np.full(len(x), 100.0))
+        assert np.all(np.abs(z - 100.0) < 0.3)

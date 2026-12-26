@@ -780,9 +780,9 @@ class Network:
             if deep.any():
                 r, c = np.nonzero(deep)
                 lane[r, c] = self.under_a_bridge(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, G[r, c])
+            if rock is not None:                # the foot of a cliff: the paving ends in it, it does not climb it (nor in not_sunk)
+                lane |= rock
             low &= ~lane
-        if rock is not None:                    # the foot of a cliff: the paving ends in it, it does not climb it
-            low &= ~rock
         Z[low] = Dlo[low]
         G[low] = FILLED
         # v3.0 fix round: the cells beside the strip of a line (its mesh outside the survey polygons, at the line's
