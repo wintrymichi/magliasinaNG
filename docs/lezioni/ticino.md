@@ -2577,3 +2577,25 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
 - Checked with `swap_buildings.py` on a copy of the finished zone, renders, `level_check` (no fault), pytest. **Not seen in the game**: look at
   the step between asphalt and slabs, the arcades, the tables on the two lake terraces, the light on the pines, and the fps (about 125,000
   triangles in all).
+## The Gotthard Pass by hand (2026-12-26, step `gottardo`; renders and tests only, not seen in the game)
+
+- Files: `gottardo.py` (step), `gottardo_kit.py` (roofs as the lower of planes, walls, materials), `gottardo_case.py` (ten buildings),
+  `gottardo_dintorni.py` (monuments, chapel of the dead, square, snow wall), `gottardo_laghi.py`, `gottardo_rocce.py`. Zone ti_m3_8, goes on
+  a finished zone with `swap_buildings.py ROOT --steps gottardo` in 18 s. Photos: `docs/gottardo_foto.md`.
+- **Small lakes have no water in ANY zone**: water.build fills only the largest one, the others are bare ground with the lake's outline.
+  `gottardo_laghi.lakes(root, box)` digs the bed and puts the water blocks for every flat patch of the layer Mud in a box; it has nothing
+  of the Gotthard in it and can be used elsewhere. Lone high vertices of the measure near a quay stood out of the water as a row of
+  small islets: dry spots under 20 m2 go under now.
+- At 2,100 m the forest steps had put trees and shrubs; the step takes the trees above 1,950 m out in its box.
+- The survey draws terraces, court walls and snow walls as houses of their own, not as parts of the house: cutting by the house's
+  outline left strips standing (a salmon wall before the hotel, ends of the barracks). After the first run list what is left of the old
+  shapes in the place, by connected pieces, and give the houses an extra area to cut (`OLD`).
+- Two huts and the chapel of the dead were first placed by eye from the orthophoto, 2 to 5 m off: take the position from the
+  survey's own pieces, which stand in the level.
+- Boulders: the height of the ground at the stone's centre is not enough, on a slope the low side floats. Take the lowest ground under
+  the stone's width.
+- render3d drew `italy_rockface_*` forest items as 10 m trees (unknown name = tree). They are lumps of their true box now
+  (render3d_models.py), so rock steps can be judged in the renders.
+- gottardo.py alone on a compiled level cuts nothing, because the houses are .cdae: always through swap_buildings.py.
+- Wikimedia Commons answers 429 after some tens of pictures: foto_libere.py waits and goes on. A run without the wait gave a
+  release with half the photos and no error.

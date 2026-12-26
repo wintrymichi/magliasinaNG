@@ -22,7 +22,7 @@ def test_malcantone_has_no_places():
 def test_places_file():
     for p in json.load(open(os.path.join(DATI, "luoghi_ticino.json")))["places"]:
         poly = shapely.Polygon(p["poly"])
-        assert poly.is_valid and p["kind"] in ("castle", "lugano", "bellinzona", "chiasso", "locarno", "morcote", "madonna_sasso", "cadenazzo", "mendrisio", "liceo_mendrisio", "mendrisio_centro", "icec", "trevano")
+        assert poly.is_valid and p["kind"] in ("castle", "lugano", "bellinzona", "chiasso", "locarno", "morcote", "madonna_sasso", "cadenazzo", "gottardo", "mendrisio", "liceo_mendrisio", "mendrisio_centro", "icec", "trevano")
         for k in ("windows", "plain", "false_above"):
             for q in p.get(k, []):
                 assert shapely.Polygon(q).is_valid and shapely.Polygon(q).intersects(poly), (p["name"], k)
