@@ -39,6 +39,7 @@ above. `testshape.py` writes an asymmetric box to check that on the engine befor
 | `environment.json` | water bodies, spawn points, ground cover definitions, sky and time of day |
 | `materials.json`, `textures/` | the materials the exported meshes use, with the level's own textures copied |
 | `gameplay/*.json` | road graph with lanes, stop/give-way points, radars and the Swiss sanctions, time trials, parking spots, petrol stations, places (`gameplay.py`): read by the game at run time |
+| `gameplay/railway.json`, `lake.json`, `grotti.json` | line, stations and crossings of the train; boat courses, landing stages and moorings; places of the grotti (`locallife.py`) |
 | `game_assets.json`, `GAME_ASSETS.md` | everything that points to BeamNG's own files and must be replaced |
 
 The terrain is not resampled: 8161 x 8161 vertices of the original 1.5 m grid are cut out (31 vertices less per side

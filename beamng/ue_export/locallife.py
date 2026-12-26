@@ -298,6 +298,57 @@ COURSES = [
 CLEAR = {"ship": 16.0, "motor": 35.0, "sail": 45.0}       # m kept from the shore where there is room
 
 
+def moorings(level, count=7):
+    """Free water beside the lake's piers, where the player finds a boat to drive: [(x, y, heading in degrees)]."""
+    H, _, _, x0, y0, sq = level.terrain()
+    piers = []
+    for o in level.of_class("TSStatic"):
+        name = o.get("shapeName", "")
+        if "/lake/lake_" not in name:
+            continue
+        for part in shapes.read_shape(level.shape_file(name)).values():
+            piers.append(part.V + np.asarray(o.get("position", [0, 0, 0]), float))
+    V = np.concatenate(piers)
+    V = V[(V[:, 2] > WATER - 0.5) & (V[:, 2] < WATER + 4)]
+    c = 0.75
+    lo = V[:, :2].min(0) - 12
+    ij = ((V[:, :2] - lo) / c).astype(int)
+    shape = ij.max(0) + 20
+    solid = np.zeros(shape, bool)
+    solid[ij[:, 0], ij[:, 1]] = True
+    solid = ndi.binary_closing(solid, iterations=2)
+    lab, _ = ndi.label(solid)
+    size = np.bincount(lab.ravel()) * c * c
+    size[0] = 0
+    pier = (size >= 8)[lab]                                # the piers; smaller pieces are piles, buoys, boats
+    gx, gy = lo[0] + (np.arange(shape[0]) + 0.5) * c, lo[1] + (np.arange(shape[1]) + 0.5) * c
+    bed = np.asarray(H[np.ix_(np.clip(np.round((gy - y0) / sq).astype(int), 0, H.shape[0] - 1),
+                              np.clip(np.round((gx - x0) / sq).astype(int), 0, H.shape[1] - 1))]).T
+    ground = bed > WATER - 0.8
+    free = ndi.distance_transform_edt(~(solid | ground)) * c
+    d_pier, near = ndi.distance_transform_edt(~pier, return_indices=True)
+    d_pier = d_pier * c
+    d_land = ndi.distance_transform_edt(bed < WATER + 0.1) * c
+    score = np.where((free > 2.0) & (d_pier < 3.2) & (d_land < 45), size[lab[near[0], near[1]]] ** 0.5 - d_land * 0.05, -np.inf)
+    out = []
+    while len(out) < count and np.isfinite(score.max()):
+        i, j = np.unravel_index(np.argmax(score), score.shape)
+        # along the pier: the direction with free water on both sides
+        best = max(range(0, 180, 15), key=lambda a: min(
+            free[np.clip(int(i + k * math.cos(math.radians(a)) / c), 0, shape[0] - 1),
+                 np.clip(int(j + k * math.sin(math.radians(a)) / c), 0, shape[1] - 1)] for k in (-3.2, -1.6, 0, 1.6, 3.2)))
+        ends = [free[np.clip(int(i + k * math.cos(math.radians(best)) / c), 0, shape[0] - 1),
+                     np.clip(int(j + k * math.sin(math.radians(best)) / c), 0, shape[1] - 1)] for k in (9, -9)]
+        if min(free[np.clip(int(i + k * math.cos(math.radians(best)) / c), 0, shape[0] - 1),
+                    np.clip(int(j + k * math.sin(math.radians(best)) / c), 0, shape[1] - 1)] for k in (-3.2, 3.2)) > 1.2:
+            out.append((float(gx[i]), float(gy[j]), best if ends[0] >= ends[1] else best - 180))
+            far = np.hypot(gx[:, None] - gx[i], gy[None] - gy[j]) < 180
+        else:
+            far = np.hypot(gx[:, None] - gx[i], gy[None] - gy[j]) < 1.5
+        score[far] = -np.inf
+    return out
+
+
 def export_lake(level, out_dir, log=print):
     H, _, _, x0, y0, sq = level.terrain()
     k = 4                                                  # 6 m cells
@@ -391,7 +442,10 @@ def export_lake(level, out_dir, log=print):
         Q = course(pts, CLEAR[kind], 45.0)
         low.append(clearance(Q).min())
         boats.append({"kind": kind, "speed": round(v * 100), "pts": [[round(x * 100), round(-y * 100)] for x, y in Q]})
-    _write(out_dir, "lake.json", {"format": FORMAT_VERSION, "level_cm": round(WATER * 100, 1), "boats": boats}, log)
+    berths = moorings(level)
+    log(f"moorings: {[(round(x), round(y), a) for x, y, a in berths]}")
+    _write(out_dir, "lake.json", {"format": FORMAT_VERSION, "level_cm": round(WATER * 100, 1), "boats": boats,
+                                  "moorings": [{"pos": [round(x * 100), round(-y * 100)], "yaw": -a} for x, y, a in berths]}, log)
     log("lake: " + ", ".join(f"{b['kind']} {len(b['pts']) * 5} m (shore {c:.0f} m)" for b, c in zip(boats, low)) + f"; calls {calls}")
     return boats, big, (ox, oy, cell)
 
