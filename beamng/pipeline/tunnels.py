@@ -956,6 +956,19 @@ class Tube:
 
 
 # ------------------------------------------------------------------ the step
+APRON_DROP = 0.8
+
+
+def apron_corners(corners, ter):
+    """The outer corners of an apron on the ground there, where it lies lower than the grade of the road (by APRON_DROP at most):
+    on a yard that falls to one side the plate stood over the paving as a bar of concrete 0.5 m high (ti_1_1, 8228, 8667)."""
+    out = []
+    for c in corners:
+        g = float(np.min(ter.sample(c[:1], c[1:2])))
+        out.append(np.r_[c[:2], np.clip(g - 0.03, c[2] - APRON_DROP, c[2])] if np.isfinite(g) else c)
+    return out
+
+
 def build_tube(tb, mats, ter=None):
     """{material: triangles} of the tube, its portals and its deck."""
     out = {}
@@ -1035,12 +1048,24 @@ def build_tube(tb, mats, ter=None):
         drop = 0.0 if far is None else float(np.clip(np.interp(APRON, AHEAD, far) - tb.floor[st], -0.3, 0.3))
         d = np.r_[tb.T[st] * way * APRON, drop]
         a0, a1 = tb.frame(st, W, -0.03), tb.frame(st, -W, -0.03)
-        add("mp_ballast" if tb.kind != "road" else "mp_road_asphalt", up(np.array([[a0, a1, a1 + d], [a0, a1 + d, a0 + d]])))
+        edge = [a0 + d, a1 + d]
+        bed = "mp_ballast" if tb.kind != "road" else "mp_road_asphalt"
+        if ZONE and road and ter is not None:
+            edge = apron_corners(edge, ter)
+            half = min(tb.cw / 2, W - 0.1)
+            m0, m1 = tb.frame(st, half, -0.03), tb.frame(st, -half, -0.03)
+            row, far_row = [a0, m0, m1, a1], [edge[0], m0 + d, m1 + d, edge[1]]
+            for k in range(3):
+                add(bed, up(np.array([[row[k], row[k + 1], far_row[k + 1]], [row[k], far_row[k + 1], far_row[k]]])))
+            skirt = [(a0, edge[0]), (edge[0], m0 + d), (m0 + d, m1 + d), (m1 + d, edge[1]), (edge[1], a1)]
+        else:
+            add(bed, up(np.array([[a0, a1, a1 + d], [a0, a1 + d, a0 + d]])))
+            skirt = [(a0, edge[0]), (edge[0], edge[1]), (edge[1], a1)]
         if ter is None:
             continue
         # its open edges go down FOOT under the lowest ground beside them, as the headwall's sides do: on the lake
         # side of the S portal the apron stood as a plate 1-1.5 m over the slope (laptop run 8)
-        for p, q in ((a0, a0 + d), (a0 + d, a1 + d), (a1 + d, a1)):
+        for p, q in skirt:
             t = np.linspace(0, 1, 6)[:, None]
             L = p[:2] + (q[:2] - p[:2]) * t
             g = float(np.min(ter.sample(L[:, 0], L[:, 1])))

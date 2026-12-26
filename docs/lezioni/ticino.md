@@ -2292,6 +2292,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   .ter at each rail piece of forest/italy_guardrails_basic (254 of 9,871 in that zone).
 - **A ledge in front of a portal (2026-12-26)**: the paving of the survey runs on under the hill at a portal and is lifted to the ground over it (network_mesh, SUNK);
   Tube.join took that for the road and the tunnel of Mergoscia started 1.2 m too high, with a step (ti_0_3, -3067, 23918). tunnels.no_ledge leaves such heights out.
+- A bar of concrete 0.5 m high beside the lane in front of an underpass (ti_1_1, 8228, 8667): the apron in front of the portal was a flat
+  plate as wide as the headwall on a yard that falls to one side. Its outer corners now lie down on the ground (`tunnels.apron_corners`).
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

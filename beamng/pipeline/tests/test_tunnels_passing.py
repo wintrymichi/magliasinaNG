@@ -303,3 +303,13 @@ def test_a_branch_opens_the_vault_no_more_than_its_width():
     assert n and 60 * 13 - 1.1 * inside < area < 60 * 13 - 0.6 * inside
     far = wall + [0, 100, 0]
     assert tunnels.carve(far, [branch])[1] == 0 and len(tunnels.carve(far, [branch])[0]) == 2
+
+
+def test_an_apron_lies_down_on_a_yard_that_falls_away():
+    class Yard:
+        def sample(self, x, y):
+            return np.asarray(x) * 0.1
+
+    import tunnels
+    low, high, deep = tunnels.apron_corners([np.array([-4.0, 0, 0]), np.array([4.0, 0, 0]), np.array([-40.0, 0, 0])], Yard())
+    assert abs(low[2] + 0.43) < 1e-9 and high[2] == 0 and deep[2] == -tunnels.APRON_DROP
