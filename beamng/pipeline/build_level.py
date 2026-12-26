@@ -1149,6 +1149,8 @@ FINISH = [
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
     ("airolo", "airolo", "airolo_step", {"report": True}),   # Airolo by hand: the station, the church, the houses along the main street
+    ("rivera", "rivera", "rivera_step", {"report": True}),   # Rivera by hand: the water park with its slides, the lower station of the Monte Tamaro gondola
+    ("tamaro_linea", "rivera_linea", "linea_step", {"report": True}),   # the ropes, pylons and cabins of that gondola up to Alpe Foppa (two zones)
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)

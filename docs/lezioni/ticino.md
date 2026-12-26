@@ -2342,3 +2342,24 @@ Errors on the way:
 - A car moved by a script stands on its brakes (`postCrashBrake` of the etk800): switch that controller off before the drive.
 - The account's usage limit stopped the night's work at 02:30 and nobody took it up again for four hours: start the long downloads and the
   test in the game early, not after the last build.
+
+## Rivera by hand: the water park and the Monte Tamaro gondola (2026-12-26, steps `rivera`, `tamaro_linea`; renders and tests only, not seen in the game)
+
+- What was wrong before: the survey's domes had stone walls and flat grey tops, the slides were not there at all (swissSURFACE3D and
+  swissBUILDINGS3D both leave them out), the gondola had no line.
+- **The orthophoto leans with the height**: here 0.13 m to the west and 0.03 m to the south for each metre above the ground. Things the
+  survey does not have (slides, posts) must be moved back by their own height, or they miss the dome they come out of.
+- Heights of the slides: from the length of their shadows on the orthophoto and from street photos. They are estimates (about 1 m).
+- **Round things need a normal at every corner** (`rivera_kit.soft`): `Mesh.tri` has one normal a triangle and shows every facet. The
+  panels of the membrane add the slope of their own bulge to the normal; the crease at the seam stays sharp.
+- The fitted height curve of the big dome mixed the free edge of the membrane with the gutter under it (r 1.1 to 1.2): the glass band
+  came out 0.7 m high instead of 2.5 m. Only the photo from the train showed it. Look from the ground at every side before drawing.
+- The first line of the gondola let the cabins pass 2.9 m over the motorway: a clearance of the ROPE is not the clearance of what hangs on
+  it (3.6 m more). `ROADS` names the spans over a road.
+- The chimney was not drawn: the vector across an upright line is zero (`rivera_kit.frames`), so the pipe had no width. Test in test_rivera.py.
+- The bollards stood 2.5 m inside the lane: the photo's camera position is not the road axis. Check hand-placed props against the nodes of
+  the AIRoads of the level.
+- The middle and the top station are houses of the level already: halls drawn over them were hidden in their walls and were taken out.
+- `tamaro_linea` writes to MG/landmarks, a **static group** of the streaming level (`static_groups`): each object goes whole into the slice of
+  the zone its position is in, and its shape is copied into the base. After it both slices (ti_0_2, ti_0_1) AND the base must be made again.
+- Wikimedia Commons answers 429 to the photo workflow for many minutes: ask for one place a job, the ones without Commons end first.
