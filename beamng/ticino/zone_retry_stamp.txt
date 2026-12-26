@@ -22,3 +22,4 @@
 2026-12-25T23:20:00Z ti_m1_2: streets of Locarno under the mound of the railway tunnel: finishing steps
 2026-12-25T23:58:00Z ti_1_m1: the box of an underpass stood across the lake road at Morcote: finishing steps
 2026-12-26T07:45:00Z ti_2_m3 ti_1_1 ti_1_3 ti_1_6: a try of the next version (v39) from the start
+2026-12-26T09:08:00Z ti_0_2 ti_m1_2 ti_2_3 ti_0_5 ti_1_m2 ti_1_2 ti_3_7 ti_0_3: second try of v39 (walls over lanes, portals) from the start
