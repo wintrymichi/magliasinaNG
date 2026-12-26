@@ -20,7 +20,7 @@ import facciate as fc
 from case_kit import Frame, PLASTER
 from facciate import DEPTH, STONE, arch, rect
 from locarno_case import materials, shared_textures, corners, house
-from lugano_riva import METAL, Extra, Row, atlas, eaves, even, floors, stone_balcony
+from lugano_riva import METAL, Extra, Row, atlas, eaves, even, floors
 from mendrisio_case import HILL_TREES, ORIGIN_Z, away, casa, cells as street_cells, clear_kinds, globe_lamp, posa, shops, take_props, tinta
 
 A0, B0 = (9568.8, -13283.8), (9553.7, -13269.24)             # the foot of the porch, u from the viewer's right to the left
