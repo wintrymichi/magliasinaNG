@@ -8,7 +8,6 @@ A finishing step of build_level.py (FINISH "gandria", after "morcote").
 """
 import importlib
 import sys
-import lugano_riva as lr
 import luoghi
 
 FRONTS, PARTS = ("ovest", "est", "alto"), ("ovest", "est", "alto", "riva")
@@ -22,13 +21,11 @@ def gandria_step(root, report=None):
     if bk.has(root, "gandria_riva"):
         print("gandria: the level has it already, nothing done", flush=True)
         return 0
-    facades = []
+    import gandria_riva
+    gandria_riva.sink(root)
     for k in PARTS:
         part = importlib.import_module(f"gandria_{k}")
-        if k == "riva":
-            lr.clear_trees(root, facades)
         getattr(part, f"{k}_step")(root, report and str(report).replace(".json", f"_{k}.json"))
-        facades += getattr(part, "FACADES", ())
     return 0
 
 

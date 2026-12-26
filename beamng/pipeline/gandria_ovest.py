@@ -78,7 +78,7 @@ def fiorito(f):
 def archetti(f):
     """The yellow double gallery on its arches, over the stone arch of the lane."""
     L, T = f.L, f.z1
-    Y = (222, 160, 44)
+    Y = (216, 164, 70)
     f.wall(f.z0, T - 6.0, GREY, RUBBLE, [(arch(L * 0.72, f.G + 3.2, 1.3, 2.6), "t_ombra"), (arch(L * 0.24, f.G + 3.3, 0.9, 2.2), "f_scura")], tile=4.0)
     for k, z in enumerate((T - 6.0, T - 3.0)):
         hs = [arch(L * (i + 0.5) / 3, z + 0.1, L / 3 - 0.3, 2.45) for i in range(3)]
@@ -164,6 +164,14 @@ def tre_archi(f, z):
         f.d.picture("mp_kit_cut", (a + c) / 2, DEPTH + 0.04, b, c - a, e - b, "+v", f.A, "f_tonda", off=0.01)
 
 
+def _before(c, a, b, v0, v1):
+    return [tuple(c.F.W(u, v, 0)[:2]) for u, v in ((a, v0), (b, v0), (b, v1), (a, v1))]
+
+
+# the closed boxes the survey makes of the boat sheds and of the stairs before the long house (gandria_riva builds the sheds)
+BUILDINGS = (*FACADES, gk.gone("Tettoie", _before(FACADES[0], -0.2, 27.2, 0.62, 9.0), 286.2))
+
+
 def pictures(A, rng):
     from PIL import Image, ImageDraw
     import facciate as fc
@@ -186,4 +194,4 @@ def pictures(A, rng):
 
 
 def ovest_step(root, report=None):
-    return bk.step("gandria_ovest", FACADES, gk.textures(1912, pictures), root, report, origin_z=272.0, near=60.0, mats=gk.materials)
+    return bk.step("gandria_ovest", BUILDINGS, gk.textures(1912, pictures), root, report, origin_z=272.0, near=60.0, mats=gk.materials)

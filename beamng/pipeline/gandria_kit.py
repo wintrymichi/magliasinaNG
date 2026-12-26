@@ -98,8 +98,7 @@ def pipe(f, m, z0=None):
 
 
 def loggia(f, m0, m1, z, h, back=(120, 104, 84), rail="ferro"):
-    """A dark open gallery under the roof: what is behind it is drawn, its posts and its railing are real. Call it before the wall? No:
-    it stands on the wall as a shallow frame."""
+    """A dark open gallery under the roof: what is behind it is drawn, its posts and its railing stand on the wall."""
     a, b = left(f, m1), left(f, m0)
     f.d.picture("mp_kit_atlas", (a + b) / 2, DEPTH, z, b - a, h, "+v", f.A, "ombra", off=0.03)
     for u in np.linspace(a + 0.07, b - 0.07, max(2, int(round((b - a) / 2.2)) + 1)):
@@ -160,7 +159,7 @@ def pergola(f, m0, m1, z, out, col=VINE, posts=True, seed=1, v0=DEPTH, thick=1.0
     rng = np.random.default_rng(seed)
     for u in np.arange(a + 0.1, b, 2.2):
         if posts:
-            d.tube(LIME, [W(u, v0 + out, f.G - 0.6), W(u, v0 + out, z)], 0.05, (120, 104, 84), k=5)
+            d.tube(LIME, [W(u, v0 + out, min(f.G - 0.6, 268.5)), W(u, v0 + out, z)], 0.05, (120, 104, 84), k=5)
         d.tube(LIME, [W(u, v0, z), W(u, v0 + out, z)], 0.035, (120, 104, 84), k=4)
     for u in np.arange(a, b, 0.62):
         for v in np.arange(v0 + 0.2, v0 + out + 0.1, 0.75):
@@ -199,7 +198,8 @@ def flag(f, m, z, cols, h=1.5, w=1.1, v=DEPTH + 0.3):
 
 class Tinte(bk.Reskin):
     """The walls of the survey the photos do not show from near, in the colours of their houses instead of the level's bright ones.
-    tones: [(polygon, colour, whether of field stones)]; the nearest plan gives a wall its colour. STONES: which of the two it writes."""
+    tones: [(polygon, colour, whether of field stones, top of its walls)]; the nearest plan that is high enough gives a wall its colour,
+    of two that share the wall the taller one. STONES: which of the two it writes."""
     tones, MAT, TILE, DROP, STONES = (), LIME, 2.0, (), False
     ZLO, ZHI = 1e6, 1e6                                      # cuts nothing but these walls
 
@@ -208,9 +208,9 @@ class Tinte(bk.Reskin):
 
     @classmethod
     def house(cls, c):
-        """The number in tones of the plan nearest to each point."""
+        """The number in tones of the house each point belongs to."""
         P = shapely.points(c[:, :2])
-        return np.argmin([shapely.distance(p, P) for p, _, _ in cls.tones], axis=0)
+        return np.argmin([np.maximum(shapely.distance(p, P), 0.4) + 5.0 * (c[:, 2] > top + 0.3) - 1e-3 * top for p, _, _, top in cls.tones], axis=0)
 
     @classmethod
     def takes(cls, c, mat):
@@ -225,14 +225,14 @@ class Tinte(bk.Reskin):
 
 
 def tinte(name, tones, stones=False, near=0.35):
-    U = shapely.unary_union([p.buffer(near) for p, _, _ in tones])
+    U = shapely.unary_union([p.buffer(near) for p, *_ in tones])
     x, y = U.centroid.coords[0]
     return type(name, (Tinte,), {"poly": U, "tones": tones, "F": kit.Frame((x, y), (x + 1.0, y)), "STONES": stones, **({"MAT": RUBBLE, "TILE": 4.0} if stones else {})})
 
 
 class Coppi(bk.Reskin):
     """The tiled roofs again in the old brown barrel tiles of the village, their rows along the slope."""
-    AGAIN, DROP, MAT, TILE = ("bld_roof_tegole", "bld_roof_coppi", "bld_roof_piode"), (), "mp_kit_coppi", 3.0
+    AGAIN, DROP, MAT, TILE = ("bld_roof_tegole", "bld_roof_coppi", "bld_roof_piode", "bld_roof_metal"), (), "mp_kit_coppi", 3.0
     ZLO, ZHI = 1e6, 1e6
     outline = Tinte.outline
 
@@ -281,7 +281,7 @@ def tiles(rng, n=1024, cols=15, rows_=9):
     ci = (xx // cw).astype(int) % cols
     off = rng.uniform(0, rh * 0.35, cols)[ci]
     ri = ((yy + off) // rh).astype(int) % rows_
-    pal = np.array([(150, 112, 88), (166, 120, 92), (134, 104, 86), (176, 138, 110), (140, 124, 108), (158, 108, 80)], np.float32)
+    pal = np.array([(146, 114, 94), (156, 118, 96), (130, 106, 92), (168, 138, 114), (138, 126, 112), (148, 108, 86)], np.float32)
     col = (pal[rng.integers(0, len(pal), rows_ * cols)] * rng.uniform(0.86, 1.1, (rows_ * cols, 1)))[ri * cols + ci]
     t = (xx % cw) / cw                                       # the round of the tile, the channel between two
     round_ = 0.55 + 0.52 * np.sqrt(np.clip(1 - ((t - 0.5) / 0.5) ** 2, 0, 1))
