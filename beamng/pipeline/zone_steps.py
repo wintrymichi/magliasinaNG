@@ -108,6 +108,7 @@ PLACES = {
     "liceo_mendrisio": [(8690, -14312, 8890, -14092)],
     "mendrisio": [(8655, -13045, 8995, -12700)],
     "diga_verzasca": [(-2215, 22495, -1815, 22775)],
+    "cinestar": [(7205, 3735, 7305, 3895)],
 }
 
 # the steps written for one place by hand; the test compares them with PLACES

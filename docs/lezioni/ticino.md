@@ -2759,3 +2759,16 @@ Swap line: `ti_1_0 steps=lugano,via_nassa redo=lugano_riforma` (the step `lugano
 - New hand-made houses need their outline in `dati/luoghi_ticino.json`, or `case_auto` dresses them a second time in the next full build.
 - `case_kit` must not import `buildings_mesh` (it loads cv2 and rasterio): the fast tests run without them.
 - perf_view draws no daylight through the milky roof: it looks grey there. In the game the soffit has a faint light of its own; to be judged in the game.
+## The Cinestar of Lugano by hand (2026-12-26, step `cinestar`; renders and tests only, not seen in the game)
+
+`cinestar.py` with cinestar_palazzo and cinestar_intorno on the pieces of trevano_kit; zone ti_1_0, about 28,000 triangles. No ground, road or AI road
+changes: line `ti_1_0 steps=cinestar` in `beamng/swap/list.txt` (25 s). The south front is the north one mirrored: no photo shows it whole.
+
+- Crops of the orthophoto laid on the level with a straight scale of the box in `ortho.json` were up to 6 m off away from the centre: the picture is in
+  web mercator, turned against the Swiss grid. Take every pixel through `site_photos.to_merc` (or a homography of the four corners).
+- Low stone walls of the survey (group `walls`) stood in the lane before the cinema and under the stairs. `case_kit.run_step` cuts only the buildings and
+  the shop props, and a wider `cut=` changes nothing: `cinestar.clear_walls` takes them out of the wall shapes, the compiled collision included.
+  A list of the shapes with triangles near a point (cdae.read on every TSStatic) found the shape in seconds, after a wrong guess.
+- The first cream was picked from sunlit photos and came out brown, the second greenish: the level's plaster picture has a yellow cast, so keep the red of
+  the tint well over the green (241, 219, 174) and judge it in a render beside the photo.
+- The building looks like a palace, not a cinema: it is a former power station. Without photos the automatic front gave it five storeys of green shutters.
