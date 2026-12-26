@@ -70,6 +70,7 @@ KERB = 0.15
 # apart, and with 10.5 m of motorway carriageway each tube was 13.5 m wide over its shell and its headwall 16.7 m:
 # the tubes ran into each other and each headwall closed half the other's opening. A motorway tube is now two lanes
 # (8 m, 10 m inside the walls) and a headwall stops short of the twin's opening (twin_heads).
+TWIN_LANE = 3.0         # m, the narrowest a road's tube gets to leave room to the one beside it (side_by_side)
 TWIN_GAP = 0.3          # m a headwall keeps from the twin tube's inside wall
 # One tunnel in pieces (Galleria Vedeggio-Cassarate, Ticino 2026-10-29): swissTLM3D splits a tunnel's line wherever
 # its class or a junction changes. The 29 m piece in the middle had no live portal and was never built (a gap in the
@@ -100,6 +101,8 @@ BOX_SHELL = 0.3         # m of concrete round it
 BOX_SINK_MAX = 0.15     # ... where that is still not enough
 BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
 BOX_SMALL = 4.6         # m: a narrower way whose box would cut the road over it is not built (a subway, a cellar ramp)
+BOX_WAY = 3.9           # m: a street's underpass from this width is worth more than its height: where the road over it leaves no room
+BOX_LOW, BOX_SINK_LOW = 2.2, 0.22       # ... it goes down to this clear height (a van) and this grade
 BOX_SINK = 0.10         # grade of the dip an underpass makes from its portals where the road over it leaves less than that
 WAYS = ("1m Weg", "2m Weg")     # a footway's tunnel in the zones: WAY_CROWN m high and BOX_SHELL m thick, not a road's 5.7 m
 WAY_CROWN = 2.8
@@ -775,17 +778,24 @@ class Tube:
             return
         room = g - self.shell - 0.3
         self.set_crown(np.clip(np.percentile(room[over], 20), *BOX_CROWN))
-        lack = np.where(over, np.maximum(self.crown - room, 0.0), 0.0)
-        if lack.max() <= 0.05:
-            return
         ends = np.minimum(self.s, self.s[-1] - self.s)
-        for sink in (BOX_SINK, BOX_SINK_MAX):               # a dip: the deepest the grade allows, no more than is missing
+        tries = [(self.crown, BOX_SINK), (self.crown, BOX_SINK_MAX)]     # a dip: the deepest the grade allows, no more than is missing
+        if self.cw >= BOX_WAY:
+            less = np.arange(self.crown - 0.1, BOX_LOW - 0.01, -0.1)     # first lower, down to BOX_CROWN, then steeper and lower still
+            tries += [(c, BOX_SINK_MAX) for c in less[less >= BOX_CROWN[0] - 0.01]]
+            tries += [(c, BOX_SINK_LOW) for c in np.r_[min(self.crown, BOX_CROWN[0]), less[less < BOX_CROWN[0] - 0.01]]]
+        for crown, sink in tries:
+            lack = np.where(over, np.maximum(crown - room, 0.0), 0.0)
+            if crown == self.crown and lack.max() <= 0.05:
+                return
             dip = np.minimum(sink * np.maximum(ends - 1.0, 0), lack.max())
             dip = gaussian_filter1d(dip, 1.5, mode="constant") if len(dip) > 8 else dip
             dip[[0, -1]] = 0.0
             self.sticks = float((lack - dip).max())
             if self.sticks <= BOX_STICKS:
                 break
+        if crown < self.crown:
+            self.set_crown(crown)
         self.P[:, 2] -= dip
         self.floor = self.P[:, 2] - self.rail_drop
 
@@ -1480,6 +1490,40 @@ def square_height(ter, r, c, u, v):
     return np.where(lower, h00 + u * (h10 - h00) + v * (h11 - h10), h00 + v * (h01 - h00) + u * (h11 - h01))
 
 
+def side_by_side(tubes):
+    """Two road tubes beside each other whose cross-sections overlap: the narrower one keeps its outer edge and gives up its inner
+    one, down to TWIN_LANE m, then moves out. The cycle way beside the main road at Riazzino is a "4m Strasse" 6.3 m from it: a
+    corner of its box, 1 m higher, stood in the right lane (ti_0_2, 929, 20418)."""
+    moved = []
+    for i, a in enumerate(tubes):
+        for b in tubes[i + 1:]:
+            if a.kind != "road" or b.kind != "road" or any(a.joined) or any(b.joined):
+                continue
+            if np.any(a.P[:, :2].min(0) - 20 > b.P[:, :2].max(0)) or np.any(b.P[:, :2].min(0) - 20 > a.P[:, :2].max(0)):
+                continue
+            small, big = (a, b) if a.cw < b.cw else (b, a)
+            s, n, k = big.local(small.P[:, :2])
+            near = (s >= big.s[0] - 2.0) & (s <= big.s[-1] + 2.0) & (np.abs(small.P[:, 2] - big.P[k, 2]) < 3.0) & \
+                (np.abs(np.sum(small.T[:, :2] * big.T[k][:, :2], axis=1)) > 0.9)
+            if not near.any():
+                continue
+            lack = small.hw + big.hw + TWIN_GAP - float(np.abs(n[near]).min())
+            if lack < 0.1 or lack > small.cw:               # more: one road measured twice
+                continue
+            out = np.sign(np.median(n[near])) * big.N[k]
+            slim = float(np.clip(small.cw - TWIN_LANE, 0.0, lack))
+            small.P[:, :2] += out[:, :2] * (lack - slim / 2)
+            small.half = small.half - slim / 2
+            small.cw -= slim
+            small.hw = small.cw / 2 + WALK
+            small.hw_out = small.hw + small.shell
+            small.turn()
+            moved.append(small)
+            print("tunnels: %s at %s stands %.1f m in the tube beside it: %.1f m wide, moved %.1f m" % (
+                small.props.get("OBJEKTART"), small.P[len(small.P) // 2, :2].round().tolist(), lack, small.cw, lack - slim / 2), flush=True)
+    return moved
+
+
 def passing(rows, core):
     """The numbers of the lines of chain() that cross a zone (core x0, y0, x1, y1) with no portal in it: a tunnel longer
     than a zone is built by the zones of its portals, each keeps only its own core, and the zone in the middle had
@@ -1542,6 +1586,8 @@ def tunnels_step(root, report=None):
         tb.join(tops)
         if ZONE:
             tb.room(tops)
+    if ZONE:
+        side_by_side(cand)
     # a line is built when it or a line it meets (a branch, the tube a branch opens into) has a live portal
     live_groups = {tb.group for tb in cand if any(tb.live)}
     tubes = [tb for tb in cand if tb.through or any(tb.live) or (any(tb.joined) and tb.group in live_groups)]

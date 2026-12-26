@@ -2276,6 +2276,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all.
+- **Underpasses that stuck out into the road or track over them (2026-12-26, for the version after v3.8)**: where 4.6 m of height did not fit, the box
+  was "built all the same", up to 1.2 m into what crosses it (38 places), and a street narrower than 4.6 m got none (4 places). Now a street's box
+  (from BOX_WAY) becomes lower first (never under 2.5 m), then steeper and lower (2.2 m, 22 %). The log line "too high for the road over it" tells what is left.
+- **Two underpasses side by side (2026-12-26)**: the cycle way beside the main road at Riazzino is a "4m Strasse" 6.3 m from it; its box, 1 m higher,
+  stood with a corner in the right lane (ti_0_2, 929, 20418). tunnels.side_by_side makes the narrower one slimmer (3 m at least) and moves it out; three such pairs
+  in all Ticino. drive_check did not see it: it follows the middle of the lane.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

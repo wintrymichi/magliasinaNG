@@ -48,10 +48,10 @@ class Flat:
         return np.where((y > 12) & (y < 28), 500.0 + self.up, 500.5)
 
 
-def box(length=40.0, art="3m Strasse"):
+def box(length=40.0, art="3m Strasse", wide=3.6):
     # chain() keeps the cross-section in columns 3 to 5: carriageway, gallery, underpass
     y = np.linspace(0, length, 9)
-    Q = np.column_stack([0 * y, y, 0 * y + 500, 0 * y + 3.6, 0 * y, 0 * y + 1])
+    Q = np.column_stack([0 * y, y, 0 * y + 500, 0 * y + wide, 0 * y, 0 * y + 1])
     return tunnels.Tube("road", {"OBJEKTART": art}, Q)
 
 
@@ -73,6 +73,32 @@ def test_an_underpass_stays_under_the_road_over_it():
     high.under(Flat(0.0))
     low.under(Flat(0.0), road)
     assert high.crown > 4.5 and 500.0 + low.crown + low.shell <= 503.3
+
+
+def test_a_street_gets_a_lower_underpass_before_none():
+    way, street, lorry = box(30.0), box(30.0, "4m Strasse", 4.4), box(26.0, "6m Strasse", 7.0)
+    way.under(Flat(2.4))
+    street.under(Flat(2.6))
+    lorry.under(Flat(4.8))
+    assert way.sticks > tunnels.BOX_STICKS and way.crown == tunnels.BOX_CROWN[0]
+    assert street.sticks <= tunnels.BOX_STICKS and street.crown >= tunnels.BOX_LOW - 0.01
+    assert lorry.sticks <= tunnels.BOX_STICKS and lorry.crown > 3.0      # no lower than it has to be
+    grade = np.abs(np.diff(street.floor) / np.diff(street.s)).max()
+    assert grade <= tunnels.BOX_SINK_LOW + 0.01
+
+
+def test_two_boxes_side_by_side_leave_each_other_room():
+    road, way = box(20.0, "6m Strasse", 7.0), box(20.0, "4m Strasse", 4.6)
+    way.P[:, 0] += 6.3
+    way.turn()
+    assert tunnels.side_by_side([road, way]) == [way]
+    inner = np.abs(way.P[:, 0]).min() - way.hw
+    assert inner >= road.hw + tunnels.TWIN_GAP - 0.01 and 2.99 <= way.cw < 4.6 and road.cw > 6.99
+    assert tunnels.side_by_side([road, way]) == []          # done once
+    far = box(20.0, "4m Strasse", 4.6)
+    far.P[:, 0] += 12.0
+    far.turn()
+    assert tunnels.side_by_side([road, far]) == []
 
 
 class Beside:
