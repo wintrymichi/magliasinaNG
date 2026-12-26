@@ -1214,3 +1214,22 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
   BEFORE add_instances (trees.place does), never on placed trees: re-place instead. One heavy editor job at a time,
   restart the editor between species, stop if RAM passes ~75%. Fab downloads land in %LOCALAPPDATA%\Temp\FabLibrary
   on C: (a 10 GB pack needs ~10 GB free there) and block the editor's Python until the import ends: one pack at a time.
+- Cars (2026-12-26, Source/.../Cars): the wheels' physics settings live in the wheel class's default object, so each car
+  has its own wheel classes (new cars go at the END of MDCars::All()). Chaos turns bMechanicalSimEnabled off when a
+  vehicle is first built without a torque curve: set it again before RecreatePhysicsState, or the car never moves. A
+  pawn made in C++ needs its skeletal mesh in the constructor. Reversing drives with the brake input: hold a parked car
+  with the handbrake. IsMovingOnGround is always false for these cars. City Sample paint: the static switches "Paint
+  Variation" and "Albedo Variation" override the colour (gtt/cars.py turns them off).
+- Memory (2026-12-26): r.Nanite.Foliage=1 builds every mesh again; done by the game itself, on top of the whole map, it
+  reached 94 % of 32 GB. New packs and new mesh settings go through `gtt_run.py warm` (light editor, small batches), and
+  every start passes -dpcvars=Editor.AsyncAssetCompilationMaxMemoryUsage=20,Editor.AsyncStaticMeshCompilationMaxConcurrency=2.
+- In -game, 5.9 quits as soon as an -ExecutePythonScript has run: start timelines with -ExecCmds="py gameplay_game.py".
+  -dpcvars can also set read-only settings such as r.Nanite.Foliage.
+- Runtime grass maps are drawn on the graphics card: a streamed mask texture may be there only as a small mip, and grass
+  then grows on roads. T_GTT_GrassMask is never_stream (gtt/usage.py).
+- Python: the elements of get_editor_property("static_materials") are copies; write them back into the list. Interchange
+  puts each glb into a folder of its own: rename the mesh to where the game loads it. Material flags (Nanite, instanced)
+  must be saved in the asset, a -game run cannot add them (gtt_run.py usage).
+- Unity builds merge .cpp files: helpers go into a named namespace per file, and MSVC here treats a local that hides a
+  member (C4458) and "%d" with an int64 (FMath::RoundToInt of a double) as errors.
+- Tests write into the player's save: start them with gtt.Save.Test.
