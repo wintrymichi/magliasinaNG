@@ -2439,3 +2439,25 @@ Church, convent, terrace and stairs (`sasso_santuario`), the funicular in three 
 - A ray check must read `_col.cdae` with `cdae.mesh_arrays` for every mesh: their primitives have no material, `LevelShapes.tris` skips them.
 - Checked with `swap_buildings.py` on the finished zone v38 (about 60 s), renders, `level_check` (no fault), 960 rays (no invisible wall), pytest.
   Not seen in the game: look at the path inside the terrace, the passage to the lower station and the fps at the crossing.
+## The centre of Chiasso by hand (2026-12-26, step `chiasso`, zone ti_2_m3)
+
+The customs with the Italian side, Corso San Gottardo, Piazza Indipendenza, San Vitale and the town hall: four parts, a group each. Tried on
+the finished zone with `swap_buildings.py` (110 s); checked with renders, `level_check` and 1,140 rays, not in the game.
+
+- **Run a step on a finished zone only through `swap_buildings.py`**: `case_kit.run_step` on the raw released level cuts nothing and says nothing
+  (its shapes are .cdae, the cutter reads .dae).
+- **Grey patches in a repaved street** had two causes. The drape's grid was coarser than the terrain (1 m): use a node of 1-1.5 m and a lift of at
+  least 0.03 m. And `take_ground` leaves the big old triangles that run under the houses: `chiasso_kit.Paving` has REACH and ALONG to take them whole.
+- **The low walls of the survey are in the group `walls`**, which `case_kit.CUT_GROUPS` does not hold: a "cleared" piece over them does nothing.
+  `chiasso_kit.cut_walls` takes them out, drawn and collision shapes.
+- **A second flat roof hung over the street** in front of the office tower, on no walls, 3 m under the real one; a spike 7 m long ended the real
+  one. Seen only when the camera looked up: render each new front once from the pavement upwards, and draw walls and roof triangles in plan.
+- `balconies=True` cuts the shell 2.4 m deep: right where old balconies and awnings float before a new front, wrong beside a party wall (torn).
+- Posts of an earlier step stayed under the new canopy: cut them by a polygon round each post, not by the canopy's outline.
+- `mp_kit_cloth` has no alpha: flags and signs with holes need the cut-out material.
+- OSM and the orthophoto lie 2-4 m off the shells: take the facade lines from the shell. A self-intersecting portico outline: convex hull.
+- The compass angles of some Mapillary photos of 2018 are wrong: recognise a house by what is on it, not by the angle.
+- The step's boxes in `zone_steps.PLACES` left two fronts out, and `luoghi_ticino.json` five more: the test
+  `test_the_new_fronts_are_kept_from_case_auto` found them. Write that test before the last build.
+- Collision shapes (`_col.cdae`) have no material: `LevelShapes.tris` gives nothing for them, read the meshes with `cdae.mesh_arrays`.
+- Shell: jobs started with `( ... &)` inside one Bash call die when the call ends; end the call with `wait`.
