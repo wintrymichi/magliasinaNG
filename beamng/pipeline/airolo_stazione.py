@@ -204,29 +204,31 @@ class Pezzo(Casa):
 class Monumento(Pezzo):
     """The monument to the victims of the tunnel (1882, set up here in 1932): a granite block on two steps, the bronze
     relief to the south, the inscription to the street."""
-    C = (-64.0, -67.0)
-    R = 6.5
+    C = (-62.85, -67.1)                                           # from the orthophoto, on the island of the bus loop
+    R = 7.0
 
     def draw(self, m, d, A):
-        t = np.array([0.98, -0.19]) / np.hypot(0.98, 0.19)
-        n = np.array([-t[1], t[0]])
+        t = np.array([1.0, -0.015])
+        n = np.array([0.015, 1.0])
         c = np.array(self.C)
-        g = min(self.g(*(c + a * t * 4.5 + b * n * 3)) for a in (-1, 0, 1) for b in (-1, 1))
-        gt = max(self.g(*(c + a * t * 4.5 + b * n * 3)) for a in (-1, 0, 1) for b in (-1, 1))
+        corners = [c + a * t * 6.45 + b * n for a in (-1, 0, 1) for b in (-3.6, 2.2)]
+        g, gt = min(self.g(*p) for p in corners), max(self.g(*p) for p in corners)
         stone = hue(SMOOTH, GRANITE)
 
-        def block(hl, hw, z0, z1, o=0.0):
-            P = [c + a * t * hl + b * n * hw - n * o for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        def block(hl, v0, v1, z0, z1, under=False):
+            P = [c + a * t * hl + b * n for a, b in ((-1, v0), (1, v0), (1, v1), (-1, v1))]
             for i in range(4):
                 s = Side(P[i], P[(i + 1) % 4])
                 s.panel(m, SMOOTH, box(0, z0, s.L, z1), stone, 0.0, 2.0)
             sk.m_flat(m, SMOOTH, Polygon(P), z1, stone, 2.0)
+            if under:
+                sk.m_flat(m, SMOOTH, Polygon(P), z0, stone, 2.0, up=False)
             return P
-        block(5.2, 4.4, g - 0.4, gt + 0.22, 1.6)                  # the paved terrace, larger before the relief
-        block(4.0, 1.75, gt, gt + 0.55)
-        block(3.75, 1.5, gt + 0.55, gt + 0.95)
-        P = block(3.4, 1.2, gt + 0.95, gt + 5.0)
-        block(3.6, 1.4, gt + 5.0, gt + 5.45)
+        block(6.45, -3.6, 2.2, g - 0.4, gt + 0.16)                # the terrace of granite slabs
+        block(4.7, -2.2, 1.65, gt, gt + 0.5)
+        block(3.9, -1.55, 1.35, gt + 0.5, gt + 0.95)
+        P = block(3.4, -1.05, 0.95, gt + 0.95, gt + 5.0)
+        block(3.6, -1.25, 1.15, gt + 5.0, gt + 5.45, under=True)
         front, back = Side(P[0], P[1]), Side(P[2], P[3])
         r = box(1.7, gt + 1.9, 5.1, gt + 4.6)
         front.plate(m, r.buffer(0.14, join_style="mitre").difference(r), hue(SMOOTH, (190, 188, 180)), 0.0, 0.1, SMOOTH)
@@ -237,7 +239,7 @@ class Monumento(Pezzo):
             for z in np.arange(gt + 1.75, gt + 4.9, 0.8):
                 s.panel(d, SMOOTH, box(0, z, s.L, z + 0.025).difference(r if s is front else Polygon()), hue(SMOOTH, (120, 118, 112)), 0.006)
         for a, cell in ((-1, "bandiera_ti"), (1, "bandiera_ch")):
-            p = c + a * t * 6.2 - n * 1.0
+            p = c + a * t * 6.0
             z = self.g(*p)
             m.tube(METAL, [m.F.W(*p, z - 0.2), m.F.W(*p, z + 8.0)], 0.06, (214, 216, 218), 8)
             s = Side(p, p + np.array([0.9, 0.35]) / 0.966 * 1.7)

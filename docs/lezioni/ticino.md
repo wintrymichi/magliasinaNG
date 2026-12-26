@@ -2384,3 +2384,5 @@ Errors on the way:
   check that the point is not inside an outline before looking for a fault.
 - An atlas of 2048 px was too small for 60 signs: `airolo.pack` sorts the pictures by height and shrinks them all by the same share.
 - An asset of a draft release answers 404 with a JSON body while the workflow still uploads it: check the size, try again.
+- The monument on the station square stood 1.5 m off and turned by 11 degrees when placed from a street photo, its terrace in the edge of the AI road.
+  The orthophoto gave place, size and direction at once. Free-standing things: orthophoto first, then the distance to the AI roads.

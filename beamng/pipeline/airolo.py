@@ -198,7 +198,7 @@ def textures():
     board("buffa", "PASTICCERIA BUFFA", 700, 92, (222, 220, 212), (176, 60, 60), 60)
     board("borello", "BORELLO  FOTO KODIAK", 560, 118, (246, 196, 44), (176, 30, 36), 44)
     board("cinema", "CINEMA LEVANTINA", 620, 100, (44, 62, 92), W, 58)
-    board("forno", "HOTEL FORNO  RISTORANTE", 960, 106, (226, 226, 220), (52, 60, 84), 64, SERIF)
+    board("forno", "HOTEL FORNE  RISTORANTE", 960, 106, (226, 226, 220), (52, 60, 84), 58, SERIF)
     board("hotel", "H\nO\nT\nE\nL", 90, 400, (28, 56, 120), W, 62)
     board("alpi", "HOTEL DES ALPI", 900, 105, (228, 222, 204), (120, 62, 48), 78, SERIF)
     board("chicco", "CHICCO D'ARGENTO", 760, 94, (244, 206, 40), (152, 30, 34), 64)

@@ -84,7 +84,7 @@ TABLE = {
     91: ((206, 156, 146), None, S, "g v g", {}),
     60: ((230, 220, 180), None, S, "g g", {}),
     # Via della Stazione from west to east
-    1: ((230, 230, 224), GREY, S, "V p V V v", dict(sign=[("forno", 5.6, 0.62, 0.5, 9.2)], hang="hotel", base=(0.6, STONE), balc=[(1, 0.42, 0.58, "rail")])),
+    1: ((230, 230, 224), GREY, S, "V p V V v", dict(sign=[("forno", 5.6, 0.62, 0.55, 9.2)], hang="hotel", base=(0.6, STONE), balc=[(1, 0.62, 0.95, "rail")])),
     57: ((206, 202, 192), None, S, "V p V v p V V p V V p V", dict(slab=2.2, sign=[("cristallo", 4.0, 0.62, 0.1, 2.75), ("dennar", 3.6, 0.7, 0.4, 2.7),
                                    ("statto", 4.4, 0.55, 0.66, 2.75), ("pub", 3.2, 0.62, 0.89, 2.75)], awn=[((64, 104, 158), 0.3, 0.52), ((176, 40, 40), 0.78, 0.99)])),
     273: ((230, 224, 206), GREY, S, "v p V V p v", dict(sign=[("alpi", 6.0, 0.7, 0.6, 8.6)], base=(0.6, STONE))),
@@ -139,6 +139,8 @@ BLOCKS = {
          (*flat([(199.3, 24.4), (210.5, 22.6), (211.4, 27.0), (200.1, 28.9)], 1166.2), dict(balc=[(0, 0.55, 0.95, "muro")]))],
     34: [(*hipped([(213.1, 29.3), (226.4, 27.2), (228.5, 41.9), (215.5, 44.1)], 1174.7, 0.47), dict(ground="", sign=())),
          (*flat([(213.2, 23.2), (232.2, 19.9), (235.5, 39.6), (228.3, 40.7), (226.4, 27.2), (213.1, 29.3)], 1166.6), dict(balc=[]))],
+    1: [(*ridge([(-120.9, -48.7), (-107.4, -48.7), (-107.4, -35.0), (-120.9, -34.6)], 1152.9, 1157.4), dict(ground="V p V")),
+        (*ridge([(-107.4, -48.7), (-97.8, -48.6), (-97.7, -36.6), (-107.4, -36.6)], 1152.4, 1155.9, (0.0, 1.0)), dict(ground="", sign=(), balc=[], hang=None))],
     240: [(*ridge([(5.2, 70.9), (14.6, 69.4), (15.9, 77.6), (6.5, 79.2)], 1178.4, 1180.4, (1.0, -0.15)), {})],
     27: [(*ridge([(82.0, -32.2), (89.4, -32.1), (89.4, -20.8), (82.0, -20.8)], 1159.9, 1162.4, (0.0, 1.0)), {})],
 }
@@ -226,7 +228,7 @@ class House(Casa):
             if shape is None or not shape.is_valid or s.L < 0.05:
                 continue
             self.side(m, d, A, s, shape, s is main, mat, look)
-        c, rm = o.get("cornice"), o.get("roof") or ROOFS.get(self.N, (PIODE, (150, 146, 138)))
+        c, rm = o.get("cornice"), o.get("roof") or ROOFS.get(self.KEY or self.N, (PIODE, (150, 146, 138)))
         self.roof.build(m, *(ROOF_FLAT if np.ptp(self.roof.T[..., 2]) < 0.1 else rm), trim=c or (92, 78, 66), soffit=c or (128, 112, 98))
         for s in self.roof.risers():                              # the upper storeys that stand on a lower roof
             shape = self.roof.between(s)
