@@ -1,7 +1,9 @@
-"""The outlines and roofs of the houses of Airolo as the survey has them, out of a finished zone: dati/airolo_case.json for
-airolo_kit.Survey. Run once by hand, not by the build:
+"""The outlines and roofs of the houses of a village as the survey has them, out of a finished zone: dati/<village>_case.json
+for airolo_kit.Survey. Run once by hand, not by the build:
 
-    python airolo_misure.py HOUSES.json LEVELROOT
+    python airolo_misure.py HOUSES.json LEVELROOT [NAME DX DY]
+
+NAME: the village (Airolo); DX, DY: OpenStreetMap against the survey there, in m.
 
 HOUSES.json: {number: outline (level x, y) from OpenStreetMap}. Of every house: `poly`, the ring of the survey's own walls that fill
 that outline (the outline itself where they do not close), and `roof`, the triangles of its roof."""
@@ -16,8 +18,7 @@ from config import LEVEL_NAME
 from shapely.affinity import translate
 from shapely.ops import polygonize, unary_union
 
-SHIFT = (-0.5, 0.5)      # m, OpenStreetMap against the survey here
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "airolo_case.json")
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 
 
 def triangles(root, box):
@@ -66,8 +67,8 @@ def largest(g):
     return max(getattr(g, "geoms", [g]), key=lambda q: q.area)
 
 
-def footprint(P, C):
-    P = translate(shapely.Polygon(P).buffer(0), *SHIFT)
+def footprint(P, C, shift):
+    P = translate(shapely.Polygon(P).buffer(0), *shift)
     A = [c for c in C if c.intersection(P).area > 0.5 * c.area]
     if A:
         U = largest(unary_union([c.buffer(0.08, join_style="mitre") for c in A]).buffer(-0.08, join_style="mitre"))
@@ -77,7 +78,7 @@ def footprint(P, C):
     return P.simplify(0.15)
 
 
-def main(houses, root):
+def main(houses, root, name="Airolo", dx=-0.5, dy=0.5):
     H = {k: np.array(p, float) for k, p in json.load(open(houses)).items()}
     X = np.concatenate(list(H.values()))
     box = (*(X.min(0) - 15), *(X.max(0) + 15))
@@ -91,18 +92,19 @@ def main(houses, root):
     c = R.mean(1)
     out = {}
     for k, P in H.items():
-        U = footprint(P, C)
+        U = footprint(P, C, (float(dx), float(dy)))
         q = shapely.contains_xy(U.buffer(0.02), c[:, 0], c[:, 1])
         if not q.any():
             print(k, "no roof")
             continue
         out[k] = {"poly": np.round(np.array(shapely.geometry.polygon.orient(U).exterior.coords)[:-1], 2).tolist(),
                   "roof": np.round(R[q].reshape(-1, 9), 2).tolist()}
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write('{"_": "Airolo: outlines and roofs of the houses, swisstopo swissBUILDINGS3D through the finished zone (airolo_misure.py)",\n"case": {\n')
+    path = os.path.join(DATI, f"{name.lower()}_case.json")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f'{{"_": "{name}: outlines and roofs of the houses, swisstopo swissBUILDINGS3D through the finished zone (airolo_misure.py)",\n"case": {{\n')
         f.write(",\n".join(f'"{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in out.items()) + "\n}}\n")
-    print(len(out), "houses,", os.path.getsize(OUT), "bytes")
+    print(len(out), "houses,", os.path.getsize(path), "bytes")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])

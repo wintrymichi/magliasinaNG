@@ -20,27 +20,35 @@ from gottardo_kit import METAL, PLASTER, SHEET, SLATE, SMOOTH, hue
 from shapely.geometry import LineString, Point, Polygon, box
 from stazioni_kit import Side, pl, rect
 
-ORIGIN = (-21050.0, 59300.0)
-FRAME = Frame(ORIGIN, (ORIGIN[0] + 1.0, ORIGIN[1]))
-DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "airolo_case.json")
 PIODE, TILES = "bld_roof_piode", "bld_roof_tegole"
 gk.MEAN.setdefault(TILES, (176.0, 120.0, 100.0))
 gk.TILE.setdefault(TILES, 3.0)
 STONE = (168, 164, 156)
-CANOPIES = ("422", "372")        # the station's open roofs: no neighbour that hides a wall
-_data = {}
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 
 
-def data():
-    if not _data:
-        with open(DATA, encoding="utf-8") as f:
-            _data.update(json.load(f))
-    return _data
+class Paese:
+    """A village: the origin of its frame, the measured houses (a file of airolo_misure.py), the open roofs among them that
+    hide no wall, the numbers of the houses made by hand."""
+
+    def __init__(self, origin, file, canopies=()):
+        self.origin, self.file, self.canopies = origin, os.path.join(DATI, file), tuple(canopies)
+        self.frame = Frame(origin, (origin[0] + 1.0, origin[1]))
+        self.made, self._data = set(), {}
+
+    def data(self):
+        if not self._data:
+            with open(self.file, encoding="utf-8") as f:
+                self._data.update(json.load(f))
+        return self._data
+
+    def uv(self, *pts):
+        """Level points as points of the frame."""
+        return [(p[0] - self.origin[0], p[1] - self.origin[1]) for p in pts]
 
 
-def uv(*pts):
-    """Level points as points of the frame."""
-    return [(p[0] - ORIGIN[0], p[1] - ORIGIN[1]) for p in pts]
+AIROLO = Paese((-21050.0, 59300.0), "airolo_case.json", ("422", "372"))      # the station's canopies
+ORIGIN, FRAME, CANOPIES, data, uv = AIROLO.origin, AIROLO.frame, AIROLO.canopies, AIROLO.data, AIROLO.uv
 
 
 class Survey:
@@ -206,7 +214,8 @@ def from_roof(roof, over=0.35, blocked=None):
 
 
 class Casa(_Casa):
-    """A house of the survey: N its key in airolo_case.json."""
+    """A house of the survey: N its key in the data of its village V."""
+    V = AIROLO
     F = FRAME
     N = None
     ZLO, ZHI = 1120.0, 1230.0
@@ -214,29 +223,29 @@ class Casa(_Casa):
 
     def __init__(self):
         if self.N is not None:
-            d = data()["case"][str(self.N)]
-            self.P = gk.ccw(uv(*d["poly"]))
-            others = [uv(*q["poly"]) for k, q in data()["case"].items() if k != str(self.N) and k not in CANOPIES]
+            d = self.V.data()["case"][str(self.N)]
+            self.P = gk.ccw(self.V.uv(*d["poly"]))
+            others = [self.V.uv(*q["poly"]) for k, q in self.V.data()["case"].items() if k != str(self.N) and k not in self.V.canopies]
             self.near = shapely.unary_union([Polygon(q) for q in others if Polygon(q).distance(Polygon(self.P)) < 3.0])
             T = np.asarray(d["roof"], float).reshape(-1, 3, 3)
-            T[..., 0] -= ORIGIN[0]
-            T[..., 1] -= ORIGIN[1]
+            T[..., 0] -= self.V.origin[0]
+            T[..., 1] -= self.V.origin[1]
             self.roof = Survey(T, self.OVER, self.near)
             W = np.asarray(d.get("dormers", []), float).reshape(-1, 3, 3)
-            W[..., 0] -= ORIGIN[0]
-            W[..., 1] -= ORIGIN[1]
+            W[..., 0] -= self.V.origin[0]
+            W[..., 1] -= self.V.origin[1]
             self.cheeks = W
 
     def outline(self):
         o = shapely.unary_union([Polygon(p).buffer(1.1) for p in (self.P, *self.MORE)] + [Polygon(p) for p in self.OLD])
         if self.N is None:
             return o
-        keep = [Polygon(uv(*q["poly"])) for k, q in data()["case"].items() if k != str(self.N) and int(k) not in MADE]
+        keep = [Polygon(self.V.uv(*q["poly"])) for k, q in self.V.data()["case"].items() if k != str(self.N) and int(k) not in self.V.made]
         near = [q.buffer(0.12) for q in keep if q.distance(o) < 1.0]
         return o.difference(shapely.unary_union(near)) if near else o
 
     def build(self, A, g):
-        self.g = lambda u, v: g(u + ORIGIN[0], v + ORIGIN[1])
+        self.g = lambda u, v: g(u + self.V.origin[0], v + self.V.origin[1])
         self.A = A
         self.draw(self.m, self.d, A)
 
@@ -256,7 +265,7 @@ class Casa(_Casa):
                 m.tri(PLASTER, [m.F.W(*p) for p in t[::sg]], sg * n / L, [(p[0] / 4 + p[1] / 4, p[2] / 4) for p in t[::sg]], pl(col))
 
 
-MADE = set()                 # the survey numbers of the houses that are made by hand (airolo_paese fills it)
+MADE = AIROLO.made           # the survey numbers of the houses that are made by hand (airolo.airolo_step fills it)
 
 
 def ground_at(self, s, x, o=0.5):
@@ -272,4 +281,4 @@ def rows(top, bottom, floor=2.85):
     return out
 
 
-__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE", "from_roof"]
+__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE", "from_roof", "Paese", "AIROLO"]

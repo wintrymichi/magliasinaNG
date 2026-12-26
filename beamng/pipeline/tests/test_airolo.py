@@ -59,9 +59,8 @@ def test_the_surroundings_of_the_portal_lie_in_their_place():
 
 def test_a_house_leaves_its_neighbours_alone(monkeypatch):
     """What is cut out of the level never reaches into a house that is not made by hand."""
-    monkeypatch.setattr(ak, "MADE", set(ap.TABLE) | {422, 372})
-    monkeypatch.setattr(ap, "MADE", ak.MADE)
-    kept = shapely.unary_union([Polygon(q["poly"]) for k, q in ak.data()["case"].items() if int(k) not in ak.MADE])
+    monkeypatch.setattr(ak.AIROLO, "made", set(ap.TABLE) | {422, 372})
+    kept = shapely.unary_union([Polygon(q["poly"]) for k, q in ak.data()["case"].items() if int(k) not in ak.AIROLO.made])
     for c in VILLAGE:
         if c.N is not None or getattr(c, "KEY", None):
             assert _in_level(c).intersection(kept).area < 0.5, c.__name__
