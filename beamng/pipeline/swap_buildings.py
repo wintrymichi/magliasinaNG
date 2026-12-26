@@ -299,10 +299,12 @@ class Level:
             self.stand[q] = p, t
             o["shapeName"] = o["shapeName"][:-5] + ".dae"
         self._forest_rows(files)
-        # the steps read every shape of a group as Collada: the compiled ones far away are not in the lists meanwhile
+        # the steps read every shape of a group as Collada: the compiled ones far away are not in the lists meanwhile.
+        # The tunnels stay in: airolo_portale fits a portal to their mouths, no other step looks at them
         for f, rows in files.items():
             # (the rivers stay: a step that takes a piece out of one edits the compiled shape itself, lavertezzo_gola.old_river)
-            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae") or "/shapes/water/" in o["shapeName"]])
+            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae")
+                         or "/shapes/water/" in o["shapeName"] or "/tunnels/" in o["shapeName"]])
         print(f"swap: {len(self.stand)} shapes with a stand-in, {len(self.streamed)} of the stream, {len(self.loose)} street "
               "objects", flush=True)
 
