@@ -27,15 +27,14 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {n: rilievo, x: 9250, y: -13500, r: 380, h: 420, cats: ''}
-          - {n: commons, x: 9250, y: -13500, r: 20, h: 60, cats: '"Santi Cosma e Damiano (Mendrisio)" "Buildings in Mendrisio" "Mendrisio" "San Giovanni (Mendrisio)" "Santa Maria in Borgo (Mendrisio)" "Palazzo Pollini (Mendrisio)" "search:Mendrisio chiesa" "search:Mendrisio piazza" "search:Mendrisio palazzo" "search:Mendrisio via" "search:Mendrisio centro storico" "search:Mendrisio Altstadt"'}
-          - {n: c1, x: 9250, y: -13545, r: 105, h: 110, cats: ''}
-          - {n: c2, x: 9340, y: -13400, r: 105, h: 110, cats: ''}
-          - {n: c3, x: 9140, y: -13370, r: 105, h: 110, cats: ''}
-          - {n: c4, x: 9235, y: -13705, r: 105, h: 110, cats: ''}
-          - {n: c5, x: 9110, y: -13530, r: 95, h: 100, cats: ''}
-          - {n: c6, x: 9270, y: -13250, r: 105, h: 110, cats: ''}
-          - {n: c7, x: 9440, y: -13530, r: 105, h: 110, cats: ''}
+          - {n: rilievo, x: 9510, y: -13190, r: 260, h: 290, cats: ''}
+          - {n: commons, x: 9520, y: -13190, r: 250, h: 60, cats: '"Santi Cosma e Damiano (Mendrisio)" "Buildings in Mendrisio" "Mendrisio" "San Giovanni (Mendrisio)" "Santa Maria in Borgo (Mendrisio)" "Palazzo Pollini (Mendrisio)" "search:Mendrisio chiesa" "search:Mendrisio piazza" "search:Mendrisio palazzo" "search:Mendrisio via" "search:Mendrisio centro storico" "search:Mendrisio Altstadt"'}
+          - {n: chiesa, x: 9560, y: -13275, r: 80, h: 90, cats: ''}
+          - {n: ponte, x: 9525, y: -13350, r: 80, h: 90, cats: ''}
+          - {n: corso, x: 9465, y: -13200, r: 85, h: 90, cats: ''}
+          - {n: sgiovanni, x: 9470, y: -13060, r: 90, h: 90, cats: ''}
+          - {n: alta, x: 9565, y: -13140, r: 80, h: 90, cats: ''}
+          - {n: sud, x: 9420, y: -13390, r: 80, h: 90, cats: ''}
     steps:
       - uses: actions/checkout@v4
         with:
