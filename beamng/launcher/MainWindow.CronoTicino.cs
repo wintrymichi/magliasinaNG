@@ -3,8 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using System.Windows.Media.Imaging;
 using MagliasinaLauncher.Core;
 
 namespace MagliasinaLauncher
@@ -13,8 +14,6 @@ namespace MagliasinaLauncher
     /// Nothing to download here: the race starts in the installed Ticino, and the Ticino tab gets what is missing.</summary>
     public partial class MainWindow
     {
-        const double TrackW = 250, TrackH = 120;
-
         bool CronoOnTicino => !s.TicinoHidden && s.CronoMap == "ticino";
         TicinoRace TRace => TicinoRaces.Find(s.CronoTicinoRace) ?? TicinoRaces.All[0];
 
@@ -34,11 +33,8 @@ namespace MagliasinaLauncher
             CronoTicinoMap.IsChecked = CronoOnTicino;
             CronoMalcantoneMap.IsChecked = !CronoOnTicino;
             cronoFilling = false;
-            CronoTrack.Visibility = CronoOnTicino ? Visibility.Visible : Visibility.Collapsed;
             CronoRaceLabel.Visibility = s.TicinoHidden ? Visibility.Visible : Visibility.Collapsed;     // no room beside the maps
-            CronoInfoBox.Visibility = Visibility.Visible;
-            NewsArea.Visibility = CronoOnTicino ? Visibility.Collapsed : Visibility.Visible;      // no news of a race, and no room
-            CronoWeak.Visibility = CronoOnTicino ? Visibility.Collapsed : Visibility.Visible;
+            NewsArea.Visibility = Visibility.Collapsed;      // the race's picture takes the room of the news
         }
 
         static string Km(int m) => (m / 1000.0).ToString("0.0", T.Culture) + " km";
@@ -68,10 +64,8 @@ namespace MagliasinaLauncher
             ChannelHint.Text = T.Get("crono.t.hint");
             CronoTitle.Text = r.Name;
             CronoDetail.Text = (r.Rally ? "Rally del Ticino" : T.Get("crono.t.climb")) + "  ·  Ticino";
-            CronoInfo.Text = T.Get("crono.t.info");
             CronoRemoveLink.Visibility = CronoCancel.Visibility = CronoBar.Visibility = Visibility.Collapsed;
             DrawTrack(r);
-            News.Document = Markdown.Render("", B("Ink"), B("Muted"), B("Blue"), (FontFamily)FindResource("Heading"));
             ShowGallery(null);
 
             var state = TicinoRaces.Of(r, user, s.TicinoFolder, out var missing);
@@ -89,9 +83,14 @@ namespace MagliasinaLauncher
                     break;
                 default: CronoSetState(T.Get("state.none"), "Grey"); need = T.Get("crono.t.none"); break;
             }
-            CronoNeed.Text = need ?? "";
-            CronoNeed.Visibility = need == null ? Visibility.Collapsed : Visibility.Visible;
-            CronoInfoBox.Visibility = need == null ? Visibility.Visible : Visibility.Collapsed;
+            CronoNote(need ?? T.Get("crono.t.info"), need != null);
+        }
+
+        /// <summary>The words beside the button; strong: something is missing.</summary>
+        void CronoNote(string text, bool strong = false)
+        {
+            CronoInfo.Text = text;
+            CronoInfo.FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal;
         }
 
         void CronoTicinoPrimary()
@@ -101,25 +100,28 @@ namespace MagliasinaLauncher
             TicinoPlay(TRace);
         }
 
-        /// <summary>The road from above (green: start, black: finish) and its heights.</summary>
+        static string PictureOf(TicinoRace r) => "pack://application:,,,/Assets/races/" + r.Id + ".jpg";
+        TicinoRace shownRace;
+
+        /// <summary>A race of either map: its picture (green: start, black: finish; beamng/ticino/race_maps.py), numbers and heights.</summary>
         void DrawTrack(TicinoRace r)
         {
+            CronoTrack.Visibility = r == null ? Visibility.Collapsed : Visibility.Visible;
+            if (r == null || r == shownRace && CronoLengthLabel.Text == T.Get("crono.t.length")) return;
+            shownRace = r;
             var accent = r.Rally ? B("Blue") : B("Red");
-            double x0 = r.Line.Min(p => p[0]), x1 = r.Line.Max(p => p[0]), y0 = r.Line.Min(p => p[1]), y1 = r.Line.Max(p => p[1]);
-            double k = Math.Min((TrackW - 24) / Math.Max(x1 - x0, 1), (TrackH - 24) / Math.Max(y1 - y0, 1));
-            Point At(double[] p) => new Point(TrackW / 2 + (p[0] - (x0 + x1) / 2) * k, TrackH / 2 - (p[1] - (y0 + y1) / 2) * k);
-            var pts = new PointCollection(r.Line.Select(At));
-            CronoTrackMap.Children.Clear();
-            CronoTrackMap.Children.Add(new Polyline { Points = pts, Stroke = accent, StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round });
-            void Dot(Point p, Brush b)
+            try
             {
-                var d = new Ellipse { Width = 12, Height = 12, Fill = b, Stroke = Brushes.White, StrokeThickness = 2 };
-                Canvas.SetLeft(d, p.X - 6);
-                Canvas.SetTop(d, p.Y - 6);
-                CronoTrackMap.Children.Add(d);
+                var bi = new BitmapImage();
+                bi.BeginInit();
+                bi.UriSource = new Uri(PictureOf(r));
+                bi.CacheOption = BitmapCacheOption.OnLoad;
+                bi.EndInit();
+                var brush = new ImageBrush(bi) { Stretch = Stretch.UniformToFill };
+                RenderOptions.SetBitmapScalingMode(brush, BitmapScalingMode.HighQuality);
+                CronoPhoto.Background = brush;
             }
-            Dot(pts[pts.Count - 1], B("Ink"));
-            Dot(pts[0], B("Green"));
+            catch (Exception e) { Log.Write("race picture: " + e.Message); CronoPhoto.Background = null; }
 
             // the box of the area is always 0..1 by 0..1 (two invisible corners), so Stretch keeps the foot at the bottom
             double low = r.Low, span = Math.Max(r.High - r.Low, 60);
@@ -147,6 +149,19 @@ namespace MagliasinaLauncher
             CronoGoldLabel.Text = T.Get("crono.t.gold");
             CronoGold.Text = Minutes(r.Gold);
         }
+
+        /// <summary>The picture big; the arrows go through the races of the same map.</summary>
+        void CronoPhoto_Click(object sender, MouseButtonEventArgs e)
+        {
+            if (shownRace == null) return;
+            var all = CronoOnTicino ? TicinoRaces.All : TicinoRaces.Malcantone;
+            viewerPhotos = null;
+            pictures = all.Select(r => new KeyValuePair<string, string>(r.Name + "  ·  " + Km(r.Length), PictureOf(r))).ToList();
+            galleryFor = null;
+            OpenViewer(all.IndexOf(shownRace));
+        }
+
+        public void ShotCronoBig() => CronoPhoto_Click(null, null);
 
         /// <summary>Screenshots: "crono_ticino" (the first race), "crono_ticino_pass", "crono_ticino_rally"; other shots: the Malcantone.</summary>
         public void ShotCronoTicino(string shot)

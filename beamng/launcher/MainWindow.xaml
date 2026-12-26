@@ -261,44 +261,43 @@
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
           <TextBlock x:Name="CronoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
-          <!-- a race of the Ticino: the road from above, its numbers and its heights (MainWindow.CronoTicino.cs) -->
-          <Border x:Name="CronoTrack" Visibility="Collapsed" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,12">
+          <!-- the race on the aerial photo (Assets/races, a click makes it bigger), its numbers and its heights (MainWindow.CronoTicino.cs) -->
+          <Border x:Name="CronoTrack" Background="#F0EEE8" CornerRadius="8" Margin="0,0,0,14">
             <DockPanel>
-              <UniformGrid DockPanel.Dock="Top" Columns="4" Rows="1" Margin="16,10,8,0">
-              <StackPanel>
-                <TextBlock x:Name="CronoLengthLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                <TextBlock x:Name="CronoLength" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+              <Border x:Name="CronoPhoto" DockPanel.Dock="Left" Width="352" Height="192" CornerRadius="8,0,0,8" Cursor="Hand" MouseLeftButtonUp="CronoPhoto_Click">
+                <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Background="#B3101110" CornerRadius="6" Padding="7,5" Margin="8">
+                  <TextBlock Text="&#xE740;" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="White"/>
+                </Border>
+              </Border>
+              <StackPanel DockPanel.Dock="Top" Margin="14,10,8,0">
+                <UniformGrid Columns="2" Rows="1">
+                  <StackPanel>
+                    <TextBlock x:Name="CronoLengthLabel" Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <TextBlock x:Name="CronoLength" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock x:Name="CronoClimbLabel" Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                    <TextBlock x:Name="CronoClimb" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                  </StackPanel>
+                </UniformGrid>
+                <StackPanel Margin="0,6,0,0">
+                  <TextBlock x:Name="CronoHeightLabel" Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                  <TextBlock x:Name="CronoHeight" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                </StackPanel>
+                <StackPanel Margin="0,6,0,0">
+                  <TextBlock x:Name="CronoGoldLabel" Foreground="{StaticResource Muted}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                  <TextBlock x:Name="CronoGold" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                </StackPanel>
               </StackPanel>
-              <StackPanel>
-                <TextBlock x:Name="CronoClimbLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                <TextBlock x:Name="CronoClimb" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-              </StackPanel>
-              <StackPanel>
-                <TextBlock x:Name="CronoHeightLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                <TextBlock x:Name="CronoHeight" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-              </StackPanel>
-              <StackPanel>
-                <TextBlock x:Name="CronoGoldLabel" Foreground="{StaticResource Muted}" FontSize="12"/>
-                <TextBlock x:Name="CronoGold" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
-              </StackPanel>
-            </UniformGrid>
-              <Canvas x:Name="CronoTrackMap" DockPanel.Dock="Left" Width="250" Height="120" ClipToBounds="True"/>
-              <Path x:Name="CronoTrackHeights" Stretch="Fill" Height="92" Opacity="0.55" Margin="10,6,18,10"/>
+              <Path x:Name="CronoTrackHeights" Stretch="Fill" Opacity="0.55" Margin="14,6,14,10"/>
             </DockPanel>
           </Border>
-          <TextBlock x:Name="CronoNeed" Visibility="Collapsed" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
-          <!-- for weak PCs (michi 2026-12-22): the hill climb loads where the main map does not -->
-          <TextBlock x:Name="CronoWeak" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Ink}" Margin="0,0,0,12" TextWrapping="Wrap"/>
-          <Border x:Name="CronoInfoBox" Background="#EEF4FB" BorderBrush="#BFD3EA" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Left" Text="&#xE916;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Blue}" Margin="0,1,10,0"/>
-              <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
-            </DockPanel>
-          </Border>
-          <StackPanel Orientation="Horizontal">
-            <Button x:Name="CronoPrimary" Style="{StaticResource Primary}" Click="CronoPrimary_Click"/>
-            <Button x:Name="CronoCancel" Style="{StaticResource Secondary}" Margin="18,0,0,0" Click="CronoCancel_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
-          </StackPanel>
+          <DockPanel>
+            <Button x:Name="CronoPrimary" DockPanel.Dock="Left" Style="{StaticResource Primary}" Click="CronoPrimary_Click"/>
+            <Button x:Name="CronoCancel" DockPanel.Dock="Left" Style="{StaticResource Secondary}" Margin="18,0,0,0" Click="CronoCancel_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
+            <!-- how the clock starts, or what is missing -->
+            <TextBlock x:Name="CronoInfo" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="18,0,0,0"/>
+          </DockPanel>
           <ProgressBar x:Name="CronoBar" Style="{StaticResource Bar}" Margin="0,14,0,0" Maximum="1" Visibility="Collapsed"/>
           <WrapPanel Margin="0,12,0,0">
             <Button x:Name="CronoRemoveLink" Style="{StaticResource Link}" Click="CronoRemove_Click" Visibility="Collapsed">

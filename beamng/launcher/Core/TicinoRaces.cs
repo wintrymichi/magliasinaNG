@@ -16,7 +16,6 @@ namespace MagliasinaLauncher.Core
         public bool Rally;
         public int Length, Climb, From, To, Low, High, Laps, Gold;
         public string[] Zones;
-        public double[][] Line;         // x east, y north, metres; one lap
         public double[] Profile;        // heights along the whole race
     }
 
@@ -28,18 +27,21 @@ namespace MagliasinaLauncher.Core
     {
         public enum State { NoTicino, Old, Zones, Ready }
 
-        static List<TicinoRace> all;
-        public static List<TicinoRace> All => all ?? (all = Load());
+        static List<TicinoRace> all, malcantone;
+        public static List<TicinoRace> All => all ?? (all = Load("ticino_races"));
+
+        /// <summary>The numbers and heights of the Malcantone's time trials (Crono.Races), made by beamng/ticino/race_maps.py.</summary>
+        public static List<TicinoRace> Malcantone => malcantone ?? (malcantone = Load("malcantone_races"));
 
         public static TicinoRace Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
         static double Num(object o) => Convert.ToDouble(o, CultureInfo.InvariantCulture);
         static object[] Arr(object o) => o as object[] ?? new object[0];
 
-        static List<TicinoRace> Load()
+        static List<TicinoRace> Load(string file)
         {
             string text;
-            using (var r = new StreamReader(typeof(TicinoRaces).Assembly.GetManifestResourceStream("MagliasinaLauncher.ticino_races.json"), Encoding.UTF8))
+            using (var r = new StreamReader(typeof(TicinoRaces).Assembly.GetManifestResourceStream("MagliasinaLauncher." + file + ".json"), Encoding.UTF8))
                 text = r.ReadToEnd();
             var root = (Dictionary<string, object>)Settings.Json.DeserializeObject(text);
             return Arr(root["races"]).Cast<Dictionary<string, object>>().Select(d => new TicinoRace
@@ -48,7 +50,6 @@ namespace MagliasinaLauncher.Core
                 Length = (int)Num(d["length_m"]), Climb = (int)Num(d["climb_m"]), From = (int)Num(d["from_m"]), To = (int)Num(d["to_m"]),
                 Low = (int)Num(d["low_m"]), High = (int)Num(d["high_m"]), Laps = (int)Num(d["laps"]), Gold = (int)Num(d["gold_s"]),
                 Zones = Arr(d["zones"]).Cast<string>().ToArray(),
-                Line = Arr(d["line"]).Select(p => Arr(p).Select(Num).ToArray()).ToArray(),
                 Profile = Arr(d["profile"]).Select(Num).ToArray(),
             }).ToList();
         }
