@@ -1158,6 +1158,7 @@ FINISH = [
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
     ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
     ("via_nassa", "via_nassa", "nassa_step", {"report": True}),   # Lugano by hand: Via Nassa and the cathedral of San Lorenzo
+    ("pensilina", "pensilina", "pensilina_step", {"report": True}),   # Lugano by hand: the bus terminal on Corso Pestalozzi and the houses round it
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school
@@ -1184,6 +1185,7 @@ FINISH = [
     ("props_off_road", "props_off_road", "props_off_road_step", {"report": True}),   # v3.4: lamps/poles standing on the carriageway moved off it or dropped
     ("ai_graph", "ai_graph", "ai_graph_step", {"report": True}),   # v3.3: the AI network as map.lua must read it, spawns off the lanes
     ("traffic_lights", "traffic_lights", "traffic_lights_step", {"report": True}),   # v3.6: working lights at the OSM signals (on the final AI roads)
+    ("pensilina_lights", "pensilina", "lights_step", {"report": True}),   # the lights at the bus terminal of Lugano out from under the canopy
     ("verge_grass", "verge_grass", "verge_grass_step", {"report": True}),   # v3.2: short grass on the verges
     ("edge_blend", "edge_blend", "edge_blend_step", {"report": True}),   # v3.4: no hard line between wood and meadow
     ("bank_ground", "bank_ground", "bank_ground_step", {"report": True}),   # v3.6: the banks in one look, their ground not stretched
