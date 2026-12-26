@@ -33,6 +33,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   foto-* releases fill: "stable : 0 of 0 zips", so the switch to stable was silently never tested. Build such test data
   from the real release, 100 per page.
 
+- GitHub takes 60 API requests an hour from one internet connection without a login, everything there together (the
+  launcher, the BeamMP server's updater every 15 minutes, other tools). On 2026-12-26 the owner's launcher got "refused" and did not
+  update itself; the self-update check only wrote it to the log, and the text said "a few minutes" (it can be an hour).
+  An ETag does not help: a 304 is free only for requests with a login. Since 1.21.1: one request per start instead of two
+  (the answer is kept 5 minutes), and when refused the list comes from `releases.json` of the release "launcher"
+  (`releases_index.yml` every 20 minutes and launcher.yml; a file's download is not counted) or from the last answer kept on
+  the PC, whichever has the newer files (an old list would offer an older map and the automatic update would install it).
+- `launcher.log` says for every API request how many are left: read it first when a player cannot update.
+- Pushing all of main onto a thread branch starts the workflows with stamp files: push main with a commit marked
+  `[skip ci]` on top first, then the own commits (the diff of the second push holds only their files).
+
 ## Tests on the PC and game facts
 
 - The 0.41 user folder could not be checked on the PC (shared, off): the launcher reads startup.ini UserPath, then
