@@ -421,3 +421,8 @@ runner (backend) and in the game.
 - `git push` of several commits: `[skip ci]` counts only in the newest one.
 - The window has about 450 px for a card above the footer, and a taller one pushes the news and the footer out without an error (first
   screenshots of this view: «Play» cut in half). Look at the longest state (a missing zone, in German or Russian), not only at the good one.
+- The race pictures (1.22) are drawn whole in Python, photo and line together, not as a WPF line over a photo: the same picture serves
+  the card and the big view. The cloud reaches no swisstopo: `race_maps.yml` fetches the photos.
+- A merge of main into this branch stopped on conflicts while a script went on editing: `git merge --abort` then undid the edits of the
+  files both had changed. Take single files or hunks from main (`git diff A B -- <files> | git apply -3`), and stop a chain of commands
+  when the merge fails (`&&`, not `;`).
