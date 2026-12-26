@@ -3055,7 +3055,8 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   `far_<zone>_1.zip`, which stays on the draft. region_base stops when a far tile is missing. A draft with old slices still works.
 - `cdae.round_directions`: normals and tangents in steps of 1/4096 (at most 0.012 degrees; measured 0.0118), the rest of the shape bit for bit: shapes
   of the zones about 19 % smaller. Rounding positions and uvs too would give 1 to 3 % more: not worth touching the geometry.
-- Real zones packed again: ti_1_m1 826.6 -> 613.6 MB, ti_0_4 212.2 -> 112.9 MB.
+- Real zones packed again: ti_1_m1 826.6 -> 613.6 MB, ti_0_4 212.2 -> 112.9 MB, ti_m1_m1 (sliced again from its zone) 205.3 -> 48.6 MB.
+  All of the Ticino, by these shares: 40.8 -> about 27 GB (31.7 without the rounding).
 - **Updates:** the blocks and the far tiles cost players nothing (update file 0.6 MB for ti_1_m1: the launcher packs its own copy again). The rounding costs
   once: 175 MB for ti_1_m1, 17 MB for ti_0_4. So it goes out together with a version whose zones change anyway.
 - Looked at and left out: zstd inside the .cdae (the format has it, `compression: true`) packs 13 to 40 % better than deflate on shapes, but zip_patch
