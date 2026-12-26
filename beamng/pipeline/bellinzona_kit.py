@@ -276,7 +276,7 @@ def take_ground(root, poly, mats, wear=("mp_wear_",), lift=0.012):
                         continue
                     nn = np.cross(t[1] - t[0], t[2] - t[0])
                     for g in shapely.constrained_delaunay_triangles(p.intersection(poly)).geoms:
-                        q = np.array(g.exterior.coords)[:3]
+                        q = np.array(g.exterior.coords)[2::-1]       # shapely turns them clockwise: seen from above they would be gone
                         z = t[0, 2] - ((q - t[0, :2]) @ nn[:2]) / nn[2] + lift
                         out.append(np.c_[q, z][None])
 

@@ -2352,3 +2352,27 @@ Tried on the finished zone v38 with `swap_buildings.py` (62 s); checked with ren
 - A facade cut as deep as the whole wing took the curtain walls of Castelgrande: keep the outline narrow (0.9 m) and the props' outline apart.
 - Tower squares from the hull of all triangles include eaves and merlons, and the window frames stood off the wall: check them in a render from two sides.
 - Render cameras inside houses gave empty pictures: check the eye against the building outlines first.
+
+## Locarno centre by hand (step `locarno_centro`, 2026-12-26)
+
+Castello Visconteo and the four sides of Piazza Grande with its paving, zone ti_m1_2. Group shapes `locarno_castello`, `locarno_ovest`,
+`locarno_nord`, `locarno_sud`; photo credits in docs/locarno_foto.md.
+
+- **Paving pieces that vanished**: `shapely.constrained_delaunay_triangles` gives CLOCKWISE triangles. Written as they come they face
+  down and the road shows a hole (here the whole strip along the granite slabs). Turning only the normal is not enough, the order of
+  the corners counts. `bellinzona_kit.take_ground` had the same mistake for the triangles cut at the edge of the square: fixed there
+  too, so the porphyry of Bellinzona needs its step run again on a fresh zone.
+- **Open arcades** (`locarno_case.portico`): `facciate.building` leaves the survey's wall behind the new front, so an open arch shows
+  a wall 10 cm behind it. `house()` takes the old wall out instead. The survey's walls stand 0.1 to 1.3 m behind the edge of the roof:
+  move the front back (`back`, `inset`) and look how far with a plan of the walls first.
+- **A height limit on `takes` works on the middle of a triangle**: a gable wall is often one triangle from the ground to the ridge, its
+  middle lies far below the eaves. "Only what is above 210 m" left it in its old colour over the new house.
+- **The survey makes a tower of a terrace** (the little shop before the corner house at Largo Zorzi: 16 m of wall over a one-storey
+  shop). Compare with a photo and take it out (`Bottega`).
+- The castle's place guessed from the map was wrong by 60 m; OpenStreetMap's outline gave it. The broken curtain wall had been closed by
+  a flat roof of the survey, taken out in `Castello.takes`.
+- u = 0 of a front is at its first corner, the viewer's RIGHT: a slope written from the left came out mirrored.
+- `zone_steps.PLACES` must hold the whole outline of every piece: the palace reached 10 m past the first box, found by
+  tests/test_locarno.py.
+- Throwaway scripts named like a pipeline module (`walls.py`, `osm.py`) in the same folder as the running script hide the module.
+- Wikimedia Commons answers 429 to fast downloads: the photo workflow needs about 20 minutes for 180 pictures.

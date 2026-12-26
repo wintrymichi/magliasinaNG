@@ -6,6 +6,7 @@ Photos (docs/locarno_foto.md): Mapillary 2023, Wikimedia Commons 2009-2022, for 
 the painted ones in the background. Everything is drawn here, no photo is a texture. Company names are parodies.
 """
 import numpy as np
+import shapely
 from shapely.geometry import Polygon, box
 import bellinzona_kit as bk
 import case_kit as kit
@@ -16,7 +17,7 @@ from locarno_case import GRANITE, PALE, WHITE, corners, house, materials, portic
 from locarno_ovest import SHADE, back
 from lugano_riva import METAL, Row, atlas, eaves, even, floors, stone_balcony, text
 
-LEMON, BEIGE, ORANGE, PINK, OCHRE, CREAM = (246, 230, 150), (222, 206, 156), (240, 172, 112), (236, 186, 188), (240, 188, 74), (242, 224, 186)
+LEMON, BEIGE, ORANGE, PINK, OCHRE, CREAM = (246, 230, 150), (222, 206, 156), (240, 182, 130), (236, 186, 188), (244, 206, 120), (242, 224, 186)
 CLEAR = (240, 239, 234)
 
 
@@ -158,6 +159,33 @@ class Torretta(bk.Reskin):
         return np.tile(np.array(kit.tint(ORANGE, kit.PLASTER_MEAN), float), (len(c), 1))
 
 
+class Colmo(bk.Reskin):
+    """What stands higher than the yellow house's eaves behind it, in its own colour."""
+    F = Frame((-5990.0, 19700.0), (-5989.0, 19700.0))
+    poly = Polygon([(-5996.4, 19692.5), (-5981.2, 19692.5), (-5981.2, 19717.0), (-5996.4, 19717.0)])
+    MAT, TILE, DROP = PLASTER, 2.0, ()
+
+    @classmethod
+    def takes(cls, c, mat):
+        return super().takes(c, mat) & (c[:, 2] > 200.0)     # by their middles: a gable is one tall triangle from the ground
+
+    def colour(self, c):
+        return np.tile(np.array(kit.tint(OCHRE, kit.PLASTER_MEAN), float), (len(c), 1))
+
+
+class Bottega(bk.Reskin):
+    """The survey made a tower of the terrace on the little shop before the corner house: away with it."""
+    F = Frame((-5958.0, 19685.4), (-5952.5, 19685.4))
+    poly = Polygon([(-5958.0, 19685.2), (-5952.4, 19685.2), (-5952.4, 19688.05), (-5958.0, 19688.05)])
+
+    @classmethod
+    def takes(cls, c, mat):
+        return shapely.contains_xy(cls.poly, c[:, 0], c[:, 1])
+
+    def build(self, A, g):
+        pass
+
+
 # ------------------------------------------------------------------ pink and yellow
 def belotti(f):
     G, T, C = f.G, f.z1, PINK
@@ -296,7 +324,7 @@ dodici = _fila((236, 228, 206), WHITE, "g_perla", even(4), 4, [R_._replace(iron=
 ROW = [*corners("Banca", [(-6028.7, 19697.5), (-6041.7, 19695.2), (-6043.6, 19701.6)], 195.5, 210.3, [banca, banca_lato], back=1.3),
        house("Beige", *back((-6018.4, 19697.6), (-6028.6, 19696.6), 0.75), 195.5, 210.5, beige, back=0.7),
        *corners("Arancio", [(-6002.9, 19687.4), (-6017.6, 19687.4), (-6014.8, 19709.4)], 195.5, 212.3, [arancio, arancio_lato], back=1.4),
-       Torretta,
+       Torretta, Colmo, Bottega,
        house("Belotti", *back((-5995.3, 19687.1), (-6002.75, 19687.1), 0.3), 195.5, 210.6, belotti, back=1.0),
        *corners("Ocra", [(-5983.5, 19706.0), (-5982.4, 19690.1), (-5995.3, 19687.85)], 195.5, 210.2, [ocra_lato, ocra], back=1.1),
        *corners("Manor", [(-5962.2, 19690.2), (-5969.9, 19691.0), (-5978.2, 19690.45), (-5979.4, 19695.0)], 195.5, 205.5, [manor, manor_insegna, manor_lato], back=0.7),
@@ -332,7 +360,7 @@ def crown(w=170, h=60):
 
 
 def signs(A, rng):
-    text(A, "s_debit", "DEBIT SUISSE", 460, 70, (236, 236, 232), 54, font=kit.SERIF)
+    text(A, "s_debit", "DEBIT SUISSE", 460, 70, (54, 58, 66), 54, font=kit.SERIF)
     text(A, "s_ottica", "BELLOTTI", 300, 56, (240, 236, 220), 40, sp=3)
     text(A, "s_belo", "BELLOTTI", 260, 54, (206, 160, 164), 44)
     text(A, "s_lavoro", "Adeccolo", 220, 70, (246, 240, 236), 44, bg=(196, 34, 36, 255))

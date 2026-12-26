@@ -10,7 +10,7 @@ import importlib
 import sys
 import luoghi
 
-PARTS = ("castello", "ovest", "nord")
+PARTS = ("castello", "ovest", "nord", "sud")
 
 
 def centro_step(root, report=None):

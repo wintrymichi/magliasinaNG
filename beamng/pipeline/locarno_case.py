@@ -78,6 +78,19 @@ def corners(name, pts, z0, z1, draws, **kw):
             for i, (p, q, d) in enumerate(zip(P[:-1], P[1:], draws)) if d]
 
 
+def inset(ring, d):
+    """The corners of a closed outline (walked clockwise, the outside on the left) moved d m inwards."""
+    P = np.asarray(ring, float)
+    T = np.roll(P, -1, 0) - P
+    T /= np.hypot(*T.T)[:, None]
+    N = np.c_[T[:, 1], -T[:, 0]]                              # to the inside
+    out = []
+    for i, p in enumerate(P):
+        k = 1.0 + float(N[i - 1] @ N[i])
+        out.append(tuple(p + (N[i - 1] + N[i]) * d / k))
+    return out
+
+
 # ------------------------------------------------------------------ the arcade
 def portico(f, z1, n, col, shops, spring=2.35, rise=None, pier=0.7, column=None, deep=DEEP, ring=None, wall_in=(214, 200, 170), kind="arch", u0=0.0, u1=None,
             open_ends=(False, False), signs=(), mat=PLASTER):
@@ -119,12 +132,12 @@ def portico(f, z1, n, col, shops, spring=2.35, rise=None, pier=0.7, column=None,
         for j in range(4):
             m.quad(STONE, [m.F.W(U[i], V[j], Z[i, j]), m.F.W(U[i + 1], V[j], Z[i + 1, j]), m.F.W(U[i + 1], V[j + 1], Z[i + 1, j + 1]), m.F.W(U[i], V[j + 1], Z[i, j + 1])],
                    (0, 0, 1), [(U[a] / 2, V[b] / 2) for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))], (176, 172, 164))
-    q = (u1 - u0) / len(shops)
     fl = float(Z[:, -1].max())
-    for i, s in enumerate(shops[::-1]):                      # from the viewer's left
+    for i, u in enumerate(us[::-1]):                         # a shop behind every arch, from the viewer's left
+        s = shops[i % len(shops)]
         if s:
             hs = min(2.75, top - fl - 0.35)
-            d.picture("mp_kit_atlas", u0 + q * (i + 0.5), -deep, fl, q - 0.5, hs, "+v", f.A, s, off=0.03)
+            d.picture("mp_kit_atlas", u, -deep, fl, p - 0.3, hs, "+v", f.A, s, off=0.03)
     for i, s in enumerate(list(signs)[::-1]):
         if s and s[0]:
             d.picture("mp_kit_cut", u0 + (u1 - u0) * (i + 0.5) / len(signs), -deep, min(top - 0.5, fl + 2.85), s[1], s[2], "+v", f.A, s[0], off=0.05)
