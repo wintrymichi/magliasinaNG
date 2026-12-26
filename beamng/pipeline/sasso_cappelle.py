@@ -36,6 +36,7 @@ def cappella(i, at, to):
             t = np.array([n[1], -n[0]])
             f0 = c + n * dp                                  # the front, the outside (the path) on the left of p -> q
             z = float(g(*(c + n * (dp + 0.3)))) + 0.12
+            z = max(z, float(g(*(c + n * (dp - 0.2)))) - 0.65)       # the slope behind stays under the niche
             low = min(float(g(*(c + a * t * w + b * n * dp))) for a in (-1, 1) for b in (-1, 1)) - 0.8
             gab = lambda L: Polygon([(0, low), (L, low), (L, z + hz), (L / 2, z + hz + 0.62), (0, z + hz)])
             with sk.Side(self, A, f0 + t * w * -1, f0 + t * w, 400) as f:
@@ -44,9 +45,9 @@ def cappella(i, at, to):
                 L = f.L
                 h = arch(L / 2, z + 0.75, 1.1, 1.85, 11)
                 bk.outline_wall(f, gab(L), [(h, None)], tint(OCHRE, PLASTER_MEAN), PLASTER)
-                f.m.face(PLASTER, (0.2, -0.35, z), (L - 0.2, -0.35, z), (L - 0.2, -0.35, z + hz), (0.2, -0.35, z + hz), (0, 1, 0), tint((170, 90, 66), PLASTER_MEAN))
-                f.rim(f.m, PLASTER, h.exterior.coords, -0.35, 0.08, tint((206, 160, 96), PLASTER_MEAN), inward=True)
-                f.d.picture(ATLAS, L / 2, -0.35, z + 0.75, 1.1, 1.85, "+v", A, f"stazione{i % 3}", off=0.02)
+                f.m.face(PLASTER, (0.2, 0.02, z), (L - 0.2, 0.02, z), (L - 0.2, 0.02, z + hz), (0.2, 0.02, z + hz), (0, 1, 0), tint((170, 90, 66), PLASTER_MEAN))
+                f.rim(f.m, PLASTER, h.exterior.coords, 0.02, 0.08, tint((206, 160, 96), PLASTER_MEAN), inward=True)
+                f.d.picture(ATLAS, L / 2, 0.02, z + 0.75, 1.1, 1.85, "+v", A, f"stazione{i % 3}", off=0.02)
                 sk.trim(f, h, 0.12, (196, 92, 60), 0.04, True)
                 sk.trim(f, h, 0.05, CREAM, 0.06, True)
                 f.d.box(STONE, L / 2 - 0.72, L / 2 + 0.72, DEPTH, DEPTH + 0.16, z + 0.62, z + 0.75, GRANITE, 2.0, skip=("-v",))
@@ -79,9 +80,12 @@ class Resurrezione(sk.Pianta, bk.Reskin):
     PORCH = [(-6348.6, 20316.2), (-6347.3, 20314.35), (-6350.75, 20311.95), (-6352.0, 20313.75)]
     poly = Polygon(HEX).buffer(1.2, join_style="mitre").union(Polygon(PORCH).buffer(0.6))
     MAT, COL, TILE = PLASTER, tint((214, 200, 176), PLASTER_MEAN), 2.0
-    DROP = (*bk.Reskin.DROP, "bld_landmark", "bld_landmark_lit", "bld_iron")
+    DROP = (*bk.Reskin.DROP, "bld_landmark", "bld_landmark_lit", "bld_ashlar")
     ZLO, ZHI = 368.0, 382.0
     EAVE, FL = 382.35, 373.55
+
+    def build(self, A, g):
+        self.dress(A)                                        # the six walls are all new: the old ones do not come back
 
     def dress(self, A):
         self.A = A

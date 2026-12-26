@@ -7,14 +7,14 @@ on the LEFT, as a facciate.Front whose outer face lies on the line.
 import math
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import box
 from PIL import Image, ImageDraw
 import bellinzona_kit as bk
 import facciate as fc
 import locarno_case as lc
 from breno import ROOF, ROOF_TILE, TEGOLE_MEAN
 from case_kit import PLASTER, PLASTER_MEAN, tint
-from facciate import DEPTH, STONE, arch, rect
+from facciate import DEPTH, STONE, arch
 from locarno_castello import RUBBLE, RUBBLE_TILE, Side, rubble
 
 METAL, ATLAS, CUT, COBBLES = "mp_kit_metal", "mp_kit_atlas", "mp_kit_cut", "mp_kit_ciottoli"

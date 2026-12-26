@@ -19,21 +19,27 @@ import luoghi
 import sasso_cappelle
 import sasso_chiesa
 import sasso_funicolare
-from config import LEVEL_NAME
 
 PARTS = (("sasso_chiesa", "santuario_step"), ("sasso_funicolare", "funicolare_step"), ("sasso_cappelle", "cappelle_step"))
 DECK = "mp_rail_deck"
 
 
-def old_pieces(root):
+def old_pieces(root, only=None):
     """What the level drew by itself in the way: the footpath's tunnel through the terrace (it has its own walk inside its wall)
     and the concrete deck of the track where the stone viaduct stands."""
     tunnel = shapely.Polygon(sasso_chiesa.C.W(*np.array(sasso_chiesa.TUNNEL).T, 0)[:, :2])
     deck = sasso_funicolare.deck_area()
     rules = {"tunnels": (tunnel, lambda C, mat: shapely.contains_xy(tunnel, C[:, 0], C[:, 1]) & (C[:, 2] > 335.0)),
-             "railway": (deck, lambda C, mat: shapely.contains_xy(deck, C[:, 0], C[:, 1]) & (mat == DECK or mat is None))}
+             "railway": (deck, lambda C, mat: shapely.contains_xy(deck, C[:, 0], C[:, 1]) & (mat is None or mat == DECK))}
+    st = sasso_funicolare.station_area()
+    rules["walls"] = (st, lambda C, mat: shapely.contains_xy(st, C[:, 0], C[:, 1]))
+    posts = sasso_funicolare.canopy_posts()
+    rules["buildings"] = (st, lambda C, mat: (shapely.contains_xy(st, C[:, 0], C[:, 1]) & str(mat).startswith("mp_post_")) |
+                          (shapely.contains_xy(posts, C[:, 0], C[:, 1]) & (C[:, 2] > 202.0) & (C[:, 2] < 205.5)))
     zi, new = bng.LevelFiles(root), {}
     for group, (area, rule) in rules.items():
+        if only and group not in only:
+            continue
         n = 0
         for f in zi.namelist():
             if not f.endswith("items.level.json") or f"/MissionGroup/{group}/" not in f:
@@ -55,6 +61,13 @@ def old_pieces(root):
                     new[sn], n = text.encode("utf-8"), n + k
         print(f"madonna_sasso: {n} triangles of the level's own {group} taken out", flush=True)
     bk._rewrite(zi, new)
+
+
+def passage_step(root, report=None):
+    """In a full build the tunnels come after the buildings: the footpath's tunnel through the terrace goes once more, then."""
+    if luoghi.places("madonna_sasso"):
+        old_pieces(root, ("tunnels",))
+    return 0
 
 
 def madonna_step(root, report=None):

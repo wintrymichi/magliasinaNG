@@ -19,16 +19,18 @@ from case_kit import Frame, PLASTER, PLASTER_MEAN, tint
 from facciate import DEPTH, STONE, arch, rect
 from locarno_castello import RUBBLE, RUBBLE_TILE
 from lugano_riva import Extra, atlas
-from sasso_kit import ATLAS, CREAM, CUT, GNEISS, GRANITE, IRON, METAL, WHITE
+from sasso_kit import ATLAS, CUT, GRANITE, METAL, WHITE
 
 # the middle of the track and the height of the rail: the stretch in the town, at Belvedere, on the viaduct
 TOWN = [(-5744.0, 19865.3, 202.65), (-5758.1, 19870.3, 204.34), (-5772.3, 19875.3, 205.86), (-5786.4, 19880.3, 207.54), (-5800.6, 19885.2, 208.98), (-5814.7, 19890.2, 210.48),
         (-5828.7, 19895.7, 212.04), (-5842.2, 19902.3, 213.47), (-5850.9, 19907.2, 214.63), (-5859.4, 19912.5, 215.64), (-5871.5, 19921.2, 217.34), (-5883.0, 19930.9, 219.29),
         (-5893.7, 19941.4, 221.15), (-5903.5, 19952.7, 223.31), (-5912.5, 19964.7, 225.7)]
 BELVEDERE = [(-5963.3, 20060.9, 244.3), (-5968.7, 20069.3, 246.3), (-5974.5, 20077.5, 248.15), (-5980.2, 20085.7, 249.9), (-5985.8, 20094.0, 251.8)]
-SASSO = [(-6087.0, 20299.6, 313.08), (-6093.8, 20307.0, 315.97), (-6101.1, 20313.7, 319.23), (-6108.8, 20320.1, 322.18), (-6116.9, 20326.0, 325.23), (-6125.4, 20331.2, 328.19),
-         (-6134.3, 20335.9, 331.20), (-6143.4, 20340.0, 334.18), (-6152.7, 20343.6, 337.26), (-6162.3, 20346.5, 340.0), (-6172.0, 20348.7, 342.9), (-6181.9, 20350.2, 345.83), (-6191.8, 20351.7, 348.95),
-         (-6201.7, 20353.1, 352.07), (-6211.6, 20354.6, 355.1)]
+SASSO = [(-6087.0, 20299.6, 313.11), (-6090.4, 20303.3, 314.44), (-6093.8, 20307.0, 315.95), (-6097.6, 20310.1, 317.52), (-6101.2, 20313.6, 319.08), (-6105.0, 20316.9, 320.59),
+         (-6108.9, 20320.0, 322.08), (-6112.9, 20323.0, 323.60), (-6117.0, 20325.8, 325.13), (-6121.2, 20328.5, 326.63), (-6125.5, 20331.1, 328.12), (-6129.9, 20333.5, 329.60),
+         (-6134.3, 20335.8, 331.11), (-6138.8, 20337.9, 332.61), (-6143.4, 20339.9, 334.12), (-6148.1, 20341.7, 335.63), (-6152.8, 20343.4, 337.15), (-6157.5, 20344.9, 338.66),
+         (-6162.4, 20346.3, 338.17), (-6167.2, 20347.4, 339.40), (-6172.1, 20348.4, 342.18), (-6177.0, 20349.3, 344.18), (-6182.0, 20350.1, 345.79), (-6186.9, 20350.9, 347.37),
+         (-6191.8, 20351.6, 348.95), (-6196.8, 20352.4, 350.53), (-6201.7, 20353.1, 352.10), (-6206.7, 20353.9, 353.53), (-6211.6, 20354.6, 355.14)]
 VIADUCT = (9.0, 138.0)                                     # m along SASSO
 ARCHES = [21.0 + 10.6 * i for i in range(7)] + [112.5, 123.1]
 BLUE, ROOF_WHITE, RED = (24, 104, 182), (232, 234, 236), (200, 36, 40)
@@ -237,7 +239,7 @@ def fermata(name, line, s0, s1, sides, where, sign, roof=None, lamp=True, width=
                 u, v = self.uv(c)
                 d.tube(METAL, [self.F.W(u, v, z), self.F.W(u, v, z + 3.6)], 0.05, (186, 190, 190), k=6)
                 bk.lathe(d, METAL, u, v, [(0.1, z + 3.5), (0.42, z + 3.55), (0.5, z + 3.72), (0.44, z + 3.86), (0.1, z + 3.95)], (238, 238, 234), 12)
-            a = c[:2] - t * 1.6
+            a = c[:2] - t * 4.0                              # beside the lamp
             f = sk.Side(self, A, *((a, a + t * 3.2) if k < 0 else (a + t * 3.2, a)), 400.0)
             with f as f:                                     # the sign looks at the track
                 f.d.box(METAL, 0.3, 2.9, DEPTH - 0.06, DEPTH - 0.02, z + 2.5, z + 2.86, (70, 128, 176))
@@ -267,22 +269,22 @@ def angolo(f):
     """The front of the corner house on the crossing: sandstone pilasters on grey-green, iron balconies, the passage at its right end."""
     L, G, x, d, A = f.L, f.G, f.x, f.d, f.A
     f.arcade = True                                          # solid ground floor and passage are drawn here
-    pw, pu, ph = 3.0, x(0.875), 3.05
+    pw, pu, ph = 2.5, 3.55, 204.68 - G                   # where the level's passage through the house comes out
     shops = [(rect(x(s), G + 0.12, 3.15, 2.85), c) for s, c in ((0.115, "vetrina_a"), (0.335, "vetrina_b"), (0.555, "vetrina_a"))]
     way = rect(pu, G - 0.6, pw, ph + 0.6)
     f.wall(f.z0, 204.75, (196, 176, 152), PLASTER, [*shops, (way, None)])
     f.plate(f.m, PLASTER, box(0, f.z0, pu - pw / 2, G + 4), fc.GLASS - 0.05, (90, 88, 84))
     f.plate(f.m, PLASTER, box(pu + pw / 2, f.z0, L, G + 4), fc.GLASS - 0.05, (90, 88, 84))
-    u0, u1, deep, top = pu - pw / 2, pu + pw / 2, 5.0, G + ph       # the passage: sides, ceiling, floor, the station at its end
-    pc = tint((206, 192, 168), PLASTER_MEAN)
-    for u, s in ((u0, 1), (u1, -1)):
-        f.m.face(PLASTER, (u, -deep, G - 1), (u, 0.1, G - 1), (u, 0.1, top), (u, -deep, top), (s, 0, 0), pc, 2.0)
-    f.m.face(METAL, (u0, -deep, top - 0.02), (u1, -deep, top - 0.02), (u1, 0.1, top - 0.02), (u0, 0.1, top - 0.02), (0, 0, -1), (178, 78, 46))
-    f.m.face(STONE, (u0, -deep, G), (u1, -deep, G), (u1, DEPTH, G), (u0, DEPTH, G), (0, 0, 1), (150, 146, 138), 2.0)
-    f.m.face(PLASTER, (u0, -deep, G - 1), (u1, -deep, G - 1), (u1, -deep, top), (u0, -deep, top), (0, 1, 0), pc, 2.0)
-    d.picture(ATLAS, pu, -deep, G, pw, ph, "+v", A, "banchina", off=0.03)
-    d.picture(ATLAS, pu, DEPTH, G + ph + 0.12, 4.0, 0.62, "+v", A, "insegna_funi", off=0.06)
-    d.box(METAL, pu - 2.0, pu + 2.0, DEPTH, DEPTH + 0.05, G + ph + 0.12, G + ph + 0.74, (236, 238, 242), skip=("-v",))
+    pc = tint((206, 200, 188), PLASTER_MEAN)                 # the first metres of the passage: its old ends go with the old front
+    uv = lambda p: f.m.F.uv(np.array([*p, 0.0]))
+    r0, r1, l0, l1 = (uv(p) for p in ((-5711.45, 19855.75), (-5712.85, 19856.8), (-5712.6, 19853.75), (-5714.1, 19854.85)))
+    for p, q, k in ((r0, r1, 1), (l0, l1, -1)):
+        e = (p[0] - (0.02 if k < 0 else -0.02), DEPTH - 0.02)
+        for a, b in ((e, p), (p, q)):
+            f.m.face(PLASTER, (*a, G - 1), (*b, G - 1), (*b, 204.7), (*a, 204.7), (k, -0.3 * k, 0), pc, 2.0)
+    f.m.face(PLASTER, (r0[0], DEPTH - 0.02, 204.69), (l0[0], DEPTH - 0.02, 204.69), (*l1, 204.69), (*r1, 204.69), (0, 0, -1), pc, 2.0)
+    d.picture(ATLAS, x(0.86), DEPTH, 204.62, 3.5, 0.55, "+v", A, "insegna_funi", off=0.06)
+    d.box(METAL, x(0.86) - 1.75, x(0.86) + 1.75, DEPTH, DEPTH + 0.05, 204.62, 205.17, (236, 238, 242), skip=("-v",))
     d.box(METAL, x(0.70), x(0.01), DEPTH, DEPTH + 0.12, G + 3.05, G + 3.6, (40, 42, 46), skip=("-v",))
     for s in (0.115, 0.555):
         d.picture(CUT, x(s), DEPTH + 0.12, G + 3.1, 2.4, 0.44, "+v", A, "monni", off=0.015)
@@ -315,10 +317,10 @@ def angolo(f):
             z = 204.95 + 0.385 * i
             d.box(STONE, u - w / 2, u + w / 2, DEPTH, DEPTH + 0.1, z + 0.015, z + 0.37, SAND, 2.0, skip=("-v",))
         d.box(STONE, u - w / 2 - 0.08, u + w / 2 + 0.08, DEPTH, DEPTH + 0.18, 214.2, 214.45, SAND, 2.0, skip=("-v",))
-    for s in (0.735, 0.985):
+    for s in (0.7, 0.985):
         u = min(x(s), L - 0.35)
         d.box(STONE, u - 0.4, u + 0.4, DEPTH, DEPTH + 0.14, G - 0.3, 204.7, (198, 170, 144), 2.0, skip=("-v",))
-    f.band(204.55, 0.3, 0.12, SAND, 0, L)
+    f.band(204.3, 0.3, 0.12, SAND, pu + pw / 2 + 0.1, L)
     f.band(208.1, 0.16, 0.07, SAND, 0, L)
     f.cornice(214.45, 0.75, 0.7, SAND, 0, L, dentil=0.6)
     sign = shapely.unary_union([box(m - 2.0, 215.2, m + 2.0, 216.5), box(m - 1.2, 216.4, m + 1.2, 217.0), fc.lunette(m, 216.95, 0.45)])
@@ -357,8 +359,8 @@ class Pensilina(sk.Pianta):
     def build(self, A, g):
         self.A = A
         m, d = self.m, self.d
-        rz = lambda u: 202.55 - 0.113 * (u - 0.0)
-        end, c0, c1 = 13.2, -4.4, 5.2
+        rz = lambda u: float(np.interp(u, [0.0, 5.5], [202.65, 203.12]))       # the survey's ground under the roof stands high: no pit
+        end, c0, c1 = 11.0, -4.4, 5.2
         m.face(METAL, (0.2, c0, 206.02), (16.2, c0, 206.02), (16.2, c1, 206.02), (0.2, c1, 206.02), (0, 0, -1), (190, 86, 50))
         for v in np.arange(c0 + 0.4, c1, 0.4):               # the joints of the boards, two lines of light
             d.face(METAL, (0.2, v, 206.01), (16.2, v, 206.01), (16.2, v + 0.03, 206.01), (0.2, v + 0.03, 206.01), (0, 0, -1), (120, 48, 28))
@@ -374,16 +376,19 @@ class Pensilina(sk.Pianta):
         for v0, v1 in ((1.3, c1 - 0.1), (c0 + 0.1, -1.3)):   # the platforms in steps, down towards the crossing
             for i in range(8):
                 a, b = end * i / 8, end * (i + 1) / 8
-                z = rz(a) + 0.42
+                z = rz(b) + 0.42
                 m.box(STONE, a, b, v0, v1, 199.4, z, (176, 172, 164), 2.0, skip=("-z",))
                 d.box(STONE, b - 0.12, b + 0.005, v0, v1, z, z + 0.01, (214, 210, 200), 2.0, skip=("-z",))
         for v in (-1.3, 1.3):
             m.face(STONE, (0, v, 199.4), (end, v, 199.4), (end, v, rz(end) + 0.1), (0, v, rz(0) + 0.1), (0, -v, 0), (150, 146, 138), 2.0)
-        s = 0.113                                            # the track goes on to its end: grating, rails, buffer
-        m.face(METAL, (0, -1.3, rz(0) - 0.16), (end, -1.3, rz(end) - 0.16), (end, 1.3, rz(end) - 0.16), (0, 1.3, rz(0) - 0.16), (s, 0, 1), (66, 66, 66))
+        # the track goes on to its end: rails, buffer
+        m.face(METAL, (0, -1.3, rz(0) - 0.12), (end, -1.3, rz(end) - 0.02), (end, 1.3, rz(end) - 0.02), (0, 1.3, rz(0) - 0.12), (0, 0, 1), (66, 66, 66))
         for v in (-0.5, 0.5):
-            d.tube(METAL, [self.F.W(0, v, rz(0) - 0.05), self.F.W(end - 0.6, v, rz(end - 0.6) - 0.05)], 0.055, (128, 120, 112), k=4)
-        m.box(STONE, end - 0.25, 16.6, c0 + 0.1, c1 - 0.1, 199.4, rz(end) + 0.42, (176, 172, 164), 2.0, skip=("-z",))
+            d.tube(METAL, [self.F.W(u, v, rz(u) + 0.05) for u in (0.0, 5.5, end - 0.6)], 0.055, (128, 120, 112), k=4)
+        for i in range(12):                                  # across the end of the track and down to the passage in steps
+            z = rz(end) + 0.42 - max(i - 1, 0) * 0.2
+            a = end - 0.25 if i == 0 else end + 0.75 + 0.33 * (i - 1)
+            m.box(STONE, a, end + 0.75 + 0.33 * i, c0 + 0.1, c1 - 0.1, 199.4, z, (176, 172, 164), 2.0, skip=("-z",))
         d.box(METAL, end - 0.7, end - 0.35, -0.9, 0.9, rz(end) + 0.1, rz(end) + 0.5, (190, 40, 36))
         for u, v, c in ((3.2, c0 + 0.12, "manifesto_a"), (7.9, c0 + 0.12, "manifesto_b"), (12.4, c0 + 0.12, "manifesto_a")):
             d.box(METAL, u - 0.9, u + 0.9, v - 0.03, v + 0.03, rz(u) + 0.9, rz(u) + 3.0, (150, 140, 126))
@@ -538,23 +543,6 @@ def banner(w, h, rows, bg, fg, size, outline=None, stripe=None):
     return im
 
 
-def platform_view(w, h, rng):
-    """What one sees through the passage: the orange ceiling, steps, the blue car in the light."""
-    im = Image.new("RGBA", (w, h), (96, 84, 72, 255))
-    d = ImageDraw.Draw(im)
-    d.polygon([(0, 0), (w, 0), (w * 0.72, h * 0.3), (w * 0.28, h * 0.3)], fill=(186, 84, 48, 255))
-    d.rectangle([w * 0.28, h * 0.3, w * 0.72, h * 0.66], fill=(158, 186, 128, 255))
-    d.rounded_rectangle([w * 0.38, h * 0.36, w * 0.62, h * 0.66], 8, fill=(*BLUE, 255))
-    d.rounded_rectangle([w * 0.42, h * 0.4, w * 0.58, h * 0.5], 4, fill=(206, 222, 230, 255))
-    for i in range(6):
-        y = h * (0.64 + 0.06 * i)
-        g = 120 + 9 * i
-        d.rectangle([0, y, w * (0.4 - 0.03 * i), y + h * 0.05], fill=(g, g - 4, g - 12, 255))
-        d.rectangle([w * (0.6 + 0.03 * i), y, w, y + h * 0.05], fill=(g, g - 4, g - 12, 255))
-    d.polygon([(w * 0.42, h * 0.66), (w * 0.58, h * 0.66), (w * 0.72, h), (w * 0.28, h)], fill=(58, 56, 54, 255))
-    return im
-
-
 def poster(w, h, rng, k):
     """Parodies of advertising: the mountain cable car, a red sheet with a text in stitches."""
     if k == 0:
@@ -630,7 +618,6 @@ def cells(A, rng):
     A.put("f_rullo", lc.rollo(100, 200, (206, 208, 204), 0.45))
     A.put("vetrina_a", lc.interior(320, 280, rng, (72, 58, 48), (44, 40, 38)))
     A.put("vetrina_b", lc.interior(320, 280, rng, (58, 50, 44), (44, 40, 38)))
-    A.put("banchina", platform_view(300, 300, rng))
     A.put("manifesto_a", poster(170, 210, rng, 0))
     A.put("manifesto_b", poster(170, 210, rng, 1))
     A.put("sportello", booth(320, 140, rng))
@@ -664,9 +651,21 @@ def deck_area():
     return Polygon([*[tuple(ln.off(s, 3.2)[:2]) for s in S], *[tuple(ln.off(s, -3.2)[:2]) for s in S[::-1]]])
 
 
+def station_area():
+    """Under the canopy and at the mouth of the passage: walls and posts that the survey put there (world polygon)."""
+    q = np.array(box(-1.5, -4.6, 16.6, 5.4).exterior.coords)
+    return Polygon(Pensilina.F.W(q[:, 0], q[:, 1], 0)[:, :2]).union(box(-5711.5, 19853.8, -5706.4, 19858.2))
+
+
+def canopy_posts():
+    """Where the survey's shell has the square posts of the canopy (world polygon; the house's wall is outside)."""
+    q = np.array(box(0.6, -4.45, 14.0, 4.9).exterior.coords)
+    return Polygon(Pensilina.F.W(q[:, 0], q[:, 1], 0)[:, :2])
+
+
 def cleared():
     """No plant on the platforms, under the canopy and in the cars' way (world polygons)."""
-    out = [deck_area().buffer(0.3)]
+    out = [deck_area().buffer(5.5)]                          # no crown over the track, and the arches show
     for line, a, b in ((TOWN, 0, 235), (BELVEDERE, 0, 40)):
         ln = Line(line)
         S = np.arange(a, min(b, ln.S[-1]), 3.0)

@@ -1177,6 +1177,7 @@ FINISH = [
     ("road_lips", "road_lips", "road_lips_step", {"report": True}),   # v3.5: the asphalt edge a slope, not a vertical lip (#15, tyres)
     ("edge_lips", "edge_lips", "edge_lips_step", {"report": True}),   # v3.6: the slopes road_lips left out, on the ground as it is now
     ("tunnels", "tunnels", "tunnels_step", {"report": True}),   # Ticino zones only (zone_steps.ZONE_ONLY): tunnels and galleries, holes in the final terrain
+    ("madonna_passaggio", "madonna_sasso", "passage_step", {"report": True}),   # the footpath's tunnel out of the terrace, which has its own walk
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
