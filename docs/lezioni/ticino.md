@@ -2206,6 +2206,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   the AI roads of the group `tunnels`, so its log speaks of 76 km instead of 89: compare the km; (2) `SHIFTS` drops a fault that is gone a metre
   beside the line, and a wall 12 degrees askew is crossed one station further on there, so every station was "well" somewhere: each slanting wall of
   the map was lost. `beside_too` now keeps a wall that is still near by (SLANT). "wall 1 m" in a log is not small: it is a closed road.
+- The slice jobs install only numpy, scipy, pillow, fast_simplification and shapely: the first try of `tunnel_passages` there failed on cv2 (through
+  buildings_mesh), the next would have failed on pyproj (through config). Try a script for that job in a venv with only those before the push.
 - **Cancelling a run of `ticino_all.yml` does not stop its base** (`if: always()`): the base went on with the slices of before. Use the API's
   `force-cancel`, and check the jobs.
 - **A slice or a base made again for a version under test took the swapped zones of the NEXT version** (region_plan.zone_assets prefers the draft
