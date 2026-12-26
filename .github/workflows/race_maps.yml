@@ -1,0 +1,31 @@
+# The launcher's race pictures (beamng/launcher/Assets/races): the hill climbs and rally stages drawn on swisstopo's aerial photo
+# (beamng/ticino/race_maps.py pictures), committed to the branch. The cloud container does not reach swisstopo.
+name: race maps
+
+on:
+  push:
+    branches: [claude/project-thread-y1b0it]
+    paths:
+      - beamng/ticino/race_maps_stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw
+        run: |
+          pip install -q numpy pillow
+          python beamng/ticino/race_maps.py pictures
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add beamng/launcher/Assets/races
+          git diff --cached --quiet && exit 0
+          git commit -m "Launcher: the race pictures on swisstopo's aerial photo [skip ci]"
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
