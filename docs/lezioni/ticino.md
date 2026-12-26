@@ -2346,6 +2346,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Side roads that open into a gallery (Schoellenen, ti_m3_9, 2026-12-26)**: the carriageway of the Steglauitunnel was missing for 3 m over the mouth of a branch whose floor lies
   0.2 m lower (`open_junction` took it for something standing in the branch); it stays now. A side road that ends inside a gallery without sharing a node with its line was a tunnel
   of its own, with a headwall in the gallery and its cut through the floor: `tunnels.branches` joins it.
+- **What stands across a lane in the finished level (`lane_clear.py`, 2026-12-26)**: garden walls of the survey over an entrance, houses dressed again after `buildings_mesh.passages`
+  had opened them, tubs of the shops: some 80 places in 87 zones, each with a reason of its own. The step runs the drive check and cuts a gate where it finds a wall across a lane or
+  something low over it; only buildings, walls, fences and loose props, never roads, tunnels, stations or hand-made places. ti_1_0: 41 shapes changed, 3 min 40 s.
 - Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
   Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,

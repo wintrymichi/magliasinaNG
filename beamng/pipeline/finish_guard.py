@@ -193,7 +193,8 @@ STEPS = {
     "race_ground": step(True, after=["*", "perf_stream", "races", "road_humps", "pavements", "one_ground"]),
     "perf_race": step(False, after=["*", "perf_stream", "race_ground"]),
     "tunnel_passages": step(True, after=["*", "perf_race"]),
-    "drive_check": step(True, after=["*", "tunnel_passages"]),
+    "lane_clear": step(True, after=["*", "tunnel_passages"]),
+    "drive_check": step(True, after=["*", "lane_clear"]),
     "zone_names": step(True, after=["*", "perf_race"]),
 }
 
