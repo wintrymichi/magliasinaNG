@@ -168,3 +168,19 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   test run beside it. Not while a new release goes out.
 - A running Remote Control session takes no messages from the thread (`send_message` is refused): new work needs stop and start with new
   `instructions`. Put every step of the test and of the clean-up into the first instructions.
+
+## Races, places and jumps by script (Ticino, 2026-12-26, version with the hand-made places)
+
+- A mission by script: `gameplay_missions_missions.getMissionById(id)`, never the raw data of `getFilesData()`. With raw data `startWithFade` answers without
+  an error, nothing starts and the log gets 10,000 lines `processUserSettings nil` (49 MB) that also slow the frames.
+- After `startWithFade` the race waits for the Start button: `mgr.modules.ui:onMissionScreenButtonClicked(<main button>)`. Only then the clock runs.
+- To see a finish, put the car before the next checkpoint on the ROAD: a point 15 m back in a straight line ended in a wall (101, 107) and against a tree. Take
+  the line of `dati/races.json` and step back along it. The finish and the written time have not been seen yet.
+- The Ticino has no AI map: `map.findClosestRoad` is nil and a camera with z = 0 looks at the level from below. Give every point its road height
+  (`ai/roads.json` of the base, one JSON row a line). A free camera flight from such a point goes under the ground too: the fps of five "flights" were worthless
+  (108 fps under Locarno, 51 standing on the square). Quote only the standing values.
+- A spawn point's marker looks AWAY from the road's direction (cars face the marker's -Y): measure the car's own vector before calling it wrong.
+- Pictures 9.5 s after a jump show plain beige walls: the far view's houses over tiles whose real houses are still in the queue. They were gone after 30 to
+  60 s everywhere. Wait 60 s in a town, or it looks like a missing texture.
+- The owner closed the game that the test had just started: tell them the minute it starts, not only that it is coming.
+- The session on the PC takes a tapped card or a relayed message as no permission to close the owner's programs. Ask the owner to close them.

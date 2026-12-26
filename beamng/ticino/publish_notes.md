@@ -1,10 +1,10 @@
 # Ticino nightly (experimental)
 
 **All of Canton Ticino as one streamed BeamNG.drive level**, from Chiasso to the Gotthard, rebuilt with the detail of the
-Malcantone map. This version was tested in the game on 2026-12-26 (Lugano, Lugano Nord, the Vedeggio-Cassarate tunnel, Locarno, Bellinzona,
-Cadenazzo, the Gotthard road tunnel, Andermatt, Oberwald): no crash, the car never fell through a road, 60 to 98 fps in Ultra on an RTX 4070
-(the most in the tunnels, the least where Lugano is still loading). Most of the other places have not been
-seen in the game yet, so expect missing pieces and bugs. The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
+Malcantone map. This version was tested in the game on 2026-12-26 (Ultra, RTX 4070): no crash. Standing in the hand-made town centres it
+runs at 40 (Piazza Indipendenza in Lugano) to 73 fps (Morcote). Two hill climbs were started: the clock runs and the checkpoints
+count; nobody has driven one to the finish yet. Most of the other places have not been seen in the game yet, so expect missing pieces and bugs.
+The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
 - {ZONES} zones, {SIZE} to download, about the same again free on the disk. In the launcher you can also take single towns.
 - Built from branch `ticino` ({SHA}), {DATE}. BeamNG.drive 0.41.
@@ -37,6 +37,9 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 - Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
+- After a jump into a town plain walls can stand in front of some buildings for up to a minute: they are the far view's houses, and go when the
+  real ones have loaded.
+- One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
   can be missing for up to half a minute.
 - Some spawn points stand in awkward places.
