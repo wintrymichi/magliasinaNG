@@ -56,6 +56,15 @@ def test_the_headwall_stays_under_the_road_over_the_portal(tube):
     assert tube.head_up_at == [tube.head_up] * 2
 
 
+def test_no_cornice_where_the_road_lies_on_the_slab(tube):
+    z = tube.floor[0] + tube.crown + tube.shell + 0.14
+    road = np.column_stack([np.full(61, -2.0), np.arange(-30.0, 31), np.full(61, z), np.full(61, 4.5)])
+    tunnels.low_heads([tube], road)
+    assert tube.no_cornice == [True, False]
+    top = tunnels.headwall(tube, 0, 1)[:, :, 2].max()
+    assert tube.floor[0] + tube.crown <= top < z
+
+
 def test_a_side_road_opens_into_the_gallery():
     a = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[-60, 0, 100.0], [60, 0, 100]], group=0)
     b = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, [[1, 2.5, 99.6], [1, 40, 98]], group=1)

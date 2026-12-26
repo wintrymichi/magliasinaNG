@@ -652,6 +652,7 @@ class Tube:
         self.shell = BOX_SHELL if self.box or getattr(self, "way", False) else SHELL
         self.head_up = 0.4 if self.box else HEAD_UP
         self.head_up_at = [self.head_up, self.head_up]      # at each end (low_heads)
+        self.no_cornice = [False, False]
         self.hw_out = self.hw + self.shell
         self.s, self.P = s, P
         self.turn()
@@ -1454,7 +1455,11 @@ def low_heads(tubes, over):
             k = (along > -half) & (along < PORTAL_OUT + HEAD + half) & (np.abs(across) < tb.hw_out + HEAD_W + half) & \
                 (z > tb.crown) & (z < tb.crown + tb.shell + tb.head_up + 0.3)
             if k.any():
-                tb.head_up_at[e] = max(0.0, float(z[k].min()) - ROAD_OVER - 0.3 - tb.crown - tb.shell)      # 0.3: the cornice
+                room = float(z[k].min()) - tb.crown - tb.shell
+                tb.head_up_at[e] = max(0.0, room - ROAD_OVER - 0.3)             # 0.3: the cornice
+                if room < 0.35:                         # not even that: no cornice, the wall ends 5 cm under the road (Val Colla,
+                    tb.head_up_at[e] = float(np.clip(room - 0.05, 0.05 - tb.shell, 0.3))         # ti_1_1, 8220, 8653: a bar in the lane)
+                    tb.no_cornice[e] = True
 
 
 def headwall(tb, i, inward, ter=None, widths=None):
@@ -1510,7 +1515,7 @@ def headwall(tb, i, inward, ter=None, widths=None):
         B0, B1 = tb.frame(j, n0, z0), tb.frame(j, n1, z1)
         tris += [A0, B0, B1, A0, B1, A1]
     # the cornice: a lip 0.25 m out over the face
-    for st, sgn in ((i, -inward),):
+    for st, sgn in ((i, -inward),) if not tb.no_cornice[0 if inward > 0 else 1] else ():
         c0 = tb.frame(st, Wp + 0.2, top) + np.r_[tb.T[st] * sgn * 0.25, 0]
         c1 = tb.frame(st, -Wn - 0.2, top) + np.r_[tb.T[st] * sgn * 0.25, 0]
         d0 = tb.frame(j, Wp + 0.2, top)
