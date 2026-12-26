@@ -804,6 +804,21 @@ def swap(root, steps, redo=(), report=None):
     return rep
 
 
+def city(root, report=None):
+    """The step citta on the finished level: it reads and writes .cdae itself, no stand-ins. After the hand-made steps,
+    so that their houses are out of the shells before it looks at them."""
+    import citta
+    import finish_guard as fg
+    import zone_names
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if not citta.citta_step(root, report):
+        raise SwapError("citta: no city in this level, or it has its houses already (they are made once, from the old walls)")
+    zone_names.zone_names_step(root)
+    fg.mark(reg, "citta", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root")
@@ -812,7 +827,11 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        swap(a.root, a.steps, a.redo, a.report)
+        hand = [n for n in a.steps if n != "citta"]
+        if hand:
+            swap(a.root, hand, a.redo, a.report)
+        if "citta" in a.steps:
+            city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
     except SwapError as e:
         sys.exit(f"swap_buildings: {e}")
     except BaseException:                                    # the pool of a failed step keeps Python from ending

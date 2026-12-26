@@ -217,3 +217,9 @@ them. The arena is newer than any free photo: its shape comes from the survey an
 | [Brutarchitekt Tognola.jpg](https://commons.wikimedia.org/wiki/File:Brutarchitekt_Tognola.jpg) | Brutarchitekt | CC BY-SA 4.0 |
 | [Lugano Faculty of Theology.jpg](https://commons.wikimedia.org/wiki/File:Lugano_Faculty_of_Theology.jpg) | PastaYeye | CC BY-SA 4.0 |
 | [Biblioteca universitaria di Lugano.jpg](https://commons.wikimedia.org/wiki/File:Biblioteca_universitaria_di_Lugano.jpg) | PastaYeye | CC BY-SA 4.0 |
+## The whole city (`beamng/pipeline/citta.py`)
+
+The kinds of house, their storeys, balconies and tones come from looking at about 3,300 Mapillary photos (CC BY-SA 4.0, Mapillary contributors) of Molino
+Nuovo, Massagno, Pregassona, Besso, Cassarate, Viale Cattaneo, Loreto, Paradiso, Corso Pestalozzi and Viganello, and from the photos above. The windows,
+bricks and panels are drawn by the code (`citta_disegni.py`). Years, uses and storeys: Federal Register of Buildings and Dwellings (BFS). The photos are in
+the draft release `foto-lugano` (`.github/workflows/lugano_dati.yml`), with the author of each in its `index.json`.

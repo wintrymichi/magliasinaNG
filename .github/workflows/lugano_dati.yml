@@ -1,0 +1,73 @@
+# What the generator of town buildings (citta.py) is fitted to: free photos of the districts of Lugano (Mapillary, Panoramax, Commons:
+# modelling only, never in git) and the public register of buildings of the zone. All of it goes to the DRAFT release
+# "foto-lugano". Started by beamng/verifica/lugano/quartieri_stamp.txt.
+name: lugano dati (districts)
+
+on:
+  push:
+    branches: [claude/project-thread-wxaril]
+    paths:
+      - beamng/verifica/lugano/quartieri_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pyproj==3.7.2 shapely==2.1.2
+      - name: Register of the zone
+        working-directory: beamng/pipeline
+        run: |
+          mkdir -p "$RUNNER_TEMP/r"
+          export MAGLIASO_ROOT="$RUNNER_TEMP/r" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/ti_1_0.json"
+          python download_gwr.py
+          cp ../dati/gwr_area.json.gz "$RUNNER_TEMP/gwr_ti_1_0.json.gz"
+          gh release upload foto-lugano "$RUNNER_TEMP/gwr_ti_1_0.json.gz" --clobber
+  photos:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: molino_nuovo, x: 6821, y: 2440, r: 230}
+          - {name: cassarate, x: 7671, y: 1690, r: 230}
+          - {name: viganello, x: 7721, y: 2540, r: 230}
+          - {name: pregassona, x: 7871, y: 3740, r: 230}
+          - {name: paradiso, x: 5671, y: 40, r: 230}
+          - {name: besso, x: 5771, y: 1850, r: 200}
+          - {name: loreto, x: 5871, y: 640, r: 230}
+          - {name: pestalozzi, x: 6471, y: 1690, r: 200}
+          - {name: cattaneo, x: 6971, y: 1960, r: 230}
+          - {name: massagno, x: 5721, y: 2740, r: 230}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} 200
+          cd "$RUNNER_TEMP" && zip -qr "foto_q_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
+          gh release upload foto-lugano "$RUNNER_TEMP"/foto_q_*.zip --clobber

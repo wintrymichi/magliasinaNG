@@ -63,13 +63,14 @@ TEX_MEAN = {
     "bld_roof_metal": (196.3, 196.3, 198.1),
     "bld_plaster": (227.3, 226.1, 223.9), "bld_stone": (109.9, 106.7, 96.4), "bld_ashlar": (156.1, 152.6, 143.4),
     "bld_landmark": (132.2, 127.0, 118.4), "bld_landmark_lit": (132.2, 127.0, 118.4),
+    "bld_brick": (204.0, 198.0, 192.0), "bld_panel": (234.0, 234.0, 234.0),      # citta.py
 }
 TEX_FILE = {"bld_roof_coppi": "t_roof_coppi_b", "bld_roof_tegole": "t_roof_tegole_b",
             "bld_roof_piode": "t_roof_piode_b", "bld_roof_flat": "t_roof_flat_b", "bld_roof_metal": "t_roof_metal_b",
             "bld_plaster": "t_bld_plaster_b", "bld_stone": "t_bld_stone_b", "bld_ashlar": "t_bld_ashlar_b",
             "bld_landmark": "t_bld_landmark_b", "bld_landmark_lit": "t_bld_landmark_b"}
 ROOF = re.compile(r"^bld_roof_")
-WALL = re.compile(r"^bld_(plaster|stone|ashlar|landmark|landmark_lit)$")
+WALL = re.compile(r"^bld_(plaster|stone|ashlar|landmark|landmark_lit|brick|panel)$")
 WALL_DEFAULT = (0.82, 0.80, 0.76)
 # a far tile's shape: kept under the engine's 16-bit vertex indices
 VERTS_MAX = 65000
@@ -156,9 +157,11 @@ def shape_parts(data, pos, tex_mean=TEX_MEAN):
             u = np.unique(T.ravel())
             wallP.append(V[u])
             wallC.append(C[u] * tm)
-    if not roofT:
+    if not roofT and not wallP:
         return None
-    return (np.concatenate(roofT), np.concatenate(roofC),
+    # a shape of citta.py has walls only: their houses' roofs are in the shells of the same tile
+    none = [np.zeros((0, 3, 3))]
+    return (np.concatenate(roofT or none), np.concatenate(roofC or none),
             np.concatenate(wallP) if wallP else np.zeros((0, 3)), np.concatenate(wallC) if wallC else np.zeros((0, 3)))
 
 
@@ -253,6 +256,12 @@ def houses(parts):
         np.add.at(wn, hw, 1)
     nofoot = ~np.isfinite(foot)
     foot[nofoot] = roofmin[nofoot] - NO_WALL_DROP
+    if nofoot.any() and not nofoot.all():
+        # its walls lie in the next tile (citta.py: a house's walls are one piece, its roof is cut at the tile's edge):
+        # down to the foot of the nearest house, not a roof in the air
+        mid = np.stack([np.bincount(house, R[:, :, i].mean(1), nh) / np.bincount(house, minlength=nh) for i in (0, 1)], 1)
+        _, j = cKDTree(mid[~nofoot]).query(mid[nofoot])
+        foot[nofoot] = np.minimum(foot[nofoot], foot[~nofoot][j])
     foot = np.maximum(foot, roofmin - 60.0) - SINK
     wcol = np.where(wn[:, None] > 0, wsum / np.maximum(wn, 1)[:, None], np.array(WALL_DEFAULT))
     # free edges of the roof planes: an edge of one face only
