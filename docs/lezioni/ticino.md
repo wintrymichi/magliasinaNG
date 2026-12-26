@@ -2371,6 +2371,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - A bridge that ends at a tunnel's mouth is a dead end of the network (the tunnel is no line of it): `bridges.ends_to_ground` raised it to the ground
   there, the hill over the portal (Mergoscia, ti_0_3, -3067, 23918: 2.4 m in front of the tube, deck sides across the old road). It now goes to
   the tunnel's height (`tunnel_mouths`), and the headwall's wing ends at a road that passes beside the portal (`tunnels.heads_beside_roads`).
+- A street that the survey draws as a pavement was levelled with the main road beside it by `pavements` (Riazzino, ti_0_2, 928, 20408: the cycle road over the
+  underpass went down 2 m, its AI road hung in the air for 80 m, the tube of the small underpass was built at the height of the big one). `own_street`: 12 m
+  and more of a street at its own height on a pavement keep it. The network's paving was right: compare the level with `mesh_tile` first, then look which step moved it.
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
   is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.

@@ -21,7 +21,7 @@ from scipy.sparse import coo_matrix, csr_matrix
 from scipy.sparse.csgraph import breadth_first_order, connected_components, maximum_flow
 from scipy.spatial import cKDTree
 import bng
-from config import LEVEL_NAME
+from config import LEVEL_NAME, ZONE
 from level_shapes import (COLLISION, LevelShapes, New, Terrain, mended, moved, normals_of, on_faces, pairs, texture_goes_on,
                           write_files)
 from road_humps import GROUP, SAME, Lift, Mesh, _faces_uv, _planar, cap_terrain
@@ -41,6 +41,9 @@ BESIDE = 1.5           # m: the top of a wall this near a raised pavement and lo
 COPING = 0.05          # ... and this much more: a stone edge, not two surfaces showing through each other
 BEHIND = 0.6           # m: a kerb this near a wall as high as the pavement is behind its stones
 ROUNDS = 8
+OWN_RUN = 12.0         # m: a street that runs on a pavement for this long has it for its carriageway ...
+OWN_DZ = 0.4           # ... at its own height, this much more or less ...
+OWN_SIDE = 1.5         # ... and up to this far beyond its edge
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
 PICTURE = 0.25         # repeats of TOP's picture per metre: a face with less than half or more than twice as many is wrong
@@ -155,15 +158,50 @@ def references(M, S, comp):
     return z1, z2, dist
 
 
+def ai_roads(L):
+    """The AI roads of the level: (n, 4) nodes x, y, z, width of each."""
+    f = f"{L.lv}/main/MissionGroup/AIRoads/items.level.json"
+    if f not in L.zi.NameToInfo:
+        return []
+    rows = [json.loads(ln) for ln in L.zi.read(f).decode("utf-8").splitlines() if ln.strip()]
+    return [np.array(o["nodes"], np.float64) for o in rows if o.get("class") == "DecalRoad" and len(o.get("nodes") or ()) > 1]
+
+
+def own_street(M, roads):
+    """The vertices of M under a street of their own. The survey calls the cycle road beside the underpass of Riazzino a pavement
+    (ti_0_2, 928, 20408): it runs 2 m over the main road, on the wall, and was let down to it, over 80 m, with its street in the air."""
+    own = np.zeros(len(M.V), bool)
+    T, tree = M.V[M.F], cKDTree(M.V[:, :2])
+    lo, hi = M.V.min(0)[:2], M.V.max(0)[:2]
+    for q in roads:
+        if (q[:, :2].max(0) < lo).any() or (q[:, :2].min(0) > hi).any():
+            continue
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[:, :2], axis=0), axis=1))]
+        if s[-1] < OWN_RUN:
+            continue
+        p = np.stack([np.interp(np.arange(0.0, s[-1], 1.0), s, q[:, i]) for i in range(4)], 1)
+        on = on_faces(p[:, :3], T, -OWN_DZ, OWN_DZ)[0] >= 0
+        cut = np.flatnonzero(np.diff(np.r_[0, on.astype(np.int8), 0]))
+        for a, b in zip(cut[::2], cut[1::2]):
+            if b - a < OWN_RUN:
+                continue
+            for c, near in zip(p[a:b], tree.query_ball_point(p[a:b, :2], p[a:b, 3] / 2 + OWN_SIDE)):
+                near = np.asarray(near, np.int64)
+                own[near[np.abs(M.V[near, 2] - c[2]) < OWN_DZ]] = True
+    return own
+
+
 def slopes(M, z, f=None):
     return np.linalg.norm(M.gradients(z, f), axis=1)
 
 
-def level_heights(M, S, comp):
-    """The new heights of the vertices of the pavements M."""
+def level_heights(M, S, comp, own=None):
+    """The new heights of the vertices of the pavements M; those of `own` (own_street) stay."""
     z0 = M.V[:, 2]
     z1, z2, dist = references(M, S, comp)
     w = np.clip((REACH - dist) / (REACH - FADE), 0, 1)
+    if own is not None:
+        w[own] = 0.0
     want = lambda z: np.where(np.isfinite(z), z0 + (z + KERB - z0) * w, z0)
     new = want(z1)
     # two roads: which vertex goes to which, by the least cut (the wall between the two levels, in m2, and the earth moved)
@@ -391,9 +429,10 @@ def pavements_step(root, report=None):
     road, other = road_faces(L, M.V)
     R = Mesh(road, np.ones(len(road), bool))
     z, now, rep["rounds"] = M.V[:, 2].copy(), M, []
+    roads = ai_roads(L) if ZONE else []
     for _ in range(ROUNDS):
         # (levelled, two pieces become one: what is left is looked at again as it is now)
-        new, r = level_heights(now, *contacts(now, R))
+        new, r = level_heights(now, *contacts(now, R), own_street(now, roads) if roads else None)
         d = np.where(np.abs(new - now.V[:, 2]) < 0.01, 0, new - now.V[:, 2])
         z += d[cKDTree(now.V).query(np.c_[M.V[:, :2], z])[1]]
         r["moved"] = int((d != 0).sum())
