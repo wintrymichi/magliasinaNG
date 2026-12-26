@@ -1,0 +1,70 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the water park and the lower station of the
+# Monte Tamaro gondola at Rivera, to model them by hand (2026-12-26): zips on the DRAFT release "foto-rivera" (not public, never in git).
+# Started by beamng/verifica/rivera/foto_stamp.txt.
+name: foto rivera (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-4fpnz9]
+    paths:
+      - beamng/verifica/rivera/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-rivera
+
+jobs:
+  # the whole line of the gondola and its pylons
+  linea:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - run: |
+          for u in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
+            curl -sSf -m 200 -A "map-survey-reference/1.0" --data-urlencode 'data=[out:json][timeout:120];(way["aerialway"](46.095,8.86,46.14,8.93);node["aerialway"](46.095,8.86,46.14,8.93);way["name"~"Splash|Tamaro"](46.12,8.91,46.135,8.93););out body geom;>;out;' "$u" -o osm_linea.json && break
+          done
+          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" osm_linea.json --clobber
+
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_rivera.zip && exit 0
+          python site_survey.py "$RUNNER_TEMP/dati_rivera" 3760 15000 330 330
+          cd "$RUNNER_TEMP" && zip -qr dati_rivera.zip dati_rivera && gh release upload "$TAG" dati_rivera.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          while IFS='|' read -r n x y r h cats; do
+            eval "c=($cats)"
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          stazione|3610|15120|150|110|"search:Tamaro telecabina stazione" "search:Splash Spa Tamaro"
+          strada|3860|15100|170|90|
+          autostrada|3530|15120|120|60|
+          L

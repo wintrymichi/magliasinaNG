@@ -2880,34 +2880,23 @@ level itself. Outlines and heights were read from swisstopo's surface model and 
 - Open: the AI road to the covered car park runs 72 m under the mall behind closed fronts (as before); the AI nodes on the round centre's ramp lie up
   to 1.6 m under the new deck.
 
-## Airolo by hand (2026-12-26, steps `airolo` and `airolo_portale`; renders and tests only, not seen in the game)
+## Rivera by hand: the water park and the Monte Tamaro gondola (2026-12-26, steps `rivera`, `tamaro_linea`; renders and tests only, not seen in the game)
 
-- Files: `airolo.py` (both steps, pictures), `airolo_kit.py` (the measured roof `Survey`, `Casa`), `airolo_paese.py` (the table of the
-  houses and the one class that draws them), `airolo_stazione.py` (station, canopies, dairy, monument), `airolo_portale.py`,
-  `airolo_dintorni.py` (gallery, monuments round the portal), `airolo_misure.py` (made `dati/airolo_case.json`, run once). Zone ti_m3_7:
-  `swap_buildings.py ROOT --steps airolo airolo_portale`, 36 s, 167,000 triangles. Photos: `docs/airolo_foto.md`.
-- **A whole street from a table**: outline and roof of each house come from the survey, a row of `airolo_paese.TABLE` says what the photos
-  show (wall, shutters, where the front looks, the ground floor from left to right, signs, balconies). Storeys are counted from the
-  eaves down, doors and shops stand on the ground before them. Another village needs only airolo_misure.py and a new table.
-- The portal cannot be part of `airolo`: `tunnels` runs much later in FINISH and the two mouths do not exist before it.
-- `swap_buildings.py` took the compiled tunnel shapes out of the lists during a swap, so the step found no mouth: it keeps the rows of
-  `/tunnels/` now. The origin of a tunnel shape is kilometres from its portal: look for vertices, never for the object's position.
-- The front of a mouth is where its arch stands: the apron of the second tube sticks out 1.6 m and the outermost vertex gave a front too far out.
-- The gallery and the monuments first stood inside the bank: place such things on the measured edge of the road.
-- **The survey's roof can end inside the outline**: then `Survey.under` found no roof behind the wall and the wall was left out, silently (Bar
-  Simone had no front, seen only from the driver's seat). It looks further in now; test_airolo.py asks every side of every house for its wall.
-- OpenStreetMap's outline and the survey's roof differ by metres for hotels with annexes (Hotel Motta, Hotel des Alpes): roofs hung over
-  nothing. Compare every roof with the height model first (share of points more than 1.2 m off) and draw those houses as `BLOCKS`.
-- Where two roofs of a house meet at different heights the survey has no wall between them: `Survey.risers()` finds the edges.
-- A neighbour hides a window only up to its own roof: "no window where a neighbour stands" left tall walls blank over low houses.
-- The colours read from photos come out louder in the level: `soft()` takes 16% of the colour out and lightens by 12%.
-- What is left of the old houses after the cut (porches, roofs with long triangles whose centre lies outside the outline): list the pieces of
-  the old shapes within 7 m of the new houses and look at the ones on the street side (`MORE_OLD`).
-- **A ghost in the survey**: a roof of 47 x 21 m hung 25 m over the meadow south of the station, with nothing in the height model. Taken out
-  (`Fantasma`). Other zones may have some: a roof more than 6 m over the surface model and without walls is one.
-- Cameras given by eye stood inside houses three times and the picture looked like a hole in a wall: take the height from the terrain model and
-  check that the point is not inside an outline before looking for a fault.
-- An atlas of 2048 px was too small for 60 signs: `airolo.pack` sorts the pictures by height and shrinks them all by the same share.
-- An asset of a draft release answers 404 with a JSON body while the workflow still uploads it: check the size, try again.
-- The monument on the station square stood 1.5 m off and turned by 11 degrees when placed from a street photo, its terrace in the edge of the AI road.
-  The orthophoto gave place, size and direction at once. Free-standing things: orthophoto first, then the distance to the AI roads.
+- What was wrong before: the survey's domes had stone walls and flat grey tops, the slides were not there at all (swissSURFACE3D and
+  swissBUILDINGS3D both leave them out), the gondola had no line.
+- **The orthophoto leans with the height**: here 0.13 m to the west and 0.03 m to the south for each metre above the ground. Things the
+  survey does not have (slides, posts) must be moved back by their own height, or they miss the dome they come out of.
+- Heights of the slides: from the length of their shadows on the orthophoto and from street photos. They are estimates (about 1 m).
+- **Round things need a normal at every corner** (`rivera_kit.soft`): `Mesh.tri` has one normal a triangle and shows every facet. The
+  panels of the membrane add the slope of their own bulge to the normal; the crease at the seam stays sharp.
+- The fitted height curve of the big dome mixed the free edge of the membrane with the gutter under it (r 1.1 to 1.2): the glass band
+  came out 0.7 m high instead of 2.5 m. Only the photo from the train showed it. Look from the ground at every side before drawing.
+- The first line of the gondola let the cabins pass 2.9 m over the motorway: a clearance of the ROPE is not the clearance of what hangs on
+  it (3.6 m more). `ROADS` names the spans over a road.
+- The chimney was not drawn: the vector across an upright line is zero (`rivera_kit.frames`), so the pipe had no width. Test in test_rivera.py.
+- The bollards stood 2.5 m inside the lane: the photo's camera position is not the road axis. Check hand-placed props against the nodes of
+  the AIRoads of the level.
+- The middle and the top station are houses of the level already: halls drawn over them were hidden in their walls and were taken out.
+- `tamaro_linea` writes to MG/landmarks, a **static group** of the streaming level (`static_groups`): each object goes whole into the slice of
+  the zone its position is in, and its shape is copied into the base. After it both slices (ti_0_2, ti_0_1) AND the base must be made again.
+- Wikimedia Commons answers 429 to the photo workflow for many minutes: ask for one place a job, the ones without Commons end first.
