@@ -26,6 +26,7 @@ import shapely
 
 import bng
 import case_kit as kit
+import diga_dintorni as side
 import luoghi
 from breno import Frame
 from config import LEVEL_NAME
@@ -47,10 +48,24 @@ LOW_VIEW = 404.0                       # m: the lake side is drawn down to here 
 
 # edges of the carriageway and of the walks beside it (d over a)
 A_ = (40.0, 44.0, 48.0, 53.3, 54.7, 64.0, 84.0, 100.0, 112.7, 114.0, 119.0, 124.0, 127.7)
-LO = (-0.7, -0.2, -0.8, -1.6, -2.2, -2.8, -3.5, -3.2, -2.4, -2.0, -1.0, -0.2, -0.7)
+LO = (-1.3, -0.4, -0.8, -1.6, -2.2, -2.8, -3.5, -3.2, -2.4, -2.0, -1.0, -0.4, -1.2)
 HI = (5.0, 4.0, 3.2, 2.2, 3.8, 3.2, 2.6, 2.9, 3.6, 2.2, 3.0, 4.2, 4.9)
-OUT_LO = (-1.7, -1.2, -1.7, -2.5, -3.2, -3.7, -4.3, -4.0, -3.4, -3.0, -2.0, -1.2, -1.7)
+OUT_LO = (-2.7, -1.4, -1.7, -2.5, -3.2, -3.7, -4.3, -4.0, -3.4, -3.0, -2.0, -1.4, -2.6)
 OUT_HI = (5.6, 4.6, 3.8, 2.8, 5.3, 4.6, 4.2, 4.5, 5.2, 2.8, 3.6, 4.8, 5.5)
+KERB = 0.13                            # m: the walks over the carriageway
+# the level's road leans towards the valley where it meets the dam: (z at d = 0, rise a metre of d) at the two ends
+LEAN = ((473.33, 0.0755), (473.25, 0.070))
+BLEND = 5.0                            # deg: from there to the level carriageway of the crest
+# beside the approach roads: the outer edge of the level's walk with its height (the railing goes on there) ...
+WALKS = (((28.0, -22.2, 474.50), (30.0, -19.5, 474.10), (32.0, -16.4, 473.80), (34.0, -12.7, 473.53), (35.0, -11.0, 473.46), (36.0, -9.1, 473.38),
+          (37.0, -6.9, 473.32), (38.0, -5.2, 473.28), (39.0, -3.9, 473.28), (40.0, -2.85, 473.31)),
+         ((127.7, -2.75, 473.28), (128.0, -2.95, 473.28), (129.0, -4.05, 473.27), (130.0, -5.05, 473.28), (131.0, -5.95, 473.30),
+          (132.0, -6.8, 473.31), (133.0, -7.55, 473.39), (134.0, -8.4, 473.41), (135.0, -8.95, 473.60)))
+# ... and the lay-bys on the lake side: a, road's edge, outer edge, z at the road, z outside
+YARDS = (((35.2, -0.6, 4.6, 473.50, 473.68), (36.0, 0.3, 6.0, 473.55, 473.68), (37.0, 1.6, 6.3, 473.62, 473.68), (38.0, 2.9, 6.2, 473.64, 473.67),
+          (39.0, 4.0, 5.7, 473.64, 473.66), (39.6, 4.7, 5.3, 473.65, 473.66)),
+         ((128.4, 4.6, 5.1, 473.56, 473.58), (129.0, 4.2, 5.3, 473.61, 473.63), (130.0, 3.5, 6.0, 473.64, 473.68), (131.0, 2.5, 6.8, 473.69, 473.80),
+          (132.0, 1.7, 7.8, 473.73, 473.98), (133.0, 1.2, 8.6, 473.77, 474.05), (133.8, 0.6, 8.6, 473.83, 474.10)))
 SILL_HI = 6.0                          # m (d): the lake side of the piers and of the sill
 CHUTE = ((-2.0, 470.0), (-3.0, 468.6), (-4.2, 464.0), (-6.0, 455.5), (-8.0, 447.5), (-10.0, 440.0), (-13.0, 428.5), (-16.0, 419.0),
          (-19.0, 412.5), (-22.0, 408.6), (-25.0, 407.0), (-27.0, 407.4))   # d, z of the slide's middle, with its lip
@@ -92,6 +107,16 @@ def in_gate(a, grow=0.0):
 def smooth_edge(T, a):
     """The edge of the body: the walks' edges without the jogs beside the spillways."""
     return np.interp(a, (40, 53, 64, 84, 100, 114, 127.7), T)
+
+
+def deck(a, d):
+    """The height of the carriageway: level on the crest, towards the ends it turns into the lean of the roads that arrive."""
+    a, d = np.broadcast_arrays(np.asarray(a, float), np.asarray(d, float))
+    z = np.full(a.shape, CREST + DECK_LIFT)
+    for (z0, k), end, s in zip(LEAN, ENDS, (1, -1)):
+        t = np.clip(1.0 - (a - end) * s / BLEND, 0.0, 1.0)
+        z = z + t * t * (3 - 2 * t) * (z0 + k * d - CREST - DECK_LIFT)
+    return z
 
 
 def lake_side(a, z):
@@ -187,6 +212,7 @@ class Diga:
     def build(self, A, g):
         self.body()
         self.crest()
+        self.yards()
         for gate in GATES:
             self.spillway(gate)
         self.tower(A)
@@ -211,25 +237,58 @@ class Diga:
     def crest(self):
         aa = np.unique(np.r_[np.linspace(*ENDS, 110), A_[1:-1]])
         lo, hi, olo, ohi = (edge(T, aa) for T in (LO, HI, OUT_LO, OUT_HI))
-        z = CREST + DECK_LIFT
-        self.strip(self.m, ROAD, aa, lo, hi, z, z, (255, 255, 255), 5.0)
-        for i, o, s in ((lo, olo, 1), (hi, ohi, -1)):                      # the raised edges with their kerbs
-            self.strip(self.m, CEMENT, aa, o, i, z + 0.13, z + 0.13, PALE)
-            n = P(aa, float(s), 0.0) - P(aa, 0.0, 0.0)
-            self.strip(self.m, CEMENT, aa, i, i, z - 0.1, z + 0.13, PALE, 4.0, np.stack([n, n], 1))
+        out = P(aa, 1.0, 0.0) - P(aa, 0.0, 0.0)
+        out = np.stack([out, out], 1)
+        k = np.linspace(0, 1, 5)
+        d = lo[:, None] * (1 - k) + hi[:, None] * k
+        a = np.repeat(aa[:, None], 5, 1)
+        self.grid(self.m, ROAD, P(a, d, deck(a, d)), np.stack([np.radians(a) * R / 5, d / 5], -1), (255, 255, 255), (0, 0, 1))
+        away = np.clip(np.minimum(aa - ENDS[0], ENDS[1] - aa) / deg(1.8), 0, 1)     # the lake side's walk begins on the dam
+        for i, o, s, up in ((lo, olo, 1, KERB), (hi, ohi, -1, KERB * away)):        # the raised edges with their kerbs
+            zi = deck(aa, i)
+            self.strip(self.m, CEMENT, aa, o, i, zi + up, zi + up, PALE)
+            self.strip(self.m, CEMENT, aa, i, i, zi - 0.1, zi + up, PALE, 4.0, s * out)
         # the edge of the crest over the front and over the lake
-        self.bar(self.m, CEMENT, aa, olo - 0.35, olo, CREST - 0.9, z + 0.13, PALE, faces="tbr")
-        self.bar(self.m, CEMENT, aa, ohi, ohi + 0.35, CREST - 0.9, z + 0.13, PALE, faces="tbl")
-        self.railing(aa, olo - 0.15, z + 0.13)
-        self.railing(aa, ohi + 0.15, z + 0.13)
+        zl, zh = deck(aa, lo) + KERB, deck(aa, hi) + KERB * away
+        self.bar(self.m, CEMENT, aa, olo - 0.35, olo, CREST - 0.9, zl, PALE, faces="tbr")
+        self.bar(self.m, CEMENT, aa, ohi, ohi + 0.35, CREST - 0.9, zh, PALE, faces="tbl")
+        for e in (0, -1):                                                           # closed towards the banks
+            for u, v, zz in ((olo[e] - 0.35, lo[e], zl[e]), (hi[e], ohi[e] + 0.35, zh[e])):
+                n = P(aa[e], 0, 0) - P(aa[e] + (0.1 if e == 0 else -0.1), 0, 0)
+                self.m.quad(CEMENT, [P(aa[e], u, CREST - 0.9), P(aa[e], v, CREST - 0.9), P(aa[e], v, zz), P(aa[e], u, zz)], n / np.linalg.norm(n),
+                            [(0, 0), (0.4, 0), (0.4, 0.3), (0, 0.3)], PALE)
+        self.railing(aa, ohi + 0.15, zh)
+        (e, w) = (np.array(v).T for v in WALKS)                                     # one railing on the valley side, road to road
+        ea, wa = np.linspace(28.6, 39.7, 24), np.linspace(128.0, 135.0, 15)
+        k = (aa > 40.3) & (aa < 127.4)
+        self.railing(np.r_[ea, aa[k], wa], np.r_[np.interp(ea, e[0], e[1] + 0.12), olo[k] - 0.15, np.interp(wa, w[0], w[1] + 0.12)],
+                     np.r_[np.interp(ea, e[0], e[2]), zl[k], np.interp(wa, w[0], w[2])])
+
+    def yards(self):
+        """The two lay-bys beside the approach roads, each with a low wall towards the lake."""
+        for Y in YARDS:
+            t = np.array(Y).T
+            aa = np.linspace(t[0][0], t[0][-1], 22)
+            i, o, z0, z1 = (np.interp(aa, t[0], v) for v in t[1:])
+            k = np.linspace(0, 1, 5)
+            a = np.repeat(aa[:, None], 5, 1)
+            mix = lambda u, v: u[:, None] * (1 - k) + v[:, None] * k
+            d = mix(i - 0.25, o)
+            self.grid(self.m, ROAD, P(a, d, mix(z0 + 0.01, z1)), np.stack([np.radians(a) * R / 5, d / 5], -1), (255, 255, 255), (0, 0, 1))
+            self.bar(self.m, CEMENT, aa, o - 0.02, o + 0.33, z1 - 2.5, z1 + 0.8, CONCRETE, 6.0, faces="tlr")
+            for e, q in ((0, -1), (-1, 1)):
+                n = P(aa[e] + 0.1 * q, 0, 0) - P(aa[e], 0, 0)
+                self.m.quad(CEMENT, [P(aa[e], o[e] - 0.02, z1[e] - 2.5), P(aa[e], o[e] + 0.33, z1[e] - 2.5), P(aa[e], o[e] + 0.33, z1[e] + 0.8),
+                                     P(aa[e], o[e] - 0.02, z1[e] + 0.8)], n / np.linalg.norm(n), [(0, 0), (0.06, 0), (0.06, 0.55), (0, 0.55)], CONCRETE)
 
     def railing(self, aa, dd, z, step=2.0, h=1.1):
         """Steel posts with three rails; the rails are solid."""
+        z = np.broadcast_to(np.asarray(z, float), np.shape(aa))
         n = int((aa[-1] - aa[0]) / deg(step))
         for a in np.linspace(aa[0] + 0.1, aa[-1] - 0.1, n):
-            d = float(np.interp(a, aa, dd))
-            self.block(self.d, METAL, a, 0.06, d - 0.03, d + 0.03, z, z + h, STEEL, skip=("bottom", "top"))
-        for k, zz, r in ((0, z + h - 0.03, 0.03), (1, z + h * 0.62, 0.018), (2, z + h * 0.3, 0.018)):
+            d, z0 = float(np.interp(a, aa, dd)), float(np.interp(a, aa, z))
+            self.block(self.d, METAL, a, 0.06, d - 0.03, d + 0.03, z0, z0 + h, STEEL, skip=("bottom", "top"))
+        for zz, r in ((z + h - 0.03, 0.03), (z + h * 0.62, 0.018), (z + h * 0.3, 0.018)):
             self.bar(self.m, METAL, aa, dd - r, dd + r, zz - r, zz + r, STEEL)
 
     def spillway(self, gate):
@@ -356,7 +415,9 @@ def textures():
     rng = np.random.default_rng(1965)
     files = kit.base_files(rng)
     files["muro"], files["cemento"] = wall_picture(rng), cement_picture(rng)
-    return files, kit.dr.Atlas(512)
+    A = kit.dr.Atlas(1024)
+    side.cells(A, rng)
+    return files, A
 
 
 def materials(group, rel):
@@ -374,10 +435,19 @@ def footprint():
     return shapely.Polygon(np.round(np.r_[np.c_[xy(aa, np.full(45, 20.0))], np.c_[xy(aa, lo)][::-1]], 1))
 
 
+def yard_area():
+    return shapely.union_all([shapely.MultiPoint(np.c_[xy(*np.array([(v[0], v[k]) for v in Y for k in (1, 2)]).T)]).convex_hull for Y in YARDS])
+
+
 def old_pieces(P3):
     """Which points of the level's road, wall and paint shapes are the old dam's."""
     a, d = polar(P3[..., 0], P3[..., 1])
-    return (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -28.0, -13.5)) & (P3[..., 2] > FOOT - 30)
+    dam = (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -28.0, -13.5)) & (P3[..., 2] > FOOT - 30)
+    # the torn plates of the lay-bys beside the ends, and what hung on the banks under the walks
+    hi, lo = (np.array([v[:2] for t in T for v in t]).T for T in (YARDS, WALKS))
+    bank = ((a > 34.9) & (a <= OLD[0])) | ((a >= OLD[1]) & ((a < 134.6) | ((a < 136.0) & (d > 6.0))))
+    side = ((d > np.interp(a, *hi) + 0.12) & (d < 12.0)) | ((d < np.interp(a, *lo) - 0.6) & (d > -16.0) & (a > 39.0) & (a < 128.6))
+    return dam | (bank & side)
 
 
 CLEAN = ("roads/surfaces", "roads/markings", "roads/sidewalks", "roads/fences", "roads/guardrails", "walls")
@@ -397,9 +467,14 @@ def clean(zi, lv):
             if o.get("class") != "TSStatic" or not sn.endswith(".dae") or sn not in zi.NameToInfo or np.hypot(*(pos[:2] - xy(MID, 0))) > 800:
                 continue
             s = zi.read(sn).decode("utf-8")
-            if not old_pieces(parse(s)[0] + pos).any():
+            got = parse(s)
+            V = got[0] + pos
+            if "surfaces" in f:
+                for _, T in got[4]:
+                    side.keep_surface(V[T[:, 0].reshape(-1, 3)])
+            if not (old_pieces(V) | side.old_paint(V)).any():
                 continue
-            s2, n, _ = kit.dr.rewrite_dae(s, pos, old_pieces)
+            s2, n, _ = kit.dr.rewrite_dae(s, pos, (lambda P3: old_pieces(P3) | side.old_paint(P3)) if "markings" in f else old_pieces)
             if n:
                 gone += n
                 if "<triangles" in s2:
@@ -435,7 +510,7 @@ def lower(zi, lv):
     import stazione_ponte_tresa as spt
     from scipy.ndimage import gaussian_filter1d, map_coordinates
     ter = spt.Terrain(zi, lv)
-    r, c, X, Y, H = ter.window(footprint().buffer(6).bounds)
+    r, c, X, Y, H = ter.window(footprint().union(yard_area()).buffer(6).bounds)
     a, d = polar(X, Y)
     N, foot = core(a, d, H)
     # in front of the arch the ground goes on as it comes from the valley
@@ -444,9 +519,19 @@ def lower(zi, lv):
     z0, z1 = (gaussian_filter1d(v, 4) for v in line)
     rise = np.clip((z0 - z1) / 6.0, 0, 1.2)
     N = np.where(foot, np.minimum(H, np.interp(a, aa, z0) + np.interp(a, aa, rise) * np.clip(d + 11.0, 0, 6)), N)
+    for yard in YARDS:                                                   # under the plates of the lay-bys
+        t = np.array(yard).T
+        i, o, z0, z1 = (np.interp(a, t[0], v) for v in t[1:])
+        k = (a > t[0][0] - 0.3) & (a < t[0][-1] + 0.1) & (d > i - 2.6) & (d < o + 0.4)
+        N = np.where(k, np.minimum(N, np.minimum(z0, z1) - 0.25), N)
     q = np.round((N - ter.z0) / ter.maxh * 65535).clip(0, 65535).astype("<u2")
     ch = np.abs(N - H) > 0.05
     ter.q[r, c] = np.where(ch, q, ter.q[r, c])
+    # the wall's paint goes with it: the ground at the foot is that of the slope before it
+    x, y = xy(a, -19.0)
+    near = ter.lay[np.rint((y - ter.y0) / ter.sq).astype(int), np.rint((x - ter.x0) / ter.sq).astype(int)]
+    k = (a > ENDS[0]) & (a < ENDS[1]) & ~in_gate(a, 1.0) & (d > -18.5) & (d < 0) & (N < CREST - 25)
+    ter.lay[r, c] = np.where(k, near, ter.lay[r, c])
     return ter.name, bytes(ter.data), int(ch.sum()), (X, Y, N, ter.sq)
 
 
@@ -547,7 +632,7 @@ def diga_step(root, report=None):
     new[f"{lv}/{DONE}"] = json.dumps({"terrain_vertices": nv, "old_triangles": cut, "plants": np_, "water_blocks": nw}).encode("utf-8")
     write(zi, new)
     print(f"diga_verzasca: {cut} triangles of the old dam, {np_} rocks and plants away, {nv} terrain vertices, {nw} water blocks", flush=True)
-    kit.run_step(GROUP, [Diga], textures, root, report, 400, near=0, mats=materials)
+    kit.run_step(GROUP, [Diga, side.ContraSide], textures, root, report, 400, near=60, mats=materials)
     return 0
 
 
