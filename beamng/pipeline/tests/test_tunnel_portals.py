@@ -131,3 +131,12 @@ def test_where_two_tubes_part_there_is_floor_and_wall_everywhere(monkeypatch):
         for m in ("mp_tunnel_wall", "mp_tunnel_panel"):
             c = other[m].mean(1)
             assert not tunnels.inside_inner(t, c, 0.45, 0.05).any(), m
+
+
+def test_the_edge_of_a_road_beside_the_portal_leans_on_the_shell(tube):
+    # Furka, ti_m2_9 -16338, 73830: a triangle of the main road had one corner in the gallery's wall and was taken out whole
+    y = np.array([0.0, tube.hw - 0.1, (tube.hw + tube.hw_out) / 2])
+    P = np.column_stack([np.full(3, 20.0), y, np.full(3, 100.5)])
+    assert tunnels.in_volume(tube, P, front=False).tolist() == [True, True, True]
+    assert tunnels.in_volume(tube, P, front=False, clear=True).tolist() == [True, True, False]
+    assert not tunnels.in_volume(tube, P + [0, 0, tube.crown], front=False, clear=True).any()     # a road on the slab

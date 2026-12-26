@@ -17,6 +17,7 @@ import tunnel_passages as tp
 
 LANE = (1.5, 2.2)           # m to each side of the line that are kept free: half the road, within these
 KNEE = 0.30                 # m over the road from which the gate starts (kerbs and the paving stay)
+SILL = 0.03                 # m ... in a house: its plinth stood 0.3 m high across the passage (Chiasso, ti_2_m3 12002, -16917)
 CLEAR = 3.4                 # m over the road up to which it goes
 MORE = 1.5                  # m along the road before and after the place
 PLAIN = 2.7                 # m, least width of a road (paths stay as they are)
@@ -99,12 +100,15 @@ def clear_level(zi, lv):
             if o.get("class") == "TSStatic" and any(g in f for g in CUT + LOOSE) and f in zi.NameToInfo:
                 place.setdefault(f, []).append(o)
 
+    low = [(p, b - KNEE + SILL, t) for p, b, t in boxes]
+
     def work(a):
         f, o = a
+        gate = low if "/shapes/buildings/" in f else boxes
         s = ls.Shape(f, o.get("position"), o.get("rotationMatrix"), o.get("scale"), "", None, None)
         if s.rot is not None and not np.allclose(s.rot, np.eye(3)):
             return f, None
-        return f, ls.mended(zi, s, without(boxes, tree) if any(g in f for g in LOOSE) else tp.opened(boxes, tree))
+        return f, ls.mended(zi, s, without(gate, tree) if any(g in f for g in LOOSE) else tp.opened(gate, tree))
     todo = [(f, r[0]) for f, r in sorted(place.items()) if len(r) == 1]
     out = {f: b for f, b in tilepool.pmap(work, todo, tilepool.level_workers(zi), chunksize=4, label="lane_clear") if b}
     return out, {"gates": len(boxes), "at": [[round(v) for v in b[0].centroid.coords[0]] for b in boxes],

@@ -44,6 +44,7 @@ ROUNDS = 8
 OWN_RUN = 12.0         # m: a street that runs on a pavement for this long has it for its carriageway ...
 OWN_DZ = 0.4           # ... at its own height, this much more or less ...
 OWN_SIDE = 1.5         # ... and up to this far beyond its edge
+KEEP = 0.3             # m: a pavement that moves further leaves the corners it shares with the asphalt where they are
 LOWEST = 0.5           # m under the old pavement: a lower wall is another wall
 WALLS = ("walls",)
 PICTURE = 0.25         # repeats of TOP's picture per metre: a face with less than half or more than twice as many is wrong
@@ -317,6 +318,9 @@ class PavementLift(Lift):
             if self.left_tree is not None:
                 d, i = self.left_tree.query(W, distance_upper_bound=SAME)
                 k = np.flatnonzero(np.isfinite(d))
+                if ZONE and len(k):             # a corner of the asphalt too: the carriageway does not go down with the pavement
+                    far = np.abs(self.left_dz[i[k]]) > KEEP
+                    k = k[~(far & np.isfinite(self.fixed.query(W[k], distance_upper_bound=SAME)[0]))]
                 dz[k], N[k] = self.left_dz[i[k]], self.left_n[i[k]]
         return dz, N
 

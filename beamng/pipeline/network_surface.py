@@ -39,7 +39,7 @@ STRAIGHT = 145.0                                # deg, two lines leaving a node 
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
 W_LOST = 0.5                                    # weight of the swissTLM3D height where the terrain model under a road was rejected
-LOST_AGREE, LOST_NEXT = 6.0, 10                 # m, stations: ... if the two agree that well on the ground kept beside those stations
+LOST_AGREE, LOST_NEXT = 1.0, 40.0               # m: ... if the two agree that well (median) on the ground kept within LOST_NEXT
 W_STUB = 30.0                                   # ... of the two ends of a bridge that lies within the width of a road it joins
 RUNAWAY = 10.0                                  # m, a line fitted this far from its data has lost them (runaway)
 UNDER_KERB = 0.15                               # m, a footway of an underpass over its road (v3.1)
@@ -168,19 +168,23 @@ def stubs(st, segs):
             and st["s"][s["first"] + s["n"] - 1] - st["s"][s["first"]] <= reach(s)]
 
 
-def lost_ground(wt, w0, d, zt, no, seg):
+def lost_ground(wt, w0, d, zt, no, P):
     """The stations whose terrain model was rejected and that swissTLM3D knows near it. Beside a bridge the terrain model falls to
     the valley: with nothing to hold it the side of the roundabout of Balerna next to the bridge of the slip road went on level,
     0.8 m over the deck it joins 4 m further on, and the A2 over Capolago sank 5 m (ti_1_m2, 11311, -16186; 8770, -9935).
     Not where the road was built anew after the terrain was measured: there the two differ on the ground that was kept as well, and
-    half a line on the one and half on the other is a ramp of 40 % or a road under the ground (Faido, ti_0_5, 803, 44298)."""
+    half a line on the one and half on the other is a ramp of 40 % or a road under the ground (Faido, ti_0_5, 803, 44298), or a
+    step of 0.9 m across the arms of a roundabout (679, 44298: 2.4 m apart). P (n, 2): the places of the stations."""
     up = np.nan_to_num(zt, nan=1e9) - d
     lost = (w0 > 0) & (wt == 0) & ~no & (up > 0) & (up < RUNAWAY)
-    kept = (wt > 0) & (w0 > 0) & np.isfinite(zt) & (np.abs(up) > LOST_AGREE)
+    kept = np.flatnonzero((wt > 0) & (w0 > 0) & np.isfinite(zt))
     k = np.flatnonzero(np.diff(np.r_[False, lost, False]))
+    if not len(k) or not len(kept):
+        return lost
+    tree = cKDTree(P[kept])
     for a, b in zip(k[::2], k[1::2]):
-        near = slice(max(a - LOST_NEXT, 0), b + LOST_NEXT)
-        if (kept[near] & np.isin(seg[near], seg[a:b])).any():
+        near = np.unique(np.concatenate(tree.query_ball_point(P[a:b], LOST_NEXT)).astype(np.int64))
+        if len(near) and np.median(np.abs(up[kept[near]])) > LOST_AGREE:
             lost[a:b] = False
     return lost
 
@@ -328,7 +332,7 @@ def solve(verbose=True):
             i = segs[k]["first"] + segs[k]["n"] // 2
             print("  line %s ran away from its data, held to swissTLM3D: %.0f, %.0f" % (segs[k]["tlm"], x[i], y[i]), flush=True)
     if ZONE:            # at the end: pulled off its ground earlier, a line would lose more of it, or count as run away
-        w_lost = np.where(lost_ground(wt, w0, d, zt, bridge | hold | fixed | away, seg), W_LOST, 0.0)
+        w_lost = np.where(lost_ground(wt, w0, d, zt, bridge | hold | fixed | away, np.c_[x, y]), W_LOST, 0.0)
         z = fit()
     if verbose:
         print("  pieces without data (heights of swissTLM3D):", int(len(set(lab[u][fixed].tolist()))),

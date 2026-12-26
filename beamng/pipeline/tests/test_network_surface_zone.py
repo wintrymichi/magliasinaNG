@@ -7,20 +7,20 @@ def test_lost_ground_only_where_the_data_were_rejected_and_the_line_is_near():
     w0 = np.array([1.0, 1.0, 1.0, 1.0, 0.0, 1.0])
     wt = np.array([0.0, 0.4, 0.0, 0.0, 0.0, 0.0])
     d = np.full(6, 100.0)
-    zt = np.array([103.0, 103.0, np.nan, 130.0, 103.0, 103.0])
+    zt = np.array([103.0, 100.5, np.nan, 130.0, 103.0, 103.0])
     no = np.array([False, False, False, False, False, True])
-    assert ns.lost_ground(wt, w0, d, zt, no, np.arange(6)).tolist() == [True, False, False, False, False, False]
+    assert ns.lost_ground(wt, w0, d, zt, no, np.zeros((6, 2))).tolist() == [True, False, False, False, False, False]
 
 
 def test_lost_ground_not_where_the_terrain_is_older_than_the_road():
     n = 30
     wt = np.r_[np.ones(12), np.zeros(6), np.ones(12)]
-    d, no, seg = np.full(n, 100.0), np.zeros(n, bool), np.zeros(n, int)
-    zt = np.where(wt == 0, 105.0, 101.0)
-    assert np.flatnonzero(ns.lost_ground(wt, np.ones(n), d, zt, no, seg)).tolist() == list(range(12, 18))
-    zt[20:] = 108.0
-    assert not ns.lost_ground(wt, np.ones(n), d, zt, no, seg).any()
-    assert not ns.lost_ground(wt, np.ones(n), d, np.where(wt == 0, 95.0, 100.0), no, seg).any()
+    d, no, P = np.full(n, 100.0), np.zeros(n, bool), np.c_[np.arange(n) * 2.0, np.zeros(n)]
+    zt = np.where(wt == 0, 105.0, 100.2)
+    assert np.flatnonzero(ns.lost_ground(wt, np.ones(n), d, zt, no, P)).tolist() == list(range(12, 18))
+    zt[wt > 0] = 102.4                                 # the roundabout of Faido
+    assert not ns.lost_ground(wt, np.ones(n), d, zt, no, P).any()
+    assert not ns.lost_ground(wt, np.ones(n), d, np.where(wt == 0, 95.0, 100.0), no, P).any()
 
 
 def _seg(first, n, nodes, bridge, kind="road", cls="6m Strasse"):

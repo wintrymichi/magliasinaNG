@@ -2122,8 +2122,9 @@ def ai_aside(tb, lv, reach=30.0):
     return n
 
 
-def in_volume(tb, P, margin=0.05, front=True):
-    """Points (k, 3) inside the tube's body (shell included) from its headwalls in; front: and in the way before them."""
+def in_volume(tb, P, margin=0.05, front=True, clear=False):
+    """Points (k, 3) inside the tube's body (shell included) from its headwalls in; front: and in the way before them.
+    clear: only between the walls and under the vault, not in the shell."""
     s, n, i = tb.local(P[:, :2])
     z = P[:, 2] - tb.floor[i]
     top = np.nan_to_num(tb.extrados(np.minimum(np.abs(n), tb.hw_out)), nan=-1.0)
@@ -2137,6 +2138,8 @@ def in_volume(tb, P, margin=0.05, front=True):
             out |= a
             if a.any() and tb.ahead[e] is not None:         # over the road there: one that climbs from the portal was cut away
                 z[a] = P[a, 2] - np.interp(tb.s[0] - s[a] if e == 0 else s[a] - tb.s[-1], AHEAD, tb.ahead[e])
+    if clear:
+        return body & (np.abs(n) <= tb.hw) & (z < vault)
     if not front:
         return body
     return body | (out & (np.abs(n) <= tb.hw) & (z > CLEAR + 0.15) & (z < vault))
@@ -2195,10 +2198,13 @@ def cut_meshes(lv, tubes, ter, hole_sq):
                         for k in range(3):
                             d[m] |= way_in(tb, f * T[m, k] + (1 - f) * T[m].mean(1) + pos)
                     continue
+                # the paving of a road whose edge only leans on the shell stays: without it a hole beside the portal (the road
+                # along the Furka gallery, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991)
+                clear = bool(ZONE) and not front
                 for k in range(3):
-                    d[m] |= in_volume(tb, T[m, k] + pos, front=front)
-                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos, front=front)
-                d[m] |= in_volume(tb, c[m], front=front)
+                    d[m] |= in_volume(tb, T[m, k] + pos, front=front, clear=clear)
+                    d[m] |= in_volume(tb, 0.7 * T[m, k] + 0.3 * T[m].mean(1) + pos, front=front, clear=clear)
+                d[m] |= in_volume(tb, c[m], front=front, clear=clear)
                 if ZONE and not front and any(tb.room_at):
                     # the mesh between two roads at different heights falls into the way out: only its steep faces go
                     nz = np.cross(T[m, 1] - T[m, 0], T[m, 2] - T[m, 0])

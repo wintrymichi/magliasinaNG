@@ -55,3 +55,11 @@ def test_a_tub_in_the_lane_goes_whole_the_one_beside_it_stays():
     F = run(np.r_[P, Q], np.r_[T, R + len(P)], lc.without(g, shapely.STRtree([b[0] for b in g])))
     assert len(F) == len(R) and F[:, :, 0].min() > 3.5
     assert run(Q, R, lc.without(g, shapely.STRtree([b[0] for b in g]))) is None
+
+
+def test_a_face_without_a_surface_in_the_gate_goes_and_beside_it_stays():
+    # Chiasso, ti_2_m3 12002, -16917: the top of a plinth as a line across the passage
+    g = lc.gates([event()], [ROAD])
+    P = np.array([[-10, 30, 101.0], [10, 30, 101], [0, 30, 101], [9, 40, 99], [12, 40, 99], [9, 40, 102], [9, 41, 99], [11, 41, 99], [10, 41, 99]], float)
+    F = run(P, np.arange(9).reshape(-1, 3), tp.opened(g, shapely.STRtree([b[0] for b in g])))
+    assert len(F) == 2 and F[:, :, 0].min() >= 9

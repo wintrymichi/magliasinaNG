@@ -2383,13 +2383,24 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **The first version of it broke the A2 junction of Faido (ti_0_5 803, 44298: 56 m without a floor).** The junction is newer than the
   terrain model, the two differ by 5-9 m on the ground that was kept too. Lines pulled that far counted as run away and went to swissTLM3D
   whole, 5 m under the ground. Now: after `runaway`, only upwards (beside a bridge the terrain model falls, it does not rise), and not
-  where kept ground beside the gap differs by more than LOST_AGREE. Check a change of the heights on ti_0_5, ti_1_m2, ti_1_3 and ti_0_1.
+  where the ground kept within 40 m (LOST_NEXT) of the gap differs by more than LOST_AGREE, 1 m in the median (Balerna and Capolago 0.0,
+  Faido 2.1 to 5.5). The first limit, 6 m on the same line, left steps of 0.9 m across the arms of the roundabout (679, 44298).
+  Check a change of the heights on ti_0_5, ti_1_m2, ti_1_3 and ti_0_1.
 - **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
   surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
   Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
 - **The headwall of a railway gallery stood 1 m into the Furka road (ti_m2_9 -16338, 73830)**: `heads_beside_roads` looked at road tubes only.
 - **Left as they are**: a steep path that pulls the corner of a 3 m road up 0.5 m (ti_m2_2 -11308, 16532); `network_mesh` gives both one height there.
-- **drive_check outside the core of a zone counts for nothing**: the neighbour serves that ground (a "hole" at Ascona in ti_m1_1 cost an hour).
+- **drive_check outside the core of a zone**: the neighbour serves that ground, so look at the same place in the NEIGHBOUR's own check before calling it
+  harmless. The hole at Ascona was put aside as outside ti_m1_1; it was in the core of ti_m1_2 and real:
+- **The lake road fell 6 m at Ascona (ti_m1_2 -6590, 14558).** The step `pavements` lowered the pavement between it and the street under it, and with it the
+  corners of the asphalt that the pavement shares. A pavement that moves more than KEEP leaves those corners now (`PavementLift.at`, zones only).
+- **A triangle missing in the road beside a gallery (Furka, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991)**: `cut_meshes` took
+  a road's face out as soon as one corner lay in the tube's SHELL. For road shapes only the room between the walls counts now (`in_volume(clear=True)`).
+- **A plinth 0.5 m high across the passage under a house (Chiasso, ti_2_m3 12002, -16917)**: the gate of `lane_clear` began 0.3 m over the road (kerbs). In
+  houses it begins at the road (SILL). The top of the plinth was a face without a surface, too small for LEAST: such faces go.
+- **Left**: the A2's paving reaches 0.4 m from the line of the lane under it at Chiasso (12870, -16765: 0.6 m high for 7 m, the lane's other half is free):
+  the survey's border runs along that line.
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
   is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.
