@@ -677,7 +677,7 @@ jobs:
           $game = Join-Path $env:RUNNER_TEMP 'BeamNG.drive'
           New-Item -ItemType Directory -Force -Path (Join-Path $game 'Bin64') | Out-Null
           Set-Content (Join-Path $game 'Bin64/BeamNG.drive.x64.exe') 'x'
-          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
+          $rels = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }
           $stable = $rels | Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object name -like 'magliaso_pura*.zip') } |
             Sort-Object published_at -Descending | Select-Object -First 1
           Write-Host "stable release: $($stable.tag_name)"
@@ -889,7 +889,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $dir, $mods, $keep | Out-Null
           [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
           $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_NIGHTLY_TAG = 'update-test'; $env:MAGLIASINA_TICINO_TAG = 'update-test'
-          $rels = gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json
+          $rels = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }
           $new = $rels | Where-Object tag_name -eq 'update-test'
           if (@($new.assets | Where-Object name -like '*.mngpatch').Count -ne 2) { throw 'the draft update-test is not complete (update_test_release.yml)' }
           gh release download update-test-old --dir $keep
@@ -1047,7 +1047,7 @@ jobs:
           if ($p.ExitCode -ne 0 -or -not ($log2 -match 'already installed')) { $bad += 'second run did not see the map installed' }
 
           # switch to stable: zips with the same bytes as the installed nightly are taken from it, not downloaded
-          $st = (gh api "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json) |
+          $st = (gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }) |
             Where-Object { -not $_.draft -and -not $_.prerelease -and ($_.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' }) } |
             Select-Object -First 1
           $sw = @($st.assets | Where-Object { $_.name -like 'magliaso_pura*.zip' -and $_.name -notlike '*report*' })
