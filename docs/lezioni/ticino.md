@@ -2363,3 +2363,24 @@ ground, road or AI road, so `swap_buildings.py` puts it on a finished zone (36 s
 - Two bodies were missing in the outlines from OpenStreetMap (the low kitchen yard below the wings, the canopy of the pavilion): lay the old roofs over
   the new outlines on a plan before calling the footprints complete.
 - Windows of the lower storeys lay under the grass on the uphill side: `campate(z=...)` leaves out a bay with half a metre of ground over its sill.
+
+## The centre of Bellinzona by hand (2026-12-25, step `bellinzona_centro`, zone ti_1_3)
+
+Collegiata, Piazza Collegiata, Piazza Nosetto with Palazzo Civico, Castelgrande's plaster and tower openings: four parts, a group each.
+Tried on the finished zone v38 with `swap_buildings.py` (62 s); checked with renders, `level_check` and rays, not in the game.
+
+- **Collision shapes come back as drawn ones**: since `swap_buildings` shows the steps the `x_col` shapes too, a step that takes triangles and writes
+  them AGAIN (`bellinzona_kit.take`, `take_ground`) got every wall and paving stone twice (paving 5,502 triangles instead of 3,707). Cut `_col.dae`,
+  never collect from it. Without that version of swap_buildings 10 of 720 rays at bumper height met an invisible old wall; with it none.
+- To find invisible walls without the game: cast level rays 1.2 m over the ground from a few points, once at the collidable triangles, once at the
+  drawn ones; a nearer collidable hit is one. Test `endswith("_col.cdae")`: the text "_col" is also in "bellinzona_collegiata".
+- **Roofs written again on a finished level are white**: the stand-ins carry no uvs or colours. Take walls and openings only, leave roofs in their shape.
+- **The ground came through the lower church steps**: the terrain rises towards the old door. The flight was moved out and its fan made wider;
+  compare every step's top with the terrain below it.
+- `buffer(-r)` with a radius larger than half a thin step gives an empty polygon: the step was gone without an error.
+- `push_back = None` still counts for `hasattr`: a piece with no facade to push must not have the attribute.
+- **A facade line taken 0.4 m too far in** left the old party wall standing in front of two new houses: measure the line on the shell, not on the ortho.
+- Porphyry first covered Piazza Nosetto too: the photos show grey setts there. Look at the ground of each square, not only at the walls.
+- A facade cut as deep as the whole wing took the curtain walls of Castelgrande: keep the outline narrow (0.9 m) and the props' outline apart.
+- Tower squares from the hull of all triangles include eaves and merlons, and the window frames stood off the wall: check them in a render from two sides.
+- Render cameras inside houses gave empty pictures: check the eye against the building outlines first.
