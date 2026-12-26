@@ -10,6 +10,7 @@ the step runs on the FINISHED level instead:
    (forest_props) stand there as objects again. The steps know nothing of all this: they find a level as in a build.
 2. The hand-made step runs. What it takes out of a stand-in, or moves there, is then done to the compiled shape itself, by
    vertex numbers, in all its detail levels; every other shape keeps its bytes. A shape changed in another way is an error.
+   The old paving under a new floor (stazioni_sotto.clear) is cut in the compiled shape itself afterwards.
 3. The dressing (case_auto, catene: steps that come after the hand-made ones and leave their houses alone) of the walls that
    went goes too: a piece belongs to the nearest wall.
 4. The new shapes alone go through the later steps that concern them (LATER), in a level of their own that holds nothing else,
@@ -409,6 +410,18 @@ class Level:
         none = np.zeros((0, 3, 3))
         return rep, np.concatenate(wall[0] or [none]), np.concatenate(wall[1] or [none])
 
+    def forget_missing(self, shapes):
+        """The rows of the shapes that a cut left without a triangle go."""
+        lost = {file_of(self.root, s) for s in shapes if not os.path.exists(file_of(self.root, s))}
+        if not lost:
+            return
+        self._stream_back(lost)
+        for f in items_files(self.lv):
+            rows = rows_of(f)
+            left = [o for o in rows if file_of(self.root, o.get("shapeName", "")) not in lost]
+            if len(left) < len(rows):
+                put_rows(f, left)
+
     def _merged(self, old, now, drop_files):
         """The rows of a list after the step: the old ones in their order, without those the step took out, then the new."""
         by = {o["persistentId"]: o for o in now if o.get("persistentId")}
@@ -743,6 +756,7 @@ def swap(root, steps, redo=(), report=None):
     import build_level as bl
     import finish_guard as fg
     import forest_props
+    import stazioni_sotto
     t0 = time.time()
     finish = {f[0]: f for f in bl.FINISH}
     todo = [n for n in finish if n in steps]
@@ -766,6 +780,7 @@ def swap(root, steps, redo=(), report=None):
     level.ready()
     level.at                                                 # the places, before the step takes rows out
     rep = {"steps": todo, "redo": list(redo), "seconds": {}}
+    stazioni_sotto.PUT_OFF = []
     for n in todo:
         _, mod, fn, kw = finish[n]
         t1 = time.time()
@@ -785,6 +800,10 @@ def swap(root, steps, redo=(), report=None):
                             "of the old houses, which are gone from a finished level; this one needs the full build")
     got, gone, kept = level.back()
     rep.update(got)
+    rep["cut"] = stazioni_sotto.cut_put_off(root)            # the old paving under the new floors
+    stazioni_sotto.PUT_OFF = None
+    level.forget_missing(rep["cut"])
+    print(f"swap: old surfaces cut under the new floors {rep['cut']}", flush=True)
     rep["undressed"] = undress(level, gone, kept)
     forest_props.forest_props_step(root)
     if not names and not rep["changed"]:

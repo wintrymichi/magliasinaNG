@@ -1,0 +1,55 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the square of Locarno's station in
+# Muralto, to model the hamburger restaurant there by hand (2026-12-25): zips on the DRAFT release "foto-mcd-locarno" (not public, never in
+# git). Started by beamng/verifica/mcd_locarno/foto_stamp.txt.
+name: foto mcd locarno (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-7fd23h]
+    paths:
+      - beamng/verifica/mcd_locarno/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-mcd-locarno >/dev/null 2>&1 || gh release create foto-mcd-locarno --draft --target "$GITHUB_SHA" \
+            --title "foto-mcd-locarno (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_mcd" -5690 19905 130 110
+          cd "$RUNNER_TEMP" && zip -qr dati_mcd.zip dati_mcd
+          gh release upload foto-mcd-locarno dati_mcd.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          while read n x y r h; do
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-mcd-locarno "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          mcd -5695 19905 100 90
+          L

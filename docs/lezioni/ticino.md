@@ -2793,3 +2793,27 @@ Twelve buildings of Via alla Morettina and round it, 38,000 triangles in four gr
 - No free photo shows the facades of the school (nobody drove Via alla Morettina for Mapillary or Panoramax); pages of the canton
   and newspapers do, but are not free. What was chosen is listed in docs/cpt_locarno_foto.md; a photo from michi would settle it.
 - Fast loop: `cp -al` of the finished zone, `swap_buildings.py` (30 s), `perf_view.py` in three processes (4 views each, 1 min).
+
+## The restaurant beside the station of Locarno (2026-12-25, step `mcd_locarno`; renders and tests only, not seen in the game)
+
+michi: "puoi modellare manualmente il mcdonalds a locarno?". Via Stazione 1 in Muralto, zone ti_m1_2: arcade with the restaurant,
+portal of the old Grand Hotel, second arcade, low shop, 11 street trees. Photos and credits: docs/mcd_locarno_foto.md.
+
+- **Wrong place first**: the restaurant is not in the station building; the OSM node says Via Stazione 1. Look up the node before
+  the photo job starts (the first job was cancelled).
+- **`swap_buildings.py` stopped with "road_m3...: 80024 vertices for 79895"**: a step that cuts the old paving under its floors
+  (`stazioni_sotto.clear`) makes new triangles, and a stand-in can only lose or move them. Now clear() puts those cuts off
+  (`PUT_OFF`) and the swap does them on the compiled shape (`cut_put_off`).
+- **A swap that stops leaves the level full of stand-ins**: its renders show the neighbours' houses gone and the asphalt grey.
+  Two rounds of renders were taken for good before the last line of the log was read. Look at the exit code first
+  (`|| tail` hides it), and at a "before" picture beside every "after".
+- **render3d does not read .cdae** (UnicodeDecodeError): patch `_read_dae_parts` and `_read_dae` with `cdae.read` +
+  `cdae.mesh_arrays`. Keep the material name WITH its hash for the textures (all pictures white otherwise) and without it only
+  for `mat_color`.
+- **Atlas over its edge**: the pictures put in by subject needed 2,378 px of 2,048. Sorted by height they take 1,836. Cut-out
+  letters showed a thin frame: the atlas is opaque white between the pictures; this one starts see-through.
+- **`negozi_magliaso._humps` fills only the lowest quarter of its picture**: crop it, or the mark comes out tiny.
+- **Depths measured from the OSM front were 1 m short** once the frame had moved to the wall: old walls stuck out at the back.
+  After a cut, list the old triangles left round the new building (bld, relief, details, auto) before the last render.
+- **Inner walls that start at u = 0 lie in the plane of the end wall** and flicker through it: start them inside its thickness.
+- A "nothing outside its zone" test fails with MAGLIASO_ZONE set in the shell: run pytest without the zone's variables.

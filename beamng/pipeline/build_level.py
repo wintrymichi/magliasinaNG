@@ -1168,6 +1168,7 @@ FINISH = [
     ("mendrisio", "mendrisio", "mendrisio_step", {"report": True}),   # Mendrisio by hand: the KFC at the motorway exit, the FoxTown with its casino
     ("cinestar", "cinestar", "cinestar_step", {"report": True}),   # the Cinestar cinema of Lugano by hand, its car park, the ticket gates of the ice rink
     ("cpt_locarno", "cpt_locarno", "cpt_locarno_step", {"report": True}),   # Locarno by hand: the technical school, the emergency centre, the exhibition hall, the houses round them
+    ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
