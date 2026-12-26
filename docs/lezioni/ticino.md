@@ -2380,3 +2380,39 @@ Castello Visconteo and the four sides of Piazza Grande with its paving, zone ti_
   through). `house()` now puts a solid plate behind every ground floor that is not an arcade; a test asks for it.
 - Checked with `swap_buildings.py` on the finished zone v38 (about 95 s), renders, `level_check` (no fault), 720 rays (no invisible wall), pytest.
   Not seen in the game: look at the arcades, the café tables beside the lanes of the square and the fps there (about 125,000 triangles).
+
+## Morcote by hand, the lake front and the church (step `morcote`, 2026-12-26)
+
+Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes `morcote_ovest`, `morcote_centro`, `morcote_est`,
+`morcote_riva`, `morcote_sasso`; photo credits in docs/morcote_foto.md.
+
+- **The zone was first guessed wrong** (ti_1_m1): work it out from the level coordinates before looking at a zone's zip.
+- **Old walls right behind the new arches**: the first guess was a second, recessed wall in the survey, and the arcades were cut 3.3 m
+  deep for nothing. The cause was `case_kit.run_step`, which knows nothing of `Reskin`: the old walls were never taken out. A module
+  with `Reskin` or `locarno_case.house` classes goes through `bellinzona_kit.step`.
+- **Walls between the houses run through an arcade**: `morcote_kit.casa(inset=...)` takes them out up to the first floor. Use it only
+  behind arcades: used on every front it cut a triangle out of the next house (Annesso).
+- **A white wall with holes shaped like triangles** after a `Reskin`: the survey's walls are not all wound outwards. Write them again in a
+  material with `WALL_TWO_SIDED`, not in `mp_kit_sasso`.
+- **`Reskin` takes the parapet of a roof terrace too** (the kit cuts what stands on the outline): the balustrade was drawn again.
+- **`Frame.uv` gives (u, v) as two arrays**, not rows: `[0]` is the u of all points.
+- **Heights for a quay beside a road**: the ground under the edge of the road dips by up to 1 m before the lake, a paving that follows it
+  looks like waves. The heights of the AI road's nodes are smooth (the asphalt lies about 0.09 m under them): use those.
+- **A railing that was not to be seen** stood inside the quay wall: its top is higher than the road's ground. Measure the top of the wall
+  (dump of `mp_wall_stone_top`) instead of guessing "ground + 0.14".
+- **Keep every piece of a polygon difference** (`strip - road`), not only the largest: 10 m of quay were missing at the end.
+- **The level's material names carry a hash on a finished zone** (`mp_wall_stone__1b96...`): a step for a swap brings its own stone.
+- **Teeth of ground in the water** before a quay: the ground up to 26 m out and 0.7 m behind the crest goes under water
+  (`morcote_riva.sink`); a vertex just behind the wall is enough to push a tooth through it.
+- **No umbrella pine among the game's models found so far**: drawn here (trunk, limbs, a dark body, crossed pictures of needles), about 1,600
+  triangles each. `cypress_tree` is 7.18 m high at scale 1 (ristoranti.CYPRESS); 4.4 was a guess and gave cypresses of 27 m.
+- **Drawn glass and drawn passages do not stop a car**: tests/test_morcote.py looks for solid at bumper height along every front.
+- **Mapillary panoramas set square on a wall** work only where the camera drove along that wall: west of the hotel they are from the lane
+  behind the houses, and the photos of the road were used by eye.
+- **The `riva` photo job never made a zip** (cause not proven; probably Commons' 429, `with_subcategories` does not try again).
+- **Tests of `luoghi` fail when `MAGLIASO_LEVEL` is a zone** (test_malcantone_has_no_places): run pytest in a shell without the build's `MAGLIASO_*` variables.
+- **A second `swap_buildings.py` with the same step stops with "the level has them already" and leaves the folder half unpacked** (grey
+  walls without materials in the renders): throw that copy away and start from a fresh one.
+- Checked with `swap_buildings.py` on a copy of the finished zone, renders, `level_check` (no fault), pytest. **Not seen in the game**: look at
+  the step between asphalt and slabs, the arcades, the tables on the two lake terraces, the light on the pines, and the fps (about 125,000
+  triangles in all).

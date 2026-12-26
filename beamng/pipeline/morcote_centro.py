@@ -3,13 +3,13 @@ park to the tower of the Paleari. Measured on Mapillary panoramas set square on 
 
 Coordinates go from the viewer's left to the right (the viewer stands at the lake). All names are parodies.
 """
+import functools
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import box
 import bellinzona_kit as bk
 import case_kit as kit
 import facciate as fc
-import lugano_riva as lr
 import morcote_kit as mk
 from case_kit import PLASTER
 from facciate import DEPTH, RUST, STONE, arch, rect
@@ -19,20 +19,26 @@ from morcote_kit import CREAM, WHITE, Row, arcade, casa, left, lettering, roof_e
 RED, PINK, OCHRE, TERRA = (166, 78, 64), (232, 186, 168), (218, 178, 112), (202, 138, 108)
 STONES, BEIGE, SALMON = (214, 210, 200), (214, 198, 166), (232, 196, 162)
 ORANGE, GREY = (226, 184, 136), (198, 196, 182)
+PEACH, WOODEN = (232, 178, 146), (134, 96, 66)
 
 
 # ------------------------------------------------------------------ the post and the yellow restaurant
 def posta(f):
-    G, T = f.G, f.z1
-    z = G + 3.5
-    f.wall(f.z0, z, (232, 214, 200), PLASTER, [(rect(left(f, 1.6), G, 1.5, 2.6), "vetrata"), (rect(left(f, 4.6), G + 0.6, 1.7, 1.9), "negozio_a"), (rect(left(f, 7.6), G, 1.9, 2.6), "negozio_b")])
+    """The hotel: barred arches below, a long balcony, the wooden loggia under the roof."""
+    G, T, L = f.G, f.z1, f.L
+    z, wood = G + 3.5, z_loggia(f)
+    ax = (1.5, 3.9, 6.4, 8.6)
+    f.wall(f.z0, z, PEACH, PLASTER, [(arch(left(f, a), G + 0.9, 1.1, 1.7), "f_grata") for a in (1.5, 3.9, 6.4)] + [(rect(left(f, 8.6), G, 1.2, 2.5), "vetrata")])
     f.band(z - 0.1, 0.2, 0.08, CREAM)
-    ax = (1.4, 3.8, 6.2, 8.5)
-    rows(f, z, T, PINK, CREAM, (Row(ax, 1.0, 1.05, 0.6, 0.16, frame=0.16, hat="flat", shut="p_bruna", run=(2.6, 7.3)), Row(ax, 0.95, 1.05, 0.55, 0.2, frame=0.16, shut="p_bruna"),
-                                Row(ax, 0.5, 0.75, 0.5, 0.25, cell="f_piccola", frame=0.12)))
-    f.quoins(z + 0.3, T - 0.5, CREAM, ((0.0, 1), (f.L, -1)), w=0.6, h=0.4, out=0.04)
-    roof_edge(f)
-    lettering(f, "s_posta", 4.9, z - 0.62, 3.2, 0.42)
+    rows(f, z, wood, PEACH, CREAM, (Row(ax, 1.0, 1.05, 0.62, 0.06, shape="arch", frame=0.12, shut="p_salvia", run=(0.3, L - 0.3), flowers=True), Row(ax, 0.9, 1.0, 0.46, 0.12, frame=0.12, shut="p_salvia")))
+    f.wall(wood, T, WOODEN, STONE, [(rect(L * (i + 0.5) / 7, wood + 0.35, L / 7 - 0.3, T - wood - 0.65), "f_legno") for i in range(7)])
+    f.band(wood - 0.06, 0.18, 0.16, (112, 78, 54))
+    roof_edge(f, 1.1)
+    lettering(f, "s_posta", L / 2, wood - 0.72, 7.4, 0.5)
+
+
+def z_loggia(f):
+    return f.z1 - 2.1
 
 
 def gialla(f):
@@ -172,6 +178,7 @@ def terracotta(f):
     at = lambda s: 2.0 + w * s
     arcade(f, z, [(at(s), 2.8) for s in (0.135, 0.375, 0.615, 0.855)], (228, 212, 184), ("negozio_a", "sala", "bar", "negozio_b"), 2.05, mat=RUST, ring=(236, 222, 196), u1=L - 2.0)
     f.wall(f.z0, z, (188, 128, 102), PLASTER, [(arch(left(f, 1.0), G, 1.3, 2.7), "passaggio")], u0=L - 2.0)
+    f.m.face(PLASTER, (L - 2.0, -0.1, f.z0), (L, -0.1, f.z0), (L, -0.1, z), (L - 2.0, -0.1, z), (0, 1, 0), (90, 80, 72), 2.0)      # solid behind the drawn passage
     f.band(z - 0.1, 0.28, 0.14, Q, 0.0, L - 2.0)
     ax = tuple(at(s) for s in (0.1, 0.3, 0.5, 0.7, 0.9))
     rows(f, z, T, TERRA, Q, (Row(ax, 1.05, 1.1, 0.6, 0.1, hat=("tri", "curve", "tri", "curve", "tri"), frame=0.18, iron=(0, 2, 4), bw=2.1, cell="f_media"),
@@ -287,21 +294,22 @@ def torre(f):
     roof_edge(f, 0.7)
 
 
+portico = functools.partial(casa, inset=1.0)              # the walls inside the arcades go
 FACADES = (
-    casa("Posta", (3749.1, -7623.4), (3758.5, -7620.3), 283.4, posta), casa("Gialla", (3762.6, -7614.3), (3775.1, -7607.8), 283.7, gialla),
-    casa("Nicchia", (3772.5, -7603.7), (3775.9, -7602.0), 283.7, nicchia), casa("Rossa", (3775.9, -7602.0), (3788.6, -7597.1), 286.2, rossa, inset=0.6),
-    casa("Rosa", (3788.6, -7597.1), (3798.0, -7596.0), 283.8, rosa), casa("Oculi", (3798.0, -7596.0), (3804.9, -7595.0), 283.8, oculi),
-    casa("Pesca", (3804.9, -7595.0), (3810.6, -7594.7), 283.8, pesca), casa("Bugne", (3810.6, -7594.7), (3816.8, -7595.6), 283.8, bugne),
-    casa("AvorioA", (3816.8, -7595.6), (3823.5, -7595.1), 284.4, avorio_a), casa("AvorioB", (3823.5, -7595.1), (3832.0, -7592.9), 284.4, avorio_b),
-    casa("Terracotta", (3832.0, -7592.9), (3847.5, -7587.5), 284.4, terracotta), casa("ArancioA", (3849.7, -7587.3), (3858.3, -7582.6), 284.65, arancio_a),
-    casa("ArancioB", (3858.3, -7582.6), (3863.3, -7579.1), 284.6, arancio_b), casa("Graffito", (3863.3, -7579.1), (3870.8, -7574.3), 284.4, graffito),
-    casa("Salmone", (3870.8, -7574.3), (3876.3, -7570.8), 285.4, salmone, inset=0.6), casa("Tondi", (3876.3, -7570.8), (3883.1, -7566.3), 285.8, tondi),
-    casa("Paleari", (3883.1, -7566.3), (3895.0, -7558.8), 285.5, paleari), casa("Torre", (3895.0, -7558.8), (3891.4, -7552.5), 285.5, torre),
+    portico("Posta", (3749.1, -7623.4), (3758.5, -7620.3), 283.4, posta), casa("Gialla", (3762.6, -7614.3), (3775.1, -7607.8), 283.7, gialla),
+    portico("Nicchia", (3772.5, -7603.7), (3775.9, -7602.0), 283.7, nicchia), casa("Rossa", (3775.9, -7602.0), (3788.6, -7597.1), 286.2, rossa, inset=0.6),
+    portico("Rosa", (3788.6, -7597.1), (3798.0, -7596.0), 283.8, rosa), casa("Oculi", (3798.0, -7596.0), (3804.9, -7595.0), 283.8, oculi),
+    portico("Pesca", (3804.9, -7595.0), (3810.6, -7594.7), 283.8, pesca), casa("Bugne", (3810.6, -7594.7), (3816.8, -7595.6), 283.8, bugne),
+    portico("AvorioA", (3816.8, -7595.6), (3823.5, -7595.1), 284.4, avorio_a), casa("AvorioB", (3823.5, -7595.1), (3832.0, -7592.9), 284.4, avorio_b),
+    portico("Terracotta", (3832.0, -7592.9), (3847.5, -7587.5), 284.4, terracotta), casa("ArancioA", (3849.7, -7587.3), (3858.3, -7582.6), 284.65, arancio_a),
+    portico("ArancioB", (3858.3, -7582.6), (3863.3, -7579.1), 284.6, arancio_b), casa("Graffito", (3863.3, -7579.1), (3870.8, -7574.3), 284.4, graffito),
+    portico("Salmone", (3870.8, -7574.3), (3876.3, -7570.8), 285.4, salmone, inset=0.6), casa("Tondi", (3876.3, -7570.8), (3883.1, -7566.3), 285.8, tondi),
+    portico("Paleari", (3883.1, -7566.3), (3895.0, -7558.8), 285.5, paleari), casa("Torre", (3895.0, -7558.8), (3891.4, -7552.5), 285.5, torre),
 )
 
 
 def pictures(A, rng):
-    text(A, "s_posta", "OSTERIA DELLA POSTINA", 420, 52, (120, 40, 34), 34, kit.SERIF)
+    text(A, "s_posta", "ALBERGO HOTEL CARIOCA", 560, 44, (150, 88, 60), 36, kit.SERIF, sp=4)
     text(A, "s_risto", "RISTORANTE DELLA POSTINA", 900, 60, (112, 46, 36), 50, kit.SERIF, sp=8)
     text(A, "s_ristorante", "RISTORANTE", 300, 48, (70, 60, 52), 36, kit.SERIF, sp=3)
     text(A, "s_pizzeria", "PIZZERIA", 260, 48, (70, 60, 52), 36, kit.SERIF, sp=3)

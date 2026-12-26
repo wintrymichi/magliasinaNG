@@ -11,7 +11,7 @@ from case_kit import PLASTER
 from facciate import DEPTH, STONE, arch, rect
 from lugano_riva import text
 from morcote_centro import striped
-from morcote_kit import CREAM, WHITE, Row, casa, left, lettering, roof_edge, rows
+from morcote_kit import WHITE, Row, casa, left, lettering, roof_edge, rows
 
 SAGE, ROSE, MINT, PALE_YELLOW = (178, 184, 160), (232, 200, 188), (176, 212, 192), (236, 218, 180)
 

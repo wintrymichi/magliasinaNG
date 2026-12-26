@@ -31,10 +31,13 @@ Row = namedtuple("Row", "ax h w k up shape cell frame hat shut iron bw run band 
                  defaults=(1.0, 1.05, 0.56, 0.2, "rect", "f_media", 0.12, None, None, (), 2.0, None, False, 0.1, False))
 
 
-def casa(name, a, b, z1, draw, inset=1.0, **kw):
-    """The front between a and b, seen from the lake from left to right. The survey's houses have walls between them that run through the
-    arcades: those that stand `inset` m or more inside the front go as well, up to the first floors."""
+def casa(name, a, b, z1, draw, inset=None, **kw):
+    """The front between a and b, seen from the lake from left to right. inset, for an arcade: the survey's houses have walls
+    between them that run through it; those that stand `inset` m or more inside the front go as well, up to the first floors."""
     base = lc.house(name, b, a, Z0, z1, draw, **kw)
+    if inset is None:                                        # a closed ground floor: nothing behind it shows
+        base.__name__ = name
+        return base
     L = float(np.hypot(b[0] - a[0], b[1] - a[1]))
     deep = Polygon([base.F.W(u, v, 0)[:2] for u, v in ((inset, 0.2), (L - inset, 0.2), (L - inset, -5.0), (inset, -5.0))])
 
