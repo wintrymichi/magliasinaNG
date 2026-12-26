@@ -2599,3 +2599,26 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
 - gottardo.py alone on a compiled level cuts nothing, because the houses are .cdae: always through swap_buildings.py.
 - Wikimedia Commons answers 429 after some tens of pictures: foto_libere.py waits and goes on. A run without the wait gave a
   release with half the photos and no error.
+## Lavertezzo and the Ponte dei Salti by hand (2026-12-26, step `lavertezzo`; renders and tests only, not seen in the game)
+
+- Files: `lavertezzo.py` (step, pictures), `lavertezzo_gola.py` (gorge: rock, cliffs, water, ground), `lavertezzo_ponte.py`, `lavertezzo_chiesa.py`,
+  `lavertezzo_case.py` (28 houses), `lavertezzo_kit.py`; `lavertezzo_dati.py` made the two data files once from the survey (0.5 m points, 10 cm picture).
+  Zone ti_0_4, on a finished zone with `swap_buildings.py ROOT --steps lavertezzo` in 25 s. Photos: `docs/lavertezzo_foto.md`.
+- **Rivers were not reachable from a swap**: the .cdae of `/shapes/water/` were left out of the item lists, so a step found no river to cut (0 triangles
+  removed). `swap_buildings.py` keeps them in the lists during the steps now.
+- **Trees in the surface model become grey rock spikes**: where the surface lies more than 0.6 m over the terrain model take the terrain model, unless the
+  picture is pale grey there (a boulder). Forest shadows look like water by colour: a pool is flat, drop what spreads in height. The deck of the bridge
+  was taken for a plant and left a hole in the pool under it.
+- **Triangulation (RTIN)**: errors set to zero outside the polygon stopped all splitting and gave empty meshes. The error of a point must be the greatest of all
+  that hang on it, and the rim must be forced to split.
+- **Teeth where the rock comes out of the 1.5 m ground**: a rim of 1.8 m and the ground lowered from 0.4 m inside, by the LOWEST rock of the neighbourhood. Tried and
+  worse: lowering by the point's own height near the rim (longer teeth), sinking both deeper (no change). A few are left on the west bank under the trees (-3080, 29735).
+- **A vertex colour cannot make a texture brighter than it is**: the sides of the church came out too dark until the wall picture itself was made brighter (mean 190).
+- **Old pieces that stick out of the new outline**: podium, parapet, quoins and umbrellas of the generic houses. `GROW`, `OLD` (more polygons to cut), a lower `ZLO` and
+  `prop_outline` on the piece; list what is left in a box by connected components, a render from one side does not show it.
+- Rafters that stood over a hipped roof: they must go down by the roof's slope over their own length.
+- The coordinates of `outline()` are those of the place's frame (u = x + 2846, v = y - 29588); `luoghi_ticino.json` wants level metres (written in the frame at first, seen
+  by reading the diff; `test_houses_are_kept_from_case_auto` checks it now).
+- `MAGLIASO_ZONE` wants the path of the zone's .json, not its name; with it set, `test_luoghi.py::test_malcantone_has_no_places` fails: run pytest without it.
+- Photos: the broad Commons categories (Verzasca river, valley) made the job longer than 20 minutes: only the village and the bridge.
+- `perf_view`/`render3d` draw trees as blobs and water without reflections: colour of the pools and the bridge between the trees must be judged in the game.
