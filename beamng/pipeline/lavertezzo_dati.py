@@ -28,6 +28,12 @@ GORGE = shapely.Polygon([
     (-2923, 29546), (-2937, 29563), (-2954, 29571), (-2969, 29594), (-2980, 29611), (-2991, 29626), (-2997, 29640),
     (-3011, 29654), (-3020, 29666), (-3023, 29689), (-3034, 29703), (-3051, 29717), (-3069, 29731), (-3083, 29748),
     (-3094, 29755), (-3103, 29760), (-3114, 29771), (-3129, 29789), (-3151, 29803), (-3166, 29810), (-3180, 29817)])
+# the stream of the village over the road bridge: its slabs and the pool
+STREAM = shapely.Polygon([
+    (-2826, 29555), (-2818, 29555), (-2813, 29558), (-2806, 29564), (-2799, 29573), (-2796, 29583), (-2791, 29596), (-2788, 29602), (-2778, 29602),
+    (-2776, 29593), (-2778, 29580), (-2774, 29573), (-2772, 29564), (-2778, 29556), (-2784, 29546), (-2788, 29536), (-2792, 29530), (-2799, 29535.5),
+    (-2806, 29540.5), (-2816, 29547), (-2823, 29551)])
+AREA = shapely.union(GORGE, STREAM)
 BRIDGE = ((-3109.29, 29750.96), (-3085.46, 29789.50))       # its axis, south-west to north-east
 # the picture lies along the river: u from A towards B, v to the left of it
 A, B, LENGTH, WIDTH = (-3194.7, 29825.7), (-2838.0, 29466.0), 499.712, 124.928
@@ -35,12 +41,23 @@ PX = LENGTH / 4096
 MIDDLE = 25.0                                               # m: where the middle of the picture lies left of the line
 
 
+# the stream lies in a free corner of the picture: from this point, in this direction, at these metres of the picture
+POOL = 528.12                                               # m: the water of its pool by the road bridge
+CORNER, TOWARDS, AT = (-2792.0, 29530.0), (0.5609, 0.8279), (87.5, 3.0)
+
+
 def along(x, y):
     """(u, v) of the picture in 0-1, v from its lower edge, of level points."""
     L = math.hypot(B[0] - A[0], B[1] - A[1])
     tx, ty = (B[0] - A[0]) / L, (B[1] - A[1]) / L
-    x, y = np.asarray(x) - A[0], np.asarray(y) - A[1]
-    return (x * tx + y * ty) / LENGTH, (-x * ty + y * tx - MIDDLE) / WIDTH + 0.5
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    dx, dy = x - A[0], y - A[1]
+    a, b = dx * tx + dy * ty, -dx * ty + dy * tx - MIDDLE + WIDTH / 2
+    (cx, cy), (sx, sy) = CORNER, TOWARDS
+    up = shapely.contains_xy(STREAM.buffer(3.0), x, y)
+    a = np.where(up, AT[0] + (x - cx) * sx + (y - cy) * sy, a)
+    b = np.where(up, AT[1] - (x - cx) * sy + (y - cy) * sx, b)
+    return a / LENGTH, b / WIDTH
 
 
 def back(u, v):
@@ -48,7 +65,12 @@ def back(u, v):
     L = math.hypot(B[0] - A[0], B[1] - A[1])
     tx, ty = (B[0] - A[0]) / L, (B[1] - A[1]) / L
     a, b = u * LENGTH, (v - 0.5) * WIDTH + MIDDLE
-    return A[0] + a * tx - b * ty, A[1] + a * ty + b * tx
+    x, y = A[0] + a * tx - b * ty, A[1] + a * ty + b * tx
+    (cx, cy), (sx, sy) = CORNER, TOWARDS
+    a, b = u * LENGTH - AT[0], v * WIDTH - AT[1]
+    x2, y2 = cx + a * sx - b * sy, cy + a * sy + b * sx
+    up = shapely.contains_xy(STREAM.buffer(2.5), x2, y2)
+    return np.where(up, x2, x), np.where(up, y2, y)
 
 
 def sample(im, o, x, y):
@@ -61,6 +83,7 @@ def levels(mask, z, X, Y):
     """The height of the water: flat across the river, falling along it."""
     L = math.hypot(B[0] - A[0], B[1] - A[1])
     s = (X * (B[0] - A[0]) + Y * (B[1] - A[1])) / L
+    s = np.where(shapely.contains_xy(STREAM, X, Y), -X * TOWARDS[0] - Y * TOWARDS[1], s)
     out = np.zeros(mask.shape)
     lab, n = ndi.label(mask, np.ones((3, 3)))
     for k in range(1, n + 1):
@@ -93,9 +116,10 @@ def main(survey, ortho):
     im = Image.open(os.path.join(ortho, "ortho.jpg")).convert("RGB")
     C = sample(np.asarray(im.filter(ImageFilter.BoxBlur(2))), o, X, Y).astype(float)
     R, G, Bl = np.moveaxis(C, 2, 0)
-    inside = shapely.contains_xy(GORGE.buffer(1.5), X, Y)
+    inside = shapely.contains_xy(AREA.buffer(1.5), X, Y)
     deck = shapely.contains_xy(shapely.LineString(BRIDGE).buffer(2.2, cap_style="flat"), X, Y)
     teal = (Bl > R + 12) & (G > R + 8) & (R < 110) & inside & ~deck & (dsm - dtm < 0.8)
+    teal |= shapely.contains_xy(STREAM, X, Y) & (np.abs(dsm - POOL) < 0.13) & (C.mean(2) < 105)     # the stream's pool lies in the shade
     teal |= ndi.binary_dilation(teal, iterations=6) & deck & (dtm < 533.0)     # the pool goes on under the bridge
     teal = ndi.binary_opening(ndi.binary_closing(teal, iterations=3), iterations=1)
     teal = ndi.binary_fill_holes(teal) & inside
@@ -138,7 +162,7 @@ def main(survey, ortho):
     P = P[k[0], k[1]]                                       # the bridge's own picture goes: the nearest colour beside it
     P = np.where(under[..., None], np.stack([ndi.gaussian_filter(P[..., c], 3) for c in range(3)], -1), P)
     # the bathers' towels go; the deep shadows are lifted, the game casts its own
-    M = np.stack([ndi.median_filter(P[..., c], 25) for c in range(3)], -1)
+    M = np.stack([ndi.zoom(ndi.median_filter(P[::4, ::4, c], 7), 4, order=1) for c in range(3)], -1)
     gay = (P.max(2) - P.min(2) > 42) & (P[..., 1] < P.max(2) - 6) & (np.abs(P - M).max(2) > 26)
     gay = ndi.gaussian_filter(ndi.binary_dilation(gay, iterations=3).astype(np.float32), 1.0)[..., None]
     P = P * (1 - gay) + M * gay
@@ -150,8 +174,9 @@ def main(survey, ortho):
     P += (P.mean(2, keepdims=True) * np.array([1.02, 1.0, 0.96]) - P) * dark * plain * 0.75
     # the beds of the gneiss run along the river: streaks finer than the picture's own pixels show
     rng = np.random.default_rng(7)
-    bed = sum(a * (q / q.std()) for a, q in ((0.055, ndi.gaussian_filter(rng.normal(0, 1, u.shape), (0.7, 7))), (0.045, ndi.gaussian_filter(rng.normal(0, 1, u.shape), (2, 26))),
-                                             (0.04, ndi.gaussian_filter(rng.normal(0, 1, u.shape), 0.6))))
+    streaks = lambda *size: ndi.gaussian_filter(rng.normal(0, 1, u.shape), size)
+    beds = lambda *sizes: sum(a * q / q.std() for a, q in ((a, streaks(*z)) for a, z in zip((0.055, 0.045, 0.04), sizes)))
+    bed = np.where((u < 0.36) & (v < 0.40), beds((7, 0.7), (26, 2), (0.6, 0.6)), beds((0.7, 7), (2, 26), (0.6, 0.6)))     # across the stream
     P = P * (1 + bed[..., None] * (0.35 + 0.65 * plain))
     # the pools: the pale rock seen through emerald water, dark where it is deep
     t = np.clip(ndi.map_coordinates(teal.astype(float), at, order=1), 0, 1)[..., None]
@@ -159,12 +184,12 @@ def main(survey, ortho):
     P0 = P.mean(2, keepdims=True)
     green = np.array([112, 176, 158]) * (1 - d) + np.array([12, 104, 98]) * d
     P = P * (1 - t) + green * np.clip(0.8 + (P0 - 50) / 260, 0.7, 1.3) * t
-    out = ~shapely.contains_xy(GORGE.buffer(4.0), x, y)
+    out = ~shapely.contains_xy(shapely.union(GORGE.buffer(4.0), STREAM.buffer(2.5)), x, y)
     P[out] = (112, 116, 96)
     Image.fromarray(np.clip(P, 0, 255).astype(np.uint8)).save(PICTURE, quality=92)
-    ok = shapely.contains_xy(GORGE, X, Y)
+    ok = shapely.contains_xy(AREA, X, Y)
     uu, vv = along(X[ok], Y[ok])
-    print(json.dumps({"gorge_m2": round(GORGE.area), "u": [uu.min(), uu.max()], "v": [vv.min(), vv.max()], "pools_m2": float(teal.sum() * CELL ** 2),
+    print(json.dumps({"gorge_m2": round(AREA.area), "u": [uu.min(), uu.max()], "v": [vv.min(), vv.max()], "pools_m2": float(teal.sum() * CELL ** 2),
                       "water": [float(wl[teal].min()), float(wl[teal].max())], "plants_share": float(plant[ok].mean()),
                       "bytes": [os.path.getsize(p) for p in (DATA, PICTURE)]}))
 

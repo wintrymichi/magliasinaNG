@@ -11,7 +11,7 @@ import cdae
 import numpy as np
 import shapely
 from config import LEVEL_NAME
-from lavertezzo_dati import CELL, DATA, GORGE, LENGTH, N, PICTURE, WIDTH, X0, Y0, along
+from lavertezzo_dati import AREA, CELL, DATA, LENGTH, N, PICTURE, WIDTH, X0, Y0, along
 from PIL import Image
 from scipy import ndimage as ndi
 
@@ -99,7 +99,7 @@ class Gorge:
         """ground(x, y): the level's own ground."""
         self.X, self.Y = grid()
         h, self.w = read()
-        self.inside = shapely.contains_xy(GORGE, self.X, self.Y) & (h > 0)
+        self.inside = shapely.contains_xy(AREA, self.X, self.Y) & (h > 0)
         self.d = ndi.distance_transform_edt(self.inside) * CELL
         t = np.clip(self.d / RIM, 0, 1)
         t = t * t * (3 - 2 * t)
@@ -225,7 +225,7 @@ def ground_of(ter):
 
 def lower(ter, gorge):
     """The ground under the rock goes down, its paint becomes Rock. Returns the vertices changed."""
-    r, c, X, Y, H = ter.window(GORGE.bounds)
+    r, c, X, Y, H = ter.window(AREA.bounds)
     k = int(round(ter.sq / CELL))
     low = ndi.minimum_filter(np.where(gorge.inside, gorge.z, 1e4), size=2 * k + 1)
     j, i = np.rint((Y - Y0) / CELL - 0.5).astype(int), np.rint((X - X0) / CELL - 0.5).astype(int)
@@ -246,7 +246,7 @@ def old_river(zi, lv):
     new, n = {}, 0
     if f not in zi.NameToInfo:
         return new, n
-    area = GORGE.buffer(1.0)
+    area = AREA.buffer(1.0)
     for o in [json.loads(s) for s in zi.read(f).decode("utf-8").splitlines() if s.strip()]:
         sn, pos = o.get("shapeName", "").lstrip("/"), np.asarray(o.get("position", [0, 0, 0]), float)
         if o.get("class") != "TSStatic" or "/water/" not in sn or sn not in zi.NameToInfo or np.hypot(*(pos[:2] - [-3000, 29650])) > 900:
@@ -284,7 +284,7 @@ def plants(zi, lv, gorge):
         if not L:
             continue
         P = np.array([json.loads(s)["pos"] for s in L], float).reshape(-1, 3)
-        k = shapely.contains_xy(GORGE, P[:, 0], P[:, 1])
+        k = shapely.contains_xy(AREA, P[:, 0], P[:, 1])
         if not k.any():
             continue
         rock = os.path.basename(f).startswith("italy_rockface")
@@ -295,7 +295,7 @@ def plants(zi, lv, gorge):
                 continue
             x, y = P[i, :2]
             z = float(gorge.at([x], [y])[0])
-            d = GORGE.exterior.distance(shapely.Point(x, y))
+            d = AREA.boundary.distance(shapely.Point(x, y))
             if rock or d > 5.0 or np.isnan(z) or wet(gorge, x, y):
                 gone += 1
                 continue
