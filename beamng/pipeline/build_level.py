@@ -1150,6 +1150,7 @@ FINISH = [
     ("bellinzona_centro", "bellinzona_centro", "centro_step", {"report": True}),   # Bellinzona by hand: Collegiata, its square, Palazzo Civico, finish of Castelgrande
     ("locarno_centro", "locarno_centro", "centro_step", {"report": True}),   # Locarno by hand: Castello Visconteo, Piazza Grande
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
+    ("gandria", "gandria", "gandria_step", {"report": True}),   # Gandria by hand: the houses in the water, San Vigilio, the landing stage and its terraces
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
