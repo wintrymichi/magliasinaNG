@@ -1421,10 +1421,10 @@ def twin_heads(tubes, reach=40.0):
 def heads_beside_roads(tubes, over):
     """Ticino zones: the side of a headwall ends at the edge of a road that passes beside the portal, at its height (over: roads_over).
     The old road of Mergoscia leaves the new one right at the mouth of the tunnel: the wing of the headwall stood across it
-    (ti_0_3, -3063, 23920, 2026-12-26)."""
+    (ti_0_3, -3063, 23920, 2026-12-26). Of a railway too: the gallery beside the Furka road (ti_m2_9, -16338, 73830)."""
     for tb in tubes:
         for e, i, sgn in ((0, 0, -1), (1, -1, 1)):
-            if not tb.live[e] or tb.kind != "road" or not len(over):
+            if not tb.live[e] or not len(over):
                 continue
             d = over[:, :2] - tb.P[i, :2]
             along, across, z = d @ tb.T[i] * sgn, d @ tb.N[i], over[:, 2] - tb.floor[i]

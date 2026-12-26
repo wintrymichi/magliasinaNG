@@ -2387,6 +2387,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
   surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
   Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
+- **The headwall of a railway gallery stood 1 m into the Furka road (ti_m2_9 -16338, 73830)**: `heads_beside_roads` looked at road tubes only.
+- **Left as they are**: a steep path that pulls the corner of a 3 m road up 0.5 m (ti_m2_2 -11308, 16532); `network_mesh` gives both one height there.
 - **drive_check outside the core of a zone counts for nothing**: the neighbour serves that ground (a "hole" at Ascona in ti_m1_1 cost an hour).
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it

@@ -26,3 +26,4 @@
 2026-12-26T09:59:00Z ti_1_3 ti_0_1 ti_1_6 ti_m3_9 ti_1_0 ti_3_8: third try of v39 (lane_clear, tunnel branches, cliffs, lost carriageways) from the start
 2026-12-26T12:28:00Z the 75 zones of v39 that run 51938686785 (at most 12 at once) has not begun, from the start: that run is stopped after its first 12
 2026-12-26T18:40:00Z ti_0_5 ti_1_3 from the start: the A2 junction of Faido (terrain older than the road), the roundabout of Bellinzona Nord
+2026-12-26T18:35:00Z ti_m2_9, finishing steps only: the headwall of the railway gallery beside the Furka road
