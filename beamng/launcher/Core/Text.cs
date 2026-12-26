@@ -636,8 +636,8 @@ namespace MagliasinaLauncher.Core
             ["race.003"] = new[] { "Tornanti Astano – Banco", "Astano – Banco hairpins" },
             ["race.004"] = new[] { "Giro dei villaggi Novaggio – Breno", "Village loop Novaggio – Breno" },
             ["race.005"] = new[] { "Prova speciale rally Novaggio – Aranno", "Rally stage Novaggio – Aranno" },
-            ["github.limit"] = new[] { "GitHub ha rifiutato la richiesta (troppe richieste?): riprova fra qualche minuto.",
-                                       "GitHub refused the request (too many requests?): try again in a few minutes." },
+            ["github.limit"] = new[] { "GitHub per ora non accetta altre richieste (troppe da questa connessione): riprova al massimo fra un'ora.",
+                                       "GitHub takes no more requests for now (too many from this connection): try again within the hour." },
 
             // 1.15: free some space, the check before playing
             ["clean.title"] = new[] { "Libera spazio", "Free some space" },

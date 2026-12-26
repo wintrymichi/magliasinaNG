@@ -61,7 +61,10 @@ namespace MagliasinaLauncher.Core
     }
 
     /// <summary>GitHub releases through the REST API (no account needed for public releases: 60 requests an hour per
-    /// address, and the launcher asks 2-3 times per start). GH_TOKEN is used when set (the build workflow's tests).</summary>
+    /// internet connection, shared with everything else there that asks GitHub). So one answer serves the whole start, and when
+    /// GitHub refuses, the list comes from the file releases.json of the release "launcher" (releases_index.yml writes
+    /// it; a file's download is not counted) or from the last answer kept on this PC, whichever knows the newer files.
+    /// GH_TOKEN is used when set (the build workflow's tests).</summary>
     public sealed class GitHub
     {
         // the build's update test puts its draft release "update-test" here
@@ -99,13 +102,25 @@ namespace MagliasinaLauncher.Core
             return r;
         }
 
+        /// <summary>GitHub does not answer the API now: too many requests from this connection, or a fault of its own.</summary>
+        sealed class RefusedException : InvalidOperationException
+        {
+            public RefusedException() : base(T.Get("github.limit")) { }
+        }
+
+        /// <summary>MAGLIASINA_API_REFUSED=1: every API request counts as refused (the build's test).</summary>
+        static bool PretendRefused => Environment.GetEnvironmentVariable("MAGLIASINA_API_REFUSED") == "1";
+
         async Task<object> GetJson(string path, CancellationToken ct)
         {
+            if (PretendRefused) throw new RefusedException();
             using (var r = await Http.SendAsync(Req("https://api.github.com/" + path, "application/vnd.github+json"), ct))
             {
+                string left = r.Headers.TryGetValues("X-RateLimit-Remaining", out var h) ? h.FirstOrDefault() : null;
+                Log.Write($"GitHub API {path}: {(int)r.StatusCode}, requests left {left ?? "?"}");
                 if (r.StatusCode == HttpStatusCode.NotFound) return null;
-                if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)
-                    throw new InvalidOperationException(T.Get("github.limit"));
+                if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429 || (int)r.StatusCode >= 500)
+                    throw new RefusedException();
                 r.EnsureSuccessStatusCode();
                 string text = await r.Content.ReadAsStringAsync();
                 return Settings.Json.DeserializeObject(text);
@@ -151,24 +166,102 @@ namespace MagliasinaLauncher.Core
         /// <summary>All releases, 100 a page (a player's launcher sees about 40: one request), and the nightly by its tag if
         /// it is not there. With a token (the build's tests) the drafts count too and come first: since 2026-12-26 they fill
         /// the first page and every published release is on the second ("no release for stable").</summary>
-        public async Task<List<Release>> Releases(CancellationToken ct)
+        public async Task<List<Release>> Releases(CancellationToken ct, bool reuse = false)
         {
-            var list = new List<Release>();
+            // with a token the list has drafts too: never kept for later
+            if (reuse && Token == null && last != null && lastRepo == repo && DateTime.UtcNow - lastAt < TimeSpan.FromMinutes(5))
+                return last;
+            List<object> raw;
+            try
+            {
+                raw = await Ask(ct);
+                if (Token == null) Keep(raw);
+            }
+            catch (RefusedException)
+            {
+                raw = await WithoutApi(ct);
+                if (raw == null) throw;
+            }
+            var list = raw.OfType<IDictionary<string, object>>().Select(ToRelease).ToList();
+            if (Token == null) { last = list; lastRepo = repo; lastAt = DateTime.UtcNow; }
+            return list;
+        }
+
+        static List<Release> last;      // the answer of this run, for the other questions of the same start
+        static string lastRepo;
+        static DateTime lastAt;
+
+        async Task<List<object>> Ask(CancellationToken ct)
+        {
+            var list = new List<object>();
             for (int page = 1, got = 100; page <= 10 && got == 100; page++)
             {
                 got = 0;
                 if (await GetJson($"repos/{repo}/releases?per_page=100&page={page}", ct) is IEnumerable arr)
-                    foreach (var o in arr)
-                    {
-                        got++;
-                        if (o is IDictionary<string, object> d) list.Add(ToRelease(d));
-                    }
+                    foreach (var o in arr) { got++; list.Add(o); }
             }
-            if (!list.Any(r => r.Tag == NightlyTag)
+            if (!list.OfType<IDictionary<string, object>>().Any(d => Str(d, "tag_name") == NightlyTag)
                 && await GetJson($"repos/{repo}/releases/tags/{NightlyTag}", ct) is IDictionary<string, object> n)
-                list.Add(ToRelease(n));
+                list.Add(n);
             return list;
         }
+
+        /// <summary>Where the list is without the API; MAGLIASINA_INDEX_URL for the build's test.</summary>
+        string IndexUrl => Environment.GetEnvironmentVariable("MAGLIASINA_INDEX_URL") is string u && u.Length > 0
+            ? u : $"https://github.com/{repo}/releases/download/{LauncherTag}/releases.json";
+
+        string KeptFile => Path.Combine(Settings.Dir, "releases_" + repo.Replace('/', '_') + ".json");
+
+        void Keep(List<object> raw)
+        {
+            try
+            {
+                Directory.CreateDirectory(Settings.Dir);
+                string tmp = KeptFile + ".tmp";
+                File.WriteAllText(tmp, Settings.Json.Serialize(raw));
+                File.Delete(KeptFile);
+                File.Move(tmp, KeptFile);
+            }
+            catch (Exception e) { Log.Write("releases not kept: " + e.Message); }
+        }
+
+        /// <summary>The published list or the kept one: the one that knows the newer files, so that a list left behind
+        /// never offers a version older than the one installed. Null: neither can be read.</summary>
+        async Task<List<object>> WithoutApi(CancellationToken ct)
+        {
+            List<object> file = null, kept = null;
+            try
+            {
+                using (var stop = CancellationTokenSource.CreateLinkedTokenSource(ct))
+                {
+                    stop.CancelAfter(TimeSpan.FromSeconds(30));
+                    using (var r = await Http.SendAsync(Req(IndexUrl, "application/octet-stream"), stop.Token))
+                    {
+                        r.EnsureSuccessStatusCode();
+                        file = Parse(await r.Content.ReadAsStringAsync());
+                    }
+                }
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested) { Log.Write("releases.json not read: " + e.Message); }
+            try { if (File.Exists(KeptFile)) kept = Parse(File.ReadAllText(KeptFile)); }
+            catch (Exception e) { Log.Write("kept releases not read: " + e.Message); }
+            bool useFile = file != null && (kept == null || Newest(file) >= Newest(kept));
+            var list = useFile ? file : kept;
+            Log.Write("GitHub refused the API request: " + (list == null ? "no other list"
+                : (useFile ? "list from releases.json" : "list kept on this PC") + ", newest file " + Newest(list).ToString("u")));
+            if (useFile) Keep(file);
+            return list;
+        }
+
+        static List<object> Parse(string text)
+        {
+            var list = (Settings.Json.DeserializeObject(text) as IEnumerable)?.Cast<object>().ToList();
+            return list != null && list.Count > 0 ? list : null;
+        }
+
+        static DateTime Newest(List<object> raw) =>
+            raw.OfType<IDictionary<string, object>>().SelectMany(d => ToRelease(d).Assets)
+               .Select(a => a.Updated).DefaultIfEmpty(DateTime.MinValue).Max();
 
         /// <summary>Stable: the newest published release that is not a pre-release and carries a map zip (GitHub's
         /// "latest" could one day be a release without the map). Nightly: the pre-release "nightly".</summary>
@@ -182,10 +275,10 @@ namespace MagliasinaLauncher.Core
 
         public async Task<Release> ByTag(string tag, CancellationToken ct)
         {
+            if (Token == null) return (await Releases(ct, reuse: true)).FirstOrDefault(r => r.Tag == tag);
             var o = await GetJson($"repos/{repo}/releases/tags/{Uri.EscapeDataString(tag)}", ct);
             if (o is IDictionary<string, object> d) return ToRelease(d);
             // a draft is not found by its tag: only in the list, and only with a token (the build's tests)
-            if (Token == null) return null;
             return (await Releases(ct)).FirstOrDefault(r => r.Tag == tag);
         }
 

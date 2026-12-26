@@ -1,0 +1,32 @@
+# releases.json on the release "launcher": the list of the published releases as a plain file. GitHub takes 60 API requests
+# an hour from one internet connection; when it refuses more, the launcher reads this file instead (Core/GitHub.cs).
+# Every 20 minutes, because a release published by a workflow starts no other workflow; uploaded only when it changed.
+name: releases_index
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published, edited, deleted]
+  schedule:
+    - cron: "7,27,47 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: releases-index
+
+jobs:
+  index:
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: beamng/launcher/release_index
+      - run: bash beamng/launcher/release_index/make_index.sh releases.json --publish

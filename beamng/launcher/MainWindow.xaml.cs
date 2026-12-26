@@ -254,7 +254,7 @@ namespace MagliasinaLauncher
             loading = true;
             loadError = null;
             Render();
-            try { releases = await new GitHub(s.Repo).Releases(CancellationToken.None); }
+            try { releases = await new GitHub(s.Repo).Releases(CancellationToken.None, reuse: afterStart); }
             catch (Exception e)
             {
                 Log.Write("releases not read: " + e.Message);

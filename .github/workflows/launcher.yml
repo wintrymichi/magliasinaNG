@@ -1117,6 +1117,8 @@ jobs:
               --title "MagliasinaNG Launcher" --notes-file beamng/launcher/RELEASE.md
             gh release edit "$TAG" --notes-file beamng/launcher/RELEASE.md --latest=false
             gh release upload "$TAG" MagliasinaNG.exe launcher_version.txt --clobber
+            # the list for the launchers GitHub refuses: with the new exe's sha256 at once
+            bash beamng/launcher/release_index/make_index.sh releases.json --publish
           else
             TAG=launcher-test
             gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
@@ -1155,3 +1157,60 @@ jobs:
           if ($left) { $bad += 'the updated launcher stayed open'; $left | Stop-Process -Force }
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'self-update test: ok'
+
+      # in bash: `bash` inside pwsh may be WSL's
+      - name: List of the releases for the next test
+        shell: bash
+        run: bash beamng/launcher/release_index/make_index.sh releases.json
+
+      # As on a player's PC (no token) when GitHub refuses the API requests (60 an hour for one internet connection): the
+      # self-update and the list of versions from releases.json, then from the list kept on the PC, then the error.
+      - name: GitHub refuses test
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $web = Join-Path $env:RUNNER_TEMP 'index_web'; $dir = Join-Path $env:RUNNER_TEMP 'app_refused'; $su = Join-Path $env:RUNNER_TEMP 'refused'
+          New-Item -ItemType Directory -Force -Path $web, $dir, $su | Out-Null
+          Move-Item releases.json $web
+          $list = Get-Content "$web/releases.json" -Raw | ConvertFrom-Json
+          $sha = (($list | Where-Object tag_name -eq 'launcher').assets | Where-Object name -eq 'MagliasinaNG.exe').digest -replace '^sha256:', ''
+          $env:GH_TOKEN = ''; $env:MAGLIASINA_NO_STATS = '1'; $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $env:MAGLIASINA_API_REFUSED = '1'; $env:MAGLIASINA_INDEX_URL = 'http://127.0.0.1:8765/releases.json'
+          $bad = @()
+          function Update([string]$what, [int]$exit, [string]$says) {
+            Copy-Item out/MagliasinaNG.exe "$su/MagliasinaNG.exe" -Force
+            Remove-Item "$dir/launcher.log" -ErrorAction SilentlyContinue
+            $env:MAGLIASINA_PRETEND_VERSION = '0.0.1'
+            $p = Start-Process "$su/MagliasinaNG.exe" -ArgumentList '--update-only' -PassThru -Wait
+            $env:MAGLIASINA_PRETEND_VERSION = ''
+            Start-Sleep 6
+            $log = Get-Content "$dir/launcher.log" -Raw; Write-Host "--- $what`n$log"
+            if ($p.ExitCode -ne $exit) { $script:bad += "${what}: exit $($p.ExitCode), not $exit" }
+            if ($log -notmatch $says) { $script:bad += "${what}: the log does not say '$says'" }
+            if ($exit -eq 0 -and (Get-FileHash "$su/MagliasinaNG.exe").Hash -ne $sha) { $script:bad += "${what}: not the published exe" }
+            Get-Process MagliasinaNG -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$su*" } | Stop-Process -Force
+          }
+          $py = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1', '--directory', $web -PassThru
+          try {
+            Start-Sleep 3
+            Update 'from releases.json' 0 'list from releases.json'
+          } finally { $py.Kill() }
+          Update 'from the kept list' 0 'list kept on this PC'
+          # the window: the newest stable version is there without the API, and one start asks for the list once
+          foreach ($refused in '1', '') {
+            Remove-Item "$dir/launcher.log" -ErrorAction SilentlyContinue
+            $env:MAGLIASINA_API_REFUSED = $refused
+            $w = Start-Process out/MagliasinaNG.exe -PassThru
+            Start-Sleep 20
+            if ($w.HasExited) { $bad += "window (refused '$refused'): closed by itself" } else { $w.Kill() }
+            $log = Get-Content "$dir/launcher.log" -Raw; Write-Host "--- window, refused '$refused'`n$log"
+            if ($log -match 'releases not read') { $bad += "window (refused '$refused'): no list" }
+            $n = [regex]::Matches($log, $(if ($refused) { 'GitHub refused the API request' } else { 'GitHub API ' })).Count
+            if ($n -ne 1) { $bad += "window (refused '$refused'): the list asked $n times" }
+          }
+          $env:MAGLIASINA_API_REFUSED = '1'
+          Remove-Item "$dir/releases_*.json"
+          Update 'no list at all' 3 'no other list'
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'GitHub refuses test: ok'
