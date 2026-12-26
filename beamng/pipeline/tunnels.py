@@ -101,6 +101,7 @@ BOX_OVER = 5.0          # m of ground over its floor that make it an underpass o
 BOX_SHELL = 0.3         # m of concrete round it
 BOX_SINK_MAX = 0.15     # ... where that is still not enough
 BOX_STICKS = 0.3        # m a box may stand into the road over it (the ground and the road's slab are that thick)
+BOX_ABOVE = 2.0         # m: a street that crosses it no higher than this over its floor goes through it, not over it
 BOX_SMALL = 4.6         # m: a narrower way whose box would cut the road over it is not built (a subway, a cellar ramp)
 BOX_WAY = 3.9           # m: a street's underpass from this width is worth more than its height: where the road over it leaves no room
 BOX_LOW, BOX_SINK_LOW = 2.2, 0.22       # ... it goes down to this clear height (a van) and this grade
@@ -1570,6 +1571,20 @@ def roads_over(lv):
     return np.concatenate(out)
 
 
+def street_through(tb, roads):
+    """The height over the floor of tb at which a street (roads_over) crosses it lower than BOX_ABOVE, None: none does. The survey
+    calls the ramps of the underpass of Contone a street at the height of the Cantonale (ti_1_2, 4088, 17714): the box stood on
+    the ground, 2 m high, across the Cantonale."""
+    if len(roads) < 2:
+        return None
+    s, n, i = tb.local(roads[:, :2])
+    z = roads[:, 2] - tb.floor[i]
+    a, b = slice(0, -1), slice(1, None)
+    k = (n[a] * n[b] < 0) & (np.abs(n[b] - n[a]) > 0.5) & (np.linalg.norm(roads[a, :2] - roads[b, :2], axis=1) < 1.5) & \
+        (s[a] > 1.5) & (s[a] < tb.s[-1] - 1.5) & (np.abs(z[a]) < BOX_ABOVE)
+    return float(z[a][k].min()) if k.any() else None
+
+
 def mound(tb, ter, tops=None, roads=()):
     """Raise the ground over the tube where it runs in the hill but its side or top stands out of the slope (laptop
     run 3 of the Ticino test, 2026-10-26: the lake side of the Vallone d'Agno vault stood out as a grey hump; the
@@ -1894,9 +1909,12 @@ def tunnels_step(root, report=None):
         dead = sum(tb.live) == 1 and not any(tb.joined) and not getattr(tb, "through", False)
         if dead and why is None:                            # a garage or a cellar: a concrete box into the edge of the road over it
             why = "one end leads nowhere"
+        low = street_through(tb, roads)
+        if low is not None:
+            why = "a street crosses it %.1f m over its floor" % low
         if why is None:
             continue
-        small = (tb.cw < BOX_SMALL or dead and tb.cw <= BOX_SMALL + 0.1) and not any(tb.joined)
+        small = low is not None or (tb.cw < BOX_SMALL or dead and tb.cw <= BOX_SMALL + 0.1) and not any(tb.joined)
         if small:
             shallow.append(tb)
         print("tunnels: underpass at %s, %.1f m wide, %s: %s" % (tb.P[len(tb.P) // 2, :2].round().tolist(), tb.cw, why,

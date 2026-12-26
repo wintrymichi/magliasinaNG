@@ -118,7 +118,7 @@ jobs:
     needs: [setup, shared]
     strategy:
       fail-fast: false
-      max-parallel: 16
+      max-parallel: 18
       matrix:
         zone: ${{ fromJson(needs.setup.outputs.zones) }}
     uses: ./.github/workflows/zone_finish.yml

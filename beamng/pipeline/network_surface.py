@@ -38,6 +38,8 @@ W_DECK_ZONE, W_STAIRS = 1e-2, 1.0               # ... on every bridge of the Tic
 STRAIGHT = 145.0                                # deg, two lines leaving a node this far apart carry on
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
+W_LOST = 0.5                                    # weight of the swissTLM3D height where the terrain model under a road was rejected
+W_STUB = 1.0                                    # ... of the two ends of a bridge that lies within the width of a road it joins
 RUNAWAY = 10.0                                  # m, a line fitted this far from its data has lost them (runaway)
 UNDER_KERB = 0.15                               # m, a footway of an underpass over its road (v3.1)
 UNDER_NEAR = 8.0                                # m, ... where the road runs this near
@@ -148,6 +150,25 @@ def deck_known(zt, d, bridge):
     return np.isfinite(zt) & ((np.abs(np.nan_to_num(zt, nan=1e9) - d) < 30) | (bool(ZONE) & bridge))
 
 
+def stubs(st, segs):
+    """(first, last) stations of the road bridges no longer than half the width of a road at one of their ends: a stub that lies on
+    that road, which is level across. At the roundabout of Balerna the road was drawn up to the decks 0.55 m over them."""
+    half = collections.defaultdict(float)
+    for s in segs:
+        if s["kind"] == "road" and not s["bridge"]:
+            for nd in s["nodes"]:
+                half[nd] = max(half[nd], 0.5 * float(st["width"][s["first"]:s["first"] + s["n"]].max()))
+    return [(s["first"], s["first"] + s["n"] - 1) for s in segs if s["bridge"] and s["kind"] == "road" and s["n"] >= 2
+            and st["s"][s["first"] + s["n"] - 1] - st["s"][s["first"]] <= max(half.get(nd, 0.0) for nd in s["nodes"])]
+
+
+def lost_ground(wt, w0, d, zt, no):
+    """The stations whose terrain model was rejected and that swissTLM3D knows near it. Beside a bridge the terrain model falls to
+    the valley: with nothing to hold it the side of the roundabout of Balerna next to the bridge of the slip road went on level,
+    0.8 m over the deck it joins 4 m further on, and the A2 over Capolago sank 5 m (ti_1_m2, 11311, -16186; 8770, -9935)."""
+    return (w0 > 0) & (wt == 0) & ~no & np.isfinite(zt) & (np.abs(np.nan_to_num(zt, nan=1e9) - d) < RUNAWAY)
+
+
 def runaway(z, d, zt, w0, hold, seg, bridge):
     """The lines the fit ran away from: (stations of them, their heights). A path that dives under a railway has most
     of its DTM data on the embankment; the reweighting rejects them and the few kept at one end leave the line free to
@@ -223,6 +244,11 @@ def solve(verbose=True):
     Rs, Cs, Vs, Ws, n_s = smooth_rows(st, segs, u, node_pos)
     S_mat = sp.csr_matrix((Vs, (Rs, Cs)), shape=(n_s, n_unk))
     Q = (S_mat.T @ sp.diags(Ws) @ S_mat).tocsr()
+    if ZONE:
+        ab = np.array(stubs(st, segs), int).reshape(-1, 2)
+        k = np.arange(len(ab))
+        B = sp.csr_matrix((np.r_[np.ones(len(k)), -np.ones(len(k))], (np.r_[k, k], u[np.r_[ab[:, 0], ab[:, 1]]])), shape=(len(k), n_unk))
+        Q = (Q + W_STUB * (B.T @ B)).tocsr()
     rows = np.arange(len(x))
     Pm = sp.csr_matrix((np.ones(len(x)), (rows, u)), shape=(len(x), n_unk))
     zdata = np.where(hold, zhold, d)
@@ -257,13 +283,16 @@ def solve(verbose=True):
     wt = w0.copy()
 
     def fit():
-        ww = wt + np.where(hold, W_HOLD, 0.0) + w_deck
+        ww = wt + np.where(hold, W_HOLD, 0.0) + w_deck + w_lost
         A = Q + (Pm.T @ sp.diags(ww) @ Pm)
-        b = Pm.T @ (ww * zdata)
+        b = Pm.T @ (ww * zdata + w_lost * (z_lost - zdata))
         A = A + sp.eye(n_unk) * 1e-9
         return spsolve(A.tocsc(), b)[u]
 
+    w_lost, z_lost = np.zeros(len(x)), np.where(np.isfinite(zt), zt, zdata)
     for it, c in enumerate(TUKEY + (None,)):
+        if c is None and ZONE:                          # (at the end: pulled off its ground a line would lose more of it)
+            w_lost = np.where(lost_ground(wt, w0, d, zt, bridge | hold | fixed), W_LOST, 0.0)
         z = fit()
         if c is None:
             break

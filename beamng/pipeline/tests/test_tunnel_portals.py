@@ -76,6 +76,15 @@ def test_the_headwall_ends_at_the_road_beside_the_portal(tube):
     assert sides == [pytest.approx(tube.hw + 1.0)] and tube.head_w[1] == {1: None, -1: None}
 
 
+def test_no_box_across_a_street_at_the_height_of_its_floor(tube):
+    # Contone, ti_1_2 4088, 17714: the ramps were paved at the height of the Cantonale, the box stood across it
+    across = lambda z: np.column_stack([np.full(61, 20.0), np.arange(-30.0, 31) + 0.3, np.full(61, z), np.full(61, 12.3)])
+    assert tunnels.street_through(tube, across(tube.floor[0] + 0.8)) == pytest.approx(0.8, abs=0.05)
+    assert tunnels.street_through(tube, across(tube.floor[0] + 3.0)) is None
+    along = np.column_stack([np.arange(-30.0, 31), np.full(61, 0.1), np.full(61, tube.floor[0]), np.full(61, 4.0)])
+    assert tunnels.street_through(tube, along) is None
+
+
 def test_a_side_road_opens_into_the_gallery():
     a = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[-60, 0, 100.0], [60, 0, 100]], group=0)
     b = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, [[1, 2.5, 99.6], [1, 40, 98]], group=1)

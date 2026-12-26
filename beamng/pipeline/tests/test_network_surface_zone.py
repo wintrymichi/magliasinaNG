@@ -1,0 +1,22 @@
+"""network_surface in a Ticino zone: roads whose terrain model was rejected, and bridges that lie on the road they join."""
+import numpy as np
+import network_surface as ns
+
+
+def test_lost_ground_only_where_the_data_were_rejected_and_the_line_is_near():
+    w0 = np.array([1.0, 1.0, 1.0, 1.0, 0.0, 1.0])
+    wt = np.array([0.0, 0.4, 0.0, 0.0, 0.0, 0.0])
+    d = np.full(6, 100.0)
+    zt = np.array([103.0, 103.0, np.nan, 130.0, 103.0, 103.0])
+    no = np.array([False, False, False, False, False, True])
+    assert ns.lost_ground(wt, w0, d, zt, no).tolist() == [True, False, False, False, False, False]
+
+
+def _seg(first, n, nodes, bridge, kind="road"):
+    return dict(first=first, n=n, nodes=nodes, bridge=bridge, kind=kind)
+
+
+def test_a_bridge_within_the_width_of_the_road_it_joins_is_a_stub():
+    segs = [_seg(0, 3, (1, 2), False), _seg(3, 2, (2, 3), True), _seg(5, 3, (2, 4), True), _seg(8, 2, (2, 5), True, "path")]
+    st = dict(s=np.array([0, 5, 10, 0, 4, 0, 10, 20, 0, 3.0]), width=np.full(10, 9.0))
+    assert ns.stubs(st, segs) == [(3, 4)]

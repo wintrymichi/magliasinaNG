@@ -2374,6 +2374,14 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - A street that the survey draws as a pavement was levelled with the main road beside it by `pavements` (Riazzino, ti_0_2, 928, 20408: the cycle road over the
   underpass went down 2 m, its AI road hung in the air for 80 m, the tube of the small underpass was built at the height of the big one). `own_street`: 12 m
   and more of a street at its own height on a pavement keep it. The network's paving was right: compare the level with `mesh_tile` first, then look which step moved it.
+- **A 2 m box across the Cantonale (Contone, ti_1_2 4088, 17714).** An underpass box was built although the street it "passes under" runs
+  at the height of its floor. `tunnels.street_through` measures the lowest street over the floor: under BOX_ABOVE (2 m) no box is built.
+- **The A2 5 m too low at Capolago, a step at the roundabout of Balerna (ti_1_m2 8770, -9935; 11311, -16186).** network_surface rejects the
+  terrain model beside a bridge (it falls to the valley), and then nothing held the road: only the smoothness. Now, in the last pass, the
+  rejected stations go to their swissTLM3D height (W_LOST 0.5, `lost_ground`). Not in every pass: a line pulled off its ground too early
+  rejects more of it. A weight of 0.01 moved nothing. The same fault: 11767, 22762 (Bellinzona, 3 m) and 4171, 10024 (Taverne, 5 m).
+- **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
+  surface of the roundabout stood 0.55 m over the decks, across six lanes.
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
   is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.
