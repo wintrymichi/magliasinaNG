@@ -464,7 +464,7 @@ def mended(zi, s, change, drop=()):
             continue
         dz, U, keep, new = r
         hit = True
-        if not keep.any():
+        if not keep.any() and not new:
             d["meshes"][k] = {"type": 4}                           # the engine's own empty mesh
             continue
         use = np.unique(T[keep])
@@ -544,7 +544,7 @@ def _mended_dae(text, s, change):
     dz, U, keep, new = r
     U = U0 if U is None else U
     P[:, 2] += dz / s.scale[2]
-    if not keep.any():
+    if not keep.any() and not new:
         return b""
     base, detail = re.match(r"(.*)_a(\d+)$", node).groups()
     mb, first = bng.MeshBuilder(), 0

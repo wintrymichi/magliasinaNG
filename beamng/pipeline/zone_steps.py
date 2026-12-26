@@ -20,6 +20,7 @@ NEAR = 100.0
 ZONE_ONLY = {
     "tunnels": "tunnels and galleries of the Ticino zones; the Malcantone level v3.5 has none and its look must not change",
     "motorway": "the signs and posts of the motorways; the Malcantone has none",
+    "tunnel_passages": "buildings that stand across a road tunnel; the Malcantone has no tunnels",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
 }
