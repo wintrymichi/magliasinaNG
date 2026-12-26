@@ -121,6 +121,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   run showed failure although the release had been created (2026-12-20). Read the release through the REST API before
   calling a release run failed. v3.4 used ONE branch from main for the release workflow and the docs (`--target` = the
   code commit the zips were built from), so no second branch was needed.
+- The repository has more than 100 releases (drafts included) since 2026-12-26, and the list puts the drafts first: every published
+  release, the stable map too, is on page 2. `releases?per_page=100` alone finds no stable version any more (launcher.yml, release.yml
+  and the Ticino's publishing were hit). Read every page: `gh api --paginate ... --jq '.[] | ...'`; the filter runs once per page, so a
+  "first two" goes outside it (`| awk 'NR <= 2'`). In PowerShell: `--jq '.[] | tojson' | ForEach-Object { $_ | ConvertFrom-Json }`. The
+  launchers and the BeamMP server ask without a login: they see only the published ones (about 40).
 
 ## One release workflow (release.yml, 2026-12-21)
 

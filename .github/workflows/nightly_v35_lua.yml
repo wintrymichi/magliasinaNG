@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/z"
-          ID=$(gh api "repos/$GH_REPO/releases?per_page=50" -q ".[] | select(.tag_name == \"case-auto-test\") | .assets[] | select(.name == \"$NAME.zip\") | .id" | head -1)
+          ID=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" -q ".[] | select(.tag_name == \"case-auto-test\") | .assets[] | select(.name == \"$NAME.zip\") | .id" | head -1)
           SIZE=$(awk 'NR==1{print $2}' beamng/nightly/v35_lua_stamp.txt)
           gh api -H "Accept: application/octet-stream" "repos/$GH_REPO/releases/assets/$ID" > "$RUNNER_TEMP/z/$NAME.zip"
           ls -l "$RUNNER_TEMP/z/$NAME.zip"

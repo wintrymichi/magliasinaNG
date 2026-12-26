@@ -50,7 +50,7 @@ jobs:
       - name: Zone zips (draft release ticino-zones)
         run: |
           mkdir -p "$W/src" "$W/out" "$W/dist"
-          gh api "repos/$GH_REPO/releases?per_page=50" --jq '.[] | select(.tag_name == "ticino-zones") | .assets[] | "\(.name) \(.id)"' > "$W/assets.txt"
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "ticino-zones") | .assets[] | "\(.name) \(.id)"' > "$W/assets.txt"
           for z in $(grep -v '^#' beamng/ticino/region_list.txt); do
             # <zone>.zip, and <zone>_part2.zip... of a dense zone
             ids=$(awk -v n="^${z}(_part[0-9]+)?[.]zip$" '$1 ~ n {print $2}' "$W/assets.txt")
