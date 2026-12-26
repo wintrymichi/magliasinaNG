@@ -39,7 +39,7 @@ STRAIGHT = 145.0                                # deg, two lines leaving a node 
 DIP = 1.5                                       # m, a bridge over a dip shallower than this rests on the ground
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
 W_LOST = 0.5                                    # weight of the swissTLM3D height where the terrain model under a road was rejected
-W_STUB = 1.0                                    # ... of the two ends of a bridge that lies within the width of a road it joins
+W_STUB = 30.0                                   # ... of the two ends of a bridge that lies within the width of a road it joins
 RUNAWAY = 10.0                                  # m, a line fitted this far from its data has lost them (runaway)
 UNDER_KERB = 0.15                               # m, a footway of an underpass over its road (v3.1)
 UNDER_NEAR = 8.0                                # m, ... where the road runs this near
@@ -152,14 +152,19 @@ def deck_known(zt, d, bridge):
 
 def stubs(st, segs):
     """(first, last) stations of the road bridges no longer than half the width of a road at one of their ends: a stub that lies on
-    that road, which is level across. At the roundabout of Balerna the road was drawn up to the decks 0.55 m over them."""
-    half = collections.defaultdict(float)
+    that road, which is level across. At the roundabout of Balerna the road was drawn up to the decks 0.55 m over them. A link
+    (Verbindung) on a deck too: the lane onto the A2 left the roundabout of Bellinzona Nord 0.3 m under its edge (10227, 22369)."""
+    half = collections.defaultdict(float), collections.defaultdict(float)       # of the roads on the ground, of the others
     for s in segs:
-        if s["kind"] == "road" and not s["bridge"]:
+        if s["kind"] == "road" and s["class"] != "Verbindung":
             for nd in s["nodes"]:
-                half[nd] = max(half[nd], 0.5 * float(st["width"][s["first"]:s["first"] + s["n"]].max()))
+                h = half[int(s["bridge"])]
+                h[nd] = max(h[nd], 0.5 * float(st["width"][s["first"]:s["first"] + s["n"]].max()))
+
+    def reach(s):
+        return max(max(half[k].get(nd, 0.0) for nd in s["nodes"]) for k in ((0, 1) if s["class"] == "Verbindung" else (0,)))
     return [(s["first"], s["first"] + s["n"] - 1) for s in segs if s["bridge"] and s["kind"] == "road" and s["n"] >= 2
-            and st["s"][s["first"] + s["n"] - 1] - st["s"][s["first"]] <= max(half.get(nd, 0.0) for nd in s["nodes"])]
+            and st["s"][s["first"] + s["n"] - 1] - st["s"][s["first"]] <= reach(s)]
 
 
 def lost_ground(wt, w0, d, zt, no):

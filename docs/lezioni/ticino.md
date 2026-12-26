@@ -2381,7 +2381,9 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   rejected stations go to their swissTLM3D height (W_LOST 0.5, `lost_ground`). Not in every pass: a line pulled off its ground too early
   rejects more of it. A weight of 0.01 moved nothing. The same fault: 11767, 22762 (Bellinzona, 3 m) and 4171, 10024 (Taverne, 5 m).
 - **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
-  surface of the roundabout stood 0.55 m over the decks, across six lanes.
+  surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
+  Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
+- **drive_check outside the core of a zone counts for nothing**: the neighbour serves that ground (a "hole" at Ascona in ti_m1_1 cost an hour).
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
   is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.
