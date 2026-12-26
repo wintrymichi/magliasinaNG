@@ -66,14 +66,19 @@ class Survey:
         a = self.pl[inside]
         return float((a[:, 0] * p[0] + a[:, 1] * p[1] + a[:, 2]).max())
 
+    def near(self, s, t):
+        """The roof over the wall s at t; where the measured roof ends inside the outline, the height it has there."""
+        return next((z for z in (self.z(s.uv(t, -o)) for o in (0.06, 0.3, 0.6, 1.0, 1.6, 2.4, 3.6)) if z is not None), None)
+
     def under(self, s, z0, drop=0.03, step=0.25):
         """The wall (s, z) on the Side s up to the roof."""
         x = np.linspace(0, s.L, max(3, int(s.L / step) + 1))
-        z = [self.z(s.uv(min(max(t, 0.08), s.L - 0.08), -0.06)) for t in x]
+        z = [self.near(s, min(max(t, 0.08), s.L - 0.08)) for t in x]
         have = [k for k, v in enumerate(z) if v is not None]
-        if not have:
-            return None
-        z = np.interp(x, x[have], [z[k] for k in have])
+        if not have:                                              # no roof behind it at all: up to the nearest eaves
+            c = self.T.reshape(-1, 3)
+            z, have = [float(c[np.argmin(np.hypot(*(c[:, :2] - s.uv(s.L / 2)).T)), 2])] * len(x), range(len(x))
+        z = np.interp(x, x[list(have)], [z[k] for k in have])
         ln = LineString(np.c_[x, z - drop]).simplify(0.06)
         return Polygon([(0.0, z0), (s.L, z0)] + list(ln.coords)[::-1])
 

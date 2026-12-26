@@ -31,11 +31,11 @@ TABLE = {
     272: ((226, 226, 218), GREY, S, "a A a A a", dict(sign=[("comunale", 3.6, 0.42, 0.5, 3.0)], base=(1.0, STONE), frame=STONE, flags=2)),
     310: ((206, 200, 186), GREY, S, "w d w", {}),
     375: ((222, 156, 104), (188, 190, 184), S, "w d w w", dict(balc=[(1, 0.36, 0.64, "rail")])),
-    120: ((212, 200, 176), BROWN, S, "v p v", dict(sign=[("simone", 2.8, 0.5, 0.5, 2.75)], awn=[((226, 186, 52), 0.05, 0.95)], balc=[(1, 0.2, 0.8, "fiori")])),
+    120: ((212, 200, 176), BROWN, S, "v p v", dict(over=1.0, sign=[("simone", 2.8, 0.5, 0.5, 2.75)], awn=[((226, 186, 52), 0.05, 0.95)], balc=[(1, 0.2, 0.8, "fiori")])),
     123: ((172, 142, 126), GREY, S, "v p", dict(base=(0.7, STONE))),
     382: ((204, 202, 190), None, S, "V", dict(base=(2.9, (112, 104, 96)))),
     129: ((212, 166, 164), (84, 112, 142), S, "w d w w", dict(base=(1.0, STONE), balc=[(1, 0.35, 0.66, "rail")])),
-    155: ((224, 164, 112), GREY, S, "v D v", dict(base=(1.0, STONE), balc=[(1, 0.3, 0.7, "rail")], sign=[("giochi", 2.0, 0.42, 0.2, 2.7)])),
+    155: ((224, 164, 112), GREY, S, "v D v", dict(over=0.8, base=(1.0, STONE), balc=[(1, 0.3, 0.7, "rail")], sign=[("giochi", 2.0, 0.42, 0.2, 2.7)])),
     383: ((224, 164, 112), GREY, S, "v p w", dict(base=(1.0, STONE))),
     106: ((232, 220, 168), BROWN, S, "V p", dict(sign=[("quota", 3.4, 0.55, 0.42, 2.75)], beach=True)),
     384: ((222, 214, 196), GREEN, S, "w d v", {}),
@@ -70,7 +70,7 @@ TABLE = {
     278: (SAND, BROWN, N, "V p V", dict(base=(2.9, (150, 90, 70)), sign=[("guglielmo", 3.4, 0.6, 0.5, 2.8)])),
     279: ((230, 218, 184), BROWN, N, "w a w", dict(quoins=(206, 194, 168))),
     432: ((226, 226, 220), RED, N, "w p v", dict(sign=[("alimentari", 1.9, 0.42, 0.7, 2.75)])),
-    380: ((214, 200, 176), GREEN, N, "w w d w", {}),
+    380: ((214, 200, 176), GREEN, N, "w w d w", dict(over=0.9)),
     280: ((232, 212, 140), (120, 136, 124), N, "w d w", {}),
     381: ((212, 184, 166), BROWN, N, "v p w", {}),
     281: ((212, 184, 166), BROWN, N, "v p v", {}),
@@ -103,7 +103,7 @@ TABLE = {
     18: ((206, 184, 188), BROWN, N, "w w w", dict(base=(0.6, STONE))),
     47: ((232, 216, 158), GREY, N, "V p v w w", dict(sign=[("scuole", 3.6, 0.36, 0.7, 2.9)], base=(0.9, STONE))),
     5: ((222, 164, 140), (48, 82, 64), N, "w w d w w", dict(base=(0.8, STONE))),
-    50: ((222, 186, 162), (40, 82, 60), N, "v d", dict(sign=[("pavimenti", 2.4, 0.8, 0.3, 2.6)], base=(0.5, (150, 84, 76)))),
+    50: ((222, 186, 162), (40, 82, 60), N, "v d", dict(over=0.8, sign=[("pavimenti", 2.4, 0.8, 0.3, 2.6)], base=(0.5, (150, 84, 76)))),
     386: ((222, 186, 162), (40, 82, 60), N, "p w", dict(base=(0.5, (150, 84, 76)))),
     333: ((206, 136, 74), (92, 62, 46), W, "w w w", dict(base=(0.5, STONE))),
 }
@@ -142,7 +142,8 @@ BLOCKS = {
     240: [(*ridge([(5.2, 70.9), (14.6, 69.4), (15.9, 77.6), (6.5, 79.2)], 1178.4, 1180.4, (1.0, -0.15)), {})],
     27: [(*ridge([(82.0, -32.2), (89.4, -32.1), (89.4, -20.8), (82.0, -20.8)], 1159.9, 1162.4, (0.0, 1.0)), {})],
 }
-MORE_OLD = {273: [(9.0, -50.5), (28.0, -50.5), (28.0, -25.0), (9.0, -25.0)]}      # the survey's flat roof reaches further than the outline
+MORE_OLD = {44: [(198.0, 18.0), (213.4, 18.0), (213.4, 25.0), (198.0, 25.0)], 234: [(118.0, -12.0), (134.0, -12.0), (134.0, 3.0), (118.0, 3.0)],
+            92: [(80.5, -69.0), (108.0, -69.0), (108.0, -51.0), (80.5, -51.0)], 257: [(114.5, -54.0), (124.0, -54.0), (124.0, -37.0), (114.5, -37.0)], 273: [(9.0, -50.5), (28.0, -50.5), (28.0, -25.0), (9.0, -25.0)]}      # porches and roofs of the survey that reach further than the outline
 ROOF_FLAT = (PLASTER, (138, 136, 130))
 
 
@@ -190,6 +191,8 @@ class House(Casa):
 
     def outline(self):
         if self.BLOCK is None:
+            if self.N in MORE_OLD:
+                self.OLD = [MORE_OLD[self.N]]
             return super().outline()
         case = data()["case"]
         k = self.KEY or self.N
@@ -208,7 +211,7 @@ class House(Casa):
         Sd = gk.sides(P)
         look = lambda s, f: s.n @ (np.asarray(f, float) / np.hypot(*f))
         main = max(Sd, key=lambda s: s.L * (look(s, self.front) > 0.7) * (0.2 + self.free(s)))
-        tops = [(min(self.roof.z(s.uv(x * s.L, -0.1), 9e9) for x in (0.08, 0.92)), s.L) for s in Sd if s.L > 2.0]
+        tops = [(min(self.roof.near(s, x * s.L) or 9e9 for x in (0.08, 0.92)), s.L) for s in Sd if s.L > 2.0]
         tops = sorted(t for t in tops if t[0] < 9e8)
         w = np.cumsum([t[1] for t in tops])
         self.eaves = ev = tops[int(np.searchsorted(w, w[-1] / 2))][0]

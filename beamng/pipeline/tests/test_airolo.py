@@ -67,6 +67,16 @@ def test_a_house_leaves_its_neighbours_alone(monkeypatch):
             assert _in_level(c).intersection(kept).area < 0.5, c.__name__
 
 
+def test_every_side_of_every_house_has_its_wall():
+    """The survey's roof can end inside the outline: the wall under it stands all the same (Bar Simone had no front)."""
+    for c in VILLAGE:
+        if issubclass(c, ap.House):
+            b = c()
+            for s in ap.gk.sides(b.P):
+                shape = b.roof.under(s, 1120.0)
+                assert shape is not None and shape.is_valid and shape.area > 0.9 * 15.0 * s.L, (c.__name__, s.L)
+
+
 def test_places_cover_the_houses():
     d = json.load(open(LUOGHI, encoding="utf-8"))
     U = shapely.unary_union([Polygon(p["poly"]).buffer(1.0) for p in d["places"] if p["kind"] == "airolo"])
