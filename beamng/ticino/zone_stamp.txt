@@ -10,3 +10,4 @@
 2026-12-25T13:22:00Z the same again: Geofabrik was down
 2026-12-26T10:38:00Z all 87 zones, v39: walls and houses out of the lanes, portals, forks of tunnels, cliffs, lost carriageways, underpasses
 2026-12-26T10:52:00Z the same again, minutes later: bridges that end at a tunnel's mouth, headwalls beside a road (Mergoscia)
+2026-12-26T11:06:00Z the same again, at most 12 at once: the version with the hand-made places goes first
