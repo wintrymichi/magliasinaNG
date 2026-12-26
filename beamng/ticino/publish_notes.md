@@ -1,8 +1,9 @@
 # Ticino nightly (experimental)
 
 **All of Canton Ticino as one streamed BeamNG.drive level**, from Chiasso to the Gotthard, rebuilt with the detail of the
-Malcantone map. The complete map was tested in the game for a short time (2026-12-24: the four main towns, the Gotthard road
-tunnel, Mesocco, Andermatt, Oberwald): no crash, 70 to 91 fps in Ultra on an RTX 4070. Most of the other places have not been
+Malcantone map. This version was tested in the game on 2026-12-26 (Lugano, Lugano Nord, the Vedeggio-Cassarate tunnel, Locarno, Bellinzona,
+Cadenazzo, the Gotthard road tunnel, Andermatt, Oberwald): no crash, the car never fell through a road, 60 to 98 fps in Ultra on an RTX 4070
+(the most in the tunnels, the least where Lugano is still loading). Most of the other places have not been
 seen in the game yet, so expect missing pieces and bugs. The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
 - {ZONES} zones, {SIZE} to download, about the same again free on the disk. In the launcher you can also take single towns.
@@ -32,6 +33,7 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 - Two short galleries in canton Uri still miss a few metres of floor at the edge (Steglauitunnel, Brüggwaldbodengalerie).
 - Some smaller tunnels and underpasses have a wall or a pillar that stands a little into the carriageway: slow down there.
+- A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
 - Biaschina (A2): a white gap in the ground beside the motorway. You can only see it, the road is whole.
 - Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).

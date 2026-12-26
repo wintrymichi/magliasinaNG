@@ -154,3 +154,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Pictures (2026-12-26): move the camera only once the file of the last picture is on the disk, or every picture shows the next place; freeze the car
   (`controller.setFreeze(1)`) while taking them, it rolls away. The 30 fps cap also slows the streamer, whose work is counted per frame: after a jump the
   far ground was still missing after 30 s (sky between the trees above Bellinzona). Wait until the log says `far ground ... 0 to make` before a far view.
+- Never take the road's height in a tunnel from `getSurfaceHeightBelow` from above (it finds the mountain): give the script the points of the AI road with
+  their z. Freeze the car during the wait before a drive too.
