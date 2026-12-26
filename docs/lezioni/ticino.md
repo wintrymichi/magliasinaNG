@@ -2412,3 +2412,30 @@ Castello Visconteo and the four sides of Piazza Grande with its paving, zone ti_
   through). `house()` now puts a solid plate behind every ground floor that is not an arcade; a test asks for it.
 - Checked with `swap_buildings.py` on the finished zone v38 (about 95 s), renders, `level_check` (no fault), 720 rays (no invisible wall), pytest.
   Not seen in the game: look at the arcades, the café tables beside the lanes of the square and the fps there (about 125,000 triangles).
+
+## Madonna del Sasso and its funicular by hand (step `madonna_sasso`, 2026-12-26)
+
+Church, convent, terrace and stairs (`sasso_santuario`), the funicular in three groups (`sasso_funi_bassa`, `_mezzo`, `_alta`), the Via Crucis
+(`sasso_cappelle`) and the Cappella della Resurrezione (`sasso_resurrezione`), zone ti_m1_2; photo credits in docs/madonna_sasso_foto.md.
+
+- **A compiled tunnel shape cannot be cut in a swap**: `NO_STAND_IN` left "tunnels" out, the step saw no `.dae` and the footpath's tunnel stayed in
+  the terrace. "tunnels" gets a stand-in now; the triangles go in `madonna_sasso.old_pieces`.
+- **One dictionary of rewritten shapes, two rules for the same shape**: the second rule starts again from the file and undoes the first. One rule per
+  folder of the scene; "buildings" contains "buildings/relief" too.
+- **Posts and walls of a canopy sit in the house shell** (`bld_plaster`), others in `relief_*` (`mp_post_*`), low walls in `walls`: look at all the
+  triangles in the box (group, file, material) before saying where a leftover comes from.
+- **`Reskin` writes the old walls again** in front of new ones: a class that draws all its walls itself must not call `Reskin.build`.
+- **The ground came through the niches of the chapels** on the steep path (it looked like a hole with sky, it was the painting's upper edge): raise the
+  foot by the ground at the BACK of the niche, and keep the niche flat.
+- **The survey's ground under a station roof is not the pit** (0.5 to 1 m higher than the rail would be): the lower station has a flat platform and
+  steps at its end instead of a pit going down.
+- **The level's own passage through a house was already there** (OSM building_passage): a painted passage beside it was wrong. Look at the shell for
+  walls inside the house first; the front opens where the passage comes out.
+- Rail heights from a straight interpolation were up to 1.3 m off at a stop (the level's track dips there) and the new stone deck covered the rails:
+  fit the heights to `mp_rail_head` every 5 m.
+- A curved viaduct: draw walls, arches and vaults in (length, height), triangulate in strips of 3 m and bend each corner to the line.
+- Two render cameras in three stood in a tree or a house: ask the ground's height and the triangles in the box first, use `perf_view --no-forest`.
+- A test run with the zone's environment variables set fails in test_luoghi (`test_malcantone_has_no_places`): run pytest in a clean shell.
+- A ray check must read `_col.cdae` with `cdae.mesh_arrays` for every mesh: their primitives have no material, `LevelShapes.tris` skips them.
+- Checked with `swap_buildings.py` on the finished zone v38 (about 60 s), renders, `level_check` (no fault), 960 rays (no invisible wall), pytest.
+  Not seen in the game: look at the path inside the terrace, the passage to the lower station and the fps at the crossing.

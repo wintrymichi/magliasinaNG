@@ -41,7 +41,7 @@ from level_shapes import plain
 MARGIN = 60.0            # m round the places of the step: the shapes and objects that get a stand-in
 WALL_NEAR = 0.8          # m on plan between a piece of dressing and the wall it belongs to
 DRESSING = ("buildings/case_auto", "buildings/catene")
-NO_STAND_IN = re.compile(r"/(vineyards|terrain_skin|backdrop|water|trees|groundcover|tunnels)/")
+NO_STAND_IN = re.compile(r"/(vineyards|terrain_skin|backdrop|water|trees|groundcover)/")
 FAR, FAR_ROOF = "mp_far_blur", "bld_roof_far"
 REDO_AREA = 0.7          # of the faces a group made again must have, or its step needed the old walls
 PROXY = "swap_props"     # the group of the street objects taken out of the forest for the step
