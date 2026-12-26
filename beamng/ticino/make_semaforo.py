@@ -35,7 +35,7 @@ def main():
     from PIL import Image
     os.makedirs(OUT, exist_ok=True)
     mats = []
-    Image.new("RGB", (4, 4), (255, 255, 255)).save(os.path.join(OUT, "t_semaforo_white.color.png"))
+    Image.new("RGB", (16, 16), (255, 255, 255)).save(os.path.join(OUT, "t_semaforo_white.color.png"))
     white = f"{REL}/t_semaforo_white.color.png"
     for c, rgb in COLOURS.items():
         mats.append(bng.material(f"mp_semaforo_{c}", color_map=white, base_color=(*rgb, 1.0), roughness=0.4, double_sided=True,

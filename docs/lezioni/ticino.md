@@ -2331,3 +2331,15 @@ Errors on the way:
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 - A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
   base; the final one starts only when no zone is still being uploaded.
+
+## Banks without their pictures in the joined level (2026-12-26, first game test of v38)
+
+- The game's log had 640 lines "Missing Terrain texture": `t_bank_fall0..7_b/_nm.png` and `t_grey_h.png`. `region.window_materials` wrote only the
+  BASE pictures of the terrain materials (`w/`), and `copy_shared` leaves `art/terrains/` out; the bank layers of v3.6 are the first with DETAIL
+  pictures of the level's own. Now every `...Tex` that points into the level is copied (tests/test_window_materials.py). The version of 24.12 has the
+  fault too: it is a likely cause of the "Failed to create resource TERRAINMATERIALCACHE" lines (not proved). My check of the shapes' materials did not look at the
+  terrain materials: read the files that `art/terrains/main.materials.json` names as well.
+- A picture of 4 x 4 pixels (`t_semaforo_white`) is refused by the game: 16 x 16 at least.
+- A car moved by a script stands on its brakes (`postCrashBrake` of the etk800): switch that controller off before the drive.
+- The account's usage limit stopped the night's work at 02:30 and nobody took it up again for four hours: start the long downloads and the
+  test in the game early, not after the last build.

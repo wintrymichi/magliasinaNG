@@ -314,11 +314,15 @@ def window_materials(grid, mats, frm, base_keys, dst, px=None):
         key = os.path.splitext(os.path.basename(src_m["baseColorBaseTex"]))[0]
         size = (grid.W if grid.cfg.get("base_size_unit", "samples") == "samples" else grid.W * grid.sq) \
             if key in base_keys else src_m.get("baseColorBaseTexSize", 256)
+        for f, tex in src_m.items():        # detail and macro pictures the level draws itself (bank_ground.py): as they are
+            if f.endswith("Tex") and not f.endswith("BaseTex") and str(tex).startswith(s.prefix) and tex not in done:
+                done.add(tex)
+                link_or_copy(s.path(tex), os.path.join(os.path.dirname(dst), os.path.basename(tex)))
         for f in ("baseColor", "normal", "roughness", "ao", "height"):
             if f + "BaseTexSize" in m:
                 m[f + "BaseTexSize"] = size
         out[k] = m
-    log("terrain materials:", len(out), "textures at", px, "px:", len(done))
+    log("terrain materials:", len(out), "textures at", px, "px, with the detail pictures:", len(done))
     return out
 
 
