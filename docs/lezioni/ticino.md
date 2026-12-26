@@ -2298,7 +2298,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
@@ -2343,3 +2342,24 @@ Errors on the way:
 - A car moved by a script stands on its brakes (`postCrashBrake` of the etk800): switch that controller off before the drive.
 - The account's usage limit stopped the night's work at 02:30 and nobody took it up again for four hours: start the long downloads and the
   test in the game early, not after the last build.
+- **The old houses stayed as invisible walls (found 2026-12-25 with Trevano)**: a collision shape (`x_col.cdae`, perf_collision.py) has only a collision
+  detail, `level_meshes` put its mesh into the second list, and the steps read only the first geometry of a stand-in. So the drawn walls went and the ones
+  a car hits stayed: 990 upright triangles inside the new outlines at Trevano. `level_check` showed it, unseen: the same `collision_triangles` before and after.
+  Now the collision mesh comes first when a shape draws nothing. A zone swapped with the tool of before (commit 335e3e9f) has the fault: swap it again.
+
+## Trevano by hand, the professional school and its campus (2026-12-25, step `trevano`; renders and tests only, not seen in the game)
+
+`trevano.py` with trevano_cpt, trevano_centro, trevano_scuola and the shared pieces of trevano_kit; zone ti_1_0, about 24,000 triangles. It changes no
+ground, road or AI road, so `swap_buildings.py` puts it on a finished zone (36 s): line `ti_1_0 steps=trevano` in `beamng/swap/list.txt`.
+
+- There is no free street photo on Via Trevano (Mapillary, Panoramax and KartaView have none): Wikimedia Commons, press pictures and a plan of the
+  Canton of Ticino were looked at. `www4.ti.ch` answers 403 to the container: `foto_trevano.yml` fetched the pages on GitHub.
+- Pictures taken out of a PDF with `pdfimages` came out as inverted CMYK: render the page with `pdftoppm`.
+- An atlas over 2,048 px raises in `cadenazzo_kit.files_of`: the tall picture of the stairs was made smaller.
+- `json.dump` on `luoghi_ticino.json` rewrote 8,000 lines: put a new place in as text, one line.
+- The outline of the survey (roofs) is smaller than the walls of the generic houses: with a cut of 0.9 m whole facades with shutters stayed standing 1 m in
+  front of the new concrete, seen only from the side nobody had rendered. `edificio(cut=...)` is 1.8 m now, 4 m where a canopy or balcony stood. Look for
+  what is left with a scan of all shapes for triangles within 1.5 m of the outlines, not only with renders.
+- Two bodies were missing in the outlines from OpenStreetMap (the low kitchen yard below the wings, the canopy of the pavilion): lay the old roofs over
+  the new outlines on a plan before calling the footprints complete.
+- Windows of the lower storeys lay under the grass on the uphill side: `campate(z=...)` leaves out a bay with half a metre of ground over its sill.

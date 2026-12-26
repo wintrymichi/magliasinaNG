@@ -1,0 +1,58 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the school campus of Trevano (Canobbio /
+# Porza), to model it by hand (2026-12-26): zips on the DRAFT release "foto-trevano" (not public, never in git).
+# Started by beamng/verifica/trevano/foto_stamp.txt.
+name: foto trevano (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-erfi0v]
+    paths:
+      - beamng/verifica/trevano/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-trevano >/dev/null 2>&1 || gh release create foto-trevano --draft --target "$GITHUB_SHA" \
+            --title "foto-trevano (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      # pages that show the school: only looked at while modelling (reference_pages.py)
+      - name: Pages
+        working-directory: beamng/pipeline
+        run: |
+          python reference_pages.py "$RUNNER_TEMP/pagine" <<'L'
+          https://www4.ti.ch/fileadmin/DFE/DR-SL/Pubblicazioni/M02_Scuola_Trevano.pdf
+          https://www.rsi.ch/info/ticino-grigioni-e-insubria/Trevano-via-l%E2%80%99asfalto-per-far-rivivere-lo-storico-parco--3665735.html
+          https://www.espazium.ch/it/attualita/da-studentato-stabile-amministrativo
+          https://www.cdt.ch/news/ticino/un-altro-tuffo-nel-futuro-del-comparto-scolastico-di-trevano-360835
+          https://www.cdt.ch/news/ticino/oltre-100-milioni-di-franchi-per-il-futuro-di-trevano-414009
+          https://www.cdt.ch/news/ticino/trevano-e-pronta-a-cambiare-275730
+          https://www.laregione.ch/cantone/luganese/1626839/ersl-lugano-luganese-parco-trevano
+          https://www.ticino-politica.ch/comunicati/sspss-canobbio-aule-fredde-finestre-rotte-2030/
+          https://www.rsi.ch/rete-uno/programmi/informazione/modem/A-lezione-con-la-coperta--4262486.html
+          https://rsi.ch/s/4337569
+          https://www.rsi.ch/la1/programmi/informazione/memory/Trevano-cittadella-della-Tecnica-13005338.html
+          https://www.rete-scuole21.ch/node/2309
+          https://baukulturschweiz.ch/en/case-study/trevano-park-lugano/
+          https://www.cpttrevano.ti.ch/il-centro-e-le-sue-scuole/ritratto
+          https://canobbio.ch/wp-content/uploads/2024/11/MM_1034_20241111_PistaCiclabileViaTrevano_.pdf
+          https://www.tio.ch/ticino/attualita/1706424/centro-sede-liceo-studenti-comparto-realizzazione-pianificazione-luganese-scuole-esposizione
+          L
+          cd "$RUNNER_TEMP" && zip -qr pagine.zip pagine && gh release upload foto-trevano pagine.zip --clobber

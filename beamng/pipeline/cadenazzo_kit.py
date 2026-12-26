@@ -26,8 +26,8 @@ DARK = (52, 55, 60)
 ALU = (196, 199, 202)
 
 
-def ground(root):
-    """height(u, v): the top of the paved surfaces, else the terrain."""
+def ground(root, origin=ORIGIN, area=(40, -85, 1010, 135)):
+    """height(u, v): the top of the paved surfaces inside `area` (u0, v0, u1, v1 from the origin), else the terrain."""
     from breno import Ground
     from markings_net import read_items, shape_tris, up_faces
     from road_mesh import TriSurface
@@ -40,12 +40,12 @@ def ground(root):
         if f in zi.NameToInfo:
             for m, t in shape_tris(zi, lv, read_items(zi, f)).items():
                 if not m.startswith(("mp_road_wall", "mp_bridge_parapet", "mp_island_233", "mp_island_pole", "mp_island_bollard")):
-                    c = t.mean(1) - np.array([*ORIGIN, 0.0])
-                    T.append(up_faces(t[(c[:, 0] > 40) & (c[:, 0] < 1010) & (abs(c[:, 1] - 25) < 110)]))
+                    c = t.mean(1) - np.array([*origin, 0.0])
+                    T.append(up_faces(t[(c[:, 0] > area[0]) & (c[:, 0] < area[2]) & (c[:, 1] > area[1]) & (c[:, 1] < area[3])]))
     S = TriSurface(np.concatenate(T)) if T else None
 
     def height(u, v):
-        x, y = ORIGIN[0] + float(u), ORIGIN[1] + float(v)
+        x, y = origin[0] + float(u), origin[1] + float(v)
         z = float(g(x, y))
         if S is not None:
             h = S.height(x, y, "near", np.array([z + 0.3]))[0]
