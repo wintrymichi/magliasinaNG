@@ -12,6 +12,7 @@ What BeamNG does with these files, the Unreal project does in its own C++ (traff
 | `parking.json` | city.sites.json | parking spots (centre, yaw, size, probability) |
 | `fuel.json` | facilities.sites.json + facilities.facilities.json | petrol stations (outline, name) |
 | `places.json` | SpawnSphere | the villages' spawn points (names on the map, teleports) |
+| `railway.json`, `lake.json`, `grotti.json` | locallife.py | the train's line, the boats' courses, the grotti |
 | `radar_shutter.wav` | art/sound of the level (made by radars.py, no licence) | the radar's shutter |
 
 Positions are Unreal centimetres (`UE = (x, -y, z) * 100`), directions Unreal unit vectors (`(dx, -dy, dz)`), yaw in
@@ -410,3 +411,5 @@ def export_gameplay(level, out_dir, log=print):
     export_parking(level, d, log=log)
     export_fuel(level, d, log=log)
     export_places(level, d, log=log)
+    from .locallife import export_locallife             # railway, lake, grotti (late: it uses this module)
+    export_locallife(level, d, log=log)
