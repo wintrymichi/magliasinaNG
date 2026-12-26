@@ -176,3 +176,44 @@ widths: swisstopo, swissSURFACE3D and swissBUILDINGS3D.
 | [Palazzo Riva 2012-09-21 12-47-34.jpg](https://commons.wikimedia.org/wiki/File:Palazzo_Riva_2012-09-21_12-47-34.jpg) | FrancescoMagni | CC BY-SA 3.0 |
 | [Lugano - panoramio (276).jpg](https://commons.wikimedia.org/wiki/File:Lugano_-_panoramio_(276).jpg) | Patrick Nouhailler's… | CC BY-SA 3.0 |
 | [Corso Enrico Pestalozzi, Lugano - bendy bus - route 5 to Viganello (28493433425).jpg](https://commons.wikimedia.org/wiki/File:Corso_Enrico_Pestalozzi,_Lugano_-_bendy_bus_-_route_5_to_Viganello_(28493433425).jpg) | Elliott Brown | CC BY-SA 2.0 |
+## The arena, the campus and the funicular (2026-12-25, step `lugano_tre`)
+
+Looked at for shapes, colours and proportions only: every texture is drawn by code, names of companies are parodies. The photos are on the
+draft release `foto-lugano-tre`, made by `.github/workflows/foto_lugano_tre.yml`; street pictures of the Mapillary contributors (CC BY-SA 4.0) beside
+them. The arena is newer than any free photo: its shape comes from the survey and from the published measures of the project.
+
+| Photo | Author | Licence |
+|---|---|---|
+| [Monte Brè funicular 01.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_01.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 11.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_11.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Lugano Funicolare Monte Bre 19 22 23 845000.jpeg](https://commons.wikimedia.org/wiki/File:Lugano_Funicolare_Monte_Bre_19_22_23_845000.jpeg) | Robot8A | CC BY-SA 4.0 |
+| [Lugano Funicolare Monte Bre 19 22 30 189000.jpeg](https://commons.wikimedia.org/wiki/File:Lugano_Funicolare_Monte_Bre_19_22_30_189000.jpeg) | Robot8A | CC BY-SA 4.0 |
+| [Lugano Funicolare Monte Bre 19 22 35 517000.jpeg](https://commons.wikimedia.org/wiki/File:Lugano_Funicolare_Monte_Bre_19_22_35_517000.jpeg) | Robot8A | CC BY-SA 4.0 |
+| [Monte Brè funicular 06.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_06.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 02.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_02.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 03.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_03.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 12.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_12.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Brè Bergastion Funicolare.JPG](https://commons.wikimedia.org/wiki/File:Br%C3%A8_Bergastion_Funicolare.JPG) | Adrian Michael. | CC BY-SA 4.0 |
+| [Monte Brè funicular 07.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_07.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 08.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_08.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 09.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_09.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Monte Brè funicular 10.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_10.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Lugano Funicolare Monte Bre 19 22 18 110000.jpeg](https://commons.wikimedia.org/wiki/File:Lugano_Funicolare_Monte_Bre_19_22_18_110000.jpeg) | Robot8A | CC BY-SA 4.0 |
+| [Lugano Bergbahn.JPG](https://commons.wikimedia.org/wiki/File:Lugano_Bergbahn.JPG) | Corradox | CC BY-SA 3.0 |
+| [Funiculaire du Monte Bré 01.JPG](https://commons.wikimedia.org/wiki/File:Funiculaire_du_Monte_Br%C3%A9_01.JPG) | Franck Arciuolo | CC BY-SA 3.0 |
+| [Standseilbahn Monte Bre Lugano.jpg](https://commons.wikimedia.org/wiki/File:Standseilbahn_Monte_Bre_Lugano.jpg) | Monster4711 | CC0 |
+| [Lugano Funicolare Monte Bre.jpeg](https://commons.wikimedia.org/wiki/File:Lugano_Funicolare_Monte_Bre.jpeg) | Robot8A | CC BY-SA 4.0 |
+| [Monte Brè - img 47973.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_-_img_47973.jpg) | Pmau | CC BY-SA 4.0 |
+| [Monte Brè - img 47974.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_-_img_47974.jpg) | Pmau | CC BY-SA 4.0 |
+| [Monte Brè - img 47975.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_-_img_47975.jpg) | Pmau | CC BY-SA 4.0 |
+| [Monte Brè funicular 05.jpg](https://commons.wikimedia.org/wiki/File:Monte_Br%C3%A8_funicular_05.jpg) | Chris j wood | CC BY-SA 3.0 |
+| [Osteria della Funicolare, Monte Brè 01.jpg](https://commons.wikimedia.org/wiki/File:Osteria_della_Funicolare,_Monte_Br%C3%A8_01.jpg) | Franck Arciuolo | CC BY-SA 3.0 |
+| [Osteria della Funicolare, Monte Brè 02.JPG](https://commons.wikimedia.org/wiki/File:Osteria_della_Funicolare,_Monte_Br%C3%A8_02.JPG) | Franck Arciuolo | CC BY-SA 3.0 |
+| [Osteria della Funicolare, Monte Brè 03.jpg](https://commons.wikimedia.org/wiki/File:Osteria_della_Funicolare,_Monte_Br%C3%A8_03.jpg) | Franck Arciuolo | CC BY-SA 3.0 |
+| [AIL Arena seating map.svg](https://commons.wikimedia.org/wiki/File:AIL_Arena_seating_map.svg) | User:Vale93b | Public domain |
+| [USI Università della Svizzera italiana Lugano.jpg](https://commons.wikimedia.org/wiki/File:USI_Universit%C3%A0_della_Svizzera_italiana_Lugano.jpg) | Amin | CC BY-SA 4.0 |
+| [USI Università della Svizzera italiana Library.jpg](https://commons.wikimedia.org/wiki/File:USI_Universit%C3%A0_della_Svizzera_italiana_Library.jpg) | Amin | CC BY-SA 4.0 |
+| [Brutarchitekt Michele e Giorgio Tognola.jpg](https://commons.wikimedia.org/wiki/File:Brutarchitekt_Michele_e_Giorgio_Tognola.jpg) | Brutarchitekt | CC BY-SA 4.0 |
+| [Brutarchitekt Tognola.jpg](https://commons.wikimedia.org/wiki/File:Brutarchitekt_Tognola.jpg) | Brutarchitekt | CC BY-SA 4.0 |
+| [Lugano Faculty of Theology.jpg](https://commons.wikimedia.org/wiki/File:Lugano_Faculty_of_Theology.jpg) | PastaYeye | CC BY-SA 4.0 |
+| [Biblioteca universitaria di Lugano.jpg](https://commons.wikimedia.org/wiki/File:Biblioteca_universitaria_di_Lugano.jpg) | PastaYeye | CC BY-SA 4.0 |
