@@ -53,7 +53,7 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          splash|3765|15035|190|130|"Splash e Spa Tamaro" "search:Splash e Spa Tamaro" "search:Splash Spa Rivera" "search:Acquaparco Rivera Ticino"
-          tamaro|3660|14925|190|130|"Monte Tamaro" "Gondelbahn Rivera–Alpe Foppa" "Rivera-Monte Tamaro gondola lift" "search:Monte Tamaro telecabina" "search:Monte Tamaro Gondelbahn" "search:Rivera Alpe Foppa" "search:Monte Tamaro cable car station"
-          rivera|3880|14960|190|130|"Rivera (Ticino)" "Rivera, Switzerland" "Rivera-Bironico railway station" "search:Rivera Monteceneri" "search:Rivera Bironico"
+          stazione|3610|15120|150|110|"search:Tamaro telecabina stazione" "search:Splash Spa Tamaro"
+          strada|3860|15100|170|90|
+          autostrada|3530|15120|120|60|
           L
