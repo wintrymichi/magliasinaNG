@@ -55,7 +55,7 @@ class MeshCache:
         if path in self.info:
             return self.info[path]
         try:
-            sh = shapes.read_shape(path)
+            sh = shapes.read_shapes(self.level.pieces.get(path) or [path])
         except Exception as e:                                   # noqa: BLE001 - reported, export goes on
             self.log(f"  cannot read {path}: {e}")
             self.info[path] = None

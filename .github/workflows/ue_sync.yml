@@ -56,7 +56,9 @@ jobs:
         id: src
         run: |
           mkdir -p "$RUNNER_TEMP/prev"
-          rel=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq "[.[] | select(.tag_name == \"$TAG\")][0].id // empty")
+          # every page: with the photo and zone drafts the repository has more than 100 releases
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[]' | jq -s . > "$RUNNER_TEMP/releases.json"
+          rel=$(jq -r --arg t "$TAG" '[.[] | select(.tag_name == $t)][0].id // empty' "$RUNNER_TEMP/releases.json")
           if [ -n "$rel" ]; then
             aid=$(gh api "repos/$GH_REPO/releases/$rel/assets?per_page=100" --jq '[.[] | select(.name == "sync_manifest.json")][0].id // empty')
             if [ -n "$aid" ]; then
@@ -64,7 +66,6 @@ jobs:
             fi
           fi
           echo "release_id=$rel" >> "$GITHUB_OUTPUT"
-          gh api "repos/$GH_REPO/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
           python3 beamng/ue_export/ci_source.py "$RUNNER_TEMP/releases.json" "$RUNNER_TEMP/prev/sync_manifest.json" \
             "$GITHUB_SHA" "${{ inputs.force || 'false' }}" "$RUNNER_TEMP/source.json" >> "$GITHUB_OUTPUT"
           cat "$RUNNER_TEMP/source.json"

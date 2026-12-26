@@ -185,6 +185,17 @@ def read_shape(path):
     raise ValueError(f"unsupported shape file {path}")
 
 
+def read_shapes(paths):
+    """One Shape from the files of a shape that the pipeline cut into pieces (perf_stream.py), or from its only file."""
+    if len(paths) == 1:
+        return read_shape(paths[0])
+    found = {}
+    for p in paths:
+        for mat, part in read_shape(p).items():
+            found.setdefault(mat, []).append(part)
+    return _finish(found)
+
+
 def bounds(shape):
     """(min xyz, max xyz) of a shape in shape space, or None when it is empty."""
     vs = [p.V for p in shape.values() if len(p.V)]

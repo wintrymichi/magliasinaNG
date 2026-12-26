@@ -1,11 +1,17 @@
 """Read a built magliaso_pura level folder: scene objects, materials, terrain, forest.
 
 The folder is the level as the pipeline builds it (<user>/levels/magliaso_pura) or as the release zips unpack it
-(levels/magliaso_pura/... of magliaso_pura_v3.2.zip and magliaso_pura_v3.2_skin.zip extracted into one folder).
+(levels/magliaso_pura/... of the map zip, and up to v3.4 of its _skin zip, extracted into one folder).
+
+Since v3.5 the pipeline splits the level for BeamNG (perf_stream.py, perf_collision.py): the scene holds a coarse
+<name>_far.cdae of most shapes, the full shape (sometimes cut into <name>_<k>_near.cdae) is only named in
+stream/t_*.json, and what collides is a separate <name>_col.cdae. Unreal streams and simplifies by itself, so
+objects() puts the level back together: every shape once, whole, under its own name, colliding when its twin does.
 """
 import glob
 import json
 import os
+import re
 import struct
 
 import numpy as np
@@ -25,6 +31,8 @@ class Level:
                 raise FileNotFoundError(f"no {LEVEL_NAME} level in {folder}")
         self.dir = folder
         self._objects = None
+        self.pieces = {}                       # {file of a shape that was cut: [its pieces]}
+        self.unsplit = {}                      # what objects() put back together (counts, for the log)
 
     # ------------------------------------------------------------ paths
     def game_path(self, p):
@@ -46,6 +54,8 @@ class Level:
         if local is None:
             return None
         stem = os.path.splitext(local)[0]
+        if stem + ".cdae" in self.pieces:
+            return stem + ".cdae"
         for ext in (".cdae", ".dae"):
             if os.path.exists(stem + ext):
                 return stem + ext
@@ -66,8 +76,79 @@ class Level:
                             o = json.loads(line)
                             o["__group"] = group
                             out.append(o)
-            self._objects = out
+            self._objects = self._unite(self._unstream(out))
         return self._objects
+
+    def _unstream(self, objs):
+        """The far copies replaced by the full shapes of stream/t_*.json, and the shapes that are only there added."""
+        entries = []
+        for f in sorted(glob.glob(os.path.join(self.dir, "stream", "t_*.json"))):
+            with open(f, encoding="utf-8") as fh:
+                entries += json.load(fh)
+        if not entries:
+            return objs
+        groups = {}                             # folder of the shape -> the group most of its shapes are in
+        for o in objs:
+            if o.get("class") == "TSStatic":
+                g = groups.setdefault(os.path.dirname(o["shapeName"]).lower(), {})
+                g[o["__group"]] = g.get(o["__group"], 0) + 1
+        by_name = {o["name"]: o for o in objs if o.get("name")}
+        far, near, cut = set(), [], 0
+        for e in entries:
+            old = by_name.get(e["n"]) if e.get("n") else None
+            if e.get("n") and old is None:
+                raise ValueError(f"stream entry without its far object {e['n']}")
+            s = e["s"]
+            if isinstance(s, list):
+                whole = {re.sub(r"_\d+_near(\.\w+)$", r"\1", x) for x in s}
+                if len(whole) != 1:
+                    raise ValueError(f"pieces of different shapes: {s}")
+                name = whole.pop()
+                files = [self.shape_file(x) for x in s]
+                if None in files:
+                    raise ValueError(f"a piece of {name} is missing")
+                self.pieces[os.path.splitext(self.game_path(name))[0] + ".cdae"] = files
+                cut += 1
+            else:
+                name = s
+            o = dict(e.get("f") or {})
+            o.update({"class": "TSStatic", "shapeName": name, "position": e["p"]})
+            if e.get("m"):
+                o["rotationMatrix"] = e["m"]
+            if e.get("k"):
+                o["scale"] = e["k"]
+            if old is not None:
+                far.add(old["name"])
+                o["__group"] = old["__group"]
+                o["persistentId"] = old.get("persistentId")
+            else:
+                g = groups.get(os.path.dirname(name).lower())
+                o["__group"] = max(sorted(g), key=g.get) if g else \
+                    "MissionGroup/" + os.path.dirname(name).split("/art/shapes/")[-1]
+            near.append(o)
+        self.unsplit.update(streamed=len(entries), far_copies=len(far), cut_shapes=cut)
+        return [o for o in objs if o.get("name") not in far] + near
+
+    def _unite(self, objs):
+        """<name>_col.cdae ("Collision Mesh") dropped, its drawn twin at the same place collides instead."""
+        def key(o, name):
+            return (name.lower(), tuple(round(float(v), 3) for v in o.get("position", (0, 0, 0))))
+        twins = {}
+        for o in objs:
+            m = re.match(r"(.*)_col(\.\w+)$", o.get("shapeName") or "") if o.get("class") == "TSStatic" else None
+            if m and o.get("collisionType") == "Collision Mesh" and self.game_path(o["shapeName"]):
+                twins[key(o, m.group(1) + m.group(2))] = o
+        if not twins:
+            return objs
+        found = set()
+        for o in objs:
+            if o.get("class") == "TSStatic" and key(o, o["shapeName"]) in twins:
+                o["collisionType"] = "Visible Mesh Final"
+                found.add(key(o, o["shapeName"]))
+        gone = {id(o) for o in twins.values()}
+        lone = sorted(o["shapeName"] for k, o in twins.items() if k not in found)
+        self.unsplit.update(collision_twins=len(found), collision_without_drawn_shape=lone)
+        return [o for o in objs if id(o) not in gone]
 
     def of_class(self, *classes):
         return [o for o in self.objects() if o.get("class") in classes]
