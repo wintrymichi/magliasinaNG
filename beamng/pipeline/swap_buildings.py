@@ -92,10 +92,13 @@ def head_bounds(path):
 
 
 def level_meshes(d):
-    """[[mesh numbers]] of a decoded shape: the finest detail first, then all the others in one list."""
+    """[[mesh numbers]] of a decoded shape: the finest detail first, then all the others in one list. A collision shape
+    (x_col, perf_collision.py) has no drawn detail: its mesh comes first, the steps read only that one."""
     fin = {id(m) for m in cdae.finest_meshes(d)}
     solid = [k for k, m in enumerate(d["meshes"]) if m["type"] == 0 and m["verts"][0]]
-    return [[k for k in solid if id(d["meshes"][k]) in fin], [k for k in solid if id(d["meshes"][k]) not in fin]]
+    first = [k for k in solid if id(d["meshes"][k]) in fin]
+    rest = [k for k in solid if k not in first]
+    return [first, rest] if first else [rest, []]
 
 
 def corners(d, ks):
@@ -295,9 +298,10 @@ class Level:
             self.stand[q] = p, t
             o["shapeName"] = o["shapeName"][:-5] + ".dae"
         self._forest_rows(files)
-        # the steps read every shape of a group as Collada: the compiled ones far away are not in the lists meanwhile
+        # the steps read every shape of a group as Collada: the compiled ones far away are not in the lists meanwhile.
+        # The tunnels stay in: airolo_portale fits a portal to their mouths, no other step looks at them
         for f, rows in files.items():
-            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae")])
+            put_rows(f, [o for o in rows if not str(o.get("shapeName", "")).endswith(".cdae") or "/tunnels/" in o["shapeName"]])
         print(f"swap: {len(self.stand)} shapes with a stand-in, {len(self.streamed)} of the stream, {len(self.loose)} street "
               "objects", flush=True)
 

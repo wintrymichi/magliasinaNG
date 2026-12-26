@@ -2298,7 +2298,6 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
   at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
 
-<<<<<<< HEAD
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
 A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step

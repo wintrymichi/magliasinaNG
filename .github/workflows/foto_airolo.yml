@@ -1,0 +1,60 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the village of Airolo and the south portal
+# of the Gotthard road tunnel, to model them by hand (2026-12-26): zips on the DRAFT release "foto-airolo" (not public, never in git).
+# Started by beamng/verifica/airolo/foto_stamp.txt.
+name: foto airolo (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-xtou8u]
+    paths:
+      - beamng/verifica/airolo/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-airolo
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_airolo.zip && exit 0
+          python site_survey.py "$RUNNER_TEMP/dati_airolo" -21230 59310 800 420
+          cd "$RUNNER_TEMP" && zip -qr dati_airolo.zip dati_airolo && gh release upload "$TAG" dati_airolo.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          while IFS='|' read -r n x y r h cats; do
+            eval "c=($cats)"
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          portale|-21690|59215|230|230|"Gotthard Road Tunnel" "Gotthard-Strassentunnel" "search:Airolo portale galleria San Gottardo" "search:Gotthard Strassentunnel Südportal Airolo" "search:Gotthard road tunnel south portal"
+          stazione|-21060|59220|240|250|"Airolo railway station" "Bahnhof Airolo" "search:Airolo station" "search:Airolo Bahnhof"
+          paese|-20861|59390|240|250|"Airolo" "Churches in Airolo" "Santi Nazario e Celso (Airolo)" "search:Airolo chiesa" "search:Airolo village"
+          ovest|-21250|59420|230|230|
+          L
