@@ -140,10 +140,9 @@ class Pictures(dict):
     put = dict.__setitem__
 
 
-def textures():
-    rng = np.random.default_rng(1175)
-    A = Pictures()
-    none, ink = (0, 0, 0, 0), (44, 40, 38, 255)
+def finestre(A, rng):
+    """The windows, doors, shop fronts, shutters and flowers of airolo_paese.PIECES and House, and the two flags."""
+    none = (0, 0, 0, 0)
     white = (232, 230, 224)
     A.put("fin", cz.finestra(130, 190, rng, frame=white, leaves=2, curtain=0.2))
     A.put("fin_t", cz.finestra(130, 190, rng, frame=white, leaves=2, trans=0.34, curtain=0.26))
@@ -181,6 +180,21 @@ def textures():
             r = rng.integers(3, 7)
             k.ellipse([x - r, y - r, x + r, y + r], fill=(*cols[rng.integers(3)], 255))
     A.put("fiori", f)
+    f = Image.new("RGBA", (160, 160), (214, 30, 38, 255))
+    k = ImageDraw.Draw(f)
+    k.rectangle([66, 32, 94, 128], fill="white")
+    k.rectangle([32, 66, 128, 94], fill="white")
+    A.put("bandiera_ch", f)
+    f = Image.new("RGBA", (160, 160), (206, 32, 40, 255))
+    ImageDraw.Draw(f).rectangle([0, 80, 160, 160], fill=(30, 74, 150))
+    A.put("bandiera_ti", f)
+
+
+def textures():
+    rng = np.random.default_rng(1175)
+    A = Pictures()
+    none = (0, 0, 0, 0)
+    finestre(A, rng)
     board = lambda n, t, w, h, bg, fg, s, fnt=INTER_B, **kw: A.put(n, cz.testo(t, w, h, (*bg, 255) if len(bg) == 3 else bg, (*fg, 255), s, fnt, **kw))
     W, K = (240, 240, 234), (40, 38, 36)
     board("comunale", "CASA COMUNALE", 620, 74, (222, 222, 214), (70, 68, 64), 52, SERIF)
@@ -250,14 +264,6 @@ def textures():
     A.put("vela_scritta", cz.testo("LE VITTIME DEL LAVORO  VELA\nTRAFORO DEL GOTTARDO", 620, 78, none, (92, 80, 60, 255), 34, SERIF))
     A.put("vela_retro", cz.testo("NEL CINQUANTESIMO ANNIVERSARIO\nDELLA GRANDE VIA\nCHE UNISCE LE GENTI\nATTRAVERSO IL GOTTARDO\nAIROLO\nRICORDA E CONSACRA\n"
                                  "L'EROICA FATICA\nDEL LAVORATORE IGNOTO\nMDCCCLXXXII - MCMXXXII", 620, 356, none, (150, 124, 66, 255), 31, SERIF))
-    f = Image.new("RGBA", (160, 160), (214, 30, 38, 255))
-    k = ImageDraw.Draw(f)
-    k.rectangle([66, 32, 94, 128], fill="white")
-    k.rectangle([32, 66, 128, 94], fill="white")
-    A.put("bandiera_ch", f)
-    f = Image.new("RGBA", (160, 160), (206, 32, 40, 255))
-    ImageDraw.Draw(f).rectangle([0, 80, 160, 160], fill=(30, 74, 150))
-    A.put("bandiera_ti", f)
     A, k = pack(A)
     print(f"airolo: pictures at {k:.2f} of their size", flush=True)
     f = gk.files_of(A, rng)

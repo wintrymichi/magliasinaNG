@@ -2979,3 +2979,23 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `run_step` stops with "need at least one array to concatenate" when a group has no decor at all.
 - The text on the side of the trains came out mirrored where the picture was flipped to put the door at the other end: letters get a plate of their own.
 - `perf_view.py --views` wants a list of views. Three renderers at once, each with a third of the views: 25 s in place of 70.
+## Biasca by hand (2026-12-26, step `biasca`; renders and tests only, not seen in the game)
+
+- Files: `biasca.py` (step, pictures), `biasca_kit.py` (stone in courses, recesses, friezes), `biasca_pietro.py` and `biasca_carlo.py` (the
+  churches), `biasca_paese.py` (table of the houses on the classes of `airolo_paese.py`, the palaces side by side). Zone ti_1_5:
+  `swap_buildings.py ROOT --steps biasca`, 40 s, about 165,000 triangles. Photos: `docs/biasca_foto.md`. Only buildings change.
+- **The survey's outline of a house is the edge of its roof, not its wall** (up to 1.4 m, 2 m at Casa Pellanda). Walls built on it narrowed
+  every street of the old centre: 250 m of wall inside the AI lanes, 6 m after the fix, half widths of 1.0 m instead of 2.2. No render showed
+  it, a slice of old and new shapes 1 m over the ground did. `airolo_misure.walls` finds the wall behind the eaves of each side and writes it
+  as `wall` beside `poly`; `Casa` builds on it and the measured roof keeps its own eaves (`Survey.reach`: no second overhang there). Airolo's
+  data have no `wall` yet: run airolo_misure.py on ti_m3_7 again to see whether its lanes are narrowed too.
+- **White shutters**: the material of the atlas has no vertex colours, so the colour given to a panel of it is lost in the game. render3d
+  multiplies it all the same and hid it; perf_view.py shows it. Coloured pictures use `mp_kit_tinta` (`airolo_portale.TINTA`). Airolo's
+  branch before this one has the fault: swap ti_m3_7 again.
+- A vertex colour can only darken: a dark stone texture never becomes the light granite of San Carlo. Draw a light one (`biasca_kit.corsi`)
+  and tint it down. A dark tint on red tiles turns teal: use the slate texture for brown roofs.
+- Roofs of the survey can end in a sliver as steep as a wall: the overhang in its plane hung down before the wall and the gutters floated
+  (`Survey.inner` takes the plane 0.6 m further in), or it climbed over the roof like a horn (`Survey.reach` leaves it out).
+- Flower boxes and balconies of the old houses stay unless the cut goes 1.9 m round the old outline, less the neighbours that stay.
+- The orthophoto leans up to 6 m at the roofs: positions come from the survey. Cameras given by eye stood in houses again: look at the
+  picture before looking for a fault.

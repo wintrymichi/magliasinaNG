@@ -20,27 +20,35 @@ from gottardo_kit import METAL, PLASTER, SHEET, SLATE, SMOOTH, hue
 from shapely.geometry import LineString, Point, Polygon, box
 from stazioni_kit import Side, pl, rect
 
-ORIGIN = (-21050.0, 59300.0)
-FRAME = Frame(ORIGIN, (ORIGIN[0] + 1.0, ORIGIN[1]))
-DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "airolo_case.json")
 PIODE, TILES = "bld_roof_piode", "bld_roof_tegole"
 gk.MEAN.setdefault(TILES, (176.0, 120.0, 100.0))
 gk.TILE.setdefault(TILES, 3.0)
 STONE = (168, 164, 156)
-CANOPIES = ("422", "372")        # the station's open roofs: no neighbour that hides a wall
-_data = {}
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 
 
-def data():
-    if not _data:
-        with open(DATA, encoding="utf-8") as f:
-            _data.update(json.load(f))
-    return _data
+class Paese:
+    """A village: the origin of its frame, the measured houses (a file of airolo_misure.py), the open roofs among them that
+    hide no wall, the numbers of the houses made by hand."""
+
+    def __init__(self, origin, file, canopies=()):
+        self.origin, self.file, self.canopies = origin, os.path.join(DATI, file), tuple(canopies)
+        self.frame = Frame(origin, (origin[0] + 1.0, origin[1]))
+        self.made, self._data = set(), {}
+
+    def data(self):
+        if not self._data:
+            with open(self.file, encoding="utf-8") as f:
+                self._data.update(json.load(f))
+        return self._data
+
+    def uv(self, *pts):
+        """Level points as points of the frame."""
+        return [(p[0] - self.origin[0], p[1] - self.origin[1]) for p in pts]
 
 
-def uv(*pts):
-    """Level points as points of the frame."""
-    return [(p[0] - ORIGIN[0], p[1] - ORIGIN[1]) for p in pts]
+AIROLO = Paese((-21050.0, 59300.0), "airolo_case.json", ("422", "372"))      # the station's canopies
+ORIGIN, FRAME, CANOPIES, data, uv = AIROLO.origin, AIROLO.frame, AIROLO.canopies, AIROLO.data, AIROLO.uv
 
 
 class Survey:
@@ -54,7 +62,7 @@ class Survey:
         keep = n[:, 2] > 1e-4
         self.T, n = T[keep], n[keep]
         self.pl = np.c_[-n[:, 0] / n[:, 2], -n[:, 1] / n[:, 2], np.einsum("ij,ij->i", n, self.T[:, 0]) / n[:, 2]]   # z = a u + b v + c
-        self.over, self.blocked = over, blocked
+        self.over, self.blocked, self.eaves = over, blocked, None
 
     def z(self, p, default=None):
         """The lowest roof over the plan point p."""
@@ -82,6 +90,13 @@ class Survey:
         ln = LineString(np.c_[x, z - drop]).simplify(0.06)
         return Polygon([(0.0, z0), (s.L, z0)] + list(ln.coords)[::-1])
 
+    def reach(self, mid, o, pln):
+        """How far the roof goes on over the rim at the plan point mid, outwards along o: not at all where the measured roof has
+        its eaves, nor in a plane that climbs steeply outwards (a sliver that looks into the house: a horn over the roof)."""
+        if self.eaves is not None and self.eaves.contains(Point(*mid)) or pln[0] * o[0] + pln[1] * o[1] > 1.0:
+            return 0.0
+        return self.over
+
     def loops(self):
         """The rims of the roof: [((a, b), plane)] the edges that only one triangle has, on plan."""
         key = lambda p: (round(p[0], 1), round(p[1], 1))
@@ -91,7 +106,22 @@ class Survey:
                 a, b = t[i], t[(i + 1) % 3]
                 k = tuple(sorted((key(a), key(b))))
                 seen.setdefault(k, []).append((a, b, pln))
-        return [v[0] for k, v in seen.items() if len(v) == 1 and k[0] != k[1]]
+        return [(a, b, self.inner(a, b, pln)) for k, v in seen.items() if len(v) == 1 and k[0] != k[1] for a, b, pln in v]
+
+    def inner(self, a, b, pln):
+        """The plane that goes on over the rim a-b: some roofs of the survey end in a sliver as steep as a wall, and an
+        overhang in its plane would hang down before the wall. Then the roof 0.6 m further in counts."""
+        L = np.hypot(*(b - a)[:2])
+        if np.hypot(*pln[:2]) < 1.3 or L < 0.12:
+            return pln
+        e = (b - a)[:2] / L
+        mid = (a + b)[:2] / 2
+        P = self.T[:, :, :2] - (mid - 0.6 * np.array([e[1], -e[0]]))
+        q = np.roll(P, -1, axis=1)
+        k = np.flatnonzero((P[..., 0] * q[..., 1] - P[..., 1] * q[..., 0] >= -0.02).all(1) & (np.hypot(*self.pl[:, :2].T) < 1.3))
+        at = lambda c: c[0] * mid[0] + c[1] * mid[1] + c[2]
+        near = [i for i in k if abs(at(self.pl[i]) - at(pln)) < 0.5]
+        return self.pl[near[0]] if near else pln
 
     def steps(self):
         """The edges where one roof ends above another: [((a, b), upper plane, lower plane)], b - a with the lower on the right."""
@@ -177,8 +207,9 @@ class Survey:
             if low is not None and low < z(mid) - 0.25:           # this rim stands over another roof of the house: risers()
                 m.face(PLASTER, (*p, z(p) - th), (*q, z(q) - th), (*q, z(q)), (*p, z(p)), (*o, 0), pl(trim), 4.0)
                 continue
-            if free and self.over and self.z(mid) is None:
-                p1, q1 = p + o * self.over - e * 0.02, q + o * self.over + e * 0.02
+            over = self.reach((a + b)[:2] / 2, o, (pa, pb))
+            if free and over and self.z(mid) is None:
+                p1, q1 = p + o * over - e * 0.02, q + o * over + e * 0.02
                 for t in ((p, p1, q1), (p, q1, q)):
                     self._face(m, mat, np.array([[*x, z(x)] for x in t]), pa, pb, c, tl, th, soffit)
                 p, q = p1, q1
@@ -206,7 +237,8 @@ def from_roof(roof, over=0.35, blocked=None):
 
 
 class Casa(_Casa):
-    """A house of the survey: N its key in airolo_case.json."""
+    """A house of the survey: N its key in the data of its village V."""
+    V = AIROLO
     F = FRAME
     N = None
     ZLO, ZHI = 1120.0, 1230.0
@@ -214,29 +246,32 @@ class Casa(_Casa):
 
     def __init__(self):
         if self.N is not None:
-            d = data()["case"][str(self.N)]
-            self.P = gk.ccw(uv(*d["poly"]))
-            others = [uv(*q["poly"]) for k, q in data()["case"].items() if k != str(self.N) and k not in CANOPIES]
+            d = self.V.data()["case"][str(self.N)]
+            self.P = gk.ccw(self.V.uv(*d.get("wall", d["poly"])))
+            others = [self.V.uv(*q["poly"]) for k, q in self.V.data()["case"].items() if k != str(self.N) and k not in self.V.canopies]
             self.near = shapely.unary_union([Polygon(q) for q in others if Polygon(q).distance(Polygon(self.P)) < 3.0])
             T = np.asarray(d["roof"], float).reshape(-1, 3, 3)
-            T[..., 0] -= ORIGIN[0]
-            T[..., 1] -= ORIGIN[1]
+            T[..., 0] -= self.V.origin[0]
+            T[..., 1] -= self.V.origin[1]
             self.roof = Survey(T, self.OVER, self.near)
+            if "wall" in d:                                       # the walls stand back under the roof: it has its eaves there
+                self.OLD = [*self.OLD, self.V.uv(*d["poly"])]
+                self.roof.eaves = shapely.difference(Polygon(self.OLD[-1]).buffer(0.3), Polygon(self.P).buffer(0.2))
             W = np.asarray(d.get("dormers", []), float).reshape(-1, 3, 3)
-            W[..., 0] -= ORIGIN[0]
-            W[..., 1] -= ORIGIN[1]
+            W[..., 0] -= self.V.origin[0]
+            W[..., 1] -= self.V.origin[1]
             self.cheeks = W
 
     def outline(self):
         o = shapely.unary_union([Polygon(p).buffer(1.1) for p in (self.P, *self.MORE)] + [Polygon(p) for p in self.OLD])
         if self.N is None:
             return o
-        keep = [Polygon(uv(*q["poly"])) for k, q in data()["case"].items() if k != str(self.N) and int(k) not in MADE]
+        keep = [Polygon(self.V.uv(*q["poly"])) for k, q in self.V.data()["case"].items() if k != str(self.N) and int(k) not in self.V.made]
         near = [q.buffer(0.12) for q in keep if q.distance(o) < 1.0]
         return o.difference(shapely.unary_union(near)) if near else o
 
     def build(self, A, g):
-        self.g = lambda u, v: g(u + ORIGIN[0], v + ORIGIN[1])
+        self.g = lambda u, v: g(u + self.V.origin[0], v + self.V.origin[1])
         self.A = A
         self.draw(self.m, self.d, A)
 
@@ -256,7 +291,7 @@ class Casa(_Casa):
                 m.tri(PLASTER, [m.F.W(*p) for p in t[::sg]], sg * n / L, [(p[0] / 4 + p[1] / 4, p[2] / 4) for p in t[::sg]], pl(col))
 
 
-MADE = set()                 # the survey numbers of the houses that are made by hand (airolo_paese fills it)
+MADE = AIROLO.made           # the survey numbers of the houses that are made by hand (airolo.airolo_step fills it)
 
 
 def ground_at(self, s, x, o=0.5):
@@ -272,4 +307,4 @@ def rows(top, bottom, floor=2.85):
     return out
 
 
-__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE", "from_roof"]
+__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE", "from_roof", "Paese", "AIROLO"]

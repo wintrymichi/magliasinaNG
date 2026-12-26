@@ -1,10 +1,13 @@
-"""The outlines and roofs of the houses of Airolo as the survey has them, out of a finished zone: dati/airolo_case.json for
-airolo_kit.Survey. Run once by hand, not by the build:
+"""The outlines and roofs of the houses of a village as the survey has them, out of a finished zone: dati/<village>_case.json
+for airolo_kit.Survey. Run once by hand, not by the build:
 
-    python airolo_misure.py HOUSES.json LEVELROOT
+    python airolo_misure.py HOUSES.json LEVELROOT [NAME DX DY]
+
+NAME: the village (Airolo); DX, DY: OpenStreetMap against the survey there, in m.
 
 HOUSES.json: {number: outline (level x, y) from OpenStreetMap}. Of every house: `poly`, the ring of the survey's own walls that fill
-that outline (the outline itself where they do not close), and `roof`, the triangles of its roof."""
+that outline (the outline itself where they do not close), and `roof`, the triangles of its roof. `poly` is often the edge of the
+roof, not the wall: `wall` is the outline of the walls themselves, where they stand more than 0.15 m further in."""
 import json
 import os
 import sys
@@ -16,8 +19,8 @@ from config import LEVEL_NAME
 from shapely.affinity import translate
 from shapely.ops import polygonize, unary_union
 
-SHIFT = (-0.5, 0.5)      # m, OpenStreetMap against the survey here
-OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati", "airolo_case.json")
+INSET = 2.3               # m, the widest eaves
+DATI = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dati")
 
 
 def triangles(root, box):
@@ -66,8 +69,8 @@ def largest(g):
     return max(getattr(g, "geoms", [g]), key=lambda q: q.area)
 
 
-def footprint(P, C):
-    P = translate(shapely.Polygon(P).buffer(0), *SHIFT)
+def footprint(P, C, shift):
+    P = translate(shapely.Polygon(P).buffer(0), *shift)
     A = [c for c in C if c.intersection(P).area > 0.5 * c.area]
     if A:
         U = largest(unary_union([c.buffer(0.08, join_style="mitre") for c in A]).buffer(-0.08, join_style="mitre"))
@@ -77,7 +80,45 @@ def footprint(P, C):
     return P.simplify(0.15)
 
 
-def main(houses, root):
+def walls(U, W, z):
+    """The outline U of a house with every side moved in to the wall that stands behind it at the height z (below the eaves)."""
+    near = W[(abs(W[:, :, 0].mean(1) - U.centroid.x) < 40) & (abs(W[:, :, 1].mean(1) - U.centroid.y) < 40)]
+    cut = []
+    for t in near[(near[..., 2].min(1) < z) & (near[..., 2].max(1) > z)]:
+        h = t[:, 2] - z
+        q = [t[i, :2] + (t[(i + 1) % 3, :2] - t[i, :2]) * h[i] / (h[i] - h[(i + 1) % 3]) for i in range(3) if h[i] * h[(i + 1) % 3] < 0]
+        if len(q) == 2:
+            cut.append(shapely.LineString(q))
+    lines = unary_union(cut)
+    c = np.array(shapely.geometry.polygon.orient(U).exterior.coords)[:-1]
+    strips = []
+    for i, (a, b) in enumerate(zip(c, np.roll(c, -1, axis=0))):
+        L = np.hypot(*(b - a))
+        if L < 0.8:
+            continue
+        e = (b - a) / L
+        n = np.array([-e[1], e[0]])                               # inwards
+        v = []
+        for f in np.linspace(0.12, 0.88, 9):
+            m = a + f * (b - a)
+            hit = shapely.LineString([m - 0.4 * n, m + INSET * n]).intersection(lines)
+            if not hit.is_empty:
+                v.append(min(((np.array(g.centroid.coords[0]) - m) @ n for g in getattr(hit, "geoms", [hit])), key=abs))
+        if len(v) < 5 or not 0.15 < np.median(v) < INSET:
+            continue
+        d = float(np.median(v))
+        turn = lambda p, q, r: (q - p)[0] * (r - q)[1] - (q - p)[1] * (r - q)[0]
+        n0, n1 = len(c), (i + 1) % len(c)
+        p = a - e * (d if turn(c[(i - 1) % n0], a, b) < 0 else 0.01)
+        q = b + e * (d if turn(a, b, c[(n1 + 1) % n0]) < 0 else 0.01)
+        strips.append(shapely.Polygon([p - 0.02 * n, q - 0.02 * n, q + d * n, p + d * n]))
+    if not strips:
+        return U
+    P = largest(U.difference(unary_union(strips)).buffer(-0.35, join_style="mitre").buffer(0.35, join_style="mitre")).simplify(0.08)
+    return P if P.area > 0.6 * U.area else U
+
+
+def main(houses, root, name="Airolo", dx=-0.5, dy=0.5):
     H = {k: np.array(p, float) for k, p in json.load(open(houses)).items()}
     X = np.concatenate(list(H.values()))
     box = (*(X.min(0) - 15), *(X.max(0) + 15))
@@ -91,18 +132,22 @@ def main(houses, root):
     c = R.mean(1)
     out = {}
     for k, P in H.items():
-        U = footprint(P, C)
+        U = footprint(P, C, (float(dx), float(dy)))
         q = shapely.contains_xy(U.buffer(0.02), c[:, 0], c[:, 1])
         if not q.any():
             print(k, "no roof")
             continue
-        out[k] = {"poly": np.round(np.array(shapely.geometry.polygon.orient(U).exterior.coords)[:-1], 2).tolist(),
+        eaves = np.median(R[q].reshape(-1, 9)[:, 2::3].min(1))
+        P = walls(U, W, eaves - 2.5)
+        ring = lambda g: np.round(np.array(shapely.geometry.polygon.orient(g).exterior.coords)[:-1], 2).tolist()
+        out[k] = {"poly": ring(U), **({} if P is U else {"wall": ring(P)}),
                   "roof": np.round(R[q].reshape(-1, 9), 2).tolist()}
-    with open(OUT, "w", encoding="utf-8") as f:
-        f.write('{"_": "Airolo: outlines and roofs of the houses, swisstopo swissBUILDINGS3D through the finished zone (airolo_misure.py)",\n"case": {\n')
+    path = os.path.join(DATI, f"{name.lower()}_case.json")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(f'{{"_": "{name}: outlines and roofs of the houses, swisstopo swissBUILDINGS3D through the finished zone (airolo_misure.py)",\n"case": {{\n')
         f.write(",\n".join(f'"{k}": {json.dumps(v, separators=(",", ":"))}' for k, v in out.items()) + "\n}}\n")
-    print(len(out), "houses,", os.path.getsize(OUT), "bytes")
+    print(len(out), "houses,", os.path.getsize(path), "bytes")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])

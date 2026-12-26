@@ -8,8 +8,8 @@ import gottardo_kit as gk
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from airolo_kit import CANOPIES, MADE, METAL, ORIGIN, PIODE, SLATE, STONE, Casa, Side, Survey, box, data, from_roof, uv
-from airolo_portale import BETON
+from airolo_kit import METAL, PIODE, SLATE, STONE, Casa, Side, Survey, box, from_roof
+from airolo_portale import BETON, TINTA
 from shapely.geometry import Polygon
 from stazioni_kit import CUT, PLASTER, arch, pl, rect
 
@@ -157,17 +157,18 @@ def soft(c, grey=0.16, up=0.12):
 
 
 class House(Casa):
-    """One row of the table."""
+    """One row of the table. Another village is a subclass with its own V, TABLE, BLOCKS, MORE_OLD, ROOFS (biasca_paese.py)."""
 
     KEY, BLOCK = None, None             # the row of the table; the block of a house of several
+    TABLE, BLOCKS, MORE_OLD, ROOFS = TABLE, BLOCKS, MORE_OLD, ROOFS
 
     def __init__(self):
         k = self.KEY or self.N
-        self.wall, self.shut, self.front, self.ground, o = TABLE[k]
+        self.wall, self.shut, self.front, self.ground, o = self.TABLE[k]
         self.o = dict(o)
         self.sisters = []
         if self.BLOCK is not None:
-            P, roof, change = BLOCKS[k][self.BLOCK]
+            P, roof, change = self.BLOCKS[k][self.BLOCK]
             if change.get("bare"):                                # a low block has none of the signs of the tall one
                 self.o = {q: v for q, v in o.items() if q in ("mat", "win", "base")}
             self.o.update(change)
@@ -176,30 +177,30 @@ class House(Casa):
         self.OVER = self.o.get("over", 0.45)
         super().__init__()
         if self.BLOCK is not None:
-            case = data()["case"]
-            others = [Polygon(uv(*q["poly"])) for n, q in case.items() if n != str(k) and n not in CANOPIES]
+            case = self.V.data()["case"]
+            others = [Polygon(self.V.uv(*q["poly"])) for n, q in case.items() if n != str(k) and n not in self.V.canopies]
             self.P = gk.ccw(P)
-            self.OLD = [uv(*case[str(k)]["poly"])]
+            self.OLD = [self.V.uv(*case[str(k)]["poly"])]
             self.near = shapely.unary_union([q for q in others if q.distance(Polygon(self.P)) < 3.0])
             self.roof = from_roof(roof(), self.OVER, self.near)
             self.cheeks = np.zeros((0, 3, 3))
-            self.sisters = [from_roof(r()) for i, (_, r, _) in enumerate(BLOCKS[k]) if i != self.BLOCK]
-        for n, q in data()["case"].items():                       # a wall has windows over the roof of a lower neighbour
-            if n != str(k) and n not in CANOPIES and Polygon(uv(*q["poly"])).distance(Polygon(self.P)) < 3.0:
-                if int(n) in BLOCKS:
-                    self.sisters += [from_roof(r()) for _, r, _ in BLOCKS[int(n)]]
+            self.sisters = [from_roof(r()) for i, (_, r, _) in enumerate(self.BLOCKS[k]) if i != self.BLOCK]
+        for n, q in self.V.data()["case"].items():                       # a wall has windows over the roof of a lower neighbour
+            if n != str(k) and n not in self.V.canopies and Polygon(self.V.uv(*q["poly"])).distance(Polygon(self.P)) < 3.0:
+                if int(n) in self.BLOCKS:
+                    self.sisters += [from_roof(r()) for _, r, _ in self.BLOCKS[int(n)]]
                 else:
-                    self.sisters.append(Survey(np.asarray(q["roof"], float).reshape(-1, 3, 3) - (*ORIGIN, 0.0)))
+                    self.sisters.append(Survey(np.asarray(q["roof"], float).reshape(-1, 3, 3) - (*self.V.origin, 0.0)))
 
     def outline(self):
         if self.BLOCK is None:
-            if self.N in MORE_OLD:
-                self.OLD = [MORE_OLD[self.N]]
+            if self.N in self.MORE_OLD:
+                self.OLD = [self.MORE_OLD[self.N]]
             return super().outline()
-        case = data()["case"]
+        case = self.V.data()["case"]
         k = self.KEY or self.N
-        o = shapely.unary_union([Polygon(q).buffer(1.1) for q in (self.P, self.OLD[0])] + ([Polygon(MORE_OLD[k])] if k in MORE_OLD else []))
-        keep = [Polygon(uv(*q["poly"])).buffer(0.12) for n, q in case.items() if n != str(k) and int(n) not in MADE]
+        o = shapely.unary_union([Polygon(q).buffer(1.1) for q in (self.P, self.OLD[0])] + ([Polygon(self.MORE_OLD[k])] if k in self.MORE_OLD else []))
+        keep = [Polygon(self.V.uv(*q["poly"])).buffer(0.12) for n, q in case.items() if n != str(k) and int(n) not in self.V.made]
         return o.difference(shapely.unary_union(keep))
 
     def over(self, p):
@@ -228,7 +229,7 @@ class House(Casa):
             if shape is None or not shape.is_valid or s.L < 0.05:
                 continue
             self.side(m, d, A, s, shape, s is main, mat, look)
-        c, rm = o.get("cornice"), o.get("roof") or ROOFS.get(self.KEY or self.N, (PIODE, (150, 146, 138)))
+        c, rm = o.get("cornice"), o.get("roof") or self.ROOFS.get(self.KEY or self.N, (PIODE, (150, 146, 138)))
         self.roof.build(m, *(ROOF_FLAT if np.ptp(self.roof.T[..., 2]) < 0.1 else rm), trim=c or (92, 78, 66), soffit=c or (128, 112, 98))
         for s in self.roof.risers():                              # the upper storeys that stand on a lower roof
             shape = self.roof.between(s)
@@ -243,7 +244,7 @@ class House(Casa):
         street = look(s, self.front) > 0.7
         ops, shuts = [], ("fin", "fin_b", "fin_t")
         hi = shape.bounds[3]
-        cells = ("fin_r", "fin_r", "fin_r2") if o.get("blind") else ("fin", "fin_t", "fin", "fin_b")
+        cells = o.get("cells") or (("fin_r", "fin_r", "fin_r2") if o.get("blind") else ("fin", "fin_t", "fin", "fin_b"))
         low = self.gmax + 2.95 if main else -9e9
         code = self.ground.split() if main else []
         if "garage" in o and look(s, o["garage"]) > 0.7 and s.L > 8:
@@ -282,8 +283,12 @@ class House(Casa):
             self.base(d, s, shape, ops, *o["base"])
         if o.get("quoins") and (street or s.L > 5):
             self.corner(d, s, o["quoins"])
+        self.extra(m, d, A, s, shape, ops, main)
         if main:
             self.trade(m, d, A, s)
+
+    def extra(self, m, d, A, s, shape, ops, main):
+        """What a village's own houses add to a finished wall."""
 
     def upper(self, m, d, A, s, shape, mat):
         """A wall over a lower roof: plaster, with the windows of its storeys when it is high enough."""
@@ -332,7 +337,7 @@ class House(Casa):
             for a in (x0 - f - w, x1 + f):
                 if a > 0.04 and a + w < s.L - 0.04:
                     s.box(d, a, a + w, z0 - 0.03, z1 + 0.03, self.shut, 0.06, 0.01, METAL)
-                    s.fill(d, A, "anta", box(a, z0 - 0.03, a + w, z1 + 0.03), 0.066, col=self.shut)
+                    s.fill(d, A, "anta", box(a, z0 - 0.03, a + w, z1 + 0.03), 0.066, TINTA, col=self.shut)
 
     def base(self, d, s, shape, ops, h, col):
         x = np.linspace(0, s.L, max(2, int(s.L / 2.5) + 1))
@@ -410,16 +415,18 @@ class House(Casa):
     def top(self, m, d, main, z0):
         """Gutters, down pipes, chimneys."""
         zz = self.roof.T[..., 2]
-        for (a, b, _) in self.roof.loops():
+        for (a, b, pln) in self.roof.loops():
             e = (b - a)[:2]
             L = float(np.hypot(*e))
             if L < 2.0 or abs(a[2] - b[2]) > 0.12 * L or max(a[2], b[2]) > np.median(zz) + 0.8:
                 continue
-            o = np.array([e[1], -e[0]]) / L * (self.OVER + 0.05)
             mid = (a + b)[:2] / 2
+            o = np.array([e[1], -e[0]]) / L
+            over = self.roof.reach(mid, o, pln)
+            o = o * (over + 0.05)
             if self.blocked(mid + o) or self.roof.z(mid + o) is not None:
                 continue
-            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - 0.2) for p in (a, b)], 0.065, (112, 92, 78), 6)
+            d.tube(METAL, [d.F.W(*(p[:2] + o), p[2] - max(0.2, float(np.hypot(*pln[:2])) * over)) for p in (a, b)], 0.065, (112, 92, 78), 6)
         for x in (0.14, main.L - 0.14):
             if self.free(main, x) and main.L > 4:
                 g = self.g(*main.uv(x, 0.3))
@@ -443,7 +450,7 @@ class House(Casa):
 
 def blocks(cls, n):
     """The classes of the blocks of the house n: only the first one stands for it in the plan."""
-    return [type(f"{cls.__name__}{n}_{i}", (cls,), {"N": n if i == 0 else None, "KEY": n, "BLOCK": i}) for i in range(len(BLOCKS[n]))]
+    return [type(f"{cls.__name__}{n}_{i}", (cls,), {"N": n if i == 0 else None, "KEY": n, "BLOCK": i}) for i in range(len(cls.BLOCKS[n]))]
 
 
 CASE = [c for n in TABLE for c in (blocks(House, n) if n in BLOCKS else [type(f"Casa{n}", (House,), {"N": n})])]
