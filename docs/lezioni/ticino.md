@@ -2396,7 +2396,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **drive_check outside the core of a zone**: the neighbour serves that ground, so look at the same place in the NEIGHBOUR's own check before calling it
   harmless. The hole at Ascona was put aside as outside ti_m1_1; it was in the core of ti_m1_2 and real:
 - **The lake road fell 6 m at Ascona (ti_m1_2 -6590, 14558).** The step `pavements` lowered the pavement between it and the street under it, and with it the
-  corners of the asphalt that the pavement shares. A pavement that moves more than KEEP leaves those corners now (`PavementLift.at`, zones only).
+  corners of the asphalt that the pavement shares. The other way round north of Lugano (ti_1_0 7155, 5070): corners of the lower road 6 m up at the
+  pavement of the upper one, two spikes of asphalt in the lane. A pavement that moves more than KEEP leaves those corners now (`PavementLift.at`, zones only).
 - **A triangle missing in the road beside a gallery (Furka, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991)**: `cut_meshes` took
   a road's face out as soon as one corner lay in the tube's SHELL. For road shapes only the room between the walls counts now (`in_volume(clear=True)`).
 - **A plinth 0.5 m high across the passage under a house (Chiasso, ti_2_m3 12002, -16917)**: the gate of `lane_clear` began 0.3 m over the road (kerbs). In

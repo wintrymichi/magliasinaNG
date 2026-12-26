@@ -31,3 +31,4 @@
 2026-12-26T20:54:33Z ti_m1_2 ti_2_m3 ti_m2_9, finishing steps only: Ascona lake road, Chiasso passage, road beside the Furka gallery
 2026-12-26T21:22:18Z ti_m1_7 ti_m5_8, finishing steps only: railway ballast in the Piottino tunnel and over the road at Dazio, headwall in the Furka road
 2026-12-26T21:38:49Z ti_1_3 from the start: the Cantonale onto the roundabout of Bellinzona Nord
+2026-12-26T21:56:07Z the other 79 zones, finishing steps only: asphalt corners that went up or down with a pavement (Ascona, north of Lugano), edges beside galleries, railway ballast

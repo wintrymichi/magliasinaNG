@@ -69,6 +69,7 @@ def opened(boxes, tree):
             if area(X[i][None]) - area(left) < LEAST:         # it only touches the edge of the way: cut there in an earlier run
                 continue
             keep[i] = False
+            left = left[[area(t[None]) >= NOTHING for t in left]]
             if len(left):                       # the pieces take the place on the texture they had
                 e1, e2 = X[i, 1] - X[i, 0], X[i, 2] - X[i, 0]
                 G = np.linalg.inv([[e1 @ e1, e1 @ e2], [e1 @ e2, e2 @ e2]])
