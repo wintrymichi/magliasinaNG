@@ -2389,6 +2389,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
   surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
   Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
+- **A road on a deck that ends at the side of a wider one climbed on to its line (`arms`)**: the Cantonale met the edge of the ring of Bellinzona Nord 0.3 m
+  too low, both lanes (ti_1_3 10218, 22402). Its stations under the ring's width share the height of its end now (W_STUB).
 - **The headwall of a railway gallery stood 1 m into the Furka road (ti_m2_9 -16338, 73830)**: `heads_beside_roads` looked at road tubes only.
 - **Left as they are**: a steep path that pulls the corner of a 3 m road up 0.5 m (ti_m2_2 -11308, 16532); `network_mesh` gives both one height there.
 - **drive_check outside the core of a zone**: the neighbour serves that ground, so look at the same place in the NEIGHBOUR's own check before calling it

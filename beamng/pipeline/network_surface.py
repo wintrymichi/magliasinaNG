@@ -40,6 +40,7 @@ DIP = 1.5                                       # m, a bridge over a dip shallow
 ON_GROUND = 1.0                                 # m, ... if its swissTLM3D line is no higher above the DTM
 W_LOST = 0.5                                    # weight of the swissTLM3D height where the terrain model under a road was rejected
 LOST_AGREE, LOST_NEXT = 1.0, 40.0               # m: ... if the two agree that well (median) on the ground kept within LOST_NEXT
+ACROSS = 0.75                                   # cosine: a road goes on (over it, backwards) or another ends at its side (under)
 W_STUB = 30.0                                   # ... of the two ends of a bridge that lies within the width of a road it joins
 RUNAWAY = 10.0                                  # m, a line fitted this far from its data has lost them (runaway)
 UNDER_KERB = 0.15                               # m, a footway of an underpass over its road (v3.1)
@@ -168,6 +169,31 @@ def stubs(st, segs):
             and st["s"][s["first"] + s["n"] - 1] - st["s"][s["first"]] <= reach(s)]
 
 
+def arms(st, segs):
+    """(end, station) pairs of a road on a deck that ends at the side of a road going on there: its stations under the width of that
+    road, which is level across. The Cantonale climbed on to the line of the roundabout of Bellinzona Nord, and its carriageway
+    met the edge of the ring 0.3 m too low over both lanes (ti_1_3 10218, 22402)."""
+    ends = collections.defaultdict(list)
+    for s in segs:
+        a, b = s["first"], s["first"] + s["n"] - 1
+        if s["kind"] == "road" and s["bridge"] and s["n"] >= 2:
+            for nd, e, step in ((s["nodes"][0], a, 1), (s["nodes"][1], b, -1)):
+                f = e + step * min(3, s["n"] - 1)
+                t = np.array([st["x"][f] - st["x"][e], st["y"][f] - st["y"][e]])
+                ends[nd].append((s, e, step, t / max(np.linalg.norm(t), 1e-9)))
+    out = []
+    for at in ends.values():
+        for i, (s, e, step, t) in enumerate(at):
+            rest = [q for j, q in enumerate(at) if j != i and q[0]["class"] != "Verbindung"]
+            half = max((0.5 * min(float(st["width"][p[1]]), float(st["width"][q[1]])) for p in rest for q in rest
+                        if p[3] @ q[3] < -ACROSS and max(abs(p[3] @ t), abs(q[3] @ t)) < ACROSS), default=0.0)
+            for k in range(1, s["n"] - 1):                          # its other end belongs to another node
+                if np.hypot(st["x"][e + step * k] - st["x"][e], st["y"][e + step * k] - st["y"][e]) > half:
+                    break
+                out.append((e, e + step * k))
+    return out
+
+
 def lost_ground(wt, w0, d, zt, no, P):
     """The stations whose terrain model was rejected and that swissTLM3D knows near it. Beside a bridge the terrain model falls to
     the valley: with nothing to hold it the side of the roundabout of Balerna next to the bridge of the slip road went on level,
@@ -265,7 +291,7 @@ def solve(verbose=True):
     S_mat = sp.csr_matrix((Vs, (Rs, Cs)), shape=(n_s, n_unk))
     Q = (S_mat.T @ sp.diags(Ws) @ S_mat).tocsr()
     if ZONE:
-        ab = np.array(stubs(st, segs), int).reshape(-1, 2)
+        ab = np.array(stubs(st, segs) + arms(st, segs), int).reshape(-1, 2)
         k = np.arange(len(ab))
         B = sp.csr_matrix((np.r_[np.ones(len(k)), -np.ones(len(k))], (np.r_[k, k], u[np.r_[ab[:, 0], ab[:, 1]]])), shape=(len(k), n_unk))
         Q = (Q + W_STUB * (B.T @ B)).tocsr()
