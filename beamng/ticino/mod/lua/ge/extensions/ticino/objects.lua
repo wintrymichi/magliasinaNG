@@ -1134,6 +1134,12 @@ local function farSquare(f)
   return f.cx * s, f.cy * s, f.cx * s + s - 1, f.cy * s + s - 1
 end
 
+function M._farOverlaps(a, b)
+  local ax0, ay0, ax1, ay1 = farSquare(a)
+  local bx0, by0, bx1, by1 = farSquare(b)
+  return ax0 <= bx1 and bx0 <= ax1 and ay0 <= by1 and by0 <= ay1
+end
+
 local function sqDist(cx, cy, x0, y0, x1, y1)
   return math.max(math.max(0, x0 - cx, cx - x1), math.max(0, y0 - cy, cy - y1))
 end
@@ -1184,6 +1190,73 @@ local function farApplyHidden(f)
   end
 end
 
+local function inWin(f, w) return f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] end
+
+-- After a jump no old entry stands over the new place (or only a coarse one that the terrain window hides, with all the
+-- new tiles over it hidden till its whole square was made: sky through the hill above Bellinzona for half a minute, PC
+-- 2026-12-26). Such old ones go at once, and every level 2 square with missing far tiles and nothing over it gets its
+-- level 2 tile first, as a cover that goes like an old entry (dropCovered). q: the queue, whose entries get their
+-- order in [6]: the covers, the far tiles by the window (no cover may stand there), the coarse tiles, the rest.
+-- Returns the number deleted.
+M.FAR_COVERS = true
+local function farCovers(q)
+  local deleted, L, w = 0, S.lod, S.farWin
+  for key, f in pairs(S.farDoomed) do
+    if f.k > 0 and f.win then
+      delete(f.id)
+      S.farDoomed[key], S.farLive[key] = nil, nil
+      deleted = deleted + 1
+    end
+  end
+  for _, f in pairs(S.farLive) do           -- (new ones that waited hidden for them)
+    if f.pend then
+      local still = false
+      for _, d in pairs(S.farDoomed) do if M._farOverlaps(f, d) then still = true; break end end
+      if not still then f.pend = nil; farApplyHidden(f) end
+    end
+  end
+  local s = L.size[2]
+  local bare = {}                           -- level 2 squares with far tiles to make: true, or false when something stands there
+  for _, e in ipairs(q) do
+    if e[2] == 0 then bare[math.floor(e[3] / s) .. '_' .. math.floor(e[4] / s)] = true end
+  end
+  if next(bare) == nil then return deleted end
+  local tiles = {}                          -- ... in which a far tile stands already
+  for _, f in pairs(S.farLive) do
+    if f.k == 0 then tiles[math.floor(f.cx / s) .. '_' .. math.floor(f.cy / s)] = true end
+  end
+  local covers = {}
+  for sq in pairs(bare) do
+    local i, j = parse2(sq)
+    local under = false
+    for _, k in ipairs(L.levels) do
+      local n = 2 ^ (k - 2)
+      if S.farLive['l' .. k .. '_' .. math.floor(i / n) .. '_' .. math.floor(j / n)] then under = true; break end
+    end
+    if under then bare[sq] = false          -- a coarse one stands there: no hurry
+    elseif not tiles[sq] and L.has[2][sq] then
+      local x0, y0, x1, y1 = i * s, j * s, i * s + s - 1, j * s + s - 1
+      local win, part
+      if M.farCover then win, part = M.farCover(x0, y0, x1, y1)
+      elseif w then win = x0 < w[1] + w[3] and w[1] <= x1 and y0 < w[2] + w[3] and w[2] <= y1 end
+      if not (win or part) then
+        bare[sq] = false
+        covers[#covers + 1] = { 'l2_' .. sq, 2, i, j, sqDist(S.farArgs[1], S.farArgs[2], x0, y0, x1, y1), 0 }
+      end
+    end
+  end
+  if #covers == 0 then return deleted end   -- (driving: nearest first, as ever)
+  for _, e in ipairs(q) do
+    if e[2] > 0 then e[6] = 2
+    elseif not bare[math.floor(e[3] / s) .. '_' .. math.floor(e[4] / s)] then e[6] = 3
+    else e[6] = 1
+      if not M.farCover and w and inWin({ cx = e[3], cy = e[4] }, w) then e[6] = 3 end   -- (under the terrain)
+    end
+  end
+  for _, e in ipairs(covers) do q[#q + 1] = e end
+  return deleted
+end
+
 -- The far ground wanted round the car's tile: what goes, what is queued, what the terrain window hides. Returns the
 -- number deleted.
 local function updateFarGround(cx, cy)
@@ -1219,9 +1292,16 @@ local function updateFarGround(cx, cy)
   for key, w in pairs(want) do
     if not S.farLive[key] and (w[2] > 0 or S.farFine or files.far(key)) then q[#q + 1] = w end
   end
-  table.sort(q, function(a, b) if a[5] ~= b[5] then return a[5] < b[5] end return a[1] < b[1] end)
-  S.farQueue, S.farPos = q, 1
   for _, f in pairs(S.farLive) do M._farHide(f) end
+  if S.lod and M.FAR_COVERS then deleted = deleted + farCovers(q) end
+  -- (w[6]: the order after a jump, farCovers; nil: nearest first)
+  table.sort(q, function(a, b)
+    local ca, cb = a[6] or 0, b[6] or 0
+    if ca ~= cb then return ca < cb end
+    if a[5] ~= b[5] then return a[5] < b[5] end
+    return a[1] < b[1]
+  end)
+  S.farQueue, S.farPos = q, 1
   return deleted
 end
 
@@ -1251,7 +1331,6 @@ end
 M.farCover = nil
 M.FAR_SINK_M = 2.5
 
-local function inWin(f, w) return f.cx >= w[1] and f.cx < w[1] + w[3] and f.cy >= w[2] and f.cy < w[2] + w[3] end
 
 -- The window is about to move to w = { cx, cy, n } (cells): from now to the next updateFar only the far tiles under
 -- BOTH windows stay hidden (nil: forget it, a jump), so none has to be shown or hidden in the frame of the swap (stream.FAR_APART).
@@ -1344,11 +1423,7 @@ local function covered(f)
   return true
 end
 
-local function overlaps(a, b)
-  local ax0, ay0, ax1, ay1 = farSquare(a)
-  local bx0, by0, bx1, by1 = farSquare(b)
-  return ax0 <= bx1 and bx0 <= ax1 and ay0 <= by1 and by0 <= ay1
-end
+local overlaps = M._farOverlaps
 
 -- The old far entries that are covered go, and the new ones they hid are shown, in the same frame. Returns the number
 -- deleted. clock/force: at most every DROP_EVERY_MS unless force.
@@ -1423,6 +1498,7 @@ function M.stepFar(clock, budgetMs, groundOnly)   -- groundOnly: no far houses o
       if not M.FAR_DYNAMIC then fresh(o:getID()) end
       f.id, f.hidden, f.pend = o:getID(), pend, pend or nil
       S.farLive[key] = f
+      if S.farDoomed and S.farWant and not S.farWant[key] then S.farDoomed[key] = f end   -- a cover (farCovers)
       M._farHide(f)
       made = made + 1
       S.stats.farMade = (S.stats.farMade or 0) + 1

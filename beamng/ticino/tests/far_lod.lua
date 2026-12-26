@@ -135,7 +135,11 @@ for f = 1, 400 do
   local before = bad
   local h, d = check('teleport frame ' .. f, wcx, wcy)
   if h > 0 and d == 0 then bad = before end
+  if h > 0 then lastHole = f end
 end
+-- the covers stand long before the far tiles are all made
+print(string.format('teleport: last frame with a hole %d', lastHole or 0))
+assert((lastHole or 0) < 120, 'holes too long after a teleport')
 while objects.farPending() do objects.stepFar(clock, nil) end
 objects.dropCovered(clock, true)
 check('teleport end', wcx, wcy)

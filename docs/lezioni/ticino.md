@@ -3014,3 +3014,7 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Flower boxes and balconies of the old houses stay unless the cut goes 1.9 m round the old outline, less the neighbours that stay.
 - The orthophoto leans up to 6 m at the roofs: positions come from the survey. Cameras given by eye stood in houses again: look at the
   picture before looking for a fault.
+- **Sky through the hills for half a minute after a jump (Bellinzona, PC 2026-12-26).** A coarse far tile of the old place that also reached into the new
+  terrain window was hidden, but it still held back every new tile over its square (up to 12 km) until all of them were made. Now such a tile goes at once and
+  each empty level 2 square gets its coarse tile first (objects.farCovers); tests/far_lod.lua bounds the frames with a hole after a teleport. Seen in the
+  simulation only: 86 frames of 3 shapes, without the covers more than 150. Look at it in the game.
