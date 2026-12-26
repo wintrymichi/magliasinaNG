@@ -14,20 +14,19 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 ## New in this build
 
-- **Motorways, bridges and main roads rebuilt in all the zones**: carriageways and bridges have the width and the height of the
-  federal survey (many bridges and slip roads lay too low, in the Leventina up to 45 m), motorway signs, guard rails on the edge
-  of the road instead of in the air.
-- **Tunnels rebuilt**: a floor from end to end, walls and lining, portals; streets no longer end up buried under a tunnel's mound.
-- Cadenazzo: the four junctions with traffic lights, made by hand.
-- Lugano: the lake front from Piazza Luini to Villa Ciani, made by hand.
-- Swiss police cars, and the bus with a Ticino plate. Place names on the map keep their accents.
-- **Deep tunnels have a solid road again**: in the Gotthard road tunnel about 1 km of 17 had none and the car fell through; the Ceneri
-  and the tunnels of the Leventina had such stretches too. The hump near the Gotthard's north exit is gone.
-- The Gotthard and San Bernardino road tunnels are open at their north ends: a building stood across the carriageway.
-- Banks, walls, pavements and road edges as in the Malcantone map v3.6: one ground under the slopes instead of two, straighter wall
-  tops, no steps at the road edges.
-- Kerbs and road edges no longer burst the tyres.
-- A place fills in about three times faster after you arrive (Lugano, the mountains of Andermatt, the trees of Oberwald).
+- **More than thirty places made by hand**, from free photos and the federal survey, on the same roads as the last version:
+  - Lugano: the lake front with the Casino, Piazza Dante, Via Nassa and San Lorenzo, the bus station, the secondary schools, Cornaredo,
+    the university, Trevano, the cinema, the Ospedale Civico, the funicular of the Brè, the colours of the town's houses, Gandria.
+  - Around Lugano: the shopping centres of Grancia with their roof car parks, Melide with the miniature park, Morcote, the stone flower
+    on the Monte Generoso.
+  - Locarno: Piazza Grande, the Visconteo castle, the Madonna del Sasso with its funicular, the lake front of Ascona.
+  - Bellinzona: Castelgrande, the Collegiata, Piazza Nosetto, the school of commerce. Biasca: the centre and the two churches.
+  - Mendrisiotto: the old centre and the school of Mendrisio, the outlet, Chiasso from the customs to the church.
+  - Verzasca: the dam and Lavertezzo with the Ponte dei Salti. Rivera: the water park and the gondola of the Monte Tamaro.
+  - The Gotthard pass with its lakes, and Airolo with the tunnel's portal.
+- **Hill climbs and stages of the Rally del Ticino**: 12 hill climbs (Monte Brè, Tremola, Alpe di Neggia...) and 9 rally stages, with start,
+  checkpoints and time: M > Races, or the launcher's tab "Cronoscalate".
+- After a jump the hills behind the place fill in first, so the sky no longer shows through them.
 
 ## Known limitations
 
