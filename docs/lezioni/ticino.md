@@ -2772,3 +2772,24 @@ changes: line `ti_1_0 steps=cinestar` in `beamng/swap/list.txt` (25 s). The sout
 - The first cream was picked from sunlit photos and came out brown, the second greenish: the level's plaster picture has a yellow cast, so keep the red of
   the tint well over the green (241, 219, 174) and judge it in a render beside the photo.
 - The building looks like a palace, not a cinema: it is a former power station. Without photos the automatic front gave it five storeys of green shutters.
+
+## The technical school of Locarno and its surroundings by hand (2026-12-25, step `cpt_locarno`; renders and tests only, not seen in the game)
+
+Twelve buildings of Via alla Morettina and round it, 38,000 triangles in four groups. Only buildings change: it goes in with a swap.
+
+- **Outlines from the map stand beside tall buildings.** The OSM outlines here were drawn on the leaning roofs of an aerial
+  photo: 1.75 m off for the school (15 m tall), 2.5 m for the emergency centre (19 m), 0.25 m for a garage. The survey (dsm above
+  a height) gave the place, the photo only the shape: `best shift of the outline against dsm > z`, one number pair a building.
+- The lean is of use too: a north front in the shade shows in the aerial photo as a strip of 0.11 m for each metre of height.
+  Brightened (gamma 0.45) it gave the seven fields of the glass front and the curved canopy.
+- **Pieces of the old houses stay when they stood off the outline**: the old school hung 2.6 m before the new stair bay (half
+  windows in the glass). Look for them by numbers, not by eye: list the triangles of `buildings/*` within 6 m round the new outlines in
+  the swapped level; then widen `cut` of that building alone (cpt_kit.edificio).
+- Letters wider than their picture lose the first and last one without an error ("ENTRO PROFESSIONALE TECNIC"): the test
+  `test_the_letters_are_not_cut_off` looks at the first and last column of the cell. Same for every new sign.
+- A terrace in a dug court: the terrain of the level falls more gently than the real wall, so its bank covers what stands more than 4 m out.
+- `config` wants MAGLIASO_ZONE as the PATH of the zone's json, not its name; but the tests must run without it: two tests about
+  "not in this build" fail with it set.
+- No free photo shows the facades of the school (nobody drove Via alla Morettina for Mapillary or Panoramax); pages of the canton
+  and newspapers do, but are not free. What was chosen is listed in docs/cpt_locarno_foto.md; a photo from michi would settle it.
+- Fast loop: `cp -al` of the finished zone, `swap_buildings.py` (30 s), `perf_view.py` in three processes (4 views each, 1 min).
