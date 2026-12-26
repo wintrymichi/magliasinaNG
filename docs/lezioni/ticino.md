@@ -2400,7 +2400,10 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A plinth 0.5 m high across the passage under a house (Chiasso, ti_2_m3 12002, -16917)**: the gate of `lane_clear` began 0.3 m over the road (kerbs). In
   houses it begins at the road (SILL). The top of the plinth was a face without a surface, too small for LEAST: such faces go.
 - **Left**: the A2's paving reaches 0.4 m from the line of the lane under it at Chiasso (12870, -16765: 0.6 m high for 7 m, the lane's other half is free):
-  the survey's border runs along that line.
+  the survey's border runs along that line. The outer 1-2 m of a hairpin (ti_m3_8 -23895, 60818) hang down to the lane 7 m under it: a survey strip
+  between the two is filled from both and pulls the road's edge along; the middle of the road is right.
+- **"All zones built" was said while ti_1_0 still ran**: a zip that is missing gives drive_check nothing to read and the comparison then prints "v39 0".
+  Count the zips in the draft against the 87 names before the check, and look for a Traceback in every log.
 - Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
   24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
   is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.
