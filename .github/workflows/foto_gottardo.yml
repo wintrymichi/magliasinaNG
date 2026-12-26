@@ -38,6 +38,7 @@ jobs:
         continue-on-error: true
         working-directory: beamng/pipeline
         run: |
+          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_passo.zip && exit 0
           python site_survey.py "$RUNNER_TEMP/dati_passo" -24500 62300 600 800
           cd "$RUNNER_TEMP" && zip -qr dati_passo.zip dati_passo && gh release upload "$TAG" dati_passo.zip --clobber
       - name: Photos
@@ -52,7 +53,7 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          ospizio|-24415|62309|300|250|"Gotthard Pass" "Gotthardpass" "St. Gotthard Pass" "Ospizio San Gottardo" "Hospiz St. Gotthard" "Gotthard Hospiz" "St. Gotthard Hospice" "Museo nazionale del San Gottardo" "Nationales St. Gotthard-Museum" "Gotthard Museum"
-          passo|-24730|62680|300|250|"Lago della Piazza" "Laghi del San Gottardo" "Buildings at Gotthard Pass" "Gotthard Pass road" "Tremola" "Suworow-Denkmal (Gotthardpass)"
-          sud|-24250|62000|300|250|
+          ospizio|-24290|62270|260|250|"Gotthard Pass" "Tremola"
+          lago|-24480|62480|260|250|
+          sud|-24250|62000|260|250|
           L

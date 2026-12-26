@@ -16,14 +16,24 @@ FREE = re.compile(r"^(cc|public domain|pd|attribution|fal|gfdl)", re.I)
 SIDE = 1600
 
 
+def ask(s, par):
+    """One answer of the API; when it says "too many requests" it is asked again after the time it names."""
+    for k in range(6):
+        time.sleep(1.0)
+        r = s.get(API, params=par, timeout=120)
+        if r.status_code != 429 or k == 5:
+            r.raise_for_status()
+            return r.json()
+        wait = r.headers.get("Retry-After", "")
+        time.sleep(min(int(wait) if wait.isdigit() else 20 * (k + 1), 300))
+
+
 def query(s, **par):
     """All pages of a generator query with their picture, licence and position."""
     out, more = {}, {}
     while True:
-        r = s.get(API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
-                               "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more}, timeout=120)
-        r.raise_for_status()
-        j = r.json()
+        j = ask(s, {"action": "query", "format": "json", "prop": "imageinfo|coordinates", "colimit": "max",
+                    "iiprop": "url|extmetadata|mime", "iiurlwidth": SIDE, **par, **more})
         for k, p in (j.get("query", {}).get("pages") or {}).items():
             old = out.setdefault(k, {})
             old.update(p)
