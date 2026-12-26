@@ -3,8 +3,8 @@
 # release "ue-export" of this repository. A draft is not public: only the repository's owner sees it. The PC pulls it
 # with Grand-Theft-Ticino/tools/ue_sync/fetch.py and reimports only the changed files.
 #
-# Runs after every nightly or release build (workflow_run: only once this file is on the default branch), daily as a
-# safety net (only on the default branch too), when beamng/ue_export/stamp.txt changes on the port's branch, or by hand.
+# Only on request, never on its own (michi, 2026-12-26): by hand (workflow_dispatch, once this file is on the default
+# branch), or by changing beamng/ue_export/stamp.txt on the port's branch.
 # Exits early when neither the map zip nor the exporter changed since the last export.
 name: ue sync
 
@@ -15,11 +15,6 @@ on:
         description: export even when nothing changed
         type: boolean
         default: false
-  workflow_run:
-    workflows: ["nightly build", "nightly patch"]
-    types: [completed]
-  schedule:
-    - cron: "40 3 * * *"
   push:
     branches: [claude/project-thread-91zypp]
     paths: [beamng/ue_export/stamp.txt]
