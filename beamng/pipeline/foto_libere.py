@@ -36,6 +36,21 @@ def query(s, **par):
             return list(out.values())
 
 
+def with_subcategories(s, name, depth=3):
+    """The category and the ones under it, each once."""
+    seen, level = [name], [name]
+    for _ in range(depth):
+        found = []
+        for c in level:
+            r = s.get(API, params={"action": "query", "format": "json", "list": "categorymembers", "cmtitle": "Category:" + c, "cmtype": "subcat",
+                                   "cmlimit": 200}, timeout=120)
+            r.raise_for_status()
+            found += [m["title"].split(":", 1)[1] for m in r.json().get("query", {}).get("categorymembers", [])]
+        level = [c for c in dict.fromkeys(found) if c not in seen]
+        seen += level
+    return seen
+
+
 def plain(md, key):
     return html.unescape(re.sub(r"<[^>]+>", "", (md.get(key) or {}).get("value") or "")).strip()
 
@@ -44,7 +59,7 @@ def commons(s, x, y, radius, categories):
     lon, lat = sp.wgs(x, y)
     pages = query(s, generator="geosearch", ggscoord=f"{lat}|{lon}", ggsradius=int(radius), ggslimit=300, ggsnamespace=6)
     print("commons near:", len(pages), flush=True)
-    for c in categories:
+    for c in [k for c in categories for k in (with_subcategories(s, c[:-1]) if c.endswith("+") else [c])]:
         if c.startswith("search:"):                          # words of the title or description instead of a category
             got = query(s, generator="search", gsrsearch=c[7:], gsrnamespace=6, gsrlimit=200)
         else:
