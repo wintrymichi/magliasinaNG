@@ -2294,6 +2294,8 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
   Tube.join took that for the road and the tunnel of Mergoscia started 1.2 m too high, with a step (ti_0_3, -3067, 23918). tunnels.no_ledge leaves such heights out.
 - A bar of concrete 0.5 m high beside the lane in front of an underpass (ti_1_1, 8228, 8667): the apron in front of the portal was a flat
   plate as wide as the headwall on a yard that falls to one side. Its outer corners now lie down on the ground (`tunnels.apron_corners`).
+- A wedge of asphalt 5 m high in the lane under a bridge (Chiasso, ti_2_m3, 12880, -16763 and 12152, -16657): the strip of a motorway lane is wider than the
+  reach of its line (`heights` gives nan 7.3 m out); `strip_height` then took the nearest station of any line, the bridge's. In the zones: the nearest one of its own line.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

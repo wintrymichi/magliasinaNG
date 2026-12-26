@@ -571,6 +571,12 @@ class Network:
             bad = np.isnan(z)
             if bad.any():
                 segs = np.array(sorted(self.polys[pid]["segs"]), int)
+                if ZONE:                # v3.8: of its own line, however far: among the 8 nearest there may be only a bridge over it
+                    k = np.flatnonzero(self.seg == own if own is not None else np.isin(self.seg, segs))
+                    k = k if len(k) else np.arange(len(self.x))
+                    _, j = cKDTree(np.column_stack([self.x[k], self.y[k]])).query(np.column_stack([x[bad], y[bad]]))
+                    z[bad] = self.z[k[j]]
+                    return z
                 _, j = self.tree.query(np.column_stack([x[bad], y[bad]]), k=8)
                 j = np.minimum(j, len(self.x) - 1)
                 allowed = np.isin(self.seg[j], segs)
