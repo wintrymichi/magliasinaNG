@@ -2817,3 +2817,23 @@ portal of the old Grand Hotel, second arcade, low shop, 11 street trees. Photos 
   After a cut, list the old triangles left round the new building (bld, relief, details, auto) before the last render.
 - **Inner walls that start at u = 0 lie in the plane of the end wall** and flicker through it: start them inside its thickness.
 - A "nothing outside its zone" test fails with MAGLIASO_ZONE set in the shell: run pytest without the zone's variables.
+
+## Ascona by hand, the lake front (2026-12-26, step `ascona`; renders and tests only, not seen in the game)
+
+`ascona.py` (+ `_kit`, `_ovest`, `_centro`, `_est`, `_riva`), zone ti_m1_2, kind "ascona" of `luoghi_ticino.json`: 72 pieces (house fronts and side walls,
+bell tower, castle), about 60,000 triangles, and the quay with its trees, terraces and benches. No terrain, road or AI change: on a finished zone use
+`ti_m1_2 steps=ascona` (`swap_buildings.py`, 45 s on the unpacked zone). Photos: `docs/ascona_foto.md`. The step also takes away the automatic street objects
+before the fronts and the billboards of the old town (`cartelloni.NO_BOARDS`).
+
+- **The paving lies up to 0.15 m over the terrain**: a quay laid 2 cm over the ground of `Ground` vanished under the sett mesh in the middle. The deck is
+  0.13 m up (`OVER`) with a ramp of 1.2 m (`RAMP`) behind it.
+- **The terrain rises inside houses on a slope**: 2 to 4 m of grass bank came through the front of the row of cafés, which was also cut by the survey's porch roof.
+  Take the height at 0, 2, 4... m before a wall (not only at its middle) before placing the front; that one stands 2.6 m forward (`CAFFE_OUT`).
+- **Two fronts that are not in line leave the old wall between them** (Carcanio / Hotel, 2 m, bare grey plaster): look at every joint from the side and
+  close it with `side()`.
+- **A house behind a low one shows**: the wall over the roof of the cafés was a blank panel; a front needs its house in `luoghi_ticino.json` too (test).
+- **Pale yellow and cream look green in the renders** (sky light on them): G 10-14 lower than the photo gives (cream 252, 220, 180).
+- **Signs over windows**: a sign goes between two rows of windows; take the free height from `floors()`, not from the photo.
+- `perf_view` draws trees as green stand-ins and no cafe tables: judge the fronts with `--no-forest`.
+- Open: the shore between the harbour ramp and its wall at x < -8210 still has terrain teeth; steps at the ends of the quay and the flagpoles by the castle are not
+  modelled (place unknown); lamps give no light at night.

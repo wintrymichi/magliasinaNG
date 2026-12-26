@@ -69,6 +69,7 @@ NO_BOARDS = {              # zone: [(x0, y0, x1, y1), ...], pedestrian squares w
                (6655.0, 1590.0, 6800.0, 1668.0)],         # the Palazzo dei Congressi and Piazza Castello
     "ti_1_2": [(5010.0, 17870.0, 5945.0, 17992.0)],       # Cadenazzo by hand: its boards stand where the photos show them
     "ti_0_m1": [(3560.0, -7680.0, 4060.0, -7400.0)],      # the old village of Morcote and the church over it
+    "ti_m1_2": [(-8260.0, 17750.0, -7870.0, 18005.0)],    # lake front and old town of Ascona
 }
 CELL = (1024, 488)          # px per poster
 FRAME_COL = (150, 152, 154)

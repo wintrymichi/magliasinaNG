@@ -1,0 +1,65 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the lake front of Ascona, to model it by
+# hand (2026-12-26): zips on the DRAFT release "foto-ascona" (not public, never in git).
+# Started by beamng/verifica/ascona/foto_stamp.txt.
+name: foto ascona (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-xruq1s]
+    paths:
+      - beamng/verifica/ascona/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-ascona >/dev/null 2>&1 || gh release create foto-ascona --draft --target "$GITHUB_SHA" \
+            --title "foto-ascona (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  places:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: motta, x: -8110, y: 17910, r: 140, h: 150, cats: '"Ascona"'}
+          - {name: castello, x: -7880, y: 17790, r: 150, h: 150, cats: '"Castello dei Ghiriglioni" "Castello San Materno (Ascona)" "Buildings in Ascona" "Hotels in Ascona"'}
+          - {name: borgo, x: -8060, y: 18080, r: 150, h: 150, cats: '"Santi Pietro e Paolo (Ascona)" "Casa Serodine (Ascona)" "Casa Serodine" "Collegio Papio" "Santa Maria della Misericordia (Ascona)"'}
+          - {name: porto, x: -7580, y: 17520, r: 230, h: 200, cats: '"Port of Ascona" "Porto Patriziale Ascona" "Ships in Ascona" "Ascona landing stage"'}
+          - {name: ovest, x: -8300, y: 17800, r: 170, h: 150, cats: '"Aerial photographs of Ascona" "Streets in Ascona" "Squares in Ascona"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        if: matrix.name == 'motta'
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_ascona" -7950 17880 520 420
+          cd "$RUNNER_TEMP" && zip -qr dati_ascona.zip dati_ascona && gh release upload foto-ascona dati_ascona.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          if gh release view foto-ascona --json assets -q '.assets[].name' | grep -qx "foto_${{ matrix.name }}.zip"; then echo there already; exit 0; fi
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
+          gh release upload foto-ascona "foto_${{ matrix.name }}.zip" --clobber

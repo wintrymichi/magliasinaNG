@@ -1160,6 +1160,7 @@ FINISH = [
     ("via_nassa", "via_nassa", "nassa_step", {"report": True}),   # Lugano by hand: Via Nassa and the cathedral of San Lorenzo
     ("pensilina", "pensilina", "pensilina_step", {"report": True}),   # Lugano by hand: the bus terminal on Corso Pestalozzi and the houses round it
     ("lugano_tre", "lugano_tre", "tre_step", {"report": True}),   # Lugano by hand: the arena of Cornaredo, the USI campus, the funicular of Monte Brè
+    ("ascona", "ascona", "ascona_step", {"report": True}),   # Ascona by hand: the houses of the lake front, the bell tower, the quay with planes and terraces
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school
