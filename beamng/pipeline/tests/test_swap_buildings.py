@@ -77,6 +77,17 @@ def test_walls_taken_out_of_every_detail():
         assert len(F) == 4 and (F[M == 0][:, :, 0] == 10).all() and (M == 1).sum() == 2
 
 
+def test_walls_taken_out_of_a_collision_shape():
+    """x_col has no drawn detail: its walls must be in the geometry the steps read, or the old house stays, unseen."""
+    w = _walls([0, 10])
+    P, T = w["positions"], w["tris"]
+    d = cdae.decode(cdae.encode(P, T, material="bld_openings", collision_only=True))
+    first, rest = sb.level_meshes(d)
+    assert first and not rest
+    text = _cut(sb.stand_in(d), "g", "bld_openings", lambda v: v[0] > 5)
+    assert sb.carry_over(d, text)[0] == 2 and set(sb.corners(d, first)[0][sb.corners(d, first)[2]][..., 0].ravel()) == {10.0}
+
+
 def test_moved_vertices_move_in_every_detail():
     d = _shape([0, 10])
     text = sb.stand_in(d)
