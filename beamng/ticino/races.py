@@ -28,6 +28,7 @@ LEVEL = "ticino"
 DATA = os.path.join(HERE, "dati")
 MISSIONS = os.path.join(DATA, "missions", "timeTrial")
 CATALOGUE = os.path.join(DATA, "races.json")
+EXACT_LINES = os.path.join(HERE, "dati", "race_lines.json")
 MALCANTONE = os.path.join(HERE, "..", "dati", "missions")          # 005, shared with the Malcantone map
 SHARED = "005-Prova_speciale_Aranno"
 
@@ -432,7 +433,8 @@ def previews(out, entries, map_dir, size=(512, 288)):
         p = np.array(e["line"], float)
         lo, hi = p.min(0), p.max(0)
         mpp = max((hi[0] - lo[0]) * 1.25 / w, (hi[1] - lo[1]) * 1.25 / h, 2.0)
-        lv = max((q for q in info["levels"] if q["mpp"] <= mpp), key=lambda q: q["mpp"], default=info["levels"][0])
+        whole = info["levels"][1:] or info["levels"]          # level 0 has only the tiles with roads
+        lv = max((q for q in whole if q["mpp"] <= mpp), key=lambda q: q["mpp"], default=whole[0])
         k = lv["mpp"]
         cw, ch = int(round(w * mpp / k)), int(round(h * mpp / k))
         px, py = ((lo + hi) / 2 - [info["x0"], info["y1"]]) / [k, -k]
@@ -460,9 +462,15 @@ def previews(out, entries, map_dir, size=(512, 288)):
 
 
 def map_entries(entries):
-    """What the M map needs of the races (map.json "races")."""
+    """What the M map needs of the races (map.json "races"): the lines 1 m exact (race_maps.py) where they are made, the
+    catalogue's cut the hairpins of the Tremola to spikes."""
+    exact = {}
+    if os.path.exists(EXACT_LINES):
+        with open(EXACT_LINES, encoding="utf-8") as f:
+            exact = {k: v["line"] for k, v in json.load(f)["races"].items()}
     return [{"name": e["spawn"], "label": e["name"], "kind": e["kind"], "length_m": e["length_m"], "climb_m": e["climb_m"],
-             "x": e["line"][0][0], "y": e["line"][0][1], "line": e["line"]} for e in entries]
+             "from_m": e["from_m"], "to_m": e["to_m"], "laps": e["laps"], "gold_s": e.get("gold_s"), "profile": e["profile"],
+             "x": e["line"][0][0], "y": e["line"][0][1], "line": exact.get(e["id"]) or e["line"]} for e in entries]
 
 
 def check(roads_path):

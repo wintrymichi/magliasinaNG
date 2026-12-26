@@ -488,8 +488,9 @@ def main():
         info["defaultSpawnPointName"] = sp["name"]
     # the spawn points by their real places (swissNAMES3D), sorted by name: every zone called its route points
     # spawn_magliaso / _mid / _pura (worldmap.spawn_names)
-    spawn_labels = worldmap.spawn_names(spawns, worldmap.fetch_settlements(os.path.join(a.cache, "names")))
-    places = worldmap.places_of(spawns, spawn_labels)
+    settlements = worldmap.fetch_settlements(os.path.join(a.cache, "names"))
+    spawn_labels = worldmap.spawn_names(spawns, settlements)
+    places = worldmap.places_of(spawns, spawn_labels, settlements)
     info["spawnPoints"] = [{"objectname": p["name"], "translationId": p["label"]} for p in places]
     info["spawnPoints"] += [{"objectname": e["spawn"], "translationId": e["name"]} for e in race_list]
     with wopen(os.path.join(a.out, "spawn_names.json"), "w", encoding="utf-8") as f:
@@ -523,7 +524,8 @@ def main():
     # the Ticino map of the M key (worldmap.py, ui/ui-vue/mods/ticino): the far ground's colours and the AI roads
     worldmap.build(ground.H, ground.C, grid.x0 + ground.cx0 * tile_m, grid.y0 + ground.cy0 * tile_m, tile_m / farlod.K,
                    worldmap.roads_of([o for objs in kept.values() for o in objs]), os.path.join(dst, worldmap.DIR),
-                   places, races.map_entries(race_list))
+                   places, races.map_entries(race_list),
+                   water=[o for objs in kept.values() for o in objs if o.get("class") == "WaterBlock"])
     races.previews(a.out, race_list, os.path.join(dst, worldmap.DIR))
     # the HUD minimap's roads (ticino/minimap.lua): the stock minimap draws the game's AI map, kept empty by the streamer
     worldmap.minimap_roads([o for objs in kept.values() for o in objs], os.path.join(dst, worldmap.DIR, worldmap.MINI_FILE))

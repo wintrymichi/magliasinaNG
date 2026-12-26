@@ -870,6 +870,25 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   spawn_names.json of a run with the one before (changed labels), not a few samples. spawn_magliaso_paese is a
   VILLAGE point: strip "_paese" only after the GENERIC test (its slug is "magliaso").
 
+### The map painted again, the races always on it (2026-12-26)
+
+- michi: "le cronoscalate così non si vedono nella mappa ... puoi farla la mappa un po' più carina". The races WERE on the page,
+  behind a "Races" button that was off when the map opened: nobody found it. What a player looks for must be there on opening.
+- The far ground's vertex colours are made for the game and gave a murky olive map (the note above, "already look like a map",
+  was wrong). worldmap.py now paints: a table from ground colour to map colour (PALETTE), relief shaded from the 12 m heights,
+  snow by height, lakes where the ground lies under the WaterBlocks' level (sub-pixel shore), roads drawn 3x finer. No
+  imagery: swisstopo's photo ends at the border and the level does not.
+- Level 0 is now 3 m a pixel and SPARSE (only tiles with roads): 1,722 tiles, 62 MB, about 70 s with 4 processes. Code that needs a
+  whole level must take level 1 or coarser (races.previews does); the page puts the parent tile under a missing one.
+- Tried on the way: small lakes have no WaterBlock (Muzzano came out brown: their two ground colours are in PALETTE); those
+  colours also occur as single squares in the woods (blue specks: pieces under LAKE_MIN take the ground beside them); a
+  water rectangle reaches cellars and underpasses in Lugano (blue dots, same rule); the catalogue's race lines are cut to
+  8 m or so and made spikes of the Tremola's hairpins (dati/race_lines.json is 1 m exact).
+- To see the page without the game: vite + @vitejs/plugin-vue, a main.js that mounts TicinoMap.vue with a fake
+  `window.bngApi.engineLua` (uiInfo -> map.json, uiState -> a car, uiGo -> ok), Playwright. The ground of a test: `farlod.read_release(
+  'ticino-nightly', ...)`, 65 s.
+- The Malcantone keeps the stock map of the game: read in its Lua (0.41), missions stand on it with "quick travel" to their start.
+
 ## Visible defects of the in-game test (spawns.py, minimap.lua, teeth.py, roof materials; 2026-12-22)
 
 - Spawns (region_base.free_spawns, spawns.py): build_level.stage_spawns put the village points on the middle of the
