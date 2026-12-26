@@ -782,7 +782,28 @@ All of Ticino as one streaming level. Moved from the CLAUDE.md of branch `ticino
   pack with a rename first and moves nothing while one is open, and a cross-disk copy goes to .part and is removed
   again if the original cannot be.
 - PR #104 was merged with conflict markers left in beamng/ticino/README.md (the merge of ticino into the thread branch:
-  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^<<<<<<< \|^>>>>>>> "` before every
+  only CLAUDE.md, stream.lua and dae2cdae.py were checked). Run `git grep -n "^## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
+
+About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
+Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
+
+- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
+  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
+- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
+  left the old yellow walls showing at the corner of the stone house.
+- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
+- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
+- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
+- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
+- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
+- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
+- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
+- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
+  `tests/test_lugano.py` checks each front against them.
+- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
+  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
+  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
+
   commit of a merge.
 - Restarting the thread branch from ticino after the merge and pushing started ticino_all.yml on the thread branch
   (the ticino commits new to the branch touch all_stamp.txt): force-cancel at once. ticino_tools.yml now runs only on
@@ -2312,24 +2333,48 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Trying `tunnels` on a released zone**: it reads Collada and a released level has .cdae. A small script that reads the .cdae through `cdae.py`, keeps only
   the lines near one place and stores what the step would cut for the render does it in 45 s instead of a 3 h build.
 
-## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
+<<<<<<< HEAD
+## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
-About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
-Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
+A few hand-made houses used to cost a whole zone: Lugano (ti_1_0) 5 h 20 min from start to zip, 3.8 h of them finishing steps. Now the hand-made step
+runs on the FINISHED level: Lugano 44 s, Cadenazzo 62 s, the released Malcantone 37 s, plus downloading, checking and packing.
 
-- **Do not take the centre of a tower or a dome from the orthophoto**: its roof is shifted by the height (3 m at the hotel of Piazza Luini) and the
-  survey's own turret showed beside the new one. Take the centre from the wall pieces of the survey shell.
-- **A house with several fronts needs one polyline through its true corners** (`lugano_riva.wrap`): fronts laid only on the longest wall pieces
-  left the old yellow walls showing at the corner of the stone house.
-- **`balconies=True` only where the survey shell has balconies**: elsewhere it cuts the soffit of the eave, and the fascia hangs in the air as a bar.
-- **Railings come out solid black in a render of a single step**: `opacity_maps` has not run yet. Run it on the bench copy before the picture.
-- **Text wider than its atlas cell was cut off** ("CASINONE LUGANO"): `lugano_riva.text` shrinks the font. An atlas that is full raises an error.
-- **OSM trees stood inside the new fronts** (18): `clear_trees` drops the forest items on and just before them. The automatic house had hidden them.
-- **The sign of the Casino was hidden by the canopy the level already had**: look at what stays of the old house before placing a sign.
-- The kit's shop window looked like library shelves from the road: `boutique` draws a lit shop with goods and dummies.
-- Yellow plaster in the shade looks greenish in render3d: choose warmer yellows and compare with the photo in sunlight.
-- The new houses need their polygons in `dati/luoghi_ticino.json` (kind `lugano`), or `case_auto` dresses the walls behind them a second time;
-  `tests/test_lugano.py` checks each front against them.
-- **An old wall can stand further out than `PUSH_MAX` (0.9 m)**: the lift shaft of the Casino is 1.2 m before the glass boxes, so its yellow wall stayed
-  between the new columns and was only seen in a last look from close by. Lay the front on the shaft itself. Look at every house from the
-  front with the trees hidden (`trees=False`), not only from the six views of the driver's seat, where a tree covers half of it.
+- **Use it**: write the zone (or `malcantone`), the steps and the groups to make again into `beamng/swap/list.txt`, change `beamng/swap/stamp.txt`, commit
+  with `[swap]` in the message and push, from any branch. Result: `<zone>.zip` on the draft `ticino-zones-swap`, the Malcantone on `malcantone-swap`.
+  The source is always the last full build, so the list names EVERY step that build lacks. `ticino_all.yml` (slices, base) takes the swapped zone while
+  it is newer than the full build: put the zone alone into `all_list.txt`. On a level folder: `python swap_buildings.py ROOT --steps x [--redo group]`.
+- **A new hand-made step needs**: its entry in `build_level.FINISH` and its box in `zone_steps.PLACES`. The step itself needs nothing special as long as it
+  only takes triangles out of the old shapes (or moves vertices) and writes its own group. Writing an old shape anew stops the swap with an error.
+- **Still a full build**: changed ground, roads, junctions, AI graph, working lights; a step that builds with the walls of the old houses
+  (`pura_cantonale`); a building smaller than its last version (the gap of the old one stays); changes of the pipeline for all houses.
+- **Proof**: the two groups of Lugano taken out and made again on the finished zone, against the full build: 68 written files identical, 9 differ in the order of
+  bytes or in 4 triangles / 10 vertices; the same view of `perf_view.py compare` 0.0 % changed. `level_check` finds no fault on any of the three levels.
+
+Errors on the way:
+- The first Cadenazzo run hung for 9 minutes: a hand-made step reads every shape of a group as Collada and met a `.cdae` (UnicodeDecodeError), and the
+  pool of tilepool kept Python from ending. Compiled shapes without a stand-in are hidden from the item lists while the step runs; `main` ends with `os._exit`.
+- `perf_far` joins the walls and roofs of the far levels into `mp_far_blur`. A step that keeps `bld_roof*` took the roofs out of the far view with the walls
+  (Pura: 1,150 m2). The stand-in calls the faces of that material that look up `bld_roof_far`.
+- `--redo pura_cantonale` gave back 2,011 of 11,382 m2 without a word: the step puts the old houses' walls into its own shape, and they are gone. Under 70 %
+  (`REDO_AREA`) it is an error now.
+- `--redo caslano_giro2`: another group (distributori_magliaso) shows its atlas, already cropped by perf_textures; a new uncropped one under the same name
+  would have broken it. Pictures others show stay as `<name>_old`. Its two petrol stations stood in the lists twice: `one_each`.
+- Merging another thread's branch into mine and pushing started ITS workflows on my branch (zone build and probe: their stamp files were new there). Cancelled
+  after 9 minutes, nothing uploaded by the build. Before such a push look at `git diff --name-only origin/<mine>.. -- '*stamp*'`, or commit with
+  `[skip ci]`. For the same reason `swap_buildings.yml` starts only with `[swap]` in the message.
+- A merge of a zone branch brings its `zone_retry_stamp.txt` along: pushed together with a commit without `[skip ci]` it started a whole zone
+  build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
+- A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
+  base; the final one starts only when no zone is still being uploaded.
+
+## Banks without their pictures in the joined level (2026-12-26, first game test of v38)
+
+- The game's log had 640 lines "Missing Terrain texture": `t_bank_fall0..7_b/_nm.png` and `t_grey_h.png`. `region.window_materials` wrote only the
+  BASE pictures of the terrain materials (`w/`), and `copy_shared` leaves `art/terrains/` out; the bank layers of v3.6 are the first with DETAIL
+  pictures of the level's own. Now every `...Tex` that points into the level is copied (tests/test_window_materials.py). The version of 24.12 has the
+  fault too: it is a likely cause of the "Failed to create resource TERRAINMATERIALCACHE" lines (not proved). My check of the shapes' materials did not look at the
+  terrain materials: read the files that `art/terrains/main.materials.json` names as well.
+- A picture of 4 x 4 pixels (`t_semaforo_white`) is refused by the game: 16 x 16 at least.
+- A car moved by a script stands on its brakes (`postCrashBrake` of the etk800): switch that controller off before the drive.
+- The account's usage limit stopped the night's work at 02:30 and nobody took it up again for four hours: start the long downloads and the
+  test in the game early, not after the last build.

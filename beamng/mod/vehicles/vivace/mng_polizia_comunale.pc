@@ -1,0 +1,97 @@
+{
+  "format": 2,
+  "mainPartName": "vivace",
+  "model": "vivace",
+  "licenseName": "wintrymichi",
+  "parts": {
+    "licenseplate_design_2_1": "mng_pastaauto_ticino_2_1",
+    "lightbar_color_eu": "lightbar_color_eu_blue",
+    "lightbar_sign_eu": "lightbar_sign_eu_polizia",
+    "paint_design": "vivace_skin_mng_polizia_comunale",
+    "soundscape_siren": "soundscape_siren_25",
+    "tire_F_17x7": "tire_F_215_60_17_standard",
+    "tire_R_17x7": "tire_R_215_60_17_standard",
+    "tograc_licenseplate_F": "tograc_licenseplate_F_EU",
+    "tograc_licenseplate_R": "tograc_licenseplate_R_EU",
+    "tograc_shock_R": "tograc_shock_R_adaptive",
+    "tograc_spring_R": "tograc_spring_R_lifted",
+    "tograc_strut_F": "tograc_strut_F_adaptive_lifted",
+    "vivace_DSE_TC": "vivace_DSE_TC_AWD",
+    "vivace_DSE_drivemodes_offroad": "vivace_DSE_drivemodes_offroad",
+    "vivace_bumper_F": "tograc_bumper_F",
+    "vivace_bumper_R": "tograc_bumper_R",
+    "vivace_differential_R": "vivace_differential_R",
+    "vivace_door_RL": "vivace_door_RL_wide",
+    "vivace_door_RR": "vivace_door_RR_wide",
+    "vivace_emergencylights_F": "vivace_emergencylights_F",
+    "vivace_engine": "vivace_engine_i4_2.0_diesel",
+    "vivace_fender_FL": "vivace_fender_FL_wide",
+    "vivace_fender_FR": "vivace_fender_FR_wide",
+    "vivace_fenderflare_FL_wide": "tograc_fenderflare_FL",
+    "vivace_fenderflare_FR_wide": "tograc_fenderflare_FR",
+    "vivace_fenderflare_RL_wide": "tograc_fenderflare_RL",
+    "vivace_fenderflare_RR_wide": "tograc_fenderflare_RR",
+    "vivace_finaldrive_F": "vivace_finaldrive_F_3389",
+    "vivace_finaldrive_R": "vivace_finaldrive_R_3389",
+    "vivace_fueltank": "vivace_fueltank_diesel",
+    "vivace_gauges_max_rpm": "vivace_gauges_max_rpm5",
+    "vivace_gauges_max_speed": "vivace_gauges_max_speed220",
+    "vivace_headlight_L": "tograc_headlight_L",
+    "vivace_headlight_R": "tograc_headlight_R",
+    "vivace_hood": "tograc_hood",
+    "vivace_quarterpanels": "vivace_quarterpanels_wide",
+    "vivace_roofrack": "tograc_roofrack",
+    "vivace_roofrack_accessory": "vivace_lightbar_rack",
+    "vivace_screen_branding": "vivace_screen_branding_tograc_ICE",
+    "vivace_shifter": "vivace_shifter_M",
+    "vivace_sideskirt_L": "tograc_sideskirt_L",
+    "vivace_sideskirt_R": "tograc_sideskirt_R",
+    "vivace_suspension_F": "tograc_suspension_F",
+    "vivace_suspension_R": "tograc_suspension_R",
+    "vivace_transfer_case": "vivace_transfer_case_AWD",
+    "vivace_trim": "tograc_sidemolding",
+    "wheel_F_5": "cherrier_wheel_03a_17x7_F",
+    "wheel_R_5": "cherrier_wheel_03a_17x7_R"
+  },
+  "vars": {
+    "$headlightPitchComp": 0.2
+  },
+  "paints": [
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    },
+    {
+      "baseColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "clearcoat": 0.75,
+      "clearcoatRoughness": 0.16,
+      "metallic": 0,
+      "roughness": 0.35
+    }
+  ]
+}

@@ -1,6 +1,5 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
-# 2026-12-24: the last four of the 87 with the steps of v3.6, then the base
-ti_0_5
-ti_m3_9
-ti_2_0
-ti_m1_4
+# 2026-12-26: the last three zones of v38 and the final base
+ti_1_0
+ti_1_m1
+ti_m1_2

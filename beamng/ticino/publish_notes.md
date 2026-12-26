@@ -13,6 +13,13 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 ## New in this build
 
+- **Motorways, bridges and main roads rebuilt in all the zones**: carriageways and bridges have the width and the height of the
+  federal survey (many bridges and slip roads lay too low, in the Leventina up to 45 m), motorway signs, guard rails on the edge
+  of the road instead of in the air.
+- **Tunnels rebuilt**: a floor from end to end, walls and lining, portals; streets no longer end up buried under a tunnel's mound.
+- Cadenazzo: the four junctions with traffic lights, made by hand.
+- Lugano: the lake front from Piazza Luini to Villa Ciani, made by hand.
+- Swiss police cars, and the bus with a Ticino plate. Place names on the map keep their accents.
 - **Deep tunnels have a solid road again**: in the Gotthard road tunnel about 1 km of 17 had none and the car fell through; the Ceneri
   and the tunnels of the Leventina had such stretches too. The hump near the Gotthard's north exit is gone.
 - Banks, walls, pavements and road edges as in the Malcantone map v3.6: one ground under the slopes instead of two, straighter wall
@@ -22,6 +29,8 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 ## Known limitations
 
+- Some short tunnels may still miss a few metres of floor (Göschenen, Steglauitunnel, Brüggwaldbodengalerie).
+- Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - In the other towns too the last buildings appear a little after you arrive.

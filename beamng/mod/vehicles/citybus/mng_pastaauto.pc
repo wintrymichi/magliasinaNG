@@ -163,7 +163,7 @@
   "vars": {
     "$headlightPitchComp": 0
   },
-  "licenseName": "562804",
+  "licenseName": "wintrymichi",
   "paints": [
     {
       "baseColor": [
