@@ -2386,3 +2386,21 @@ Errors on the way:
 - An asset of a draft release answers 404 with a JSON body while the workflow still uploads it: check the size, try again.
 - The monument on the station square stood 1.5 m off and turned by 11 degrees when placed from a street photo, its terrace in the edge of the AI road.
   The orthophoto gave place, size and direction at once. Free-standing things: orthophoto first, then the distance to the AI roads.
+
+## The Fiore di pietra on Monte Generoso (2026-12-26, step `generoso`)
+
+- **Files**: `generoso_kit.py` (slanted planes `Pane`, floors over uneven ground `cloth`, mesh railings, banded stone), `generoso_fiore.py` (tower,
+  terrace, stairs), `generoso_dintorni.py` (station, trains, plaza, chapel, houses, summit, transmitter), `generoso.py` (pictures, the step).
+- The first place taken for the tower, from memory, was 230 m off: read it from the OpenStreetMap extract before measuring anything.
+- **An orthophoto fetched as web map tiles is not aligned with the level**: about 1 degree of turn and up to 5 m off at its corners. Resample it
+  through EPSG:2056 to level coordinates before reading a position from it.
+- A slanted wall needs its courses in z, not along the slope (`Pane.panel` takes v from the height): only so the bands of stone go round the corners.
+- `RUBBLE` (mean 110) cannot give a light stone: a vertex colour only darkens. The chapel came out nearly black; it has its own light texture.
+  The same limit turned grey tiles on the red `bld_roof_tegole` cyan: grey roofs need a grey texture.
+- The inner face of an arched wall drawn at the wrong side of its thickness closed the arches again: look at every opening from outside.
+- **Old houses stood on in pieces** (a pink wall before the new one) where the level's outline is larger than the new one: when a whole group of
+  houses is replaced, cut the area of the group (`Foresteria.OLD`), not outline by outline.
+- The level's own survey walls ("walls") are not cut by `case_kit.run_step`: `generoso_kit.clear_walls` takes them out of an area.
+- `run_step` stops with "need at least one array to concatenate" when a group has no decor at all.
+- The text on the side of the trains came out mirrored where the picture was flipped to put the door at the other end: letters get a plate of their own.
+- `perf_view.py --views` wants a list of views. Three renderers at once, each with a third of the views: 25 s in place of 70.

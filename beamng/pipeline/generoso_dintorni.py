@@ -725,43 +725,77 @@ class Vetta(Pezzo):
 
 
 class Antenna(Pezzo):
-    """The transmitter on the Cima di Sassalto, seen from everywhere: a red and white lattice mast, drums and panels on it."""
-    AT = uv((11453.0, -7031.0))[0]
+    """The transmitter on the Cima di Sassalto, seen from everywhere: the red and white mast behind the level's own building and
+    the curved steel frame full of drums before it."""
+    AT = uv((11453.3, -7031.1))[0]
+    FRAME_ = uv((11446.0, -7022.8), (11441.2, -7025.4), (11434.8, -7029.6), (11427.4, -7036.6), (11420.5, -7044.3))
+    TOP = 1619.0
+
+    def drum(self, m, d, p, o, z, r, col=(226, 228, 228)):
+        """A microwave drum of radius r at p, looking along o."""
+        o = np.asarray(o, float) / np.hypot(*o)
+        t = np.array([-o[1], o[0]])
+        q = np.asarray(p, float) + 0.5 * o
+        m.tube(METAL, [m.F.W(*p, z), m.F.W(*q, z)], r, col, 14)
+        f = lambda e: m.F.W(*(q + r * math.cos(e) * t), z + r * math.sin(e))
+        for e in np.linspace(0, 2 * math.pi, 15)[:-1]:
+            d.tri(METAL, [m.F.W(*q, z), f(e), f(e + math.pi / 7)], (*o, 0), [(0, 0)] * 3, col)
 
     def draw(self, m, d, A):
         u, v = self.AT
-        z = self.g(u, v) - 0.4
+        z = 1611.0
         W = lambda a, b, q: m.F.W(u + a, v + b, z + q)
-        m.prism(CONCRETE, [(u - 9, v - 5), (u - 3, v - 5), (u - 3, v + 3), (u - 9, v + 3)], z - 3.0, z + 3.4, hue(CONCRETE, (196, 194, 186)), 4.0)
-        H, n = 46.0, 23
-        w = lambda q: 1.5 - 1.15 * q / H
-        red, white = (202, 44, 36), (238, 238, 234)
-        cor = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        red, white, grey = (202, 44, 36), (236, 236, 232), (150, 156, 160)
+        bands = [(0.0, 7.0, 0.75, grey), (7.0, 13.0, 0.62, red), (13.0, 19.0, 0.56, white), (19.0, 25.0, 0.5, red), (25.0, 31.0, 0.42, white), (31.0, 37.0, 0.36, red),
+                 (37.0, 43.0, 0.3, white), (43.0, 49.0, 0.22, red), (49.0, 53.0, 0.08, grey)]
+        for a, b, r, col in bands:
+            m.tube(METAL, [W(0, 0, a), W(0, 0, b)], r, col, 12)
+        for q in (10.0, 19.0):                                   # round platforms with their rail
+            P = [(u + 1.7 * math.cos(t), v + 1.7 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 13)[:-1]]
+            m.prism(METAL, P, z + q, z + q + 0.08, grey, bottom=True)
+            sk.rail(m, d, [*P, P[0]], z + q + 0.08, h=1.0, col=grey, post=1.0)
+        rng = np.random.default_rng(1130)
+        for q in np.arange(14.0, 47.0, 2.4):                     # the panels up the mast
+            for t in rng.uniform(0, 2 * math.pi) + np.array([0, 2.1, 4.2]):
+                x, y = 0.95 * math.cos(t), 0.95 * math.sin(t)
+                d.tube(METAL, [W(0, 0, q + 0.8), W(x, y, q + 0.8)], 0.03, grey, 4)
+                d.box(METAL, u + x - 0.13, u + x + 0.13, v + y - 0.13, v + y + 0.13, z + q, z + q + 1.7, (208, 212, 212))
+        # the frame: two rows of posts, floors every 3 m, braces
+        ln = shapely.LineString(self.FRAME_)
+        n = 9
+        mid = np.array([u, v])
+        steel = (104, 110, 114)
+        R = []
         for i in range(n):
-            a, b = H * i / n, H * (i + 1) / n
-            col = red if (i // 3) % 2 == 0 else white
-            for j, (x, y) in enumerate(cor):
-                X, Y = cor[(j + 1) % 4]
-                m.tube(METAL, [W(x * w(a), y * w(a), a), W(x * w(b), y * w(b), b)], 0.08, col, 5)
-                m.tube(METAL, [W(x * w(b), y * w(b), b), W(X * w(b), Y * w(b), b)], 0.035, col, 4)
-                m.tube(METAL, [W(x * w(a), y * w(a), a), W(X * w(b), Y * w(b), b)] if i % 2 else [W(X * w(a), Y * w(a), a), W(x * w(b), y * w(b), b)], 0.035, col, 4)
-        m.tube(METAL, [W(0, 0, H), W(0, 0, H + 7.0)], 0.12, red, 8)
-        for q in (9.0, 15.0, 21.0):                              # platforms with their drums
-            r = w(q) + 1.0
-            P = [(u + x * r, v + y * r) for x, y in cor]
-            m.prism(METAL, P, z + q, z + q + 0.1, (150, 154, 158), bottom=True)
-            for j, (x, y) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
-                if (j + int(q)) % 3:
-                    p0, p1 = np.array([x, y]) * r, np.array([x, y]) * (r + 0.55)
-                    m.tube(METAL, [W(*p0, q + 1.4), W(*p1, q + 1.4)], 0.85, white, 14)
-                    for e in np.linspace(0, 2 * math.pi, 15)[:-1]:
-                        t = np.array([-y, x])
-                        f = lambda q_: W(*(p1 + 0.85 * math.cos(q_) * t), q + 1.4 + 0.85 * math.sin(q_))
-                        m.tri(METAL, [W(*p1, q + 1.4), f(e), f(e + 2 * math.pi / 14)], (x, y, 0), [(0, 0)] * 3, (224, 226, 226))
-        for q in np.arange(27.0, 45.0, 3.0):
-            for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                r = w(q) + 0.35
-                d.box(METAL, u + x * r - (0.1 if x else 0.3), u + x * r + (0.1 if x else 0.3), v + y * r - (0.1 if y else 0.3), v + y * r + (0.1 if y else 0.3), z + q, z + q + 2.2, (216, 218, 218))
+            p = np.array(ln.interpolate(i / (n - 1), normalized=True).coords[0])
+            e = np.array(ln.interpolate(min(1, (i + 0.2) / (n - 1)), normalized=True).coords[0]) - np.array(ln.interpolate(max(0, (i - 0.2) / (n - 1)), normalized=True).coords[0])
+            o = np.array([-e[1], e[0]]) / np.hypot(*e)
+            o = o if o @ (p - mid) > 0 else -o                  # away from the mast
+            R.append((p, p - 4.5 * o, o))
+        beam = lambda p, q, zp, zq, r=0.07: m.tube(METAL, [m.F.W(*p, zp), m.F.W(*q, zq)], r, steel, 4)
+        for i, (p, q, o) in enumerate(R):
+            for x in (p, q):
+                beam(x, x + 0.001, self.g(*x) - 0.5, self.TOP, 0.11)
+            low = max(self.g(*p), self.g(*q))
+            Z = [h for h in np.arange(self.TOP - 0.3, low + 1.0, -3.0)]
+            for h in Z:
+                beam(p, q, h, h)
+            if i:
+                a, b, _ = R[i - 1]
+                Y = [h for h in Z if h > max(self.g(*a), self.g(*b)) + 0.8]
+                for j, h in enumerate(Y):
+                    beam(a, p, h, h)
+                    beam(b, q, h, h)
+                    if j:
+                        k.flat(m, METAL, Polygon([a, p, q, b]).buffer(-0.15), h + 0.05, (120, 124, 126))
+                    if (i + j) % 2:
+                        beam(a, p, h - 3.0 if h - 3.0 > self.g(*p) else h, h, 0.05)
+            for h in Z:
+                if rng.random() < 0.55:
+                    r = float(rng.choice([0.45, 0.7, 0.95]))
+                    self.drum(m, d, p + 0.12 * o, o, h - 1.4, r)
+            if i % 2:
+                d.tube(METAL, [m.F.W(*p, self.TOP), m.F.W(*p, self.TOP + 2.6)], 0.03, grey, 4)
 
 
 VETTA, ANTENNA = [Vetta], [Antenna]
