@@ -90,7 +90,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Dependencies
-        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 pillow==12.3.0 fast_simplification==0.2.0
+        run: pip install --progress-bar off numpy==2.4.6 scipy==1.17.1 pillow==12.3.0 fast_simplification==0.2.0 shapely==2.1.2
       - name: Zone zip
         run: |
           mkdir -p "$W/src" "$W/out" "$W/dist"
@@ -106,6 +106,9 @@ jobs:
             rm "$W/$Z.zip"
           done
           df -h "$W"
+      # a zone built before the step was there; nothing to do on the others
+      - name: Buildings across a road tunnel
+        run: MAGLIASO_ROOT="$W" python beamng/pipeline/tunnel_passages.py "$W/src" --level "$Z"
       - name: Slice
         working-directory: beamng/ticino
         run: |
