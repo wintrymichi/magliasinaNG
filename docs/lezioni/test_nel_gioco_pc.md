@@ -136,3 +136,23 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - In 0.41 `input.event("throttle", 1)` does not move a car just created: start its engine first.
 - On a streaming level move the car first and the camera with it: with the camera first, the streamer jumps to the new place while the
   car still stands at the old one, and the log looks like a fault of the map.
+
+## Driving and picture scripts (Ticino, 2026-12-26)
+
+- The ETK 800 holds its brakes after a teleport (`postCrashBrake` takes the jump for a crash):
+  `controller.unloadControllerExternal("postCrashBrake")` in the vehicle before the drive.
+- The gearbox mode is set with `setGearboxMode("realistic")`; `setGearboxBehavior` does not exist. On the automatic `shiftToGearIndex(1)`
+  is P and D is index 2.
+- The first BeamNG process of the list can be a child of the UI (CEF): keep the id of the process that was started (`$p.Id`).
+- After a jump of the camera the motion blur spoils the picture: `PostFXMotionBlurEnabled` = false for the pictures, then as it was.
+- Files of a draft release need the API address of the asset and a token; the browser address gives 404.
+- Windows PowerShell 5 writes a BOM in front of `db.json` with `Out-File -Encoding utf8`: write it with
+  `[IO.File]::WriteAllText(path, text, (New-Object Text.UTF8Encoding $false))`.
+- **Look at the pictures of a drive yourself, not only at its numbers.** The report said "no fall, 0 jumps" for the exit of the Gotthard;
+  the picture showed the car against a wall across the tunnel. The numbers had it too: speed 0 and "pushed" for the last 7 seconds.
+  A drive that ends before its time is up is a fault to explain.
+- Pictures (2026-12-26): move the camera only once the file of the last picture is on the disk, or every picture shows the next place; freeze the car
+  (`controller.setFreeze(1)`) while taking them, it rolls away. The 30 fps cap also slows the streamer, whose work is counted per frame: after a jump the
+  far ground was still missing after 30 s (sky between the trees above Bellinzona). Wait until the log says `far ground ... 0 to make` before a far view.
+- Never take the road's height in a tunnel from `getSurfaceHeightBelow` from above (it finds the mountain): give the script the points of the AI road with
+  their z. Freeze the car during the wait before a drive too.

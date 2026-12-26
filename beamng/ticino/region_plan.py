@@ -32,6 +32,11 @@ PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
 SWAP = "ticino-zones-swap"       # the draft of swap_buildings.yml: finished zones with some buildings changed
 
 
+# there while a version is under test that was made without the swapped zones: a slice or a base made again for it must not take
+# them (its other slices do not have those buildings). Take the file away before the version that has them.
+SWAP_OFF = os.path.join(HERE, "swap_off.txt")
+
+
 def zones_tags():
     """The draft releases with the zone zips (zones_release.txt, the file the workflows read too): the first is the one
     the builds write to; a zone that is not there yet is taken from the next ones."""
@@ -52,6 +57,8 @@ def zone_assets(tags):
         new = {re.sub(r"(_part\d+)?\.zip$", "", n) for n in ids} - have
         out.update({n: i for n, i in ids.items() if re.sub(r"(_part\d+)?\.zip$", "", n) in new})
         have |= new
+    if os.path.exists(SWAP_OFF):
+        return out
     ids = {n: i for n, i in zipremote.assets(SWAP).items() if re.fullmatch(r"ti_[m0-9]+_[m0-9]+(_part\d+)?\.zip", n)}
     for zone in zone_names(ids):
         if ids[zone + ".zip"] > out.get(zone + ".zip", 0):

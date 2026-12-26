@@ -1,0 +1,1 @@
+2026-12-26: the version of 26 December has none of the zones of the draft ticino-zones-swap (region_plan.SWAP_OFF)

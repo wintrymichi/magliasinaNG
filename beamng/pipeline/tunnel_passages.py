@@ -14,7 +14,7 @@ import numpy as np
 import shapely
 import level_shapes as ls
 import tilepool
-from buildings_mesh import cut_passage
+from passage_cut import cut_passage
 
 WALK = 1.05                 # m beside the carriageway up to the tube's wall (tunnels.WALK), into its concrete a little
 HIGH = 5.8                  # m over the road: the vault (tunnels: ROAD_CLEARANCE + 0.9), into its concrete a little
@@ -115,9 +115,10 @@ def open_level(zi, lv):
 def tunnel_passages_step(root, report=None, level=None):
     """Finish step: the buildings of the level in `root` opened over its road tunnels."""
     import bng
-    from config import LEVEL_NAME
+    if level is None:                          # the slices have no configuration, nor the libraries it reads with
+        from config import LEVEL_NAME as level
     zi = bng.LevelFiles(root)
-    out, res = open_level(zi, f"levels/{level or LEVEL_NAME}")
+    out, res = open_level(zi, f"levels/{level}")
     ls.write_files(zi, out)
     if report:
         with open(report, "w") as f:

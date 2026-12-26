@@ -228,6 +228,8 @@ def pieces(objs, tol=1.5):
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
     N = [np.asarray(o["nodes"], np.float64)[:, :3] for o in objs]
+    if not N:
+        return []
     P, r = np.concatenate(N), np.repeat(np.arange(len(N)), [len(a) for a in N])
     E = np.concatenate([a[[0, -1]] for a in N])
     hit = cKDTree(P).query_ball_point(E, tol)
@@ -279,7 +281,7 @@ def check(zi, lv):
     b = np.floor(S[:, :2] / BLOCK).astype(np.int64)
     _, b = np.unique(b[:, 0] * 100_003 + b[:, 1], return_inverse=True)
     order = np.argsort(b, kind="stable")
-    for k in np.split(order, np.flatnonzero(np.diff(b[order])) + 1):
+    for k in np.split(order, np.flatnonzero(np.diff(b[order])) + 1) if len(S) else ():       # a zone without a road (ti_m3_1)
         f = index.near(S[k, :2].min(0) - 12, S[k, :2].max(0) + 12)
         r = look(S[k], T[f], up[f], ter_at)
         r = beside_too(S[k], T[f], up[f], ter_at, r)
