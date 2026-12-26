@@ -2282,6 +2282,11 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **Two underpasses side by side (2026-12-26)**: the cycle way beside the main road at Riazzino is a "4m Strasse" 6.3 m from it; its box, 1 m higher,
   stood with a corner in the right lane (ti_0_2, 929, 20418). tunnels.side_by_side makes the narrower one slimmer (3 m at least) and moves it out; three such pairs
   in all Ticino. drive_check did not see it: it follows the middle of the lane.
+- **Paving that climbed the rock (2026-12-26)**: on mountain roads the survey's road polygon reaches the foot of the cliff or lies a metre into it. Cells off the
+  carriageway take the smoothed ground (FILL_OFF, SUNK), there the rock: towers of asphalt up to 12 m at the edge (ti_1_6, 10451, 48280), 30 m spikes at the foot of a
+  dam (10863, 48275). network_mesh.off_the_cliff: paved cells on ground steeper than CLIFF keep to the nearest paving on flat ground, and rock does not bleed into
+  the smoothed ground in front. Tried on all of ti_1_6 with the zone's work files (zone_probe): steep cells halved, lanes changed by 0.37 m at most.
+  Render trap: green blades beside a mountain road were the hill seen from INSIDE (the camera stood under the ground): read the .ter height at the camera first.
 - **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
   `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
   The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and

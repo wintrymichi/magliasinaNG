@@ -101,6 +101,8 @@ GAP_EDGE = 2.5         # m from such cells to what is left of the carriageway ro
 STRIP_AIR = 1.0        # m over the ground from which the strip of a line takes their height as well
 GAP_DEEP = 25.0        # ... and lie no more than this over the ground
 OFF_LINE = 1.5         # half widths from its line: beyond, a cell far from the ground keeps to the ground
+CLIFF = 1.2            # grade of ground nothing paved lies on: a rock face, a dam (off_the_cliff, the Ticino zones)
+CLIFF_REACH = 12.0     # m from paving on flat ground to paving on a cliff that takes its height
 FILLED = -2            # line code of the cells of squares and car parks (harmonic fill)
 SUNK = 0.75            # m, deepest a survey surface may lie under the lowest bare ground within 1 m
 # v3.8 (Ticino zones): the lane of a road keeps its line's height also where that lies deeper than SUNK under the bare
@@ -669,7 +671,11 @@ class Network:
         if np.isnan(Ds).any():
             Ds = np.where(np.isnan(Ds), np.nanmean(Ds), Ds)
         Dlo = ndi.minimum_filter(Ds, size=5) - SUNK             # lowest bare ground within 1 m
-        Ds = ndi.gaussian_filter(Ds, 4.0)
+        rock = None
+        if ZONE:
+            Ds, rock = off_the_cliff(Ds, m)
+        else:
+            Ds = ndi.gaussian_filter(Ds, 4.0)
         # a survey polygon reaching beyond the carriageway of its line onto ground far above or
         # below it (a terrace, a yard behind a wall), or past the end of its line where the line's
         # grade carried on leaves the ground: that part keeps to the ground
@@ -707,6 +713,8 @@ class Network:
         if lane is not None:
             lane &= Dlo - Z <= LANE_CUT
             low &= ~lane
+        if rock is not None:                    # the foot of a cliff: the paving ends in it, it does not climb it
+            low &= ~rock
         Z[low] = Dlo[low]
         G[low] = FILLED
         # v3.0 fix round: the cells beside the strip of a line (its mesh outside the survey polygons, at the line's
@@ -949,6 +957,27 @@ def _pad(J, axis):
     if axis == 1:
         return np.concatenate([J, np.zeros((J.shape[0], 1), bool)], axis=1)
     return np.concatenate([J, np.zeros((1, J.shape[1]), bool)], axis=0)
+
+
+def off_the_cliff(D, m, sigma=4.0):
+    """(the ground D smoothed for squares and yards, the mask of the paved cells m on a cliff). Nothing paved is steeper than
+    CLIFF: the ground of such cells is a rock face or a dam beside the paving (the survey's outline reaches its foot, or lies a
+    metre into it), and it takes no part: it does not bleed into the paving in front of it, and the cells on it keep to the
+    nearest paving on flat ground, if there is any within CLIFF_REACH m.
+    The verges of a mountain road went up the rock as towers of asphalt, 12 m high (ti_1_6, 10451, 48280)."""
+    soft = ndi.gaussian_filter(D, sigma)
+    gy, gx = np.gradient(ndi.gaussian_filter(D, 1.0), RES)
+    rock = ndi.binary_dilation(np.hypot(gx, gy) > CLIFF)
+    flat = m & ~rock
+    if not flat.any() or not (rock & m).any():
+        return soft, np.zeros(D.shape, bool)
+    w = np.where(rock, 1e-6, 1.0)
+    base = float(D.mean())
+    out = np.where(rock, soft, ndi.gaussian_filter((D - base) * w, sigma) / ndi.gaussian_filter(w, sigma) + base)
+    dist, (r, c) = ndi.distance_transform_edt(~flat, return_indices=True)
+    rock &= m & (dist * RES <= CLIFF_REACH)
+    out[rock] = out[r[rock], c[rock]]
+    return out, rock
 
 
 def harmonic_fill(Z, m, D):
