@@ -1,0 +1,59 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the centre of Locarno:
+# Piazza Grande and Castello Visconteo, to model it by hand (2026-12-25): zips on the DRAFT release "foto-locarno-piazza"
+# (not public, never in git). Started by beamng/verifica/locarno_piazza/foto_stamp.txt.
+name: foto locarno piazza (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-euiuq4]
+    paths:
+      - beamng/verifica/locarno_piazza/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-locarno-piazza
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_locarno" -6170 19500 340 270
+          cd "$RUNNER_TEMP" && zip -qr dati_locarno.zip dati_locarno && gh release upload "$TAG" dati_locarno.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          while IFS='|' read -r n x y r h cats; do
+            eval "c=($cats)"
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          castello|-6335|19405|130|140|"Castello Visconteo, Locarno" "Castello Visconteo (Locarno)" "Rivellino (Locarno)" "search:Castello Visconteo Locarno"
+          piazza_ovest|-6150|19540|130|130|"Piazza Grande (Locarno)" "Buildings in Locarno" "search:Piazza Grande Locarno"
+          piazza_est|-5990|19600|130|130|"Palazzo Marcacci" "search:Locarno arcades" "search:Locarno Largo Zorzi" "search:Locarno Altstadt"
+          castello_sud|-6250|19450|110|120|"Museo civico e archeologico (Locarno)" "search:Locarno Via Rusca"
+          L
