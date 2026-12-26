@@ -89,6 +89,66 @@
    ]
   },
   {
+   "name": "dante_minor",
+   "kind": "lugano",
+   "where": "Lugano, the department store on Piazza Dante",
+   "poly": [[6258.8, 1612.8], [6297.7, 1615.3], [6298.0, 1608.0], [6297.7, 1598.3], [6296.4, 1588.6], [6294.9, 1581.5], [6284.0, 1579.0], [6256.0, 1590.0]]
+  },
+  {
+   "name": "dante_terravecchia",
+   "kind": "lugano",
+   "where": "Lugano, the grey office house on Piazza Dante",
+   "poly": [[6336.0, 1612.4], [6336.6, 1608.5], [6304.7, 1606.5], [6303.7, 1625.9], [6321.0, 1626.0]]
+  },
+  {
+   "name": "dante_gialla",
+   "kind": "lugano",
+   "where": "Lugano, the yellow house beside the department store",
+   "poly": [[6294.8, 1570.8], [6288.5, 1556.9], [6283.9, 1559.1], [6290.9, 1574.4], [6288.1, 1575.1], [6290.1, 1582.8], [6294.9, 1581.6], [6293.0, 1574.0], [6294.2, 1573.1], [6295.5, 1572.5], [6295.4, 1572.2], [6295.7, 1572.0]]
+  },
+  {
+   "name": "dante_rossa",
+   "kind": "lugano",
+   "where": "Lugano, the red house with the arcade",
+   "poly": [[6312.3, 1575.2], [6301.3, 1565.8], [6298.0, 1569.6], [6310.1, 1580.0], [6309.4, 1581.7], [6314.0, 1583.7], [6314.1, 1583.4], [6314.4, 1583.6], [6317.6, 1579.8], [6316.2, 1578.6], [6326.7, 1554.4], [6322.1, 1552.4]]
+  },
+  {
+   "name": "dante_granito",
+   "kind": "lugano",
+   "where": "Lugano, the granite palace and the dark house behind it",
+   "poly": [[6334.3, 1551.8], [6320.7, 1589.0], [6323.7, 1590.1], [6337.1, 1597.1], [6339.4, 1592.7], [6327.0, 1586.2], [6339.0, 1553.5]]
+  },
+  {
+   "name": "dante_chiesa",
+   "kind": "lugano",
+   "where": "Lugano, the front of Sant'Antonio Abate",
+   "poly": [[6339.3, 1599.9], [6357.1, 1605.6], [6365.6, 1579.2], [6348.1, 1573.3]]
+  },
+  {
+   "name": "dante_pretorio",
+   "kind": "lugano",
+   "where": "Lugano, the two houses at the mouth of Via Pretorio",
+   "poly": [[6349.4, 1614.4], [6335.9, 1612.4], [6335.3, 1617.3], [6347.0, 1619.1], [6352.3, 1640.9], [6357.1, 1639.7], [6351.6, 1616.5]]
+  },
+  {
+   "name": "dante_nord",
+   "kind": "lugano",
+   "where": "Lugano, the grey office house north of the square",
+   "poly": [[6277.5, 1621.4], [6264.2, 1620.8], [6264.0, 1625.8], [6277.5, 1626.4], [6277.6, 1624.7], [6283.6, 1625.1], [6282.9, 1637.3], [6287.9, 1637.6], [6288.9, 1620.1], [6283.9, 1619.8], [6283.9, 1620.1], [6277.6, 1619.7]]
+  },
+  {
+   "name": "dante_banca",
+   "kind": "lugano",
+   "where": "Lugano, the white bank north of the square",
+   "poly": [[6295.4, 1650.0], [6296.1, 1637.7], [6291.1, 1637.4], [6291.1, 1637.7], [6287.8, 1637.5], [6287.4, 1642.5], [6290.8, 1642.7], [6290.4, 1649.7]]
+  },
+  {
+   "name": "dante_crema",
+   "kind": "lugano",
+   "where": "Lugano, the cream houses on the side street",
+   "poly": [[6298.7, 1625.8], [6297.4, 1648.8], [6302.4, 1649.0], [6303.7, 1626.1]]
+  },
+  {
    "name": "cadenazzo",
    "kind": "cadenazzo",
    "where": "Cadenazzo, the Cantonale from the station to Al Ponte (new traffic lights of autumn 2026)",
