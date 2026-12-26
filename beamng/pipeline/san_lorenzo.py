@@ -356,7 +356,7 @@ def pictures(A, rng):
     A.put("lunetta", fc.fanlight(200, 100, rng, frame=(120, 116, 108)))
 
 
-def blocks(rng, n, course, stone, joint, tone, noise, grey=0.7):
+def blocks(rng, n, course, stone, joint, tone, noise, grey=0.7, base=226, cloud=0.12):
     """Courses of stones of uneven length, n px a side; course: px of a course; stone: (min, max) px of a stone."""
     s = np.zeros((n, n))
     j = np.zeros((n, n), bool)
@@ -370,14 +370,14 @@ def blocks(rng, n, course, stone, joint, tone, noise, grey=0.7):
             x += w
         j[y:y + joint] = True
     big = np.asarray(Image.fromarray((rng.random((24, 24)) * 255).astype(np.uint8)).resize((n, n), Image.BICUBIC), float)
-    s = 226 + s + (big - 128) * 0.12 + rng.normal(0, noise, (n, n))
+    s = base + s + (big - 128) * cloud + rng.normal(0, noise, (n, n))
     s = np.where(j, s * grey, s)
     return Image.fromarray(np.clip(np.repeat(s[..., None], 3, -1), 0, 255).astype(np.uint8))
 
 
 def files(rng):
     out = pd.files(rng)
-    out["marmo"] = blocks(rng, 512, 128, (150, 330), 2, 12, 2.2, 0.84)       # 2 m: slabs half a metre high, fine joints
+    out["marmo"] = blocks(rng, 512, 128, (150, 330), 2, 9, 1.5, 0.84, 240, 0.035)       # 2 m: slabs half a metre high, fine joints
     out["pietra"] = blocks(rng, 512, 64, (52, 130), 4, 62, 13.0, 0.62)      # 3 m: small rough blocks
     return out
 
