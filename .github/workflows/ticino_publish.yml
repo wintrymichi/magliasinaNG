@@ -54,8 +54,15 @@ jobs:
           TAG: ${{ steps.c.outputs.tag }}
           TITLE: ${{ steps.c.outputs.title }}
         run: |
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
-          if [ -n "$id" ]; then echo "release $TAG exists ($id)"; exit 0; fi
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p')
+          if [ -n "$id" ]; then
+            echo "release $TAG exists ($id)"
+            # an empty draft of the same tag beside it: made on 2026-12-26, when the public release was past the first 100 releases
+            for d in $(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft and (.assets | length) == 0 and .id != $id) | .id"); do
+              gh api -X DELETE "repos/$GH_REPO/releases/$d" && echo "empty draft $d removed"
+            done
+            exit 0
+          fi
           gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$TAG" -f target_commitish=ticino -f name="$TITLE" \
             -f body="Being uploaded." -F draft=true -F prerelease=true --jq '.id'
 
@@ -80,7 +87,7 @@ jobs:
         # the launcher then downloads only what changed. So never delete the old zips of $TAG first.
         run: |
           set -euo pipefail
-          rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
+          rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
           assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
           sid=$(rid "$SRC"); tid=$(rid "$TAG")
           [ -n "$sid" ] && [ -n "$tid" ] || { echo "release not found: $SRC=$sid $TAG=$tid"; exit 1; }
@@ -138,8 +145,8 @@ jobs:
         # Ticino with installer_ticino.zip of this release (its release.txt names this tag)
         run: |
           set -euo pipefail
-          rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
-          aid() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq ".[] | select(.name == \"$2\") | .id"; done | head -1; }
+          rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
+          aid() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq ".[] | select(.name == \"$2\") | .id"; done | sed -n 1p; }
           get() {
             local id; id=$(aid "$1" "$2")
             [ -n "$id" ] || { echo "no $2 on $1"; return 1; }
@@ -160,7 +167,7 @@ jobs:
         if: needs.setup.outputs.level == 'copy'
         run: |
           set -euo pipefail
-          rid() { gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | .id" | head -1; }
+          rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
           assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.name, .size, (.digest // "-"), .id] | @tsv'; done; }
           level() { awk -F'\t' '$1 ~ /^ticino_.*\.zip$/ || $1 == "ticino_base.sha256"' | sort; }
           tid=$(rid "$TAG")
@@ -178,7 +185,7 @@ jobs:
       - name: Notes, then publish as a pre-release
         run: |
           set -euo pipefail
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -1)
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p')
           rows=$(for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p" --jq '.[] | [.name, .size] | @tsv'; done)
           # zones, not zips: a big zone comes in two (ticino_ti_1_0_1.zip, _2.zip)
           zones=$(awk -F'\t' '$1 ~ /^ticino_ti_.*\.zip$/ {print $1}' <<< "$rows" | sed -E 's/_[0-9]+\.zip$//' | sort -u | wc -l)

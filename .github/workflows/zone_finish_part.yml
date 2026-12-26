@@ -100,7 +100,7 @@ jobs:
       - name: Cadastral survey
         if: env.STAGES == 'true'
         run: |
-          id=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "catasto-ticino") | .id' | head -1)
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "catasto-ticino") | .id' | sed -n 1p)
           mkdir -p "$RUNNER_TEMP/av"
           while read -r sha name; do
             [ -n "$name" ] || continue
@@ -298,7 +298,7 @@ jobs:
           python package.py "$Z" 2>&1 | tee "$MAGLIASO_ROOT/logs/6_package.log"
           ls -la "$MAGLIASO_ROOT/dist"
           # a dense zone comes in parts (GitHub: under 2 GiB a file); the parts of an earlier build first
-          id=$(gh api "repos/$GH_REPO/releases?per_page=50" --jq ".[] | select(.tag_name == \"$ZT\") | .id" | head -1)
+          id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$ZT\") | .id" | sed -n 1p)
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^${Z}_part[0-9]+\\\\.zip$\")) | .id"); do
             gh api -X DELETE "repos/$GH_REPO/releases/assets/$old"
           done

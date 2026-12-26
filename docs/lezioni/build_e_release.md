@@ -187,3 +187,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the old zips away first now, and uploads the new one last.
 - One 503 of GitHub stopped a copy job of `ticino_publish.yml` (2026-12-26) and with it the publishing, half the zones new and half old on the public
   release: rerun the failed jobs at once (what is there already is skipped). `publish_zips.gh` now tries again by itself.
+- **More than 100 releases (2026-12-26):** `releases?per_page=100` without paging no longer found `ticino-nightly` and `ticino-all-cdae`: the publishing run made an
+  empty draft with the same tag, copied all the zips, then stopped before the notes. Lookups go through `gh api --paginate ... | sed -n 1p` (not `head -1`:
+  with pipefail it ends the step with 141) and take a published release before a draft of the same tag. launcher.yml has three such lookups left.

@@ -8,4 +8,4 @@ zips=ticino-completo
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
 level=copy
-stamp=2026-12-26 09:50 the complete update: new roads and tunnels in 87 zones
+stamp=2026-12-26 10:20 again, the lookup of the release: the complete update: new roads and tunnels in 87 zones
