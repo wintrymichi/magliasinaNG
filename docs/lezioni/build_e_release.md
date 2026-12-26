@@ -190,3 +190,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - **More than 100 releases (2026-12-26):** `releases?per_page=100` without paging no longer found `ticino-nightly` and `ticino-all-cdae`: the publishing run made an
   empty draft with the same tag, copied all the zips, then stopped before the notes. Lookups go through `gh api --paginate ... | sed -n 1p` (not `head -1`:
   with pipefail it ends the step with 141) and take a published release before a draft of the same tag. launcher.yml has three such lookups left.
+- Discord news (2026-12-26): a dry run before the push makes raw.githubusercontent.com answer 404 for the pictures for some minutes, and a message can go out
+  without them. Push first, dry run until the pictures are in it, then send; a message without pictures is mended with `edit`, not sent again.
