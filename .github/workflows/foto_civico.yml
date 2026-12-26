@@ -1,0 +1,155 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the Ospedale Civico of Lugano and the
+# heart centre beside it, to model them by hand (2026-12-26): zips on the DRAFT release "foto-civico" (not public, never in
+# git). Started by beamng/verifica/civico/foto_stamp.txt.
+name: foto civico (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-6jynx5]
+    paths:
+      - beamng/verifica/civico/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view foto-civico >/dev/null 2>&1 || gh release create foto-civico --draft --target "$GITHUB_SHA" \
+            --title "foto-civico (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  # author and licence of the pictures used (the index of run 2 was cut off by its time limit): printed in the log
+  credits:
+    if: github.run_number > 2
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          curl -sS --retry 5 -A "map-photo-credits/1.0" "https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo%7Ccategories&iiprop=url%7Cextmetadata&pageids=193249773%7C60540781%7C60540929%7C204957497" |
+          jq -c '.query.pages[] | {pageid, title, cats: [.categories[]?.title], page: .imageinfo[0].descriptionurl} + (.imageinfo[0].extmetadata | {lic: .LicenseShortName.value, author: .Artist.value, date: .DateTimeOriginal.value, credit: .Credit.value, about: .ImageDescription.value})' | sed 's/^/CREDIT /'
+  photos:
+    if: github.run_number < 3
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: civico, x: 6430, y: 3030, r: 230, h: 200, hx: 260, hy: 260, cats: '"Ospedale Civico (Lugano)" "Ospedale Civico di Lugano" "Ospedale regionale di Lugano" "Cardiocentro Ticino" "Hospitals in Lugano" "Hospitals in Ticino" "Ospedale Civico, Lugano"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Survey
+        if: github.run_number == 1
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          N=${{ matrix.name }}
+          python site_survey.py "$RUNNER_TEMP/rilievo_$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.hx }} ${{ matrix.hy }}
+          cd "$RUNNER_TEMP" && zip -qr "rilievo_$N.zip" "rilievo_$N" && gh release upload foto-civico "rilievo_$N.zip" --clobber
+      - name: Photos
+        if: github.run_number == 1
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          N=${{ matrix.name }}
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr "foto_$N.zip" "$N" && gh release upload foto-civico "foto_$N.zip" --clobber
+      # Mapillary square by square (one large box came back empty), Commons by words with pauses (429 otherwise)
+      - name: Street by squares, Commons by words
+        if: always()
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+        run: |
+          cat > cerca.py <<'P'
+          import json, math, os, sys, time
+          from concurrent.futures import ThreadPoolExecutor
+          import requests
+          import foto_libere as fl
+          sp = fl.sp
+          CX, CY, HALF, STEP = 6430.0, 3030.0, 480, 120
+          tok = os.environ["MAPILLARY_TOKEN"].strip()
+          s = requests.Session()
+          s.headers.update(sp.UA)
+          out = sys.argv[1] + "/strada"
+          os.makedirs(out, exist_ok=True)
+          seen = {}
+          def cell(c):
+              a, b = sp.wgs(*c), sp.wgs(c[0] + STEP, c[1] + STEP)
+              for k in range(5):
+                  try:
+                      return sp.mapillary(s, (a[0], a[1], b[0], b[1]), tok)
+                  except Exception as e:
+                      err = str(e).replace(tok, "***")
+                      time.sleep(3 * (k + 1))
+              print("lost", c, err[:160], flush=True)
+              return []
+          cells = [(CX - HALF + i * STEP, CY - HALF + j * STEP) for i in range(2 * HALF // STEP) for j in range(2 * HALF // STEP)]
+          with ThreadPoolExecutor(4) as ex:
+              for c, got in zip(cells, ex.map(cell, cells)):
+                  print(c, len(got), flush=True)
+                  for p in got:
+                      seen[p["id"]] = p
+          keep = []
+          for p in seen.values():
+              p["x"], p["y"] = sp.local(p["lon"], p["lat"])
+              d = math.hypot(p["x"] - CX, p["y"] - CY)
+              off = abs((sp.bearing(p["x"], p["y"], CX, CY) - p["angle"] + 540) % 360 - 180)
+              if p["pano"] or off < 55 or d < 90:
+                  p["dist"], p["off"] = round(d, 1), round(off, 1)
+                  keep.append(p)
+          keep.sort(key=lambda p: p["dist"])
+          print(len(seen), "photos,", len(keep), "towards the hospital", flush=True)
+          keep = keep[:500]
+          with ThreadPoolExecutor(6) as ex:
+              ok = list(ex.map(lambda p: sp.fetch(p, out, s, CX, CY, tok), keep))
+          json.dump([{k: p.get(k) for k in ("id", "file", "x", "y", "angle", "pano", "date", "creator", "dist", "off")} for p, r in zip(keep, ok) if r],
+                    open(out + "/index.json", "w"), indent=0)
+          out = sys.argv[1] + "/commons"
+          os.makedirs(out, exist_ok=True)
+          def ask(**k):
+              for n in range(6):
+                  time.sleep(4 + 12 * n)
+                  try:
+                      r = s.get(fl.API, params={"action": "query", "format": "json", "prop": "imageinfo|coordinates", "iiprop": "url|extmetadata|mime",
+                                                "iiurlwidth": 1600, **k}, timeout=120)
+                      r.raise_for_status()
+                      return list((r.json().get("query", {}).get("pages") or {}).values())
+                  except Exception as e:
+                      print("again", str(e)[:80], flush=True)
+              return []
+          pages = []
+          for t in ("Ospedale Civico Lugano", "Ospedale Lugano", "Cardiocentro", "hospital Lugano", "Spital Lugano", "Rega Lugano helicopter hospital",
+                    "Lugano Molino Nuovo", "Lugano from Monte Bre", "Lugano from San Salvatore", "Massagno panorama", "Savosa", "Lugano skyline"):
+              got = ask(generator="search", gsrsearch=t, gsrnamespace=6, gsrlimit=30)
+              print(t, len(got), flush=True)
+              pages += [dict(p, q=t) for p in got]
+          pages += [dict(p, q="near") for p in ask(generator="geosearch", ggscoord="46.01797|8.95278", ggsradius=1200, ggslimit=50, ggsnamespace=6)]
+          best = {}
+          for p in pages:
+              ii = (p.get("imageinfo") or [{}])[0]
+              md = ii.get("extmetadata", {})
+              lic = fl.plain(md, "LicenseShortName")
+              if ii.get("thumburl") and ii.get("mime", "").startswith("image/") and fl.FREE.match(lic):
+                  best[p["pageid"]] = {"id": p["pageid"], "title": p["title"], "page": ii.get("descriptionurl"), "url": ii["thumburl"], "licence": lic,
+                                       "author": fl.plain(md, "Artist")[:200], "date": fl.plain(md, "DateTimeOriginal")[:10], "q": p.get("q")}
+          print(len(best), "pictures", flush=True)
+          got = [q for q in (fl.save(s, p, out) for p in best.values()) if q]
+          json.dump(got, open(os.path.join(out, "index_commons.json"), "w"), indent=1, ensure_ascii=False)
+          P
+          timeout 2400 python cerca.py "$RUNNER_TEMP/giro2" || true
+          cd "$RUNNER_TEMP" && zip -qr foto_giro2.zip giro2 && gh release upload foto-civico foto_giro2.zip --clobber

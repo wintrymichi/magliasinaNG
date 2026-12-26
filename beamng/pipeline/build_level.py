@@ -1167,6 +1167,7 @@ FINISH = [
     ("tamaro_linea", "rivera_linea", "linea_step", {"report": True}),   # the ropes, pylons and cabins of that gondola up to Alpe Foppa (two zones)
     ("gandria", "gandria", "gandria_step", {"report": True}),   # Gandria by hand: the houses in the water, San Vigilio, the landing stage and its terraces
     ("biasca", "biasca", "biasca_step", {"report": True}),   # Biasca by hand: San Pietro e Paolo, San Carlo, the houses along Via Lucomagno
+    ("ospedale_civico", "ospedale_civico", "ospedale_civico_step", {"report": True}),   # Lugano by hand: the Ospedale Civico, the heart centre, the helicopter pad
     ("stazioni_ticino", "stazioni_ticino", "stazioni_step", {"report": True}),   # Ticino zones: the stations of Lugano, Bellinzona, Locarno, Chiasso, Mendrisio by hand
     ("cadenazzo", "cadenazzo", "cadenazzo_step", {"report": True}),   # Cadenazzo by hand: the Cantonale round the new traffic lights, junction, portals, houses
     ("trevano", "trevano", "trevano_step", {"report": True}),   # the campus of Trevano by hand: professional school, former Centro studi, lower secondary school

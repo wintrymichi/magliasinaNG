@@ -2358,6 +2358,21 @@ whole flat-roofed buildings volume by volume. Zone ti_1_0, only buildings.
   centres on the map before starting the photo workflow. A download started in the background after `mkdir && cd` landed in the repository.
 - After changing an outline in `melide_case.py` or the fence, write `melide.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
 - Not modelled: the causeway's roads and bridges (rebuilt by the roads round of v38), the slatted fence beside the maintenance centre, the trains do not move.
+## The Ospedale Civico of Lugano (2026-12-26, `ospedale_civico`)
+
+- **The place guessed from memory was 500 m off**: found as the tallest building of the level (`level_shapes`), checked on the orthophoto afterwards.
+- `civico_kit.py` builds a complex out of blocks (frame polygon, roof height, a function that draws one side): it finds by itself which walls show and
+  from what height. Two blocks that end in the SAME plane both drew the wall there (slot windows of the podium over the bands of the tower): now
+  only the higher one does.
+- An open ground floor needs a cross wall where it meets the neighbour, otherwise the sky shows through its end.
+- A lettering beside a picture with a coloured ground bleeds in the atlas (red dashes round the letters from far away): leave empty rows round it.
+- The helicopter pad was laid at the height of the lawn: the stone wall along the road (0.5 m higher) came up through it.
+- Cameras of `perf_view.py`: the hill beside the hospital rises 10 m in 20 m, seven street views were under the ground (green ceiling, sky below). Ask
+  `Terrain.at` for the ground at the eye first.
+- **Photo workflow**: one large Mapillary box came back empty (ask square by square); Wikimedia answers 429 without pauses; the script hit its
+  own time limit BEFORE writing the index of the pictures, so the credits were lost: write the index after every search. Author and licence of
+  known files need only one request with `pageids` (job `credits` of `foto_civico.yml`).
+- `tre.area_of` takes one polygon: an outline of two pieces (a shed apart) stopped the step after the shapes were written.
 
 ## Only the changed buildings, without building the zone again (2026-12-25, michi's ask; `swap_buildings.py`)
 
