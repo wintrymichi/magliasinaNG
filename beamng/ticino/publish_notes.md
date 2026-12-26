@@ -36,7 +36,8 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 - Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
-- In the other towns too the last buildings appear a little after you arrive.
+- In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
+  can be missing for up to half a minute.
 - Some spawn points stand in awkward places.
 - The game takes longer to start with all the zones in mods (it mounts every zip).
 

@@ -151,3 +151,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - **Look at the pictures of a drive yourself, not only at its numbers.** The report said "no fall, 0 jumps" for the exit of the Gotthard;
   the picture showed the car against a wall across the tunnel. The numbers had it too: speed 0 and "pushed" for the last 7 seconds.
   A drive that ends before its time is up is a fault to explain.
+- Pictures (2026-12-26): move the camera only once the file of the last picture is on the disk, or every picture shows the next place; freeze the car
+  (`controller.setFreeze(1)`) while taking them, it rolls away. The 30 fps cap also slows the streamer, whose work is counted per frame: after a jump the
+  far ground was still missing after 30 s (sky between the trees above Bellinzona). Wait until the log says `far ground ... 0 to make` before a far view.
