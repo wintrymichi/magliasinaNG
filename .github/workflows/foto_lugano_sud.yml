@@ -1,0 +1,62 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the shopping centres of Grancia (Centro Lugano
+# Sud) and what stands round them, to model them by hand (2026-12-25): zips on the DRAFT release "foto-lugano-sud" (not public, never in
+# git). Started by beamng/verifica/lugano_sud/foto_stamp.txt.
+name: foto lugano sud (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-4n5z6n]
+    paths:
+      - beamng/verifica/lugano_sud/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-lugano-sud >/dev/null 2>&1 || gh release create foto-lugano-sud --draft --target "$GITHUB_SHA" \
+            --title "foto-lugano-sud (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_lugano_sud" 4480 -1950 240 480
+          cd "$RUNNER_TEMP" && zip -qr dati_lugano_sud.zip dati_lugano_sud
+          gh release upload foto-lugano-sud dati_lugano_sud.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          while read n x y r h; do
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-lugano-sud "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          nord 4560 -1560 135 135
+          park 4560 -1800 135 135
+          centro 4510 -1960 135 135
+          tondo 4540 -2070 120 120
+          ikea 4440 -2230 135 135
+          sud 4360 -2400 135 135
+          ovest 4310 -1850 135 135
+          ovest2 4300 -2130 135 135
+          L
