@@ -1,5 +1,5 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
-# 2026-12-26: the last three zones of v38 and the final base
-ti_1_0
-ti_1_m1
-ti_m1_2
+# 2026-12-26: buildings opened over the road tunnels (Gotthard at Göschenen, San Bernardino)
+ti_m3_9
+ti_3_7
+ti_m2_6
