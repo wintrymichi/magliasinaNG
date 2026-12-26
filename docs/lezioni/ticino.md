@@ -2331,3 +2331,25 @@ Errors on the way:
   build into the draft of the final zones (2026-12-25, cancelled after 20 s). Push the merge alone with `[skip ci]`, then the next commit.
 - A base stopped with `HTTP Error 404` while it read a zone's zip: a zone build was replacing that zip in the same minutes (2026-12-25). Repeat the
   base; the final one starts only when no zone is still being uploaded.
+
+## The Gotthard Pass by hand (2026-12-26, step `gottardo`; renders and tests only, not seen in the game)
+
+- Files: `gottardo.py` (step), `gottardo_kit.py` (roofs as the lower of planes, walls, materials), `gottardo_case.py` (ten buildings),
+  `gottardo_dintorni.py` (monuments, chapel of the dead, square, snow wall), `gottardo_laghi.py`, `gottardo_rocce.py`. Zone ti_m3_8, goes on
+  a finished zone with `swap_buildings.py ROOT --steps gottardo` in 18 s. Photos: `docs/gottardo_foto.md`.
+- **Small lakes have no water in ANY zone**: water.build fills only the largest one, the others are bare ground with the lake's outline.
+  `gottardo_laghi.lakes(root, box)` digs the bed and puts the water blocks for every OSM lake in a box; it has nothing of the Gotthard in
+  it and can be used elsewhere.
+- At 2,100 m the forest steps had put trees and shrubs; the step takes the trees above 1,950 m out in its box.
+- The survey draws terraces, court walls and snow walls as houses of their own, not as parts of the house: cutting by the house's
+  outline left strips standing (a salmon wall before the hotel, ends of the barracks). After the first run list what is left of the old
+  shapes in the place, by connected pieces, and give the houses an extra area to cut (`OLD`).
+- Two huts and the chapel of the dead were first placed by eye from the orthophoto, 2 to 5 m off: take the position from the
+  survey's own pieces, which stand in the level.
+- Boulders: the height of the ground at the stone's centre is not enough, on a slope the low side floats. Take the lowest ground under
+  the stone's width.
+- render3d drew `italy_rockface_*` forest items as 10 m trees (unknown name = tree). They are lumps of their true box now
+  (render3d_models.py), so rock steps can be judged in the renders.
+- gottardo.py alone on a compiled level cuts nothing, because the houses are .cdae: always through swap_buildings.py.
+- Wikimedia Commons answers 429 after some tens of pictures: foto_libere.py waits and goes on. A run without the wait gave a
+  release with half the photos and no error.
