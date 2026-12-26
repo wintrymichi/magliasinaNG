@@ -5,7 +5,6 @@ airolo_kit.Survey. Run once by hand, not by the build:
 
 HOUSES.json: {number: outline (level x, y) from OpenStreetMap}. Of every house: `poly`, the ring of the survey's own walls that fill
 that outline (the outline itself where they do not close), and `roof`, the triangles of its roof."""
-import glob
 import json
 import os
 import sys

@@ -27,6 +27,7 @@ PIODE, TILES = "bld_roof_piode", "bld_roof_tegole"
 gk.MEAN.setdefault(TILES, (176.0, 120.0, 100.0))
 gk.TILE.setdefault(TILES, 3.0)
 STONE = (168, 164, 156)
+CANOPIES = ("422", "372")        # the station's open roofs: no neighbour that hides a wall
 _data = {}
 
 
@@ -87,6 +88,71 @@ class Survey:
                 seen.setdefault(k, []).append((a, b, pln))
         return [v[0] for k, v in seen.items() if len(v) == 1 and k[0] != k[1]]
 
+    def steps(self):
+        """The edges where one roof ends above another: [((a, b), upper plane, lower plane)], b - a with the lower on the right."""
+        key = lambda p: (round(p[0], 1), round(p[1], 1))
+        seen, out = {}, []
+        for t, pln in zip(self.T, self.pl):
+            for i in range(3):
+                a, b = t[i], t[(i + 1) % 3]
+                seen.setdefault(tuple(sorted((key(a), key(b)))), []).append((a, b, pln))
+        at = lambda q, p: q[0] * p[0] + q[1] * p[1] + q[2]
+        for v in seen.values():
+            if len(v) != 2 or np.hypot(*(v[0][1] - v[0][0])[:2]) < 0.15:
+                continue
+            (a, b, p), (c, d, q) = v
+            mid = (a + b)[:2] / 2
+            if abs(at(p, mid) - at(q, mid)) > 0.25:
+                out.append(((a, b), p, q) if at(p, mid) > at(q, mid) else ((c, d), q, p))
+        return out
+
+    def risers(self, least=0.25):
+        """The walls between a roof and a lower one of the same house: Sides that look to the lower roof. The edges of the
+        triangles that go on in one line are one wall."""
+        at = lambda q, p: q[0] * p[0] + q[1] * p[1] + q[2]
+        E = [(a[:2], b[:2]) for (a, b), _, _ in self.steps()]
+        for a, b, p in self.loops():
+            L = np.hypot(*(b - a)[:2])
+            if L > 0.15:
+                e = (b - a)[:2] / L
+                mid = (a + b)[:2] / 2
+                low = self.z(mid + 0.1 * np.array([e[1], -e[0]]))
+                if low is not None and low < at(p, mid) - least:
+                    E.append((a[:2], b[:2]))
+        out = []
+        while E:
+            a, b = E.pop()
+            e = (b - a) / np.hypot(*(b - a))
+            grown = True
+            while grown:
+                grown = False
+                for i, (c, d) in enumerate(E):
+                    f = (d - c) / np.hypot(*(d - c))
+                    if e @ f < 0.996 or abs(e[0] * (c - a)[1] - e[1] * (c - a)[0]) > 0.12:
+                        continue
+                    if (c - a) @ e < (b - a) @ e + 0.3 and (d - a) @ e > -0.3:      # it touches or overlaps
+                        a, b = min((a, c), key=lambda p: p @ e), max((b, d), key=lambda p: p @ e)
+                        E.pop(i)
+                        grown = True
+                        break
+            out.append(Side(a, b))
+        return out
+
+    def between(self, s, step=0.3):
+        """The outline (s, z) of the wall on a Side of risers(): from the lower roof up to the upper one."""
+        x = np.linspace(0.0, s.L, max(3, int(s.L / step) + 1))
+        up, lo = [], []
+        for t in np.clip(x, 0.06, max(0.06, s.L - 0.06)):
+            hi, lw = self.z(s.uv(t, -0.12)), self.z(s.uv(t, 0.12))
+            up.append(hi)
+            lo.append(lw if lw is not None else self.z(s.uv(t, 0.4)))
+        ok = [k for k in range(len(x)) if up[k] is not None and lo[k] is not None]
+        if len(ok) < 2:
+            return None
+        up, lo = (np.interp(x, x[ok], [v[k] for k in ok]) for v in (up, lo))
+        g = Polygon([*zip(x, lo - 0.25), *zip(x[::-1], np.maximum(up, lo - 0.2)[::-1])]).buffer(0)
+        return g.simplify(0.05) if g.area > 0.05 else None
+
     def build(self, m, mat, col, trim=(92, 78, 66), soffit=(140, 118, 96), th=0.16):
         c, tl = hue(mat, col), gk.TILE[mat]
         for t, (a, b, _) in zip(self.T, self.pl):
@@ -102,6 +168,10 @@ class Survey:
             free = self.blocked is None or not self.blocked.contains(Point(*mid))
             z = lambda p: pa * p[0] + pb * p[1] + pc
             p, q = a[:2], b[:2]
+            low = self.z(a[:2] / 2 + b[:2] / 2 + 0.1 * o)
+            if low is not None and low < z(mid) - 0.25:           # this rim stands over another roof of the house: risers()
+                m.face(PLASTER, (*p, z(p) - th), (*q, z(q) - th), (*q, z(q)), (*p, z(p)), (*o, 0), pl(trim), 4.0)
+                continue
             if free and self.over and self.z(mid) is None:
                 p1, q1 = p + o * self.over - e * 0.02, q + o * self.over + e * 0.02
                 for t in ((p, p1, q1), (p, q1, q)):
@@ -121,6 +191,15 @@ class Survey:
         m.tri(PLASTER, [m.F.W(p[0], p[1], p[2] - th) for p in t[::-1]], -np.array([-a, -b, 1.0]) / f, [(p[0] / 4, p[1] / 4) for p in t[::-1]], pl(soffit))
 
 
+def from_roof(roof, over=0.35, blocked=None):
+    """A Survey of the planes of a gottardo_kit.Roof (made with over=0)."""
+    T = []
+    for g, (a, b, c, *_) in roof.faces():
+        for t in shapely.constrained_delaunay_triangles(g).geoms:
+            T.append([(x, y, a * x + b * y + c) for x, y in np.array(t.exterior.coords)[:3]])
+    return Survey(T, over, blocked)
+
+
 class Casa(_Casa):
     """A house of the survey: N its key in airolo_case.json."""
     F = FRAME
@@ -132,7 +211,7 @@ class Casa(_Casa):
         if self.N is not None:
             d = data()["case"][str(self.N)]
             self.P = gk.ccw(uv(*d["poly"]))
-            others = [uv(*q["poly"]) for k, q in data()["case"].items() if k != str(self.N)]
+            others = [uv(*q["poly"]) for k, q in data()["case"].items() if k != str(self.N) and k not in CANOPIES]
             self.near = shapely.unary_union([Polygon(q) for q in others if Polygon(q).distance(Polygon(self.P)) < 3.0])
             T = np.asarray(d["roof"], float).reshape(-1, 3, 3)
             T[..., 0] -= ORIGIN[0]
@@ -188,4 +267,4 @@ def rows(top, bottom, floor=2.85):
     return out
 
 
-__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE"]
+__all__ = ["METAL", "SHEET", "SLATE", "SMOOTH", "PIODE", "TILES", "Side", "box", "rect", "sk", "Casa", "Survey", "uv", "rows", "MADE", "from_roof"]
