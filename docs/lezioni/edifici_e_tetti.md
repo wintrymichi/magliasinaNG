@@ -176,7 +176,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - **Another city**: its box in `dati/citta.json`, its buildings in `dati/citta_gwr.json.gz` (`lugano_dati.yml` makes the extract), then the step on the zone.
 - **On a finished zone**: `swap_buildings.py ROOT --steps citta` (4 min; `swap_buildings.yml` too). It is made once, from the old walls: a second run needs a
   fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
-- **Weight**: near level 9.3 M triangles in, 12 M (of all levels) of old walls, openings, relief and case_auto pieces out; see the table in ticino.md.
+- **Weight** (eight views in the city, buildings only, 70 degrees, 2.3 km): triangles 0.90-1.64 M before, 0.61-0.90 M after; draw calls 206-283 before,
+  274-375 after. All pieces of all houses: 9.5 M near triangles in, 13.3 M (all levels) out. Not measured in the game yet.
 - **Colours**: 5 to 11 tones per kind chosen by eye from the photos, never `facade_colors.json`. Small houses in the city keep their hue, chroma at most 0.42.
 
 Errors on the way:
@@ -188,3 +189,7 @@ Errors on the way:
 - Neighbours of hand-made houses were left out because their plans touch: a house is left alone from 20 % overlap on.
 - Renders taken while the step was still running showed floating roofs (walls out, new ones not in yet). Wait for the end of the log.
 - One process took 129 s to sort the houses: plans, facades and tiles run in a fork pool now.
+- Tiles of 128 m with the walls' own materials at every distance: three times the draw calls of the old houses (624 for 206). Tiles of 192 m, and from 200 m on
+  everything but the railings on one material (the picture of the storeys, whose white takes the wall's colour).
+- A gable under a glass vault vanished: the survey has it facing inwards. `bld_plaster` is drawn from both sides, the new brick and panels were not.
+- The relief step closed some walls with plaster pieces (over 3 m2): they went with the trim. They stay now, in the house's tone.

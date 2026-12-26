@@ -26,7 +26,8 @@ It works on a FINISHED level (.cdae shapes), a zone out of the drafts or the las
 Out go the walls, openings and plinths of those houses in every detail level, with the pieces of case_auto, relief,
 details and extras on them; the collision shapes stay as they are. In come buildings/citta/bld_citta_*.cdae, one per
 TILE m tile, in the group of the houses (streamed and drawn far away like them, farbld.py reads their walls), three
-levels: all pieces to NEAR m; walls, balconies and one strip of windows per storey to MID m; without balconies beyond.
+levels: all pieces to NEAR m; walls, balconies and one strip of windows per storey to MID m; without balconies beyond
+(one material from NEAR on: one or two draw calls a tile).
 Not idempotent: refuses a level that has its shapes.
 """
 import argparse
@@ -52,17 +53,19 @@ DATI = os.path.join(PROJECT, "dati")
 CITIES = os.path.join(DATI, "citta.json")
 GWR = os.path.join(DATI, "citta_gwr.json.gz")
 D = "art/shapes/buildings/citta"
-TILE = 128.0
-NEAR, MID = 170.0, 420.0            # m from the middle of a tile
+TILE = 192.0                        # m (128 m made three times the draw calls of the old houses; 384 m is the streamer's tile)
+NEAR, MID = 200.0, 450.0            # m from the middle of a tile
 WALLS = ("bld_plaster", "bld_stone", "bld_ashlar")
 PIECES = ("buildings/case_auto", "buildings/relief", "buildings/details", "buildings/extras")
 CHROMA = 0.42                       # (max - min) / max of a wall's colour
+GABLE = 3.0                         # m2: a plaster piece of the relief this large is a wall, not trim
 REACH = 2.7                         # m in front of a wall: its balconies, frames, pipes
 KEEP_KLAS = {1241, 1242, 1251, 1252, 1261, 1262, 1265, 1271, 1272, 1273}     # stations, garages, industry, churches, monuments
 OFFICE = {1211, 1212, 1220, 1230, 1231, 1263, 1264, 1130}
 MIN_HIGH, MIN_HIGH_WIDE, WIDE = 11.0, 8.5, 300.0     # m to the eaves; m2
 WALL_TILE = {"bld_plaster": 5.0, "bld_ashlar": 3.0, "bld_brick": 2.0, "bld_panel": 3.0}
-MEAN = {"bld_plaster": 0.885, "bld_ashlar": 0.59, "bld_brick": 0.80, "bld_panel": 0.92}
+MEAN = {"bld_plaster": 0.885, "bld_ashlar": 0.59, "bld_brick": 0.80, "bld_panel": 0.92, "mp_citta_glass": 0.74, "mp_citta_cloth": 0.92}
+WHITE = (0.02, 1 - 0.06 / len(art.ROWS))      # a spot of the picture of the storeys with nothing but wall
 
 
 # ------------------------------------------------------------------ the kinds of house
@@ -303,6 +306,14 @@ class Sheet:
         xy = self.o + q[..., :1] * self.a + q[..., 2:3] * self.n
         return np.concatenate([xy, q[..., 1:2]], -1)
 
+    def add(self, level, mat, W, uv, col):
+        """Beyond the near level all but the railings goes on the picture of the storeys (its white: the colour alone), so
+        a tile is one or two draw calls."""
+        if level and mat not in ("mp_citta_rows", "mp_citta_rails"):
+            col = np.clip(np.asarray(col, float) * MEAN.get(mat, 1.0), 0, 1)
+            uv, mat = np.broadcast_to(WHITE, np.asarray(uv).shape), "mp_citta_rows"
+        self.parts[level, mat].append((W, uv, col))
+
     def quads(self, levels, mat, Q, uv, col):
         """Q (k, 4, 3) corner by corner, counter-clockwise from outside."""
         Q = np.asarray(Q, float).reshape(-1, 4, 3)
@@ -314,7 +325,7 @@ class Sheet:
         k = [0, 1, 2, 0, 2, 3]
         t = W[:, k].reshape(-1, 3, 3), uv[:, k].reshape(-1, 3, 2), np.repeat(col, 2, 0)
         for lv in levels:
-            self.parts[lv, mat].append(t)
+            self.add(lv, mat, *t)
 
     def rects(self, levels, mat, R, uv, col, d):
         """R (k, 4) u0, z0, u1, z1 at depth d; uv (k, 4) or one: u0, v0, u1, v1."""
@@ -353,7 +364,7 @@ class Sheet:
         T[turn] = T[turn][:, ::-1]
         W = self.world(np.concatenate([T, np.full((*T.shape[:2], 1), d)], -1))
         for lv in levels:
-            self.parts[lv, mat].append((W, T / WALL_TILE[mat], np.broadcast_to(np.asarray(col, float), (len(T), 3))))
+            self.add(lv, mat, W, T / WALL_TILE[mat], np.broadcast_to(np.asarray(col, float), (len(T), 3)))
 
 
 def tint(rgb, mat=None):
@@ -405,7 +416,7 @@ class House:
     shops = property(lambda self: _S["shops"])
 
     def __init__(self, P, plan, rec):
-        self.plan, self.rec = plan, rec
+        self.plan, self.rec, self.extra = plan, rec, None
         c = plan.centroid
         self.dice = Dice(f"{round(c.x)}:{round(c.y)}")
         self.F, self.rest = facades_of(P)
@@ -434,14 +445,19 @@ class House:
     def height(self):
         return self.eaves - self.z0
 
-    def dress(self, sh):
+    def choose(self):
+        """The style of the house, the same whoever asks."""
         rec = self.rec or {}
         d = self.dice
         year = rec.get("gbauj")
         if not year and rec.get("gbaup"):
             year = {8011: 1910, 8012: 1930, 8013: 1955, 8014: 1965, 8015: 1975, 8016: 1983, 8017: 1988, 8018: 1993,
                     8019: 1998, 8020: 2003, 8021: 2008, 8022: 2013, 8023: 2018}.get(rec["gbaup"])
-        s = self.s = style(kind_of(year, rec.get("gklas"), d), d)
+        return style(kind_of(year, rec.get("gklas"), d), d)
+
+    def dress(self, sh):
+        rec = self.rec or {}
+        s = self.s = self.choose()
         n = max(1, round((self.height - s["ground"] - 0.4) / s["floor"]))
         fl = rec.get("gastw")
         if fl and fl > 1 and 2.7 <= (self.height - s["ground"] - 0.4) / (fl - 1) <= 4.2:
@@ -458,10 +474,13 @@ class House:
             f = None if front is None else float(nr @ front)
             role = "side" if f is None or abs(f) < 0.7 else "front" if f > 0 else "back"
             self.facade(sh, o, a, nr, F, role, i)
+        if self.extra is not None:                             # gables and other pieces of wall the survey has apart
+            self.rest = np.concatenate([self.rest, self.extra])
         if len(self.rest):
             sh.frame(np.zeros(2), np.array([1.0, 0.0]), np.array([0.0, 1.0]))
             W = self.rest
-            sh.parts[0, "bld_plaster"].append((W, W[:, :, [0, 2]] / 5.0, np.broadcast_to(tint(s["tone"], "bld_plaster"), (len(W), 3))))
+            for lv in range(3):
+                sh.add(lv, "bld_plaster", W, W[:, :, [0, 2]] / 5.0, np.broadcast_to(tint(s["tone"], "bld_plaster"), (len(W), 3)))
         return s["kind"]
 
     def facade(self, sh, o, a, nr, F, role, idx):
@@ -583,7 +602,7 @@ class House:
         # far: one strip of windows a storey
         for r_, u0, u1, z, z1, nw in strips:
             v0, v1 = art.row_v(r_)
-            sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), tone_far(s, wall), 0.04)
+            sh.rects((1,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), tone_far(s, wall), 0.08)
             sh.rects((2,), "mp_citta_rows", [(u0, z, u1, z1)], (0, v0, nw / 4, v1), tone_far(s, wall), 0.15)
         self.balconies(sh, balc, s, d, bw, idx)
         # bands, cornice, plinth
@@ -758,7 +777,7 @@ class Segments:
         nr = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])
         ln = np.maximum(np.linalg.norm(nr, axis=1), 1e-9)
         ok = np.abs(nr[:, 2]) < 0.1 * ln
-        P, self.mine, self.n = P[ok], mine[ok], (nr / ln[:, None])[ok][:, :2]
+        P, self.mine, self.n = P[ok], mine[ok], (nr / ln[:, None])[ok][:, :2]        # mine: 0 or the number of the house
         t = np.stack([-self.n[:, 1], self.n[:, 0]], 1)
         s = np.einsum("tcd,td->tc", P[:, :, :2], t)
         i, j, r = s.argmin(1), s.argmax(1), np.arange(len(P))
@@ -766,8 +785,19 @@ class Segments:
         self.z0, self.z1 = P[:, :, 2].min(1), P[:, :, 2].max(1)
         self.tree = shapely.STRtree(self.lines)
 
+    def normals(self, P):
+        """The normals of the triangles P and of the wall nearest to each."""
+        n = np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0])[:, :2]
+        j = self.tree.nearest(shapely.points(P.mean(1)[:, :2]))
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9), self.n[j]
+
     def owner(self, c, reach=REACH):
         """For points (k, 3): (0 nobody's wall within reach, 1 a wall that stays, 2 one that goes; how far)."""
+        who, dist = self.house(c, reach)
+        return np.minimum(who, 2), dist
+
+    def house(self, c, reach=REACH):
+        """As owner, but 1 + the number of the house."""
         out, dist = np.zeros(len(c), int), np.full(len(c), np.inf)
         if not len(c):
             return out, dist
@@ -838,8 +868,19 @@ def _strip(args):
                 np.maximum.at(x1, lab, W[:, :, :2].max(1))
                 bad &= (x1 - x0).max(1) < 1.0
             if "/relief/" in path:
-                up = c[:, 2] > top - 0.6
-                bad &= ~up
+                bad &= c[:, 2] <= top - 0.6
+                # walls the relief step closed (the gable under a vault, the end of a shed roof) stay, in the house's tone
+                nr = np.cross(W[:, 1] - W[:, 0], W[:, 2] - W[:, 0]) / 2
+                area = np.linalg.norm(nr, axis=1)
+                big = np.bincount(lab, area * (np.abs(nr[:, 2]) < 0.1 * area) * (mat == "bld_plaster")) > GABLE
+                if (bad & big).any() and m["colors"][0] == len(V):
+                    who, _ = seg.house(c)
+                    C = np.frombuffer(m["colors"][2], np.uint8).reshape(-1, 4).copy()
+                    for i in np.flatnonzero(bad & big):
+                        C[np.unique(T[lab == i]), :3] = np.round(tint(_S["tones"][who[i] - 2], "bld_plaster") * 255)
+                        total += 1
+                    m["colors"] = (*m["colors"][:2], C.tobytes())
+                bad &= ~big
             gone = bad[lab]
         total += _calm(m, W, T, mat, roof | gone, shell)
         if gone.any():
@@ -941,11 +982,12 @@ def materials():
     out = [m("mp_citta_atlas", "t_citta_atlas", roughness_map=f"{L}/t_citta_atlas_r.data.png"),
            m("mp_citta_lit", "t_citta_atlas", roughness_map=f"{L}/t_citta_atlas_r.data.png"),
            m("mp_citta_glass", "t_citta_glass", 0.2, double_sided=True),
-           m("mp_citta_rows", "t_citta_rows", 0.6),
+           m("mp_citta_rows", "t_citta_rows", 0.6, double_sided=True),
            m("mp_citta_rails", "t_citta_rails", 0.5, alpha_test=90, double_sided=True, ground_type="METAL"),
            m("mp_citta_cloth", "t_citta_cloth", 0.9, double_sided=True),
-           m("bld_brick", "t_bld_brick_b", 0.9, normal_map=f"{L}/t_bld_brick_nm.normal.png"),
-           m("bld_panel", "t_bld_panel_b", 0.6, normal_map=f"{L}/t_bld_panel_nm.normal.png")]
+           # the walls from both sides, as bld_plaster: some gables of the survey face inwards
+           m("bld_brick", "t_bld_brick_b", 0.9, normal_map=f"{L}/t_bld_brick_nm.normal.png", double_sided=True),
+           m("bld_panel", "t_bld_panel_b", 0.6, normal_map=f"{L}/t_bld_panel_nm.normal.png", double_sided=True)]
     for q, pic in ((out[1], "t_citta_atlas_e"), (out[3], "t_citta_rows_e")):
         q["Stages"][0].update(emissiveMap=f"{L}/{pic}.color.png", emissiveFactor=[1, 1, 1], instanceEmissive=True)
     out[4]["Stages"][0]["opacityMap"] = f"{L}/t_citta_rails_o.data.png"
@@ -1063,8 +1105,8 @@ def citta_step(root, report=None, only=None, workers=3):
     if not houses:
         return 0
     mine = np.zeros(len(P), int)
-    for h in houses:
-        mine[h.ix] = 1
+    for i, h in enumerate(houses):
+        mine[h.ix] = i + 1
     tiny = np.zeros(len(P), bool)
     if small:
         tiny[np.concatenate(small)] = True
@@ -1072,9 +1114,18 @@ def citta_step(root, report=None, only=None, workers=3):
     for h in houses:
         c = h.plan.centroid
         tiles[int(c.x // TILE), int(c.y // TILE)].append(h)
-    _S.update(tiles=tiles, seg=Segments(P[~tiny], mine[~tiny]), high=high, ground=ground, gone=_key(P[mine == 1]), small=_key(P[tiny]))
+    _S.update(tiles=tiles, seg=Segments(P[~tiny], mine[~tiny]), high=high, ground=ground, gone=_key(P[mine > 0]), small=_key(P[tiny]))
+    _S["tones"] = [h.choose()["tone"] for h in houses]
     _S["town"] = want.difference(skip)
     shapely.prepare(_S["town"])
+    # small pieces of wall in the plane of a treated wall (gables) are written with the house
+    ix = np.flatnonzero(tiny)
+    nr = np.cross(P[ix, 1] - P[ix, 0], P[ix, 2] - P[ix, 0])
+    ix = ix[np.abs(nr[:, 2]) < 0.05 * np.maximum(np.linalg.norm(nr, axis=1), 1e-9)]
+    who, _ = _S["seg"].house(P[ix].mean(1), 0.12)
+    flush = np.abs(np.einsum("ij,ij->i", *_S["seg"].normals(P[ix]))) > 0.99
+    for i in np.unique(who[(who > 1) & flush]):
+        houses[i - 2].extra = P[ix[(who == i) & flush]]
     # the pieces out
     todo = [(root + o["shapeName"], o["position"], True) for o in shell if reach.contains(shapely.Point(o["position"][:2]))]
     for g in PIECES:

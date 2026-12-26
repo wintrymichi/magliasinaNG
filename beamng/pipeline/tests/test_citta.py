@@ -64,7 +64,7 @@ def test_near_wall_is_cut_open_exactly_at_the_windows(town):
     area = lambda T: np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2
     south = lambda T: T[(np.abs(T[:, :, 1]) < 1e-6).all(1)]
     near = area(south(np.concatenate([t[0] for t in sh.parts[0, "bld_plaster"]])))
-    whole = area(south(np.concatenate([t[0] for t in sh.parts[1, "bld_plaster"]])))
+    whole = area(south(np.concatenate([t[0] for t in sh.parts[2, "mp_citta_rows"]])))
     glass = np.concatenate([t[0] for m in ("mp_citta_atlas", "mp_citta_lit") for t in sh.parts[0, m]])
     glass = area(glass[(np.abs(glass[:, :, 1] - h.s["recess"]) < 0.2).all(1) & (glass[:, :, 1] > 0).all(1)])
     assert abs(whole - 24 * 21) < 0.5 and abs(near + glass - whole) < 0.5
@@ -85,6 +85,10 @@ def test_tile_shape(town):
     assert len(size) == 3 and size[0] > size[1] > size[2] == 2 and tri[0] > tri[1] > tri[2] > 0 and sum(kinds.values()) == 1
     names = {m["name"] for m in d["materials"]}
     assert names <= {m["name"] for m in citta.materials()} | {"bld_plaster"}
+    assert {m for lv, m in house(town[0])[2].parts if lv == 2} == {"mp_citta_rows"}
+    rows, _ = art.rows()
+    x, y = int(citta.WHITE[0] * rows.width), int((1 - citta.WHITE[1]) * rows.height)
+    assert rows.getpixel((x, y)) == (255, 255, 255)
     # far away the walls count for the house's foot and colour (farbld.py)
     import farbld
     roof, _, wp, _ = farbld.shape_parts(data, [64.0, 64.0, 0.0])
@@ -93,7 +97,7 @@ def test_tile_shape(town):
 
 def test_owner_of_a_piece(town):
     P, Q = town
-    seg = citta.Segments(np.concatenate([P, Q]), np.r_[np.ones(len(P), int), np.zeros(len(Q), int)])
+    seg = citta.Segments(np.concatenate([P, Q]), np.r_[np.full(len(P), 7), np.zeros(len(Q), int)])
     who, far = seg.owner(np.array([[10, -1.2, 8], [30, -1.2, 8], [10, -1.2, 25], [10, -9, 8]], float))
     assert who.tolist() == [2, 1, 0, 0] and abs(far[0] - 1.2) < 1e-6
 
