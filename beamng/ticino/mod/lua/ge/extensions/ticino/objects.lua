@@ -128,6 +128,10 @@ M.FAR_ONCE = true
 -- before. 0: as before.
 M.SPLIT_MS = 2
 M.SPLIT_TILES = 2
+M.HOUSES_AHEAD = 1.5       -- rings: the houses beyond the near ring come this much before the rest of their ring. In
+                           -- Lugano 2,500 of the 9,200 objects round the car are houses, and until a tile's are all
+                           -- made its far houses (plain walls) stay over them: 130 such tiles a minute after a jump
+                           -- (PC 2026-12-26). The dressing, roads and walls of those rings follow. 0: ring by ring
 M.WAVE_DEL_AT = 99         -- objects that went out of range (and only drew) are deleted after every new one is made:
                            -- at 33 m/s the deletions took their share of the bursts while 2,776 objects waited (PC
                            -- flight 2026-10-30, 1,620 live of ~3,400); was 1.5 (after the rings 0 and 1)
@@ -538,6 +542,7 @@ local function prio(op, new)
   local l = S.live[op[1]]
   if (l and l.col or false) ~= c1 then return -1 end
   if not want then return M.WAVE_DEL_AT end
+  if d > 1 and e.g == M.FAR_BLD_GROUP then return math.max(1.1, d - M.HOUSES_AHEAD) end
   return d
 end
 

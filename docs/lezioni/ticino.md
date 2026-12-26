@@ -3029,3 +3029,16 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - **drive_check on the swapped zones** (compare with the list of the full build) shows where a hand-made house stands in the carriageway. 2026-12-26: only narrow lanes
   (Locarno north of the Piazza Grande 3.3 m free, Mendrisio Santo Stella 2.3 m at a post, x 9500, y -13278), flights of steps and squares without cars.
 - **20 jobs at a time on GitHub for all the threads together:** a round of zones with `max-parallel: 20` keeps every short job in the queue for hours. Leave eight free.
+
+## Plain walls in front of real houses after a jump (2026-12-26)
+
+- PC test of version 1: a minute after a jump 90 to 130 tiles still had their far houses (plain walls) over the real ones, and at
+  Bellinzona and Locarno some stood right in front of the camera for 30 to 60 s. No fault of the drop: a far tile goes when ALL its
+  streamed houses are made (`bldMade`), and the queue made each ring's houses mixed with its walls, dressing, road pieces and lamps.
+  Counted on the published tiles round the centre of Lugano: 9,200 objects, 2,500 of them houses; about 40 objects a second in the
+  first 30 s, 13 a second after that.
+- `objects.lua` HOUSES_AHEAD (1.5 rings): beyond the near ring the houses come before the rest of their ring and of the one before.
+  Rings 2 and 3 have all their houses after ~2,200 objects instead of ~4,800. Test `tests/houses_ahead.lua`. NOT measured in the
+  game yet: look at "far houses ... over real ones" 10, 30 and 60 s after the jumps to Lugano, Bellinzona and Locarno.
+- The object tiles (`tiles/o_*.json`) are in the LAST zip of a zone (`ticino_ti_1_0_2.zip`), not in the base: read them with HTTP
+  ranges (zipfile on a seekable reader), in seconds, instead of downloading 2 GB.
