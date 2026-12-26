@@ -22,6 +22,7 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 - Swiss police cars, and the bus with a Ticino plate. Place names on the map keep their accents.
 - **Deep tunnels have a solid road again**: in the Gotthard road tunnel about 1 km of 17 had none and the car fell through; the Ceneri
   and the tunnels of the Leventina had such stretches too. The hump near the Gotthard's north exit is gone.
+- The Gotthard and San Bernardino road tunnels are open at their north ends: a building stood across the carriageway.
 - Banks, walls, pavements and road edges as in the Malcantone map v3.6: one ground under the slopes instead of two, straighter wall
   tops, no steps at the road edges.
 - Kerbs and road edges no longer burst the tyres.
@@ -29,7 +30,9 @@ seen in the game yet, so expect missing pieces and bugs. The Malcantone map (Mag
 
 ## Known limitations
 
-- Some short tunnels may still miss a few metres of floor (Göschenen, Steglauitunnel, Brüggwaldbodengalerie).
+- Two short galleries in canton Uri still miss a few metres of floor at the edge (Steglauitunnel, Brüggwaldbodengalerie).
+- Some smaller tunnels and underpasses have a wall or a pillar that stands a little into the carriageway: slow down there.
+- Biaschina (A2): a white gap in the ground beside the motorway. You can only see it, the road is whole.
 - Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
