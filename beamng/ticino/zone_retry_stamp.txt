@@ -28,3 +28,4 @@
 2026-12-26T18:40:00Z ti_0_5 ti_1_3 from the start: the A2 junction of Faido (terrain older than the road), the roundabout of Bellinzona Nord
 2026-12-26T18:35:00Z ti_m2_9, finishing steps only: the headwall of the railway gallery beside the Furka road
 2026-12-26T20:53:40Z ti_1_m2 ti_0_5 ti_m3_4 from the start: roundabouts of Balerna and Faido, heights beside rejected terrain
+2026-12-26T20:54:33Z ti_m1_2 ti_2_m3 ti_m2_9, finishing steps only: Ascona lake road, Chiasso passage, road beside the Furka gallery
