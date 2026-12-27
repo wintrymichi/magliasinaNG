@@ -67,7 +67,7 @@ jobs:
           import site_photos as sp
           import site_survey as ss
           out = sys.argv[1]
-          for i, (x, y) in enumerate([(-15250, 57850), (-14800, 57740), (-14350, 57620), (-13900, 57500), (-13450, 57390), (-13000, 57290)]):
+          for i, (x, y) in enumerate([(-15250, 57850), (-14800, 57740), (-14350, 57620), (-13900, 57500), (-13450, 57390), (-13000, 57290), (-15700, 57890), (-16150, 57990)]):
               d = os.path.join(out, "o%d" % i)
               os.makedirs(d, exist_ok=True)
               sp.ortho(d, x, y, 240.0, 19)
