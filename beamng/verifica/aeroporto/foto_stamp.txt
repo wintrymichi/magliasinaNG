@@ -1,0 +1,8 @@
+squares
+foto terminal 2890 1190 170
+foto hangar 3060 1480 150
+foto sud 2920 1010 130
+foto est 3330 1640 150
+foto mezzo 2990 1330 150
+foto testa_sud 2960 780 130
+foto testa_nord 3330 2100 160

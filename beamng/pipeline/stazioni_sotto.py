@@ -479,13 +479,14 @@ def cut_put_off(root):
     return {k: v for k, v in out.items() if v}
 
 
-def clear(root, lv, F, decks, name=""):
-    """Lower the terrain and cut the old surfaces under `decks` in the level folder. Returns the counts."""
+def clear(root, lv, F, decks, name="", terrain=True):
+    """Lower the terrain and cut the old surfaces under `decks` in the level folder. Returns the counts. terrain=False: the
+    step has shaped the ground itself (aeroporto.py)."""
     if not decks:
         return {}
     zi = bng.LevelFiles(root)
     ter = Terrain(zi, lv)
-    n, deep, left = lower_terrain(ter, F, decks)
+    n, deep, left = lower_terrain(ter, F, decks) if terrain else (0, 0.0, 0)
     stats = {"terrain_vertices": n, "terrain_deepest": round(deep, 2), "terrain_left": left, "cut": {}}
     if n:
         _replace(zi.path(ter.name), bytes(ter.data))
