@@ -11,7 +11,6 @@ import cadenazzo_kit as k
 import lugano_sud_kit as L
 import numpy as np
 import shapely
-import stazioni_kit as sk
 from case_kit import INTER_B, PLASTER
 from lugano_sud_kit import FRAME, LAMIERA, PIEGA, WHITE, pelle, scatola
 from PIL import Image, ImageDraw
@@ -343,7 +342,7 @@ def hangar(m, d, A, g):
         w.panel(d, METAL, Polygon([(cx - base / 2, z0 + 0.5), (cx + base / 2, z0 + 0.5), (cx, top)]), (236, 238, 238), 0.03)
         for x in (3.0, w.L - 4.2):
             w.fill(d, A, "porticina", box(x, z0, x + 1.1, z0 + 2.2), 0.035)
-        L.insegna(m, d, A, e, (b - a) / 2, zt - 1.02 if i == 2 else zt - 0.98, 13.0 if i == 2 else 10.0, 0.8, f"hangar{i}", 0.2)
+        L.insegna(m, d, A, e, (b - a) / 2, zt - 0.72, 13.0 if i == 2 else 10.0, 0.86, f"hangar{i}", 0.44)
         for x in (5.0, w.L / 2 + 9, w.L - 6):                                # air outlets
             w.box(m, x, x + 0.9, zt - 1.9, zt - 1.2, (150, 152, 154), 0.3, 0.0, METAL)
     # the hut at the north end, the low houses and the white tent at the south one

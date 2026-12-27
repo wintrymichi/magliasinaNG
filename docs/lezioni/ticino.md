@@ -3381,3 +3381,23 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   the split before the nose, and join the exit piece to the ring 5 to 8 m earlier than the entry piece.
 - Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
   the test route ran along the middle of the two-way road.
+
+## The airport of Lugano at Agno (2026-12-27, step `aeroporto`; renders and tests only, not seen in the game)
+
+- What it is: `aeroporto_pista.py` (one slab of 87,755 m2 with its paint), `aeroporto_case.py` (terminal, tower, hangars, masts, lights, fence),
+  `aeroporto_aerei.py` (planes, tanker, tugs), `aeroporto_dati.py` (writes `dati/aeroporto.json` and `.npz` from the survey), `aeroporto.py` (the step).
+  It works in the zone ti_0_0 and in the Malcantone, where the airfield was a bare meadow. No AI roads on it.
+- The asphalt is a mesh, not terrain (1.5 m squares cannot hold its edge): the terrain goes 0.14 m under it and 0.04 m under its edge. Measured on both
+  levels after the swap with 34,000 points: nothing pokes through (at least 3 cm), edge step 4 cm. At (3341, 1641) the slab's corner is 0.4 m under a bank.
+- **The paint is cut on the triangles of the slab and lies 2 cm above them**: no decal, no fight with the slope, 27,000 triangles.
+- `site_photos.ortho` tiles are web-mercator boxes slightly turned in the level frame: pasted straight they are metres off over 400 m. Warp each tile.
+- Street photos: none exists of the terminal. Mapillary returned nothing for boxes of 150-170 m, KartaView has a certificate error, Panoramax answered 429
+  to 100 m squares and its 350 photos are all on the motorway. The facades come from Commons aerial photos and the orthophoto: guesses at eye level.
+- The OSM point of the tower was 3 m off: take towers and masts from the surface model (`swissSURFACE3D`).
+- A board as low as the eave was hidden behind the eave and the door rail: put a sign in front of everything that sticks out (0.44 m here).
+- `run_step(wide=...)` takes group names that must exist in the level: list `main/MissionGroup/props` first, invented ones are ignored silently.
+- `stazioni_sotto.clear(..., terrain=False)` cuts the old paving, paint and walls and leaves the terrain to the caller.
+- A translucent colour without a picture is drawn opaque by render3d: the dark patches of the runway are opaque asphalt now.
+- `Terrain.height` of stazione_ponte_tresa takes one point and needs `lay` first; to check a finished level interpolate `Terrain.window`.
+- After changing an outline in `aeroporto_case.py` write `aeroporto.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
+- `swap_buildings.py --redo` does not know the shapes in `aeroporto_pista` (they are road items): swap from the last full build.

@@ -14,7 +14,7 @@ import numpy as np
 import shapely
 import shapely.ops
 from scipy import ndimage as nd
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, Point, Polygon
 
 import bng
 
@@ -456,7 +456,7 @@ def pezzi(slab=None):
     for u0, u1 in ((150.0, 420.0), (1100.0, 830.0)):
         r = Polygon(W(np.array([u0, u1, u1, u0]), np.array([-5.2, -5.2, 4.8, 4.8])))
         lay(GOMMA, [r], LIFT * 0.5, (255, 255, 255), lambda q, a=u0, b=u1: np.stack([(UV(q)[1] + 5.2) / 10.0, (UV(q)[0] - a) / (b - a)], -1))
-    lay(TOPPA, [Polygon(W(np.array([u - 3, u + 3, u + 3, u - 3]), np.array([-2.1, -2.1, -0.4, -0.4]))) for u in range(19, 1400, 30)], LIFT * 0.45,
+    lay(TOPPA, [Polygon(W(np.array([u - 3, u + 3, u + 3, u - 3]), np.array([-2.1, -2.1, -0.4, -0.4]))) for u in range(19, 1400, 30)], LIFT * 0.5,
         (255, 255, 255), lambda q: np.stack(UV(q), -1) / 4.0)
     return out
 
@@ -511,4 +511,5 @@ def materiali(url):
                          ao_map=A + "t_asphalt_ao.data.png", vert_color=True, detail=det, ground_type="ASPHALT"),
             film(VERNICE, (1, 1, 1, 1), "vernice_o.data.png", 0.7, True),
             film(GOMMA, (0.018, 0.018, 0.02, 1), "gomma_o.data.png", 0.75),
-            bng.material(TOPPA, color_map=url + "bianco.color.png", base_color=(0.05, 0.05, 0.052, 0.34), roughness=0.85, extra=tr)]
+            bng.material(TOPPA, color_map=url + "pista.color.png", base_color=(0.27, 0.27, 0.28, 1), normal_map=A + "t_asphalt_nm.normal.png", roughness=0.85,
+                         extra={"castShadows": False})]
