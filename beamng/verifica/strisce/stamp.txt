@@ -1,2 +1,2 @@
-# round 2, 2026-12-27 (round 1: osmium was missing)
+# round 3, 2026-12-27 (rounds 1, 2: osmium and osmium-tool were missing)
 ti_1_0 6080 880 6800 1640
