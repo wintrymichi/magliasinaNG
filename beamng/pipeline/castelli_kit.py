@@ -5,7 +5,6 @@ survey's own walls, which luoghi.py had written in the big blocks of a field wal
 Frame of a wall as in facciate.py: u along a to b with the outside on the LEFT, v out of the wall, z absolute.
 """
 import json
-import math
 import numpy as np
 import shapely
 from shapely.geometry import Polygon, box

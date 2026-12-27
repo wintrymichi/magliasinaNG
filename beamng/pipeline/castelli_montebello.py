@@ -8,20 +8,18 @@ again. Photos: Wikimedia Commons, docs/castelli_bellinzona_foto.md.
 
 Heights (m): inner court 312.3, wall walk 318.4, ravelin 311, eaves of the keep 333.
 """
-import math
 import numpy as np
 import shapely
 from shapely.geometry import Polygon, box
-from PIL import Image, ImageDraw
+from PIL import ImageDraw
 import bellinzona_kit as bk
 import bng
 import castelli_kit as ck
 import case_kit as kit
-from castelli_kit import DAMP, FRAME, GREY, LIME, METAL, WALL, WOOD, Side
+from castelli_kit import DAMP, FRAME, GREY, LIME, METAL, WALL, Side
 from case_kit import Frame
 from castelli_sasso import board
 from facciate import DEPTH, STONE, arch, around, rect
-from locarno_castello import ogive
 from lugano_riva import Extra, atlas
 
 GROUP = "montebello"

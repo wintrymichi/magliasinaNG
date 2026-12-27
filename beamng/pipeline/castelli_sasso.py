@@ -11,7 +11,7 @@ Heights (m): court 460.9, terrace 460.5, apron on the north side 458.7, wall wal
 import math
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
 from PIL import Image, ImageDraw
 import bellinzona_kit as bk
 import castelli_kit as ck
@@ -20,7 +20,7 @@ from castelli_kit import DAMP, FRAME, GREY, LIME, METAL, WALL, WARM, WOOD, Side
 from case_kit import Frame, PLASTER
 from facciate import DEPTH, STONE, arch, around, rect
 from locarno_castello import ogive
-from lugano_riva import Extra, atlas, text
+from lugano_riva import Extra, atlas
 
 GROUP = "sasso_corbaro"
 COURT, TERRACE, WALK = 460.9, 460.5, 470.4
