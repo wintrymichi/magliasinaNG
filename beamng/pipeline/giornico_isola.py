@@ -23,7 +23,8 @@ CELL = -0.95                                # the chapel's own room ends here (u
 class Cappella(Casa):
     F = Frame(AT, (AT[0] + math.cos(AZ), AT[1] + math.sin(AZ)))
     P = [(-HL + 0.3, -HW + 0.3), (HL - 0.3, -HW + 0.3), (HL - 0.3, HW - 0.3), (-HL + 0.3, HW - 0.3)]
-    ZLO, ZHI = 384.4, 392.0
+    MORE = ([(-3.6, -2.4), (3.6, -2.4), (3.6, 2.4), (-3.6, 2.4)],)     # the level's open roof and its posts
+    ZLO, ZHI = 381.0, 392.0
 
     def draw(self, m, d, A):
         a, b, w = -HL + 0.3, HL - 0.3, HW - 0.3
