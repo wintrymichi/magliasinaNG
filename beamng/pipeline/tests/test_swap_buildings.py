@@ -217,3 +217,11 @@ def test_rezip(tmp_path):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+def test_report_without_a_hand_made_step(tmp_path, monkeypatch):
+    """The workflow uploads the report: it is there for a zone with entrance_signs alone too (run 52163235237)."""
+    monkeypatch.setattr(sb, "entrance_signs", lambda root, report=None: None)
+    monkeypatch.setattr(sb, "fit_meshes", lambda root: None)
+    sb.main([str(tmp_path), "--steps", "entrance_signs", "--report", str(tmp_path / "swap.json")])
+    assert (tmp_path / "swap.json").read_text().count("entrance_signs") == 1

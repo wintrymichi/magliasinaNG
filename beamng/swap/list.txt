@@ -4,4 +4,19 @@
 # entrance_signs (the motorway entrances) needs no box; it runs last and may stand alone.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
-ti_0_0 steps=aeroporto
+ti_0_0 steps=aeroporto,entrance_signs
+ti_0_2 steps=rivera,tamaro_linea,entrance_signs
+ti_0_5 steps=entrance_signs
+ti_1_2 steps=aree_a2,entrance_signs
+ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2,entrance_signs
+ti_1_5 steps=entrance_signs
+ti_1_m2 steps=mendrisio,liceo_mendrisio,mendrisio_centro,aree_a2,entrance_signs
+ti_1_m3 steps=entrance_signs
+ti_2_3 steps=entrance_signs
+ti_3_3 steps=entrance_signs
+ti_3_5 steps=entrance_signs
+ti_3_7 steps=entrance_signs
+ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,entrance_signs
+ti_m1_6 steps=entrance_signs
+ti_m3_7 steps=entrance_signs
+ti_m3_9 steps=entrance_signs

@@ -3459,3 +3459,6 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Pipeline modules in a shell need the zone's variables first (ConfigError MAGLIASO_ROOT otherwise), pytest needs them NOT set (test_luoghi fails).
 - Checked on the finished zone with `swap_buildings.py` (about 50 s): renders, `level_check` (no fault), 960 rays at 1.2 m (no invisible wall), the four
   passages of the two castles free at 1.3 m. NOT in the game. Merlons and rails are partly in the shapes without collision.
+
+- 2026-12-27: a swap with `entrance_signs` alone ended red after its zip was already on the draft: swap_buildings.py wrote its report only for hand-made steps
+  and the workflow uploads it. Now the report is always there. A step tried only together with others in a copy has not tried the workflow's last steps.
