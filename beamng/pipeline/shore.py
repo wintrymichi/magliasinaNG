@@ -26,6 +26,7 @@ DRAW = 450.0                     # m, up to which a tile is drawn
 DEPTH, PUSH = 0.35, 9.0          # m
 TOUCH, BUMP = 0.12, 0.02         # of a boat's surface: more than this in a jetty, or in another boat, and it is not free
 DECK_T, POST_W, POST_STEP = 0.2, 0.18, 3.0
+HARBOUR = 12.0                   # m round a boat of the level: that harbour is full already, nothing measured is added
 TAKEN = 0.3                      # of a jetty's surface: more than this and the level has it already
 RED = "mp_shore_red"
 PAINT = {water.WHITE: ([0.90, 0.90, 0.88, 1], 0.35), water.BLUE: ([0.08, 0.16, 0.42, 1], 0.6), water.GREY: ([0.62, 0.63, 0.63, 1], 0.7),
@@ -165,7 +166,8 @@ def afloat(c, u, L, W, wl, ground, blocked, hulls, trees, out=None):
 
 def plan(D, wl, ground, trees):
     """[parts of an object], and the counts."""
-    out, rep = [], dict.fromkeys(("jetties", "jetties_there", "posts", "boats", "boats_moved", "boats_left_out", "ships"), 0)
+    out, rep = [], dict.fromkeys(("jetties", "jetties_there", "posts", "boats", "boats_moved", "boats_there", "boats_left_out", "ships"), 0)
+    full = lambda x, y: len(trees[1].query(shapely.Point(x, y), predicate="dwithin", distance=HARBOUR)) > 0
     tree, decks, hulls = trees[0], [], shapely.Polygon()
     for p in D["piers"]:
         poly = shapely.Polygon(p["ring"]).buffer(0)
@@ -187,6 +189,9 @@ def plan(D, wl, ground, trees):
             hulls = hulls.union(got[1])
             rep["ships"] += 1
     for i, b in enumerate(D["boats"]):
+        if full(*b[:2]):
+            rep["boats_there"] += 1
+            continue
         c, u, L = np.array(b[:2]), np.array([math.cos(b[2]), math.sin(b[2])]), b[3]
         ends = np.array([c + u * (L / 2 + 2), c - u * (L / 2 + 2)])
         g = ground(ends[:, 0], ends[:, 1])
@@ -202,7 +207,7 @@ def plan(D, wl, ground, trees):
     for x, y, h in D["posts"]:
         g = float(ground(np.array([x]), np.array([y]))[0])
         q = shapely.Point(x, y).buffer(0.15)
-        if g < wl - 0.1 and not blocked.intersects(q) and not hulls.intersects(q) and taken(tree, q) < 0.05:
+        if g < wl - 0.1 and not full(x, y) and not blocked.intersects(q) and not hulls.intersects(q) and taken(tree, q) < 0.05:
             out.append([("mp_shore_wood", water.tube(np.array([x, y]), 0.11, max(g, wl - 1.5) - 0.2, wl + h, 6))])
             rep["posts"] += 1
     return out, rep

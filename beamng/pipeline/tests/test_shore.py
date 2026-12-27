@@ -62,6 +62,12 @@ def test_plan_keeps_clear_of_what_is_there(seen):
     assert not rep["jetties"] and not rep["boats"] and not rep["posts"] and not rep["ships"]
 
 
+def test_a_harbour_with_boats_is_left_alone(seen):
+    there = (shapely.STRtree([]), shapely.STRtree([shapely.box(20, -9, 22, -5)]))    # 5 m from the red boat, 13 m from the white one
+    _, rep = shore.plan({**seen, "ships": []}, LAKE, ground, there)
+    assert (rep["boats_there"], rep["boats"], rep["posts"]) == (1, 1, 1)
+
+
 def test_every_measured_shore_has_its_place():
     D = shore.measured()
     assert D["piers"] and D["boats"] and D["posts"]
