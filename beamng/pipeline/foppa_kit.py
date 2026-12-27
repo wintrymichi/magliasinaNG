@@ -70,6 +70,25 @@ def _flip(geom):
     return shapely.affinity.scale(geom, -1.0, 1.0, origin=(0, 0))
 
 
+def _edges(m, s, mat, geom, col, o0, o1, tile):
+    """The edges of `geom` on the Side s; the courses of stone lie flat on the upright ones (Side.rims stands them on end)."""
+    for poly in sk._polys(geom):
+        poly = shapely.geometry.polygon.orient(poly)
+        for ring in [poly.exterior, *poly.interiors]:
+            X = np.array(ring.coords)
+            for p, q in zip(X[:-1], X[1:]):
+                e = q - p
+                L = np.hypot(*e)
+                if L < 1e-6:
+                    continue
+                W = [m.F.W(*s.P(*x, o)) for x, o in ((p, o0), (q, o0), (q, o1), (p, o1))]
+                if abs(e[1]) > 0.98 * L:
+                    U = [(o / tile, x[1] / tile) for x, o in ((p, o0), (q, o0), (q, o1), (p, o1))]
+                else:
+                    U = [(0, o0 / tile), (L / tile, o0 / tile), (L / tile, o1 / tile), (0, o1 / tile)]
+                m.quad(mat, W, s._world(m, (e[1] / L, 0, -e[0] / L)), U, col)
+
+
 def along(m, mat, geom, v0, v1, col, ends=True, sides="-+"):
     """A wall between the planes v0 < v1, its face `geom` in (u, z)."""
     c, T = hue(mat, col), gk.TILE.get(mat, 4.0)
@@ -79,7 +98,7 @@ def along(m, mat, geom, v0, v1, col, ends=True, sides="-+"):
     if "+" in sides:
         back.panel(m, mat, _flip(geom), c, 0.0, T)
     if ends:
-        front.rims(m, mat, geom, c, v0 - v1, 0.0, T, skip_down=False)
+        _edges(m, front, mat, geom, c, v0 - v1, 0.0, T)
 
 
 def across(m, mat, geom, u0, u1, col, ends=True, sides="-+"):
@@ -91,7 +110,7 @@ def across(m, mat, geom, u0, u1, col, ends=True, sides="-+"):
     if "+" in sides:
         back.panel(m, mat, geom, c, 0.0, T)
     if ends:
-        back.rims(m, mat, geom, c, u0 - u1, 0.0, T)
+        _edges(m, back, mat, geom, c, u0 - u1, 0.0, T)
 
 
 def voussoirs(d, s, c, R, a0, a1, width, n, o=0.03, rng=None, flip=False, back=0.0):
@@ -165,6 +184,8 @@ def bent_rims(m, mat, geom, R0, R1, col, c=(0.0, 0.0), step=4.0, holes_only=Fals
                     Q = [at(*a, R0), at(*b, R0), at(*b, R1), at(*a, R1)]
                     s0 = math.radians(a[0]) * R1 if abs(da) > abs(dz) else a[1]
                     U = [(s0 / T, R0 / T), ((s0 + L) / T, R0 / T), ((s0 + L) / T, R1 / T), (s0 / T, R1 / T)]
+                    if abs(da) <= abs(dz):                         # an upright edge: its courses lie flat
+                        U = [(R0 / T, a[1] / T), (R0 / T, b[1] / T), (R1 / T, b[1] / T), (R1 / T, a[1] / T)]
                     for j in ((0, 1, 2), (0, 2, 3)):
                         P.setdefault(k, []).append([Q[x] for x in j])
                         N.setdefault(k, []).append([nn] * 3)

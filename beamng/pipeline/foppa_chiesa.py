@@ -207,7 +207,6 @@ class Scala(fk.Casa):
             v = -1.7 + 0.85 * i
             m.box(SMOOTH, STAIR_U[0] - 0.05, STAIR_U[1] + 0.05, v, v + 0.845, 1529.0, 1529.16, hue(SMOOTH, COPING), 1.0)
         for q in (-1, 1):
-            m.box(SMOOTH, STAIR_U[2] - 0.03, STAIR_U[3] + 0.03, *sorted((q * 1.55, q * 1.62)), 1529.0, 1529.1, hue(SMOOTH, COPING), 1.0)
             for i in range(STEPS):                                  # the treads, open between them
                 v0, z = FOOT - run * i, PLAZA + rise * (i + 1)
                 if i == STEPS - 1:
