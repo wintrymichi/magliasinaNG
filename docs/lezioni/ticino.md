@@ -3216,3 +3216,11 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   zones that have them already.
 - The zone build only WARNS about faults of level_check (zone_finish_part.yml), so "all zones ready and checked" did not say it. After a build of the zones read
   the `level_check.log` in every `<zone>_logs_<n>.zip` of the draft (by HTTP range, half a minute for all 87) before anything is made from them.
+- The hand-made places on v39, `drive_check` before and after the swap (2026-12-27; same models as in version 1). New places where a line of the AI roads hits them, all left:
+  Chiasso: the trees and benches of the square (tlm_845, 3.2 m) and a flower bed at 12786, -17257 (tlm_817); Bellinzona: the school of commerce stands over tlm_4024
+  (10755, 22823) and steps in the old centre; Locarno: a house corner on Piazza Grande (-5982, 19690, tlm_5261) and the footpath's tunnel at the Madonna del Sasso
+  (`madonna_passaggio` runs only in a full build); Lugano: the edge of a flower bed at 7008, 1507 and the emergency lane of the Civico; Mendrisio: the
+  stairs of the old centre; Grancia: ramps of the car parks and tlm_1973. Verzasca: none. Moving the beds and the school's corner is work for the next round.
+- `region_plan.py --add` while slices or swaps upload: 404, an asset replaced between the list and the read. Run it when no run writes the drafts.
+- Two zones unpacked with a third at once filled the disk; `unzip` then waits for an answer and the check runs on half a zone. `df` first, results of such a run
+  are worth nothing.
