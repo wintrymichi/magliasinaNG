@@ -49,17 +49,18 @@ TILE = 256.0
 SHEET = 2048
 SEEN = 1100.0               # m a sign is drawn to
 
-# the towns along a motorway: the ones a ramp names where OSM does not say it. (name, position along the axis)
+# the towns along a motorway: the ones a ramp names where OSM does not say it. (name, how far along the axis it is still ahead)
 CORRIDORS = {
-    "A2": (1, [("Milano", -40000), ("Chiasso", -17000), ("Mendrisio", -13300), ("Lugano", 1500), ("Bellinzona", 22500), ("San Gottardo", 59500),
+    "A2": (1, [("Milano", -40000), ("Chiasso", -20500), ("Mendrisio", -13300), ("Lugano", 1500), ("Bellinzona", 22500), ("San Gottardo", 59500),
                ("Luzern", 110000)]),
-    "A13": (1, [("Lugano", 0), ("Bellinzona", 24500), ("San Bernardino", 56500), ("Chur", 90000)]),
+    "A13": (1, [("Lugano", 0), ("Bellinzona", 22500), ("San Bernardino", 56500), ("Chur", 90000)]),
     "A13W": (0, [("Locarno", -5500), ("Bellinzona", 11500), ("Lugano", 90000)]),
+    "A24": (0, [("Italia", -90000), ("Stabio", 2000), ("Mendrisio", 90000), ("Lugano", 90001)]),
 }
 # a sign has the name a town gives itself (Luzern, Zürich, Chur); the long ones short, as motorway.py has them, and two slips of OSM
 CASE = {"San Gottardo": "S. Gottardo", "San Bernardino": "S. Bernardino", "Gotthardtunnel": "Gotthard", "Airiolo": "Airolo"}
 # ramps to the road of the Vedeggio-Cassarate tunnel, which has no number and no sign in OSM: as the sign at its other end (Via Sonvico)
-TO = {31902399: (["Bellinzona", "Chiasso"], "A2"), 1124672345: (["Bellinzona", "Chiasso"], "A2"), 31902403: (["Bellinzona", "Chiasso"], "A2")}
+TO = {174902092: (["Bellinzona", "Chiasso"], "A2"), 31902399: (["Bellinzona", "Chiasso"], "A2"), 1124672345: (["Bellinzona", "Chiasso"], "A2"), 31902403: (["Bellinzona", "Chiasso"], "A2")}
 
 
 # ------------------------------------------------------------------ the roads
@@ -193,8 +194,11 @@ class Net:
             nxt = [(c, j) for c, j in self.out.get(b, []) if self.is_link(j) or self.is_main(j)]
             main = [(c, j) for c, j in nxt if self.is_main(j)]
             if main:
-                ref = self.number(b, *main[0])
-                found.append((says or self.guess(ref, b, main[0][0]), ref, trail + [b]))
+                u = self.xy[b] - self.xy[a]                     # onto a road of both directions: not the one it would turn back into
+                on = [q for q in main if _cos(u, self.ahead(b, q[0], 40.0)[-1] - self.xy[b]) > -0.2] or main[:1]
+                for c, j in on[:1] if says else on:
+                    ref = self.number(b, c, j)
+                    found.append((says or self.guess(ref, b, c), ref, trail + [b]))
                 return
             if not nxt:
                 return
@@ -368,12 +372,10 @@ def plan(net):
     boards = [o for i, o in enumerate(one) if i not in gone]
     for o in boards:
         # two ramps to the same places (one from each side of the road): the one that is nearer
-        f, seen = [], set()
+        f = []
         for q in sorted(o["fields"], key=lambda q: (bool(q.get("then")), abs(q["turn"]))):
-            t = (tuple(q["to"]), q["road"])
-            if t not in seen:
+            if not any(p["road"] == q["road"] and (set(p["to"]) <= set(q["to"]) or set(q["to"]) <= set(p["to"])) for p in f):
                 f.append(q)
-                seen.add(t)
         o["fields"] = sorted(f, key=lambda q: (abs(q["turn"]) >= STRAIGHT, q["turn"]))
         if o["ring"] and len(f) > 1:                           # two exits of a roundabout never get the same arrow
             f = sorted(o["fields"], key=lambda q: -q["turn"])
@@ -571,11 +573,43 @@ class Site:
         z = self.A.z[i].mean(1)
         return float(z[np.argmin(np.abs(z - (self.ground(*p) if near is None else near)))])
 
+    def heights(self, P, reach=260.0, step=4.0):
+        """The height of the road along the path P, as a function of the metres from its start. Where roads cross at two levels it
+        is the one that goes on without a jump, not the one nearest to the ground: that is the road under the bridge."""
+        S = np.arange(0.0, max(min(length(P), reach), step) + 0.1, step)
+        S, Z, last = S[S <= max(length(P), 0.1)], [], None
+        cost, back = [], []
+        for s in S:
+            p, _ = at(P, s)
+            i = self.A.near(shapely.Point(p), 1.0, "road", -1e9, 1e9)
+            z = np.unique(np.round(self.A.z[i].mean(1) / 0.5) * 0.5) if len(i) else np.zeros(0)
+            if not len(z):
+                z = np.array([self.ground(*p)] if last is None else [np.nan])
+            if np.isnan(z).all():                              # no asphalt here: as before
+                z = Z[-1].copy()
+            if last is None:
+                c, b = np.zeros(len(z)), np.zeros(len(z), int)
+            else:
+                m = last[None] + np.maximum(np.abs(z[:, None] - Z[-1][None]) - 0.12 * step, 0.0)
+                b = m.argmin(1)
+                c = m[np.arange(len(z)), b]
+            Z.append(z)
+            cost.append(c)
+            back.append(b)
+            last = c
+        k, way = int(np.argmin(last)), []
+        for z, b in zip(Z[::-1], back[::-1]):
+            way.append(z[k])
+            k = b[k]
+        way = np.array(way[::-1])
+        return lambda s: float(np.interp(s, S, way))
+
     def fault(self, c, t, f, w, h, foot, z, strict=True):
         """Why a sign w wide, h high, its foot over z, must not stand at c (t along it, f where it faces); None: it may."""
         import cartelloni as ca
         g = ca.footprint(c, t, f, w)
-        lo = min(self.ground(*(c + t * w * u)) for u in (-.5, 0, .5))
+        gr = [self.ground(*(c + t * w * u)) for u in (-.5, 0, .5)]
+        lo, hi = min(gr), max(gr)
         A = self.A
         if len(A.near(g, 0.35, "road", z - 1.5, z + foot + h)):
             return "asphalt"
@@ -583,7 +617,7 @@ class Site:
         ax = ax[np.abs(ax[:, 2] - z) < 3.0]
         if len(ax) and (shapely.distance(g, shapely.points(ax[:, :2])) < ax[:, 3] + 0.2).any():
             return "a lane"
-        if not -4.0 < lo - z < 2.2:
+        if not (-4.0 < lo - z and hi - z < 1.4):
             return "a drop or a bank"
         if any(shapely.distance(g, q) < 1.2 for q in self.stood):
             return "another sign"
@@ -596,9 +630,14 @@ class Site:
         return None
 
     def hidden(self, c, zc, eye):
-        """How many things stand between the middle of a sign (c, zc) and the eye (x, y, z)."""
+        """How many things stand between the middle of a sign (c, zc) and the eye (x, y, z); a hill counts as four."""
         ln = shapely.LineString([eye[:2], c])
         n = 0
+        for s in np.linspace(0.1, 0.95, 12):
+            x, y = np.asarray(eye[:2]) * (1 - s) + np.asarray(c) * s
+            if self.ground(x, y) > eye[2] + (zc - eye[2]) * s + 0.1:
+                n = 4
+                break
         for k, r in (("building", 0.0), ("thing", 0.0), ("trunk", 0.9), ("bush", 0.8)):
             i = self.A.index.query(ln, predicate="dwithin", distance=r)
             i = i[self.A.kinds[i] == THINGS.index(k)]
@@ -613,12 +652,12 @@ class Site:
     def beside(self, P, spots, side, w, h, foot):
         """The best place beside the path P (from the entrance backwards): spots, the distances to try in their order.
         (centre, along, facing, height of the road, distance)."""
-        best = None
+        best, level = None, self.heights(P, max(spots) + 60.0)
         for rank, s in enumerate(spots):
             p, d = at(P, s)
             u = -d                                             # where the traffic goes
-            z = self.deck(p)
-            if z is None:
+            z = self.deck(p, level(s))
+            if z is None or abs(z - level(s)) > 1.0:
                 continue
             r = np.array([u[1], -u[0]]) * side
             e = self.road_edge(p, r, z)
@@ -660,7 +699,7 @@ def spots_of(target, far):
 def mouth(site, q, w, h):
     """The place of a pointer at the mouth of a ramp: ahead of who comes, on the side the ramp turns to, where the asphalt of road
     and ramp has parted or beyond the ramp; at a roundabout beside the exit, facing the ring."""
-    foot = FOOT["pointer"]
+    foot, level = FOOT["pointer"], site.heights(q["ramp"])
     if "ring" in q:
         c0, rad, _ = q["ring"]
         out = []
@@ -680,9 +719,10 @@ def mouth(site, q, w, h):
     for cost, p, r, f, side in sorted(rays, key=lambda v: v[0]):
         if best is not None and cost > best[0]:
             break
-        z = site.deck(p)
-        if z is None:
-            z = site.ground(*p)
+        zr = level(float(np.hypot(*(p - q["ramp"][0]))))
+        z = site.deck(p, zr)
+        if z is None or abs(z - zr) > 3.0:
+            z = zr
         t = np.array([-f[1], f[0]])
         for off in np.arange(0.0, 14.0, 0.5):
             c = p + r * off + (t if t @ r > 0 else -t) * w / 2
@@ -702,6 +742,7 @@ def mouth(site, q, w, h):
 def gore(site, f, w, h):
     """The place in a fork of a ramp: the first free ground between its two ways."""
     (a, _, _), (b, _, _) = f["ways"]
+    level = site.heights(a)
     for s in np.arange(8.0, min(length(a), length(b), 160.0), 2.5):
         p, d = at(a, s)
         q, e = at(b, s)
@@ -709,7 +750,7 @@ def gore(site, f, w, h):
             continue
         v = d + e
         v = v / max(np.hypot(*v), 1e-9)
-        z = site.deck(p)
+        z = site.deck(p, level(s))
         c, t = (p + q) / 2, np.array([-v[1], v[0]])
         if z is not None and np.hypot(*(q - p)) < 40.0 and site.fault(c, t, -v, w, h, FOOT["pointer"], z, False) is None:
             return c, t, -v, z
