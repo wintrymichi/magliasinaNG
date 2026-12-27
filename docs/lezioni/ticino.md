@@ -3419,3 +3419,22 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `MAGLIASO_ZONE` is the PATH of the zone's json, not its name (ConfigError). `luoghi` needs cv2 (`pip install opencv-python-headless`), or the swap stops at the import.
 - A release asset that is still uploading downloads as a broken zip: look at `state` (`uploaded`) first.
 - The workflow's third set of photos (`foto_ovest`) never got to the release although the run ended green: its loop only warns. Look at the list of assets, not at the run's colour.
+## Montebello and Sasso Corbaro (step `castelli_bellinzona`, zone ti_1_3, 2026-12-27)
+
+- The survey's outer walls are right and stay as the base: `castelli_kit.take_stone` takes them out of the luoghi shape, the parts put them back with
+  the castles' own rubble texture (`again`), and gates, towers, keep, corbels, merlons and courts are modelled on them. Merlons of the old shape are
+  components of exactly 14 triangles: their bounding box does not tell them (a rotated one is up to 1.65 m long).
+- `bld_roof_tegole` in a castle is both a real roof and the sloping top of a wall: told apart by polygons at Montebello, by height at Sasso Corbaro.
+- Windows, shutters, gutters and flower boxes on a palace come from buildings/relief, details and extras, not from luoghi: cut there too, or a castle has geraniums.
+- The path network had put concrete parapets (`mp_bridge_parapet`) before the medieval gates; the two decks are planks now, at the same height.
+- Textures: straight courses look like tiles and the big gneiss blocks of luoghi are out of scale. What works is a flattened Voronoi with warped edges, and
+  noise that wraps (`clouds`), or the tile shows its seams. The first limewash was too yellow and had too much contrast.
+- **Two walls that cross poke out through each other**: the side walls of the passage began 0.3 m behind the front and have a depth of their own, so strips of
+  limewash stood on the terrace front and across the sign. Look at every door from both sides, close up.
+- **The ground of the level came through the floor of the passage and lay green in the court** (460.8 to 461.0 m against a floor at 460.92). A floor laid on
+  terrain that is not flat follows it (`Ground` at the corners of a 1 m grid, 35 mm up), it is not one flat slab.
+- The Mapillary compass was 10 to 13 degrees off and the positions metres: camera found again from known corners before measuring.
+- `foto_libere` found no Commons photo for Sasso Corbaro (cause not looked for); the category of Montebello gave 150.
+- Pipeline modules in a shell need the zone's variables first (ConfigError MAGLIASO_ROOT otherwise), pytest needs them NOT set (test_luoghi fails).
+- Checked on the finished zone with `swap_buildings.py` (about 50 s): renders, `level_check` (no fault), 960 rays at 1.2 m (no invisible wall), the four
+  passages of the two castles free at 1.3 m. NOT in the game. Merlons and rails are partly in the shapes without collision.
