@@ -1,0 +1,105 @@
+# Freely licensed photos (foto_libere.py), open survey data (site_survey.py) and pages to look at (reference_pages.py) of the shopping
+# centre Serfontana at Morbio Inferiore, to model it by hand (2026-12-27): zips on the DRAFT release "foto-serfontana" (not public, never
+# in git). Started by beamng/verifica/serfontana/foto_stamp.txt.
+name: foto serfontana (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-ydd218]
+    paths:
+      - beamng/verifica/serfontana/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-serfontana
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+
+  survey:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          while read -r n x y hx hy; do
+            python site_survey.py "$RUNNER_TEMP/dati_$n" $x $y $hx $hy || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr "dati_$n.zip" "dati_$n" && gh release upload "$TAG" "dati_$n.zip" --clobber)
+          done <<'L'
+          centro 11660 -16110 330 330
+          L
+
+  # few jobs at a time: Commons answers 429 to many, and the runners are shared
+  photos:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {name: ovest, x: 11570, y: -16060, r: 170, h: 200, cats: '"search:Serfontana" "search:Centro Serfontana" "Morbio Inferiore+" "search:Einkaufszentrum Morbio Inferiore"'}
+          - {name: est, x: 11760, y: -16130, r: 170, h: 200, cats: ''}
+          - {name: sud, x: 11660, y: -16290, r: 170, h: 170, cats: ''}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          N: ${{ matrix.name }}
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber
+
+  # pages that show the centre: only looked at while modelling
+  pages:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off requests==2.33.1 pillow==12.3.0
+      - working-directory: beamng/pipeline
+        run: |
+          python reference_pages.py "$RUNNER_TEMP/pagine" <<'L'
+          https://www.archivio33.it/storie/serfontana-50-anni-di-shopping
+          https://www.tio.ch/ticino/attualita/1948743/e-cosi-il-serfontana-ritrova-la-sua-iconica-torre
+          https://www.tio.ch/ticino/attualita/1740749/centro-serfontana-franchi-volto-nuovo
+          https://www.tio.ch/ticino/attualita/1724037/il-serfontana-si-rifa-il-look
+          https://www.ticinonews.ch/ticino/serfontana-100-milioni-per-rifarsi-il-look-larchitetto-sara-il-primo-centro-a-zero-emissioni-391691
+          https://www.rsi.ch/info/ticino-grigioni-e-insubria/Il-Serfontana-si-rinnova--2096287.html
+          https://www.cdt.ch/news/comera-come-e-come-sara-forse-il-serfontana-388701
+          L
+          cd "$RUNNER_TEMP" && zip -qr pagine.zip pagine && gh release upload "$TAG" pagine.zip --clobber
