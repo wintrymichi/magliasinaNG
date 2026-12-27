@@ -99,10 +99,10 @@ def conci(rng, n=1024):
     yy, xx = np.mgrid[0:n, 0:n]
     j, i = (yy + wob[0]).round().astype(int) % n, (xx + wob[1]).round().astype(int) % n
     ids, edge = ids[j, i], ndi.gaussian_filter(edge[j, i], 0.8, mode="wrap")
-    tone, warm = rng.normal(0, 8, k + 1), rng.normal(2.0, 3.0, k + 1)
+    tone, warm = rng.normal(0, 9, k + 1), np.abs(rng.normal(1.0, 2.4, k + 1))
     rust = rng.random(k + 1) < 0.045
-    tone[rust] -= 12
-    warm[rust] += rng.uniform(14, 26, rust.sum())
+    tone[rust] -= 16
+    warm[rust] += rng.uniform(6, 14, rust.sum())
     fine = ndi.gaussian_filter(rng.normal(0, 1, (n, n)), 0.8, mode="wrap")
     cloud = ndi.gaussian_filter(rng.normal(0, 1, (n, n)), (22, 14), mode="wrap")
     v = 196 + tone[ids] + fine / fine.std() * 7 + cloud / cloud.std() * 6
@@ -125,6 +125,7 @@ def files_of(A, rng):
 def materials(group, rel):
     t = lambda k: f"/levels/{LEVEL_NAME}/{rel}/t_{group}_{k}.png"
     return lk.materials(group, rel) + [
+        bng.material(f"mp_{group}_tinta", color_map=t("atlas"), roughness=0.6, vert_color=True, ground_type="METAL"),
         bng.material(f"mp_{group}_conci", color_map=t("conci"), normal_map=t("conci_nm.normal"), roughness=0.9, vert_color=True, ground_type="ROCK")]
 
 

@@ -32,6 +32,7 @@ class Ponte(Casa):
     SPLAY = ()                              # (u, right, left): wider than HALF at the ends
     BED = 374.0
     ZLO, ZHI = 370.0, 392.0
+    ROAD = True                             # the paving is ours
 
     @property
     def F(self):
@@ -81,7 +82,8 @@ class Ponte(Casa):
         u0, u1 = self.DECK[0][0], self.DECK[-1][0]
         us = np.unique(np.r_[np.arange(u0, u1, 0.4), u1])
         deck = self.z(us)
-        self.path(m, us, deck, rng)
+        if self.ROAD:
+            self.path(m, us, deck, rng)
         holes = shapely.unary_union([self.opening(a) for a in self.ARCHES])
         for q, (p0, p1) in zip((-1, 1), self.PAR):
             self.side(m, us, deck, holes, q, p0, p1)
@@ -235,7 +237,22 @@ class PontEst(Ponte):
     PAR = ((3.0, 33.5), (4.5, 33.5))
 
 
-PIECES = (PontOvest, PontEst)
+class PontStazione(Ponte):
+    """The road bridge of Via Stazione, two wide stone arches: the level's paving and lanes stay, the walls, the vaults, the pier
+    and the parapets are new."""
+    AT, AZ, SEED = (-528.0, 45692.0), 26.0, 1103
+    DECK = ((19.0, 398.68), (22.0, 398.66), (28.0, 398.6), (34.0, 398.57), (40.0, 398.58), (46.0, 398.62), (52.0, 398.66), (58.0, 398.71), (64.0, 398.75),
+            (70.0, 398.78), (76.0, 398.81), (82.0, 398.81), (88.0, 398.79), (95.0, 398.75))
+    SPLAY = ((19.0, 3.64, 2.4), (22.0, 3.74, 2.14), (28.0, 3.64, 2.14), (34.0, 3.4, 1.84), (46.0, 3.36, 1.82), (58.0, 3.44, 1.74), (70.0, 3.5, 1.66), (82.0, 3.54, 1.62), (95.0, 3.74, 1.64))
+    ARCHES = ((41.0, 14.0, 388.0, 397.4), (73.5, 14.0, 388.0, 397.4))
+    HIGH, WIDE = 1.0, 0.36
+    PAR = ((19.0, 95.0), (19.0, 95.0))
+    BED = 380.0
+    ZLO, ZHI = 376.0, 402.0
+    ROAD = False
+
+
+PIECES = (PontOvest, PontEst, PontStazione)
 
 
 def old_bridges(c, group):
@@ -246,5 +263,10 @@ def old_bridges(c, group):
         b = B()
         u, v = b.F.uv(c)
         u0, u1 = b.DECK[0][0], b.DECK[-1][0]
-        k |= (u > u0) & (u < u1) & (np.abs(v) < 2.6) & (c[..., 2] < 388.0)
+        if B.ROAD:
+            k |= (u > u0) & (u < u1) & (np.abs(v) < 2.6) & (c[..., 2] < 388.0)
+        else:                                                    # only what is under the paving and the parapets
+            x, r, lf = np.array(B.SPLAY).T
+            z = c[..., 2] - b.z(np.clip(u, u0, u1))
+            k |= (u > u0) & (u < u1) & (v > -np.interp(u, x, r) - 0.5) & (v < np.interp(u, x, lf) + 0.5) & (c[..., 2] > 379.0) & ((z < -0.08) | (z > 0.1) & (z < 1.3))
     return k

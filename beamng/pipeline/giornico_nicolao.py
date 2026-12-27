@@ -27,6 +27,7 @@ R0, RA = 26.0, 2.6                          # the apse: middle and radius
 T0, T1, TV0, TZ, TP = 15.85, 20.05, 2.6, 423.35, 426.5      # the tower: from, to, its south wall, eaves, tip
 LIGHT = (196, 192, 184)
 FOOT = (146, 142, 134)
+SUNK, SHADE = (160, 156, 149), (112, 109, 104)      # the fields behind the arches: weathered, dark under their upper rim
 TRIM, UNDER = (100, 95, 88), (118, 108, 96)
 
 
@@ -68,6 +69,9 @@ class SanNicolao(Casa):
         fields = shapely.unary_union([field(0.77, 3.57, Z + 8.9), field(x - 1.45, x + 1.45, Z + 9.15), field(w - 3.57, w - 0.77, Z + 8.9)])
         face = box(0, Z + 0.3, w, Z + 9.5).difference(fields)
         f.plate(m, face, hue(CONCI, GRANITE), 0.0, 0.15, CONCI, 4.0)
+        shade = fields.difference(holes)
+        f.panel(d, CONCI, shade, hue(CONCI, SUNK), 0.004, 4.0)
+        f.panel(d, CONCI, shade.difference(shapely.affinity.translate(shade, 0.0, -0.22)), hue(CONCI, SHADE), 0.008, 4.0)
         for q in (2.17, x, w - 2.17):                            # the corbels between the twin arches
             z = Z + (8.9 if q != x else 9.15) - 1.0
             f.box(d, q - 0.13, q + 0.13, z, z + 0.32, hue(LASTRA, GRANITE), 0.2, 0.0, LASTRA)
@@ -118,6 +122,7 @@ class SanNicolao(Casa):
         gk.wall(m, d, A, s, sh, ops, GRANITE, CONCI, reveal=0.34, zones=[(390, g + 0.35, FOOT, CONCI)])
         top = sh.bounds[3]
         s0, s1 = (0.0, s.L) if s.n[1] < 0 else (s.L - T0, s.L)
+        s.panel(d, CONCI, box(s0, top - 1.2, s1, top - 0.28), hue(CONCI, SHADE), 0.004, 4.0)
         frieze(m, s, top - 0.28, s0, s1, LIGHT, CONCI, w=0.96, h=0.92, out=0.14)
         s.box(m, s0, s1, top - 0.28, top, hue(CONCI, GRANITE), 0.14, 0.0, CONCI)
         k = max(1, round((s1 - s0) / 0.96))
@@ -225,6 +230,7 @@ class SanNicolao(Casa):
             s = Side(P[i], P[i + 1])
             ops = [(arch(s.L / 2, Z + 4.1, 0.34, 1.75), "feritoia"), (arch(s.L / 2, Z + 0.1, 0.3, 0.75), "nero")] if i in (2, 6, 10) else []
             gk.wall(m, d, A, s, box(0, z0, s.L, ze), ops, GRANITE, CONCI, reveal=0.26, zones=[(390, 398.4, FOOT, CONCI)])
+            s.panel(d, CONCI, box(0, ze - 0.62, s.L, ze), hue(CONCI, SHADE), 0.004, 4.0)
             frieze(m, s, ze, 0.0, s.L, LIGHT, CONCI, w=0.68, h=0.62, out=0.12)
             if not ops:
                 putlogs(d, s, box(0, 399.0, s.L, ze - 0.9), rng, dx=9, dz=2.3, z0=0.9)
@@ -260,6 +266,8 @@ class SanNicolao(Casa):
                                                       shapely.unary_union([arch(x - fw / 2 + (i + 0.5) * fw / 4, z + h - 0.9, fw / 4 - 0.1, 0.9) for i in range(4)]))
                                         for z, h in fields])
             low = max(lo, 408.5)
+            s.panel(d, CONCI, sunk.difference(holes), hue(CONCI, SUNK), 0.004, 4.0)
+            s.panel(d, CONCI, sunk.difference(holes).difference(shapely.affinity.translate(sunk, 0.0, -0.18)), hue(CONCI, SHADE), 0.008, 4.0)
             s.plate(m, box(0, low, s.L, TZ).difference(sunk).difference(holes), hue(CONCI, GRANITE), 0.0, 0.13, CONCI, 4.0)
             for z, _ in fields[:2]:                              # the small columns of the twin windows
                 p = s.uv(x, -0.12)

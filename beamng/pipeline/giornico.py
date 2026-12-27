@@ -7,6 +7,7 @@ import sys
 import case_kit as ck
 import cadenazzo_kit as cz
 import giornico_kit as gg
+import giornico_paese
 import luoghi
 import numpy as np
 from biasca import bell, leaded
@@ -33,21 +34,44 @@ def studded(w, h, rng, base=(52, 38, 32), rows=9):
     return im
 
 
+def nicchia(w, h, rng):
+    """The inside of the chapel behind its grate: a dim painted wall, a wooden crucifix, flowers."""
+    im = Image.new("RGBA", (w, h), (112, 104, 90, 255))
+    k = ImageDraw.Draw(im)
+    k.rectangle([0, h * 0.72, w, h], fill=(150, 144, 132, 255))
+    k.rectangle([0, 0, w, 14], fill=(70, 64, 56, 255))
+    wood, body = (62, 42, 30, 255), (150, 112, 84, 255)
+    k.rectangle([w * 0.47, h * 0.1, w * 0.53, h * 0.74], fill=wood)
+    k.rectangle([w * 0.28, h * 0.22, w * 0.72, h * 0.27], fill=wood)
+    k.line([(w * 0.31, h * 0.21), (w * 0.5, h * 0.29), (w * 0.69, h * 0.21)], fill=body, width=9)
+    k.line([(w * 0.5, h * 0.28), (w * 0.49, h * 0.47), (w * 0.51, h * 0.66)], fill=body, width=17)
+    k.ellipse([w * 0.46, h * 0.19, w * 0.54, h * 0.28], fill=body)
+    for x in (0.2, 0.8):
+        for _ in range(60):
+            a, b = rng.normal(x * w, 13), rng.normal(h * 0.68, 11)
+            c = [(196, 60, 74), (226, 210, 190), (74, 104, 58)][int(rng.integers(3))]
+            k.ellipse([a - 5, b - 5, a + 5, b + 5], fill=(*c, 255))
+    return im
+
+
 def textures():
     rng = np.random.default_rng(1168)
     A = Atlas(2048)
     A.put("nero", Image.new("RGBA", (24, 48), (24, 24, 26, 255)))
     A.put("feritoia", leaded(60, 200, rng, ((66, 74, 84), (80, 84, 86)), 12))
     A.put("campana", bell(110, 300))
+    A.put("nicchia", nicchia(300, 350, rng))
     A.put("portale", studded(240, 390, rng, (84, 60, 46)))
     A.put("porta_c", studded(200, 360, rng))
+    giornico_paese.pictures(A, rng)
     return gg.files_of(A, rng), A
 
 
 def pieces():
+    import giornico_isola
     import giornico_nicolao
     import giornico_ponti
-    return [*giornico_ponti.PIECES, *giornico_nicolao.PIECES]
+    return [*giornico_ponti.PIECES, *giornico_isola.PIECES, *giornico_nicolao.PIECES, *giornico_paese.PIECES]
 
 
 def giornico_step(root, report=None):
@@ -64,7 +88,9 @@ def giornico_step(root, report=None):
     new, gone = lk.clean(zi, lv, old_bridges, centre=gg.ORIGIN, reach=900.0)
     write(zi, new)
     rep = {"old_pieces": gone}
-    rep["triangles"] = ck.run_step(GROUP, pieces(), textures, root, None, origin_z=385.0, near=90.0, mats=gg.materials)
+    B = pieces()
+    giornico_paese.GIORNICO.made.update(b.N for b in B if getattr(b, "N", None) is not None)
+    rep["triangles"] = ck.run_step(GROUP, B, textures, root, None, origin_z=385.0, near=90.0, mats=gg.materials)
     if report:
         json.dump(rep, open(report, "w"), indent=1, default=str)
     return rep
