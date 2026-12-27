@@ -1,0 +1,78 @@
+# What citta.py needs for the cities after Lugano (Locarno, Bellinzona, Mendrisio, Chiasso): the public register of buildings of
+# their zones and the ones beside them, and free street photos of their quarters (to check the kinds of house by eye: modelling
+# only, never in git). All of it goes to the DRAFT release "foto-citta". Started by beamng/verifica/citta/dati_stamp.txt.
+name: citta dati (register and photos of the cities)
+
+on:
+  push:
+    branches: [claude/project-thread-5mjhlg]
+    paths:
+      - beamng/verifica/citta/dati_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  register:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pyproj==3.7.2 shapely==2.1.2
+      - name: Draft release
+        run: gh release view foto-citta >/dev/null 2>&1 || gh release create foto-citta --draft --title "foto-citta (draft, not a release)" --notes "Reference data for citta.py. Not a release."
+      - name: Register of the zones
+        working-directory: beamng/pipeline
+        run: |
+          for z in ti_m1_2 ti_0_2 ti_1_3 ti_1_2 ti_2_3 ti_1_m2 ti_2_m2 ti_2_m3 ti_1_m3; do
+            export MAGLIASO_ROOT="$RUNNER_TEMP/r" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$z.json"
+            mkdir -p "$MAGLIASO_ROOT"
+            [ -f "$MAGLIASO_ZONE" ] || continue
+            python download_gwr.py
+            cp ../dati/gwr_area.json.gz "$RUNNER_TEMP/gwr_$z.json.gz"
+          done
+          gh release upload foto-citta "$RUNNER_TEMP"/gwr_ti_*.json.gz --clobber
+  photos:
+    needs: register
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: locarno_citta_nuova, x: -6230, y: 19250, r: 200}
+          - {name: locarno_solduno, x: -7300, y: 19800, r: 200}
+          - {name: muralto_minusio, x: -5000, y: 20100, r: 230}
+          - {name: bellinzona_stazione, x: 11600, y: 23200, r: 200}
+          - {name: bellinzona_semine, x: 10900, y: 22500, r: 230}
+          - {name: mendrisio_stazione, x: 8900, y: -13400, r: 230}
+          - {name: mendrisio_nord, x: 9400, y: -13000, r: 230}
+          - {name: chiasso_centro, x: 12600, y: -16950, r: 200}
+          - {name: chiasso_ovest, x: 12250, y: -16900, r: 200}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/${{ matrix.name }}" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} 200
+          cd "$RUNNER_TEMP" && zip -qr "foto_q_${{ matrix.name }}.zip" "${{ matrix.name }}" && ls -la foto_*.zip
+          gh release upload foto-citta "$RUNNER_TEMP"/foto_q_*.zip --clobber
