@@ -11,6 +11,10 @@ as below; stop at a crash or a fall through a road and report it. Tell the owner
 1. **Load**: time, RAM and VRAM peak. Then errors by kind in the log, missing textures and materials.
 2. **Roads, driven** (script driver along the AI line, 60 to 80 km/h, one picture each; the wheels must never fall nor hit):
 
+`percorsi_strade.json` beside this file has the lines to drive, in the direction of travel, nodes [x, y, z of the road, width] about 5 m apart, taken from the
+AI roads of v39: `a2_from_lugano_nord` (9.5 km, past Paradiso and Grancia into the San Salvatore), `a2_piottino`, `a2_biaschina`, `a2_bellinzona_nord`,
+`ascona_ronco`, `vedeggio_cassarate` (two-way: keep to the right).
+
 | Place | At (x, y) | What was wrong or is new |
 |---|---|---|
 | Ascona - Ronco lake road | road along the lake west of (-7884, 17727) | the road is whole |
@@ -32,8 +36,8 @@ as below; stop at a crash or a fall through a road and report it. Tell the owner
    they are still at hand. The terrain blocks are packed now and unpacked while they are read (about 1 ms a piece expected).
 7. **Fps** standing, 15 s after the arrival: Piazza Indipendenza (6620, 1600), Locarno Piazza Grande (-6050, 19706), Chiasso (13182, -17389), Mendrisio (9609, -13301).
    Version 1: 40, 51, 55, 58.
-   Then the video memory of the game (GB, `Engine.Platform.getGPUAdaptersInfo()`, `localUsageBytes`), standing at the A2 at Paradiso (6300, -1200) and
-   Grancia (4700, -2300) and in the centre, and driving the A2 from Lugano Nord to Grancia at 120 km/h: frames over 33/50/100 ms, once with `"preset": "standard"`
+   Then the video memory of the game (GB, `Engine.Platform.getGPUAdaptersInfo()`, `localUsageBytes`), standing on the A2 at Paradiso (4950, -990) and
+   Grancia (4590, -2127) and in the centre, and driving the A2 from Lugano Nord to Grancia at 120 km/h: frames over 33/50/100 ms, once with `"preset": "standard"`
    once with `"light"` and once with `"compact"` in settings/ticino.json; compact also with the game's graphics on Low at 1920x1080, as the player with the 4 GB card needs: it has to stay under 3.3 GB (a player with a small card has jerks and blurred textures there, 2026-12-27). Two pictures of the
    same place with both. Put the settings file back as it was.
 8. **Pictures** at better points than last time: Ascona, Monte Generoso from the air, Castelgrande, Morcote, Chiasso Corso, the crest of the Verzasca dam from
