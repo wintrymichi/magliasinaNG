@@ -137,3 +137,92 @@ jobs:
             python -c "import foto_libere as fl, sys; sys.argv = ['x'] + sys.argv[1:]; fl.sp.main()" "$RUNNER_TEMP/$n" $x $y $r 60 || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-aeroporto "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done
+
+  # Mapillary square by square (larger boxes came back empty) and the whole files of a few Commons pictures
+  squares:
+    needs: release
+    if: contains(needs.release.outputs.jobs, 'squares')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Whole files
+        working-directory: beamng/pipeline
+        run: |
+          python - "$RUNNER_TEMP/intere" <<'P'
+          import os, sys, time
+          import requests
+          import foto_libere as fl
+          out = sys.argv[1]
+          os.makedirs(out, exist_ok=True)
+          s = requests.Session()
+          s.headers.update(fl.sp.UA)
+          T = ["Aerial image of the Lugano airport.jpg", "Aeroporto-Lugano-Agno.jpg", "Airport Lugano-Agno 2022.JPG", "Agno Bioggio April 15.jpg",
+               "-i---i- (39205590595).jpg", "Darwin Airline Saab 2000 HB-IZJ At Lugano.jpg"]
+          for k, t in enumerate(T):
+              for p in fl.ask(s, prop="imageinfo", iiprop="url", titles="File:" + t)["query"]["pages"].values():
+                  r = s.get(p["imageinfo"][0]["url"], timeout=300)
+                  print(t, r.status_code, len(r.content), flush=True)
+                  if r.status_code == 200:
+                      open(f"{out}/{k}.jpg", "wb").write(r.content)
+              time.sleep(5)
+          P
+          cd "$RUNNER_TEMP" && zip -qr0 intere.zip intere && gh release upload foto-aeroporto intere.zip --clobber
+      - name: Street photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+        run: |
+          python - "$RUNNER_TEMP/strada" <<'P'
+          import json, os, sys, time
+          from concurrent.futures import ThreadPoolExecutor
+          import requests
+          import foto_libere as fl
+          sp = fl.sp
+          out = sys.argv[1]
+          os.makedirs(out, exist_ok=True)
+          s = requests.Session()
+          s.headers.update(sp.UA)
+          tok = os.environ["MAPILLARY_TOKEN"].strip()
+          def cell(c):
+              a, b = sp.wgs(*c), sp.wgs(c[0] + 100, c[1] + 100)
+              for k in range(5):
+                  try:
+                      return sp.mapillary(s, (a[0], a[1], b[0], b[1]), tok) + (sp.panoramax(s, (a[0], a[1], b[0], b[1])))
+                  except Exception as e:
+                      err = str(e).replace(tok, "***")
+                      time.sleep(3 * (k + 1))
+              print("lost", c, err[:120], flush=True)
+              return []
+          cells = [(x, y) for x in range(2700, 3600, 100) for y in range(700, 2300, 100)]
+          seen = {}
+          with ThreadPoolExecutor(4) as ex:
+              for c, got in zip(cells, ex.map(cell, cells)):
+                  if got:
+                      print(c, len(got), flush=True)
+                  for p in got:
+                      seen[p["id"]] = p
+          L = list(seen.values())
+          for p in L:
+              p["x"], p["y"] = sp.local(p["lon"], p["lat"])
+          print(len(L), "photos", flush=True)
+          import math
+          # the ones near the buildings, else a look at the runway
+          near = lambda p: min(math.hypot(p["x"] - x, p["y"] - y) for x, y in ((2890, 1190), (2960, 1330), (3020, 1450), (3320, 1630)))
+          L = sorted(L, key=near)[:350]
+          def one(p):
+              cx, cy = min(((2890, 1190), (2960, 1330), (3020, 1450), (3320, 1630)), key=lambda q: math.hypot(p["x"] - q[0], p["y"] - q[1]))
+              return sp.fetch(p, out, s, cx, cy, tok)
+          with ThreadPoolExecutor(6) as ex:
+              ok = list(ex.map(one, L))
+          json.dump([{k: p.get(k) for k in ("src", "id", "file", "x", "y", "angle", "pano", "date", "creator")} for p, r in zip(L, ok) if r],
+                    open(out + "/index.json", "w"), indent=0)
+          P
+          cd "$RUNNER_TEMP" && zip -qr0 strada.zip strada && gh release upload foto-aeroporto strada.zip --clobber

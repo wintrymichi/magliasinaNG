@@ -1,4 +1,4 @@
-photos
+squares
 foto terminal 2890 1190 170
 foto hangar 3060 1480 150
 foto sud 2920 1010 130
