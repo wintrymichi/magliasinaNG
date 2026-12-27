@@ -7,7 +7,7 @@ import gottardo_kit as gk
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from salvatore_kit import (ATLAS, CONCRETE, CUT, METAL, PLASTER, SMOOTH, TILES, Polygon, Side, bars_rail, beam, box, flat_block, gg, glass_rail, hue, pl, place, rect,
+from salvatore_kit import (ATLAS, CONCRETE, CUT, METAL, PLASTER, SMOOTH, TILES, Polygon, Side, bars_rail, beam, box, gg, glass_rail, hue, pl, place, rect,
                            slab, windows)
 from stazioni_kit import arch
 
@@ -42,6 +42,7 @@ class Vetro(VC):
     WEST = vuv((5940.9, 249.4), (5944.5, 229.2), (5961.0, 235.6), (5963.2, 226.0), (5963.2, 190.5))
     P = vuv((5963.2, 190.5), (5987.1, 190.5), (5987.4, 249.0), (5986.0, 253.8), (5983.4, 258.4), (5979.4, 261.8), (5974.6, 263.6), (5970.0, 263.2), (5966.6, 262.0),
             (5939.8, 251.9), (5944.5, 229.0), (5961.0, 235.6), (5963.2, 226.0))
+    MORE = (vuv((5983.0, 252.0), (5989.0, 252.0), (5989.0, 258.0), (5984.0, 261.0)),)
     GROW = 2.6
 
     def draw(self, m, d, A):
