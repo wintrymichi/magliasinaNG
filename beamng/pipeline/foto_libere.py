@@ -16,10 +16,10 @@ FREE = re.compile(r"^(cc|public domain|pd|attribution|fal|gfdl)", re.I)
 SIDE = 1600
 
 
-def ask(s, **par):
+def ask(s, api=API, **par):
     """One answer of the API, asked again when it says 429 Too Many Requests (several jobs at once, many categories)."""
     for k in range(6):
-        r = s.get(API, params={"action": "query", "format": "json", **par}, timeout=120)
+        r = s.get(api, params={"action": "query", "format": "json", **par}, timeout=120)
         fault = r.json().get("error") if r.status_code == 200 else None
         if r.status_code != 429 and not fault:
             break
@@ -31,9 +31,8 @@ def ask(s, **par):
 
 def of_article(s, lang, title):
     """The Commons pages of the pictures of one Wikipedia article (wiki:<language>:<title>)."""
-    r = s.get(f"https://{lang}.wikipedia.org/w/api.php", params={"action": "query", "format": "json", "titles": title, "prop": "images", "imlimit": 200, "redirects": 1}, timeout=120)
-    r.raise_for_status()
-    names = ["File:" + i["title"].split(":", 1)[1] for p in r.json().get("query", {}).get("pages", {}).values() for i in p.get("images", [])]
+    j = ask(s, f"https://{lang}.wikipedia.org/w/api.php", titles=title, prop="images", imlimit=200, redirects=1)
+    names = ["File:" + i["title"].split(":", 1)[1] for p in j.get("query", {}).get("pages", {}).values() for i in p.get("images", [])]
     return [p for k in range(0, len(names), 40) for p in query(s, titles="|".join(names[k:k + 40]))]
 
 

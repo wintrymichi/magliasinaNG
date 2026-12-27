@@ -27,9 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         p:
-          - {n: articoli, r: 20, c: '"wiki:de:Brissago-Inseln" "wiki:en:Brissago Islands" "wiki:it:Isole di Brissago" "wiki:fr:Îles de Brissago" "wiki:de:Isola San Pancrazio" "wiki:de:Max Emden"'}
-          - {n: ricerca, r: 20, c: '"search:Brissago Islands" "search:Isole di Brissago" "search:Brissago-Inseln" "search:Villa Emden" "search:Isola San Pancrazio" "search:Isolino Brissago"'}
-          - {n: categoria, r: 20, c: '"Brissago Islands" "Isole di Brissago" "Villa Emden" "Isola San Pancrazio"'}
+          - {n: articoli, r: 20, c: '"wiki:de:Brissago-Inseln" "wiki:en:Brissago Islands" "wiki:it:Isole di Brissago" "wiki:fr:Îles de Brissago"'}
+          - {n: ricerca, r: 20, c: '"search:Brissago Islands" "search:Brissago-Inseln" "search:Villa Emden"'}
     steps:
       - uses: actions/checkout@v4
         with:
