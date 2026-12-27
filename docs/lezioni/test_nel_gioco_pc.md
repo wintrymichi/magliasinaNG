@@ -213,3 +213,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   direction and field of view. It lands within about 1 % of the width. Trees of the game may stand in front of the lens: go nearer on the line of
   sight and enlarge the photo as much. `core_camera.setFOV` is the vertical angle.
 - Light: at time of day 0.15 the valleys lie in shade beside photos taken at noon; test three times of day on one shot first.
+- Screen recording, what worked: ffmpeg `gfxcapture` on the game's window (no cursor) with hevc_nvenc; the window topmost and in front, `fpsLimitBackgroundEnabled` false,
+  limit 60. BGRA into NVENC comes out as bt601 limited although tagged otherwise: convert with `in_color_matrix=bt601:in_range=tv`.
+- The seconds in `out.txt` drift from the recording while zones load: find each shot's first movement in the video, one offset for all is wrong.
+- Light that worked (time of day): Ponte dei Salti 0.93, Madonna del Sasso 0.04, dam, A2 and Lugano 0.08, the rest 0.15.
+- `grep -c X || echo 0` prints two lines when the count is 0 and left a recorder running.
