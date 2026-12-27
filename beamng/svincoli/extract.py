@@ -30,7 +30,7 @@ def main(out, pbfs):
                 if len(g) == len(o.nodes) and len(g) > 1:
                     ways.append((o.id, t, g))
                     seen.add((type(o).__name__, o.id))
-            elif o.is_relation() and t.get("type") in ("destination_sign", "destination"):
+            elif o.is_relation() and t.get("type") in ("destination_sign", "restriction"):
                 rels.append({"type": "relation", "id": o.id, "tags": t, "members": [{"type": m.type, "ref": m.ref, "role": m.role} for m in o.members]})
                 seen.add((type(o).__name__, o.id))
             elif o.is_node() and (t.get("highway") == "motorway_junction" or t.get("information") == "guidepost" or "traffic_sign" in t
@@ -51,12 +51,15 @@ def main(out, pbfs):
             "geometry": [{"lat": p[1], "lon": p[2]} for p in g]}
            for i, t, g in ways if t["highway"] in ("motorway", "motorway_link", "trunk", "trunk_link", "rest_area", "services")
            or any(near(p[1], p[2]) for p in g)]
+    have = {("w", e["id"]) for e in els}
+    # the turns that are not allowed, and the signs mapped, at the roads that are kept
+    rels = [r for r in rels if any((m["type"], m["ref"]) in have for m in r["members"])]
     els += [n for n in nodes if near(n["lat"], n["lon"]) or n["tags"].get("highway") == "motorway_junction"] + rels
     els.sort(key=lambda e: (e["type"], e["id"]))
     d = {"source": "(c) OpenStreetMap contributors, ODbL 1.0; Geofabrik extracts " + time.strftime("%Y-%m-%d"), "elements": els}
     with open(out, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as z:
         z.write(json.dumps(d, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))
-    print(len(els), "elements,", len(rels), "destination relations")
+    print(len(els), "elements,", len(rels), "relations")
 
 
 if __name__ == "__main__":
