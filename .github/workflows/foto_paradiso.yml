@@ -1,0 +1,84 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the centre of Paradiso, the funicular of the
+# San Salvatore and its summit, to model them by hand (2026-12-27): zips on the DRAFT release "foto-paradiso" (not public, never in git).
+# Started by beamng/verifica/paradiso/foto_stamp.txt.
+name: foto paradiso (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-uxm71s]
+    paths:
+      - beamng/verifica/paradiso/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-paradiso
+
+jobs:
+  setup:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+
+  survey:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        run: |
+          while read -r n x y hx hy; do
+            python site_survey.py "$RUNNER_TEMP/dati_$n" $x $y $hx $hy || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr "dati_$n.zip" "dati_$n" && gh release upload "$TAG" "dati_$n.zip" --clobber)
+          done <<'L'
+          centro 6050 20 420 330
+          linea 5970 -830 130 520
+          vetta 6040 -1520 170 170
+          L
+
+  # few jobs at a time: Commons answers 429 to many, and the runners are shared
+  photos:
+    needs: setup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {name: funicolare, x: 5912, y: -70, r: 150, h: 150, cats: '"Monte San Salvatore funicular+" "Funicolare Monte San Salvatore+" "search:funicolare San Salvatore Paradiso" "search:Standseilbahn San Salvatore Lugano" "search:San Salvatore funicular Lugano"'}
+          - {name: vetta, x: 6040, y: -1520, r: 200, h: 170, cats: '"Monte San Salvatore+" "search:Monte San Salvatore vetta" "search:Monte San Salvatore chiesa" "search:Monte San Salvatore Kirche" "search:Monte San Salvatore summit restaurant" "search:San Salvatore Lugano Gipfel"'}
+          - {name: centro, x: 5970, y: 60, r: 170, h: 180, cats: '"Paradiso (Switzerland)+" "Paradiso, Switzerland+" "Paradiso TI+" "search:Paradiso Lugano Palazzo" "search:Paradiso Ticino Via Guisan" "search:Paradiso Ticino chiesa"'}
+          - {name: riva, x: 6150, y: 90, r: 200, h: 200, cats: '"search:Paradiso Lugano hotel lago" "search:Paradiso Lugano debarcadero" "search:Lugano-Paradiso" "search:Riva Paradiso"'}
+          - {name: stazione, x: 5970, y: -165, r: 150, h: 150, cats: '"Lugano-Paradiso railway station+" "Lugano-Paradiso train station+" "search:Lugano-Paradiso Bahnhof" "search:stazione Lugano Paradiso"'}
+          - {name: pazzallo, x: 5972, y: -820, r: 130, h: 130, cats: '"Pazzallo+" "search:Pazzallo funicolare" "search:Pazzallo San Salvatore"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          N: ${{ matrix.name }}
+        run: |
+          python foto_libere.py "$RUNNER_TEMP/$N" ${{ matrix.x }} ${{ matrix.y }} ${{ matrix.r }} ${{ matrix.h }} ${{ matrix.cats }}
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber
