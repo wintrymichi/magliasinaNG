@@ -74,3 +74,4 @@
 2026-12-27T17:36:09Z Verzasca dam and the dome of Chiasso, with the base: the update after version 2
 2026-12-27T19:21:10Z airport of Agno, arena of Ambri, castles of Bellinzona: slices, base later
 2026-12-27T19:44:13Z A2 service areas, airport fence: slices, base later
+2026-12-27T22:25:05Z second list by hand: slices of 26 zones, the last three and the base after them
