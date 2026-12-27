@@ -33,6 +33,45 @@ jobs:
               Z = ["malcantone"] + json.load(open("beamng/ticino/zones/ticino_plan.json"))["zones"]
           print("zones=" + json.dumps(Z))
           P
+      # as in zone_build.yml: one download for all, Geofabrik refuses a crowd (it was unreachable for ti_m1_2 on the first run)
+      - name: OpenStreetMap extracts, cut to the zones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/osm"
+          fetch() {
+            sudo apt-get update -q && sudo apt-get install -y -q osmium-tool || return 1
+            for u in europe/switzerland-latest europe/italy/nord-ovest-latest; do
+              f=$(basename $u).osm.pbf
+              for t in 1 2 3; do
+                curl -sSfL --max-time 900 "https://download.geofabrik.de/$u.osm.pbf" -o "$RUNNER_TEMP/$f" && break
+                [ $t = 3 ] && return 1
+                sleep $((t * 20))
+              done
+              # the zones reach from 8.32 to 9.25 E and from 45.77 to 46.69 N; whole boundary relations (the municipalities)
+              osmium extract -b 8.25,45.70,9.33,46.76 -s smart -S types=boundary,multipolygon -o "$RUNNER_TEMP/osm/$f" "$RUNNER_TEMP/$f" || return 1
+              rm "$RUNNER_TEMP/$f"
+            done
+          }
+          # Geofabrik down (2026-12-25, six tries in 8 min): the extracts of the last run, kept 2 days
+          if ! fetch; then
+            A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
+              --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+            [ -n "$A" ] || { echo "::error::Geofabrik unreachable and no extract kept"; exit 1; }
+            echo "::warning::Geofabrik unreachable: extracts of artifact $A"
+            rm -rf "$RUNNER_TEMP/osm" && mkdir "$RUNNER_TEMP/osm"
+            gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > "$RUNNER_TEMP/osm.zip"
+            unzip -o "$RUNNER_TEMP/osm.zip" -d "$RUNNER_TEMP/osm"
+          fi
+          ls -la "$RUNNER_TEMP/osm"
+          [ $(ls "$RUNNER_TEMP/osm" | wc -l) = 2 ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared-osm
+          path: ${{ runner.temp }}/osm
+          retention-days: 2
+          compression-level: 0
 
   misura:
     needs: zones
@@ -40,7 +79,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 10
       matrix:
         zone: ${{ fromJson(needs.zones.outputs.zones) }}
     steps:
@@ -55,12 +94,18 @@ jobs:
       - run: |
           sudo apt-get update -q > /dev/null && sudo apt-get install -y -q osmium-tool > /dev/null
           pip install --progress-bar off -q -r beamng/pipeline/requirements.txt osmium
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared-osm
+          path: ${{ runner.temp }}/z/data/osm
       - working-directory: beamng/pipeline
         run: |
           export MAGLIASO_ROOT="$RUNNER_TEMP/z"
-          mkdir -p "$MAGLIASO_ROOT/work" "$MAGLIASO_ROOT/data"
-          if [ "${{ matrix.zone }}" != malcantone ]; then export MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/${{ matrix.zone }}.json"; fi
-          python download_osm.py
+          mkdir -p "$MAGLIASO_ROOT/work"
+          if [ "${{ matrix.zone }}" != malcantone ]; then       # the Malcantone has its extract in dati
+            export MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/${{ matrix.zone }}.json"
+            python download_osm.py
+          fi
           python crossings_photo.py "$RUNNER_TEMP/strisce_${{ matrix.zone }}.json.gz"
       - uses: actions/upload-artifact@v4
         with:
@@ -77,6 +122,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: new
+          pattern: strisce_*
           merge-multiple: true
       - uses: actions/setup-python@v5
         with:

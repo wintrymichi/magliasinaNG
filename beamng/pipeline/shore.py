@@ -169,7 +169,7 @@ def plan(D, wl, ground, tree):
         u = np.array([math.cos(a), math.sin(a)])
         c, n = np.array([x, y]), np.array([-u[1], u[0]])
         far = ground(*np.array([c + n * W, c - n * W]).T)
-        got = afloat(c, u, 0.94 * L, 0.8 * W, wl, ground, shapely.Polygon(), tree, n if far[0] < far[1] else -n)
+        got = afloat(c, u, 0.94 * L, 0.92 * W, wl, ground, shapely.Polygon(), tree, n if far[0] < far[1] else -n)
         if got:
             out.append(water.place(ship(L, W), got[0], u, wl))
             blocked = blocked.union(got[1])
