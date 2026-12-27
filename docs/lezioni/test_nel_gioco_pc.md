@@ -187,3 +187,11 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - **A route worked out from the AI roads took a lane under an arcade (Ascona, 2026-12-27)**: shortest time over all roads from drivability 0.45, so it left the street (tlm_3392, 0.8) for a
   3 m lane beside it (tlm_6404, 0.5), the car hit a pillar and the map got the blame. For a drive with a car take drivability 0.75 and more, and look at the road's name before
   calling a place broken. The script driver also has to slow down before the bends (70 km/h into a hairpin hit the wall).
+
+### Routes and cameras of a scripted drive (2026-12-27)
+
+- Bellinzona Nord "island in the lane" was no fault of the map: the test car drove the middle of a two-way line that ends in two
+  one-way lines (`_i1`, `_j1`) round a traffic island. Follow the one that runs in your direction; on two-way lines drive on the right half.
+  The position reported to the roads thread was a point of the route, not of the car: send the car's position from the log.
+- "Go" on the M map seemed to leave the car 244 m under the start: a photo step had failed before and left the free camera on with
+  `followCamera(true)`, so the streaming followed the camera. A kit step must put the camera back also when it fails (pcall, then restore).

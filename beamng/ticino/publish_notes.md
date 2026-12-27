@@ -36,7 +36,7 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
-- Bellinzona Nord: the middle of one slip road runs over a traffic island. Chiasso: a round building has no lower walls.
+- Chiasso: a round building has no lower walls.
 - Above 200 km/h on the motorway the game can stop for a moment now and then: being looked into.
 - One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
