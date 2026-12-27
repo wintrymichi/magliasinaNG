@@ -14,27 +14,20 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
 ## New in this build
 
-- **More than thirty places made by hand**, from free photos and the federal survey, on the same roads as the last version:
-  - Lugano: the lake front with the Casino, Piazza Dante, Via Nassa and San Lorenzo, the bus station, the secondary schools, Cornaredo,
-    the university, Trevano, the cinema, the Ospedale Civico, the funicular of the Brè, the colours of the town's houses, Gandria.
-  - Around Lugano: the shopping centres of Grancia with their roof car parks, Melide with the miniature park, Morcote, the stone flower
-    on the Monte Generoso.
-  - Locarno: Piazza Grande, the Visconteo castle, the Madonna del Sasso with its funicular, the lake front of Ascona.
-  - Bellinzona: Castelgrande, the Collegiata, Piazza Nosetto, the school of commerce. Biasca: the centre and the two churches.
-  - Mendrisiotto: the old centre and the school of Mendrisio, the outlet, Chiasso from the customs to the church.
-  - Verzasca: the dam and Lavertezzo with the Ponte dei Salti. Rivera: the water park and the gondola of the Monte Tamaro.
-  - The Gotthard pass with its lakes, and Airolo with the tunnel's portal.
-- **Hill climbs and stages of the Rally del Ticino**: 12 hill climbs (Monte Brè, Tremola, Alpe di Neggia...) and 9 rally stages, with start,
-  checkpoints and time: M > Races, or the launcher's tab "Cronoscalate".
-- After a jump the hills behind the place fill in first, so the sky no longer shows through them.
+- **The roads corrected in all 87 zones**: motorways, bridges, slip roads, tunnels and underpasses drawn again. Fewer walls, pillars and houses stand in the
+  lanes, the steps between bridges and roads are gone (Bellinzona Nord, Capolago, Balerna), so are the asphalt wedges at Chiasso and the white gap at
+  the Biaschina, and the lake road from Ascona to Ronco is whole. The passages under the station of Lugano are there.
+- **A new map on M**, with the hill climbs and rally stages on it: click a race or press "Go" and the car stands at its start.
+- **A smaller download**: about a third less, with the same detail.
+- After a jump into a town the real houses load first, so the plain walls of the far view go sooner.
+- More than thirty places made by hand, 12 hill climbs and 9 rally stages, as in the last version.
 
 ## Known limitations
 
 - Two short galleries in canton Uri still miss a few metres of floor at the edge (Steglauitunnel, Brüggwaldbodengalerie).
+- Side roads: steps of 0.3 to 1 m at a few places (San Bernardino village, Mergoscia, two side roads of Lugano, a half lane at Chiasso).
 - Some smaller tunnels and underpasses have a wall or a pillar that stands a little into the carriageway: slow down there.
 - A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
-- Biaschina (A2): a white gap in the ground beside the motorway. You can only see it, the road is whole.
-- Chiasso: two wedges of asphalt, 5 m high, stand beside the lanes under the motorway bridges.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - After a jump into a town plain walls can stand in front of some buildings for up to a minute: they are the far view's houses, and go when the
