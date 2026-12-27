@@ -19,10 +19,19 @@ env:
   TAG: foto-tamaro
 
 jobs:
-  # one job for everything: the runners are shared with the zone builds
-  all:
+  # one search a job: Wikimedia Commons answers 429 to many questions from one address
+  foto:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        p:
+          - {n: chiesa, r: 160, c: "Santa Maria degli Angeli (Monte Tamaro)"}
+          - {n: chiesa2, r: 20, c: "search:Santa Maria degli Angeli Monte Tamaro"}
+          - {n: botta, r: 20, c: "search:Monte Tamaro Botta"}
+          - {n: foppa, r: 20, c: "search:Alpe Foppa"}
+          - {n: tamaro, r: 20, c: "Monte Tamaro"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,12 +56,9 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
           SITE_PANO_ALL: "1"
           SITE_ALL: "1"
+          N: ${{ matrix.p.n }}
+          R: ${{ matrix.p.r }}
+          C: ${{ matrix.p.c }}
         run: |
-          while IFS='|' read -r n x y r h cats; do
-            eval "c=($cats)"
-            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
-            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
-          done <<'L'
-          chiesa|1700|13960|260|260|"Chiesa Santa Maria degli Angeli (Monte Tamaro)+" "Santa Maria degli Angeli (Monte Tamaro)+" "Monte Tamaro+" "search:Santa Maria degli Angeli Monte Tamaro" "search:Monte Tamaro Botta" "search:Monte Tamaro chapel" "search:Monte Tamaro Kapelle" "search:Monte Tamaro chiesa" "search:Alpe Foppa"
-          vicino|1700|13960|60|330|"search:Alpe Foppa Tamaro restaurant" "search:Mario Botta Tamaro" "search:Enzo Cucchi Tamaro" "search:Monte Tamaro Seilbahn" "search:Monte Tamaro cabinovia" "search:Rivera Monte Tamaro"
-          L
+          python foto_libere.py "$RUNNER_TEMP/$N" 1660 14030 "$R" 200 "$C" || true
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber
