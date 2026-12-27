@@ -1,0 +1,81 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the centre of Faido and its churches, to model them by hand (2026-12-26): zips on the DRAFT release "foto-faido" (not public, never in git).
+# Started by beamng/verifica/faido/foto_stamp.txt.
+name: foto faido (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-kjbzif]
+    paths:
+      - beamng/verifica/faido/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-faido
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_faido.zip && exit 0
+          python site_survey.py "$RUNNER_TEMP/dati_faido" -6200 53980 520 520
+          cd "$RUNNER_TEMP" && zip -qr dati_faido.zip dati_faido && gh release upload "$TAG" dati_faido.zip --clobber
+      # the federal inventories of the village: read for storeys, windows and materials, nothing of them is copied
+      - name: Inventories
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/inventari" && cd "$RUNNER_TEMP/inventari"
+          curl -sSfLO https://api.isos.bak.admin.ch/ob/3910/doc/ISOS_3910.pdf || true
+          for n in 05452 05569; do curl -sSfLO "https://data.geo.admin.ch/ch.babs.kulturgueter/PDF/kgs_${n}_gsk-i.pdf" || true; done
+          ls -la && cd .. && zip -qr inventari.zip inventari && gh release upload "$TAG" inventari.zip --clobber
+      - name: Photos
+        if: github.event.head_commit.message != '' && !contains(github.event.head_commit.message, '[inventari]')
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          SITE_PANO_RAW: "1"
+        run: |
+          while IFS='|' read -r n x y r h cats; do
+            eval "c=($cats)"
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          s00|-6065|53862|42|25|
+          s01|-6110|53902|42|25|
+          s02|-6150|53935|42|25|
+          s03|-6185|53945|42|25|
+          s04|-6205|53965|42|25|
+          s05|-6240|53998|42|25|
+          s06|-6290|54005|42|25|
+          s07|-6340|54003|42|25|
+          s08|-6390|54010|42|25|
+          s09|-6435|54028|42|25|
+          s10|-6475|54048|42|25|
+          s11|-6520|54055|42|25|
+          s12|-6565|54060|42|25|
+          s13|-6215|53915|42|25|
+          s14|-6190|54000|42|25|
+          s15|-6250|54035|42|25|
+          L

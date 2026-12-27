@@ -3523,3 +3523,20 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - The orthophoto leans (1 degree, 1.3 m) against the survey up here: the frames are fitted to the surface model, not to the picture.
 - Commons answers 429 when one job makes every search: the job hung for 9 minutes. One search per job of a matrix took 2 minutes (`foto_tamaro.yml`).
 - Not on the photos, made up: the inside of the station, the rear of the kitchen. Church inside: closed door, not modelled.
+## Faido by hand (step `faido`, zone ti_m1_7, 2026-12-27; renders and tests only, not seen in the game)
+
+- `faido_paese.py` (table of the ordinary houses), `faido_case.py` (timber houses, public buildings, square), `faido_chiese.py` (three churches), `faido_kit.py`
+  (log wall, setts), on the classes of Airolo and Biasca. 94 buildings, 240,000 triangles, `swap_buildings.py ROOT --steps faido`, 50 s. Photos: `docs/faido_foto.md`.
+  GUESSED: the colours round Piazza Franscini (only black and white pictures of 1988/98 were found).
+- **Look at the roof of the survey before adding a gable or a dormer.** The Casa comunale got a second gable beside the one swissBUILDINGS3D already has, and its walls had
+  a jog of 0.2 m that split one front of 19.5 m in two. Draw the roof triangles with their heights in a plan first; put the drawn face 0.3 m in front of the survey's.
+- The survey's wall ring can stick out of its own roof (house 280, 0.55 m2): cut it with the roof polygon. `test_walls_stand_under_the_roof` finds it.
+- A place box in `zone_steps.PLACES` must hold every house of the table: two houses added late lay outside it; the test of the place says so.
+- `case_kit.run_step` takes the first point of every building's `outline()`: a prop with an empty outline stops the swap (IndexError). Give it a small disc.
+- `biasca_paese.House.outline` used the frame of Biasca for every village: it uses the house's own now.
+- `Ground` is in `breno`, not in `da_renato`. The crossed log ends in the middle of a timber front ran over the middle window: left out where a window is.
+- The first square of photos held no picture of the piazza: compare the photo positions with the map before starting to model.
+- Checked: `drive_check` before and after (the same events), 1,620 level rays from 18 points of the street (no invisible wall), `level_check`, pytest.
+- See in the game: the way past Tavolini and gazebos before the church, the pavement of the square, fps on the piazza.
+- A kink of a few centimetres in a wall ring left a bright slit between the log walls that stand out (house 169): simplify the ring of a timber house (0.35 m).
+- `test_melide.py::test_the_park_builds_with_its_pictures` fails on plain `ticino` too where numpy no longer takes 2D vectors in `np.cross` (found here, not changed).

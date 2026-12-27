@@ -99,9 +99,10 @@ class House(ap.House):
 
     def outline(self):
         """What stands out of the old walls goes too (balconies with flowers), but nothing of a neighbour that stays."""
-        case = BIASCA.data()["case"]
-        o = super().outline().union(Polygon(BIASCA.uv(*case[str(self.N)]["poly"])).buffer(1.9))
-        return o.difference(shapely.unary_union([Polygon(BIASCA.uv(*q["poly"])).buffer(0.12) for n, q in case.items() if int(n) != self.N and int(n) not in BIASCA.made]))
+        V = self.V
+        case = V.data()["case"]
+        o = super().outline().union(Polygon(V.uv(*case[str(self.N)]["poly"])).buffer(1.9))
+        return o.difference(shapely.unary_union([Polygon(V.uv(*q["poly"])).buffer(0.12) for n, q in case.items() if int(n) != self.N and int(n) not in V.made]))
 
     def side(self, m, d, A, s, shape, main, mat, look):
         code = None if main else next((c for v, c in self.o.get("also", ()) if look(s, v) > 0.8 and s.L > 3.0 and v not in self.done), None)
