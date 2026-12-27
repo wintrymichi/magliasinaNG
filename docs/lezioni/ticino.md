@@ -3255,3 +3255,16 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - A swap that stopped half way leaves the stand-in `.dae` files in the folder: the checks run and the render is without pictures. Read the last line of the log first.
 - A scrap of yard wear (1.5 m, no collision) hangs at the mouth of the storey, 6709,1631. Cutting it with one more deck also cut the road and lowered the
   ground beside the parapet: left as it is.
+
+## The dome of Chiasso that hung in the air (`chiasso_cupola.py`, part of the step `chiasso`, 2026-12-27)
+
+- swissBUILDINGS3D gives the wall of the round hall at (12944, -16810), zone ti_2_m3, only as a band of 3 m at the eaves, 8 m over the ground.
+  The band's foot was read from the finished level and the wall goes on from there; the piers and the doors are made up.
+- Walls that hang are common in the survey and nearly always right (penthouses, stair heads): a first count found 358 in this zone, 48 with nothing right
+  under their foot. Only this one is large and over open ground, so it got a wall of its own and no general rule.
+- **A shape drawn in level coordinates with `Frame((0, 0), ...)` gets the position (0, 0)**: render3d leaves it out, because it looks at the position. Take the frame's
+  origin in the middle of the building.
+- `Mesh.quad` keeps the corners as given and a wrong turn makes the wall invisible from outside: `Mesh.face` turns them by the normal.
+- A trial in a shell needs the zone's environment (`MAGLIASO_ZONE`), or `LEVEL_NAME` is the one of the last zone and the step does not find the level.
+- render3d draws a `.cdae` without its vertex colours: piers and doors look white after a swap, right in the `.dae` before it. The colours are in the file
+  (`cdae.read(f)["meshes"][i]["colors"]`).
