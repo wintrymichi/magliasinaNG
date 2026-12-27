@@ -7,6 +7,7 @@
 -- SETTINGS='{..}' (instead of settings/ticino.json), SIMCLOCK=k (the streamer's clock is the sim's time plus the Lua's CPU
 -- time of the frame x k, not the CPU time alone: bursts, waits and gates as in the game without REALTIME), TELEPORT may
 -- hold several places: "x,y,s,x,y,s", CHECK=1 (terrain audit, ter_check.lua; the run fails on a hole), FOREST=1 (trees too, below)
+-- ROUTE=file ("x y" a line: the car follows it, START and DIR unused), COST=file (what the engine takes in a frame, below)
 local here = arg[0]:gsub('[^/]*$', '')
 package.path = here .. '../mod/lua/ge/extensions/?.lua;' .. package.path
 local root, seconds = arg[1], tonumber(arg[2] or '120')
@@ -75,6 +76,24 @@ if os.getenv('GPU') then
 end
 function log(l, tag, msg) if l ~= 'I' or os.getenv('LOGI') then print(l, tag, msg) end end
 function vec3(x, y, z) return { x = x, y = y, z = z } end
+-- COST=file of "/path<tab>bytes" lines of the shapes: every engine call then takes time as on the PC (docs/lezioni/ticino.md:
+-- a shape 1.8 ms + 5.1 ms a MB, 0.5 ms made again; a collision rebuild 7.2 ms + 0.21 a 1,000 triangles; a terrain move 27 ms
+-- of terrainFile + 35 of the first draw), and a frame lasts as long as its work, so a slow frame moves a fast car farther.
+-- Longer than COST_SLOW (default 100) ms: printed
+local cost, sizes, seenShape = { ms = 0 }, nil, {}
+if os.getenv('COST') then
+  sizes = {}
+  for l in realOpen(os.getenv('COST')):lines() do
+    local p, b = l:match('^(.-)\t(%d+)')
+    if p then sizes[p] = tonumber(b) / 1e6 end
+  end
+end
+local function shapeCost(p)
+  if not sizes then return end
+  local first = not seenShape[p]
+  seenShape[p] = true
+  cost.ms = cost.ms + (first and 1.8 + 5.1 * (sizes[p] or 0.1) or 0.5)
+end
 local objs, nextId, counts = {}, 1, { made = 0, deleted = 0, reload = 0, swaps = 0, hiddenFar = 0 }
 local Obj = {}
 Obj.__index = Obj
@@ -93,7 +112,7 @@ local function spawnCost(shape)
 end
 TER_EARLY = {}                                 -- the blocks made before the audit starts
 TER_CHANGED = function(o) TER_EARLY[#TER_EARLY + 1] = o end
-function Obj:registerObject(name) self.name = name; if self.cls == 'TerrainBlock' then TER_CHANGED(self, 'make') end; local w = self.f.shapeName and spawnCost(self.f.shapeName) or 0; if w > 0 then local c = os.clock(); while os.clock() - c < w do end end end
+function Obj:registerObject(name) self.name = name; if self.cls == 'TerrainBlock' then TER_CHANGED(self, 'make') end; if self.f.shapeName then shapeCost(self.f.shapeName) end; local w = self.f.shapeName and spawnCost(self.f.shapeName) or 0; if w > 0 then local c = os.clock(); while os.clock() - c < w do end end end
 function Obj:getID() return self.id end
 function Obj:delete() objs[self.id] = nil; counts.deleted = counts.deleted + 1 end
 function Obj:setHidden(h) self.hidden = h end
@@ -107,7 +126,7 @@ function Obj:createMesh(meshes)
   self.mesh = m
 end
 function Obj:postApply()
-  if self.cls == 'TerrainBlock' then if self.name == 'theTerrain' then counts.swaps = counts.swaps + 1 end; TER_CHANGED(self, 'move') end
+  if self.cls == 'TerrainBlock' then if self.name == 'theTerrain' then counts.swaps = counts.swaps + 1; cost.ms = cost.ms + (sizes and 62 or 0) end; TER_CHANGED(self, 'move') end
 end
 function createObject(cls) local o = setmetatable({ id = nextId, cls = cls, f = {} }, Obj); objs[nextId] = o; nextId = nextId + 1; counts.made = counts.made + 1; return o end
 -- FOREST=1: the forest's item types exist and its items are counted (without it no tree is made)
@@ -140,6 +159,11 @@ scenetree = { MissionGroup = tb, findObject = function(n)
 local objects = require('ticino/objects')
 be = { reloadCollision = function()
   counts.reload = counts.reload + 1
+  if sizes then
+    local n = 0
+    for _, o in pairs(objs) do if o.mesh then n = n + #o.mesh.faces / 3 end end
+    cost.ms = cost.ms + 7.2 + 0.21 * n / 1000
+  end
   -- the engine takes one block that is not hidden (PC 2026-12-23): the car's block must be the only one shown
   for _, o in pairs(objs) do
     if o.cls == 'TerrainBlock' then
@@ -153,7 +177,7 @@ FS = { directoryExists = function() return true end, directoryCreate = function(
 local simNow = { t = 0, c = os.clock() }
 if os.getenv('SIMCLOCK') then
   local k = tonumber(os.getenv('SIMCLOCK'))
-  local function now() return simNow.t * 1000 + (os.clock() - simNow.c) * 1000 * k end
+  local function now() return simNow.t * 1000 + cost.ms + (os.clock() - simNow.c) * 1000 * k end
   hptimer = function()
     local last = now()
     return { stopAndReset = function() local n = now(); local d = math.max(0, n - last); last = n; return d end }
@@ -177,6 +201,7 @@ stream.PERF_FILE = '/ticino_perf_sim.csv'   -- (root/temp/ticino_perf_sim.csv)
 stream.DIAG = os.getenv('DIAG') ~= '0'      -- the perf csv (tests/test_helper.py reads it); off with DIAG=0
 -- start at the default spawn (Magliaso), drive west-north-west at 120 km/h
 car.x, car.y = 747, -1094
+if os.getenv('ROUTE') then car.x, car.y = realOpen(os.getenv('ROUTE')):read('*l'):match('(%S+) (%S+)') end
 if os.getenv('START') then car.x, car.y = os.getenv('START'):match('^(%-?[%d.]+),(%-?[%d.]+)$') end
 car.x, car.y = tonumber(car.x), tonumber(car.y)
 stream.onClientPostStartMission('/levels/ticino/main.level.json')
@@ -206,16 +231,40 @@ if fc or cs then
   end }
 end
 local frames = 0
+local way, wayI = os.getenv('ROUTE') and {}, 1
+if way then
+  for l in realOpen(os.getenv('ROUTE')):lines() do local a, b = l:match('(%S+) (%S+)'); way[#way + 1] = { tonumber(a), tonumber(b) } end
+end
+local function drive(m)
+  while way and way[wayI + 1] do
+    local dx, dy = way[wayI + 1][1] - car.x, way[wayI + 1][2] - car.y
+    local d = math.sqrt(dx * dx + dy * dy)
+    if d > m then car.x, car.y = car.x + dx / d * m, car.y + dy / d * m; return end
+    car.x, car.y, wayI, m = way[wayI + 1][1], way[wayI + 1][2], wayI + 1, m - d
+  end
+  if way then seconds = 0 end        -- the end of the route
+end
+local slowOver, hist, lastJ = tonumber(os.getenv('COST_SLOW') or '100'), { 0, 0, 0, 0 }, nil
 local audit = os.getenv('CHECK') and dofile(here .. 'ter_check.lua')({ root = root, objs = objs, vec3 = vec3, car = car,
   paused = function() return paused end, stream = stream })
 while t < seconds do
   local c0 = os.clock()
-  simNow.t, simNow.c = wt, c0
+  simNow.t, simNow.c, cost.ms = wt, c0, 0
   if NAV_HOOK then NAV_HOOK = NAV_HOOK - 1; if NAV_HOOK <= 0 then NAV_HOOK = nil; stream.onNavgraphReloaded() end end
   -- (the audit's level has no colliders: ask for a rebuild every 50 frames, or reloadCollision would never run)
   if audit and os.getenv('RELOADS') ~= '0' then simFrame = (simFrame or 0) + 1; if simFrame % 50 == 0 then objects.markColDirty(); objects.reloadCollisionIfDirty(os.clock) end end
   stream.onUpdate(dt, dt)
   local ms = (os.clock() - c0) * 1000
+  if sizes then                       -- the frame lasts as long as its Lua, its engine work and the rest of a frame (11 ms)
+    local whole = 11 + ms * tonumber(os.getenv('SIMCLOCK') or '1') + cost.ms
+    dt = whole / 1000
+    if wt > 0 then for i, m in ipairs({ 33, 50, 100, 250 }) do if whole > m then hist[i] = hist[i] + 1 end end end
+    if whole > slowOver or paused ~= lastJ then
+      print(string.format('%.2f s (%.0f, %.0f): frame %.0f ms (Lua %.0f, engine %.0f) %s%s', wt, car.x, car.y, whole, ms, cost.ms,
+        tostring(stream.status().act), paused and ', paused' or ''))
+      lastJ = paused
+    end
+  end
   if os.getenv('REALTIME') then while os.clock() - c0 < dt do end end   -- real time (helper tests: it runs beside)
   frames = frames + 1
   if os.getenv('EVERY') and frames % tonumber(os.getenv('EVERY')) == 0 then
@@ -232,7 +281,10 @@ while t < seconds do
     w.n, w.ms, w.sum = w.n + 1, math.max(w.ms, ms), w.sum + ms
     if ms > math.max(10, tonumber(os.getenv("SLOW")) or 10) then print(string.format("frame %d: %.1f ms (%s)", frames, ms, act)) end
   end
-  if not paused then car.x, car.y = car.x + dir[1] * v * dt, car.y + dir[2] * v * dt; t = t + dt end
+  if not paused then
+    if way then drive(v * dt) else car.x, car.y = car.x + dir[1] * v * dt, car.y + dir[2] * v * dt end
+    t = t + dt
+  end
   wt = wt + dt
   if fc then
     if wt >= fc[3] and wt < fc[4] then
@@ -265,6 +317,7 @@ local s = stream.status()
 if FARPROF then print(FARPROF()) end   -- a PROF file's own summary (its counters)
 if os.getenv("SLOW") then print(string.format("car at %.0f, %.0f", car.x, car.y)) end
 for act, w in pairs(ACTS or {}) do print(string.format("  %-18s %6d frames, worst %.1f ms, mean %.2f", act, w.n, w.ms, w.sum / w.n)) end
+if sizes then print(string.format('frames over 33/50/100/250 ms: %d %d %d %d of %d in %.0f s', hist[1], hist[2], hist[3], hist[4], frames, wt)) end
 local live = 0
 for _ in pairs(objs) do live = live + 1 end
 print(string.format('drove %.1f km in %.0f s: %d window swaps, %d collision rebuilds, objects made %d deleted %d, in scene %d (%d colliders, %d far)',
