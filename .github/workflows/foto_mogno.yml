@@ -38,7 +38,7 @@ jobs:
         continue-on-error: true
         working-directory: beamng/pipeline
         run: |
-          python site_survey.py "$RUNNER_TEMP/dati_mogno" -16730 49242 220 220
+          python site_survey.py "$RUNNER_TEMP/dati_mogno" -16700 48570 260 260
           cd "$RUNNER_TEMP"
           zip -qr dati_mogno.zip dati_mogno && gh release upload "$TAG" dati_mogno.zip --clobber
       - name: Photos
@@ -53,6 +53,6 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          chiesa|-16730|49242|260|110|"Chiesa di San Giovanni Battista (Mogno)+" "San Giovanni Battista (Mogno)+" "Church of San Giovanni Battista (Mogno)+" "Mogno+" "search:Mogno chiesa" "search:Mogno Botta" "search:Mogno church" "search:Mogno Lavizzara" "search:Mogno Fusio"
-          paese|-16730|49242|200|60|"Mogno"
+          chiesa|-16697|48508|300|100|"Chiesa di San Giovanni Battista (Mogno)+" "San Giovanni Battista (Mogno)+" "Church of San Giovanni Battista (Mogno)+" "Mogno+" "search:Mogno chiesa" "search:Mogno Botta" "search:Mogno church" "search:Mogno Lavizzara" "search:Mogno Fusio"
+          paese|-16700|48600|250|140|"Mogno"
           L
