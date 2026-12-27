@@ -643,7 +643,7 @@ class Site:
             if self.ground(x, y) > eye[2] + (zc - eye[2]) * s + 0.1:
                 n = 4
                 break
-        for k, r in (("building", 0.0), ("thing", 0.0), ("trunk", 1.6), ("bush", 0.8)):
+        for k, r in (("building", 0.0), ("thing", 0.3), ("trunk", 1.6), ("bush", 0.8)):
             i = self.A.index.query(ln, predicate="dwithin", distance=r)
             i = i[self.A.kinds[i] == THINGS.index(k)]
             if not len(i):
@@ -746,8 +746,9 @@ def mouth(site, q, w, h):
             why = site.fault(c, t, f, w, h, foot, z, False)
             if why:
                 continue
-            eye = c + f * 28.0
-            k = cost + off * .5 + 8.0 * min(site.before(c, t, f, w) + site.hidden(c, z + foot + h / 2, (*eye, z + 1.3), t, w), 3)
+            # the driver on the road, not in front of the sign, from far and from near
+            hid = max(site.hidden(c, z + foot + h / 2, (*((c if "ring" in q else p) + f * far), z + 1.3), t, w) for far in (40.0, 28.0, 18.0))
+            k = cost + off * .5 + 8.0 * min(site.before(c, t, f, w) + hid, 3)
             if best is None or k < best[0]:
                 best = k, (c, t, f, z, side)
             break

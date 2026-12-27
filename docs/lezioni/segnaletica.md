@@ -124,6 +124,9 @@ before the entrance, a pointer at it and signs where a ramp forks, on free groun
   relation is not in a plain way extract, ask for relations explicitly.
 - **Names.** Italian OSM writes them in capitals; the signs have the town's own name (Luzern, Chur, not the Italian one), S. Gottardo
   and S. Bernardino short.
+- **One sign behind another.** At Melide the pointer stood behind the 4.01 of `motorway`, at Roveredo behind its own neighbour: the
+  view was tested from straight in front of the sign, not from the road. Test it from the lane, from 40, 28 and 18 m, over the whole
+  width, and keep the views of the signs that stand already free (`Site.before`).
 - **Signs in a meadow.** Near Como OSM has motorways the level does not: a sign needs asphalt of the level at its ramp.
 - **The camera of a check** goes at the height of the road beside the sign and on the side the sign faces: the first round looked at the
   backs, and from under the ground.
