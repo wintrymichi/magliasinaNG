@@ -214,6 +214,8 @@ M.EDGE_JUMP_M = 24
 M.HELPER = true            -- use the helper process's window files when it runs (ticino/helper.lua)
 M.HELPER_WAIT_MS = 8000    -- at a jump, wait this long for the helper's window before making it in Lua
 M.SERVE_WAIT_MS = 20000    -- at a jump with the Ticino server, wait this long for the tiles round the car (files.lua)
+M.SERVE_HOLD_MS = 15000    -- a move of the terrain waits this long for blocks the server has not written yet
+M.SERVE_LATE_MS = 180000   -- a window made without some of its blocks is made again when they come, looked at this long
 M.SERVE_RINGS = 1          -- the rings of tiles round the car that must be there before the jump goes on
 M.GROUP = 'ticino_stream'
 M.GATE = true              -- frames that change the scene stay lone spikes between calm frames (pace.lua; settings
@@ -719,6 +721,12 @@ local function makeJob(wx, wy, again)
   end
   job.co = coroutine.create(function(yieldFn)
     job.stage = 'blocks'
+    -- a block that the server has not written yet would be ground at height 0 for good (a player's log, 2026-12-27)
+    if files.serving() then
+      st.tcache:dropMissing()
+      st.bcache:dropMissing()
+      job.late = files.lateBlocks(wx, wy)
+    end
     local parts = terwin.terParts(terwin.yieldingCache(st.tcache, yieldFn), st.cfg, wx, wy, yieldFn)
     job.stage = '.ter'
     job.ter = M.TEMP .. 'w' .. serial .. '.ter'
@@ -903,6 +911,12 @@ local function apply(job, kind)
   if flush then pcall(flush) end
   local tGrass = clock() - t0 - tApply
   st.window = { job.wx, job.wy }
+  st.late = nil
+  if job.late and #job.late > 0 then
+    st.late = { wx = job.wx, wy = job.wy, t0 = clock(), at = clock() }
+    log('W', 'ticino', string.format('window (%d, %d) has no ground in %d blocks that the Ticino server has not written yet: %s',
+      job.wx, job.wy, #job.late, table.concat(job.late, ' ')))
+  end
   local n = cfg.window / cfg.cell
   local cx, cy = st.cell and st.cell[1] or job.wx / cfg.cell + n / 2 - 1, st.cell and st.cell[2] or job.wy / cfg.cell + n / 2 - 1
   if kind == 'move' and M.FAR_APART > 0 and M.TER_MODE == 'window' then
@@ -989,6 +1003,7 @@ local function carToFloor(when)
     end
     local h, why = groundAt(p.x, p.y)
     if not h then return out('W', 'no terrain height at (%.0f, %.0f): %s', p.x, p.y, why) end
+    if p.z > h - 2 and h < cfg.z0 + 0.01 then return out('W', 'car at z %.1f, terrain %.1f: the lowest height, no ground here', p.z, h) end
     if p.z > h - 2 then return out('I', 'car at z %.1f, terrain %.1f: fine', p.z, h) end
     -- under the lowest ground of the level there is no tunnel: no ray needed
     if p.z > cfg.z0 - M.UNDER_M then
@@ -1056,6 +1071,9 @@ local function jump(x, y)
     local lo, hi = followPlaces(n)
     helper.request(x, y, w, lo, hi, n, w)
     helper.wait(w[1], w[2], M.HELPER_WAIT_MS)
+  end
+  if files.serving() and not (useHelper() and M.BASE_COMBINED and helper.has(wcx * cfg.cell, wcy * cfg.cell)) then
+    files.waitBlocks(wcx * cfg.cell, wcy * cfg.cell, M.SERVE_WAIT_MS)
   end
   local job = makeJob(wcx * cfg.cell, wcy * cfg.cell)
   if M.HELPER then job.waitMs = helper.stats().lastWaitMs end
@@ -1507,12 +1525,43 @@ local function readAhead(cx, cy, ms)
   return false
 end
 
+-- With the Ticino server: may the window (wx, wy) not be made yet, because blocks of it are still to come and the server
+-- has no window of its own for it? (looked at every 200 ms, held back for SERVE_HOLD_MS at most)
+local function holdForBlocks(wx, wy)
+  if not files.serving() then return false end
+  local h, now = st.hold, clock()
+  if not h or h.wx ~= wx or h.wy ~= wy then
+    h = { wx = wx, wy = wy, t0 = now, at = -1e9 }
+    st.hold = h
+  end
+  if now - h.at < 200 then return h.on end
+  h.at = now
+  h.on = now - h.t0 < M.SERVE_HOLD_MS and not (useHelper() and M.BASE_COMBINED and helper.has(wx, wy))
+    and #files.lateBlocks(wx, wy) > 0
+  return h.on
+end
+
+-- The window in the game was made without blocks that the server had not written: made again once they are there
+local function lateGround()
+  local l, now = st.late, clock()
+  if now - l.at < 500 or st.job then return end
+  l.at = now
+  if #files.lateBlocks(l.wx, l.wy) == 0 then
+    st.late = nil
+    log('I', 'ticino', string.format('the ground of window (%d, %d) has come after %.1f s: made again', l.wx, l.wy, (now - l.t0) / 1000))
+    st.job = makeJob(l.wx, l.wy)
+  elseif now - l.t0 > M.SERVE_LATE_MS then
+    st.late = nil
+    log('E', 'ticino', string.format('the ground of window (%d, %d) has not come from the Ticino server', l.wx, l.wy))
+  end
+end
+
 -- The terrain window: its next place's files, a few ms a frame, then the swap. Returns true when the frame was used.
 local function stepWindow(px, py, cx, cy, wcx, wcy, n)
   local cfg = st.cfg
   local tx, ty = followAt(px, cx, wcx, n), followAt(py, cy, wcy, n)
   if tx ~= wcx or ty ~= wcy then
-    if not st.job or st.job.wx ~= tx * cfg.cell or st.job.wy ~= ty * cfg.cell then
+    if (not st.job or st.job.wx ~= tx * cfg.cell or st.job.wy ~= ty * cfg.cell) and not holdForBlocks(tx * cfg.cell, ty * cfg.cell) then
       if st.job then removeFiles(st.job) end
       st.job = makeJob(tx * cfg.cell, ty * cfg.cell)
     end
@@ -1596,6 +1645,7 @@ local function onUpdate(dtReal)
   if not st then return end
   frameStats()
   if st.terCheck then checkGround() end
+  if st.late then lateGround() end
   if st.cacheCheck then checkCache() end
   removeOld()
   if M.TER_KEEP and st.moves > 0 and not st.resumeIn and not terkeep.done() and (not M.GATE or st.gate:open()) then

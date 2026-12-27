@@ -92,15 +92,33 @@ function M.tick(x, y, window, lo, hi, n)
   if S.clock() - S.lastReq >= M.REQ_EVERY_MS then M.request(x, y, window, lo, hi, n) end
 end
 
--- The helper's files of window (wx, wy) if they are ready: { ter = path, base = path }, and the window is the
--- streamer's from now on (its manifest is deleted, the streamer deletes the files when it is done with them).
-function M.take(wx, wy)
-  if not S or not S.on then return nil end
+-- The manifest of window (wx, wy) and its path, if the files are there and have the game's window size
+local function usable(wx, wy)
   local mp = M.DIR .. 'r_' .. wx .. '_' .. wy .. '.json'
   local m = decode(readAll(mp))
   if not m or not m.ter or not exists(m.ter) or (m.base and not exists(m.base)) then return nil end
   -- made at another window size (the setting just changed; an old helper writes no W: the built size)
-  if (m.W or S.cfg.builtWindow or S.cfg.window) ~= S.cfg.window then return nil end
+  local W = m.W or S.cfg.builtWindow or S.cfg.window
+  if W ~= S.cfg.window then
+    if not m.W and not S.oldSaid then
+      S.oldSaid = true
+      log('W', 'ticino', string.format('the helper or Ticino server is older than the map: its windows have %d samples, not %d, '
+        .. 'and are made in Lua instead. Install the Ticino again with the launcher', W, S.cfg.window))
+    end
+    return nil
+  end
+  return m, mp
+end
+
+-- Is the helper's window there and of the right size? (it stays the helper's)
+function M.has(wx, wy) return S ~= nil and S.on and usable(wx, wy) ~= nil end
+
+-- The helper's files of window (wx, wy) if they are ready: { ter = path, base = path }, and the window is the
+-- streamer's from now on (its manifest is deleted, the streamer deletes the files when it is done with them).
+function M.take(wx, wy)
+  if not S or not S.on then return nil end
+  local m, mp = usable(wx, wy)
+  if not m then return nil end
   if FS and FS.removeFile then pcall(function() FS:removeFile(mp) end) else os.remove(mp) end
   S.taken = S.taken + 1
   return m
@@ -114,7 +132,7 @@ function M.wait(wx, wy, ms)
   while S.clock() - t0 < ms do
     if exists(mp) then
       S.waitMs = S.clock() - t0
-      return true
+      return usable(wx, wy) ~= nil
     end
     local t1 = os.clock()
     while os.clock() - t1 < 0.005 do end   -- no sleep in the game's Lua: the helper works on another core

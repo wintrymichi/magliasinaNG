@@ -46,9 +46,23 @@ local function exists(p)
   return false
 end
 
+-- The keys of the terrain blocks the level has: every block with a far or near tile in it
+local function blocksOf(cfg)
+  local out = {}
+  if not (cfg.block and cfg.cell) then return out end
+  local per = cfg.block / cfg.cell
+  local function add(k)
+    local x, y = k:match('^(-?%d+)_(-?%d+)$')
+    if x then out[math.floor(tonumber(x) / per) .. '_' .. math.floor(tonumber(y) / per)] = true end
+  end
+  for _, k in ipairs(cfg.far or {}) do add(k) end
+  for k in pairs(cfg.tiles or {}) do add(k) end
+  return out
+end
+
 -- cfg: stream.json; clock: ms; info: the helper's alive.json (helper.info()) or nil
 function M.init(cfg, clock, info)
-  S = { serving = false, root = M.LEVEL_ROOT, near = {}, far = {}, gen = -1, last = -1e9, clock = clock,
+  S = { cfg = cfg, serving = false, root = M.LEVEL_ROOT, near = {}, far = {}, gen = -1, last = -1e9, clock = clock,
         lateNear = {}, lateFar = {}, came = {}, cameN = 0, cameFirst = 0, cameLast = 0, lateN = 0, lateRun = 0, refreshes = 0, lastRefresh = -1e9, t0 = clock() }
   S.tileM = cfg.cell * cfg.square
   -- the packs are in mods if any zone's slice.json is there (a test install may hold only some zones)
@@ -58,6 +72,7 @@ function M.init(cfg, clock, info)
   end
   if not inPacks and info and info.serve then
     S.serving = true
+    S.blocks = blocksOf(cfg)       -- (now: objects.init takes the lists out of cfg)
     S.root = info.root or '/temp/ticino/srv/'
     M.poll(true)
     log('I', 'ticino', 'zone files from the Ticino server (' .. S.root .. '), ' .. #(S.nearList or {}) .. ' tiles ready')
@@ -69,6 +84,38 @@ function M.init(cfg, clock, info)
 end
 
 function M.stop() S = nil end
+
+-- The terrain blocks of window (wx, wy) that the level has and the server has not written yet: a list of keys, empty
+-- without the server. A block is whole once its last file is there (ticino_server.make_blk: heights, then the base maps).
+function M.lateBlocks(wx, wy)
+  local late = {}
+  if not (S and S.serving) then return late end
+  local c = S.cfg
+  local tex = c.baseTextures or {}
+  local last = #tex > 0 and ('blocks/base/' .. tex[#tex] .. '_%s.rgb') or 'blocks/terrain/t_%s.bin'
+  for by = math.floor(wy / c.block), math.floor((wy + c.window - 1) / c.block) do
+    for bx = math.floor(wx / c.block), math.floor((wx + c.window - 1) / c.block) do
+      local k = bx .. '_' .. by
+      if S.blocks[k] and not exists(S.root .. string.format(last, k)) then late[#late + 1] = k end
+    end
+  end
+  return late
+end
+
+-- At a jump (the game paused): wait up to ms for the blocks of window (wx, wy). Returns the blocks still missing.
+function M.waitBlocks(wx, wy, ms)
+  local late = M.lateBlocks(wx, wy)
+  if #late == 0 then return late end
+  local t0 = S.clock()
+  while #late > 0 and S.clock() - t0 < ms do
+    local t1 = os.clock()
+    while os.clock() - t1 < M.WAIT_STEP_S do end
+    late = M.lateBlocks(wx, wy)
+  end
+  log(#late > 0 and 'W' or 'I', 'ticino', string.format('server: %d terrain blocks of window (%d, %d) not ready after %.0f ms',
+    #late, wx, wy, S.clock() - t0))
+  return late
+end
 
 function M.serving() return S ~= nil and S.serving end
 

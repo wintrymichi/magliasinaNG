@@ -3256,8 +3256,25 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   **The terrain was not drawn; the roads and houses (meshes) were.** Look for the feet of the houses before looking for a texture.
 - The files are good. Zone ti_m3_7 of version 1: its 16 terrain blocks are the v38 terrain within 0.03 m, the only holes in the village
   are the 24 squares at a tunnel mouth 300 m west of the station. Version 2 has no hole at the station either.
-- **Cause not known**: it needs the player's beamng.log. `apply()` gave the new .ter to the block without looking whether the file was
+- Before the log came the cause was not known. `apply()` gave the new .ter to the block without looking whether the file was
   whole (a full disk) or the ground there afterwards. Now `terFault` measures the file before the swap and `checkGround` compares five
   heights of the game with the file 5 frames after it; the window is made again in Lua, at most TER_TRIES times, with an E line in the log
   ("the ground of window ..."). A terrain that is in the physics but not drawn stays unseen: Lua cannot see what is drawn.
 - `tests/test_ground_lost.py` (simulation only, not run in the game). Without `lupa` all the Lua tests are skipped, not failed: read the count.
+- **Cause, from the player's whole log (another run, at Magliaso and Ludiano): an old Ticino server.** The signs, in this order: no zone zip among
+  the `mountEntry` lines, "zone files from the Ticino server", "jump: window at ..." without "(helper)", and "car and ground (jump): car at
+  z 467.0, terrain 150.0: fine". 150.0 is `z0`, the height of a sample that is 0: **the window was made of zeros.** The far ground is hidden
+  under it, the houses and roads (near tiles, waited for) are there: the picture of Airolo. That run was not logged; it is the same set-up.
+  - Since 2026-12-21 the game's window is 1024 samples. The server program was last built on 2026-11-01: it makes 2048 ones and writes no
+    "W" in the manifest, so `helper.take` refused every one without a word, while `helper.wait` said "there".
+  - The window was then made in Lua from `temp/ticino/srv/blocks`, at once, before the server had written the blocks. A missing block is
+    filled with 0 and `terwin.Cache` kept "missing" for good, so the ground did not come later either.
+  - `checkGround` could not see it: it compares the game with the .ter, and the .ter itself was empty.
+- Now (`tests/test_late_blocks.py`, which gives 1024 empty rows of 1024 on the old code): `files.lateBlocks` knows the blocks the level has, a
+  jump waits for them (SERVE_WAIT_MS), a move is held back (SERVE_HOLD_MS), a window made without them is made again when they come
+  (`lateGround`), the log says that the helper or server is old, and a car over ground at z0 is a W line, not "fine". Not run in the game.
+- **Still to do: build the server program again** (server/exe_stamp.txt) whenever the helper's files change: it carries its own copy of
+  ticino_helper.py. The public release has no server_ticino.zip; the launcher installs in packs mode, which moves the zones into mods.
+- Wrong turns: BeamNG.Earth was active in the log (rebase every 15 km) and was suspected first. Nothing in the log needs it: the ground was
+  already 0 at the first jump, 2.8 km from the origin. Whether the two mods get on together far from the origin was not tested.
+  A cut log hid the lines that mattered: ask for the file, not a paste. `objects.init` empties `cfg.far`: read it in `files.init`.
