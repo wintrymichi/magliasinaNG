@@ -74,7 +74,8 @@ class Legno(Palazzo):
                     s.box(d, x - 0.09, x + 0.09, z0 - 0.24, z0 - 0.02, hue(LEGNO, WOOD_D), o + 0.02, -0.02, LEGNO)
             if free and s.L > 4:                                  # the crossed ends of the logs
                 k = min(z1 if not top else 9999, min(shape.exterior.interpolate(shape.exterior.project(Point(x, 9999))).y for x in (0.3, s.L - 0.3)), self.eaves + 0.2)
-                for x in ([0.16, s.L - 0.16] + ([s.L / 2] if main else [])):
+                middle = main and not any(p.buffer(0.35).bounds[0] < s.L / 2 < p.buffer(0.35).bounds[2] for p, _ in w)
+                for x in [0.16, s.L - 0.16] + [s.L / 2] * middle:
                     for z in np.arange(z0 + 0.1, k - 0.25, 0.4):
                         s.box(d, x - 0.11, x + 0.11, z, z + 0.2, hue(LEGNO, WOOD), o + 0.17, o - 0.02, LEGNO)
             if top:
@@ -202,7 +203,7 @@ class Bottega(Legno):
         return []
 
     def dress(self, m, d, A, s, shape, ops, g, main):
-        cz.flat_sign(m, d, A, s, 0.4 * s.L, g + 2.46, 2.6, 0.42, "artigiano", 0.06)
+        cz.flat_sign(m, d, A, s, 0.4 * s.L, g + 2.46, 3.2, 0.42, "artigiano", 0.06)
         for z in (self.low + 0.05, self.low + 2.55):
             cz.balcony(m, d, A, s, 0.06 * s.L, 0.34 * s.L, z, 0.95, 0.95, slab=(110, 82, 62), panel=IRON, rail=True)
 
@@ -388,7 +389,7 @@ class Patriziale(Palazzo):
 # ------------------------------------------------------------------ Piazza Franscini
 class Comunale(Palazzo):
     """The Casa patriziale e comunale (1855, 1947): five bays, rustic ground floor with arched windows, blind arches over the first floor,
-    the gable with its arched window in the middle of the roof."""
+    the surveyed gable with its arched window in the middle of the roof (one straight front: the survey's walls had a jog of 0.2 m)."""
     N, WALL, FRONT = 300, (228, 206, 166), N
     SHUT, FRAME = (176, 186, 184), ((226, 220, 204), 0.12, PLASTER)
     OPT = dict(roof=(TILES, (150, 108, 90)), over=0.75, cornice=(214, 204, 182))
@@ -432,20 +433,15 @@ class Comunale(Palazzo):
         self.steps(m, s, x, 2.0, g + 0.3, g, 2)
         cz.flat_sign(m, d, A, s, x, g + 3.32, 3.4, 0.34, "comunale", 0.07)
         self.flags(d, A, s, x, g + 4.6, ("bandiera_ti", "bandiera_ch"), 2.5)
-        w, z = 4.3, self.eaves - 0.1                              # the gable in the middle
-        zt = z + 2.35
-        tri = Polygon([(x - w / 2, z), (x + w / 2, z), (x + w / 2, zt), (x, zt + 1.1), (x - w / 2, zt)])
-        a = arch(x, z + 0.45, 1.3, 1.75)
-        r = Point(x, zt + 0.42).buffer(0.26, 6)
-        k = Side(s.uv(0, -0.02), s.uv(s.L, -0.02))
+        u = np.array(FAIDO.uv((-6189.1, 53927.0))[0]) - np.array(s.uv(0, 0.0))    # the gable of the survey, 6.1 m wide, in the middle
+        x, w, z, zt, top = float(u @ np.array(s.d)), 5.9, self.eaves - 0.1, 725.62, 727.15
+        tri = Polygon([(x - w / 2, z), (x + w / 2, z), (x + w / 2, zt), (x, top), (x - w / 2, zt)])
+        a = arch(x, z + 0.55, 1.3, 1.85)
+        r = Point(x, zt + 0.55).buffer(0.26, 6)
+        k = Side(s.uv(0, 0.36), s.uv(s.L, 0.36))      # in front of the survey's own face
         gk.wall(m, d, A, k, tri, [(a, "arco_b"), (r, "nero")], self.wall, PLASTER, reveal=0.16)
-        k.archivolt(d, x, z + 0.45, 1.3, 1.75, pl(light), 0.16, 0.07, foot=0.4)
-        k.box(d, x - w / 2 - 0.12, x + w / 2 + 0.12, zt - 0.16, zt, pl(light), 0.2)
-        P = [k.uv(x - w / 2, 0.0), k.uv(x - w / 2, -4.6), k.uv(x + w / 2, -4.6), k.uv(x + w / 2, 0.0)]
-        for i, q in ((0, -1), (1, 1)):
-            e = x + q * w / 2
-            m.face(PLASTER, (*k.uv(e, 0.0), z - 0.3), (*k.uv(e, -4.6), z - 0.3), (*k.uv(e, -4.6), zt), (*k.uv(e, 0.0), zt), (*(q * k.d), 0), pl(self.wall), 4.0)
-        gk.gable(P, k.n, zt - 0.02, zt + 1.12, 0.35).build(m, TILES, (150, 108, 90), trim=(214, 204, 182), soffit=(196, 186, 166))
+        k.archivolt(d, x, z + 0.55, 1.3, 1.85, pl(light), 0.16, 0.07, foot=0.4)
+        k.box(d, x - w / 2, x + w / 2, zt - 0.2, zt - 0.04, pl(light), 0.1)
 
 
 class Banca(Palazzo):
@@ -650,7 +646,7 @@ class Piazza(Casa):
 
     def draw(self, m, d, A):
         rng = np.random.default_rng(1896)
-        drape(m, self.outline(), self.g, (150, 142, 130), up=0.05, kerb=GRAN)
+        drape(m, self.outline(), self.g, (150, 142, 130), up=0.1, kerb=GRAN)
         (u, v), = FAIDO.uv(self.WHERE)
         self.monument(m, d, A, u, v, self.g(u, v))
         for p in FAIDO.uv(*self.PLANTERS):

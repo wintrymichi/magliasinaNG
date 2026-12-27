@@ -150,7 +150,7 @@ def signs(A, rng):
     board("edicola", "EDICOLA TABACCHINI", 480, 92, (32, 84, 150), W, 42)
     board("parrucchiere", "SALONE FORBICINA", 460, 86, (38, 36, 40), (232, 206, 150), 44, SERIF)
     board("pasticceria", "PASTICCERIA LUCCHINI & C.", 660, 92, (244, 232, 206), (120, 48, 40), 46, SERIF)
-    board("artigiano", "BOTTEGA DEL LEGNO", 460, 72, (82, 58, 42), (240, 220, 170), 40, SERIF)
+    board("artigiano", "BOTTEGA DEL LEGNO", 560, 72, (82, 58, 42), (240, 220, 170), 38, SERIF)
     board("festivo", "ORATORIO FESTIVO", 700, 80, (226, 176, 132), (110, 62, 44), 54, SERIF, spacing=6)
     board("comunale", "CASA COMUNALE", 520, 50, (206, 196, 174), (72, 64, 56), 40, SERIF, spacing=4)
     board("statto", "BANCA STATTO", 620, 84, (112, 48, 44), W, 62)
