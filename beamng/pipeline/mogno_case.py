@@ -89,7 +89,7 @@ def pictures(P, rng):
 
 class Baita(_Casa):
     V, F = MOGNO, MOGNO.frame
-    TAB, WIDER, SPARED, SEED = TABLE, WIDE, KEPT, 700        # another village (gurin_case.py) has its own
+    TAB, WIDER, SPARED, SEED, FLOWERS = TABLE, WIDE, KEPT, 700, (32, 26, 11)      # another village has its own (gurin_case.py, foroglio_case.py)
     ZLO, ZHI = 1160.0, 1204.0
     OVER = 0.35
     balcony, rail, flue = _Lav.balcony, _Lav.rail, _Lav.flue
@@ -140,7 +140,7 @@ class Baita(_Casa):
                 shape = shape.buffer(0)
             ops, shut = self.openings(s, shape, s is main, log)
             gk.wall(m, d, A, s, shape, ops, self.tone, wall, reveal=0.13, inside=(96, 72, 54) if log else None,
-                    zones=([(z0, zb, fc, foot)] if zb > z0 + 0.05 else []) + self.zones(s), frame=((104, 76, 54), 0.09, ASSI) if log else None,
+                    zones=self.zones(s, z0, zb, fc, foot), frame=((104, 76, 54), 0.09, ASSI) if log else None,
                     sills=None if log else (188, 184, 176))
             if shut and o.get("shut"):
                 for g in shut:
@@ -156,9 +156,9 @@ class Baita(_Casa):
             self.gallery(main)
         self.more(m, d, A)
 
-    def zones(self, s):
-        """More [(z0, z1, colour, material)] of the wall on the Side s, for another village."""
-        return []
+    def zones(self, s, z0, zb, fc, foot):
+        """What of the wall s is not of the house's own stone: [(from, to, colour, material)]."""
+        return [(z0, zb, fc, foot)] if zb > z0 + 0.05 else []
 
     def low_side(self, s):
         return max(self.g(*s.uv(x, 0.5)) for x in (0.4, s.L / 2, s.L - 0.4))
@@ -259,7 +259,7 @@ class Baita(_Casa):
         if z < g + 1.9 or s.L < 3:
             return
         a = s.L * (1 - q) / 2
-        self.balcony(s, a, s.L - a, z, 0.95, (112, 78, 54), 0.95, posts=z + 1.9 if self.o.get("posts") else None, flowers=self.N in (32, 26, 11))
+        self.balcony(s, a, s.L - a, z, 0.95, (112, 78, 54), 0.95, posts=z + 1.9 if self.o.get("posts") else None, flowers=self.N in self.FLOWERS)
 
     def more(self, m, d, A):
         o, s = self.o, self.main

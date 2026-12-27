@@ -28,10 +28,10 @@ GNEISS = 172.0                                  # its mean
 
 
 # ------------------------------------------------------------------ the surface
-def _corners(level):
-    """The triangles (a, b, c: grid points as [x, y]) of one level of the right-angled triangulation of N x N cells;
+def _corners(level, n):
+    """The triangles (a, b, c: grid points as [x, y]) of one level of the right-angled triangulation of n x n cells;
     a-b is the long side."""
-    T = np.array([[[0, 0], [N, N], [N, 0]], [[N, N], [0, 0], [0, N]]])
+    T = np.array([[[0, 0], [n, n], [n, 0]], [[n, n], [0, 0], [0, n]]])
     for _ in range(level):
         T = split(T)
     return T
@@ -43,11 +43,12 @@ def split(T):
     return np.concatenate([np.stack([c, a, m], 1), np.stack([b, c, m], 1)])
 
 
-def errors(z, sharp):
+def errors(z, sharp, weight=1.0):
     """What each grid point would be off if it were left out, never less than that of the points that hang on it."""
-    top = 2 * int(np.log2(N)) - 1
+    n = len(z) - 1
+    top = 2 * int(np.log2(n)) - 1
     E = np.where(sharp, 1e6, 0.0)
-    L = [_corners(0)]
+    L = [_corners(0, n)]
     for _ in range(top):
         L.append(split(L[-1]))
     for lev in range(top, -1, -1):
@@ -55,6 +56,8 @@ def errors(z, sharp):
         a, b, c = T[:, 0], T[:, 1], T[:, 2]
         m = (a + b) // 2
         e = np.abs((z[a[:, 1], a[:, 0]] + z[b[:, 1], b[:, 0]]) / 2 - z[m[:, 1], m[:, 0]])
+        if np.ndim(weight):
+            e = e * weight[m[:, 1], m[:, 0]]
         if lev < top:
             l, r = (a + c) // 2, (b + c) // 2
             e = np.maximum(e, np.maximum(E[l[:, 1], l[:, 0]], E[r[:, 1], r[:, 0]]))
@@ -62,11 +65,12 @@ def errors(z, sharp):
     return E
 
 
-def triangulate(z, inside, err):
-    """(k, 3, 2) grid points [x, y] of the triangles over the cells of `inside`, turned up."""
+def triangulate(z, inside, err, weight=1.0):
+    """(k, 3, 2) grid points [x, y] of the triangles over the cells of `inside`, turned up. weight: what a point's height counts
+    (less than 1 on a cliff, whose heights jump: foroglio_cascata.py)."""
     edge = ndi.binary_dilation(inside) & ~ndi.binary_erosion(inside, iterations=2)
-    E = errors(np.where(inside, z, 0.0), edge)
-    T, out = _corners(0), []
+    E = errors(np.where(inside, z, 0.0), edge, weight)
+    T, out = _corners(0, len(z) - 1), []
     while len(T):
         m = (T[:, 0] + T[:, 1]) // 2
         fine = np.abs(T[:, 0] - T[:, 1]).max(1) > 1
@@ -82,37 +86,41 @@ def triangulate(z, inside, err):
     return T
 
 
-def grid():
-    q = (np.arange(N + 1) + 0.5) * CELL
-    return np.meshgrid(X0 + q, Y0 + q)
-
-
-def read():
-    d = np.load(DATA)
-    return d["h"] / 100.0, d["w"] / 100.0
-
-
 class Gorge:
-    """The rock as it stands in the level: z at the grid points, inside: which of them it has."""
+    """The rock as it stands in the level: z at the grid points, inside: which of them it has. Another place (foroglio_cascata.py)
+    has its own AREA, square of the survey (its corner AT), materials and pictures."""
+    AREA, AT = AREA, (X0, Y0)
+    ROCK, CLIFF, WATER, STEEP, RIM = ROCK, CLIFF, WATER, STEEP, RIM
+    weight = 1.0
 
     def __init__(self, ground):
         """ground(x, y): the level's own ground."""
-        self.X, self.Y = grid()
-        h, self.w = read()
-        self.inside = shapely.contains_xy(AREA, self.X, self.Y) & (h > 0)
+        h, self.w = self.read()
+        q = (np.arange(len(h)) + 0.5) * CELL
+        self.X, self.Y = np.meshgrid(self.AT[0] + q, self.AT[1] + q)
+        self.inside = shapely.contains_xy(self.AREA, self.X, self.Y) & (h > 0)
         self.d = ndi.distance_transform_edt(self.inside) * CELL
-        t = np.clip(self.d / RIM, 0, 1)
+        t = np.clip(self.d / self.RIM, 0, 1)
         t = t * t * (3 - 2 * t)
         g = ground(self.X, self.Y)
         self.z = np.where(self.inside, h * t + (g - SINK) * (1 - t), g)
 
+    @staticmethod
+    def read():
+        d = np.load(DATA)
+        return d["h"] / 100.0, d["w"] / 100.0
+
+    @staticmethod
+    def along(x, y):
+        return along(x, y)
+
     def at(self, x, y):
         """The height of the rock at level points, nan outside."""
-        c = [(np.asarray(y) - Y0) / CELL - 0.5, (np.asarray(x) - X0) / CELL - 0.5]
+        c = [(np.asarray(y) - self.AT[1]) / CELL - 0.5, (np.asarray(x) - self.AT[0]) / CELL - 0.5]
         z = ndi.map_coordinates(self.z, c, order=1)
         return np.where(ndi.map_coordinates(self.inside.astype(float), c, order=1) > 0.99, z, np.nan)
 
-    def colour(self, x, y):
+    def colour(self, x, y, z=None):
         """The colour of the orthophoto round level points over that of the cliffs' picture, without its deep shadows."""
         if not hasattr(self, "pic"):
             a = np.asarray(Image.open(PICTURE).resize((1024, 256), Image.BOX), float)
@@ -135,8 +143,9 @@ class Gorge:
         smooth /= np.linalg.norm(smooth, axis=-1, keepdims=True)
         out = {}
         wet = self.w > 0
-        parts = [("roccia", ROCK, triangulate(self.z, self.inside, ERROR), self.z, nr)]
-        parts.append(("acqua", WATER, triangulate(self.w, wet & self.inside & (self.d > 0.6), 0.02), self.w, None))
+        parts = [("roccia", self.ROCK, triangulate(self.z, self.inside, ERROR, self.weight), self.z, nr)]
+        if wet.any():
+            parts.append(("acqua", self.WATER, triangulate(self.w, wet & self.inside & (self.d > 0.6), 0.02), self.w, None))
         for kind, mat, T, z, nn in parts:
             c = T.mean(1) * CELL
             key = np.floor(c / TILE).astype(int)
@@ -145,9 +154,9 @@ class Gorge:
                 mb, seen = bng.MeshBuilder(), []
                 at = np.rint(t.mean(1)).astype(int)
                 fn = smooth[at[:, 1], at[:, 0]]              # of the rock at large, or single faces speckle
-                steep = (fn[:, 2] < STEEP) & (kind == "roccia")
-                for use, q in ((mat, ~steep), (CLIFF + "x", steep & (np.abs(fn[:, 0]) > np.abs(fn[:, 1]))),
-                               (CLIFF + "y", steep & (np.abs(fn[:, 0]) <= np.abs(fn[:, 1])))):
+                steep = (fn[:, 2] < self.STEEP) & (kind == "roccia")
+                for use, q in ((mat, ~steep), (self.CLIFF + "x", steep & (np.abs(fn[:, 0]) > np.abs(fn[:, 1]))),
+                               (self.CLIFF + "y", steep & (np.abs(fn[:, 0]) <= np.abs(fn[:, 1])))):
                     if not q.any():
                         continue
                     p, ix = np.unique(t[q].reshape(-1, 2), axis=0, return_inverse=True)
@@ -157,12 +166,12 @@ class Gorge:
                     col = None
                     if kind == "acqua":
                         uv = np.c_[x, y] / 7.0
-                    elif use == ROCK:
-                        uv = np.stack(along(x, y), -1)
+                    elif use == self.ROCK:
+                        uv = np.stack(self.along(x, y), -1)
                     else:                                    # the beds dip a little downstream
                         side = y if use[-1] == "x" else x
                         uv = np.c_[side / BANDS[0], (V[:, 2] + 0.12 * (x - y)) / BANDS[1]]
-                        col = np.c_[self.colour(x, y), np.ones(len(x))]
+                        col = np.c_[self.colour(x, y, V[:, 2]), np.ones(len(x))]
                     normals = nn[p[:, 1], p[:, 0]] if nn is not None else np.tile([0, 0, 1.0], (len(V), 1))
                     mb.add(use.rstrip("xy") if use != mat else use, V, uvs=uv, normals=normals, tris=ix.reshape(-1, 3), colors=col)
                 V = np.concatenate(seen)
@@ -217,18 +226,18 @@ def water_colour(n=256):
 
 
 # ------------------------------------------------------------------ the level
-def ground_of(ter):
-    r, c, X, Y, H = ter.window((X0 - 6, Y0 - 6, X0 + N * CELL + 8, Y0 + N * CELL + 8))
+def ground_of(ter, at=(X0, Y0), n=N):
+    r, c, X, Y, H = ter.window((at[0] - 6, at[1] - 6, at[0] + n * CELL + 8, at[1] + n * CELL + 8))
     H = H.copy()
     return lambda x, y: ndi.map_coordinates(H, [(np.asarray(y) - Y[0, 0]) / ter.sq, (np.asarray(x) - X[0, 0]) / ter.sq], order=1, mode="nearest")
 
 
 def lower(ter, gorge):
     """The ground under the rock goes down, its paint becomes Rock. Returns the vertices changed."""
-    r, c, X, Y, H = ter.window(AREA.bounds)
+    r, c, X, Y, H = ter.window(gorge.AREA.bounds)
     k = int(round(ter.sq / CELL))
     low = ndi.minimum_filter(np.where(gorge.inside, gorge.z, 1e4), size=2 * k + 1)
-    j, i = np.rint((Y - Y0) / CELL - 0.5).astype(int), np.rint((X - X0) / CELL - 0.5).astype(int)
+    j, i = np.rint((Y - gorge.AT[1]) / CELL - 0.5).astype(int), np.rint((X - gorge.AT[0]) / CELL - 0.5).astype(int)
     d, new = gorge.d[j, i], low[j, i] - 0.3
     down = (d > 0.4) & (new < H)
     q = np.round((np.where(down, new, H) - ter.z0) / ter.maxh * 65535).clip(0, 65535).astype("<u2")
@@ -238,7 +247,7 @@ def lower(ter, gorge):
     return int(down.sum())
 
 
-def old_river(zi, lv):
+def old_river(zi, lv, area=AREA, near=(-3000.0, 29650.0)):
     """{file: bytes} of the level's river without what lies in the gorge."""
     import da_renato as dr
     from perf_joints import drop
@@ -246,10 +255,10 @@ def old_river(zi, lv):
     new, n = {}, 0
     if f not in zi.NameToInfo:
         return new, n
-    area = AREA.buffer(1.0)
+    area = area.buffer(1.0)
     for o in [json.loads(s) for s in zi.read(f).decode("utf-8").splitlines() if s.strip()]:
         sn, pos = o.get("shapeName", "").lstrip("/"), np.asarray(o.get("position", [0, 0, 0]), float)
-        if o.get("class") != "TSStatic" or "/water/" not in sn or sn not in zi.NameToInfo or np.hypot(*(pos[:2] - [-3000, 29650])) > 900:
+        if o.get("class") != "TSStatic" or "/water/" not in sn or sn not in zi.NameToInfo or np.hypot(*(pos[:2] - near)) > 900:
             continue
         cut = lambda c: shapely.contains_xy(area, c[..., 0], c[..., 1])
         if sn.endswith(".dae"):

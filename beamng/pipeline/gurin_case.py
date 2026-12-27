@@ -111,9 +111,9 @@ class Casa(Baita):
         if self.plinth:                                           # low along the ground of every wall, not one level for the whole house
             self.o["base"] = 0.0
 
-    def zones(self, s):
+    def zones(self, s, z0, zb, fc, foot):
         """The grey plinth of a plastered house, and the boards in the gable from the eaves up."""
-        return self.foot_of(s) + self.boards(s)
+        return super().zones(s, z0, zb, fc, foot) + self.foot_of(s) + self.boards(s)
 
     def foot_of(self, s):
         if not self.plinth or s.L < 0.5:

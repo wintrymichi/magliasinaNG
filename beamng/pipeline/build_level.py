@@ -1174,6 +1174,7 @@ FINISH = [
     ("corippo", "corippo", "corippo_step", {"report": True}),   # the village of Corippo by hand: church, bell tower, inn, stone houses
     ("sonogno", "sonogno", "sonogno_step", {"report": True}),   # the village of Sonogno by hand: church, bell tower, oven, stone houses
     ("gurin", "gurin", "gurin_step", {"report": True}),   # the Walser village of Bosco Gurin by hand: church, houses of beams, the barns of the Ferder
+    ("foroglio", "foroglio", "foroglio_step", {"report": True}),   # Foroglio in Val Bavona by hand: the village of stone, its lanes and bridge, the waterfall
     ("ambri", "ambri", "ambri_step", {"report": True}),   # the Gottardo Arena of Ambrì by hand, the runway and the driving yard of the old aerodrome before it
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
     ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
