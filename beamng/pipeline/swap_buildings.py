@@ -889,6 +889,8 @@ def main(argv=None):
         if "entrance_signs" in a.steps:
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         fit_meshes(a.root)
+        if a.report and not os.path.exists(a.report):        # no hand-made step in the list: the workflow uploads this file
+            put(os.path.abspath(a.report), json.dumps({"steps": a.steps}, indent=1).encode("utf-8"))
     except SwapError as e:
         sys.exit(f"swap_buildings: {e}")
     except BaseException:                                    # the pool of a failed step keeps Python from ending
