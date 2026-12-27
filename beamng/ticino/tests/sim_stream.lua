@@ -64,6 +64,13 @@ function jsonDecode(s)
   end
   return val()
 end
+-- GPU="own,used" (GB): the graphics card's memory as the game tells it (stream.lua videoMemory)
+if os.getenv('GPU') then
+  local own, used = os.getenv('GPU'):match('([%d.]+),([%d.]+)')
+  local card = { name = 'card', dedicatedVideoMemoryBytes = own * 2 ^ 30, localUsageBytes = used * 2 ^ 30 }
+  Engine = Engine or {}
+  Engine.Platform = { getGPUInfo = function() return { name = 'card' } end, getGPUAdaptersInfo = function() return { card } end }
+end
 function log(l, tag, msg) if l ~= 'I' or os.getenv('LOGI') then print(l, tag, msg) end end
 function vec3(x, y, z) return { x = x, y = y, z = z } end
 local objs, nextId, counts = {}, 1, { made = 0, deleted = 0, reload = 0, swaps = 0, hiddenFar = 0 }

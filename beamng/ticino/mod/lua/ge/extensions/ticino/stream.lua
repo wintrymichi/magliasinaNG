@@ -143,11 +143,21 @@ M.CFG_FILE = '/ticino_stream_cfg.json'   -- optional: { "stream": {..}, "objects
 M.SETTINGS_FILE = '/settings/ticino.json' -- the player's settings (README "Settings"): preset, helper, diagnostics, ...
 M.DIAG = false             -- write ticino_frames.csv and ticino_perf.csv (settings "diagnostics"; the log lines stay)
 -- Presets of the settings file. "standard" is the level as built and tested; "light" is for PCs with little VRAM or
--- a slow CPU: trees drawn nearer, far ground less far (the near scene stays the same).
+-- a slow CPU: trees drawn nearer, far ground less far, the houses beyond ~1.7 km as the plain far houses, house details
+-- and walls gone sooner, no large texture kept loaded (the scene within a kilometre stays the same). With no preset in the
+-- settings (or "auto") the graphics card decides: light below LIGHT_BELOW_GB of its own memory. The level took up to
+-- 7.5 GB at Ultra 2560x1440 (PC 2026-12-24), so an 8 GB card has none left: the game then lowers the detail of every
+-- texture, the car's dashboard too, and moves textures in and out in every frame (a player's report, 2026-12-27; that
+-- this is its cause is a guess from the blurred signs in the pictures).
+M.LIGHT_BELOW_GB = 9.5
 M.PRESETS = {
   standard = {},
   light = { forest = { RADIUS = 3, SHARE = { [0] = 1.0, 1.0, 0.5, 0.25 }, CACHE_TILES = 80 },
-            objects = { CACHE_TILES = 250, FAR_TREES_RADIUS = 24, FAR_TREES_BLOCKS0 = 1, FAR_BLD_RADIUS = 24 },
+            objects = { CACHE_TILES = 250, FAR_TREES_RADIUS = 24, FAR_TREES_BLOCKS0 = 1, FAR_BLD_RADIUS = 24, VIEW_K = 2,
+                        GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shopfronts'] = 1,
+                                    ['props/osm/furniture'] = 1, ['roads/markings'] = 2, ['buildings'] = 4,
+                                    ['buildings/case_auto'] = 3, ['buildings/relief'] = 2, ['walls'] = 4 } },
+            texwarm = { KEEP = false, HOLD_MB = 120 },
             level = { farRadius = 10 }, stream = { VIEW_KM = 25 } },
   -- aerial shots (michi 2026-11-01, "riprese aeree comunque dettagliate"): the far trees and houses in their fine
   -- level one block farther (4.6-5.8 km) and both out to ~21 km, the 12 m far ground to ~7 km, 80 km of view, and the
@@ -1099,14 +1109,54 @@ local function readJson(path)
   log('W', 'ticino', path .. ' is not valid JSON: ignored')
 end
 
+-- The graphics card the game draws with: its own memory and what the game uses of it (GB), nil when not known
+local function videoMemory()
+  local okN, name = pcall(function() return Engine.Platform.getGPUInfo().name end)
+  local ok, list = pcall(function() return Engine.Platform.getGPUAdaptersInfo() end)
+  local best
+  for _, g in ipairs(ok and type(list) == 'table' and list or {}) do
+    if okN and name and g.name == name then best = g; break end
+    if not best or (g.dedicatedVideoMemoryBytes or 0) > (best.dedicatedVideoMemoryBytes or 0) then best = g end
+  end
+  local own = best and tonumber(best.dedicatedVideoMemoryBytes) or 0
+  if own <= 0 then return nil end
+  return own / 2 ^ 30, (tonumber(best.localUsageBytes) or 0) / 2 ^ 30
+end
+M.videoMemory = videoMemory
+
+-- The preset of the settings, or the one for this graphics card
+function M.choosePreset(s)
+  local p = type(s.preset) == 'string' and s.preset or 'auto'
+  if p ~= 'auto' and M.PRESETS[p] then return p, 'settings' end
+  if p ~= 'auto' then log('W', 'ticino', 'unknown preset "' .. p .. '": auto') end
+  local own = videoMemory()
+  if not own then return 'standard', 'graphics memory not known' end
+  return own < M.LIGHT_BELOW_GB and 'light' or 'standard', string.format('graphics card with %.1f GB', own)
+end
+
+-- Every MEM_EVERY_S the video memory in use: past MEM_FULL of the card's own the large textures kept only against
+-- hitches are let go, once, before the game takes detail from all the others; a line in the log says so.
+M.MEM_EVERY_S = 10
+M.MEM_FULL = 0.85
+local memT = 0
+function M.watchMemory(dt)
+  memT = memT + dt
+  if memT < M.MEM_EVERY_S then return end
+  memT = 0
+  if not st or st.memFull then return end
+  local own, used = videoMemory()
+  if not own or used < own * M.MEM_FULL then return end
+  st.memFull = true
+  texwarm.keepTexturesClear()
+  texwarm.HOLD_MB = math.min(texwarm.HOLD_MB, 120)
+  log('W', 'ticino', string.format('video memory nearly full: %.1f of %.1f GB, kept textures let go. If the pictures get '
+    .. 'blurred: lower the texture quality in the game\'s options, or "preset": "light" in settings/ticino.json', used, own))
+end
+
 -- The player's settings (SETTINGS_FILE), then the test overrides (CFG_FILE), over the built stream.json (cfg)
 local function readSettings(cfg)
   local s = readJson(M.SETTINGS_FILE) or {}
-  local preset = type(s.preset) == 'string' and s.preset or 'standard'
-  if not M.PRESETS[preset] then
-    log('W', 'ticino', 'unknown preset "' .. preset .. '": standard')
-    preset = 'standard'
-  end
+  local preset, why = M.choosePreset(s)
   local W = cfg.window
   cfg.builtWindow = W
   if M.WINDOW and M.WINDOW < W then cfg.window = M.WINDOW end
@@ -1181,7 +1231,7 @@ local function readSettings(cfg)
     if cfg.window ~= W then log('W', 'ticino', 'window ' .. cfg.window .. ' not usable: ' .. W) end
     cfg.window = W
   end
-  log('I', 'ticino', string.format('settings: preset %s, helper %s, diagnostics %s, frame gate %s, pacing %s', preset,
+  log('I', 'ticino', string.format('settings: preset %s (%s), helper %s, diagnostics %s, frame gate %s, pacing %s', preset, why,
     tostring(M.HELPER), tostring(M.DIAG), tostring(M.GATE), tostring(M.PACING)))
   log('I', 'ticino', string.format('shadows: dynFlip %s (ring %d, every %d ms, %s), farDynamic %s, no shadow %s',
     tostring(objects.DYN_FLIP), objects.SHADOW_RING, M.FLIP_EVERY_MS, objects.FLIP_MODE, tostring(objects.FAR_DYNAMIC),
@@ -1474,6 +1524,7 @@ local function onUpdate(dtReal)
   M.retryEmptyMap()
   -- the sign plates of the shapes held in the queue, a few a frame (texwarm.lua rolling warm-up)
   if M.SIGN_WARM then st.quadsNow = texwarm.roll() end
+  M.watchMemory(dtReal)
   do
     local now, s = clock(), sta()
     st.gate:beginFrame(st.gateT and (now - st.gateT) or nil, s and s.getPause and s.getPause() or false)

@@ -213,6 +213,16 @@ local function keepPlace()
   K.parked = park
 end
 
+-- only the large textures let go (stream.lua watchMemory): the shapes and kinds under the ground stay
+function M.keepTexturesClear()
+  if not K then return end
+  for _, id in ipairs(K.ids) do
+    local o = scenetree.findObjectById(id)
+    if o then o:delete() end
+  end
+  K.ids = {}
+end
+
 function M.keepClear()
   if not K then return end
   for _, id in ipairs(K.ids) do

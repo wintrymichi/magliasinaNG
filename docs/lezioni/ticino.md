@@ -3224,3 +3224,10 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `region_plan.py --add` while slices or swaps upload: 404, an asset replaced between the list and the read. Run it when no run writes the drafts.
 - Two zones unpacked with a third at once filled the disk; `unzip` then waits for an answer and the check runs on half a zone. `df` first, results of such a run
   are worth nothing.
+- **A player: jerks on the A2 at Lugano towards Grancia, and every texture blurred as soon as they start, the car's dashboard too (2026-12-27).** Read from two
+  pictures and the text (the video's host is closed to the cloud): the blurred direction signs and dashboard fit a graphics card with its memory full; not
+  measured. Shapes round the car, summed from the slices (vertices and indices, MB): Paradiso 1,108, Grancia 1,232, Lugano centre 2,882; with VIEW_K 2 and
+  a radius of 4 tiles 648, 709, 1,941. On top 31 large atlases kept loaded (~0.76 GB) and up to 400 MB of shop signs. The preset "light" existed, but only in a
+  settings file no player opens, and it kept all of that. Now: `auto` is the default and gives `light` to cards below 9.5 GB; `light` caps the houses at
+  4 tiles, their details and walls too, and keeps no atlas; past 85 % of the card's memory the kept textures are let go (stream.lua watchMemory).
+  To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
