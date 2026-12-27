@@ -205,12 +205,26 @@ class Casa(Baita):
 
 class Stalle(Casa):
     """The common stables of about 1925 down at the river: one long row under one roof, plastered flush, every farmer with the same door,
-    the hay door over it and a small window."""
+    the hay door over it and a small window. The road to the other bank goes through it, under the roof."""
+    ROAD, WIDE = ((-29908.0, 35641.2), (-29898.0, 35645.5)), 4.7
+
+    def passage(self, s):
+        """The x where the road comes through the long wall s, or None."""
+        a, b = np.array(GURIN.uv(*self.ROAD))
+        t = np.linalg.solve(np.c_[s.d, a - b], a - s.a)
+        return float(t[0]) if s.L > 50 else None
 
     def openings(self, s, shape, main, log):
         ops = []
         wall = shape.buffer(-0.12)
         n = int(s.L / 5.2)
+        way = self.passage(s)
+        if way is not None:
+            z = self.g(*s.uv(way, 0.3))
+            top = min(z + 3.1, min(self.roof.near(s, way + q) for q in (-self.WIDE / 2, self.WIDE / 2)) - 0.12)
+            ops.append((box(way - self.WIDE / 2, z - 0.35, way + self.WIDE / 2, top), None))
+            self.ways.append((s.uv(way), s.d, z - 0.35, top))
+            wall = wall.difference(ops[0][0].buffer(0.3))
         for i in range(n):
             x0 = (i + 0.5) * s.L / n
             for x, w, h, up, c in ((x0 - 1.0, 1.15, 1.95, 0.08, "p_stalla"), (x0 + 1.1, 0.8, 0.6, 1.2, "f_bianca"), (x0, 1.3, 1.5, 2.75, "p_fieno")):
@@ -220,6 +234,17 @@ class Stalle(Casa):
                 if wall.contains(r):
                     ops.append((r, c))
         return ops, []
+
+    def draw(self, m, d, A):
+        self.ways = []
+        super().draw(m, d, A)
+        (a, e, z0, t0), (b, _, z1, t1) = self.ways                # the walls and the ceiling of the passage
+        for k in (-1, 1):
+            p, q = a + k * e * self.WIDE / 2, b + k * e * self.WIDE / 2
+            n = (*(-k * e), 0.0)
+            m.face(CALCE, (*p, z0), (*q, z1), (*q, t1), (*p, t0), n, self.tone, 3.0)
+        h = e * self.WIDE / 2
+        m.face(ASSI, (*(a - h), t0), (*(b - h), t1), (*(b + h), t1), (*(a + h), t0), (0.0, 0.0, -1.0), (150, 130, 112), 2.0)
 
 
 class Oratorio(Casa):

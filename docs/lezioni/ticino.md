@@ -3592,3 +3592,23 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
+
+## Bosco Gurin by hand (step `gurin`, zone ti_m4_4, 2026-12-27; renders and tests only, not seen in the game)
+
+The church with its tower, 191 houses and barns, the row of stables at the river, the chapel. Buildings only, about 217,000 triangles, 60 s.
+
+- **A photo job that asks for too much gives nothing for a long time.** One job with a radius of 230 m, broad searches and every panorama ran over 20
+  minutes without a file. Two jobs for one place each (radius 60 to 70 m, no search words) gave their zips in 1 to 2 minutes. The third, with a whole
+  Commons category, had not finished an hour's quarter later: ask for a category in a job of its own and do not wait for it.
+- **OpenStreetMap misses buildings.** Barn 200 and the stables 203 came out of the survey: roofs over the ground that no outline covers. Look for them
+  before calling a village complete.
+- **A road can go through a building.** The road to the other bank passes under the roof of the stables (in OSM a short way with `tunnel=yes`). The first
+  version closed it with a wall. The renders did not show it, `drive_check.py` did (2 events `wall`): run it before and after also when only buildings
+  change.
+- **Another village on the same classes:** `mogno_case.Baita` read Mogno's table from the module. It is now `TAB`, `WIDER`, `SPARED` and `SEED` of the
+  class; `zones(s)` lets a village add its own bands (boards in the gable, a plinth along the ground).
+- **One plinth height for a whole house** made the lower storey of the plastered houses on the slope bare stone. The plinth is taken for each wall.
+- **Remnants of the old houses** lie outside the outline plus 1.9 m where the build had joined an annexe (yellow strip by the houses 152 and 153). To find
+  whose a coloured piece is, send a ray through the pixel of the render and ask every shape.
+- **Left as it is:** the big mossy boulders between the Ferder and the village are only mounds of the terrain; the lanes keep the build's grey instead of
+  slabs of granite.
