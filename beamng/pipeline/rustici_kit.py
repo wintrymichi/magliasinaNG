@@ -20,7 +20,7 @@ import shapely
 from config import LEVEL_NAME
 from lavertezzo_kit import lastra
 from PIL import Image, ImageDraw, ImageFilter
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import Point, Polygon, box
 from stazioni_kit import CUT, METAL, PLASTER, pl, rect
 
 FULL = (255, 255, 255)

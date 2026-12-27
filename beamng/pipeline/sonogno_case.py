@@ -344,7 +344,8 @@ class Piazza:
         disc = Point(self.C).buffer(2.7)
         import faido_kit as fk
         fk.drape(self.d, area.difference(disc), z, (214, 213, 210), rk.CUBETTI, 0.035, 1.0)
-        fk.drape(self.d, disc, z, (232, 204, 168), rk.CUBETTI, 0.035, 0.9)
+        if disc.intersects(area):
+            fk.drape(self.d, disc.intersection(area), z, (232, 204, 168), rk.CUBETTI, 0.035, 0.9)
         m, (u, v) = self.m, self.VASCA
         zf = z(u, v)
         for x0, x1, y0, y1, a, b in ((-1.2, 1.2, -0.5, 0.5, -0.3, 0.12), (-1.2, -1.06, -0.5, 0.5, 0.12, 0.62), (1.06, 1.2, -0.5, 0.5, 0.12, 0.62), (-1.2, 1.2, -0.5, -0.37, 0.12, 0.62), (-1.2, 1.2, 0.37, 0.5, 0.12, 0.62)):

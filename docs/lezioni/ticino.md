@@ -3592,3 +3592,32 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
+
+## Corippo and Sonogno by hand (steps `corippo` in ti_0_3, `sonogno` in ti_m1_5, 2026-12-27; renders and tests only, not seen in the game)
+
+- What: 104 and 232 houses, every one in the outline and under the measured roof of swissBUILDINGS3D; grey gneiss, roofs of piode, white frames, wooden
+  balconies. By hand from photos: in Corippo church, bell tower, house of the burghers, inn; in Sonogno church, bell tower, museum (old and new), oven,
+  the shop with the outer stairs, inn, square. No free photo shows most of the other houses: they get a look drawn by their number (`Casetta`).
+  Only shapes: no ground, no road, no AI.
+- For the next stone village: `rustici_kit.py` (class `Rustico`, `village()`) and `pietre.py` (the stone pictures, moved out of `mogno_kit.py`); a village
+  is a TABLE of what differs and the classes of its landmarks.
+- **An overhang that was never built.** `airolo_kit.Tetto.z` answers up to 0.3 m outside a roof, and `Survey.build` looks 0.25 m out for "another
+  roof" and leaves the eaves out where it finds one: it always found the roof itself. `Lose.z` answers up to 0.12 m only. Mogno still has the fault.
+- A house beside the bell tower was given the tower's roof triangles and a wall up to them: TABLE key `tetto` (triangles above that height are not its
+  roof). Look for a wall far higher than its eaves where a tower touches a house.
+- A coursed stone picture looked like bricks from a car: dry-stone walls are cells (`pietre.secco`), not rows.
+- A house under a single slope has no gable: with a wooden gable it got a whole wooden wall (`Rustico.half`).
+- **Huts without a building number stay behind** (a yellow hut on Corippo's path, a red tiled one beside Sonogno's oven): the list of houses came from
+  the building numbers. Afterwards list the roof triangles left in the village's box and give the pitched ones an entry too (20 of them, numbers 900
+  and up). The first run of that list missed some: its height limits cut off the houses at the edge.
+- The square's setts lie 3.5 cm over the road's surface. Where the ground is over that surface they came out in green slivers: such cells are left
+  out, with 0.6 m round them. The test then showed that the coloured round in the middle did not follow the same cut.
+- A test must fail on the fault it is for: the first two tests of the overhang (share of points outside the walls, largest reach of each house) passed
+  with the fault put back in. Try each new test on a copy with the fault.
+- A plank that hung in the air before the oven was a flower box: the render's camera stood inside a house. Check the camera's place before looking for
+  a fault.
+- `swap_buildings.py --steps` takes names with spaces between them; the comma form of the swap line is the workflow's.
+- The first middle of Sonogno was 130 m off: take the village from the outlines, not from a map name's point.
+- Not ours, left as it was: a small grey pyramid on the pavement of Corippo's square (-2650, 27070), there before too.
+- Checked: `drive_check` in the box of each village before and after (0 events), `level_check` (no fault), tests. Triangles, near and far detail:
+  63,700 + 48,800 and 155,900 + 172,400.
