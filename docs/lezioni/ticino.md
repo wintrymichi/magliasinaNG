@@ -3590,8 +3590,112 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - BUILDINGS: the frame is the sixth entry (index 5). `lugano_sud_kit.totem` boards are (foot, height, cell, share). A picture on a floor is mirrored when its uv run the other way.
 - Newspaper sites answer 403 through the proxy: a workflow on GitHub fetches the pages. A release asset can be listed while it still uploads: ask for `state == "uploaded"`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
+- A block on the roof that stands on the outer wall had no wall of its own there and one saw inside; the outer wall stops at the parapet. `test_the_blocks_on_the_roof_are_closed`.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
+
+## Corippo and Sonogno by hand (steps `corippo` in ti_0_3, `sonogno` in ti_m1_5, 2026-12-27; renders and tests only, not seen in the game)
+
+- What: 104 and 232 houses, every one in the outline and under the measured roof of swissBUILDINGS3D; grey gneiss, roofs of piode, white frames, wooden
+  balconies. By hand from photos: in Corippo church, bell tower, house of the burghers, inn; in Sonogno church, bell tower, museum (old and new), oven,
+  the shop with the outer stairs, inn, square. No free photo shows most of the other houses: they get a look drawn by their number (`Casetta`).
+  Only shapes: no ground, no road, no AI.
+- For the next stone village: `rustici_kit.py` (class `Rustico`, `village()`) and `pietre.py` (the stone pictures, moved out of `mogno_kit.py`); a village
+  is a TABLE of what differs and the classes of its landmarks.
+- **An overhang that was never built.** `airolo_kit.Tetto.z` answers up to 0.3 m outside a roof, and `Survey.build` looks 0.25 m out for "another
+  roof" and leaves the eaves out where it finds one: it always found the roof itself. `Lose.z` answers up to 0.12 m only. Mogno still has the fault.
+- A house beside the bell tower was given the tower's roof triangles and a wall up to them: TABLE key `tetto` (triangles above that height are not its
+  roof). Look for a wall far higher than its eaves where a tower touches a house.
+- A coursed stone picture looked like bricks from a car: dry-stone walls are cells (`pietre.secco`), not rows.
+- A house under a single slope has no gable: with a wooden gable it got a whole wooden wall (`Rustico.half`).
+- **Huts without a building number stay behind** (a yellow hut on Corippo's path, a red tiled one beside Sonogno's oven): the list of houses came from
+  the building numbers. Afterwards list the roof triangles left in the village's box and give the pitched ones an entry too (20 of them, numbers 900
+  and up). The first run of that list missed some: its height limits cut off the houses at the edge.
+- The square's setts lie 3.5 cm over the road's surface. Where the ground is over that surface they came out in green slivers: such cells are left
+  out, with 0.6 m round them. The test then showed that the coloured round in the middle did not follow the same cut.
+- A test must fail on the fault it is for: the first two tests of the overhang (share of points outside the walls, largest reach of each house) passed
+  with the fault put back in. Try each new test on a copy with the fault.
+- A plank that hung in the air before the oven was a flower box: the render's camera stood inside a house. Check the camera's place before looking for
+  a fault.
+- `swap_buildings.py --steps` takes names with spaces between them; the comma form of the swap line is the workflow's.
+- The first middle of Sonogno was 130 m off: take the village from the outlines, not from a map name's point.
+- Not ours, left as it was: a small grey pyramid on the pavement of Corippo's square (-2650, 27070), there before too.
+- Checked: `drive_check` in the box of each village before and after (0 events), `level_check` (no fault), tests. Triangles, near and far detail:
+  63,700 + 48,800 and 155,900 + 172,400.
+## Bosco Gurin by hand (step `gurin`, zone ti_m4_4, 2026-12-27; renders and tests only, not seen in the game)
+
+The church with its tower, 191 houses and barns, the row of stables at the river, the chapel. Buildings only, about 217,000 triangles, 60 s.
+
+- **A photo job that asks for too much gives nothing for a long time.** One job with a radius of 230 m, broad searches and every panorama ran over 20
+  minutes without a file. Two jobs for one place each (radius 60 to 70 m, no search words) gave their zips in 1 to 2 minutes. The third, with a whole
+  Commons category, had not finished after 20 minutes: ask for a category in a job of its own and do not wait for it.
+- **OpenStreetMap misses buildings.** Barn 200 and the stables 203 came out of the survey: roofs over the ground that no outline covers. Look for them
+  before calling a village complete.
+- **A road can go through a building.** The road to the other bank passes under the roof of the stables (in OSM a short way with `tunnel=yes`). The first
+  version closed it with a wall. The renders did not show it, `drive_check.py` did (2 events `wall`): run it before and after also when only buildings
+  change.
+- **Another village on the same classes:** `mogno_case.Baita` read Mogno's table from the module. It is now `TAB`, `WIDER`, `SPARED` and `SEED` of the
+  class; `zones(s)` lets a village add its own bands (boards in the gable, a plinth along the ground).
+- **One plinth height for a whole house** made the lower storey of the plastered houses on the slope bare stone. The plinth is taken for each wall.
+- **Remnants of the old houses** lie outside the outline plus 1.9 m where the build had joined an annexe (yellow strip by the houses 152 and 153). To find
+  whose a coloured piece is, send a ray through the pixel of the render and ask every shape.
+- **Left as it is:** the big mossy boulders between the Ferder and the village are only mounds of the terrain; the lanes keep the build's grey instead of
+  slabs of granite.
+## The Brissago islands by hand (step `brissago`, zone ti_m1_2, 2026-12-27; renders and tests only, not seen in the game)
+
+- Files: `brissago_villa.py` (villa, terraces, greenhouse, wheel garden, sail bastion, boathouse, moles, landing stage), `brissago_parco.py` (Roman bath, pergola, hut,
+  lake walk, bastion with the well, kiosk, basin), `brissago_isolino.py` (Sant'Apollinare, custodian's house, kitchen garden, breakwater), `brissago_kit.py`, `brissago.py`
+  (the step). About 61,000 triangles. Photos: `docs/brissago_foto.md`.
+- **Trees the level took for houses**: a pink house by the bath and a tile tower by the villa stood where the survey has only tall trees. Outlines that only cut (`OLD`) take
+  them. The first outlines were too small and left a second house inside the custodian's, a plinth on the lawn, a wall by the kiosk.
+- **Ask the level what a strange piece is, do not guess from the render**: a script that lists group, file, material and height of every triangle in a small box (over the
+  .cdae files, with `swap_buildings.corners`) named in 1.5 s what stuck out: gravel of the old path 0.9 m under the bastion, old walls under the landing stage,
+  `mp_hard_asphalt` behind the villa. Reading only .dae finds nothing on a finished zone and gives no error.
+- `stazioni_sotto.clear` cuts what lies under a floor, not the edge of it that sticks out beside: take those with `take_ground` on the floor grown by 1.8 m.
+- New walls that stand in the lake need the old shore before them taken out (`shallows()`), or mounds of the terrain come out of the water in front of them.
+- The paths of the park were drawn as asphalt: taken out and written again as gravel at the same height.
+- `gandria_riva.boat` draws in the material `mp_<group>_calce`: a group that uses it must define it (the swap says "materials nobody defines").
+- `lavertezzo_kit.muro` returns (colour, normal map), not one picture.
+- An inner ring made with shapely `buffer` can turn the other way round: `gk.ccw` it before pairing it with the outer one (the bastion's gate opened to the lake).
+- Photos: eight jobs of one matrix that each create the release made **two drafts with the same tag**; create it in a job before the matrix. Commons answers errors inside a
+  200: `foto_libere.ask` tries again. KartaView costs 2 minutes a job (TLS), `ORTHO_HALF` 0 skips it. The 1600 px copies were too small to count the windows: `FOTO_SIDE`.
+- `perf_view --views` wants a list of {name, eye, look}; its trees are plain blobs that hide the houses: look at the buildings with `--no-forest` first.
+- ASSUMED: the rear of the villa, the inside of the walls of the Roman bath and the sheds of the smaller island follow the aerial photo and the heights, no free photo
+  shows them. Colours of the villa from photos of different years. The botanical garden is planted with the level's own plants, not species by species.
+- The islands have no road: a player gets there only with the free camera or by placing the car (F7).
+- See in the game: walls of the lake against the water, the translucent roofs of greenhouse and pergola, the palms, collision of moles and stairs, fps from the villa.
+## Foroglio and its waterfall by hand (step `foroglio`, zone ti_m3_5, 2026-12-27; renders and tests only, not seen in the game)
+
+- `foroglio_case.py` (45 houses on the measured roofs, oratory, sheds, two boulders), `foroglio_piazza.py` (square, lanes, bridge railing, terrace, walls), `foroglio_cascata.py`
+  (rock, falling water, stream, mist), `foroglio_dati.py` (survey -> dati, once), `foroglio_kit.py`. 118,000 triangles, 67,000 of them the rock; `swap_buildings.py ROOT --steps
+  foroglio`, 45 s. Photos: `docs/foroglio_foto.md`. ASSUMED: the houses not in `foroglio_case.SEEN` look like their neighbours.
+- Reused by class attributes: `mogno_case.Baita` (HOUSES, YARDS, KEEP, SEED, FLOWERS, `zones()`) and `lavertezzo_gola.Gorge` (AREA, AT, STEEP, RIM, weight, `read`, `along`,
+  `colour`). Lavertezzo's meshes are byte for byte the same after it (md5 of the .dae before and after): do that check after every change of a shared class.
+- **A cliff is not a gorge.** With the height error of Lavertezzo a wall of 100 m would be cut into the finest triangles everywhere: the error counts times the upward part of the normal (`weight`).
+- **The survey reads falling water as rock**: spikes 10 m high along the fall. A grey opening (5.5 m) beside the axis takes them out, and the rock is held 0.6 m behind the water
+  (`test_the_water_runs_down_over_the_rock`).
+- The orthophoto drawn out over steep faces gave white and dark smears: everything steeper than STEEP 0.84 has the drawn gneiss. Its colour first came from the orthophoto too (green
+  and white stripes from the lip to the foot): now patches of grey and ochre from a noise in space, wet and dark near the water. The banded gneiss of Lavertezzo looked like layers of
+  slate on the boulders: own picture without beds (`parete`).
+- **The level lays asphalt round every house of a village without roads.** `old_yards` takes it out together with the old garden walls; look at a lane from eye height, from above it is not seen.
+- The white parapets of the level's bridge: some of their triangles reach from the coping to below the roadway, a rule "middle above the roadway" leaves them. The rule needs two cases.
+- Beam ends under steep eaves came out through the roof (Mogno's are flat enough): `Rustico.rafters` follows the slope.
+- Two lanes read from the orthophoto by eye ran through houses: check lines against the outlines (`test_the_lanes_stay_out_of_the_houses`).
+- Small old houses of the level stayed beside the new sheds (they are in no list of `airolo_misure`): list what is left of `buildings/` in the village after the swap.
+- An attribute named like a method (`self.front`, a vector set in `__init__`) hides it: "tuple is not callable".
+- `ter.height()` of `stazioni_sotto.Top` only answers inside its own box: read a wider area with `Terrain.window`.
+- The survey's half metre rounds the blocks below the fall into waves: 266 of BeamNG's own rocks (forest items, `blocks`) lie on them. render3d draws them as pale lumps, in the game they are rocks.
+- `read` became a method of `Gorge`: `test_lavertezzo.py` still called the module's function and failed. After moving a function grep the tests too, not only the pipeline.
+- NOT KNOWN: whether the game slides the water's pictures (`animFlags` 1, `scrollDir`, `scrollSpeed`: Torque's names; the vanilla materials in dati show only `animFlags` 16, the docs say
+  animation is "not fully supported"). If not, the water stands still. Look also at the order in which the three sheets of the fall and the mist are drawn.
+
+## Three villages on one house class, made at the same time (2026-12-27)
+
+- Bosco Gurin and Foroglio were made in parallel and each made `mogno_case.Baita` reusable in its own way (other attribute names, another
+  `zones` hook): both merged alone, together they did not. Joined on one set: `TAB, WIDER, SPARED, SEED, FLOWERS` and `zones(s, z0, zb, fc, foot)`,
+  which returns all the bands (a village adds to `super().zones(...)`). When several threads get villages of the same kind, make the shared
+  class ready first, on `ticino`, and name it in their task.
+- Conflicts in luoghi_ticino.json: "keep both sides" leaves out the comma between the two last entries; load the file with json after a merge.
 
 ## Riva San Vitale by hand (step `riva`, zone ti_1_m2, 2026-12-27; renders and tests only, not seen in the game)
 

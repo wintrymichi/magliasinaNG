@@ -12,9 +12,8 @@ import gottardo_kit as gk
 import numpy as np
 import shapely
 import stazioni_kit as sk
-from airolo_kit import STONE, box, rect
+from airolo_kit import STONE, Tetto, box, filled, rect, slopes
 from airolo_kit import Casa as _Casa
-from airolo_kit import Survey
 from lavertezzo_kit import Casa as _Lav
 from mogno_chiesa import beam
 from mogno_kit import ASSI, CALCE, FULL, MOGNO, MURO, PIODE, TRONCHI
@@ -88,67 +87,17 @@ def pictures(P, rng):
     P.put("macina", m)
 
 
-def slopes(T):
-    """The measured roof without the ridge cap and the bevelled edges the build adds (narrow steep strips a hand off the slopes)."""
-    P = [Polygon(t[:, :2]) for t in T]
-    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-    keep, out = [], T.copy()
-    for i, t in enumerate(T):
-        c = t.mean(0)
-        if P[i].area > 0.35 * max(np.hypot(*(t[k] - t[k - 1])[:2]) for k in range(3)):     # no narrow strip: a slope of the house
-            keep.append(True)
-            continue
-        J = [j for j in range(len(T)) if j != i and P[j].area > 3 * P[i].area and P[j].distance(shapely.Point(c[:2])) < 0.05]
-        on = lambda j, p: T[j, 0, 2] - ((p[:2] - T[j, 0, :2]) @ n[j][:2]) / n[j][2]
-        d = {j: float(c[2] - on(j, c)) for j in J}
-        keep.append(not any(0.01 < x < 0.4 for x in d.values()))
-        low = [j for j in J if -0.4 < d[j] < -0.01]
-        if keep[-1] and low:                                      # a bevel at the verge: up to the slope it belongs to
-            out[i, :, 2] = [on(low[0], p) for p in t]
-    return out[np.array(keep)]
-
-
-def filled(T, P):
-    """The roof T with what it leaves open over the outline P: there the nearest slope goes on (house 27, the corner of its porch)."""
-    G = [Polygon(t[:, :2]) for t in T]
-    open_ = Polygon(P).difference(shapely.unary_union([g.buffer(0.01) for g in G]))
-    out = list(T)
-    for p in sk._polys(open_.buffer(-0.05).buffer(0.05)):
-        t = T[int(np.argmin([g.distance(p) - 1e-3 * g.area for g in G]))]
-        n = np.cross(t[1] - t[0], t[2] - t[0])
-        for q in shapely.constrained_delaunay_triangles(p).geoms:
-            c = np.array(q.exterior.coords)[:3]
-            out.append(np.c_[c, t[0, 2] - ((c - t[0, :2]) @ n[:2]) / n[2]])
-    return np.array(out)
-
-
-class Tetto(Survey):
-    """The measured roof, whose height the walls take from its slopes alone: a sliver of the survey is steeper than any slope, and
-    a wall up to its plane stands as a spike through the roof (house 3)."""
-    def __init__(self, *a):
-        super().__init__(*a)
-        L = np.hypot(*np.moveaxis(np.roll(self.T, -1, axis=1) - self.T, 2, 0)[:2]).max(1)
-        G = [Polygon(t[:, :2]) for t in self.T]
-        self.wide = [(g, p) for g, p, x in zip(G, self.pl, L) if g.area > 0.12 * x]
-
-    def z(self, p, default=None):
-        q = shapely.Point(*p[:2])
-        d = [(g.distance(q), -(c[0] * p[0] + c[1] * p[1] + c[2])) for g, c in self.wide]
-        if not d or min(d)[0] > 0.3:
-            return super().z(p, default)
-        return max(-z for x, z in d if x <= min(d)[0] + 0.005)
-
-
 class Baita(_Casa):
     V, F = MOGNO, MOGNO.frame
+    TAB, WIDER, SPARED, SEED, FLOWERS = TABLE, WIDE, KEPT, 700, (32, 26, 11)      # another village has its own (gurin_case.py, foroglio_case.py)
     ZLO, ZHI = 1160.0, 1204.0
     OVER = 0.35
     balcony, rail, flue = _Lav.balcony, _Lav.rail, _Lav.flue
 
     def __init__(self):
-        self.kind, self.front, o = TABLE.get(self.N, ("log", S, {}))
+        self.kind, self.front, o = self.TAB.get(self.N, ("log", S, {}))
         self.o = dict(o)
-        self.rng = np.random.default_rng(700 + self.N)
+        self.rng = np.random.default_rng(self.SEED + self.N)
         super().__init__()
         eaves = self.roof.eaves
         self.roof = Tetto(filled(slopes(self.roof.T), self.P), self.OVER, self.near)
@@ -156,10 +105,10 @@ class Baita(_Casa):
 
     def outline(self):
         """The old house with what the level hangs on it (balconies, gutters, roofs on posts), 1.9 m round it or more; not the neighbours."""
-        o = Polygon(self.P).buffer(WIDE.get(self.N, 1.9))
+        o = Polygon(self.P).buffer(self.WIDER.get(self.N, 1.9))
         near = [Polygon(self.V.uv(*q["poly"])) for k, q in self.V.data()["case"].items() if k != str(self.N) and int(k) not in self.V.made]
         near = [q.buffer(0.12) for q in near if q.distance(o) < 1.0]
-        near += [Polygon(self.V.uv(*q)).difference(Polygon(self.P).buffer(0.3)) for q in KEPT]
+        near += [Polygon(self.V.uv(*q)).difference(Polygon(self.P).buffer(0.3)) for q in self.SPARED]
         return o.difference(shapely.unary_union(near))
 
     # -------------------------------------------------------------- the house
@@ -191,7 +140,7 @@ class Baita(_Casa):
                 shape = shape.buffer(0)
             ops, shut = self.openings(s, shape, s is main, log)
             gk.wall(m, d, A, s, shape, ops, self.tone, wall, reveal=0.13, inside=(96, 72, 54) if log else None,
-                    zones=[(z0, zb, fc, foot)] if zb > z0 + 0.05 else [], frame=((104, 76, 54), 0.09, ASSI) if log else None,
+                    zones=self.zones(s, z0, zb, fc, foot), frame=((104, 76, 54), 0.09, ASSI) if log else None,
                     sills=None if log else (188, 184, 176))
             if shut and o.get("shut"):
                 for g in shut:
@@ -206,6 +155,10 @@ class Baita(_Casa):
         if o.get("balc"):
             self.gallery(main)
         self.more(m, d, A)
+
+    def zones(self, s, z0, zb, fc, foot):
+        """What of the wall s is not of the house's own stone: [(from, to, colour, material)]."""
+        return [(z0, zb, fc, foot)] if zb > z0 + 0.05 else []
 
     def low_side(self, s):
         return max(self.g(*s.uv(x, 0.5)) for x in (0.4, s.L / 2, s.L - 0.4))
@@ -306,7 +259,7 @@ class Baita(_Casa):
         if z < g + 1.9 or s.L < 3:
             return
         a = s.L * (1 - q) / 2
-        self.balcony(s, a, s.L - a, z, 0.95, (112, 78, 54), 0.95, posts=z + 1.9 if self.o.get("posts") else None, flowers=self.N in (32, 26, 11))
+        self.balcony(s, a, s.L - a, z, 0.95, (112, 78, 54), 0.95, posts=z + 1.9 if self.o.get("posts") else None, flowers=self.N in self.FLOWERS)
 
     def more(self, m, d, A):
         o, s = self.o, self.main

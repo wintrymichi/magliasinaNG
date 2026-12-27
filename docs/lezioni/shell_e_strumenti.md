@@ -48,3 +48,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - PowerShell: `script.ps1 -Only $x` with an empty `$x` stops with "Missing an argument for parameter 'Only'", and a queue goes on with the
   next step (2026-12-24: the reel's filming was skipped and films were made from the scouting pictures). Build the argument list and
   leave the parameter out when it is empty; let a queue check that the step before really finished.
+- `git merge` of a branch that already holds today's `ticino` is a fast-forward: a `git commit --amend` after it (to add "[skip ci]") rewrites the
+  other thread's last commit, and that branch's next commit then conflicts although nobody changed the file (Serfontana, 2026-12-27). Use
+  `git merge --no-ff -m "... [skip ci]"` instead of merging and amending.

@@ -65,7 +65,7 @@ def test_right_angled_triangles_close_and_look_up():
 
 
 def test_water_lies_in_the_gorge():
-    h, w = gola.read()
+    h, w = gola.Gorge.read()
     wet = w > 0
     assert wet.sum() > 2000 and (h[wet] > 0).all()
     assert w[wet].min() > 500 and w[wet].max() < 560

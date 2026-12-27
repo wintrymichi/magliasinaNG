@@ -1,0 +1,54 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the Brissago islands (villa,
+# botanical garden, landing stages, small island), to model them by hand (2026-12-27): zips on the DRAFT release "foto-brissago" (not public, never in git).
+# Started by beamng/verifica/brissago/foto_stamp.txt.
+name: foto brissago (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-79bx6k]
+    paths:
+      - beamng/verifica/brissago/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-brissago
+
+jobs:
+  # one search a job: Wikimedia Commons answers 429 to many questions from one address
+  foto:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        p:
+          - {n: grandi, r: 20, c: '"File:Brissago-Inseln von Ost.jpg" "File:LagoMaggioreIsolaDiBrissago.jpg" "File:ETH-BIB-Brissago, Inseln, Isole di Brissago-LBS H1-013015.tif" "File:Building near Isole Brissago.jpg" "File:Anlegestellebrissagoinsel.jpg" "File:Grandeisolabrissago.jpg" "File:Villabrissagoinsel.jpg"'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          FOTO_SIDE: "3840"
+          N: ${{ matrix.p.n }}
+          R: ${{ matrix.p.r }}
+          C: ${{ matrix.p.c }}
+        run: |
+          eval python foto_libere.py "$RUNNER_TEMP/$N" -10560 15400 "$R" 0 $C || true
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber

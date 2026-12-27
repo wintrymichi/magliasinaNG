@@ -123,7 +123,7 @@ jobs:
             # a 502 of the API lost a whole slice (ti_0_7, run 41142809094): try again
             for t in 1 2 3 4 5; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$old" && break; [ $t = 5 ] && exit 1; sleep $((t * 10)); done
           done
-          up() { for t in 1 2 3 4 5; do gh release upload "$TAG" "$1" --clobber && return 0; sleep $((t * 10)); done; return 1; }
+          up() { for t in 1 2 3 4 5; do timeout 900 gh release upload "$TAG" "$1" --clobber && return 0; sleep $((t * 10)); done; return 1; }
           for f in "$W"/dist/*.zip; do up "$f"; done
           up "$W/slice_$Z.log"
 
@@ -168,5 +168,5 @@ jobs:
             for t in 1 2 3 4 5; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$old" && break; [ $t = 5 ] && exit 1; sleep $((t * 10)); done
           done
           for f in "$W"/dist/*.zip "$W/dist/ticino_base.sha256" "$W/dist/region_report.json" "$W/dist/spawn_names.json" "$W/base.log"; do
-            for t in 1 2 3 4 5; do gh release upload "$TAG" "$f" --clobber && break; [ $t = 5 ] && exit 1; sleep $((t * 10)); done
+            for t in 1 2 3 4 5; do timeout 900 gh release upload "$TAG" "$f" --clobber && break; [ $t = 5 ] && exit 1; sleep $((t * 10)); done
           done

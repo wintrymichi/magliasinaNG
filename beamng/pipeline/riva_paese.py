@@ -14,7 +14,7 @@ from biasca_paese import House as _House
 from biasca_paese import Palazzo as _Palazzo
 from biasca_paese import band, bays, grooves
 from gottardo_kit import METAL, PLASTER, SMOOTH, hue
-from riva_kit import COPPI, GNEISS, PIETRA, RIVA, tegole
+from riva_kit import COPPI, GNEISS, RIVA, tegole
 from shapely.geometry import Point, Polygon
 from stazioni_kit import CUT, Side, arch, pl
 
