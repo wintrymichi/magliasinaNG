@@ -3399,3 +3399,60 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `Mesh.blob` wants a random generator with `random` and `standard_normal`: a stand-in for a smooth ball needs both.
 - The solar panels of the lorry canopy lay across it: the axis was typed with the wrong sign. Take directions from the outline, not by hand.
 - drive_check of three whole zones takes 4 minutes, nearly all of it on roads far away: for a place by hand look at a box round it.
+
+## The airport of Lugano at Agno (2026-12-27, step `aeroporto`; renders and tests only, not seen in the game)
+
+- What it is: `aeroporto_pista.py` (one slab of 87,755 m2 with its paint), `aeroporto_case.py` (terminal, tower, hangars, masts, lights, fence),
+  `aeroporto_aerei.py` (planes, tanker, tugs), `aeroporto_dati.py` (writes `dati/aeroporto.json` and `.npz` from the survey), `aeroporto.py` (the step).
+  It works in the zone ti_0_0 and in the Malcantone, where the airfield was a bare meadow. No AI roads on it.
+- The asphalt is a mesh, not terrain (1.5 m squares cannot hold its edge): the terrain goes 0.14 m under it and 0.04 m under its edge. Measured on both
+  levels after the swap with 34,000 points: nothing pokes through (at least 3 cm), edge step 4 cm. At (3341, 1641) the slab's corner is 0.4 m under a bank.
+- **The paint is cut on the triangles of the slab and lies 2 cm above them**: no decal, no fight with the slope, 27,000 triangles.
+- `site_photos.ortho` tiles are web-mercator boxes slightly turned in the level frame: pasted straight they are metres off over 400 m. Warp each tile.
+- Street photos: none exists of the terminal. Mapillary returned nothing for boxes of 150-170 m, KartaView has a certificate error, Panoramax answered 429
+  to 100 m squares and its 350 photos are all on the motorway. The facades come from Commons aerial photos and the orthophoto: guesses at eye level.
+- The OSM point of the tower was 3 m off: take towers and masts from the surface model (`swissSURFACE3D`).
+- A board as low as the eave was hidden behind the eave and the door rail: put a sign in front of everything that sticks out (0.44 m here).
+- `run_step(wide=...)` takes group names that must exist in the level: list `main/MissionGroup/props` first, invented ones are ignored silently.
+- `stazioni_sotto.clear(..., terrain=False)` cuts the old paving, paint and walls and leaves the terrain to the caller.
+- A translucent colour without a picture is drawn opaque by render3d: the dark patches of the runway are opaque asphalt now.
+- `Terrain.height` of stazione_ponte_tresa takes one point and needs `lay` first; to check a finished level interpolate `Terrain.window`.
+- After changing an outline in `aeroporto_case.py` write `aeroporto.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
+- `swap_buildings.py --redo` does not know the shapes in `aeroporto_pista` (they are road items): swap from the last full build.
+## The arena of Ambrì and the old aerodrome by hand (2026-12-27, step `ambri`; renders and tests only, not seen in the game)
+
+- `ambri.py` (arena, platform, stairs, mast on the motorway, 12,000 triangles) and `ambri_campo.py` (runway 1,970 x 40 m, taxiways, driving yard, 22,000 triangles),
+  zone ti_m2_7: `swap_buildings.py ROOT --steps ambri`, 16 s. Photos: `docs/ambri_foto.md`. ASSUMED, no free photo: the south front and its lettering.
+- **The crops of `site_photos.ortho` are turned by about 0.9 degrees against the level**: they come from web mercator tiles, `ortho.json` gives level coordinates
+  for the corners as if the picture were square to them. In the middle nothing shows; at the edge of a 480 m crop a point is 4 m off, and the runway jumped by 7 m from one crop to
+  the next. The right way: level point -> LV95 -> EPSG:3857 -> pixel, with the crop's corner = the smallest x and the largest y of the four corners in EPSG:3857, and
+  2 * 20037508.34 / 256 / 2^zoom m a pixel. Then crops fit together to a pixel. Up to about 100 m of side the error is under 1 m.
+- The survey's surface model (swissSURFACE3D) is of the building site: no arena in it. Heights came from swissBUILDINGS3D in the level and from photos.
+- **The survey knows no runway**: OpenStreetMap's `aeroway` is not read by the pipeline, the level had a meadow. Locarno and Agno: check theirs.
+- Large paving as a mesh over the terrain (`campo.ground`, `campo.drape`): smooth the terrain inside the area only (its steps are 3 cm here), lay the mesh 3 cm over that, put the
+  terrain 6 cm under the mesh. Checked at random points of every triangle: 5.9 to 7.7 cm between the two everywhere, the ground comes through nowhere. Paint is cut along the
+  triangles of the mesh and lies 1.2 cm over them.
+- Such a mesh goes in pieces of 384 m, like the street shapes: the streamed level loads by the place of a shape, one 2 km long would be missing at its ends.
+- Streets that cross it keep their own mesh: `dati/ambri_campo.json` holds their area (read from art/shapes/roads of the zone), the paving leaves it out.
+- `MAGLIASO_ZONE` is the PATH of the zone's json, not its name (ConfigError). `luoghi` needs cv2 (`pip install opencv-python-headless`), or the swap stops at the import.
+- A release asset that is still uploading downloads as a broken zip: look at `state` (`uploaded`) first.
+- The workflow's third set of photos (`foto_ovest`) never got to the release although the run ended green: its loop only warns. Look at the list of assets, not at the run's colour.
+## Montebello and Sasso Corbaro (step `castelli_bellinzona`, zone ti_1_3, 2026-12-27)
+
+- The survey's outer walls are right and stay as the base: `castelli_kit.take_stone` takes them out of the luoghi shape, the parts put them back with
+  the castles' own rubble texture (`again`), and gates, towers, keep, corbels, merlons and courts are modelled on them. Merlons of the old shape are
+  components of exactly 14 triangles: their bounding box does not tell them (a rotated one is up to 1.65 m long).
+- `bld_roof_tegole` in a castle is both a real roof and the sloping top of a wall: told apart by polygons at Montebello, by height at Sasso Corbaro.
+- Windows, shutters, gutters and flower boxes on a palace come from buildings/relief, details and extras, not from luoghi: cut there too, or a castle has geraniums.
+- The path network had put concrete parapets (`mp_bridge_parapet`) before the medieval gates; the two decks are planks now, at the same height.
+- Textures: straight courses look like tiles and the big gneiss blocks of luoghi are out of scale. What works is a flattened Voronoi with warped edges, and
+  noise that wraps (`clouds`), or the tile shows its seams. The first limewash was too yellow and had too much contrast.
+- **Two walls that cross poke out through each other**: the side walls of the passage began 0.3 m behind the front and have a depth of their own, so strips of
+  limewash stood on the terrace front and across the sign. Look at every door from both sides, close up.
+- **The ground of the level came through the floor of the passage and lay green in the court** (460.8 to 461.0 m against a floor at 460.92). A floor laid on
+  terrain that is not flat follows it (`Ground` at the corners of a 1 m grid, 35 mm up), it is not one flat slab.
+- The Mapillary compass was 10 to 13 degrees off and the positions metres: camera found again from known corners before measuring.
+- `foto_libere` found no Commons photo for Sasso Corbaro (cause not looked for); the category of Montebello gave 150.
+- Pipeline modules in a shell need the zone's variables first (ConfigError MAGLIASO_ROOT otherwise), pytest needs them NOT set (test_luoghi fails).
+- Checked on the finished zone with `swap_buildings.py` (about 50 s): renders, `level_check` (no fault), 960 rays at 1.2 m (no invisible wall), the four
+  passages of the two castles free at 1.3 m. NOT in the game. Merlons and rails are partly in the shapes without collision.
