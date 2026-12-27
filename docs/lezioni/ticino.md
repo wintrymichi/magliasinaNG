@@ -3268,9 +3268,18 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 
 ## Freezes on the motorway above 200 km/h (thread "Eliminare gli scatti in autostrada sopra i 200", 2026-12-27)
 
-- michi: freezes of 0.5-1 s now and then above 200 km/h. Reproduced in the simulator only, not yet confirmed in the game. A2 from
-  Lugano Nord to Grancia with the real files: 0 at 120 km/h, 2 at 200, 4-6 at 250, each a paused frame of 1.2-2.5 s.
-- Cause: a window of 4 tiles starts to move when the car enters its last tile, 384 m from the edge (5.5 s at 250 km/h). In
+- michi: freezes of 0.5-1 s now and then above 200 km/h. **Cause in the game NOT found yet.** Version 1 (public) driven on the main
+  PC, A2 Lugano Nord-Grancia, two passes at 215-256 km/h, no traffic, helper on, stretch already driven: 100 fps, one frame of
+  103 ms each, no jump. The fix below removes a defect seen only in the simulator; it is a safeguard, not the proven cure.
+- WRONG ASSUMPTION: the simulator's engine costs were taken for the game's. It made 2 pauses at 200 km/h and 4-6 at 250 (1.2-2.5 s
+  each) where the game makes none; with the costs brought to the game's (cheaper shapes, Lua twice as fast) it makes none up to 400.
+  Compare a simulated defect with one real drive before calling it the cause.
+- The other 0.36-1 s frames of the logs of 2026-12-27 are not of a drive either: "engine Lua 770-990" is the kit putting a new
+  car on the map (core_vehicle_manager lines just before), 2-4 s are the jumps of its teleports, "Render 240-450" is the first
+  drawing 1-2 s after a teleport. Read the lines before a slow frame, not only the slow frame.
+- To test: a stretch driven for the first time, traffic, no helper, a long session. michi's own log is the best evidence, but the game
+  keeps only four: read it before the next tests overwrite it.
+- The defect (simulator): a window of 4 tiles starts to move when the car enters its last tile, 384 m from the edge (5.5 s at 250 km/h). In
   onUpdate that work came after the collision cells, the near objects, the near trees and the grass, and at that speed those
   never end. The car reached the edge, `outAt` was true and the streamer made a "jump": game paused, all made at once. The log
   line is `jump to (x, y)` in the middle of a drive. Our flights (up to 120 km/h) could not show it.
