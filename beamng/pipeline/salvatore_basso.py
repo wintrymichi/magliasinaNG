@@ -32,7 +32,8 @@ def rail_z(v, line=LINE):
 class Stazione(Casa):
     """The chalet of 1890: white below, dark boards above, a wide roof on carved brackets, twelve flags on the front."""
     P = uv((5913.4, -36.0), (5913.4, -47.6), (5921.4, -47.6), (5921.4, -36.0))
-    MORE = (uv((5905.6, -36.8), (5905.6, -55.0), (5915.0, -55.0), (5915.0, -48.0), (5913.0, -48.0), (5913.0, -36.8)),
+    # to the west and the south only up to the walls of the two tall houses beside it: they stay
+    MORE = (uv((5906.4, -36.9), (5907.5, -50.0), (5907.8, -54.8), (5914.6, -54.8), (5914.6, -48.0), (5913.0, -48.0), (5913.0, -36.8)),
             uv((5911.5, -33.8), (5923.0, -33.8), (5923.0, -38.0), (5928.6, -38.0), (5928.6, -49.6), (5911.5, -49.6)),
             uv((5927.5, -38.0), (5934.7, -38.0), (5935.2, -54.2), (5929.0, -54.2)))
     GROW = 0.25

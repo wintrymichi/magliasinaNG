@@ -3400,3 +3400,8 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `palms._place` opens the forest file to ADD to it: on a `cp -al` copy that writes into the original too. Give the copy a file of its own first (`paradiso.plant`).
 - `perf_view` wants an absolute path for the views, and the environment of the zone. Look up a free place for the camera: tree crowns of the preview are solid.
 - Not on the photos, made up or left: the back fronts of the lake houses, the inside of the stations; the round building behind the bank stays as `citta` dresses it.
+- **An outline that reaches over a neighbour's wall opens that neighbour**: the station's outline went 1 m into the tall white house beside it, the step cut its wall
+  and `citta` then dressed an open shell (window holes with the sky behind). An outline ends at the neighbour's wall line; look at the houses beside it after a full
+  line with `citta` last.
+- Roofs without walls in a render of a folder in which `citta` is still running are only the unfinished swap: wait for the end of the log.
+- The platform's lift tower stood in a small access road (a `wall` of `drive_check`): compare its events by road and place before and after, not only the counts.

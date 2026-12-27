@@ -353,7 +353,7 @@ class Passerella(SX):
         # the stairs: down to the west along the tracks
         self.stair(m, d, suv((5990.6, -157.6))[0], 310.15, n.at(5975.4, 0.95 + 4.3 + 1.3), 2.2)
         self.stair(m, d, suv((5998.0, -176.6))[0], 310.6, s_.at(5982.0, 0.95 + 4.0 + 1.3), 2.2)
-        self.lift(m, d, A, suv((5996.7, -153.9))[0], n.at(5996.0, 3.0)[1], 313.6)
+        self.lift(m, d, A, suv((5998.0, -157.0))[0], n.at(5998.0, 2.6)[1], 313.6)
         self.lift(m, d, A, suv((6005.6, -175.2))[0], s_.at(6003.0, 3.0)[1], 314.0)
         self.shelter(m, d, A, s_, 6013.0, 0.95 + 4.0 + 0.95, 9.5)
         self.shelter(m, d, A, s_, 6043.0, 0.95 + 4.0 - 0.3, 6.0)
