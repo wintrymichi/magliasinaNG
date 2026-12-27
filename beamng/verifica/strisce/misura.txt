@@ -1,0 +1,2 @@
+# strisce_misura.yml: the zones whose crossings are measured in the aerial photo, one a line ("malcantone", "all")
+all

@@ -252,8 +252,9 @@ def raccordo(m, d, A, z):
     q = np.stack([-T[:, 1], T[:, 0]], 1) * CORSIA / 2
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
     g = np.array([max(z(*(p + e * k_)) for k_ in (-1, -0.5, 0, 0.5, 1)) for p, e in zip(P, q)]) + 0.04
-    x = s[np.argmin(np.abs(P[:, 0] - 70.5))]                                    # up to there on an even slope, then on the ground
-    h = np.where(s < x, np.maximum(g, np.interp(s, (0.0, x), (g[0], g[np.argmin(np.abs(s - x))]))), g)
+    # flat on the ground as far as the car park's lane goes (tlm_7851 ends there), then an even slope up the bank
+    i, j = np.argmin(np.hypot(*(P - (62.6, -38.4)).T)), np.argmin(np.abs(P[:, 0] - 71.5))
+    h = np.maximum(g, np.interp(s, (s[i], s[j]), (g[i], g[j]), left=0.0, right=0.0))
     for _ in range(3):                                                          # no step in it
         h[1:-1] = np.maximum(g[1:-1], (h[:-2] + 2 * h[1:-1] + h[2:]) / 4)
     a2.soletta(m, [(*(p + e), y) for p, e, y in zip(P, q, h)], [(*(p - e), y) for p, e, y in zip(P, q, h)], 1.9)

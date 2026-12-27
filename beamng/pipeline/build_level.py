@@ -1101,6 +1101,7 @@ FINISH = [
     ("pavements", "pavements", "pavements_step", {"report": True}),   # v3.6: every pavement level with its road, no ramps to the next one
     ("edge_bites", "edge_bites", "edge_bites_step", {"report": True}),   # v3.6: no notches and steps in the edge of the asphalt
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
+    ("zebra_photo", "zebra_photo", "zebra_photo_step", {"report": True}),   # 2026-12-27: the pedestrian crossings as the aerial photo has them
     ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
@@ -1168,6 +1169,7 @@ FINISH = [
     ("mendrisio_centro", "mendrisio_centro", "centro_step", {"report": True}),   # Mendrisio by hand: church, Corso Bello, Via Stella
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
+    ("mogno", "mogno", "mogno_step", {"report": True}),   # the church of Mario Botta at Mogno by hand, its court and square, the houses of the village
     ("ambri", "ambri", "ambri_step", {"report": True}),   # the Gottardo Arena of Ambrì by hand, the runway and the driving yard of the old aerodrome before it
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
     ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
@@ -1179,8 +1181,11 @@ FINISH = [
     ("airolo", "airolo", "airolo_step", {"report": True}),   # Airolo by hand: the station, the church, the houses along the main street
     ("rivera", "rivera", "rivera_step", {"report": True}),   # Rivera by hand: the water park with its slides, the lower station of the Monte Tamaro gondola
     ("tamaro_linea", "rivera_linea", "linea_step", {"report": True}),   # the ropes, pylons and cabins of that gondola up to Alpe Foppa (two zones)
+    ("foppa", "foppa", "foppa_step", {"report": True}),   # Alpe Foppa on Monte Tamaro by hand: Botta's church, the hall of the gondola, the restaurant
     ("gandria", "gandria", "gandria_step", {"report": True}),   # Gandria by hand: the houses in the water, San Vigilio, the landing stage and its terraces
     ("biasca", "biasca", "biasca_step", {"report": True}),   # Biasca by hand: San Pietro e Paolo, San Carlo, the houses along Via Lucomagno
+    ("faido", "faido", "faido_step", {"report": True}),   # Faido by hand: Sant'Andrea, Casa Selvini, Piazza Franscini, the houses along Via San Gottardo
+    ("giornico", "giornico", "giornico_step", {"report": True}),   # Giornico by hand: the two stone bridges, San Nicolao
     ("san_salvatore", "san_salvatore", "salvatore_step", {"report": True}),   # the funicular of Monte San Salvatore by hand, from Paradiso to the top, and the summit (two zones)
     ("paradiso", "paradiso", "paradiso_step", {"report": True}),   # Paradiso by hand: the lake front with its hotels and the fountain, the railway station
     ("ospedale_civico", "ospedale_civico", "ospedale_civico_step", {"report": True}),   # Lugano by hand: the Ospedale Civico, the heart centre, the helicopter pad
@@ -1197,6 +1202,7 @@ FINISH = [
     ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("serfontana", "serfontana", "serfontana_step", {"report": True}),   # Morbio Inferiore by hand: the shopping centre, its roof and multi-storey car parks
     ("melide", "melide", "melide_step", {"report": True}),            # Melide by hand: the miniature park at the causeway, its entrance, the houses along the Cantonale
+    ("shore", "shore", "shore_step", {"report": True}),   # jetties, posts, boats of a lake front from the laser and the aerial photo (after fsdviz)
     ("aeroporto", "aeroporto", "aeroporto_step", {"report": True}),   # the airport of Agno by hand: runway, apron, terminal, tower, hangars, planes (both levels)
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones

@@ -20,6 +20,9 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 - Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences) and my own photos: visual reference, used to check hedges, fountains and roof heights; only positions and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
 ## Credits
 
+- [fsdviz](https://github.com/denysvitali/fsdviz) by Denys Vitali: the way to measure pedestrian crossings in the aerial photo and to find jetties and
+  mooring posts in the laser data (`crossings_photo.py`, `shore_scan.py`), used with the author's permission.
+
 - [**wintrymichi**](https://github.com/wintrymichi): creator and maintainer of the map.
 - [**LoJaeggli09**](https://github.com/LoJaeggli09) (Elia Jaeggli): the v2.8 additions (street lamps, catenary, piers and boats, house details, roadside furniture, the release workflow).
 - [**ginobaby**](https://github.com/ginobaby) (popular cat): the first v3 build (smooth curved roads and walls, the v3 polish).
