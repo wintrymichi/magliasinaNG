@@ -2399,10 +2399,12 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **The lake road fell 6 m at Ascona (ti_m1_2 -6590, 14558).** The step `pavements` lowered the pavement between it and the street under it, and with it the
   corners of the asphalt that the pavement shares. The other way round north of Lugano (ti_1_0 7155, 5070): corners of the lower road 6 m up at the
   pavement of the upper one, two spikes of asphalt in the lane. A pavement that moves more than KEEP leaves those corners now (`PavementLift.at`, zones only).
-- **A triangle missing in the road beside a gallery (Furka, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991)**: `cut_meshes` took
+- **A triangle missing in the road beside a gallery (Furka, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991, was NOT cured by it: a notch of 2 m
+  in its shoulder is left)**: `cut_meshes` took
   a road's face out as soon as one corner lay in the tube's SHELL. For road shapes only the room between the walls counts now (`in_volume(clear=True)`).
 - **A plinth 0.5 m high across the passage under a house (Chiasso, ti_2_m3 12002, -16917)**: the gate of `lane_clear` began 0.3 m over the road (kerbs). In
   houses it begins at the road (SILL). The top of the plinth was a face without a surface, too small for LEAST: such faces go.
+- A zip that is still being uploaded can be listed and give an empty folder: the check says FAILED, repeat it after some minutes.
 - **Left**: the A2's paving reaches 0.4 m from the line of the lane under it at Chiasso (12870, -16765: 0.6 m high for 7 m, the lane's other half is free):
   the survey's border runs along that line. The outer 1-2 m of a hairpin (ti_m3_8 -23895, 60818) hang down to the lane 7 m under it: a survey strip
   between the two is filled from both and pulls the road's edge along; the middle of the road is right.
