@@ -21,6 +21,10 @@ env:
 jobs:
   # one job for everything: the runners are shared with the zone builds
   all:
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [cat, piazza, ferder]
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -34,13 +38,6 @@ jobs:
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
             --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
-      - name: Survey
-        continue-on-error: true
-        working-directory: beamng/pipeline
-        run: |
-          python site_survey.py "$RUNNER_TEMP/dati_gurin" -29640 35690 380 380
-          cd "$RUNNER_TEMP"
-          zip -qr dati_gurin.zip dati_gurin && gh release upload "$TAG" dati_gurin.zip --clobber
       - name: Photos
         timeout-minutes: 60
         working-directory: beamng/pipeline
@@ -53,6 +50,9 @@ jobs:
             eval "c=($cats)"
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
-          done <<'L'
-          vie|-29640|35690|230|60|"Bosco Gurin+" "Museum Walserhaus Gurin+" "Walserhaus Gurin+" "Chiesa dei Santi Giacomo e Cristoforo (Bosco Gurin)+" "search:Bosco Gurin" "search:Bosco/Gurin" "search:Gurin Walser" "search:Gurin Maggia"
+          done < <(grep "^${{ matrix.k }}" <<'L'
+          cat|-29748|35700|25|130|"Bosco Gurin+"
+          piazza|-29690|35660|70|90|
+          ferder|-29515|35835|60|60|
           L
+          )
