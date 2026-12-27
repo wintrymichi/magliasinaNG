@@ -10,3 +10,4 @@
 2026-12-27T19:11:21Z airport of Agno, arena of Ambri, castles of Montebello and Sasso Corbaro
 2026-12-27T19:25:07Z service areas of the A2: Coldrerio, Bellinzona Sud and Nord
 2026-12-27T19:34:54Z airport of Agno again: the fence out of the lanes
+2026-12-27T19:57:28Z signs before the motorway entrances in 16 zones (ti_1_0 and ti_1_m1 with Paradiso)
