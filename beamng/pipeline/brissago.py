@@ -63,9 +63,8 @@ def shallows():
     p, b = parco, shapely.Polygon(parco.BAST)
     quay = shapely.LineString(p.Lungolago.LINE)
     m1, m2 = (shapely.LineString(q).buffer(4.5) for q in (villa.Moli.MOLO1, villa.Moli.MOLO2))
-    x0, y0, x1, y1 = b.bounds
-    return [laid(p.Lungolago, quay.buffer(-5.0, single_sided=True).difference(quay.buffer(0.35))), laid(p.Bastione, box(x0 - 6, -5.0, 19.0, 30.0).intersection(b.buffer(5.0)).difference(b.buffer(0.02)).difference(
-                box(-1.5, 3.0, 40.0, 40.0))),
+    tip = laid(p.Bastione, b.buffer(9.0).difference(b.buffer(0.02))).intersection(box(-10760.0, 15270.0, -10690.0, 15306.0))
+    return [laid(p.Lungolago, quay.buffer(-5.0, single_sided=True).difference(quay.buffer(0.35))), tip,
             laid(villa.Moli, m1.union(m2).difference(Polygon(villa.Moli.BANCHINA).buffer(0.1)).difference(Polygon(villa.DARSENA).buffer(0.1)))]
 
 
@@ -108,20 +107,23 @@ def brissago_step(root, report=None):
     else:
         rep = {}
         new = shapely.unary_union([g for g, _ in floors()])
-        built = shapely.unary_union([area_of(c(), 0.3) for spec in GROUPS.values() for c in spec[0]] + [new.buffer(0.4)])
+        built = shapely.unary_union([area_of(c(), 0.3) for spec in GROUPS.values() for c in spec[0]] + [new.buffer(0.9)])
         rep["plants_out"] = sv.gg.clear_plants(root, built)
         rep["furniture_out"] = furniture(root, new)
         wet = shapely.unary_union(shallows())
-        rep["walls_out"] = sv.gg.clear_walls(root, new.buffer(1.6).union(wet))
         near = lambda area: lambda C, mat: shapely.contains_xy(area, C[:, 0], C[:, 1])
         stage = shapely.LineString([(-10651.0, 15470.5), (-10678.0, 15480.5)]).buffer(3.5)
         breakwater = shapely.LineString([(-10526.0, 15772.0), (-10505.0, 15787.0)]).buffer(2.5)
+        rep["walls_out"] = sv.gg.clear_walls(root, shapely.unary_union([new.buffer(1.6), wet, stage]))
         water = shapely.unary_union([stage, breakwater, wet])
         rep["piers_out"] = sv.take_out(root, "props/lake", water, near(water))
         rims = shapely.unary_union([new.buffer(1.6), wet, stage])
         rep["rims_out"] = sv.take_out(root, "roads", rims, lambda C, mat: shapely.contains_xy(rims, C[:, 0], C[:, 1]) & (mat is None or mat.startswith(("mp_road_wall", "mp_bridge_parapet"))))
         rep["wells_out"] = sv.take_out(root, "props/osm", new.buffer(1.0), near(new.buffer(1.0)))
-        parco.Ghiaia.parts = take_ground(root, ISLAND.difference(built.buffer(0.3)), parco.Ghiaia.TAKES)
+        # what is left of the old paths: over the water and round the bastion nothing, between the lawns gravel
+        old = shapely.unary_union([stage, wet, laid(parco.Bastione, shapely.Polygon(parco.BAST)).buffer(1.8)])
+        take_ground(root, old, (*parco.Ghiaia.TAKES, "mp_path_gravel", "mp_path_sett", "mp_path_cobble"))
+        parco.Ghiaia.parts = take_ground(root, ISLAND.difference(new.buffer(0.3)), parco.Ghiaia.TAKES)
         rep["ground"] = ss.clear(root, f"levels/{LEVEL_NAME}", F, decks(), "brissago")
     rep = rep if len(todo) == len(GROUPS) else {}
     for name, (parts, fill, z, reach) in todo.items():

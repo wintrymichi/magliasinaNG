@@ -24,7 +24,7 @@ class Bagno(RC):
     """The garden of the Roman bath: walls of dry stone under roof tiles, the lawn round the marble pool, the bronze at its end."""
     P = BATH
     GROW = 0.8
-    OLD = [r_uv((-10594.5, 15396.0), (-10584.0, 15376.5), (-10573.0, 15381.0), (-10580.0, 15400.5))]      # trees the level took for a house
+    OLD = [r_uv((-10594.5, 15396.0), (-10594.5, 15389.0), (-10584.0, 15376.5), (-10573.0, 15381.0), (-10580.0, 15400.5))]      # trees the level took for a house
 
     def draw(self, m, d, A):
         rng = np.random.default_rng(12)
@@ -378,7 +378,7 @@ class Vasca(LX):
 class Ghiaia(LX):
     """The paths the level had in asphalt: gravel, as they are."""
     AT = (0.0, 0.0)
-    TAKES = ("mp_road_asphalt", "mp_path_paved")
+    TAKES = ("mp_road_asphalt", "mp_hard_asphalt", "mp_path_paved")
     parts = ()
 
     def draw(self, m, d, A):
