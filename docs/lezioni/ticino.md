@@ -3247,4 +3247,11 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - **Floors beside the top of a survey wall need `Deck.round = 0`**: walls are cut 0.5 m round a deck, and where the paving IS the top of a wall that leaves a ditch.
 - `lugano_casino` with `--redo` also needs `lugano_indipendenza` (the step writes both groups), or the swap stops with "a file of this name already".
 - Two renders of ti_1_0 at the same time ran out of memory: one after the other.
-- The storey under Piazza Castello (its floor at 271.15 m, 51 bays, the pillars) is made up; the places of its two ramps are measured. Not seen in the game yet.
+- The storey under Piazza Castello (its floor at 271.15 m, 51 bays, the pillars) is made up; the places of its two ramps are measured.
+- **In the game a wall closed the south aisle** (2026-12-27): the walls of the hall of the Palazzo dei Congressi had their foot at 270 m, under the floor of the
+  storey. My check had driven ONE line, along the north aisle. A storey is checked whole: a line every metre in both directions (153 lines: 26 walls before,
+  none after), and every triangle of the other shapes that stands between its floor and its ceiling. `passaggi.put_down()` cuts only the generated roads, paint and
+  walls: a hand-made building over a new storey ends at its ceiling in its own step (`lugano_casino.wall_feet`).
+- A swap that stopped half way leaves the stand-in `.dae` files in the folder: the checks run and the render is without pictures. Read the last line of the log first.
+- A scrap of yard wear (1.5 m, no collision) hangs at the mouth of the storey, 6709,1631. Cutting it with one more deck also cut the road and lowered the
+  ground beside the parapet: left as it is.
