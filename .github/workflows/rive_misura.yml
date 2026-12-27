@@ -1,0 +1,57 @@
+# Measures lake fronts, beamng/pipeline/shore_scan.py: jetties and posts in the laser points, boats in the aerial photo (the cloud session
+# cannot reach swisstopo). The result goes into beamng/dati/riva_foto.json.gz on the branch that asked; photo and points, to look at
+# it, to the DRAFT release "strisce-dati".
+# Started by beamng/verifica/strisce/rive.txt: names of shore_scan.SHORES, one a line, or "all".
+name: rive misura
+
+on:
+  push:
+    paths:
+      - beamng/verifica/strisce/rive.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rive-misura-${{ github.ref_name }}
+
+jobs:
+  rive:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: beamng/pipeline/requirements.txt
+      - run: pip install --progress-bar off -q -r beamng/pipeline/requirements.txt laspy==2.5.4
+      - working-directory: beamng/pipeline
+        run: |
+          export MAGLIASO_ROOT="$RUNNER_TEMP/z" O="$RUNNER_TEMP/out"
+          mkdir -p "$O"
+          L=$(grep -v '^#' ../verifica/strisce/rive.txt | awk 'NF {print $1}')
+          [ "$L" = all ] && L=$(python -c 'import shore_scan; print(*shore_scan.SHORES)')
+          for n in $L; do                  # a folder each: ortho10 keeps the list of the first zone's pictures
+            export MAGLIASO_ROOT="$RUNNER_TEMP/z_$n"; mkdir -p "$MAGLIASO_ROOT/work" "$MAGLIASO_ROOT/data"
+            MAGLIASO_ZONE=$(python shore_scan.py zone "$n") python shore_scan.py "$n" "$O" || echo "::error::$n"
+            rm -rf "$MAGLIASO_ROOT"
+          done
+          python shore_scan.py merge "$O/all.json.gz" ../dati/riva_foto.json.gz "$O"/riva_*.json.gz
+          cp "$O/all.json.gz" ../dati/riva_foto.json.gz
+      - run: |
+          gh release upload strisce-dati "$RUNNER_TEMP"/out/riva_*.jpg "$RUNNER_TEMP"/out/riva_*.npz --clobber
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add beamng/dati/riva_foto.json.gz
+          git diff --cached --quiet && exit 0
+          git commit -m "Lake fronts measured in the laser points and the aerial photo [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 5; done
+          exit 1

@@ -77,3 +77,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Pictures rendered while a step was still running on the same folder showed the old state, or half of the new one. Wait for the step's
   last line, or render another copy.
 - `road_humps` alone takes many minutes: keep a copy of the level after each long step, and start the next trial from there.
+- A workflow that runs `download_osm.py` needs both the pip package `osmium` and the command (`apt-get install osmium-tool`), and `apt-get update` before it:
+  strisce_dati.yml failed three times, once for each (2026-12-27).
+- `perf_view --views` takes a list of `{"name", "eye", "look"}`, not a dictionary by name.

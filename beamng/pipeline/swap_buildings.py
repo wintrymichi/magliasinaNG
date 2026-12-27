@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order. --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo, the paint of the crossings, after them). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -881,9 +881,12 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("citta", "entrance_signs")]
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "entrance_signs")]      # these three after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
+        if "zebra_photo" in a.steps:                         # works on the compiled paint itself
+            import zebra_photo
+            zebra_photo.zebra_photo_step(a.root, a.report.replace(".json", "_zebra.json") if a.report else None)
         if "citta" in a.steps:
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
         if "entrance_signs" in a.steps:

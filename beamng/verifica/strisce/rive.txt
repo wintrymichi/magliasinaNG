@@ -1,0 +1,10 @@
+# rive_misura.yml: shores of shore_scan.SHORES to measure, one a line, or "all"
+melide
+morcote
+ponte_tresa
+caslano_ovest
+caslano
+magliaso
+agno
+ascona
+locarno

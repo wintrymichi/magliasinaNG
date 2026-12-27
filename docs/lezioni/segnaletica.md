@@ -104,6 +104,39 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - `dati/semafori_aggiunti.json`: signals that OSM lacks, with their source; an entry is ignored once OSM has a signal there. First ones: the four new
   junctions of Cadenazzo (A13, on since August and November 2026; five more follow in 2027 between Contone and Quartino).
 
+## Pedestrian crossings as the aerial photo has them (crossings_photo, zebra_photo, 2026-12-27)
+
+- markings_rules lays a crossing at the OSM node, square to the road and over its whole width. On ti_1_0 the photo moved 329 of them (median 0.26 m, at most
+  3.9 m), turned 94 by more than 5 degrees, gave 205 another number of bars and left the islands free. 435 of 519 could be measured; trees, shade and worn paint
+  hide the rest, which keep their old paint.
+- Method after fsdviz by Denys Vitali (with permission). Tune it on cached photo windows (`strisce_dati.yml`), compare photo | old | new side by side on a random
+  sample, then on the added ones.
+- First versions that were wrong: bars painted across the island (bars unseen on open asphalt are an island, bars unseen under a tree are not: `gap`, `more`);
+  a white line that spans two crossings was cut only at the first; stop lines and the letters of BUS or STOP stayed under a moved crossing.
+- False finds came only from nodes tagged unmarked: those are left out. Known leftover: on ti_1_0 one crossing drawn twice by the level kept only half its bars.
+- The step moves its own paint: not idempotent. Try it on a fresh `cp -al` copy each time.
+- New zones: a line in `beamng/verifica/strisce/misura.txt` (`strisce_misura.yml` measures and merges the data on the branch).
+
+## Jetties, posts and boats of a lake front (shore_scan, shore, 2026-12-27)
+
+- Jetties and mooring posts come from swissSURFACE3D (class 17 is the deck, slim groups of class 1 near a jetty are posts), boats from the aerial photo. The laser was
+  tried for boats first: it sees a white hull here and there and took the canopies of pedal boats on the jetties for boats.
+- Loose returns over open water were birds and the fountain of the lake: only posts within 10 m of a jetty count.
+- Grey pieces of quay looked like boats: a boat must be bright or coloured. Boats on slips stand on dry ground in our level, whose shore lies up to 9 m farther
+  out than the real one: they are moved out along their own axis until they float.
+- 12 of the 33 jetties were in the level from OpenStreetMap, in the same places: the step leaves out what stands there already.
+- perf_view draws only .cdae: a step run by hand on a finished level shows nothing until its .dae is compiled. Try it with `swap_buildings.py --steps shore`.
+
+- **The photo of a scan was black** (2026-12-27): the index of the 10 cm photo covers the Malcantone unless MAGLIASO_ZONE is set, and it is kept in
+  DATA from the first zone that asks. Every shore is scanned in its own zone (`shore_scan.zone_of`) with its own MAGLIASO_ROOT.
+- **No lake where the water is deep.** The laser gives few class 9 points there, so the water mask had holes and the jetties stood "on land".
+  Empty cells joined to seen water are lake (`shore_scan.Water`).
+- **Reeds look like posts**: thin loose points in dozens. A crowd of them is no mooring (`CROWD`).
+- **Full harbours got fuller.** At Caslano, Ponte Tresa, Morcote and Ascona the hand-made steps have boats already; the measured ones went into the
+  gaps, some over the hulls. Within `HARBOUR` (12 m) of a boat of the level nothing is added, and two hulls never overlap (`BUMP`).
+- Order: `shore` runs after every hand-made lake front (it looks at what stands there), also in a swap: name both steps in the same line.
+- The tests need an environment without MAGLIASO_ZONE: with a zone set about 13 of them fail for no fault of the code.
+
 ## The signs before the motorway entrances (entrance_signs, 2026-12-27; renders and tests only, not seen in the game)
 
 Ticino zones only. michi: the signs at the motorway entrances that say where each one leads were missing (`motorway` has the exits
