@@ -264,6 +264,8 @@ def _tetto(m, d, A, z):
         for e in sides(q):
             mid = (e.a + e.b) / 2
             if kind in "es" and LineString(CONTORNO + CONTORNO[:1]).distance(LineString([e.a, e.b]).centroid) < 0.6:
+                if any(LineString([CONTORNO[i], CONTORNO[i + 1]]).distance(Point(mid)) < 0.6 for i in (11, 15)):      # that wall stops at the parapet
+                    pannelli(m, e, PARAPETTO, top)
                 c.coping(m, e, top - 0.3, top, ROSSO_S, 0.35, 0.05)             # the hall's own wall goes on up
                 continue
             if kind == "e":
