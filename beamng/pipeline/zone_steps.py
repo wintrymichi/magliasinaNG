@@ -24,6 +24,7 @@ ZONE_ONLY = {
     "lane_clear": "walls, houses and tubs that stand across a lane, as drive_check finds them; made for the zones' roads",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json (Lugano); the Malcantone has villages and its shapes are streamed",
+    "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
 }
 
