@@ -16,6 +16,7 @@
 --   "aim": [ahead, right, up] the point looked at, both metres in the car's frame.
 --   "camera": "path": the free camera flies "cam" while the car drives by, it looks along "look" or, without one, at the car.
 -- cfg.car (model) and cfg.carConfig (the .pc file): the car of the drives.
+-- shot.tod: its own time of day. cfg.liveSlow: speed of the drives when the PC cannot hold the frame rate (cut the film back to normal).
 -- The camera never goes lower than shot.clear or cfg.clear metres over the ground or a roof.
 local M = {}
 
@@ -215,6 +216,7 @@ local function run(dt, dtS)
     local shot = cfg.shots[iShot]
     if not begun then
       begun = true
+      if shot.tod or cfg.tod then core_environment.setTimeOfDay({ time = shot.tod or cfg.tod, play = false }) end
       if shot.drive then
         if not carToStart(shot) then out('SHOT ' .. shot.id .. ' no route or no car, skipped'); nextShot(); return end
         ticino_stream.followCamera(false)
@@ -268,7 +270,7 @@ local function run(dt, dtS)
         speed(cfg.slow or 0.04)
         phase = 'driveFrames'
       else
-        speed(1)
+        speed(cfg.liveSlow or 1)
         out('SHOT ' .. shot.id .. ' film')
         phase = 'driveLive'
       end
