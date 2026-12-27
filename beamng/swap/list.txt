@@ -7,3 +7,4 @@
 ti_0_1 steps=tamaro_linea,foppa
 ti_m1_7 steps=faido
 ti_0_6 steps=giornico
+ti_2_m3 steps=chiasso,zebra_photo
