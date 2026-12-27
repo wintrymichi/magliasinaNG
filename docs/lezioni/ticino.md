@@ -3399,5 +3399,8 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `stazioni_sotto.clear(..., terrain=False)` cuts the old paving, paint and walls and leaves the terrain to the caller.
 - A translucent colour without a picture is drawn opaque by render3d: the dark patches of the runway are opaque asphalt now.
 - `Terrain.height` of stazione_ponte_tresa takes one point and needs `lay` first; to check a finished level interpolate `Terrain.window`.
+- **The first fence crossed four lanes** (tlm_1766, tlm_4766, tlm_959, tlm_5622; found by `drive_check` in the joining thread, not by the renders): it was
+  drawn by eye up to 10 m outside the real one. Now traced on the orthophoto and kept 0.6 m off every AI road's edge. A fence, wall or parked car made by
+  hand: compare it with the DecalRoads of the level, and run `drive_check.py` on the bare level and on the swapped copy before handing over.
 - After changing an outline in `aeroporto_case.py` write `aeroporto.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
 - `swap_buildings.py --redo` does not know the shapes in `aeroporto_pista` (they are road items): swap from the last full build.
