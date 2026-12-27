@@ -3295,3 +3295,41 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Wrong turns: BeamNG.Earth was active in the log (rebase every 15 km) and was suspected first. Nothing in the log needs it: the ground was
   already 0 at the first jump, 2.8 km from the origin. Whether the two mods get on together far from the origin was not tested.
   A cut log hid the lines that mattered: ask for the file, not a paste. `objects.init` empties `cfg.far`: read it in `files.init`.
+- Joined with the motorway fix of the same day (35603c7c): git merged one contradiction without a word. That fix drops a window job when the car
+  no longer needs to move; the job that makes the ground of the PRESENT window again looked the same and was dropped every time. It now
+  drops only jobs of another window (`test_ground_lost.py` and `test_late_blocks.py` see it).
+
+## Freezes on the motorway above 200 km/h (thread "Eliminare gli scatti in autostrada sopra i 200", 2026-12-27)
+
+- michi: freezes of 0.5-1 s now and then above 200 km/h. **Cause in the game NOT found yet.** Version 1 (public) driven on the main
+  PC, A2 Lugano Nord-Grancia, two passes at 215-256 km/h, no traffic, helper on, stretch already driven: 100 fps, one frame of
+  103 ms each, no jump. The fix below removes a defect seen only in the simulator; it is a safeguard, not the proven cure.
+- WRONG ASSUMPTION: the simulator's engine costs were taken for the game's. It made 2 pauses at 200 km/h and 4-6 at 250 (1.2-2.5 s
+  each) where the game makes none; with the costs brought to the game's (cheaper shapes, Lua twice as fast) it makes none up to 400.
+  Compare a simulated defect with one real drive before calling it the cause.
+- The other 0.36-1 s frames of the logs of 2026-12-27 are not of a drive either: "engine Lua 770-990" is the kit putting a new
+  car on the map (core_vehicle_manager lines just before), 2-4 s are the jumps of its teleports, "Render 240-450" is the first
+  drawing 1-2 s after a teleport. Read the lines before a slow frame, not only the slow frame.
+- To test: a stretch driven for the first time, traffic, no helper, a long session. michi's own log is the best evidence, but the game
+  keeps only four: read it before the next tests overwrite it.
+- The defect (simulator): a window of 4 tiles starts to move when the car enters its last tile, 384 m from the edge (5.5 s at 250 km/h). In
+  onUpdate that work came after the collision cells, the near objects, the near trees and the grass, and at that speed those
+  never end. The car reached the edge, `outAt` was true and the streamer made a "jump": game paused, all made at once. The log
+  line is `jump to (x, y)` in the middle of a drive. Our flights (up to 120 km/h) could not show it.
+- Fix (stream.lua WINDOW_FIRST_S, WINDOW_URGENT_S, WINDOW_COL_S, WINDOW_LATE_S): the seconds to the edge at the car's speed decide who
+  comes first; with no time left, files and swap in one frame without a pause. No such freeze from 200 to 350 km/h on Lugano (both ways),
+  Piottino and Biaschina.
+- MISTAKE of the first version: with the window first, the rebuild of the collision cells waited (150 ms after a swap, and for the
+  colliders of the queue) and the car was on cells that were made but not in the physics, up to 9 s of a drive with slow Lua: on a
+  bridge that is a fall, worse than the freeze. Now a hurried rebuild (objects.colHurry) waits for neither, and the window lets it
+  pass. Whoever changes the order in onUpdate: count the seconds without the car's own cell too, not only the long frames.
+- A frame of 0.6 s at 250 km/h moves the car more than HOP_M (40 m): taken for a teleport, it paused the game again. The threshold
+  now grows with the speed and the frame time.
+- What is left: with fast objects more of the near ring comes late (car's tile unfinished 13 % of the time at 250 km/h, 38 % at 350;
+  3-7 % before, when the pauses made it). With Lua three times slower than luajit in the cloud, garbage collection steps make frames of
+  100-220 ms while the window's files are made in Lua (the helper off) and at 350 km/h 3.6 s of 98 lack a cell.
+- **A measuring script can make the stutter it measures.** 66 of 112 long frames of the test of version 2 came every 2.0 s on the
+  clock: the kit's own `Engine.Platform.getGPUAdaptersInfo` (100-170 ms a call). 14 more came every 10 s: the same call in the
+  streamer's watchMemory (fixed in 6eb41c3c). First look at the time between the long frames: a fixed step is a timer, not the map.
+- tests/sim_stream.lua: COST (every engine call takes its time, a slow frame moves a fast car farther), ROUTE (a real road), HITCH (one
+  long frame). tests/test_window_speed.py drives a made-up level at 250 and 350 km/h; it fails on the old streamer.

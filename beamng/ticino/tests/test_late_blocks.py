@@ -28,9 +28,9 @@ def level(tmp_path_factory):
     return root
 
 
-def drive(root, **env):
+def drive(root, SPEED="120", **env):
     e = dict(os.environ, SETTINGS=json.dumps({"terMode": "window"}), SIMCLOCK="1", DIAG="0", LOGI="1", START="-3000,-1000",
-             DIR="0.8,0.6", SPEED="120", PROF=os.path.join(HERE, "late_blocks.lua"), **env)
+             DIR="0.8,0.6", SPEED=SPEED, PROF=os.path.join(HERE, "late_blocks.lua"), **env)
     r = subprocess.run([sys.executable, os.path.join(HERE, "luajit.py"), os.path.join(HERE, "sim_stream.lua"), root, "40"],
                        capture_output=True, text=True, env=e, check=False)
     m = re.search(r"empty rows of each window: ([\d ]*)", r.stdout)
@@ -54,3 +54,8 @@ def test_jump_waits_for_blocks(level):
 def test_blocks_that_never_come(level):
     _, out = drive(level, BLOCKS_AT="999")
     assert out.count("made again") == 0
+
+
+def test_ground_comes_under_a_standing_car(level):
+    rows, _ = drive(level, BLOCKS_AT="5", SPEED="0")         # no move of the window helps: only the window made again
+    assert len(rows) == 2 and rows[0] > 0 and rows[1] == 0
