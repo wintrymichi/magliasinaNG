@@ -3301,7 +3301,7 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 
 ## Freezes on the motorway above 200 km/h (thread "Eliminare gli scatti in autostrada sopra i 200", 2026-12-27)
 
-- michi: freezes of 0.5-1 s now and then above 200 km/h. **Cause in the game NOT found yet.** Version 1 (public) driven on the main
+- michi: freezes of 0.5-1 s now and then above 200 km/h. **The cause is the Forests, see FOUND below.** Version 1 (public) driven on the main
   PC, A2 Lugano Nord-Grancia, two passes at 215-256 km/h, no traffic, helper on, stretch already driven: 100 fps, one frame of
   103 ms each, no jump. The fix below removes a defect seen only in the simulator; it is a safeguard, not the proven cure.
 - WRONG ASSUMPTION: the simulator's engine costs were taken for the game's. It made 2 pauses at 200 km/h and 4-6 at 250 (1.2-2.5 s
@@ -3312,11 +3312,16 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   drawing 1-2 s after a teleport. Read the lines before a slow frame, not only the slow frame.
 - Version 2, same stretch, two passes at ~225 km/h (2026-12-27): 87 fps, no frame over 100 ms, longest 84 ms.
 - Traffic is not the cause: nothing in the streamer looks at other vehicles, and the AI map is off.
-- Trees left behind are not removed while the car goes on (game logs: 36 -> 84 tiles, 19,617 -> 93,752 items in 2.5 min; 140 tiles
-  after 4 min; gone at once when the car stops): retarget makes a new queue at every tile and only the near ring gets done.
-  FAILED ATTEMPT: their removals put between the farther passes (forest.retarget) changed nothing in the simulator, because
-  not even the first farther pass is reached. Undone. It would need passes of its own, each one a frame that touches a
-  Forest; the fps did not fall with the tiles, so it was left.
+- **FOUND in the game (2026-12-27, version 2, A2 Bellinzona-Biasca, 19 km without a stop, median 228 km/h):** nothing over 100 ms for
+  18.5 km, then 4 frames of 202-212 ms in 1.2 s, `new Forest 195-202` in the slow-frame line. retarget makes a new queue at every tile
+  crossed and only the near ring gets done, so the trees left behind never went (81 -> 248 tiles; gone at once when the car stops),
+  their blocks kept the 48 Forests of the pool (forest.POOL_WARM) and each new block made one in the drive, ~200 ms. Short
+  tests (9.5 km) end before the pool does. Fix: GONE_MAX (a block left behind goes with the near passes, at each queue)
+  and POOL_SHARE (pool empty: the block shares a Forest in use, none is made). tests/forest_behind.lua. Simulator, 225 km/h, 150 s:
+  145 -> 52 tiles, same long frames; not flown yet.
+- MISTAKES on the way: the growth of the tiles was seen in the logs an hour before and put aside because the fps did not
+  fall: ask what a growing number uses up. A first try put the removals between the farther passes: no effect, not even the first
+  farther pass is reached at speed.
 - "gc full 0" in the counts line proves nothing while driving: gcpace counts a full collection only when the heap falls 20 %, and
   with live data growing it falls 1-9 % (simulator). Read "LuaGC" in the slow-frame line instead.
 - To test: a stretch driven for the first time, the first load of a tree's second spelling (SPLIT_ITEMS), no helper, a long session. michi's own log is the best evidence, but the game

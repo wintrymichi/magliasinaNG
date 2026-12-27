@@ -73,6 +73,15 @@ M.SPLIT_ITEMS = 2000
 -- two in it): RADIUS 4 + HYST 1 is 11 x 11 tiles, up to 5 x 5 blocks, and the blocks ahead are made before the ones
 -- behind are emptied (retarget: removals after the near passes): 25 + a row or two of 5.
 M.POOL_WARM = 48
+-- The trees of the tiles left behind waited at the end of a queue that every tile crossed makes anew: they never went while
+-- the car drove on, their blocks kept the pool's Forests, and once those were used up each new block made one in the drive
+-- (PC 2026-12-27, A2 Bellinzona-Biasca at 228 km/h: 81 -> 248 tiles; from km 18.5 on 4 frames of ~200 ms in 1.2 s). So a
+-- block of them goes with the near passes, the farthest first, at each queue made with more than GONE_MAX such tiles (false:
+-- never); with fewer than POOL_LOW Forests in the pool two of them, right after the car's tile. And a Forest is not made in a
+-- drive at all: with the pool empty a new block goes into the Forest in use with the fewest trees (POOL_SHARE).
+M.GONE_MAX = 12
+M.POOL_LOW = 8
+M.POOL_SHARE = true
 
 -- The verge grass (forestNear: 76 % of the items of ti_1_m2, up to 15,000 in one tile) in cells of a NEAR_SPLIT-th of a
 -- tile (3: 128 m), made within NEAR_M of the camera and removed NEAR_M + NEAR_HYST_M from it, instead of in whole tiles
@@ -221,9 +230,9 @@ end
 local function remember(key, r)
   S.rows[key] = r
   S.rowOrder[#S.rowOrder + 1] = key
-  while #S.rowOrder > M.CACHE_TILES do
-    local old = table.remove(S.rowOrder, 1)
-    if not S.tiles[old] then S.rows[old] = nil end
+  local at = 1                    -- the oldest go; a tile still made keeps its place (out of the order its rows stayed for good)
+  while #S.rowOrder > M.CACHE_TILES and at < #S.rowOrder do
+    if S.tiles[S.rowOrder[at]] then at = at + 1 else S.rows[table.remove(S.rowOrder, at)] = nil end
   end
 end
 
@@ -363,6 +372,26 @@ local function blockOf(key)
   return math.floor(tonumber(tx) / M.BLOCK) .. '_' .. math.floor(tonumber(ty) / M.BLOCK)
 end
 
+-- Block b has a tile less: an empty Forest goes back to the pool, with every block that shares it
+local function leaveBlock(b)
+  b.tiles = b.tiles - 1
+  if b.tiles > 0 then return end
+  S.pool[#S.pool + 1] = b.id
+  for k, o in pairs(S.blocks) do if o == b then S.blocks[k] = nil end end
+end
+
+-- The Forest a new block shares: the one with the fewest trees, once the pool made at the start is used up (else nil)
+local function sharedBlock()
+  if not M.POOL_SHARE or M.BLOCK <= 1 or #S.pool > 0 or M.POOL_WARM <= 0 or S.nForest < M.POOL_WARM then return nil end
+  local best, n
+  for _, b in pairs(S.blocks) do
+    local m = S.fn[b.id] or 0
+    if b.tiles > 0 and (not best or m < n or (m == n and b.id < best.id)) then best, n = b, m end
+  end
+  if best then S.stats.shared = (S.stats.shared or 0) + 1 end
+  return best
+end
+
 -- a Forest of the pool, or a new one
 local function takeForest()
   local f
@@ -379,8 +408,8 @@ end
 
 local function forestOf(t, key)
   local bk = not t.forestId and blockOf(key)
-  local b = bk and S.blocks[bk]
-  if b then t.forestId, t.block = b.id, bk; b.tiles = b.tiles + 1 end
+  local b = bk and (S.blocks[bk] or sharedBlock())
+  if b then S.blocks[bk] = b; t.forestId, t.block = b.id, bk; b.tiles = b.tiles + 1 end
   local f = t.forestId and scenetree.findObjectById(t.forestId)
   f = f or takeForest()
   t.forestId = f:getID()
@@ -398,6 +427,43 @@ end
 local function dist(key, c)
   local tx, ty = key:match('^(%-?%d+)_(%-?%d+)$')
   return math.max(math.abs(tonumber(tx) - c[1]), math.abs(tonumber(ty) - c[2]))
+end
+
+-- The blocks left behind that go with the near passes (GONE_MAX). passes: { key, share, solid, class, distance }, a block's
+-- removals next to each other; the ones moved get [6].
+local function goneFirst(passes)
+  local groups, n, last = {}, 0, nil
+  for _, p in ipairs(passes) do
+    local bk = blockOf(p[1]) or p[1]
+    if p[4] == 2 and p[2] == 0 then
+      if bk ~= last then groups[#groups + 1] = { far = 0 } end
+      local g = groups[#groups]
+      g[#g + 1], g.far, n = p, math.max(g.far, p[5]), n + 1
+      last = bk
+    else
+      last = nil
+    end
+  end
+  if not M.GONE_MAX or n <= M.GONE_MAX then return passes end
+  table.sort(groups, function(a, b)
+    if a.far ~= b.far then return a.far > b.far end
+    return a[1][1] < b[1][1]
+  end)
+  local low = #S.pool < M.POOL_LOW
+  for i = 1, math.min(low and 2 or 1, #groups) do
+    for _, p in ipairs(groups[i]) do p[6] = true end
+  end
+  local out, put = {}, false
+  local function gone()
+    put = true
+    for _, g in ipairs(groups) do for _, p in ipairs(g) do if p[6] then out[#out + 1] = p end end end
+  end
+  for _, p in ipairs(passes) do
+    if not put and (p[4] > 0 or (low and p[5] > 0)) then gone() end
+    if not p[6] then out[#out + 1] = p end
+  end
+  if not put then gone() end
+  return out
 end
 
 -- The car is in tile (cx, cy): a pass is queued for every tile whose share or solidity is to change (the queue of
@@ -479,6 +545,7 @@ function M.retarget(cx, cy)
     end
     passes = out
   end
+  passes = goneFirst(passes)
   local planned = {}              -- PREPARE: the plans of the last queue, half done or not started
   for i = S.qpos, #S.queue do
     local o = S.queue[i]
@@ -486,7 +553,7 @@ function M.retarget(cx, cy)
   end
   S.queue, S.qpos, S.aheadX = {}, 1, nil
   for _, p in ipairs(passes) do
-    local op = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0, nearTypes = want[p[1]].near }
+    local op = { key = p[1], share = p[2], solid = p[3], pos = 1, near = p[4] == 0 or p[6] == true, nearTypes = want[p[1]].near }
     local o = planned[op.key]     -- the same pass asked again: its plan goes on (only its own pass changes a tile)
     if o and o.share == op.share and o.solid == op.solid and o.nearTypes == op.nearTypes then op.plan = o.plan end
     S.queue[#S.queue + 1] = op
@@ -648,8 +715,7 @@ local function release(t, key)
   if t.n > 0 then return end
   local b = t.block and S.blocks[t.block]
   if b then
-    b.tiles = b.tiles - 1
-    if b.tiles <= 0 then S.pool[#S.pool + 1] = b.id; S.blocks[t.block] = nil end
+    leaveBlock(b)
   elseif t.forestId then
     S.pool[#S.pool + 1] = t.forestId
   end
@@ -1056,7 +1122,8 @@ function M.stepGrass(clock, budgetMs)
       local function data()
         if fd then return fd end
         local bk = 'g' .. op.key                      -- a Forest for the grass of a tile
-        local bl = S.blocks[bk]
+        local bl = S.blocks[bk] or sharedBlock()
+        S.blocks[bk] = bl
         local f = bl and scenetree.findObjectById(bl.id)
         if not f then
           f = takeForest()
@@ -1112,8 +1179,7 @@ function M.stepGrass(clock, budgetMs)
       local bk = 'g' .. cell.key
       local bl = cell.forestId and S.blocks[bk]
       if bl then
-        bl.tiles = bl.tiles - 1
-        if bl.tiles <= 0 then S.pool[#S.pool + 1] = bl.id; S.blocks[bk] = nil end
+        leaveBlock(bl)
       end
       S.gcells[op.ck] = nil
     end
@@ -1212,7 +1278,7 @@ function M.stats()
   if not S then return nil end
   local tiles, items = 0, 0
   for _, t in pairs(S.tiles) do tiles = tiles + 1; items = items + t.n end
-  return { tiles = tiles, items = items + S.gn, grass = S.gn, forests = S.nForest, queued = #S.queue - S.qpos + 1, made = S.stats.made,
+  return { tiles = tiles, items = items + S.gn, grass = S.gn, forests = S.nForest, newForests = S.stats.newForests or 0, shared = S.stats.shared or 0, free = #S.pool, queued = #S.queue - S.qpos + 1, made = S.stats.made,
            removed = S.stats.removed, failed = S.stats.failed, missingTypes = S.stats.missingTypes }
 end
 
