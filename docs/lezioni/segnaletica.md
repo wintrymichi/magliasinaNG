@@ -103,3 +103,26 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 
 - `dati/semafori_aggiunti.json`: signals that OSM lacks, with their source; an entry is ignored once OSM has a signal there. First ones: the four new
   junctions of Cadenazzo (A13, on since August and November 2026; five more follow in 2027 between Contone and Quartino).
+
+## Pedestrian crossings as the aerial photo has them (crossings_photo, zebra_photo, 2026-12-27)
+
+- markings_rules lays a crossing at the OSM node, square to the road and over its whole width. On ti_1_0 the photo moved 329 of them (median 0.26 m, at most
+  3.9 m), turned 94 by more than 5 degrees, gave 205 another number of bars and left the islands free. 435 of 519 could be measured; trees, shade and worn paint
+  hide the rest, which keep their old paint.
+- Method after fsdviz by Denys Vitali (with permission). Tune it on cached photo windows (`strisce_dati.yml`), compare photo | old | new side by side on a random
+  sample, then on the added ones.
+- First versions that were wrong: bars painted across the island (bars unseen on open asphalt are an island, bars unseen under a tree are not: `gap`, `more`);
+  a white line that spans two crossings was cut only at the first; stop lines and the letters of BUS or STOP stayed under a moved crossing.
+- False finds came only from nodes tagged unmarked: those are left out. Known leftover: on ti_1_0 one crossing drawn twice by the level kept only half its bars.
+- The step moves its own paint: not idempotent. Try it on a fresh `cp -al` copy each time.
+- New zones: a line in `beamng/verifica/strisce/misura.txt` (`strisce_misura.yml` measures and merges the data on the branch).
+
+## Jetties, posts and boats of a lake front (shore_scan, shore, 2026-12-27)
+
+- Jetties and mooring posts come from swissSURFACE3D (class 17 is the deck, slim groups of class 1 near a jetty are posts), boats from the aerial photo. The laser was
+  tried for boats first: it sees a white hull here and there and took the canopies of pedal boats on the jetties for boats.
+- Loose returns over open water were birds and the fountain of the lake: only posts within 10 m of a jetty count.
+- Grey pieces of quay looked like boats: a boat must be bright or coloured. Boats on slips stand on dry ground in our level, whose shore lies up to 9 m farther
+  out than the real one: they are moved out along their own axis until they float.
+- 12 of the 33 jetties were in the level from OpenStreetMap, in the same places: the step leaves out what stands there already.
+- perf_view draws only .cdae: a step run by hand on a finished level shows nothing until its .dae is compiled. Try it with `swap_buildings.py --steps shore`.

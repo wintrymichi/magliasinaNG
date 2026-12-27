@@ -1101,6 +1101,7 @@ FINISH = [
     ("pavements", "pavements", "pavements_step", {"report": True}),   # v3.6: every pavement level with its road, no ramps to the next one
     ("edge_bites", "edge_bites", "edge_bites_step", {"report": True}),   # v3.6: no notches and steps in the edge of the asphalt
     ("wall_tops", "wall_tops", "wall_tops_step", {"report": True}),   # v3.6: straight tops for the roadside walls (walls.roadside_runs has them too)
+    ("zebra_photo", "zebra_photo", "zebra_photo_step", {"report": True}),   # 2026-12-27: the pedestrian crossings as the aerial photo has them
     ("straight_lines", "straight_lines", "straight_lines_step", {"report": True}),   # v3.6: the painted lines as smooth curves on the finished asphalt
     ("steep_skin", "steep_skin", "steep_skin_step", {"report": True}),   # v3.0: the steep banks round, not faceted
     ("steep_yards", "steep_skin", "steep_yards_step", {"report": True}),   # v3.1.1: no asphalt on the steep yard faces
@@ -1191,6 +1192,7 @@ FINISH = [
     ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
     ("melide", "melide", "melide_step", {"report": True}),            # Melide by hand: the miniature park at the causeway, its entrance, the houses along the Cantonale
+    ("shore", "shore", "shore_step", {"report": True}),   # jetties, posts, boats of a lake front from the laser and the aerial photo (after fsdviz)
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads

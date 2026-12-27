@@ -127,6 +127,7 @@ PLACES = {
     "mcd_locarno": [(-5730, 19868, -5676, 19952)],
     "lugano_sud": [(4350, -2325, 4680, -1675)],
     "melide": [(6290, -4190, 6700, -3985)],
+    "shore": [(6200, 880, 6710, 1460)],          # the shores of dati/riva_foto.json.gz: Lugano, from the LAC to the Rivetta Tell
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
