@@ -46,13 +46,27 @@ jobs:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
           SITE_PANO_ALL: "1"
           SITE_ALL: "1"
+          SITE_PANO_RAW: "1"
         run: |
           while IFS='|' read -r n x y r h cats; do
             eval "c=($cats)"
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          centro|-6186|53916|240|240|"Faido" "Buildings in Faido" "Churches in Faido" "Cultural heritage monuments in Faido" "Streets in Faido" "Squares in Faido" "Hotels in Faido" "Piazza Stefano Franscini" "search:Faido piazza" "search:Faido Franscini" "search:Faido Cappuccini" "search:Faido chiesa" "search:Faido Sant'Andrea" "search:Faido albergo" "search:Faido casa" "search:Faido via"
-          nord|-6330|54130|240|240|"Faido railway station" "Bahnhof Faido" "search:Faido stazione" "search:Faido Bahnhof"
-          sud|-6000|53720|240|240|"search:Faido Piumogna" "search:Faido Tessin" "search:Faido Ticino"
+          s00|-6065|53862|42|25|
+          s01|-6110|53902|42|25|
+          s02|-6150|53935|42|25|
+          s03|-6185|53945|42|25|
+          s04|-6205|53965|42|25|
+          s05|-6240|53998|42|25|
+          s06|-6290|54005|42|25|
+          s07|-6340|54003|42|25|
+          s08|-6390|54010|42|25|
+          s09|-6435|54028|42|25|
+          s10|-6475|54048|42|25|
+          s11|-6520|54055|42|25|
+          s12|-6565|54060|42|25|
+          s13|-6215|53915|42|25|
+          s14|-6190|54000|42|25|
+          s15|-6250|54035|42|25|
           L
