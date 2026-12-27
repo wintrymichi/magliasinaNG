@@ -192,7 +192,7 @@ class Baita(_Casa):
                 shape = shape.buffer(0)
             ops, shut = self.openings(s, shape, s is main, log)
             gk.wall(m, d, A, s, shape, ops, self.tone, wall, reveal=0.13, inside=(96, 72, 54) if log else None,
-                    zones=[(z0, zb, fc, foot)] if zb > z0 + 0.05 else [], frame=((104, 76, 54), 0.09, ASSI) if log else None,
+                    zones=([(z0, zb, fc, foot)] if zb > z0 + 0.05 else []) + self.zones(s), frame=((104, 76, 54), 0.09, ASSI) if log else None,
                     sills=None if log else (188, 184, 176))
             if shut and o.get("shut"):
                 for g in shut:
@@ -207,6 +207,10 @@ class Baita(_Casa):
         if o.get("balc"):
             self.gallery(main)
         self.more(m, d, A)
+
+    def zones(self, s):
+        """More [(z0, z1, colour, material)] of the wall on the Side s, for another village."""
+        return []
 
     def low_side(self, s):
         return max(self.g(*s.uv(x, 0.5)) for x in (0.4, s.L / 2, s.L - 0.4))

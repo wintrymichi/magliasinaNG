@@ -15,6 +15,7 @@ import luoghi
 import mogno_case as mh
 import numpy as np
 from airolo import Pictures, finestre, pack
+from case_kit import SERIF
 from config import LEVEL_NAME
 from PIL import Image, ImageDraw
 
@@ -43,6 +44,7 @@ def pictures(P, rng):
     P.put("f_bianca", cz.finestra(110, 124, rng, frame=white, leaves=2, trans=0.5, bar=7))
     P.put("p_stalla", boards(120, 210, (112, 88, 66), rng))
     P.put("p_fieno", boards(130, 160, (98, 74, 56), rng, 8, (0.12, 0.82), False))
+    P.put("p_garage", boards(260, 210, (126, 104, 84), rng, 13, (0.02, 0.5), False))
     P.put("nero_g", Image.new("RGBA", (16, 40), (22, 22, 24, 255)))
     v = Image.new("RGBA", (110, 240), (58, 66, 74, 255))                       # the church's windows: small panes in lead
     d = ImageDraw.Draw(v)
@@ -58,15 +60,37 @@ def pictures(P, rng):
     d.polygon([(44, 106), (76, 106), (84, 170), (96, 196), (24, 196), (36, 170)], fill=(128, 98, 54, 255))
     d.ellipse([53, 192, 67, 208], fill=(84, 66, 40, 255))
     P.put("campana", c)
-    q = Image.new("RGBA", (260, 260), (244, 242, 236, 255))
+    q = Image.new("RGBA", (260, 260), (222, 178, 106, 255))                    # the painted dial: a sun in a ring on an ochre square
     d = ImageDraw.Draw(q)
-    d.ellipse([6, 6, 254, 254], outline=(40, 40, 44, 255), width=8)
-    for i in range(12):
-        a = i * np.pi / 6
-        d.line([(130 + 92 * np.sin(a), 130 - 92 * np.cos(a)), (130 + 114 * np.sin(a), 130 - 114 * np.cos(a))], fill=(30, 30, 34, 255), width=11 if i % 3 == 0 else 6)
-    for a, r, w in ((np.radians(305), 62, 12), (np.radians(60), 96, 8)):       # ten past ten
-        d.line([(130, 130), (130 + r * np.sin(a), 130 - r * np.cos(a))], fill=(24, 24, 28, 255), width=w)
+    d.rectangle([5, 5, 254, 254], outline=(150, 62, 48, 255), width=6)
+    d.ellipse([18, 18, 242, 242], fill=(240, 234, 216, 255), outline=(140, 58, 46, 255), width=8)
+    d.ellipse([42, 42, 218, 218], outline=(120, 70, 58, 255), width=3)
+    for i in range(24):
+        a = i * np.pi / 12
+        d.line([(130, 130), (130 + 52 * np.sin(a), 130 - 52 * np.cos(a))], fill=(214, 166, 92, 255), width=5)
+        if i % 2 == 0:
+            d.line([(130 + 92 * np.sin(a), 130 - 92 * np.cos(a)), (130 + 108 * np.sin(a), 130 - 108 * np.cos(a))], fill=(60, 44, 42, 255), width=8 if i % 6 == 0 else 4)
+    d.line([(130, 130), (130 + 84 * np.sin(5.3), 130 - 84 * np.cos(5.3))], fill=(34, 30, 32, 255), width=10)
     P.put("orologio", q)
+    q = Image.new("RGBA", (150, 270), (206, 160, 132, 255))                    # the sundial: a brown drawing on pink ochre
+    d = ImageDraw.Draw(q)
+    d.rectangle([4, 4, 145, 265], outline=(142, 94, 74, 255), width=4)
+    d.polygon([(20, 110), (52, 52), (72, 88), (98, 40), (130, 110)], outline=(158, 108, 86, 255), width=3)
+    d.ellipse([18, 122, 132, 236], outline=(116, 70, 56, 255), width=11)
+    for i in range(13):
+        a = np.pi * i / 12
+        d.line([(75, 168), (75 + 44 * np.cos(a), 168 + 44 * np.sin(a))], fill=(130, 84, 66, 255), width=2)
+    d.line([(75, 168), (92, 214)], fill=(40, 36, 36, 255), width=4)
+    P.put("meridiana", q)
+    P.put("nicchia", Image.new("RGBA", (40, 100), (232, 218, 206, 255)))
+    # what is written on the houses: a trade, or a parody of the name
+    W, K = (238, 236, 228, 255), (60, 40, 30, 255)
+    P.put("forno", cz.testo("Bäckerei-Panetteria", 420, 70, W, (176, 50, 44, 255), 40))
+    P.put("albergo", cz.testo("HOTEL WALZER", 520, 74, (226, 218, 200, 255), K, 54, SERIF))
+    P.put("osteria", cz.testo("OSTERIA DELLE ALPACHE", 760, 74, (226, 218, 200, 255), K, 48, SERIF))
+    P.put("rovina", cz.testo("RISTORANTE ROVINA", 560, 74, (226, 218, 200, 255), K, 48, SERIF))
+    P.put("museo", cz.testo("Walserhaus  1386", 360, 60, (112, 84, 62, 255), (236, 226, 204, 255), 38, SERIF))
+    P.put("spaccio", cz.testo("COUP  alimentari", 380, 64, (226, 92, 40, 255), (250, 246, 238, 255), 42))
     p = boards(200, 340, (96, 62, 42), rng, 8, (), False)
     d = ImageDraw.Draw(p)
     for x in (14, 108):
