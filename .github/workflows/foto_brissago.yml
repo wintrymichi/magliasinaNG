@@ -22,19 +22,14 @@ jobs:
   # one search a job: Wikimedia Commons answers 429 to many questions from one address
   foto:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
         p:
-          - {n: isole, r: 420, c: "Isole di Brissago+"}
-          - {n: islands, r: 20, c: "search:Brissago Islands"}
-          - {n: isole2, r: 20, c: "search:Isole di Brissago"}
-          - {n: inseln, r: 20, c: "search:Brissago-Inseln"}
-          - {n: emden, r: 20, c: "search:Villa Emden Brissago"}
-          - {n: pancrazio, r: 20, c: "search:San Pancrazio Brissago"}
-          - {n: apollinare, r: 20, c: "search:Apollinare Brissago isola"}
-          - {n: botanico, r: 20, c: "search:Parco botanico Ticino isole"}
+          - {n: articoli, r: 20, c: '"wiki:de:Brissago-Inseln" "wiki:en:Brissago Islands" "wiki:it:Isole di Brissago" "wiki:fr:Îles de Brissago" "wiki:de:Isola San Pancrazio" "wiki:de:Max Emden"'}
+          - {n: ricerca, r: 20, c: '"search:Brissago Islands" "search:Isole di Brissago" "search:Brissago-Inseln" "search:Villa Emden" "search:Isola San Pancrazio" "search:Isolino Brissago"'}
+          - {n: categoria, r: 20, c: '"Brissago Islands" "Isole di Brissago" "Villa Emden" "Isola San Pancrazio"'}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,13 +41,6 @@ jobs:
       - run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
             --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
-      - name: Survey
-        continue-on-error: true
-        working-directory: beamng/pipeline
-        run: |
-          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_brissago.zip && exit 0
-          python site_survey.py "$RUNNER_TEMP/dati_brissago" -10520 15390 420 330
-          cd "$RUNNER_TEMP" && zip -qr dati_brissago.zip dati_brissago && gh release upload "$TAG" dati_brissago.zip --clobber
       - name: Photos
         working-directory: beamng/pipeline
         env:
@@ -63,5 +51,5 @@ jobs:
           R: ${{ matrix.p.r }}
           C: ${{ matrix.p.c }}
         run: |
-          python foto_libere.py "$RUNNER_TEMP/$N" -10560 15400 "$R" 330 "$C" || true
+          eval python foto_libere.py "$RUNNER_TEMP/$N" -10560 15400 "$R" 0 $C || true
           cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber

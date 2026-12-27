@@ -2,7 +2,7 @@
 by category, only CC / public domain files), then site_photos.py (Mapillary, Panoramax, KartaView and the SWISSIMAGE crop).
 Run on GitHub (foto_lugano.yml): the zip goes to a DRAFT release and never into git. Author, licence and page of every
 Commons photo stay in its index_commons.json.
-    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category | search:words ...]      (X, Y level coordinates)
+    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category | search:words | wiki:de:Article ...]      (X, Y level coordinates)
 """
 import html, io, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -20,11 +20,21 @@ def ask(s, **par):
     """One answer of the API, asked again when it says 429 Too Many Requests (several jobs at once, many categories)."""
     for k in range(6):
         r = s.get(API, params={"action": "query", "format": "json", **par}, timeout=120)
-        if r.status_code != 429:
+        fault = r.json().get("error") if r.status_code == 200 else None
+        if r.status_code != 429 and not fault:
             break
+        print("commons says", r.status_code, fault, flush=True)          # a refusal can also come as an "error" in a good answer
         time.sleep(min(90, int(r.headers.get("Retry-After") or 0) or 10 * (k + 1)))
     r.raise_for_status()
     return r.json()
+
+
+def of_article(s, lang, title):
+    """The Commons pages of the pictures of one Wikipedia article (wiki:<language>:<title>)."""
+    r = s.get(f"https://{lang}.wikipedia.org/w/api.php", params={"action": "query", "format": "json", "titles": title, "prop": "images", "imlimit": 200, "redirects": 1}, timeout=120)
+    r.raise_for_status()
+    names = ["File:" + i["title"].split(":", 1)[1] for p in r.json().get("query", {}).get("pages", {}).values() for i in p.get("images", [])]
+    return [p for k in range(0, len(names), 40) for p in query(s, titles="|".join(names[k:k + 40]))]
 
 
 def query(s, **par):
@@ -64,6 +74,8 @@ def commons(s, x, y, radius, categories):
     for c in [k for c in categories for k in (with_subcategories(s, c[:-1]) if c.endswith("+") else [c])]:
         if c.startswith("search:"):                          # words of the title or description instead of a category
             got = query(s, generator="search", gsrsearch=c[7:], gsrnamespace=6, gsrlimit=200)
+        elif c.startswith("wiki:"):
+            got = of_article(s, *c[5:].split(":", 1))
         else:
             got = query(s, generator="categorymembers", gcmtitle="Category:" + c, gcmtype="file", gcmlimit=200)
         print("commons category", c, len(got), flush=True)
@@ -112,6 +124,8 @@ def main():
         got = [p for p in ex.map(lambda p: save(s, p, out), found) if p]
     json.dump(got, open(os.path.join(out, "index_commons.json"), "w"), indent=1, ensure_ascii=False)
     print(len(got), "of", len(found), "commons photos saved", flush=True)
+    if half <= 0:                                             # only Commons: ORTHO_HALF 0
+        return
     sys.argv = [sys.argv[0], out, str(x), str(y), str(radius), str(half)]
     sp.main()
 
