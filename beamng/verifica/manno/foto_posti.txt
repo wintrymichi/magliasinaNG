@@ -1,0 +1,26 @@
+commons|c0|3790|4790|1200|0|"Manno, Switzerland+" "Manno (Ticino)+" "search:Manno Ticino" "search:Manno Svizzera" "wiki:it:Manno (Svizzera)" "wiki:de:Manno TI" "wiki:it:Manno"
+paese|p0|3807|4771|45|60|
+paese|p1|3750|4800|45|60|
+paese|p2|3780|4850|45|60|
+paese|p3|3855|4915|50|60|
+paese|p4|3740|4737|45|60|
+paese|p5|3716|4640|50|60|
+paese|p6|3830|4690|50|60|
+paese|p7|3920|4800|50|60|
+paese|p8|3975|4738|50|60|
+cantonale_sud|c1|3670|3502|55|70|
+cantonale_sud|c2|3672|3700|55|70|
+cantonale_sud|c3|3672|3800|55|70|
+cantonale_sud|c4|3740|4000|55|70|
+cantonale_sud|c5|3850|4265|55|70|
+suglio|s1|3900|4350|55|70|
+suglio|s2|3985|4450|55|70|
+suglio|s3|4060|4475|55|70|
+suglio|s4|4061|4360|60|80|
+suglio|s5|4045|4550|50|70|
+cantonale_nord|n1|4100|4640|55|70|
+cantonale_nord|n2|4165|4643|55|70|
+cantonale_nord|n3|4120|4730|55|70|
+cantonale_nord|n4|4115|4815|55|70|
+cantonale_nord|n5|4170|4930|60|70|
+cantonale_nord|n6|4060|4930|55|60|

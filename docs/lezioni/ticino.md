@@ -3718,3 +3718,20 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 - OpenStreetMap has no outline of the red house beside the town hall (number 300): drawn from the aerial photo.
 - Checked: `level_check` (no fault), `drive_check` round the village before and after (no event), 780 rays from 13 points at 1.2 m (no invisible wall), pytest, ruff.
 - GUESSED: backs of the houses, courtyards, roofs' chimneys; the house behind the scaffolding of 2017. See in the game: the lamp and bollards at the edge of the paving, fps on the square.
+
+## Manno by hand (step `manno`, zone ti_0_0, 2026-12-27; renders and tests only, not seen in the game)
+
+- Files: `manno_cantonale.py` (62 buildings, one row of `BLOCKS` each: storeys, window strips, bands, joints, roof edge, signs), `manno_paese.py` (San Rocco, 98 houses of the
+  core), `manno_strada.py` (globes, totems, flags, fountains), `manno_kit.py`, `manno.py`. Survey: `dati/manno_case.json`. Photos: `docs/manno_foto.md`. No terrain, AI road or marking is changed.
+- **Look first at what is already made by hand in the place**: besides the fuel stations and `nd_manno`, four restaurants of `dati/ristoranti.json` stood on houses of the
+  table (253, 1, 4, 390). `run_step` does not cut their fronts. House 253 went out of the table, a second sign for the same inn went away.
+- **Flat roofs of the survey had holes round the lift shafts, and an idea to fill them made a spike**: slivers as steep as a wall lie across the gap, so the plan looks closed, and
+  a sliver's plane carried on goes into the sky. `manno_cantonale.closed` drops everything steeper than 41 degrees first, then fills with the largest piece next to the gap.
+- The louvres of a top storey were drawn at the height of the main eaves on a lower wing too, in the air: take the top of the wall itself.
+- **A paving 0.115 m over the terrain was pierced by the asphalt of the yards** of the Casa comunale (yards lie higher than streets). Taken out again.
+- A totem placed by eye beside the road stood on a slip lane: `drive_check` found it. Measure against all AI roads, not the middle of the main one.
+- The survey gave nothing to stand on for two canopies (189, 255: no side over 2 m under a roof) and a low terrace (148): they stay as the level has them.
+- A scratch script called `osm.py` beside another scratch script was imported by the pipeline instead of its own `osm`: keep scratch names off the module names.
+- `foto_manno.yml` asked for municipal bulletins and ISOS sheets was refused by the session's permission check: the core stays guessed until michi has photos.
+- Checked: `level_check` (no fault), `drive_check` round Manno before and after (no event), 2,700 rays from 45 points of the roads at 1.2 m (no invisible wall), the whole swap line on the
+  zone of v39, pytest, ruff. See in the game: fps before the long office fronts, the globes and the column on the roundabout, the fountains at the edge of the lanes.
