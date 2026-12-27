@@ -1,0 +1,17 @@
+{"_note": "Reel \"ho costruito il Ticino in un videogioco\" (2026-12-27): the views of five photos (fov and pose solved from the shapes), then flights and the black Nissan. drives_vero.json goes to the game as drives.json", "level": "ticino", "spawn": "ti_1_0_spawn_paradiso", "mode": "frames", "scout": true, "fps": 30, "hold": 3, "ss": 1, "slow": 0.04, "scoutHold": 3, "clear": 6, "settle": 20, "minWait": 60, "minWaitNear": 20, "quiet": 10, "maxWait": 240, "tod": 0.15, "car": "LXR300zx", "carConfig": "vehicles/LXR300zx/Nera_2plus2_1000cv.pc", "shots": [
+  {"id": "ponte", "seconds": 5, "fov": 62.2, "clear": 1.2, "cam": [[-3060.3, 29766.6, 543.8], [-3060.5, 29765, 547], [-3064, 29756, 558]], "look": [[-3093.9, 29772.2, 544.2], [-3095, 29772, 543], [-3098, 29771, 539]]},
+  {"id": "diga", "seconds": 5, "fov": 26.1, "clear": 1, "cam": [[-2206.0, 22744.7, 550.0], [-2170, 22690, 545], [-2110, 22620, 530]], "look": [[-2008.6, 22723.1, 462.4], [-2000, 22735, 450], [-1970, 22735, 430]]},
+  {"id": "auto_diga_alto", "seconds": 3, "fov": 26.1, "drive": "diga", "preroll": 17.5, "camera": "path", "cam": [[-2206.0, 22744.7, 550.0]], "look": [[-2008.6, 22723.1, 462.4]]},
+  {"id": "auto_diga", "seconds": 4, "fov": 55, "drive": "diga", "preroll": 8.5, "camera": "follow", "off": [[-8, -5, 4.5], [-6.5, -9, 3]], "aim": [4, 0, 0.6]},
+  {"id": "sasso", "seconds": 5, "fov": 29.35, "clear": 1.2, "cam": [[-6309.2, 20231.0, 378.4], [-6290, 20236, 384], [-6250, 20246, 388]], "look": [[-6198.4, 20290.0, 362.4], [-6194, 20288, 364], [-6190, 20287, 367]]},
+  {"id": "funicolare", "seconds": 4, "fov": 50, "clear": 2, "cam": [[-6070, 20262, 338], [-6088, 20256, 346]], "look": [[-6122, 20330, 325], [-6126, 20332, 328]]},
+  {"id": "collegiata", "seconds": 4, "fov": 79, "clear": 1, "cam": [[11510.4, 22470.1, 233.1], [11510.6, 22470, 236], [11512, 22469, 246]], "look": [[11522.5, 22463.4, 239.3], [11523, 22463, 243], [11525, 22462.1, 254]]},
+  {"id": "statue", "seconds": 4, "fov": 38, "clear": 1, "cam": [[11508, 22477, 257], [11507, 22468, 262]], "look": [[11526, 22463, 259], [11526, 22461.8, 259.5]]},
+  {"id": "fiore", "seconds": 5, "fov": 28.9, "clear": 1.2, "cam": [[11683, -6932.9, 1604.1], [11690, -6931, 1610], [11712, -6918, 1628]], "look": [[11745.7, -6855.2, 1609.0], [11740, -6850, 1609], [11735, -6845, 1609]]},
+  {"id": "auto_gottardo", "seconds": 3.5, "fov": 60, "drive": "airolo", "preroll": 13.5, "camera": "follow", "off": [[-7.5, -2.2, 1.5], [-9, 0, 3.2]], "aim": [6, 0, 0.9]},
+  {"id": "auto_portale", "seconds": 4, "fov": 45, "drive": "airolo", "preroll": 18.3, "camera": "path", "cam": [[-21535, 59140, 1157], [-21560, 59152, 1153]], "aim": [3, 0, 1]},
+  {"id": "auto_lugano", "seconds": 4, "fov": 50, "drive": "lugano", "preroll": 30, "camera": "follow", "off": [[6.5, -2.6, 0.9], [5, -4, 1.3]], "aim": [0, 0, 0.6]},
+  {"id": "auto_bellinzona", "seconds": 4, "fov": 55, "drive": "bellinzona", "preroll": 34, "camera": "follow", "off": [[-7, 2.5, 1.6], [-6, 4, 2.2]], "aim": [3, 0, 0.8]},
+  {"id": "bellinzona_castelgrande", "seconds": 5, "fov": 55, "cam": [[11100, 22250, 380], [11380, 22230, 365], [11620, 22400, 370]], "look": [[11380, 22570, 290]]},
+  {"id": "lugano_lago", "seconds": 5, "fov": 55, "cam": [[7050, 650, 430], [6780, 950, 390]], "look": [[6330, 1450, 275], [6320, 1480, 275]]}
+]}
