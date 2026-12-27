@@ -166,6 +166,8 @@ STEPS = {
     "ascona": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts", "street_life",
                                  "far_trees"]),
     "generoso": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details", "far_trees"]),
+    "san_salvatore": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details", "far_trees"]),
+    "paradiso": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details", "far_trees", "san_salvatore"]),
     "airolo": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details", "far_trees"]),
     "rivera": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details", "far_trees"]),
     "tamaro_linea": step(False, after=["luoghi", "rivera"]),

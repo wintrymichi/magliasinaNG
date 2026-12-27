@@ -3382,6 +3382,30 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
   the test route ran along the middle of the two-way road.
 
+## Paradiso and Monte San Salvatore by hand (steps `san_salvatore`, `paradiso`, 2026-12-27)
+
+- Two zones: the street station, the bridges, Pazzallo and the lake front lie in ti_1_0, Pazzallo (its 100 m margin) and the summit in ti_1_m1. Each group is built
+  where its classes lie, so the same step name goes into both swap lines; `citta` stays last in ti_1_0. The mast is in MG/landmarks: slices AND base again.
+- **The outline that takes the old house away must reach over what `citta` hung on it**: with 1 m round the walls the balconies, awnings and gutters of the dressed
+  house stayed in the air before the new front (new block, big hotel, church: a whole yellow facade). 2.6 m took them all. In a full line `citta` runs after
+  the step and skips the outline, but a swap on a level that has it needs the width.
+- A mean colour that is guessed gives a wrong hue: `bld_roof_tegole` taken as (176,120,100) made red roofs teal. Measure the texture (187,176,167).
+- `breno.Mesh` has no `prism`: antennas and trials use `case_kit.Mesh`. `Roof.build` wants a material of `gottardo_kit.TILE` (SHEET for metal, not METAL).
+- A group that draws with `mp_kit_sasso` (SMOOTH) or `mp_kit_muro` must keep that texture in GROUPS: else the swap says "materials nobody defines" and the
+  render shows plain grey.
+- The DSM of the survey file has its FIRST row in the south; read upside down it gives heights that look believable.
+- `np.interp` holds the end value outside its points: the track's height stood still past the last measured point. Lengthen the line first.
+- A level platform beside a bend that also climbs does not work: `paradiso_riva.Marciapiede` follows the rail in plan and height, and `lay()` ends it where the bank
+  rises over it, or the grass comes through the asphalt.
+- `palms._place` opens the forest file to ADD to it: on a `cp -al` copy that writes into the original too. Give the copy a file of its own first (`paradiso.plant`).
+- `perf_view` wants an absolute path for the views, and the environment of the zone. Look up a free place for the camera: tree crowns of the preview are solid.
+- Not on the photos, made up or left: the back fronts of the lake houses, the inside of the stations; the round building behind the bank stays as `citta` dresses it.
+- **An outline that reaches over a neighbour's wall opens that neighbour**: the station's outline went 1 m into the tall white house beside it, the step cut its wall
+  and `citta` then dressed an open shell (window holes with the sky behind). An outline ends at the neighbour's wall line; look at the houses beside it after a full
+  line with `citta` last.
+- Roofs without walls in a render of a folder in which `citta` is still running are only the unfinished swap: wait for the end of the log.
+- The platform's lift tower stood in a small access road (a `wall` of `drive_check`): compare its events by road and place before and after, not only the counts.
+
 ## The service areas of the A2 by hand (`aree_a2.py`, `_kit`, `_bellinzona`, `_coldrerio`, 2026-12-27)
 
 - Four areas in one step: Bellinzona Sud (northbound, with the hotel, ti_1_2), Bellinzona Nord (southbound, ti_1_3), Coldrerio west and east (ti_1_m2). Each has its
