@@ -3487,6 +3487,35 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - 2026-12-27: a swap with `entrance_signs` alone ended red after its zip was already on the draft: swap_buildings.py wrote its report only for hand-made steps
   and the workflow uploads it. Now the report is always there. A step tried only together with others in a copy has not tried the workflow's last steps.
 
+## Giornico by hand (2026-12-27, step `giornico`, zone ti_0_6; renders and tests only, not seen in the game)
+
+- Pieces: San Nicolao (`giornico_nicolao.py`), the two medieval bridges and the stone arches of the Via Stazione bridge
+  (`giornico_ponti.py`), the chapel at the west bridge and
+  the grotto's terrace (`giornico_isola.py`), 19 houses on the survey's outlines and roofs
+  (`giornico_paese.py`, rows of a table as in Airolo), shared textures and `Casa` (`giornico_kit.py`).
+- OpenStreetMap has the two bridges' names the wrong way round: the one beside the chapel (west) is the narrow one, the one to the
+  village (east) the wide one (IVS TI 402.3). Check a bridge by its place in the survey, not by its name.
+- OpenStreetMap has `building:colour` and `roof:colour` on most houses of Giornico; the level's own houses do not use them and had
+  loud oranges where the village is grey stone and cream. Look for these tags before asking for photos.
+- A bridge whose paving carries AI lanes keeps the level's paving (`ROAD = False`): only what lies under it and the parapets are cut,
+  by height against the deck, and the new walls follow the measured edges.
+- A fault of the zone, not changed: at the village end of the east bridge the old deck ended 1 m over the cobbled street, which is
+  0.7 m lower in the level than in reality. The new deck comes down to the street in its last 6 m (20 %).
+- `House.base` with a height over 2 m took its lower edge from the highest ground: on a street that falls a strip of wall showed
+  under it. The house of Giornico takes the lowest ground.
+- The first shapes were made before the photos came, from the survey alone: right in place and height, wrong in kind (the Via Stazione
+  bridge has open round arches over its two spans and an iron railing, not solid walls; the west bridge is one flat arch of 20 m with
+  a small one beside it, not a half circle; the grotto is plastered, not of bare stone). The survey does not see what is under a deck: wait for a photo.
+- The chapel first stood the wrong way round: the survey gives its roof, not which end is the room. A photo with a known direction settled it.
+- White boulders fill both arms of the river. `giornico_sassi.py find` reads them from the orthophoto (pale grey patches, middles of
+  the distance transform, only where the ground is within 2.4 m of the lowest within 22 m) and lays BeamNG's rocks. With a radius of 9 m
+  the test took roofs and roads far from the river for the river bed.
+- `perf_view.py` drew no rocks at all (they are the game's models): it draws the boulders as grey lumps now.
+- `lavertezzo_kit.materials` leaves out the slate (`_scaglie`): a House of Airolo with a SLATE roof has a material nobody defines there;
+  the swap stops and says so. `bld_roof_tegole` tinted dark grey turns blue, because its own picture is less red than its mean says: tint it brown.
+- A photo job over a village of 330 m radius with every panorama in four views ran for more than 25 minutes with nothing to show
+  until its end. Ask for small places (60-90 m), one zip each.
+
 ## Mogno by hand (step `mogno`, zone ti_m2_6, 2026-12-27; renders and tests only, not seen in the game)
 
 - `mogno_chiesa.py` (church, court, square, garage mouths opposite), `mogno_case.py` (45 houses on the measured roofs, torba, mill, shed), `mogno_kit.py` (textures).

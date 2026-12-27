@@ -670,28 +670,33 @@ class View:
                         self._dae(own, "forest/" + nm, pos[k], A[k, 4:].reshape(-1, 3, 3) * s[k, None, None])
                 continue
             tree = nm.startswith(("tree_", "far_", "skin_")) or any(w in nm for w in ("bush", "palm", "cypress", "oak", "fern"))
-            if not tree:
+            rock = nm.startswith(("italy_rockface_boulder", "italy_rockface_small"))
+            if not tree and not rock:
                 continue
-            if size is None:
+            if rock:                                         # a grey lump of its box
+                from rock_faces import MODELS
+                lo, hi = np.array(MODELS[nm][0]), np.array(MODELS[nm][1])
+                h, r = 1.7 * hi[2], 0.25 * ((hi[0] - lo[0]) + (hi[1] - lo[1]))
+            elif size is None:
                 h, r = (16.0, 3.2) if nm.startswith(("far_", "tree_")) else (1.5, 1.0)
                 if nm.startswith("far_narrow"):
                     r = 2.2
             else:
                 lo, hi = np.array(size[0]), np.array(size[1])
                 h, r = hi[2] - max(lo[2], -0.5), 0.25 * ((hi[0] - lo[0]) + (hi[1] - lo[1]))
-            low = h < 4
+            low = h < 4 or rock
             conifer = any(w in nm for w in render3d.CONIFER)
             k = np.flatnonzero((d < (250 if low else 6000)) & self.seen(pos + [0, 0, h / 2], h))
             if nm.startswith("far_"):                        # the far crowns stand in for the forest seen from afar
                 k = k[d[k] > 30]
-            base = srgb_lin([0.20, 0.30, 0.19] if conifer else [0.33, 0.42, 0.22])
+            base = srgb_lin([0.66, 0.65, 0.62] if rock else [0.20, 0.30, 0.19] if conifer else [0.33, 0.42, 0.22])
             for shape, sel in ((0, k[d[k] < TREE_FULL]), (1, k[d[k] >= TREE_FULL])):
                 v, t = _crowns()[shape]
                 for o in range(0, len(sel), 20000):
                     j = sel[o:o + 20000]
                     sz = s[j, None]
                     ax = np.array([r, r, h * (0.5 if low else 0.38)])
-                    ctr = pos[j] + np.array([0, 0, h * (0.5 if low else 0.62)]) * sz
+                    ctr = pos[j] + np.array([0, 0, 0.0 if rock else h * (0.5 if low else 0.62)]) * sz
                     W = (v[None] * ax * sz[:, None] + ctr[:, None]).reshape(-1, 3)
                     N = v / ax
                     N /= np.linalg.norm(N, axis=1)[:, None]
