@@ -3592,3 +3592,28 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
+
+## Foroglio and its waterfall by hand (step `foroglio`, zone ti_m3_5, 2026-12-27; renders and tests only, not seen in the game)
+
+- `foroglio_case.py` (45 houses on the measured roofs, oratory, sheds, two boulders), `foroglio_piazza.py` (square, lanes, bridge railing, terrace, walls), `foroglio_cascata.py`
+  (rock, falling water, stream, mist), `foroglio_dati.py` (survey -> dati, once), `foroglio_kit.py`. 118,000 triangles, 67,000 of them the rock; `swap_buildings.py ROOT --steps
+  foroglio`, 45 s. Photos: `docs/foroglio_foto.md`. ASSUMED: the houses not in `foroglio_case.SEEN` look like their neighbours.
+- Reused by class attributes: `mogno_case.Baita` (HOUSES, YARDS, KEEP, SEED, FLOWERS, `zones()`) and `lavertezzo_gola.Gorge` (AREA, AT, STEEP, RIM, weight, `read`, `along`,
+  `colour`). Lavertezzo's meshes are byte for byte the same after it (md5 of the .dae before and after): do that check after every change of a shared class.
+- **A cliff is not a gorge.** With the height error of Lavertezzo a wall of 100 m would be cut into the finest triangles everywhere: the error counts times the upward part of the normal (`weight`).
+- **The survey reads falling water as rock**: spikes 10 m high along the fall. A grey opening (5.5 m) beside the axis takes them out, and the rock is held 0.6 m behind the water
+  (`test_the_water_runs_down_over_the_rock`).
+- The orthophoto drawn out over steep faces gave white and dark smears: everything steeper than STEEP 0.84 has the drawn gneiss. Its colour first came from the orthophoto too (green
+  and white stripes from the lip to the foot): now patches of grey and ochre from a noise in space, wet and dark near the water. The banded gneiss of Lavertezzo looked like layers of
+  slate on the boulders: own picture without beds (`parete`).
+- **The level lays asphalt round every house of a village without roads.** `old_yards` takes it out together with the old garden walls; look at a lane from eye height, from above it is not seen.
+- The white parapets of the level's bridge: some of their triangles reach from the coping to below the roadway, a rule "middle above the roadway" leaves them. The rule needs two cases.
+- Beam ends under steep eaves came out through the roof (Mogno's are flat enough): `Rustico.rafters` follows the slope.
+- Two lanes read from the orthophoto by eye ran through houses: check lines against the outlines (`test_the_lanes_stay_out_of_the_houses`).
+- Small old houses of the level stayed beside the new sheds (they are in no list of `airolo_misure`): list what is left of `buildings/` in the village after the swap.
+- An attribute named like a method (`self.front`, a vector set in `__init__`) hides it: "tuple is not callable".
+- `ter.height()` of `stazioni_sotto.Top` only answers inside its own box: read a wider area with `Terrain.window`.
+- The survey's half metre rounds the blocks below the fall into waves: 266 of BeamNG's own rocks (forest items, `blocks`) lie on them. render3d draws them as pale lumps, in the game they are rocks.
+- `read` became a method of `Gorge`: `test_lavertezzo.py` still called the module's function and failed. After moving a function grep the tests too, not only the pipeline.
+- NOT KNOWN: whether the game slides the water's pictures (`animFlags` 1, `scrollDir`, `scrollSpeed`: Torque's names; the vanilla materials in dati show only `animFlags` 16, the docs say
+  animation is "not fully supported"). If not, the water stands still. Look also at the order in which the three sheets of the fall and the mist are drawn.

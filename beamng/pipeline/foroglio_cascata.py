@@ -252,6 +252,41 @@ def plants(zi, lv, g):
     return new, gone, kept
 
 
+def blocks(zi, lv, g, new):
+    """Loose blocks between the fall and the river, BeamNG's own rocks (forest items) on the surveyed ones, whose edges the survey's half metre rounds
+    off: {file: bytes} to add to `new` (the files plants() has written), and how many."""
+    from gottardo_rocce import KINDS
+    rng = np.random.default_rng(3009)
+    way = shapely.LineString(g.way[4:, :2])
+    room = AREA.buffer(-3.0).difference(shapely.LineString([P, Q]).buffer(9.0))
+    x0, y0, x1, y1 = room.bounds
+    have, rows = [], {}
+    for _ in range(9000):
+        x, y, w = rng.uniform(x0, x1), rng.uniform(y0, y1), 1.5 + 4.2 * rng.random() ** 2.2
+        if not shapely.contains_xy(room, x, y) or any(np.hypot(x - a, y - b) < 0.52 * (w + c) for a, b, c in have):
+            continue
+        r, c = (int((v - o) / lg.CELL) for v, o in ((y, Y0), (x, X0)))
+        d = way.distance(shapely.Point(x, y))
+        q = max(1, int(0.35 * w / lg.CELL))
+        z = g.z[r - q:r + q + 1, c - q:c + q + 1]
+        if g.z[r, c] > 736 or g.plant[r, c] or np.ptp(z) > 1.3 * w or d < 2.0 + w / 2 and w > 1.9 or d > 26:
+            continue
+        have.append((x, y, w))
+        kind, size = min(KINDS, key=lambda k: abs(np.log(w / k[1])) + 0.35 * rng.random())
+        s = float(np.clip(w / size, 0.45, 2.0))
+        o = {"ctxid": 1, "pos": [round(x, 3), round(y, 3), round(float(np.percentile(z, 30)) - 0.1 * w, 3)], "rotationMatrix": bng.rot_local_x_to(float(rng.uniform(0, 2 * np.pi))),
+             "scale": round(s, 3), "type": kind}
+        rows.setdefault(kind, []).append(json.dumps(o, separators=(",", ":")) + "\n")
+    out, n = {}, 0
+    for kind, L in rows.items():
+        f = f"{lv}/forest/{kind}.forest4.json"
+        if f in zi.NameToInfo:                                    # a level without this rock goes without it
+            old = new.get(f, zi.read(f)).decode("utf-8")
+            out[f] = (old.rstrip("\n") + "\n" * bool(old.strip()) + "".join(L)).encode("utf-8")
+            n += len(L)
+    return out, n
+
+
 def sound(zi, lv):
     """The roar of the fall: one more of the level's own water sounds, at its foot."""
     f = f"{lv}/main/MissionGroup/ambient_sounds/ambient_water/items.level.json"
@@ -275,6 +310,8 @@ def fall_in(root):
     rep = {"ground": lg.lower(ter, g)}
     new, rep["old_river"] = lg.old_river(zi, lv, AREA, FOOT[:2])
     more, rep["plants_out"], rep["plants_kept"] = plants(zi, lv, g)
+    new.update(more)
+    more, rep["blocks"] = blocks(zi, lv, g, new)
     new.update(more)
     new.update(sound(zi, lv))
     new[ter.name] = bytes(ter.data)

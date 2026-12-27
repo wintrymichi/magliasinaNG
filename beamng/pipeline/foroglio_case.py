@@ -41,7 +41,7 @@ TABLE = {
     40: ("calce", S, dict(loft=ASSI, vine=True)), 41: ("muro", SE, dict(loft=TRONCHI)), 42: ("log", W, dict(tone=(196, 172, 150), base=0.3, foot=MURO, small=True)),
     43: ("calce", E, dict(small=True)), 44: ("muro", E, dict(small=True)),
 }
-YARDS = {0: 2.6, 1: 3.4, 10: 3.0, 2: 2.6, 13: 2.4, 16: 3.2, 21: 4.4, 39: 2.6, 42: 2.8, 23: 3.0}
+YARDS = {0: 2.6, 1: 3.4, 10: 6.5, 2: 2.6, 13: 2.4, 16: 3.2, 21: 4.4, 39: 2.6, 42: 2.8, 23: 3.0}
 
 
 class Rustico(mh.Baita):
@@ -217,7 +217,7 @@ class Stalla:
         self.P = gk.ccw([np.array(self.C) + x * self.t * self.L / 2 + y * n * self.W / 2 for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
     def outline(self):
-        return Polygon(self.P).buffer(0.5)
+        return Polygon(self.P).buffer(2.6)                       # the level has a small house there, a little aside
 
     def build(self, A, g):
         m, d, P = self.m, self.d, self.P
@@ -241,7 +241,7 @@ def _shed(k, c, L, W_, az, h=2.2, roof=PIODE):
 
 
 SHEDS = [_shed(0, (-4.5, 15.4), 4.6, 2.7, 172), _shed(1, (-8.4, 8.6), 4.0, 2.2, 66), _shed(2, (18.1, 17.2), 4.6, 2.4, 77), _shed(3, (-6.6, -23.4), 4.6, 2.4, 157, 2.0),
-         _shed(4, (-3.9, -27.4), 2.9, 2.5, 67, 2.0, gk.SHEET)]
+         _shed(4, (-3.9, -27.4), 2.9, 2.5, 67, 2.0, gk.SHEET), _shed(5, (13.6, 58.2), 5.0, 4.4, 115, 2.6), _shed(6, (-37.2, -24.8), 4.8, 3.8, 12, 2.4)]
 
 
 class Massi:
@@ -261,7 +261,7 @@ class Massi:
             H = z[f"masso{k}"] / 100.0
             n, w = H.shape
             G = np.array([[g(u0 + 0.5 * i + PAESE.origin[0], v0 + 0.5 * j + PAESE.origin[1]) for i in range(w)] for j in range(n)])
-            H = np.where(H > 0, H + 0.05, G - 0.6)
+            H = np.where(H > 0, np.maximum(H, G) + 0.05, G - 0.6)
             gy, gx = np.gradient(H, 0.5)
             V = np.array([[(u0 + 0.5 * i, v0 + 0.5 * j, H[j, i]) for i in range(w)] for j in range(n)])
             for j in range(n - 1):
@@ -274,7 +274,7 @@ class Massi:
                         nn /= np.linalg.norm(nn)
                         ax = int(np.argmax(np.abs(nn)))
                         e = [x for x in range(3) if x != ax]
-                        s = 150 + int(24 * math.sin(3.1 * i + 5.3 * j)) // 3 - int(26 * (1 - nn[2]))
+                        s = 152 + int(5 * math.sin(0.9 * i + 1.7 * math.sin(0.7 * j))) - int(40 * (1 - nn[2]))
                         self.m.tri(gk.SMOOTH, [self.F.W(*p) for p in P], nn, [(p[e[0]] / 2.4, p[e[1]] / 2.4) for p in P], (s, s, s - 5))
 
 
