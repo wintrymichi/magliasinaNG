@@ -42,6 +42,7 @@ class Cell:
     end at sky (a height, or None: the ground of the level). steps: (a, b, width, n) of a flight going up from a to b."""
 
     clear = None                                         # m: an exit under the ground, what stands in it goes
+    floor = None                                         # (material, colour, tile) of its floor, None: the granite slabs
 
     def __init__(self, poly, z, top=None, sky=None, steps=None, head=(), cut=None):
         self.poly = shapely.geometry.polygon.orient(poly)
@@ -94,6 +95,10 @@ def flight(a, b, w, za, zb, steps=0, sky=None, slab=None):
 
 
 # ------------------------------------------------------------------ Lugano
+def floor_deck(poly, z):
+    return sotto.Deck(poly, z)
+
+
 class LuganoSotto:
     """Two passages. South (u -14): Piazzale Besso, stairs and long ramps to the platforms 2-4, the hall under the big canopy with
     its stairs between two escalators, the way out to the funicular and the town. North (u 96.6, "Tunnel pedonale di Besso"):
@@ -158,6 +163,8 @@ class LuganoSotto:
                       ("name", 96.6, 24.0, N1), ("name", 96.6, 41.0, N1), ("departures", 96.6, 11.6, N1)]
         self.posters = [(-16.0, v, "+u", S) for v in (18.0, 23.0, 28.0, 39.0, 44.0, 56.0, 60.0)] + [(-12.0, v, "-u", S) for v in (20.0, 26.0, 40.0, 45.0, 57.0)] + \
             [(94.0, v, "+u", N1) for v in (21.0, 27.0, 38.0, 43.0)] + [(99.2, v, "-u", N1) for v in (22.0, 28.0, 39.0, 44.0)]
+
+    floor_deck = staticmethod(floor_deck)
 
     def outside(self, c, cut=6.0):
         """A well in the open ground: its walls end at the ground of the level."""
@@ -267,7 +274,8 @@ def draw(m, d, A, place, ground):
         if c.steps:
             stairs(m, c)
         else:
-            surface(m, SLABS, c.poly, c.z, FLOOR, tile=1.2)
+            mat, col, tile = c.floor or (SLABS, FLOOR, 1.2)
+            surface(m, mat, c.poly, c.z, col, tile=tile)
         if c.top is not None:
             surface(m, STONE_M, c.poly, c.top, CEIL, up=False)
 
@@ -511,44 +519,49 @@ def passaggi_step(root, report=None):
         print("passaggi: no passage to build here, nothing done", flush=True)
         return 0
     for p in todo:
-        group = f"passaggi_{p.NAME}"
-        ter = tunnels.Terrain(os.path.join(root, lv))
-
-        def ground(u, v, ter=ter, F=p.F):
-            P = F.W(u, v, 0)
-            return ter.sample(np.atleast_1d(P[..., 0]), np.atleast_1d(P[..., 1])).reshape(np.shape(u))
-        dr = Drawing(p, ground)
-        squares = open_ground(ter, p.F, p.cells)
-        T = rim(ter, p.F, p.cells, squares)
-        build = dr.build
-
-        def with_rim(A, g, dr=dr, T=T, build=build, ter=ter):
-            build(A, g)
-            base = tunnels.ground_colours(root, ter)
-            for t in T:
-                x, y = t[:, :2].mean(0)
-                r, c = int((y - ter.y0) // ter.sq), int((x - ter.x0) // ter.sq)
-                col = (150, 148, 142) if base is None else tuple(int(255 * k) for k in np.clip(base(np.array([ter.lay[r, c]]), np.array([r]), np.array([c]))[0], 0, 1))
-                dr.m.tri(STONE_M, list(t), (0, 0, 1), [(q[0], q[1]) for q in t], col)
-        dr.build = with_rim
-        ck.run_step(group, [lambda dr=dr: dr], textures(p.NAME), root, report and report.replace(".json", f"_{p.NAME}.json"), near=0, mats=materials)
-        sotto.clear(root, lv, p.F, [sotto.Deck(q, z) for q, z in p.floors] + decks(p.cells, ground, p.old), group)
-        ter2 = tunnels.Terrain(os.path.join(root, lv))                # clear() wrote the heights
-        for r, c in squares:
-            ter2.lay[r, c] = 255
-        ter2.save()
-        f = os.path.join(root, lv, "main", "MissionGroup", "props", group, "items.level.json")
-        rows = open(f, encoding="utf-8").read()
-        n = 0
-        for u, v, z, _, lit in lamps(p):
-            if lit:
-                q = p.F.W(u, v, z - 0.15)
-                o = dict(tunnels.tunnel_light(q), range=9.0, intensity=700.0, color=[1.0, 0.95, 0.86, 1.0], __parent=group)
-                rows += json.dumps(o, separators=(",", ":")) + "\n"
-                n += 1
-        sotto._replace(f, rows.encode("utf-8"))
-        print(f"{group}: {len(p.cells)} cells, {len(squares)} terrain squares opened, {len(T)} triangles round them, {n} lights", flush=True)
+        put_down(root, p, f"passaggi_{p.NAME}", Drawing, textures(p.NAME), report and report.replace(".json", f"_{p.NAME}.json"))
     return 0
+
+
+def put_down(root, p, group, drawing, textures, report=None):
+    """The place p in the level: its shapes, the old surfaces and walls in the way cut, the terrain opened, its lights."""
+    lv = f"levels/{LEVEL_NAME}"
+    ter = tunnels.Terrain(os.path.join(root, lv))
+
+    def ground(u, v, ter=ter, F=p.F):
+        P = F.W(u, v, 0)
+        return ter.sample(np.atleast_1d(P[..., 0]), np.atleast_1d(P[..., 1])).reshape(np.shape(u))
+    dr = drawing(p, ground)
+    squares = open_ground(ter, p.F, p.cells)
+    T = rim(ter, p.F, p.cells, squares)
+    build = dr.build
+
+    def with_rim(A, g, dr=dr, T=T, build=build, ter=ter):
+        build(A, g)
+        base = tunnels.ground_colours(root, ter)
+        for t in T:
+            x, y = t[:, :2].mean(0)
+            r, c = int((y - ter.y0) // ter.sq), int((x - ter.x0) // ter.sq)
+            col = (150, 148, 142) if base is None else tuple(int(255 * k) for k in np.clip(base(np.array([ter.lay[r, c]]), np.array([r]), np.array([c]))[0], 0, 1))
+            dr.m.tri(STONE_M, list(t), (0, 0, 1), [(q[0], q[1]) for q in t], col)
+    dr.build = with_rim
+    ck.run_step(group, [lambda dr=dr: dr], textures, root, report, near=0, mats=materials)
+    sotto.clear(root, lv, p.F, [p.floor_deck(q, z) for q, z in p.floors] + decks(p.cells, ground, p.old), group)
+    ter2 = tunnels.Terrain(os.path.join(root, lv))                # clear() wrote the heights
+    for r, c in squares:
+        ter2.lay[r, c] = 255
+    ter2.save()
+    f = os.path.join(root, lv, "main", "MissionGroup", "props", group, "items.level.json")
+    rows = open(f, encoding="utf-8").read()
+    n = 0
+    for u, v, z, _, lit in lamps(p):
+        if lit:
+            q = p.F.W(u, v, z - 0.15)
+            o = dict(tunnels.tunnel_light(q), range=9.0, intensity=700.0, color=[1.0, 0.95, 0.86, 1.0], __parent=group)
+            rows += json.dumps(o, separators=(",", ":")) + "\n"
+            n += 1
+    sotto._replace(f, rows.encode("utf-8"))
+    print(f"{group}: {len(p.cells)} cells, {len(squares)} terrain squares opened, {len(T)} triangles round them, {n} lights", flush=True)
 
 
 if __name__ == "__main__":

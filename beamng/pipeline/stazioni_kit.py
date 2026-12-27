@@ -582,6 +582,15 @@ def clock_face(n=256):
     return im
 
 
+def rail_glass():
+    """The panes of a glass railing."""
+    im = Image.new("RGBA", (128, 96), (150, 178, 176, 255))
+    d = ImageDraw.Draw(im)
+    for k in range(3):
+        d.polygon([(20 + 40 * k, 0), (34 + 40 * k, 0), (4 + 40 * k, 96), (-10 + 40 * k, 96)], fill=(176, 200, 198, 255))
+    return im
+
+
 def rail_pictures(A, rng, name, tracks, sectors="ABCD", operator="SBR CIF FFZ"):
     """The pictures every station has. The railway's name is a parody (michi: all company names), town names stay."""
     f = ck.font
@@ -632,11 +641,7 @@ def rail_pictures(A, rng, name, tracks, sectors="ABCD", operator="SBR CIF FFZ"):
         d.rectangle([0, 256 - 16 * (k + 1), 128, 256 - 16 * k], fill=(g, g, int(g * 0.97), 255))
         d.line([(0, 256 - 16 * k - 2), (128, 256 - 16 * k - 2)], fill=(min(255, g + 40),) * 3 + (255,), width=2)
     A.put("stairs", im)
-    im = Image.new("RGBA", (128, 96), (150, 178, 176, 255))
-    d = ImageDraw.Draw(im)
-    for k in range(3):
-        d.polygon([(20 + 40 * k, 0), (34 + 40 * k, 0), (4 + 40 * k, 96), (-10 + 40 * k, 96)], fill=(176, 200, 198, 255))
-    A.put("railglass", im)
+    A.put("railglass", rail_glass())
 
 
 def rib_tile(n=128):

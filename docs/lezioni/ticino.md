@@ -3224,3 +3224,17 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `region_plan.py --add` while slices or swaps upload: 404, an asset replaced between the list and the read. Run it when no run writes the drafts.
 - Two zones unpacked with a third at once filled the disk; `unzip` then waits for an answer and the check runs on half a zone. `df` first, results of such a run
   are worth nothing.
+
+## Dead ramps in Lugano, and the car park one can drive into (step `rampe_lugano`, 2026-12-27)
+
+- A player's two pictures (Riva Caccia at the LAC, the crossing of Paradiso) showed walls and steps at the lane that `drive_check` had passed in v38
+  and v39: it looks along the AI line and `EDGE` m inside the road's edge, so what stands ON the edge or on the pavement is not seen. "0 faults" is not
+  "looks whole": look at renders of the main streets of the cities as well.
+- Cause: swissTLM3D and the survey show a ramp under the ground only as far as it is open to the sky. The build made a pit with its walls and nothing after it.
+  Such a pit is either closed (a floor of `Rampe.closed`) or gets the storey it leads to.
+- `passaggi.put_down()` does the work for any place made of `Cell`s (tunnel or storey, open ramp, spiral of wedges); `Cell.floor` picks the material.
+- **An open cell needs its floor cleared too** (`old`): the deck at the height of the ground takes only what stands out of it, a survey wall inside the ramp stayed.
+- **Floors beside the top of a survey wall need `Deck.round = 0`**: walls are cut 0.5 m round a deck, and where the paving IS the top of a wall that leaves a ditch.
+- `lugano_casino` with `--redo` also needs `lugano_indipendenza` (the step writes both groups), or the swap stops with "a file of this name already".
+- Two renders of ti_1_0 at the same time ran out of memory: one after the other.
+- The storey under Piazza Castello (its floor at 271.15 m, 51 bays, the pillars) is made up; the places of its two ramps are measured. Not seen in the game yet.

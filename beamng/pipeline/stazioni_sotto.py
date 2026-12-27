@@ -78,7 +78,7 @@ def cut(X, deck, wall=False, close=True, others=()):
     old surface goes there too, and the face would stand alone)."""
     keep = np.ones(len(X), bool)
     out, src = [], []
-    D = deck.poly.buffer(WALL_ROUND, join_style="mitre") if wall else deck.poly
+    D = deck.poly.buffer(getattr(deck, "round", WALL_ROUND), join_style="mitre") if wall else deck.poly
     hi, lo = (WALL_HIGH, 0.05) if wall else (HIGH, LOW)
     hi, lo, close = getattr(deck, "hi", hi), getattr(deck, "lo", lo), close and getattr(deck, "close", True)      # an exit cut in a slope (passaggi.py)
     if not len(X):

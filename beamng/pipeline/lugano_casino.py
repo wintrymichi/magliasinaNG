@@ -432,7 +432,7 @@ DROPS = (((6694.0, 1654.0, 5.4), (6704.0, 1653.6, 1.7)), ((6756.2, 1658.0, 5.6),
 
 
 class Castello(World):
-    """The three canopies, their kiosks, the bronze walls of the ramps."""
+    """The three canopies and their kiosks (the ramps of the car park are rampe_lugano.py)."""
     ZLO, ZHI = 274.15, 283.0
     KEEP_WALLS = False
     WIDE = True
@@ -463,15 +463,6 @@ class Castello(World):
                 e = q - p
                 n = np.array([-e[1], e[0]]) / np.hypot(*e) * 0.03
                 d.face(GLASS_CELL, (*(q + n), G + 0.05), (*(p + n), G + 0.05), (*(p + n), G + 2.35), (*(q + n), G + 2.35), (*n, 0), WHITE, uvs=A.uv(cell))
-        t = np.radians(np.linspace(205, 318, 22))            # the parapet round the spiral ramp, to the south
-        self.parapet(g, [(6781.0 + 11.2 * math.cos(a), 1658.6 + 11.2 * math.sin(a)) for a in t])
-        self.parapet(g, [(6680.4, 1628.8), (6710.0, 1632.1), (6710.3, 1629.1), (6685.0, 1626.6)])       # and round the one by the foyer
-
-    def parapet(self, g, pts):
-        for p, q in pairwise(pts):
-            P = corners(LineString([p, q]).buffer(0.13, cap_style="square"))
-            z = min(g(*p), g(*q))
-            self.m.prism(STONE, P, z - 0.5, max(g(*p), g(*q)) + 1.05, (150, 134, 92), 2.0)
 
 
 # ---------------------------------------------------------------- the monument of the independence
