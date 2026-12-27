@@ -6,23 +6,21 @@ multi-storey car park from its north end, v across it from the road, for that on
 """
 import bng
 import cadenazzo_kit as k
-import case_kit as ck
 import lugano_sud_kit as c
 import numpy as np
-import shapely
 import stazioni_kit as sk
-from cadenazzo_kit import bx
 from case_kit import INTER_BL, Frame
 from config import LEVEL_NAME
 from PIL import Image, ImageDraw
 from shapely.geometry import Polygon, box
-from stazioni_kit import METAL, Side
+from stazioni_kit import Side
 
 O = (11600.0, -16100.0)
 PIANTA = Frame(O, (O[0] + 1.0, O[1]))
 SILO = Frame((11757.4, -15988.9), (11757.4 + 0.588, -15988.9 - 0.809))
 AREA = (11560.0, -16251.0, 11900.0, -15940.0)       # the paved ground read for heights
 CEM, PAN, SOL, LAMP = "mp_kit_cemento", "mp_kit_pannelli", "mp_kit_solaio", "mp_kit_lamp"
+RAMPI, RETE = "mp_kit_rampi", "mp_kit_rete"          # climbing plants and the steel net: only a part that brings the pictures has them
 WHITE = (255, 255, 255)
 GRIGIO = (226, 222, 212)                            # tint of the raw concrete
 SCURO = (196, 190, 178)
@@ -207,6 +205,53 @@ def solaio_im(rng, n=1024):
     return im
 
 
+def rampicanti_im(rng, n=1024):
+    """Climbing plants, 12 m a tile and as high as the net: hanging thick from the top, thin in the middle, coming up in clumps from
+    the foot; ivy and vines, some red leaves, the violet of the clematis. Repeats sideways."""
+    im = Image.new("RGBA", (n, n), (74, 92, 44, 0))
+    q = ImageDraw.Draw(im)
+    x = np.arange(n) / n * 2 * np.pi
+    hang = 0.25 + 0.13 * np.sin(3 * x + 1) + 0.12 * np.sin(7 * x + 2) + 0.09 * np.sin(13 * x)              # how far down, share of the height
+    grow = 0.23 + 0.16 * np.sin(4 * x + 4) + 0.13 * np.sin(9 * x + 1) + 0.08 * np.sin(17 * x + 3)
+    P = []
+    for _ in range(26000):
+        u, v = rng.integers(n), rng.uniform()
+        a, b = hang[u], grow[u]
+        keep = np.exp(-max(0.0, v - a) * 16) + np.exp(-max(0.0, (1 - v) - b) * 16)
+        if rng.uniform() < min(1.0, keep) * 0.8 + 0.035:
+            P.append((u, v * n))
+    greens = [(70, 92, 40), (92, 116, 48), (112, 134, 58), (56, 78, 36), (128, 142, 70), (86, 104, 60)]
+    for i, (u, v) in enumerate(P):
+        r = rng.uniform(4.5, 10.0)
+        col = greens[rng.integers(6)]
+        p = rng.uniform()
+        if p < 0.05:
+            col = (156, 74, 42)
+        elif p < 0.075:
+            col = (180, 128, 50)
+        elif p < 0.13 and np.sin(5 * x[u] + v / 170) > 0.35:
+            col, r = (136, 92, 176), r * 0.7
+        f = rng.uniform(0.72, 1.16) * (0.8 + 0.2 * i / len(P))
+        a = rng.uniform(0, np.pi)
+        t, w = np.array([np.cos(a), np.sin(a)]) * r, np.array([-np.sin(a), np.cos(a)]) * r * 0.62
+        for dx in (-n, 0, n):
+            if -20 < u + dx < n + 20:
+                e = np.array([u + dx, v])
+                q.polygon([tuple(e - t), tuple(e + w), tuple(e + t), tuple(e - w)], fill=(*(int(min(255, k_ * f)) for k_ in col), 255))
+    return im
+
+
+def rete_im(n=512):
+    """The steel net, 2 m a tile: a lattice of diamonds."""
+    im = Image.new("RGBA", (n, n), (226, 224, 214, 0))
+    q = ImageDraw.Draw(im)
+    p = n // 8
+    for i in range(-9, 18):
+        q.line([(i * p, 0), (i * p + n // 2, n)], fill=(226, 224, 214, 255), width=6)
+        q.line([(i * p, 0), (i * p - n // 2, n)], fill=(226, 224, 214, 255), width=6)
+    return im
+
+
 def files_of(A, rng):
     out = c.files_of(A, rng)
     out["cemento"], out["pannelli"], out["solaio"] = cemento_im(rng), pannelli_im(rng), solaio_im(rng)
@@ -215,7 +260,9 @@ def files_of(A, rng):
 
 def materials(group, rel):
     t = f"/levels/{LEVEL_NAME}/{rel}/t_{group}_"
-    return c.materials(group, rel) + [
+    green = [bng.material(f"mp_{group}_{n}", color_map=f"{t}{n}.png", roughness=0.75, vert_color=True, alpha_test=ref, double_sided=True, ground_type="GRASS")
+             for n, ref in (("rampi", 110), ("rete", 80))] if group == "serfontana_centro" else []
+    return c.materials(group, rel) + green + [
         bng.material(f"mp_{group}_cemento", color_map=t + "cemento.png", roughness=0.85, vert_color=True, ground_type="CONCRETE"),
         bng.material(f"mp_{group}_pannelli", color_map=t + "pannelli.png", roughness=0.5, vert_color=True, ground_type="METAL"),
         bng.material(f"mp_{group}_solaio", color_map=t + "solaio.png", roughness=0.8, vert_color=True, ground_type="CONCRETE"),

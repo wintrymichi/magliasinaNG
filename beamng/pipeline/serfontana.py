@@ -1,5 +1,5 @@
-"""The shopping centre Serfontana at Morbio Inferiore by hand (michi 2026-12-27, number 4 of the list of 15 places): the white hall
-with the black tower, its car park on the roof and the bridge up to it, the multi-storey car park across Viale Serfontana with
+"""The shopping centre Serfontana at Morbio Inferiore by hand (michi 2026-12-27, number 4 of the list of 15 places): the red hall
+behind its net of climbing plants, the red tower, its car park on the roof and the bridge up to it, the multi-storey car park across Viale Serfontana with
 its two spirals, the big car park below with its footbridges and the old filling station. Zone ti_1_m2. Everything a car can
 enter there can be driven here: the bridge and the roof, every storey and both spirals, the upper delivery deck.
 Parts: serfontana_centro, serfontana_silo, serfontana_piazzale; shared pieces in serfontana_kit. Outlines and heights from
@@ -30,8 +30,9 @@ ORIGIN_Z = 256
 
 def parts():
     import serfontana_centro
+    import serfontana_piazzale
     import serfontana_silo
-    return {"centro": serfontana_centro, "silo": serfontana_silo}
+    return {"centro": serfontana_centro, "silo": serfontana_silo, "piazzale": serfontana_piazzale}
 
 
 def livello(P, F=sf.PIANTA):
@@ -51,33 +52,42 @@ def ramp():
     return livello(list(shapely.LineString([p[:2] for p in s.RAMPA]).buffer(s.RAMPA_W / 2, cap_style="flat").exterior.coords)[:-1])
 
 
+def bridges():
+    """The strips of ground under the footbridges of the car park."""
+    import serfontana_piazzale as s
+    return shapely.union_all([livello(list(s.pianta_ponte(i, 0.6).exterior.coords)[:-1]) for i in range(len(s.PONTI))])
+
+
 CLEARED = ("walls", "fences", "props/delineators")      # old garden walls and posts that run through the new buildings
 DECKS = ("roads/surfaces", "roads/markings")            # the bare road deck the build laid where the bridge is now
 DECK_MATS = ("mp_road_asphalt", "mp_road_wall", "mp_bridge_parapet", "mp_road_paint", "mp_wear_")
+BRIDGE_MATS = ("mp_path_paved", "mp_road_wall", "mp_bridge_parapet")      # the old footbridges, solid walls up to their decks
 DECK_H = 0.2                                            # m above the terrain from which a road is a deck
 
 
 def clear_ground(root):
     """The plants, garden walls and posts inside the new buildings and under the bridge, and the old bridge, go. Running it again
     changes nothing. -> triangles taken out"""
-    area = shapely.union_all([p.buffer(-0.1) for p in footprints()] + [ramp()])
+    area = shapely.union_all([p.buffer(-0.1) for p in footprints()] + [ramp(), bridges()])
     bk.clear_plants(root, [area.buffer(0.4)])
     mc.take_props(root, area.buffer(6.0), ("cartelloni", "shopfronts", "photo_details", "street_life"))
     g = Ground(root, f"levels/{LEVEL_NAME}")
     D = ramp().buffer(3.0)
+    B = bridges()
     shapely.prepare(D)
+    shapely.prepare(B)
     shapely.prepare(area)
 
     def deck(p, mat):
         r = shapely.contains_xy(D, p[:, 0], p[:, 1]) & mat.startswith(DECK_MATS)
         r[r] = [z - float(g(float(x), float(y))) > DECK_H for x, y, z in p[r]]
-        return r
+        return r | shapely.contains_xy(B, p[:, 0], p[:, 1]) & mat.startswith(BRIDGE_MATS)
 
     def old(p, mat):
         return shapely.contains_xy(area, p[:, 0], p[:, 1])
 
     lv, n = os.path.join(root, "levels", LEVEL_NAME), 0
-    x0, y0, x1, y1 = area.union(D).bounds
+    x0, y0, x1, y1 = area.union(D).union(B).bounds
     for grp, cut in [(q, old) for q in CLEARED] + [(q, deck) for q in DECKS]:
         items = f"{lv}/main/MissionGroup/{grp}/items.level.json"
         for o in map(json.loads, filter(str.strip, open(items, encoding="utf-8"))) if os.path.exists(items) else ():

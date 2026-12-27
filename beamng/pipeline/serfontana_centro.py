@@ -1,7 +1,9 @@
-"""The shopping centre itself (serfontana.py): the white hall of 1974 on its concrete band, the black tower with the yellow
-letters, the way in under the yellow lattice, the car park on the roof with the bridge that leads up to it, the upper
-delivery deck to the east. It is the look from before the renovation of 2025. Outline and heights from swisstopo's
-orthophoto and surface model, the faces from photographs (docs/serfontana_foto.md). Every name on it is a parody.
+"""The shopping centre itself (serfontana.py) as the renovation of 2025 and 2026 leaves it: the hall of 1974 in terracotta red, in
+front of its south side a white steel frame with a net full of climbing plants, the shops' boards on top of it, the long white
+canopy with the name over the glass front, the red tower with its new head, the planted roofs, the car park on the roof with the
+bridge that leads up to it, the upper delivery deck to the east. michi chose it on 2026-12-27 instead of the white and black look
+of before (git history: aa1feba7). Outline and heights from swisstopo's orthophoto and surface model; the new faces after the
+pictures of the project in the press (docs/serfontana_foto.md), looked at only. Every name on it is a parody.
 """
 import math
 
@@ -14,12 +16,13 @@ import shapely
 import stazioni_kit as sk
 from cadenazzo_kit import bx, sides
 from case_kit import INTER_B, INTER_BL, PLASTER, curtain_cell
-from lugano_sud_kit import LAMIERA, METAL, lato, pl
+from lugano_sud_kit import LAMIERA, METAL, lato
 from PIL import Image, ImageDraw
-from serfontana_kit import ANTRACITE, BRUNO, CEM, COPERTINA, GIALLO, GRIGIO, PAN, SCURO, SOL, WHITE
+from serfontana_kit import CEM, GIALLO, GRIGIO, PAN, RAMPI, RETE, SCURO, SOL, WHITE
 from shapely.geometry import LineString, Point, Polygon, box
 
 SOTTO, BANDA0, BANDA1, TETTO, PARAPETTO = 252.5, 258.7, 260.2, 269.4, 270.2
+ROSSO, ROSSO_S, CREMA = (182, 118, 104), (156, 98, 86), (244, 240, 230)      # the walls, their caps, the steel and the canopy
 SPORGE = 1.8                                       # how far the concrete band stands out
 CORTILE = 263.6                                    # the upper delivery deck
 
@@ -55,50 +58,39 @@ TERRAZZA = [(100.6, -4.6), (101.4, -10.6), (112.0, -10.6), (117.0, -7.0)]
 TECNICO = [(28.4, 72.0), (40.6, 72.4), (33.2, 55.0), (31.2, 54.6)]
 
 
-def pannelli(m, s, z0, z1, col=WHITE, bay=9.6, x0=0.0, x1=None):
-    """The white wall: bays of four panels between dark upright strips."""
+def pannelli(m, s, z0, z1, col=ROSSO, x0=0.0, x1=None):
+    """The red wall: panels 2.4 m wide, the whole height of it."""
     x1 = s.L if x1 is None else x1
-    L = x1 - x0
-    n = max(1, int(round(L / bay)))
-    w = L / n
-    pan = max(1, int(round((w - 0.5) / 2.25)))
-    for i in range(n):
-        a, b = x0 + i * w + (0.25 if i else 0.0), x0 + (i + 1) * w - (0.25 if i < n - 1 else 0.0)
-        s.panel(m, PAN, box(a, z0, b, z1), col, 0.0, uvs=lambda x, z, a=a, b=b: ((x - a) / (b - a) * pan / 2, (z - z1) / 10.0))
-        if i:
-            s.box(m, x0 + i * w - 0.25, x0 + i * w + 0.25, z0, z1, BRUNO, -0.1, -0.12, METAL)
-            for e in (-0.25, 0.25):
-                x = x0 + i * w + e
-                m.face(METAL, s.P(x, z0, 0), s.P(x, z1, 0), s.P(x, z1, -0.12), s.P(x, z0, -0.12), (*(-np.sign(e) * s.d), 0), (40, 32, 28))
-    return n, w
+    n = max(1, int(round((x1 - x0) / 2.4)))
+    s.panel(m, PAN, box(x0, z0, x1, z1), col, 0.0, uvs=lambda x, z: ((x - x0) / (x1 - x0) * n / 2, (z - z1) / 10.0))
 
 
 def fascia(m, s, x0, x1, ends=(False, False)):
-    """The concrete band at the first floor: its face, its top and its soffit."""
+    """The white band at the first floor: its face, its top and its soffit."""
     o = SPORGE
     e0, e1 = x0 - (o * 0.42 if ends[0] else 0), x1 + (o * 0.42 if ends[1] else 0)
-    s.panel(m, CEM, box(e0, BANDA0, e1, BANDA1), GRIGIO, o, uvs=lambda x, z: (x / 5.0, (z - BANDA1) / 5.0))
+    s.panel(m, METAL, box(e0, BANDA0, e1, BANDA1), CREMA, o, uvs=lambda x, z: (x / 5.0, (z - BANDA1) / 5.0))
     P = lambda x, z, q: s.P(x, z, q)
-    m.face(CEM, P(x0, BANDA1, 0), P(x1, BANDA1, 0), P(e1, BANDA1, o), P(e0, BANDA1, o), (0, 0, 1), GRIGIO, 5.0)
-    m.face(CEM, P(x0, BANDA0, 0), P(x1, BANDA0, 0), P(e1, BANDA0, o), P(e0, BANDA0, o), (0, 0, -1), SCURO, 5.0)
+    m.face(METAL, P(x0, BANDA1, 0), P(x1, BANDA1, 0), P(e1, BANDA1, o), P(e0, BANDA1, o), (0, 0, 1), CREMA, 5.0)
+    m.face(METAL, P(x0, BANDA0, 0), P(x1, BANDA0, 0), P(e1, BANDA0, o), P(e0, BANDA0, o), (0, 0, -1), SCURO, 5.0)
     for x, sg, q in ((e0, -1, ends[0]), (e1, 1, ends[1])):
         if not q:
-            m.face(CEM, P(x, BANDA0, 0), P(x, BANDA0, o), P(x, BANDA1, o), P(x, BANDA1, 0), (*(sg * s.d), 0), GRIGIO, 5.0)
+            m.face(METAL, P(x, BANDA0, 0), P(x, BANDA0, o), P(x, BANDA1, o), P(x, BANDA1, 0), (*(sg * s.d), 0), CREMA, 5.0)
 
 
 def parapetto(m, s, x0=0.0, x1=None):
     """The roof's edge: the wall goes on up to it, inside and on top a metal cap."""
     t = lato(s.uv(x0), s.uv(s.L if x1 is None else x1))
-    c.coping(m, t, TETTO - 0.05, PARAPETTO, COPERTINA, 0.35, 0.05)
+    c.coping(m, t, TETTO - 0.05, PARAPETTO, ROSSO_S, 0.35, 0.05)
 
 
-BEIGE, FINESTRE = (196, 178, 146), (44, 48, 52)
+FINESTRE = (44, 48, 52)
 
 
 def piano_terra(m, d, A, s, x0, x1, z, doors=()):
-    """The ground floor under the band: beige plaster, a dark strip of windows under the soffit, gates and doors at `doors` [(x, w, h, cell)]."""
+    """The ground floor under the band: red plaster, a dark strip of windows under the soffit, gates and doors at `doors` [(x, w, h, cell)]."""
     op = [(sk.rect(x, z(*s.uv(x, 1.0)) + 0.04 + up, w, h), cell) for x, w, h, cell, up in doors]
-    s.wall(m, d, A, [(SOTTO, BANDA0, BEIGE)], op, reveal=0.2, s0=x0, s1=x1)
+    s.wall(m, d, A, [(SOTTO, BANDA0, ROSSO)], op, reveal=0.2, s0=x0, s1=x1)
     for a, b in _liberi(x0 + 0.6, x1 - 0.6, [(x - w / 2 - 0.3, x + w / 2 + 0.3) for x, w, h, _, up in doors if h + up > 2.7]):
         s.box(m, a, b, 257.65, 258.55, FINESTRE, 0.04, 0.0, METAL)
         for x in np.arange(a + 1.2, b - 0.4, 1.2):
@@ -170,10 +162,7 @@ def centro(m, d, A, z):
     # the entrance: a dark hall behind the glass doors
     a0, a1 = x_in[1] + 0.2, 75.2
     s.wall(m, d, A, [(SOTTO, BANDA1, (120, 116, 108))], [(sk.rect((a0 + a1) / 2, z(*s.uv(71, 1)) + 0.04, 6.4, 2.9), "porta")], reveal=0.25, s0=x_in[1], s1=75.4)
-    s.wall(m, d, A, [(SOTTO, BANDA1, BEIGE)], [], s0=x_in[0], s1=x_in[1])
-    insegne(m, d, A, s, [(4.6, 266.9, 6.6, 2.3, "mmm"), (4.6, 265.5, 6.6, 1.1, "mercatone"), (4.6, 264.2, 4.6, 1.0, "casami"), (4.6, 262.7, 6.4, 1.2, "dosen"), (14.4, 265.9, 6.4, 1.9, "c:ubz"),
-                         (24.0, 266.6, 5.2, 2.0, "disconto"), (24.0, 264.6, 4.4, 1.3, "mondo"), (27.2, 264.4, 1.5, 1.5, "croce"), (33.8, 266.4, 4.8, 1.7, "c:fusto"), (33.8, 264.4, 4.6, 1.1, "viaggi"),
-                         (43.0, 266.2, 3.2, 2.2, "cb"), (43.0, 263.4, 4.6, 1.7, "c:coup"), (58.6, 264.9, 19.0, 3.4, "c:grande")])
+    s.wall(m, d, A, [(SOTTO, BANDA1, ROSSO)], [], s0=x_in[0], s1=x_in[1])
     for x in (18.6, 39.2):
         zz = 262.6
         s.fill(d, A, "porta_n", box(x - 0.5, zz, x + 0.5, zz + 2.1), 0.02)
@@ -184,8 +173,7 @@ def centro(m, d, A, z):
     parapetto(m, t)
     fascia(m, t, 0, t.L)
     cells = ["g0", "g1", "g2", "g3"]
-    t.wall(m, d, A, [(SOTTO, BANDA0, (150, 146, 136))], k.row(t.L, 8, z(*t.uv(12, 1)) + 0.3, 3.3, 2.5, cells, 1.4, t.L - 1.0), reveal=0.12)
-    insegne(m, d, A, t, [(9.6, 266.6, 8.6, 2.0, "tigata"), (9.6, 264.2, 8.6, 2.0, "noeplanet"), (20.6, 266.5, 6.0, 1.9, "c:mmm_o"), (20.6, 265.2, 6.0, 0.95, "c:mercatone_v")])
+    t.wall(m, d, A, [(SOTTO, BANDA0, ROSSO)], k.row(t.L, 8, z(*t.uv(12, 1)) + 0.3, 3.3, 2.5, cells, 1.4, t.L - 1.0), reveal=0.12)
     # --- the wall behind the upper delivery deck, three storeys at the east block
     for a in CONTORNO[2:8]:
         e = s_of(a)
@@ -194,7 +182,7 @@ def centro(m, d, A, z):
             e.wall(m, d, A, [(CORTILE - 1.0, CORTILE + 0.7, (150, 148, 142))], [], mat=PLASTER)
             pannelli(m, e, CORTILE + 0.7, top)
         else:
-            e.panel(m, PAN, box(0, CORTILE - 1.0, e.L, top), WHITE)
+            e.panel(m, PAN, box(0, CORTILE - 1.0, e.L, top), ROSSO)
     e = s_of(CONTORNO[3])
     for x in (4.0, 10.0, 16.0):
         g = CORTILE + 0.03
@@ -211,8 +199,8 @@ def centro(m, d, A, z):
         top = EST[1] if a == CONTORNO[8] else CASOTTO[1] if a in (CONTORNO[9], CONTORNO[10]) else SCALA[1] if a == CONTORNO[14] else PARAPETTO
         long_ = a == CONTORNO[17]
         doors = [(6.0, 3.6, 3.4, "serranda"), (12.0, 3.6, 3.4, "serranda"), (18.4, 1.1, 2.2, "porta_n"), (27.0, 3.6, 3.4, "serranda"), (38.0, 3.6, 3.4, "serranda"), (46.0, 1.1, 2.2, "porta_n")] if long_ else []
-        sf.cemento(m, e, base, 265.9)
-        pannelli(m, e, 265.9, top)
+        sf.cemento(m, e, base, base + 1.9)
+        pannelli(m, e, base + 1.9, top)
         for x, w, h, cell in doors:
             g = z(*e.uv(x, 1.0)) + 0.03
             bx(m, e, x - w / 2 - 0.15, x + w / 2 + 0.15, g, g + h + 0.15, (70, 74, 78), 0.1, 0.0)
@@ -236,13 +224,9 @@ def centro(m, d, A, z):
             fascia(m, e, 0, e.L, (a != CONTORNO[23], True))
         else:
             sf.cemento(m, e, 258.0, BANDA1)
-    e = s_of(CONTORNO[25])
-    insegne(m, d, A, e, [(3.4, 266.6, 4.4, 2.4, "maier"), (3.4, 265.0, 4.6, 1.2, "mondo"), (3.8, 262.9, 1.8, 1.8, "croce"), (9.8, 263.8, 3.6, 2.6, "cb"),
-                         (16.0, 266.9, 5.2, 1.9, "c:mmm_o"), (16.0, 265.7, 5.2, 0.9, "c:mercatone_v"), (16.0, 264.4, 3.4, 0.9, "clock"), (16.0, 262.5, 5.0, 1.6, "c:fusto")])
-    e = s_of(CONTORNO[24])
-    insegne(m, d, A, e, [(5.6, 264.6, 6.4, 2.0, "tigata"), (14.4, 264.4, 5.4, 2.0, "c:coup")])
     _tetto(m, d, A, z)
-    _ingresso(m, d, A, z, s)
+    _telaio(m, d, A)
+    _ingresso(m, d, A, z)
 
 
 GAP = [None, 0, 0]
@@ -274,18 +258,19 @@ def _tetto(m, d, A, z):
     for q, _ in blocks:
         U = U.difference(Polygon(q).buffer(0.01))
     sk.m_flat(m, SOL, U, TETTO, WHITE, 10.0)
-    lam = (172, 182, 192)
+    lam = (140, 84, 72)
+    rng = np.random.default_rng(26)
     for (q, top), kind in zip(blocks, ("n", "m", "e", "s", "s", "l")):
         for e in sides(q):
             mid = (e.a + e.b) / 2
             if kind in "es" and LineString(CONTORNO + CONTORNO[:1]).distance(LineString([e.a, e.b]).centroid) < 0.6:
-                c.coping(m, e, top - 0.3, top, COPERTINA, 0.35, 0.05)             # the hall's own wall goes on up
+                c.coping(m, e, top - 0.3, top, ROSSO_S, 0.35, 0.05)             # the hall's own wall goes on up
                 continue
             if kind == "e":
                 pannelli(m, e, TETTO, top)
             else:
                 c.pelle(m, e, TETTO, top, lam if kind != "l" else (58, 62, 68), LAMIERA, tile=(1.6, 1.6))
-            c.coping(m, e, top - 0.3, top, COPERTINA, 0.35, 0.05)
+            c.coping(m, e, top - 0.3, top, ROSSO_S, 0.35, 0.05)
             if kind in "nm" and e.L > 9:
                 n = int(e.L // 9)
                 for i in range(n):
@@ -298,7 +283,11 @@ def _tetto(m, d, A, z):
                         e.fill(d, A, "s0", box(x - 2.1, TETTO + 1.3, x + 2.1, TETTO + 2.5), 0.05)
             elif kind == "l" and mid[1] < 41:
                 e.fill(d, A, "porta_n", box(1.0, TETTO + 0.03, 2.6, TETTO + 2.2), 0.03)
-        c.tetto(m, q, top - 0.3, (186, 182, 170))
+        if kind in "nme":
+            c.prato(m, q, top - 0.3, (118, 122, 66))                                    # planted, red and yellow in autumn
+            _sedum(d, q, top - 0.3, rng)
+        else:
+            c.tetto(m, q, top - 0.3, (150, 116, 104))
     # solar rows, the glass lantern, the plants on the blocks
     t = np.array([0.9947, 0.1027])
     for a, L, n in (((55.0, 46.0), 30.0, 8), ((68.0, 57.0), 19.5, 5), ((88.6, 58.6), 17.0, 5)):
@@ -349,50 +338,120 @@ def _lanterna(m, d, A):
         m.tri(METAL, [m.F.W(*a, z0 + 0.5), m.F.W(*b, z0 + 0.5), m.F.W(*r, z1)], (*n, 0), [(0, 0)] * 3, (226, 228, 228))
 
 
-def _ingresso(m, d, A, z, s):
-    """The way in: the lattice roof in yellow, the concrete pylon with its fin, the glass restaurant with its terrace."""
-    zt = 260.2
-    # the lattice: chords, girders both ways, the grey edge
-    x0, y0, x1, y1 = TETTOIA[1][0], TETTOIA[1][1], TETTOIA[2][0], 3.4
-    for u in np.linspace(x0 + 0.1, x1 - 0.1, 6):
-        sk.girder(d, A, "traliccio", (u, y0), (u, y1), zt - 1.25, zt - 0.3)
-    for v in np.linspace(y0 + 0.1, y1 - 0.1, 7):
-        sk.girder(d, A, "traliccio", (x0, v), (x1, v), zt - 1.25, zt - 0.3)
-    P = k.ccw(TETTOIA)
+def _sedum(d, q, z, rng):
+    """Low cushions of plants on a roof."""
+    g = Polygon(q).buffer(-1.2)
+    u0, v0, u1, v1 = g.bounds
+    for _ in range(int(g.area / 26)):
+        p = rng.uniform((u0, v0), (u1, v1))
+        if g.contains(Point(p)):
+            r = rng.uniform(0.5, 1.3)
+            d.blob("mp_kit_leaf", d.F.W(*p, z + 0.02), (r, r * rng.uniform(0.6, 1.0), 0.14), ((112, 122, 58), (142, 92, 52), (96, 112, 52), (150, 122, 60))[rng.integers(4)], rng, k=4)
+
+
+# ------------------------------------------------------------------ the green front
+FILO = 1.72                                        # the frame stands on the edge of the white band
+CIMA = 273.1
+RIGHE = (BANDA1 + 0.12, 264.4, 268.7, CIMA)
+MARCHI = ["w_douglas", "w_berska", "w_mmn", "w_hn", "w_coup", "w_pull", "w_cb", "w_ubz", "w_tigata", "w_fusto", "w_dosen", "w_disconto", "w_noeplanet", "w_fai"]
+
+
+def _filo(o):
+    """The line of the south and west fronts, o metres out of the wall, from the tower round to the delivery deck."""
+    P = [CONTORNO[24], CONTORNO[25], *CONTORNO[:3]]
+    return list(LineString(P).offset_curve(-o, join_style="mitre", mitre_limit=6).coords)
+
+
+def _telaio(m, d, A):
+    """White steel posts and rails with the net between them, the climbing plants on it, the green ledge at the top back to the roof."""
+    rng, F, R = np.random.default_rng(74), _filo(FILO), _filo(-2.4)
+    n_board = 0
+    for i, (a, b) in enumerate(zip(F[:-1], F[1:])):
+        s = lato(a, b)
+        n = max(1, int(round(s.L / 7.2)))
+        w = s.L / n
+        s.panel(d, RETE, box(0, RIGHE[0], s.L, CIMA), WHITE, 0.0, uvs=lambda x, z: (x / 2.0, z / 2.0))
+        for zz in RIGHE:
+            bx(m, s, 0, s.L, zz - 0.07, zz + 0.07, CREMA, 0.08, -0.08)
+        for j in range(n + 1):
+            x = min(max(j * w, 0.1), s.L - 0.1)
+            bx(m, s, x - 0.09, x + 0.09, BANDA1 - 0.02, CIMA + 0.07, CREMA, 0.13, -0.09)
+            if 0 < j < n and j % 2 == 0:                                       # thin struts back to the wall
+                k.tube(m, [(*s.uv(x, 0.0), RIGHE[2]), (*s.uv(x, -FILO), RIGHE[2])], 0.05, CREMA, 6)
+                k.tube(m, [(*s.uv(x, 0.0), CIMA), (*s.uv(x, -FILO), PARAPETTO - 0.1)], 0.05, CREMA, 6)
+        # the plants, in two layers; each with its own piece of the picture, so that nothing repeats at once
+        for o, h, q in ((0.16, CIMA + 0.35, 13.0), (-0.42, CIMA + 0.2, 12.4)):
+            for j in range(n):
+                u = rng.uniform(0, 1)
+                s.panel(d, RAMPI, box(j * w, BANDA1, (j + 1) * w, h), WHITE, o, uvs=lambda x, z, u=u, j=j, q=q: (u + (x - j * w) / 12.0, (z - BANDA1) / q))
+        for j in range(n):                                                      # the boards of the shops, on every other bay
+            if i and j % 2 == (i % 2) and w > 5:
+                x = (j + 0.5) * w
+                c.insegna(m, d, A, s, x, CIMA - 2.0, 4.7, 1.75, MARCHI[n_board % len(MARCHI)], 0.32)
+                n_board += 1
+        # the ledge of green over the first bays of the roof
+        r0, r1 = np.array(R[i]), np.array(R[i + 1])
+        for zz, sg in ((CIMA + 0.02, 1), (CIMA - 0.01, -1)):
+            d.face(RAMPI, (*a, zz), (*b, zz), (*r1, zz + 0.1), (*r0, zz + 0.1), (0, 0, sg), WHITE, uvs=[(0, 0.72), (s.L / 9.0, 0.72), (s.L / 9.0, 0.99), (0, 0.99)])
+        t = lato(R[i], R[i + 1])
+        bx(m, t, 0, t.L, CIMA + 0.0, CIMA + 0.12, CREMA, 0.06, -0.06)
+        for j in range(0, n + 1, 1):
+            x = min(max(j * w, 0.1), s.L - 0.1)
+            p, q = s.uv(x), t.uv(np.clip((s.uv(x) - t.a) @ t.d, 0.1, t.L - 0.1))
+            k.tube(m, [(*p, CIMA), (*q, CIMA + 0.06)], 0.05, CREMA, 6)
+            if j % 2 == 0:
+                m.box(METAL, q[0] - 0.07, q[0] + 0.07, q[1] - 0.07, q[1] + 0.07, TETTO, CIMA + 0.05, CREMA, skip=("-z", "+z"))
+
+
+PENSILINA = [(97.0, 0.6), (97.0, -7.6), (128.4, -7.6), (128.4, 3.0)]
+
+
+def _ingresso(m, d, A, z):
+    """The way in: the long white canopy with the name standing on it, the glass front of the restaurant and of the doors under it, the
+    terrace, two big planters whose climbers go up to the net."""
+    P = k.ccw(PENSILINA)
+    zu, zo = 259.35, BANDA1 + 0.05
     for e in sides(P):
         if e.n[1] < 0.9:
-            bx(m, e, 0, e.L, zt - 0.35, zt + 0.45, (176, 180, 184), 0.05, -0.15)
-    m.poly_flat(METAL, P, zt + 0.05, True, (150, 152, 152))
-    m.poly_flat(METAL, P, zt - 0.28, False, (214, 204, 150))
-    # the glass box of the restaurant
+            bx(m, e, 0, e.L, zu, zo, CREMA, 0.0, -0.2)
+    m.poly_flat(METAL, P, zo - 0.02, True, (206, 204, 196))
+    m.poly_flat(METAL, P, zu + 0.02, False, (238, 236, 228))
+    for u in np.arange(99.5, 128.0, 3.0):                                       # lights in the soffit
+        for v in (-6.4, -5.2):
+            d.box(sf.LAMP, u - 0.12, u + 0.12, v - 0.12, v + 0.12, zu - 0.01, zu + 0.02, (255, 250, 236), skip=("+z",))
+    f = _verso_sud(P)
+    u0, h = f.L / 2, 2.3
+    for s in (f, lato(f.b, f.a)):                                               # the name: letters that stand free on the edge
+        s.fill(d, A, "nome", box(u0 - 11.6, zo + 0.02, u0 + 11.6, zo + h), -0.35 if s is f else 0.45, sk.CUT)
+    for x in np.linspace(u0 - 10.4, u0 + 10.4, 8):
+        k.tube(m, [(*f.uv(x, -0.5), zo - 0.05), (*f.uv(x, -0.5), zo + 1.5)], 0.03, (210, 208, 200), 5)
+    # the glass box of the restaurant and its neighbours
     V = k.ccw(VETRO)
     for e in sides(V):
         if e.n[1] > 0.5:
             continue
         gz = z(*e.uv(e.L / 2, 1.0))
-        c.vetrine(m, d, A, e, gz + 0.1, 259.3 - gz - 0.1, ("ristoro", "s1", "ristoro2"), 0.05, e.L - 0.05, 2.7, 0.1)
-        bx(m, e, -0.1, e.L + 0.1, 259.25, 260.25, (178, 182, 186), 0.12, 0.0)
+        c.vetrine(m, d, A, e, gz + 0.1, zu - gz - 0.2, ("ristoro", "s1", "ristoro2"), 0.05, e.L - 0.05, 2.7, 0.1)
+        bx(m, e, -0.05, e.L + 0.05, zu - 0.12, zu + 0.1, CREMA, 0.08, 0.0)
         e.box(m, 0, e.L, gz - 1.0, gz + 0.12, SCURO, 0.0, -0.1, CEM)
-    m.poly_flat(METAL, V, 260.2, True, (150, 152, 152))
-    c.insegna(m, d, A, _verso_sud(V), 7.0, 259.4, 5.4, 0.7, "bistro", 0.2)
-    # the pylon: two concrete slabs, the yellow fin between them
-    for u in (125.7, 127.3):
-        g1 = z(u, -5.6)
-        sf.blocco(m, [(u, -6.6), (u + 0.95, -6.6), (u + 0.95, -4.9), (u, -4.9)], g1 - 0.6, 273.4 if u < 126 else 272.8)
-    tri = [(-4.9, 275.2), (-10.6, z(127.0, -10.6) - 0.1), (-4.9, z(127.0, -5.0) - 0.1)]
-    for f in (1, -1):
-        m.tri(METAL, [m.F.W(126.98 + f * 0.09, v, h) for v, h in tri], (f, 0, 0), [(0, 0)] * 3, (240, 232, 70))
-    for (va, za), (vb, zb) in zip(tri[:2], tri[1:]):
-        m.face(METAL, (126.89, va, za), (127.07, va, za), (127.07, vb, zb), (126.89, vb, zb), (0, za - zb, abs(vb - va)) if za > zb else (0, 0, -1), (228, 220, 60))
-    for i in range(4):                                                           # the stays to the lattice roof
-        k.tube(d, [(125.75, -5.6, 272.2 - i * 1.1), (118.4 + i * 1.6, -5.8, zt + 0.45)], 0.025, (60, 62, 64), 5)
-    # the terrace: concrete walls, white tube rails, umbrellas
+    c.insegna(m, d, A, _verso_sud(V), 7.0, zu - 0.75, 5.0, 0.62, "bistro", 0.12)
+    # the terrace: low walls, cream rails, red umbrellas
     for a, b in zip(TERRAZZA[:-1], TERRAZZA[1:]):
-        za, zb = z(*a), z(*b)
-        sf.muretto(m, a, b, za, zb, 1.0, 0.25)
-    sf.ringhiera(m, [np.array(p) + (0.0, 0.12) for p in TERRAZZA], lambda u, v: z(u, v) + 1.0, 0.32, bars=(1.0,), r=0.05, step=2.6)
-    for u, v in ((104.5, -7.8), (109.0, -7.8), (113.0, -6.9)):
-        sk.umbrella(m, u, v, z(u, v), 1.6, (128, 112, 96))
+        sf.muretto(m, a, b, z(*a), z(*b), 0.45, 0.25)
+    sf.ringhiera(m, [np.array(p) + (0.0, 0.12) for p in TERRAZZA], lambda u, v: z(u, v) + 0.45, 0.62, CREMA, bars=(1.0, 0.5), r=0.035, step=2.0)
+    for u, v in ((104.5, -8.7), (109.0, -8.7), (112.4, -8.5)):
+        sk.umbrella(m, u, v, z(u, v), 1.6, (178, 52, 44))
+    rng = np.random.default_rng(3)
+    for u, v in ((99.0, -9.4), (127.2, -9.4)):                                   # planters, a white post in each, the plants round it
+        g = z(u, v)
+        sf.blocco(m, [(u - 0.9, v - 0.9), (u + 0.9, v - 0.9), (u + 0.9, v + 0.9), (u - 0.9, v + 0.9)], g - 0.4, g + 0.75, CREMA)
+        m.box(METAL, u - 0.09, u + 0.09, v - 0.09, v + 0.09, g + 0.7, 263.6, CREMA, skip=("-z",))
+        for a in (0.0, 60.0, 120.0):
+            t = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+            for sg in (1, -1):
+                e = lato(np.array([u, v]) - sg * t * 1.5, np.array([u, v]) + sg * t * 1.5)
+                x = rng.uniform(0, 1)
+                e.panel(d, RAMPI, Polygon([(1.0, g + 0.75), (2.0, g + 0.75), (3.0, 264.2), (0.0, 264.2)]), WHITE, 0.0, uvs=lambda s_, zz, x=x: (x + s_ / 12.0, 0.45 + (zz - g) / 18.0))
 
 
 def _verso_sud(P):
@@ -400,28 +459,23 @@ def _verso_sud(P):
 
 
 def torre(m, d, A, z):
-    """The black tower of the name, six-sided, with the white ring of boards."""
+    """The tower: a six-sided red shaft, the white ring, the red head that was put back in September 2026."""
     cx, cy = TORRE
     hexa = lambda r: [(cx + r * math.cos(math.radians(60 * i)), cy + r * math.sin(math.radians(60 * i))) for i in range(6)]
-    for i, e in enumerate(sides(hexa(FUSTO))):
-        e.panel(m, METAL, box(0, 254.5, e.L, 290.0), ANTRACITE)
-        e.box(d, 0.0, 0.05, 254.5, 290.0, (34, 36, 40), 0.02, 0.0, METAL)
-        if i in (0, 3, 4):                                                     # the letters, from the bottom up
-            u0, v0, u1, v1 = A.uv("nome")[0] + A.uv("nome")[2]
-            x0, z0, w, h = e.L / 2 - 1.12, 262.4, 2.24, 17.2
-            e.panel(d, sk.CUT, box(x0, z0, x0 + w, z0 + h), WHITE, 0.06, uvs=lambda x, zz: (u0 + (zz - z0) / h * (u1 - u0), v1 - (x - x0) / w * (v1 - v0)))
-    m.poly_flat(METAL, hexa(FUSTO), 290.0, True, (70, 72, 76))
-    H = hexa(ANELLO)
-    for i, e in enumerate(sides(H)):
-        bx(m, e, 0, e.L, 281.0, 284.6, (238, 238, 236), 0.0, -0.3)
-        e.fill(d, A, ("cb", "fusto_b", "mmm", "tigata", "coup_b", "dinner")[i], box(0.5, 281.7, e.L - 0.5, 283.9), 0.012)
-    m.poly_flat(METAL, H, 284.6, True, (120, 122, 124))
-    m.poly_flat(METAL, H, 281.0, False, (60, 62, 66))
-    for a, r, h in ((0.3, 0.0, 294.4), (1.4, 1.2, 292.6), (3.4, 1.2, 292.6), (5.4, 1.2, 292.6)):
+    A0, B0 = sides(hexa(FUSTO)), sides(hexa(ANELLO))
+    for e, f in zip(A0, B0):
+        e.panel(m, PAN, box(0, 254.5, e.L, 280.6), ROSSO, uvs=lambda x, zz: (x / e.L * 0.5, (zz - 280.6) / 10.0))
+        # the corbel under the head
+        m.face(METAL, (*e.a, 280.6), (*e.b, 280.6), (*f.b, 281.8), (*f.a, 281.8), (*e.n, -1.0), ROSSO_S)
+        bx(m, f, 0, f.L, 281.8, 284.4, CREMA, 0.0, -0.3)
+        f.panel(m, PAN, box(0, 284.4, f.L, 289.6), ROSSO, uvs=lambda x, zz: (x / f.L * 0.5, (zz - 289.6) / 10.0))
+        c.coping(m, f, 289.4, 289.75, ROSSO_S, 0.35, 0.05)
+    m.poly_flat(METAL, hexa(ANELLO), 289.5, True, (120, 84, 76))
+    for a, r, h in ((0.3, 0.0, 293.8), (1.4, 1.2, 292.0), (3.4, 1.2, 292.0), (5.4, 1.2, 292.0)):
         p = (cx + r * math.cos(a), cy + r * math.sin(a))
-        k.tube(m, [(*p, 290.0), (*p, h)], 0.07, (150, 154, 156), 7)
+        k.tube(m, [(*p, 289.5), (*p, h)], 0.07, (150, 154, 156), 7)
         if r:
-            m.box(METAL, p[0] - 0.13, p[0] + 0.13, p[1] - 0.13, p[1] + 0.13, 290.9, h - 0.1, (226, 228, 228))
+            m.box(METAL, p[0] - 0.13, p[0] + 0.13, p[1] - 0.13, p[1] + 0.13, 290.4, h - 0.1, (226, 228, 228))
 
 
 def cortile_alto(m, d, A, z):
@@ -509,7 +563,7 @@ def _quota_rampa(P, u, v):
 
 def annessi(m, d, A, z):
     """The low houses by Viale Serfontana and the cooling yard on the west side."""
-    for (P, top), col in ((ANNESSO, (150, 142, 130)), (PUNTA, (176, 172, 162))):
+    for (P, top), col in ((ANNESSO, (176, 108, 94)), (PUNTA, (176, 108, 94))):
         for e in sides(P):
             base = min(z(*e.uv(x, 0.4)) for x in np.linspace(0.1, e.L - 0.1, 4)) - 0.8
             sf.cemento(m, e, base, top, col=tuple(min(255, int(q * 1.3)) for q in col))
@@ -606,33 +660,13 @@ def textures():
     rng = np.random.default_rng(1974)
 
     def fill(A, rng):
-        A.put("nome", sf.scritta_libera("Serfontena", 1180, 152, GIALLO, (22, 22, 24), 190))
-        A.put("grande", sf.scritta_libera("Serfontena", 1240, 222, GIALLO, (24, 24, 26), 226, stroke=7))
+        A.put("nome", _nome())
+        for key, text, fg, size in (("w_douglas", "Douglass", (0, 150, 160), 66), ("w_berska", "Berska", (40, 40, 42), 70), ("w_mmn", "MMN MIGRUS", (236, 104, 16), 52), ("w_hn", "H&N", (206, 20, 34), 84),
+                                    ("w_coup", "coup", (240, 104, 16), 92), ("w_pull", "PULL&BEER", (36, 36, 38), 54), ("w_cb", "C&B", (196, 30, 44), 82), ("w_ubz", "UBZ", (196, 24, 34), 84),
+                                    ("w_tigata", "Tigatà", (0, 112, 176), 76), ("w_fusto", "Fusto", (222, 36, 40), 84), ("w_dosen", "DOSENBECK", (12, 96, 72), 50),
+                                    ("w_disconto", "Inter Disconto", (204, 22, 34), 42), ("w_noeplanet", "NOEPLANET", (120, 84, 50), 52), ("w_fai", "FAI+GIARDINO", (30, 120, 60), 42)):
+            A.put(key, c.scritta(text, 330, 123, (250, 250, 247), fg, size, INTER_BL))
         A.put("mmm", c.scritta("MMN MIGRUS", 330, 100, WHITE, (240, 122, 20), 62, INTER_BL))
-        A.put("mmm_o", sf.scritta_libera("MMN", 330, 110, (244, 140, 24), (150, 80, 10), 116, stroke=3))
-        A.put("mercatone_v", sf.scritta_libera("Mercatone MIGRUS", 380, 60, (20, 130, 92), (12, 84, 60), 42, INTER_B, stroke=2))
-        A.put("ubz", sf.scritta_libera("UBZ", 330, 104, (196, 24, 34), (110, 12, 18), 112, INTER_B, stroke=3))
-        A.put("mercatone", c.scritta("Mercatone MIGRUS", 380, 64, WHITE, (20, 130, 92), 40, INTER_B))
-        A.put("casami", c.scritta("casamì  &  interni", 300, 64, (20, 128, 122), WHITE, 34, INTER_B))
-        A.put("dosen", c.scritta("DOSENBECK", 340, 66, WHITE, (12, 96, 72), 46, INTER_B))
-        A.put("disconto", c.scritta("Inter\nDisconto", 300, 114, (204, 22, 34), WHITE, 48, INTER_B))
-        A.put("mondo", c.scritta("GIRI DEL MONDO", 300, 76, WHITE, (30, 150, 176), 34, INTER_B))
-        im = Image.new("RGBA", (96, 96), (244, 246, 244, 255))
-        q = ImageDraw.Draw(im)
-        q.rectangle([36, 12, 60, 84], fill=(16, 130, 70))
-        q.rectangle([12, 36, 84, 60], fill=(16, 130, 70))
-        A.put("croce", im)
-        A.put("fusto", sf.scritta_libera("Fusto", 330, 110, (232, 40, 40), (130, 16, 20), 112, stroke=3))
-        A.put("fusto_b", c.scritta("Fusto", 240, 110, WHITE, (222, 36, 40), 78, INTER_BL))
-        A.put("viaggi", c.scritta("KUONO viaggi", 300, 70, (40, 130, 180), WHITE, 38, INTER_B))
-        A.put("cb", c.scritta("C&B", 200, 134, (58, 60, 66), WHITE, 82, INTER_BL))
-        A.put("coup", sf.scritta_libera("coup", 330, 108, (240, 110, 20), (150, 60, 8), 118, stroke=3))
-        A.put("coup_b", c.scritta("coup", 240, 110, WHITE, (240, 104, 16), 84, INTER_BL))
-        A.put("tigata", c.scritta("Tigatà", 400, 96, (0, 112, 176), WHITE, 76, INTER_BL))
-        A.put("noeplanet", c.scritta("NOEPLANET", 400, 96, (214, 200, 180), (30, 28, 26), 60, INTER_BL))
-        A.put("dinner", c.scritta("DINNER", 240, 110, (206, 18, 30), WHITE, 56, INTER_BL))
-        A.put("maier", c.scritta("M+G\nMAIER & GAGGIA", 300, 160, WHITE, (30, 54, 130), 56, INTER_B))
-        A.put("clock", c.scritta("CLOCKHAUS", 300, 76, WHITE, (40, 42, 48), 40, INTER_B))
         A.put("fai", c.scritta("FAI+GIARDINO", 340, 100, WHITE, (30, 120, 60), 44, INTER_BL))
         A.put("fai_l", c.scritta("FAI + GIARDINO MIGRUS", 820, 68, WHITE, (30, 120, 60), 54, INTER_BL))
         A.put("bistro", c.scritta("RISTORANTE", 400, 52, (60, 64, 70), WHITE, 34, INTER_B))
@@ -646,11 +680,26 @@ def textures():
         A.put("ristoro2", k.vetrina(190, 210, rng, frame=(90, 96, 102), panes=2))
         for i in range(4):
             A.put(f"g{i}", fogliame(rng, i))
-        im = c.grata(1024, 100, 10, GIALLO)
-        A.put("traliccio", im)
         c.negozi(A, rng)
     A = c.atlante(rng, fill)
-    return sf.files_of(A, rng), A
+    files = sf.files_of(A, rng)
+    files["rampi"], files["rete"] = sf.rampicanti_im(rng), sf.rete_im()
+    return files, A
+
+
+def _nome():
+    """The name in wide white letters, their grey sides below and to the right."""
+    im = Image.new("RGBA", (1560, 156), (214, 212, 206, 0))
+    q = ImageDraw.Draw(im)
+    f = k.font(INTER_BL, 158)
+    w = [q.textlength(ch, font=f) for ch in "SERFONTENA"]
+    gap = (1540 - sum(w)) / 9
+    for dx, col in ((5, (150, 150, 146, 255)), (0, (252, 252, 249, 255))):
+        x = 4.0
+        for ch, a in zip("SERFONTENA", w):
+            q.text((x + dx, 78 + dx), ch, font=f, fill=col, anchor="lm")
+            x += a + gap
+    return im
 
 
 def _p_tetto():
