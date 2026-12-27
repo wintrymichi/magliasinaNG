@@ -3359,3 +3359,25 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   streamer's watchMemory (fixed in 6eb41c3c). First look at the time between the long frames: a fixed step is a timer, not the map.
 - tests/sim_stream.lua: COST (every engine call takes its time, a slow frame moves a fast car farther), ROUTE (a real road), HITCH (one
   long frame). tests/test_window_speed.py drives a made-up level at 250 and 350 km/h; it fails on the old streamer.
+## The dome of Chiasso that hung in the air (`chiasso_cupola.py`, part of the step `chiasso`, 2026-12-27)
+
+- swissBUILDINGS3D gives the wall of the round hall at (12944, -16810), zone ti_2_m3, only as a band of 3 m at the eaves, 8 m over the ground.
+  The band's foot was read from the finished level and the wall goes on from there; the piers and the doors are made up.
+- Walls that hang are common in the survey and nearly always right (penthouses, stair heads): a first count found 358 in this zone, 48 with nothing right
+  under their foot. Only this one is large and over open ground, so it got a wall of its own and no general rule.
+- **A shape drawn in level coordinates with `Frame((0, 0), ...)` gets the position (0, 0)**: render3d leaves it out, because it looks at the position. Take the frame's
+  origin in the middle of the building.
+- `Mesh.quad` keeps the corners as given and a wrong turn makes the wall invisible from outside: `Mesh.face` turns them by the normal.
+- A trial in a shell needs the zone's environment (`MAGLIASO_ZONE`), or `LEVEL_NAME` is the one of the last zone and the step does not find the level.
+- render3d draws a `.cdae` without its vertex colours: piers and doors look white after a swap, right in the `.dae` before it. The colours are in the file
+  (`cdae.read(f)["meshes"][i]["colors"]`).
+
+## AI lines beside the islands of a roundabout (2026-12-27, seen in the game test of version 2, not changed)
+
+- At the roundabout by the LAC (ti_1_0, 6147,892) and in about 30 other places of a city zone the AI line of an arm parts into `_i1` and `_j1` ON the nose of the
+  island (1 to 2 m of line over it), and both pieces end in the one node on the ring. The way from the ring into `_j1` is then a turn of more than 90 degrees
+  within 6 m: a test car that follows the nodes at more than walking pace cuts over the island. The carriageway itself is wide enough and free.
+- It is `islands.island_lanes` that splits so. A change needs new zones (the AI lines are part of the build): do it with the next full build. The two points: start
+  the split before the nose, and join the exit piece to the ring 5 to 8 m earlier than the entry piece.
+- Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
+  the test route ran along the middle of the two-way road.

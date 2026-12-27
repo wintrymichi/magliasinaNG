@@ -8,6 +8,7 @@ import shapely
 import case_kit
 import chiasso
 import chiasso_corso
+import chiasso_cupola
 import chiasso_dogana
 import chiasso_kit as ck
 import chiasso_nord
@@ -15,7 +16,7 @@ import chiasso_piazza
 import luoghi
 import zone_steps
 
-MODULES = {"dogana": chiasso_dogana, "corso": chiasso_corso, "piazza": chiasso_piazza, "nord": chiasso_nord}
+MODULES = {"dogana": chiasso_dogana, "corso": chiasso_corso, "piazza": chiasso_piazza, "nord": chiasso_nord, "cupola": chiasso_cupola}
 
 
 class Flat:
@@ -43,6 +44,17 @@ def test_every_part_builds(name):
         for mesh in (b.m, b.d):
             for mat, L in mesh.parts.items():
                 assert np.isfinite(np.asarray(L[0])).all(), (P.__name__, mat)
+
+
+def test_the_dome_stands_on_the_ground():
+    S = chiasso_cupola.sides()
+    c = np.mean([p[:2] for p, *_ in S], 0)
+    assert max(ln for *_, ln in S) < 8.0 and all(n @ (p[:2] - c) > 0 for p, _, n, _ in S)
+    b = chiasso_cupola.Wall()
+    b.m, b.d = case_kit.Mesh(b.F), case_kit.Mesh(b.F)
+    b.build(None, Flat())
+    z = np.concatenate([np.asarray(L[0]).reshape(-1, 3) for L in b.m.parts.values()])[:, 2]
+    assert z.min() < 231.5 and z.max() > 241.0                               # from under the ground to the survey's band
 
 
 def test_the_new_fronts_are_kept_from_case_auto():
