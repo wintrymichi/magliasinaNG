@@ -3226,9 +3226,9 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   are worth nothing.
 - **A player: jerks on the A2 at Lugano towards Grancia, and every texture blurred as soon as they start, the car's dashboard too (2026-12-27).** Read from two
   pictures and the text (the video's host is closed to the cloud): the blurred direction signs and dashboard fit a graphics card with its memory full; not
-  measured. Shapes round the car, summed from the slices (vertices and indices, MB): Paradiso 1,108, Grancia 1,232, Lugano centre 2,882; with VIEW_K 2 and
-  a radius of 4 tiles 648, 709, 1,941. On top 31 large atlases kept loaded (~0.76 GB) and up to 400 MB of shop signs. The preset "light" existed, but only in a
+  measured. Shapes round the car, summed from the slices (vertices and indices, MB): A2 at Paradiso (4950, -990) 1,497, at Grancia (4590, -2127) 1,240, Lugano centre 2,882. On top 31 large atlases kept loaded (~0.76 GB) and up to 400 MB of shop signs. The preset "light" existed, but only in a
   settings file no player opens, and it kept all of that. Now: `auto` is the default and gives `light` to cards below 9.5 GB; `light` caps the houses at
   4 tiles, their details and walls too, and keeps no atlas; past 85 % of the card's memory the kept textures are let go (stream.lua watchMemory).
-  The player's card has perhaps 4 GB (michi, 27.12): light keeps 752, 814 and 2,129 MB of shapes at the three places, too much; the preset `compact` (below 6.5 GB)
-  270, 311 and 724. Whether that fits 4 GB with the game's own share is not known. To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
+  The player's card has perhaps 4 GB (michi, 27.12): light keeps 1,157, 833 and 2,129 MB of shapes at the three places, too much; the preset `compact` (below 6.5 GB)
+  504, 324 and 724. (The first points were guessed and lay beside the motorway:
+  take test points from the AI roads, percorsi_strade.json.) Whether that fits 4 GB with the game's own share is not known. To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
