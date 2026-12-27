@@ -184,3 +184,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   60 s everywhere. Wait 60 s in a town, or it looks like a missing texture.
 - The owner closed the game that the test had just started: tell them the minute it starts, not only that it is coming.
 - The session on the PC takes a tapped card or a relayed message as no permission to close the owner's programs. Ask the owner to close them.
+- **A route worked out from the AI roads took a lane under an arcade (Ascona, 2026-12-27)**: shortest time over all roads from drivability 0.45, so it left the street (tlm_3392, 0.8) for a
+  3 m lane beside it (tlm_6404, 0.5), the car hit a pillar and the map got the blame. For a drive with a car take drivability 0.75 and more, and look at the road's name before
+  calling a place broken. The script driver also has to slow down before the bends (70 km/h into a hairpin hit the wall).
