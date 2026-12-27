@@ -42,7 +42,7 @@ class Vetro(VC):
     WEST = vuv((5940.9, 249.4), (5944.5, 229.2), (5961.0, 235.6), (5963.2, 226.0), (5963.2, 190.5))
     P = vuv((5963.2, 190.5), (5987.1, 190.5), (5987.4, 249.0), (5986.0, 253.8), (5983.4, 258.4), (5979.4, 261.8), (5974.6, 263.6), (5970.0, 263.2), (5966.6, 262.0),
             (5939.8, 251.9), (5944.5, 229.0), (5961.0, 235.6), (5963.2, 226.0))
-    GROW = 1.5
+    GROW = 2.6
 
     def draw(self, m, d, A):
         rng = np.random.default_rng(5)
@@ -105,29 +105,31 @@ class Vetro(VC):
 
 # ================================================================== the row on the road: arcade, old hotel, flats
 RC, RX, ruv = place((6025.0, 160.0), 262.0, 312.0)
-CREAMY, TRIM = (236, 224, 176), (244, 242, 234)
+CREAMY, TRIM = (238, 210, 152), (226, 230, 234)
 
 
 class Portici(RC):
-    """The house with the round arches, a bank below and three floors over it, urns on the gable."""
+    """The corner house: an arcade on round columns before the bank, its terrace with the iron railing over it, two floors,
+    the attic with the small gable and the urns to the north."""
+    DEEP = 2.0
     P = ruv((6006.2, 169.6), (6021.6, 173.0), (6008.9, 194.6), (6001.0, 191.6))
-    GROW = 1.0
+    GROW = 2.6
 
     def draw(self, m, d, A):
         P, fl = gk.ccw(self.P), 272.85
         ze = 286.4
-        roof = gk.eaves(P, ze, 0.45, 0.55)
+        roof = gk.eaves(P, ze, 0.45, 0.85)
         for s in gk.sides(P):
             low = min(self.g(*s.uv(q, 0.3)) for q in (0.3, s.L / 2, s.L - 0.3)) - 0.9
             road, head, back = s.n[0] > 0.7, s.n[1] > 0.7, s.n[0] < -0.7
             n = max(1, int(round(s.L / 3.45)))
             ops, X = [], [s.L * (i + 0.5) / n for i in range(n)]
             if road or head:
-                ops += [(arch(x, fl + 0.02, 2.55, 4.0, 1.2), "vetrina_a" if i % 2 else "vetrina_b") for i, x in enumerate(X)]
+                ops += [(rect(x, fl + 0.75, 1.9, 2.6), "vetrina_a" if i % 2 else "vetrina_b") for i, x in enumerate(X)] if road else [(rect(s.L / 2, fl + 0.02, 3.4, 3.3), "vetrina_b")]
             else:
                 ops += windows(s, fl + 1.0, n, 1.2, 1.8, "pers_v")
             for z, h in ((278.15, 2.3), (281.75, 2.2)):
-                ops += [(rect(x, z, 1.1, h), "pers_v") for x in X]
+                ops += [(rect(x, z, 1.2, h), "fin_g" if (road or head) and k % 3 else "pers_g") for k, x in enumerate(X)]
             if not head:
                 ops += [(rect(x, 285.05, 0.9, 0.75), "fin_c") for x in X]
             gk.wall(m, d, A, s, roof.under(s, low, 0.12), ops, CREAMY, PLASTER, reveal=0.24, zones=((low, 277.25, TRIM, PLASTER),))
@@ -137,27 +139,78 @@ class Portici(RC):
                     s.plate(d, box(x0 - 0.16, z0 - 0.05, x1 + 0.16, z1 + 0.16).difference(g), pl(TRIM), 0.0, 0.05)
                     s.box(d, x0 - 0.3, x1 + 0.3, z1 + 0.16, z1 + 0.3, pl(TRIM), 0.18, mat=PLASTER)
             if road or head:
-                for i, x in enumerate(X):                       # grey stripes on the piers, keystones
-                    for q in np.arange(fl + 0.4, fl + 2.7, 0.62):
-                        for a in ((x - 1.72, x - 1.3), (x + 1.3, x + 1.72)):
-                            s.box(d, max(a[0], 0), min(a[1], s.L), q, q + 0.3, pl((176, 178, 178)), 0.045, mat=PLASTER)
-                    s.box(d, x - 0.17, x + 0.17, fl + 3.95, fl + 4.35, pl((214, 212, 204)), 0.12, mat=PLASTER)
+                for q in np.arange(fl + 0.3, fl + 3.9, 0.84):     # grey stripes on the wall behind the columns
+                    g = box(0, q, s.L, q + 0.42).difference(shapely.unary_union([o.buffer(0.08, join_style="mitre") for o, _ in ops if o.bounds[1] < 277]))
+                    s.panel(m, PLASTER, g, pl((150, 156, 164)), 0.012)
+                for i, x in enumerate(X):
                     if i % 2 == 0 or head:
-                        iron_balcony(m, d, A, s, x - 1.0, x + 1.0, 278.1)
-                        iron_balcony(m, d, A, s, x - 0.95, x + 0.95, 281.7)
-                s.box(m, 0.4, s.L - 0.4, fl + 4.42, fl + 4.95, (250, 250, 250), 0.09, 0.0, METAL)
-                w = min(4.6, s.L - 1.0)
-                s.fill(d, A, "banca", box(s.L / 2 - w / 2, fl + 4.45, s.L / 2 + w / 2, fl + 4.92), 0.1)
+                        iron_balcony(m, d, A, s, x - 1.05, x + 1.05, 281.7)
+            if head:
+                s.box(m, s.L / 2 - 2.0, s.L / 2 + 2.0, fl + 3.35, fl + 4.1, (34, 36, 40), 0.12, 0.0, METAL)
+                s.fill(d, A, "banca", box(s.L / 2 - 1.8, fl + 3.42, s.L / 2 + 1.8, fl + 4.02), 0.13)
             for z, h, o in ((277.25, 0.22, 0.12), (281.25, 0.16, 0.08), (286.0, 0.35, 0.3)):
                 s.box(m, -0.1, s.L + 0.1, z, z + h, pl(TRIM), o, mat=PLASTER)
             if head:
-                m.blob(SMOOTH, m.F.W(*s.uv(0.4, 0.1), 287.2), (0.3, 0.3, 0.42), hue(SMOOTH, STONE), np.random.default_rng(0), 8)
-                m.blob(SMOOTH, m.F.W(*s.uv(s.L - 0.4, 0.1), 287.2), (0.3, 0.3, 0.42), hue(SMOOTH, STONE), np.random.default_rng(0), 8)
+                self.attic(m, d, A, s)
         roof.build(m, TILES, (186, 118, 88), th=0.18, trim=(150, 146, 136), soffit=(206, 200, 186))
         s = by(P, (1, 0.4))[0]
         for q in (0.2, 0.38, 0.56, 0.74):
             gk.dormer(m, d, A, roof, s.uv(s.L * q, -1.4), s.n, 1.2, 1.15, "fin_c", 0.45, TILES, (186, 118, 88), "shed", cheek=(230, 222, 190))
-        gk.chimney(m, -18.0, 22.5, 287.6, 290.4, 0.7, 0.7)
+        gk.chimney(m, -14.0, 17.5, 287.6, 290.4, 0.7, 0.7)
+        self.arcade(m, d, A, P, fl)
+
+    @staticmethod
+    def attic(m, d, A, s):
+        """The front over the eaves to the north: three windows under a small gable, an urn on each side."""
+        c = s.L / 2
+        g = Polygon([(c - 1.9, 286.4), (c + 1.9, 286.4), (c + 1.9, 288.5), (c, 289.5), (c - 1.9, 288.5)])
+        gk.wall(m, d, A, s, g, [(rect(c + x, 286.95, 0.85, 1.35), "fin_g") for x in (-1.15, 0.0, 1.15)], TRIM, PLASTER, reveal=0.12, o=0.1)
+        Side(s.b, s.a).panel(m, PLASTER, shapely.affinity.scale(g, -1, 1, origin=(c, 0)), pl(TRIM), 0.3)
+        s.plate(m, Polygon([(c - 2.2, 288.4), (c + 2.2, 288.4), (c, 289.75)]).difference(Polygon([(c - 1.5, 288.55), (c + 1.5, 288.55), (c, 289.45)])), pl(TRIM), -0.35, 0.3)
+        for a, b in ((0.1, c - 1.9), (c + 1.9, s.L - 0.1)):
+            s.box(m, a, b, 286.4, 287.25, pl(TRIM), 0.1, -0.2, PLASTER)
+        for x in (0.45, s.L - 0.45):
+            for z, r in ((287.35, (0.16, 0.16, 0.14)), (287.75, (0.28, 0.28, 0.36)), (288.2, (0.13, 0.13, 0.16))):
+                m.blob(SMOOTH, m.F.W(*s.uv(x, -0.05), z), r, hue(SMOOTH, STONE), np.random.default_rng(0), 8)
+
+    def arcade(self, m, d, A, P, fl):
+        """Flat round arches on columns along the road and round the head, the terrace on them."""
+        R = [s for s in gk.sides(P) if s.n[0] > 0.7][0]
+        H = [s for s in gk.sides(P) if s.n[1] > 0.7][0]
+        Q = Polygon(P).buffer(self.DEEP, join_style="mitre")
+        S = gk.sides(np.array(Q.exterior.coords)[:-1])
+        r, h = [s for s in S if s.n @ R.n > 0.99][0], [s for s in S if s.n @ H.n > 0.99][0]
+        # the outer line: from the south end of the road side round the corner to the west end of the head
+        ends = [R.uv(0.0 if R.uv(0.0)[1] < R.uv(R.L)[1] else R.L, self.DEEP), max((r.a, r.b), key=lambda p: p[1]), H.uv(0.0 if H.uv(0.0)[0] < H.uv(H.L)[0] else H.L, self.DEEP)]
+        zt = 277.35
+        for a, b, w, n in ((ends[0], ends[1], R, 7), (ends[1], ends[2], H, 2)):
+            s = Side(a, b)
+            s = s if s.n @ w.n > 0 else Side(b, a)
+            k = s.L / n
+            holes = shapely.unary_union([arch(k * (i + 0.5), fl - 1.0, k - 0.36, 4.95, 1.15) for i in range(n)])
+            g = box(0, fl + 2.55, s.L, zt).difference(holes)
+            s.plate(m, g, pl(TRIM), -0.32, 0.0)
+            Side(s.b, s.a).panel(m, PLASTER, shapely.affinity.scale(g, -1, 1, origin=(s.L / 2, 0)), pl(TRIM), 0.32)
+            for i in range(n + 1):
+                p = s.uv(min(max(k * i, 0.17), s.L - 0.17), -0.16)
+                z = self.g(*p)
+                W = m.F.W
+                m.tube(SMOOTH, [W(*p, z - 0.4), W(*p, fl + 0.5)], 0.24, hue(SMOOTH, TRIM), 8)
+                m.tube(SMOOTH, [W(*p, fl + 0.5), W(*p, fl + 2.45)], 0.15, hue(SMOOTH, TRIM), 10)
+                m.box(SMOOTH, p[0] - 0.22, p[0] + 0.22, p[1] - 0.22, p[1] + 0.22, fl + 2.42, fl + 2.6, hue(SMOOTH, TRIM))
+                if 0 < i < n:
+                    d.blob(SMOOTH, W(*s.uv(k * i, 0.06), fl + 3.5), (0.2, 0.2, 0.26), hue(SMOOTH, TRIM), np.random.default_rng(0), 7)
+            iron_rail(d, s, 0.0, s.L, zt)
+        G = Q.intersection(Polygon([ends[0], ends[1], ends[2], H.uv(0.0 if H.uv(0.0)[0] < H.uv(H.L)[0] else H.L, 0), max((R.a, R.b), key=lambda p: p[1]), min((R.a, R.b), key=lambda p: p[1])]).buffer(0.02))
+        slab(m, G.difference(Polygon(P)), zt, 0.18, TRIM, PLASTER, tile=4.0)
+
+
+def iron_rail(d, s, a, b, z, col=(46, 48, 50)):
+    """A wrought iron railing on the edge of a terrace."""
+    for k in (0.08, 0.98):
+        s.box(d, a, b, z + k, z + k + 0.035, col, -0.05, -0.08, METAL)
+    for i, x in enumerate(np.arange(a, b, 0.2)):
+        s.box(d, x - 0.009, x + 0.009, z + (0.0 if i % 8 == 0 else 0.08), z + 1.0, col, -0.055, -0.073, METAL)
 
 
 def iron_balcony(m, d, A, s, a, b, z, out=0.95, col=(46, 48, 50)):
@@ -177,11 +230,11 @@ class Vittoria(RC):
     """The old grand hotel: yellow with white mouldings, a mansard with the red turret, the white pavilion on the road."""
     P = ruv((6007.0, 166.2), (6014.6, 139.4), (6029.6, 143.4), (6023.2, 170.4))
     MORE = (ruv((6023.6, 171.8), (6033.5, 171.8), (6043.0, 156.0), (6031.0, 143.6), (6029.0, 144.0)),)
-    GROW = 1.1
+    GROW = 2.6
 
     def draw(self, m, d, A):
         P, fl = gk.ccw(self.P), 273.1
-        col = (240, 220, 150)
+        col = (242, 212, 144)
         z1, z2, zt = 277.6, 291.6, 295.3
         for s in gk.sides(P):
             low = min(self.g(*s.uv(q, 0.3)) for q in (0.3, s.L / 2, s.L - 0.3)) - 0.9
@@ -228,12 +281,16 @@ class Vittoria(RC):
         gk.wall(m, d, A, s, g, ops, col, PLASTER, reveal=0.15, o=0.12)
         s.plate(m, g.difference(g.buffer(-0.3)), pl(TRIM), 0.12, 0.3)
         Side(s.b, s.a).panel(m, PLASTER, shapely.affinity.scale(g, -1, 1, origin=(c, 0)), pl((226, 224, 214)), 0.25)
-        a, b = s.uv(c - 1.9, -0.6), s.uv(c + 1.9, -4.4)
-        T = [s.uv(c - 1.9, -0.6), s.uv(c + 1.9, -0.6), s.uv(c + 1.9, -4.4), s.uv(c - 1.9, -4.4)]
-        gk.Roof(T, [(p, q, 295.6, 2.6) for p, q in zip(gk.ccw(T), np.roll(gk.ccw(T), -1, 0))] + [(T[0], T[1], 299.5, 0.0)], 0.1).build(m, TILES, (168, 60, 48), th=0.1, trim=(120, 60, 50))
-        for p in T:
-            m.box(METAL, p[0] * 0.55 + (a[0] + b[0]) * 0.225 - 0.05, p[0] * 0.55 + (a[0] + b[0]) * 0.225 + 0.05, p[1] * 0.55 + (a[1] + b[1]) * 0.225 - 0.05,
-                  p[1] * 0.55 + (a[1] + b[1]) * 0.225 + 0.05, 299.4, 300.3, (120, 60, 50))
+        T = gk.ccw(ruv((6019.6, 153.2), (6026.0, 154.9), (6024.4, 162.0), (6018.0, 160.3)))    # the red pyramid, a board on its top
+        E = list(zip(T, np.roll(T, -1, 0)))
+        gk.Roof(T, [(p, q, 295.2, 1.55) for p, q in E] + [(T[0], T[1], 299.3, 0.0)], 0.1).build(m, TILES, (176, 62, 50), th=0.12, trim=(120, 60, 50))
+        u, v = np.mean(T, 0)
+        for x in (-2.2, 2.2):
+            q = np.array((u, v)) + s.d * x
+            m.box(METAL, q[0] - 0.05, q[0] + 0.05, q[1] - 0.05, q[1] + 0.05, 297.0, 300.9, (90, 92, 94), skip=("-z",))
+        for r in (Side((u, v) - s.d * 2.7, (u, v) + s.d * 2.7), Side((u, v) + s.d * 2.7, (u, v) - s.d * 2.7)):
+            r.box(m, 0, r.L, 299.7, 300.9, (238, 238, 234), 0.07, 0.0, METAL)
+            r.fill(d, A, "tetto_v", box(0.1, 299.78, r.L - 0.1, 300.82), 0.085)
         s.fill(d, A, "vittoria", box(c - 4.6, z1 + 3.0, c + 4.6, z1 + 3.55), 0.13, CUT)
         self.pavilion(m, d, A, fl, z1)
 
@@ -254,7 +311,7 @@ class Vittoria(RC):
                     p = s.uv(1.2 + i * 2.4, 1.7)
                     gg.table(d, p[0], p[1], self.g(*p) + 0.02, 0.2 * i, (120, 96, 74), (62, 60, 58))
                 a, b = s.uv(0.3, 3.9), s.uv(s.L - 0.3, 3.9)
-                cz.hedge(d, [a, b], min(self.g(*a), self.g(*b)), 0.9, np.random.default_rng(2), 0.6)
+                cz.hedge(d, [a, b], self.g, 0.9, np.random.default_rng(2), 0.6)
         slab(m, Polygon(Q).buffer(0.25, join_style="mitre"), z1 - 0.35, 0.28, (236, 234, 226), under=(226, 224, 216))
         glass_rail(m, d, [tuple(p) for p in Q[1:]] if False else [tuple(q) for q in Polygon(Q).buffer(0.05).simplify(0.2).exterior.coords], z1 - 0.35, 0.95, (222, 230, 230), (240, 240, 236))
 
@@ -265,7 +322,7 @@ class Terrazze(RC):
     P = ruv((6025.6, 129.8), (6033.6, 141.6), (6058.9, 121.4), (6049.6, 109.2))
     MORE = (ruv((6029.8, 143.0), (6040.2, 151.8), (6046.5, 144.8), (6055.0, 137.4), (6068.9, 128.6), (6058.9, 121.4), (6033.6, 141.6)),
             ruv((6015.6, 136.4), (6027.8, 139.6), (6032.8, 135.0), (6025.6, 129.8), (6035.2, 118.4), (6032.4, 116.8), (6028.5, 116.8), (6023.0, 119.0), (6019.0, 124.3)))
-    GROW = 0.9
+    GROW = 2.6
     ORANGE = (232, 158, 116)
 
     def draw(self, m, d, A):
@@ -361,7 +418,7 @@ class Eden(EC):
     rhythm of the windows, the corner bar, the lake terraces. "EDEM" in letters on the roof."""
     P = euv((6132.7, 103.6), (6139.2, 111.6), (6194.4, 66.6), (6187.3, 58.4))
     MORE = (euv((6120.2, 113.6), (6127.2, 121.2), (6139.2, 111.6), (6132.7, 103.6)), euv((6127.0, 121.0), (6142.4, 134.0), (6162.2, 117.6), (6158.2, 112.2), (6172.8, 100.0), (6175.0, 95.2), (6201.0, 73.8), (6194.4, 66.6), (6139.2, 111.6)))
-    GROW = 1.0
+    GROW = 2.6
 
     def draw(self, m, d, A):
         P, zb, n, h = gk.ccw(self.P), 278.9, 5, 3.2
@@ -380,10 +437,10 @@ class Eden(EC):
                 elif lake:
                     ops += [(rect(x, z + 0.06, 2.5, 2.4), "porta_f1" if (i + j) % 4 else "porta_f2") for j, x in enumerate(X)]
                 else:
-                    ops += [(rect(s.L * q, z + 0.4, 0.9, 1.7), "fin_v") for q in (0.3, 0.7)]
+                    ops += [(rect(s.L * q, z + 0.06, 2.6, 2.4), "porta_f1") for q in (0.22, 0.5, 0.78)] if head else [(rect(s.L * q, z + 0.4, 0.9, 1.7), "fin_v") for q in (0.3, 0.7)]
             if road:
                 ops += [(rect(s.L * q, self.g(*s.uv(s.L * q, 0.4)) + 0.05, 1.3, 2.5), "porta_g") for q in (0.2, 0.5, 0.82)]
-            gk.wall(m, d, A, s, box(0, zb - 0.3, s.L, zt), [o for o in ops if o[0].bounds[1] > zb - 0.2], (150, 74, 60) if head else OCHRE, PLASTER, reveal=0.2)
+            gk.wall(m, d, A, s, box(0, zb - 0.3, s.L, zt), [o for o in ops if o[0].bounds[1] > zb - 0.2], OCHRE, PLASTER, reveal=0.2)
             gk.wall(m, d, A, s, box(0, low, s.L, zb - 0.3), [o for o in ops if o[0].bounds[1] < zb - 0.2], (190, 194, 190), SMOOTH, reveal=0.3)
             if road:
                 for x in np.arange(3.0, s.L - 1, 3.0):
@@ -478,7 +535,7 @@ class EdenCitta(EC):
     windows and the wide canopy with the name."""
     P = euv((6098.6, 58.2), (6119.8, 88.2), (6129.8, 80.6), (6122.2, 70.8), (6114.6, 61.4), (6106.4, 51.6))
     MORE = (euv((6122.4, 71.2), (6129.6, 80.6), (6146.0, 67.6), (6138.7, 58.6)), euv((6108.6, 82.2), (6116.0, 91.6), (6120.0, 88.2), (6114.0, 78.0)))
-    GROW = 1.0
+    GROW = 2.6
     PINK = (232, 184, 158)
 
     def draw(self, m, d, A):
@@ -562,7 +619,7 @@ class Nuovo(NC):
     """Six floors in a grid of light concrete with bronze blinds, a canopy along the shops, the restaurant at the head,
     orange awnings over the terrace to the lake, solar panels on the roof."""
     P = nuv((6237.4, 30.2), (6244.2, 46.0), (6285.2, 27.6), (6278.1, 11.8))
-    GROW = 1.2
+    GROW = 2.6
     GRID, HEAD = (226, 206, 170), (188, 190, 184)
 
     def draw(self, m, d, A):
