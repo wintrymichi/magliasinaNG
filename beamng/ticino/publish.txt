@@ -8,6 +8,4 @@ zips=ticino-completo
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
 level=copy
-# yes: only after a run that stopped while it replaced zips (keeps its update files); take it away for the next version
-resume=yes
 stamp=2026-12-27 16:20 version 2 again: the upload of the base hung
