@@ -1,2 +1,3 @@
 # zones for ticino_all.yml: "all" (every zone of zones/ticino_plan.json) or zone names, one a line
-ti_1_0
+ti_0_3
+ti_2_m3
