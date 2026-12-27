@@ -11,7 +11,6 @@ import foppa_kit as fk
 import generoso_kit as gg
 import numpy as np
 import shapely
-import stazioni_kit as sk
 from foppa_kit import CONCRETE, COPING, FLOOR, GLASS, IRON, LASTRE, METAL, PORFIDO, SMOOTH, STONE, Polygon, Side, box, hue
 from salvatore_kit import bars_rail, beam
 

@@ -71,7 +71,7 @@ def test_the_church_has_the_measured_size(pictures):
     u, v = b.F.uv(P)
     assert abs(np.abs(v).max() - fc.R) < 0.7                      # the cylinder with its spouts
     wall = P[np.abs(np.hypot(u, v) - fc.R) < 0.01]
-    assert abs(wall[:, 2].max() - max(z for _, z in fc.RIM)) < 0.05 and P[:, 2].min() < 1520.0
+    assert abs(wall[:, 2].max() - fc.rim(30.0)) < 0.05 and P[:, 2].min() < 1520.0
 
 
 def test_the_stairs_climb_evenly_to_the_landing():
