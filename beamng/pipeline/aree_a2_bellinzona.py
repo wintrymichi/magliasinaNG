@@ -372,16 +372,18 @@ def nord_insegne(m, d, A, z):
         a.cestino(m, *p, z(*p))
 
 
+VECCHI_SUD = [(9915.8, 21363.8, 9922.4, 21375.0)]        # corners of the old restaurant on the terrace side
 SUD_B = [
     ("Stazione", c.impronta(SUD.rect(0, 0, 49.3, 25.9)), 224.5, 236.0, sud_stazione),
     ("Camion", CAMION, 225.0, 236.0, lambda m, d, A, z: None),
-    ("Ristorante", c.impronta(RIST_SUD.rect(0, 0, RL, RD), RIST_SUD.rect(37.5, 15, 82.0, 26.3)), 223.5, 240.0, sud_ristorante),
+    ("Ristorante", c.impronta(RIST_SUD.rect(0, 0, RL, RD), RIST_SUD.rect(37.5, 15, 82.0, 26.3), vecchi=VECCHI_SUD), 223.5, 240.0, sud_ristorante),
     ("Albergo", c.impronta(ALBERGO.rect(0, 0, ALBERGO.L, 11.7), ALBERGO.rect(15.5, -9.2, 32.4, 1.0)), 221.0, 243.0, albergo),
     ("Insegne", [(9845, 21370), (9847, 21370), (9847, 21372), (9845, 21372)], 225.0, 240.0, sud_insegne),
 ]
+TORRE_NORD = (11707.4, 24476.6, 11714.6, 24485.6)        # a hut under the trees: the survey took the crown for its roof, 20 m high
 NORD_B = [
     ("Stazione", c.impronta(NORD.rect(0, 0, 49.3, 25.9)), 234.0, 246.0, nord_stazione),
-    ("Ristorante", c.impronta(RIST_NORD.rect(0, 0, RL, RD)), 235.0, 252.0, nord_ristorante),
+    ("Ristorante", c.impronta(RIST_NORD.rect(0, 0, RL, RD), vecchi=[TORRE_NORD]), 235.0, 262.0, nord_ristorante),
     ("Insegne", [(11713, 24434), (11714, 24434), (11714, 24435), (11713, 24435)], 236.0, 240.0, nord_insegne),
 ]
 

@@ -101,17 +101,19 @@ def ombra(m, d, P, z0, zr, zt, holes=(), white=None):
     P = k.ccw(P)
     x = 0.0
     top = white if white else zr
+    base = 1.6 if not white else 0.0              # the concrete foot: the round head stands on the roof
     for i in range(len(P)):
         s = Side(P[i], P[(i + 1) % len(P)])
-        g = box(0, z0 + 0.4, s.L, top)
+        g = box(0, z0 + (0.4 if base else -0.1), s.L, top)
         h = [q for j, q in holes if j == i]
         for q in h:
             g = g.difference(q)
         s.panel(m, ONDA, g, WHITE, 0.0, uvs=lambda q, zz, x=x: ((x + q) / PASSO[0], (zz - top) / PASSO[1]))
-        f = box(-0.03, z0 - 1.6, s.L + 0.03, z0 + 0.4)
-        for q in h:
-            f = f.difference(q)
-        s.plate(m, f, pl((206, 206, 200)), 0.0, 0.06)
+        if base:
+            f = box(-0.03, z0 - base, s.L + 0.03, z0 + 0.4)
+            for q in h:
+                f = f.difference(q)
+            s.plate(m, f, pl((206, 206, 200)), 0.0, 0.06)
         if white:
             s.panel(m, METAL, box(0, white, s.L, zt), BIANCO)
             Side(s.b, s.a).panel(m, METAL, box(0, zr, s.L, zt), GRIGIO, -0.25)
@@ -190,6 +192,7 @@ def ovest_negozio(m, d, A, z):
     door = box(6.0, G - 0.1, 19.0, G + 3.3)
     P = ombra(m, d, CORPO_O, G, zr, zt, [(i, door)])
     ingresso(m, d, A, s, 6.0, 19.0, G)
+    a.marciapiede(m, CORPO_O, z, which=lambda x, y: x > 9034.0 and y > -15553.0)
     # the restaurant behind its ribs, towards the lorries and the pumps
     j = [n for n in range(len(P)) if P[n][0] > 9040 and P[n][1] < -15549]
     vetri(m, d, A, CORPO_O, G + 0.5, G + 3.9, j, ("bar0", "bar1", "bar2"))
@@ -212,8 +215,16 @@ def ovest_negozio(m, d, A, z):
     c.pelle(m, Side(FOTOV_O[3], FOTOV_O[0]), g - 0.5, 314.6, (170, 174, 176), c.LAMIERA, tile=(1.0, 1.0))
 
 
+# The ramp from the motorway down to the western area (the middle of the lane on OpenStreetMap: 9152,-15503 and 9156,-15510): the
+# bridges of the build begin at its end and beside it, so its right half stood 0.8 m lower, then open over the way out. Heights of the
+# carriageway around it, measured on the level (v39).
+RAMPA_O = ([(9145.4, -15497.6, 316.60), (9146.9, -15501.2, 316.56), (9148.4, -15505.6, 316.49), (9149.6, -15510.0, 316.40), (9150.6, -15514.4, 316.32), (9151.4, -15518.9, 316.25)],
+           [(9152.0, -15498.6, 316.53), (9153.8, -15501.2, 316.49), (9156.0, -15504.8, 316.38), (9157.2, -15508.4, 316.42), (9158.0, -15512.4, 316.40), (9158.4, -15518.0, 316.24)])
+
+
 def ovest_insegne(m, d, A, z):
     """The curved price pillar in its bed of stones, white globes, flags, chargers, bins."""
+    a.soletta(m, *RAMPA_O, parapet=(1, 5))
     p = np.array([9072.8, -15573.8])
     t = np.array([0.92, 0.39]) * 0.95
     a.prezzi(m, d, A, tuple(p - t), tuple(p + t), z(*p), 7.0, "pil_pb")
@@ -241,7 +252,7 @@ def est(m, d, A, z):
     campi(m, F.rect(7.0, 0.8, 24.0, W - 0.8), 319.5, F.t, 2, 0.7, 5)
     for s, x in ((F.side(F.L, W, 0, W), 3.6), (F.side(F.L, 0, F.L, W), 2.6), (F.side(0, W, 0, 0), W - 2.6), (F.side(0, 0, F.L, 0), 3.6)):
         k.letters3d(d, A, s, x, zc + 0.16, 3.2, 1.0, "ene_l", 0.68)
-    tetto_camion(m, d, A, z, CAMION_E, 319.4, (1.0, -0.13), orlo_ene, "est_camion", True, (206, 210, 212))
+    tetto_camion(m, d, A, z, CAMION_E, 319.4, (1.0, 0.14), orlo_ene, "est_camion", True, (206, 210, 212))
 
 
 def est_negozio(m, d, A, z):
@@ -284,14 +295,14 @@ def est_insegne(m, d, A, z):
 FUEL_OLD = (9063.0, -15549.0, 9083.0, -15535.0)          # the small canopy the build put beside the real one
 OVEST_B = [
     ("Distributore", c.impronta(TETTO_O.rect(0, 0, TETTO_O.L, LARGO_O), vecchi=[FUEL_OLD]), 310.0, 320.0, ovest),
-    ("Camion", CAMION_O, 310.4, 320.0, lambda m, d, A, z: None),
-    ("Negozio", list(Polygon(CORPO_O).union(Polygon(TESTA_O)).buffer(0.6).simplify(0.1).exterior.coords)[:-1], 309.0, 324.0, ovest_negozio),
-    ("Fotovoltaico", FOTOV_O, 311.0, 318.0, lambda m, d, A, z: None),
+    ("Camion", c.impronta(CAMION_O), 310.4, 320.0, lambda m, d, A, z: None),
+    ("Negozio", list(Polygon(CORPO_O).union(Polygon(TESTA_O)).buffer(0.6).union(box(9030.0, -15512.5, 9034.5, -15508.1)).simplify(0.1).exterior.coords)[:-1], 309.0, 324.0, ovest_negozio),
+    ("Fotovoltaico", c.impronta(FOTOV_O, vecchi=[(8997.6, -15539.4, 9005.3, -15521.7)]), 308.0, 318.0, lambda m, d, A, z: None),
     ("Insegne", [(9072, -15573), (9073, -15573), (9073, -15574), (9072, -15574)], 310.0, 320.0, ovest_insegne),
 ]
 EST_B = [
     ("Distributore", c.impronta(TETTO_E.rect(0, 0, TETTO_E.L, LARGO_E)), 312.4, 323.0, est),
-    ("Camion", CAMION_E, 312.4, 323.0, lambda m, d, A, z: None),
+    ("Camion", c.impronta(CAMION_E, vecchi=[(9261.8, -15543.6, 9265.3, -15527.1)]), 312.4, 323.0, lambda m, d, A, z: None),
     ("Negozio", list(Polygon(CORPO_E).buffer(0.6).simplify(0.1).exterior.coords)[:-1], 311.0, 326.0, est_negozio),
     ("Insegne", [(9320, -15563), (9321, -15563), (9321, -15564), (9320, -15564)], 312.0, 320.0, est_insegne),
 ]

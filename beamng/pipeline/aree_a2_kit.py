@@ -25,6 +25,7 @@ from shapely.geometry import box
 from stazioni_kit import Side, pl
 
 ONDUL, DOGHE, ONDA, VELO, SOFF = "mp_kit_ondul", "mp_kit_doghe", "mp_kit_onda", "mp_kit_velo", "mp_kit_soff"
+ASFALTO = "mp_road_asphalt"        # of the level itself
 BIANCO = (240, 240, 237)
 GIALLO, ROSSO = (252, 196, 12), (216, 34, 30)
 VERDE, TURCHESE = (0, 128, 74), (24, 146, 150)
@@ -115,6 +116,40 @@ def archetto(m, p, t, z, w=0.9, h=0.75, col=(150, 152, 154)):
     q = np.array([-t[1], t[0]])
     P = [(*(np.asarray(p) + q * a), b) for a, b in ((-w / 2, z - 0.2), (-w / 2, z + h - 0.12), (-w / 2 + 0.12, z + h), (w / 2 - 0.12, z + h), (w / 2, z + h - 0.12), (w / 2, z - 0.2))]
     k.tube(m, P, 0.045, col, 7)
+
+
+def soletta(m, W, E, th=0.5, parapet=(0, 0), h=0.85, tile=6.0):
+    """A strip of carriageway between the rows of points W (left when looking along it) and E (right), each (x, y, z): the
+    asphalt of the roads on a slab th thick, a concrete parapet on W from station parapet[0] to parapet[1]."""
+    for i in range(len(W) - 1):
+        q = (W[i], E[i], E[i + 1], W[i + 1])
+        m.face(ASFALTO, *q, (0, 0, 1), WHITE, tile)
+        m.face(PLASTER, *[(x, y, z - th) for x, y, z in q], (0, 0, -1), pl((176, 176, 172)))
+        for (a, b, f) in ((W[i], W[i + 1], 1), (E[i], E[i + 1], -1)):
+            n = np.array([a[1] - b[1], b[0] - a[0]]) * f / math.dist(a[:2], b[:2])
+            m.face(PLASTER, (*a[:2], a[2] - th), (*b[:2], b[2] - th), b, a, (*n, 0), pl((176, 176, 172)))
+    for i in range(*parapet):
+        a, b = np.array(W[i]), np.array(W[i + 1])
+        s = Side(a[:2], b[:2])
+        for o, f in ((0.0, 1), (-0.25, -1), (0.0, 0)):
+            if f:
+                m.face(PLASTER, s.P(0, a[2] - 0.1, o), s.P(s.L, b[2] - 0.1, o), s.P(s.L, b[2] + h, o), s.P(0, a[2] + h, o), (*(s.n * f), 0), pl((196, 196, 190)))
+            else:
+                m.face(PLASTER, s.P(0, a[2] + h, 0), s.P(s.L, b[2] + h, 0), s.P(s.L, b[2] + h, -0.25), s.P(0, a[2] + h, -0.25), (0, 0, 1), pl((206, 206, 200)))
+
+
+def marciapiede(m, P, z, w=1.5, dz=0.12, which=lambda x, y: True):
+    """The paved strip at the foot of the outline P, w metres wide, on the ground."""
+    P = ccw(P)
+    A, B = bordo(P, 0.0), bordo(P, w)
+    for i in range(len(P)):
+        j = (i + 1) % len(P)
+        if not (which(*A[i]) and which(*A[j])):
+            continue
+        ha, hb = max(z(*A[i]), z(*B[i])) + dz, max(z(*A[j]), z(*B[j])) + dz
+        n = np.array([B[j][1] - B[i][1], B[i][0] - B[j][0]]) / max(1e-6, math.dist(B[i], B[j]))
+        m.face(PLASTER, (*A[i], ha), (*B[i], ha), (*B[j], hb), (*A[j], hb), (0, 0, 1), pl((186, 184, 178)))
+        m.face(PLASTER, (*B[i], ha - 0.5), (*B[j], hb - 0.5), (*B[j], hb), (*B[i], ha), (*n, 0), pl((200, 198, 192)))
 
 
 # ------------------------------------------------------------------ walls
@@ -307,7 +342,15 @@ def atlante(rng, *fill):
 
     def lay(A, rng):
         for name, im in sorted(T.L, key=lambda q: -q[1].height):
-            A.put(name, im)
+            if im.mode == "RGBA" and im.getextrema()[3][0] == 0:        # a cut-out keeps clear of the white between the cells
+                e = 6
+                b = Image.new("RGBA", (im.width + 2 * e, im.height + 2 * e), (0, 0, 0, 0))
+                b.paste(im, (e, e))
+                A.put(name, b)
+                u0, v0, u1, v1 = A.cells[name]
+                A.cells[name] = (u0 + e / A.S, v0 + e / A.S, u1 - e / A.S, v1 - e / A.S)
+            else:
+                A.put(name, im)
     return c.atlante(rng, lay)
 
 
