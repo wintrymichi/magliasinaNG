@@ -43,8 +43,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the triangles (the .cdae winding is the other way round: without it no windows and no roads are drawn) and takes
   1 - v. The coarse far terrain fills the cuts: lower it (25 m), then a thin strip floating on the horizon is the skin
   of far slopes, not a fault.
-- Since 2026-12-27 render3d reads `.cdae` itself (`_read_cdae`): no adapter needed for a finished zone. Vertex colours of compiled shapes are not
-  read. three.module.js comes from `npm pack three@0.170.0` into MAGLIASO_ROOT/work (jsdelivr is blocked).
+- Since 2026-12-27 render3d reads `.cdae` itself (`_read_cdae`): no adapter needed for a finished zone, and since the same evening
+  the vertex colours too: before, painted edges and doors of a swapped zone looked white. The dark posts 4 m high on pump islands were the stand-in of
+  a game model it did not know: the petrol station pieces have a proxy now (render3d_models). three.module.js comes from `npm pack three@0.170.0` into MAGLIASO_ROOT/work (jsdelivr is blocked).
 - A raster of triangle samples misses big triangles: two "missing" motorway decks were there. Check with an exact
   section before calling something a hole.
 - render3d reads .dae only. A released level (.cdae, streamed in tiles) needs level_shapes.LevelShapes: scene rows and stream entries,
