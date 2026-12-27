@@ -28,7 +28,8 @@ def _round_shape(path):
     with open(path, "rb") as f:
         old = f.read()
     try:
-        new = cdae.round_directions(old)
+        d = cdae.decode(old)
+        new = cdae.round_directions(cdae.encode_raw(cdae.split_oversize(d)) if cdae.oversize(d) else old)
     except cdae.CdaeError:                               # a kind cdae.py does not read (sequences): as it is
         return 0
     if new == old:
@@ -41,7 +42,7 @@ def _round_shape(path):
 
 def round_shapes(paths, workers=4):
     """The normals and tangents of the .cdae files among `paths` rounded (cdae.round_directions, at most 0.012 degrees
-    off; nothing else changes): a fifth less in the zips. Returns the number of files written again."""
+    off): a fifth less in the zips. A mesh over the game's 65,535 vertices is cut in two (cdae.split_oversize). Returns the number of files written again."""
     import multiprocessing as mp
     todo = sorted({p for p in paths if p.lower().endswith(".cdae")})
     if workers > 1 and len(todo) > 64:

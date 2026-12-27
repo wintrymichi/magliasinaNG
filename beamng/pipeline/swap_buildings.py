@@ -840,6 +840,23 @@ def city(root, report=None):
     fg.save(lv, reg)
 
 
+def fit_meshes(root):
+    """Meshes over the game's 65,535 vertices in any compiled shape of the level cut in two (cdae.split_oversize). The zones
+    of v39 came with some: lane_clear had cut gates into house shapes that were full."""
+    n = 0
+    for p in sorted(glob.glob(os.path.join(root, "levels", "*", "art", "**", "*.cdae"), recursive=True)):
+        if os.path.getsize(p) < 12 * cdae.MAX_MESH_VERTS:                # (the places alone take 12 bytes a vertex)
+            continue
+        d = cdae.read(p)
+        if cdae.oversize(d):
+            with open(p + ".tmp", "wb") as f:
+                f.write(cdae.encode_raw(cdae.split_oversize(d)))
+            os.replace(p + ".tmp", p)
+            n += 1
+    print(f"swap: {n} shapes had a mesh over {cdae.MAX_MESH_VERTS} vertices, cut in two", flush=True)
+    return n
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("root")
@@ -853,6 +870,7 @@ def main(argv=None):
             swap(a.root, hand, a.redo, a.report)
         if "citta" in a.steps:
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
+        fit_meshes(a.root)
     except SwapError as e:
         sys.exit(f"swap_buildings: {e}")
     except BaseException:                                    # the pool of a failed step keeps Python from ending

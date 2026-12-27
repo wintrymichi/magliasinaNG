@@ -3,3 +3,4 @@
 2026-12-26T07:42:50Z Rivera and the Tamaro gondola
 2026-12-26T10:50:00Z Gandria, Ospedale Civico, Generoso, Biasca and Airolo again, on v38
 2026-12-27T05:45:28Z all hand-made places on the fourteen zones of v39 (corrected roads)
+2026-12-27T06:00:26Z seven zones again: meshes over 65,535 vertices repaired after the swap

@@ -680,6 +680,72 @@ def split_tris(T, TM, nverts, limit=MAX_MESH_VERTS):
     return out
 
 
+def oversize(d):
+    """Has a decoded shape a mesh of more vertices than the game's 16-bit indices reach?"""
+    return any(m["type"] != 4 and m["vertsPerFrame"] > MAX_MESH_VERTS for m in d["meshes"])
+
+
+def split_oversize(d):
+    """A decoded shape whose meshes all fit MAX_MESH_VERTS (d itself is changed; the same when nothing is over it): an
+    object with a mesh over it becomes several, as encode_details cuts them. Every triangle, vertex, detail and material
+    stays bit for bit. For steps that add vertices to compiled shapes (level_shapes.mended: lane_clear, 2026-12-27)."""
+    if not oversize(d):
+        return d
+    objs = np.frombuffer(d["objects"][2], "<i4").reshape(-1, 6).copy()
+    states = np.frombuffer(d["objectStates"][2], np.uint8).reshape(-1, d["objectStates"][1])
+    if d["subShapeNumObjects"][0] != 1 or len(states) != len(objs):
+        raise CdaeError("split_oversize: a shape of several sub shapes or object states")
+
+    def parts(m):
+        if m["type"] == 4 or m["vertsPerFrame"] <= MAX_MESH_VERTS:
+            return [m]
+        n, a = m["verts"][0], mesh_arrays(m)
+        P = a["primitives"]
+        T = np.concatenate([a["indices"][s:s + c] for s, c, _ in P]).reshape(-1, 3)
+        prim = np.repeat(np.arange(len(P)), P[:, 1] // 3)
+        out = []
+        for t, q in split_tris(T, prim, n):
+            use, inv = np.unique(t, return_inverse=True)
+            new = dict(m, vertsPerFrame=len(use), indices=(t.size, 4, inv.astype("<u4").tobytes()))
+            for name in MESH_VECTORS:
+                cnt, size, raw = m[name]
+                if name in ("primitives", "indices") or not cnt:
+                    continue
+                if cnt != n:
+                    raise CdaeError("split_oversize: %s has %d values for %d vertices" % (name, cnt, n))
+                new[name] = (len(use), size, np.frombuffer(raw, np.uint8).reshape(n, size)[use].tobytes())
+            k, first, count = np.unique(q, return_index=True, return_counts=True)      # (split_tris keeps the order)
+            new["primitives"] = (len(k), 12, np.stack([3 * first, 3 * count, P[k, 2]], 1).astype("<i4").tobytes())
+            out.append(new)
+        return out
+    rows, st, names = [], [], list(d["names"])
+    meshes = list(d["meshes"])
+    for i, ob in enumerate(objs):
+        lv = [parts(meshes[ob[2] + k]) for k in range(ob[1])]
+        rows.append(ob)
+        st.append(states[i])
+        for k, p in enumerate(lv):
+            meshes[ob[2] + k] = p[0]
+        for j in range(1, max(map(len, lv), default=1)):
+            new = ob.copy()
+            new[0], new[2] = len(names), len(meshes)
+            names.append("%s_p%d" % (names[ob[0]], j))
+            meshes += [p[j] if j < len(p) else {"type": 4} for p in lv]
+            rows.append(new)
+            st.append(states[i])
+    O = np.array(rows, "<i4")
+    if len(set(O[:, 3].tolist())) != 1:
+        raise CdaeError("split_oversize: objects on several nodes")
+    O[:, 4] = [*range(1, len(O)), -1]                                   # the objects of the node, one after the other
+    d["objects"] = (len(O), 24, O.tobytes())
+    d["objectStates"] = (len(O), states.shape[1], np.array(st).tobytes())
+    d["subShapeNumObjects"] = (1, 4, struct.pack("<i", len(O)))
+    d["meshes"], d["names"] = meshes, names
+    if "objectNames" in d["header"]:
+        d["header"] = dict(d["header"], objectNames=[names[o[0]] for o in O])
+    return d
+
+
 def encode_details(details, materials, object_name="mesh", smallest=None):
     """Shape bytes for one object drawn at several detail levels, each at its OWN pixel size (the Collada convention:
     the trailing number of a mesh node, bng.write_dae's '<name>_a<size>'; the game draws the finest detail whose size

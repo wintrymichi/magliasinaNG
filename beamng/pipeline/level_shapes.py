@@ -517,7 +517,7 @@ def mended(zi, s, change, drop=()):
                 p[:, 2] = (p[:, 2] & ~cdae.PRIM_MATERIAL_MASK) | num[p[:, 2] & cdae.PRIM_MATERIAL_MASK]
                 m["primitives"] = (len(p), 12, p.astype("<i4").tobytes())
         d["materials"] = [m for i, m in enumerate(d["materials"]) if i not in out]
-    return cdae.encode_raw(d)
+    return cdae.encode_raw(cdae.split_oversize(d))
 
 
 def _mended_dae(text, s, change):

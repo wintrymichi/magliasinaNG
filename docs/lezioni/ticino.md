@@ -3206,3 +3206,13 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Looked at and left out: zstd inside the .cdae (the format has it, `compression: true`) packs 13 to 40 % better than deflate on shapes, but zip_patch
   cannot make the same bytes again on the player's PC, so every changed shape would be downloaded whole; heights as two byte planes (about 1.5 GB more)
   need a loop over 1.6 million samples in Lua at each block.
+
+## Meshes over 65,535 vertices in the finished zones of v39 (2026-12-27)
+
+- The first swap on v39 stopped at Mendrisio, Locarno, Bellinzona and Chiasso: `level_check: mesh over 65535 vertices`. The zones came with it: 12 of 87 had
+  29 such meshes (houses, walls, two collision shapes of roads). House shapes are packed up to the limit, and `lane_clear` cut its gates into them
+  (`level_shapes.mended`), which adds vertices. The game's indices have 16 bits: such a mesh is drawn with torn, stretched surfaces.
+- `mended` cuts such a mesh in two now (`cdae.split_oversize`, every triangle bit for bit); `swap_buildings` and the slices' `pack_region` repair
+  zones that have them already.
+- The zone build only WARNS about faults of level_check (zone_finish_part.yml), so "all zones ready and checked" did not say it. After a build of the zones read
+  the `level_check.log` in every `<zone>_logs_<n>.zip` of the draft (by HTTP range, half a minute for all 87) before anything is made from them.
