@@ -1233,3 +1233,12 @@ Found in the v3.1 game test (2026-10-24, report beamng/verifica/v3.1/ingame_test
 - Unity builds merge .cpp files: helpers go into a named namespace per file, and MSVC here treats a local that hides a
   member (C4458) and "%d" with an int64 (FMath::RoundToInt of a double) as errors.
 - Tests write into the player's save: start them with gtt.Save.Test.
+- Export of maps built by perf_stream.py (since v3.5): the scene only holds `<name>_far.cdae` copies; ue_export/level.py puts the
+  full shapes of stream/*.json back and joins the cut `_near` pieces and the `_col` twins. terrain_skin no longer exists (the
+  ground is one), the landscape has the layers BankFall0..7.
+- Bringing a map in (2026-12-27): tools/ue_sync/sync.ps1 -From <export> in the game's repository. Imports were slow for a reason
+  that is not in the meshes: with uncontrolled changelists on, the editor rewrites a 15 MB list at every save (now off in
+  DefaultEditor.ini). Meshes are imported by editors without map and screen (-nullrhi, gtt/sync_meshes.py) on the editor's ticks;
+  -ExecutePythonScript closes the editor when main() returns unless set_keep_python_script_alive(True).
+- A directional light placed by script is Stationary: the time of day cannot turn it. set_mobility(MOVABLE) (gtt/place.py, aaa.py).
+- FWheelStatus::SlipAngle of Chaos is in radians.
