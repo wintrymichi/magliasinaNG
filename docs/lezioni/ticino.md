@@ -3381,3 +3381,22 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   the split before the nose, and join the exit piece to the ring 5 to 8 m earlier than the entry piece.
 - Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
   the test route ran along the middle of the two-way road.
+
+## The arena of Ambrì and the old aerodrome by hand (2026-12-27, step `ambri`; renders and tests only, not seen in the game)
+
+- `ambri.py` (arena, platform, stairs, mast on the motorway, 12,000 triangles) and `ambri_campo.py` (runway 1,970 x 40 m, taxiways, driving yard, 22,000 triangles),
+  zone ti_m2_7: `swap_buildings.py ROOT --steps ambri`, 16 s. Photos: `docs/ambri_foto.md`. ASSUMED, no free photo: the south front and its lettering.
+- **The crops of `site_photos.ortho` are turned by about 0.9 degrees against the level**: they come from web mercator tiles, `ortho.json` gives level coordinates
+  for the corners as if the picture were square to them. In the middle nothing shows; at the edge of a 480 m crop a point is 4 m off, and the runway jumped by 7 m from one crop to
+  the next. The right way: level point -> LV95 -> EPSG:3857 -> pixel, with the crop's corner = the smallest x and the largest y of the four corners in EPSG:3857, and
+  2 * 20037508.34 / 256 / 2^zoom m a pixel. Then crops fit together to a pixel. Up to about 100 m of side the error is under 1 m.
+- The survey's surface model (swissSURFACE3D) is of the building site: no arena in it. Heights came from swissBUILDINGS3D in the level and from photos.
+- **The survey knows no runway**: OpenStreetMap's `aeroway` is not read by the pipeline, the level had a meadow. Locarno and Agno: check theirs.
+- Large paving as a mesh over the terrain (`campo.ground`, `campo.drape`): smooth the terrain inside the area only (its steps are 3 cm here), lay the mesh 3 cm over that, put the
+  terrain 6 cm under the mesh. Checked at random points of every triangle: 5.9 to 7.7 cm between the two everywhere, the ground comes through nowhere. Paint is cut along the
+  triangles of the mesh and lies 1.2 cm over them.
+- Such a mesh goes in pieces of 384 m, like the street shapes: the streamed level loads by the place of a shape, one 2 km long would be missing at its ends.
+- Streets that cross it keep their own mesh: `dati/ambri_campo.json` holds their area (read from art/shapes/roads of the zone), the paving leaves it out.
+- `MAGLIASO_ZONE` is the PATH of the zone's json, not its name (ConfigError). `luoghi` needs cv2 (`pip install opencv-python-headless`), or the swap stops at the import.
+- A release asset that is still uploading downloads as a broken zip: look at `state` (`uploaded`) first.
+- The workflow's third set of photos (`foto_ovest`) never got to the release although the run ended green: its loop only warns. Look at the list of assets, not at the run's colour.
