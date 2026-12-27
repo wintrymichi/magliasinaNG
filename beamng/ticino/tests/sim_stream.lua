@@ -69,7 +69,9 @@ if os.getenv('GPU') then
   local own, used = os.getenv('GPU'):match('([%d.]+),([%d.]+)')
   local card = { name = 'card', dedicatedVideoMemoryBytes = own * 2 ^ 30, localUsageBytes = used * 2 ^ 30 }
   Engine = Engine or {}
-  Engine.Platform = { getGPUInfo = function() return { name = 'card' } end, getGPUAdaptersInfo = function() return { card } end }
+  Engine.Render = Engine.Render or {}
+  Engine.Render.getMemoryInfo = function() return { valid = true, availableBytes = (own - used) * 2 ^ 30 } end
+  Engine.Platform = { getGPUInfo = function() return { name = 'card' } end, getGPUAdaptersInfo = function() CARD_READS = (CARD_READS or 0) + 1; print('card read ' .. CARD_READS); return { card } end }
 end
 function log(l, tag, msg) if l ~= 'I' or os.getenv('LOGI') then print(l, tag, msg) end end
 function vec3(x, y, z) return { x = x, y = y, z = z } end

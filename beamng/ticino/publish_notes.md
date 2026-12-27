@@ -1,9 +1,10 @@
 # Ticino nightly (experimental)
 
 **All of Canton Ticino as one streamed BeamNG.drive level**, from Chiasso to the Gotthard, rebuilt with the detail of the
-Malcantone map. This version was tested in the game on 2026-12-26 (Ultra, RTX 4070): no crash. Standing in the hand-made town centres it
-runs at 40 (Piazza Indipendenza in Lugano) to 73 fps (Morcote). Two hill climbs were started: the clock runs and the checkpoints
-count; nobody has driven one to the finish yet. Most of the other places have not been seen in the game yet, so expect missing pieces and bugs.
+Malcantone map. This version was tested in the game on 2026-12-27 (Ultra, RTX 4070): no crash, loaded in about 20 s. Standing in
+the town centres it runs at 57 (Locarno) to 86 fps (Chiasso), Piazza Indipendenza in Lugano at 66 (40 before); driving on the A2 past Lugano at
+78 on average. Hill climbs start, the clock runs and the checkpoints count; nobody has driven one to the finish yet. Only a part of the places
+has been seen in the game, so expect missing pieces and bugs.
 The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
 - {ZONES} zones, {SIZE} to download, about the same again free on the disk. In the launcher you can also take single towns.
@@ -24,7 +25,7 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - **Lighter by itself on small graphics cards**: below 9.5 GB of video memory the level picks the preset `light`, below 6.5 GB `compact` (real houses to
   ~0.8 km, plain ones beyond). Jerks with blurred textures mean that the video memory is full: lower the texture quality in the game's options too.
   Your own choice in `settings/ticino.json` (`"preset": "standard"`) stands.
-- After a jump into a town the real houses load first, so the plain walls of the far view go sooner.
+- After a jump into a town the real houses load first: ten seconds later no plain wall of the far view stood in front of them any more in the places tested.
 - More than thirty places made by hand, 12 hill climbs and 9 rally stages, as in the last version.
 
 ## Known limitations
@@ -35,8 +36,8 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
-- After a jump into a town plain walls can stand in front of some buildings for up to a minute: they are the far view's houses, and go when the
-  real ones have loaded.
+- Bellinzona Nord: the middle of one slip road runs over a traffic island. Chiasso: a round building has no lower walls.
+- Above 200 km/h on the motorway the game can stop for a moment now and then: being looked into.
 - One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
   can be missing for up to half a minute.

@@ -291,6 +291,20 @@ HALL = [(6746.6, 1620.2, 281.6), (6754.5, 1638.3, 282.2), (6762.0, 1639.4, 284.0
         (6776.0, 1605.6, 282.6), (6764.0, 1604.4, 282.6), (6753.3, 1609.0, 282.2), (6749.5, 1613.5, 281.8)]
 
 
+STOREY, STOREY_TOP = box(6710.7, 1628.7, 6768.3, 1660.3), 273.72       # the car park under the square (rampe_lugano.py), its ceiling
+
+
+def wall_feet(p, q):
+    """[(from, to, height of the foot)] of a wall p-q, from and to as parts of its length: deep in the ground, over the car
+    park only down to its ceiling (the foot at 270 stood across the south aisle, 2026-12-27)."""
+    e = np.asarray(q, float) - p
+    inside = LineString([p, q]).intersection(STOREY)
+    if inside.length < 1e-6:
+        return [(0.0, 1.0, 270.0)]
+    s, t = sorted(float((np.array(c) - p) @ e / (e @ e)) for c in inside.coords)
+    return [(a, b, z) for a, b, z in ((0.0, s, 270.0), (s, t, STOREY_TOP), (t, 1.0, 270.0)) if b - a > 1e-6]
+
+
 class Congressi(World):
     """The whole building in place of the survey's: a low glazed part between two bands of concrete, the office block on the
     road, the raised hall with its saw-tooth lights, the blind auditorium."""
@@ -352,7 +366,10 @@ class Congressi(World):
             e = q[:2] - p[:2]
             ln = np.hypot(*e)
             n = np.array([-e[1], e[0]]) / ln
-            m.quad(STONE, [(*p[:2], 270.0), (*q[:2], 270.0), q, p], (*n, 0), [(0, 135), (ln / 2, 135), (ln / 2, q[2] / 2), (0, p[2] / 2)], CONCRETE)
+            for s, t, foot in wall_feet(p[:2], q[:2]):
+                a, b = p + (q - p) * s, p + (q - p) * t
+                m.quad(STONE, [(*a[:2], foot), (*b[:2], foot), b, a], (*n, 0),
+                       [(s * ln / 2, foot / 2), (t * ln / 2, foot / 2), (t * ln / 2, b[2] / 2), (s * ln / 2, a[2] / 2)], CONCRETE)
             for z in (277.6, 279.9):                         # the seams of the shuttering
                 a, b = p[:2] + n * 0.012, q[:2] + n * 0.012
                 d.face(STONE, (*a, z), (*b, z), (*b, z + 0.03), (*a, z + 0.03), (*n, 0), CONC_D, 2.0)

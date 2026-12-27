@@ -7,6 +7,7 @@ import shapely
 
 import area
 import config
+import lugano_casino as lc
 import passaggi as pa
 import rampe_lugano as ra
 import zone_steps
@@ -45,6 +46,22 @@ def test_the_ramps_come_out_flush_with_the_square():
     holes = shapely.unary_union([c.poly for c in top])
     for q, _, _ in p.paved:
         assert q.intersection(holes).area < 0.01
+
+
+def test_the_congress_hall_ends_over_the_storey():
+    p = ra.Rampe()
+    storey = p.cells[0].poly
+    assert lc.STOREY.contains(storey) and p.FLOOR + p.CLEAR < lc.STOREY_TOP < 273.9
+    H = [np.array(q[:2]) for q in lc.HALL]
+    cut = 0
+    for a, b in zip(H, H[1:] + H[:1]):
+        feet = lc.wall_feet(a, b)
+        assert feet[0][0] == 0.0 and feet[-1][1] == 1.0 and all(x[1] == y[0] for x, y in zip(feet, feet[1:]))
+        for s, t, z in feet:
+            in_storey = shapely.LineString([a + (b - a) * s, a + (b - a) * t]).intersection(storey).length > 1e-6
+            assert not in_storey or z == lc.STOREY_TOP
+            cut += in_storey
+    assert cut >= 4
 
 
 def test_nothing_new_in_the_lane():
