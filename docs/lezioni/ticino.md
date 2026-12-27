@@ -3590,6 +3590,7 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - BUILDINGS: the frame is the sixth entry (index 5). `lugano_sud_kit.totem` boards are (foot, height, cell, share). A picture on a floor is mirrored when its uv run the other way.
 - Newspaper sites answer 403 through the proxy: a workflow on GitHub fetches the pages. A release asset can be listed while it still uploads: ask for `state == "uploaded"`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
+- A block on the roof that stands on the outer wall had no wall of its own there and one saw inside; the outer wall stops at the parapet. `test_the_blocks_on_the_roof_are_closed`.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
 

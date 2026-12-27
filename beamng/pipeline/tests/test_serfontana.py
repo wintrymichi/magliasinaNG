@@ -89,6 +89,18 @@ def test_a_car_gets_from_the_ramp_onto_the_roof(drawn):
         assert floor.covers(shapely.LineString([p, q])), lane
 
 
+def test_the_blocks_on_the_roof_are_closed(drawn):
+    """Every side of every block has a wall half a metre under its top: one that ran along the outer wall of the hall was left open."""
+    T = np.concatenate([t for _, t in drawn["centro"][1].values()])
+    n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    T = T[np.abs(n[:, 2]) < 0.1 * np.linalg.norm(n, axis=1)]
+    for q, top in (centro.NORD, centro.MEZZO, centro.EST, centro.SCALA, centro.CASOTTO):
+        near = T[(T[..., 2].min(1) <= top - 0.5) & (T[..., 2].max(1) >= top - 0.5)]
+        walls = shapely.union_all([shapely.LineString(t[[0, 1, 2], :2]) for t in near])
+        for e in centro.sides(q):
+            assert walls.distance(shapely.Point(sf.PIANTA.W(*((e.a + e.b) / 2), 0)[:2])) < 0.7, (top, e.a, e.b)
+
+
 def test_the_floors_of_the_car_park_leave_room():
     """A storey less its slab is over the 2 m the signs allow, and the spirals climb no more than 16 %, measured in the middle."""
     assert silo.STOREY - silo.SOLAIO > 2.3
