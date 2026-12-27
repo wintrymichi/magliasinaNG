@@ -22,9 +22,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # done 2026-12-27: bellinzona "9900 21500 230 330", coldrerio "9200 -15575 260 200" (photos: sudovest 9830 21330, mezzo 9900 21500,
+        # nordest 9980 21670; ovest 9075 -15540, est 9315 -15610). A run takes the places of the list below.
         include:
-          - {site: bellinzona, box: "9900 21500 230 330", foto: "sudovest 9830 21330 150 150;mezzo 9900 21500 150 150;nordest 9980 21670 150 150"}
-          - {site: coldrerio, box: "9200 -15575 260 200", foto: "ovest 9075 -15540 140 140;est 9315 -15610 140 140"}
+          - {site: bellinzonanord, box: "11800 24440 230 200", foto: "ovest 11735 24400 130 130;est 11870 24480 130 130"}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
