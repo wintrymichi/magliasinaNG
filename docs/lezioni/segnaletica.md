@@ -127,10 +127,13 @@ before the entrance, a pointer at it and signs where a ramp forks, on free groun
 - **One sign behind another.** At Melide the pointer stood behind the 4.01 of `motorway`, at Roveredo behind its own neighbour: the
   view was tested from straight in front of the sign, not from the road. Test it from the lane, from 40, 28 and 18 m, over the whole
   width, and keep the views of the signs that stand already free (`Site.before`).
+  The pointers go first: they have one place, a board has 200 m of road. A place that nobody sees (Airolo: behind the slope at the
+  roundabout) is no place.
 - **A ramp for the maintenance.** At the yard of Taverne OSM has ramps with `access=no`, `motor_vehicle=permit`: no sign for them.
 - **Signs in a meadow.** Near Como OSM has motorways the level does not: a sign needs asphalt of the level at its ramp.
 - **The camera of a check** goes at the height of the road beside the sign and on the side the sign faces: the first round looked at the
   backs, and from under the ground.
 - `svincoli.yml` failed at its push because the branch had moved in its three minutes: a workflow that commits must pull and try again.
 - No place found is written in the log (`motorway entrance {... "missing": [...]}`). Known: In Tirada (Bellinzona Sud, the road lies
-  between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m).
+  between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m),
+  the pointers at the roundabout of Airolo (its board says both directions).

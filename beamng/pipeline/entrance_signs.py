@@ -638,11 +638,11 @@ class Site:
 
     def hidden(self, c, zc, eye, t=None, w=0.0):
         """How many things stand between a sign (its middle c, zc; t along it, w wide) and the eye (x, y, z): the most over its middle
-        and its two halves. A hill counts as four."""
+        and its two halves. A hill or a sign of ours counts as four."""
         if t is not None:
             return max(self.hidden(c + t * w * u, zc, eye) for u in (-.35, 0, .35))
         ln = shapely.LineString([eye[:2], c])
-        n = sum(bool(shapely.intersects(ln, q)) for q in self.stood)
+        n = 4 if any(shapely.intersects(ln, q) for q in self.stood) else 0
         for s in np.linspace(0.1, 0.95, 12):
             x, y = np.asarray(eye[:2]) * (1 - s) + np.asarray(c) * s
             if self.ground(x, y) > eye[2] + (zc - eye[2]) * s + 0.1:
@@ -682,7 +682,7 @@ class Site:
                     q, _ = at(P, s + 45.0)
                     ze = self.deck(q, z)
                     q = q + r * -0.5
-                    hid = self.before(c, t, -u, w) + self.hidden(c, z + foot + h / 2, (*q, (z if ze is None else ze) + 1.3), t, w)
+                    hid = 4 * self.before(c, t, -u, w) + self.hidden(c, z + foot + h / 2, (*q, (z if ze is None else ze) + 1.3), t, w)
                     cost = rank * 1.0 + off * 1.2 + (0 if strict else 4.0) + min(hid, 4) * 12.0
                     if best is None or cost < best[0]:
                         best = cost, (c, t, -u, z, s)
@@ -748,12 +748,18 @@ def mouth(site, q, w, h):
             c = p + r * off + (t if t @ r > 0 else -t) * w / 2
             if cost + off * .5 > (1e9 if best is None else best[0]):
                 break
-            why = site.fault(c, t, f, w, h, foot, z, False)
-            if why:
+            if site.fault(c, t, f, w, h, foot, z, False) or site.before(c, t, f, w):
                 continue
-            # the driver on the road, not in front of the sign, from far and from near
-            hid = max(site.hidden(c, z + foot + h / 2, (*((c if "ring" in q else p) + f * far), z + 1.3), t, w) for far in (40.0, 28.0, 18.0))
-            k = cost + off * .5 + 8.0 * min(site.before(c, t, f, w) + hid, 3)
+            # the driver on the road, not in front of the sign, from far and from near; at a roundabout on the ring
+            if "ring" in q:
+                a0 = math.atan2(*(q["ramp"][0] - c0)[::-1])
+                eyes = [c0 + rad * np.array([math.cos(a0 - a), math.sin(a0 - a)]) for a in (1.6, 1.1, .6)]
+            else:
+                eyes = [p + f * far for far in (40.0, 28.0, 18.0)]
+            hid = [site.hidden(c, z + foot + h / 2, (*e, z + 1.3), t, w) for e in eyes]
+            if min(hid) >= 4:                                  # nobody would see it
+                continue
+            k = cost + off * .5 + 8.0 * min(max(hid), 4)
             if best is None or k < best[0]:
                 best = k, (c, t, f, z, side)
             break
@@ -876,6 +882,24 @@ def put_all(net, todo, rows, site, sheet):
         else:
             site.stand(*p[:3], w)
             out.append(("gore", [k for k, _ in keys], p, w, [h] * len(keys), [s for _, s in keys]))
+    # the pointers first: they have one place, a board has 200 m of road
+    done = []
+    for q in todo["pointers"]:
+        same = [d for d in done if d[0] == q["id"] and (d[2] is None or float(d[2] @ q["u"]) > .8)]
+        if same or not q["field"]["to"]:
+            continue
+        right = q.get("side", 1) > 0
+        keys = [("p", t, q["field"]["road"], right) for t in q["field"]["to"][:2]]
+        ims = [sheet.add(k, lambda k=k: pointer_image(k[1], k[2], k[3])) for k in keys]
+        w, h = sizes(ims[0])
+        p = mouth(site, q, w, h * len(keys) + .04)
+        if p is None:
+            tell([q["id"]], "pointer: no room")
+            continue
+        by[q["id"]]["pointer"] += 1
+        done.append((q["id"], right, q.get("u")))
+        site.stand(*p[:3], w)
+        out.append(("pointer", keys, p, w, [h] * len(keys), [right] * len(keys)))
     for o in todo["boards"]:
         k = o["way"]
         v = net.tag(k, "maxspeed")
@@ -895,23 +919,6 @@ def put_all(net, todo, rows, site, sheet):
             by[i]["boards"] += 1
         site.stand(*p[:3], w)
         out.append(("board", [key], p, w, [h], None))
-    done = []
-    for q in todo["pointers"]:
-        same = [d for d in done if d[0] == q["id"] and (d[2] is None or float(d[2] @ q["u"]) > .8)]
-        if same or not q["field"]["to"]:
-            continue
-        right = q.get("side", 1) > 0
-        keys = [("p", t, q["field"]["road"], right) for t in q["field"]["to"][:2]]
-        ims = [sheet.add(k, lambda k=k: pointer_image(k[1], k[2], k[3])) for k in keys]
-        w, h = sizes(ims[0])
-        p = mouth(site, q, w, h * len(keys) + .04)
-        if p is None:
-            tell([q["id"]], "pointer: no room")
-            continue
-        by[q["id"]]["pointer"] += 1
-        done.append((q["id"], right, q.get("u")))
-        site.stand(*p[:3], w)
-        out.append(("pointer", keys, p, w, [h] * len(keys), [right] * len(keys)))
     return out
 
 
