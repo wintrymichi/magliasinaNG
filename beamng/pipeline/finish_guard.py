@@ -210,6 +210,7 @@ STEPS = {
     "tunnels": step(False, after=["steep_skin", "vineyards_ground", "edge_blend", "road_lips"]),
     "airolo_portale": step(False, after=["luoghi", "tunnels"]),
     "passaggi": step(False, after=["stazioni_ticino", "tunnels"]),
+    "rampe_lugano": step(True, after=["lugano", "lugano_casino", "tunnels", "passaggi"]),
     "edge_lips": step(False, after=["edge_bites", "one_ground"]),
     "madonna_passaggio": step(True, after=["madonna_sasso", "tunnels"]),
     "forest_props": step(False, after=["tunnels", "airolo_portale"]),

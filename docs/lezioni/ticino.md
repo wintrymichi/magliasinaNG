@@ -3232,3 +3232,19 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   The player's card has perhaps 4 GB (michi, 27.12): light keeps 1,157, 833 and 2,129 MB of shapes at the three places, too much; the preset `compact` (below 6.5 GB)
   504, 324 and 724. (The first points were guessed and lay beside the motorway:
   take test points from the AI roads, percorsi_strade.json.) Whether that fits 4 GB with the game's own share is not known. To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
+  The player's card has perhaps 4 GB (michi, 27.12): light keeps 752, 814 and 2,129 MB of shapes at the three places, too much; the preset `compact` (below 6.5 GB)
+  270, 311 and 724. Whether that fits 4 GB with the game's own share is not known. To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
+
+## Dead ramps in Lugano, and the car park one can drive into (step `rampe_lugano`, 2026-12-27)
+
+- A player's two pictures (Riva Caccia at the LAC, the crossing of Paradiso) showed walls and steps at the lane that `drive_check` had passed in v38
+  and v39: it looks along the AI line and `EDGE` m inside the road's edge, so what stands ON the edge or on the pavement is not seen. "0 faults" is not
+  "looks whole": look at renders of the main streets of the cities as well.
+- Cause: swissTLM3D and the survey show a ramp under the ground only as far as it is open to the sky. The build made a pit with its walls and nothing after it.
+  Such a pit is either closed (a floor of `Rampe.closed`) or gets the storey it leads to.
+- `passaggi.put_down()` does the work for any place made of `Cell`s (tunnel or storey, open ramp, spiral of wedges); `Cell.floor` picks the material.
+- **An open cell needs its floor cleared too** (`old`): the deck at the height of the ground takes only what stands out of it, a survey wall inside the ramp stayed.
+- **Floors beside the top of a survey wall need `Deck.round = 0`**: walls are cut 0.5 m round a deck, and where the paving IS the top of a wall that leaves a ditch.
+- `lugano_casino` with `--redo` also needs `lugano_indipendenza` (the step writes both groups), or the swap stops with "a file of this name already".
+- Two renders of ti_1_0 at the same time ran out of memory: one after the other.
+- The storey under Piazza Castello (its floor at 271.15 m, 51 bays, the pillars) is made up; the places of its two ramps are measured. Not seen in the game yet.
