@@ -1075,6 +1075,8 @@ function M.setColRadius(r)
 end
 
 function M.colDirty() return S and S.colDirty end
+-- The near cells are made and the car is about to need them: their rebuild waits for nothing else
+function M.colHurry() return S ~= nil and S.col ~= nil and S.col.hurry or false end
 function M.markColDirty() if S then S.colDirty = true end end
 function M.colCell() return S and S.col.cell end
 function M._colLive() return S and S.col.live or {} end      -- (tests: the cells that are made)

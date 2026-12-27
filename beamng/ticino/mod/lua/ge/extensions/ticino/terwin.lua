@@ -61,6 +61,17 @@ function Cache:get(name, yieldFn)
   return d or nil
 end
 
+-- Forget the blocks that were not there: the Ticino server may have put them there since.
+function Cache:dropMissing()
+  for i = #self.order, 1, -1 do
+    local name = self.order[i]
+    if self.data[name] == false then
+      self.data[name] = nil
+      table.remove(self.order, i)
+    end
+  end
+end
+
 -- Rows of a W-wide window from sample origin (wx, wy): for each row r (0 = south), the byte string of the samples
 -- wx .. wx + W - 1 of global row wy + r, from blocks of B samples whose row strings are `itemSize` bytes a sample,
 -- starting at byte `offset` of the block file. fill: the bytes of one missing sample.

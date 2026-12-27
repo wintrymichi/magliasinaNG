@@ -3265,3 +3265,85 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   one stops by itself after a call of more than 3 ms. test_video_memory.py counts the reads of the list.
 - Rule: time every engine call before putting it in onUpdate or in a test kit, and repeat a run without the kit's own reads
   before blaming the map.
+
+## No ground at Airolo in a player's picture (2026-12-27)
+
+- The picture, "in front of the station", shows lilac and pale green beside the road. First reading: a wrong ground texture. It is no
+  texture: the house walls go on down to their feet, tree trunks end in the air, and through the gap one sees the far mountains and the haze.
+  **The terrain was not drawn; the roads and houses (meshes) were.** Look for the feet of the houses before looking for a texture.
+- The files are good. Zone ti_m3_7 of version 1: its 16 terrain blocks are the v38 terrain within 0.03 m, the only holes in the village
+  are the 24 squares at a tunnel mouth 300 m west of the station. Version 2 has no hole at the station either.
+- Before the log came the cause was not known. `apply()` gave the new .ter to the block without looking whether the file was
+  whole (a full disk) or the ground there afterwards. Now `terFault` measures the file before the swap and `checkGround` compares five
+  heights of the game with the file 5 frames after it; the window is made again in Lua, at most TER_TRIES times, with an E line in the log
+  ("the ground of window ..."). A terrain that is in the physics but not drawn stays unseen: Lua cannot see what is drawn.
+- `tests/test_ground_lost.py` (simulation only, not run in the game). Without `lupa` all the Lua tests are skipped, not failed: read the count.
+- **Cause, from the player's whole log (another run, at Magliaso and Ludiano): an old Ticino server.** The signs, in this order: no zone zip among
+  the `mountEntry` lines, "zone files from the Ticino server", "jump: window at ..." without "(helper)", and "car and ground (jump): car at
+  z 467.0, terrain 150.0: fine". 150.0 is `z0`, the height of a sample that is 0: **the window was made of zeros.** The far ground is hidden
+  under it, the houses and roads (near tiles, waited for) are there: the picture of Airolo. That run was not logged; it is the same set-up.
+  - Since 2026-12-21 the game's window is 1024 samples. The server program was last built on 2026-11-01: it makes 2048 ones and writes no
+    "W" in the manifest, so `helper.take` refused every one without a word, while `helper.wait` said "there".
+  - The window was then made in Lua from `temp/ticino/srv/blocks`, at once, before the server had written the blocks. A missing block is
+    filled with 0 and `terwin.Cache` kept "missing" for good, so the ground did not come later either.
+  - `checkGround` could not see it: it compares the game with the .ter, and the .ter itself was empty.
+- Now (`tests/test_late_blocks.py`, which gives 1024 empty rows of 1024 on the old code): `files.lateBlocks` knows the blocks the level has, a
+  jump waits for them (SERVE_WAIT_MS), a move is held back (SERVE_HOLD_MS), a window made without them is made again when they come
+  (`lateGround`), the log says that the helper or server is old, and a car over ground at z0 is a W line, not "fine". Not run in the game.
+- **Still to do: build the server program again** (server/exe_stamp.txt) whenever the helper's files change: it carries its own copy of
+  ticino_helper.py. The public release has no server_ticino.zip; the launcher installs in packs mode, which moves the zones into mods.
+- Wrong turns: BeamNG.Earth was active in the log (rebase every 15 km) and was suspected first. Nothing in the log needs it: the ground was
+  already 0 at the first jump, 2.8 km from the origin. Whether the two mods get on together far from the origin was not tested.
+  A cut log hid the lines that mattered: ask for the file, not a paste. `objects.init` empties `cfg.far`: read it in `files.init`.
+- Joined with the motorway fix of the same day (35603c7c): git merged one contradiction without a word. That fix drops a window job when the car
+  no longer needs to move; the job that makes the ground of the PRESENT window again looked the same and was dropped every time. It now
+  drops only jobs of another window (`test_ground_lost.py` and `test_late_blocks.py` see it).
+
+## Freezes on the motorway above 200 km/h (thread "Eliminare gli scatti in autostrada sopra i 200", 2026-12-27)
+
+- michi: freezes of 0.5-1 s now and then above 200 km/h. **The cause is the Forests, see FOUND below.** Version 1 (public) driven on the main
+  PC, A2 Lugano Nord-Grancia, two passes at 215-256 km/h, no traffic, helper on, stretch already driven: 100 fps, one frame of
+  103 ms each, no jump. The fix below removes a defect seen only in the simulator; it is a safeguard, not the proven cure.
+- WRONG ASSUMPTION: the simulator's engine costs were taken for the game's. It made 2 pauses at 200 km/h and 4-6 at 250 (1.2-2.5 s
+  each) where the game makes none; with the costs brought to the game's (cheaper shapes, Lua twice as fast) it makes none up to 400.
+  Compare a simulated defect with one real drive before calling it the cause.
+- The other 0.36-1 s frames of the logs of 2026-12-27 are not of a drive either: "engine Lua 770-990" is the kit putting a new
+  car on the map (core_vehicle_manager lines just before), 2-4 s are the jumps of its teleports, "Render 240-450" is the first
+  drawing 1-2 s after a teleport. Read the lines before a slow frame, not only the slow frame.
+- Version 2, same stretch, two passes at ~225 km/h (2026-12-27): 87 fps, no frame over 100 ms, longest 84 ms.
+- Traffic is not the cause: nothing in the streamer looks at other vehicles, and the AI map is off.
+- **FOUND in the game (2026-12-27, version 2, A2 Bellinzona-Biasca, 19 km without a stop, median 228 km/h):** nothing over 100 ms for
+  18.5 km, then 4 frames of 202-212 ms in 1.2 s, `new Forest 195-202` in the slow-frame line. retarget makes a new queue at every tile
+  crossed and only the near ring gets done, so the trees left behind never went (81 -> 248 tiles; gone at once when the car stops),
+  their blocks kept the 48 Forests of the pool (forest.POOL_WARM) and each new block made one in the drive, ~200 ms. Short
+  tests (9.5 km) end before the pool does. Fix: GONE_MAX (a block left behind goes with the near passes, at each queue)
+  and POOL_SHARE (pool empty: the block shares a Forest in use, none is made). tests/forest_behind.lua. Simulator, 225 km/h, 150 s:
+  145 -> 52 tiles, same long frames; not flown yet.
+- MISTAKES on the way: the growth of the tiles was seen in the logs an hour before and put aside because the fps did not
+  fall: ask what a growing number uses up. A first try put the removals between the farther passes: no effect, not even the first
+  farther pass is reached at speed.
+- "gc full 0" in the counts line proves nothing while driving: gcpace counts a full collection only when the heap falls 20 %, and
+  with live data growing it falls 1-9 % (simulator). Read "LuaGC" in the slow-frame line instead.
+- To test: a stretch driven for the first time, the first load of a tree's second spelling (SPLIT_ITEMS), no helper, a long session. michi's own log is the best evidence, but the game
+  keeps only four: read it before the next tests overwrite it.
+- The defect (simulator): a window of 4 tiles starts to move when the car enters its last tile, 384 m from the edge (5.5 s at 250 km/h). In
+  onUpdate that work came after the collision cells, the near objects, the near trees and the grass, and at that speed those
+  never end. The car reached the edge, `outAt` was true and the streamer made a "jump": game paused, all made at once. The log
+  line is `jump to (x, y)` in the middle of a drive. Our flights (up to 120 km/h) could not show it.
+- Fix (stream.lua WINDOW_FIRST_S, WINDOW_URGENT_S, WINDOW_COL_S, WINDOW_LATE_S): the seconds to the edge at the car's speed decide who
+  comes first; with no time left, files and swap in one frame without a pause. No such freeze from 200 to 350 km/h on Lugano (both ways),
+  Piottino and Biaschina.
+- MISTAKE of the first version: with the window first, the rebuild of the collision cells waited (150 ms after a swap, and for the
+  colliders of the queue) and the car was on cells that were made but not in the physics, up to 9 s of a drive with slow Lua: on a
+  bridge that is a fall, worse than the freeze. Now a hurried rebuild (objects.colHurry) waits for neither, and the window lets it
+  pass. Whoever changes the order in onUpdate: count the seconds without the car's own cell too, not only the long frames.
+- A frame of 0.6 s at 250 km/h moves the car more than HOP_M (40 m): taken for a teleport, it paused the game again. The threshold
+  now grows with the speed and the frame time.
+- What is left: with fast objects more of the near ring comes late (car's tile unfinished 13 % of the time at 250 km/h, 38 % at 350;
+  3-7 % before, when the pauses made it). With Lua three times slower than luajit in the cloud, garbage collection steps make frames of
+  100-220 ms while the window's files are made in Lua (the helper off) and at 350 km/h 3.6 s of 98 lack a cell.
+- **A measuring script can make the stutter it measures.** 66 of 112 long frames of the test of version 2 came every 2.0 s on the
+  clock: the kit's own `Engine.Platform.getGPUAdaptersInfo` (100-170 ms a call). 14 more came every 10 s: the same call in the
+  streamer's watchMemory (fixed in 6eb41c3c). First look at the time between the long frames: a fixed step is a timer, not the map.
+- tests/sim_stream.lua: COST (every engine call takes its time, a slow frame moves a fast car farther), ROUTE (a real road), HITCH (one
+  long frame). tests/test_window_speed.py drives a made-up level at 250 and 350 km/h; it fails on the old streamer.
