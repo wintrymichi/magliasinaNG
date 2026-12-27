@@ -1181,6 +1181,7 @@ FINISH = [
     ("airolo", "airolo", "airolo_step", {"report": True}),   # Airolo by hand: the station, the church, the houses along the main street
     ("rivera", "rivera", "rivera_step", {"report": True}),   # Rivera by hand: the water park with its slides, the lower station of the Monte Tamaro gondola
     ("tamaro_linea", "rivera_linea", "linea_step", {"report": True}),   # the ropes, pylons and cabins of that gondola up to Alpe Foppa (two zones)
+    ("foppa", "foppa", "foppa_step", {"report": True}),   # Alpe Foppa on Monte Tamaro by hand: Botta's church, the hall of the gondola, the restaurant
     ("gandria", "gandria", "gandria_step", {"report": True}),   # Gandria by hand: the houses in the water, San Vigilio, the landing stage and its terraces
     ("biasca", "biasca", "biasca_step", {"report": True}),   # Biasca by hand: San Pietro e Paolo, San Carlo, the houses along Via Lucomagno
     ("san_salvatore", "san_salvatore", "salvatore_step", {"report": True}),   # the funicular of Monte San Salvatore by hand, from Paradiso to the top, and the summit (two zones)

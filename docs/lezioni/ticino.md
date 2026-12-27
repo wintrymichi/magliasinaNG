@@ -3506,3 +3506,20 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `drive_check` found the stone oven of house 12 in a lane (-16672.8, 48590.4); no render showed it. Moved. After the last change: 0 faults of every kind.
 - The level's piode and dry wall textures looked blue and tan here: own grey ones. Limewash with strong bare spots looks like a cow: few, faint, no large repeat.
 - PIL's `regular_polygon` needs Python ints, not numpy ones.
+
+## Santa Maria degli Angeli and Alpe Foppa on Monte Tamaro (step `foppa`, zone ti_0_1, 2026-12-27; renders and tests only, not seen in the game)
+
+- Files: `foppa_kit.py` (walls with holes, round walls `bent`, arches `voussoirs`, porphyry), `foppa_chiesa.py` (walkway, stairs, cylinder, square), `foppa_case.py`
+  (station, restaurant, terrace, meadow), `foppa_figure.py` (signs), `foppa.py` (the step). About 40,000 triangles. Photos: `docs/tamaro_foto.md`.
+- It runs AFTER `tamaro_linea`: the ropes come in at 1,527.7 m, so the open bay of the hall starts lower (1,524.2) than on the photos, or the cabins hit the wall.
+- The level's paving (`road_m3_*`) and up to 0.5 m of ground stood over the new square. Paving alone is cut with `stazioni_sotto.clear(terrain=False)` (FLOORS), the
+  ground with `terrain=True` (SUNK); the two need different outlines, the ground cut must stay inside the walls or the 1.5 m grid dents the meadow outside.
+- For the same reason the passage under the walkway does not dig: its floor follows max(design, ground + 0.06).
+- **`Side.rims` lays the texture along the edge**: on upright ends of a wall the stone courses stood on end. `foppa_kit._edges` uses the height there. Look at
+  the ends of piers and at door jambs in a close view, a view from afar does not show it.
+- A box with `skip=("-z",)` that sticks out over a wall is seen from below: the covering stones of the stairs seemed to float over a gap.
+- A curved wall cut at a floor height keeps a rim there: cut 6 cm under the floor, or a strip crosses the paving.
+- An outbuilding of the old station stayed beside the new one: the outline that takes the old houses away reaches 9 m further (OLD).
+- The orthophoto leans (1 degree, 1.3 m) against the survey up here: the frames are fitted to the surface model, not to the picture.
+- Commons answers 429 when one job makes every search: the job hung for 9 minutes. One search per job of a matrix took 2 minutes (`foto_tamaro.yml`).
+- Not on the photos, made up: the inside of the station, the rear of the kitchen. Church inside: closed door, not modelled.
