@@ -40,7 +40,16 @@ jobs:
           gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q dati_faido.zip && exit 0
           python site_survey.py "$RUNNER_TEMP/dati_faido" -6200 53980 520 520
           cd "$RUNNER_TEMP" && zip -qr dati_faido.zip dati_faido && gh release upload "$TAG" dati_faido.zip --clobber
+      # the federal inventories of the village: read for storeys, windows and materials, nothing of them is copied
+      - name: Inventories
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/inventari" && cd "$RUNNER_TEMP/inventari"
+          curl -sSfLO https://api.isos.bak.admin.ch/ob/3910/doc/ISOS_3910.pdf || true
+          for n in 05452 05569; do curl -sSfLO "https://data.geo.admin.ch/ch.babs.kulturgueter/PDF/kgs_${n}_gsk-i.pdf" || true; done
+          ls -la && cd .. && zip -qr inventari.zip inventari && gh release upload "$TAG" inventari.zip --clobber
       - name: Photos
+        if: github.event.head_commit.message != '' && !contains(github.event.head_commit.message, '[inventari]')
         working-directory: beamng/pipeline
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
