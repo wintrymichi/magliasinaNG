@@ -840,6 +840,22 @@ def city(root, report=None):
     fg.save(lv, reg)
 
 
+def entrance_signs(root, report=None):
+    """The step entrance_signs on the finished level, which it reads and writes as it is: the last one, so that no sign stands in
+    a new house. It needs no hand-made step beside it."""
+    import entrance_signs as es
+    import finish_guard as fg
+    import zone_names
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    rep = es.entrance_signs_step(root, report)
+    if not rep or not rep.get("shapes"):
+        raise SwapError("entrance_signs: no motorway entrance in this level")
+    zone_names.zone_names_step(root)
+    fg.mark(reg, "entrance_signs", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def fit_meshes(root):
     """Meshes over the game's 65,535 vertices in any compiled shape of the level cut in two (cdae.split_oversize). The zones
     of v39 came with some: lane_clear had cut gates into house shapes that were full."""
@@ -865,11 +881,13 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n != "citta"]
+        hand = [n for n in a.steps if n not in ("citta", "entrance_signs")]
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "citta" in a.steps:
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
+        if "entrance_signs" in a.steps:
+            entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         fit_meshes(a.root)
     except SwapError as e:
         sys.exit(f"swap_buildings: {e}")

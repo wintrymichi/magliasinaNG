@@ -347,25 +347,27 @@ def _first_geometry(s):
 
 
 def _read_cdae(path):
-    """[(material, triangles (k, 3, 3), uvs (k, 3, 2), normals (k, 3, 3))] of a compiled shape's finest detail, wound as
-    in a DAE. Its vertex colours are not read."""
+    """[(material, triangles (k, 3, 3), uvs (k, 3, 2), normals (k, 3, 3), vertex colours (k, 3, 3) or None)] of a compiled
+    shape's finest detail, wound as in a DAE."""
     d = cdae.read(path)
     out = []
     for m in cdae.finest_meshes(d):
         a = cdae.mesh_arrays(m)
         ix = a["indices"].astype(np.int64)
+        c = m["colors"]
+        C = np.frombuffer(c[2], np.uint8).reshape(len(a["verts"]), -1)[:, :3] / 255.0 if c[0] else None
         for first, count, flags in a["primitives"]:
             i = ix[first:first + count].reshape(-1, 3)[:, ::-1]           # (clockwise in the engine)
             uv = a["tverts"][i].astype(np.float64)
             uv[..., 1] = 1.0 - uv[..., 1]
-            out.append((d["materials"][flags & cdae.PRIM_MATERIAL_MASK]["name"], a["verts"][i], uv, a["norms"][i]))
+            out.append((d["materials"][flags & cdae.PRIM_MATERIAL_MASK]["name"], a["verts"][i], uv, a["norms"][i], C[i] if C is not None else None))
     return out
 
 
 def _read_dae_parts(path):
     """[(material, triangles (k, 3, 3), uvs (k, 3, 2) or None, vertex colours (k, 3, 3) or None)] of a DAE or .cdae."""
     if path.endswith(".cdae"):
-        return [(m, t, uv, None) for m, t, uv, _ in _read_cdae(path)]
+        return [(m, t, uv, c) for m, t, uv, _, c in _read_cdae(path)]
     s = _first_geometry(open(path, encoding="utf-8").read())
 
     def arr(i):
@@ -397,7 +399,7 @@ def _read_dae(path, factors=None):
     MAT_COLORS does not know (v3.0)."""
     factors = factors or {}
     if path.endswith(".cdae"):
-        P = [(m, t, n) for m, t, _, n in _read_cdae(path) if len(t)] or [("", np.zeros((0, 3, 3)), np.zeros((0, 3, 3)))]
+        P = [(m, t, n) for m, t, _, n, _ in _read_cdae(path) if len(t)] or [("", np.zeros((0, 3, 3)), np.zeros((0, 3, 3)))]
         cols = [np.broadcast_to(np.array(mat_color(plain(m), factors.get(m)), np.float32), t.shape) for m, t, _ in P]
         return (np.concatenate([t for _, t, _ in P]).astype(np.float32), np.concatenate(cols),
                 np.concatenate([n for _, _, n in P]).astype(np.float32),
