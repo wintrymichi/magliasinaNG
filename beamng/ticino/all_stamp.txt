@@ -68,3 +68,4 @@
 2026-12-27T06:36:07Z Lugano centre and the base: version 2, corrected roads
 2026-12-27T09:02:34Z base again: the preset by the graphics card's memory (light below 9.5 GB)
 2026-12-27T09:22:47Z base again: preset compact for cards of 4 and 6 GB
+2026-12-27T10:07:20Z Lugano centre with three fixes and the base with the presets for small cards
