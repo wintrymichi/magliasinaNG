@@ -70,3 +70,4 @@
 2026-12-27T09:22:47Z base again: preset compact for cards of 4 and 6 GB
 2026-12-27T10:07:20Z Lugano centre with three fixes and the base with the presets for small cards
 2026-12-27T12:29:18Z Lugano centre without the car park wall, base without the periodic read of the graphics card
+2026-12-27T13:07:06Z base again: no new Forest in a drive (motorway freezes), missing ground made again (Airolo)

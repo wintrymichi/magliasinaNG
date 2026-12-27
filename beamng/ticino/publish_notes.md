@@ -21,6 +21,8 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - **Lugano**: the slabs and walls in the lane at the lake front before the LAC and at the crossing of Paradiso are gone, and you can drive through the car park
   under the Palazzo dei Congressi.
 - **A new map on M**, with the hill climbs and rally stages on it: click a race or press "Go" and the car stands at its start.
+- **No more freezes of a fifth of a second on long fast drives**: the trees left behind were never removed, and after about 18 km on the motorway each new group of
+  trees cost 0.2 s, up to four times in a second.
 - **A smaller download**: about a third less, with the same detail.
 - **Lighter by itself on small graphics cards**: below 9.5 GB of video memory the level picks the preset `light`, below 6.5 GB `compact` (real houses to
   ~0.8 km, plain ones beyond). Jerks with blurred textures mean that the video memory is full: lower the texture quality in the game's options too.
@@ -37,7 +39,6 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - Chiasso: a round building has no lower walls.
-- One player reports short freezes on the motorway above 200 km/h; not seen in the tests yet, being looked into.
 - One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
   can be missing for up to half a minute.
