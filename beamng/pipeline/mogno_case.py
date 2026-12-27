@@ -89,14 +89,15 @@ def pictures(P, rng):
 
 class Baita(_Casa):
     V, F = MOGNO, MOGNO.frame
+    TAB, WIDER, SPARED, SEED = TABLE, WIDE, KEPT, 700        # another village (gurin_case.py) has its own
     ZLO, ZHI = 1160.0, 1204.0
     OVER = 0.35
     balcony, rail, flue = _Lav.balcony, _Lav.rail, _Lav.flue
 
     def __init__(self):
-        self.kind, self.front, o = TABLE.get(self.N, ("log", S, {}))
+        self.kind, self.front, o = self.TAB.get(self.N, ("log", S, {}))
         self.o = dict(o)
-        self.rng = np.random.default_rng(700 + self.N)
+        self.rng = np.random.default_rng(self.SEED + self.N)
         super().__init__()
         eaves = self.roof.eaves
         self.roof = Tetto(filled(slopes(self.roof.T), self.P), self.OVER, self.near)
@@ -104,10 +105,10 @@ class Baita(_Casa):
 
     def outline(self):
         """The old house with what the level hangs on it (balconies, gutters, roofs on posts), 1.9 m round it or more; not the neighbours."""
-        o = Polygon(self.P).buffer(WIDE.get(self.N, 1.9))
+        o = Polygon(self.P).buffer(self.WIDER.get(self.N, 1.9))
         near = [Polygon(self.V.uv(*q["poly"])) for k, q in self.V.data()["case"].items() if k != str(self.N) and int(k) not in self.V.made]
         near = [q.buffer(0.12) for q in near if q.distance(o) < 1.0]
-        near += [Polygon(self.V.uv(*q)).difference(Polygon(self.P).buffer(0.3)) for q in KEPT]
+        near += [Polygon(self.V.uv(*q)).difference(Polygon(self.P).buffer(0.3)) for q in self.SPARED]
         return o.difference(shapely.unary_union(near))
 
     # -------------------------------------------------------------- the house
@@ -139,7 +140,7 @@ class Baita(_Casa):
                 shape = shape.buffer(0)
             ops, shut = self.openings(s, shape, s is main, log)
             gk.wall(m, d, A, s, shape, ops, self.tone, wall, reveal=0.13, inside=(96, 72, 54) if log else None,
-                    zones=[(z0, zb, fc, foot)] if zb > z0 + 0.05 else [], frame=((104, 76, 54), 0.09, ASSI) if log else None,
+                    zones=([(z0, zb, fc, foot)] if zb > z0 + 0.05 else []) + self.zones(s), frame=((104, 76, 54), 0.09, ASSI) if log else None,
                     sills=None if log else (188, 184, 176))
             if shut and o.get("shut"):
                 for g in shut:
@@ -154,6 +155,10 @@ class Baita(_Casa):
         if o.get("balc"):
             self.gallery(main)
         self.more(m, d, A)
+
+    def zones(self, s):
+        """More [(z0, z1, colour, material)] of the wall on the Side s, for another village."""
+        return []
 
     def low_side(self, s):
         return max(self.g(*s.uv(x, 0.5)) for x in (0.4, s.L / 2, s.L - 0.4))
