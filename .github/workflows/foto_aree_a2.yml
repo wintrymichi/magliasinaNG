@@ -18,17 +18,42 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  cerca:
+  luogo:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {site: bellinzona, box: "9900 21500 230 330", foto: "sudovest 9830 21330 150 150;mezzo 9900 21500 150 150;nordest 9980 21670 150 150"}
+          - {site: coldrerio, box: "9200 -15575 260 200", foto: "ovest 9075 -15540 140 140;est 9315 -15610 140 140"}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: |
-            beamng/pipeline
-            beamng/verifica/aree_a2
+          sparse-checkout: beamng/pipeline
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
-      - run: python beamng/verifica/aree_a2/cerca.py
+      - run: |
+          gh release view foto-aree-a2 >/dev/null 2>&1 || gh release create foto-aree-a2 --draft --target "$GITHUB_SHA" \
+            --title "foto-aree-a2 (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          D=dati_${{ matrix.site }}
+          python site_survey.py "$RUNNER_TEMP/$D" ${{ matrix.box }}
+          cd "$RUNNER_TEMP" && zip -qr $D.zip $D && gh release upload foto-aree-a2 $D.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          echo "${{ matrix.foto }}" | tr ';' '\n' | while read n x y r h; do
+            N=${{ matrix.site }}_$n
+            python foto_libere.py "$RUNNER_TEMP/$N" $x $y $r $h || { echo "::warning::$N failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload foto-aree-a2 "foto_$N.zip" --clobber && rm -rf "$N" "foto_$N.zip")
+          done
