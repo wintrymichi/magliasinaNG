@@ -42,6 +42,7 @@ jobs:
           python site_survey.py "$RUNNER_TEMP/dati_ambri" -14280 57720 600 450
           cd "$RUNNER_TEMP" && zip -qr dati_ambri.zip dati_ambri && gh release upload "$TAG" dati_ambri.zip --clobber
       - name: Photos
+        if: contains(github.event.head_commit.message, '[foto]')
         working-directory: beamng/pipeline
         env:
           MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
@@ -57,3 +58,26 @@ jobs:
           est|-13900|57600|240|260|"Ambrì Airport" "Ambrì airfield" "search:Ambrì aerodromo" "search:Ambri airport"
           ovest|-14680|57850|240|260|"Ambrì" "search:Ambrì Piotta" "search:Ambrì station"
           L
+      - name: The runway (orthophoto strips and OpenStreetMap)
+        working-directory: beamng/pipeline
+        run: |
+          python - "$RUNNER_TEMP/pista" <<'P'
+          import json, os, sys, time
+          import requests
+          import site_photos as sp
+          import site_survey as ss
+          out = sys.argv[1]
+          for i, (x, y) in enumerate([(-15250, 57850), (-14800, 57740), (-14350, 57620), (-13900, 57500), (-13450, 57390), (-13000, 57290)]):
+              d = os.path.join(out, "o%d" % i)
+              os.makedirs(d, exist_ok=True)
+              sp.ortho(d, x, y, 240.0, 19)
+          (a, b), (c, d) = sp.wgs(-15600, 56900), sp.wgs(-12600, 58200)
+          q = f'[out:json][timeout:120];(way["aeroway"]({b},{a},{d},{c});node["aeroway"]({b},{a},{d},{c}););out geom;'
+          for k in range(9):
+              r = requests.post(ss.OVERPASS[k % 3], data={"data": q}, headers=ss.UA, timeout=180)
+              if r.status_code == 200:
+                  json.dump(r.json(), open(os.path.join(out, "aeroway.json"), "w"))
+                  break
+              time.sleep(10)
+          P
+          cd "$RUNNER_TEMP" && zip -qr0 pista.zip pista && gh release upload "$TAG" pista.zip --clobber
