@@ -1,0 +1,45 @@
+# What crossings_photo.py and the lake front are tuned on: windows of the 10 cm aerial photo (SWISSIMAGE) round every pedestrian
+# crossing of OpenStreetMap in a zone, and the laser points (swissSURFACE3D) and the photo of a stretch of shore. The cloud session
+# cannot reach swisstopo. Everything goes to the DRAFT release "strisce-dati", nothing into git.
+# Started by beamng/verifica/strisce/stamp.txt: one line a zone, "<zone> [x0 y0 x1 y1 of a shore, level coordinates]".
+name: strisce dati
+
+on:
+  push:
+    paths:
+      - beamng/verifica/strisce/stamp.txt
+
+permissions:
+  contents: write
+
+jobs:
+  dati:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off -r beamng/pipeline/requirements.txt laspy==2.5.4
+      - name: Photo windows and laser points
+        working-directory: beamng/pipeline
+        run: |
+          grep -v '^#' ../verifica/strisce/stamp.txt | awk 'NF' | while read -r Z BOX; do
+            export MAGLIASO_ROOT="$RUNNER_TEMP/$Z" MAGLIASO_ZONE="$GITHUB_WORKSPACE/beamng/ticino/zones/ti/$Z.json"
+            mkdir -p "$MAGLIASO_ROOT/work" "$MAGLIASO_ROOT/data" "$MAGLIASO_ROOT/out"
+            python download_osm.py
+            python ../verifica/strisce/dati.py "$MAGLIASO_ROOT/out" $BOX < /dev/null
+          done
+      - name: Draft release
+        run: |
+          gh release view strisce-dati >/dev/null 2>&1 || \
+            gh release create strisce-dati --draft --title "strisce dati" --notes "Work files, not for players. SWISSIMAGE, swissSURFACE3D (c) swisstopo; (c) OpenStreetMap contributors"
+          ls -la "$RUNNER_TEMP"/*/out
+          gh release upload strisce-dati "$RUNNER_TEMP"/*/out/* --clobber
