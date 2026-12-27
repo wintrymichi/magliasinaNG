@@ -28,13 +28,8 @@ jobs:
       max-parallel: 6
       matrix:
         p:
-          - {n: dati, r: 0, c: ""}
-          - {n: battistero, r: 20, c: "Baptistery (Riva San Vitale)"}
-          - {n: riva, r: 20, c: "Riva San Vitale"}
-          - {n: cerca_b, r: 20, c: "search:Battistero Riva San Vitale"}
-          - {n: cerca_c, r: 20, c: "search:Santa Croce Riva San Vitale"}
-          - {n: cerca_p, r: 20, c: "search:Riva San Vitale piazza"}
-          - {n: strada, r: 110, c: ""}
+          - {n: tutte, r: 20, c: "Riva San Vitale+"}
+          - {n: vicino, r: 400, c: "search:Riva San Vitale baptistery"}
     steps:
       - uses: actions/checkout@v4
         with:
