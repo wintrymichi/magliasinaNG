@@ -8,4 +8,4 @@ zips=ticino-completo
 tools=ticino-all-cdae
 # copy (default): the level's zips too; keep: only the tools; notes: only the text
 level=copy
-stamp=2026-12-26 15:30 the hand-made places in 14 zones, 22 races, the far ground after a jump
+stamp=2026-12-27 15:50 version 2: corrected roads in all zones, motorway freezes, Lugano, presets for small cards

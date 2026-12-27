@@ -195,3 +195,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   The position reported to the roads thread was a point of the route, not of the car: send the car's position from the log.
 - "Go" on the M map seemed to leave the car 244 m under the start: a photo step had failed before and left the free camera on with
   `followCamera(true)`, so the streaming followed the camera. A kit step must put the camera back also when it fails (pcall, then restore).
+- Final round of version 2: the test car hit things that are no faults of the map. A line shifted 1 m to the right scrapes pillars and kerbs in narrow
+  places; a steering that cuts corners left the line by 8 m in the car park of the Palazzo dei Congressi; nodes joined by distance (2.5 m) made
+  a zigzag over a traffic island at (6146, 892). Build routes from the roads' own links and log position and damage every 0.2 s: the point of the
+  first damage and its distance from the line tell the map's fault from the script's.

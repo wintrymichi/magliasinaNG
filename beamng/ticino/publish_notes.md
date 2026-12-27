@@ -18,8 +18,8 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - **The roads corrected in all 87 zones**: motorways, bridges, slip roads, tunnels and underpasses drawn again. Fewer walls, pillars and houses stand in the
   lanes, the steps between bridges and roads are gone (Bellinzona Nord, Capolago, Balerna), so are the asphalt wedges at Chiasso and the white gap at
   the Biaschina, and the lake road from Ascona to Ronco is whole. The passages under the station of Lugano are there.
-- **Lugano**: the slabs and walls in the lane at the lake front before the LAC and at the crossing of Paradiso are gone, and you can drive through the car park
-  under the Palazzo dei Congressi.
+- **Lugano**: the slabs and walls in the lane at the lake front before the LAC and at the crossing of Paradiso are gone, and the car park under
+  the Palazzo dei Congressi is open: no wall across the lane any more (its exit ramp has not been driven in the test).
 - **A new map on M**, with the hill climbs and rally stages on it: click a race or press "Go" and the car stands at its start.
 - **No more freezes of a fifth of a second on long fast drives**: the trees left behind were never removed, and after about 18 km on the motorway each new group of
   trees cost 0.2 s, up to four times in a second. In the test 27 km at 230 km/h went without a frame over a tenth of a second.
