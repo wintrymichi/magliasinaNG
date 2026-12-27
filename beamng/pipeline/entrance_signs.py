@@ -316,7 +316,9 @@ def plan(net):
         ramp = net.ahead(n, b, 120.0)
         to = []                                                # one field for a ramp: the first place of each way, then the others
         for i in range(3):
-            to += [o["to"][i] for o in L if len(o["to"]) > i and o["to"][i] not in to]
+            for o in L:
+                if len(o["to"]) > i and o["to"][i] not in to:
+                    to.append(o["to"][i])
         roads = sorted({o["road"] for o in L if o["road"]})
         field = {"to": to[:3], "road": roads[0] if len(roads) == 1 else None}
         ring = net.ring.get(n)
@@ -544,7 +546,7 @@ class Site:
 
     def __init__(self, around, ground):
         self.A, self.ground = around, ground
-        self.stood = []
+        self.stood, self.seen = [], []                         # its own signs: footprints, and the views to them
 
     def road_edge(self, p, r, z, reach=16.0):
         """m from p along r to where the asphalt at the height z ends for good (a gap under 1.5 m is a joint); None off the road."""
@@ -629,16 +631,19 @@ class Site:
             return "paved ground"
         return None
 
-    def hidden(self, c, zc, eye):
-        """How many things stand between the middle of a sign (c, zc) and the eye (x, y, z); a hill counts as four."""
+    def hidden(self, c, zc, eye, t=None, w=0.0):
+        """How many things stand between a sign (its middle c, zc; t along it, w wide) and the eye (x, y, z): the most over its middle
+        and its two halves. A hill counts as four."""
+        if t is not None:
+            return max(self.hidden(c + t * w * u, zc, eye) for u in (-.35, 0, .35))
         ln = shapely.LineString([eye[:2], c])
-        n = 0
+        n = sum(bool(shapely.intersects(ln, q)) for q in self.stood)
         for s in np.linspace(0.1, 0.95, 12):
             x, y = np.asarray(eye[:2]) * (1 - s) + np.asarray(c) * s
             if self.ground(x, y) > eye[2] + (zc - eye[2]) * s + 0.1:
                 n = 4
                 break
-        for k, r in (("building", 0.0), ("thing", 0.0), ("trunk", 0.9), ("bush", 0.8)):
+        for k, r in (("building", 0.0), ("thing", 0.0), ("trunk", 1.6), ("bush", 0.8)):
             i = self.A.index.query(ln, predicate="dwithin", distance=r)
             i = i[self.A.kinds[i] == THINGS.index(k)]
             if not len(i):
@@ -672,7 +677,7 @@ class Site:
                     q, _ = at(P, s + 45.0)
                     ze = self.deck(q, z)
                     q = q + r * -0.5
-                    hid = self.hidden(c, z + foot + h / 2, (*q, (z if ze is None else ze) + 1.3))
+                    hid = self.before(c, t, -u, w) + self.hidden(c, z + foot + h / 2, (*q, (z if ze is None else ze) + 1.3), t, w)
                     cost = rank * 1.0 + off * 1.2 + (0 if strict else 4.0) + min(hid, 4) * 12.0
                     if best is None or cost < best[0]:
                         best = cost, (c, t, -u, z, s)
@@ -681,9 +686,17 @@ class Site:
                 break
         return None if best is None else best[1]
 
+    def before(self, c, t, f, w):
+        """How many signs that stand already this one would cover."""
+        import cartelloni as ca
+        g = ca.footprint(c, t, f, w)
+        return sum(bool(shapely.intersects(v, g)) for v in self.seen)
+
     def stand(self, c, t, f, w):
         import cartelloni as ca
         self.stood.append(ca.footprint(c, t, f, w))
+        v = np.array([f[1], -f[0]])                            # the view of who comes along: from the road, at the sign's left
+        self.seen.append(shapely.Polygon([c - v * w * .4, c + v * w * .4, c + f * 45 + v * 6, c + f * 45 + v]))
 
 
 THINGS = "road paved building thing trunk bush".split()
@@ -699,6 +712,8 @@ def spots_of(target, far):
 def mouth(site, q, w, h):
     """The place of a pointer at the mouth of a ramp: ahead of who comes, on the side the ramp turns to, where the asphalt of road
     and ramp has parted or beyond the ramp; at a roundabout beside the exit, facing the ring."""
+    if site.deck(q["ramp"][0]) is None and site.deck(at(q["ramp"], 20.0)[0]) is None:
+        return None                                            # over the border: a road the level does not have
     foot, level = FOOT["pointer"], site.heights(q["ramp"])
     if "ring" in q:
         c0, rad, _ = q["ring"]
@@ -732,7 +747,7 @@ def mouth(site, q, w, h):
             if why:
                 continue
             eye = c + f * 28.0
-            k = cost + off * .5 + 8.0 * min(site.hidden(c, z + foot + h / 2, (*eye, z + 1.3)), 3)
+            k = cost + off * .5 + 8.0 * min(site.before(c, t, f, w) + site.hidden(c, z + foot + h / 2, (*eye, z + 1.3), t, w), 3)
             if best is None or k < best[0]:
                 best = k, (c, t, f, z, side)
             break
