@@ -74,6 +74,7 @@ local function carView(shot, u, dtS, before)
   local veh = getPlayerVehicle(0)
   if not veh then return end
   local p, d = veh:getPosition(), veh:getDirectionVector()
+  ticino_stream.setFocus(p.x, p.y)      -- the collision follows the camera otherwise: the car sank into the road 160 m from it
   local n = math.max(1e-6, math.sqrt(d.x * d.x + d.y * d.y))
   local k = hx and math.min(1, (dtS or 0) / 0.2) or 1
   hx, hy = (hx or 0) + (d.x / n - (hx or 0)) * k, (hy or 0) + (d.y / n - (hy or 0)) * k
@@ -296,6 +297,7 @@ local function run(dt, dtS)
     end
   elseif phase == 'driveEnd' then
     speed(1)
+    ticino_stream.setFocus(nil)
     getPlayerVehicle(0):queueLuaCommand('ai.stopFollowing()')
     out('SHOT ' .. cfg.shots[iShot].id .. ' end'); nextShot()
   elseif phase == 'live' then

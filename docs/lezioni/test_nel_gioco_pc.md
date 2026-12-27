@@ -199,3 +199,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   places; a steering that cuts corners left the line by 8 m in the car park of the Palazzo dei Congressi; nodes joined by distance (2.5 m) made
   a zigzag over a traffic island at (6146, 892). Build routes from the roads' own links and log position and damage every 0.2 s: the point of the
   first damage and its distance from the line tell the map's fault from the script's.
+
+### Filming a car with a free camera, photo against game (reel, 2026-12-27)
+
+- The car "sank through the road" on the crest of the Verzasca dam, twice at the same place: reported as a fault of the map, and it was not. The streamer
+  follows the free camera, which stood 160 m from the car, so the collision under the car went away. With the camera more than ~50 m
+  from a moving car call `ticino_stream.setFocus(x, y)` with the car's place at every frame, `setFocus(nil)` at the end (cause read from the code
+  and the times by the dam's thread, not yet driven with the fix).
+- Filming picture by picture at 4 % speed took about an hour for 15 short clips; michi wants the screen recorded in real time (`"mode": "live"` of
+  tests/game/reel). Capture the game's window, not the desktop: a full screen test had a chat window in it. In the background the game is
+  held at 30 fps: keep it in front. Shots that fall under 60 fps repeat frames: film them at half speed.
+- A real photo and the game from the same viewpoint: 9-24 corners seen in both (3D points from the shapes in the zone zip), least squares for place,
+  direction and field of view. It lands within about 1 % of the width. Trees of the game may stand in front of the lens: go nearer on the line of
+  sight and enlarge the photo as much. `core_camera.setFOV` is the vertical angle.
+- Light: at time of day 0.15 the valleys lie in shade beside photos taken at noon; test three times of day on one shot first.
