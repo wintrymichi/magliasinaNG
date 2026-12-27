@@ -28,7 +28,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: |
-          sudo apt-get install -y -q osmium-tool > /dev/null
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q osmium-tool > /dev/null
           pip install --progress-bar off -r beamng/pipeline/requirements.txt laspy==2.5.4 osmium
       - name: Photo windows and laser points
         working-directory: beamng/pipeline
