@@ -68,3 +68,5 @@ the black Nissan (`cfg.car`, `cfg.carConfig`: a mod the player has). michi asked
 - A landscape photo is compared with the middle 1620x1440 of the picture (half a screen), a portrait one with 810x1440.
 - `shot.clear`: the photographers stood on the ground, the 6 m of `cfg.clear` would lift the camera away.
 - `"camera": "follow"` / `"path"`: free camera on the car, or beside its road.
+- 2026-12-27, michi: record the screen (`"mode": "live"`, OBS or ffmpeg ddagrab) instead of one picture after the other: an hour for 15 short
+  films was too long. The pictures one by one stay for a PC that cannot hold the frame rate.

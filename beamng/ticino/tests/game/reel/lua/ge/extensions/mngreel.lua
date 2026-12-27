@@ -3,7 +3,8 @@
 -- streamer has nothing left to do, and flies the path (Catmull-Rom through the points, eased at both ends).
 -- cfg.mode "frames": one picture at each of seconds * fps positions, screenshots/mngreel/<id>/00001.jpg: smooth at any
 --                    frame rate, no window to record; water and clouds run too fast.
--- cfg.mode "live":   real time, for a screen recorder outside; /mngreel/out.txt has "SHOT <id> start/end".
+-- cfg.mode "live":   real time, for a screen recorder outside; /mngreel/out.txt has "SHOT <id> start/end" with the real seconds
+--                    in brackets ("film" instead of "start" for a drive with a free camera). The first view stands cfg.liveHold s.
 -- cfg.zones: the zones mounted; a shot whose "needs" names another one is left out (it would look into the void).
 -- cfg.only (optional): the ids to film, to repeat a few.
 -- cfg.scout true:    only the first, middle and last picture of every shot.
@@ -21,11 +22,12 @@ local M = {}
 local cfg, phase, t = nil, 'menu', 0
 local iShot, iFrame, quiet, lastLine, begun = 1, 0, 0, nil, false
 local lines, drives = {}, nil
+local clock = 0                    -- real seconds since the start, for cutting a screen recording
 local hx, hy                       -- heading of the followed car, smoothed
 local pic, simT, simNext, asked, tries, lastXY, camSet = 0, 0, 0, nil, 0, nil, nil
 
 local function out(s)
-  lines[#lines + 1] = os.date('%H:%M:%S') .. ' ' .. s
+  lines[#lines + 1] = string.format('%s [%.2f] %s', os.date('%H:%M:%S'), clock, s)
   pcall(writeFile, '/mngreel/out.txt', table.concat(lines, '\n') .. '\n')
 end
 
@@ -176,7 +178,7 @@ local function nextShot()
 end
 
 local function run(dt, dtS)
-  t = t + dt
+  t, clock = t + dt, clock + dt
   if phase == 'menu' and t > 5 then
     cfg = jsonReadFile('/mngreel/cfg.json')
     if not cfg or not cfg.shots or not cfg.shots[1] then out('no shots in cfg.json'); phase = 'done'; return end
@@ -250,7 +252,7 @@ local function run(dt, dtS)
     if free(shot) then
       carView(shot, 0, dtS, true)
     elseif not camSet and t > 2 then camSet = carCamera(shot); out(shot.id .. ' camera ' .. camSet) end
-    if cfg.mode ~= 'frames' then
+    if cfg.mode ~= 'frames' and not free(shot) then
       if t > (shot.preroll or 0) + shot.seconds + 0.5 then phase = 'driveEnd' end
     elseif t > (shot.preroll or 8) then
       speed(free(shot) and 0.001 or cfg.slow or 0.04)
@@ -261,9 +263,20 @@ local function run(dt, dtS)
     local shot = cfg.shots[iShot]
     if free(shot) then carView(shot, 0, dtS) end
     if t > (free(shot) and (shot.hold or 6) or 0) then
-      speed(cfg.slow or 0.04)
-      phase = 'driveFrames'
+      if cfg.mode == 'frames' then
+        speed(cfg.slow or 0.04)
+        phase = 'driveFrames'
+      else
+        speed(1)
+        out('SHOT ' .. shot.id .. ' film')
+        phase = 'driveLive'
+      end
     end
+  elseif phase == 'driveLive' then
+    local shot = cfg.shots[iShot]
+    simT = simT + dtS
+    carView(shot, simT / shot.seconds, dtS)
+    if simT > shot.seconds + 0.3 then phase = 'driveEnd' end
   elseif phase == 'driveFrames' then
     -- the car creeps on while a picture is written, a few mm at this speed
     local shot = cfg.shots[iShot]
@@ -287,8 +300,9 @@ local function run(dt, dtS)
     out('SHOT ' .. cfg.shots[iShot].id .. ' end'); nextShot()
   elseif phase == 'live' then
     local shot = cfg.shots[iShot]
-    place(shot, t / shot.seconds)
-    if t > shot.seconds + 0.5 then out('SHOT ' .. shot.id .. ' end'); nextShot() end
+    local h = cfg.liveHold or 1       -- the first view stands for a second: it is compared with a photo
+    place(shot, (t - h) / shot.seconds)
+    if t > h + shot.seconds + 0.5 then out('SHOT ' .. shot.id .. ' end'); nextShot() end
   elseif phase == 'frames' then
     -- one picture: place the camera, let cfg.hold frames pass (cfg.scoutHold s when scouting), save, wait for the file
     local shot = cfg.shots[iShot]
