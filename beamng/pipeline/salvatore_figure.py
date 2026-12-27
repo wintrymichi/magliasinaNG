@@ -263,7 +263,63 @@ def basso(A, rng):
     A.put("top", cz.testo("Cima di Lugano\ndal 1890", 260, 92, (*WHITE, 255), (150, 40, 34, 255), 32, SERIF))
 
 
-__all__ = ["basso", "cars", "flags", "poster", "glazed", "tall", "round_sign"]
+def alto(A, rng):
+    """Pazzallo and the summit without the church."""
+    f = ck.font
+    cars(A, rng)
+    A.put("p_fin", glazed(95, 140, rng))
+    A.put("p_grande", tall(100, 160, rng))
+    A.put("p_persiana", cz.finestra(100, 160, rng, frame=(236, 234, 226), leaves=2, blind=0.72, blind_col=(222, 216, 200)))
+    A.put("p_vetri", cz.finestra(150, 220, rng, frame=(240, 240, 236), leaves=2, trans=0.3))
+    A.put("p_nastro", cz.finestra(170, 95, rng, frame=(170, 172, 170), leaves=3, blind=0.4, blind_col=(196, 196, 190)))
+    A.put("p_porta3", cz.finestra(220, 250, rng, frame=(236, 234, 226), leaves=3, trans=0.0, curtain=0.2))
+    A.put("p_porta", panel_door(120, 230, (96, 66, 48), leaves=1))
+    A.put("p_scuro", panel_door(100, 210, (170, 34, 40), leaves=1))
+    im, d = _im(210, 255, (34, 36, 38))                             # the open way into the hall
+    d.rectangle([0, 200, 210, 255], fill=(92, 90, 84))
+    d.rectangle([126, 70, 186, 150], fill=(206, 204, 190))
+    d.rectangle([20, 86, 90, 96], fill=YELLOW)
+    A.put("p_vano", im)
+    A.put("p_nome", cz.testo("STAZIONE DI PAZZALLINO · cambio vettura", 640, 80, (*GREEN, 255), (244, 208, 70, 255), 30, INTER_B))
+    im, d = _im(800, 74, (46, 52, 44))
+    d.text((400, 22), "Grazie e arrivederci!  Danke, auf Wiedersehen!", font=f(SERIF, 26), fill=(240, 196, 60), anchor="mm")
+    d.text((400, 54), "Merci et au revoir!  Thank you and goodbye!", font=f(SERIF, 22), fill=(240, 196, 60), anchor="mm")
+    A.put("saluti", im)
+    im, d = _im(150, 165, WHITE)
+    d.rectangle([0, 0, 150, 26], fill=RED)
+    d.text((75, 13), "ORARI", font=f(INTER_B, 17), fill=WHITE, anchor="mm")
+    for y in range(38, 160, 12):
+        d.line([(12, y), (138 - (y * 7) % 40, y)], fill=(90, 92, 96), width=2)
+    A.put("avviso", im)
+    A.put("vettina2", cz.testo("Ristorante Vettina", 520, 170, (0, 0, 0, 0), (52, 70, 96, 255), 58, SERIF))
+    for k, t in (("a", "St.ne di Pazzallino   55 min"), ("b", "Carona   Morcote   3 h 35")):
+        A.put(f"cart_{k}", cz.testo(t, 210, 42, (244, 180, 30, 255), (24, 24, 24, 255), 14, INTER_B))
+
+
+def chiesa(A, rng):
+    """The church of the summit and the view point."""
+    A.put("ch_porta", panel_door(150, 290, (92, 62, 42), leaves=2))
+    im = cz.finestra(85, 210, rng, frame=(92, 88, 80), leaves=1, base=(44, 48, 54), sky=30)
+    d = ImageDraw.Draw(im)
+    for y in range(12, 210, 18):
+        d.line([(4, y), (81, y)], fill=(96, 92, 84), width=2)
+    for x in range(14, 84, 14):
+        d.line([(x, 4), (x, 206)], fill=(96, 92, 84), width=2)
+    A.put("ch_fin", im)
+    A.put("ch_fin2", cz.finestra(100, 170, rng, frame=(216, 212, 200), leaves=2, trans=0.2))
+    im, d = _im(330, 90, (64, 120, 176))                            # the chain of peaks with their names
+    x = np.arange(0, 331, 6)
+    for k, (c, y0, h) in enumerate((((150, 176, 200), 44, 16), ((70, 104, 96), 58, 12))):
+        y = y0 - h * np.abs(np.sin(x * 0.031 * (k + 1) + k)) - rng.uniform(0, 5, len(x))
+        d.polygon([(0, 90), *zip(x.tolist(), y.tolist()), (330, 90)], fill=c)
+    for i in range(9):
+        d.line([(20 + i * 36, 10), (44 + i * 34, 16)], fill=WHITE, width=2)
+    d.rectangle([0, 74, 330, 90], fill=(30, 60, 100))
+    d.text((165, 82), "Monte San Salvadore 912 m", font=ck.font(INTER_B, 12), fill=WHITE, anchor="mm")
+    A.put("cime", im)
+
+
+__all__ = ["alto", "chiesa", "basso", "cars", "flags", "poster", "glazed", "tall", "round_sign"]
 
 
 def minimo(A, rng):

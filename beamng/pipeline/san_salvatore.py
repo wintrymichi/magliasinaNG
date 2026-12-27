@@ -12,6 +12,7 @@ import sys
 import case_kit as ck
 import luoghi
 import numpy as np
+import salvatore_alto as alto
 import salvatore_basso as basso
 import salvatore_figure as figure
 import salvatore_kit as sv
@@ -58,7 +59,11 @@ GROUPS = {
     "salvatore_basso": (basso.BASSO, (figure.basso,), ("doghe", "cemento", "sasso", "muro"), 281.0, 45.0),
     "salvatore_ponte": (basso.PONTI, (figure.minimo,), ("cemento", "muro"), 305.0, 0.0),
     "salvatore_prato": (basso.ALTO, (figure.minimo,), ("cemento", "muro"), 355.0, 0.0),
+    "salvatore_pazzallo": (alto.PAZZALLO, (figure.alto,), ("doghe", "cemento", "muro", "sasso"), 490.0, 45.0),
+    "salvatore_vetta": (alto.VETTA, (figure.alto,), ("doghe", "cemento", "muro", "opus", "sasso"), 883.0, 45.0),
+    "salvatore_chiesa": (alto.CHIESA, (figure.chiesa,), ("doghe", "muro", "sasso"), 913.0, 45.0),
 }
+OLD_WALLS = {"salvatore_basso": basso.OLD_WALLS, **alto.OLD_WALLS}
 
 
 def salvatore_step(root, report=None):
@@ -79,12 +84,15 @@ def salvatore_step(root, report=None):
     if "salvatore_ponte" in todo:                                 # the concrete under the track where the steel bridges stand
         U = shapely.unary_union(basso.DECKS)
         rep["deck_out"] = sv.take_out(root, "railway", U, lambda C, mat: shapely.contains_xy(U, C[:, 0], C[:, 1]) & (mat is None or mat in TRACK))
-    if "salvatore_basso" in todo:
-        rep["walls_out"] = sv.gg.clear_walls(root, basso.OLD_WALLS)
+    old = [OLD_WALLS[k] for k in todo if k in OLD_WALLS]
+    if old:
+        rep["walls_out"] = sv.gg.clear_walls(root, shapely.unary_union(old))
     clear = shapely.unary_union([area_of(c(), 0.6) for spec in todo.values() for c in spec[0]])
     rep["plants_out"] = sv.gg.clear_plants(root, clear)
     for name, (parts, fill, keep, z, near) in todo.items():
         rep[name] = ck.run_step(name, parts, textures(keep, 1890, *fill), root, None, origin_z=z, near=near, mats=sv.materials_of(keep))
+    if "salvatore_vetta" in todo:
+        rep["antenna"] = alto.antenna(root)
     print(f"san_salvatore: {rep}", flush=True)
     if report:
         json.dump(rep, open(report, "w"), indent=1, default=str)
