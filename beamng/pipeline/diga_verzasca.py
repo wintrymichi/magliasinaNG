@@ -43,7 +43,10 @@ SILL = 470.0                           # m: the full lake flows over from here
 SLAB = 0.7                             # m: the bridge over the openings
 DECK_LIFT = 0.02                       # m over the old road, which ends under the first metre of the new one
 OLD = (40.6, 127.1)                    # deg: the level's own road goes between these
-LOW_VIEW = 404.0                       # m: the lake side is drawn down to here (the lake is at 416.9)
+LOW_VIEW = 384.0                       # m: the lake side is drawn down to here (the lake is at 416.9)
+PLATEAU = -18.0                        # m (d): from here on the terrain under the arch is made new
+BEHIND = 3.0                           # m behind the body: there the terrain goes up to the bed of the lake
+REACH = 8.5                            # m: the diagonal of a square of the terrain drawn with every 4th vertex
 
 # edges of the carriageway and of the walks beside it (d over a)
 A_ = (40.0, 44.0, 48.0, 53.3, 54.7, 64.0, 84.0, 100.0, 112.7, 114.0, 119.0, 124.0, 127.7)
@@ -263,6 +266,14 @@ class Diga:
         aa = np.linspace(GATES[0][1], GATES[1][0], 74)
         out = P(aa, 1.0, 0.0) - P(aa, 0.0, 0.0)
         self.strip(self.m, CEMENT, aa, lake_side(aa, SILL - 1), edge(OUT_HI, aa), SILL - 1, CREST - 0.9, CONCRETE, 12.0, np.stack([out, out], 1))
+
+        # closed towards the spillways: nothing stands inside the body any more, a slit beside the last pier showed the lake through it
+        zz = np.r_[np.linspace(FOOT - 6, CREST - 2.3, 40), CREST - 0.9]
+        for e, s in ((GATES[0][1], -1), (GATES[1][0], 1)):
+            d0 = np.minimum(valley_side(e, zz), np.where(zz > CREST - 1, float(edge(OUT_LO, e)) - 0.35, 1e6))
+            d1 = lake_side(e, zz)
+            G = np.stack([P(e, d0, zz), P(e, d1, zz)], 1)
+            self.grid(self.m, CEMENT, G, np.stack([np.c_[d0 / 12, zz / 12], np.c_[d1 / 12, zz / 12]], 1), CONCRETE, P(e + 0.1 * s, 0, 0) - P(e, 0, 0))
 
     def crest(self):
         aa = np.unique(np.r_[np.linspace(*ENDS, 110), A_[1:-1]])
@@ -545,7 +556,8 @@ def yard_area():
 def old_pieces(P3):
     """Which points of the level's road, wall and paint shapes are the old dam's."""
     a, d = polar(P3[..., 0], P3[..., 1])
-    dam = (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -33.0, -13.5)) & (P3[..., 2] > FOOT - 30)
+    # (before the arch down to -26: torn plates of the paving that the survey has under the old front, z 336-410 on the right bank)
+    dam = (a > OLD[0]) & (a < OLD[1]) & (d < 10.5) & (d > np.where(in_gate(a, 0.6), -33.0, -26.0)) & (P3[..., 2] > FOOT - 30)
     # the torn plates of the lay-bys beside the ends, and what hung on the banks under the walks
     hi, lo = (np.array([v[:2] for t in T for v in t]).T for T in (YARDS, WALKS))
     bank = ((a > 34.9) & (a <= OLD[0])) | ((a >= OLD[1]) & ((a < 134.6) | ((a < 136.0) & (d > 6.0))))
@@ -590,23 +602,29 @@ def clean(zi, lv):
     return new, gone
 
 
-def core(a, d, H):
-    """The terrain at (a, d) with the heights H: the old step goes, a core stays inside the body."""
-    out = H.copy()
-    gate = in_gate(a)
+def slide_roof(a, d, reach):
+    """What the terrain must stay under at (a, d): the lowest floor of the slides and of the sill within `reach` metres. The game draws the
+    terrain from afar with every 2nd or 4th vertex, so a vertex also counts for the slides one coarse square away from it."""
+    low = np.full(np.shape(a), 1e6)
+    for r in np.linspace(0, reach, 4):
+        for t in np.radians(np.arange(0, 360, 30) if r else [0]):
+            e, q = a + np.degrees(r * np.cos(t) / R), d + r * np.sin(t)
+            lip, z = slides_at(e, q)
+            z = np.where(q > -2.0, SILL - 1.0, np.where(q >= lip, z, 1e6))
+            low = np.minimum(low, np.where(in_gate(e) & (q < 5.5), z, 1e6))
+    return low
+
+
+def core(a, d, H, foot):
+    """The terrain at (a, d) with the heights H: the old step goes from under the dam. foot: the ground before the arch at the angles a.
+    The step up to the lake's bed stands BEHIND the body, under water: a ridge inside it (2026-12-26) came out of the front in the game."""
     near = (a > ENDS[0] - 0.3) & (a < ENDS[1] + 0.3)
-    zz = np.linspace(LOW_VIEW, CREST, 50)
-    reach = 2.4                                                      # m: more than the diagonal of a square of the terrain
-    front = np.max([valley_side(a, z) for z in np.linspace(300, CREST, 25)], 0)
-    lake = np.stack([lake_side(a, z) for z in zz])                   # falls with z: the top of the body at d
-    top = np.where(lake > d + reach, zz.reshape(-1, *[1] * np.ndim(a)), 0).max(0)
-    inside = near & (d < np.max(lake, 0) + reach)
-    # the body: a ridge under the lake side, nothing in front of it
-    out = np.where(inside & ~gate & (d > front + reach), np.minimum(H, np.maximum(top - 1.0, 405.0)), out)
-    out = np.where(inside & gate & (d > 0.0), np.minimum(H, np.maximum(np.minimum(top, SILL) - 2.0, 405.0)), out)
-    lip, floor = slides_at(a, d - 1.0)                                # under the slides, and a step before each lip
-    out = np.where(inside & gate & (d <= 0.0) & (d > lip - 1.0), np.minimum(H, floor - 1.6), out)
-    return out, inside & ~gate & (d <= front + reach) & (d > -10.0)
+    gate = in_gate(a)
+    back = np.max([lake_side(a, z) for z in np.linspace(FOOT, CREST, 25)], 0) + BEHIND
+    arch = near & ~gate & (d > PLATEAU) & (d < back)
+    N = np.where(arch, np.minimum(H, foot), H)
+    under = near & (d < 5.5 + REACH)
+    return np.where(under, np.minimum(N, slide_roof(a, d, REACH) - 1.2), N), arch
 
 
 def lower(zi, lv):
@@ -616,14 +634,13 @@ def lower(zi, lv):
     ter = spt.Terrain(zi, lv)
     r, c, X, Y, H = ter.window(footprint().union(yard_area()).buffer(6).bounds)
     a, d = polar(X, Y)
-    N, foot = core(a, d, H)
-    # in front of the arch the ground goes on as it comes from the valley
+    # in front of the arch the ground goes on as it comes from the valley: read beyond the plateau that the roads of the level leave round
+    # the old crest (its edge moves with every build: 11 m out in one, 14 m in the next, and at 11 m that plateau became the ground)
     aa = np.linspace(*ENDS, 400)
-    line = [map_coordinates(H, [(y - Y[0, 0]) / ter.sq, (x - X[0, 0]) / ter.sq], order=1) for x, y in (xy(aa, np.full(400, q)) for q in (-11.0, -17.0))]
-    z0, z1 = (gaussian_filter1d(v, 4) for v in line)
-    FOOTLINE.append((aa, z1))
-    rise = np.clip((z0 - z1) / 6.0, 0, 1.2)
-    N = np.where(foot, np.minimum(H, np.interp(a, aa, z0) + np.interp(a, aa, rise) * np.clip(d + 11.0, 0, 6)), N)
+    rings = [map_coordinates(H, [(y - Y[0, 0]) / ter.sq, (x - X[0, 0]) / ter.sq], order=1) for x, y in (xy(aa, np.full(400, q)) for q in (-17.0, -19.0, -22.0))]
+    line = gaussian_filter1d(np.median(rings, 0), 4)
+    FOOTLINE.append((aa, line))
+    N, _ = core(a, d, H, np.interp(a, aa, line))
     for yard in YARDS:                                                   # under the plates of the lay-bys
         t = np.array(yard).T
         i, o, z0, z1 = (np.interp(a, t[0], v) for v in t[1:])
@@ -657,7 +674,7 @@ def plants(zi, lv, T):
             continue
         p = np.array([json.loads(l)["pos"] for l in L], float).reshape(-1, 3)
         a, d = polar(p[:, 0], p[:, 1])
-        k = (a > ENDS[0] - 0.5) & (a < ENDS[1] + 0.5) & (d > -30) & (d < 22)
+        k = (a > ENDS[0] - 0.5) & (a < ENDS[1] + 0.5) & (d > -30) & (d < 26)
         if not k.any():
             continue
         body = (d > np.where(in_gate(a, 0.7), -33.0, -8.5)) & (d < 19)

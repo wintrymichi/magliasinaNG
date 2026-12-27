@@ -54,12 +54,28 @@ def test_what_goes_and_what_stays():
     assert dv.old_pieces(p(131, 5, 474))[0]                                               # the torn lay-by
 
 
-def test_the_core_stays_inside_the_body():
-    a, d = np.meshgrid(np.linspace(55, 112, 60), np.linspace(-9, 30, 80), indexing="ij")
-    N, _ = dv.core(a, d, np.full(a.shape, dv.CREST))
-    inside = (N > 406) & (N < dv.CREST)                                # what the core left of a full block
-    assert inside.any()
-    assert (d[inside] > dv.valley_side(a, N)[inside]).all() and (d[inside] < dv.lake_side(a, N)[inside]).all()
+def test_the_terrain_never_comes_out_of_the_dam():
+    """Also as the game draws it from afar (every 2nd, 4th vertex), on a level whose old crest is a plateau 14 m out."""
+    from scipy.ndimage import map_coordinates
+    sq = 1.5
+    X, Y = np.meshgrid(np.arange(-2260, -1790, sq), np.arange(22500, 22790, sq))
+    a, d = dv.polar(X, Y)
+    foot = lambda a: np.interp(a, (40, 53, 74, 84, 90, 114, 127), (430, 400, 325, 264, 300, 395, 445))
+    H = np.where(d > 12, 416.0, np.where(d > -14.5, 473.4, foot(a)))
+    N, _ = dv.core(a, d, H, foot(a))
+    assert np.array_equal(N[d > 40], H[d > 40]) and np.array_equal(N[d < -42], H[d < -42])
+    q = np.linspace(54.2, 112.3, 300)
+    q, z = np.meshgrid(q, np.linspace(262, 470, 60), indexing="ij")
+    f, w = np.meshgrid(np.linspace(41, 126, 400), np.linspace(-30, 5, 70), indexing="ij")
+    lip, floor = dv.slides_at(f, w)
+    on = dv.in_gate(f, -0.2) & (w > lip + 0.3)
+    floor = np.where(w > -2, dv.SILL - 1, floor)
+    for k in (1, 2, 4):
+        for o in range(0, k, max(1, k // 2)):
+            at = lambda x, y: map_coordinates(N[o::k, o::k], [((y - 22500) / sq - o) / k, ((x + 2260) / sq - o) / k], order=1, mode="nearest")
+            out = at(*dv.xy(q, dv.valley_side(q, z) - 0.2)) - z      # over the front of the arch: only the ground at its foot
+            assert out[z > foot(q) + 12].max() < 0
+            assert (at(*dv.xy(f, w)) - floor)[on].max() < 0
 
 
 def test_the_lake_ends_inside_the_body():

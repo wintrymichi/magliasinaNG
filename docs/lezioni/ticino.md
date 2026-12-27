@@ -2853,8 +2853,21 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
   same frame gave the piers and lips of the spillways at once; the height model is empty there (it only interpolates).
 - **First version of the spillways was wrong**: one wide slide a side, drawn before the photos came. The real ones are six slides
   between ribs whose lips step down towards the arch, each with a flared wall. Do not finish such a detail before the photos.
-- **The terrain cannot be the dam, nor go away**: from afar, before the shape is loaded, the valley must stay shut. A ridge of the
-  terrain stays inside the body (`core`), a test holds it there. The ground at the foot also kept the old wall's paint layer.
+- **No terrain inside a thin hand-made body** (2026-12-27, seen in the game in version 2: dark prisms 100-200 m high out of the front).
+  The first version kept a ridge of the terrain inside the dam so that the valley stays shut from afar, with the ground at the foot read
+  11 m before the crest. Right on the zone it was made on; the next build of the zone (roads v39, `off_the_cliff`) left the old crest as a
+  plateau 14 m out, so that line read 473 m and the ridge came out. Only the joints of the roads had been measured again on the new
+  zone, nobody rendered the front. Now the foot is read at 17-22 m, everything under the dam goes, and the step up to the bed of the
+  lake stands BEHIND the body, under water (`core`). Under the slides the terrain stays below the lowest floor within 8.5 m
+  (`slide_roof`), because the game draws the terrain from afar with every 2nd or 4th vertex. The test runs the step on such a plateau
+  and looks at it with every 1st, 2nd and 4th vertex.
+- **A step that reads the old terrain or roads must be rendered again after every full build of its zone**, from all sides.
+- What stood inside also hid things: without it a slit beside the last pier showed the lake through the dam (`body`, closed ends), and
+  torn plates of the survey's paving hung on the right bank at the foot (`old_pieces`, now down to d = -26).
+- **"The car sinks through the crest" (reel kit, 2026-12-27) was not the dam**: the collision cells of the published slice are whole there
+  (1 surface at 473.52 along the whole crest). `ticino_stream.followCamera(true)` moves the collision cells with the camera; the shot
+  `auto_diga_alto` jumps to a camera 160 m from the car after 17.5 s, exactly where the car sank. A shot with the camera more than about 50 m
+  from a driving car must call `ticino_stream.setFocus(car.x, car.y)` every frame (nil at the end).
 - **The lake's last WaterBlock came out of the front.** Blocks are upright boxes: it is cut into strips that end inside the
   body (`pieces`). `region.py unify_water` keeps a zone's own blocks only where a 25 m square is wet and dry: look at the
   water in front of and behind the dam once the base is made.
@@ -2869,9 +2882,8 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
 - Reservoir: 416.9 m as in the survey (it was low then); full is 470 m. Not changed: the shores of the zone would have to follow.
 - Not from this step: the gap in the stone wall east of the tunnel mouth (-1820, 22585) was there before.
 
-- **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured on the ti_0_3.zip of the draft
-  `ticino-zones-v38` (2026-12-25 14:30Z, sha256 b5a902d0), so the swap on that zip needs nothing. After a later rebuild of ti_0_3 with `network_mesh.off_the_cliff` (branch claude/project-thread-qm6i3u) the lanes move by centimetres but the lay-bys at both
-  ends may move more: measure the three tables again on the rebuilt zone before running the step, then render both ends.
+- **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured again on the full build of 2026-12-26 (draft
+  `ticino-zones-v39`). After a later full build of ti_0_3 measure them again and render both ends and the front.
   Done for `ticino-zones-v39` (2026-12-27): the lanes moved by 1 cm at the joints (`LEAN`, `WALKS` stay), the right bank's lay-by is flat now, 0.1 to
   0.4 m lower at its outer end (`YARDS` changed). So the step fits v39, no longer v38. How: heights of the road shapes of both zones at the
   points of the tables (`cdae.finest_meshes`, `polar`), then the swap on a local copy, drive_check and four renders.
