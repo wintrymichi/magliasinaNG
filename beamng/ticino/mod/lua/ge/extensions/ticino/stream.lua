@@ -149,7 +149,11 @@ M.DIAG = false             -- write ticino_frames.csv and ticino_perf.csv (setti
 -- 7.5 GB at Ultra 2560x1440 (PC 2026-12-24), so an 8 GB card has none left: the game then lowers the detail of every
 -- texture, the car's dashboard too, and moves textures in and out in every frame (a player's report, 2026-12-27; that
 -- this is its cause is a guess from the blurred signs in the pictures).
+-- "compact" is for 4 and 6 GB: light still has ~2.1 GB of shapes round the car in the centre of Lugano, compact ~0.7
+-- (summed from the slices, 2026-12-27; not measured in the game). The real houses to ~0.8 km, the roads to ~1.2 km, then
+-- the far ground and the plain houses; the start draws only the textures the game has to cook.
 M.LIGHT_BELOW_GB = 9.5
+M.COMPACT_BELOW_GB = 6.5
 M.PRESETS = {
   standard = {},
   light = { forest = { RADIUS = 3, SHARE = { [0] = 1.0, 1.0, 0.5, 0.25 }, CACHE_TILES = 80 },
@@ -159,6 +163,16 @@ M.PRESETS = {
                                     ['buildings/case_auto'] = 3, ['buildings/relief'] = 2, ['walls'] = 4 } },
             texwarm = { KEEP = false, HOLD_MB = 120 },
             level = { farRadius = 10 }, stream = { VIEW_KM = 25 } },
+  compact = { forest = { RADIUS = 2, SHARE = { [0] = 1.0, 0.7, 0.4, 0.25 }, CACHE_TILES = 60 },
+              objects = { CACHE_TILES = 200, FAR_TREES_RADIUS = 16, FAR_TREES_BLOCKS0 = 1, FAR_BLD_RADIUS = 16,
+                          FAR_BLD_BLOCKS0 = 1, VIEW_K = 1.5,
+                          GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shopfronts'] = 1,
+                                      ['props/osm/furniture'] = 1, ['roads/markings'] = 1, ['buildings'] = 2,
+                                      ['buildings/case_auto'] = 1, ['buildings/relief'] = 1, ['walls'] = 2,
+                                      ['roads/sidewalks'] = 2, ['roads/surfaces'] = 3, ['railway'] = 3,
+                                      ['level_objects/vegetation/vineyards'] = 1 } },
+              texwarm = { KEEP = false, HOLD_MB = 40, DDS = false },
+              level = { farRadius = 8 }, stream = { VIEW_KM = 15 } },
   -- aerial shots (michi 2026-11-01, "riprese aeree comunque dettagliate"): the far trees and houses in their fine
   -- level one block farther (4.6-5.8 km) and both out to ~21 km, the 12 m far ground to ~7 km, 80 km of view, and the
   -- free camera taking the streaming from 200 m. More to draw: for recording, not for driving on a weak PC
@@ -1131,7 +1145,8 @@ function M.choosePreset(s)
   if p ~= 'auto' then log('W', 'ticino', 'unknown preset "' .. p .. '": auto') end
   local own = videoMemory()
   if not own then return 'standard', 'graphics memory not known' end
-  return own < M.LIGHT_BELOW_GB and 'light' or 'standard', string.format('graphics card with %.1f GB', own)
+  return own < M.COMPACT_BELOW_GB and 'compact' or own < M.LIGHT_BELOW_GB and 'light' or 'standard',
+    string.format('graphics card with %.1f GB', own)
 end
 
 -- Every MEM_EVERY_S the video memory in use: past MEM_FULL of the card's own the large textures kept only against
@@ -1148,9 +1163,9 @@ function M.watchMemory(dt)
   if not own or used < own * M.MEM_FULL then return end
   st.memFull = true
   texwarm.keepTexturesClear()
-  texwarm.HOLD_MB = math.min(texwarm.HOLD_MB, 120)
+  texwarm.HOLD_MB = math.min(texwarm.HOLD_MB, 40)
   log('W', 'ticino', string.format('video memory nearly full: %.1f of %.1f GB, kept textures let go. If the pictures get '
-    .. 'blurred: lower the texture quality in the game\'s options, or "preset": "light" in settings/ticino.json', used, own))
+    .. 'blurred: lower the texture quality in the game\'s options, or "preset": "light" or "compact" in settings/ticino.json', used, own))
 end
 
 -- The player's settings (SETTINGS_FILE), then the test overrides (CFG_FILE), over the built stream.json (cfg)

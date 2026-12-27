@@ -3230,4 +3230,5 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   a radius of 4 tiles 648, 709, 1,941. On top 31 large atlases kept loaded (~0.76 GB) and up to 400 MB of shop signs. The preset "light" existed, but only in a
   settings file no player opens, and it kept all of that. Now: `auto` is the default and gives `light` to cards below 9.5 GB; `light` caps the houses at
   4 tiles, their details and walls too, and keeps no atlas; past 85 % of the card's memory the kept textures are let go (stream.lua watchMemory).
-  To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.
+  The player's card has perhaps 4 GB (michi, 27.12): light keeps 752, 814 and 2,129 MB of shapes at the three places, too much; the preset `compact` (below 6.5 GB)
+  270, 311 and 724. Whether that fits 4 GB with the game's own share is not known. To measure on the PC: ISTRUZIONI_STRADE.md point 7. A preset's table (GROUP_R) replaces the whole default table: repeat its entries.

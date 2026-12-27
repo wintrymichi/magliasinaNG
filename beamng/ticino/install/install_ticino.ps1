@@ -705,7 +705,7 @@ if (-not (Test-Path $settingsFile)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile -Parent) | Out-Null
     $defaults = [ordered]@{ preset = 'auto'; helper = $true; diagnostics = $false }
     Write-Json $defaults $settingsFile
-    Say "Settings written to $settingsFile (preset 'auto': 'light' on graphics cards with less than 9.5 GB, else 'standard')." 'Cyan'
+    Say "Settings written to $settingsFile (preset 'auto': 'compact' below 6.5 GB of graphics memory, 'light' below 9.5 GB, else 'standard')." 'Cyan'
 }
 
 if (-not $NoShortcut -and $game -and (Test-Path (Join-Path $tools 'Start Ticino.bat'))) {

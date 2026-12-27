@@ -19,6 +19,11 @@ assert(S.choosePreset({ preset = 'auto' }) == 'light')
 assert(S.choosePreset({ preset = 'standard' }) == 'standard', "the player's choice stands")
 assert(S.choosePreset({ preset = 'aerial' }) == 'aerial')
 assert(S.choosePreset({ preset = 'nonsense' }) == 'light')
+cards = { card('a', 4) }
+assert(S.choosePreset({}) == 'compact', 'a 4 GB card')
+assert(S.choosePreset({ preset = 'light' }) == 'light')
+cards = { card('a', 6) }
+assert(S.choosePreset({}) == 'compact', 'a 6 GB card')
 cards = { card('a', 12) }
 assert(S.choosePreset({}) == 'standard', 'a 12 GB card')
 cards, active = { card('i', 0.1), card('b', 12) }, 'not in the list'
@@ -32,5 +37,8 @@ assert(S.choosePreset({}) == 'standard', 'no such function in the game')
 local objects = require('ticino/objects')
 for g, r in pairs(objects.GROUP_R) do
   assert((S.PRESETS.light.objects.GROUP_R[g] or 99) <= r, g .. ' is drawn farther with light')
+end
+for g, r in pairs(S.PRESETS.light.objects.GROUP_R) do
+  assert((S.PRESETS.compact.objects.GROUP_R[g] or 99) <= r, g .. ' is drawn farther with compact')
 end
 print('video memory ok')

@@ -15,7 +15,7 @@ def test_video_memory_lua(monkeypatch):
     luajit21.LuaRuntime().execute(open(os.path.join(HERE, "video_memory.lua")).read())
 
 
-@pytest.mark.parametrize("gpu, preset, full", [("12,6", "standard", False), ("12,11", "standard", True), ("8,7.5", "light", True)])
+@pytest.mark.parametrize("gpu, preset, full", [("12,6", "standard", False), ("12,11", "standard", True), ("8,7.5", "light", True), ("4,3", "compact", False)])
 def test_drive(tmp_path, gpu, preset, full):
     pytest.importorskip("lupa")
     from test_ter_pieces import make_level
