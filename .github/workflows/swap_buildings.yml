@@ -164,7 +164,11 @@ jobs:
             [ "$N" = malcantone ] || case "$name" in magliaso_pura_v*) continue ;; esac
             [ -f "$name" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid"
           done < "$RUNNER_TEMP/there.txt"
-          up() { for t in 30 120 300 0; do gh release upload "$OUT_TAG" "$1" --clobber && return 0; sleep $t; done; return 1; }
+          # an upload can hang for good (ti_1_5, 2026-12-27: 50 min on a zip of 0.9 GB): cut it after 15 min, take its unfinished asset away, again
+          free() { for p in 1 2 3; do gh api "repos/$GH_REPO/releases/$id/assets?per_page=100&page=$p"; done | \
+            jq -r --arg n "$1" '.[] | select(.name == $n and .state == "starter") | .id' | \
+            while read -r aid; do gh api -X DELETE "repos/$GH_REPO/releases/assets/$aid" || true; done; }
+          up() { for t in 30 120 300 0; do free "$1"; timeout 900 gh release upload "$OUT_TAG" "$1" --clobber && return 0; sleep $t; done; return 1; }
           for f in *.zip; do up "$f"; done
           cp "$MAGLIASO_ROOT/swap.json" "swap_$N.json"; up "swap_$N.json"
           echo "- $N: on the draft \`$OUT_TAG\`" >> "$GITHUB_STEP_SUMMARY"

@@ -232,3 +232,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - After a run that stopped while it replaced zips, write `resume=yes` in `beamng/ticino/publish.txt` for the next one: it keeps the update files already
   made from the old zips (a new run would make them from the half-replaced set and delete the good ones). Take the line away afterwards.
 - A look at the assets' `state` and upload times after 20 minutes would have shown it; I waited 40.
+- swap_buildings.yml and ticino_all.yml uploaded with a bare `gh release upload` in a retry loop: a hung upload never returns, so the loop never
+  retries, and the old asset is already deleted (ti_1_5, 2026-12-27: 50 min on 0.9 GB, a second run waiting behind it). Every upload in a workflow
+  gets `timeout 900`, and the "starter" asset that a cut upload leaves is deleted before the next try. The same hang had hit publishing that day.
