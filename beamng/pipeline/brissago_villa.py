@@ -3,7 +3,6 @@ terrace with the statues, the restaurant terrace over the orangery, the walled g
 two moles, the landing stage of the boats. Corners and heights: SWISSIMAGE and swissSURFACE3D; look: free photos (docs/brissago_foto.md)."""
 import math
 
-import brissago_kit as bk
 import gandria_riva as gr
 import numpy as np
 import shapely
