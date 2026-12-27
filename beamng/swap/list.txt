@@ -3,6 +3,4 @@
 # steps: hand-made steps of build_level.FINISH with a box in zone_steps.PLACES; the code comes from the pushed branch.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
-ti_1_m2 steps=mendrisio,liceo_mendrisio,mendrisio_centro,aree_a2
-ti_1_2 steps=aree_a2
-ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona,aree_a2
+ti_0_0 steps=aeroporto
