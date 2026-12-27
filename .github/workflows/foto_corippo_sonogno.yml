@@ -32,14 +32,16 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         p:
           - {n: dati_corippo, x: -2665, y: 27109, h: 220}
           - {n: dati_sonogno, x: -7042, y: 39850, h: 380}
-          - {n: corippo, x: -2665, y: 27109, r: 150, o: 160, c: "Corippo+"}
-          - {n: corippo2, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo Verzasca"}
+#          - {n: corippo, x: -2665, y: 27109, r: 150, o: 160, c: "Corippo+"}
+#          - {n: corippo2, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo Verzasca"}
           - {n: corippo3, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo"}
-          - {n: sonogno, x: -7042, y: 39850, r: 120, o: 240, c: "Sonogno+"}
+#          - {n: sonogno, x: -7042, y: 39850, r: 120, o: 240, c: "Sonogno+"}
+          - {n: sonogno_paese, x: -7115, y: 39725, r: 110, o: 150, c: "search:Sonogno Ticino village"}
           - {n: sonogno2, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno Verzasca"}
           - {n: sonogno3, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno"}
     steps:
@@ -64,6 +66,7 @@ jobs:
           O: ${{ matrix.p.o }}
           C: ${{ matrix.p.c }}
         run: |
+          gh release view "$TAG" --json assets --jq ".assets[].name" | grep -q "^$N.zip" && exit 0      # there already
           case "$N" in
             dati_*) python site_survey.py "$RUNNER_TEMP/$N" "$X" "$Y" "$H" "$H" ;;
             *) python foto_libere.py "$RUNNER_TEMP/$N" "$X" "$Y" "$R" "$O" "$C" || true ;;
