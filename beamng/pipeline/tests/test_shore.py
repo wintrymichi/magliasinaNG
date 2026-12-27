@@ -52,12 +52,12 @@ def ground(x, y):
 
 def test_plan_keeps_clear_of_what_is_there(seen):
     D = {**seen, "ships": [(60, -6, 0.0, 30.0, 6.0)]}
-    out, rep = shore.plan(D, LAKE, ground, shapely.STRtree([]))
+    out, rep = shore.plan(D, LAKE, ground, (shapely.STRtree([]),) * 2)
     assert (rep["jetties"], rep["boats"], rep["ships"], rep["posts"]) == (1, 2, 1, 1) and rep["boats_moved"] >= 1
     hulls = [np.concatenate([q[1].reshape(-1, 3) for q in o]) for o in out[1:4]]
     for V in hulls:
         assert (ground(V[:, 0], V[:, 1] - 0.3)[V[:, 2] < LAKE] < LAKE).all()    # afloat
-    made = shapely.STRtree([shapely.box(0, -80, 100, 20)])
+    made = (shapely.STRtree([shapely.box(0, -80, 100, 20)]),) * 2
     _, rep = shore.plan(D, LAKE, ground, made)
     assert not rep["jetties"] and not rep["boats"] and not rep["posts"] and not rep["ships"]
 

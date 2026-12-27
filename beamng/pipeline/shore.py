@@ -24,7 +24,7 @@ GROUP = "shore"
 TILE = 256.0
 DRAW = 450.0                     # m, up to which a tile is drawn
 DEPTH, PUSH = 0.35, 9.0          # m
-TOUCH = 0.12                     # of a boat's surface: more than this in a jetty or a boat and it is not free
+TOUCH, BUMP = 0.12, 0.02         # of a boat's surface: more than this in a jetty, or in another boat, and it is not free
 DECK_T, POST_W, POST_STEP = 0.2, 0.18, 3.0
 TAKEN = 0.3                      # of a jetty's surface: more than this and the level has it already
 RED = "mp_shore_red"
@@ -51,17 +51,23 @@ def measured(path=DATA):
 
 # ---------------------------------------------------------------- what is there
 def standing(L, wl, area):
-    """The triangles of the level's props near the water, on plan: a tree of polygons."""
-    out = []
+    """The triangles of the level's props near the water, on plan: trees of polygons, (everything, the boats)."""
+    out, hulls = [], []
     for s in L.select(lambda s: s.group.startswith("props") or s.group == "buildings"):
         b = L.bounds(s)
         if b is None or b[0][2] > wl + 1.5 or (b[0][:2] > area[2:]).any() or (b[1][:2] < area[:2]).any():
             continue
-        for _, T in L.tris(s):
+        for m, T in L.tris(s):
             z, xy = T[:, :, 2], T[:, :, :2]
             k = (z.min(1) < wl + 1.5) & (z.max(1) > wl - 0.1) & (xy.max(1) > area[:2]).all(1) & (xy.min(1) < area[2:]).all(1)
             out.append(T[k][:, :, :2])
-    T = np.concatenate(out) if out else np.zeros((0, 3, 2))
+            if m.startswith("mp_boat_"):
+                hulls.append(out[-1])
+    return tree_of(out), tree_of(hulls)
+
+
+def tree_of(tris):
+    T = np.concatenate(tris) if tris else np.zeros((0, 3, 2))
     a, b = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]
     T = T[np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]) > 0.01]
     return shapely.STRtree(shapely.polygons(T))
@@ -145,21 +151,22 @@ def boat(b, i):
     return water.boat(L, min(W, 0.42 * L), "open" if open_ else "covered", water.GREY if cover == water.WHITE else cover)
 
 
-def afloat(c, u, L, W, wl, ground, blocked, tree, out=None):
+def afloat(c, u, L, W, wl, ground, blocked, hulls, trees, out=None):
     """Where a boat floats free, moved out along out (or its axis u) at most PUSH m: (centre, footprint) or None."""
     for d in np.arange(0.0, PUSH + 0.01, 0.5):
         q = c + d * (u if out is None else out)
         fp = water.rect(q, u, (L / 2, W / 2))
         P = np.vstack([shapely.get_coordinates(fp.segmentize(1.0)), q])
-        if (ground(P[:, 0], P[:, 1]) < wl - DEPTH).all() and blocked.intersection(fp).area + taken(tree, fp) * fp.area < TOUCH * fp.area:
+        if (ground(P[:, 0], P[:, 1]) < wl - DEPTH).all() and blocked.intersection(fp).area + taken(trees[0], fp) * fp.area < TOUCH * fp.area \
+                and hulls.intersection(fp).area + taken(trees[1], fp) * fp.area < BUMP * fp.area:
             return q, fp
     return None
 
 
-def plan(D, wl, ground, tree):
+def plan(D, wl, ground, trees):
     """[parts of an object], and the counts."""
     out, rep = [], dict.fromkeys(("jetties", "jetties_there", "posts", "boats", "boats_moved", "boats_left_out", "ships"), 0)
-    decks = []
+    tree, decks, hulls = trees[0], [], shapely.Polygon()
     for p in D["piers"]:
         poly = shapely.Polygon(p["ring"]).buffer(0)
         c = shapely.get_coordinates(poly.segmentize(1.0))
@@ -174,28 +181,28 @@ def plan(D, wl, ground, tree):
         u = np.array([math.cos(a), math.sin(a)])
         c, n = np.array([x, y]), np.array([-u[1], u[0]])
         far = ground(*np.array([c + n * W, c - n * W]).T)
-        got = afloat(c, u, 0.94 * L, 0.92 * W, wl, ground, shapely.Polygon(), tree, n if far[0] < far[1] else -n)
+        got = afloat(c, u, 0.94 * L, 0.92 * W, wl, ground, shapely.Polygon(), hulls, trees, n if far[0] < far[1] else -n)
         if got:
             out.append(water.place(ship(L, W), got[0], u, wl))
-            blocked = blocked.union(got[1])
+            hulls = hulls.union(got[1])
             rep["ships"] += 1
     for i, b in enumerate(D["boats"]):
         c, u, L = np.array(b[:2]), np.array([math.cos(b[2]), math.sin(b[2])]), b[3]
         ends = np.array([c + u * (L / 2 + 2), c - u * (L / 2 + 2)])
         g = ground(ends[:, 0], ends[:, 1])
         u = u if g[0] < g[1] else -u                          # towards the deeper water
-        got = afloat(c, u, L * 0.96, b[4] * 0.92, wl, ground, blocked, tree)
+        got = afloat(c, u, L * 0.96, b[4] * 0.92, wl, ground, blocked, hulls, trees)
         if not got:
             rep["boats_left_out"] += 1
             continue
         out.append(water.place(boat(b, i), got[0], -u, wl))       # bow to the land
-        blocked = blocked.union(got[1])
+        hulls = hulls.union(got[1])
         rep["boats"] += 1
         rep["boats_moved"] += bool(np.hypot(*(got[0] - c)) > 0.1)
     for x, y, h in D["posts"]:
         g = float(ground(np.array([x]), np.array([y]))[0])
         q = shapely.Point(x, y).buffer(0.15)
-        if g < wl - 0.1 and not blocked.intersects(q) and taken(tree, q) < 0.05:
+        if g < wl - 0.1 and not blocked.intersects(q) and not hulls.intersects(q) and taken(tree, q) < 0.05:
             out.append([("mp_shore_wood", water.tube(np.array([x, y]), 0.11, max(g, wl - 1.5) - 0.2, wl + h, 6))])
             rep["posts"] += 1
     return out, rep
