@@ -97,6 +97,7 @@ def test_publish_one_update_file_per_old_version(tmp_path, versions, monkeypatch
     monkeypatch.setenv("GH_REPO", "x/y")
     monkeypatch.setattr(publish_zips, "assets", lambda tag: {n: (p and publish_zips.sha256(p), k) for k, (n, p) in
                                                               enumerate(on.get(tag, {}).items())})
+    monkeypatch.setattr(publish_zips, "drop_unfinished", lambda tag, name: None)
     monkeypatch.setattr(publish_zips, "fetch", lambda tag, name, sha, folder: on[tag][name])
     monkeypatch.setattr(publish_zips, "upload", lambda tag, path: done.append(os.path.basename(path)))
     monkeypatch.setattr(publish_zips, "gh", lambda *a, **k: done.append("-" + list(on["nightly"])[int(a[-1].split("/")[-1])]))
@@ -106,3 +107,39 @@ def test_publish_one_update_file_per_old_version(tmp_path, versions, monkeypatch
     # the old zips leave before the new one comes: no moment with a part of the old version alone
     assert done == names + ["-m_v2.zip", "-m_v2.zip.11.mngpatch", "-m_v3.zip.5.mngpatch", "m_v3.zip"]
     assert zip_patch.apply(str(tmp_path / names[0]), z, [on["nightly"]["m_v2.zip"]], str(tmp_path / "built.zip")) > 0
+    # a run that stopped while it replaced the zips: no new update file, the ones there stay
+    done.clear()
+    publish_zips.main(["--tag", "nightly", "--match", "m_*.zip", "--prune", "--resume", z])
+    assert done == ["-m_v2.zip", "m_v3.zip"]
+
+
+def test_a_hung_upload_is_tried_again(tmp_path, monkeypatch):
+    """The unfinished asset goes before the next attempt, and is no zip that the players have."""
+    import subprocess
+    import types
+
+    import publish_zips
+    rows = [{"name": "a.zip", "id": 7, "state": "starter", "digest": None}, {"name": "b.zip", "id": 8, "state": "uploaded", "digest": "sha256:ff"}]
+    calls = []
+
+    def run(args, timeout=None, **kw):
+        calls.append(args[1:3])
+        if args[1] == "release":
+            if len([c for c in calls if c[0] == "release"]) == 1:
+                raise subprocess.TimeoutExpired(args, timeout)
+            return types.SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+        if "DELETE" in args:
+            assert args[-1].endswith("/7")
+            rows.pop(0)
+        out = rows if "/assets?" in args[-1] else {"id": 1}
+        return types.SimpleNamespace(returncode=0, stdout=publish_zips.json.dumps(out).encode(), stderr=b"")
+
+    monkeypatch.setenv("GH_REPO", "x/y")
+    monkeypatch.setattr(publish_zips.subprocess, "run", run)
+    monkeypatch.setattr(publish_zips.time, "sleep", lambda s: None)
+    assert list(publish_zips.assets("t")) == ["b.zip"]
+    path = tmp_path / "a.zip"
+    path.write_bytes(b"x")
+    publish_zips.upload("t", str(path))
+    assert [r["name"] for r in rows] == ["b.zip"]
+    assert len([c for c in calls if c[0] == "release"]) == 2

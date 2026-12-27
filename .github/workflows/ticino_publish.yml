@@ -87,6 +87,8 @@ jobs:
         # the launcher then downloads only what changed. So never delete the old zips of $TAG first.
         run: |
           set -euo pipefail
+          # resume=yes in publish.txt: the last run stopped while it replaced zips, its update files are kept
+          RESUME=""; if grep -q '^resume=yes' beamng/ticino/publish.txt; then RESUME=--resume; fi
           rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
           assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
           sid=$(rid "$SRC"); tid=$(rid "$TAG")
@@ -117,7 +119,7 @@ jobs:
               [ "$(stat -c %s "z/$name")" = "$size" ] || { echo "size of $name: $(stat -c %s "z/$name") not $size"; exit 1; }
               if [ "$digest" != "-" ]; then echo "${digest#sha256:}  z/$name" | sha256sum -c --quiet -; fi
             done 4< <(awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print}' src.tsv)
-            python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune z/*.zip < /dev/null
+            python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune $RESUME z/*.zip < /dev/null
             done=$((done + 1))
             echo "copied $zone"
           done 3< zones.txt

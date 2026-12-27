@@ -223,3 +223,12 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   every other entry stays the same. Run on the cloud container (2 minutes with the download) it gives the same sha256 as on the
   GitHub runner, so the result can be checked before the runner is free.
 - The hill climb levels were not cut again: nothing of the map changed, only vehicles.
+
+### An upload that never ends (Ticino version 2, 2026-12-27)
+
+- The copy of `ticino_base_1.zip` to the public release hung for 35 minutes (`gh release upload`, asset in state `starter`), with the old
+  base_1 already gone: the public Ticino had no whole base meanwhile. Now each upload has a time limit, the unfinished asset is deleted and
+  the upload tried again. A `starter` asset is not counted as a zip the players have.
+- After a run that stopped while it replaced zips, write `resume=yes` in `beamng/ticino/publish.txt` for the next one: it keeps the update files already
+  made from the old zips (a new run would make them from the half-replaced set and delete the good ones). Take the line away afterwards.
+- A look at the assets' `state` and upload times after 20 minutes would have shown it; I waited 40.
