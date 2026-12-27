@@ -33,3 +33,4 @@
 2026-12-26T21:38:49Z ti_1_3 from the start: the Cantonale onto the roundabout of Bellinzona Nord
 2026-12-26T21:56:07Z the other 79 zones, finishing steps only: asphalt corners that went up or down with a pavement (Ascona, north of Lugano), edges beside galleries, railway ballast
 2026-12-26T23:02:55Z ti_m5_8, finishing steps only: the headwall of the railway in the hairpin of the Furka pass
+2026-12-27T02:23:07Z ti_2_9, finishing steps only: its upload timed out
