@@ -17,6 +17,8 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - **The roads corrected in all 87 zones**: motorways, bridges, slip roads, tunnels and underpasses drawn again. Fewer walls, pillars and houses stand in the
   lanes, the steps between bridges and roads are gone (Bellinzona Nord, Capolago, Balerna), so are the asphalt wedges at Chiasso and the white gap at
   the Biaschina, and the lake road from Ascona to Ronco is whole. The passages under the station of Lugano are there.
+- **Lugano**: the slabs and walls in the lane at the lake front before the LAC and at the crossing of Paradiso are gone, and you can drive through the car park
+  under the Palazzo dei Congressi.
 - **A new map on M**, with the hill climbs and rally stages on it: click a race or press "Go" and the car stands at its start.
 - **A smaller download**: about a third less, with the same detail.
 - **Lighter by itself on small graphics cards**: below 9.5 GB of video memory the level picks the preset `light`, below 6.5 GB `compact` (real houses to
@@ -27,7 +29,6 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
 ## Known limitations
 
-- Lugano: raised slabs and walls stand in the lane at the lake front before the LAC and at the crossing of Paradiso; the next update has them.
 - Two short galleries in canton Uri still miss a few metres of floor at the edge (Steglauitunnel, Brüggwaldbodengalerie).
 - Side roads: steps of 0.3 to 1 m at a few places (San Bernardino village, Mergoscia, two side roads of Lugano, a half lane at Chiasso).
 - Some smaller tunnels and underpasses have a wall or a pillar that stands a little into the carriageway: slow down there.

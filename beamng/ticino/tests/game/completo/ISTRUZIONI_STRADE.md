@@ -21,6 +21,8 @@ AI roads of v39: `a2_from_lugano_nord` (9.5 km, past Paradiso and Grancia into t
 | Bellinzona Nord, roundabout and slip road of the A2 | (10205, 22407) | no 40 cm step |
 | Piottino tunnel | the A2 at the Piottino | no ballast in the tunnel |
 | Lugano | (7155, 5070) | whole |
+| Lugano, car park of the Palazzo dei Congressi | in at (6676, 1629), through the storey, out on the spiral at (6781, 1666) | new: one drives through; its lights |
+| Lugano, Riva Caccia and the crossing of Paradiso | (6190, 925) and (5765, 125) | slabs and walls stood in the lane (a player's pictures) |
 | Furka pass, hairpin | (-23895, 60818) | the headwall no longer stands in the road; the edge may miss a little |
 | Chiasso, under the motorway bridges | (12880, -16763) and (12152, -16657) | the 5 m asphalt wedges are gone |
 | Biaschina, A2 | the A2 above Giornico | no white gap |
