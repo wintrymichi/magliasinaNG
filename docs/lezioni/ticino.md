@@ -3641,3 +3641,26 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   whose a coloured piece is, send a ray through the pixel of the render and ask every shape.
 - **Left as it is:** the big mossy boulders between the Ferder and the village are only mounds of the terrain; the lanes keep the build's grey instead of
   slabs of granite.
+## The Brissago islands by hand (step `brissago`, zone ti_m1_2, 2026-12-27; renders and tests only, not seen in the game)
+
+- Files: `brissago_villa.py` (villa, terraces, greenhouse, wheel garden, sail bastion, boathouse, moles, landing stage), `brissago_parco.py` (Roman bath, pergola, hut,
+  lake walk, bastion with the well, kiosk, basin), `brissago_isolino.py` (Sant'Apollinare, custodian's house, kitchen garden, breakwater), `brissago_kit.py`, `brissago.py`
+  (the step). About 61,000 triangles. Photos: `docs/brissago_foto.md`.
+- **Trees the level took for houses**: a pink house by the bath and a tile tower by the villa stood where the survey has only tall trees. Outlines that only cut (`OLD`) take
+  them. The first outlines were too small and left a second house inside the custodian's, a plinth on the lawn, a wall by the kiosk.
+- **Ask the level what a strange piece is, do not guess from the render**: a script that lists group, file, material and height of every triangle in a small box (over the
+  .cdae files, with `swap_buildings.corners`) named in 1.5 s what stuck out: gravel of the old path 0.9 m under the bastion, old walls under the landing stage,
+  `mp_hard_asphalt` behind the villa. Reading only .dae finds nothing on a finished zone and gives no error.
+- `stazioni_sotto.clear` cuts what lies under a floor, not the edge of it that sticks out beside: take those with `take_ground` on the floor grown by 1.8 m.
+- New walls that stand in the lake need the old shore before them taken out (`shallows()`), or mounds of the terrain come out of the water in front of them.
+- The paths of the park were drawn as asphalt: taken out and written again as gravel at the same height.
+- `gandria_riva.boat` draws in the material `mp_<group>_calce`: a group that uses it must define it (the swap says "materials nobody defines").
+- `lavertezzo_kit.muro` returns (colour, normal map), not one picture.
+- An inner ring made with shapely `buffer` can turn the other way round: `gk.ccw` it before pairing it with the outer one (the bastion's gate opened to the lake).
+- Photos: eight jobs of one matrix that each create the release made **two drafts with the same tag**; create it in a job before the matrix. Commons answers errors inside a
+  200: `foto_libere.ask` tries again. KartaView costs 2 minutes a job (TLS), `ORTHO_HALF` 0 skips it. The 1600 px copies were too small to count the windows: `FOTO_SIDE`.
+- `perf_view --views` wants a list of {name, eye, look}; its trees are plain blobs that hide the houses: look at the buildings with `--no-forest` first.
+- ASSUMED: the rear of the villa, the inside of the walls of the Roman bath and the sheds of the smaller island follow the aerial photo and the heights, no free photo
+  shows them. Colours of the villa from photos of different years. The botanical garden is planted with the level's own plants, not species by species.
+- The islands have no road: a player gets there only with the free camera or by placing the car (F7).
+- See in the game: walls of the lake against the water, the translucent roofs of greenhouse and pergola, the palms, collision of moles and stairs, fps from the villa.

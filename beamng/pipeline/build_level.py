@@ -1169,6 +1169,7 @@ FINISH = [
     ("mendrisio_centro", "mendrisio_centro", "centro_step", {"report": True}),   # Mendrisio by hand: church, Corso Bello, Via Stella
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
+    ("brissago", "brissago", "brissago_step", {"report": True}),   # the Brissago islands by hand: Villa Emden, the park with the Roman bath, the landing stage, Sant'Apollinare
     ("mogno", "mogno", "mogno_step", {"report": True}),   # the church of Mario Botta at Mogno by hand, its court and square, the houses of the village
     ("corippo", "corippo", "corippo_step", {"report": True}),   # the village of Corippo by hand: church, bell tower, inn, stone houses
     ("sonogno", "sonogno", "sonogno_step", {"report": True}),   # the village of Sonogno by hand: church, bell tower, oven, stone houses

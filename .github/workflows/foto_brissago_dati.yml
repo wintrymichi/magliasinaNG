@@ -1,0 +1,47 @@
+# Survey (site_survey.py) and orthophotos (site_photos.py) of both Brissago islands, to model them by hand (2026-12-27): zips on the
+# DRAFT release "foto-brissago" (not public, never in git). Started by beamng/verifica/brissago/dati_stamp.txt.
+name: foto brissago (survey and orthophoto)
+
+on:
+  push:
+    branches: [claude/project-thread-79bx6k]
+    paths:
+      - beamng/verifica/brissago/dati_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-brissago
+
+jobs:
+  dati:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        p:
+          - {n: grande, x: -10570, y: 15400, h: 150}
+          - {n: piccola, x: -10540, y: 15680, h: 130}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          D="$RUNNER_TEMP/dati_${{ matrix.p.n }}"
+          python site_survey.py "$D" ${{ matrix.p.x }} ${{ matrix.p.y }} 200 200 || true
+          timeout 500 python site_photos.py "$D" ${{ matrix.p.x }} ${{ matrix.p.y }} 170 ${{ matrix.p.h }} || true
+          cd "$RUNNER_TEMP" && zip -qr0 "dati_${{ matrix.p.n }}.zip" "dati_${{ matrix.p.n }}" && ls -la *.zip
+          gh release upload "$TAG" "dati_${{ matrix.p.n }}.zip" --clobber
