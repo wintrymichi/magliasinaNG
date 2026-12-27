@@ -127,6 +127,16 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - 12 of the 33 jetties were in the level from OpenStreetMap, in the same places: the step leaves out what stands there already.
 - perf_view draws only .cdae: a step run by hand on a finished level shows nothing until its .dae is compiled. Try it with `swap_buildings.py --steps shore`.
 
+- **The photo of a scan was black** (2026-12-27): the index of the 10 cm photo covers the Malcantone unless MAGLIASO_ZONE is set, and it is kept in
+  DATA from the first zone that asks. Every shore is scanned in its own zone (`shore_scan.zone_of`) with its own MAGLIASO_ROOT.
+- **No lake where the water is deep.** The laser gives few class 9 points there, so the water mask had holes and the jetties stood "on land".
+  Empty cells joined to seen water are lake (`shore_scan.Water`).
+- **Reeds look like posts**: thin loose points in dozens. A crowd of them is no mooring (`CROWD`).
+- **Full harbours got fuller.** At Caslano, Ponte Tresa, Morcote and Ascona the hand-made steps have boats already; the measured ones went into the
+  gaps, some over the hulls. Within `HARBOUR` (12 m) of a boat of the level nothing is added, and two hulls never overlap (`BUMP`).
+- Order: `shore` runs after every hand-made lake front (it looks at what stands there), also in a swap: name both steps in the same line.
+- The tests need an environment without MAGLIASO_ZONE: with a zone set about 13 of them fail for no fault of the code.
+
 ## The signs before the motorway entrances (entrance_signs, 2026-12-27; renders and tests only, not seen in the game)
 
 Ticino zones only. michi: the signs at the motorway entrances that say where each one leads were missing (`motorway` has the exits

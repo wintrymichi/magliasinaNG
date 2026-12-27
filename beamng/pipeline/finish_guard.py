@@ -193,7 +193,7 @@ STEPS = {
     "aree_a2": step(False, after=["luoghi", "wall_textures", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts", "street_life", "fuel_stations",
                                   "far_trees"]),
     "melide": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts", "street_life", "far_trees", "steep_skin"]),
-    "shore": step(True, after=["lake", "lugano", "lugano_riva", "ascona", "morcote", "gandria", "melide"]),
+    "shore": step(True, after=["lake", "lugano", "lugano_riva", "ascona", "morcote", "gandria", "melide", "paradiso"]),
     "aeroporto": step(False, after=["luoghi", "melide", "facade_relief", "house_details", "house_extras", "roof_details", "shopfronts", "street_life", "far_trees", "steep_skin"]),
     "case_auto": step(False, after=["luoghi", "lugano", "lugano_riva", "ascona", "lugano_tre", "ospedale_civico", "pensilina", "piazza_dante", "via_nassa", "licei_lugano", "lugano_casino", "gottardo", "ambri", "generoso", "airolo", "biasca", "rivera", "bellinzona_centro", "chiasso", "locarno_centro", "morcote", "gandria", "mendrisio_centro", "madonna_sasso", "stazioni_ticino", "cadenazzo", "melide", "aeroporto", "lugano_sud", "mcd_locarno", "cpt_locarno", "mendrisio", "liceo_mendrisio", "icec", "trevano", "cinestar", "aree_a2"]),
     "catene": step(False),
