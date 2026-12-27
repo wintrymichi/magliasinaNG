@@ -74,6 +74,6 @@ def pictures(A, rng):
         del P[k]
     for k, im in P.items():
         A.put(k, im)
-    A.put("grotto", cz.testo("GROTTO DEI TRE PONTI", 520, 100, (96, 66, 46, 255), (238, 226, 196, 255), 40, SERIF))
+    A.put("grotto", cz.testo("GROTTO DEI TRE PONTI", 520, 100, (96, 66, 46, 255), (238, 226, 196, 255), 34, SERIF))
     A.put("scuro", airolo.sk.louvre(130, 200, col=(84, 58, 48)))
 

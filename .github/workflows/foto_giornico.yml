@@ -52,6 +52,6 @@ jobs:
             python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
             (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
           done <<'L'
-          ponti|-395|45630|85|85|"Bridges in Giornico" "Giornico+" "search:Giornico ponte" "search:Giornico bridge Ticino" "search:Giornico Brücke" "search:Casa Stanga Giornico"
-          stazione|-490|45712|60|60|"search:Giornico Ticino Via Stazione"
+          isola|-395|45630|75|75|
+          strada|-490|45712|50|50|
           L
