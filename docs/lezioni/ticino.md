@@ -3277,7 +3277,16 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - The other 0.36-1 s frames of the logs of 2026-12-27 are not of a drive either: "engine Lua 770-990" is the kit putting a new
   car on the map (core_vehicle_manager lines just before), 2-4 s are the jumps of its teleports, "Render 240-450" is the first
   drawing 1-2 s after a teleport. Read the lines before a slow frame, not only the slow frame.
-- To test: a stretch driven for the first time, traffic, no helper, a long session. michi's own log is the best evidence, but the game
+- Version 2, same stretch, two passes at ~225 km/h (2026-12-27): 87 fps, no frame over 100 ms, longest 84 ms.
+- Traffic is not the cause: nothing in the streamer looks at other vehicles, and the AI map is off.
+- Trees left behind are not removed while the car goes on (game logs: 36 -> 84 tiles, 19,617 -> 93,752 items in 2.5 min; 140 tiles
+  after 4 min; gone at once when the car stops): retarget makes a new queue at every tile and only the near ring gets done.
+  FAILED ATTEMPT: their removals put between the farther passes (forest.retarget) changed nothing in the simulator, because
+  not even the first farther pass is reached. Undone. It would need passes of its own, each one a frame that touches a
+  Forest; the fps did not fall with the tiles, so it was left.
+- "gc full 0" in the counts line proves nothing while driving: gcpace counts a full collection only when the heap falls 20 %, and
+  with live data growing it falls 1-9 % (simulator). Read "LuaGC" in the slow-frame line instead.
+- To test: a stretch driven for the first time, the first load of a tree's second spelling (SPLIT_ITEMS), no helper, a long session. michi's own log is the best evidence, but the game
   keeps only four: read it before the next tests overwrite it.
 - The defect (simulator): a window of 4 tiles starts to move when the car enters its last tile, 384 m from the edge (5.5 s at 250 km/h). In
   onUpdate that work came after the collision cells, the near objects, the near trees and the grass, and at that speed those
