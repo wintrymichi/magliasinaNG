@@ -1,2 +1,2 @@
-# round 1, 2026-12-27
+# round 2, 2026-12-27 (round 1: osmium was missing)
 ti_1_0 6080 880 6800 1640
