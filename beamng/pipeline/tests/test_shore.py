@@ -66,6 +66,7 @@ def test_every_measured_shore_has_its_place():
     D = shore.measured()
     assert D["piers"] and D["boats"] and D["posts"]
     boxes = zone_steps.PLACES["shore"]
+    assert sorted(boxes) == sorted(shore_scan.SHORES.values()) and set(shore_scan.load(shore.DATA)) <= set(shore_scan.SHORES)
     for q in [p["ring"][0] for p in D["piers"]] + [b[:2] for b in D["ships"]]:
         assert any(x0 - 30 <= q[0] <= x1 + 30 and y0 - 30 <= q[1] <= y1 + 30 for x0, y0, x1, y1 in boxes), q
 

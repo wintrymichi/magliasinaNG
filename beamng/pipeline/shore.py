@@ -9,13 +9,14 @@ along its own axis, a ship sideways, else it is left out. The passenger ships at
 Drawn like the piers and boats of water.py, in tiles; nothing here is read by a later step. A second run finds the group and does nothing.
     python shore.py ROOT [REPORT]
 """
-import gzip, json, math, os, sys, tempfile, time
+import json, math, os, sys, tempfile, time
 import numpy as np
 import shapely
 import bng
 import optimize_level
+import shore_scan
 import water
-from config import LEVEL_NAME, lv95_to_local
+from config import LEVEL_NAME, local_to_lv95, lv95_to_local
 from level_shapes import LevelShapes, Terrain, read_rows, write_files
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dati", "riva_foto.json.gz")
@@ -35,13 +36,17 @@ X = np.array([1.0, 0.0])
 
 
 def measured(path=DATA):
-    """{"piers", "boats", "posts", "ships"} in level coordinates."""
-    d = json.load(gzip.open(path, "rt"))
-    turn = math.atan2(*(np.subtract(lv95_to_local(d["e0"] + 100, d["n0"]), lv95_to_local(d["e0"], d["n0"]))[::-1]))
+    """{"piers", "boats", "posts", "ships"} of all the shores, in level coordinates."""
     at = lambda e, n: tuple(float(v) for v in lv95_to_local(e, n))
-    return {"piers": [{**p, "ring": [at(*q) for q in p["ring"]]} for p in d["piers"]],
-            **{k: [[*at(*b[:2]), b[2] + turn, *b[3:]] for b in d[k]] for k in ("boats", "ships")},
-            "posts": [[*at(*b[:2]), b[2]] for b in d["posts"]]}
+    e, n = local_to_lv95(0, 0)
+    turn = math.atan2(*(np.subtract(at(e + 1000, n), at(e, n))[::-1]))
+    out = {"piers": [], "boats": [], "ships": [], "posts": []}
+    for d in shore_scan.load(path).values():
+        out["piers"] += [{**p, "ring": [at(*q) for q in p["ring"]]} for p in d["piers"]]
+        for k in ("boats", "ships"):
+            out[k] += [[*at(*b[:2]), b[2] + turn, *b[3:]] for b in d[k]]
+        out["posts"] += [[*at(*b[:2]), b[2]] for b in d["posts"]]
+    return out
 
 
 # ---------------------------------------------------------------- what is there

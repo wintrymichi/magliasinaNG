@@ -7,8 +7,11 @@ returns classed as water say it), so it works along any shore; the boats come fr
 
     scan(P, level, photo, corner, step) -> {"piers": [{"ring", "z"}], "boats": [[x, y, angle, length, width, r, g, b]], "posts": [[x, y, top]]}
 P: (n, 4) x, y, z, class in level coordinates; level: the height of the lake. Heights z and top are metres over the water.
+
+    python shore_scan.py NAME FOLDER     (a shore of SHORES; needs swisstopo: rive_misura.yml)
+    python shore_scan.py merge OUT FILES...   (dati/riva_foto.json.gz; the last file with a shore wins)
 """
-import math
+import gzip, json, math, sys
 import numpy as np
 import shapely
 from scipy import ndimage
@@ -170,23 +173,106 @@ def scan(P, level, photo=None, corner=None, step=0.2):
     return {"piers": piers, "boats": boats(photo, corner, step, water, piers) if photo is not None else [], "posts": posts(P, water, level, piers)}
 
 
-def save(out, scans, ships=()):
-    """The scans of several stretches of shore in one file, in LV95, so that every level can read it."""
-    import gzip
-    import json
+
+# ---------------------------------------------------------------- the shores measured, and their file
+# name: x0, y0, x1, y1 in level coordinates; the same boxes are zone_steps.PLACES["shore"]
+SHORES = {
+    "lugano": (6200, 880, 6800, 1520), "lugano_cassarate": (6800, 1250, 7700, 2100), "gandria": (10050, 1450, 10650, 1950),
+    "melide": (6150, -4750, 7000, -3700), "morcote": (3400, -7850, 4200, -7250), "ponte_tresa": (-950, -3050, -250, -2350),
+    "caslano_ovest": (0, -3050, 650, -2350), "caslano": (950, -3350, 1650, -2050), "magliaso": (1700, -2050, 2560, -1000),
+    "agno": (2050, -200, 3000, 400), "ascona": (-8500, 17450, -7650, 18100), "locarno": (-6000, 18900, -4900, 19950),
+}
+# the passenger ships at their landing stages, by hand from the photo: x, y (level), angle, length, width
+SHIPS = {"lugano": [(6371.6, 1343.5, 0.357, 46.0, 8.6)]}
+MARGIN = 20.0          # m round the box, for the water next to it
+
+
+def read(name):
+    """(laser points (n, 4), photo at 0.2 m, its north-west corner) of a shore; needs swisstopo."""
+    import glob
+    import os
+    import zipfile
+    import laspy
+    import download_swisstopo as ds
+    import ortho10
+    from config import DATA, local_to_lv95, lv95_to_local
+    x0, y0, x1, y1 = np.array(SHORES[name]) + np.array([-1, -1, 1, 1]) * MARGIN
+    ortho10.tile_index()
+    rows = []
+    for top in np.arange(y1, y0, -50.0):
+        ny, nx = int(round(min(50.0, top - y0) * 10)), int(round((x1 - x0) * 10))
+        X, Y = np.meshgrid(x0 + (np.arange(nx) + 0.5) / 10, top - (np.arange(ny) + 0.5) / 10)
+        a = np.nan_to_num(ortho10.sample(X, Y)).reshape(ny, nx, 3)
+        rows.append(a.reshape(ny // 2, 2, nx // 2, 2, 3).mean((1, 3)).clip(0, 255).astype(np.uint8))
+    ce = [local_to_lv95(x, y) for x in (x0, x1) for y in (y0, y1)]
+    lo, hi = np.min(ce, 0), np.max(ce, 0)
+    d = os.path.join(DATA, "lidar")
+    os.makedirs(d, exist_ok=True)
+    P = []
+    for t, f in sorted(ds.latest_per_tile(ds.stac_items("ch.swisstopo.swisssurface3d", *lo, *hi)).items()):
+        e, n = (int(v) * 1000 for v in t.split("-"))
+        if e > hi[0] or e + 1000 < lo[0] or n > hi[1] or n + 1000 < lo[1]:
+            continue
+        url = next(a["href"] for k, a in f["assets"].items() if k.endswith(".las.zip"))
+        zp = os.path.join(d, os.path.basename(url))
+        ds.fetch(url, zp)
+        with zipfile.ZipFile(zp) as zf:
+            las = zf.extract(next(q for q in zf.namelist() if q.endswith(".las")), d)
+        with laspy.open(las) as r:
+            for ch in r.chunk_iterator(4_000_000):
+                x, y = lv95_to_local(np.asarray(ch.x), np.asarray(ch.y))
+                c = np.asarray(ch.classification)
+                k = (x > x0) & (x < x1) & (y > y0) & (y < y1) & np.isin(c, (LOOSE, GROUND, WATER, BRIDGE))
+                P.append(np.column_stack([x, y, np.asarray(ch.z), c])[k])
+        for q in glob.glob(las):
+            os.remove(q)
+        os.remove(zp)
+    return np.concatenate(P) if P else np.zeros((0, 4)), np.vstack(rows), (x0, y1)
+
+
+def measure(P, photo, corner):
+    """scan() at the height the laser gives the lake."""
+    wet = P[P[:, 3] == WATER, 2]
+    return scan(P, float(np.median(wet)) if len(wet) else 0.0, photo, corner)
+
+
+def record(name, s):
+    """The scan of a shore as the file keeps it: LV95, so that every level can read it."""
     from config import local_to_lv95
     at = lambda x, y: [round(float(v), 2) for v in local_to_lv95(x, y)]
-    e0, n0 = at(0, 0)
-    turn = math.atan2(*np.subtract(at(1000, 0), (e0, n0))[::-1])
+    turn = math.atan2(*np.subtract(at(1000, 0), at(0, 0))[::-1])
+    put = lambda b: [*at(*b[:2]), round(b[2] + turn, 3), *b[3:]]
+    return {name: {"piers": [{"ring": [at(*q) for q in p["ring"]], "z": p["z"]} for p in s["piers"]], "boats": [put(b) for b in s["boats"]],
+                   "posts": [[*at(*b[:2]), b[2]] for b in s["posts"]], "ships": [put(b) for b in SHIPS.get(name, ())]}}
+
+
+def load(path):
+    with gzip.open(path, "rt") as f:
+        return json.load(f)["shores"]
+
+
+def save(path, shores):
     d = {"about": "Jetties and posts from swissSURFACE3D, boats from SWISSIMAGE 10 cm, (c) swisstopo, by shore_scan.py; after fsdviz by Denys "
-                  "Vitali, with permission. ring, x, y: LV95; z, top: m over the lake", "e0": e0, "n0": n0,
-         "piers": [{"ring": [at(*q) for q in p["ring"]], "z": p["z"]} for s in scans for p in s["piers"]],
-         "boats": [[*at(*b[:2]), round(b[2] + turn, 3), *b[3:]] for s in scans for b in s["boats"]],
-         "posts": [[*at(*b[:2]), b[2]] for s in scans for b in s["posts"]],
-         "ships": [[*at(*b[:2]), round(b[2] + turn, 3), *b[3:]] for b in ships]}
-    with open(out, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as g:         # the same bytes every time
+                  "Vitali, with permission. ring, x, y: LV95; z, top: m over the lake", "shores": dict(sorted(shores.items()))}
+    with open(path, "wb") as f, gzip.GzipFile(fileobj=f, mode="wb", mtime=0) as g:        # the same bytes every time
         g.write(json.dumps(d, separators=(",", ":")).encode())
 
 
-# the passenger ships at their landing stages, by hand from the photo: x, y (level), angle, length, width
-SHIPS = [(6371.6, 1343.5, 0.357, 46.0, 8.6)]
+def main(argv):
+    if argv[0] == "merge":
+        out = {}
+        for f in argv[2:]:
+            out.update(load(f))
+        return save(argv[1], out)
+    name, folder = argv
+    P, photo, corner = read(name)
+    s = measure(P, photo, corner)
+    print("shore_scan:", name, len(P), "points,", {k: len(v) for k, v in s.items()}, flush=True)
+    save(f"{folder}/riva_{name}.json.gz", record(name, s))
+    from PIL import Image
+    Image.fromarray(photo).save(f"{folder}/riva_{name}.jpg", quality=88)
+    np.savez_compressed(f"{folder}/riva_{name}.npz", p=P.astype(np.float32), corner=corner)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
