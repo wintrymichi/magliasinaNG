@@ -14,7 +14,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("MAGLIASO_ROOT", HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import giornico as gc  # noqa: E402
+import giornico_isola  # noqa: E402
 import giornico_ponti as gp  # noqa: E402
+import giornico_sassi  # noqa: E402
 import luoghi  # noqa: E402
 import zone_steps  # noqa: E402
 
@@ -36,7 +38,7 @@ def test_houses_are_kept_from_case_auto():
     places = [p for p in json.load(open(LUOGHI))["places"] if p["kind"] == "giornico"]
     kept = shapely.unary_union([luoghi.outline(p).buffer(0.5) for p in places])
     for p in gc.pieces():
-        if not issubclass(p, gp.Ponte):
+        if not issubclass(p, (gp.Ponte, giornico_isola.Terrazza)):         # no building stands there
             c = _in_level(p()).centroid
             assert kept.contains(c), p
 
@@ -56,3 +58,12 @@ def test_bridges_can_be_walked_and_ridden():
 def test_nothing_elsewhere(tmp_path, monkeypatch):
     monkeypatch.setattr(luoghi, "places", lambda kind=None: [])
     assert gc.giornico_step(str(tmp_path)) is None and not list(tmp_path.iterdir())
+
+
+def test_boulders_lie_by_the_river_and_apart():
+    S = np.array(json.load(open(giornico_sassi.DATA))["stones"])
+    x0, y0, x1, y1 = zone_steps.PLACES["giornico"][0]
+    assert len(S) > 500 and S[:, 2].min() > 0.5 and S[:, 2].max() <= giornico_sassi.WIDE[1]
+    assert (np.abs(S[:, 0] - (x0 + x1) / 2) < 250).all() and (np.abs(S[:, 1] - (y0 + y1) / 2) < 250).all()
+    d = np.linalg.norm(S[:, None, :2] - S[None, :, :2], axis=2) + 1e9 * np.eye(len(S))
+    assert (d > 0.5 * (S[:, None, 2] + S[None, :, 2]) - 0.3).all()        # the file is rounded to 0.1 m

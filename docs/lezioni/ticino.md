@@ -3515,3 +3515,23 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   the swap stops and says so. `bld_roof_tegole` tinted dark grey turns blue, because its own picture is less red than its mean says: tint it brown.
 - A photo job over a village of 330 m radius with every panorama in four views ran for more than 25 minutes with nothing to show
   until its end. Ask for small places (60-90 m), one zip each.
+
+## Mogno by hand (step `mogno`, zone ti_m2_6, 2026-12-27; renders and tests only, not seen in the game)
+
+- `mogno_chiesa.py` (church, court, square, garage mouths opposite), `mogno_case.py` (45 houses on the measured roofs, torba, mill, shed), `mogno_kit.py` (textures).
+  62,000 triangles, `swap_buildings.py ROOT --steps mogno`, 30 s. Photos: `docs/mogno_foto.md`. ASSUMED: houses no free photo shows have the look of their
+  neighbours (logs on stone, limewash, piode). The inside of the church is not made.
+- The first coordinates of the church were a guess, 730 m off: read the place from the level or OpenStreetMap first.
+- **Brown spikes through roofs.** A wall takes its height from the measured roof, and the survey has slivers steeper than any slope (ridge caps, bevels at the verge): a wall up to
+  the plane of a sliver stands metres over the roof. Failed: dropping the slivers alone (the walls then took the height 0.3 m further in and stood out along the eaves).
+  Right: `Tetto.z` asks only triangles wide enough and goes on with the nearest slope up to 0.3 m outside; `test_no_wall_stands_through_its_roof` watches it. Look at
+  roofs from above and close: from the street these looked like stove pipes.
+- `slopes()` drops ridge caps (narrow strips a hand above a slope). Its first version also dropped a real small slope: only strips narrower than 0.35 m now.
+  A measured roof can leave a corner of the outline open (house 27): `filled()`.
+- **Leftovers of the old houses stand further out than the walls**: roofs on posts 2 to 4 m out. The cut is 1.9 m round the outline, `WIDE` gives more to six houses, `KEPT` spares
+  an annex that has no house of its own. Search the swapped level for connected pieces near the outlines; do not trust the pictures.
+- `stazioni_sotto.lower_terrain` leaves ground that lies more than 2 m over a floor (a cliff is meant to stay): a deck dug on purpose sets `carve`.
+- The passage beside the church kept its grass because the outline cut did not include it: every floor belongs in `outline()`.
+- `drive_check` found the stone oven of house 12 in a lane (-16672.8, 48590.4); no render showed it. Moved. After the last change: 0 faults of every kind.
+- The level's piode and dry wall textures looked blue and tan here: own grey ones. Limewash with strong bare spots looks like a cow: few, faint, no large repeat.
+- PIL's `regular_polygon` needs Python ints, not numpy ones.

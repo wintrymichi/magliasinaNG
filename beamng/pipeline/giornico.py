@@ -1,12 +1,12 @@
 """Giornico by hand (2026-12-27, michi: "vai falli tutti", number 7 of the second list), FINISH step "giornico": the church of
 San Nicolao (giornico_nicolao.py), the two medieval bridges and the one of Via Stazione (giornico_ponti.py), the chapel and the
-grotto's terrace on the island (giornico_isola.py), houses (giornico_paese.py), the boulders of the river (giornico_sassi.py). Zone ti_0_6; nothing elsewhere, nothing on a level that has it."""
+grotto's terrace on the island (giornico_isola.py), houses (giornico_paese.py), the boulders of the river (giornico_sassi.py).
+Zone ti_0_6; nothing elsewhere, nothing on a level that has it."""
 import json
 import os
 import sys
 
 import case_kit as ck
-import cadenazzo_kit as cz
 import giornico_kit as gg
 import giornico_paese
 import giornico_sassi

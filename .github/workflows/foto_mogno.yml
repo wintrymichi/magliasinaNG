@@ -1,0 +1,58 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the church of Mogno
+# and its village (Val Lavizzara), to model them by hand (2026-12-27): zips on the DRAFT release "foto-mogno" (not
+# public, never in git). Started by beamng/verifica/mogno/foto_stamp.txt.
+name: foto mogno (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-2cg0cq]
+    paths:
+      - beamng/verifica/mogno/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-mogno
+
+jobs:
+  # one job for everything: the runners are shared with the zone builds
+  all:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_mogno" -16700 48570 260 260
+          cd "$RUNNER_TEMP"
+          zip -qr dati_mogno.zip dati_mogno && gh release upload "$TAG" dati_mogno.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+        run: |
+          while IFS='|' read -r n x y r h cats; do
+            eval "c=($cats)"
+            python foto_libere.py "$RUNNER_TEMP/$n" $x $y $r $h "${c[@]}" || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done <<'L'
+          chiesa|-16697|48508|300|100|"Chiesa di San Giovanni Battista (Mogno)+" "San Giovanni Battista (Mogno)+" "Church of San Giovanni Battista (Mogno)+" "Mogno+" "search:Mogno chiesa" "search:Mogno Botta" "search:Mogno church" "search:Mogno Lavizzara" "search:Mogno Fusio"
+          paese|-16700|48600|250|140|"Mogno"
+          L
