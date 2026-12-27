@@ -2,7 +2,7 @@
 by category, only CC / public domain files), then site_photos.py (Mapillary, Panoramax, KartaView and the SWISSIMAGE crop).
 Run on GitHub (foto_lugano.yml): the zip goes to a DRAFT release and never into git. Author, licence and page of every
 Commons photo stay in its index_commons.json.
-    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category | search:words | wiki:de:Article ...]      (X, Y level coordinates)
+    python foto_libere.py OUT_DIR X Y RADIUS ORTHO_HALF [Commons category | search:words | wiki:de:Article | File:Title ...]      (X, Y level coordinates)
 """
 import html, io, json, os, re, sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +13,7 @@ import site_photos as sp
 API = "https://commons.wikimedia.org/w/api.php"
 sp.UA["User-Agent"] = "map-photo-reference/1.0 (python-requests)"      # no names in the header
 FREE = re.compile(r"^(cc|public domain|pd|attribution|fal|gfdl)", re.I)
-SIDE = 1600
+SIDE = int(os.environ.get("FOTO_SIDE") or 1600)      # px, the long side of a saved copy
 
 
 def ask(s, api=API, **par):
@@ -73,6 +73,8 @@ def commons(s, x, y, radius, categories):
     for c in [k for c in categories for k in (with_subcategories(s, c[:-1]) if c.endswith("+") else [c])]:
         if c.startswith("search:"):                          # words of the title or description instead of a category
             got = query(s, generator="search", gsrsearch=c[7:], gsrnamespace=6, gsrlimit=200)
+        elif c.startswith("File:"):                          # one picture by its title
+            got = query(s, titles=c)
         elif c.startswith("wiki:"):
             got = of_article(s, *c[5:].split(":", 1))
         else:
