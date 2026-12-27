@@ -1170,6 +1170,7 @@ FINISH = [
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
     ("mogno", "mogno", "mogno_step", {"report": True}),   # the church of Mario Botta at Mogno by hand, its court and square, the houses of the village
+    ("gurin", "gurin", "gurin_step", {"report": True}),   # the Walser village of Bosco Gurin by hand: church, houses of beams, the barns of the Ferder
     ("ambri", "ambri", "ambri_step", {"report": True}),   # the Gottardo Arena of Ambrì by hand, the runway and the driving yard of the old aerodrome before it
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
     ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
