@@ -5,3 +5,4 @@
 2026-12-27T05:45:28Z all hand-made places on the fourteen zones of v39 (corrected roads)
 2026-12-27T06:00:26Z seven zones again: meshes over 65,535 vertices repaired after the swap
 2026-12-27T09:33:54Z Lugano centre again: Riva Caccia, Paradiso crossing, car park of the Palazzo dei Congressi
+2026-12-27T12:02:57Z Lugano centre again: the casino's walls end over the car park
