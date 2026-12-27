@@ -5,5 +5,3 @@
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
 ti_0_0 steps=aeroporto
-ti_m2_7 steps=ambri
-ti_1_3 steps=bellinzona_centro,icec,castelli_bellinzona
