@@ -3318,7 +3318,8 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
   their blocks kept the 48 Forests of the pool (forest.POOL_WARM) and each new block made one in the drive, ~200 ms. Short
   tests (9.5 km) end before the pool does. Fix: GONE_MAX (a block left behind goes with the near passes, at each queue)
   and POOL_SHARE (pool empty: the block shares a Forest in use, none is made). tests/forest_behind.lua. Simulator, 225 km/h, 150 s:
-  145 -> 52 tiles, same long frames; not flown yet.
+  145 -> 52 tiles, same long frames. Game, same road and on, 26.8 km at 230 km/h: no Forest made, no frame over 100 ms, 3 over 50 ms
+  (0.11 a km against 1.21), 28-35 tiles while driving, the trees by the road in time. A freeze of a whole second was never seen.
 - MISTAKES on the way: the growth of the tiles was seen in the logs an hour before and put aside because the fps did not
   fall: ask what a growing number uses up. A first try put the removals between the farther passes: no effect, not even the first
   farther pass is reached at speed.
