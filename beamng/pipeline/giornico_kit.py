@@ -44,9 +44,14 @@ class Casa(lk.Casa):
         self.rng = np.random.default_rng(sum(map(ord, type(self).__name__)))
         self.draw(self.m, self.d, A)
 
-    def level_outline(self):
-        """The outline in level metres."""
-        return shapely.transform(self.outline(), lambda c: np.array([self.F.W(*p, 0.0)[:2] for p in c]))
+    def feet(self):
+        """Where it stands on the ground: no loose stone there."""
+        return self.outline()
+
+
+def level(b, g=None):
+    """The outline of b (or the plan polygon g of its frame) in level metres."""
+    return shapely.transform(b.outline() if g is None else g, lambda c: np.array([b.F.W(*p, 0.0)[:2] for p in c]))
 
 
 def putlogs(d, s, shape, rng, dx=2.1, dz=1.15, z0=1.6, holes=None, size=0.13):
@@ -129,5 +134,5 @@ def materials(group, rel):
         bng.material(f"mp_{group}_conci", color_map=t("conci"), normal_map=t("conci_nm.normal"), roughness=0.9, vert_color=True, ground_type="ROCK")]
 
 
-__all__ = ["CONCI", "Casa", "DARK", "FRAME", "GRANITE", "GROUP", "LASTRA", "MURO", "ORIGIN", "PIODE", "ROOF", "RUST", "SMOOTH", "files_of", "hue", "materials",
+__all__ = ["CONCI", "Casa", "DARK", "FRAME", "GRANITE", "GROUP", "LASTRA", "MURO", "ORIGIN", "PIODE", "ROOF", "RUST", "SMOOTH", "files_of", "hue", "level", "materials",
            "putlogs", "uv", "voussoirs"]

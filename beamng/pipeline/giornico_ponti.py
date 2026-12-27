@@ -11,12 +11,15 @@ import numpy as np
 import shapely
 from breno import Frame
 from giornico_kit import LASTRA, MURO, Casa, hue
+from gottardo_kit import METAL, SMOOTH
 from scipy.interpolate import PchipInterpolator
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon, box
+from stazioni_kit import CUT, Side
 
 COBBLE = "mp_road_cobble"                   # the level's own
-STONE = (156, 151, 141)
-RING = (166, 161, 151)
+STONE = (170, 165, 155)
+RING = (178, 173, 163)
+IRON = (150, 154, 156)
 T = 2.6                                     # m, the tile of the dry wall
 
 
@@ -26,6 +29,9 @@ class Ponte(Casa):
     AT, AZ = (0.0, 0.0), 0.0
     DECK = ()
     ARCHES = ()
+    EYES = ()                               # (middle, half width, springing) of the round openings over the arches
+    ROCKS = ()                              # (u, v, z, radii) of the boulders its feet stand on
+    WALLS = (-9e9, 9e9)                     # where its walls begin and end
     HALF, WIDE, HIGH = 1.4, 0.32, 0.6       # half width, a parapet's width and height
     PAR = ((0.0, 30.0), (0.0, 30.0))
     CAP = "slabs"                           # or "edge": thin stones set on edge that stand out
@@ -46,6 +52,12 @@ class Ponte(Casa):
         return [(u, -self.half(u, -1)) for u in us] + [(u, self.half(u, 1)) for u in us[::-1]]
 
     GROW = 0.35
+
+    def feet(self):
+        o = self.outline()
+        for s, w, *_ in self.ARCHES:
+            o = o.difference(box(s - w + 0.9, -20, s + w - 0.9, 20))
+        return o
 
     def half(self, u, q):
         if not self.SPLAY:
@@ -76,7 +88,46 @@ class Ponte(Casa):
         p = self.bow(a)
         return Polygon([(p[0][0], self.BED - 9), *p, (p[-1][0], self.BED - 9)])
 
+    def eye(self, e):
+        """A round-headed opening down to the back of the arches' rings."""
+        s, w, z = e
+        g = box(s - w, self.BED - 9, s + w, z).union(Point(s, z).buffer(w, 12))
+        for a in self.ARCHES:
+            c, zc, R = self.circle(a)
+            g = g.difference(Point(c, zc).buffer(R + 0.72, 64))
+            if abs(s - c) < a[1]:
+                g = g.intersection(box(s - w, zc, s + w, 999))
+        return max(getattr(g, "geoms", [g]), key=lambda x: x.bounds[3])
+
     # ------------------------------------------------------------ the pieces
+    def through(self, m, g):
+        """The inner faces of the opening g, from one side of the bridge to the other."""
+        c = np.array(shapely.geometry.polygon.orient(g).exterior.coords)
+        for (a, za), (b, zb) in zip(c[:-1], c[1:]):
+            L = math.hypot(b - a, zb - za)
+            if L < 1e-3 or max(za, zb) < self.BED - 8:
+                continue
+            r, lf = self.half(a, -1), self.half(a, 1)
+            m.face(MURO, (a, -r, za), (b, -r, zb), (b, lf, zb), (a, lf, za), (-(zb - za) / L, 0, (b - a) / L), hue(MURO, (128, 124, 116)),
+                   uvs=[(za / T, 0), (zb / T, 0), (zb / T, (r + lf) / T), (za / T, (r + lf) / T)])
+
+    @staticmethod
+    def rock(m, u, v, z, radii, rng, n=14):
+        """A boulder: a lumpy ellipsoid."""
+        a, b = np.linspace(0, 2 * math.pi, 2 * n + 1), np.linspace(-math.pi / 2, math.pi / 2, n + 1)
+        X = np.stack([np.cos(b)[:, None] * np.cos(a), np.cos(b)[:, None] * np.sin(a), np.sin(b)[:, None] * np.ones_like(a)], -1)
+        f = np.ones(X.shape[:2])
+        for _ in range(9):
+            k = rng.normal(0, 2.6, 3)
+            f += 0.075 * np.sin(X @ k + rng.uniform(0, 6))
+        P = np.array([u, v, z]) + X * f[..., None] * radii
+        shade = rng.uniform(0.86, 1.06, (n, 2 * n))
+        for i in range(n):
+            for j in range(2 * n):
+                q = [P[i, j], P[i, j + 1], P[i + 1, j + 1], P[i + 1, j]]
+                nn = (X[i, j] + X[i + 1, j + 1]) / radii
+                m.face(SMOOTH, *q, tuple(nn / np.linalg.norm(nn)), hue(SMOOTH, tuple(np.array([172, 166, 154]) * shade[i, j])), 2.0)
+
     def draw(self, m, d, A):
         rng = np.random.default_rng(self.SEED)
         u0, u1 = self.DECK[0][0], self.DECK[-1][0]
@@ -84,12 +135,20 @@ class Ponte(Casa):
         deck = self.z(us)
         if self.ROAD:
             self.path(m, us, deck, rng)
-        holes = shapely.unary_union([self.opening(a) for a in self.ARCHES])
+        eyes = [self.eye(e) for e in self.EYES]
+        holes = shapely.unary_union([self.opening(a) for a in self.ARCHES] + eyes)
+        k = (us >= self.WALLS[0]) & (us <= self.WALLS[1])
         for q, (p0, p1) in zip((-1, 1), self.PAR):
-            self.side(m, us, deck, holes, q, p0, p1)
-            self.parapet(m, q, p0, p1, rng)
+            self.side(m, us[k], deck[k], holes, q, p0, p1)
+            if self.ROAD:
+                self.parapet(m, q, p0, p1, rng)
         for a in self.ARCHES:
             self.arch(m, a, rng)
+        for (s, w, z), g in zip(self.EYES, eyes):
+            self.arch(m, (s, w, z, z + w), rng, vault=False)
+            self.through(m, g)
+        for r in self.ROCKS:
+            self.rock(m, *r, rng)
         self.extra(m, d, A, rng)
 
     def extra(self, m, d, A, rng):
@@ -97,7 +156,7 @@ class Ponte(Casa):
 
     def path(self, m, us, deck, rng):
         """Cobbles, a line of flagstones along the middle."""
-        F = 0.42
+        F = 0.32
         for i in range(len(us) - 1):
             a, b, za, zb = us[i], us[i + 1], deck[i], deck[i + 1]
             for q in (-1, 1):
@@ -117,11 +176,10 @@ class Ponte(Casa):
     def side(self, m, us, deck, holes, q, p0, p1):
         """The wall of one side: from under the ground (or the bed) to the paving, or to the parapet's head."""
         H = [self.half(u, q) for u in us]
-        up = np.where((us >= p0 - 1e-6) & (us <= p1 + 1e-6), self.HIGH - 0.1, 0.0)
+        up = np.where((us >= p0 - 1e-6) & (us <= p1 + 1e-6), self.HIGH - 0.1, 0.0) if self.ROAD else -0.03
         top = deck + up
         g = np.array([min(self.g(u, q * h), self.g(u, q * (h + 0.6))) for u, h in zip(us, H)]) - 0.9
         low = np.minimum(g, deck - 0.4)
-        line = [(us[0], low[0])]
         body = Polygon([*zip(us, top), *zip(us[::-1], low[::-1])]).buffer(0).difference(holes)
         cuts = [p for p in us[1:-1][::4]]
         for a, b in zip([us[0], *cuts], [*cuts, us[-1]]):         # in strips: the wall follows a splay
@@ -132,7 +190,6 @@ class Ponte(Casa):
                 for t in shapely.constrained_delaunay_triangles(poly.segmentize(1.4)).geoms:
                     p = np.array(t.exterior.coords)[:3]
                     m.tri(MURO, [m.F.W(x, q * self.half(x, q), z) for x, z in p], self.dir(m, (0, q, 0)), [(q * x / T, z / T) for x, z in p], self.tone(p))
-        return line
 
     def tone(self, p):
         """Darker and greener towards the water."""
@@ -179,13 +236,13 @@ class Ponte(Casa):
                 f((x, y0, k - 0.02), (x, y1, k - 0.02), (x, y1, k + t), (x, y0, k + t), n=(e, 0, 0))
             u += w
 
-    def arch(self, m, a, rng):
+    def arch(self, m, a, rng, vault=True):
         """The vault and its ring of thin dressed stones on both faces."""
         s, zc, R = self.circle(a)
         t1 = math.acos(max(-1.0, min(1.0, (a[2] - zc) / R)))
         big = R > 2.0
         n = max(9, int(2 * t1 * R / (0.21 if big else 0.16)))
-        depth = 0.62 if big else 0.32
+        depth = 0.62 if big else 0.36
         t = np.linspace(-t1, t1, n + 1)
         out = 0.03
         p = lambda x, r: (s + (R + r) * math.sin(x), zc + (R + r) * math.cos(x))
@@ -204,11 +261,13 @@ class Ponte(Casa):
                 for (x0, z0), (x1, z1), e in ((Q[3], Q[2], (math.sin(mid), math.cos(mid))), (Q[0], Q[3], (-math.cos(mid), math.sin(mid))),
                                               (Q[1], Q[2], (math.cos(mid), -math.sin(mid)))):
                     m.face(LASTRA, (x0, q * hw, z0), (x1, q * hw, z1), (x1, o, z1), (x0, o, z0), (e[0], 0, e[1]), c, uvs=[(0, u), (0.1, u), (0.1, u + 0.02), (0, u + 0.02)])
+            if not vault:
+                continue
             a0, a1 = p(t[i], 0.0), p(t[i + 1], 0.0)
             wr, wl = self.half(s, -1) + out, self.half(s, 1) + out
             m.face(LASTRA, (a0[0], -wr, a0[1]), (a1[0], -wr, a1[1]), (a1[0], wl, a1[1]), (a0[0], wl, a0[1]), (-math.sin(mid), 0, -math.cos(mid)),
                    tuple(int(x * 0.84) for x in c), uvs=[(0, u), (0, u + 0.1), (wr, u + 0.1), (wr, u)])
-        for e in (-1, 1):                                         # the abutments under the springing
+        for e in (-1, 1) if vault else ():                        # the abutments under the springing
             x = s + R * math.sin(e * t1)
             wr, wl = self.half(s, -1), self.half(s, 1)
             z0 = self.BED - 1.0
@@ -221,7 +280,8 @@ class PontOvest(Ponte):
     AT, AZ, SEED = (-447.51, 45627.31), 35.5, 1102
     DECK = ((-0.5, 384.72), (0.6, 384.88), (2.0, 385.16), (4.0, 385.58), (6.0, 385.98), (8.0, 386.3), (10.0, 386.52), (11.2, 386.57), (13.0, 386.48), (15.0, 386.32),
             (17.0, 386.16), (20.0, 385.93), (23.0, 385.64), (26.0, 385.34), (28.5, 385.13), (30.0, 385.05))
-    ARCHES = ((10.9, 6.6, 379.2, 385.75),)
+    ARCHES = ((11.5, 10.0, 381.8, 385.75), (23.95, 0.92, 382.95, 383.87))
+    ROCKS = ((22.2, 2.2, 379.3, (2.8, 4.4, 2.5)),)
     HALF = 1.36
     PAR = ((2.2, 28.8), (2.4, 28.8))
     CAP = "edge"
@@ -233,23 +293,62 @@ class PontEst(Ponte):
     DECK = ((1.0, 384.66), (4.0, 385.02), (8.0, 385.62), (12.0, 386.22), (16.0, 386.86), (18.0, 387.05), (20.0, 386.86), (22.0, 386.6), (25.0, 386.15), (28.0, 385.6),
             (31.0, 384.96), (34.0, 384.3), (37.4, 383.63))
     ARCHES = ((16.6, 7.9, 378.3, 386.2),)
+    ROCKS = ((7.6, -0.8, 378.2, (2.3, 3.4, 1.9)),)
     HALF = 1.46
     PAR = ((3.0, 33.5), (4.5, 33.5))
 
 
 class PontStazione(Ponte):
-    """The road bridge of Via Stazione, two wide stone arches: the level's paving and lanes stay, the walls, the vaults, the pier
-    and the parapets are new."""
+    """The road bridge of Via Stazione: two wide arches of squared stone, tall round openings over them and through the pier, a
+    slab on corbels, an iron railing. The level's paving and lanes stay."""
     AT, AZ, SEED = (-528.0, 45692.0), 26.0, 1103
-    DECK = ((19.0, 398.68), (22.0, 398.66), (28.0, 398.6), (34.0, 398.57), (40.0, 398.58), (46.0, 398.62), (52.0, 398.66), (58.0, 398.71), (64.0, 398.75),
-            (70.0, 398.78), (76.0, 398.81), (82.0, 398.81), (88.0, 398.79), (95.0, 398.75))
-    SPLAY = ((19.0, 3.64, 2.4), (22.0, 3.74, 2.14), (28.0, 3.64, 2.14), (34.0, 3.4, 1.84), (46.0, 3.36, 1.82), (58.0, 3.44, 1.74), (70.0, 3.5, 1.66), (82.0, 3.54, 1.62), (95.0, 3.74, 1.64))
-    ARCHES = ((41.0, 14.0, 388.0, 397.4), (73.5, 14.0, 388.0, 397.4))
-    HIGH, WIDE = 1.0, 0.36
-    PAR = ((19.0, 95.0), (19.0, 95.0))
+    DECK = ((10.4, 399.0), (13.0, 398.9), (16.0, 398.81), (19.0, 398.7), (22.0, 398.67), (28.0, 398.61), (34.0, 398.58), (40.0, 398.59), (46.0, 398.63), (52.0, 398.67),
+            (58.0, 398.72), (64.0, 398.76), (70.0, 398.79), (76.0, 398.82), (82.0, 398.82), (88.0, 398.8), (96.0, 398.75))
+    SPLAY = ((10.4, 3.62, 3.7), (16.0, 3.52, 3.5), (19.0, 3.64, 2.8), (22.0, 3.74, 2.14), (28.0, 3.64, 2.14), (34.0, 3.4, 1.84), (46.0, 3.36, 1.82), (58.0, 3.44, 1.74),
+             (70.0, 3.5, 1.66), (82.0, 3.54, 1.62), (96.0, 3.74, 1.64))
+    ARCHES = ((39.0, 15.0, 388.4, 397.2), (76.0, 15.0, 388.4, 397.2))
+    EYES = tuple((x, 1.2, 396.05) for x in (25.6, 29.2, 48.8, 52.4, 57.5, 62.6, 66.2, 85.8, 89.4)) + ((21.6, 1.2, 396.05),)
+    ROCKS = ((57.5, -1.0, 381.6, (4.6, 4.4, 2.6)),)
+    PAR = ((10.4, 96.0), (10.4, 96.0))
+    WALLS = (19.0, 95.0)
     BED = 380.0
     ZLO, ZHI = 376.0, 402.0
     ROAD = False
+
+    def eye(self, e):
+        g = super().eye(e)
+        return g.intersection(box(0, 384.6, 200, 999)) if e[0] == 57.5 else g          # the pier's foot is solid
+
+    def strip(self, m, mat, us, q, o0, o1, z0, z1, col):
+        """A long bar beside the edge: o outwards from the wall, z over the paving."""
+        z = self.z(us)
+        for a, b, za, zb in zip(us[:-1], us[1:], z[:-1], z[1:]):
+            A0, A1, B0, B1 = (q * (self.half(u, q) + o) for u in (a, b) for o in (o0, o1))
+            uv = [(a / 2, 0), (b / 2, 0), (b / 2, 0.15), (a / 2, 0.15)]
+            for P, n in ((((a, A1, za + z0), (b, B1, zb + z0), (b, B1, zb + z1), (a, A1, za + z1)), (0, q, 0)),
+                         (((a, A0, za + z0), (b, B0, zb + z0), (b, B0, zb + z1), (a, A0, za + z1)), (0, -q, 0)),
+                         (((a, A0, za + z1), (b, B0, zb + z1), (b, B1, zb + z1), (a, A1, za + z1)), (0, 0, 1)),
+                         (((a, A0, za + z0), (b, B0, zb + z0), (b, B1, zb + z0), (a, A1, za + z0)), (0, 0, -1))):
+                m.face(mat, *P, n, col, uvs=uv)
+
+    def extra(self, m, d, A, rng):
+        us = np.linspace(self.DECK[0][0], self.DECK[-1][0], 44)
+        for q in (-1, 1):
+            self.strip(m, LASTRA, us, q, -0.36, 0.3, -0.24, 0.1, hue(LASTRA, STONE))
+            for u in np.arange(self.WALLS[0] + 0.4, self.WALLS[1], 1.15):
+                w, h = self.half(u, q), float(self.z(u))
+                for x, n in ((u - 0.14, -1), (u + 0.14, 1)):
+                    m.face(LASTRA, (x, q * w, h - 0.5), (x, q * (w + 0.26), h - 0.5), (x, q * (w + 0.26), h - 0.24), (x, q * w, h - 0.24), (n, 0, 0), hue(LASTRA, RING), 2.0)
+                m.face(LASTRA, (u - 0.14, q * (w + 0.26), h - 0.5), (u + 0.14, q * (w + 0.26), h - 0.5), (u + 0.14, q * (w + 0.26), h - 0.24), (u - 0.14, q * (w + 0.26), h - 0.24), (0, q, 0), hue(LASTRA, RING), 2.0)
+                m.face(LASTRA, (u - 0.14, q * w, h - 0.5), (u + 0.14, q * w, h - 0.5), (u + 0.14, q * (w + 0.26), h - 0.5), (u - 0.14, q * (w + 0.26), h - 0.5), (0, 0, -1), hue(LASTRA, RING), 2.0)
+            self.strip(m, METAL, us, q, 0.08, 0.14, 1.06, 1.11, IRON)
+            self.strip(m, METAL, us, q, 0.09, 0.13, 0.2, 0.24, IRON)
+            for a, b in zip(us[:-1], us[1:]):
+                p, r = (a, q * (self.half(a, q) + 0.11)), (b, q * (self.half(b, q) + 0.11))
+                z = float(self.z(a))
+                m.tube(METAL, [m.F.W(*p, z + 0.08), m.F.W(*p, z + 1.08)], 0.028, IRON, 6)
+                for s in (Side(p, r), Side(r, p)):
+                    s.fill(d, A, "ringhiera", box(0, z + 0.22, s.L, z + 1.07), 0.0, CUT)
 
 
 PIECES = (PontOvest, PontEst, PontStazione)
@@ -265,8 +364,10 @@ def old_bridges(c, group):
         u0, u1 = b.DECK[0][0], b.DECK[-1][0]
         if B.ROAD:
             k |= (u > u0) & (u < u1) & (np.abs(v) < 2.6) & (c[..., 2] < 388.0)
+            if B is PontOvest:                                   # the level's wall that stands before the small arch
+                k |= (u > 19.0) & (u < 30.0) & (v > 0) & (v < 6.5) & (c[..., 2] < 385.3)
         else:                                                    # only what is under the paving and the parapets
             x, r, lf = np.array(B.SPLAY).T
             z = c[..., 2] - b.z(np.clip(u, u0, u1))
-            k |= (u > u0) & (u < u1) & (v > -np.interp(u, x, r) - 0.5) & (v < np.interp(u, x, lf) + 0.5) & (c[..., 2] > 379.0) & ((z < -0.08) | (z > 0.1) & (z < 1.3))
+            k |= (u > u0) & (u < u1) & ((u > B.WALLS[0]) | (z > 0)) & (v > -np.interp(u, x, r) - 0.5) & (v < np.interp(u, x, lf) + 0.5) & (c[..., 2] > 379.0) & ((z < -0.08) | (z > 0.1) & (z < 1.3))
     return k
