@@ -35,6 +35,7 @@ GREEN, BLUE, WHITE, BLACK, RED = (0, 122, 61), (0, 76, 151), (250, 250, 248), (1
 STEEL = (142, 146, 148)
 LINKS = ("motorway_link", "trunk_link")
 MAINS = ("motorway", "trunk")
+CLOSED = ("no", "private", "permit", "permissive", "delivery", "emergency")
 FORK_MIN = 45.0             # m of ramp before a fork: shorter, the signs of the entrance say it all
 WALK = 6000.0               # m followed along ramps and motorway to learn where a ramp leads
 NEAR_NEXT = 130.0           # m between two entrances on one road that share the board
@@ -156,9 +157,13 @@ class Net:
             if not any(not self.is_link(k) and not self.is_main(k) for _, k in self.into.get(n, [])):
                 continue
             for b, k in self.out[n]:
-                if self.is_link(k) and not self.at_rest(n):
+                if self.is_link(k) and not self.closed(k) and not self.at_rest(n):
                     out.append((n, b, k))
         return sorted(out)
+
+    def closed(self, k):
+        """A ramp for the maintenance or the police only: nobody else is told of it."""
+        return any(self.tag(k, t) in CLOSED for t in ("access", "vehicle", "motor_vehicle")) and self.tag(k, "motor_vehicle") not in ("yes", "designated")
 
     def at_rest(self, n):
         """A rest area: its way back to the motorway is no entrance."""

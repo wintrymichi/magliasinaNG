@@ -47,6 +47,12 @@ def test_a_forbidden_turn_has_no_sign():
     assert 1 not in {o["key"][1] for o in todo["boards"]}
 
 
+def test_a_ramp_for_the_maintenance_has_no_sign():
+    ways = junction()
+    ways[2]["tags"].update(access="no", motor_vehicle="permit")
+    assert es.plan(es.Net(ways))[1] == []
+
+
 def test_the_sign_before_the_fork_counts_for_a_way_without_one():
     _, rows = es.plan(es.Net(junction(dest=(None, None), before="Lugano")))
     assert {tuple(to) for _, to in rows[0]["to"]} == {("Lugano",)}
