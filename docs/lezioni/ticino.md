@@ -3268,3 +3268,13 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - A trial in a shell needs the zone's environment (`MAGLIASO_ZONE`), or `LEVEL_NAME` is the one of the last zone and the step does not find the level.
 - render3d draws a `.cdae` without its vertex colours: piers and doors look white after a swap, right in the `.dae` before it. The colours are in the file
   (`cdae.read(f)["meshes"][i]["colors"]`).
+
+## AI lines beside the islands of a roundabout (2026-12-27, seen in the game test of version 2, not changed)
+
+- At the roundabout by the LAC (ti_1_0, 6147,892) and in about 30 other places of a city zone the AI line of an arm parts into `_i1` and `_j1` ON the nose of the
+  island (1 to 2 m of line over it), and both pieces end in the one node on the ring. The way from the ring into `_j1` is then a turn of more than 90 degrees
+  within 6 m: a test car that follows the nodes at more than walking pace cuts over the island. The carriageway itself is wide enough and free.
+- It is `islands.island_lanes` that splits so. A change needs new zones (the AI lines are part of the build): do it with the next full build. The two points: start
+  the split before the nose, and join the exit piece to the ring 5 to 8 m earlier than the entry piece.
+- Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
+  the test route ran along the middle of the two-way road.
