@@ -6,3 +6,4 @@
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
 ti_0_1 steps=tamaro_linea,foppa
 ti_m1_7 steps=faido
+ti_0_6 steps=giornico
