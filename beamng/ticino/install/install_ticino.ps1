@@ -703,9 +703,9 @@ Write-Json $installInfo (Join-Path $tools 'install.json')
 
 if (-not (Test-Path $settingsFile)) {
     New-Item -ItemType Directory -Force -Path (Split-Path $settingsFile -Parent) | Out-Null
-    $defaults = [ordered]@{ preset = 'standard'; helper = $true; diagnostics = $false }
+    $defaults = [ordered]@{ preset = 'auto'; helper = $true; diagnostics = $false }
     Write-Json $defaults $settingsFile
-    Say "Settings written to $settingsFile (preset 'standard'; 'light' for weaker PCs)." 'Cyan'
+    Say "Settings written to $settingsFile (preset 'auto': 'compact' below 6.5 GB of graphics memory, 'light' below 9.5 GB, else 'standard')." 'Cyan'
 }
 
 if (-not $NoShortcut -and $game -and (Test-Path (Join-Path $tools 'Start Ticino.bat'))) {

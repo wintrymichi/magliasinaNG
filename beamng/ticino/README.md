@@ -80,12 +80,12 @@ left, and the car goes to the start; a click on a race's name shows its route, l
 when the level starts:
 
 ```json
-{ "preset": "standard", "helper": true, "diagnostics": false }
+{ "preset": "auto", "helper": true, "diagnostics": false }
 ```
 
 | Field | Values | What it does |
 |---|---|---|
-| `preset` | `standard` (default), `light`, `aerial` | `standard` is the level as built and tested. `light` is for PCs with little video memory or a slow CPU: trees shown within 3 tiles (1.2 km) instead of 4, fewer of them at a distance, far ground to 10 tiles instead of 16, far trees to ~9 km (the far houses reach its 25 km of view with their coarse levels). `aerial` is for aerial shots (free camera, drone videos): the camera sees 80 km, far trees reach ~21 km (56 tiles) and far houses the 80 km, with the detailed far shapes within ~5 km, far ground to 20 tiles, and the free camera takes the streaming from 200 m from the car; it costs more video memory and frame time (not measured yet). The near scene (roads, buildings, collision) stays the same. |
+| `preset` | `auto` (default), `standard`, `light`, `compact`, `aerial` | `auto`: `compact` on a graphics card with less than 6.5 GB of its own memory, `light` with less than 9.5 GB, otherwise `standard` (the log says which and why). `standard` is the level as built and tested. `compact` is for cards of 4 and 6 GB: the real houses to ~0.8 km and the plain ones beyond, roads to ~1.2 km, trees to ~0.8 km, 15 km of view. `light` is for PCs with little video memory or a slow CPU: houses beyond ~1.7 km as the plain far houses, their details and the walls gone sooner, the large textures not kept loaded, trees shown within 3 tiles (1.2 km) instead of 4, fewer of them at a distance, far ground to 10 tiles instead of 16, far trees to ~9 km (the far houses reach its 25 km of view with their coarse levels). `aerial` is for aerial shots (free camera, drone videos): the camera sees 80 km, far trees reach ~21 km (56 tiles) and far houses the 80 km, with the detailed far shapes within ~5 km, far ground to 20 tiles, and the free camera takes the streaming from 200 m from the car; it costs more video memory and frame time (not measured yet). The near scene (roads, buildings, collision) stays the same. |
 | `helper` | `true` (default), `false` | use the helper process when it runs |
 | `diagnostics` | `false` (default), `true` | write `ticino_perf.csv` (every terrain move, timings) and `ticino_frames.csv` (frame times every 5 s) to the user folder |
 | `stream`, `objects`, `forest`, `pace` | objects of fields | advanced: any constant of `stream.lua`, `objects.lua`, `forest.lua`, `pace.lua` of the same type, e.g. `{"forest": {"RADIUS": 5}}` |
