@@ -3486,3 +3486,41 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 
 - 2026-12-27: a swap with `entrance_signs` alone ended red after its zip was already on the draft: swap_buildings.py wrote its report only for hand-made steps
   and the workflow uploads it. Now the report is always there. A step tried only together with others in a copy has not tried the workflow's last steps.
+
+## Mogno by hand (step `mogno`, zone ti_m2_6, 2026-12-27; renders and tests only, not seen in the game)
+
+- `mogno_chiesa.py` (church, court, square, garage mouths opposite), `mogno_case.py` (45 houses on the measured roofs, torba, mill, shed), `mogno_kit.py` (textures).
+  62,000 triangles, `swap_buildings.py ROOT --steps mogno`, 30 s. Photos: `docs/mogno_foto.md`. ASSUMED: houses no free photo shows have the look of their
+  neighbours (logs on stone, limewash, piode). The inside of the church is not made.
+- The first coordinates of the church were a guess, 730 m off: read the place from the level or OpenStreetMap first.
+- **Brown spikes through roofs.** A wall takes its height from the measured roof, and the survey has slivers steeper than any slope (ridge caps, bevels at the verge): a wall up to
+  the plane of a sliver stands metres over the roof. Failed: dropping the slivers alone (the walls then took the height 0.3 m further in and stood out along the eaves).
+  Right: `Tetto.z` asks only triangles wide enough and goes on with the nearest slope up to 0.3 m outside; `test_no_wall_stands_through_its_roof` watches it. Look at
+  roofs from above and close: from the street these looked like stove pipes.
+- `slopes()` drops ridge caps (narrow strips a hand above a slope). Its first version also dropped a real small slope: only strips narrower than 0.35 m now.
+  A measured roof can leave a corner of the outline open (house 27): `filled()`.
+- **Leftovers of the old houses stand further out than the walls**: roofs on posts 2 to 4 m out. The cut is 1.9 m round the outline, `WIDE` gives more to six houses, `KEPT` spares
+  an annex that has no house of its own. Search the swapped level for connected pieces near the outlines; do not trust the pictures.
+- `stazioni_sotto.lower_terrain` leaves ground that lies more than 2 m over a floor (a cliff is meant to stay): a deck dug on purpose sets `carve`.
+- The passage beside the church kept its grass because the outline cut did not include it: every floor belongs in `outline()`.
+- `drive_check` found the stone oven of house 12 in a lane (-16672.8, 48590.4); no render showed it. Moved. After the last change: 0 faults of every kind.
+- The level's piode and dry wall textures looked blue and tan here: own grey ones. Limewash with strong bare spots looks like a cow: few, faint, no large repeat.
+- PIL's `regular_polygon` needs Python ints, not numpy ones.
+
+## Faido by hand (step `faido`, zone ti_m1_7, 2026-12-27; renders and tests only, not seen in the game)
+
+- `faido_paese.py` (table of the ordinary houses), `faido_case.py` (timber houses, public buildings, square), `faido_chiese.py` (three churches), `faido_kit.py`
+  (log wall, setts), on the classes of Airolo and Biasca. 94 buildings, 240,000 triangles, `swap_buildings.py ROOT --steps faido`, 50 s. Photos: `docs/faido_foto.md`.
+  GUESSED: the colours round Piazza Franscini (only black and white pictures of 1988/98 were found).
+- **Look at the roof of the survey before adding a gable or a dormer.** The Casa comunale got a second gable beside the one swissBUILDINGS3D already has, and its walls had
+  a jog of 0.2 m that split one front of 19.5 m in two. Draw the roof triangles with their heights in a plan first; put the drawn face 0.3 m in front of the survey's.
+- The survey's wall ring can stick out of its own roof (house 280, 0.55 m2): cut it with the roof polygon. `test_walls_stand_under_the_roof` finds it.
+- A place box in `zone_steps.PLACES` must hold every house of the table: two houses added late lay outside it; the test of the place says so.
+- `case_kit.run_step` takes the first point of every building's `outline()`: a prop with an empty outline stops the swap (IndexError). Give it a small disc.
+- `biasca_paese.House.outline` used the frame of Biasca for every village: it uses the house's own now.
+- `Ground` is in `breno`, not in `da_renato`. The crossed log ends in the middle of a timber front ran over the middle window: left out where a window is.
+- The first square of photos held no picture of the piazza: compare the photo positions with the map before starting to model.
+- Checked: `drive_check` before and after (the same events), 1,620 level rays from 18 points of the street (no invisible wall), `level_check`, pytest.
+- See in the game: the way past Tavolini and gazebos before the church, the pavement of the square, fps on the piazza.
+- A kink of a few centimetres in a wall ring left a bright slit between the log walls that stand out (house 169): simplify the ring of a timber house (0.35 m).
+- `test_melide.py::test_the_park_builds_with_its_pictures` fails on plain `ticino` too where numpy no longer takes 2D vectors in `np.cross` (found here, not changed).

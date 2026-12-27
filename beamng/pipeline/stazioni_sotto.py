@@ -451,8 +451,9 @@ def lower_terrain(ter, F, decks):
             touch[a:a + hit.shape[0], b:b + hit.shape[1]] |= hit
         cap = d.z(U, V) - np.where(shapely.contains_xy(d.poly, U, V), UNDER_IN, UNDER_EDGE)
         m = touch & (H > cap + ter.maxh / 65535)                 # one step of the .ter: a second run changes nothing
-        left += int((m & (H > cap + CARVE_MAX)).sum())
-        m &= H <= cap + CARVE_MAX
+        most = getattr(d, "carve", CARVE_MAX)                    # a floor dug into a slope on purpose (mogno.py)
+        left += int((m & (H > cap + most)).sum())
+        m &= H <= cap + most
         if m.any():
             deep = max(deep, float((H - cap)[m].max()))
             ter.set(rs, cs, cap, m)

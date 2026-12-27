@@ -13,7 +13,7 @@ from airolo_paese import IRON
 from airolo_portale import BETON
 from biasca_paese import band, bays, grooves
 from faido_kit import ACCIOTTOLATO, FAIDO, LEGNO, Casa, drape, loft
-from faido_paese import BROWN, GREEN, GREY, PALE, ROOFS, House, N, S
+from faido_paese import BROWN, GREEN, GREY, PALE, ROOFS, N, S
 from gottardo_kit import RUBBLE, SMOOTH, hue
 from shapely.geometry import Point, Polygon
 from stazioni_kit import CUT, PLASTER, arch, pl
