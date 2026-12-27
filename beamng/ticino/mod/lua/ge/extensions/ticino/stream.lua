@@ -199,6 +199,8 @@ M.MAP_RESET_FRAMES = nil  -- frames after a terrain swap to read the AI map agai
 M.TEMP = '/temp/ticino/'
 M.PERF_FILE = '/ticino_perf.csv'
 M.TERRAIN_NAME = 'theTerrain'
+M.TER_CHECK_FRAMES = 5     -- frames after a swap: is the ground of the new window there? (0: not looked at). A player's picture of
+M.TER_TRIES = 2            -- Airolo (2026-12-27) had no ground at all round the car; the window is then made again in Lua, this often
 M.WINDOW = 1024            -- default terrain window (samples) when the build's is larger; settings level.window wins.
                            -- PC A/B 2026-12-21 (Manno north, 33 m/s, 87 zones): 2048 -> 1024 frames over 100 ms 52 -> 29,
                            -- the swap's Lua ~100 -> ~26 ms, 10 moves and no jump
@@ -686,12 +688,12 @@ local function putCache(job, p, data)
 end
 
 -- A coroutine that writes the window at (wx, wy) and returns its files. yieldFn decides when to give the frame back.
-local function makeJob(wx, wy)
+local function makeJob(wx, wy, again)
   st.serial = st.serial + 1
   local serial = st.serial
-  local job = { wx = wx, wy = wy, serial = serial, ms = 0, frames = 0 }
+  local job = { wx = wx, wy = wy, serial = serial, ms = 0, frames = 0, again = again }
   -- the helper's files, if it has the window ready (only the combined base map: the helper makes no other)
-  local h = useHelper() and M.BASE_COMBINED and st.layerKey and helper.take(wx, wy)
+  local h = not again and useHelper() and M.BASE_COMBINED and st.layerKey and helper.take(wx, wy)
   if h then
     job.ter, job.base, job.helper = h.ter, { combined = h.base }, true
     if h.dds then job.extra = { h.dds } end
@@ -771,6 +773,46 @@ local function runJob(job, budgetMs)
     return true
   end
   return coroutine.status(job.co) == 'dead'
+end
+
+-- The job's .ter on the disk: nil when it is whole, else what is wrong (a full disk, a file taken away by another program)
+local function terFault(job)
+  local W = st.cfg.window
+  local f = io.open(job.ter, 'rb')
+  if not f then return 'not there' end
+  local n = f:seek('end')
+  f:close()
+  if n < 9 + 3 * W * W then return string.format('%d bytes of at least %d', n, 9 + 3 * W * W) end
+end
+
+-- The heights the game gives at five places of the window against those of its .ter. Returns the number of places that
+-- differ (holes left out), the number compared and the first difference in words.
+M.TER_OFF_M = 5
+local function groundFaults(job)
+  local cfg, W = st.cfg, st.cfg.window
+  local f = io.open(job.ter, 'rb')
+  if not f then return 0, 0 end
+  local bad, seen, first = 0, 0, nil
+  for _, p in ipairs({ { 0.5, 0.5 }, { 0.3, 0.3 }, { 0.7, 0.3 }, { 0.3, 0.7 }, { 0.7, 0.7 } }) do
+    local c, r = math.floor(W * p[1]), math.floor(W * p[2])
+    f:seek('set', 5 + 2 * (r * W + c))
+    local h = f:read(2)
+    f:seek('set', 5 + 2 * W * W + r * W + c)
+    local l = f:read(1)
+    if h and #h == 2 and l and l:byte() ~= 255 then
+      local want = cfg.z0 + (h:byte(1) + 256 * h:byte(2)) / 65535 * cfg.maxHeight
+      local x, y = cfg.origin[1] + (job.wx + c) * cfg.square, cfg.origin[2] + (job.wy + r) * cfg.square
+      local ok, got = pcall(function() return core_terrain.getTerrainHeight(vec3(x, y, 0)) end)
+      if not ok then f:close() return 0, 0 end                 -- no such function: nothing can be said
+      seen = seen + 1
+      if type(got) ~= 'number' or math.abs(got - want) > M.TER_OFF_M then
+        bad = bad + 1
+        first = first or string.format('at (%.0f, %.0f) %s instead of %.1f', x, y, tostring(got), want)
+      end
+    end
+  end
+  f:close()
+  return bad, seen, first
 end
 
 local function removeFiles(job)
@@ -877,6 +919,7 @@ local function apply(job, kind)
   st.moves = st.moves + 1
   st.quiet = { frames = M.SWAP_QUIET_FRAMES, ms = M.SWAP_QUIET_MS }
   if M.MAP_RESET_FRAMES then st.mapResetIn = M.MAP_RESET_FRAMES end
+  st.terCheck = M.TER_CHECK_FRAMES > 0 and { job = job, frames = M.TER_CHECK_FRAMES } or nil
   st.watch = { frames = 10, worst = 0, rec = { time = os.date('%H:%M:%S'), kind = kind, wx = job.wx, wy = job.wy,
     buildMs = job.ms, buildFrames = job.frames, applyMs = tApply, grassMs = tGrass, farMs = tFar,
     baseMs = tBase, posMs = tPos, terMs = tTer, postMs = tPost, helper = job.helper and 1 or 0, helperWaitMs = job.waitMs } }
@@ -1017,6 +1060,14 @@ local function jump(x, y)
   local job = makeJob(wcx * cfg.cell, wcy * cfg.cell)
   if M.HELPER then job.waitMs = helper.stats().lastWaitMs end
   runJob(job, nil)
+  local fault = not job.failed and terFault(job)
+  if fault then
+    log('E', 'ticino', 'jump: terrain file ' .. job.ter .. ' ' .. fault .. ', made again')
+    removeFiles(job)
+    job = makeJob(wcx * cfg.cell, wcy * cfg.cell, 1)
+    runJob(job, nil)
+    job.failed = job.failed or terFault(job) ~= nil
+  end
   mark('files')
   -- a jump farther than the objects reach (Manno -> Bellinzona, PC 2026-10-30): the old place has nothing the new one
   -- needs. Its objects and trees go at once here, while paused; else their deletions queued behind the new rings and
@@ -1470,7 +1521,16 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n)
   -- the files in Lua, a few ms a frame (no scene change); the swap itself waits for the gate, alone in its frame
   if not st.job.done then
     st.act = 'window files'
-    if runJob(st.job, M.BUDGET_MS) then st.job.done = true end
+    if runJob(st.job, M.BUDGET_MS) then
+      st.job.done = true
+      local fault = not st.job.failed and terFault(st.job)
+      if fault then                  -- (not whole: the old window stays and the next frames make it again, without the helper)
+        log('E', 'ticino', 'terrain file ' .. st.job.ter .. ' ' .. fault .. ', made again')
+        local old = st.job
+        removeFiles(old)
+        st.job = (old.again or 0) < M.TER_TRIES and makeJob(old.wx, old.wy, (old.again or 0) + 1) or nil
+      end
+    end
     return true                      -- the objects wait for a frame without window work
   end
   if M.FAR_APART > 0 and M.TER_MODE == 'window' and not st.job.failed then
@@ -1516,9 +1576,26 @@ local function checkCache()
     or string.format('terrain cache: %d files cooked by the game at this move: %s', #new, table.concat(new, ' ', 1, math.min(#new, 4))))
 end
 
+-- TER_CHECK_FRAMES after a swap: the window is made again when the game has other ground than its file, or none
+local function checkGround()
+  local c = st.terCheck
+  c.frames = c.frames - 1
+  if c.frames > 0 then return end
+  st.terCheck = nil
+  if c.job ~= st.curJob then return end
+  local bad, seen, first = groundFaults(c.job)
+  if bad * 2 <= seen then return end
+  local again = (c.job.again or 0) + 1
+  log('E', 'ticino', string.format('the ground of window (%d, %d) is not the one of its file: %d of %d places, %s; %s', c.job.wx,
+    c.job.wy, bad, seen, first, again <= M.TER_TRIES and 'made again' or 'left as it is'))
+  if again <= M.TER_TRIES and not st.job then st.job = makeJob(c.job.wx, c.job.wy, again) end
+  if again > M.TER_TRIES then M.TER_CHECK_FRAMES = 0 end           -- (no use: no more second swaps at every move)
+end
+
 local function onUpdate(dtReal)
   if not st then return end
   frameStats()
+  if st.terCheck then checkGround() end
   if st.cacheCheck then checkCache() end
   removeOld()
   if M.TER_KEEP and st.moves > 0 and not st.resumeIn and not terkeep.done() and (not M.GATE or st.gate:open()) then

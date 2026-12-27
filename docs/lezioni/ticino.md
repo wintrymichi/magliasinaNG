@@ -3248,3 +3248,16 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `lugano_casino` with `--redo` also needs `lugano_indipendenza` (the step writes both groups), or the swap stops with "a file of this name already".
 - Two renders of ti_1_0 at the same time ran out of memory: one after the other.
 - The storey under Piazza Castello (its floor at 271.15 m, 51 bays, the pillars) is made up; the places of its two ramps are measured. Not seen in the game yet.
+
+## No ground at Airolo in a player's picture (2026-12-27)
+
+- The picture, "in front of the station", shows lilac and pale green beside the road. First reading: a wrong ground texture. It is no
+  texture: the house walls go on down to their feet, tree trunks end in the air, and through the gap one sees the far mountains and the haze.
+  **The terrain was not drawn; the roads and houses (meshes) were.** Look for the feet of the houses before looking for a texture.
+- The files are good. Zone ti_m3_7 of version 1: its 16 terrain blocks are the v38 terrain within 0.03 m, the only holes in the village
+  are the 24 squares at a tunnel mouth 300 m west of the station. Version 2 has no hole at the station either.
+- **Cause not known**: it needs the player's beamng.log. `apply()` gave the new .ter to the block without looking whether the file was
+  whole (a full disk) or the ground there afterwards. Now `terFault` measures the file before the swap and `checkGround` compares five
+  heights of the game with the file 5 frames after it; the window is made again in Lua, at most TER_TRIES times, with an E line in the log
+  ("the ground of window ..."). A terrain that is in the physics but not drawn stays unseen: Lua cannot see what is drawn.
+- `tests/test_ground_lost.py` (simulation only, not run in the game). Without `lupa` all the Lua tests are skipped, not failed: read the count.
