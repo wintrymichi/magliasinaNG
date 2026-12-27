@@ -544,7 +544,10 @@ class View:
             N = np.stack([-gx, -gy, np.ones_like(q)], -1).reshape(-1, 3)
             N /= np.linalg.norm(N, axis=1)[:, None]
             C = np.ones((q.size, 4))
-            fl = lay.ravel()
+            near = lay                                       # the ground beside a hole keeps its colour up to the edge (it ran to white)
+            for a_, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
+                near = np.where(near == 255, np.roll(near, sh, a_), near)
+            fl = near.ravel()
             for k in np.unique(fl):
                 if k >= len(L.layers):
                     continue

@@ -30,6 +30,7 @@ GIALLO = (244, 206, 24)
 BRUNO = (64, 46, 38)
 ANTRACITE = (52, 55, 60)
 COPERTINA = (226, 228, 228)                         # the metal caps of the parapets
+ROOT = [None]                                       # the level folder, while serfontana.py builds
 GROUND = [None]                                     # serfontana.py puts the height function here (level coordinates)
 
 

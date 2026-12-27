@@ -30,7 +30,8 @@ ORIGIN_Z = 256
 
 def parts():
     import serfontana_centro
-    return {"centro": serfontana_centro}
+    import serfontana_silo
+    return {"centro": serfontana_centro, "silo": serfontana_silo}
 
 
 def livello(P, F=sf.PIANTA):
@@ -61,7 +62,7 @@ def clear_ground(root):
     changes nothing. -> triangles taken out"""
     area = shapely.union_all([p.buffer(-0.1) for p in footprints()] + [ramp()])
     bk.clear_plants(root, [area.buffer(0.4)])
-    mc.take_props(root, area.buffer(1.5), ("cartelloni", "shopfronts", "photo_details", "street_life"))
+    mc.take_props(root, area.buffer(6.0), ("cartelloni", "shopfronts", "photo_details", "street_life"))
     g = Ground(root, f"levels/{LEVEL_NAME}")
     D = ramp().buffer(3.0)
     shapely.prepare(D)
@@ -100,6 +101,7 @@ def serfontana_step(root, report=None):
         print("serfontana: the level has it already, nothing done", flush=True)
         return 0
     clear_ground(root)
+    sf.ROOT[0] = root
     c.AREA, area = sf.AREA, c.AREA
     try:
         sf.GROUND[0] = c.ground(root)
