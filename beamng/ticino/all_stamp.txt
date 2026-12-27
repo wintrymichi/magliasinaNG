@@ -64,3 +64,4 @@
 2026-12-27T05:46:42Z the 73 zones of v39 without hand-made places, no base yet
 2026-12-27T06:00:26Z five zones again: meshes over 65,535 vertices repaired in the slices, no base yet
 2026-12-27T06:18:00Z eight zones with hand-made places on v39 and ti_1_m3 again (network), no base yet
+2026-12-27T06:34:39Z five more zones with hand-made places on v39, no base yet
