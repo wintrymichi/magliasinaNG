@@ -330,6 +330,12 @@ def bench(w=0.79, col=_WOOD):
             box(-w + 0.12, -w + 0.17, -0.25, 0.26, 0.0, 0.50, _DARK), box(w - 0.17, w - 0.12, -0.25, 0.26, 0.0, 0.50, _DARK)]
 
 
+def pump(x, y, z=2.1):
+    """italy_petrolstation_pump_*: the depth is the measured one (benzinai.PUMP_FACE), width and height are a guess."""
+    return [box(-x, x, -y, y, 0.0, z, (0.86, 0.87, 0.86)), box(-x + 0.08, x - 0.08, -y - 0.01, y + 0.01, 1.15, 1.75, (0.13, 0.14, 0.16)),
+            box(-x - 0.02, x + 0.02, -y - 0.02, y + 0.02, z - 0.28, z, (0.30, 0.32, 0.34)), box(-x, x, -y - 0.012, y + 0.012, 0.0, 0.25, _DARK)]
+
+
 def grey_post():
     """Any other model of the game: a grey post 4 m high (render3d up to v2.8)."""
     return [box(-0.125, 0.125, -0.125, 0.125, 0.0, 4.0, (0.50, 0.50, 0.52))]
@@ -337,6 +343,10 @@ def grey_post():
 
 # model name (lower case, without extension) -> builder
 MODELS = {
+    "italy_petrolstation_pump_a": lambda: pump(0.55, 0.46), "italy_petrolstation_pump_b": lambda: pump(0.55, 0.33),
+    "italy_petrolstation_pump_c": lambda: pump(0.40, 0.23), "italy_petrolstation_pos": lambda: [box(-0.22, 0.22, -0.18, 0.18, 0.0, 1.6, (0.40, 0.42, 0.44))],
+    "italy_petrolstation_fireext": lambda: [cyl(0.09, 0.09, 0.0, 0.55, (0.72, 0.10, 0.08))],
+    "italy_petrolstation_concrete_base": lambda: [box(-4.5, 4.5, -1.5, 1.5, 0.0, 0.2, (0.62, 0.62, 0.60))],
     "italy_guardrails_basic": guardrail_module,
     "italy_guardrails_basic_end_cw": lambda: guardrail_end(-1),
     "italy_guardrails_basic_end_ccw": lambda: guardrail_end(1),

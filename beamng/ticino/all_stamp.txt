@@ -72,3 +72,5 @@
 2026-12-27T12:29:18Z Lugano centre without the car park wall, base without the periodic read of the graphics card
 2026-12-27T13:07:06Z base again: no new Forest in a drive (motorway freezes), missing ground made again (Airolo)
 2026-12-27T17:36:09Z Verzasca dam and the dome of Chiasso, with the base: the update after version 2
+2026-12-27T19:21:10Z airport of Agno, arena of Ambri, castles of Bellinzona: slices, base later
+2026-12-27T19:44:13Z A2 service areas, airport fence: slices, base later

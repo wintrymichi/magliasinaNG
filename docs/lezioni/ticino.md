@@ -3382,6 +3382,24 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - Until then a test route goes round at a roundabout with a node of its own on the ring, not over the common node. At Bellinzona Nord (9988, 22350) the lines are right:
   the test route ran along the middle of the two-way road.
 
+## The service areas of the A2 by hand (`aree_a2.py`, `_kit`, `_bellinzona`, `_coldrerio`, 2026-12-27)
+
+- Four areas in one step: Bellinzona Sud (northbound, with the hotel, ti_1_2), Bellinzona Nord (southbound, ti_1_3), Coldrerio west and east (ti_1_m2). Each has its
+  own group `aree_a2_<name>` and is left alone when its shape is there. `Pianta` gives a building its own plan, so one drawing serves the twins.
+- **"The AI roads are fine" does not say that a player gets in.** drive_check found only a `void` of 6 m on the entry ramp of Coldrerio west (9154, -15512). In fact the
+  right half of the ramp stood 0.8 m lower and then hung open over the way out, just where the lane runs on OpenStreetMap; the AI line of the build runs 6 m beside it. A flood
+  fill of what a car 2 m wide can reach (0.25 m cells, collision faces 0.25-1.9 m over the floor, steps over 0.3 m) from the pumps out to the motorway shows such a
+  thing on one picture. `aree_a2_kit.soletta` closes the hole with a slab (`RAMPA_O`); its heights are the ones of v39: measure them again when ti_1_m2 is rebuilt.
+- **Look for what is left of the old building**, not only at the new one: corners outside the new outline (0.5 to 3 m), a parapet hanging in the air. List the
+  faces of `bld_*` and `relief_*` within 4 m of the outlines and give `impronta` a box (`vecchi`) for each. A big wall face whose middle lies under the height range of
+  the building stays too: start the range at the foot of the terrain.
+- A survey roof under trees can take the crown for the roof: a hut of 6 x 8 m at Bellinzona Nord was a tower of 20 m. It is taken out.
+- Atlas: cells are 4 px apart on opaque WHITE, so cut-out letters got a dotted line at their edge. `aree_a2_kit.atlante` puts 6 clear px round
+  them, and lays the pictures down by height (the atlas packs in rows: unsorted, 40 % of it was empty and it overflowed).
+- `Mesh.blob` wants a random generator with `random` and `standard_normal`: a stand-in for a smooth ball needs both.
+- The solar panels of the lorry canopy lay across it: the axis was typed with the wrong sign. Take directions from the outline, not by hand.
+- drive_check of three whole zones takes 4 minutes, nearly all of it on roads far away: for a place by hand look at a box round it.
+
 ## The airport of Lugano at Agno (2026-12-27, step `aeroporto`; renders and tests only, not seen in the game)
 
 - What it is: `aeroporto_pista.py` (one slab of 87,755 m2 with its paint), `aeroporto_case.py` (terminal, tower, hangars, masts, lights, fence),
@@ -3399,6 +3417,9 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `stazioni_sotto.clear(..., terrain=False)` cuts the old paving, paint and walls and leaves the terrain to the caller.
 - A translucent colour without a picture is drawn opaque by render3d: the dark patches of the runway are opaque asphalt now.
 - `Terrain.height` of stazione_ponte_tresa takes one point and needs `lay` first; to check a finished level interpolate `Terrain.window`.
+- **The first fence crossed four lanes** (tlm_1766, tlm_4766, tlm_959, tlm_5622; found by `drive_check` in the joining thread, not by the renders): it was
+  drawn by eye up to 10 m outside the real one. Now traced on the orthophoto and kept 0.6 m off every AI road's edge. A fence, wall or parked car made by
+  hand: compare it with the DecalRoads of the level, and run `drive_check.py` on the bare level and on the swapped copy before handing over.
 - After changing an outline in `aeroporto_case.py` write `aeroporto.footprints()` into `dati/luoghi_ticino.json` again (a test compares them).
 - `swap_buildings.py --redo` does not know the shapes in `aeroporto_pista` (they are road items): swap from the last full build.
 ## The arena of Ambrì and the old aerodrome by hand (2026-12-27, step `ambri`; renders and tests only, not seen in the game)
