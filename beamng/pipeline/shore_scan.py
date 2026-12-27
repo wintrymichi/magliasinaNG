@@ -9,6 +9,7 @@ returns classed as water say it), so it works along any shore; the boats come fr
 P: (n, 4) x, y, z, class in level coordinates; level: the height of the lake. Heights z and top are metres over the water.
 
     python shore_scan.py NAME FOLDER     (a shore of SHORES; needs swisstopo: rive_misura.yml)
+    python shore_scan.py zone NAME       (its zone file, for MAGLIASO_ZONE)
     python shore_scan.py merge OUT FILES...   (dati/riva_foto.json.gz; the last file with a shore wins)
 """
 import gzip, json, math, sys
@@ -22,10 +23,12 @@ from scipy.spatial import cKDTree
 LOOSE, GROUND, WATER, BRIDGE = 1, 2, 9, 17
 RES = 0.5              # m, cells of the water
 LAKE_MIN = 3000.0      # m2: a smaller water is a pool or a fountain
+LAKE_SEEN = 40.0       # m2 of it with returns of the water
 SHORE = 14.0           # m from the water a jetty may lie
 BOAT_L, BOAT_W, BOAT_RATIO = (3.0, 13.0), (1.2, 4.5), (1.6, 3.7)
 BOAT_SHORE = 4.0       # m from the water of the laser: the shallows, the slips
 POST_NEAR = 10.0       # m from a jetty
+CROWD = 5              # posts within 5 m
 PIER_TOP = (0.1, 2.2)  # m over the water
 
 
@@ -53,16 +56,21 @@ def box(P):
 
 
 class Water:
-    """Where the lake is: cells with returns of the water and none of the ground, joined over the holes boats and jetties leave."""
+    """Where the lake is: no ground, and in one piece with returns classed as water. Deep water gives the laser hardly any return, so
+    an empty cell counts; roofs and thick wood are empty too, but lie apart from the lake."""
 
     def __init__(self, P):
         self.o = P[:, :2].min(0) - 5
         self.shape = tuple(((P[:, 1::-1].max(0) - self.o[::-1]) / RES + 11).astype(int))
         wet, dry = (self.count(P[P[:, 3] == c]) > 0 for c in (WATER, GROUND))
-        m = ndimage.binary_closing(np.pad(wet, 8), iterations=6)[8:-8, 8:-8] & ~ndimage.binary_opening(dry, iterations=1)
+        wet = ndimage.binary_closing(np.pad(wet, 8), iterations=6)[8:-8, 8:-8] & ~ndimage.binary_opening(dry)
+        empty = ~ndimage.binary_closing(np.pad(dry, 4, mode="edge"), iterations=3)[4:-4, 4:-4]
+        empty[:11], empty[-11:], empty[:, :11], empty[:, -11:] = (False,) * 4            # outside the box nothing is known
+        m = wet | ndimage.binary_opening(empty, iterations=5)
         lab, n = ndimage.label(m)
-        size = ndimage.sum(m, lab, np.arange(1, n + 1)) * RES ** 2 if n else np.zeros(0)
-        self.mask = np.isin(lab, 1 + np.flatnonzero(size > LAKE_MIN))
+        k = np.arange(1, n + 1)
+        size, seen = (ndimage.sum(q, lab, k) * RES ** 2 if n else np.zeros(0) for q in (m, wet))
+        self.mask = np.isin(lab, k[(size > LAKE_MIN) & (seen > LAKE_SEEN)])
         self.far = ndimage.distance_transform_edt(~self.mask) * RES if self.mask.any() else np.full(self.shape, 1e9)
 
     def cell(self, P):
@@ -89,7 +97,7 @@ def jetties(P, water, level):
         for part in shapely.get_parts(shapely.MultiPoint(Q[g, :2]).buffer(0.6).buffer(-0.55)):
             q = part.minimum_rotated_rectangle
             part = q if part.area > 0.72 * q.area else part.simplify(0.4)
-            if part.area > 3 and part.geom_type == "Polygon":
+            if part.area > 4 and part.geom_type == "Polygon":
                 out.append({"ring": np.round(shapely.get_coordinates(part.exterior)[:-1], 2).tolist(),
                             "z": round(float(np.median(Q[g, 2])) - level, 2)})
     return out
@@ -107,7 +115,11 @@ def posts(P, water, level, piers):
         h, c = float(Q[g, 2].max()) - level, np.median(Q[g, :2], 0)
         if len(g) > 1 and 1.4 < h < 4.0 and np.ptp(Q[g, :2], axis=0).max() < 0.8 and near.contains(shapely.Point(c)):
             out.append([round(float(c[0]), 2), round(float(c[1]), 2), round(h, 2)])
-    return out
+    if not out:
+        return out
+    C = np.array(out)[:, :2]
+    crowd = [len(q) for q in cKDTree(C).query_ball_point(C, 5.0)]             # a thicket of them is reeds
+    return [p for p, k in zip(out, crowd) if k <= CROWD]
 
 
 def is_boat(f, fill):
@@ -187,6 +199,18 @@ SHIPS = {"lugano": [(6371.6, 1343.5, 0.357, 46.0, 8.6)]}
 MARGIN = 20.0          # m round the box, for the water next to it
 
 
+def zone_of(name):
+    """The Ticino zone file with the middle of a shore: ortho10 knows the photo only there."""
+    import glob
+    import os
+    x, y = np.reshape(SHORES[name], (2, 2)).mean(0)
+    for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ticino", "zones", "ti", "ti_*.json"))):
+        b = json.load(open(f)).get("core_local")
+        if b and b[0] <= x < b[2] and b[1] <= y < b[3]:
+            return os.path.abspath(f)
+    raise SystemExit(f"{name}: in no zone")
+
+
 def read(name):
     """(laser points (n, 4), photo at 0.2 m, its north-west corner) of a shore; needs swisstopo."""
     import glob
@@ -264,8 +288,12 @@ def main(argv):
         for f in argv[2:]:
             out.update(load(f))
         return save(argv[1], out)
+    if argv[0] == "zone":
+        return print(zone_of(argv[1]))
     name, folder = argv
     P, photo, corner = read(name)
+    if (photo.max(2) == 0).mean() > 0.2:
+        raise SystemExit(f"{name}: no aerial photo here (MAGLIASO_ZONE?)")
     s = measure(P, photo, corner)
     print("shore_scan:", name, len(P), "points,", {k: len(v) for k, v in s.items()}, flush=True)
     save(f"{folder}/riva_{name}.json.gz", record(name, s))

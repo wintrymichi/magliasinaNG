@@ -1,2 +1,3 @@
 # rive_misura.yml: shores of shore_scan.SHORES to measure, one a line, or "all"
 all
+# second run: the zone of each shore for the photo, water without returns

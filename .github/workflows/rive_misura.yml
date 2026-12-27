@@ -39,7 +39,7 @@ jobs:
           mkdir -p "$MAGLIASO_ROOT/work" "$MAGLIASO_ROOT/data" "$O"
           L=$(grep -v '^#' ../verifica/strisce/rive.txt | awk 'NF {print $1}')
           [ "$L" = all ] && L=$(python -c 'import shore_scan; print(*shore_scan.SHORES)')
-          for n in $L; do python shore_scan.py "$n" "$O" || echo "::error::$n"; done
+          for n in $L; do MAGLIASO_ZONE=$(python shore_scan.py zone "$n") python shore_scan.py "$n" "$O" || echo "::error::$n"; done
           python shore_scan.py merge "$O/all.json.gz" ../dati/riva_foto.json.gz "$O"/riva_*.json.gz
           cp "$O/all.json.gz" ../dati/riva_foto.json.gz
       - run: |
