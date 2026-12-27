@@ -3,7 +3,7 @@
 **All of Canton Ticino as one streamed BeamNG.drive level**, from Chiasso to the Gotthard, rebuilt with the detail of the
 Malcantone map. This version was tested in the game on 2026-12-27 (Ultra, RTX 4070): no crash, loaded in about 20 s. Standing in
 the town centres it runs at 57 (Locarno) to 86 fps (Chiasso), Piazza Indipendenza in Lugano at 66 (40 before); driving on the A2 past Lugano at
-78 on average. Hill climbs start, the clock runs and the checkpoints count; nobody has driven one to the finish yet. Only a part of the places
+85 on average (97 in the last version: there is more to draw now), also at 230 km/h, with no frame over a tenth of a second. Hill climbs start, the clock runs and the checkpoints count; nobody has driven one to the finish yet. Only a part of the places
 has been seen in the game, so expect missing pieces and bugs.
 The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 
@@ -37,7 +37,7 @@ The Malcantone map (MagliasinaNG releases) stays the finished, tested map.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
 - Chiasso: a round building has no lower walls.
-- Above 200 km/h on the motorway the game can stop for a moment now and then: being looked into.
+- One player reports short freezes on the motorway above 200 km/h; not seen in the tests yet, being looked into.
 - One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
   can be missing for up to half a minute.
