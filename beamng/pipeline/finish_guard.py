@@ -147,6 +147,7 @@ STEPS = {
     "lugano": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "far_trees"]),
     "lugano_riva": step(False, after=["lugano", "wall_textures", "roof_details"]),
     "bellinzona_centro": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details"]),
+    "castelli_bellinzona": step(False, after=["luoghi", "bellinzona_centro", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details"]),
     "locarno_centro": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details"]),
     "madonna_sasso": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details"]),
     "chiasso": step(False, after=["luoghi", "facade_relief", "house_details", "house_extras", "shopfronts", "street_life", "roof_details"]),
