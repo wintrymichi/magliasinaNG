@@ -3599,7 +3599,7 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 
 - **A photo job that asks for too much gives nothing for a long time.** One job with a radius of 230 m, broad searches and every panorama ran over 20
   minutes without a file. Two jobs for one place each (radius 60 to 70 m, no search words) gave their zips in 1 to 2 minutes. The third, with a whole
-  Commons category, had not finished an hour's quarter later: ask for a category in a job of its own and do not wait for it.
+  Commons category, had not finished after 20 minutes: ask for a category in a job of its own and do not wait for it.
 - **OpenStreetMap misses buildings.** Barn 200 and the stables 203 came out of the survey: roofs over the ground that no outline covers. Look for them
   before calling a village complete.
 - **A road can go through a building.** The road to the other bank passes under the roof of the stables (in OSM a short way with `tunnel=yes`). The first
