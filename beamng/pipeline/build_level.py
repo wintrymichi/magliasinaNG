@@ -1206,6 +1206,7 @@ FINISH = [
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
     ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("serfontana", "serfontana", "serfontana_step", {"report": True}),   # Morbio Inferiore by hand: the shopping centre, its roof and multi-storey car parks
+    ("riva", "riva", "riva_step", {"report": True}),   # Riva San Vitale by hand: the baptistery, San Vitale, Santa Croce, the houses of Piazza Grande
     ("melide", "melide", "melide_step", {"report": True}),            # Melide by hand: the miniature park at the causeway, its entrance, the houses along the Cantonale
     ("shore", "shore", "shore_step", {"report": True}),   # jetties, posts, boats of a lake front from the laser and the aerial photo (after fsdviz)
     ("aeroporto", "aeroporto", "aeroporto_step", {"report": True}),   # the airport of Agno by hand: runway, apron, terminal, tower, hangars, planes (both levels)

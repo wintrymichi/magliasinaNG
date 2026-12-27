@@ -1,0 +1,63 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of Riva San Vitale (baptistery, parish church,
+# square, Santa Croce), to model them by hand (2026-12-27): zips on the DRAFT release "foto-riva" (not public, never in git).
+# Started by beamng/verifica/riva/foto_stamp.txt.
+name: foto riva (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-im833d]
+    paths:
+      - beamng/verifica/riva/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-riva
+
+jobs:
+  # one search a job: Wikimedia Commons answers 429 to many questions from one address
+  foto:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        p:
+          - {n: tutte, r: 20, c: "Riva San Vitale+"}
+          - {n: vicino, r: 400, c: "search:Riva San Vitale baptistery"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files." || true
+      - name: Survey
+        if: matrix.p.n == 'dati'
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/dati_riva" 8070 -9436 400 400
+          cd "$RUNNER_TEMP" && zip -qr dati_riva.zip dati_riva && gh release upload "$TAG" dati_riva.zip --clobber
+      - name: Photos
+        if: matrix.p.n != 'dati'
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          N: ${{ matrix.p.n }}
+          R: ${{ matrix.p.r }}
+          C: ${{ matrix.p.c }}
+        run: |
+          if [ -n "$C" ]; then set -- "$C"; else set --; fi
+          python foto_libere.py "$RUNNER_TEMP/$N" 8070 -9436 "$R" 200 "$@" || true
+          cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload "$TAG" "foto_$N.zip" --clobber
