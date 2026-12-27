@@ -1,0 +1,139 @@
+# Open survey data (site_survey.py), SWISSIMAGE and freely licensed photos (foto_libere.py) of the airport of Lugano at Agno, to
+# model it by hand (2026-12-27): zips on the DRAFT release "foto-aeroporto" (not public, never in git).
+# Started by beamng/verifica/aeroporto/foto_stamp.txt: line 1 = the jobs to run (survey commons photos), then "photos" lines: name x y r.
+name: foto aeroporto (free photos and survey)
+
+on:
+  push:
+    branches: [claude/project-thread-143wa6]
+    paths:
+      - beamng/verifica/aeroporto/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.j.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/verifica/aeroporto
+      - id: j
+        run: |
+          echo "jobs=$(head -1 beamng/verifica/aeroporto/foto_stamp.txt)" >> "$GITHUB_OUTPUT"
+          gh release view foto-aeroporto >/dev/null 2>&1 || gh release create foto-aeroporto --draft --target "$GITHUB_SHA" \
+            --title "foto-aeroporto (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+
+  survey:
+    needs: release
+    if: contains(needs.release.outputs.jobs, 'survey')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Heights and OpenStreetMap
+        working-directory: beamng/pipeline
+        run: |
+          python site_survey.py "$RUNNER_TEMP/rilievo" 3200 1450 400 1100
+          cd "$RUNNER_TEMP" && zip -qr rilievo.zip rilievo && gh release upload foto-aeroporto rilievo.zip --clobber
+      - name: Picture from the air, in squares
+        if: always()
+        working-directory: beamng/pipeline
+        run: |
+          python - "$RUNNER_TEMP/orto" <<'P'
+          import os, sys
+          from concurrent.futures import ThreadPoolExecutor
+          import foto_libere as fl
+          def one(c):
+              out = f"{sys.argv[1]}/{c[0]}_{c[1]}"
+              os.makedirs(out, exist_ok=True)
+              fl.sp.ortho(out, c[0], c[1], 200.0)
+          with ThreadPoolExecutor(4) as ex:
+              list(ex.map(one, [(x, y) for x in (3000, 3400) for y in range(550, 2551, 400)]))
+          P
+          cd "$RUNNER_TEMP" && zip -qr0 orto.zip orto && gh release upload foto-aeroporto orto.zip --clobber
+
+  commons:
+    needs: release
+    if: contains(needs.release.outputs.jobs, 'commons')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Commons
+        working-directory: beamng/pipeline
+        run: |
+          python - "$RUNNER_TEMP/commons" <<'P'
+          import json, os, sys, time
+          from concurrent.futures import ThreadPoolExecutor
+          import requests
+          import foto_libere as fl
+          out = sys.argv[1]
+          os.makedirs(out, exist_ok=True)
+          s = requests.Session()
+          s.headers.update(fl.sp.UA)
+          found = {}
+          def add(cats, r):
+              try:
+                  for p in fl.commons(s, 3190.0, 1460.0, r, cats):
+                      found[p["id"]] = p
+              except Exception as e:
+                  print("failed", cats, str(e)[:120], flush=True)
+              time.sleep(5)
+          add([], 1300)
+          for c in ("Lugano Airport", "Aircraft at Lugano Airport", "Buildings of Lugano Airport", "search:Lugano Airport", "search:Lugano-Agno",
+                    "search:aeroporto Lugano Agno", "search:Flughafen Lugano", "search:LSZA", "search:Agno airport aerial"):
+              add([c], 10)
+              print(c, len(found), flush=True)
+          L = list(found.values())[:700]
+          with ThreadPoolExecutor(3) as ex:
+              got = [p for p in ex.map(lambda p: fl.save(s, p, out), L) if p]
+          json.dump(got, open(out + "/index_commons.json", "w"), indent=1, ensure_ascii=False)
+          print(len(got), "of", len(L), flush=True)
+          P
+          cd "$RUNNER_TEMP" && zip -qr0 commons.zip commons && gh release upload foto-aeroporto commons.zip --clobber
+
+  photos:
+    needs: release
+    if: contains(needs.release.outputs.jobs, 'photos')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            beamng/pipeline
+            beamng/verifica/aeroporto
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2
+      - name: Street photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+        run: |
+          grep '^foto ' ../verifica/aeroporto/foto_stamp.txt | while read _ n x y r; do
+            python -c "import foto_libere as fl, sys; sys.argv = ['x'] + sys.argv[1:]; fl.sp.main()" "$RUNNER_TEMP/$n" $x $y $r 60 || { echo "::warning::$n failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload foto-aeroporto "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done
