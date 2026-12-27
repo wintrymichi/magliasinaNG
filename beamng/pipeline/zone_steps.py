@@ -24,6 +24,7 @@ ZONE_ONLY = {
     "lane_clear": "walls, houses and tubs that stand across a lane, as drive_check finds them; made for the zones' roads",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json (Lugano); the Malcantone has villages and its shapes are streamed",
+    "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
     "zone_names": "materials and textures made per zone get a name of their own, the region merges them by name",
 }
 
@@ -93,11 +94,13 @@ PLACES = {
     "lugano": [(6080, 890, 6700, 1510)],
     "lugano_riva": [(6170, 1050, 6770, 1585)],
     "bellinzona_centro": [(11330, 22330, 11600, 22660)],
+    "castelli_bellinzona": [(11600, 22310, 11815, 22560), (11980, 22035, 12075, 22105)],
     "locarno_centro": [(-6240, 19440, -5850, 19740)],
     "madonna_sasso": [(-6245, 20255, -6140, 20335), (-5755, 19840, -5705, 19875), (-6300, 20355, -6262, 20386), (-6215, 20299, -6090, 20357), (-6358, 20310, -6346, 20325)],
     "chiasso": [(12800, -17434, 13110, -17280), (13046, -17560, 13430, -17390), (12540, -17300, 12834, -17090), (12895, -16845, 12995, -16775)],
     "mendrisio_centro": [(9400, -13420, 9620, -13000)],
     "morcote": [(3560, -7680, 4060, -7400)],
+    "ambri": [(-14400, 57640, -14205, 57790)],
     "gottardo": [(-24540, 62020, -24020, 62720)],
     "lavertezzo": [(-3190, 29470, -2730, 29850)],
     "lugano_casino": [(6525, 1460, 6800, 1725)],
@@ -126,12 +129,14 @@ PLACES = {
     "cpt_locarno": [(-6590, 18970, -6280, 19270)],
     "mcd_locarno": [(-5730, 19868, -5676, 19952)],
     "lugano_sud": [(4350, -2325, 4680, -1675)],
+    "aree_a2": [(9795, 21270, 9995, 21565), (11680, 24360, 11790, 24515), (8995, -15580, 9145, -15485), (9240, -15600, 9345, -15520)],
+    "aeroporto": [(2860, 795, 3460, 2185)],
     "melide": [(6290, -4190, 6700, -3985)],
     "shore": [(6200, 880, 6710, 1460)],          # the shores of dati/riva_foto.json.gz: Lugano, from the LAC to the Rivetta Tell
 }
 
 # the steps written for one place by hand; the test compares them with PLACES
-MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "stazioni_ticino", "chiasso")
+MULTI = ("scuole_paladina_agno", "negozi_ovest", "negozi_d", "negozi_c", "benzinai", "ristoranti", "stazioni_ticino", "chiasso", "aree_a2")
 
 
 def skip(name):

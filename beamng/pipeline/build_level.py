@@ -1162,12 +1162,14 @@ FINISH = [
     ("lugano_riva", "lugano_riva", "riva_step", {"report": True}),   # Lugano by hand: Piazza Luini, Riva Vela, Piazza Rezzonico, Piazza Manzoni, Casinò, Villa Ciani
     ("lugano_casino", "lugano_casino", "casino_step", {"report": True}),   # Lugano by hand: Casinò, Palazzo dei Congressi, Piazza Castello, Piazza Indipendenza, Parco Ciani wall
     ("bellinzona_centro", "bellinzona_centro", "centro_step", {"report": True}),   # Bellinzona by hand: Collegiata, its square, Palazzo Civico, finish of Castelgrande
+    ("castelli_bellinzona", "castelli_bellinzona", "castelli_step", {"report": True}),   # Bellinzona by hand: the castles of Montebello and Sasso Corbaro
     ("locarno_centro", "locarno_centro", "centro_step", {"report": True}),   # Locarno by hand: Castello Visconteo, Piazza Grande
     ("madonna_sasso", "madonna_sasso", "madonna_step", {"report": True}),   # Locarno by hand: sanctuary of the Madonna del Sasso, its funicular
     ("chiasso", "chiasso", "chiasso_step", {"report": True}),   # Chiasso by hand: the road crossing, the Corso, Piazza Indipendenza, San Vitale and the town hall
     ("mendrisio_centro", "mendrisio_centro", "centro_step", {"report": True}),   # Mendrisio by hand: church, Corso Bello, Via Stella
     ("morcote", "morcote", "morcote_step", {"report": True}),   # Morcote by hand: the arcades of the lake front, the quay, Santa Maria del Sasso
     ("gottardo", "gottardo", "gottardo_step", {"report": True}),   # the Gotthard Pass by hand: hospice, museum, hotel, monuments, the water of the small lakes
+    ("ambri", "ambri", "ambri_step", {"report": True}),   # the Gottardo Arena of Ambrì by hand, the runway and the driving yard of the old aerodrome before it
     ("licei_lugano", "licei_lugano", "licei_step", {"report": True}),   # the two high schools of Lugano by hand: Palazzo degli Studi, library, science building, Savosa
     ("piazza_dante", "piazza_dante", "dante_step", {"report": True}),   # Lugano by hand: Piazza Dante with the department store
     ("via_nassa", "via_nassa", "nassa_step", {"report": True}),   # Lugano by hand: Via Nassa and the cathedral of San Lorenzo
@@ -1191,8 +1193,10 @@ FINISH = [
     ("cpt_locarno", "cpt_locarno", "cpt_locarno_step", {"report": True}),   # Locarno by hand: the technical school, the emergency centre, the exhibition hall, the houses round them
     ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
+    ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("melide", "melide", "melide_step", {"report": True}),            # Melide by hand: the miniature park at the causeway, its entrance, the houses along the Cantonale
     ("shore", "shore", "shore_step", {"report": True}),   # jetties, posts, boats of a lake front from the laser and the aerial photo (after fsdviz)
+    ("aeroporto", "aeroporto", "aeroporto_step", {"report": True}),   # the airport of Agno by hand: runway, apron, terminal, tower, hangars, planes (both levels)
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
@@ -1254,6 +1258,7 @@ FINISH = [
     ("lane_clear", "lane_clear", "lane_clear_step", {"report": True}),   # v3.9, Ticino zones only: no wall, house or tub across a lane (needs the finished level)
     ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
+    ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without
     # (2026-12-24, docs/lezioni/strade_e_cordoli.md)

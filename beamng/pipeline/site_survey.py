@@ -54,7 +54,7 @@ def osm(box):
     (lo0, la0), (lo1, la1) = wgs(box[0], box[1]), wgs(box[2], box[3])
     b = f"({la0},{lo0},{la1},{lo1})"
     keys = ("railway", "building", "building:part", "public_transport", "man_made", "highway", "amenity", "shop", "barrier",
-            "natural", "historic", "tourism", "parking", "area:highway")
+            "natural", "historic", "tourism", "parking", "area:highway", "aeroway")
     q = "[out:json][timeout:120];(" + "".join(f'nwr["{k}"]{b};' for k in keys) + ");out geom;"
     for k in range(9):
         try:

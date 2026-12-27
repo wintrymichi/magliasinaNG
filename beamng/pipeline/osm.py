@@ -41,13 +41,10 @@ def available():
     return source() is not None
 
 
-def load():
-    """(ways, nodes): ways with 'xy' (n, 2) local coordinates and 'line', nodes with 'x', 'y'."""
-    if "data" in _cache:
-        return _cache["data"]
-    d = read(source())
+def parse(elements):
+    """(ways, nodes) of the elements of an extract, as load() gives them."""
     ways, nodes = [], []
-    for e in d["elements"]:
+    for e in elements:
         if e["type"] == "way" and "geometry" in e:
             g = [q for q in e["geometry"] if q]
             if len(g) < 2:
@@ -59,6 +56,14 @@ def load():
         elif e["type"] == "node":
             x, y = wgs_to_local(e["lat"], e["lon"])
             nodes.append({"id": e["id"], "tags": e.get("tags", {}), "x": float(x), "y": float(y)})
+    return ways, nodes
+
+
+def load():
+    """(ways, nodes): ways with 'xy' (n, 2) local coordinates and 'line', nodes with 'x', 'y'."""
+    if "data" in _cache:
+        return _cache["data"]
+    ways, nodes = parse(read(source())["elements"])
     _cache["data"] = (ways, nodes)
     return ways, nodes
 

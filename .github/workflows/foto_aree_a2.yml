@@ -1,0 +1,60 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of the service areas of the A2 (Bellinzona Sud,
+# Coldrerio), to model them by hand (2026-12-27): zips on the DRAFT release "foto-aree-a2" (not public, never in git).
+# Started by beamng/verifica/aree_a2/foto_stamp.txt.
+name: foto aree a2 (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-6pl7rd]
+    paths:
+      - beamng/verifica/aree_a2/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  luogo:
+    strategy:
+      fail-fast: false
+      matrix:
+        # done 2026-12-27: bellinzona "9900 21500 230 330", coldrerio "9200 -15575 260 200" (photos: sudovest 9830 21330, mezzo 9900 21500,
+        # nordest 9980 21670; ovest 9075 -15540, est 9315 -15610). A run takes the places of the list below.
+        include:
+          - {site: bellinzonanord, box: "11800 24440 230 200", foto: "ovest 11735 24400 130 130;est 11870 24480 130 130"}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - run: |
+          gh release view foto-aree-a2 >/dev/null 2>&1 || gh release create foto-aree-a2 --draft --target "$GITHUB_SHA" \
+            --title "foto-aree-a2 (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+      - name: Survey
+        continue-on-error: true
+        working-directory: beamng/pipeline
+        run: |
+          D=dati_${{ matrix.site }}
+          python site_survey.py "$RUNNER_TEMP/$D" ${{ matrix.box }}
+          cd "$RUNNER_TEMP" && zip -qr $D.zip $D && gh release upload foto-aree-a2 $D.zip --clobber
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_RAW: "1"
+          SITE_ALL: "1"
+        run: |
+          echo "${{ matrix.foto }}" | tr ';' '\n' | while read n x y r h; do
+            N=${{ matrix.site }}_$n
+            python foto_libere.py "$RUNNER_TEMP/$N" $x $y $r $h || { echo "::warning::$N failed"; continue; }
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$N.zip" "$N" && ls -la "foto_$N.zip" && gh release upload foto-aree-a2 "foto_$N.zip" --clobber && rm -rf "$N" "foto_$N.zip")
+          done

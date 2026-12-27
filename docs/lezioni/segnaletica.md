@@ -1,6 +1,6 @@
 # Road markings, signs and street furniture
 
-Bus stop paint, islands, bus shelters, props along the roads.
+Bus stop paint, islands, bus shelters, props along the roads, the signs before the motorway entrances.
 
 Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, under the fitting heading.
 
@@ -126,3 +126,37 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   out than the real one: they are moved out along their own axis until they float.
 - 12 of the 33 jetties were in the level from OpenStreetMap, in the same places: the step leaves out what stands there already.
 - perf_view draws only .cdae: a step run by hand on a finished level shows nothing until its .dae is compiled. Try it with `swap_buildings.py --steps shore`.
+
+## The signs before the motorway entrances (entrance_signs, 2026-12-27; renders and tests only, not seen in the game)
+
+Ticino zones only. michi: the signs at the motorway entrances that say where each one leads were missing (`motorway` has the exits
+and the 4.01 at the start of the ramp). `beamng/svincoli/extract.py` (workflow `svincoli.yml`) takes the junctions out of OSM,
+`entrance_signs.py` works out where every ramp leads (`destination`, else the towns along the motorway), and puts a green board
+before the entrance, a pointer at it and signs where a ramp forks, on free ground of the finished level.
+
+- **A road under a bridge.** The height of the road at a point was the asphalt nearest to the ground: at Bellinzona Sud the pointer of
+  the road on the bridge stood 6 m lower beside the motorway. `Site.heights` follows the height along the whole path (least jumps);
+  never read a single point where roads cross.
+- **A sign inside a bank.** The test compared the LOWEST ground under the board with the road: on a cut slope the other end was buried.
+  Compare the highest too, and count the ground between the sign and the driver (`Site.hidden`).
+- **The destination got lost at a fork.** A way of a ramp without its own `destination` leads where the sign BEFORE the fork says.
+  Ramps to a `trunk` count when it has `motorroad=yes` or an A number: San Bernardino is one.
+- **Arrows.** A ramp that leaves at under 20 degrees reads as "straight on": the side is that of the road that goes on, not of the
+  approach. Two exits of one roundabout never get the same arrow.
+- **OSM turn restrictions** (relations) are needed: without them a board stood where the turn is forbidden. A route or destination
+  relation is not in a plain way extract, ask for relations explicitly.
+- **Names.** Italian OSM writes them in capitals; the signs have the town's own name (Luzern, Chur, not the Italian one), S. Gottardo
+  and S. Bernardino short.
+- **One sign behind another.** At Melide the pointer stood behind the 4.01 of `motorway`, at Roveredo behind its own neighbour: the
+  view was tested from straight in front of the sign, not from the road. Test it from the lane, from 40, 28 and 18 m, over the whole
+  width, and keep the views of the signs that stand already free (`Site.before`).
+  The pointers go first: they have one place, a board has 200 m of road. A place that nobody sees (Airolo: behind the slope at the
+  roundabout) is no place.
+- **A ramp for the maintenance.** At the yard of Taverne OSM has ramps with `access=no`, `motor_vehicle=permit`: no sign for them.
+- **Signs in a meadow.** Near Como OSM has motorways the level does not: a sign needs asphalt of the level at its ramp.
+- **The camera of a check** goes at the height of the road beside the sign and on the side the sign faces: the first round looked at the
+  backs, and from under the ground.
+- `svincoli.yml` failed at its push because the branch had moved in its three minutes: a workflow that commits must pull and try again.
+- No place found is written in the log (`motorway entrance {... "missing": [...]}`). Known: In Tirada (Bellinzona Sud, the road lies
+  between walls), Via alla Sguancia (13 m of road), Melide from the south (28 m),
+  the pointers at the roundabout of Airolo (its board says both directions).
