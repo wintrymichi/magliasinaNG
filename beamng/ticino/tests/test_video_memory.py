@@ -26,3 +26,4 @@ def test_drive(tmp_path, gpu, preset, full):
     assert r.returncode == 0, r.stdout[-1500:] + r.stderr[-1500:]
     assert f"settings: preset {preset} (graphics card with" in r.stdout
     assert r.stdout.count("video memory nearly full") == (1 if full else 0)
+    assert r.stdout.count("card read") == 1                  # ~125 ms a call in the game: never while driving

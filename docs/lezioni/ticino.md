@@ -3255,3 +3255,13 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - A swap that stopped half way leaves the stand-in `.dae` files in the folder: the checks run and the render is without pictures. Read the last line of the log first.
 - A scrap of yard wear (1.5 m, no collision) hangs at the mouth of the storey, 6709,1631. Cutting it with one more deck also cut the road and lowered the
   ground beside the parapet: left as it is.
+
+### The list of the graphics cards costs ~125 ms a call (2026-12-27)
+
+- `Engine.Platform.getGPUAdaptersInfo()` takes 103-150 ms on the main PC. The test kit read it every 2 s on the A2: all the
+  frames over 100 ms of those runs (86/72/105) came 0.12-0.18 s after such a read, so they were the kit's, not the map's.
+- The same mistake was in the mod: `stream.watchMemory` (version 2, never published) read it every 10 s, a jerk for every
+  player. Now the list is read once, at the start, for the preset; while driving only `Engine.Render.getMemoryInfo()`, and that
+  one stops by itself after a call of more than 3 ms. test_video_memory.py counts the reads of the list.
+- Rule: time every engine call before putting it in onUpdate or in a test kit, and repeat a run without the kit's own reads
+  before blaming the map.

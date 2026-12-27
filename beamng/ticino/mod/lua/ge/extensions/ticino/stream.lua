@@ -1123,7 +1123,7 @@ local function readJson(path)
   log('W', 'ticino', path .. ' is not valid JSON: ignored')
 end
 
--- The graphics card the game draws with: its own memory and what the game uses of it (GB), nil when not known
+-- The graphics card's own memory (GB), nil when not known
 local function videoMemory()
   local okN, name = pcall(function() return Engine.Platform.getGPUInfo().name end)
   local ok, list = pcall(function() return Engine.Platform.getGPUAdaptersInfo() end)
@@ -1133,39 +1133,52 @@ local function videoMemory()
     if not best or (g.dedicatedVideoMemoryBytes or 0) > (best.dedicatedVideoMemoryBytes or 0) then best = g end
   end
   local own = best and tonumber(best.dedicatedVideoMemoryBytes) or 0
-  if own <= 0 then return nil end
-  return own / 2 ^ 30, (tonumber(best.localUsageBytes) or 0) / 2 ^ 30
+  return own > 0 and own / 2 ^ 30 or nil
 end
 M.videoMemory = videoMemory
 
 -- The preset of the settings, or the one for this graphics card
+M.cardGb = nil
 function M.choosePreset(s)
   local p = type(s.preset) == 'string' and s.preset or 'auto'
   if p ~= 'auto' and M.PRESETS[p] then return p, 'settings' end
   if p ~= 'auto' then log('W', 'ticino', 'unknown preset "' .. p .. '": auto') end
   local own = videoMemory()
+  M.cardGb = own
   if not own then return 'standard', 'graphics memory not known' end
   return own < M.COMPACT_BELOW_GB and 'compact' or own < M.LIGHT_BELOW_GB and 'light' or 'standard',
     string.format('graphics card with %.1f GB', own)
 end
 
--- Every MEM_EVERY_S the video memory in use: past MEM_FULL of the card's own the large textures kept only against
--- hitches are let go, once, before the game takes detail from all the others; a line in the log says so.
+-- Every MEM_EVERY_S the video memory still free: below MEM_FREE of the card's own the large textures kept only against
+-- hitches are let go, once, before the game takes detail from all the others; a line in the log says so. The list of the
+-- cards (videoMemory) costs ~125 ms a call (PC 2026-12-27: every frame over 100 ms of a motorway drive was one): asked once,
+-- at the start. Engine.Render.getMemoryInfo is the renderer's own; a call of more than MEM_CALL_MS is the last one.
 M.MEM_EVERY_S = 10
-M.MEM_FULL = 0.85
+M.MEM_FREE = 0.12
+M.MEM_CALL_MS = 3
 local memT = 0
 function M.watchMemory(dt)
-  memT = memT + dt
+  if not st or st.memFull or st.memOff or not M.cardGb then return end
+  memT = memT + (dt or 0)
   if memT < M.MEM_EVERY_S then return end
   memT = 0
-  if not st or st.memFull then return end
-  local own, used = videoMemory()
-  if not own or used < own * M.MEM_FULL then return end
+  local t0 = clock()
+  local ok, r = pcall(function() return Engine.Render.getMemoryInfo() end)
+  local ms = clock() - t0
+  local known = ok and type(r) == 'table' and r.valid and type(r.availableBytes) == 'number'
+  if ms > M.MEM_CALL_MS or not known then
+    st.memOff = true
+    log('I', 'ticino', string.format('video memory not watched any more (%s, %.1f ms)', known and 'slow' or 'not known', ms))
+  end
+  if not known then return end
+  local own, free = M.cardGb, r.availableBytes / 2 ^ 30
+  if free >= own * M.MEM_FREE then return end
   st.memFull = true
   texwarm.keepTexturesClear()
   texwarm.HOLD_MB = math.min(texwarm.HOLD_MB, 40)
-  log('W', 'ticino', string.format('video memory nearly full: %.1f of %.1f GB, kept textures let go. If the pictures get '
-    .. 'blurred: lower the texture quality in the game\'s options, or "preset": "light" or "compact" in settings/ticino.json', used, own))
+  log('W', 'ticino', string.format('video memory nearly full: %.1f of %.1f GB free, kept textures let go. If the pictures get '
+    .. 'blurred: lower the texture quality in the game\'s options, or "preset": "light" or "compact" in settings/ticino.json', free, own))
 end
 
 -- The player's settings (SETTINGS_FILE), then the test overrides (CFG_FILE), over the built stream.json (cfg)
