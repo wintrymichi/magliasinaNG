@@ -215,6 +215,7 @@ M.EDGE_JUMP_M = 24
 -- 200, 6 at 250). So the time to the edge at the car's speed decides who comes first (0: off, the old order):
 M.WINDOW_FIRST_S = 8       -- less than this: the window before the near objects and trees
 M.WINDOW_URGENT_S = 3      -- before the collision cells and their rebuild too
+M.WINDOW_COL_S = 1.2       -- ... but collision cells that wait for their rebuild go first down to this
 M.WINDOW_LATE_S = 0.6      -- its files ended and swapped in this frame (~100-200 ms, no pause), not a jump at the edge
 M.HELPER = true            -- use the helper process's window files when it runs (ticino/helper.lua)
 M.HELPER_WAIT_MS = 8000    -- at a jump, wait this long for the helper's window before making it in Lua
@@ -1482,8 +1483,9 @@ local function windowEdgeS(px, py, cx, cy, wcx, wcy, n)
   local v = st.speed or 0
   if v < M.SLOW_MPS then return nil end
   local d
-  if followAt(px, cx, wcx, n) ~= wcx then d = math.min(px - wcx, wcx + n - px) end
-  if followAt(py, cy, wcy, n) ~= wcy then d = math.min(d or 1e9, py - wcy, wcy + n - py) end
+  local jm = n >= 6 and 1 or 0           -- (outAt: the big windows jump a tile earlier)
+  if followAt(px, cx, wcx, n) ~= wcx then d = math.min(px - wcx, wcx + n - px) - jm end
+  if followAt(py, cy, wcy, n) ~= wcy then d = math.min(d or 1e9, py - wcy - jm, wcy + n - py - jm) end
   return d and math.max(0, d) * st.cfg.cell * st.cfg.square / v
 end
 
@@ -1497,6 +1499,10 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n, late)
       if st.job then removeFiles(st.job) end
       st.job = makeJob(tx * cfg.cell, ty * cfg.cell)
     end
+  elseif st.job then          -- the car turned back meanwhile: that window would leave it at the other edge
+    removeFiles(st.job)
+    st.job = nil
+    if M.FAR_APART > 0 then objects.farBefore(nil) end
   end
   if not st.job then return false end
   if late then
@@ -1505,6 +1511,7 @@ local function stepWindow(px, py, cx, cy, wcx, wcy, n, late)
     if not job.done then runJob(job, nil) end
     st.act = 'terrain swap'
     if job.failed then removeFiles(job); return false end
+    if M.FAR_APART > 0 then objects.farBefore(nil) end
     apply(job, 'move')
     changed()
     log('W', 'ticino', string.format('the window moved %.1f s before its edge at %.0f km/h: files and swap in one frame, %.0f ms',
@@ -1758,8 +1765,12 @@ local function onUpdate(dtReal)
   -- (not when the streaming passes from the car to the free camera or back: holdCar has that pause)
   local moved = st.lastXY and not st.away and not st.lastAway and not st.carHold and not st.focus and not st.useCamera
     and math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) or 0
-  -- the car's speed, smoothed over ~1 s
-  if st.lastXY and dtReal and dtReal > 0 and not (M.HOP_M > 0 and moved > M.HOP_M) then
+  -- a fast car in a slow frame is no hop (40 m are 0.6 s at 250 km/h: the hop's pause doubled that stutter)
+  local hopM = math.max(M.HOP_M, 2 * (st.speed or 0) * math.max(dtReal or 0, st.lastDt or 0))
+  st.lastDt = dtReal
+  -- the car's speed, smoothed over ~1 s (a focus or camera put elsewhere is no speed)
+  local step = st.lastXY and math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) or 0
+  if st.lastXY and dtReal and dtReal > 0 and step <= M.CAR_JUMP_M and not (M.HOP_M > 0 and moved > hopM) then
     local v = math.sqrt((x - st.lastXY[1]) ^ 2 + (y - st.lastXY[2]) ^ 2) / dtReal
     st.speed = (st.speed or v) + (v - (st.speed or v)) * math.min(1, dtReal)
     objects.speed = st.speed
@@ -1795,7 +1806,7 @@ local function onUpdate(dtReal)
     jump(x, y)
     return
   end
-  if M.HOP_M > 0 and moved > M.HOP_M then
+  if M.HOP_M > 0 and moved > hopM then
     st.act = 'hop'
     hop(x, y, moved)
     return
@@ -1817,7 +1828,10 @@ local function onUpdate(dtReal)
   end
   local edgeS = n >= 4 and M.WINDOW_FIRST_S > 0 and windowEdgeS(px, py, cx, cy, wcx, wcy, n) or 1e9
   if edgeS < M.WINDOW_LATE_S and stepWindow(px, py, cx, cy, wcx, wcy, n, edgeS) then return end
-  if edgeS < M.WINDOW_URGENT_S and stepWindow(px, py, cx, cy, wcx, wcy, n) then return end
+  -- (not while the car's next collision cells wait for their rebuild: it does not come for 150 ms after a swap; at 250
+  -- km/h that was 9 m of motorway without them, sim 2026-12-27)
+  local colFirst = objects.colDirty() and objects.colUrgent and objects.colUrgent()
+  if edgeS < (colFirst and M.WINDOW_COL_S or M.WINDOW_URGENT_S) and stepWindow(px, py, cx, cy, wcx, wcy, n) then return end
   -- the collision cells round the car (ProceduralMesh pieces, a few ms a frame)
   if objects.colsPending() then
     if not mayChange() then objects.prepareCols(); return end
@@ -1835,8 +1849,11 @@ local function onUpdate(dtReal)
   if objects.colDirty() and not st.away then
     st.dirtySince = st.dirtySince or clock()
     local due = (objects.colUrgent and objects.colUrgent()) or clock() - st.dirtySince > M.RELOAD_DEFER_MS
-    if due and not objects.colsPending() and not objects.collidersPending() then
-      if not mayChange() then return end
+    -- a hurried one waits neither for the queue's colliders (they come with the next one) nor for the gate: behind them the
+    -- car drove onto cells that were made but not in the physics (sim at 350-400 km/h, 2026-12-27)
+    local hurry = objects.colHurry()
+    if due and not objects.colsPending() and (hurry or not objects.collidersPending()) then
+      if not hurry and not mayChange() then return end
       if tryReload(st.objRec) then
         st.act = 'reload'
         changed()
@@ -1847,9 +1864,6 @@ local function onUpdate(dtReal)
   else
     st.dirtySince = nil
   end
-  -- (not while the car's next collision cells wait for their rebuild: it comes only after the queue's colliders, and not
-  -- for 150 ms after a swap; at 250 km/h that was 9 m of motorway without them, sim 2026-12-27)
-  local colFirst = objects.colDirty() and objects.colUrgent and objects.colUrgent()
   if edgeS < M.WINDOW_FIRST_S and not colFirst and stepWindow(px, py, cx, cy, wcx, wcy, n) then return end
   -- the near rings first (michi, 2026-10-29, "a onda"): the objects and trees of the car's tile and the ones beside it
   -- come before the next window's files (a window starts moving with the car still 2 tiles from its edge) and before

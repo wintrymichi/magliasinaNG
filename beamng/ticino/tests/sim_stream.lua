@@ -244,6 +244,8 @@ local function drive(m)
   end
   if way then seconds = 0 end        -- the end of the route
 end
+local hitch                                    -- HITCH="s,ms" (with COST): one frame that long, s seconds into the drive
+if os.getenv('HITCH') then local a, b = os.getenv('HITCH'):match('([%d.]+),([%d.]+)'); hitch = { tonumber(a), tonumber(b) } end
 local slowOver, hist, lastJ = tonumber(os.getenv('COST_SLOW') or '100'), { 0, 0, 0, 0 }, nil
 local audit = os.getenv('CHECK') and dofile(here .. 'ter_check.lua')({ root = root, objs = objs, vec3 = vec3, car = car,
   paused = function() return paused end, stream = stream })
@@ -254,6 +256,7 @@ while t < seconds do
   -- (the audit's level has no colliders: ask for a rebuild every 50 frames, or reloadCollision would never run)
   if audit and os.getenv('RELOADS') ~= '0' then simFrame = (simFrame or 0) + 1; if simFrame % 50 == 0 then objects.markColDirty(); objects.reloadCollisionIfDirty(os.clock) end end
   stream.onUpdate(dt, dt)
+  if hitch and t >= hitch[1] then cost.ms, hitch = cost.ms + hitch[2], nil end
   local ms = (os.clock() - c0) * 1000
   if sizes then                       -- the frame lasts as long as its Lua, its engine work and the rest of a frame (11 ms)
     local whole = 11 + ms * tonumber(os.getenv('SIMCLOCK') or '1') + cost.ms
