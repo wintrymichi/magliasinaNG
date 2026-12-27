@@ -3592,3 +3592,25 @@ Zone **ti_1_0**, `ti_1_0 steps=gandria` in beamng/swap/list.txt, before `citta`.
 - `swap_buildings.py --steps a b` takes spaces, the line in `swap/list.txt` commas.
 - Estimates: the renovated look follows the project's pictures, not photos of the finished building. Left out: the lower hall in the north, the Tesla chargers.
 - See in the game: the ramp and both spirals, driving under the footbridges (2.2 m), the climbers' fps, the night lamps.
+
+## Riva San Vitale by hand (step `riva`, zone ti_1_m2, 2026-12-27; renders and tests only, not seen in the game)
+
+- Files: `riva_battistero.py` (baptistery, court, yard, garden wall), `riva_chiese.py` (San Vitale, Santa Croce), `riva_paese.py` (72 houses, 14 of them with a class of
+  their own), `riva_piazza.py` (paving, bollards, lamps, tables), `riva_kit.py` (textures), `riva.py` (the step). 191,000 triangles, half of them details. Survey:
+  `dati/riva_case.json`. Photos: `docs/riva_foto.md`. Swap about 80 s. No terrain, AI road or marking is changed.
+- **A new paving 0.045 m over the ground was not to be seen.** `Ground` gives the terrain; the asphalt of a finished zone is a mesh 0.04 to 0.09 m over it, its worn patches
+  reach 0.10, the raised pavements 0.18. Measure what lies on top (`level_shapes.pairs` over a grid of points) before choosing a height: 0.115 m here (`riva_kit.TOP`,
+  `riva_kit.pave`, which also closes the edge).
+- **The level's raised pavements ran into the square as grey wedges.** `run_step(wide=("roads/sidewalks",))` with a building that has `WIDE = True` and its own `ZLO`/`ZHI`
+  (270 to 273.2: nothing but the ground floor of the street) takes them out. **There is no asphalt under a pavement**: the hole showed the terrain with a dark
+  edge. `riva_piazza.GAPS` closes the five holes with the level's own `mp_road_asphalt`; the outlines came from pavement minus road surface.
+- Low walls of the level stood across the yard and the new cobbles: `wall_outline()` of the baptistery takes them out.
+- `gottardo_kit.MEAN` has a colour for the roof tiles darker than their picture: ask with `riva_kit.tegole()`. `Mesh.tube` takes one radius, not a list.
+- Yellow walls turned lemon green in the render: blue under 125 is too little for plaster in the shade ((240, 204, 134) looks like the ochre of the photos). An arc under
+  two eyes on a door knocker makes a smiling face: draw the whole ring.
+- `drive_check.py` on this whole zone takes over two minutes: filter its stations and rows to the village (a wrapper that replaces `stations` and `read_rows`).
+- `faido_kit.LEGNO` needs the picture `legno` in the step's files: `faido_case.bench` was replaced by a bench of the step's own ("materials nobody defines").
+- The survey's wall ring stuck out of the roof here too (house 170, 0.7 m2): cut in the data.
+- OpenStreetMap has no outline of the red house beside the town hall (number 300): drawn from the aerial photo.
+- Checked: `level_check` (no fault), `drive_check` round the village before and after (no event), 780 rays from 13 points at 1.2 m (no invisible wall), pytest, ruff.
+- GUESSED: backs of the houses, courtyards, roofs' chimneys; the house behind the scaffolding of 2017. See in the game: the lamp and bollards at the edge of the paving, fps on the square.
