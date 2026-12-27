@@ -37,10 +37,10 @@ jobs:
         p:
           - {n: dati_corippo, x: -2665, y: 27109, h: 220}
           - {n: dati_sonogno, x: -7042, y: 39850, h: 380}
-#          - {n: corippo, x: -2665, y: 27109, r: 150, o: 160, c: "Corippo+"}
-#          - {n: corippo2, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo Verzasca"}
+          - {n: corippo, x: -2665, y: 27109, r: 150, o: 160, c: "Corippo+"}
+          - {n: corippo2, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo Verzasca"}
           - {n: corippo3, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo"}
-#          - {n: sonogno, x: -7042, y: 39850, r: 120, o: 240, c: "Sonogno+"}
+          - {n: sonogno, x: -7042, y: 39850, r: 120, o: 240, c: "Sonogno+"}
           - {n: sonogno_paese, x: -7115, y: 39725, r: 110, o: 150, c: "search:Sonogno Ticino village"}
           - {n: sonogno2, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno Verzasca"}
           - {n: sonogno3, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno"}
