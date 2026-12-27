@@ -93,8 +93,9 @@ def terreno(z):
     def f(u, v):
         u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float))
         g = quota0(u)
-        for (u0, _, u1, _), end in ((USCITA, -1), (ENTRATA, 1)):
+        for (u0, _, u1, v1), end in ((USCITA, -1), (ENTRATA, 1)):
             t = np.clip((u0 + 3.5 - u) / 3.5, 0, 1) if end < 0 else np.clip((u - u1 + 3.5) / 3.5, 0, 1)
+            t = t * np.clip((v1 + 1.5 - v) / 1.5, 0, 1)                   # only in front of the way: the bank behind the spiral is higher
             if t.max() > 0:
                 h = np.array([z(a, b) + 0.02 for a, b in zip(u.ravel(), v.ravel())]).reshape(u.shape)
                 g = g * (1 - t) + h * t
@@ -392,7 +393,8 @@ VECCHIO = [(175.0, 123.5), (227.5, 51.9), (229.6, 47.2), (230.0, 42.7), (227.3, 
            (160.6, 119.2), (161.3, 122.8), (163.3, 126.0), (165.1, 127.4), (168.6, 128.2), (172.0, 126.5)]
 BUILDINGS = [("Autosilo", CONTORNO, 262.0, 300.0, silo, SILO),
              ("Pensilina", [(24.0, -4.0), (72.0, -4.0), (72.0, 0.0), (24.0, 0.0)], 262.0, 300.0, lambda m, d, A, z: None, SILO),
-             ("VecchioSilo", VECCHIO, 255.0, 300.0, lambda m, d, A, z: None)]
+             ("VecchioSilo", VECCHIO, 255.0, 300.0, lambda m, d, A, z: None),
+             ("VecchioAngolo", [(151.0, 109.0), (163.0, 109.0), (163.0, 121.0), (151.0, 121.0)], 263.0, 300.0, lambda m, d, A, z: None)]
 PLAIN = ("Pensilina",)
 
 

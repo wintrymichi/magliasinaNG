@@ -18,6 +18,7 @@ import shapely
 import stazioni_kit as sk
 import stazioni_sotto as sotto
 import tunnels
+from breno import Ground
 from cadenazzo_kit import bx
 from case_kit import INTER_BL
 from config import LEVEL_NAME
@@ -154,7 +155,7 @@ def ricarica(m, d, A, z):
         q = [s.uv(x, y) for x, y in ((x1 - 0.7, 1.4), (x1 - 0.7, 3.4), (x0 + 0.7, 3.4), (x0 + 0.7, 1.4))]
         up = [(e[0], e[1], z(*e) + 0.045) for e in q]
         uv = A.uv("ev")
-        d.face(CUT, *up, (0, 0, 1), WHITE, uvs=[uv[0], uv[1], uv[2], uv[3]])
+        d.face(CUT, *up, (0, 0, 1), WHITE, uvs=[uv[1], uv[0], uv[3], uv[2]])
         if i % 2 == 0:
             p = s.uv((i + 1) * w, 0.0)
             a2.colonnina(m, d, A, p, s.n, max(z(*p), z(*s.uv((i + 1) * w, 0.4))) + 0.02, "carica", 0.7, 1.95)
@@ -218,13 +219,44 @@ def scalinata(m, d, A, z):
     r, e = (z0 - z(*s.uv(L)) - 0.02) / n, L / n
     bx(m, s, -1.0, 0.0, z0 - 0.6, z0, GRIGIO, w / 2, -w / 2, CEM)
     m.face(CEM, s.P(-1.0, z0, w / 2), s.P(0, z0, w / 2), s.P(0, z0, -w / 2), s.P(-1.0, z0, -w / 2), (0, 0, 1), GRIGIO, 5.0)
-    for i in range(n):
-        sf.blocco(m, [s.uv(i * e, -w / 2), s.uv((i + 1) * e, -w / 2), s.uv((i + 1) * e, w / 2), s.uv(i * e, w / 2)], z(*s.uv(L)) - 0.6, z0 - (i + 1) * r)
+    top = []
+    for i in range(n):                              # never under the bank, which bulges between head and foot
+        g = max(z(*s.uv(x, o)) for x in (i * e, (i + 0.5) * e, (i + 1) * e) for o in (-w / 2, 0, w / 2))
+        top.append(min(top[-1] if top else z0, max(z0 - (i + 1) * r, g + 0.05)))
+        sf.blocco(m, [s.uv(i * e, -w / 2), s.uv((i + 1) * e, -w / 2), s.uv((i + 1) * e, w / 2), s.uv(i * e, w / 2)], z(*s.uv(L)) - 0.6, top[-1])
     for o in (w / 2 - 0.1, -w / 2 + 0.1):
-        P = [(*s.uv(x, o), z0 - max(0.0, x) / L * (z0 - z(*s.uv(L)) - 0.05) + 0.95) for x in (-0.8, 0.0, L)]
+        P = [(*s.uv(x, o), h + 0.95) for x, h in ((-0.8, z0), (0.0, z0), (L * 0.5, top[n // 2]), (L, top[-1]))]
         k.tube(m, P, 0.03, CREMA, 6)
         for q in P:
             k.tube(d, [(q[0], q[1], q[2] - 1.1), q], 0.028, CREMA, 6)
+
+
+# the lane between the low western part of the car park and the rest: a bank of 1.7 m stood there, hidden by the old bridge's walls
+RACCORDO, CORSIA = [(61.2, -50.0), (60.6, -43.5), (63.2, -38.6), (69.6, -35.2), (77.0, -33.4)], 5.4
+
+
+def linea_raccordo():
+    return np.array(c.liscia([(u, v, 0.0) for u, v in RACCORDO], 5))[:, :2]
+
+
+def pianta_raccordo(grow=0.0):
+    return shapely.LineString(linea_raccordo()).buffer(CORSIA / 2 + grow, cap_style="flat")
+
+
+def raccordo(m, d, A, z):
+    G = Ground(sf.ROOT[0], f"levels/{LEVEL_NAME}")
+    z = lambda u, v: G(u + sf.O[0], v + sf.O[1])            # the bare ground: the paving read by the kit has the old path over the bridge
+    P = linea_raccordo()
+    T = np.gradient(P, axis=0)
+    T /= np.hypot(*T.T)[:, None]
+    q = np.stack([-T[:, 1], T[:, 0]], 1) * CORSIA / 2
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    g = np.array([max(z(*(p + e * k_)) for k_ in (-1, -0.5, 0, 0.5, 1)) for p, e in zip(P, q)]) + 0.04
+    x = s[np.argmin(np.abs(P[:, 0] - 70.5))]                                    # up to there on an even slope, then on the ground
+    h = np.where(s < x, np.maximum(g, np.interp(s, (0.0, x), (g[0], g[np.argmin(np.abs(s - x))]))), g)
+    for _ in range(3):                                                          # no step in it
+        h[1:-1] = np.maximum(g[1:-1], (h[:-2] + 2 * h[1:-1] + h[2:]) / 4)
+    a2.soletta(m, [(*(p + e), y) for p, e, y in zip(P, q, h)], [(*(p - e), y) for p, e, y in zip(P, q, h)], 1.9)
 
 
 BUILDINGS = [*[(f"Ponte{i}", list(pianta_ponte(i).exterior.coords)[:-1], 251.0, 262.0, ponte(i)) for i in range(len(PONTI))],
@@ -232,6 +264,7 @@ BUILDINGS = [*[(f"Ponte{i}", list(pianta_ponte(i).exterior.coords)[:-1], 251.0, 
              ("Ricarica", [(88.0, -51.2), (92.4, -48.4), (124.4, -92.6), (120.0, -96.0)], 249.0, 258.0, ricarica),
              ("Tettoia", TETTOIA, 249.0, 260.0, tettoia),
              ("Scalinata", [(133.5, -17.6), (137.0, -17.2), (138.0, -23.8), (134.4, -24.2)], 249.0, 260.0, scalinata),
+             ("Raccordo", list(pianta_raccordo().exterior.coords)[:-1], 249.0, 255.0, raccordo),
              ("Lampioni", [(118.0, -59.0), (118.6, -59.0), (118.6, -58.4), (118.0, -58.4)], 249.0, 262.0, lampioni)]
 PLAIN = tuple(b[0] for b in BUILDINGS if b[0] != "Tettoia")
 

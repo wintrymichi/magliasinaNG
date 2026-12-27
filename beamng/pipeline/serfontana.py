@@ -58,6 +58,12 @@ def bridges():
     return shapely.union_all([livello(list(s.pianta_ponte(i, 0.6).exterior.coords)[:-1]) for i in range(len(s.PONTI))])
 
 
+def lane():
+    """The new piece of lane in the west of the car park."""
+    import serfontana_piazzale as s
+    return livello(list(s.pianta_raccordo(0.3).exterior.coords)[:-1])
+
+
 CLEARED = ("walls", "fences", "props/delineators")      # old garden walls and posts that run through the new buildings
 DECKS = ("roads/surfaces", "roads/markings")            # the bare road deck the build laid where the bridge is now
 DECK_MATS = ("mp_road_asphalt", "mp_road_wall", "mp_bridge_parapet", "mp_road_paint", "mp_wear_")
@@ -68,7 +74,7 @@ DECK_H = 0.2                                            # m above the terrain fr
 def clear_ground(root):
     """The plants, garden walls and posts inside the new buildings and under the bridge, and the old bridge, go. Running it again
     changes nothing. -> triangles taken out"""
-    area = shapely.union_all([p.buffer(-0.1) for p in footprints()] + [ramp(), bridges()])
+    area = shapely.union_all([p.buffer(-0.1) for p in footprints()] + [ramp(), bridges(), lane()])
     bk.clear_plants(root, [area.buffer(0.4)])
     mc.take_props(root, area.buffer(6.0), ("cartelloni", "shopfronts", "photo_details", "street_life"))
     g = Ground(root, f"levels/{LEVEL_NAME}")

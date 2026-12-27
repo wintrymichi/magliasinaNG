@@ -200,17 +200,19 @@ def centro(m, d, A, z):
         long_ = a == CONTORNO[17]
         doors = [(6.0, 3.6, 3.4, "serranda"), (12.0, 3.6, 3.4, "serranda"), (18.4, 1.1, 2.2, "porta_n"), (27.0, 3.6, 3.4, "serranda"), (38.0, 3.6, 3.4, "serranda"), (46.0, 1.1, 2.2, "porta_n")] if long_ else []
         sf.cemento(m, e, base, base + 1.9)
-        pannelli(m, e, base + 1.9, top)
+        cut = _bocca(e) if a == CONTORNO[15] else None                          # the gap where the ramp comes in
+        for x0, x1, h in ((0.0, e.L, top),) if cut is None else ((0.0, cut[0], top), (*cut, TETTO), (cut[1], e.L, top)):
+            if x1 - x0 > 0.05:
+                pannelli(m, e, base + 1.9, h, x0=x0, x1=x1)
         for x, w, h, cell in doors:
             g = z(*e.uv(x, 1.0)) + 0.03
             bx(m, e, x - w / 2 - 0.15, x + w / 2 + 0.15, g, g + h + 0.15, (70, 74, 78), 0.1, 0.0)
             e.fill(d, A, cell, box(x - w / 2, g, x + w / 2, g + h), 0.12)
-        if a == CONTORNO[15]:                                                  # the gap where the ramp comes in
-            p = [e.uv(0) @ e.d, *(np.dot(np.array(q), e.d) for q in _bocca())]
-            x0, x1 = sorted(q - p[0] for q in p[1:])
+        if cut is not None:
+            x0, x1 = cut
             parapetto(m, e, 0, x0)
-            parapetto(m, e, x1, e.L)
-            GAP[:] = [e, x0, x1]
+            if e.L - x1 > 0.3:
+                parapetto(m, e, x1, e.L)
         elif top == PARAPETTO:
             parapetto(m, e)
     # --- west, by the road
@@ -229,15 +231,13 @@ def centro(m, d, A, z):
     _ingresso(m, d, A, z)
 
 
-GAP = [None, 0, 0]
-
-
-def _bocca():
-    """The two edges of the ramp where it reaches the roof."""
+def _bocca(e):
+    """Where the carriageway of the ramp goes through the side e of the roof: from .. to along it."""
     p, q = np.array(RAMPA[0][:2]), np.array(RAMPA[1][:2])
     t = (q - p) / np.hypot(*(q - p))
-    n = np.array([t[1], -t[0]]) * (RAMPA_W / 2 - 0.2)
-    return p - n, p + n
+    n = np.array([t[1], -t[0]]) * (RAMPA_W / 2 - 0.05)
+    x = [np.linalg.solve(np.column_stack([e.d, -t]), p + n * sg - e.a)[0] for sg in (1, -1)]
+    return max(0.0, min(x)), min(e.L, max(x))
 
 
 def _raffreddatori(m, d, A, s, x, g):
@@ -526,6 +526,16 @@ def rampa(m, d, A, z):
     P = [(u, v, z(u, v) + 0.03 if h is None else h) for u, v, h in RAMPA]
     P = c.liscia(P, 4)
     c.rampa(m, P, RAMPA_W, 0.55, 0.95, (196, 192, 182), foot=lambda u, v: z(u, v), ends=(1, 5))
+    # the bridge meets the roof at a slant: the corner between its square end and the edge of the roof, with its parapet
+    t = np.array(P[1][:2]) - np.array(P[0][:2])
+    t /= np.hypot(*t)
+    left, mid, h = np.array(P[0][:2]) + np.array([-t[1], t[0]]) * RAMPA_W / 2, np.array(P[0][:2]), P[0][2]
+    q = np.array(CONTORNO[16]) + (0.0, -0.1)
+    for zz, up, mat in ((h, 1, sk.ASPHALT), (h - 0.55, -1, CEM)):
+        m.poly_flat(mat, [left, q, mid], zz, up, (255, 255, 255), 4.0)
+    e = lato(left, q)
+    e = e if e.n @ (mid - left) < 0 else lato(q, left)
+    bx(m, e, 0, e.L, h - 0.55, h + 0.95, (196, 192, 182), 0.0, -0.2, CEM)
     n = len(P)
     for i in range(3, n - 7):
         a, b = P[i], P[i + 1]
