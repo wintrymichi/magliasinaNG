@@ -475,6 +475,7 @@
   {"name": "aeroporto_hangar", "kind": "aeroporto", "where": "Agno, airport of Lugano: the row of hangars (aeroporto_case.py)", "poly": [[2941.8, 1319.1], [3029.4, 1445.4], [3014.2, 1455.9], [2926.6, 1329.7]]},
   {"name": "aeroporto_basse", "kind": "aeroporto", "where": "Agno, airport of Lugano: the low houses by the hangars (aeroporto_case.py)", "poly": [[2911.6, 1309.4], [2921.6, 1301.0], [2927.2, 1297.8], [2941.0, 1311.0], [2934.5, 1318.5], [2926.0, 1312.5], [2918.4, 1317.0]]},
   {"name": "aeroporto_capanno", "kind": "aeroporto", "where": "Agno, airport of Lugano: the hut north of the hangars (aeroporto_case.py)", "poly": [[3026.0, 1457.6], [3031.6, 1453.9], [3039.6, 1466.1], [3034.0, 1469.8]]},
-  {"name": "aeroporto_club", "kind": "aeroporto", "where": "Agno, airport of Lugano: the hangar of the flying club (aeroporto_case.py)", "poly": [[3317.7, 1597.1], [3326.6, 1594.2], [3341.4, 1636.7], [3332.4, 1639.7]]}
+  {"name": "aeroporto_club", "kind": "aeroporto", "where": "Agno, airport of Lugano: the hangar of the flying club (aeroporto_case.py)", "poly": [[3317.7, 1597.1], [3326.6, 1594.2], [3341.4, 1636.7], [3332.4, 1639.7]]},
+  {"name": "gottardo_arena", "kind": "ambri", "where": "Ambrì, Gottardo Arena (Via Aerodromo 2)", "poly": [[-14348.9, 57689.8], [-14241.1, 57665.3], [-14233.7, 57697.9], [-14242.3, 57699.8], [-14234.6, 57733.9], [-14328.6, 57755.3], [-14338.8, 57710.6], [-14343.9, 57711.8]]}
  ]
 }
