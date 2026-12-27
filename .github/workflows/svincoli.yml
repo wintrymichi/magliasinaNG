@@ -1,0 +1,47 @@
+# beamng/dati/svincoli_ticino.json.gz: the motorways, ramps and the roads round them out of OpenStreetMap (beamng/svincoli/extract.py),
+# committed to the branch that changed beamng/svincoli/stamp.txt. Reads the extracts zone_build.yml keeps, else Geofabrik.
+name: svincoli
+
+on:
+  push:
+    paths:
+      - beamng/svincoli/stamp.txt
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  extract:
+    if: contains(github.event.head_commit.message, '[svincoli]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 -m pip install -q --break-system-packages osmium
+          mkdir "$RUNNER_TEMP/osm"
+          A=$(gh api "repos/$GH_REPO/actions/artifacts?name=shared-osm&per_page=20" \
+            --jq '[.artifacts[] | select(.expired | not)] | sort_by(.created_at) | last | .id // empty')
+          if [ -n "$A" ]; then
+            gh api "repos/$GH_REPO/actions/artifacts/$A/zip" > "$RUNNER_TEMP/osm.zip"
+            unzip -q "$RUNNER_TEMP/osm.zip" -d "$RUNNER_TEMP/osm"
+          else
+            sudo apt-get update -q > /dev/null && sudo apt-get install -y -q osmium-tool > /dev/null
+            for u in europe/switzerland-latest europe/italy/nord-ovest-latest; do
+              f=$(basename $u).osm.pbf
+              curl -sSfL --retry 5 --retry-all-errors "https://download.geofabrik.de/$u.osm.pbf" -o "$RUNNER_TEMP/$f"
+              osmium extract -b 8.25,45.70,9.33,46.76 -s complete_ways -o "$RUNNER_TEMP/osm/$f" "$RUNNER_TEMP/$f"
+              rm "$RUNNER_TEMP/$f"
+            done
+          fi
+          python3 beamng/svincoli/extract.py beamng/dati/svincoli_ticino.json.gz "$RUNNER_TEMP"/osm/*.osm.pbf
+          ls -l beamng/dati/svincoli_ticino.json.gz
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add beamng/dati/svincoli_ticino.json.gz
+          git commit -m "Motorway junctions of Ticino from OpenStreetMap [skip ci]" || exit 0
+          git push origin "HEAD:$GITHUB_REF_NAME"
