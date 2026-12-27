@@ -284,9 +284,9 @@ def hip(m, u0, u1, v0, v1, ze, zr, col=(96, 88, 82), over=0.0, trim=(236, 234, 2
 
 
 # ------------------------------------------------------------------ railway pieces
-def platform(m, P, z, zb, rng=None, edge=None, coping=0.45, tactile=True, col=WHITE):
+def platform(m, P, z, zb, rng=None, edge=None, coping=0.45, tactile=True, col=WHITE, wells=None):
     """A platform: asphalt top, concrete walls and coping, the white tactile lines. edge: the area of the track edges
-    (a shapely polygon; None: all round)."""
+    (a shapely polygon; None: all round). wells: the openings of the stairs in it (passaggi.py)."""
     poly = shapely.Polygon(P).buffer(0)
     P = np.array(shapely.geometry.polygon.orient(poly).exterior.coords)[:-1]
     deck(m, poly, z)
@@ -294,7 +294,8 @@ def platform(m, P, z, zb, rng=None, edge=None, coping=0.45, tactile=True, col=WH
     rim = poly.difference(poly.buffer(-coping, join_style="mitre"))
     if edge is not None:
         rim = rim.intersection(edge)
-    m_flat(m, ASPHALT, poly.difference(rim), z, col, 4.0)
+    top = poly.difference(rim)
+    m_flat(m, ASPHALT, top if wells is None else top.difference(wells), z, col, 4.0)
     m_flat(m, STONE_M, rim, z, (176, 174, 166), 1.0)
     if tactile:
         for a in (0.95, 1.13, 1.31):

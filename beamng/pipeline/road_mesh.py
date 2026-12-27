@@ -283,6 +283,12 @@ def skirt_depth(V, T, S, ground):
     return depth
 
 
+def underside(V, T, hang, depth):
+    """The faces of a piece that touch the vertices `hang`, seen from below, depth m under it (triangle soup)."""
+    F = T[np.isin(T, hang).any(1)]
+    return (V[F[:, ::-1]] - [0.0, 0.0, depth]).reshape(-1, 3)
+
+
 def skirt_bands(V, T, depth, top=SKIRT):
     """Vertical faces below the outline, `depth` m deep at every vertex (array over V): the
     first `top` m as a kerb face, the rest (a bridge side, the wall of a step) separately.

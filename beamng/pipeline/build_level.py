@@ -332,12 +332,22 @@ def stage_roads(scene, ctx):
     import railway
     bed = railway.bed_fn() if "railway" in ctx.get("stages", STAGES) else None
 
+    lanes = []                                       # the network, once built (Ticino zones: walls over a lane)
+
     def surface_parts(mat, uvt, V, T, S_, ground_):
         """The MeshBuilder.add calls of one surface with its skirts: [(material, verts, kwargs)]."""
         parts = [(mat, V, {"uvs": V[:, :2] / uvt, "tris": T})]
         gr = ground_ if bed is None else (lambda x, y: np.minimum(ground_(x, y), bed(x, y)))
-        kerb, wall = road_mesh.skirt_bands(V, T, road_mesh.skirt_depth(V, T, S_, gr))
+        depth = road_mesh.skirt_depth(V, T, S_, gr)
+        hang = np.flatnonzero(depth > network_mesh.HANG) if lanes else np.zeros(0, int)
+        under = np.zeros((0, 3))
+        if len(hang):
+            hang = hang[lanes[0].over_a_lane(*V[hang].T)]
+            depth[hang] = network_mesh.HANG
+            under = road_mesh.underside(V, T, hang, network_mesh.HANG)
+        kerb, wall = road_mesh.skirt_bands(V, T, depth)
         parts.append((mat, kerb, {"uvs": bng.box_uvs_soup(kerb, uvt), "normals": bng.flat_normals_soup(kerb)}))
+        wall = np.concatenate([wall, under]) if len(under) else wall
         if len(wall):
             parts.append(("mp_road_wall", wall, {"uvs": bng.box_uvs_soup(wall, 1.6),
                                                  "normals": bng.flat_normals_soup(wall)}))
@@ -394,6 +404,8 @@ def stage_roads(scene, ctx):
     # the rest of the network, tile by tile
     net = network_mesh.Network(exclude=corridor)
     ctx["surfaces"] = net.assign_surfaces()
+    if ZONE:
+        lanes.append(net)
 
     def on_carve(r, c, z):
         ov[r, c] = np.fmin(ov[r, c], z)
@@ -1209,6 +1221,7 @@ FINISH = [
     ("tunnels", "tunnels", "tunnels_step", {"report": True}),   # Ticino zones only (zone_steps.ZONE_ONLY): tunnels and galleries, holes in the final terrain
     ("madonna_passaggio", "madonna_sasso", "passage_step", {"report": True}),   # the footpath's tunnel out of the terrace, which has its own walk
     ("airolo_portale", "airolo", "portale_step", {"report": True}),   # the south portal of the Gotthard road tunnel by hand, fitted to the two mouths tunnels made
+    ("passaggi", "passaggi", "passaggi_step", {"report": True}),   # Ticino zones: the passages for people under the station of Lugano, their stairs and ramps
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
@@ -1235,6 +1248,7 @@ FINISH = [
     ("race_ground", "race_ground", "race_ground_step", {"report": True}),   # v3.6: the time trials a released level lacks, all of them at the height of its roads
     ("perf_race", "perf_race", "race_step", {"report": True}),   # the shapes along each time trial (reads stream/)
     ("tunnel_passages", "tunnel_passages", "tunnel_passages_step", {"report": True}),   # v3.8, Ticino zones only: no building across a road tunnel
+    ("lane_clear", "lane_clear", "lane_clear_step", {"report": True}),   # v3.9, Ticino zones only: no wall, house or tub across a lane (needs the finished level)
     ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content

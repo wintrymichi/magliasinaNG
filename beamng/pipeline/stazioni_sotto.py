@@ -80,6 +80,7 @@ def cut(X, deck, wall=False, close=True, others=()):
     out, src = [], []
     D = deck.poly.buffer(WALL_ROUND, join_style="mitre") if wall else deck.poly
     hi, lo = (WALL_HIGH, 0.05) if wall else (HIGH, LOW)
+    hi, lo, close = getattr(deck, "hi", hi), getattr(deck, "lo", lo), close and getattr(deck, "close", True)      # an exit cut in a slope (passaggi.py)
     if not len(X):
         return keep, np.zeros((0, 3, X.shape[2])), np.zeros(0, int)
     x0, y0, x1, y1 = D.bounds
@@ -162,12 +163,15 @@ def cut(X, deck, wall=False, close=True, others=()):
             if abs(c2) < 1e-9:
                 continue
             T = shapely.Polygon(S)
-            box = shapely.unary_union([shapely.box(s0, S[:, 1].min() - 1, s1, S[:, 1].max() + 1) for s0, s1 in iv])
+            ceil = getattr(deck, "ceil", None)               # a covered way: only what stands between its floor and its ceiling goes
+            foot = [float(deck.z(*(o + (s0 + s1) / 2 * d))) for s0, s1 in iv] if ceil else [0.0] * len(iv)
+            box = shapely.unary_union([shapely.box(s0, f - 0.3 if ceil else S[:, 1].min() - 1, s1, f + ceil if ceil else S[:, 1].max() + 1)
+                                       for (s0, s1), f in zip(iv, foot)])
             I = shapely.get_coordinates(T.intersection(box))
             if not len(I):
                 continue
             uv = o + I[:, :1] * d
-            if not fits(uv[:, 0], uv[:, 1], I[:, 1]):
+            if not ceil and not fits(uv[:, 0], uv[:, 1], I[:, 1]):
                 continue
             keep[i] = False
             M = np.linalg.inv(np.stack([S[1] - S[0], S[2] - S[0]], 1))
@@ -207,7 +211,10 @@ def landings(X, deck):
 def _cut_all(X, decks, wall, close):
     """cut() by every deck in turn: (rows of X kept (k,) bool, new pieces, the row of X each comes from)."""
     if not wall and len(X):
-        lock = np.any([landings(X, d) for d in decks], axis=0)
+        lock = np.any([landings(X, d) for d in decks if not hasattr(d, "hi")] or [np.zeros(len(X), bool)], axis=0)
+        for d in decks:                                      # not the steps that go on purpose (passaggi.py)
+            if hasattr(d, "hi"):
+                lock &= ~shapely.contains_xy(d.poly, *X[:, :, :2].mean(1).T)
         if lock.any():
             free = np.flatnonzero(~lock)
             kept, new, src = _cut_all(X[free], decks, wall, close)

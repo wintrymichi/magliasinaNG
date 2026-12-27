@@ -101,6 +101,8 @@ GAP_EDGE = 2.5         # m from such cells to what is left of the carriageway ro
 STRIP_AIR = 1.0        # m over the ground from which the strip of a line takes their height as well
 GAP_DEEP = 25.0        # ... and lie no more than this over the ground
 OFF_LINE = 1.5         # half widths from its line: beyond, a cell far from the ground keeps to the ground
+CLIFF = 1.2            # grade of ground nothing paved lies on: a rock face, a dam (off_the_cliff, the Ticino zones)
+CLIFF_REACH = 12.0     # m from paving on flat ground to paving on a cliff that takes its height
 FILLED = -2            # line code of the cells of squares and car parks (harmonic fill)
 SUNK = 0.75            # m, deepest a survey surface may lie under the lowest bare ground within 1 m
 # v3.8 (Ticino zones): the lane of a road keeps its line's height also where that lies deeper than SUNK under the bare
@@ -114,6 +116,12 @@ TOUCH_GAP = 8.0
 TOUCH_DZ = 1.5
 AV_CLASSES = {"strada_sentiero": "road", "marciapiede": "sidewalk", "spartitraffico": "island",
               "altro_rivestimento_duro": "hard"}
+OVER_LANE = 3.0       # m over the carriageway of another road: what stands there is over it, a wall under it closes the lane
+LANE_EDGE = 0.7       # m inside its edge (a wall along the edge of the lower road holds up the upper one)
+LANE_ALONG = 1.5      # m along it from one of its stations (every 2 m)
+BRIDGE_NEAR = 12.0    # m from the line of a bridge to a lane that passes under it, or beside its end
+TONGUE = 1.5          # m a steep face climbs, at least, to be one of those between a lane and a deck
+HANG = 0.6            # m the side of such a piece goes down (as the slab of a deck)
 
 
 class Network:
@@ -569,6 +577,12 @@ class Network:
             bad = np.isnan(z)
             if bad.any():
                 segs = np.array(sorted(self.polys[pid]["segs"]), int)
+                if ZONE:                # v3.8: of its own line, however far: among the 8 nearest there may be only a bridge over it
+                    k = np.flatnonzero(self.seg == own if own is not None else np.isin(self.seg, segs))
+                    k = k if len(k) else np.arange(len(self.x))
+                    _, j = cKDTree(np.column_stack([self.x[k], self.y[k]])).query(np.column_stack([x[bad], y[bad]]))
+                    z[bad] = self.z[k[j]]
+                    return z
                 _, j = self.tree.query(np.column_stack([x[bad], y[bad]]), k=8)
                 j = np.minimum(j, len(self.x) - 1)
                 allowed = np.isin(self.seg[j], segs)
@@ -608,6 +622,59 @@ class Network:
         good &= (z > ground) & (z - ground <= GAP_DEEP)
         out[good] = z[good]
         return out
+
+    def under_a_bridge(self, x, y, seg):
+        """Does the line seg of the points (its nearest station, within BRIDGE_NEAR m) pass under a bridge or beside its end?
+        There the terrain model is the abutment, not the ground the lane is cut into: raised to it, a block of asphalt 5 m
+        high stood in the slip road of the A13 at Roveredo (ti_2_3, 12486, 25395, 2026-12-26)."""
+        if getattr(self, "_under", None) is None:
+            b = np.flatnonzero(self.bridge[self.seg])
+            k = np.flatnonzero(~self.bridge[self.seg] & ~self.path[self.seg])
+            low = np.zeros(len(self.x), bool)
+            if len(b) and len(k):
+                t = cKDTree(np.column_stack([self.x[b], self.y[b]]))
+                d, j = t.query(np.column_stack([self.x[k], self.y[k]]), k=min(32, len(b)), distance_upper_bound=BRIDGE_NEAR)
+                d, j = d.reshape(len(k), -1), j.reshape(len(k), -1)
+                ok = j < len(b)
+                low[k] = (ok & (self.z[b[np.where(ok, j, 0)]] - self.z[k][:, None] >= OVER_LANE)).any(1)
+            self._under = np.flatnonzero(low)
+        out = np.zeros(len(x), bool)
+        for g in np.unique(seg):
+            q = self._under[self.seg[self._under] == g]
+            if len(q):
+                m = seg == g
+                d, _ = cKDTree(np.column_stack([self.x[q], self.y[q]])).query(np.column_stack([x[m], y[m]]))
+                out[m] = d <= BRIDGE_NEAR
+        return out
+
+    def over_a_lane(self, x, y, z):
+        """Ticino zones: do the points stand over the carriageway of another road that passes OVER_LANE m or more under them, not
+        just at its edge? The wall under a piece of paving between two decks went down to the ground there: a pier of stone in the
+        lane under the motorway at Castione (ti_2_3, 13067, 25790) and at Chiasso (ti_2_m3, 13073, -16761; 2026-12-26)."""
+        q = np.column_stack([x, y])
+        if not len(q) or not len(self.x):
+            return np.zeros(len(q), bool)
+        d, j = self.tree.query(q, k=min(96, len(self.x)), distance_upper_bound=12.0)
+        d, j = d.reshape(len(q), -1), j.reshape(len(q), -1)
+        ok = j < len(self.x)
+        j = np.where(ok, j, 0)
+        across = np.abs((q[:, None, 0] - self.x[j]) * self.nx[j] + (q[:, None, 1] - self.y[j]) * self.ny[j])
+        along = np.sqrt(np.maximum(np.where(ok, d, 0.0) ** 2 - across ** 2, 0.0))
+        ok &= ~self.path[self.seg[j]] & (across < 0.5 * self.w[j] - LANE_EDGE) & (along < LANE_ALONG)
+        return (ok & (np.asarray(z)[:, None] - self.z[j] >= OVER_LANE)).any(1)
+
+    def no_tongues(self, V, T):
+        """The faces T without those that climb out of a lane to something that stands over it: a sliver of the survey polygon
+        between two decks had one corner on the lane and one on the bridge (Castione, ti_2_3, 13067, 25790)."""
+        F = V[T]
+        n = np.cross(F[:, 1] - F[:, 0], F[:, 2] - F[:, 0])
+        k = np.flatnonzero((np.ptp(F[:, :, 2], axis=1) > TONGUE) & (np.abs(n[:, 2]) < 0.8 * np.linalg.norm(n, axis=1)))
+        if not len(k):
+            return T
+        v = np.unique(T[k])
+        over = np.zeros(len(V), bool)
+        over[v] = self.over_a_lane(*V[v].T)
+        return np.delete(T, k[over[T[k]].any(1)], axis=0)
 
     def road_ends(self, seg, arc):
         """For points on the lines seg, arc m along them: does another road go on at the end nearest to them, and half
@@ -669,7 +736,11 @@ class Network:
         if np.isnan(Ds).any():
             Ds = np.where(np.isnan(Ds), np.nanmean(Ds), Ds)
         Dlo = ndi.minimum_filter(Ds, size=5) - SUNK             # lowest bare ground within 1 m
-        Ds = ndi.gaussian_filter(Ds, 4.0)
+        rock = None
+        if ZONE:
+            Ds, rock = off_the_cliff(Ds, m)
+        else:
+            Ds = ndi.gaussian_filter(Ds, 4.0)
         # a survey polygon reaching beyond the carriageway of its line onto ground far above or
         # below it (a terrace, a yard behind a wall), or past the end of its line where the line's
         # grade carried on leaves the ground: that part keeps to the ground
@@ -705,7 +776,12 @@ class Network:
         # to SUNK under it, as a surface of its own with a step to the rest
         low = m & (Z < Dlo)
         if lane is not None:
-            lane &= Dlo - Z <= LANE_CUT
+            deep = lane & (Dlo - Z > LANE_CUT)
+            if deep.any():
+                r, c = np.nonzero(deep)
+                lane[r, c] = self.under_a_bridge(x0 + (c + 0.5) * RES, y1 - (r + 0.5) * RES, G[r, c])
+            if rock is not None:                # the foot of a cliff: the paving ends in it, it does not climb it (nor in not_sunk)
+                lane |= rock
             low &= ~lane
         Z[low] = Dlo[low]
         G[low] = FILLED
@@ -782,7 +858,8 @@ def no_slivers(parts):
     if len(parts) < 2:
         return parts
     geo = [g for g, _ in parts]
-    body = [g.buffer(-0.5 * SLIVER, join_style="mitre").buffer(0.5 * SLIVER + 0.01) for g in geo]
+    # (round joins: with mitred ones GEOS lost a whole carriageway, 70 m2, which went to the facet 2.4 m lower)
+    body = [g.buffer(-0.5 * SLIVER).buffer(0.5 * SLIVER + 0.01) for g in geo]
     tongues = [shapely.get_parts(g.difference(b)) for g, b in zip(geo, body)]
     for i in range(len(geo)):
         for q in tongues[i]:
@@ -951,6 +1028,27 @@ def _pad(J, axis):
     return np.concatenate([J, np.zeros((1, J.shape[1]), bool)], axis=0)
 
 
+def off_the_cliff(D, m, sigma=4.0):
+    """(the ground D smoothed for squares and yards, the mask of the paved cells m on a cliff). Nothing paved is steeper than
+    CLIFF: the ground of such cells is a rock face or a dam beside the paving (the survey's outline reaches its foot, or lies a
+    metre into it), and it takes no part: it does not bleed into the paving in front of it, and the cells on it keep to the
+    nearest paving on flat ground, if there is any within CLIFF_REACH m.
+    The verges of a mountain road went up the rock as towers of asphalt, 12 m high (ti_1_6, 10451, 48280)."""
+    soft = ndi.gaussian_filter(D, sigma)
+    gy, gx = np.gradient(ndi.gaussian_filter(D, 1.0), RES)
+    rock = ndi.binary_dilation(np.hypot(gx, gy) > CLIFF)
+    flat = m & ~rock
+    if not flat.any() or not (rock & m).any():
+        return soft, np.zeros(D.shape, bool)
+    w = np.where(rock, 1e-6, 1.0)
+    base = float(D.mean())
+    out = np.where(rock, soft, ndi.gaussian_filter((D - base) * w, sigma) / ndi.gaussian_filter(w, sigma) + base)
+    dist, (r, c) = ndi.distance_transform_edt(~flat, return_indices=True)
+    rock &= m & (dist * RES <= CLIFF_REACH)
+    out[rock] = out[r[rock], c[rock]]
+    return out, rock
+
+
 def harmonic_fill(Z, m, D):
     """Fill the NaN cells of Z inside m: D plus the harmonic interpolation of Z - D from the known
     cells (4-neighbour Laplace over m)."""
@@ -1074,6 +1172,8 @@ def mesh_tile(net, dtm, X0, Y0, xs, ys, on_mesh, on_tops):
                             continue
                         mat, cell, uvt = material(p["cls"], surf)
                         for comp_, V, T in road_mesh.mesh_polygon_surfaces(zpart, zf, kf, cell=cell):
+                            if ZONE and len(T):
+                                T = net.no_tongues(V, T)
                             if len(T) and np.isfinite(V[:, 2]).all():
                                 emit(cx, cy, mat, uvt, V, T)
                                 n_tri += len(T)

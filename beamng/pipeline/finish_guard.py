@@ -209,6 +209,7 @@ STEPS = {
     "road_lips": step(False),
     "tunnels": step(False, after=["steep_skin", "vineyards_ground", "edge_blend", "road_lips"]),
     "airolo_portale": step(False, after=["luoghi", "tunnels"]),
+    "passaggi": step(False, after=["stazioni_ticino", "tunnels"]),
     "edge_lips": step(False, after=["edge_bites", "one_ground"]),
     "madonna_passaggio": step(True, after=["madonna_sasso", "tunnels"]),
     "forest_props": step(False, after=["tunnels", "airolo_portale"]),
@@ -234,7 +235,8 @@ STEPS = {
     "race_ground": step(True, after=["*", "perf_stream", "races", "road_humps", "pavements", "one_ground"]),
     "perf_race": step(False, after=["*", "perf_stream", "race_ground"]),
     "tunnel_passages": step(True, after=["*", "perf_race"]),
-    "drive_check": step(True, after=["*", "tunnel_passages", "perf_race"]),
+    "lane_clear": step(True, after=["*", "tunnel_passages"]),
+    "drive_check": step(True, after=["*", "lane_clear"]),
     "citta": step(False, after=["*", "perf_race"]),
     "zone_names": step(True, after=["*", "perf_race", "citta"]),
 }

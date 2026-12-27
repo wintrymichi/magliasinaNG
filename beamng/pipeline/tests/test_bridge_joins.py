@@ -73,6 +73,17 @@ def test_a_deck_raised_to_the_ground_takes_its_line_along(monkeypatch):
     assert np.abs(np.interp(top[:, 1], Net.y, Net.z) - top[:, 2]).max() < 0.01
 
 
+def test_a_bridge_that_ends_at_a_tunnel_meets_its_height():
+    # Mergoscia (ti_0_3 -3067, 23918): the ground at the mouth is the hill over the portal, 2.4 m over the road
+    P, N, z = np.array([[0.0, y] for y in range(5)]), np.tile([1.0, 0.0], (5, 1)), np.full(5, 620.4)
+    ground = lambda x, y: np.where(np.asarray(y, float) > 3.5, 622.8, 620.4)
+    s = {"nodes": [0, 1]}
+    mouth = np.array([[0.5, 4.5, 620.5]])
+    assert np.allclose(bridges.ends_to_ground(P, N, z, s, {0: 2, 1: 1}, ground, mouths=mouth)[2][[0, -1]], [620.4, 620.5])
+    far = mouth + [0, 0, 20.0]                          # a tunnel far below is not where this road goes on
+    assert bridges.ends_to_ground(P, N, z, s, {0: 2, 1: 1}, ground, mouths=far)[2][-1] > 622.7
+
+
 def bent(r, tlm):
     a = np.linspace(0, 1.2, 40)
     N = np.column_stack([np.cos(a), np.sin(a)])

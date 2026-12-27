@@ -528,7 +528,6 @@ def stazione(m, d, A, z):
         tile_roof(m, d, O, g + h, g + h + (3.6 if c else 1.6), (126, 84, 66), over=0.9 if c else 0.5, kind="hip", trim=(110, 82, 62))
     s = sides(P)[facing(P, "S")]
     flat_sign(m, d, A, Side((276.0, 67.4), (303.0, 67.4)), 13.5, g + 6.65, 5.4, 0.85, "st_nome", 0.1, (24, 44, 122))
-    k.car(m, d, A, 270, 61, z(270, 61), 0, (150, 24, 30))
 
 
 BUILDINGS = [

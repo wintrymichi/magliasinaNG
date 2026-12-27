@@ -102,6 +102,16 @@ def test_smooth_and_joined():
     assert np.abs(Q[:, 1] - 0.3).max() < 0.08 and (S[:, 1, 1] > 0.99).all()
 
 
+def test_no_rail_in_a_bank():
+    """From x = 30 to 60 the ground rises 0.8 m over the edge of the road: the rail lay in it, now it is open there."""
+    def ground(x, y):
+        up = (np.asarray(x) > 30) & (np.asarray(x) < 60) & (np.asarray(y) > 0.1)
+        return height(x) - 0.05 + np.where(up, 0.85, -1.5 * (np.asarray(y) > 1.0))
+    P, R = rails(0, 32)
+    Q, _, _ = laid(rf.lay(world([strip(-10, 100, -6, 0)], ground=ground), P, R)[1])
+    assert not ((Q[:, 0] > 34) & (Q[:, 0] < 56)).any() and (Q[:, 0] < 28).sum() > 7 and (Q[:, 0] > 62).sum() > 7
+
+
 def test_off_the_asphalt():
     """A rail 0.6 m inside the asphalt goes to its edge; one that left the road comes back to it."""
     for y in (-0.6, 2.5):

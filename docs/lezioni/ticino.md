@@ -2308,7 +2308,128 @@ michi: motorways and bridges wrong and narrower than the roads, no signs, guard 
 - **A portal missing in a render**: `render3d` left out shapes whose position is more than 560 m away, and a tunnel is one shape placed at its middle
   (Vedeggio-Cassarate, 2.7 km). Fixed; the level was whole.
 - **Open (next update)**: footways under stations (Lugano 5923-6054, 1588 and 1695: "Unterfuehrung (mit Treppe)", 1m/2m Weg and 4 m wide) are not built
-  at all; pieces of the vault are missing where the service access meets the Vedeggio-Cassarate (7463, 4493).
+  at all.
+- **Underpasses that stuck out into the road or track over them (2026-12-26, for the version after v3.8)**: where 4.6 m of height did not fit, the box
+  was "built all the same", up to 1.2 m into what crosses it (38 places), and a street narrower than 4.6 m got none (4 places). Now a street's box
+  (from BOX_WAY) becomes lower first (never under 2.5 m), then steeper and lower (2.2 m, 22 %). The log line "too high for the road over it" tells what is left.
+- **Two underpasses side by side (2026-12-26)**: the cycle way beside the main road at Riazzino is a "4m Strasse" 6.3 m from it; its box, 1 m higher,
+  stood with a corner in the right lane (ti_0_2, 929, 20418). tunnels.side_by_side makes the narrower one slimmer (3 m at least) and moves it out; three such pairs
+  in all Ticino. drive_check did not see it: it follows the middle of the lane.
+- **Paving that climbed the rock (2026-12-26)**: on mountain roads the survey's road polygon reaches the foot of the cliff or lies a metre into it. Cells off the
+  carriageway take the smoothed ground (FILL_OFF, SUNK), there the rock: towers of asphalt up to 12 m at the edge (ti_1_6, 10451, 48280), 30 m spikes at the foot of a
+  dam (10863, 48275). network_mesh.off_the_cliff: paved cells on ground steeper than CLIFF keep to the nearest paving on flat ground, and rock does not bleed into
+  the smoothed ground in front. Tried on all of ti_1_6 with the zone's work files (zone_probe): steep cells halved, lanes changed by 0.37 m at most.
+  Not enough: the first zone built with it still had spikes 7 m high there. The cells were right, `not_sunk` lifted the mesh to the ground again: the cells on rock now count as `S.lane`.
+  Lesson: check the triangles (tile.py on the work files prints the surface along the lines), not only the raster.
+  Render trap: green blades beside a mountain road were the hill seen from INSIDE (the camera stood under the ground): read the .ter height at the camera first.
+- **Guard rails lying in the bank (2026-12-26)**: 750 m of the motorway at Maroggia (ti_1_m2, 8949, -9454), rails placed at the edge of the asphalt where the slope
+  starts right there: only the back of the beam showed. rails_fix opens the rail where the ground stands more than BURIED over the edge. To count them: height of the
+  .ter at each rail piece of forest/italy_guardrails_basic (254 of 9,871 in that zone).
+- **A ledge in front of a portal (2026-12-26)**: the paving of the survey runs on under the hill at a portal and is lifted to the ground over it (network_mesh, SUNK);
+  Tube.join took that for the road and the tunnel of Mergoscia started 1.2 m too high, with a step (ti_0_3, -3067, 23918). tunnels.no_ledge leaves such heights out.
+- A bar of concrete 0.5 m high beside the lane in front of an underpass (ti_1_1, 8228, 8667): the apron in front of the portal was a flat
+  plate as wide as the headwall on a yard that falls to one side. Its outer corners now lie down on the ground (`tunnels.apron_corners`).
+- A wedge of asphalt 5 m high in the lane under a bridge (Chiasso, ti_2_m3, 12880, -16763 and 12152, -16657): the strip of a motorway lane is wider than the
+  reach of its line (`heights` gives nan 7.3 m out); `strip_height` then took the nearest station of any line, the bridge's. In the zones: the nearest one of its own line.
+- Sheets of river water across a road tunnel (ti_1_3, 11575, 21943): the water of a stream follows the ground down into the cut of the underpass. `tunnels.cut_meshes`
+  now cuts the shapes of the group Water too.
+- A white hole between the hillside and the road over a shallow tube (Biaschina, ti_0_6, -1849, 47904, first game test of v38): `holes()` opens every
+  square that meets the shell, `cap()` closed only what lay beside the tube, so the hillside ended up to 1.5 m over the shell with nothing under its
+  edge. In a zone the cap now also covers the tube where the ground is higher than the shell, and comes down onto it. A test that looks from
+  straight above (highest up face on a grid) finds no hole there: look from the driver's eye. Caps no longer reach into ANY tube beside (`beside`).
+- **Walls of an upper road standing in the lane under it (2026-12-26, drive_check on the 87 zones)**: three causes. The side wall of a piece of paving that
+  belongs to the bridge (between two decks) went down to the ground through the lower lane (Chiasso, ti_2_m3, 13073, -16761): over a lane it now ends HANG m
+  under the piece, with an underside (`Network.over_a_lane`, `road_mesh.underside`). A sliver 1 cm wide had one corner on the lane and one on the deck, 6 m
+  higher (Castione, ti_2_3, 13067, 25790): `no_tongues`. A slip road beside the end of a bridge was "under the ground" by more than LANE_CUT, because the terrain
+  model there is the abutment, and was lifted onto it, 5 m (A13 at Roveredo, 12486, 25395): `under_a_bridge`.
+- Trying the paving of one place takes a minute, not a build: the work files of a zone (`zone_probe.txt`) and mesh_tile on the one or two tiles round the point.
+- **Portals on other roads (2026-12-26, drive_check)**: the tube of Mappo-Morettina started on the nearer one of the two one-way lines of its road, 2.7 m off
+  the middle, and a jamb stood in the other lane (`Outside`: a two-way tube starts between them). swissTLM3D ends the short tunnel of a house on the axis of the
+  street: 8 m of concrete across the street (ti_m1_2, -5494, 20733); `Tube.trim` moves the portal back into the hill, up to TRIM m. The class "Verbindung"
+  only joins the lines of one road and crosses it: never count it as a road that passes. A headwall under a bridge stood 1.7 m out of its carriageway (Chiasso, 12870, -16766): `low_heads`.
+- **Side roads that open into a gallery (Schoellenen, ti_m3_9, 2026-12-26)**: the carriageway of the Steglauitunnel was missing for 3 m over the mouth of a branch whose floor lies
+  0.2 m lower (`open_junction` took it for something standing in the branch); it stays now. A side road that ends inside a gallery without sharing a node with its line was a tunnel
+  of its own, with a headwall in the gallery and its cut through the floor: `tunnels.branches` joins it.
+- **What stands across a lane in the finished level (`lane_clear.py`, 2026-12-26)**: garden walls of the survey over an entrance, houses dressed again after `buildings_mesh.passages`
+  had opened them, tubs of the shops: some 80 places in 87 zones, each with a reason of its own. The step runs the drive check and cuts a gate where it finds a wall across a lane or
+  something low over it; only buildings, walls, fences and loose props, never roads, tunnels, stations or hand-made places. ti_1_0: 41 shapes changed, 3 min 40 s.
+- A lane 2.4 m under its line for 15 m (Co' d'Denta, ti_0_1 3971, 8570) had correct heights in the raster: `no_slivers`
+  gave the whole carriageway (70 m2) to the facet beside it. Cause: GEOS loses a whole piece of a MultiPolygon in a
+  NEGATIVE buffer with `join_style="mitre"`, so the piece looked like a tongue narrower than 0.45 m. Erode with round joins (the
+  exact result), use mitre only to grow. When a mesh is wrong and the raster is right, print the parts after each cut.
+- Trying `tunnels_step` on a `cp -al` copy writes into the original: `items.level.json`, `main.materials.json` and the pictures are written in place.
+  Copy those files first. The released .cdae shapes have their origin moved: never put a new .dae at the old shape's position.
+- **Where two tubes meet (`tunnels.crotch`, 2026-12-26)**: at the north fork of the Gotthard and at the service access of the Vedeggio-Cassarate one saw
+  green triangles, white splinters and teeth on the road. The tubes are cut out of each other in pieces of 0.25 m: gaps between the pieces showed the sky and the
+  ground, the feet of the walls (they go under the floor) kept their tips, whole walkway faces were missing between the two carriageways, painted lines were cut into
+  dashes. Now there is a skin behind the edge of the two vaults, a floor under everything, a wall across the wider side of the branch, and lines and walkways end at the
+  other's carriageway. To see it without a build: rebuild only the two tubes in a finished zone and look from inside, 5-40 m from the fork.
+- A headwall over whose portal a street passes ends 5 cm under it, without cornice, when the street lies on the slab of the box (Val Colla, ti_1_1, 8220, 8653: a bar
+  of concrete across the lane; `low_heads` stopped at the top of the shell and the cornice stood 0.3 m over that).
+- A bridge that ends at a tunnel's mouth is a dead end of the network (the tunnel is no line of it): `bridges.ends_to_ground` raised it to the ground
+  there, the hill over the portal (Mergoscia, ti_0_3, -3067, 23918: 2.4 m in front of the tube, deck sides across the old road). It now goes to
+  the tunnel's height (`tunnel_mouths`), and the headwall's wing ends at a road that passes beside the portal (`tunnels.heads_beside_roads`).
+- A street that the survey draws as a pavement was levelled with the main road beside it by `pavements` (Riazzino, ti_0_2, 928, 20408: the cycle road over the
+  underpass went down 2 m, its AI road hung in the air for 80 m, the tube of the small underpass was built at the height of the big one). `own_street`: 12 m
+  and more of a street at its own height on a pavement keep it. The network's paving was right: compare the level with `mesh_tile` first, then look which step moved it.
+- **A 2 m box across the Cantonale (Contone, ti_1_2 4088, 17714).** An underpass box was built although the street it "passes under" runs
+  at the height of its floor. `tunnels.street_through` measures the lowest street over the floor: under BOX_ABOVE (2 m) no box is built.
+- **The A2 5 m too low at Capolago, a step at the roundabout of Balerna (ti_1_m2 8770, -9935; 11311, -16186).** network_surface rejects the
+  terrain model beside a bridge (it falls to the valley), and then nothing held the road: only the smoothness. Now, at the end, the
+  rejected stations go to their swissTLM3D height (W_LOST 0.5, `lost_ground`). Not in every pass: a line pulled off its ground too early
+  rejects more of it. A weight of 0.01 moved nothing. The same fault: 11767, 22762 (Bellinzona, 3 m) and 4171, 10024 (Taverne, 5 m).
+- **The first version of it broke the A2 junction of Faido (ti_0_5 803, 44298: 56 m without a floor).** The junction is newer than the
+  terrain model, the two differ by 5-9 m on the ground that was kept too. Lines pulled that far counted as run away and went to swissTLM3D
+  whole, 5 m under the ground. Now: after `runaway`, only upwards (beside a bridge the terrain model falls, it does not rise), and not
+  where the ground kept within 40 m (LOST_NEXT) of the gap differs by more than LOST_AGREE, 1 m in the median (Balerna and Capolago 0.0,
+  Faido 2.1 to 5.5). The first limit, 6 m on the same line, left steps of 0.9 m across the arms of the roundabout (679, 44298).
+  Check a change of the heights on ti_0_5, ti_1_m2, ti_1_3 and ti_0_1.
+- **A bridge shorter than half the road it joins lies on that road** (`stubs`, W_STUB): its two ends share one height. At Balerna the road
+  surface of the roundabout stood 0.55 m over the decks, across six lanes. A link (Verbindung) on a deck too: the lane onto the A2 at Bellinzona
+  Nord (ti_1_3 10227, 22369) began 0.3 m under the edge of its roundabout. W_STUB 1 only halved the step, 30 closes it.
+- **A road on a deck that ends at the side of a wider one climbed on to its line (`arms`)**: the Cantonale met the edge of the ring of Bellinzona Nord 0.3 m
+  too low, both lanes (ti_1_3 10218, 22402). Its stations under the ring's width share the height of its end now (W_STUB).
+- **The headwall of a railway gallery stood 1 m into the Furka road (ti_m2_9 -16338, 73830)**: `heads_beside_roads` looked at road tubes only.
+  Then only at roads at the height of the floor: on the hairpin of the pass (ti_m5_8 -40448, 62297) the road runs 4.5 m over it, and the wall stood 3 m out of it.
+- **Left as they are**: a steep path that pulls the corner of a 3 m road up 0.5 m (ti_m2_2 -11308, 16532); `network_mesh` gives both one height there.
+- **drive_check outside the core of a zone**: the neighbour serves that ground, so look at the same place in the NEIGHBOUR's own check before calling it
+  harmless. The hole at Ascona was put aside as outside ti_m1_1; it was in the core of ti_m1_2 and real:
+- **The lake road fell 6 m at Ascona (ti_m1_2 -6590, 14558).** The step `pavements` lowered the pavement between it and the street under it, and with it the
+  corners of the asphalt that the pavement shares. The other way round north of Lugano (ti_1_0 7155, 5070): corners of the lower road 6 m up at the
+  pavement of the upper one, two spikes of asphalt in the lane. A pavement that moves more than KEEP leaves those corners now (`PavementLift.at`, zones only).
+- **A triangle missing in the road beside a gallery (Furka, ti_m2_9 -16338, 73830; the link over Mappo-Morettina, ti_m1_2 -6858, 18991, was NOT cured by it: a notch of 2 m
+  in its shoulder is left)**: `cut_meshes` took
+  a road's face out as soon as one corner lay in the tube's SHELL. For road shapes only the room between the walls counts now (`in_volume(clear=True)`).
+- **A plinth 0.5 m high across the passage under a house (Chiasso, ti_2_m3 12002, -16917)**: the gate of `lane_clear` began 0.3 m over the road (kerbs). In
+  houses it begins at the road (SILL). The top of the plinth was a face without a surface, too small for LEAST: such faces go.
+- A zip that is still being uploaded can be listed and give an empty folder: the check says FAILED, repeat it after some minutes.
+- **Left**: the A2's paving reaches 0.4 m from the line of the lane under it at Chiasso (12870, -16765: 0.6 m high for 7 m, the lane's other half is free):
+  the survey's border runs along that line. The outer 1-2 m of a hairpin (ti_m3_8 -23895, 60818) hang down to the lane 7 m under it: a survey strip
+  between the two is filled from both and pulls the road's edge along; the middle of the road is right.
+- **The ballast of a railway hung into the motorway tunnel under it (Piottino, ti_m1_7 -10311, 55113)**: `cut_meshes` cleared it only from underpass boxes,
+  now from every road tube. The side of an embankment over half the road beside its bridge (Dazio, -4895, 52954): `lane_clear` cuts railway shapes too.
+- **Two copies of my check script ran at once and deleted each other's folders**: 11 zones came out with "0 faults" that nobody had read, among them the
+  Piottino. One instance only (`flock`), a folder of its own, and FAILED where the log has no `drive_check: {` line.
+- **"All zones built" was said while ti_1_0 still ran**: a zip that is missing gives drive_check nothing to read and the comparison then prints "v39 0".
+  Count the zips in the draft against the 87 names before the check, and look for a Traceback in every log.
+- Tried and dropped: one height for two parallel carriageways whose widths overlap (a slip road beside the A13 at San Bernardino, ti_3_8, 24771, 60537 and
+  24642, 60433: steps of 0.6 to 1 m). The heights are right, swissTLM3D has them too (a street 1.8 m over the motorway was pulled down to it at 25080, 60504); it
+  is the class width that is too wide where a wall or a verge parts the two. A fix has to narrow the widths there.
+- **Ground under a tunnel floor**: lying 10 cm under it is not enough. The grass of a lawn layer grows through the asphalt (San Bernardino north), and the game draws the
+  ground coarser from afar, so it came up as a green band just inside the mouths. Squares all under the floor are holes now, the ones at its edge have the Asphalt layer.
+- **Passages under a station (passaggi.py, Lugano, 2026-12-26)**: the measures are in OpenStreetMap, not in swissTLM3D: footways and steps with `level`,
+  `step_count`, ramps with `incline`; swissTLM3D gives good heights only where a passage comes out (its 326.7 for the southern floor would need 50 steps, there are 28).
+  The wells painted on the platforms stood in the wrong places. `tunnels.Terrain` has to be read again after `stazioni_sotto.clear` (it writes the .ter), and
+  `clear` keeps every flight of steps that climbs over a deck (`landings`): the heap of paving of the survey in the northern exit went only with
+  a Deck that has `hi`. A deck with `ceil` cuts a wall only between floor and ceiling. To try it: copy (`cp -al`) of the released zone, 70 s.
+- **A wall across the lake road (Morcote, ti_1_m1, 5508, -7000, 2026-12-26)**: `Tube.under` measured the height of an underpass by the ground over it. Where
+  the road above stands on a bridge the ground lies on the floor of the way below: the box took its full 4.6 m and stood 1.6 m out of the
+  road. The roads over it count too now (`roads_over`). drive_check had said `void`, 8.5 m, in v3.7 already: a `void` of a main road is always to be looked at.
+- **Sky through the vault beside a service access (Vedeggio-Cassarate, 7463, 4493)**: `open_junction` dropped whole faces by their middle, and the ground
+  closed round the branch stood across the main tube. `carve` cuts them in 0.25 m pieces; the branch ends on the wall of the tube (margin 0) and the
+  opening in that wall is 0.2 m smaller than the branch, or a slit of sky stays all round it.
+- **Trying `tunnels` on a released zone**: it reads Collada and a released level has .cdae. A small script that reads the .cdae through `cdae.py`, keeps only
+  the lines near one place and stores what the step would cut for the render does it in 45 s instead of a 3 h build.
 
 About 25 houses from Piazza Luini to Villa Ciani: `lugano_vela.py` (Piazza Luini, Riva Vela), `lugano_manzoni.py` (Piazza Rezzonico, Piazza
 Manzoni, the Casino, Villa Ciani), `lugano_riva.py` (shared helpers and the step). 113,000 triangles, zone ti_1_0 only.
@@ -2751,6 +2872,10 @@ Zone **ti_0_m1**, `ti_0_m1 steps=morcote` in beamng/swap/list.txt. Group shapes 
 - **The joints have fixed heights** (`LEAN`, `WALKS`, `YARDS` in diga_verzasca.py), measured on the ti_0_3.zip of the draft
   `ticino-zones-v38` (2026-12-25 14:30Z, sha256 b5a902d0), so the swap on that zip needs nothing. After a later rebuild of ti_0_3 with `network_mesh.off_the_cliff` (branch claude/project-thread-qm6i3u) the lanes move by centimetres but the lay-bys at both
   ends may move more: measure the three tables again on the rebuilt zone before running the step, then render both ends.
+  Done for `ticino-zones-v39` (2026-12-27): the lanes moved by 1 cm at the joints (`LEAN`, `WALKS` stay), the right bank's lay-by is flat now, 0.1 to
+  0.4 m lower at its outer end (`YARDS` changed). So the step fits v39, no longer v38. How: heights of the road shapes of both zones at the
+  points of the tables (`cdae.finest_meshes`, `polar`), then the swap on a local copy, drive_check and four renders.
+- Cameras given in the dam's own (angle, offset) end up inside the hill beyond 135 degrees: the road does not follow the circle there.
 
 ## The lake road of Lugano by hand (2026-12-25, step `lugano_riva`; renders and tests only, not seen in the game)
 

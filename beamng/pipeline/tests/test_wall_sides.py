@@ -93,3 +93,13 @@ def test_no_kerb_of_a_subway_wall_across_the_road_over_it(monkeypatch):
     assert not walls.kerb_across(V, np.array([304.0, 304.0, 306.0]), way, F)      # under the road, or beside it
     monkeypatch.setattr(walls, "ZONE", None)
     assert not walls.kerb_across(V, np.array([305.2, 305.2, 304.0]), way, F)      # the Malcantone as it was
+
+
+def test_no_carriageway_goes_to_the_facet_beside_it():
+    """Co' d'Denta (ti_0_1, 3971, 8570): a mitred negative buffer of GEOS loses the larger of these two pieces."""
+    small = [(38.92, 18.15), (34.5, 14.2), (34.5, 15), (33.31, 16.28), (36.86, 21), (39.89, 21)]
+    lane = [(4.3, 4.41), (5.53, 10.56), (3.73, 12.81), (0, 13.84), (0, 17.89), (11.49, 15.86), (6.91, 4.12)]
+    road = shapely.MultiPolygon([shapely.Polygon(small), shapely.Polygon(lane)])
+    low = shapely.box(-5, -5, 45, 25).difference(road)
+    out = dict((k, g) for g, k in nm.no_slivers([(road, 1), (low, 2)]))
+    assert abs(out[1].area - road.area) < 1.0

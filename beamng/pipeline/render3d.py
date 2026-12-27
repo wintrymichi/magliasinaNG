@@ -25,6 +25,8 @@ Needs: pip install playwright (Chromium: PLAYWRIGHT_BROWSERS_PATH or `playwright
 import base64, glob, json, math, os, re, zlib
 import numpy as np
 from config import WORK
+from level_shapes import plain
+import cdae
 import render3d_models
 import render3d_textures
 
@@ -344,8 +346,26 @@ def _first_geometry(s):
     return s if i < 0 else s[:i]
 
 
+def _read_cdae(path):
+    """[(material, triangles (k, 3, 3), uvs (k, 3, 2), normals (k, 3, 3))] of a compiled shape's finest detail, wound as
+    in a DAE. Its vertex colours are not read."""
+    d = cdae.read(path)
+    out = []
+    for m in cdae.finest_meshes(d):
+        a = cdae.mesh_arrays(m)
+        ix = a["indices"].astype(np.int64)
+        for first, count, flags in a["primitives"]:
+            i = ix[first:first + count].reshape(-1, 3)[:, ::-1]           # (clockwise in the engine)
+            uv = a["tverts"][i].astype(np.float64)
+            uv[..., 1] = 1.0 - uv[..., 1]
+            out.append((d["materials"][flags & cdae.PRIM_MATERIAL_MASK]["name"], a["verts"][i], uv, a["norms"][i]))
+    return out
+
+
 def _read_dae_parts(path):
-    """[(material, triangles (k, 3, 3), uvs (k, 3, 2) or None, vertex colours (k, 3, 3) or None)] of a DAE."""
+    """[(material, triangles (k, 3, 3), uvs (k, 3, 2) or None, vertex colours (k, 3, 3) or None)] of a DAE or .cdae."""
+    if path.endswith(".cdae"):
+        return [(m, t, uv, None) for m, t, uv, _ in _read_cdae(path)]
     s = _first_geometry(open(path, encoding="utf-8").read())
 
     def arr(i):
@@ -375,8 +395,14 @@ def _read_dae(path, factors=None):
     material or the vertex colours), the normals of their corners (k, 3, 3) as the DAE has them and
     the material of every triangle (k,). factors: {material: colour factor} for the materials
     MAT_COLORS does not know (v3.0)."""
-    s = _first_geometry(open(path, encoding="utf-8").read())
     factors = factors or {}
+    if path.endswith(".cdae"):
+        P = [(m, t, n) for m, t, _, n in _read_cdae(path) if len(t)] or [("", np.zeros((0, 3, 3)), np.zeros((0, 3, 3)))]
+        cols = [np.broadcast_to(np.array(mat_color(plain(m), factors.get(m)), np.float32), t.shape) for m, t, _ in P]
+        return (np.concatenate([t for _, t, _ in P]).astype(np.float32), np.concatenate(cols),
+                np.concatenate([n for _, _, n in P]).astype(np.float32),
+                np.concatenate([np.full(len(t), m, object) for m, t, _ in P]))
+    s = _first_geometry(open(path, encoding="utf-8").read())
 
     def arr(i):
         m = re.search(r'<float_array id="%s" count="\d+">([^<]*)</float_array>' % i, s)

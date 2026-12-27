@@ -20,6 +20,7 @@ WALK = 1.05                 # m beside the carriageway up to the tube's wall (tu
 HIGH = 5.8                  # m over the road: the vault (tunnels: ROAD_CLEARANCE + 0.9), into its concrete a little
 DEEP = 0.4                  # m under it
 PIECE = 20.0                # m of way cut as one box: over that a road falls or climbs too much
+NOTHING = 1e-3              # m2, a face without a surface
 LEAST = 0.02                # m2 of a face inside the way, or it stays as it is
 PLAIN = 2.0                 # m, least width of a way (paths and galleries for mining stay as they are)
 GROUPS = ("/shapes/buildings/",)
@@ -56,6 +57,9 @@ def opened(boxes, tree):
         keep, src, P, UV, tri = np.ones(len(T), bool), [], [], [], []
         f, b = tree.query(shapely.box(lo[:, 0], lo[:, 1], hi[:, 0] + 1e-6, hi[:, 1] + 1e-6))
         for i in np.unique(f):
+            if area(X[i][None]) < NOTHING:     # three corners on one line, as long as the house: drive_check still ran into it
+                keep[i] = not any(hi[i, 2] > boxes[j][1] and lo[i, 2] < boxes[j][2] for j in b[f == i])
+                continue
             left = X[i][None]
             for j in b[f == i]:
                 band, zb, zt = boxes[j]
@@ -65,6 +69,7 @@ def opened(boxes, tree):
             if area(X[i][None]) - area(left) < LEAST:         # it only touches the edge of the way: cut there in an earlier run
                 continue
             keep[i] = False
+            left = left[[area(t[None]) >= NOTHING for t in left]]
             if len(left):                       # the pieces take the place on the texture they had
                 e1, e2 = X[i, 1] - X[i, 0], X[i, 2] - X[i, 0]
                 G = np.linalg.inv([[e1 @ e1, e1 @ e2], [e1 @ e2, e2 @ e2]])

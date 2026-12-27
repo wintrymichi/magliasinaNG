@@ -19,3 +19,18 @@
 2026-12-25T22:20:00Z ti_0_6: the cantonal road over the railway in the Biaschina was under the mound of the tube: finishing steps
 2026-12-25T22:45:00Z ti_1_0 ti_1_m1 ti_m1_6 ti_2_m3: roads and tracks under the mounds of short tunnels: finishing steps
 2026-12-25T22:47:00Z ti_m1_8 ti_m2_2: the same
+2026-12-25T23:20:00Z ti_m1_2: streets of Locarno under the mound of the railway tunnel: finishing steps
+2026-12-25T23:58:00Z ti_1_m1: the box of an underpass stood across the lake road at Morcote: finishing steps
+2026-12-26T07:45:00Z ti_2_m3 ti_1_1 ti_1_3 ti_1_6: a try of the next version (v39) from the start
+2026-12-26T09:08:00Z ti_0_2 ti_m1_2 ti_2_3 ti_0_5 ti_1_m2 ti_1_2 ti_3_7 ti_0_3: second try of v39 (walls over lanes, portals) from the start
+2026-12-26T09:59:00Z ti_1_3 ti_0_1 ti_1_6 ti_m3_9 ti_1_0 ti_3_8: third try of v39 (lane_clear, tunnel branches, cliffs, lost carriageways) from the start
+2026-12-26T12:28:00Z the 75 zones of v39 that run 51938686785 (at most 12 at once) has not begun, from the start: that run is stopped after its first 12
+2026-12-26T18:40:00Z ti_0_5 ti_1_3 from the start: the A2 junction of Faido (terrain older than the road), the roundabout of Bellinzona Nord
+2026-12-26T18:35:00Z ti_m2_9, finishing steps only: the headwall of the railway gallery beside the Furka road
+2026-12-26T20:53:40Z ti_1_m2 ti_0_5 ti_m3_4 from the start: roundabouts of Balerna and Faido, heights beside rejected terrain
+2026-12-26T20:54:33Z ti_m1_2 ti_2_m3 ti_m2_9, finishing steps only: Ascona lake road, Chiasso passage, road beside the Furka gallery
+2026-12-26T21:22:18Z ti_m1_7 ti_m5_8, finishing steps only: railway ballast in the Piottino tunnel and over the road at Dazio, headwall in the Furka road
+2026-12-26T21:38:49Z ti_1_3 from the start: the Cantonale onto the roundabout of Bellinzona Nord
+2026-12-26T21:56:07Z the other 79 zones, finishing steps only: asphalt corners that went up or down with a pavement (Ascona, north of Lugano), edges beside galleries, railway ballast
+2026-12-26T23:02:55Z ti_m5_8, finishing steps only: the headwall of the railway in the hairpin of the Furka pass
+2026-12-27T02:23:07Z ti_2_9, finishing steps only: its upload timed out

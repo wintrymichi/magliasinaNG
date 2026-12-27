@@ -39,3 +39,18 @@ def test_ground_a_little_over_the_road_goes_under_it():
 def test_a_railway_keeps_its_ballast():
     ter = ground(np.full((60, 60), 10.1))
     assert tunnels.clear_floor(tube("rail"), ter) == 0
+
+
+def test_no_lawn_and_no_coarse_ground_under_the_floor(monkeypatch):
+    monkeypatch.setattr(tunnels, "ZONE", {"name": "test"})
+    ter = ground(np.full((60, 60), 10.05))
+    tb = tunnels.Tube("road", {"OBJEKTART": "6m Strasse"}, [[30, 30, 10.0], [30, 60, 10]])
+    tb.live = [False, False]
+    ter.sample = lambda x, y: np.full(np.shape(x), 9.9)
+    ter.layers = ["Grass", "Asphalt"]
+    ter.lay = np.zeros(ter.h.shape, np.uint8)
+    tunnels.clear_floor(tb, ter)
+    assert (ter.lay == 1).any() and (ter.lay == 0).any()
+    R, C = tunnels.holes(tb, ter)
+    s, n, _ = tb.local(np.column_stack([ter.x0 + (C + 0.5) * ter.sq, ter.y0 + (R + 0.5) * ter.sq]))
+    assert len(R) and np.abs(n).max() < tb.hw and s.min() > tb.s[0] and s.max() < tb.s[-1]

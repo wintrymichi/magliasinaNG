@@ -48,10 +48,10 @@ class Flat:
         return np.where((y > 12) & (y < 28), 500.0 + self.up, 500.5)
 
 
-def box(length=40.0, art="3m Strasse"):
+def box(length=40.0, art="3m Strasse", wide=3.6):
     # chain() keeps the cross-section in columns 3 to 5: carriageway, gallery, underpass
     y = np.linspace(0, length, 9)
-    Q = np.column_stack([0 * y, y, 0 * y + 500, 0 * y + 3.6, 0 * y, 0 * y + 1])
+    Q = np.column_stack([0 * y, y, 0 * y + 500, 0 * y + wide, 0 * y, 0 * y + 1])
     return tunnels.Tube("road", {"OBJEKTART": art}, Q)
 
 
@@ -66,6 +66,39 @@ def test_an_underpass_stays_under_the_road_over_it():
     tb = box(30.0)                                          # and here its ends are too near
     tb.under(Flat(1.8))
     assert tb.sticks > tunnels.BOX_STICKS
+    # the road over it stands on a bridge, the ground lies on the floor (Morcote): it is the road that says how high
+    road = np.column_stack([np.arange(-20.0, 21.0), np.full(41, tb.P[len(tb.s) // 2, 1]), np.full(41, 503.3), np.full(41, 6.8)])
+    high, low = box(10.0), box(10.0)
+    road[:, 1] = high.P[len(high.s) // 2, 1]
+    high.under(Flat(0.0))
+    low.under(Flat(0.0), road)
+    assert high.crown > 4.5 and 500.0 + low.crown + low.shell <= 503.3
+
+
+def test_a_street_gets_a_lower_underpass_before_none():
+    way, street, lorry = box(30.0), box(30.0, "4m Strasse", 4.4), box(26.0, "6m Strasse", 7.0)
+    way.under(Flat(2.4))
+    street.under(Flat(2.6))
+    lorry.under(Flat(4.8))
+    assert way.sticks > tunnels.BOX_STICKS and way.crown == tunnels.BOX_CROWN[0]
+    assert street.sticks <= tunnels.BOX_STICKS and street.crown >= tunnels.BOX_LOW - 0.01
+    assert lorry.sticks <= tunnels.BOX_STICKS and lorry.crown > 3.0      # no lower than it has to be
+    grade = np.abs(np.diff(street.floor) / np.diff(street.s)).max()
+    assert grade <= tunnels.BOX_SINK_LOW + 0.01
+
+
+def test_two_boxes_side_by_side_leave_each_other_room():
+    road, way = box(20.0, "6m Strasse", 7.0), box(20.0, "4m Strasse", 4.6)
+    way.P[:, 0] += 6.3
+    way.turn()
+    assert tunnels.side_by_side([road, way]) == [way]
+    inner = np.abs(way.P[:, 0]).min() - way.hw
+    assert inner >= road.hw + tunnels.TWIN_GAP - 0.01 and 2.99 <= way.cw < 4.6 and road.cw > 6.99
+    assert tunnels.side_by_side([road, way]) == []          # done once
+    far = box(20.0, "4m Strasse", 4.6)
+    far.P[:, 0] += 12.0
+    far.turn()
+    assert tunnels.side_by_side([road, far]) == []
 
 
 class Beside:
@@ -98,6 +131,18 @@ def test_a_tube_starts_beside_the_road_over_its_mouth():
     tb = portal()                                                       # nothing over it: as it was
     tb.room(Beside(wall=-50.0))
     assert tb.room_at == [None, None] and abs(tb.P[0, 0]) < 1e-6 and tb.half[0] == 4.5
+
+
+def test_a_ledge_in_front_of_a_portal_is_no_road():
+    zs = np.r_[np.full(4, 621.9), np.full(10, 620.6)]                   # the paving under the hill, then the road
+    tunnels.no_ledge(zs, 620.4)
+    assert np.isnan(zs[:4]).all() and (zs[4:] == 620.6).all()
+    zs = np.r_[np.full(4, 620.5), np.full(10, 622.0)]                   # here the far one is another road
+    tunnels.no_ledge(zs, 620.4)
+    assert (zs[:4] == 620.5).all()
+    zs = 500.0 + 0.12 * tunnels.AHEAD                                   # a slope
+    tunnels.no_ledge(zs, 500.0)
+    assert np.isfinite(zs).all()
 
 
 def test_the_strip_of_a_road_over_a_tube():
@@ -244,3 +289,27 @@ def test_a_road_tunnel_fits_under_the_tracks_of_a_station():
     far = tunnels.Tube("road", {"OBJEKTART": "4m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
     far.under_roads(track + [0, 0, 30, 0], High())          # deep under them: a vault
     assert not far.low and far.crown > 5
+
+
+def test_a_branch_opens_the_vault_no_more_than_its_width():
+    """The Vedeggio-Cassarate (ti_1_0, 2026-12-25): whole faces of the vault went where the service access opens into it."""
+    y = np.linspace(-6, 6, 7)
+    branch = tunnels.Tube("road", {"OBJEKTART": "3m Strasse"}, np.column_stack([0 * y, y, 0 * y + 500]))
+    x, z = 30.0, 512.0                                      # a wall 60 m long across the branch, in two faces
+    wall = np.array([[[-x, 0, 499], [x, 0, 499], [x, 0, z]], [[-x, 0, 499], [x, 0, z], [-x, 0, z]]], float)
+    left, n = tunnels.carve(wall, [branch])
+    area = np.linalg.norm(np.cross(left[:, 1] - left[:, 0], left[:, 2] - left[:, 0]), axis=1).sum() / 2
+    inside = 2 * branch.hw * branch.crown
+    assert n and 60 * 13 - 1.1 * inside < area < 60 * 13 - 0.6 * inside
+    far = wall + [0, 100, 0]
+    assert tunnels.carve(far, [branch])[1] == 0 and len(tunnels.carve(far, [branch])[0]) == 2
+
+
+def test_an_apron_lies_down_on_a_yard_that_falls_away():
+    class Yard:
+        def sample(self, x, y):
+            return np.asarray(x) * 0.1
+
+    import tunnels
+    low, high, deep = tunnels.apron_corners([np.array([-4.0, 0, 0]), np.array([4.0, 0, 0]), np.array([-40.0, 0, 0])], Yard())
+    assert abs(low[2] + 0.43) < 1e-9 and high[2] == 0 and deep[2] == -tunnels.APRON_DROP
