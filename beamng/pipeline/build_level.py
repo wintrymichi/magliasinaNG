@@ -1181,6 +1181,7 @@ FINISH = [
     ("tamaro_linea", "rivera_linea", "linea_step", {"report": True}),   # the ropes, pylons and cabins of that gondola up to Alpe Foppa (two zones)
     ("gandria", "gandria", "gandria_step", {"report": True}),   # Gandria by hand: the houses in the water, San Vigilio, the landing stage and its terraces
     ("biasca", "biasca", "biasca_step", {"report": True}),   # Biasca by hand: San Pietro e Paolo, San Carlo, the houses along Via Lucomagno
+    ("giornico", "giornico", "giornico_step", {"report": True}),   # Giornico by hand: the two stone bridges, San Nicolao
     ("san_salvatore", "san_salvatore", "salvatore_step", {"report": True}),   # the funicular of Monte San Salvatore by hand, from Paradiso to the top, and the summit (two zones)
     ("paradiso", "paradiso", "paradiso_step", {"report": True}),   # Paradiso by hand: the lake front with its hotels and the fountain, the railway station
     ("ospedale_civico", "ospedale_civico", "ospedale_civico_step", {"report": True}),   # Lugano by hand: the Ospedale Civico, the heart centre, the helicopter pad
