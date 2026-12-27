@@ -1,0 +1,71 @@
+# Freely licensed photos (foto_libere.py) and open survey data (site_survey.py) of Corippo and Sonogno in the Verzasca valley,
+# to model the two villages by hand (2026-12-27): zips on the DRAFT release "foto-corippo-sonogno" (not public, never in git).
+# Started by beamng/verifica/verzasca_paesi/foto_stamp.txt.
+name: foto corippo sonogno (free photos and survey)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-pejh1v]
+    paths:
+      - beamng/verifica/verzasca_paesi/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-corippo-sonogno
+
+jobs:
+  tag:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  # one search a job: Wikimedia Commons answers 429 to many questions from one address
+  foto:
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        p:
+          - {n: dati_corippo, x: -2665, y: 27109, h: 220}
+          - {n: dati_sonogno, x: -7042, y: 39850, h: 380}
+          - {n: corippo, x: -2665, y: 27109, r: 150, o: 160, c: "Corippo+"}
+          - {n: corippo2, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo Verzasca"}
+          - {n: corippo3, x: -2665, y: 27109, r: 10, o: 20, c: "search:Corippo"}
+          - {n: sonogno, x: -7042, y: 39850, r: 120, o: 240, c: "Sonogno+"}
+          - {n: sonogno2, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno Verzasca"}
+          - {n: sonogno3, x: -7042, y: 39850, r: 10, o: 20, c: "search:Sonogno"}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/pipeline
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Fetch
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          N: ${{ matrix.p.n }}
+          X: ${{ matrix.p.x }}
+          Y: ${{ matrix.p.y }}
+          H: ${{ matrix.p.h }}
+          R: ${{ matrix.p.r }}
+          O: ${{ matrix.p.o }}
+          C: ${{ matrix.p.c }}
+        run: |
+          case "$N" in
+            dati_*) python site_survey.py "$RUNNER_TEMP/$N" "$X" "$Y" "$H" "$H" ;;
+            *) python foto_libere.py "$RUNNER_TEMP/$N" "$X" "$Y" "$R" "$O" "$C" || true ;;
+          esac
+          cd "$RUNNER_TEMP" && zip -qr0 "$N.zip" "$N" && ls -la "$N.zip" && gh release upload "$TAG" "$N.zip" --clobber
