@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Malcantone for BeamNG.drive</title>
-<meta name="description" content="A free BeamNG.drive map of 58.6 km² of the Malcantone, Canton Ticino: every real road, trail and building between Lake Lugano and the Italian border, built from Swiss survey data.">
+<title>Ticino for BeamNG.drive</title>
+<meta name="description" content="A free BeamNG.drive map of all of Canton Ticino at 1:1, from Chiasso to the Gotthard: real roads, houses and mountains, built from Swiss survey data. Also: the Malcantone, the finished map of its south-west corner.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Malcantone for BeamNG.drive">
-<meta property="og:title" content="Malcantone for BeamNG.drive">
-<meta property="og:description" content="A free BeamNG.drive map of 58.6 km² of the Malcantone, Canton Ticino: every real road, trail and building between Lake Lugano and the Italian border, built from Swiss survey data.">
-<meta property="og:image" content="https://wintrymichi.ch/img/overview-novaggio-miglieglia.jpg">
+<meta property="og:site_name" content="Ticino for BeamNG.drive">
+<meta property="og:title" content="Ticino for BeamNG.drive">
+<meta property="og:description" content="A free BeamNG.drive map of all of Canton Ticino at 1:1, from Chiasso to the Gotthard: real roads, houses and mountains, built from Swiss survey data. Also: the Malcantone, the finished map of its south-west corner.">
+<meta property="og:image" content="https://wintrymichi.ch/img/ticino-madonna-del-sasso.jpg">
 <meta property="og:url" content="https://wintrymichi.ch/">
 <link rel="canonical" href="https://wintrymichi.ch/">
 <link rel="alternate" hreflang="en" href="https://wintrymichi.ch/">
@@ -34,7 +34,7 @@
   /* can this browser draw the 3D model (home3d.js)? Known before the first paint, so the page does not jump */
   try { if (window.DecompressionStream && window.WebGL2RenderingContext) document.documentElement.classList.add('is-3d'); } catch (e) {}
 </script>
-<link rel="preload" href="model/terrain.bin?v=1" as="fetch" crossorigin>
+<link rel="preload" href="model/canton.bin?v=2" as="fetch" crossorigin>
 <link rel="stylesheet" href="fonts/fonts.css?v=3.1.2-3">
 <script>
   /* Google tag (gtag.js), GA4 G-9TX18W9YN3, on by default: consent.js loads gtag.js unless the visitor rejected it.
@@ -49,9 +49,9 @@
   gtag('config', 'G-9TX18W9YN3');
 </script>
 <script src="consent.js?v=3.6.1-3" defer></script>
-<script src="home3d.js?v=1" defer></script>
-<script src="i18n.js?v=3.6.3-3"></script>
-<link rel="stylesheet" href="style.css?v=3.6.3-3">
+<script src="home3d.js?v=2" defer></script>
+<script src="i18n.js?v=3.6.3-4"></script>
+<link rel="stylesheet" href="style.css?v=3.6.3-4">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="img/logo/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="img/logo/apple-touch-icon.png">
@@ -59,7 +59,7 @@
 <body>
 
 <header class="bar">
-  <a class="mark" href="./"><img src="img/logo/logo_cartello.svg" alt="MagliasinaNG" width="135" height="32"><span>Malcantone for BeamNG.drive</span></a>
+  <a class="mark" href="./"><img src="img/logo/logo_cartello.svg" alt="MagliasinaNG" width="135" height="32"><span>Ticino for BeamNG.drive</span></a>
   <nav class="pages" aria-label="Pages">
     <a data-i18n="header.1" href="./#new" aria-current="page">New in v3.6</a>
     <a data-i18n="header.8" href="./#roadmap">Roadmap</a>
@@ -93,15 +93,15 @@
     </div>
   </div></div>
   <section class="stage hero" data-stage="top">
-    <img class="flat" src="img/overview-novaggio-miglieglia.jpg" alt="In game: Novaggio, Miglieglia and the Alto Malcantone from the air" loading="lazy">
+    <img class="flat" src="img/ticino-madonna-del-sasso.jpg" alt="In game: the Madonna del Sasso above Locarno" loading="lazy">
     <div class="say">
-      <a data-i18n="ticino.0" class="plate incoming" href="#ticino">Ticino available (experimental)</a>
-      <h1 data-i18n="hero.1">Every road in the Malcantone, at 1:1.</h1>
-      <p data-i18n="hero.2">A free map for BeamNG.drive: 58.6 km² of Canton Ticino between Lake Lugano and the Italian border. Built from Swiss survey data, not modelled by hand.</p>
+      <a data-i18n="hero.plate" class="plate incoming" href="#ticino">Experimental version</a>
+      <h1 data-i18n="hero.1">All of Ticino, at 1:1.</h1>
+      <p data-i18n="hero.2">A free map for BeamNG.drive: the whole canton in the south of Switzerland, from Chiasso to the Gotthard. Built from Swiss survey data, with the best-known places modelled one by one.</p>
       <div class="actions">
-      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
-      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
-      <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Manual install <small>1 zip, 1.9 GB</small></a>
+      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">The Malcantone on a Mac <small>with BeamMac, step by step</small></a>
+      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Ticino and Malcantone</small></a>
+      <a data-i18n="hero.mal" class="btn" href="#malcantone">The Malcantone <small>the stable map, 1.9 GB</small></a>
       <a data-i18n="hero.demo" class="btn" href="demo.html">Try it in the browser <small>drive in Magliaso</small></a>
     </div>
       <p class="more">
@@ -110,6 +110,55 @@
       <a class="ico-instagram" data-i18n="hero.insta" href="https://www.instagram.com/beamng.ticino/" target="_blank" rel="noopener">Follow on Instagram</a>
       <a class="ico-discord" data-i18n="hero.discord" href="https://discord.gg/hsNutadgVh" target="_blank" rel="noopener">Community Discord</a>
     </p>
+    </div>
+  </section>
+  <section class="stage" data-stage="canton">
+    <div class="say">
+      <h2 data-i18n="canton.h">From Chiasso to the Gotthard.</h2>
+      <p data-i18n="canton.p">All 2,812 km² of the canton in a single map. The ground, the towns and the woods load around the car while you drive, and you can start from 452 places.</p>
+    </div>
+  </section>
+  <section class="stage" data-stage="races">
+    <div class="say">
+      <h2 data-i18n="races.h">12 hill climbs, 10 rally stages.</h2>
+      <p data-i18n="races.p">Against the clock up the Tremola, Monte Brè or the Alpe di Neggia (red), and on the stages of the Rally del Ticino (blue). You start them from the map in the game or from the launcher.</p>
+    </div>
+  </section>
+  <section id="ticino" class="places">
+    <div class="wrap-wide">
+      <h2 data-i18n="places.h">The places you know.</h2>
+      <p class="lede" data-i18n="places.p">Roads, houses and trees stand where the survey found them. About fifty places were then modelled one by one, from castles to stations. These pictures are taken in the game.</p>
+      <div class="mosaic">
+      <figure class="w"><img src="img/ticino-madonna-del-sasso.jpg" srcset="img/ticino-madonna-del-sasso_s.jpg 800w, img/ticino-madonna-del-sasso.jpg 1600w" sizes="(max-width: 900px) 100vw, 62vw" width="1600" height="900" loading="lazy" alt="In game: Madonna del Sasso, Locarno"><figcaption>Madonna del Sasso, Locarno</figcaption></figure>
+      <figure class="t"><img src="img/ticino-castelgrande.jpg" srcset="img/ticino-castelgrande_s.jpg 600w, img/ticino-castelgrande.jpg 810w" sizes="(max-width: 900px) 100vw, 30vw" width="810" height="1100" loading="lazy" alt="In game: Castelgrande, Bellinzona"><figcaption>Castelgrande, Bellinzona</figcaption></figure>
+      <figure class="w"><img src="img/ticino-ponte-dei-salti.jpg" srcset="img/ticino-ponte-dei-salti_s.jpg 800w, img/ticino-ponte-dei-salti.jpg 1600w" sizes="(max-width: 900px) 100vw, 62vw" width="1600" height="900" loading="lazy" alt="In game: Ponte dei Salti, Lavertezzo"><figcaption>Ponte dei Salti, Lavertezzo</figcaption></figure>
+      <figure class="h"><img src="img/ticino-gottardo.jpg" srcset="img/ticino-gottardo_s.jpg 800w, img/ticino-gottardo.jpg 1600w" sizes="(max-width: 900px) 100vw, 45vw" width="1600" height="900" loading="lazy" alt="In game: Passo del San Gottardo"><figcaption>Passo del San Gottardo</figcaption></figure>
+      <figure class="h"><img src="img/ticino-gandria.jpg" srcset="img/ticino-gandria_s.jpg 800w, img/ticino-gandria.jpg 1600w" sizes="(max-width: 900px) 100vw, 45vw" width="1600" height="900" loading="lazy" alt="In game: Gandria"><figcaption>Gandria</figcaption></figure>
+      </div>
+      <div class="cols">
+        <div>
+          <h3 data-i18n="ticino.h">Get Ticino</h3>
+          <p data-i18n="ticino.2">Open the <em>Ticino</em> tab of the launcher (Windows) and download all 87 zones, about 27 GB, or only the towns you choose. Keep about as much space again free on the disk.</p>
+          <div class="actions">
+            <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">The Malcantone on a Mac <small>with BeamMac, step by step</small></a>
+            <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Ticino and Malcantone</small></a>
+          </div>
+        </div>
+        <div>
+          <p data-i18n="ticino.3"><strong>It is an experimental version.</strong> Many places have not been checked in the game yet: expect missing pieces and short stutters. There is no AI traffic and no online play, and it runs on Windows only. <a href="https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly">Notes and known faults</a></p>
+          <p data-i18n="ticino.4"><strong>On a Mac or a less powerful PC, take the <a href="#malcantone">Malcantone</a>:</strong> it is smaller, finished and stable. On Windows you can keep both installed.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="malcantone" class="stage" data-stage="start">
+    <div class="say">
+      <h2 data-i18n="start.h">The Malcantone, where it began.</h2>
+      <p data-i18n="start.p">The Malcantone, west of Lugano, was the first map and is still the finished, stable one. It is a download of its own, and this is how it was made.</p>
+      <div class="actions">
+      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">The Malcantone on a Mac <small>with BeamMac, step by step</small></a>
+      <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Download the Malcantone <small>1 zip, 1.9 GB</small></a>
+      </div>
     </div>
   </section>
   <section class="stage" data-stage="map">
@@ -154,40 +203,17 @@
       <h2 data-i18n="build.game.h">The same road, in the game.</h2>
       <p data-i18n="build.game.p">The climb above Magliaso, in BeamNG.drive.</p>
       <div class="actions">
-      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
-      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
-      <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Manual install <small>1 zip, 1.9 GB</small></a>
+      <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">The Malcantone on a Mac <small>with BeamMac, step by step</small></a>
+      <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Ticino and Malcantone</small></a>
+      <a data-i18n="hero.manual" class="btn not-mac" href="download.html#manual">Download the Malcantone <small>1 zip, 1.9 GB</small></a>
     </div>
-      <p class="note-3d" data-i18n="build.note">The model you scrolled through is drawn from the data of the map itself, simplified for the web.</p>
+      <p class="note-3d" data-i18n="build.note">The model you scrolled through is drawn from the data of the two maps themselves, simplified for the web. Border of the canton: BFS, GEOSTAT.</p>
     </div>
   </section>
 </div>
 
-<section id="ticino" class="home-ticino">
-  <figure>
-    <img src="img/ticino-lugano-lake.jpg" srcset="img/ticino-lugano-lake_s.jpg 800w, img/ticino-lugano-lake.jpg 1600w" sizes="100vw" width="1600" height="562" loading="lazy" alt="In game: Lugano and its lake from the air">
-    <figcaption data-i18n="ticino.1">Lugano from the lake. In-game screenshot of the Ticino map.</figcaption>
-  </figure>
-  <div class="wrap">
-  <h2 data-i18n="ticino.0">Ticino available (experimental)</h2>
-  <div class="cols">
-    <div>
-      <p data-i18n="ticino.2">All of Canton Ticino in one map, from Chiasso to the Gotthard, with Lugano, Bellinzona, Locarno and Mendrisio. Open the <em>Ticino</em> tab of the launcher (Windows) and download all 87 zones, about 55 GB, or only the towns you choose. Keep about as much space again free on the disk.</p>
-      <div class="actions">
-        <a data-i18n="hero.mac" class="btn primary only-mac" href="download.html#mac">Install on a Mac <small>with BeamMac, step by step</small></a>
-        <a data-i18n="hero.3" class="btn primary not-mac" href="https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe">Download the launcher <small>Windows · Malcantone and Ticino</small></a>
-      </div>
-    </div>
-    <div>
-      <p data-i18n="ticino.3"><strong>It is an experimental version.</strong> Most places have not been checked in the game yet: expect missing pieces, short stutters and no AI traffic. In the Gotthard road tunnel some stretches have no road surface and the car falls through; the fix comes with the next update. <a href="https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly">Notes and known faults</a></p>
-      <p data-i18n="ticino.4"><strong>The Malcantone is still the finished, stable map.</strong> You can keep both installed.</p>
-    </div>
-  </div>
-  </div>
-</section>
-
 <section id="new" class="making wrap home-big">
-  <h2 data-i18n="new.1">New in v3.6</h2>
+  <h2 data-i18n="new.1">Malcantone: new in v3.6</h2>
   <div class="cols">
     <div class="intro">
       <p data-i18n="new.2">v3.6 repairs the ground and the roads of the whole map: one terrain instead of two grounds lying over each other, smooth asphalt and straight road lines. The map is one zip now, and it runs a little faster.</p>
@@ -214,10 +240,10 @@
   <p data-i18n="roadmap.2" class="lede">What is being worked on now and what comes after it. There are no dates: a step goes out when it has been measured in the game.</p>
   <ol class="road">
     <li class="now">
-      <span data-i18n="roadmap.3" class="tag">Done in v3.2</span>
-      <h3 data-i18n="roadmap.4">Performance</h3>
-      <p data-i18n="roadmap.5">Shipped in v3.2: precompiled shapes, a lighter collision mesh, grass in clumps, street objects as forest items. First load 135 s instead of 611 s, 1.1 GB less video memory, 3.3 GB less RAM, more fps on the same PC.</p>
-      <p data-i18n="roadmap.6" class="ref"><a href="https://github.com/wintrymichi/magliasinaNG/issues/31">#31</a></p>
+      <span data-i18n="roadmap.3" class="tag">In progress</span>
+      <h3 data-i18n="roadmap.4">Ticino, from experimental to finished</h3>
+      <p data-i18n="roadmap.5">Check the places one by one in the game, close the holes, make driving smoother, model more places by hand and bring AI traffic to the whole canton.</p>
+      <p data-i18n="roadmap.6" class="ref"><a href="https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly">Notes</a></p>
     </li>
     <li>
       <span data-i18n="roadmap.7" class="tag">In progress</span>

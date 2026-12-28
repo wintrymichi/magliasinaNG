@@ -1,14 +1,14 @@
-/* The 3D model of the home page. While the page scrolls through .journey, the Malcantone is taken apart and built again:
-   the outline on the map, the ground, the roads, the houses, the trees, then the drive from Magliaso to Pura at night, and
-   last a picture from the game. Plain WebGL 2, no library. The data are the level's own, thinned out (model/*.bin, made by
-   tools/make_model.py).
+/* The 3D model of the home page. It opens on all of Ticino (its relief, its main roads, the races). Then the page scrolls into the
+   Malcantone, which is taken apart and built again: the outline on the map, the ground, the roads, the houses, the trees, then the
+   drive from Magliaso to Pura at night, and last a picture from the game. Plain WebGL 2, no library. The data are the levels' own,
+   thinned out (model/*.bin, made by tools/make_canton.py and tools/make_model.py).
 
    Every <section class="stage" data-stage="..."> of .journey has a pose in POSES (where the camera looks and which layers are
    there); between two stages the poses blend. A script in the page's head sets the class is-3d on html when the browser can draw
    it; without that class (or when a file does not load: it is taken away) the page shows its pictures instead (style.css). */
 (function () {
   'use strict';
-  var root = document.documentElement, V = '1';
+  var root = document.documentElement, V = '2';
   var journey = document.querySelector('.journey'), canvas = document.getElementById('model');
   if (!journey || !canvas) return;
   var gl = window.DecompressionStream && canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -21,9 +21,13 @@
   var small = Math.min(screen.width, screen.height) < 700 || matchMedia('(pointer: coarse)').matches;
 
   /* az: from where the camera looks, degrees (0 = from the south); tilt: 90 = straight down; far: metres across the shorter side of the
-     window; at: the point looked at, metres from the middle of the model; up: 0 = flat, 1 = real heights; the layers 0..1 */
+     window; at: the point looked at, metres from the middle of the Malcantone; up: 0 = flat, 1 = real heights; the layers 0..1. canton,
+     towns and races belong to the model of all of Ticino, the other layers to the Malcantone (a pose without them has them at 0) */
   var POSES = {
-    top:     { az: -30, tilt: 29, far: 10000, at: [-150, 0],   up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 0, line: 1, names: 0, photo: 0 },
+    top:     { az: -24, tilt: 40, far: 84000, at: 'canton', up: 1.5,  colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 0, names: 0, photo: 0, canton: 1, towns: 1, races: 0 },
+    canton:  { az: 14,  tilt: 58, far: 106000, at: 'canton', up: 1.5,  colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 0, names: 0, photo: 0, canton: 1, towns: 1, races: 0 },
+    races:   { az: 34,  tilt: 40, far: 90000, at: 'canton', up: 1.5,  colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 0, names: 0, photo: 0, canton: 1, towns: 1, races: 1 },
+    start:   { az: -18, tilt: 44, far: 40000, at: [2600, 1500], up: 1.3, colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 1, names: 0, photo: 0, canton: 1, towns: 1, races: 0 },
     map:     { az: 0,   tilt: 89, far: 13200, at: [0, 0],        up: 0.02, colour: 0, roads: 0, houses: 0, trees: 0, night: 0, line: 1, names: 1, photo: 0 },
     ground:  { az: 24,  tilt: 30, far: 10800, at: [0, 0],     up: 1,    colour: 0, roads: 0, houses: 0, trees: 0, night: 0, line: 1, names: 0, photo: 0 },
     roads:   { az: 8,   tilt: 42, far: 10600, at: [0, 0],     up: 1,    colour: 0, roads: 1, houses: 0, trees: 0, night: 0, line: 1, names: 1, photo: 0 },
@@ -32,6 +36,7 @@
     drive:   { az: 0,   tilt: 24, far: 400,   at: 'car',         up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 1, line: 0, names: 0, photo: 0 },
     game:    { az: 0,   tilt: 16, far: 300,   at: 'car',         up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 1, line: 0, names: 0, photo: 1 }
   };
+  for (var key in POSES) ['canton', 'towns', 'races'].forEach(function (k) { if (!(k in POSES[key])) POSES[key][k] = 0; });
   var PAPER = [243, 240, 232], NIGHT = [13, 19, 30];
 
   /* ---- small maths ---- */
@@ -65,7 +70,7 @@
 
   /* ---- shaders ---- */
   var COMMON = 'precision highp float;precision highp int;\n' +
-    'uniform mat4 view;uniform vec2 res;uniform float up,night,colour,reveal,lake,dpr;uniform vec2 from;uniform vec3 eye;uniform vec4 car;\n';
+    'uniform mat4 view;uniform vec2 res;uniform float up,night,colour,reveal,lake,dpr,fade;uniform vec2 from;uniform vec3 eye;uniform vec4 car;\n';
   var LIGHT = 'const vec3 SUN=normalize(vec3(-.55,.45,.62));\n' +
     /* the two headlights as one cone on what lies in front of the car (car: x, y, z, heading) */
     'float beam(vec3 p){vec3 d=p-car.xyz;float l=length(d.xy);vec2 f=vec2(cos(car.w),sin(car.w));' +
@@ -73,9 +78,9 @@
     'vec3 dusk(vec3 c,vec3 p,float lit){vec3 n=c*vec3(.17,.23,.37)*(.4+.75*lit)+vec3(.008,.013,.026);' +
     'n+=c*vec3(1.5,1.32,.95)*beam(p);return mix(c*(.52+.56*lit),n,night);}\n';
   var S = {
-    ground: ['in float z;in vec4 n;uniform vec2 grid;uniform float side;centroid out vec3 p;centroid out vec3 nn;centroid out float k;' +
+    ground: ['in float z;in vec4 n;uniform vec2 grid,off;uniform float side;centroid out vec3 p;centroid out vec3 nn;centroid out float k;' +
       'void main(){int i=gl_VertexID;vec2 c=vec2(float(i%int(grid.x)),float(i/int(grid.x)))*side;' +
-      'float h=z;p=vec3(c,h);nn=n.xyz;k=n.w*127.;gl_Position=view*vec4(c,(h-lake)*up,1.);}',
+      'float h=z;p=vec3(c,h);nn=n.xyz;k=n.w*127.;gl_Position=view*vec4(c+off,(h-lake)*up,1.);}',
       'centroid in vec3 p;centroid in vec3 nn;centroid in float k;uniform sampler2D area;uniform vec2 size;uniform float marks;out vec4 o;\n' + LIGHT +
       'float lines(float h,float s,float w){float f=fwidth(h/s);float d=abs(fract(h/s-.5)-.5)/max(f,1e-5);return clamp(w+.5-d,0.,1.)*clamp(1.4-f*2.4,0.,1.);}\n' +
       'void main(){if(texture(area,p.xy/size).r<.5)discard;vec3 n=normalize(nn);n.xy*=up;n=normalize(n);' +
@@ -84,10 +89,10 @@
       'vec3 map=vec3(.925,.905,.85);vec3 real=vec3(.80,.815,.62);real=mix(real,vec3(.50,.57,.38),w);real=mix(real,vec3(.80,.775,.70),b);real=mix(real,vec3(.70,.66,.58),r);' +
       'vec3 c=mix(map,real,colour);c=mix(c,vec3(.56,.72,.78),water);' +
       'float m=max(lines(p.z,20.,.35)*.32,lines(p.z,100.,.7)*.62)*marks*(1.-water);' +
-      'c=dusk(c,p,mix(.86,lit,smoothstep(0.,.35,up)));c=mix(c,mix(vec3(.48,.35,.17),vec3(.2,.26,.36),night),m);o=vec4(c,1.);}'],
+      'c=dusk(c,p,mix(.86,lit,smoothstep(0.,.35,up)));c=mix(c,mix(vec3(.48,.35,.17),vec3(.2,.26,.36),night),m);o=vec4(c,1.)*fade;}'],
     side: ['in vec3 a;out vec3 p;void main(){p=a;gl_Position=view*vec4(a.xy,(a.z-lake)*up,1.);}',
       'in vec3 p;out vec4 o;void main(){float f=fract(p.z/25.);float l=smoothstep(.0,.06,f)*smoothstep(1.,.94,f);' +
-      'vec3 c=mix(vec3(.60,.55,.46),vec3(.74,.70,.61),l);c=mix(c,vec3(.07,.09,.14)*(.6+.4*l),night);o=vec4(c,1.);}'],
+      'vec3 c=mix(vec3(.60,.55,.46),vec3(.74,.70,.61),l);c=mix(c,vec3(.07,.09,.14)*(.6+.4*l),night);o=vec4(c,1.)*fade;}'],
     road: ['in vec2 q;in vec4 a,b;uniform vec3 wide;uniform vec2 real;uniform float lift;out float d;out float k;out vec3 p;out float e;' +
       'void main(){vec3 A=vec3(a.xy,(a.z-lake)*up+lift),B=vec3(b.xy,(b.z-lake)*up+lift);vec4 s=view*vec4(A,1.),t=view*vec4(B,1.);' +
       'if(s.w<1.||t.w<1.){gl_Position=vec4(2.,2.,2.,1.);return;}' +
@@ -95,8 +100,8 @@
       'k=a.w;float px=(k>1.5?wide.z:k>.5?wide.y:wide.x)*dpr;float m=(k>2.5?real.y*1.6:k>1.5?real.y:k>.5?real.x:0.)*res.y*view[1][1]/c.w;' +
       'px=max(px,m);e=px;c.xy+=(vec2(-u.y,u.x)*q.y+u*(q.x*2.-1.)*.35)*px/res*c.w;c.z-=c.w*.00035;p=mix(vec3(a.xyz),b.xyz,q.x);d=b.w;gl_Position=c;}',
       'in float d,k,e;in vec3 p;uniform vec4 ink,ink2;uniform float draw,glow;out vec4 o;\n' + LIGHT +
-      'void main(){if(d>draw&&k<2.5)discard;vec3 n=mix(vec3(.12,.13,.16),vec3(.30,.26,.20),k>1.5?1.:0.);if(k>2.5){o=vec4(mix(vec3(.44,.63,.71),vec3(.05,.08,.13),night)*clamp(e,0.,1.),clamp(e,0.,1.));return;}vec4 c=k>1.5?ink2:ink;' +
-      'vec3 r=mix(c.rgb,vec3(.12,.14,.19)+n*.2,night)+vec3(1.,.88,.62)*beam(p)*night*.95;r=mix(r,c.rgb,glow);o=vec4(r,c.a*(k<.5?.62:1.)*clamp(e,0.,1.));o.rgb*=o.a;}'],
+      'void main(){if(d>draw&&k<2.5)discard;vec3 n=mix(vec3(.12,.13,.16),vec3(.30,.26,.20),k>1.5?1.:0.);if(k>2.5){o=vec4(mix(vec3(.44,.63,.71),vec3(.05,.08,.13),night)*clamp(e,0.,1.),clamp(e,0.,1.))*fade;return;}vec4 c=k>1.5?ink2:ink;' +
+      'vec3 r=mix(c.rgb,vec3(.12,.14,.19)+n*.2,night)+vec3(1.,.88,.62)*beam(p)*night*.95;r=mix(r,c.rgb,glow);o=vec4(r,c.a*(k<.5?.62:1.)*clamp(e,0.,1.)*fade);o.rgb*=o.a;}'],
     house: ['in vec3 v;in vec4 a,b;in vec2 c;out vec3 p;out vec3 g;flat out float roof;flat out float id;' +
       'void main(){float t=clamp((reveal-distance(a.xy,from))/350.,0.,1.);t=1.-pow(1.-t,3.);float s=sin(b.x),k=cos(b.x);' +
       'vec2 q=vec2(v.x*a.z,v.y*a.w);g=vec3(q,0.);q=vec2(q.x*k-q.y*s,q.x*s+q.y*k)+a.xy;float h=v.z<.5?a.w*0.+b.w-1.5:v.z<1.5?b.y:b.z;' +
@@ -154,8 +159,8 @@
   }
 
   /* ---- the ground, the outline, the roads ---- */
-  var P = {}, M = {}, G = null, size = [0, 0], areaTex, climb = [], profile = null;
-  function heightAt(x, y) {
+  var P = {}, M = {}, G = null, Q = null, climb = [], profile = null;   // G: the ground of the Malcantone, Q: of all of Ticino
+  function heightAt(G, x, y) {
     var u = clamp(x / G.step, 0, G.nx - 1.001), v = clamp(y / G.step, 0, G.ny - 1.001), i = u | 0, j = v | 0, z = G.z, k = j * G.nx + i;
     u -= i; v -= j;
     return (z[k] * (1 - u) + z[k + 1] * u) * (1 - v) + (z[k + G.nx] * (1 - u) + z[k + G.nx + 1] * u) * v;
@@ -165,13 +170,14 @@
     for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) { z[j * nx + i] = d.z[j * q * d.nx + i * q]; c[j * nx + i] = d.cls[j * q * d.nx + i * q]; }
     d.nx = nx; d.ny = ny; d.step *= q; d.z = z; d.cls = c;
   }
-  function buildGround(d) {
+  /* the ground of a model with its cut edge; at: where its corner lies */
+  function surface(d) {
     var n = d.nx * d.ny, z = new Float32Array(n), h = 0, i, j, k;
-    for (i = 0; i < n; i++) { h += d.dz[i]; z[i] = h / 10; }
+    for (i = 0; i < n; i++) { h += d.dz[i]; z[i] = d.unit ? h * d.unit : h / 10; }
     d.z = z;
     if (small) thin(d, 2);
-    G = d; n = d.nx * d.ny; z = d.z;
-    size = [d.nx * d.step, d.ny * d.step];
+    d.at = d.at || [0, 0]; n = d.nx * d.ny; z = d.z;
+    var size = d.size = [d.nx * d.step, d.ny * d.step];
     // which cells touch the area: drawn on a small canvas, which is also the mask of the ground shader
     var c = document.createElement('canvas'), q = 2048 / Math.max(size[0], size[1]), r = d.ring;
     c.width = Math.ceil(size[0] * q); c.height = Math.ceil(size[1] * q);
@@ -182,8 +188,8 @@
     g.fillStyle = g.strokeStyle = '#fff'; g.fill();
     var px = g.getImageData(0, 0, c.width, c.height).data, m = new Uint8Array(c.width * c.height);
     for (i = 0; i < m.length; i++) m[i] = px[i * 4];
-    areaTex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, areaTex);
+    d.tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, d.tex);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, c.width, c.height, 0, gl.RED, gl.UNSIGNED_BYTE, m);
     [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]
@@ -205,17 +211,45 @@
         idx[t++] = k; idx[t++] = k + 1; idx[t++] = k + d.nx; idx[t++] = k + 1; idx[t++] = k + d.nx + 1; idx[t++] = k + d.nx;
       }
     }
-    P.ground = program('ground'); P.side = program('side'); P.road = program('road');
-    M.ground = [mesh(P.ground, { z: [z, 1], n: [nn, 4, true] }, idx.subarray(0, t)), t];
+    if (!P.ground) { P.ground = program('ground'); P.side = program('side'); P.road = program('road'); }
+    d.ground = [mesh(P.ground, { z: [z, 1], n: [nn, 4, true] }, idx.subarray(0, t)), t];
 
-    // the cut edge of the model, down to 60 m under the lake
-    var s = new Float32Array(r.length / 2 * 6), ringSeg = [];
+    // the cut edge of the model, down to 60 m under the lake (of Ticino: to 900 m under it)
+    var s = new Float32Array(r.length / 2 * 6), ringSeg = [], ax = d.at[0], ay = d.at[1], low = d.lake - (d.unit ? 900 : 60);
     for (i = 0; i < r.length / 2; i++) {
-      h = heightAt(r[i * 2], r[i * 2 + 1]);
-      s.set([r[i * 2], r[i * 2 + 1], h, r[i * 2], r[i * 2 + 1], d.lake - 60], i * 6);
+      h = heightAt(d, r[i * 2], r[i * 2 + 1]);
+      s.set([r[i * 2] + ax, r[i * 2 + 1] + ay, h, r[i * 2] + ax, r[i * 2 + 1] + ay, low], i * 6);
       if (i) ringSeg.push([r[i * 2 - 2], r[i * 2 - 1], r[i * 2], r[i * 2 + 1], 2, i / (r.length / 2)]);
     }
-    M.side = [mesh(P.side, { a: [s, 3] }), r.length];
+    d.side = [mesh(P.side, { a: [s, 3] }), r.length];
+    d.ringSeg = ringSeg;
+  }
+  function buildCanton(d) {
+    surface(d); Q = d;
+    var seg = [], at = 0, x = 0, y = 0, i, j, k = 0;
+    for (i = 0; i < d.line_n.length; i++) for (j = 0; j < d.line_n[i]; j++, at++) {
+      var ox = x, oy = y;
+      x += d.line_x[at] * 4; y += d.line_y[at] * 4;
+      if (j) pieces(seg, ox, oy, x, y, d.line_c[i], 0, 0, d.step * 2);
+    }
+    d.roads = ribbons(d, seg);
+    // the races: class 1 a hill climb, 2 a rally stage; each line draws itself from its start
+    seg = [];
+    for (i = 0; i < d.race_n.length; i += 2) {
+      var n = d.race_n[i];
+      for (j = 1; j < n; j++) pieces(seg, d.race[k + j * 2 - 2] * 4, d.race[k + j * 2 - 1] * 4, d.race[k + j * 2] * 4, d.race[k + j * 2 + 1] * 4, 1 + d.race_n[i + 1], (j - 1) / n, j / n, d.step * 2);
+      k += n * 2;
+    }
+    d.races = ribbons(d, seg);
+    d.names = placeLabels(d, d.places.filter(function (v) { return v[3] || !small; }).map(function (v) { return [v[0], v[1], v[2], v[3]]; }));
+  }
+  function pieces(seg, ox, oy, x, y, c, d0, d1, L) {
+    var w = Math.max(1, Math.ceil(Math.hypot(x - ox, y - oy) / L));
+    for (var k = 0; k < w; k++) seg.push([mix(ox, x, k / w), mix(oy, y, k / w), mix(ox, x, (k + 1) / w), mix(oy, y, (k + 1) / w), c, mix(d0, d1, k / w)]);
+  }
+  function buildGround(d) {
+    var i, j, k;
+    surface(d); G = d;
 
     // roads: every line as straight pieces no longer than two cells, so that they lie on the ground
     var seg = [], at = 0, x = 0, y = 0, L = 2 * d.step, cx = 0, cy = 0;
@@ -232,23 +266,23 @@
         seg.push([ax, ay, bx, by, d.line_c[i], Math.hypot(ax - cx, ay - cy)]);
       }
     }
-    M.roads = ribbons(seg);
-    M.ring = ribbons(ringSeg);
+    M.roads = ribbons(d, seg);
+    M.ring = ribbons(d, d.ringSeg);
     // the drive
     var dist = 0;
     climb.forEach(function (p, i) {
       if (i) dist += Math.hypot(p[0] - climb[i - 1][0], p[1] - climb[i - 1][1]);
-      p[2] = heightAt(p[0], p[1]); p[3] = dist;
+      p[2] = heightAt(d, p[0], p[1]); p[3] = dist;
     });
-    M.climb = ribbons(climb.slice(1).map(function (p, i) { return [climb[i][0], climb[i][1], p[0], p[1], 2, i / climb.length]; }));
+    M.climb = ribbons(d, climb.slice(1).map(function (p, i) { return [climb[i][0], climb[i][1], p[0], p[1], 2, i / climb.length]; }));
     drawProfile();
-    placeLabels();
+    d.names = placeLabels(d, d.villages.filter(function (v) { return !small || MAIN.test(v[0]); }).map(function (v) { return [v[0], v[1], v[2], MAIN.test(v[0])]; }));
   }
-  function ribbons(seg) {
+  function ribbons(d, seg) {
     var a = new Float32Array(seg.length * 4), b = new Float32Array(seg.length * 4);
     seg.forEach(function (s, i) {
-      a.set([s[0], s[1], heightAt(s[0], s[1]), s[4]], i * 4);
-      b.set([s[2], s[3], heightAt(s[2], s[3]), s[5]], i * 4);
+      a.set([s[0] + d.at[0], s[1] + d.at[1], heightAt(d, s[0], s[1]), s[4]], i * 4);
+      b.set([s[2] + d.at[0], s[3] + d.at[1], heightAt(d, s[2], s[3]), s[5]], i * 4);
     });
     return [mesh(P.road, { q: [new Float32Array([0, -1, 0, 1, 1, -1, 1, 1]), 2], a: [a, 4, false, true], b: [b, 4, false, true] }), seg.length];
   }
@@ -261,7 +295,7 @@
       var x = d.bx[i] / 4, y = d.by[i] / 4, l = d.bl[i] / 8, w = d.bw[i] / 8, t = d.ba[i] / 65535 * Math.PI, base = 1e9;
       for (j = 0; j < 4; j++) {
         var u = (j & 1 ? l : -l), v = (j & 2 ? w : -w);
-        base = Math.min(base, heightAt(x + u * Math.cos(t) - v * Math.sin(t), y + u * Math.sin(t) + v * Math.cos(t)));
+        base = Math.min(base, heightAt(G, x + u * Math.cos(t) - v * Math.sin(t), y + u * Math.sin(t) + v * Math.cos(t)));
       }
       var e = d.be[i] / 10, r = d.br[i] / 10;
       if (d.roof[i] === 4 || r - e < 0.8) e = r;
@@ -281,27 +315,29 @@
     n = small ? Math.round(d.tx.length / 3) : d.tx.length;          // a third of the list is an even sample
     a = new Float32Array(n * 3); c = new Uint8Array(n * 2);
     for (i = 0; i < n; i++) {
-      a[i * 3] = d.tx[i] / 2; a[i * 3 + 1] = d.ty[i] / 2; a[i * 3 + 2] = heightAt(d.tx[i] / 2, d.ty[i] / 2);
+      a[i * 3] = d.tx[i] / 2; a[i * 3 + 1] = d.ty[i] / 2; a[i * 3 + 2] = heightAt(G, d.tx[i] / 2, d.ty[i] / 2);
       c[i * 2] = d.ts[i]; c[i * 2 + 1] = d.tc[i];
     }
     M.tree = [mesh(P.tree, { a: [a, 3], c: [c, 2] }), n];
     a = new Float32Array(d.lamps);
-    for (i = 0; i < a.length; i += 4) a[i + 2] = heightAt(a[i], a[i + 1]);
+    for (i = 0; i < a.length; i += 4) a[i + 2] = heightAt(G, a[i], a[i + 1]);
     M.lamp = [mesh(P.lamp, { a: [a, 4] }), a.length / 4];
     ready = performance.now();
   }
 
   /* ---- village names, the height profile of the drive ---- */
   var MAIN = /^(Agno|Caslano|Ponte Tresa|Pura|Novaggio|Arosio|Breno|Sessa|Gravesano|Magliaso|Cademario|Astano)$/;
-  function placeLabels() {
-    G.names = [];
-    G.villages.forEach(function (v) {
-      if (small && !MAIN.test(v[0])) return;
+  /* the names of one model in a layer of their own; list: [name, x, y, in large letters] */
+  function placeLabels(d, list) {
+    var box = document.createElement('div');
+    labels.appendChild(box);
+    d.labels = box;
+    return list.sort(function (a, b) { return b[3] - a[3]; }).map(function (v) {
       var s = document.createElement('span');
       s.textContent = v[0];
-      if (MAIN.test(v[0])) s.className = 'big';
-      labels.appendChild(s);
-      G.names.push({ el: s, p: [v[1], v[2], heightAt(v[1], v[2]) + 12], main: MAIN.test(v[0]), w: 0 });
+      if (v[3]) s.className = 'big';
+      box.appendChild(s);
+      return { el: s, p: [v[1] + d.at[0], v[2] + d.at[1], heightAt(d, v[1], v[2]) + 12], w: 0 };
     });
   }
   function drawProfile() {
@@ -315,6 +351,7 @@
     profile = { lo: lo, hi: hi, end: end, dot: hud.querySelector('.dot'), km: hud.querySelector('.km'), m: hud.querySelector('.m') };
   }
   function road(t) {                                                // the place and heading at t = 0..1 of the drive
+    if (!climb.length) return { x: 0, y: 0, z: 0, d: 0, h: 0 };
     var f = clamp(t, 0, 1) * (climb.length - 1.001), i = f | 0, a = climb[i], b = climb[i + 1], u = f - i;
     return { x: mix(a[0], b[0], u), y: mix(a[1], b[1], u), z: mix(a[2], b[2], u), d: mix(a[3], b[3], u), h: Math.atan2(b[1] - a[1], b[0] - a[0]) };
   }
@@ -330,7 +367,7 @@
     var w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     tops = stages.map(function (s) { return [s.offsetTop, s.offsetHeight]; });
-    if (G && G.names) G.names.forEach(function (n) { n.w = n.el.offsetWidth; });
+    [Q, G].forEach(function (d) { if (d && d.names) d.names.forEach(function (n) { n.w = n.el.offsetWidth; }); });
   }
   /* where the page is: the number of the stage plus how far it has gone (0..1) */
   function where() {
@@ -342,7 +379,9 @@
     if (at === 'magliaso') { var m = road(0.1); return [m.x - 60, m.y, m.z]; }
     if (at === 'half') { var p = road(0.55); return [p.x, p.y, p.z]; }
     if (at === 'car') { var c = road(car); return [c.x, c.y, c.z]; }
-    return [size[0] / 2 + at[0], size[1] / 2 + at[1], G.lake + 150];
+    if (at === 'canton') return [Q.at[0] + Q.size[0] * 0.52, Q.at[1] + Q.size[1] * 0.48, Q.lake + 500];
+    var s = G ? G.size : [9500, 8800];
+    return [s[0] / 2 + at[0], s[1] / 2 + at[1], Q.lake + 150];
   }
   var car = 0;
   function blend(s) {
@@ -353,8 +392,8 @@
     car = long ? clamp(f / 0.82, 0, 1) * 0.93 + 0.03 : i > driveAt ? 0.96 : 0.03;
     for (k in a) if (typeof a[k] === 'number') o[k] = mix(a[k], b[k], t);
     o.far = Math.exp(mix(Math.log(a.far), Math.log(b.far), t));
-    var p = point(a.at), q = point(b.at);
-    o.at = [mix(p[0], q[0], t), mix(p[1], q[1], t), mix(p[2], q[2], t)];
+    var p = point(a.at), q = point(b.at), w = a.far > b.far * 2.5 ? (a.far - o.far) / (a.far - b.far) : t;   // on a long way in, first there, then down
+    o.at = [mix(p[0], q[0], w), mix(p[1], q[1], w), mix(p[2], q[2], w)];
     // behind the car: the camera follows the mean heading of the road ahead, so hairpins do not spin it
     var r = road(car - 0.05), e = road(car + 0.09), az = Math.atan2(e.y - r.y, e.x - r.x) * 180 / Math.PI - 90;
     o.az = turn(a.at === 'car' ? az : a.az, b.at === 'car' ? az : b.az, t);
@@ -371,10 +410,11 @@
     gl.uniformMatrix4fv(u.view, false, m);
     if (u.res) gl.uniform2f(u.res, canvas.width, canvas.height);
     if (u.up) gl.uniform1f(u.up, o.up);
-    if (u.lake) gl.uniform1f(u.lake, G.lake);
+    if (u.lake) gl.uniform1f(u.lake, Q.lake);
     if (u.night) gl.uniform1f(u.night, o.night);
     if (u.colour) gl.uniform1f(u.colour, o.colour);
     if (u.dpr) gl.uniform1f(u.dpr, dpr);
+    if (u.fade) gl.uniform1f(u.fade, o.fade);
     if (u.from) gl.uniform2f(u.from, climb[0][0], climb[0][1]);
     if (u.eye) gl.uniform3f(u.eye, o.eye[0], o.eye[1], o.eye[2]);
     if (u.car) gl.uniform4f(u.car, c.x, c.y, c.z + 1, c.h);
@@ -392,6 +432,23 @@
     gl.bindVertexArray(set[0]);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, set[1]);
   }
+  /* the ground of a model with its cut edge. Half faded, its depth is drawn first, so that nothing behind a hill shows through it */
+  function earth(d, m, o, c, marks) {
+    function pass() {
+      var u = use(P.ground, m, o, c);
+      gl.uniform2f(u.grid, d.nx, d.ny); gl.uniform1f(u.side, d.step); gl.uniform2f(u.size, d.size[0], d.size[1]);
+      gl.uniform2f(u.off, d.at[0], d.at[1]); gl.uniform1f(u.marks, marks);
+      gl.bindTexture(gl.TEXTURE_2D, d.tex);
+      gl.bindVertexArray(d.ground[0]); gl.drawElements(gl.TRIANGLES, d.ground[1], gl.UNSIGNED_INT, 0);
+      use(P.side, m, o, c);
+      gl.bindVertexArray(d.side[0]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, d.side[1]);
+    }
+    if (o.fade > 0.998) { pass(); return; }
+    gl.colorMask(false, false, false, false); pass(); gl.colorMask(true, true, true, true);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthFunc(gl.LEQUAL);
+    pass();
+    gl.disable(gl.BLEND); gl.depthFunc(gl.LESS);
+  }
   function draw(o, now) {
     var az = o.az, tilt = o.tilt * Math.PI / 180, wideWin = W > 900;
     var idle = still.matches ? 0 : Math.sin(now / 9000) * 5 * (o.stage === 0 ? 1 - o.t : 0);
@@ -401,7 +458,7 @@
     var sx = wideWin ? 0.36 * (1 - o.photo) : 0, sy = wideWin ? (o.stage + o.t < driveAt - 0.5 ? 0.04 : 0.12) : mix(0.36, 0.5, o.stage === 0 ? 1 - o.t : 0);
     var free = wideWin ? Math.min(1, aspect * 0.72) : Math.min(0.62, aspect);
     var dist = o.far / 2 * focal / free, ct = Math.cos(tilt), st = Math.sin(tilt);
-    var dir = [Math.sin(az) * ct, -Math.cos(az) * ct, st], T = [o.at[0], o.at[1], (o.at[2] - G.lake) * o.up];
+    var dir = [Math.sin(az) * ct, -Math.cos(az) * ct, st], T = [o.at[0], o.at[1], (o.at[2] - Q.lake) * o.up];
     var E = [T[0] + dir[0] * dist, T[1] + dir[1] * dist, T[2] + dir[2] * dist];
     var right = [Math.cos(az), Math.sin(az), 0], upv = [-Math.sin(az) * st, Math.cos(az) * st, ct];
     var near = Math.max(4, dist * 0.04), far = dist * 3 + 14000;
@@ -409,20 +466,28 @@
     var view = new Float32Array([right[0], upv[0], dir[0], 0, right[1], upv[1], dir[1], 0, right[2], upv[2], dir[2], 0, -dot(right, E), -dot(upv, E), -dot(dir, E), 1]);
     var proj = new Float32Array([focal / aspect, 0, 0, 0, 0, focal, 0, 0, -sx, -sy, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]);
     var m = mul(proj, view), c = road(car), u;
-    o.eye = [E[0], E[1], E[2] / Math.max(o.up, 0.02) + G.lake]; o.focal = focal;
+    o.eye = [E[0], E[1], E[2] / Math.max(o.up, 0.02) + Q.lake]; o.focal = focal;
 
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-    u = use(P.ground, m, o, c);
-    gl.uniform2f(u.grid, G.nx, G.ny); gl.uniform1f(u.side, G.step); gl.uniform2f(u.size, size[0], size[1]);
-    gl.uniform1f(u.marks, (1 - 0.75 * o.colour) * smooth((o.up - 0.1) / 0.6));
-    gl.bindTexture(gl.TEXTURE_2D, areaTex);
-    gl.bindVertexArray(M.ground[0]); gl.drawElements(gl.TRIANGLES, M.ground[1], gl.UNSIGNED_INT, 0);
-    use(P.side, m, o, c);
-    gl.bindVertexArray(M.side[0]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, M.side[1]);
+    if (o.canton > 0.002) {
+      o.fade = o.canton;
+      earth(Q, m, o, c, 0);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      lineSet(m, o, c, Q.roads, [0, 0.55, 1.25], [0.32, 0.3, 0.26, 0.75], [0.17, 0.175, 0.16, 1], 2, 30, false);
+      if (o.races > 0.002) lineSet(m, o, c, Q.races, [0, 2.1, 2.1], [0.76, 0.255, 0.047, 1], [0, 0.33, 0.61, 1], o.races * 1.02, 60, false);
+      if (G && o.line > 0.01) lineSet(m, o, c, M.ring, [1.6, 1.6, 1.6], [0.76, 0.255, 0.047, o.line], [0.76, 0.255, 0.047, o.line], 2, 40, false);
+      gl.depthMask(true); gl.disable(gl.BLEND);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+    }
+    var show = smooth((1 - o.canton) * 2.2);
+    towns(m, o);
+    if (!G || show < 0.002) { gl.bindVertexArray(null); dress(o, c); return; }
+    o.fade = show;
+    earth(G, m, o, c, (1 - 0.75 * o.colour) * smooth((o.up - 0.1) / 0.6));
 
     var grown = ready ? smooth((now - ready) / 1600) : 0, reach = 13500;
     if (M.house && o.houses * grown > 0.002) {
@@ -451,15 +516,17 @@
       gl.bindVertexArray(M.lamp[0]); gl.drawArrays(gl.POINTS, 0, M.lamp[1]);
     }
     gl.bindVertexArray(null);
-    if (o.names > 0.01 || labels.style.opacity !== '0') names(m, o);
+    names(m, o, G, o.names);
     dress(o, c);
   }
-  function names(m, o) {
-    labels.style.opacity = o.names.toFixed(2);
-    if (o.names <= 0.01) return;
+  function towns(m, o) { names(m, o, Q, o.towns * smooth(o.canton * 2 - 1)); if (G && o.names <= 0.01) names(m, o, G, 0); }
+  function names(m, o, d, much) {
+    if (much <= 0.01 && d.labels.style.opacity === '0') return;
+    d.labels.style.opacity = much > 0.01 ? much.toFixed(2) : '0';
+    if (much <= 0.01) return;
     var boxes = [], textBox = W > 900 ? [0, H * 0.52, W * 0.46, H] : [0, H * 0.5, W, H];
-    G.names.forEach(function (n) {
-      var p = n.p, z = (p[2] - G.lake) * o.up, w = m[3] * p[0] + m[7] * p[1] + m[11] * z + m[15];
+    d.names.forEach(function (n) {
+      var p = n.p, z = (p[2] - Q.lake) * o.up, w = m[3] * p[0] + m[7] * p[1] + m[11] * z + m[15];
       var x = ((m[0] * p[0] + m[4] * p[1] + m[8] * z + m[12]) / w * 0.5 + 0.5) * W, y = (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * z + m[13]) / w * 0.5) * H;
       var b = [x - 6, y - 12, x + n.w + 6, y + 12];
       var ok = w > 0 && b[0] > 0 && b[2] < W && y > 80 && y < H - 20 && !(b[0] < textBox[2] && b[2] > textBox[0] && b[3] > textBox[1]) &&
@@ -496,7 +563,7 @@
     var want = where(), dt = Math.min(0.1, (now - last) / 1000 || 0.016);
     last = now;
     pos = pos < 0 || still.matches ? want : Math.abs(want - pos) < 0.0004 ? want : mix(pos, want, 1 - Math.exp(-dt * 7));
-    if (G) {
+    if (Q) {
       var moving = pos !== want || pos !== draw.at || (ready && now - ready < 1800) || (pos < 1 && !still.matches) || draw.dirty;
       if (moving) { draw(blend(pos), now); draw.at = pos; draw.dirty = false; }
     }
@@ -513,13 +580,14 @@
   new ResizeObserver(function () { measure(); draw.dirty = true; }).observe(journey);
   canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); asleep = true; flat(); });
 
-  load('terrain.bin').then(function (d) {
-    buildGround(d); measure();
+  load('canton.bin').then(function (d) {
+    buildCanton(d); measure();
     draw.dirty = true; wake();
     canvas.classList.add('loaded');
-    return load('objects.bin');
-  }).then(function (d) { buildObjects(d); draw.dirty = true; }).catch(function (e) {
-    if (window.console) console.warn('3D model:', e);
-    if (!G) flat();                                                 // without the ground there is no model; without the houses there is
-  });
+    return load('terrain.bin');
+  }).then(function (d) { buildGround(d); measure(); draw.dirty = true; return load('objects.bin'); })
+    .then(function (d) { buildObjects(d); draw.dirty = true; }).catch(function (e) {
+      if (window.console) console.warn('3D model:', e);
+      if (!G) flat();                                               // without the ground there is no model; without the houses there is
+    });
 })();

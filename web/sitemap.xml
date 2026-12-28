@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://wintrymichi.ch/</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>1.0</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://wintrymichi.ch/"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://wintrymichi.ch/?lang=it"/>
@@ -17,7 +17,7 @@
   </url>
   <url>
     <loc>https://wintrymichi.ch/download.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://wintrymichi.ch/download.html"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://wintrymichi.ch/download.html?lang=it"/>
@@ -32,7 +32,7 @@
   </url>
   <url>
     <loc>https://wintrymichi.ch/news.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>0.9</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://wintrymichi.ch/news.html"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://wintrymichi.ch/news.html?lang=it"/>
@@ -62,7 +62,7 @@
   </url>
   <url>
     <loc>https://wintrymichi.ch/map.html</loc>
-    <lastmod>2026-12-25</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://wintrymichi.ch/map.html"/>
     <xhtml:link rel="alternate" hreflang="it" href="https://wintrymichi.ch/map.html?lang=it"/>
