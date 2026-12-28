@@ -3,6 +3,8 @@
 The stable map v3.6.3 with new parts put in. Nobody has driven it so far: if something is wrong, go back to the stable version in the launcher.
 
 - **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way.
+- **Junctions**: where a dirt road ate into the carriageway, the asphalt has its full width again; ridges and small holes at these places are gone.
+- **Trees** no longer stand in houses.
 - **Airport of Agno**, made by hand.
 - **Manno** along the main road and its old centre, 161 buildings by hand.
 - **Lake front**: jetties, mooring posts and boats from the laser survey and the aerial photo; zebra crossings where the photo shows them.
