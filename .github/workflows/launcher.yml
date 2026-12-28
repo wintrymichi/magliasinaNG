@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -970,6 +970,57 @@ jobs:
           Remove-Item $usr, $keep -Recurse -Force
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'update test: ok'
+
+      # The two versions of the Ticino (1.24) have the same file names: the draft update-test plays the nightly, the public
+      # release the stable one. Over an installed stable Ticino, with a half download and a level cache of it.
+      - name: Ticino nightly test (the two versions)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_tnightly'; $usr = Join-Path $env:RUNNER_TEMP 'user_tnightly'
+          $mods = Join-Path $usr 'mods'; $tools = Join-Path $usr 'ticino_tools'; $work = Join-Path $usr 'ticino_download'; $cache = Join-Path $usr 'temp/levels/ticino'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $tools, $work, $cache | Out-Null
+          gh release download update-test-old --pattern 'ticino_*.zip' --dir $mods
+          $zone = (Get-ChildItem $mods -Filter 'ticino_ti_*.zip').FullName
+          Set-Content (Join-Path $tools 'start_ticino.ps1') 'exit 0'
+          Set-Content (Join-Path $work 'ticino_base_1.zip.part') ('x' * 1000)
+          Set-Content (Join-Path $cache 'x.txt') 'x'
+          [ordered]@{ tag = 'ticino-nightly'; base = 'ticino_base_1.zip|x'; mode = 'packs' } | ConvertTo-Json | Set-Content (Join-Path $tools 'install.json')
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_TICINO_NIGHTLY_TAG = 'update-test'
+          $logf = Join-Path $dir 'launcher.log'
+          $bad = @()
+          function Channel([string]$c) { [ordered]@{ UserFolder = $usr; TicinoChannel = $c } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8 }
+          function Run([string[]]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Expect([string]$line) {
+            if ((Run @('--ticino-zones', 'nowhere')) -ne 0) { $script:bad += "no answer for: $line" }
+            $got = (Select-String -Path $logf -Pattern 'ticino release: .*' | Select-Object -Last 1).Matches.Value
+            Write-Host $got
+            if ($got -ne "ticino release: $line") { $script:bad += "wanted: $line, got: $got" }
+          }
+          Channel 'nightly'
+          Expect 'update-test, installed ticino-nightly, current False'
+          $c = Run @('--ticino-install', '0'); if ($c -ne 0) { $bad += "nightly over stable: exit $c" }
+          $log = Get-Content $logf -Raw; $log
+          foreach ($want in 'ticino_base_1.zip.part was of ticino-nightly, deleted', "the game's cache of ticino-nightly deleted") { if (-not $log.Contains($want)) { $bad += "not in the log: $want" } }
+          $rels = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "update-test") | tojson' | ForEach-Object { $_ | ConvertFrom-Json }
+          foreach ($a in $rels.assets | Where-Object name -like 'ticino_*.zip') {
+            if ((Get-FileHash (Join-Path $mods $a.name)).Hash.ToLower() -ne $a.digest.Substring(7)) { $bad += "$($a.name) is not the nightly's" }
+          }
+          if (@(Get-ChildItem $usr -Recurse -Filter 'ticino_*.zip').Count -ne @($rels.assets | Where-Object name -like 'ticino_*.zip').Count) { $bad += 'zips of both versions on the disk' }
+          Expect 'update-test, installed update-test, current True'
+          $null = Run @('--screenshots', "$PWD\shots\ticino_two", '--shots', 'ticino,ticino_nightly,ticino_nightly_de,ticino_nightly_ru,settings2')
+          Channel 'stable'
+          Expect 'ticino-nightly, installed update-test, current False'
+          # one zip of the other build under the right install.json, as after a change stopped halfway
+          Channel 'nightly'
+          Add-Content $zone 'x'
+          Expect 'update-test, installed update-test, current False'
+          # no nightly on GitHub: what is installed can be played
+          $env:MAGLIASINA_TICINO_NIGHTLY_TAG = 'ticino-not-there'
+          $null = Run @('--screenshots', "$PWD\shots\ticino_none", '--shots', 'ticino_nightly')
+          Remove-Item $usr -Recurse -Force
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino nightly test: ok'
 
       # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
       # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is

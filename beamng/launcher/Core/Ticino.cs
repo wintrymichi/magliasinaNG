@@ -11,14 +11,22 @@ using System.Threading.Tasks;
 namespace MagliasinaLauncher.Core
 {
     /// <summary>Ticino (experimental): all of Canton Ticino as one streamed level, the public pre-release
-    /// "ticino-nightly" (ticino_publish.yml on branch ticino). Its own installer (installer_ticino.zip of that release:
+    /// "ticino-nightly" (ticino_publish.yml on branch ticino), or, when the player asks for the Ticino's nightly in Settings,
+    /// the untested build on the pre-release "ticino-test" (1.24). Its own installer (installer_ticino.zip of that release:
     /// install_ticino.ps1, ~89 zips, ~52 GB, resumable, sha256 checked, helper, settings, desktop shortcut) does the
     /// work without a window (TicinoInstall.cs shows its progress); the launcher fetches it, starts it, and reads what it left in
     /// &lt;user&gt;\ticino_tools\install.json. Nothing of the Malcantone install is touched: the Ticino zips are ticino_*.zip.</summary>
     public static class Ticino
     {
-        public static readonly string Tag = Environment.GetEnvironmentVariable("MAGLIASINA_TICINO_TAG") is string t && t.Length > 0
-            ? t : "ticino-nightly";         // the build's update test has a draft of its own
+        /// <summary>What every player gets: the tag's name is older than the two channels.</summary>
+        public static readonly string StableTag = TagOr("MAGLIASINA_TICINO_TAG", "ticino-nightly");
+        /// <summary>The untested build. There may be none: then the release is not found.</summary>
+        public static readonly string NightlyTag = TagOr("MAGLIASINA_TICINO_NIGHTLY_TAG", "ticino-test");
+
+        // the build's tests have drafts of their own
+        static string TagOr(string variable, string tag) => Environment.GetEnvironmentVariable(variable) is string t && t.Length > 0 ? t : tag;
+
+        public static string TagFor(Settings s) => s.TicinoChannel == "nightly" ? NightlyTag : StableTag;
 
         public sealed class Info
         {
@@ -157,8 +165,45 @@ namespace MagliasinaLauncher.Core
             catch (Exception e) { Log.Write("ticino installer: " + e.Message); return false; }
         }
 
-        /// <summary>The installed base is the release's: install.json "base" is "&lt;name&gt;|&lt;sha256&gt;" of its first base zip.</summary>
-        public static bool Current(Info i, Release r)
+        /// <summary>The installed Ticino is the release's: its base (BaseCurrent), and no zip on the disk is of another build.
+        /// The two channels have the same file names, and a change of channel stopped halfway leaves the old install.json
+        /// over new zips: going back must not call that installed.</summary>
+        public static bool Current(Info i, Release r, string user, string folder) => BaseCurrent(i, r) && !Mixed(r, user, folder);
+
+        static bool Mixed(Release r, string user, string folder)
+        {
+            string mods = BeamNG.Mods(user).TrimEnd('\\');
+            bool InMods(string p) => p.TrimEnd('\\').Equals(mods, StringComparison.OrdinalIgnoreCase) || p.StartsWith(mods + "\\", StringComparison.OrdinalIgnoreCase);
+            var want = new Dictionary<string, Asset>(StringComparer.OrdinalIgnoreCase);
+            foreach (var a in Zips(r)) want[a.Name] = a;
+            var zones = new HashSet<string>(want.Keys.Select(ZoneOf));
+            var marks = TicinoInstall.ReadChecked(user);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // the installer's own order: mods, its folders, the data folder; the first zip of a name is the one that counts
+            foreach (var p in Places(user, folder).OrderBy(p => InMods(p) ? 0 : 1))
+                try
+                {
+                    if (!Directory.Exists(p)) continue;
+                    foreach (var f in new DirectoryInfo(p).GetFiles("ticino_*.zip"))
+                    {
+                        if (!f.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase) || !seen.Add(f.Name)) continue;
+                        if (!want.TryGetValue(f.Name, out var a))
+                        {
+                            // one zip more of a zone than the release has: the other build's
+                            if (!InMods(p) || !zones.Contains(ZoneOf(f.Name))) continue;
+                        }
+                        else if (f.Length == a.Size && !(a.Sha256 != null && marks.TryGetValue(f.Name, out var m)
+                                 && m.EndsWith("|" + f.Length + "|" + f.LastWriteTimeUtc.Ticks, StringComparison.Ordinal)
+                                 && !m.StartsWith(a.Sha256 + "|", StringComparison.OrdinalIgnoreCase))) continue;
+                        return true;
+                    }
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("ticino zips: " + e.Message); }
+            return false;
+        }
+
+        /// <summary>install.json "base" is "&lt;name&gt;|&lt;sha256&gt;" of the first base zip.</summary>
+        static bool BaseCurrent(Info i, Release r)
         {
             if (i == null || r == null || string.IsNullOrEmpty(i.Base)) return false;
             int bar = i.Base.IndexOf('|');

@@ -510,6 +510,7 @@
             <CheckBox x:Name="OpenMapBox" Margin="0,24,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="AutoUpdateBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="NightlyBox" Margin="0,12,0,0" Checked="Nightly_Changed" Unchecked="Nightly_Changed"/>
+            <CheckBox x:Name="TicinoNightlyBox" Margin="0,12,0,0" Checked="TicinoNightly_Changed" Unchecked="TicinoNightly_Changed"/>
             <CheckBox x:Name="StatsBox" Margin="0,12,0,0" Checked="Options_Changed" Unchecked="Options_Changed"/>
             <CheckBox x:Name="PerfBox" Margin="0,12,0,0" Checked="Perf_Changed" Unchecked="Perf_Changed"/>
             <Button x:Name="PerfWhat" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="26,4,0,0" Click="PerfWhat_Click"/>
