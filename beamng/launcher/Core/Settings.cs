@@ -30,6 +30,8 @@ namespace MagliasinaLauncher.Core
         public string CronoMap { get; set; }                  // the map of the tab's races: null the Malcantone, "ticino"
         public string CronoTicinoRace { get; set; }           // the Ticino race shown in the tab
         public bool TicinoHidden { get; set; }                // the Ticino tab off on this PC: `--ticino-tab off` (1.17.1 to 1.18 kept "ShowTicino": false, not read any more)
+        /// <summary>The Ticino's own channel: stable is the public version of the players, nightly the test build (Ticino.TagFor).</summary>
+        public string TicinoChannel { get; set; } = "stable";
         public string TicinoTowns { get; set; }               // the Ticino's towns to download, "lugano,locarno" (null: everything)
         public string TicinoFolder { get; set; }              // where the Ticino zones go (null: mods), Ticino.cs
         public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)
@@ -129,6 +131,7 @@ namespace MagliasinaLauncher.Core
                         if (s.BoardAhead == null) s.BoardAhead = new Dictionary<string, List<string>>();
                         if (s.CronoFiles == null) s.CronoFiles = new List<InstalledFile>();
                         if (s.Channel != "nightly") s.Channel = "stable";
+                        if (s.TicinoChannel != "nightly") s.TicinoChannel = "stable";
                         return s;
                     }
                 }

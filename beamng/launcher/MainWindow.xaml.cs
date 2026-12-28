@@ -96,6 +96,7 @@ namespace MagliasinaLauncher
             Subtitle.Text = T.Get("subtitle");
             StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
             NightlyBox.Content = T.Get("settings.nightly");
+            TicinoNightlyBox.Content = T.Get("settings.nightly.ticino");
             NightlyTab.Content = T.Get("nightly");
             TicinoTab.Content = "Ticino";      // the long name of the card pushed the settings button out of the bar
             CronoTab.Content = T.Get("crono");
@@ -187,6 +188,7 @@ namespace MagliasinaLauncher
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";
+            TicinoNightlyBox.IsChecked = TicinoNightly;
             StatsBox.IsChecked = s.Stats;
             PerfBox.IsChecked = s.PerfSend;
             KeepPrevBox.IsChecked = s.KeepPrevious;
@@ -325,6 +327,8 @@ namespace MagliasinaLauncher
             UserBox.Text = s.UserFolder ?? user + "   (" + T.Get("settings.auto") + ")";
             GameReset.Visibility = s.GameFolder != null ? Visibility.Visible : Visibility.Collapsed;
             UserReset.Visibility = s.UserFolder != null ? Visibility.Visible : Visibility.Collapsed;
+            TicinoNightlyBox.Visibility = s.TicinoHidden ? Visibility.Collapsed : Visibility.Visible;
+            TicinoNightlyBox.IsEnabled = !ticinoBusy;
             RemoveButton.IsEnabled = inst.LocalZips().Count > 0;
 
             NewsArea.Visibility = Visibility.Visible;

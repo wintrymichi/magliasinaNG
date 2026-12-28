@@ -47,6 +47,9 @@ installs, updates and starts the Malcantone map.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), and the
   website has none either since 2026-12-25.
+- **Two versions of the Ticino** (1.24): Settings has a box of its own for the Ticino's nightly. Off: the pre-release `ticino-nightly`,
+  the version of all players in spite of its name. On: the untested build on the pre-release `ticino-test`, when there is one. Both have the
+  same file names, so one takes the other's place (whole download, asked first) and only the sizes and sha256 tell them apart.
 - **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
   without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
@@ -138,7 +141,7 @@ Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,pr
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
 `--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
 `--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
-`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`,
+`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`, `MAGLIASINA_TICINO_NIGHTLY_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.

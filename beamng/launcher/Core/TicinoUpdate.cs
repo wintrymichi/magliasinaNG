@@ -21,7 +21,7 @@ namespace MagliasinaLauncher.Core
             if (!groups.SelectMany(g => g).Any(a => Updates.Any(r, a))) return;
             if (BeamNG.Running()) return;                       // the installer says it
             StopTools();
-            var known = ReadChecked();
+            var known = ReadChecked(user);
             int file = 0;
             foreach (var g in groups.OrderBy(g => g.Key == "base" ? 0 : 1).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
@@ -122,7 +122,7 @@ namespace MagliasinaLauncher.Core
         }
 
         // the installer's own list of zips it has checked (ticino_download\checked.json, install_ticino.ps1 Test-Installed)
-        string CheckedFile => Path.Combine(work, "checked.json");
+        static string CheckedOf(string user) => Path.Combine(user, "ticino_download", "checked.json");
 
         static string Mark(Asset a, string f)
         {
@@ -130,12 +130,14 @@ namespace MagliasinaLauncher.Core
             return a.Sha256 + "|" + i.Length + "|" + i.LastWriteTimeUtc.Ticks;
         }
 
-        Dictionary<string, string> ReadChecked()
+        /// <summary>Zip name -> Mark() of the zips that passed their sha256.</summary>
+        internal static Dictionary<string, string> ReadChecked(string user)
         {
+            string file = CheckedOf(user);
             var known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             try
             {
-                if (File.Exists(CheckedFile) && Settings.Json.DeserializeObject(File.ReadAllText(CheckedFile)) is IDictionary<string, object> d)
+                if (File.Exists(file) && Settings.Json.DeserializeObject(File.ReadAllText(file)) is IDictionary<string, object> d)
                     foreach (var k in d) if (k.Value is string v) known[k.Key] = v;
             }
             catch (Exception e) { Log.Write("ticino checked.json: " + e.Message); }
@@ -145,7 +147,7 @@ namespace MagliasinaLauncher.Core
         void WriteChecked(Dictionary<string, string> known)
         {
             Directory.CreateDirectory(work);
-            File.WriteAllText(CheckedFile, Settings.Json.Serialize(known), Encoding.ASCII);     // names and numbers only
+            File.WriteAllText(CheckedOf(user), Settings.Json.Serialize(known), Encoding.ASCII);     // names and numbers only
         }
     }
 }

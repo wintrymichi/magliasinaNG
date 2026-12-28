@@ -26,6 +26,9 @@ the time trial. Same road and checkpoints as the full map: the times go to the s
 trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
 Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The nightly is no longer a tab: turn it on in Settings.
 
+**Two nightlies** (1.24): Settings has one box for the nightly of the Malcantone and one for the nightly of the Ticino. Each map
+keeps its own choice, and you can go back to the normal version whenever you like (the Ticino is then downloaded again).
+
 Every download shows its speed and the time left (1.10).
 
 **Lighter updates** (1.18): an update of the map downloads only what changed and builds the rest from the version you

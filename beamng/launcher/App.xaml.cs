@@ -420,12 +420,13 @@ namespace MagliasinaLauncher
             try
             {
                 string user = BeamNG.FindUserFolder(s, BeamNG.FindGame(s));
-                var r = await new GitHub(s.Repo).ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                var r = await new GitHub(s.Repo).ByTag(Ticino.TagFor(s), CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.TagFor(s));
                 var places = Ticino.Places(user, s.TicinoFolder);
                 var zones = Ticino.ZonesFor(r, towns, places);
                 var zips = Ticino.Zips(r, zones);
                 Log.Write($"ticino zones: {(zones == null ? "all" : string.Join(",", zones))}");
                 Log.Write($"ticino zips: {zips.Count}, {zips.Sum(a => a.Size)} bytes, missing {zips.Where(a => !Ticino.There(places, a.Name, a.Size)).Sum(a => a.Size)}");
+                Log.Write($"ticino release: {r.Tag}, installed {Ticino.Read(user)?.Tag ?? "none"}, current {Ticino.Current(Ticino.Read(user), r, user, s.TicinoFolder)}");
                 code = 0;
             }
             catch (Exception e) { Log.Write("ticino zones: " + e.Message); }
@@ -441,7 +442,7 @@ namespace MagliasinaLauncher
             {
                 string game = BeamNG.FindGame(s), user = BeamNG.FindUserFolder(s, game);
                 var gh = new GitHub(s.Repo);
-                var r = await gh.ByTag(Ticino.Tag, CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.Tag);
+                var r = await gh.ByTag(Ticino.TagFor(s), CancellationToken.None) ?? throw new InvalidOperationException("no release " + Ticino.TagFor(s));
                 string ps1 = await Ticino.FetchInstaller(gh, r, CancellationToken.None);
                 var run = new TicinoInstall(user, s.TicinoFolder, r,
                     Ticino.CanChoose(ps1) ? Ticino.ZonesFor(r, s.TicinoTowns, Ticino.Places(user, s.TicinoFolder)) : null);
@@ -456,8 +457,8 @@ namespace MagliasinaLauncher
                     last = key;
                     Log.Write($"ticino progress: {p.Phase} {p.File}/{p.Files} {p.FileName} {p.Done}/{p.Total} left {p.Left} | {Speed.Text(p.BytesPerSecond, p.Mean, p.Left)}");
                 }, stop.Token, gh);
-                Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r)}");
-                code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r) ? 0 : 2;
+                Log.Write($"ticino: exit {run.ExitCode}, failed {run.Failed}, error {run.Error ?? "none"}, current {Ticino.Current(Ticino.Read(user), r, user, s.TicinoFolder)}");
+                code = run.ExitCode == 0 && Ticino.Current(Ticino.Read(user), r, user, s.TicinoFolder) ? 0 : 2;
             }
             catch (OperationCanceledException) { code = 5; }
             catch (Exception e) { Log.Write("headless ticino failed: " + e); }
