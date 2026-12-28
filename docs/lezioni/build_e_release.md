@@ -242,3 +242,5 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - **Look for the tag among the DRAFTS too before choosing a new one** (2026-12-28): `ticino-test` looked free (no git tag), but a draft of October has it, with other files
   in it and a workflow that deletes the release of that tag. The launcher had been published with it and needed another version. The untested Ticino
   is on `ticino-next`.
+- **The workflow token has 1000 API requests an hour for the whole repository** (2026-12-28): the swap of 87 zones and 87 slices in the same hour used them up;
+  eight slices failed with "HTTP 403: API rate limit exceeded for installation". `beamng/ticino/gh_wait.sh N` waits until N requests are left; the slices, the base and the publisher call it.

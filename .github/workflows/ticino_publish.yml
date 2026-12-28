@@ -96,6 +96,7 @@ jobs:
           RESUME=""; if grep -q '^resume=yes' beamng/ticino/publish.txt; then RESUME=--resume; fi
           rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
           assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
+          bash beamng/ticino/gh_wait.sh 200
           sid=$(rid "$SRC"); tid=$(rid "$TAG")
           [ -n "$sid" ] && [ -n "$tid" ] || { echo "release not found: $SRC=$sid $TAG=$tid"; exit 1; }
           assets "$sid" | awk -F'\t' '$2 ~ /^ticino_.*\.zip$/' | sort -t$'\t' -k2,2 > src.tsv
@@ -115,6 +116,7 @@ jobs:
             [ $((n % 15)) -eq "$PART" ] || continue
             of() { awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print $2 "\t" $4}' "$1" | sort; }
             if ! of src.tsv | grep -q -- '-$' && [ "$(of src.tsv)" = "$(of dst.tsv)" ]; then same=$((same + 1)); continue; fi
+            bash beamng/ticino/gh_wait.sh 60 < /dev/null
             rm -rf z; mkdir z
             while IFS=$'\t' read -r -u 4 id name size digest; do
               for t in 1 2 3 4 5; do
@@ -161,6 +163,7 @@ jobs:
             curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
               "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$2"
           }
+          bash beamng/ticino/gh_wait.sh 100
           mkdir -p tools && cd tools
           t=$(rid "$TOOLS")
           get "$t" helper_ticino.zip
