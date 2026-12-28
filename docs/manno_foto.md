@@ -1,7 +1,7 @@
 # Manno: the photos looked at
 
 `beamng/pipeline/manno.py` (the offices, halls and blocks along Via Cantonale, the old core with San Rocco and the Casa comunale, the roundabout
-with the white globes; Ticino zone ti_0_0) was modelled by eye from Mapillary photos of 2016 (contributor tubeli) and 2021 (contributor
+with the white globes; Ticino zone ti_0_0 and the Malcantone) was modelled by eye from Mapillary photos of 2016 (contributor tubeli) and 2021 (contributor
 alexanderar), CC BY-SA 4.0, and from swisstopo data (SWISSIMAGE 10 cm, swissBUILDINGS3D, swissALTI3D, swissSURFACE3D), (c) swisstopo. Outlines of
 the houses: OpenStreetMap, (c) OpenStreetMap contributors. No photo is in the mod or in git: the textures are drawn by the code. The photos are
 in the draft release `foto-manno`. The names on buildings, totems and shops are parodies.

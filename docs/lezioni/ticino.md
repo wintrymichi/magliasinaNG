@@ -3735,3 +3735,9 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 - `foto_manno.yml` asked for municipal bulletins and ISOS sheets was refused by the session's permission check: the core stays guessed until michi has photos.
 - Checked: `level_check` (no fault), `drive_check` round Manno before and after (no event), 2,700 rays from 45 points of the roads at 1.2 m (no invisible wall), the whole swap line on the
   zone of v39, pytest, ruff. See in the game: fps before the long office fronts, the globes and the column on the roundabout, the fountains at the edge of the lanes.
+- **In the Malcantone too (2026-12-28, michi)**: all 161 buildings lie inside its area; only the motorway and its slip roads east of Manno are missing there. The step asked
+  `luoghi.places`, which is empty without a zone, and would have done nothing without a word: it asks `zone_steps.here` over its boxes now. On v3.6.3 with
+  `aeroporto manno shore zebra_photo`: 192 s, `level_check` no fault, no event of `drive_check`, no invisible wall.
+- **`perf_view.py` and scripts that read only the scene show the FAR versions of the released Malcantone** (broken windows, no road paint): its near shapes are in `stream/t_*.json`,
+  where `s` may be a LIST of shapes. A look at such pictures says nothing about old walls left in the near shapes. For renders and drive_check put the near shapes near the
+  place into the scene of a hard-linked copy as TSStatic rows (`p`, `m`, `k`, `f`) and take the rows named `n` out.

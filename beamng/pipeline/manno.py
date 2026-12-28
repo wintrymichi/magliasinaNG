@@ -1,6 +1,7 @@
 """Manno by hand (2026-12-27, michi: "puoi modellare manno ?"), FINISH step "manno": the offices, halls and shops along Via Cantonale
 (manno_cantonale.py), the old core with San Rocco and the Casa comunale (manno_paese.py), the globes of the roundabout, totems, flags and fountains
-(manno_strada.py). Zone ti_0_0; nothing elsewhere, nothing on a level that has them. The fuel stations of Manno belong to the step "benzinai_auto" and
+(manno_strada.py). Zone ti_0_0 and the level of the
+Malcantone, whose area holds all of Manno; nothing elsewhere, nothing on a level that has them. The fuel stations of Manno belong to the step "benzinai_auto" and
 the shops nd_manno_* to "negozi_d", four restaurants to "ristoranti": they stay as they are."""
 import glob
 import json
@@ -13,8 +14,8 @@ import biasca
 import bng
 import case_kit as ck
 import gottardo_kit as gk
-import luoghi
 import numpy as np
+import zone_steps
 from breno import Ground
 from case_kit import INTER_B, INTER_BL, SERIF
 from config import LEVEL_NAME
@@ -194,7 +195,7 @@ def green(root, B):
 
 def manno_step(root, report=None):
     """report: a json file for what was done."""
-    if not luoghi.places("manno") or os.path.isdir(os.path.join(root, "levels", LEVEL_NAME, "art", "shapes", GROUP)):
+    if not any(zone_steps.here(*b, r=zone_steps.NEAR) for b in zone_steps.PLACES[GROUP]) or os.path.isdir(os.path.join(root, "levels", LEVEL_NAME, "art", "shapes", GROUP)):
         print("manno: not in this level, or there already: nothing done", flush=True)
         return None
     B = buildings()
