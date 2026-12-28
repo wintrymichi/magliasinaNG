@@ -190,7 +190,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 | nuovo | from 2001 | windows from floor to ceiling, glass balustrades, white and grey |
 | ufficio | any after 1945 | ribbon windows or a deep grid, glazed ground floor |
 
-- **Another city**: its box in `dati/citta.json`, its buildings in `dati/citta_gwr.json.gz` (`lugano_dati.yml` makes the extract), then the step on the zone.
+- **Another city**: its box in `dati/citta.json`, its buildings in `dati/citta_gwr.json.gz` (`citta_dati.yml` makes the extracts of the zones, columns as in the file), then the step on the zone.
 - **On a finished zone**: `swap_buildings.py ROOT --steps citta` (4 min; `swap_buildings.yml` too). It is made once, from the old walls: a second run needs a
   fresh zone. After the hand-made steps, so their houses are gone from the shells; outlines not yet in `luoghi_ticino.json` go under `leave`.
 - **Weight** (eight views in the city, buildings only, 70 degrees, 2.3 km): triangles 0.90-1.64 M before, 0.61-0.90 M after; draw calls 206-283 before,
@@ -210,3 +210,21 @@ Errors on the way:
   everything but the railings on one material (the picture of the storeys, whose white takes the wall's colour).
 - A gable under a glass vault vanished: the survey has it facing inwards. `bld_plaster` is drawn from both sides, the new brick and panels were not.
 - The relief step closed some walls with plaster pieces (over 3 m2): they went with the trim. They stay now, in the house's tone.
+
+**Locarno, Bellinzona, Mendrisio, Chiasso** (2026-12-27, michi: "vai"): the same seven kinds fit, checked by eye on free street photos of nine quarters
+(`citta_dati.yml`, draft `foto-citta`).
+- Bellinzona lies in three zones (ti_1_3, ti_1_2 with Ravecchia and Giubiasco, ti_2_3 with the east side): look where the houses of four storeys lie in the
+  register before drawing a box. The slices cut every shape at the edge of the core, so on an edge inside a city both boxes reach 80 m over it, and on an
+  edge where the next zone has no box the box ends 40 m before it: otherwise a house on the edge is half new and half old.
+- Balconies met over the old lanes of Ascona (4 m wide): none where a house stands within 6.5 m in front (LANE; 4.5 m for the small iron ones, LANE_AXIS),
+  and none on the first three storeys where any house, however low, stands within 5.5 m (NARROW; 9 m for the first storey, FIRST): the first rule let them hang over a lane beside an annex.
+- Blank walls along sloping lanes: the storeys are laid out level, the ground is not. Bays without an opening at the eye's height get a window that follows
+  the ground (`street_windows`), and no window starts less than 0.7 m over the ground (the paving lies over the .ter: they looked sunk).
+- The Collegio Papio with its church tower came out orange with shutters up the tower: the record with the most storeys was the school's. A church or monument
+  record anywhere in the plan keeps the building as it is.
+- Larger tiles for fewer draw calls: not worth trying, the slices of the whole Ticino cut every big shape into squares of 192 m again (region.SPLIT_M).
+- A block of eight storeys in Chiasso had one front of 62 m without a window: the rim of its flat roof stands 3 m out and is a wall in the survey, so the plan
+  of the house reached over its own street and the roof there counted as a neighbour. `footprint` takes the walls that come down. The first guess (walls that do
+  not quite meet give the convex hull as plan) was true for 16 of 596 houses, coarser grids close them now, but it was not this fault: print the heights in front
+  of the wall before writing the fix.
+- Again a render while the step was still running (whole streets without walls). `grep "BUILD DONE"` first.

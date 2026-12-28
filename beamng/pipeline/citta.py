@@ -60,6 +60,11 @@ PIECES = ("buildings/case_auto", "buildings/relief", "buildings/details", "build
 CHROMA = 0.42                       # (max - min) / max of a wall's colour
 GABLE = 3.0                         # m2: a plaster piece of the relief this large is a wall, not trim
 REACH = 2.7                         # m in front of a wall: its balconies, frames, pipes
+LANE, LANE_AXIS = 6.5, 4.5          # m in front of a wall that must be free for a balcony (Ascona 2026-12-27: they met over a lane 4 m wide)
+NARROW = 5.5                        # m: with any house this near, however low, no balcony on the first three storeys
+FIRST = 9.0                         # m: the same for the first storey, which hangs 3 m over the lane
+SILL = 0.7                          # m over the ground: a lower window looks sunk into a sloping lane (the paving lies over the .ter)
+CHURCH = {1272, 1273}               # one such record in the plan keeps the whole building (a college with its church and tower)
 KEEP_KLAS = {1241, 1242, 1251, 1252, 1261, 1262, 1265, 1271, 1272, 1273}     # stations, garages, industry, churches, monuments
 OFFICE = {1211, 1212, 1220, 1230, 1231, 1263, 1264, 1130}
 MIN_HIGH, MIN_HIGH_WIDE, WIDE = 11.0, 8.5, 300.0     # m to the eaves; m2
@@ -278,16 +283,32 @@ def register():
 
 
 def footprint(P):
-    """Plan of the walls P: what they close in, else their hull."""
+    """Plan of the house: of the walls that come down (the rim of a flat roof 3 m out is a wall too, and its plan stood in front
+    of the windows of the storeys under it), or of all of them where those close nothing."""
+    whole = _closed(P)
+    z = P[:, :, 2].min(1)
+    down = z < z.min() + 0.6 * np.ptp(P[:, :, 2])
+    if down.all():
+        return whole
+    low = _closed(P[down])
+    return low if 0.6 * whole.area < low.area < whole.area else whole
+
+
+def _closed(P):
+    """What the walls P close in on plan, else their hull."""
     s = P[:, :, :2]
     seg = np.concatenate([s[:, [0, 1]], s[:, [1, 2]], s[:, [2, 0]]])
     seg = seg[np.linalg.norm(seg[:, 0] - seg[:, 1], axis=1) > 0.02]
     if not len(seg):
         return shapely.Polygon()
-    lines = shapely.unary_union(shapely.set_precision(shapely.linestrings(seg), 0.01))
-    out = shapely.unary_union(list(shapely.get_parts(shapely.polygonize([lines]))))
-    hull = shapely.MultiPoint(s.reshape(-1, 2)).convex_hull
-    return out if out.area > 0.4 * hull.area else hull
+    hull, best = shapely.MultiPoint(s.reshape(-1, 2)).convex_hull, shapely.Polygon()
+    for grid in (0.01, 0.05, 0.2, 0.5):                        # corners that miss each other by some cm leave the walls open
+        lines = shapely.unary_union(shapely.set_precision(shapely.linestrings(seg), grid))
+        out = shapely.unary_union(list(shapely.get_parts(shapely.polygonize([lines]))))
+        if out.area > 0.4 * hull.area:
+            return out
+        best = max(best, out, key=lambda g: g.area)
+    return best if best.area > 0.2 * hull.area else hull
 
 
 # ------------------------------------------------------------------ one house
@@ -494,6 +515,10 @@ class House:
         p = o + a * us[:, None]
         near = np.minimum(self.high(*(p + nr * 1.3).T), self.high(*(p + nr * 2.2).T))      # what stands against it
         soil = self.ground(*(p + nr * 1.0).T)
+        far = np.arange(3.0, (LANE_AXIS if s["balcony"] == "axis" else LANE) + 0.1, 0.75)
+        across = np.max([self.high(*(p + nr * q).T) for q in far], 0)      # the houses over the way
+        lane, first = (np.max([self.high(*(p + nr * q).T) for q in np.arange(3.0, m, 0.75)], 0) > soil + 2.0
+                       for m in ((4.0, 5.0) if s["balcony"] == "axis" else (NARROW, FIRST)))
         # bays and storeys
         m = 0.45
         nb = max(1, int((L - 2 * m) / s["bay"] + 0.4)) if L >= 1.5 else 0
@@ -505,13 +530,13 @@ class House:
         c0 = m + np.arange(nb) * bw
         shapely.prepare(F)
 
-        def free(x0, x1, z0, z1):
-            """Which of the rectangles (arrays) lie on the wall, over the ground and over the neighbour's roof."""
+        def free(x0, x1, z0, z1, up=-0.25):
+            """up: the least height of z0 over the ground. Which of the rectangles (arrays) lie on the wall, over the ground and over the neighbour's roof."""
             x0, x1, z0, z1 = np.broadcast_arrays(x0, x1, z0, z1)
             ok = shapely.covers(F, shapely.box(x0 - 0.12, z0 + 0.02, x1 + 0.12, z1 + 0.22))
             i0, i1 = np.clip(np.floor(x0).astype(int), 0, len(us) - 1), np.clip(np.ceil(x1).astype(int) - 1, 0, len(us) - 1)
             for i, j in ((i0, i1), ((i0 + i1) // 2, i1)):
-                ok &= (np.maximum(near[i], near[j]) < z0 - 0.4) & (np.maximum(soil[i], soil[j]) < z0 + 0.25)
+                ok &= (np.maximum(near[i], near[j]) < z0 - 0.4) & (np.maximum(soil[i], soil[j]) < z0 - up)
             return ok
 
         wins = []                                              # (u0, z0, u1, z1, module, recess)
@@ -560,8 +585,11 @@ class House:
                              free(cc - ww, cc + ww, z - 0.2, z + 2.4))
                 if b == "axis" and k > 3:
                     bal[:] = False
+                bal &= np.array([across[int(x):math.ceil(x + bw)].max(initial=-1e4) < z for x in c0])
+                if k <= 3:
+                    bal &= np.array([not (first if k == 1 else lane)[int(x):math.ceil(x + bw)].any() for x in c0])
                 hw = min(wh, h - sill - 0.35)
-                win = cols & ~bal & free(at - ww / 2, at + ww / 2, z + sill, z + sill + hw)
+                win = cols & ~bal & free(at - ww / 2, at + ww / 2, z + sill, z + sill + hw, min(sill, SILL) if k < 3 else -0.25)
                 for i in np.flatnonzero(win):
                     wins.append((at[i] - ww / 2, z + sill, at[i] + ww / 2, z + sill + hw, name, s["recess"]))
                     if s["shutters"]:
@@ -579,6 +607,7 @@ class House:
                 for q, r_ in ((win, s["row"]), (bal, "balcone" if b != "axis" else "alto")):
                     for i, j in runs(q):
                         strips.append((r_, c0[i], c0[j] + bw, z, z1, j - i + 1))
+            self.street_windows(s, wins, balc, c0, cc, bw, free, soil, shop)
         # the walls: cut open near, whole further off
         W = np.array([w[:4] for w in wins]).reshape(-1, 4)
         hole = shapely.union_all(shapely.box(*W.T)) if len(W) else shapely.Polygon()
@@ -664,7 +693,7 @@ class House:
             kind = "scuro"
         elif s["kind"] == "nuovo":
             kind, sill, ww, hw = "stretta", 0.35, 1.0, 2.1
-        w = free(cc - ww / 2, cc + ww / 2, z + sill, z + sill + hw) & ~g & ~door & ~box
+        w = free(cc - ww / 2, cc + ww / 2, z + sill, z + sill + hw, min(sill, SILL) - 0.1) & ~g & ~door & ~box
         for i in np.flatnonzero(g & ~door):
             wins.append((cc[i] - gw / 2, z + 0.1, cc[i] + gw / 2, z + 0.1 + gh, "vetrina", 0.3))
         for i in np.flatnonzero(door):
@@ -676,6 +705,28 @@ class House:
         for q, r_ in ((g | door, "vetrina"), (w, "cortile")):
             for i, j in runs(q):
                 strips.append((r_, c0[i], c0[j] + bw, z, z + h, j - i + 1))
+
+    def street_windows(self, s, wins, balc, c0, cc, bw, free, soil, shop):
+        """On a slope the storeys, laid out level, leave stretches of blank wall at the eye's height: a window that follows
+        the ground in every bay that has no opening there."""
+        old = s["kind"] in ("borgo", "palazzo")
+        name, w, h = {"nuovo": ("stretta", 1.0, 1.4), "mattone": ("scuro", 1.2, 1.2), "ufficio": ("scuro", 1.2, 1.2)}.get(
+            s["kind"], ("alto", 1.0, 1.5) if old else ("quad", 1.2, 1.2))
+        if bw < w + 0.5:
+            return
+        g = np.array([soil[int(x):math.ceil(x + bw)].max(initial=-1e4) for x in c0])
+        ok = free(cc - w / 2, cc + w / 2, g + 1.1, g + 1.1 + h)
+        for i in np.flatnonzero(ok):
+            if shop[max(0, int(c0[i])):int(c0[i] + bw) + 1].any():
+                continue
+            if any(q[0] < c0[i] + bw and q[2] > c0[i] and min(q[3], g[i] + 2.8) - max(q[1], g[i] + 0.5) > 0.5 for q in wins):
+                continue
+            z = g[i] + 1.1
+            u0, u1 = cc[i] - w / 2 - 0.2, cc[i] + w / 2 + 0.2
+            if any(q[0] < u1 and q[2] > u0 and q[1] < z + h + 0.3 and q[3] > z - 0.3 for q in wins) or \
+                    any(q[2] < u1 and q[3] > u0 and z - 1.2 < q[1] < z + h + 0.4 for q in balc):
+                continue
+            wins.append((cc[i] - w / 2, z, cc[i] + w / 2, z + h, name, s["recess"]))
 
     def windows(self, sh, wins, s, tone, idx, foot):
         """foot: material and colour of the wall below a height."""
@@ -1086,7 +1137,7 @@ def citta_step(root, report=None, only=None, workers=3):
             continue
         k = tree.query(plan.buffer(1.0), predicate="intersects")
         rec = max((R[i] for i in k), key=lambda r: ((r["gastw"] or 0), (r["garea"] or 0)), default=None)
-        if rec and rec["gklas"] in KEEP_KLAS:
+        if rec and rec["gklas"] in KEEP_KLAS or any(R[j]["gklas"] in CHURCH and plan.contains(shapely.Point(R[j]["x"], R[j]["y"])) for j in k):
             why["use"] += 1
             continue
         rec_of[i] = rec

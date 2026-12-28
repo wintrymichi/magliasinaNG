@@ -59,6 +59,53 @@ def test_kinds_have_windows_on_every_free_side(town, year, klas, kind):
         assert sum(len(t[0]) for t in sh.parts[level, "mp_citta_rows"]) >= 20
 
 
+def test_plan_of_walls_that_do_not_quite_meet():
+    """An L whose corners miss each other by 3 cm: its own plan, not the hull (that would stand before the neighbour's windows)."""
+    c = [(0, 0), (30, 0), (30, 10), (10, 10), (10, 30), (0, 30)]
+    P = np.array([t for i in range(6) for t in wall(np.array(c[i]) + 0.03 * (i % 2), c[(i + 1) % 6], 0, 9)], float)
+    g = citta.footprint(P)
+    assert abs(g.area - 500) < 25 and not g.contains(shapely.Point(18, 18))
+
+
+def test_rim_of_a_flat_roof_is_no_plan():
+    P = np.concatenate([block(0, 0, 60, 14, 0, 28), block(-3, -3, 63, 17, 28, 28.4)])
+    assert abs(citta.footprint(P).area - 60 * 14) < 1
+
+
+def test_no_balcony_over_a_narrow_lane(town):
+    """A house of the same height 4 m in front of the south wall: balconies on the north side only."""
+    P = town[0]
+    citta._S["solid"].add(np.array([[[-5, -14, 20], [30, -14, 20], [30, -4, 20]], [[-5, -14, 20], [30, -4, 20], [-5, -4, 20]]], float))
+    seen = 0
+    for year in range(1961, 1981):
+        _, _, sh = house(P, gbauj=year)
+        T = np.concatenate([t[0] for t in sh.parts[0, "bld_plaster"]])
+        assert T[:, :, 1].min() > -0.8                         # cornices and sills at most
+        seen += T[:, :, 1].max() > 13
+    assert seen
+    # a low house there: none on the first three storeys, others above
+    citta._S["solid"].z[36:47] = np.where(citta._S["solid"].z[36:47] > 0, 4, -1e4)
+    low = []
+    for year in range(1961, 1981):
+        T = np.concatenate([t[0] for t in house(P, gbauj=year)[2].parts[0, "bld_plaster"]])
+        low += list(T[T[:, :, 1].min(1) < -0.8][:, :, 2].min(1))
+    assert low and min(low) > 10
+
+
+def test_street_windows_fill_only_blank_bays(town):
+    """The windows that follow the ground: not beside an opening at the eye's height, not in a shop front, not over a balcony."""
+    h, _, _ = house(town[0], gbauj=1930)
+    soil, c0 = np.arange(24) * 0.12, np.arange(6) * 4.0
+    shop = np.zeros(26, bool)
+    shop[9] = True                                             # bay 2
+    wins = [(1.4, 1.2, 2.6, 2.7, "alto", 0.2), (12.5, 6.0, 13.5, 7.5, "alto", 0.2)]     # bay 0 at the eye, bay 3 a storey up
+    before = list(wins)
+    h.street_windows(h.s, wins, [(1, 3.2, 16.2, 19.8)], c0, c0 + 2, 4.0, lambda x0, *a: np.ones(len(x0), bool), soil, shop)
+    new = wins[len(before):]
+    assert [int(w[0] // 4) for w in new] == [1, 3, 5]
+    assert all(abs(w[1] - soil[min(int(w[0] // 4) * 4 + 3, 23)] - 1.1) < 1e-6 for w in new)
+
+
 def test_near_wall_is_cut_open_exactly_at_the_windows(town):
     h, _, sh = house(town[0], gbauj=1955)
     area = lambda T: np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1).sum() / 2
