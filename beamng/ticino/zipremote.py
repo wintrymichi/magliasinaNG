@@ -47,24 +47,26 @@ def _json(url):
             time.sleep(wait)
 
 
-def assets(tag):
-    """{asset name: id} of the release with this tag (drafts included: they are found only in the list)."""
-    out = {}
+def _pages(path):
+    """All rows of a list of the API, with as few requests as it takes (the workflows' token has 1000 an hour)."""
     page = 1
     while True:
-        rels = _json(f"https://api.github.com/repos/{REPO}/releases?per_page=50&page={page}")
-        if not rels:
-            break
-        for r in rels:
-            if r["tag_name"] == tag:
-                for p in range(1, 20):
-                    a = _json(f"https://api.github.com/repos/{REPO}/releases/{r['id']}/assets?per_page=100&page={p}")
-                    if not a:
-                        break
-                    out.update({x["name"]: x["id"] for x in a})
-                return out
+        rows = _json(f"https://api.github.com/repos/{REPO}/{path}?per_page=100&page={page}")
+        yield from rows
+        if len(rows) < 100:
+            return
         page += 1
-    return out
+
+
+_RELEASES = {}      # tag: id, of the first release with the tag, read once
+
+
+def assets(tag):
+    """{asset name: id} of the release with this tag (drafts included: they are found only in the list)."""
+    if not _RELEASES:
+        for r in _pages("releases"):
+            _RELEASES.setdefault(r["tag_name"], r["id"])
+    return {x["name"]: x["id"] for x in _pages(f"releases/{_RELEASES[tag]}/assets")} if tag in _RELEASES else {}
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
