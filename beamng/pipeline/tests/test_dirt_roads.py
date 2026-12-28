@@ -1,9 +1,8 @@
-"""dirt_roads.py: the middle line of a strip of road, the band laid along it, shared corners; dirt_textures.py: the macro map."""
+"""dirt_roads.py: the middle line of a strip of road, the band laid along it, shared corners and the materials."""
 import types
 import numpy as np
 import pytest
 import dirt_roads as dr
-import dirt_textures as dt
 from road_mesh import TriSurface
 
 
@@ -89,11 +88,13 @@ def test_materials_keep_name_and_ground():
     assert "mp_road_asphalt" not in new and sum(k.startswith("mp_sterrata_") for k in new) == len(dr.KINDS)
 
 
-def test_the_macro_map_is_grey_on_average(tmp_path):
-    dt.macro(str(tmp_path))
-    from PIL import Image
-    a = np.asarray(Image.open(tmp_path / "t_sterrata_macro.data.png"), float)
-    assert np.abs(a.mean((0, 1)) - 128).max() < 2
+def test_the_tone_over_the_ground_is_the_games_own():
+    """A tone picture drawn by us gave white and black stains in the game (2026-12-28)."""
+    new = dr.materials({"mp_path_dirt": {"name": "mp_path_dirt", "Stages": [{}, {}, {}, {}], "groundType": "DIRT"}}, "levels/x")
+    st = new["mp_path_dirt"]["Stages"][0]
+    assert st["detailMap"].startswith("/assets/") and "detailBaseColorMapStrength" not in st
+    old = {"a": {"Stages": [{**st, "detailMap": "/levels/x/" + dr.OLD_TONE, "detailBaseColorMapStrength": 0.6}, {}]}, "b": {"Stages": [{}]}}
+    assert dr.mend_tone(old) == 1 and old["a"]["Stages"][0] == st and dr.mend_tone(old) == 0
 
 
 def test_a_hole_in_the_terrain_is_no_wood():
