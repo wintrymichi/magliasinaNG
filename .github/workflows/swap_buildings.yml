@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 12
+      max-parallel: 18
       matrix:
         level: ${{ fromJson(needs.setup.outputs.levels) }}
     defaults:
@@ -152,6 +152,7 @@ jobs:
 
       - name: Upload to the draft
         run: |
+          bash "$GITHUB_WORKSPACE/beamng/ticino/gh_wait.sh" 60
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$OUT_TAG\") | .id" | sed -n 1p)
           cd "$MAGLIASO_ROOT/dist"; ls -l
           P="$N"; [ "$N" != malcantone ] || P=magliaso_pura_v

@@ -2,7 +2,6 @@
 
 The stable map v3.6.3 with new parts put in. Nobody has driven it so far: if something is wrong, go back to the stable version in the launcher.
 
-- **Water**: lakes and streams are real water now; a car sinks in it.
 - **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way.
 - **Airport of Agno**, made by hand.
 - **Manno** along the main road and its old centre, 161 buildings by hand.

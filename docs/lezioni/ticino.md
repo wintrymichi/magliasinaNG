@@ -3746,3 +3746,23 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   `D3D12: occlusion query ring exhausted (start=0, end=8191), dropping query` thousands of times; no log of version 2 has it. `rivers.lua` now streams all rivers and
   small lakes by distance, only the big lakes stay. Before a base goes out compare the counts of the classes in its `items.level.json` with the last one's: this was
   visible in the files, and the log line "in it: 734" counted the rivers only.
+- **`acqua` is out of both maps since 2026-12-28 evening** (michi: "lascia perdere l'acqua intanto"). It had carved the beds, cut the river sheets and taken plants out, so
+  removing its objects is not enough: all 87 zones and the Malcantone were mounted again from the last full build. It is commented out in `build_level.FINISH`. When it comes back: try ONE zone and a base in the game first.
+
+## The exit of Chiasso Centro and roofs in the viaduct at Balerna (michi's pictures, 2026-12-28; renders and tests, not seen in the game)
+
+- **Half of the A2 bridge at Chiasso Centro was missing** (ti_2_m3 13100, -16760): walls across the exit lane, holes, a step of 0.4 m to the ramp, wavy paint. A viaduct of
+  30 m carries the exit lane too and is 23 to 27 m wide; `carriageways.measure` believes 1.9 x 11 m at most, so not one point was measured and the deck fell back to the nominal
+  11 m. A bridge with no measured point (`FEW`) is measured again up to `RAMP_MAX`. A width "measured on 0% of the points" is a guess: look for the lines where it happens on a bridge.
+- **`twin_pairs` took the parapet from the outer side of a ramp**: "near the twin" was a distance only, and near the twin's end the other side is near too. A ray
+  from the edge must meet the twin (zones only).
+- **A sliver of the survey's polygon beside a deck counted as a road that goes on** (`no_parapet_at_joins`): a carriageway must still be there `CORNER_ROAD` m out.
+- `bridges.corners` closes the few metres between the parapets of two decks (floor, side, parapet); `bridges.one_seam` gives two decks that follow one another one line across the
+  road: with a normal each a slit 0.25 m wide opened at the edge of a wide deck. A first version looked for exactly two ends at the point and missed the place, where a link ends too.
+- **The roofs of two houses stood out of the A2 at Balerna** (ti_1_m3 10980, -16290, NOT ti_1_m2, whose core ends at y -16251: look up `core_local` in `beamng/ticino/zones/ti/`
+  before naming the zone to swap). Step `under_decks`: squeezed in height with windows, relief and collision; a corner over the edge steps aside.
+- Its first version ran on every raised road and moved 25 houses of Mendrisio, whole blocks of 8,000 m2 for a corner of 4 m2. Now only bridges (a parapet near) and only roofs
+  up to 3 m over the asphalt. Whole-block results are a sign that "touching roofs" was followed too far.
+- `part == k` over all faces for every piece took minutes on ti_1_m2: sort once, then slice.
+- Trying it: zone zips of a draft change their asset ids while a swap runs (404), and an asset in the state `starter` is still being uploaded: ask for the ids just before each download.
+- To repair on a finished zone: `steps=under_decks` in the swap line (ti_1_m3, ti_1_0, ti_2_m3). The bridge itself needs the full build of ti_2_m3.

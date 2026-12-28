@@ -457,21 +457,24 @@ def one_seam(decks):
     if len(ends) < 2:
         return 0
     X = np.array([decks[k][0][e] for k, e in ends])
-    near = cKDTree(X).query_ball_point(X, 0.05)
-    count = 0
-    for i, lst in enumerate(near):
-        if len(lst) != 2 or min(lst) != i:
+    pairs = []
+    for q, r in cKDTree(X).query_pairs(0.05):
+        (k, e), (j, f) = ends[q], ends[r]
+        c = float(decks[k][1][e] @ decks[j][1][f])
+        # one goes on where the other ends: the same normal at a last and a first station, the opposite one at two of a kind
+        if k != j and (e != f) == (c > 0) and abs(c) >= np.cos(np.radians(SEAM_ANGLE)):
+            pairs.append((-abs(c), q, r))
+    used = set()
+    for _, q, r in sorted(pairs):                            # a link across the road may end there too: the straightest pair first
+        if q in used or r in used:
             continue
-        (k, e), (j, f) = (ends[q] for q in lst)
-        a, b = decks[k][1][e], decks[j][1][f]
-        sg = 1.0 if a @ b > 0 else -1.0
-        if k == j or (e == f) == (sg > 0) or abs(a @ b) < np.cos(np.radians(SEAM_ANGLE)):
-            continue
-        m = a + sg * b
+        used |= {q, r}
+        (k, e), (j, f) = ends[q], ends[r]
+        sg = 1.0 if e != f else -1.0
+        m = decks[k][1][e] + sg * decks[j][1][f]
         m = m / np.linalg.norm(m)
         decks[k][1][e], decks[j][1][f] = m, sg * m
-        count += 1
-    return count
+    return len(used) // 2
 
 
 def corners(todo, ground, net=None):

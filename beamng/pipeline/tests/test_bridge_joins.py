@@ -123,6 +123,8 @@ def test_two_decks_that_follow_one_another_end_on_one_line():
     a, b = bend((0, 0), (20, 0), 10, 12, 1), bend((20, 0), (40, 1), 10, 12, 2)
     assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (a, b)]) == 1
     assert np.allclose(a["N"][-1], b["N"][0]) and np.allclose(a["N"][0], [0, 1])
+    a, b, link = bend((0, 0), (20, 0), 10, 12, 1), bend((20, 0), (40, 1), 10, 12, 2), bend((20, 0), (20, 20), 10, 4, 3)
+    assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (link, a, b)]) == 1 and np.allclose(a["N"][-1], b["N"][0])      # a link there too
     c = bend((20, 0), (20, 20), 10, 4, 3)                                 # a street that turns off: as it was
     assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (bend((0, 0), (20, 0), 10, 4, 1), c)]) == 0
 
