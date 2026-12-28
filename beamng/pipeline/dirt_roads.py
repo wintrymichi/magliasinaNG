@@ -488,7 +488,7 @@ def dirt_roads_step(root, report=None):
     mats = f"{lv}/art/shapes/roads/main.materials.json"
     if any(f"/roads/{SHAPE}_" in n for n in zi.NameToInfo):
         print("dirt_roads: the level has its bands already", flush=True)
-        return 0
+        return None
     L, ter = LevelShapes(zi, lv), Terrain(zi, lv)
     T, code, drawn = [], [], []
     for s in L.shapes:
@@ -553,7 +553,7 @@ def dirt_roads_step(root, report=None):
     print("dirt_roads:", json.dumps(rep), flush=True)
     if report:
         json.dump(rep, open(report, "w"), indent=1)
-    return 0
+    return rep
 
 
 if __name__ == "__main__":

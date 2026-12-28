@@ -8,7 +8,6 @@ wheel tracks, the strip of grass between them, leaves, loose stones, the grass t
 import os, sys
 import cv2
 import numpy as np
-from PIL import Image
 from scipy.ndimage import gaussian_filter
 from bld_textures import aniso_noise, noise, normal_map, save, to8
 
