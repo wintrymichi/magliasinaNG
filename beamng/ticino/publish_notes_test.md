@@ -10,7 +10,6 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 ## New in this build
 
-- **Water**: lakes and rivers are real water; a car sinks in it.
 - **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way.
 - **Some twenty more places made by hand**: the Verzasca dam, the airport of Agno, the arena of Ambrì with the old runway, the castles Montebello and Sasso
   Corbaro in Bellinzona, Paradiso with the funicular up Monte San Salvatore, the church at Mogno and the one on Monte Tamaro, Faido, Giornico with its stone
@@ -24,7 +23,7 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 ## Not known yet
 
 - The frame rate: there is more to draw in Locarno and in the centre of Lugano than in the stable version (57 and 66 fps there).
-- How the water, the dirt roads and the new places look and drive in the game.
+- How the dirt roads and the new places look and drive in the game.
 - The known limitations of the stable version hold here too, but for the round building at Chiasso.
 
 Map data © swisstopo, © OpenStreetMap contributors, official cadastral survey (geodienste.ch), buildings register BFS.

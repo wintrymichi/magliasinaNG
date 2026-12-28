@@ -3746,3 +3746,5 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   `D3D12: occlusion query ring exhausted (start=0, end=8191), dropping query` thousands of times; no log of version 2 has it. `rivers.lua` now streams all rivers and
   small lakes by distance, only the big lakes stay. Before a base goes out compare the counts of the classes in its `items.level.json` with the last one's: this was
   visible in the files, and the log line "in it: 734" counted the rivers only.
+- **`acqua` is out of both maps since 2026-12-28 evening** (michi: "lascia perdere l'acqua intanto"). It had carved the beds, cut the river sheets and taken plants out, so
+  removing its objects is not enough: all 87 zones and the Malcantone were mounted again from the last full build. It is commented out in `build_level.FINISH`. When it comes back: try ONE zone and a base in the game first.

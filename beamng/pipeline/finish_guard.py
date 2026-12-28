@@ -263,9 +263,9 @@ STEPS = {
     "lane_clear": step(True, after=["*", "tunnel_passages"]),
     "drive_check": step(True, after=["*", "lane_clear"]),
     "citta": step(False, after=["*", "perf_race"]),
-    "acqua": step(True, after=["*", "perf_race", "citta"]),
+    # "acqua": step(True, after=["*", "perf_race", "citta"]),
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
-    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs", "acqua"]),
+    "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs"]),
 }
 
 
