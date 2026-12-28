@@ -119,7 +119,7 @@ jobs:
           touch "$RUNNER_TEMP/marker"; sleep 2
 
       - name: The buildings
-        timeout-minutes: 40
+        timeout-minutes: 75
         working-directory: beamng/pipeline
         env:
           STEPS: ${{ matrix.level.steps }}
