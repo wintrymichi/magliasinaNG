@@ -213,9 +213,21 @@ Errors on the way:
 
 **Locarno, Bellinzona, Mendrisio, Chiasso** (2026-12-27, michi: "vai"): the same seven kinds fit, checked by eye on free street photos of nine quarters
 (`citta_dati.yml`, draft `foto-citta`).
+
+| Zone | City | Houses | Triangles out (all levels) | in: near / middle / far | Objects in a view, before and after |
+|---|---|---|---|---|---|
+| ti_m1_2 | Locarno, Muralto, Minusio, Losone, Ascona | 1,892 | 7.52 M | 4.93 / 0.86 / 0.33 M | 130-284, 148-471 |
+| ti_1_3 | Bellinzona | 608 | 2.43 M | 1.61 / 0.25 / 0.10 M | 126-236, 134-289 |
+| ti_1_2 | Ravecchia, Giubiasco | 687 | 2.64 M | 1.80 / 0.32 / 0.11 M | 173-253, 194-324 |
+| ti_2_3 | Bellinzona east, Arbedo | 319 | 1.15 M | 0.72 / 0.13 / 0.04 M | 75-193, 76-203 |
+| ti_1_m2 | Mendrisio, Balerna | 703 | 2.23 M | 1.68 / 0.27 / 0.11 M | 243-260, 258-308 |
+| ti_2_m3 | Chiasso | 410 | 1.84 M | 1.27 / 0.21 / 0.07 M | 110-174, 117-198 |
+
+Renders only (`perf_view.py compare`), not in the game. The views have fewer triangles nearly everywhere (up to 16 % less) but more objects.
 - Bellinzona lies in three zones (ti_1_3, ti_1_2 with Ravecchia and Giubiasco, ti_2_3 with the east side): look where the houses of four storeys lie in the
   register before drawing a box. The slices cut every shape at the edge of the core, so on an edge inside a city both boxes reach 80 m over it, and on an
   edge where the next zone has no box the box ends 40 m before it: otherwise a house on the edge is half new and half old.
+  Checked on Bellinzona: within 8 m of both edges the two zones make the same triangles but for 1 %.
 - Balconies met over the old lanes of Ascona (4 m wide): none where a house stands within 6.5 m in front (LANE; 4.5 m for the small iron ones, LANE_AXIS),
   and none on the first three storeys where any house, however low, stands within 5.5 m (NARROW; 9 m for the first storey, FIRST): the first rule let them hang over a lane beside an annex.
 - Blank walls along sloping lanes: the storeys are laid out level, the ground is not. Bays without an opening at the eye's height get a window that follows
