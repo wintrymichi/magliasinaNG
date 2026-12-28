@@ -37,6 +37,7 @@ jobs:
       tools: ${{ steps.c.outputs.tools }}
       level: ${{ steps.c.outputs.level }}
       only: ${{ steps.c.outputs.only }}
+      finish: ${{ steps.c.outputs.finish }}
     steps:
       - uses: actions/checkout@v4
       - id: c
@@ -49,6 +50,9 @@ jobs:
           # only=app: the app alone (the installer, helper and server of the tools draft may be built for a newer
           # level than the release has: the helper of 2026-10-31 23:48 writes its files where an older base does not look)
           o=$(get only); echo "only=${o:-all}" >> "$GITHUB_OUTPUT"; echo "only=${o:-all}"
+          # finish=no: only the zones, while the base is still being built; the release stays the draft it is (a new tag). Run it
+          # again without the line: the zones are there already, the base, the check and the publishing are left
+          f=$(get finish); echo "finish=${f:-yes}" >> "$GITHUB_OUTPUT"; echo "finish=${f:-yes}"
       - name: The release (a draft until every zip is there)
         env:
           TAG: ${{ steps.c.outputs.tag }}
@@ -79,6 +83,7 @@ jobs:
       TAG: ${{ needs.setup.outputs.tag }}
       SRC: ${{ needs.setup.outputs.zips }}
       PART: ${{ matrix.part }}
+      FINISH: ${{ needs.setup.outputs.finish }}
     steps:
       - uses: actions/checkout@v4
       - name: Copy every fifteenth zone, with its update files
@@ -95,12 +100,13 @@ jobs:
           [ -n "$sid" ] && [ -n "$tid" ] || { echo "release not found: $SRC=$sid $TAG=$tid"; exit 1; }
           assets "$sid" | awk -F'\t' '$2 ~ /^ticino_.*\.zip$/' | sort -t$'\t' -k2,2 > src.tsv
           assets "$tid" > dst.tsv
-          if [ "$PART" = 0 ]; then
+          if [ "$PART" = 0 ] && [ "$FINISH" != no ]; then
             gh release download "$SRC" --pattern ticino_base.sha256 --clobber
             gh release upload "$TAG" ticino_base.sha256 --clobber
           fi
           # ticino_ti_1_0_1.zip, _2.zip: zone ticino_ti_1_0
           cut -f2 src.tsv | sed -E 's/_[0-9]+\.zip$//' | sort -u > zones.txt
+          if [ "$FINISH" = no ]; then sed -i '/^ticino_base$/d' zones.txt; fi
           echo "$(wc -l < src.tsv) zips, $(wc -l < zones.txt) zones in $SRC"
           i=0; done=0; same=0
           # fd 3: curl and gh in the loop must not eat the list on stdin
@@ -128,7 +134,7 @@ jobs:
   finish:
     needs: [setup, copy]
     # after the copy, or without it (level=keep: the copy job is skipped)
-    if: always() && needs.setup.result == 'success' && (needs.copy.result == 'success' || needs.copy.result == 'skipped')
+    if: always() && needs.setup.result == 'success' && needs.setup.outputs.finish != 'no' && (needs.copy.result == 'success' || needs.copy.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
