@@ -41,3 +41,19 @@ def test_unified_lake_keeps_the_deepest_volume_and_the_small_ones_stay():
     region.unify_water(kept)
     assert pond in kept["Water"]
     assert {o["scale"][2] for o in kept["Water"] if o != pond} == {40.0}
+
+
+def test_a_level_gravel_lake_is_found_and_a_rough_car_park_is_not():
+    from gottardo_laghi import still
+    H = np.full((200, 200), 10.0)
+    gravel = np.zeros((200, 200), bool)
+    gravel[10:80, 10:80] = gravel[110:190, 110:190] = True
+    H[110:190, 110:190] += np.random.default_rng(1).normal(0, 0.04, (80, 80))
+    m = still(H, gravel, 1.5)
+    assert m[40, 40] and not m[110:190, 110:190].any()
+
+
+def test_water_over_its_bank_is_measured():
+    P = np.column_stack([np.arange(10) * 3.0, np.zeros(10)])
+    ground = lambda x, y: np.where(y > 4, 12.0, 8.0)                 # a bank on one side only
+    assert np.allclose(acqua.spill(P, np.full(10, 6.0), np.full(10, 10.0), ground), 2.0)

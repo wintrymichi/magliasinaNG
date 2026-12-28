@@ -58,6 +58,7 @@ PIECE = 600.0            # m, longest River
 DEPTH0, DEPTH_K = 0.35, 0.12     # m of water at the bank, and more per metre from it
 BRIDGE = 9.0             # m round the middle of a road where the bed stays
 CLIMB, SPILL = 0.7, 0.6  # m: the ground of the way off the falling water; the water over its bank
+PLACE = 5e5              # m2 of a box of zone_steps.PLACES that names a place
 SCREE = 0.3              # slope of the ground (over 30 m) where gravel is no bed
 POOL_HALF = 20.0         # m, half width from which a flat patch under a sheet is a lake
 VOLUME = 0.5             # m of water under the lowest bed
@@ -612,7 +613,8 @@ def keep_beds(root):
                     N = np.array([q[:4] for q in o.get("nodes", [])], float).reshape(-1, 4)
                     if len(N) > 1:
                         pts.append(shapely.LineString(N[:, :2]).buffer(float(np.median(N[:, 3])) / 2 + BRIDGE - 3.0, quad_segs=2))
-    boxes = [shapely.box(*b).buffer(20) for b in sum(zone_steps.PLACES.values(), [])]
+    # (benzinai and ristoranti have one box over half the Malcantone, for a dozen houses)
+    boxes = [shapely.box(*b).buffer(20) for b in sum(zone_steps.PLACES.values(), []) if (b[2] - b[0]) * (b[3] - b[1]) < PLACE]
     return pts, boxes
 
 
