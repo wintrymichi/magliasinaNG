@@ -1,4 +1,13 @@
-{"_":"Cities of the step citta (citta.py): the box of each in level metres; leave: houses made by hand in other steps, not yet in luoghi_ticino.json","cities":[{"name":"Lugano","zone":"ti_1_0","box":[4300,-900,8800,5000]}],"leave":[
+{"_":"Cities of the step citta (citta.py): the box of each in level metres (80 m over the border of a zone where the city goes on in the next one: both make the same house and the slices cut it there; 40 m inside where the next zone has no box); leave: houses made by hand in other steps, not yet in luoghi_ticino.json","cities": [
+  {"name": "Lugano", "zone": "ti_1_0", "box": [4300, -900, 8800, 5000]},
+  {"name": "Locarno, Muralto, Minusio, Losone, Ascona", "zone": "ti_m1_2", "box": [-9300, 17300, -3430, 21700]},
+  {"name": "Bellinzona", "zone": "ti_1_3", "box": [9000, 22069, 12050, 25500]},
+  {"name": "Bellinzona sud, Giubiasco", "zone": "ti_1_2", "box": [8800, 19300, 11930, 22229]},
+  {"name": "Bellinzona est, Arbedo", "zone": "ti_2_3", "box": [11890, 22189, 13800, 26800]},
+  {"name": "Mendrisio", "zone": "ti_1_m2", "box": [7300, -14900, 10400, -12300]},
+  {"name": "Balerna", "zone": "ti_1_m2", "box": [10400, -16211, 11930, -14900]},
+  {"name": "Chiasso", "zone": "ti_2_m3", "box": [12010, -17900, 13700, -16291]}
+ ],"leave":[
 {"zone":"ti_1_0","name":"dante_minor","outline":[[6258.8,1612.8],[6297.7,1615.3],[6298.0,1608.0],[6297.7,1598.3],[6296.4,1588.6],[6294.9,1581.5],[6284.0,1579.0],[6256.0,1590.0]]},
 {"zone":"ti_1_0","name":"dante_terravecchia","outline":[[6336.0,1612.4],[6336.6,1608.5],[6304.7,1606.5],[6303.7,1625.9],[6321.0,1626.0]]},
 {"zone":"ti_1_0","name":"dante_gialla","outline":[[6294.8,1570.8],[6288.5,1556.9],[6283.9,1559.1],[6290.9,1574.4],[6288.1,1575.1],[6290.1,1582.8],[6294.9,1581.6],[6293.0,1574.0],[6294.2,1573.1],[6295.5,1572.5],[6295.4,1572.2],[6295.7,1572.0]]},
