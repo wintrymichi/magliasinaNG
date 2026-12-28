@@ -80,3 +80,4 @@
 2026-12-28T01:01:40Z houses by rule in seven zones, with the base
 2026-12-28T14:46:31Z water and dirt roads: slices of the first 66 zones, the rest and the base after them
 2026-12-28T15:04:59Z water and dirt roads: the last 23 zones and the base
+2026-12-28T15:28:25Z the last 23 zones, ti_0_m2 again (its checkout hung), and the base

@@ -235,3 +235,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - swap_buildings.yml and ticino_all.yml uploaded with a bare `gh release upload` in a retry loop: a hung upload never returns, so the loop never
   retries, and the old asset is already deleted (ti_1_5, 2026-12-27: 50 min on 0.9 GB, a second run waiting behind it). Every upload in a workflow
   gets `timeout 900`, and the "starter" asset that a cut upload leaves is deleted before the next try. The same hang had hit publishing that day.
+
+- **A hung `actions/checkout` holds the whole run** (2026-12-28): one of 64 slice jobs sat in its checkout for 40 minutes with no end, and the next run (the
+  last zones and the base) waited behind it. The checkout steps of `ticino_all.yml` and `swap_buildings.yml` now stop after 10 minutes. When all other jobs of a run
+  are done and one stands still in its first steps: put its zone in the list of the next run, push, then cancel the run.
+- **Look for the tag among the DRAFTS too before choosing a new one** (2026-12-28): `ticino-test` looked free (no git tag), but a draft of October has it, with other files
+  in it and a workflow that deletes the release of that tag. The launcher had been published with it and needed another version. The untested Ticino
+  is on `ticino-next`.
