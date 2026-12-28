@@ -85,3 +85,6 @@
 2026-12-28T15:42:20Z the same nine zones and the base, waiting for the API limit from the first job on
 2026-12-28T17:52:29Z only the base: rivers and small lakes round the camera (occlusion queries used up)
 2026-12-28T18:03:27Z only the base: waters round the camera and the calm dirt roads
+2026-12-28T19:04:33Z without the new water: slices of the zones that are ready
+2026-12-28T19:21:24Z without the new water: the last zones and the base
+2026-12-28T19:26:57Z the same, with ti_m4_3 again (its connection broke)
