@@ -83,3 +83,4 @@
 2026-12-28T15:28:25Z the last 23 zones, ti_0_m2 again (its checkout hung), and the base
 2026-12-28T15:39:11Z nine zones again (GitHub's API limit of the hour), and the base
 2026-12-28T15:42:20Z the same nine zones and the base, waiting for the API limit from the first job on
+2026-12-28T17:52:29Z only the base: rivers and small lakes round the camera (occlusion queries used up)

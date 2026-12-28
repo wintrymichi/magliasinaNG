@@ -3741,3 +3741,8 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 - **`perf_view.py` and scripts that read only the scene show the FAR versions of the released Malcantone** (broken windows, no road paint): its near shapes are in `stream/t_*.json`,
   where `s` may be a LIST of shapes. A look at such pictures says nothing about old walls left in the near shapes. For renders and drive_check put the near shapes near the
   place into the scene of a hard-linked copy as TSStatic rows (`p`, `m`, `k`, `f`) and take the rows named `n` out.
+- **Water objects all over the canton in the scene (nightly of 2026-12-28, michi: "very low fps" when looking towards Lugano and the mountains).** The step `acqua` gave
+  every zone small lakes, in the scene of all Ticino 5,491 `WaterBlock`s and 734 wide `River`s (version 2: 347 blocks), because only the narrow rivers were streamed. The engine's log said
+  `D3D12: occlusion query ring exhausted (start=0, end=8191), dropping query` thousands of times; no log of version 2 has it. `rivers.lua` now streams all rivers and
+  small lakes by distance, only the big lakes stay. Before a base goes out compare the counts of the classes in its `items.level.json` with the last one's: this was
+  visible in the files, and the log line "in it: 734" counted the rivers only.
