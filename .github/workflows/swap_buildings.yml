@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 12
       matrix:
         level: ${{ fromJson(needs.setup.outputs.levels) }}
     defaults:

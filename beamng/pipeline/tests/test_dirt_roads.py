@@ -1,4 +1,5 @@
 """dirt_roads.py: the middle line of a strip of road, the band laid along it, shared corners; dirt_textures.py: the macro map."""
+import types
 import numpy as np
 import pytest
 import dirt_roads as dr
@@ -93,3 +94,10 @@ def test_the_macro_map_is_grey_on_average(tmp_path):
     from PIL import Image
     a = np.asarray(Image.open(tmp_path / "t_sterrata_macro.data.png"), float)
     assert np.abs(a.mean((0, 1)) - 128).max() < 2
+
+
+def test_a_hole_in_the_terrain_is_no_wood():
+    """Lugano has opened ground (layer 255) under a track: it is not one of the named layers."""
+    ter = types.SimpleNamespace(names=["Grass", "Forest_Floor"], lay=np.array([[0, 1], [255, 1]], np.uint8))
+    wood = dr.in_wood(ter)
+    assert not wood[1, 0] and not wood[0, 0] and wood[0, 1] == bool(dr.WOOD.match("Forest_Floor"))

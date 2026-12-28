@@ -101,3 +101,5 @@ Mistakes on the way:
 
 Not seen in the game yet: buoyancy, current, look of the `River` joints, `Sim.deserializeObjectsFromText` with a `River` (used for GroundCover on
 the main PC, never for this class), fps.
+- `ter.lay` holds 255 where the ground is opened (tunnels, car parks): a table indexed by layer needs 256 entries. dirt_roads passed on three
+  levels and stopped in Lugano after 25 minutes (IndexError 255, 2026-12-28). Try a new step for all zones on ti_1_0 or ti_1_m2 too, which have holes.

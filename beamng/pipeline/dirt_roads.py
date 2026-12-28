@@ -366,10 +366,17 @@ def mixed(kind, s, rng):
     return out
 
 
+def in_wood(ter):
+    """(rows, columns) True where the ground is a wood's. An opened terrain (layer 255: tunnels, car parks) is not in ter.names."""
+    named = np.zeros(256, bool)
+    named[:len(ter.names)] = [bool(WOOD.match(n)) for n in ter.names]
+    return named[ter.lay]
+
+
 def bands(lines, S, ter):
     """({kind: (triangles, uv)}, [(kind, points, half, first m of the picture)], metres of each kind)."""
     rng = np.random.default_rng(1228)
-    wood = np.array([bool(WOOD.match(n)) for n in ter.names])
+    wood = in_wood(ter)
     faces, laid, metres = defaultdict(list), [], defaultdict(float)
     for P, half, code in lines:
         P, half, code = refine(P, half, code, S)
@@ -382,7 +389,7 @@ def bands(lines, S, ter):
             for d in (2.0, 3.5):
                 q = P + side * (half + d)[:, None] * np.column_stack([-t[:, 1], t[:, 0]])
                 c, r = (np.clip(np.round((q[:, i] - o) / ter.sq).astype(int), 0, ter.n - 1) for i, o in ((0, ter.x0), (1, ter.y0)))
-                w += wood[ter.lay[r, c]]
+                w += wood[r, c]
         w = gaussian_filter1d(w / 4, 4, mode="nearest") > 0.5
         path = (code >= 3) & (gaussian_filter1d(half, 4, mode="nearest") < TRACK)
         kind = np.where(path, np.where(w, 4, 3), np.where(w, 2, np.where(code % 2 == 1, 0, 1)))
