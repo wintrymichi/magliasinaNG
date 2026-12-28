@@ -1176,7 +1176,8 @@ local function applyFields(over, cfg, what)
   if type(over) ~= 'table' then return end
   for name, mod in pairs({ stream = M, objects = objects, forest = forest, pace = pace, gcpace = gcpace,
                            texwarm = texwarm, pieces = pieces, lamps = lamps, files = files,
-                           lights = rawget(_G, 'ticino_lights'), base = rawget(_G, 'ticino_base') }) do
+                           lights = rawget(_G, 'ticino_lights'), base = rawget(_G, 'ticino_base'),
+                           rivers = rawget(_G, 'ticino_rivers') }) do
     for k, v in pairs(type(over[name]) == 'table' and over[name] or {}) do
       if mod[k] ~= nil and type(mod[k]) == type(v) then
         mod[k] = v

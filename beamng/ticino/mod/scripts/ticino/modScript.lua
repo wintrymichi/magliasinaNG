@@ -8,6 +8,9 @@ extensions.load('ticino_worldmap')
 -- the base scene's parts made by Lua (base.lua): the ambient sounds round the camera, the AI roads only with "aiMap"
 setExtensionUnloadMode('ticino_base', 'manual')
 extensions.load('ticino_base')
+-- the narrower rivers round the camera (rivers.lua)
+setExtensionUnloadMode('ticino_rivers', 'manual')
+extensions.load('ticino_rivers')
 
 -- the traffic lights (lights.lua): heads round the camera, their lamps, the signals for the AI cars
 setExtensionUnloadMode('ticino_lights', 'manual')
