@@ -54,6 +54,9 @@ START_ZONE = "ti_0_m1"                  # Magliaso: the level starts at its defa
 STREAM_WINDOW = 1024
 AI_FILE = "ai/roads.json"      # the AI DecalRoads, out of the scene: base.lua makes them only with settings aiMap true
 SOUNDS_FILE = "sounds.json"    # the ambient sound emitters, out of the scene: base.lua makes them round the camera
+RIVERS_FILE = "rivers.json"    # the River objects out of the scene: rivers.lua makes them round the camera
+RIVER_RADIUS = 1800            # m
+RIVER_BASE_W = 20.0            # m: a River this wide stays in the scene, it is seen from afar
 SOUND_RADIUS = 600             # m: base.lua RADIUS_M (stored in sounds.json)
 SOUND_FIELDS = ("useTrackDescriptionOnly", "is3D", "isLooping")   # set on every emitter (base.lua: play()); volume per point
 SMALL = ("theTerrain.terrain.json", "info.json", "art/forest/managedItemData.json", "signals.json",
@@ -214,6 +217,30 @@ def split_scene(kept):
         if rest:
             scene[path] = rest
     return scene, ai, sounds
+
+
+def split_rivers(scene):
+    """The River objects under RIVER_BASE_W taken out of the scene."""
+    out = []
+    for path, objs in scene.items():
+        go = [o for o in objs if o.get("class") == "River" and float(np.median([n[3] for n in o["nodes"]])) < RIVER_BASE_W]
+        if go:
+            ids = {id(o) for o in go}
+            scene[path] = [o for o in objs if id(o) not in ids]
+            out += go
+    return out
+
+
+def write_rivers(rivers, path):
+    """rivers.json: {radius, fields (what all have alike), rivers [the rest of each]} sorted by name."""
+    rows = [{k: v for k, v in o.items() if k not in ("class", "persistentId", "__parent", "position")} for o in rivers]
+    fields = {k: v for k, v in rows[0].items() if k not in ("name", "nodes") and all(r.get(k) == v for r in rows)} if len(rows) > 1 else {}
+    rows = sorted(({k: v for k, v in r.items() if k not in fields} for r in rows), key=lambda r: r["name"])
+    if len({r["name"] for r in rows}) < len(rows):
+        raise ValueError("two rivers of one name: rivers.lua finds them by it")
+    with wopen(path, "w") as f:
+        json.dump({"radius": RIVER_RADIUS, "fields": fields, "rivers": rows}, f, separators=(",", ":"))
+    return {"rivers": len(rows), "nodes": sum(len(r["nodes"]) for r in rows)}
 
 
 def write_ai_roads(ai, path):
@@ -475,6 +502,8 @@ def main():
     scene, ai, sounds = split_scene(kept)
     log("AI roads out of the scene:", write_ai_roads(ai, os.path.join(dst, *AI_FILE.split("/"))))
     log("sound emitters out of the scene:", write_sounds(sounds, os.path.join(dst, SOUNDS_FILE)))
+    log("rivers out of the scene:", write_rivers(split_rivers(scene), os.path.join(dst, RIVERS_FILE)), "in it:",
+        sum(o.get("class") == "River" for objs in scene.values() for o in objs))
     region.write_scene(scene, dst, tb_new)
 
     info["title"] = "Ticino"

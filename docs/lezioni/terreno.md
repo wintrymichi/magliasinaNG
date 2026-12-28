@@ -96,4 +96,8 @@ Mistakes on the way:
 - Rivers before small lakes, else wide reaches of the Tresa become staircases of WaterBlocks.
 - `region.unify_water` must not lay the small lakes (`Laghetto`) on its 25 m lattice, and keeps the deepest block's height.
 
-Not seen in the game yet: buoyancy, current, look of the `River` joints, fps with many Rivers in the Ticino base scene.
+- The number of Rivers in the Ticino was first put at 2,300: six zones cut at their cores give 279, so up to 4,000 for the 87. Those under 20 m
+  of width are now made round the camera (`ticino/rivers.lua`, 5 to 13 at a time in the places tried), some 700 stay in the base scene.
+
+Not seen in the game yet: buoyancy, current, look of the `River` joints, `Sim.deserializeObjectsFromText` with a `River` (used for GroundCover on
+the main PC, never for this class), fps.
