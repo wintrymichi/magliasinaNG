@@ -16,6 +16,7 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 - Official survey: Ufficio del catasto e dei riordini fondiari (Cadastre and Land Consolidation Office), Canton Ticino (geodienste.ch).
 - Federal Register of Buildings and Dwellings (Federal Statistical Office).
 - © OpenStreetMap contributors, ODbL 1.0: the extracts in `beamng/dati/osm_*.json.gz` are under the ODbL.
+- Bundesamt für Statistik (BFS), GEOSTAT: generalised border of Canton Ticino (`web/tools/ticino_border.json`), used only for the 3D model of the website.
 - Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA): distant landscape.
 - Street-level photos from Mapillary (CC BY-SA 4.0), Panoramax and KartaView contributors (under their open licences) and my own photos: visual reference, used to check hedges, fountains and roof heights; only positions and votes derived from them are kept (`beamng/dati/street_*.json`), no image is distributed.
 ## Credits
