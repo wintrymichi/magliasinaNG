@@ -10,7 +10,10 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 ## New in this build
 
-- **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way.
+- **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way. Where they meet a paved road
+  the asphalt goes through.
+- **No tree stands in a house** any more, and no roof comes up through the deck of a bridge.
+- **The A2 at Chiasso** is as wide as the real one, with its exit lane.
 - **Some twenty more places made by hand**: the Verzasca dam, the airport of Agno, the arena of Ambrì with the old runway, the castles Montebello and Sasso
   Corbaro in Bellinzona, Paradiso with the funicular up Monte San Salvatore, the church at Mogno and the one on Monte Tamaro, Faido, Giornico with its stone
   bridges, the Serfontana shopping centre, Corippo and Sonogno, Bosco Gurin, the Brissago islands, Foroglio with its waterfall, Riva San Vitale with the

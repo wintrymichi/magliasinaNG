@@ -161,6 +161,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Every zip that players install goes on its release with `beamng/release/publish_zips.py` (nightly_build.yml, nightly_patch.yml and
   release.yml do), never with a bare `gh release upload`: it makes the update files (`<zip>.<sizes of the old zips>.mngpatch`) with which the launcher
   downloads only what changed. Without them everything works, but every update is a whole download.
+- 2026-12-28: the second Ticino nightly went out with `patches=no` (publish.txt), to save API requests: all 27 GB to download again for whoever had
+  the first one of the same day. Only for the FIRST version on a tag; from the second on leave the line out.
 - The old zips must still be on the release when it runs: never delete the release or its zips first (nightly_build.yml did).
 - It writes a zip of Info-ZIP again with Python's `zipfile` (same files, names and dates, other sha256), because only those bytes
   can be made again on a player's PC. So test, sign off and note the sha256 of the nightly AFTER it is published;
