@@ -1,0 +1,6 @@
+# name x y half-width (m of the map)
+incrocio_pura -884 1143 22
+tlm_1215 1192 -2942 25
+tlm_1589 2713 2718 25
+tlm_1971 -1324 3896 25
+tlm_4004 1325 -529 25
