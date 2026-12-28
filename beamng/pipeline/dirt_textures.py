@@ -1,7 +1,6 @@
 """Textures of the dirt roads (2026-12-28), drawn here, nothing from a photograph: the ground of the gravel and earth surfaces
-(crushed stone and earth, 2 m a tile, as even as possible so that the tile does not show), a map of slow changes of tone that the
-materials lay over it every MACRO_M m, and what lies ON the roads (dirt_roads.py lays it as one band along each of them):
-wheel tracks, the strip of grass between them, leaves, loose stones, the grass that comes in from the sides.
+(crushed stone and earth, 2 m a tile, as even as possible so that the tile does not show) and what lies ON the roads (dirt_roads.py lays it
+as one band along each of them): wheel tracks, the strip of grass between them, leaves, loose stones, the grass that comes in from the sides.
 
     python dirt_textures.py FOLDER       (all the textures, and a contact sheet)
 """
@@ -14,7 +13,6 @@ from bld_textures import aniso_noise, noise, normal_map, save, to8
 SEED = 2812
 N = 1024                     # px of a ground tile
 TILE_M = 2.0                 # m of it (the texture coordinates the road meshes have)
-MACRO_N = 512
 BAND_LEN = 16.0              # m of road a band texture is long
 ROAD_W, PATH_W = 4.0, 3.0    # m a band texture is wide, the fringes outside the road included
 FRINGE = 0.45                # m of it outside the edge of the road
@@ -185,17 +183,6 @@ def dirt(dst):
     _out(dst, "t_sterrata_base_terra", c, 0.9, 1)
 
 
-def macro(dst):
-    """Slow changes of tone round the middle grey: damp and dry, fine and coarse."""
-    rng = np.random.default_rng(SEED + 2)
-    n = MACRO_N
-    a = noise(n, n, 38, rng) + 0.7 * noise(n, n, 14, rng) + 0.35 * noise(n, n, 4, rng)
-    b = noise(n, n, 50, rng)
-    g = 128 + 22 * a / a.std()
-    rgb = np.stack([g + 4 * b, g, g - 5 * b], -1)
-    save(os.path.join(dst, "t_sterrata_macro.data.png"), np.clip(rgb - rgb.mean((0, 1)) + 128, 40, 216).astype(np.uint8))
-
-
 def _scatter(c, dens, n, lim=1.0):
     """n points (px) where the field dens (0..1, a quarter of the size) allows them."""
     X = c.rng.random((int(n), 2)) * [c.w, c.h]
@@ -320,7 +307,7 @@ def band(dst, name, seed):
     _out(dst, f"t_sterrata_{name}", c, 0.8, 2, c.a * side_fade, rough)
 
 
-JOBS = {"ghiaia_base": gravel, "terra_base": dirt, "macro": macro}
+JOBS = {"ghiaia_base": gravel, "terra_base": dirt}
 
 
 def _job(a):

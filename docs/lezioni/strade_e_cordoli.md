@@ -278,6 +278,10 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
   a workflow was refused by the permission check. The textures are drawn by dirt_textures.py. Photographs need michi's yes.
 - On the released Malcantone the scene only holds the `_far` copies of the road shapes; the near ones are in stream/t_*.json.
   perf_view does not draw those: my first renders showed one flat colour before and after. Add the near shapes to the viewer first.
+- **White and black stains in the game** (michi's picture of the nightly v3.7, 2026-12-28): the ground materials had a tone picture of
+  ours as `detailMap` with `detailBaseColorMapStrength` 0.6. The game lays it on far harder than its numbers suggest, and perf_view does
+  not draw detail maps at all, so no render could show it. Now the game's own t_macro_asphalt_detail, as on the asphalt. A new material
+  property that the renderer ignores must be seen in the game, or be one the level already uses. `mend_tone` repairs a finished level.
 - michi 2026-12-28, first version: earth roads good, gravel roads and paths "troppo tutto uguali". One band for a kind of road is not
   enough: gravel and paths now have varieties that take turns every 24 to 55 m, and a path over 2.3 m wide gets two wheel tracks.
 - A picture 2 m wide stretched over a path 4 m wide turns stones and blades into stripes. The path pictures are 3 m wide and only for
