@@ -840,6 +840,17 @@ def city(root, report=None):
     fg.save(lv, reg)
 
 
+def water(root, report=None):
+    """The step acqua (rivers, lakes) on the finished level. After every step that changes the ground."""
+    import acqua
+    import finish_guard as fg
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    acqua.acqua_step(root, report)
+    fg.mark(reg, "acqua", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def entrance_signs(root, report=None):
     """The step entrance_signs on the finished level, which it reads and writes as it is: the last one, so that no sign stands in
     a new house. It needs no hand-made step beside it."""
@@ -897,7 +908,7 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "entrance_signs", "dirt_roads")]      # these four after the others, in this order
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "acqua", "entrance_signs", "dirt_roads")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -905,6 +916,8 @@ def main(argv=None):
             zebra_photo.zebra_photo_step(a.root, a.report.replace(".json", "_zebra.json") if a.report else None)
         if "citta" in a.steps:
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
+        if "acqua" in a.steps:
+            water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "entrance_signs" in a.steps:
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:

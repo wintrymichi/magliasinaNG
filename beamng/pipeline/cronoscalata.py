@@ -350,7 +350,7 @@ def cut(src, out, corridor=CORRIDOR, report=None, race=None, mission=None):
             p, s = o.get("position", [0, 0, 0]), o.get("scale", [1, 1, 1])
             r = math.hypot(s[0], s[1]) / 2
             return [o] if area.inside(p[0], p[1], r) else []
-        if c == "DecalRoad":
+        if c in ("DecalRoad", "River"):
             nodes = np.asarray(o["nodes"], float)
             ok = area.keep(nodes[:, 0], nodes[:, 1], 0.0)
             runs, cur = [], []
