@@ -825,12 +825,12 @@ def bridge(keep, ok, arrays):
     return out, vals
 
 
-def clear_of(t, S, lift):
+def clear_of(t, S, lift, most=None):
     """The triangles t (k, 3, 3) of a band (a soup: a corner of several triangles is one vertex) lifted so that
     at every point CLEAR_AT of every triangle the band is at least `lift` m over the faces S under it: each
     triangle's shortfall is added to its three corners (a vertex shared by several takes the largest), so the
     band stays whole. A face more than CLEAR_MAX m over the band is left out (the deck of a bridge above).
-    Returns (triangles, keep (k,)): keep false for a triangle more than FLOAT_MAX m over the road somewhere."""
+    Returns (triangles, keep (k,)): keep false for a triangle more than `most` (FLOAT_MAX) m over the road somewhere."""
     if not len(t):
         return t, np.ones(0, bool)
     P = np.einsum("bk,tkd->tbd", CLEAR_AT, t)                         # (k, m, 3)
@@ -848,7 +848,7 @@ def clear_of(t, S, lift):
         t[..., 2] += lift_v[inv].reshape(len(t), 3)
         z = np.einsum("bk,tk->tb", CLEAR_AT, t[..., 2]).ravel()            # the band's points, lifted
     over = np.where(np.isfinite(zs), z - lift - zs, 0.0).reshape(len(t), -1)
-    return t, over.max(1) <= FLOAT_MAX
+    return t, over.max(1) <= (FLOAT_MAX if most is None else most)
 
 
 def strip(C, width, zc, Nl, Sa, keep, lift, v_tile, s, min_piece=None):
