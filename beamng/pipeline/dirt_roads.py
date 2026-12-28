@@ -42,6 +42,8 @@ JOIN_COS = 0.6               # ... within about 50 degrees
 MIN_LEN = 6.0                # m: a shorter line gets no band
 STEP = 2.0                   # m between the rows of vertices
 UNEVEN = 0.035               # m the road may leave the straight line between two rows before one more goes between them
+EVEN = 0.012                 # m it may leave it when a row goes, and
+EVEN_XY = 0.04               # m the line and the edge may move by that
 FLOAT = 0.15                 # m over the road somewhere: such a face is left out
 THICK = 0.15                 # m the raster makes a half width too large
 SMOOTH = 1.5                 # m, of the middle line
@@ -218,11 +220,12 @@ def _runs(kind, least):
     return out
 
 
-def wander(n, rng):
-    """(n,) a slow random movement of about 1, along the rows of a band."""
+def wander(s, rng):
+    """(n,) a slow random movement of about 1, along the rows of a band at s (n,) m."""
+    n = int(s[-1] / STEP) + 2
     k = WANDER_L / STEP / 2
     v = gaussian_filter1d(rng.standard_normal(n + 60), k)[30:n + 30]
-    return np.clip(v * math.sqrt(2 * math.sqrt(math.pi) * k), -2, 2)
+    return np.interp(s, np.arange(n) * STEP, np.clip(v * math.sqrt(2 * math.sqrt(math.pi) * k), -2, 2))
 
 
 def across(half, path, taper, w):
@@ -259,7 +262,7 @@ def lay(P, half, kind, S, ter, phase, rng, whole=False):
     left = np.column_stack([-t[:, 1], t[:, 0]])
     s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
     taper = np.clip(1 - np.minimum(s, s[-1] - s) / min(TAPER, s[-1] / 3), 0, 1)
-    off, u = across(half, path, taper, [wander(n, rng) for _ in range(3)])
+    off, u = across(half, path, taper, [wander(s, rng) for _ in range(3)])
     k = off.shape[1]
     zm = S.height(P[:, 0], P[:, 1], "high")
     Q = P[:, None] - left[:, None] * off[:, :, None]
@@ -302,7 +305,8 @@ def lay(P, half, kind, S, ter, phase, rng, whole=False):
 
 
 def refine(P, half, code, S):
-    """The line with a row more in the middle of each step over which the road is not even."""
+    """The line with a row more in the middle of each step over which the road is not even, and without every second row where
+    it is even and straight (thin)."""
     m, h = (P[1:] + P[:-1]) / 2, (half[1:] + half[:-1]) / 2
     d = np.diff(P, axis=0)
     L = np.column_stack([-d[:, 1], d[:, 0]]) / np.maximum(np.hypot(*d.T), 1e-9)[:, None]
@@ -314,7 +318,34 @@ def refine(P, half, code, S):
                    ((P[:-1] + w, zm[:-1]), (P[1:] + w, zm[1:]), (m + w, (zm[1:] + zm[:-1]) / 2)))
         more |= np.abs((a + b) / 2 - c) > UNEVEN
     k = np.flatnonzero(more) + 1
-    return np.insert(P, k, m[k - 1], 0), np.insert(half, k, h[k - 1]), np.insert(code, k, code[k - 1])
+    P, half, code = np.insert(P, k, m[k - 1], 0), np.insert(half, k, h[k - 1]), np.insert(code, k, code[k - 1])
+    k = thin(P, half, code, S)
+    return P[k], half[k], code[k]
+
+
+def thin(P, half, code, S):
+    """(n,) the rows to keep: a row between two others goes where the road, the line and the edge pass within EVEN and EVEN_XY of
+    it without it; never two side by side, none near the ends, where the band grows thin."""
+    keep = np.ones(len(P), bool)
+    if len(P) < 9:
+        return keep
+    a, b, c = slice(0, -2), slice(1, -1), slice(2, None)
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    f = (s[b] - s[a]) / np.maximum(s[c] - s[a], 1e-9)
+
+    def off(v):
+        return np.abs(v[a] + f * (v[c] - v[a]) - v[b])
+    ok = (off(P[:, 0]) < EVEN_XY) & (off(P[:, 1]) < EVEN_XY) & (off(half) < EVEN_XY)
+    ok &= (code[a] == code[b]) & (code[c] == code[b]) & (s[c] - s[a] < 2.1 * STEP) & (s[b] > TAPER) & (s[b] < s[-1] - TAPER)
+    t = np.gradient(P, axis=0)
+    L = np.column_stack([-t[:, 1], t[:, 0]]) / np.maximum(np.hypot(*t.T), 1e-9)[:, None]
+    zm = S.height(P[:, 0], P[:, 1], "high")
+    for g in (-0.7, -0.35, 0.0, 0.35, 0.7):
+        q = P + L * (g * half)[:, None]
+        ok &= off(S.height(q[:, 0], q[:, 1], "near", np.nan_to_num(zm, nan=-1e6))) < EVEN
+    for i in (np.flatnonzero(ok) + 1).tolist():
+        keep[i] = not keep[i - 1]
+    return keep
 
 
 def bands(lines, S, ter):
@@ -441,6 +472,17 @@ def welded(T, U):
     return X[first, :3], X[first, 3:], N, F
 
 
+def rounded(d):
+    """A decoded shape with its places in steps of 1 mm and its texture coordinates in steps of 1/4096 (1 to 4 mm of road):
+    round numbers make a smaller zip."""
+    for m in d["meshes"]:
+        for name, grid in (("verts", 1024), ("tverts", 4096)):
+            if name in m and m[name][0]:
+                n, size, raw = m[name]
+                m[name] = (n, size, (np.round(np.frombuffer(raw, "<f4").astype(np.float64) * grid) / grid).astype("<f4").tobytes())
+    return d
+
+
 def shapes(faces, lv, compiled):
     """({file: bytes}, rows of the scene) of the bands, one shape a block."""
     import cdae
@@ -471,9 +513,7 @@ def shapes(faces, lv, compiled):
                 data = h.read()
             if compiled:
                 data = dae2cdae.compile_bytes(data)
-                d = cdae.decode(data)
-                if cdae.oversize(d):
-                    data = cdae.encode_raw(cdae.split_oversize(d))
+                data = cdae.round_directions(cdae.encode_raw(rounded(cdae.split_oversize(cdae.decode(data)))), 8)
             rel = f"{lv}/art/shapes/roads/{name}.{'cdae' if compiled else 'dae'}"
             files[rel] = data
             rows.append(bng.tsstatic(f"/{rel}", origin, collision=False, decal=False))

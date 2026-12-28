@@ -58,6 +58,13 @@ def test_uneven_road_gets_more_rows_and_no_holes():
     assert len(dr.clear(F, U, S)[0]) == len(F)
 
 
+def test_an_even_straight_road_needs_half_the_rows():
+    x = np.arange(0, 61, 2.0)
+    P, half, code = np.column_stack([x + 30, np.full(len(x), 40.0)]), np.full(len(x), 1.8), np.full(len(x), 2)
+    keep = dr.thin(P, half, code, TriSurface(strip()))
+    assert keep[[0, 1, -2, -1]].all() and keep.sum() < 0.65 * len(x) and not (~keep[1:] & ~keep[:-1]).any()
+
+
 def test_corners_are_shared():
     T = strip()
     V, U, N, F = dr.welded(T, T[..., :2] / 4)

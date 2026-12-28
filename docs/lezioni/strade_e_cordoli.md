@@ -273,7 +273,7 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 ## Dirt roads (dirt_roads, dirt_textures, 2026-12-28)
 
 michi: all the same, not natural, bare terrain earth would look better. Now: new ground pictures and one translucent band along each
-road. Runs on a finished level (swap_buildings, last), about 3 minutes a zone; zipped 100 MB for the whole Malcantone (54 of it pictures, shared by all zones), 48 MB of shapes for a zone full of paths (ti_0_6).
+road. Runs on a finished level (swap_buildings, last), about 3 minutes a zone; zipped 82 MB for the whole Malcantone (54 of it pictures, the same in all zones), 16 and 31 MB of shapes for ti_0_4 and ti_0_6.
 - **Photographic textures could not be fetched**: Poly Haven and ambientCG answer 403 from the cloud container, and fetching them by
   a workflow was refused by the permission check. The textures are drawn by dirt_textures.py. Photographs need michi's yes.
 - On the released Malcantone the scene only holds the `_far` copies of the road shapes; the near ones are in stream/t_*.json.
@@ -283,7 +283,8 @@ road. Runs on a finished level (swap_buildings, last), about 3 minutes a zone; z
 - road_wear.clear_of drops faces more than 0.10 m over the road; on uneven earth that made holes of 2 to 3 m in the band. Rows are
   added where the road is uneven (refine) and the limit is 0.15 m.
 - The half width read from the raster is about 0.15 m too large (cv2 fills the border pixels): the grass floated beside the road.
-- Three corners of its own for each face cost 87 MB; shared corners (welded) 54 MB.
+- Three corners of its own for each face cost 87 MB; shared corners (welded) 54 MB. Places in steps of 1 mm and directions in steps of
+  1/256 (rounded, cdae.round_directions) take another 30 % off the zip; leaving out every second row where the road is even only 4 %.
 - A "ground" file and a band file with the same name overwrote each other: the ground pictures are called t_sterrata_base_*.
 - `TILE_WORKERS` is 1 unless set: without it the step takes three times as long.
 - mp_ballast (railway) uses t_road_gravel: the old pictures go only when no material names them.
