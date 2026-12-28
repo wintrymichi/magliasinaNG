@@ -16,6 +16,7 @@ warm-up lists, and the terrain blocks of the start window (start.ter). A zone wi
 """
 import argparse
 import collections
+import glob
 import json
 import math
 import os
@@ -224,6 +225,22 @@ def split_scene(kept):
         if rest:
             scene[path] = rest
     return scene, ai, sounds
+
+
+def mend_materials(dst):
+    """The dirt roads' materials of zones mounted before 2026-12-28 evening get the calm tone picture (dirt_tone.mend_tone): the zones stay as they are."""
+    sys.path.insert(0, os.path.join(HERE, "..", "pipeline"))
+    import dirt_tone
+    n = 0
+    for f in sorted(glob.glob(os.path.join(dst, "**", "*.materials.json"), recursive=True)):
+        with open(f, encoding="utf-8") as h:
+            mats = json.load(h)
+        k = dirt_tone.mend_tone(mats)
+        if k:
+            with wopen(f, "w", encoding="utf-8") as h:
+                json.dump(mats, h, indent=1)
+            n += k
+    return n
 
 
 def lake_of(o):
@@ -642,6 +659,7 @@ def main():
     log("base of %d zones: %d spawn points, %d tiles, %d forest tiles, %d far cells, %d collision cells, %d warm-up "
         "shapes in %.0f s" % (len(zones), len(spawns), len(tiles), len(ftiles), len(far), len(cells), len(shp),
                               time.time() - t0))
+    log("dirt road materials with the calm tone picture: %d" % mend_materials(dst))
     # the houses' textures as DDS: a 4096 px PNG atlas cost ~250 ms in the frame its first house was made
     import textures_dds
     textures_dds.convert_level(dst, LEVEL, log=log, emissive=not a.png_emissive)

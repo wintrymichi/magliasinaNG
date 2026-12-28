@@ -24,6 +24,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filt
 from scipy.spatial import cKDTree
 import bng
 import dirt_textures as dt
+from dirt_tone import OLD_TONE, TONE, mend_tone  # noqa: F401
 import tilepool
 from config import LEVEL_NAME
 from level_shapes import LevelShapes, Terrain, plain, write_files
@@ -58,10 +59,6 @@ WANDER = 0.16                # m the pictures of the sides and the strip move ac
 WANDER_L = 9.0               # ... over about this many metres of it
 WOOD = re.compile(r"^(Forest|BankWood)")
 SEEN = 450.0                 # m from the middle of a shape up to which it is drawn
-# the slow changes of tone over the ground: the game's own picture, as on the asphalt (roads.py). A picture drawn here, with a contrast that
-# looked mild in numbers, came out as white and black stains in the game (michi's picture, 2026-12-28)
-TONE = {"detailMap": "/assets/materials/tileable/concrete/italy_asphalt/t_macro_asphalt_detail.data.png", "detailScale": [0.1, 0.1]}
-OLD_TONE = "t_sterrata_macro.data.png"
 KINDS = ("ghiaia", "prato", "bosco", "sentiero_prato", "sentiero_bosco", "ghiaia_erba", "ghiaia_sassi", "sentiero_sassi",
          "sentiero_bosco_sassi")
 TRACK = 1.15                 # m of half width from which a path looks like a road: two tracks, not one
@@ -486,19 +483,6 @@ def materials(old, lv):
         m["Stages"][0]["opacityMap"] = f"{t}_{k}_o.data.png"
         out[m["name"]] = m
     return out
-
-
-def mend_tone(mats):
-    """How many materials of {name: material} still had the picture of the first version (OLD_TONE) and now have TONE: for a
-    level, or a Ticino base, that was made before 2026-12-28 evening."""
-    n = 0
-    for m in mats.values():
-        for st in m.get("Stages") or [] if isinstance(m, dict) else []:
-            if str(st.get("detailMap", "")).endswith(OLD_TONE):
-                st.pop("detailBaseColorMapStrength", None)
-                st.update(TONE)
-                n += 1
-    return n
 
 
 def welded(T, U):
