@@ -22,6 +22,7 @@ ZONE_ONLY = {
     "motorway": "the signs and posts of the motorways; the Malcantone has none",
     "tunnel_passages": "buildings that stand across a road tunnel; the Malcantone has no tunnels",
     "lane_clear": "walls, houses and tubs that stand across a lane, as drive_check finds them; made for the zones' roads",
+    "under_decks": "houses under the viaducts of the zones; no bridge of the Malcantone has a house under it",
     "drive_check": "a report on the roads of a zone; the Malcantone has check_level.py and drive_test.py",
     "citta": "the blocks of the cities in dati/citta.json; the Malcantone has villages and its shapes are streamed",
     "entrance_signs": "the green signs before the motorway entrances; the Malcantone has no motorway",
