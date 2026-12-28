@@ -55,6 +55,7 @@ jobs:
           [ -s beamng/ticino/all_release.txt ] && TAG=$(grep -v '^\s*#' beamng/ticino/all_release.txt | awk 'NF {print $1; exit}')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release $TAG"
+          bash beamng/ticino/gh_wait.sh 20
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Ticino: all zones in one level (draft, not a release)" \
               --notes "The streaming level ticino of branch $GITHUB_REF_NAME: put ticino_base_*.zip and every ticino_<zone>_*.zip into mods/. Not a release."

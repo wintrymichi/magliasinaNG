@@ -58,6 +58,7 @@ jobs:
           TAG: ${{ steps.c.outputs.tag }}
           TITLE: ${{ steps.c.outputs.title }}
         run: |
+          bash beamng/ticino/gh_wait.sh 40
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p')
           if [ -n "$id" ]; then
             echo "release $TAG exists ($id)"
