@@ -86,3 +86,4 @@
 2026-12-28T17:52:29Z only the base: rivers and small lakes round the camera (occlusion queries used up)
 2026-12-28T18:03:27Z only the base: waters round the camera and the calm dirt roads
 2026-12-28T19:04:33Z without the new water: slices of the zones that are ready
+2026-12-28T19:21:24Z without the new water: the last zones and the base
