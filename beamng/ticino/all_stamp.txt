@@ -88,3 +88,4 @@
 2026-12-28T19:04:33Z without the new water: slices of the zones that are ready
 2026-12-28T19:21:24Z without the new water: the last zones and the base
 2026-12-28T19:26:57Z the same, with ti_m4_3 again (its connection broke)
+2026-12-28T19:35:52Z the same, with ti_m2_9 again (its upload hung)
