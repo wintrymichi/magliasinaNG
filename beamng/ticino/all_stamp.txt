@@ -78,3 +78,4 @@
 2026-12-27T22:47:21Z second list by hand: the last three zones and the base
 2026-12-27T23:53:11Z Manno: slices, base after the four cities
 2026-12-28T01:01:40Z houses by rule in seven zones, with the base
+2026-12-28T14:46:31Z water and dirt roads: slices of the first 66 zones, the rest and the base after them
