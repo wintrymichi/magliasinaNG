@@ -458,9 +458,12 @@ runner (backend) and in the game.
 ## Two versions of the Ticino (1.24, 2026-12-28)
 
 - `ticino-nightly` is what ALL players have (the name is older than the channels): an untested Ticino never goes there but on the
-  pre-release `ticino-test`. `Ticino.TagFor(settings)` gives the tag; nothing else may name one.
+  pre-release `ticino-next`. `Ticino.TagFor(settings)` gives the tag; nothing else may name one.
 - Both releases have the same file names. install.json is written only at the end, so a change of version stopped halfway and then turned
   back looked «installed» with zips of both builds: `Ticino.Current` also compares every zip on the disk (size, checked.json).
 - The half download (`ticino_download/*.part`) had the same trap: curl would go on from the other build's bytes and fail the sha256 only
   after the whole zip. `ticino_download/tag.txt` says whose parts they are.
-- `ticino-test` can be missing: the tab must then let the installed version be played and removed (the remover comes from the other release).
+- `ticino-next` can be missing: the tab must then let the installed version be played and removed (the remover comes from the other release).
+- 1.24.0 went out looking for `ticino-test`, a tag that an old draft of October and its workflow (ticino_test.yml, which deletes and makes that
+  release again) already had: 1.24.1 only changed the name to `ticino-next`. Before agreeing on a new tag list ALL releases, drafts too (every
+  page, `releases/tags/<tag>` answers 404 for a draft), and look for the name in the workflows.

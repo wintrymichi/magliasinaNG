@@ -52,7 +52,7 @@ namespace MagliasinaLauncher
         static string TicinoChannelOf(Ticino.Info i) =>
             i?.Tag == Ticino.StableTag ? "stable" : i?.Tag == Ticino.NightlyTag ? "nightly" : null;
 
-        /// <summary>Settings: the Ticino's nightly (ticino-test) instead of the version of all players.</summary>
+        /// <summary>Settings: the Ticino's nightly (ticino-next) instead of the version of all players.</summary>
         void TicinoNightly_Changed(object sender, RoutedEventArgs e)
         {
             if (settingUp || ticinoBusy) return;
