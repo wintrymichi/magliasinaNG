@@ -89,3 +89,4 @@
 2026-12-28T19:21:24Z without the new water: the last zones and the base
 2026-12-28T19:26:57Z the same, with ti_m4_3 again (its connection broke)
 2026-12-28T19:35:52Z the same, with ti_m2_9 again (its upload hung)
+2026-12-28T22:06:04Z the round with the junctions, the trees off the houses and the A2 at Chiasso: 85 zones, no base
