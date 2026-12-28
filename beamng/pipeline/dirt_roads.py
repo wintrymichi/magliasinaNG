@@ -3,7 +3,8 @@ naturali"). A finishing step of build_level.py (FINISH); alone: python dirt_road
 on a finished level (.cdae), the Malcantone and the Ticino zones alike.
 
 Up to now a gravel road was one picture of gravel from edge to edge, cut off sharp at the meadow. The surfaces the wheels stand
-on, their shapes, heights and ground types (GRAVEL, DIRT) stay as they are, to the byte. New are:
+on and their ground types (GRAVEL, DIRT) stay; their heights change only where a ridge stands at an edge (dirt_joints.py, which also fills
+small holes and lays asphalt over points of earth in it). New are:
 1. the pictures of their materials (dirt_textures.py): crushed stone and earth, with the game's slow change of tone over them (TONE);
 2. one band along the middle line of each road and path, as wide as it and FRINGE m more on either side, on its own thin mesh
    without collision, LIFT m over it: wheel tracks, loose stones, the strip of grass between the wheels, the grass or the leaves
@@ -28,6 +29,7 @@ from dirt_tone import OLD_TONE, TONE, mend_tone  # noqa: F401
 import tilepool
 from config import LEVEL_NAME
 from level_shapes import LevelShapes, Terrain, plain, write_files
+from road_humps import cap_terrain
 from road_mesh import TriSurface
 
 UNPAVED = {"mp_road_gravel": 1, "mp_road_dirt": 2, "mp_path_gravel": 3, "mp_path_dirt": 4}      # the code of each in the raster
@@ -409,6 +411,24 @@ def bands(lines, S, ter):
     return {k: tuple(np.concatenate(v) for v in zip(*f)) for k, f in faces.items()}, laid, dict(metres)
 
 
+def opened(ter, x, y):
+    """Is the terrain open (a tunnel, a car park) at the points?"""
+    c, r = (np.clip(np.round((np.asarray(a) - o) / ter.sq).astype(int), 0, ter.n - 1) for a, o in ((x, ter.x0), (y, ter.y0)))
+    return ter.lay[r, c] == 255
+
+
+def outside(T, U, polys):
+    """The faces whose middle lies in none of the polygons (the points of earth that got asphalt)."""
+    if not polys or not len(T):
+        return T, U
+    import shapely
+    c = T[:, :, :2].mean(1)
+    hit = shapely.STRtree(polys).query(shapely.points(c), predicate="within")[0]
+    keep = np.ones(len(T), bool)
+    keep[hit] = False
+    return T[keep], U[keep]
+
+
 def clear(T, U, S):
     """The faces lifted where the road comes through them between their corners (road_wear.clear_of), a part at a time."""
     import road_wear
@@ -529,7 +549,7 @@ def shapes(faces, lv, compiled):
             r = float(np.linalg.norm(np.ptp(V, axis=0))) / 2
             size = max(int(round(r * perf_distance.PIX_K / SEEN)), 2)
             for k, T, U in parts:
-                mb.add(f"mp_{SHAPE}_{k}", *welded(T, U))
+                mb.add(k if k.startswith("mp_") else f"mp_{SHAPE}_{k}", *welded(T, U))
             name = f"{SHAPE}_{bx:+03d}_{by_:+03d}"
             f = os.path.join(tmp, "s.dae")
             mb.write_dae(f, name=name, origin=origin, detail=size)
@@ -548,13 +568,21 @@ def dirt_roads_step(root, report=None):
     t0 = time.time()
     zi = bng.LevelFiles(root)
     lv = f"levels/{LEVEL_NAME}"
-    rep = {}
+    rep, dug = {}, {}
     mats = f"{lv}/art/shapes/roads/main.materials.json"
     if any(f"/roads/{SHAPE}_" in n for n in zi.NameToInfo):
         print("dirt_roads: the level has its bands already", flush=True)
         return None
+    import dirt_joints
     L, ter = LevelShapes(zi, lv), Terrain(zi, lv)
-    T, code, drawn = [], [], []
+    first = {}
+    if any(plain(m) in UNPAVED for s in L.shapes if s.group == "roads/surfaces" for m in L.materials(s)):
+        rep["joints"] = dirt_joints.lower_ridges(L, ter, first)
+    if first:
+        write_files(zi, first)
+        zi = bng.LevelFiles(root)
+        L, ter = LevelShapes(zi, lv), Terrain(zi, lv)
+    T, code, drawn, names = [], [], [], defaultdict(int)
     for s in L.shapes:
         if s.group != "roads/surfaces":
             continue
@@ -563,12 +591,20 @@ def dirt_roads_step(root, report=None):
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             t = t[n[:, 2] > 0.5 * np.maximum(np.linalg.norm(n, axis=1), 1e-9)]
             T.append(t), code.append(np.full(len(t), UNPAVED.get(m, OTHER), np.uint8))
+            names[m] += len(t)
     old = json.loads(zi.read(mats)) if mats in zi.NameToInfo else {}
     if not T or not any((c < OTHER).any() for c in code):
         print("dirt_roads: no dirt roads here", flush=True)
         faces, laid, metres, S = {}, [], {}, None
     else:
         T, code = np.concatenate(T), np.concatenate(code)
+        S = TriSurface(T)
+        fill, cover, points, more = dirt_joints.holes_and_points(T, code < OTHER, S, ter.at, lambda x, y: opened(ter, x, y))
+        worn = {}
+        rep["joints"].update(more, wear=dirt_joints.sink_wear(L, S, code < OTHER, worn))
+        dug.update(worn)
+        rep["t_joints"] = round(time.time() - t0)
+        T, code = np.concatenate([T, fill]), np.r_[code, np.full(len(fill), 4, np.uint8)]
         lines = middle_lines(T, code)
         rep["lines"], rep["t_lines"] = len(lines), round(time.time() - t0)
         near = np.zeros(len(T), bool)                          # the paved faces far from any dirt road are not needed
@@ -580,8 +616,17 @@ def dirt_roads_step(root, report=None):
                 near |= np.isin(c, cells + dx * 1_000_003 + dy)
         S = TriSurface(T[near])
         faces, laid, metres = bands(lines, S, ter)
-        faces = {k: clear(*f, S) for k, f in faces.items()}
-    out = {}
+        faces = {k: outside(*clear(*f, S), points) for k, f in faces.items()}
+        full = {plain(k): k for k in old}
+        earth = max((m for m in names if m in UNPAVED), key=names.get)
+        for q, m, up in ((fill, earth, 0.0), (cover, "mp_road_asphalt", LIFT)):
+            if len(q) and m in full:
+                faces[full[m]] = (q + [0, 0, up], dirt_joints.flat_uv(q))
+        if len(fill):
+            q = ter.q.copy()
+            rep["joints"].update(holes_terrain=cap_terrain(ter, q, fill + [0, 0, 1.0], fill)["terrain_lowered"])
+            dug[ter.name] = ter.file(q)
+    out = dict(dug)
     with tempfile.TemporaryDirectory(prefix="dirt_tex_") as tex:
         dt.build(tex, tilepool.workers())
         out.update({f"{lv}/art/shapes/roads/{f}": open(os.path.join(tex, f), "rb").read() for f in sorted(os.listdir(tex))})

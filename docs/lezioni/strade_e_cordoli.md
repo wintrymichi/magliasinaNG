@@ -282,6 +282,12 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
   ours as `detailMap` with `detailBaseColorMapStrength` 0.6. The game lays it on far harder than its numbers suggest, and perf_view does
   not draw detail maps at all, so no render could show it. Now the game's own t_macro_asphalt_detail, as on the asphalt. A new material
   property that the renderer ignores must be seen in the game, or be one the level already uses. `mend_tone` repairs a finished level.
+- **Ridges, holes and points where dirt roads meet** (the same picture, (-884, 1141)): in the road meshes since before the bands (v3.6.3 has
+  them). A vertex of the outline had the height of the path above it, 1 m over the terrain. dirt_joints brings such vertices down with
+  road_humps' tools. Mistakes on the way: (1) on banks steeper than 38 degrees the lowered path went under the skin of the bank
+  (steep_skin): looked worse, those stay; (2) cv2 used in the parent process hung the processes forked after it (0 % CPU, no
+  message): cv2.setNumThreads(1) first; (3) a hole narrower than 1 m is several pieces in a raster of 0.25 m, so its size is taken from
+  the outline of the faces, not from the raster.
 - michi 2026-12-28, first version: earth roads good, gravel roads and paths "troppo tutto uguali". One band for a kind of road is not
   enough: gravel and paths now have varieties that take turns every 24 to 55 m, and a path over 2.3 m wide gets two wheel tracks.
 - A picture 2 m wide stretched over a path 4 m wide turns stones and blades into stripes. The path pictures are 3 m wide and only for
