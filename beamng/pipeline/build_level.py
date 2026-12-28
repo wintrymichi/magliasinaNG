@@ -1230,6 +1230,7 @@ FINISH = [
     ("airolo_portale", "airolo", "portale_step", {"report": True}),   # the south portal of the Gotthard road tunnel by hand, fitted to the two mouths tunnels made
     ("passaggi", "passaggi", "passaggi_step", {"report": True}),   # Ticino zones: the passages for people under the station of Lugano, their stairs and ramps
     ("rampe_lugano", "rampe_lugano", "rampe_step", {"report": True}),   # Lugano: the car park under Piazza Castello to drive through, the dead ramps at the LAC and in Paradiso closed
+    ("deck_notches", "deck_notches", "deck_notches_step", {"report": True}),   # Ticino zones: notches of the lane between a bridge deck and the road that meets it closed (Mendrisio)
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
