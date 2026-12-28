@@ -24,6 +24,7 @@ LEFT = 1.5              # m left of the line the survey's edge may lie (further:
 RANGE = (0.6, 1.9)      # of the nominal width: a believable carriageway
 RAMP = ("Ausfahrt", "Einfahrt")
 RAMP_MAX = 2.6          # the same for the ramps, nominal 6 m: two lanes and the shoulder are 14 m
+FEW = 0.15              # share of a line's points that must be measured, or its width is a guess (_smooth)
 LEVEL = 3.0             # m of height: lines closer than this are on the same level
 BESIDE_DZ = 1.5         # m of height: a road running along at more than this is another one, behind a wall
 BURIED = ("Tunnel", "Unterfuehrung", "Unterführung")
@@ -72,7 +73,7 @@ def measure(Q, nominal, area, rim=0.0, limit=None, wide=RANGE[1]):
 def _smooth(v, fallback):
     """The measurements of a line along it: gaps from their neighbours, outliers out, no steps."""
     ok = np.isfinite(v)
-    if ok.sum() < 3 or ok.mean() < 0.15:
+    if ok.sum() < 3 or ok.mean() < FEW:
         return np.full(len(v), float(np.median(v[ok])) if ok.sum() >= 3 else fallback)
     i = np.arange(len(v))
     v = np.interp(i, i[ok], v[ok])
@@ -202,6 +203,10 @@ def fit(lines, ends, node_pos, classes, roads, bridges, is_bridge):
             a2, b2 = measure(Q, nominal, B, rim=RIM, limit=lim, wide=wide)
             miss = np.isnan(a)
             a[miss], b[miss] = a2[miss], b2[miss]
+            if np.isfinite(a).mean() < FEW and wide < RAMP_MAX:
+                # a short viaduct with the lane of an exit on it, 25 m: too wide to be believed it got the nominal 11 m, and the exit
+                # lane was missing on the bridge (Chiasso Centro, ti_2_m3 13085, -16752; michi's picture, 2026-12-28)
+                a, b = measure(Q, nominal, R, limit=lim, wide=RAMP_MAX)
         lo, hi = beside.edges(Q, tans[k], nominal, wide * nominal + 5.0)
         a2, b2 = np.maximum(a, lo), np.minimum(b, hi)
         # else the lines are too far off the survey to tell; a viaduct has the road under it, not beside it

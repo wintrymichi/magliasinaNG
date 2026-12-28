@@ -31,3 +31,15 @@ def test_a_lower_road_in_the_same_polygon_is_not_the_motorway():
     assert abs(x - 8.0) < 0.3 and abs(w - 12.0) < 0.4          # 2..14
     x, w = run(0.5)                                             # at the same height: as before
     assert x < 7.5
+
+
+def test_a_short_viaduct_much_wider_than_its_lane_is_measured():
+    """The A2 at Chiasso Centro: the deck with the exit lane on it is 24 m wide where 11 m are usual, along its whole length."""
+    y = np.linspace(0, 60, 31)
+    lines = [({"OBJEKTART": "Autobahn", "RICHTUNGSG": "Wahr"}, np.column_stack([0 * y, y, 0 * y + 310.0]))]
+    ends, pos, classes = np.array([[0, 1]]), np.array([[0.0, 0], [0, 60]]), {"Autobahn": (11.0, "road")}
+
+    def width(bridge):
+        out, fits = c.fit(lines, ends, pos, classes, [shapely.box(-1, -5, 23, 65)], [shapely.box(-1, -5, 23, 65)], lambda p: bridge)
+        return float(fits[0][0][len(fits[0][0]) // 2])
+    assert abs(width(True) - 24.0) < 0.5 and width(False) < 12.0      # on the ground such a width is a square, not a carriageway

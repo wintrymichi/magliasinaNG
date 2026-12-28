@@ -1230,6 +1230,7 @@ FINISH = [
     ("airolo_portale", "airolo", "portale_step", {"report": True}),   # the south portal of the Gotthard road tunnel by hand, fitted to the two mouths tunnels made
     ("passaggi", "passaggi", "passaggi_step", {"report": True}),   # Ticino zones: the passages for people under the station of Lugano, their stairs and ramps
     ("rampe_lugano", "rampe_lugano", "rampe_step", {"report": True}),   # Lugano: the car park under Piazza Castello to drive through, the dead ramps at the LAC and in Paradiso closed
+    ("deck_notches", "deck_notches", "deck_notches_step", {"report": True}),   # Ticino zones: notches of the lane between a bridge deck and the road that meets it closed (Mendrisio)
     ("forest_props", "forest_props", "forest_props_step", {"report": True}),   # v3.2: street objects as forest items
     ("lod", "lod", "lod_step", {"report": True}),   # v3.2: Beamtal-like detail levels, culls, the skin's collision mesh
     ("same_textures", "same_textures", "same_textures_step", {"report": True}),   # v3.0.40: one file per texture
@@ -1259,6 +1260,7 @@ FINISH = [
     ("lane_clear", "lane_clear", "lane_clear_step", {"report": True}),   # v3.9, Ticino zones only: no wall, house or tub across a lane (needs the finished level)
     ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
+    ("under_decks", "under_decks", "under_decks_step", {"report": True}),   # Ticino zones only: no roof out of the deck of a bridge above it (after citta, on the finished level)
     # off (michi, 2026-12-28: "lascia perdere l'acqua intanto"); with it finish_guard.STEPS, water.THICK 16 and beamng/swap/all_lines.txt:
     # ("acqua", "acqua", "acqua_step", {"report": True}),    # water to drive into: Rivers in the beds, lakes with a deep volume, water in the small lakes
     ("trees_off_houses", "trees_off_houses", "trees_off_houses_step", {"report": True}),   # 2026-12-28: no tree in a house, no crown deep in one (after every step that builds houses)

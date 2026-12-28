@@ -61,6 +61,7 @@ LINK_AIR, LINK_DZ = 1.0, 1.0        # m it hangs over the ground at least; m its
 HANG, HANG_MAX = 1.0, 80.0          # m a road runs over the ground beside a bridge before it is one too; its longest stretch (hanging)
 HANG_NEAR, HANG_REST = 25.0, 4.0    # m to that bridge; m: a shorter rest of the line goes with it
 HANG_LONG, HANG_REST_A = 12.0, 30.0 # m of a motorway in the air that need no bridge beside them; its shorter rests
+HALF_A = 5.0                        # m from the line of a carriageway of its own to its middle (5.0 measured at Maroggia, 5.8 at Lugano)
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
@@ -133,13 +134,20 @@ def hanging(props, Q):
     if _DTM is None:
         return [(props, Q)]
     P = densify(np.asarray(Q, np.float64)[:, :3], 1.0)
-    up = np.nan_to_num(P[:, 2] - np.asarray(_DTM.sample(P[:, 0], P[:, 1]), np.float64))
+    motorway = props["OBJEKTART"] in ("Autobahn", "Autostrasse")
+    D = P[:, :2]
+    if motorway and props.get("RICHTUNGSG") == "Wahr" and len(P) > 1:
+        # drawn on the left edge (carriageways.py), at Maroggia the foot of the wall under the other carriageway, where the
+        # ground is as high as the road: the middle of the lanes, HALF_A m to the right, is what stands over the slope
+        t = np.gradient(D, axis=0)
+        t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+        D = D + HALF_A * np.column_stack([t[:, 1], -t[:, 0]])
+    up = np.nan_to_num(P[:, 2] - np.asarray(_DTM.sample(D[:, 0], D[:, 1]), np.float64))
     air = up >= HANG
     if not air.any():
         return [(props, Q)]
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, :2], axis=0), axis=1))]
     e = np.flatnonzero(np.diff(np.r_[0, air.astype(int), 0]))
-    motorway = props["OBJEKTART"] in ("Autobahn", "Autostrasse")
     rest = HANG_REST_A if motorway else HANG_REST
     cuts = []
     for a, b in zip(e[::2], e[1::2]):

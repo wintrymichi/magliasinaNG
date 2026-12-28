@@ -840,6 +840,18 @@ def city(root, report=None):
     fg.save(lv, reg)
 
 
+def under_decks(root, report=None):
+    """The step under_decks on the finished level, which it reads and writes as it is. After every step that makes houses."""
+    import finish_guard as fg
+    import under_decks as ud
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if not ud.under_decks_step(root, report)["houses"]:
+        print("::warning::under_decks: no house stands out of a deck in this level (any more)", flush=True)
+    fg.mark(reg, "under_decks", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def water(root, report=None):
     """The step acqua (rivers, lakes) on the finished level. After every step that changes the ground."""
     import acqua
@@ -919,7 +931,7 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "acqua", "trees_off_houses", "entrance_signs", "dirt_roads")]      # these after the others, in this order
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "acqua", "trees_off_houses", "entrance_signs", "dirt_roads")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -927,6 +939,8 @@ def main(argv=None):
             zebra_photo.zebra_photo_step(a.root, a.report.replace(".json", "_zebra.json") if a.report else None)
         if "citta" in a.steps:
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
+        if "under_decks" in a.steps:
+            under_decks(a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
         if "acqua" in a.steps:
             water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "trees_off_houses" in a.steps:                    # after every house, before the signs that look for free places
