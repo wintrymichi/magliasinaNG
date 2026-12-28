@@ -192,7 +192,9 @@ jobs:
           # zones, not zips: a big zone comes in two (ticino_ti_1_0_1.zip, _2.zip)
           zones=$(awk -F'\t' '$1 ~ /^ticino_ti_.*\.zip$/ {print $1}' <<< "$rows" | sed -E 's/_[0-9]+\.zip$//' | sort -u | wc -l)
           size=$(awk -F'\t' '$1 ~ /^ticino_.*\.zip$/ {s += $2} END {printf "%.0f GB", s / 1073741824}' <<< "$rows")
-          sed -e "s/{ZONES}/$zones/g" -e "s/{SIZE}/$size/g" -e "s/{SHA}/${GITHUB_SHA:0:7}/g" -e "s/{DATE}/$(date -u +%Y-%m-%d)/g" beamng/ticino/publish_notes.md > notes.md
+          # notes=: another text than publish_notes.md (the nightly on its own tag, 2026-12-28)
+          NOTES=$(grep -E '^notes=' beamng/ticino/publish.txt | head -1 | cut -d= -f2- | tr -d '\r' || true)
+          sed -e "s/{ZONES}/$zones/g" -e "s/{SIZE}/$size/g" -e "s/{SHA}/${GITHUB_SHA:0:7}/g" -e "s/{DATE}/$(date -u +%Y-%m-%d)/g" "beamng/ticino/${NOTES:-publish_notes.md}" > notes.md
           echo "$zones zones, $size"
           gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -F prerelease=true -f make_latest=false \
             -f name="$TITLE" -F body=@notes.md --jq '[.html_url, .tag_name, .draft, .prerelease] | @tsv'
