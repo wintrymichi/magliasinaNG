@@ -27,7 +27,7 @@ new shapes stay ordinary objects of the scene.
 
     python swap_buildings.py LEVELROOT --steps lugano_centro [--redo lugano_riforma ...] [--report x.json]
 
---steps: finish steps of build_level.FINISH, run in its order (zebra_photo, the paint of the crossings, after them). --redo: groups (art/shapes/<group> + props/<group>) a step made
+--steps: finish steps of build_level.FINISH, run in its order (zebra_photo, the paint of the crossings, after them; dirt_roads last). --redo: groups (art/shapes/<group> + props/<group>) a step made
 before: they are taken out first, so that the step makes them again. LEVELROOT holds levels/; it is changed in place.
 """
 import argparse, glob, importlib, json, os, re, shutil, sys, tempfile, time
@@ -867,6 +867,22 @@ def entrance_signs(root, report=None):
     fg.save(lv, reg)
 
 
+def dirt_roads(root, report=None):
+    """The step dirt_roads on the finished level, which it reads and writes as it is. A zone without a dirt road gets the new
+    materials all the same: the first zone's definition of a shared name is the one of the whole map."""
+    import dirt_roads as dr
+    import finish_guard as fg
+    import zone_names
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if not dr.dirt_roads_step(root, report):
+        raise SwapError("dirt_roads: this level has its bands already (start from the level of the last full build)")
+    if ZONE:
+        zone_names.zone_names_step(root)
+    fg.mark(reg, "dirt_roads", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def fit_meshes(root):
     """Meshes over the game's 65,535 vertices in any compiled shape of the level cut in two (cdae.split_oversize). The zones
     of v39 came with some: lane_clear had cut gates into house shapes that were full."""
@@ -892,7 +908,7 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "acqua", "entrance_signs")]      # these after the others, in this order
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "acqua", "entrance_signs", "dirt_roads")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -904,6 +920,8 @@ def main(argv=None):
             water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "entrance_signs" in a.steps:
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
+        if "dirt_roads" in a.steps:
+            dirt_roads(a.root, a.report.replace(".json", "_dirt_roads.json") if a.report else None)
         fit_meshes(a.root)
         if a.report and not os.path.exists(a.report):        # no hand-made step in the list: the workflow uploads this file
             put(os.path.abspath(a.report), json.dumps({"steps": a.steps}, indent=1).encode("utf-8"))

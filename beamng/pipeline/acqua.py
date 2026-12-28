@@ -83,6 +83,20 @@ def items_file(root):
     return os.path.join(root, "levels", LEVEL_NAME, "main", "MissionGroup", "level_objects", "Water", "items.level.json")
 
 
+def water_group(path):
+    """The group Water in the scene of a zone that has none (no lake, no river sheet)."""
+    if os.path.exists(path):
+        return
+    up = os.path.join(os.path.dirname(os.path.dirname(path)), "items.level.json")
+    with open(up, encoding="utf-8") as f:
+        rows = f.read()
+    if '"name":"Water"' not in rows:
+        put(up, (rows.rstrip("\n") + "\n" + json.dumps({"name": "Water", "class": "SimGroup", "persistentId": bng.pid(), "__parent": "level_objects"},
+                                                        separators=(",", ":")) + "\n").lstrip("\n").encode("utf-8"))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    put(path, b"")
+
+
 def rows_of(path):
     if not os.path.exists(path):
         return []
@@ -661,6 +675,7 @@ def acqua_step(root, report=None):
     import gottardo_laghi
     t0 = time.time()
     f, lv = items_file(root), f"levels/{LEVEL_NAME}"
+    water_group(f)
     rows = rows_of(f)
     if any(o.get("class") == "River" for o in rows):
         print("acqua: the level has its rivers already", flush=True)

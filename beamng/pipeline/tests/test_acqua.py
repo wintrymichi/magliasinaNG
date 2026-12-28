@@ -57,3 +57,13 @@ def test_water_over_its_bank_is_measured():
     P = np.column_stack([np.arange(10) * 3.0, np.zeros(10)])
     ground = lambda x, y: np.where(y > 4, 12.0, 8.0)                 # a bank on one side only
     assert np.allclose(acqua.spill(P, np.full(10, 6.0), np.full(10, 10.0), ground), 2.0)
+
+
+def test_a_zone_without_water_gets_its_group(tmp_path):
+    f = tmp_path / "level_objects" / "Water" / "items.level.json"
+    f.parent.parent.mkdir()
+    up = f.parent.parent / "items.level.json"
+    up.write_text('{"name":"terrain","class":"SimGroup"}\n')
+    acqua.water_group(str(f))
+    acqua.water_group(str(f))
+    assert acqua.rows_of(str(f)) == [] and [r["name"] for r in acqua.rows_of(str(up))] == ["terrain", "Water"]
