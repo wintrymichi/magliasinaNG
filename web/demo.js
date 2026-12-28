@@ -88,10 +88,11 @@ vec3 clouds(vec3 d){vec3 c=sky(d);if(d.z>.015){vec2 p=d.xy/(d.z+.16);
   const LIGHT = SKY + `
 uniform sampler2DShadow shNear,shFar,shCar;uniform mat4 mNear,mFar,mCar;
 float tap(sampler2DShadow s,vec3 p,float e){return texture(s,p+vec3(-e,-e*.4,0.))*.25+texture(s,p+vec3(e*.4,-e,0.))*.25+texture(s,p+vec3(e,e*.4,0.))*.25+texture(s,p+vec3(-e*.4,e,0.))*.25;}
+bool own=false;
 float shade(vec3 P,vec3 N){float l=1.;vec3 q=P+N*.07;vec3 a=(mNear*vec4(q,1.)).xyz*.5+.5;vec2 f=abs(a.xy-.5);float m=max(f.x,f.y);
  float far=1.;if(m>.44){vec3 b=(mFar*vec4(P+N*.6,1.)).xyz*.5+.5;if(all(lessThan(abs(b-.5),vec3(.499))))far=tap(shFar,b,.0005);}
  if(m<.495)l=mix(tap(shNear,a,.00022),far,smoothstep(.44,.49,m));else l=far;
- vec3 c=(mCar*vec4(q,1.)).xyz*.5+.5;c.z-=.0025;if(all(lessThan(abs(c-.5),vec3(.499))))l=min(l,tap(shCar,c,.0016));return l;}
+ vec3 c=(mCar*vec4(q,1.)).xyz*.5+.5;c.z-=.0025;if(!own&&all(lessThan(abs(c-.5),vec3(.499))))l=min(l,tap(shCar,c,.0016));return l;}
 vec3 lit(vec3 c,vec3 N,float sh){float d=max(dot(N,SUN),0.);
  vec3 amb=mix(vec3(.21,.20,.17),vec3(.40,.49,.63),N.z*.5+.5);return c*(vec3(2.55,2.28,1.9)*d*sh+amb);}
 vec3 finish(vec3 c,vec3 P){vec3 d=P-eye;float l=length(d);d/=max(l,.001);float f=1.-exp(-pow(l/5200.,1.15));
@@ -207,7 +208,8 @@ void main(){vec3 N=normalize(nn),d=normalize(P-eye);if(dot(N,d)>0.)N=normalize(N
    float bt=min(abs(p.z-.62)-.004,max(abs(y-.70)-.004,.62-p.z));if(p.z<.95)c*=1.-.7*in_(max(bt,y-.72));
    if(p.x<-1.9&&y<.27&&p.z>.655&&p.z<.775){c=texture(plate,vec2(.5-p.y/.54,.5-(p.z-.655)/.24+.5)).rgb;shine=.1;}
    float rl=box(q,vec2(0.,.33),vec2(.5,.055),.03);k=in_(rl);c=mix(c,vec3(.02),k);shine=mix(shine,.15,k);}}
- float sh=shade(P,N);float under=mix(.5,1.,smoothstep(.1,.6,p.z+float(part)*.5));vec3 r=lit(c,N,sh)*under;vec3 v=reflect(d,N);float f=.045+.8*pow(1.-max(dot(-d,N),0.),4.5);
+ /* its own shadow map only draws stripes on a body this round */
+ own=true;float sh=shade(P,N);float under=mix(.5,1.,smoothstep(.1,.6,p.z+float(part)*.5));vec3 r=lit(c,N,sh)*under;vec3 v=reflect(d,N);float f=.045+.8*pow(1.-max(dot(-d,N),0.),4.5);
  vec3 en=v.z>0.?sky(v):mix(vec3(.10,.11,.09),sky(vec3(v.xy,.02))*.6,smoothstep(-.25,0.,v.z));en*=mix(.45,1.,smoothstep(-.02,.2,v.z));r+=en*f*shine*under+vec3(5.,4.5,3.6)*pow(max(dot(v,SUN),0.),420.)*shine*sh+vec3(.5,.45,.36)*pow(max(dot(v,SUN),0.),24.)*.35*shine*sh;
  o=vec4(finish(r+add,P),1.);}`],
     /* the soft dark under the other cars */

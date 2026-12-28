@@ -158,6 +158,8 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   towards the eye instead.
 - One picture used both cut out and solid ("McDonnell's" on its black board): the cut version has the letters' colour spread under the
   holes against pale edges, so the board came out white. The two versions are written as two files (`_cut`).
+- Vertical ribs on the rear bumper: the car's own shadow map on faces the sun only grazes. A bigger depth bias did not cure it; the car
+  now ignores its own map (`own` in `shade()`), the angle to the sun shades it anyway.
 - Atlas uv below 0 must be shifted by a whole number per triangle, not per vertex.
 - `.stage` is a class of the home page: the demo window is `.demo`.
 - "Reject" in the cookie banner reloads the page when gtag.js is already loaded: a test that clicks it after "Start driving" loses the
