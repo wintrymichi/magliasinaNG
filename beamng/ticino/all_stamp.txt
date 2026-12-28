@@ -77,3 +77,4 @@
 2026-12-27T22:25:05Z second list by hand: slices of 26 zones, the last three and the base after them
 2026-12-27T22:47:21Z second list by hand: the last three zones and the base
 2026-12-27T23:53:11Z Manno: slices, base after the four cities
+2026-12-28T01:01:40Z houses by rule in seven zones, with the base
