@@ -599,7 +599,9 @@ def dirt_roads_step(root, report=None):
     else:
         T, code = np.concatenate(T), np.concatenate(code)
         S = TriSurface(T)
-        fill, cover, points, more = dirt_joints.holes_and_points(T, code < OTHER, S, ter.at, lambda x, y: opened(ter, x, y))
+        lanes, roads = dirt_joints.carriageways(dirt_joints.road_lines(zi, lv), S, code < OTHER)
+        rep["joints"]["roads_eaten"] = roads
+        fill, cover, points, more = dirt_joints.holes_and_points(T, code < OTHER, S, ter.at, lambda x, y: opened(ter, x, y), lanes)
         worn = {}
         rep["joints"].update(more, wear=dirt_joints.sink_wear(L, S, code < OTHER, worn))
         dug.update(worn)

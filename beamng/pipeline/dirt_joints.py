@@ -6,8 +6,10 @@ Pura). Part of the step dirt_roads, before the bands are laid. Three faults of t
    lower than UNDER over the terrain; the skirts, the far copies and the collision go with it (road_humps.Lift);
 2. holes of a few square metres between two dirt roads that join, where the terrain shows: filled (`holes_and_points`);
 3. points of earth that run into the asphalt: covered with asphalt (`holes_and_points`), without collision, as a band is;
-4. the wear of the asphalt where it lies on earth: sunk (`sink_wear`).
+4. the wear of the asphalt where it lies on earth: sunk (`sink_wear`);
+5. the carriageway of a paved road that a dirt road beside it had eaten: asphalt again over its full width (`carriageways`).
 Paved surfaces, bridges and steep paths that lie on the ground stay as they are."""
+import json
 import cv2
 import numpy as np
 import shapely
@@ -31,6 +33,9 @@ HOLE = (0.3, 14.0)     # m2
 REACH = 2.4            # m: a bay of the asphalt up to twice as wide is a point of earth in it ...
 POINT = (0.5, 40.0)    # ... if it has this area (m2)
 LONG = 11.0            # ... and is no longer (m): else it is a verge between two paved surfaces
+PAVED = 0.6            # a road whose middle lies on asphalt for so much of its length is a paved one ...
+EARTH_RUN = 30         # ... and so many m of earth on it at most are a fault (longer: it is a dirt road there)
+WIDER = 1.5            # m the asphalt may be wider than the road's own width / 2
 WEAR, SINK = 0.06, 0.25  # m: wear this near a surface lies on it; so far down it goes
 LEVEL = 0.4            # m between the two surfaces, at most
 
@@ -138,9 +143,9 @@ def _clipped(T, poly):
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
-def holes_and_points(T, unpaved, S, ground, opened):
+def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
     """(faces that fill holes, faces of asphalt over points of earth, their polygons, figures). T (k, 3, 3): all top faces;
-    ground(x, y): the terrain; opened(x, y): is it open there."""
+    ground(x, y): the terrain; opened(x, y): is it open there; lanes: carriageways() that are to be asphalt."""
     cv2.setNumThreads(1)                                       # its threads would hang the processes that dirt_roads forks next
     index = FaceIndex(T)
     disk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(round(REACH / RES)) + 1,) * 2)
@@ -200,8 +205,23 @@ def holes_and_points(T, unpaved, S, ground, opened):
                 q = _clipped(t[k & un], p) if p.area > POINT[0] / 2 else np.zeros((0, 3, 3))
                 if len(q):
                     cover.append(q), polys.append(p)
+    lo, hi = T[:, :, :2].min(1), T[:, :, :2].max(1)
+    done, laid = len(cover), shapely.union_all(polys) if polys else shapely.Polygon()
+    for p, z in lanes_joined(lanes):
+        a, b = np.array(p.bounds[:2]) - 2 * REACH, np.array(p.bounds[2:]) + 2 * REACH
+        i = index.near(np.r_[a, -1e9], np.r_[b, 1e9])
+        i = i[(hi[i] > a).all(1) & (lo[i] < b).all(1) & (np.abs(T[i][:, :, 2].mean(1) - z) < 4 * LEVEL)]
+        P = _polygon(T[i[~unpaved[i]]])
+        # one clean edge with the asphalt before and after it
+        g = shapely.buffer(shapely.buffer(shapely.union(P, p), REACH, quad_segs=6), -REACH, quad_segs=6)
+        g = shapely.intersection(shapely.difference(g, P), shapely.buffer(p, 1.5))
+        g = shapely.difference(shapely.buffer(shapely.buffer(g, -0.05), 0.08), laid)          # (a point is not laid twice)
+        for g in _parts(g):
+            q = _clipped(T[i[unpaved[i]]], g) if g.area > 0.2 else np.zeros((0, 3, 3))
+            if len(q):
+                cover.append(q), polys.append(g)
     none = np.zeros((0, 3, 3))
-    return (np.concatenate(fill or [none]), np.concatenate(cover or [none]), polys, {"holes": len(fill), "points": len(cover)})
+    return (np.concatenate(fill or [none]), np.concatenate(cover or [none]), polys, {"holes": len(fill), "points": done, "lanes": len(cover) - done})
 
 
 def sink_wear(L, S, unpaved, out):
@@ -229,6 +249,79 @@ def sink_wear(L, S, unpaved, out):
         if data is not None:
             out[s.file] = data
     return n
+
+
+def road_lines(zi, lv):
+    """[(n, 4)] the lines of the level's roads for the AI: x, y, z, width of the carriageway in m."""
+    out = []
+    for n in zi.NameToInfo:
+        if n.startswith(f"{lv}/main/") and "/AIRoads/" in n and n.endswith("items.level.json"):
+            for ln in zi.read(n).decode("utf-8").splitlines():
+                q = json.loads(ln) if '"nodes"' in ln else {}
+                if len(q.get("nodes", ())) > 1 and len(q["nodes"][0]) >= 4:
+                    out.append(np.array([v[:4] for v in q["nodes"]], np.float64))
+    return out
+
+
+def carriageways(lines, S, unpaved):
+    """The carriageway of every paved road that has earth on it, as polygons [(polygon, z)]; and how many roads. S: the surface of all top
+    faces, unpaved: which of them are earth. The line of a road (road_lines) says where its middle is; the width is the one the road has
+    along most of its length, not the one beside the earth."""
+    if not unpaved.any() or unpaved.all():
+        return [], 0
+    U, A = TriSurface(S.t[unpaved]), TriSurface(S.t[~unpaved])
+
+    def on(F, P):
+        return np.abs(F.height(P[:, 0], P[:, 1], "near", P[:, 2]) - P[:, 2]) < 2 * LEVEL
+    out, roads = [], 0
+    for N in lines:
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(N[:, :2], axis=0).T))]
+        if s[-1] < 6:
+            continue
+        q = np.linspace(0, s[-1], int(np.ceil(s[-1])) + 1)
+        P = np.column_stack([np.interp(q, s, N[:, k]) for k in range(4)])
+        if on(A, P).mean() < PAVED:
+            continue
+        t = np.gradient(P[:, :2], axis=0)
+        t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+        nrm = np.column_stack([-t[:, 1], t[:, 0]])
+        d = np.arange(0.25, 6.1, 0.25)
+        side = []
+        for sg in (1, -1):
+            Q = np.concatenate([np.column_stack([P[:, :2] + sg * k * nrm, P[:, 2]]) for k in d])
+            a = on(A, Q).reshape(len(d), -1)
+            reach = np.where(a.all(0), d[-1], d[a.argmin(0)] - 0.25)                 # how far the asphalt goes without a gap
+            side.append(np.clip(np.median(reach), P[:, 3] / 2 - 0.3, P[:, 3] / 2 + WIDER))
+        # where earth lies between the middle and the edge
+        hit = on(U, P) & ~on(A, P)
+        for sg, h in zip((1, -1), side):
+            for f in (0.3, 0.6, 0.9):
+                Q = np.column_stack([P[:, :2] + sg * (f * h)[:, None] * nrm, P[:, 2]])
+                hit |= on(U, Q) & ~on(A, Q)
+        if not hit.any():
+            continue
+        lab, k = ndimage.label(ndimage.binary_dilation(hit, iterations=2))
+        n = len(out)
+        for i in range(1, k + 1):
+            j = np.flatnonzero(lab == i)
+            if len(j) > EARTH_RUN or len(j) < 2:                                   # so long a piece is a dirt road
+                continue
+            ring = np.concatenate([P[j, :2] + side[0][j, None] * nrm[j], (P[j, :2] - side[1][j, None] * nrm[j])[::-1]])
+            g = shapely.make_valid(shapely.Polygon(ring))
+            out += [(p, float(np.median(P[j, 2]))) for p in _parts(g) if p.area > 1]
+        roads += len(out) > n
+    return out, roads
+
+
+def lanes_joined(lanes):
+    """The carriageways [(polygon, z)] that touch at one height as one."""
+    if not lanes:
+        return []
+    G, z = np.array([p for p, _ in lanes], object), np.array([v for _, v in lanes])
+    i, j = shapely.STRtree(G).query(G, predicate="dwithin", distance=1.0)
+    k = np.abs(z[i] - z[j]) < 2 * LEVEL
+    n, lab = connected_components(coo_matrix((np.ones(k.sum(), bool), (i[k], j[k])), shape=(len(G),) * 2), directed=False)
+    return [(shapely.union_all(G[lab == c]), float(np.median(z[lab == c]))) for c in range(n)]
 
 
 def flat_uv(T, tile=2.0):

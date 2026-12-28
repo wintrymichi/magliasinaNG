@@ -62,7 +62,7 @@ def test_a_hole_is_filled_and_a_point_gets_asphalt():
 def test_a_long_verge_between_two_roads_stays_earth():
     T = np.concatenate([sheet(20, 20, 50, 23), sheet(20, 16, 50, 20), sheet(20, 23, 50, 27)])
     un = np.arange(len(T)) < 180
-    assert dj.holes_and_points(T, un, TriSurface(T), flat, shut)[3] == {"holes": 0, "points": 0}
+    assert dj.holes_and_points(T, un, TriSurface(T), flat, shut)[3] == {"holes": 0, "points": 0, "lanes": 0}
 
 
 def test_wear_goes_under_the_earth_only(monkeypatch):
@@ -76,3 +76,19 @@ def test_wear_goes_under_the_earth_only(monkeypatch):
     L = types.SimpleNamespace(shapes=[wear, types.SimpleNamespace(file="art/shapes/roads/road_m0.cdae")], others=[], zi=None)
     assert dj.sink_wear(L, TriSurface(T), un, {}) == 1
     assert len(got) == 1 and got[0].tolist() == [-dj.SINK, 0, 0, 0]
+
+
+def test_a_paved_road_eaten_by_a_dirt_road_gets_its_width_back():
+    road = sheet(0, 0, 80, 5, skip={(x, y) for x in range(40, 46) for y in range(3)})
+    earth = np.concatenate([sheet(0, -4, 80, 0), sheet(40, 0, 46, 3)])
+    T = np.concatenate([earth, road])
+    un = np.arange(len(T)) < len(earth)
+    S = TriSurface(T)
+    line = np.array([[0.5, 2.5, 0, 4.6], [79.5, 2.5, 0, 4.6]])
+    lanes, roads = dj.carriageways([line], S, un)
+    assert roads == 1 and len(lanes) == 1
+    _, cover, _, rep = dj.holes_and_points(T, un, S, flat, shut, lanes)
+    got = np.cross(cover[:, 1] - cover[:, 0], cover[:, 2] - cover[:, 0])[:, 2].sum() / 2
+    assert 16.5 < got < 20 and cover[:, :, 1].min() > -0.4
+    dirt = np.array([[0.5, -2.0, 0, 3.0], [79.5, -2.0, 0, 3.0]])
+    assert dj.carriageways([dirt], S, un) == ([], 0)
