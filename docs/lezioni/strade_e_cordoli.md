@@ -288,6 +288,13 @@ road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2
   (steep_skin): looked worse, those stay; (2) cv2 used in the parent process hung the processes forked after it (0 % CPU, no
   message): cv2.setNumThreads(1) first; (3) a hole narrower than 1 m is several pieces in a raster of 0.25 m, so its size is taken from
   the outline of the faces, not from the raster.
+- **Earth on the carriageway** (michi on the first mended render of the same junction: "qui dovrebbe esserci la strada non la terra"): the
+  polygons of a wide dirt road had taken half the lane of the paved road. I had only covered the pointed bit and called the junction
+  done, without asking what the place looks like in reality. The road's own line (AIRoads, from swissTLM3D) ran over earth there;
+  `carriageways` gives a paved road its full width back wherever that happens (24 roads of the Malcantone). Look at the orthophoto before
+  calling a junction right: beamng/verifica/orto/list.txt fetches crops through a workflow, in under a minute.
+  First try: a gravel car park (52, 4606) got a triangle of asphalt, because UNPAVED leaves out mp_hard_gravel (yards) and all the rest
+  counted as asphalt; the orthophoto showed it. `dirt_joints.kinds` tells gravel, asphalt and other paving apart.
 - michi 2026-12-28, first version: earth roads good, gravel roads and paths "troppo tutto uguali". One band for a kind of road is not
   enough: gravel and paths now have varieties that take turns every 24 to 55 m, and a path over 2.3 m wide gets two wheel tracks.
 - A picture 2 m wide stretched over a path 4 m wide turns stones and blades into stripes. The path pictures are 3 m wide and only for
