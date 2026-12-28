@@ -109,3 +109,43 @@ def test_between_a_lane_and_its_slip_road_no_kerb(monkeypatch):
         bridges.twin_pairs([a, b])
         top = bridges.median_geometry(a, b)[0]
         assert np.allclose(top[:, :, 2], 10 + up)
+
+
+def bend(P0, P1, z, hw, id, n=11):
+    P = np.linspace(P0, P1, n)
+    t = np.subtract(P1, P0) / np.linalg.norm(np.subtract(P1, P0))
+    N = np.tile([-t[1], t[0]], (n, 1))
+    return dict(s={"kind": "road", "id": id, "tlm": str(id)}, P=P, N=N, z=np.full(n, float(z)), hw=hw, top=np.zeros((0, 3, 3)),
+                foot=shapely.LineString(P).buffer(hw, cap_style="flat"))
+
+
+def test_two_decks_that_follow_one_another_end_on_one_line():
+    a, b = bend((0, 0), (20, 0), 10, 12, 1), bend((20, 0), (40, 1), 10, 12, 2)
+    assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (a, b)]) == 1
+    assert np.allclose(a["N"][-1], b["N"][0]) and np.allclose(a["N"][0], [0, 1])
+    a, b, link = bend((0, 0), (20, 0), 10, 12, 1), bend((20, 0), (40, 1), 10, 12, 2), bend((20, 0), (20, 20), 10, 4, 3)
+    assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (link, a, b)]) == 1 and np.allclose(a["N"][-1], b["N"][0])      # a link there too
+    c = bend((20, 0), (20, 20), 10, 4, 3)                                 # a street that turns off: as it was
+    assert bridges.one_seam([(d["P"], d["N"], d["s"]) for d in (bend((0, 0), (20, 0), 10, 4, 1), c)]) == 0
+
+
+def test_the_corner_between_two_decks_is_closed():
+    """Chiasso Centro: the exit lane leaves the wide deck, its first stations lie on it and have no parapet, 4 m stood open."""
+    def ground(x, y):
+        return np.zeros(len(x))
+    wide, lane = bend((0, 0), (20, 0), 10, 6, 1), bend((18, -4), (40, -7), 10, 3, 2)
+    bridges.no_parapet_at_joins([wide, lane], NoNet)
+    (top, sides, par), = bridges.corners([wide, lane], ground)
+    ends = par.reshape(-1, 3)
+    assert abs(ends[:, 2].max() - 10 - bridges.PARAPET) < 1e-6 and ends[:, 1].max() < -5 and 15.9 < ends[:, 0].min() < ends[:, 0].max() < 26
+    lane["z"] += 3.0                                                      # a deck higher up is no neighbour
+    assert not bridges.corners([wide, lane], ground)
+
+
+def test_the_outer_side_of_a_ramp_keeps_its_parapet(monkeypatch):
+    """The twin of a deck lies on one side of it: near its end the other side was near enough too."""
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    a, twin = road_deck(0, 10, "a", hw=1.0), road_deck(-3, 10, "twin", hw=1.5)
+    bridges.twin_pairs([a, twin])
+    assert a["no_parapet"][1].all() != a["no_parapet"][0].all()
+    assert not (a["no_parapet"][0] & a["no_parapet"][1]).any()

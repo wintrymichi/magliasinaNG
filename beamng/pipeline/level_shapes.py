@@ -325,7 +325,7 @@ def texture_goes_on(W, N, U, dz):
 
 def moved(zi, s, change):
     """The file of a placed shape with its vertices moved up or down (None: nothing changes). change(W, finest, N, U) ->
-    dz (n,), or (dz, N, U) with the new normals and texture coordinates (None: as they were); W (n, 3): the places of the
+    dz (n,) (or (n, 3): moved to any side), or (dz, N, U) with the new normals and texture coordinates (None: as they were); W (n, 3): the places of the
     vertices of one mesh in the world; finest: is it the detail drawn close up; N, U: what they have now (None in a .dae
     whose normals or texture coordinates are not listed vertex by vertex)."""
     assert s.rot is None or np.allclose(s.rot, np.eye(3)), s.file
@@ -334,7 +334,9 @@ def moved(zi, s, change):
     def ask(P, finest, N, U):
         r = change(s.world(P.astype(np.float64)), finest, N, U)
         dz, N, U = r if isinstance(r, tuple) else (r, None, None)
-        return dz / s.scale[2] if np.any(dz) else None, N, U
+        if not np.any(dz):
+            return None, N, U
+        return (dz if dz.ndim == 2 else np.outer(dz, [0, 0, 1.0])) / s.scale, N, U
     hit = False
     if s.file.endswith(".cdae"):
         import cdae
@@ -354,15 +356,14 @@ def moved(zi, s, change):
             hit |= not (dz is None and N is None and U is None)
             if dz is None:
                 continue
-            P = a["verts"].copy()
-            P[:, 2] += dz
+            P = a["verts"] + dz
             m["verts"] = (*m["verts"][:2], P.astype("<f4").tobytes())
-            b = list(m["bounds"])
-            b[2], b[5] = min(b[2], float(P[:, 2].min())), max(b[5], float(P[:, 2].max()))
-            m["bounds"] = b
-            b = list(d["bounds"])
-            b[2], b[5] = min(b[2], float(P[:, 2].min())), max(b[5], float(P[:, 2].max()))
-            d["bounds"] = b
+            axes = np.flatnonzero(np.any(dz, axis=0))
+            for h in (m, d):
+                b = list(h["bounds"])
+                for i in axes:
+                    b[i], b[i + 3] = min(b[i], float(P[:, i].min())), max(b[i + 3], float(P[:, i].max()))
+                h["bounds"] = b
         return cdae.encode_raw(d) if hit else None
     text = data.decode("utf-8")
     out, end = [], 0
@@ -388,8 +389,7 @@ def moved(zi, s, change):
         U = U.reshape(-1, 2) if one and U is not None and len(U) == 2 * len(P) else None
         dz, N, U = ask(P, i == 0, N, U)
         if dz is not None:
-            P[:, 2] += dz
-            new.append((mp, P))
+            new.append((mp, P + dz))
         new += [(m, A) for m, A in ((mn, N), (mt, U)) if A is not None]
     for m, A in sorted(new, key=lambda q: q[0].start()):
         out += [text[end:m.start(2)], " ".join(("%.4f" % v).rstrip("0").rstrip(".") for v in A.ravel()).replace("-0 ", "0 ")]
