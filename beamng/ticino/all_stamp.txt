@@ -78,3 +78,9 @@
 2026-12-27T22:47:21Z second list by hand: the last three zones and the base
 2026-12-27T23:53:11Z Manno: slices, base after the four cities
 2026-12-28T01:01:40Z houses by rule in seven zones, with the base
+2026-12-28T14:46:31Z water and dirt roads: slices of the first 66 zones, the rest and the base after them
+2026-12-28T15:04:59Z water and dirt roads: the last 23 zones and the base
+2026-12-28T15:28:25Z the last 23 zones, ti_0_m2 again (its checkout hung), and the base
+2026-12-28T15:39:11Z nine zones again (GitHub's API limit of the hour), and the base
+2026-12-28T15:42:20Z the same nine zones and the base, waiting for the API limit from the first job on
+2026-12-28T17:52:29Z only the base: rivers and small lakes round the camera (occlusion queries used up)

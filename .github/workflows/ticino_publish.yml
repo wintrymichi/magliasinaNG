@@ -37,6 +37,7 @@ jobs:
       tools: ${{ steps.c.outputs.tools }}
       level: ${{ steps.c.outputs.level }}
       only: ${{ steps.c.outputs.only }}
+      finish: ${{ steps.c.outputs.finish }}
     steps:
       - uses: actions/checkout@v4
       - id: c
@@ -49,11 +50,15 @@ jobs:
           # only=app: the app alone (the installer, helper and server of the tools draft may be built for a newer
           # level than the release has: the helper of 2026-10-31 23:48 writes its files where an older base does not look)
           o=$(get only); echo "only=${o:-all}" >> "$GITHUB_OUTPUT"; echo "only=${o:-all}"
+          # finish=no: only the zones, while the base is still being built; the release stays the draft it is (a new tag). Run it
+          # again without the line: the zones are there already, the base, the check and the publishing are left
+          f=$(get finish); echo "finish=${f:-yes}" >> "$GITHUB_OUTPUT"; echo "finish=${f:-yes}"
       - name: The release (a draft until every zip is there)
         env:
           TAG: ${{ steps.c.outputs.tag }}
           TITLE: ${{ steps.c.outputs.title }}
         run: |
+          bash beamng/ticino/gh_wait.sh 40
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p')
           if [ -n "$id" ]; then
             echo "release $TAG exists ($id)"
@@ -79,6 +84,7 @@ jobs:
       TAG: ${{ needs.setup.outputs.tag }}
       SRC: ${{ needs.setup.outputs.zips }}
       PART: ${{ matrix.part }}
+      FINISH: ${{ needs.setup.outputs.finish }}
     steps:
       - uses: actions/checkout@v4
       - name: Copy every fifteenth zone, with its update files
@@ -90,17 +96,39 @@ jobs:
           # resume=yes in publish.txt: the last run stopped while it replaced zips, its update files are kept
           RESUME=""; if grep -q '^resume=yes' beamng/ticino/publish.txt; then RESUME=--resume; fi
           rid() { gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$1\") | \"\(.draft) \(.id)\"" | sort | sed -n '1s/.* //p'; }
-          assets() { for p in 1 2 3 4 5 6; do gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv'; done; }
+          assets() {
+            local p rows
+            for p in 1 2 3 4 5 6; do
+              rows=$(gh api "repos/$GH_REPO/releases/$1/assets?per_page=100&page=$p" --jq '.[] | [.id, .name, .size, (.digest // "-")] | @tsv')
+              [ -n "$rows" ] && printf '%s\n' "$rows"
+              [ "$(wc -l <<< "$rows")" -ge 100 ] || break
+            done
+          }
+          # a zone the release does not have yet: no old zip, no update file, one API request instead of the fifteen of publish_zips.py (1000 an hour for the repository)
+          new() {
+            local t old
+            for t in 1 2 3 4; do
+              timeout 900 curl -sS --fail-with-body -o up.json -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+                -T "$1" "https://uploads.github.com/repos/$GH_REPO/releases/$tid/assets?name=${1##*/}" < /dev/null && return 0
+              cat up.json; sleep $((t * 20)); bash beamng/ticino/gh_wait.sh 40 < /dev/null
+              old=$(assets "$tid" | awk -F'\t' -v n="${1##*/}" '$2 == n {print $1}')
+              [ -z "$old" ] || gh api -X DELETE "repos/$GH_REPO/releases/assets/$old" < /dev/null
+            done
+            return 1
+          }
+          GATE=60; if [ "$FINISH" = no ]; then GATE=450; fi       # the base that is being built needs requests too
+          bash beamng/ticino/gh_wait.sh $((GATE + 100))
           sid=$(rid "$SRC"); tid=$(rid "$TAG")
           [ -n "$sid" ] && [ -n "$tid" ] || { echo "release not found: $SRC=$sid $TAG=$tid"; exit 1; }
           assets "$sid" | awk -F'\t' '$2 ~ /^ticino_.*\.zip$/' | sort -t$'\t' -k2,2 > src.tsv
           assets "$tid" > dst.tsv
-          if [ "$PART" = 0 ]; then
+          if [ "$PART" = 0 ] && [ "$FINISH" != no ]; then
             gh release download "$SRC" --pattern ticino_base.sha256 --clobber
             gh release upload "$TAG" ticino_base.sha256 --clobber
           fi
           # ticino_ti_1_0_1.zip, _2.zip: zone ticino_ti_1_0
           cut -f2 src.tsv | sed -E 's/_[0-9]+\.zip$//' | sort -u > zones.txt
+          if [ "$FINISH" = no ]; then sed -i '/^ticino_base$/d' zones.txt; fi
           echo "$(wc -l < src.tsv) zips, $(wc -l < zones.txt) zones in $SRC"
           i=0; done=0; same=0
           # fd 3: curl and gh in the loop must not eat the list on stdin
@@ -109,6 +137,7 @@ jobs:
             [ $((n % 15)) -eq "$PART" ] || continue
             of() { awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print $2 "\t" $4}' "$1" | sort; }
             if ! of src.tsv | grep -q -- '-$' && [ "$(of src.tsv)" = "$(of dst.tsv)" ]; then same=$((same + 1)); continue; fi
+            bash beamng/ticino/gh_wait.sh $GATE < /dev/null
             rm -rf z; mkdir z
             while IFS=$'\t' read -r -u 4 id name size digest; do
               for t in 1 2 3 4 5; do
@@ -119,7 +148,11 @@ jobs:
               [ "$(stat -c %s "z/$name")" = "$size" ] || { echo "size of $name: $(stat -c %s "z/$name") not $size"; exit 1; }
               if [ "$digest" != "-" ]; then echo "${digest#sha256:}  z/$name" | sha256sum -c --quiet -; fi
             done 4< <(awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print}' src.tsv)
-            python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune $RESUME z/*.zip < /dev/null
+            if [ -z "$(of dst.tsv)" ]; then
+              for f in z/*.zip; do new "$f"; done
+            else
+              python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune $RESUME z/*.zip < /dev/null
+            fi
             done=$((done + 1))
             echo "copied $zone"
           done 3< zones.txt
@@ -128,7 +161,7 @@ jobs:
   finish:
     needs: [setup, copy]
     # after the copy, or without it (level=keep: the copy job is skipped)
-    if: always() && needs.setup.result == 'success' && (needs.copy.result == 'success' || needs.copy.result == 'skipped')
+    if: always() && needs.setup.result == 'success' && needs.setup.outputs.finish != 'no' && (needs.copy.result == 'success' || needs.copy.result == 'skipped')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -155,6 +188,7 @@ jobs:
             curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
               "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$2"
           }
+          bash beamng/ticino/gh_wait.sh 100
           mkdir -p tools && cd tools
           t=$(rid "$TOOLS")
           get "$t" helper_ticino.zip
@@ -192,7 +226,9 @@ jobs:
           # zones, not zips: a big zone comes in two (ticino_ti_1_0_1.zip, _2.zip)
           zones=$(awk -F'\t' '$1 ~ /^ticino_ti_.*\.zip$/ {print $1}' <<< "$rows" | sed -E 's/_[0-9]+\.zip$//' | sort -u | wc -l)
           size=$(awk -F'\t' '$1 ~ /^ticino_.*\.zip$/ {s += $2} END {printf "%.0f GB", s / 1073741824}' <<< "$rows")
-          sed -e "s/{ZONES}/$zones/g" -e "s/{SIZE}/$size/g" -e "s/{SHA}/${GITHUB_SHA:0:7}/g" -e "s/{DATE}/$(date -u +%Y-%m-%d)/g" beamng/ticino/publish_notes.md > notes.md
+          # notes=: another text than publish_notes.md (the nightly on its own tag, 2026-12-28)
+          NOTES=$(grep -E '^notes=' beamng/ticino/publish.txt | head -1 | cut -d= -f2- | tr -d '\r' || true)
+          sed -e "s/{ZONES}/$zones/g" -e "s/{SIZE}/$size/g" -e "s/{SHA}/${GITHUB_SHA:0:7}/g" -e "s/{DATE}/$(date -u +%Y-%m-%d)/g" "beamng/ticino/${NOTES:-publish_notes.md}" > notes.md
           echo "$zones zones, $size"
           gh api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -F prerelease=true -f make_latest=false \
             -f name="$TITLE" -F body=@notes.md --jq '[.html_url, .tag_name, .draft, .prerelease] | @tsv'

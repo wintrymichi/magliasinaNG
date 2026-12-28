@@ -39,6 +39,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
       - id: z
         run: |
           L=$(grep -v '^\s*#' beamng/ticino/all_list.txt | grep -v '^\s*$' | awk '{print $1}')
@@ -54,6 +55,7 @@ jobs:
           [ -s beamng/ticino/all_release.txt ] && TAG=$(grep -v '^\s*#' beamng/ticino/all_release.txt | awk 'NF {print $1; exit}')
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "release $TAG"
+          bash beamng/ticino/gh_wait.sh 20
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Ticino: all zones in one level (draft, not a release)" \
               --notes "The streaming level ticino of branch $GITHUB_REF_NAME: put ticino_base_*.zip and every ticino_<zone>_*.zip into mods/. Not a release."
@@ -87,6 +89,7 @@ jobs:
           sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
           df -h .
       - uses: actions/checkout@v4
+        timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -95,6 +98,7 @@ jobs:
       - name: Zone zip
         run: |
           mkdir -p "$W/src" "$W/out" "$W/dist"
+          bash beamng/ticino/gh_wait.sh 60
           # the first release of zones_release.txt that has the zone, or the draft of swap_buildings.yml when that is newer;
           # all its parts from there (<zone>.zip, <zone>_part2.zip... of a dense zone: GitHub takes files under 2 GiB)
           aids=$(python beamng/ticino/region_plan.py --assets "$Z")
@@ -117,6 +121,7 @@ jobs:
           du -sh "$W/out"
       - name: Upload to the draft release "ticino-all"
         run: |
+          bash beamng/ticino/gh_wait.sh 40
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           # the zone's zips of an earlier run first (a slice of more parts would leave a stale part behind)
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq ".[] | select(.name | test(\"^ticino_${Z}_[0-9]+\\\\.zip$\")) | .id"); do
@@ -148,6 +153,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h .
       - uses: actions/checkout@v4
+        timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -157,11 +163,13 @@ jobs:
         working-directory: beamng/ticino
         run: |
           mkdir -p "$W/out" "$W/dist"
+          bash gh_wait.sh 500      # it reads files of all zones and slices
           python region_base.py --out "$W/out" --dist "$W/dist" --cache "$W/cache" 2>&1 | tee "$W/base.log"
           cp "$W/out/region_report.json" "$W/out/spawn_names.json" "$W/dist/"
           (cd "$W/dist" && sha256sum *.zip > ticino_base.sha256 && cat ticino_base.sha256)
       - name: Upload to the draft release "ticino-all"
         run: |
+          bash beamng/ticino/gh_wait.sh 40
           id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")
           for old in $(gh api --paginate "repos/$GH_REPO/releases/$id/assets?per_page=100" --jq '.[] | select(.name | test("^ticino_base_[0-9]+\\.zip$")) | .id'); do
             # a 502 of the API lost a whole slice (ti_0_7, run 41142809094): try again

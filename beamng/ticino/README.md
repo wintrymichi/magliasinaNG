@@ -182,8 +182,9 @@ The streamer is the GE extension `ticino_stream` (`mod/lua/ge/extensions/ticino/
   more than 1.5 km from the car (twice `freeCameraAwayM` if that is more) takes the streaming along too, whether the
   game reports it as the free camera or not. The log says `free camera on` / `off` with the distance to the car, and
   `free camera away from the car` / `back at the car` when the streaming moves.
-- **Rivers.** `ticino_rivers` (`rivers.lua`) makes the `River` objects under 20 m of width (`rivers.json`, written by `region_base.py`) within
-  1.8 km of the camera; the wider ones stay in the base scene. `settings/ticino.json` `"rivers": false`: none. Console: `ticino_rivers.stats()`.
+- **Rivers and small lakes.** `ticino_rivers` (`rivers.lua`) makes the `River` objects and the `WaterBlock`s of the small lakes round the camera
+  (`rivers.json`, written by `region_base.py`: rivers within 1.8 km, 4 km when 20 m wide or more; ponds within 2 km, lakes of 2 ha and more within 6 km). Only the
+  big lakes stay in the base scene. `settings/ticino.json` `"rivers": false`: none. Console: `ticino_rivers.stats()`.
 - **Traffic lights.** `ticino_lights` (`lights.lua`) makes the signal heads within 600 m of the camera and switches their
   lamps by itself (`lights.json`, from the zones' step `traffic_lights`), so they work without an AI map; with
   `"aiMap": true` it also gives the game's own system the signals within 1.5 km, in step with the lamps, and the AI cars

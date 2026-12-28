@@ -34,6 +34,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
       - id: l
         run: |
           L=$(python3 beamng/swap/read_list.py)
@@ -81,6 +82,7 @@ jobs:
           sudo fallocate -l 8G /mnt/swapfile && sudo chmod 600 /mnt/swapfile && sudo mkswap /mnt/swapfile && sudo swapon /mnt/swapfile
 
       - uses: actions/checkout@v4
+        timeout-minutes: 10      # one hung 40 min and held the whole run (2026-12-28)
 
       - uses: actions/setup-python@v5
         with:
@@ -119,7 +121,7 @@ jobs:
           touch "$RUNNER_TEMP/marker"; sleep 2
 
       - name: The buildings
-        timeout-minutes: 40
+        timeout-minutes: 75
         working-directory: beamng/pipeline
         env:
           STEPS: ${{ matrix.level.steps }}

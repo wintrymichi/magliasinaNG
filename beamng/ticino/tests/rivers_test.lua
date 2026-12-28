@@ -1,4 +1,4 @@
--- rivers.lua with stubs of the game: the rivers near the camera are made as objects of the level's own form, one a frame, and dropped behind it.
+-- rivers.lua with stubs of the game: the rivers and small lakes near the camera are made as objects of the level's own form, one a frame, and dropped behind it.
 package.path = 'mod/lua/ge/extensions/?.lua;' .. package.path
 local objects, nextId, made = {}, 1, {}
 _G.Sim = { deserializeObjectsFromText = function(text)
@@ -30,9 +30,10 @@ for _ = 1, 600 do R.onUpdate() end
 local st = R.stats()
 assert(st.live > 0 and st.live == live() and st.queued == 0 and errors == 0)
 for _, o in pairs(objects) do
-  assert(o.class == 'River' and o.__parent == 'MissionGroup' and o.position[1] == o.nodes[1][1] and o.fullReflect == false and o.canSave == false)
+  assert(o.__parent == 'MissionGroup' and o.fullReflect == false and o.canSave == false)
+  if o.class == 'River' then assert(o.position[1] == o.nodes[1][1]) else assert(o.class == 'WaterBlock' and o.scale[3] == 16 and not o.nodes) end
   local m = R.middle(o)
-  assert((m[1] - cx) ^ 2 + (m[2] - cy) ^ 2 <= R.RADIUS_M ^ 2)
+  assert((m[1] - cx) ^ 2 + (m[2] - cy) ^ 2 <= FAR[o.name] ^ 2)
 end
 NEAR = st.live
 cx = 1e6
