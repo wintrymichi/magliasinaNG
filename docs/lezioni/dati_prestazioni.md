@@ -26,6 +26,22 @@ page at `/`), `.github/workflows/prestazioni_deploy.yml` (branches test, main de
   (`Engine.isProgramFocused()`), paused (dtSim 0) and the first 10 s do not count.
 - The file is written when loading starts, so that a crash while loading leaves a session with phase "loading".
 
+## First analysis of real sessions (2026-12-29, no code changed)
+
+- **Freezes at the first drive after every new Malcantone zip.** Hundreds of frames over 100 ms in the first minutes of the first
+  game with a version, a handful in the later ones on the same PC. In beamng.log of such a game the TextureCooker imports 474 of
+  our PNG textures to `temp/levels/magliaso_pura/*.dds` 100 to 240 s after the start, each followed by a "File changed" reload.
+  The v3.6.3 zip holds 693 PNG and 24 DDS, and the launcher rightly clears that cache at each new zip (`ClearLevelCache`).
+  Very likely cause, not yet proven by a before/after run (the imports alone add up to 30 s).
+- The remedy is on the branch `ticino`: `beamng/pipeline/textures_dds.py`. Its MIN_PX of 512 would leave the small signs as
+  PNG, and they are many: lower it for the Malcantone, and watch the zip's size (GitHub's 2 GiB a file).
+- A test of a new zip on a PC that already played it hides these freezes: move `temp/levels/<level>` aside first.
+- Traps in the records: `game_vram_gb` is read once at the start and is no peak (the adapter list takes over 3 ms, so
+  `adapterPoll` goes off); `map_version` is `ticino-nightly` for every Ticino version; the Malcantone nightly always carries the
+  date the pre-release was first published; the game caps a frame's dtRaw at 1000 ms, so longer freezes count as 1 s;
+  `cpu_ms` may hold waiting time when vsync or a limiter is on. Compare versions only after these are fixed.
+- Sessions of one PC can be grouped only by its parts (card, processor, RAM): a guess, never an identity.
+
 ## Not known yet
 
 - The patterns of beamng.log for missing textures, missing shapes, a lost graphics card and memory (Perf.cs `Codes`) are
