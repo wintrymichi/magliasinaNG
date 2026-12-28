@@ -3,7 +3,8 @@ naturali"). A finishing step of build_level.py (FINISH); alone: python dirt_road
 on a finished level (.cdae), the Malcantone and the Ticino zones alike.
 
 Up to now a gravel road was one picture of gravel from edge to edge, cut off sharp at the meadow. The surfaces the wheels stand
-on, their shapes, heights and ground types (GRAVEL, DIRT) stay as they are, to the byte. New are:
+on and their ground types (GRAVEL, DIRT) stay; their heights change only where a ridge stands at an edge (dirt_joints.py, which also fills
+small holes and lays asphalt over points of earth in it). New are:
 1. the pictures of their materials (dirt_textures.py): crushed stone and earth, with the game's slow change of tone over them (TONE);
 2. one band along the middle line of each road and path, as wide as it and FRINGE m more on either side, on its own thin mesh
    without collision, LIFT m over it: wheel tracks, loose stones, the strip of grass between the wheels, the grass or the leaves
@@ -599,7 +600,9 @@ def dirt_roads_step(root, report=None):
         T, code = np.concatenate(T), np.concatenate(code)
         S = TriSurface(T)
         fill, cover, points, more = dirt_joints.holes_and_points(T, code < OTHER, S, ter.at, lambda x, y: opened(ter, x, y))
-        rep["joints"].update(more)
+        worn = {}
+        rep["joints"].update(more, wear=dirt_joints.sink_wear(L, S, code < OTHER, worn))
+        dug.update(worn)
         rep["t_joints"] = round(time.time() - t0)
         T, code = np.concatenate([T, fill]), np.r_[code, np.full(len(fill), 4, np.uint8)]
         lines = middle_lines(T, code)
@@ -622,7 +625,7 @@ def dirt_roads_step(root, report=None):
         if len(fill):
             q = ter.q.copy()
             rep["joints"].update(holes_terrain=cap_terrain(ter, q, fill + [0, 0, 1.0], fill)["terrain_lowered"])
-            dug = {ter.name: ter.file(q)}
+            dug[ter.name] = ter.file(q)
     out = dict(dug)
     with tempfile.TemporaryDirectory(prefix="dirt_tex_") as tex:
         dt.build(tex, tilepool.workers())

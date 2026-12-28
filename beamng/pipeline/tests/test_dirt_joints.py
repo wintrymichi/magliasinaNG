@@ -63,3 +63,16 @@ def test_a_long_verge_between_two_roads_stays_earth():
     T = np.concatenate([sheet(20, 20, 50, 23), sheet(20, 16, 50, 20), sheet(20, 23, 50, 27)])
     un = np.arange(len(T)) < 180
     assert dj.holes_and_points(T, un, TriSurface(T), flat, shut)[3] == {"holes": 0, "points": 0}
+
+
+def test_wear_goes_under_the_earth_only(monkeypatch):
+    import types
+    T = np.concatenate([sheet(20, 20, 30, 30), sheet(30, 20, 40, 30)])
+    un = np.arange(len(T)) < 200
+    W = np.array([[25.0, 25.3, 0.01], [30.0, 25.3, 0.01], [35.0, 25.3, 0.01], [25.0, 25.3, 5.0]])
+    got = []
+    monkeypatch.setattr(dj, "moved", lambda zi, s, change: got.append(change(W, True, None, None)[0]))
+    wear = types.SimpleNamespace(file="art/shapes/roads/road_wear_+00_+00.cdae")
+    L = types.SimpleNamespace(shapes=[wear, types.SimpleNamespace(file="art/shapes/roads/road_m0.cdae")], others=[], zi=None)
+    assert dj.sink_wear(L, TriSurface(T), un, {}) == 1
+    assert len(got) == 1 and got[0].tolist() == [-dj.SINK, 0, 0, 0]

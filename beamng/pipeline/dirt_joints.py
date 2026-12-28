@@ -4,8 +4,9 @@ Pura). Part of the step dirt_roads, before the bands are laid. Three faults of t
 1. ridges: where a path leaves a road, the outline between the two took the height of the higher one and stands up to 1 m and more
    over the terrain, on a wall of its own, while the road beside it lies on the ground. Such a vertex comes down (`lowered`), never
    lower than UNDER over the terrain; the skirts, the far copies and the collision go with it (road_humps.Lift);
-2. holes of a few square metres between two dirt roads that join, where the terrain shows: filled (`holes`);
-3. points of earth that run into the asphalt: covered with asphalt (`points`), without collision, as a band is.
+2. holes of a few square metres between two dirt roads that join, where the terrain shows: filled (`holes_and_points`);
+3. points of earth that run into the asphalt: covered with asphalt (`holes_and_points`), without collision, as a band is;
+4. the wear of the asphalt where it lies on earth: sunk (`sink_wear`).
 Paved surfaces, bridges and steep paths that lie on the ground stay as they are."""
 import cv2
 import numpy as np
@@ -14,8 +15,8 @@ from scipy import ndimage
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 import road_humps
-from level_shapes import FaceIndex, plain
-from road_mesh import triangulate
+from level_shapes import FaceIndex, moved, plain
+from road_mesh import TriSurface, triangulate
 
 STEEP = 0.5            # gradient of a face from which it may be the side of a ridge
 OVER = (0.30, 2.5)     # m over the terrain: a ridge's vertex (higher up is a bridge or a wall)
@@ -30,6 +31,7 @@ HOLE = (0.3, 14.0)     # m2
 REACH = 2.4            # m: a bay of the asphalt up to twice as wide is a point of earth in it ...
 POINT = (0.5, 40.0)    # ... if it has this area (m2)
 LONG = 11.0            # ... and is no longer (m): else it is a verge between two paved surfaces
+WEAR, SINK = 0.06, 0.25  # m: wear this near a surface lies on it; so far down it goes
 LEVEL = 0.4            # m between the two surfaces, at most
 
 
@@ -200,6 +202,33 @@ def holes_and_points(T, unpaved, S, ground, opened):
                     cover.append(q), polys.append(p)
     none = np.zeros((0, 3, 3))
     return (np.concatenate(fill or [none]), np.concatenate(cover or [none]), polys, {"holes": len(fill), "points": len(cover)})
+
+
+def sink_wear(L, S, unpaved, out):
+    """The wear of the asphalt (road_wear) goes under the ground where it lies on earth: it showed there as dark see-through
+    pieces with sharp edges. S: the surface of all top faces, unpaved: which of them are earth. Files into out; how many corners."""
+    E, A = (TriSurface(S.t[k]) if k.any() else None for k in (unpaved, ~unpaved))
+    n = 0
+    if E is None:
+        return n
+    for s in L.shapes + L.others:
+        if "/road_wear_" not in s.file:
+            continue
+
+        def change(W, finest, N, U):
+            nonlocal n
+            z = E.height(W[:, 0], W[:, 1], "near", W[:, 2])
+            on = np.abs(W[:, 2] - z) < WEAR
+            if A is not None and on.any():
+                i = np.flatnonzero(on)
+                a = A.height(W[i, 0], W[i, 1], "near", W[i, 2])                    # (not at the seam)
+                on[i[np.abs(W[i, 2] - a) < WEAR]] = False
+            n += int(on.sum())
+            return np.where(on, -SINK, 0.0), None, None
+        data = moved(L.zi, s, change)
+        if data is not None:
+            out[s.file] = data
+    return n
 
 
 def flat_uv(T, tile=2.0):
