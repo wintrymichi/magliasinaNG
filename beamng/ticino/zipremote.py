@@ -11,6 +11,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -32,18 +33,32 @@ def _get(url, headers=None, timeout=120):
     return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout)
 
 
+def _json(url):
+    """A JSON answer of the API, asked again when the connection breaks in the middle (IncompleteRead lost a slice, 2026-12-28)."""
+    for wait in (5, 20, 60, None):
+        try:
+            return json.load(_get(url))
+        except urllib.error.HTTPError:
+            raise
+        except Exception as e:
+            if wait is None:
+                raise
+            print("asked again:", e, file=sys.stderr, flush=True)
+            time.sleep(wait)
+
+
 def assets(tag):
     """{asset name: id} of the release with this tag (drafts included: they are found only in the list)."""
     out = {}
     page = 1
     while True:
-        rels = json.load(_get(f"https://api.github.com/repos/{REPO}/releases?per_page=50&page={page}"))
+        rels = _json(f"https://api.github.com/repos/{REPO}/releases?per_page=50&page={page}")
         if not rels:
             break
         for r in rels:
             if r["tag_name"] == tag:
                 for p in range(1, 20):
-                    a = json.load(_get(f"https://api.github.com/repos/{REPO}/releases/{r['id']}/assets?per_page=100&page={p}"))
+                    a = _json(f"https://api.github.com/repos/{REPO}/releases/{r['id']}/assets?per_page=100&page={p}")
                     if not a:
                         break
                     out.update({x["name"]: x["id"] for x in a})
