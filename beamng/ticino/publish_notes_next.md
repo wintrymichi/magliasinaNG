@@ -4,10 +4,12 @@
 
 - **Some twenty more places made by hand**: the Verzasca dam, the airport of Agno, the arena of Ambrì with the old runway, the castles Montebello and Sasso
   Corbaro in Bellinzona, Paradiso with the funicular up Monte San Salvatore, the church at Mogno and the one on Monte Tamaro, Faido, Giornico with its stone bridges, the
-  Serfontana shopping centre, Corippo and Sonogno, Bosco Gurin, the Brissago islands, Foroglio with its waterfall, Riva San Vitale with the baptistery.
+  Serfontana shopping centre, Corippo and Sonogno, Bosco Gurin, the Brissago islands, Foroglio with its waterfall, Riva San Vitale with the baptistery, Manno along the main road.
+- **About 4,600 houses drawn again by rule** in Locarno, Ascona, Bellinzona, Giubiasco, Mendrisio, Balerna and Chiasso, by the age, use and height of each house, as in Lugano.
 - **The service areas on the A2** made by hand.
 - **Signs before the motorway entrances.**
 - **Lake fronts**: jetties, mooring posts and boats where the laser survey and the aerial photo have them. Zebra crossings where the photo shows them.
 - The round building at Chiasso has its walls.
 
 Known limitations to take out: "Chiasso: a round building has no lower walls."
+To measure first: fps in Locarno (57 in version 2) and in the centre of Lugano (66): the houses by rule have fewer triangles but more draw calls.
