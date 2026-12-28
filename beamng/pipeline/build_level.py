@@ -776,20 +776,7 @@ def stage_water(scene, ctx):
     """Lago di Lugano: water blocks over the lake only (water.py; the Tresa valley west of Ponte
     Tresa lies below the lake), surface at the median DTM height over the surveyed lake."""
     import water
-    params = {
-        "baseColor": [30, 70, 80, 255], "clarity": 0.35, "cubemap": "cubemap_italy_reflection",
-        "depthGradientMax": 30, "depthGradientTex": "/assets/materials/tileable/water/depthcolor_ramp/depthcolor_ramp_italy_muddy_b.png",
-        "foamTex": "/assets/materials/tileable/water/water_effects/foam2_b.color.dds",
-        "rippleTex": "/assets/materials/tileable/water/water_effects/ripple_nm.normal.dds",
-        "fresnelBias": 0.12, "fresnelPower": 6, "fullReflect": False, "gridElementSize": 0.8,
-        "overallRippleMagnitude": 0.4, "overallWaveMagnitude": 0.02, "reflectivity": 0.6,
-        "specularPower": 200, "waterFogDensity": 0.4, "wetDarkening": 0.4, "wetDepth": 0.5,
-        "Ripples (texture animation)": [{"rippleDir": [-1, -1], "rippleMagnitude": 0.2, "rippleSpeed": 0.0025, "rippleTexScale": [120, 120]},
-                                         {"rippleDir": [1, -1], "rippleMagnitude": 0.3, "rippleSpeed": 0.015, "rippleTexScale": [10, 10]},
-                                         {"rippleDir": [-1, 1], "rippleMagnitude": 0.3, "rippleSpeed": 0.05, "rippleTexScale": [2, 2]}],
-        "Waves (vertex undulation)": [{"waveDir": [0, -1], "waveMagnitude": 0.05, "waveSpeed": 1},
-                                       {"waveDir": [0.3, -1.2], "waveMagnitude": 0.03, "waveSpeed": -1},
-                                       {"waveDir": [-0.3, -0.8], "waveMagnitude": 0.03, "waveSpeed": 1}]}
+    params = water.PARAMS
     import backdrop
     from config import TER_X1, TER_Y1
     level, lake, wet, cover = water.build(scene, backdrop.CX, backdrop.CY, params, (TER_X0, TER_Y0, TER_X1, TER_Y1))
@@ -1272,6 +1259,7 @@ FINISH = [
     ("lane_clear", "lane_clear", "lane_clear_step", {"report": True}),   # v3.9, Ticino zones only: no wall, house or tub across a lane (needs the finished level)
     ("drive_check", "drive_check", "drive_check_step", {"report": True}),   # v3.8: every AI road driven over the finished level (a report)
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
+    ("acqua", "acqua", "acqua_step", {"report": True}),      # water to drive into: Rivers in the beds, lakes with a deep volume, water in the small lakes
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
     # wheel_ramps (invisible ramps against tyre punctures) is NOT here: in the game as many tyres went flat with it as without

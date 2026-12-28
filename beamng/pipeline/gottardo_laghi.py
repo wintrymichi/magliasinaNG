@@ -1,4 +1,4 @@
-"""The mountain lakes of the Gotthard Pass with water in them (2026-12-26). water.build covers only the largest lake of a zone (here the
+"""The mountain lakes of the Gotthard Pass with water in them (2026-12-26; since 2026-12-28 acqua.py uses it for the small lakes of every level). water.build covers only the largest lake of a zone (here the
 Lago di Lucendro): the small lakes of the pass were flat ground of the layer Mud, dark lawns you could drive across.
 
 A lake here is a patch of that layer whose ground is flat (swissALTI3D measures the water's surface). Each gets
@@ -12,6 +12,7 @@ import glob
 import json
 import os
 import numpy as np
+import shapely
 from scipy import ndimage as ndi
 import bng
 import stazione_ponte_tresa as spt
@@ -27,12 +28,15 @@ FINE = 4                 # quarters of a quarter: the smallest block is CELL / F
 DEEP, SILL = 3.5, 6.0    # m
 OVER = 0.06              # m of the sill over the water
 ISLET = 20.0             # m2: smaller ones are noise of the measure
+LONG = 18.0              # area / (half width)^2: a square 4, a rectangle one to four 16
+PAD = 24                 # vertices round a lake
 WET = 0.02               # m: ground this far under the level gets wet
 NAME = "LagoGottardo"
 
 
 def bodies(ter, box):
-    """[(mask, level)] of the flat patches of LAYER in the box, on the window of ter; the window too."""
+    """[(mask, level, window)] of the flat patches of LAYER in the box, each on a window PAD vertices wider than it (slices of
+    the window of ter); the window of ter too."""
     r, c, X, Y, H = ter.window(box)
     m = ter.lay[r, c] == ter.names.index(LAYER)
     lab, n = ndi.label(m)
@@ -45,13 +49,14 @@ def bodies(ter, box):
         z = float(np.median(h))
         if (np.abs(h - z) < FLAT).mean() < 0.7:
             continue                                         # a slope or a stream, not a lake
-        w = np.zeros(m.shape, bool)
-        w[sl] = k & (H[sl] < z + FLAT)
+        at = tuple(slice(max(s.start - PAD, 0), min(s.stop + PAD, n_)) for s, n_ in zip(sl, m.shape))
+        w = (lab[at] == i) & (H[at] < z + FLAT)
         w = ndi.binary_fill_holes(ndi.binary_opening(w, iterations=1))
-        dry, k = ndi.label(w & (H >= z + FLAT))              # an islet stays; a lone high vertex goes under water with the rest
+        dry, k = ndi.label(w & (H[at] >= z + FLAT))              # an islet stays; a lone high vertex goes under water with the rest
         size = ndi.sum_labels(dry > 0, dry, np.arange(k + 1)) * ter.sq ** 2
-        w &= (dry == 0) | ((size[dry] < ISLET) & (H < z + 1.0))
-        out.append((w, round(z, 3)))
+        w &= (dry == 0) | ((size[dry] < ISLET) & (H[at] < z + 1.0))
+        if w.any():
+            out.append((w, round(z, 3), at))
     return out, (r, c, X, Y, H)
 
 
@@ -91,36 +96,89 @@ def blocks(w, z, X, Y, H):
     return big + small
 
 
-def lakes(root, box):
-    """Water in the lakes of the box (level coordinates x0, y0, x1, y1). Returns a report."""
+def without_water(found, rows, root, X, Y):
+    """The lakes of found that no WaterBlock and no river sheet covers yet."""
+    boxes = [(o["position"], o["scale"]) for o in rows if o.get("class") == "WaterBlock"]
+    sheets = [np.asarray(o["position"][:2], float) for o in rows if "/water/river" in str(o.get("shapeName", ""))]
+    pts = []
+    if sheets:
+        import cdae
+        for o in rows:
+            p = os.path.join(root, *str(o.get("shapeName", "")).lstrip("/").split("/"))
+            if "/water/river" in p.replace(os.sep, "/") and p.endswith(".cdae") and os.path.exists(p):
+                for m in cdae.finest_meshes(cdae.read(p)):
+                    a = cdae.mesh_arrays(m)
+                    T = a["verts"][a["indices"].astype(np.int64).reshape(-1, 3)]
+                    pts.append(T.mean(1)[:, :2] + np.asarray(o["position"][:2], float))
+    sq = X[0, 1] - X[0, 0]
+    river = np.zeros(X.shape, bool)
+    for o in rows:
+        if o.get("class") == "River":
+            from acqua import ribbon
+            N = np.array(o["nodes"], float)
+            a = ribbon(N[:, :2], N[:, 3])
+            (x0, y0, x1, y1) = a.bounds
+            at = tuple(slice(max(int((u - e) / sq), 0), max(int((v - e) / sq) + 2, 0)) for u, v, e in ((y0, y1, Y[0, 0]), (x0, x1, X[0, 0])))
+            river[at] |= shapely.contains_xy(a, X[at], Y[at])
+    if pts:
+        P = np.concatenate(pts)
+        i, j = np.round((P[:, 1] - Y[0, 0]) / sq).astype(int), np.round((P[:, 0] - X[0, 0]) / sq).astype(int)
+        k = (i >= 0) & (j >= 0) & (i < X.shape[0]) & (j < X.shape[1])
+        river[i[k], j[k]] = True
+    out = []
+    for w, z, at in found:
+        ys, xs = np.nonzero(w)
+        ys, xs = ys + at[0].start, xs + at[1].start
+        x, y = X[ys, xs], Y[ys, xs]
+        has = np.zeros(len(ys), bool)
+        for (bx, by, bz), (sx, sy, _) in boxes:
+            if abs(bz - z) < 7.0:                            # (a bed dug already lies up to 6 m under its water)
+                has |= (np.abs(x - bx) < sx / 2) & (np.abs(y - by) < sy / 2)
+        half = float(ndi.distance_transform_edt(np.pad(w, 1)).max())
+        if has.mean() < 0.3 and river[ys, xs].mean() < 0.1 and w.sum() / half ** 2 < LONG:      # (a long one is a stretch of river)
+            out.append((w, z, at))
+    return out
+
+
+def lakes(root, box, name=NAME):
+    """Water in the lakes of the box (level coordinates x0, y0, x1, y1; None: the whole level). A flat patch that has water already (a
+    WaterBlock at its height, a river sheet) is left alone. Returns a report."""
     lv = f"levels/{LEVEL_NAME}"
     zi = bng.LevelFiles(root)
     items = f"{lv}/main/MissionGroup/level_objects/Water/items.level.json"
     rows = [json.loads(ln) for ln in zi.read(items).decode("utf-8").splitlines() if ln.strip()] if items in zi.NameToInfo else []
     proto = next((o for o in rows if o.get("class") == "WaterBlock"), None)
-    if proto is None or any(str(o.get("name", "")).startswith(NAME) for o in rows):
+    if any(str(o.get("name", "")).startswith(name) for o in rows):
         return {"lakes": 0}
+    if proto is None:                                        # a zone without a lake of its own
+        import water
+        proto = dict(water.PARAMS, **{"class": "WaterBlock", "gridElementSize": CELL, "scale": [1, 1, water.THICK], "__parent": "Water"})
     ter = spt.Terrain(zi, lv)
+    if box is None:
+        end = (ter.n - 3) * ter.sq
+        box = ter.x0 + 2 * ter.sq, ter.y0 + 2 * ter.sq, ter.x0 + end, ter.y0 + end
     found, (r, c, X, Y, H) = bodies(ter, box)
+    found = without_water(found, rows, root, X, Y)
     new, added, area = H.copy(), [], 0.0
-    for w, z in found:
-        d_out = ndi.distance_transform_edt(~w) * ter.sq
-        sill = ~w & (d_out <= SILL) & (H < z + OVER) & (H > z - 1.0)
-        new[sill] = z + OVER
+    wet = np.zeros(X.shape, bool)
+    for w, z, at in found:
+        d_out, h, n = ndi.distance_transform_edt(~w) * ter.sq, H[at], new[at]
+        sill = ~w & (d_out <= SILL) & (h < z + OVER) & (h > z - 1.0) & ~wet[at]
+        n[sill] = z + OVER
         d = ndi.distance_transform_edt(w) * ter.sq
-        new = np.where(w, np.minimum(H, z - np.minimum(0.1 + 0.25 * d, np.minimum(1.0 + 0.08 * d, DEEP))), new)
+        new[at] = np.where(w, np.minimum(h, z - np.minimum(0.1 + 0.25 * d, np.minimum(1.0 + 0.08 * d, DEEP))), n)
+        wet[at] |= w
         area += w.sum() * ter.sq ** 2
-    for k, (w, z) in enumerate(found):
-        for i, (x0, y0, x1, y1) in enumerate(blocks(w, z, X, Y, new)):
-            added.append(dict(proto, name=f"{NAME}{k:02d}_{i:02d}", persistentId=bng.pid(), position=[(x0 + x1) / 2, (y0 + y1) / 2, z],
+    for k, (w, z, at) in enumerate(found):
+        for i, (x0, y0, x1, y1) in enumerate(blocks(w, z, X[at], Y[at], new[at])):
+            added.append(dict(proto, name=f"{name}{k:02d}_{i:02d}", persistentId=bng.pid(), position=[(x0 + x1) / 2, (y0 + y1) / 2, z],
                               scale=[x1 - x0, y1 - y0, proto["scale"][2]]))
     ter.q[r, c] = np.round((new - ter.z0) / ter.maxh * 65535).astype("<u2")
     put_bytes(zi.path(ter.name), bytes(ter.data))
     _replace(zi.path(items), "".join(json.dumps(o, separators=(",", ":")) + "\n" for o in rows + added))
-    wet = np.any([w for w, _ in found], axis=0) if found else np.zeros(X.shape, bool)
     n = drown(root, ndi.binary_dilation(wet), X, Y, ter.sq)
-    rep = {"lakes": len(found), "levels": [z for _, z in found], "m2": round(area), "blocks": len(added), "plants_out": n}
-    print("gottardo: water in %(lakes)d lakes, %(m2)d m2, %(blocks)d blocks, %(plants_out)d plants out of them" % rep, flush=True)
+    rep = {"lakes": len(found), "levels": [z for _, z, _ in found], "m2": round(area), "blocks": len(added), "plants_out": n}
+    print("small lakes: water in %(lakes)d lakes, %(m2)d m2, %(blocks)d blocks, %(plants_out)d plants out of them" % rep, flush=True)
     return rep
 
 

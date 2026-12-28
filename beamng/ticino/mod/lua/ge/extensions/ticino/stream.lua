@@ -2226,7 +2226,7 @@ end
 -- objects of the base scene by class, for a render test: ticino_stream.sceneCount()
 function M.sceneCount()
   local out = {}
-  for _, c in ipairs({ 'DecalRoad', 'SFXEmitter', 'WaterBlock', 'GroundCover', 'TSStatic', 'ProceduralMesh', 'Forest',
+  for _, c in ipairs({ 'DecalRoad', 'SFXEmitter', 'WaterBlock', 'River', 'GroundCover', 'TSStatic', 'ProceduralMesh', 'Forest',
                        'SpawnSphere', 'BeamNGGameplayArea', 'BeamNGPointOfInterest' }) do
     out[c] = #(scenetree.findClassObjects(c) or {})
   end
