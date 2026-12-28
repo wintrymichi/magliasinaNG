@@ -21,6 +21,7 @@ from lugano_lago import _replace
 from stazioni_sotto import _replace as put_bytes
 
 LAYER = "Mud"
+STILL_LAYER, STILL_AREA = "Gravel", 5000.0   # a lake with a gravel bottom on the map (Origlio); so level a car park of this size (m2) is not
 MIN_AREA = 250.0         # m2
 FLAT = 0.25              # m: the ground of a lake within this of its level
 CELL = 25.0              # m: water.GRID, region.WATER_GRID
@@ -34,11 +35,34 @@ WET = 0.02               # m: ground this far under the level gets wet
 NAME = "LagoGottardo"
 
 
+def still(H, gravel, sq):
+    """Mask of the gravel that is a lake: level to a few cm over STILL_AREA and more (the measured ground is the water's surface)."""
+    m = np.zeros(gravel.shape, bool)
+    lab, _ = ndi.label(gravel, np.ones((3, 3)))
+    size = np.bincount(lab.ravel()) * sq ** 2
+    for i, sl in enumerate(ndi.find_objects(lab), 1):
+        if size[i] < STILL_AREA:
+            continue
+        h = H[sl]
+        flat, _ = ndi.label((lab[sl] == i) & (ndi.maximum_filter(h, 3) - ndi.minimum_filter(h, 3) < 0.03))
+        for j in np.flatnonzero(np.bincount(flat.ravel())[1:] * sq ** 2 >= 0.6 * STILL_AREA) + 1:
+            z = np.median(h[flat == j])
+            if (np.abs(h[flat == j] - z) < 0.05).mean() < 0.95:
+                continue
+            all_, _ = ndi.label((lab[sl] == i) & (np.abs(h - z) < 0.1))
+            k = all_ == np.bincount(all_[flat == j]).argmax()
+            if k.sum() * sq ** 2 >= STILL_AREA:
+                m[sl] |= ndi.binary_opening(k, iterations=3)
+    return m
+
+
 def bodies(ter, box):
     """[(mask, level, window)] of the flat patches of LAYER in the box, each on a window PAD vertices wider than it (slices of
     the window of ter); the window of ter too."""
     r, c, X, Y, H = ter.window(box)
     m = ter.lay[r, c] == ter.names.index(LAYER)
+    if STILL_LAYER in ter.names:
+        m |= still(H, ter.lay[r, c] == ter.names.index(STILL_LAYER), ter.sq)
     lab, n = ndi.label(m)
     out = []
     for i, sl in enumerate(ndi.find_objects(lab), 1):
@@ -140,6 +164,11 @@ def without_water(found, rows, root, X, Y):
     return out
 
 
+def whole(ter):
+    end = (ter.n - 3) * ter.sq
+    return ter.x0 + 2 * ter.sq, ter.y0 + 2 * ter.sq, ter.x0 + end, ter.y0 + end
+
+
 def lakes(root, box, name=NAME):
     """Water in the lakes of the box (level coordinates x0, y0, x1, y1; None: the whole level). A flat patch that has water already (a
     WaterBlock at its height, a river sheet) is left alone. Returns a report."""
@@ -154,10 +183,7 @@ def lakes(root, box, name=NAME):
         import water
         proto = dict(water.PARAMS, **{"class": "WaterBlock", "gridElementSize": CELL, "scale": [1, 1, water.THICK], "__parent": "Water"})
     ter = spt.Terrain(zi, lv)
-    if box is None:
-        end = (ter.n - 3) * ter.sq
-        box = ter.x0 + 2 * ter.sq, ter.y0 + 2 * ter.sq, ter.x0 + end, ter.y0 + end
-    found, (r, c, X, Y, H) = bodies(ter, box)
+    found, (r, c, X, Y, H) = bodies(ter, box or whole(ter))
     found = without_water(found, rows, root, X, Y)
     new, added, area = H.copy(), [], 0.0
     wet = np.zeros(X.shape, bool)

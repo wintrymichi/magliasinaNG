@@ -32,7 +32,7 @@ import bng
 import cdae
 import stazione_ponte_tresa as spt
 from config import LEVEL_NAME, ZONE
-from gottardo_laghi import LONG
+from gottardo_laghi import LONG, STILL_AREA, bodies, still, whole
 
 UNDER = 2.0              # m of water under the deepest ground of a lake
 DEEPEST = 60.0           # m: ground further down than this is a fault of the terrain, not a bed
@@ -57,6 +57,9 @@ LIFT = 0.6               # m the ground of a bed may stand over its water and st
 PIECE = 600.0            # m, longest River
 DEPTH0, DEPTH_K = 0.35, 0.12     # m of water at the bank, and more per metre from it
 BRIDGE = 9.0             # m round the middle of a road where the bed stays
+CLIMB, SPILL = 0.7, 0.6  # m: the ground of the way off the falling water; the water over its bank
+SCREE = 0.3              # slope of the ground (over 30 m) where gravel is no bed
+POOL_HALF = 20.0         # m, half width from which a flat patch under a sheet is a lake
 VOLUME = 0.5             # m of water under the lowest bed
 
 LOOK = {
@@ -193,6 +196,13 @@ def dry_beds(ter, sheets, rows):
     H = ter.q.astype(np.float32) * np.float32(ter.maxh / 65535.0) + np.float32(ter.z0)
     n = ter.n
     bed = np.isin(ter.lay, [ter.names.index(b) for b in BEDS if b in ter.names])
+    if "Gravel" in ter.names:                                # neither a lake with a gravel bottom nor the scree of a mountain side
+        gravel = ter.lay == ter.names.index("Gravel")
+        bed &= ~still(H, gravel, ter.sq)
+        S = ndi.uniform_filter(H[::2, ::2], 11)
+        steep = np.hypot(*np.gradient(S, 2 * ter.sq)) > SCREE
+        bed &= ~(gravel & steep.repeat(2, 0).repeat(2, 1)[:n, :n])
+        del gravel, S, steep
     lake = np.zeros((n, n), bool)
     for o in rows:
         if o.get("class") == "WaterBlock":
@@ -264,6 +274,30 @@ def dry_beds(ter, sheets, rows):
         r, c = np.nonzero(k)
         out.append(np.column_stack([ter.x0 + (c + at[1].start) * ter.sq, ter.y0 + (r + at[0].start) * ter.sq, z[r, c]]))
     return np.concatenate(out) if out else np.zeros((0, 3))
+
+
+def pools(ter, sheets):
+    """The lakes a river sheet covers (Origlio, with its brooks), as one polygon, None without any: they get the water of a lake."""
+    if not len(sheets.tris):
+        return None
+    found, (_, _, X, Y, _) = bodies(ter, whole(ter))
+    c = sheets.tris.mean(1)
+    size = plan_area(sheets.tris)
+    out = []
+    for w, _z, at in found:
+        half = float(ndi.distance_transform_edt(np.pad(w, 1)).max())
+        if w.sum() * ter.sq ** 2 < STILL_AREA or half * ter.sq < POOL_HALF or w.sum() / half ** 2 >= LONG:
+            continue
+        rows = []
+        for i in np.flatnonzero(w.any(1)):                   # a box for each run of a row
+            e = np.flatnonzero(np.diff(np.r_[0, w[i].astype(np.int8), 0]))
+            x, y = X[at][i], Y[at][i, 0]
+            rows += [(x[a] - ter.sq / 2, y - ter.sq / 2, x[b - 1] + ter.sq / 2, y + ter.sq / 2) for a, b in zip(e[::2], e[1::2])]
+        p = shapely.union_all(shapely.box(*np.array(rows).T)).buffer(3.0)
+        shapely.prepare(p)
+        if size[shapely.contains_xy(p, c[:, 0], c[:, 1])].sum() > 0.3 * p.area:
+            out.append(p)
+    return shapely.union_all(out) if out else None
 
 
 def raster(T, dots=(), sq=1.5):
@@ -410,6 +444,15 @@ def sections(P, z, inside, ground, reach):
     return mid, a + b, (wet[0] + wet[1]) * 0.5 / np.maximum(a + b, 0.5)
 
 
+def spill(P, w, z, ground):
+    """How far the water stands over the higher ground within 6 m of its edge, on the worse side."""
+    t = np.gradient(P, axis=0)
+    n = np.column_stack([-t[:, 1], t[:, 0]]) / np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+    r = w[:, None] / 2 + np.arange(0, 7, 2.0)
+    side = [z - ground(P[:, :1] + q * n[:, :1] * r, P[:, 1:] + q * n[:, 1:] * r).max(1) for q in (1, -1)]
+    return np.maximum(np.maximum(*side), 0)
+
+
 def even(v, k=5):
     """v without single jumps, then rounded: the bank of the ribbon runs calm."""
     k = min(k, len(v) if len(v) % 2 else len(v) - 1)
@@ -485,6 +528,7 @@ def rivers(sheets, ground, dots=(), least=RIVER_W):
                 continue
             if z[:3].mean() < z[-3:].mean():
                 P, z = P[::-1], z[::-1]
+            raw = ndi.median_filter(z, 5, mode="nearest")
             z = ndi.gaussian_filter1d(falling(z), 0.7, mode="nearest")
             mid, wd, wet = sections(P, z, inside, ground.at, 1.5 * wide + 4)
             nrm = np.column_stack([-np.gradient(P[:, 1]), np.gradient(P[:, 0])])
@@ -494,6 +538,8 @@ def rivers(sheets, ground, dots=(), least=RIVER_W):
             slope = np.abs(np.gradient(ndi.gaussian_filter1d(z, 3, mode="nearest"))) / STEP
             calm = ndi.gaussian_filter1d(wd, 3, mode="nearest")
             good = (calm >= 0.6 * least) & (slope < STEEP) & (ndi.uniform_filter1d(wet, 5) > 0.45)
+            # a slope of scree is no river: its ground climbs along the way, and the water would hang over its low side
+            good &= (ndi.uniform_filter1d(np.abs(z - raw), 5) < CLIMB) & (ndi.uniform_filter1d(spill(P, wd, z, ground.at), 5) < np.maximum(SPILL, 0.05 * wd))
             for a, b in runs(good, int(STEM_MIN / STEP)):
                 if np.median(calm[a:b + 1]) < least:         # narrow for the most part
                     continue
@@ -621,6 +667,14 @@ def acqua_step(root, report=None):
     ter = spt.Terrain(bng.LevelFiles(root), lv)
     ground = Ground(ter)
     sheets = Sheets(root, rows)
+    lake = pools(ter, sheets)
+    if lake is not None:
+        shapely.prepare(lake)
+        gone = sheets.cut(lake)[0]
+        rows = [o for o in rows if id(o) not in gone]
+        put(f, "".join(json.dumps(o, separators=(",", ":")) + "\n" for o in rows).encode("utf-8"))
+        c = sheets.tris.mean(1)
+        sheets.tris = sheets.tris[~shapely.contains_xy(lake, c[:, 0], c[:, 1])]
     dots = dry_beds(ter, sheets, rows)
     found, area, m2, grid = rivers(sheets, ground, dots, RIVER_W_ZONE if ZONE else RIVER_W)
     rep["dry_beds_ha"] = round(len(dots) * ter.sq ** 2 / 1e4, 1)
