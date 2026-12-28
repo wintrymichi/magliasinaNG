@@ -77,6 +77,7 @@ SOLID_ROAD_MATS = ("mp_road_wall", "mp_bridge_parapet")
 SOLID_GROUPS = ("walls", "buildings", "roads/guardrails", "roads/fences", "props")
 SOLID_NAMES = ("parapetto o fianco della strada", "muro", "edificio", "guardrail", "recinzione", "palo o cartello",
                "lampione o arredo")
+HOUSE = SOLID_GROUPS.index("buildings") + 1    # the group of the houses in level_faces and SOLID_NAMES
 CONIFER = ("fir", "pine", "spruce", "larch", "cypress")
 
 
@@ -540,13 +541,29 @@ class TileRasters:
 
     def blocked(self, x, y, zb, top):
         """Why a trunk at (x, y), base zb, may not stand there: 'solid' (a wall, a building, a parapet,
-        a guardrail, a fence or a street light within TRUNK_R / PROP_R m), else None."""
+        a guardrail, a fence or a street light within TRUNK_R / PROP_R m; or under the roof of a house), else None."""
         rr, cc, d, _, _ = self.window(x, y, TRUNK_R)
         if len(rr) and self.solid[rr, cc].any():
             g = self.solid_near(x, y, zb - 0.3, zb + min(top, 4.0), TRUNK_R)
             if g is not None:
                 return SOLID_NAMES[g]
+        c, r = self.cell(x, y)                               # its own cell: none has its centre within TRUNK_R of a corner
+        if 0 <= r < self.n and 0 <= c < self.n and self.solid[r, c] and self.indoors(x, y, zb):
+            return SOLID_NAMES[HOUSE]
         return None
+
+    def indoors(self, x, y, zb):
+        """Whether a roof or floor of a building lies over a trunk at (x, y). The faces near the trunk's own height do not
+        tell: up to 2026-12-28 a tree moved off a road was put down inside the house beside it, far from every wall."""
+        m = (self.sol_grp == HOUSE) & (self.sol_z1 > zb + 1.0) & (self.sol_lo[:, 0] <= x) & (self.sol_hi[:, 0] >= x) & \
+            (self.sol_lo[:, 1] <= y) & (self.sol_hi[:, 1] >= y)
+        T = self.sol[m][:, :, :2]
+        v0, v1, q = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0], np.array([x, y]) - T[:, 0]
+        den = v0[:, 0] * v1[:, 1] - v1[:, 0] * v0[:, 1]
+        ok = np.abs(den) > 1e-6
+        den = np.where(ok, den, 1.0)
+        a, b = (q[:, 0] * v1[:, 1] - v1[:, 0] * q[:, 1]) / den, (v0[:, 0] * q[:, 1] - q[:, 0] * v0[:, 1]) / den
+        return bool((ok & (a >= 0) & (b >= 0) & (a + b <= 1)).any())
 
     def near_surface(self, x, y, clear=TRUNK_CLEAR):
         """A drivable face on the trunk or within clear[class] - 0.05 m of it, on the faces themselves

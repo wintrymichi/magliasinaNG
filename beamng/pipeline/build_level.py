@@ -1261,6 +1261,7 @@ FINISH = [
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
     # off (michi, 2026-12-28: "lascia perdere l'acqua intanto"); with it finish_guard.STEPS, water.THICK 16 and beamng/swap/all_lines.txt:
     # ("acqua", "acqua", "acqua_step", {"report": True}),    # water to drive into: Rivers in the beds, lakes with a deep volume, water in the small lakes
+    ("trees_off_houses", "trees_off_houses", "trees_off_houses_step", {"report": True}),   # 2026-12-28: no tree in a house, no crown deep in one (after every step that builds houses)
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)
     ("zone_names", "zone_names", "zone_names_step", {"report": True}),   # Ticino zones only: what one zone drew itself named by its content
