@@ -20,6 +20,6 @@ To preview it locally: `python -m http.server -d web` and open http://localhost:
 
 After new screenshots or a new release, rerun the two scripts and update the version, the zip size and the numbers in `index.html`.
 
-Every page has the same head (title, description, canonical, hreflang links to `?lang=xx` for the 9 languages, Open Graph), the same header (`nav.pages` with `aria-current` on its own link, and `.tools` with Download, Instagram and the language picker), a "Keep exploring" block (`nav.next`) with the other pages, and the same footer. The page's `<html data-page="...">` names its translated title and description (`meta.<page>.title` / `.description` in `i18n/*.json`). `tools/check_i18n.py` reads every page.
+Every page has the same head (title, description, canonical, hreflang links to `?lang=xx` for the 9 languages, Open Graph), the same header (`nav.pages` with `aria-current` on its own link, and `.tools` with Download, Instagram, Discord and the language picker), a "Keep exploring" block (`nav.next`) with the other pages, and the same footer. The page's `<html data-page="...">` names its translated title and description (`meta.<page>.title` / `.description` in `i18n/*.json`). `tools/check_i18n.py` reads every page.
 
 A new page needs the gtag snippet (consent mode) and `consent.js` in its head (copy them from `index.html`), a footer link to `privacy.html` and "Cookie settings", and its file name in the copy step of `pages.yml`, which copies only the files it lists, and an entry in `sitemap.xml`.

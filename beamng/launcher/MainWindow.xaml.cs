@@ -107,6 +107,8 @@ namespace MagliasinaLauncher
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
             AuthorText.Text = T.Get("author");
             AuthorLink.ToolTip = T.Get("author.tip");
+            DiscordLinkText.Text = T.Get("community");
+            DiscordLink.ToolTip = T.Get("community.tip");
             ModsLabel.Text = T.Get("mods.folder");
 
             SettingsTitle.Text = T.Get("settings");
@@ -1114,6 +1116,15 @@ namespace MagliasinaLauncher
         {
             try { Process.Start(new ProcessStartInfo(Instagram) { UseShellExecute = true }); }
             catch (Exception x) { Log.Write("instagram link: " + x.Message); }
+        }
+
+        /// <summary>The community's Discord server (michi, 2026-12-28).</summary>
+        public const string Community = "https://discord.gg/hsNutadgVh";
+
+        void Discord_Click(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo(Community) { UseShellExecute = true }); }
+            catch (Exception x) { Log.Write("discord link: " + x.Message); }
         }
 
         // ------------------------------------------------------------------------------------------------ crashes

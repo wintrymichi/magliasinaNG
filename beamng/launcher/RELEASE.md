@@ -75,3 +75,5 @@ the Ticino, on an aerial photo (© swisstopo) with its start, finish, length, cl
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
 **Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server; since 1.20 also that you are in the launcher, when no map is running, and on our maps BeamNG's own status steps aside. The switch is in Settings.
+
+**Community Discord** (1.23): a link at the bottom of the window opens the [community's Discord server](https://discord.gg/hsNutadgVh): help, screenshots, news.

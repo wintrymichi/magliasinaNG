@@ -296,6 +296,8 @@ namespace MagliasinaLauncher.Core
             ["stats.off"] = new[] { "Spegni", "Turn off" },
             ["author"] = new[] { "Creato da wintrymichi (Michele Beccarini)", "Made by wintrymichi (Michele Beccarini)" },
             ["author.tip"] = new[] { "@beamng.ticino su Instagram", "@beamng.ticino on Instagram" },
+            ["community"] = new[] { "Discord della community", "Community Discord" },
+            ["community.tip"] = new[] { "Entra nel server Discord della community: aiuto, screenshot, novità", "Join the community's Discord server: help, screenshots, news" },
             ["crash.title"] = new[] { "BeamNG.drive si è chiuso all'improvviso", "BeamNG.drive closed unexpectedly" },
             ["crash.text"] = new[] { "Succede spesso quando la scheda video non ha abbastanza memoria. Prova con la grafica al minimo: puoi tornare a quella di prima dalle Impostazioni.",
                                      "This often happens when the graphics card runs out of memory. Try the lowest graphics: you can go back to your settings in Settings." },

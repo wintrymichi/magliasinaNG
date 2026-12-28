@@ -80,6 +80,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Instagram icons (web/img/icons, simple-icons CC0) are CSS masks on `::before` (classes ico-paypal / ico-instagram),
   so no translation has to carry them. The extra Instagram icon in the header pushed the Ukrainian bar 8-60 px past a
   360-390 px phone (2026-12-16): check document scrollWidth in every language at 360 px after adding anything to the bar.
+- The Discord icon beside Instagram (`a.dc`, 2026-12-28) wrapped the tools onto a third row at 360 px in six languages (bar 126 px
+  high instead of 92): smaller gaps, no icon padding and a narrower language picker under 480 px. The Ukrainian bar now has about
+  3 px left there: one more item needs something taken out.
 - Multi-page site (2026-12-16): index.html was split into showcase/map/gallery/how-its-made/download.html by a one-off
   script that read the sections from index.html; run a second time it read the already split index and lost every
   section (restore index.html from git before rerunning such a split). The header is now `nav.pages` (scrolls as a

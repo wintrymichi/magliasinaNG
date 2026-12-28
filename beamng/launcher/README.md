@@ -93,7 +93,7 @@ installs, updates and starts the Malcantone map.
   `magliasina_perf.zip`, which measures sessions on the project's maps; with the game closed the launcher sends one
   record per session. After a no the mod is taken out and unsent records are deleted. Server
   and overview page: `beamng/prestazioni`. Rules: docs/lezioni/dati_prestazioni.md.
-- Links in the footer: website, PayPal donation, Instagram.
+- Links in the footer: website, community Discord, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):

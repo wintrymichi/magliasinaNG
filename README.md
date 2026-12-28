@@ -12,7 +12,7 @@
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6.3](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6.3](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Community Discord](https://discord.gg/hsNutadgVh) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
