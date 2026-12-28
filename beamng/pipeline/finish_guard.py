@@ -266,6 +266,7 @@ STEPS = {
     "citta": step(False, after=["*", "perf_race"]),
     "under_decks": step(True, after=["*", "lane_clear", "citta"]),
     # "acqua": step(True, after=["*", "perf_race", "citta"]),
+    "trees_off_houses": step(True, after=["*", "perf_race", "citta", "under_decks"]),
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
     "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs"]),
 }

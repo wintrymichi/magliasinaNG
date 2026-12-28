@@ -863,6 +863,17 @@ def water(root, report=None):
     fg.save(lv, reg)
 
 
+def trees_off_houses(root, report=None):
+    """The step trees_off_houses on the finished level: the forest files alone change."""
+    import finish_guard as fg
+    import trees_off_houses as th
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    th.trees_off_houses_step(root, report)
+    fg.mark(reg, "trees_off_houses", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def entrance_signs(root, report=None):
     """The step entrance_signs on the finished level, which it reads and writes as it is: the last one, so that no sign stands in
     a new house. It needs no hand-made step beside it."""
@@ -920,7 +931,7 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "acqua", "entrance_signs", "dirt_roads")]      # these after the others, in this order
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "acqua", "trees_off_houses", "entrance_signs", "dirt_roads")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -932,6 +943,8 @@ def main(argv=None):
             under_decks(a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
         if "acqua" in a.steps:
             water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
+        if "trees_off_houses" in a.steps:                    # after every house, before the signs that look for free places
+            trees_off_houses(a.root, a.report.replace(".json", "_trees.json") if a.report else None)
         if "entrance_signs" in a.steps:
             entrance_signs(a.root, a.report.replace(".json", "_entrance_signs.json") if a.report else None)
         if "dirt_roads" in a.steps:

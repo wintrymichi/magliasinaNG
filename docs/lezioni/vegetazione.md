@@ -69,3 +69,22 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   no GroundCover can green it, only its own bushes. The first density (1 tuft per m2 in the shade) looked bare in
   the renders: 2 now. The renders draw each billboard as a 6-blade tuft, thinner than the game's textures: judge the
   density in the game.
+
+## Trees in the houses (2026-12-28, step trees_off_houses)
+
+- michi: trees "sulle case direttamente" at Chiasso and Lugano. Trunks under a roof on the finished levels: 186 at Chiasso (ti_2_m3), 588 in
+  ti_1_0, about 170 in the Malcantone v3.6.3 (ferns and hedges apart).
+- Not the cause: the measured trees (trees.py). On the kept work data of ti_1_0 none of its 384,261 trees stands in a building of the cadastre or of
+  swissBUILDINGS3D. 96 % of the wrong ones were not at a measured place: a later step had MOVED them.
+- Cause: clearance.clear_network and canopy._fix move a tree up to 3 m away from a road. clear_network does not look at houses. canopy.blocked looked for
+  solid faces between the foot and 4 m up within 0.3 m of the trunk: inside a house, away from the walls, it finds none, so the place counted as free.
+  canopy.check had the same blind spot and reported no fault. Now a roof or floor of a building over the trunk blocks the place (canopy.indoors).
+- Second cause: forest_fill plants WorldCover woods outside the survey (the rim of a zone) without looking at houses: about 40 far trees a zone.
+- Third: the models are wider than the crown measured beside a wall: about 1,300 crowns over 1.5 m into a house in ti_1_0.
+- Step `trees_off_houses` puts the finished level right (both maps, 10-60 s): ti_2_m3 207 trees out, 143 narrower or smaller; ti_1_0 871 and 1,711;
+  Malcantone 158 and 479. The first version kept every tree lower than the roof: crowns still came out through the walls, so now only trees up to
+  3.5 m may stand under a roof. Grass under the houses stays (nobody sees it).
+- canopy.blocked: a point on a corner of the 0.5 m raster has no cell centre within 0.3 m, the raster test alone lets it through (found by the test).
+- Malcantone, yellow shop building at Magliaso (1688, -732): a row of 14 fan palms on its low roof looked planted in pots, so the step seemed wrong to
+  take them. It is not: the "pots" are the skylights of edifici_mcd, the palms had their feet on the ground 3.7 m under the solid roof. Compare the
+  foot of a tree with the ground and the roof before judging a render.
