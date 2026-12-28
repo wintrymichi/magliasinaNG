@@ -1210,6 +1210,7 @@ FINISH = [
     ("melide", "melide", "melide_step", {"report": True}),            # Melide by hand: the miniature park at the causeway, its entrance, the houses along the Cantonale
     ("shore", "shore", "shore_step", {"report": True}),   # jetties, posts, boats of a lake front from the laser and the aerial photo (after fsdviz)
     ("aeroporto", "aeroporto", "aeroporto_step", {"report": True}),   # the airport of Agno by hand: runway, apron, terminal, tower, hangars, planes (both levels)
+    ("manno", "manno", "manno_step", {"report": True}),   # Manno by hand: Via Cantonale with its offices and halls, the old core, the roundabout with the globes
     ("case_auto", "case_auto", "case_auto_step", {"report": True}),   # v3.5: every other house dressed like the hand-made ones (pieces, tones from their palette)
     ("catene", "catene", "catene_step", {"report": True}),   # v3.5: the other chain stores: fascia, name and pylon as the hand-made ones
     ("cartelloni", "cartelloni", "cartelloni_step", {"report": True}),   # v3.5: roadside F12 boards where Mapillary saw ads
