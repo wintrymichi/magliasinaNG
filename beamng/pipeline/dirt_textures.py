@@ -16,11 +16,13 @@ N = 1024                     # px of a ground tile
 TILE_M = 2.0                 # m of it (the texture coordinates the road meshes have)
 MACRO_N = 512
 BAND_LEN = 16.0              # m of road a band texture is long
-ROAD_W, PATH_W = 4.0, 2.0    # m a band texture is wide, the fringes outside the road included
+ROAD_W, PATH_W = 4.0, 3.0    # m a band texture is wide, the fringes outside the road included
 FRINGE = 0.45                # m of it outside the edge of the road
 BANDS = {                    # name: (px across, px along, m across)
     "ghiaia": (1024, 4096, ROAD_W), "prato": (1024, 4096, ROAD_W), "bosco": (1024, 4096, ROAD_W),
-    "sentiero_prato": (512, 4096, PATH_W), "sentiero_bosco": (512, 4096, PATH_W)}
+    "sentiero_prato": (512, 4096, PATH_W), "sentiero_bosco": (512, 4096, PATH_W),
+    "ghiaia_erba": (1024, 4096, ROAD_W), "ghiaia_sassi": (1024, 4096, ROAD_W), "sentiero_sassi": (512, 4096, PATH_W),
+    "sentiero_bosco_sassi": (512, 4096, PATH_W)}
 # mean sRGB of the ground (surface_textures.py measured the hue on the orthophoto; brightness: see there, v3.1.1)
 MEAN = {"gravel": (124, 120, 110), "dirt": (115, 105, 89)}
 STONES = np.array([[128, 126, 120], [150, 147, 139], [104, 103, 100], [138, 126, 108], [168, 164, 154], [122, 108, 92],
@@ -212,7 +214,8 @@ def band(dst, name, seed):
     veil they would look like paint."""
     w, h, wide = BANDS[name]
     px = w / wide
-    path, wood, gravelly = name.startswith("sentiero"), name.endswith("bosco"), name == "ghiaia"
+    path, wood, gravelly = name.startswith("sentiero"), "bosco" in name, name.startswith("ghiaia")
+    strip, stony = name == "ghiaia_erba", name.endswith("sassi")            # gravel grown over in the middle; stones washed out
     c = Canvas(w, h, px, (84, 74, 54) if not gravelly else (104, 97, 84), False, seed)
     rng = c.rng
     W, H = w // 4, h // 4
@@ -225,24 +228,24 @@ def band(dst, name, seed):
     alongL, alongR = (aniso_noise(H, 8, 0.8 * q, 9, rng)[:, :1] for _ in range(2))
     along = np.where(x[None, :] < wide / 2, alongL, alongR)
     # how far the plants come in from the side, and the strip between the wheels
-    reach = FRINGE + np.maximum((0.18 if path else 0.28 if not gravelly else 0.16) + (0.07 if path else 0.12) * along, 0.08)
+    reach = FRINGE + np.maximum((0.36 if path else 0.30 if strip else 0.28 if not gravelly else 0.16) + (0.17 if path else 0.12) * along, 0.08)
     side = 1 - _step(d + 0.10 * mid_ + 0.07 * small, reach - 0.12, reach + 0.12)
     side *= _step(d + 0.05 * small + 0.06 * mid_, 0.05, 0.28)              # and it thins out into the meadow outside
     centre = np.zeros_like(side)
     if not path:
-        half = (0.30 if not gravelly else 0.22) + 0.10 * along + 0.05 * slow
+        half = (0.30 if not gravelly else 0.36 if strip else 0.22) + 0.10 * along + 0.05 * slow
         centre = 1 - _step(r + 0.08 * mid_ + 0.06 * small, half - 0.12, half + 0.14)
-        centre *= _step(slow + 0.5 * mid_, -1.5, -0.4) if not gravelly else _step(slow + 0.5 * mid_, -0.3, 0.9)
+        centre *= _step(slow + 0.5 * mid_, -1.5, -0.4) if not gravelly or strip else _step(slow + 0.5 * mid_, *((0.6, 1.6) if stony else (-0.3, 0.9)))
     plants = np.clip(side + centre, 0, 1)
-    rut_r, rut_w = 0.78, 0.24                                              # a path has none: its middle is not drawn
-    rut = np.exp(-((r + 0.03 * long_ - rut_r) / rut_w) ** 2) * (1 - plants) * (not path)
+    rut_r, rut_w = (0.78, 0.24) if not path else (0.0, 0.34)               # a path: the one line the feet have trodden
+    rut = np.exp(-((r + 0.03 * long_ - rut_r) / rut_w) ** 2) * (1 - plants)
 
     def big(a):
         return cv2.resize(a.astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC)
     fine, grit = aniso_noise(h, w, 0.7, 0.7, rng), aniso_noise(h, w, 2.2, 2.2, rng)
     # the ground of the band: under the plants dark soil, in the tracks the fines the wheels have ground and pressed
     P, R = big(plants), big(rut)
-    damp = big(np.clip(slow - 0.9 + 0.3 * mid_, 0, 1)) * R * (1.0 if wood else 0.6)
+    damp = big(np.clip(slow - 0.9 + 0.3 * mid_, 0, 1)) * R * (1.0 if wood else 1.3 if stony and not path else 0.6)
     c.col *= (1 + 0.09 * fine + 0.08 * grit)[..., None]
     pressed = np.array([142, 134, 118] if gravelly else [130, 117, 97] if not wood else [109, 97, 80], np.float32)
     pressed = pressed * (1 + 0.05 * fine + 0.05 * grit)[..., None]
@@ -250,23 +253,36 @@ def band(dst, name, seed):
     t = R / np.maximum(R + soil * 1.5, 1e-3)
     c.col += (pressed - c.col) * t[..., None]
     c.col *= (1 - 0.24 * damp)[..., None]
-    c.a = np.maximum(soil * (0.85 if not wood else 0.7), np.clip(0.45 * R + 0.12 * R * grit + 0.2 * damp, 0, 0.85))
+    c.a = np.maximum(soil * (0.85 if not wood else 0.7), np.clip((0.45 if not gravelly else 0.66) * R + 0.12 * R * grit + 0.2 * damp, 0, 0.85))
     ground = c.a.copy()
     c.z[:] = 1.5 + 0.5 * fine + 0.8 * grit + 2 * P - 2 * R
     area = w * h / px / px                                                  # m2
     # loose stones: thrown out of the tracks, to the middle and to the sides
     thrown = np.exp(-((r - (0.42 if not path else 0.5)) / 0.14) ** 2) + (0 if path else np.exp(-((r - 1.18) / 0.13) ** 2))
     thrown = np.clip(thrown * (0.6 + 0.35 * mid_ + 0.2 * long_), 0, 1) * _step(d, 0.1, 0.4)
-    if path:
-        thrown = thrown * _step(r, 0.06, 0.2)
-    k = 1.0 if gravelly else 0.35 if not wood else 0.22
+    k = (1.4 if stony else 1.0) if gravelly else 0.35 if not wood else 0.22
     X = _scatter(c, thrown, 620 * area * k)
     R1 = (2.0 + 13.0 * rng.random(len(X)) ** 3.2) * px / 1000
     c.stones(X, R1, 0.25, bright=1.03 if gravelly else 0.95)
+    if stony:                                                              # patches where the rain has taken the fines away
+        bare = _step(long_ + 0.7 * mid_ + 0.3 * slow, *((0.1, 1.3) if path else (-0.5, 0.8))) * _step(d, 0.35, 0.6) * (1 - 0.8 * plants)
+        for n, r0, r1, sink in ((1500, 4, 11, 0.4), (330, 11, 24, 0.5), (55, 24, 48, 0.6)):
+            X = _scatter(c, bare, n * area)
+            c.stones(X, rng.uniform(r0, r1, len(X)) * px / 1000, sink, bright=0.97)
+        if path:                                                           # flat slabs laid or trodden bare in the middle
+            X = _scatter(c, np.exp(-(r / 0.42) ** 2) * _step(slow + 0.5 * mid_, -1.0, 0.4), 13 * area)
+            far = [i for i, x0 in enumerate(X) if not (np.hypot(*(X[:i] - x0).T) < 0.24 * px).any()]
+            c.stones(X[far], rng.uniform(70, 150, len(far)) * px / 1000, 0.85, bright=0.92)
+    if path and wood:                                                      # roots across the way
+        bark = np.array([[96, 80, 62], [78, 66, 52], [112, 94, 74]], np.float32)
+        for y0 in np.cumsum(rng.uniform(0.5, 2.6, 40)):
+            if y0 > BAND_LEN - 0.5:
+                break
+            for _ in range(rng.integers(1, 4)):
+                x0 = np.array([[rng.uniform(0.5, 1.1) * px, (y0 + rng.normal(0, 0.12)) * px]])
+                c.blades(x0, np.array([rng.uniform(0.7, 1.7) * px]), rng.normal(0, 0.35), 0.1, bark, [0.4, 0.4, 0.2], (3, 7), 16.0)
     if wood:
         lit = np.clip(0.95 * plants + 0.10 + 0.10 * (mid_ > 0.6), 0, 1) * _step(d + 0.05 * small, 0.03, 0.25)
-        if path:
-            lit = lit * _step(r, 0.06, 0.2)
         needles = np.array([[112, 84, 56], [84, 62, 44], [140, 112, 78]], np.float32)
         X = _scatter(c, lit, 900 * area)
         c.blades(X, rng.uniform(20, 70, len(X)) * px / 1000, tones=needles, p=[0.4, 0.4, 0.2], width=(1, 1), z=1.0)
