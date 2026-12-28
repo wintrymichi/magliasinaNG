@@ -168,3 +168,10 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Artifact preview: `publish_files` takes no files under /tmp; scene and textures travel as base64 in two `.json` files.
 - `demo.html?fixed` stops the clock and gives `window.demo` (place, step, render) for tests; `?alone` has no traffic. Frame rates
   measured headless (software rendering) say nothing about a real graphics card.
+
+## README of the repository
+
+- Since 2026-12-29 the README opens on Ticino (michi's ask, like the site); the Malcantone has its own half below, and the headings
+  `#new-in-v36`, `#multiplayer-beammp` and `#known-limitations` stay where links reach them. Size, fps and faults of Ticino stand in the
+  section "The Ticino map": check them against the notes of the release `ticino-nightly` at each Ticino update.
+- Pictures of Ticino for the README: `beamng/verifica/screenshots/ticino/`, only from the game. Those of `docs/discord/img/ticino-5-*` are renders.
