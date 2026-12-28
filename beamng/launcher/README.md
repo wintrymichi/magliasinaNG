@@ -48,7 +48,7 @@ installs, updates and starts the Malcantone map.
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), and the
   website has none either since 2026-12-25.
 - **Two versions of the Ticino** (1.24): Settings has a box of its own for the Ticino's nightly. Off: the pre-release `ticino-nightly`,
-  the version of all players in spite of its name. On: the untested build on the pre-release `ticino-test`, when there is one. Both have the
+  the version of all players in spite of its name. On: the untested build on the pre-release `ticino-next`, when there is one. Both have the
   same file names, so one takes the other's place (whole download, asked first) and only the sizes and sha256 tell them apart.
 - **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`

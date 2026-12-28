@@ -12,7 +12,7 @@ namespace MagliasinaLauncher.Core
 {
     /// <summary>Ticino (experimental): all of Canton Ticino as one streamed level, the public pre-release
     /// "ticino-nightly" (ticino_publish.yml on branch ticino), or, when the player asks for the Ticino's nightly in Settings,
-    /// the untested build on the pre-release "ticino-test" (1.24). Its own installer (installer_ticino.zip of that release:
+    /// the untested build on the pre-release "ticino-next" (1.24). Its own installer (installer_ticino.zip of that release:
     /// install_ticino.ps1, ~89 zips, ~52 GB, resumable, sha256 checked, helper, settings, desktop shortcut) does the
     /// work without a window (TicinoInstall.cs shows its progress); the launcher fetches it, starts it, and reads what it left in
     /// &lt;user&gt;\ticino_tools\install.json. Nothing of the Malcantone install is touched: the Ticino zips are ticino_*.zip.</summary>
@@ -21,7 +21,7 @@ namespace MagliasinaLauncher.Core
         /// <summary>What every player gets: the tag's name is older than the two channels.</summary>
         public static readonly string StableTag = TagOr("MAGLIASINA_TICINO_TAG", "ticino-nightly");
         /// <summary>The untested build. There may be none: then the release is not found.</summary>
-        public static readonly string NightlyTag = TagOr("MAGLIASINA_TICINO_NIGHTLY_TAG", "ticino-test");
+        public static readonly string NightlyTag = TagOr("MAGLIASINA_TICINO_NIGHTLY_TAG", "ticino-next");
 
         // the build's tests have drafts of their own
         static string TagOr(string variable, string tag) => Environment.GetEnvironmentVariable(variable) is string t && t.Length > 0 ? t : tag;
