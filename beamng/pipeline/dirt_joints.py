@@ -143,10 +143,11 @@ def _clipped(T, poly):
     return np.concatenate(out) if out else np.zeros((0, 3, 3))
 
 
-def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
-    """(faces that fill holes, faces of asphalt over points of earth, their polygons, figures). T (k, 3, 3): all top faces;
+def holes_and_points(T, kind, S, ground, opened, lanes=()):
+    """(faces that fill holes, faces of asphalt over points of earth, their polygons, figures). T (k, 3, 3): all top faces, kind: kinds() of each;
     ground(x, y): the terrain; opened(x, y): is it open there; lanes: carriageways() that are to be asphalt."""
     cv2.setNumThreads(1)                                       # its threads would hang the processes that dirt_roads forks next
+    unpaved = kind == 1
     index = FaceIndex(T)
     disk = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(round(REACH / RES)) + 1,) * 2)
     fill, cover, polys, found, m = [], [], [], set(), int(round(MARGIN / RES))
@@ -155,8 +156,8 @@ def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
         x0, y0, y1 = bx * BLOCK - MARGIN, by * BLOCK - MARGIN, (by + 1) * BLOCK + MARGIN
         i = index.near(np.array([x0, y0, -1e9]), np.array([x0 + n * RES, y1, 1e9]))
         i = i[((T[i][:, :, :2].max(1) > [x0, y0]) & (T[i][:, :, :2].min(1) < [x0 + n * RES, y1])).all(1)]
-        t, un = T[i], unpaved[i]
-        U, A = _raster(t[un], x0, y1, n), _raster(t[~un], x0, y1, n)
+        t, un, ta = T[i], unpaved[i], kind[i] == 0
+        U, A, O = (_raster(t[k], x0, y1, n) for k in (un, ta, ~un & ~ta))
         lo, hi = t[:, :, :2].min(1), t[:, :, :2].max(1)
 
         def places(mask, area):
@@ -168,10 +169,10 @@ def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
                     a = np.array([x0 + box[1].start * RES, y1 - box[0].stop * RES])
                     b = np.array([x0 + box[1].stop * RES, y1 - box[0].start * RES])
                     yield a, b, lab[box] == j, box
-        for a, b, own, box in places((U | A) == 0, (RES ** 2, HOLE[1])):
+        for a, b, own, box in places((U | A | O) == 0, (RES ** 2, HOLE[1])):
             rim = tuple(slice(s.start - 2, s.stop + 2) for s in box)                   # (never at the border: its middle is in the block)
             ring = ndimage.binary_dilation(np.pad(own, 2), iterations=2)
-            if U[rim][ring].sum() < 3 * A[rim][ring].sum():
+            if U[rim][ring].sum() < 3 * (A | O)[rim][ring].sum():
                 continue
             k = ((hi > a - 2) & (lo < b + 2)).all(1)
             for p in _parts(_polygon(t[k])):
@@ -189,16 +190,16 @@ def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
                     v[np.isnan(v[:, 2]), 2] = np.nanmedian(v[:, 2])
                     if np.ptp(v[:, 2]) < 1.5 and np.abs(ground(v[:, 0], v[:, 1]) - v[:, 2]).max() < 1.0:
                         fill.append(q)
-        for a, b, own, box in places((cv2.morphologyEx(A, cv2.MORPH_CLOSE, disk) > 0) & (U > 0) & (A == 0), POINT):
+        for a, b, own, box in places((cv2.morphologyEx(A, cv2.MORPH_CLOSE, disk) > 0) & (U > 0) & (A == 0) & (O == 0), POINT):
             if np.hypot(*(b - a)) > LONG:
                 continue
             k = ((hi > a - 2 * REACH) & (lo < b + 2 * REACH)).all(1)
-            za, zu = t[k & ~un].reshape(-1, 3), t[k & un].reshape(-1, 3)
+            za, zu = t[k & ta].reshape(-1, 3), t[k & un].reshape(-1, 3)
             near = np.hypot(*(za[:, :2] - (a + b) / 2).T) < np.hypot(*(b - a)) / 2 + 1
             near_u = ((zu[:, :2] > a) & (zu[:, :2] < b)).all(1)
             if not near.any() or not near_u.any() or abs(np.median(za[near, 2]) - np.median(zu[near_u, 2])) > LEVEL:
                 continue
-            P = _polygon(t[k & ~un])
+            P = _polygon(t[k & ta])
             g = shapely.buffer(shapely.buffer(P, REACH, quad_segs=6), -REACH, quad_segs=6)
             g = shapely.buffer(shapely.buffer(shapely.difference(g, P), -0.12), 0.15)
             for p in _parts(shapely.intersection(g, shapely.box(*(a - 0.5), *(b + 0.5)))):
@@ -211,7 +212,7 @@ def holes_and_points(T, unpaved, S, ground, opened, lanes=()):
         a, b = np.array(p.bounds[:2]) - 2 * REACH, np.array(p.bounds[2:]) + 2 * REACH
         i = index.near(np.r_[a, -1e9], np.r_[b, 1e9])
         i = i[(hi[i] > a).all(1) & (lo[i] < b).all(1) & (np.abs(T[i][:, :, 2].mean(1) - z) < 4 * LEVEL)]
-        P = _polygon(T[i[~unpaved[i]]])
+        P = _polygon(T[i[kind[i] == 0]])
         # one clean edge with the asphalt before and after it
         g = shapely.buffer(shapely.buffer(shapely.union(P, p), REACH, quad_segs=6), -REACH, quad_segs=6)
         g = shapely.intersection(shapely.difference(g, P), shapely.buffer(p, 1.5))
@@ -263,13 +264,20 @@ def road_lines(zi, lv):
     return out
 
 
-def carriageways(lines, S, unpaved):
+def kinds(material):
+    """1: gravel or earth, yards too (mp_hard_gravel); 0: asphalt; 2: other paved ground (setts, cobbles)."""
+    m = plain(material)
+    return 1 if m.endswith(("_gravel", "_dirt")) else 0 if "asphalt" in m or m == "mp_path_paved" else 2
+
+
+def carriageways(lines, S, kind):
     """The carriageway of every paved road that has earth on it, as polygons [(polygon, z)]; and how many roads. S: the surface of all top
-    faces, unpaved: which of them are earth. The line of a road (road_lines) says where its middle is; the width is the one the road has
+    faces, kind (k,): kinds() of each. The line of a road (road_lines) says where its middle is; the width is the one the road has
     along most of its length, not the one beside the earth."""
-    if not unpaved.any() or unpaved.all():
+    unpaved, asphalt = kind == 1, kind == 0
+    if not unpaved.any() or not asphalt.any():
         return [], 0
-    U, A = TriSurface(S.t[unpaved]), TriSurface(S.t[~unpaved])
+    U, A = TriSurface(S.t[unpaved]), TriSurface(S.t[asphalt])
 
     def on(F, P):
         return np.abs(F.height(P[:, 0], P[:, 1], "near", P[:, 2]) - P[:, 2]) < 2 * LEVEL
@@ -298,6 +306,11 @@ def carriageways(lines, S, unpaved):
             for f in (0.3, 0.6, 0.9):
                 Q = np.column_stack([P[:, :2] + sg * (f * h)[:, None] * nrm, P[:, 2]])
                 hit |= on(U, Q) & ~on(A, Q)
+        # a yard of gravel that the road runs into: earth goes on beyond both its edges
+        both = np.ones(len(P), bool)
+        for sg, h in zip((1, -1), side):
+            both &= on(U, np.column_stack([P[:, :2] + sg * (h + 1.0)[:, None] * nrm, P[:, 2]]))
+        hit &= ~ndimage.binary_dilation(both, iterations=3)
         if not hit.any():
             continue
         lab, k = ndimage.label(ndimage.binary_dilation(hit, iterations=2))

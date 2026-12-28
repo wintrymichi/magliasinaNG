@@ -582,7 +582,7 @@ def dirt_roads_step(root, report=None):
         write_files(zi, first)
         zi = bng.LevelFiles(root)
         L, ter = LevelShapes(zi, lv), Terrain(zi, lv)
-    T, code, drawn, names = [], [], [], defaultdict(int)
+    T, code, soft, drawn, names = [], [], [], [], defaultdict(int)
     for s in L.shapes:
         if s.group != "roads/surfaces":
             continue
@@ -591,6 +591,7 @@ def dirt_roads_step(root, report=None):
             n = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
             t = t[n[:, 2] > 0.5 * np.maximum(np.linalg.norm(n, axis=1), 1e-9)]
             T.append(t), code.append(np.full(len(t), UNPAVED.get(m, OTHER), np.uint8))
+            soft.append(np.full(len(t), dirt_joints.kinds(m), np.uint8))
             names[m] += len(t)
     old = json.loads(zi.read(mats)) if mats in zi.NameToInfo else {}
     if not T or not any((c < OTHER).any() for c in code):
@@ -598,12 +599,12 @@ def dirt_roads_step(root, report=None):
         faces, laid, metres, S = {}, [], {}, None
     else:
         T, code = np.concatenate(T), np.concatenate(code)
-        S = TriSurface(T)
-        lanes, roads = dirt_joints.carriageways(dirt_joints.road_lines(zi, lv), S, code < OTHER)
+        S, soft = TriSurface(T), np.concatenate(soft)
+        lanes, roads = dirt_joints.carriageways(dirt_joints.road_lines(zi, lv), S, soft)
         rep["joints"]["roads_eaten"] = roads
-        fill, cover, points, more = dirt_joints.holes_and_points(T, code < OTHER, S, ter.at, lambda x, y: opened(ter, x, y), lanes)
+        fill, cover, points, more = dirt_joints.holes_and_points(T, soft, S, ter.at, lambda x, y: opened(ter, x, y), lanes)
         worn = {}
-        rep["joints"].update(more, wear=dirt_joints.sink_wear(L, S, code < OTHER, worn))
+        rep["joints"].update(more, wear=dirt_joints.sink_wear(L, S, soft == 1, worn))
         dug.update(worn)
         rep["t_joints"] = round(time.time() - t0)
         T, code = np.concatenate([T, fill]), np.r_[code, np.full(len(fill), 4, np.uint8)]
