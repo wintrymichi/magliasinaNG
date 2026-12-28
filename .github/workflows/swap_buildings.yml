@@ -40,6 +40,7 @@ jobs:
           L=$(python3 beamng/swap/read_list.py)
           echo "$L"
           echo "levels=$L" >> "$GITHUB_OUTPUT"
+          bash beamng/ticino/gh_wait.sh 40
           for t in ticino-zones-swap malcantone-swap; do
             gh release view "$t" >/dev/null 2>&1 || \
               gh release create "$t" --draft --target "$GITHUB_SHA" --title "$t (draft, not a release)" \
@@ -96,6 +97,7 @@ jobs:
       # the level of the last full build, never one this workflow wrote
       - name: The finished level
         run: |
+          bash "$GITHUB_WORKSPACE/beamng/ticino/gh_wait.sh" 60
           if [ "$N" = malcantone ]; then
             TAGS=$(gh api "repos/$GH_REPO/releases/latest" -q .tag_name)
             RE='^magliaso_pura_v[0-9.]+(_skin)?\\.zip$'
