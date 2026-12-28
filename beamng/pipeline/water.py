@@ -13,8 +13,8 @@ Lake mask on a GRID m grid around the terrain block (out to the backdrop radius)
   the level of the lake and has its water (v2.0 closed the outlet itself: the bridge crossed a dry bed).
 The lake within NEAR m of the terrain block is covered by a few axis-aligned rectangles that contain
 no dry land lower than the lake (they may cover higher land, where the water stays under the
-ground); every rectangle becomes a WaterBlock of THICK m whose middle is at the lake level (+/-
-THICK/4 whichever way the engine takes the box), with a coarse surface grid (GRID_ELEMENT m).
+ground); every rectangle becomes a WaterBlock whose middle is at the lake level (the surface; the water
+reaches THICK/2 m down, see acqua.py), with a coarse surface grid (GRID_ELEMENT m).
 The lake bed of the terrain and of the near backdrop is lowered under the water (lake_bed); the
 lake farther away is drawn by the backdrop mesh itself, flat and dark at the lake level.
 """
@@ -43,10 +43,24 @@ RADIUS = 24000.0
 NEAR = 2000.0
 DAM = 60.0
 WEIR_DROP = 0.5      # m under the outlet: the Tresa has left the level of the lake
-THICK = 1.0
+THICK = 16.0         # m: the surface is the block's position, half of the height is water under it (bed: at most 6 m, lake_bed)
 GRID_ELEMENT = 25.0
 LOW = 0.5            # m, dry land this far below the lake must not be covered
 SHORE = 0.5          # m, ground this far above the lake in a lake cell is shore (stays dry)
+PARAMS = {                           # the look of the lakes
+    "baseColor": [30, 70, 80, 255], "clarity": 0.35, "cubemap": "cubemap_italy_reflection",
+    "depthGradientMax": 30, "depthGradientTex": "/assets/materials/tileable/water/depthcolor_ramp/depthcolor_ramp_italy_muddy_b.png",
+    "foamTex": "/assets/materials/tileable/water/water_effects/foam2_b.color.dds",
+    "rippleTex": "/assets/materials/tileable/water/water_effects/ripple_nm.normal.dds",
+    "fresnelBias": 0.12, "fresnelPower": 6, "fullReflect": False, "gridElementSize": 0.8,
+    "overallRippleMagnitude": 0.4, "overallWaveMagnitude": 0.02, "reflectivity": 0.6,
+    "specularPower": 200, "waterFogDensity": 0.4, "wetDarkening": 0.4, "wetDepth": 0.5,
+    "Ripples (texture animation)": [{"rippleDir": [-1, -1], "rippleMagnitude": 0.2, "rippleSpeed": 0.0025, "rippleTexScale": [120, 120]},
+                                     {"rippleDir": [1, -1], "rippleMagnitude": 0.3, "rippleSpeed": 0.015, "rippleTexScale": [10, 10]},
+                                     {"rippleDir": [-1, 1], "rippleMagnitude": 0.3, "rippleSpeed": 0.05, "rippleTexScale": [2, 2]}],
+    "Waves (vertex undulation)": [{"waveDir": [0, -1], "waveMagnitude": 0.05, "waveSpeed": 1},
+                                   {"waveDir": [0.3, -1.2], "waveMagnitude": 0.03, "waveSpeed": -1},
+                                   {"waveDir": [-0.3, -0.8], "waveMagnitude": 0.03, "waveSpeed": 1}]}
 
 
 def lake_level():

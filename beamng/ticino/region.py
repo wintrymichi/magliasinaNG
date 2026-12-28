@@ -714,6 +714,11 @@ def stream_zone(grid, s, dst, tiles, kept, stats, roads, shapes=True):
                 o = clip_box(o, s.core)
                 if o is None:
                     continue
+                if str(o.get("name", "")).startswith(SMALL_LAKE):      # numbered from 0 in every zone
+                    o = dict(o, name=f"{s.name}_{o['name']}")
+            elif cls == "River":
+                kept.setdefault(path, []).extend(cut_river(o, s.core, s.name))
+                continue
             elif cls == "DecalRoad":
                 if stale and region_net.is_cantonale(o.get("name", "")):
                     stats["stale_cantonale"] += 1
@@ -753,6 +758,43 @@ def clip_box(o, core):
                 scale=[round(x1 - x0, 3), round(y1 - y0, 3), sz])
 
 
+def cut_river(o, core, zone):
+    """The pieces of a River (nodes [x, y, z, width, depth, normal]) inside the core, named after the zone. A piece ends ON the
+    core's edge, where the neighbour's piece of the same river starts."""
+    N = np.array(o["nodes"], float)
+    runs, cur = [], []
+    for a, b in zip(N[:-1], N[1:]):
+        t0, t1 = 0.0, 1.0                                    # the part of a-b inside (Liang-Barsky)
+        for k in (0, 1):
+            d = b[k] - a[k]
+            for sign, edge in ((-1, core[k]), (1, core[k + 2])):
+                p, q = sign * d, sign * (edge - a[k])
+                if p == 0:
+                    if q < 0:
+                        t1 = -1.0
+                elif p < 0:
+                    t0 = max(t0, q / p)
+                else:
+                    t1 = min(t1, q / p)
+        if t1 <= t0:
+            cur = []
+            continue
+        if not cur or t0 > 0:
+            cur = [a + (b - a) * t0]
+            runs.append(cur)
+        cur.append(a + (b - a) * t1)
+    out = []
+    for run in runs:
+        if sum(math.dist(p[:2], q[:2]) for p, q in zip(run[:-1], run[1:])) < 1.0:
+            continue
+        nodes = [[round(float(v), 3) for v in p] for p in run]
+        q = dict(o, name=f"{zone}_{o.get('name', 'River')}" + (f"_{len(out)}" if out else ""), position=nodes[0][:3], nodes=nodes)
+        if out:
+            q.pop("persistentId", None)
+        out.append(q)
+    return out
+
+
 # ------------------------------------------------------------------ lakes
 # Every zone covers its lake with WaterBlocks on its own 25 m lattice (water.py: rectangles that may reach far under
 # higher ground, where the water stays under it) at its own level (the median of its DTM over the lake: Lugano
@@ -764,6 +806,7 @@ WATER_GRID = 25.0        # m: the lattice (water.py GRID and GRID_ELEMENT, the s
 WATER_LEVEL_TOL = 0.05   # m: blocks this close in level are one lake
 WATER_LOW = 0.5          # m: water.py LOW, ground this far under the lake outside the zones' blocks stays dry
 WATER_WET = 0.05         # m: ground this far under the lake inside the zones' blocks stays under water (the lake bed)
+SMALL_LAKE = "Laghetto"  # the small lakes of acqua.py: laid on one lattice of the whole country already, finer than WATER_GRID
 WATER_SAMPLES = 6        # ground samples a side in a cell the lattice cuts
 
 
@@ -838,7 +881,8 @@ def unify_water(kept, height=None, grid=WATER_GRID):
     found = []
     for path, objs in kept.items():
         for o in objs:
-            if o.get("class") == "WaterBlock" and o.get("rotationMatrix") in (None, [1, 0, 0, 0, 1, 0, 0, 0, 1]):
+            if (o.get("class") == "WaterBlock" and o.get("rotationMatrix") in (None, [1, 0, 0, 0, 1, 0, 0, 0, 1])
+                    and SMALL_LAKE not in str(o.get("name", ""))):
                 found.append((path, o))
     if not found:
         return rep
@@ -890,76 +934,16 @@ def unify_water(kept, height=None, grid=WATER_GRID):
         rep["km2_after"] += sum((x1 - x0) * (y1 - y0) for x0, x1, y0, y1 in rects) / 1e6
         # the fields of the biggest block (the zones write the same water.py params)
         path, proto = blocks_[int(np.argmax(area))]
+        thick = max(o["scale"][2] for _, o in blocks_)       # the water must reach the deepest bed of any zone
         for i, (x0, x1, y0, y1) in enumerate(rects):
             o = dict(proto, name="Lake%d_%03d" % (int(round(level)), i),
                      position=[round((x0 + x1) / 2, 3), round((y0 + y1) / 2, 3), level],
-                     scale=[round(x1 - x0, 3), round(y1 - y0, 3), proto["scale"][2]])
+                     scale=[round(x1 - x0, 3), round(y1 - y0, 3), thick])
             o.pop("persistentId", None)
             kept[path].append(o)
             rep["blocks_after"] += 1
         rep["lakes"] += 1
     rep["km2_before"], rep["km2_after"] = round(float(rep["km2_before"]), 2), round(float(rep["km2_after"]), 2)
-    return rep
-    rep["blocks_before"] = len(found)
-    drop = {id(o) for _, o in found}
-    for path in {p for p, _ in found}:
-        kept[path] = [o for o in kept[path] if id(o) not in drop]
-    # lakes: the blocks by level
-    found.sort(key=lambda po: po[1]["position"][2])
-    lakes, cur = [], []
-    for po in found:
-        if cur and po[1]["position"][2] - cur[-1][1]["position"][2] > WATER_LEVEL_TOL:
-            lakes.append(cur)
-            cur = []
-        cur.append(po)
-    lakes.append(cur)
-    G = float(grid)
-    for blocks_ in lakes:
-        R = np.array([[o["position"][0] - o["scale"][0] / 2, o["position"][0] + o["scale"][0] / 2,
-                       o["position"][1] - o["scale"][1] / 2, o["position"][1] + o["scale"][1] / 2]
-                      for _, o in blocks_], np.float64)
-        area = (R[:, 1] - R[:, 0]) * (R[:, 3] - R[:, 2])
-        level = round(float(np.sum(area * [o["position"][2] for _, o in blocks_]) / area.sum()), 3)
-        gx = np.arange(math.floor(R[:, 0].min() / G), math.ceil(R[:, 1].max() / G) + 1) * G
-        gy = np.arange(math.floor(R[:, 2].min() / G), math.ceil(R[:, 3].max() / G) + 1) * G
-        f = np.zeros((len(gy) - 1, len(gx) - 1))
-        for x0, x1, y0, y1 in R:
-            ax = np.clip(np.minimum(gx[1:], x1) - np.maximum(gx[:-1], x0), 0, None) / G
-            ay = np.clip(np.minimum(gy[1:], y1) - np.maximum(gy[:-1], y0), 0, None) / G
-            f += ay[:, None] * ax[None, :]
-        f = np.minimum(f, 1.0)
-        wet = f >= 0.5
-        part = (f > 1e-6) & (f < 1 - 1e-6)
-        if height is not None and part.any():
-            rr, cc = np.nonzero(part)
-            s = (np.arange(WATER_SAMPLES) + 0.5) / WATER_SAMPLES * G
-            PX, PY = np.broadcast_arrays(gx[cc][:, None, None] + s[None, None, :], gy[rr][:, None, None] + s[None, :, None])
-            cov = np.zeros(PX.shape, bool)
-            for x0, x1, y0, y1 in R:
-                cov |= (PX >= x0) & (PX < x1) & (PY >= y0) & (PY < y1)
-            g = np.asarray(height(PX.ravel(), PY.ravel()), np.float64).reshape(PX.shape)
-            with np.errstate(invalid="ignore"):
-                must_wet = np.any(cov & (g < level - WATER_WET), axis=(1, 2))
-                must_dry = np.any(~cov & (g < level - WATER_LOW), axis=(1, 2))
-            rep["cells_kept_wet"] += int((must_wet & ~wet[rr, cc]).sum())
-            rep["cells_kept_dry"] += int((must_dry & ~must_wet & wet[rr, cc]).sum())
-            rep["cells_both"] += int((must_wet & must_dry).sum())
-            wet[rr[must_dry], cc[must_dry]] = False
-            wet[rr[must_wet], cc[must_wet]] = True
-        rep["km2_before"] += float(area.sum()) / 1e6
-        rep["km2_after"] += float(wet.sum()) * G * G / 1e6
-        # the fields of the biggest block (the zones write the same water.py params)
-        base = blocks_[int(np.argmax(area))]
-        path, proto = base
-        for i, (r0, r1, c0, c1) in enumerate(_rects(wet)):
-            x0, x1, y0, y1 = gx[c0], gx[c1], gy[r0], gy[r1]
-            o = dict(proto, name="Lake%d_%03d" % (int(round(level)), i),
-                     position=[round((x0 + x1) / 2, 3), round((y0 + y1) / 2, 3), level],
-                     scale=[round(x1 - x0, 3), round(y1 - y0, 3), proto["scale"][2]])
-            o.pop("persistentId", None)
-            kept[path].append(o)
-            rep["blocks_after"] += 1
-        rep["lakes"] += 1
     return rep
 
 

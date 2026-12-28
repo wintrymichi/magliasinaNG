@@ -72,3 +72,28 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   mesh area per slope band) before guessing; render3d (no orthophoto) draws the terrain in the layer colours and the
   skin with its vertex colours, so it reproduces the pale skin. Rerunning steep_skin on a released level lowers the
   terrain under the old skin a second time (changed_max_m 4 m): fine for renders, never for a release.
+
+## Water you can drive into (step `acqua`, 2026-12-28)
+
+michi: "it was not even water, you could go into it". Causes, measured on v3.6.3 and the Ticino zones:
+
+- A `WaterBlock` holds water only from its surface down to `scale.z / 2`. Ours were 1 m high: half a metre of water over a bed 6 m deep, then air.
+  Now `water.THICK` = 16 and `acqua.blocks_down` gives every block twice the depth of its deepest bed.
+- The rivers were translucent meshes with no physics. Now `River` objects (nodes x, y, z, width, depth, normal) from 4 m of width (6 m in the
+  zones, whose Rivers all stand in the one base scene); the sheets stay for the narrow brooks. The bed is dug 0.35 m at the bank, up to 1.6 m.
+- `rivers.py` took the water away under the whole rectangle of a lake block: the last kilometre of the Magliasina and the Vedeggio were dry gravel.
+- Small lakes (Muzzano, Origlio, ponds) had none: `water.build` fills the largest lake only.
+
+Mistakes on the way:
+
+- Gravel in a hollow is not always a bed: on the Gotthard it is scree, and "rivers" hung up to 137 m over the slope. Gravel on ground steeper than
+  `SCREE` is out, and a stretch whose water stands over its bank (`SPILL`) or whose ground climbs (`CLIMB`) is dropped.
+  Check a new zone by measuring the water against the higher ground 0-6 m beyond the edge.
+- `zone_steps.PLACES` is no list of small places: `ristoranti` and `benzinai` have one box over most of the Malcantone. Used as "do not dig here"
+  it left 13,000 vertices dug instead of 207,000, and the gravel stood out of the new water. Boxes over `PLACE` are ignored.
+- A lake under a river sheet (Origlio) became a "river" 130 m wide with corners: `pools` finds flat compact patches first.
+- The longest way through a net of streams goes down one and up another: cut it at its lowest point (`valley`), then make it fall.
+- Rivers before small lakes, else wide reaches of the Tresa become staircases of WaterBlocks.
+- `region.unify_water` must not lay the small lakes (`Laghetto`) on its 25 m lattice, and keeps the deepest block's height.
+
+Not seen in the game yet: buoyancy, current, look of the `River` joints, fps with many Rivers in the Ticino base scene.

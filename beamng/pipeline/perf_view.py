@@ -274,18 +274,20 @@ class Level:
     def __init__(self, root):
         self.dir = lv = level_dir(root)
         self.pref = f"/levels/{os.path.basename(os.path.normpath(lv))}/"
-        self.statics, self.water, self.other = [], [], 0
+        self.statics, self.water, self.rivers, self.other = [], [], [], 0
         blk = None
         for f in sorted(glob.glob(f"{lv}/main/**/items.level.json", recursive=True)):
             with open(f, encoding="utf-8") as fh:
                 for line in fh:
-                    if '"TSStatic"' not in line and '"WaterBlock"' not in line and '"TerrainBlock"' not in line:
+                    if '"TSStatic"' not in line and '"WaterBlock"' not in line and '"River"' not in line and '"TerrainBlock"' not in line:
                         continue
                     o = json.loads(line)
                     if o["class"] == "TerrainBlock":
                         blk = o
                     elif o["class"] == "WaterBlock":
                         self.water.append(o)
+                    elif o["class"] == "River":
+                        self.rivers.append(o)
                     elif o["class"] == "TSStatic":
                         p = self.local(o.get("shapeName"))
                         if p is None:
@@ -721,6 +723,17 @@ class View:
             self.names.append("water/" + str(o.get("name")))
             n = self.raster(np.array([(0, 1, 2), (0, 2, 3)]), self.cam(P), None, col, oid=len(self.names) - 1)
             self.stats.append(dict(name=self.names[-1], tris=2, covered=int(n[0]), terrain=int(n[1]), blended=0))
+        for o in self.L.rivers:                              # a ribbon through the nodes [x, y, z, width, depth, normal]
+            N = np.array(o["nodes"], float)
+            t = np.gradient(N[:, :2], axis=0)
+            t /= np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None]
+            side = np.column_stack([-t[:, 1], t[:, 0], np.zeros(len(N))]) * N[:, 3:4] / 2
+            P = np.concatenate([N[:, :3] + side, N[:, :3] - side])
+            i, k = np.arange(len(N) - 1), len(N)
+            T = np.concatenate([np.column_stack([i, i + k, i + 1]), np.column_stack([i + 1, i + k, i + k + 1])])
+            self.names.append("water/" + str(o.get("name")))
+            n = self.raster(T, self.cam(P), None, np.tile(np.append(srgb_lin([0.30, 0.42, 0.46]), 1.0), (len(P), 1)), oid=len(self.names) - 1)
+            self.stats.append(dict(name=self.names[-1], tris=len(T), covered=int(n[0]), terrain=int(n[1]), blended=0))
 
     def render(self, forest=True):
         t0 = time.time()
