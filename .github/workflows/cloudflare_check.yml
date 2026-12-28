@@ -1,0 +1,60 @@
+# Read-only check of the two Cloudflare workers (leaderboards, performance data) for the cloud session, which cannot
+# reach them: answers and times from outside, then what Cloudflare says about the account (GET and SELECT only).
+# Runs when beamng/classifiche/check_stamp.txt changes. The log is public: no keys, account ids or nicknames.
+name: cloudflare check
+
+on:
+  push:
+    branches: [claude/project-thread-80d5xr]
+    paths: [beamng/classifiche/check_stamp.txt, .github/workflows/cloudflare_check.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: From outside
+        run: |
+          B=https://magliasina-classifiche.magliasina.workers.dev
+          P=https://magliasina-prestazioni.magliasina.workers.dev
+          for h in magliasina-classifiche.magliasina.workers.dev magliasina-prestazioni.magliasina.workers.dev; do
+            for ns in 1.1.1.1 8.8.8.8; do echo "$h @$ns: $(dig +short +time=5 "$h" @$ns | tr '\n' ' ')"; done
+          done
+          for u in "$B/" "$B/api/routes" "$B/api/board?route=001&dir=fwd" "$P/" "$P/api/sessions"; do
+            for i in 1 2 3; do
+              curl -s -m 30 -o body -w "%{http_code} %{time_total}s connect %{time_connect}s size %{size_download} curl %{exitcode}  $u\n" "$u" || true
+            done
+            head -c 250 body; echo; echo
+          done
+          echo "== site"; curl -s -m 20 https://wintrymichi.ch/board-api.json; echo
+          curl -s -m 20 -o /dev/null -w "%{http_code} %{time_total}s site leaderboards page\n" https://wintrymichi.ch/leaderboards.html || true
+          echo "== cloudflare status"
+          curl -s -m 20 https://www.cloudflarestatus.com/api/v2/summary.json | jq -c '.status, (.incidents[]? | {name, status, impact, started_at, components: [.components[]?.name][:12]})' || true
+      - name: The account
+        if: always()
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          A=https://api.cloudflare.com/client/v4
+          get() { curl -s -m 30 -H "Authorization: Bearer $TOKEN" "$A/$1"; }
+          get user/tokens/verify | jq -c '{success, errors, status: .result.status, expires: .result.expires_on}'
+          get "accounts/$ACC/workers/subdomain" | jq -c '{success, errors, sub: .result.subdomain}'
+          get "accounts/$ACC/workers/scripts" | jq -c '{success, errors, scripts: [.result[]? | {id, modified_on}]}'
+          for s in magliasina-classifiche magliasina-prestazioni; do
+            get "accounts/$ACC/workers/scripts/$s/subdomain" | jq -c --arg s "$s" '{s: $s, errors, result}'
+            get "accounts/$ACC/workers/scripts/$s/deployments" | jq -c '{errors, last: [.result.deployments[]? | {created_on, source}][:3]}'
+          done
+          get "accounts/$ACC/d1/database" | jq -c '{success, errors, db: [.result[]? | {name, file_size, num_tables}]}'
+          for n in magliasina-classifiche magliasina-prestazioni; do
+            id=$(get "accounts/$ACC/d1/database" | jq -r --arg n "$n" '.result[]? | select(.name == $n) | .uuid')
+            t=runs; [ "$n" = magliasina-prestazioni ] && t=sessions
+            [ -n "$id" ] && curl -s -m 30 -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+              --data "{\"sql\":\"SELECT COUNT(*) AS n FROM $t\"}" "$A/accounts/$ACC/d1/database/$id/query" | jq -c --arg n "$n" '{n: $n, success, errors, rows: .result[0].results, meta: .result[0].meta}'
+          done
+          Q=$(jq -nc --arg a "$ACC" --arg d "$(date -u -d '-3 days' +%FT%TZ)" '{query: "query($a:String!,$d:Time!){viewer{accounts(filter:{accountTag:$a}){workersInvocationsAdaptive(limit:500,filter:{datetime_geq:$d}){sum{requests errors subrequests}quantiles{cpuTimeP50 cpuTimeP99}dimensions{date scriptName status}}}}}", variables: {a: $a, d: $d}}')
+          curl -s -m 30 -X POST -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' --data "$Q" "$A/graphql" | jq -c '.errors, .data.viewer.accounts[0].workersInvocationsAdaptive[]?' || true
