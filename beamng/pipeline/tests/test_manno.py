@@ -16,7 +16,6 @@ os.environ.setdefault("MAGLIASO_ROOT", HERE)
 sys.path.insert(0, os.path.join(HERE, ".."))
 import airolo_paese as ap  # noqa: E402
 import case_kit as ck  # noqa: E402
-import luoghi  # noqa: E402
 import manno  # noqa: E402
 import manno_cantonale as mc  # noqa: E402
 import manno_paese as mp  # noqa: E402
@@ -100,8 +99,8 @@ def test_pictures_and_drawing(atlas):
 
 
 def test_nothing_elsewhere_and_nothing_twice(tmp_path, monkeypatch):
-    monkeypatch.setattr(luoghi, "places", lambda kind: [])
+    monkeypatch.setattr(zone_steps, "here", lambda *a, **k: False)
     assert manno.manno_step(str(tmp_path)) is None and not os.listdir(tmp_path)
-    monkeypatch.setattr(luoghi, "places", lambda kind: [1])
+    monkeypatch.setattr(zone_steps, "here", lambda *a, **k: True)
     (tmp_path / "levels" / manno.LEVEL_NAME / "art" / "shapes" / manno.GROUP).mkdir(parents=True)
     assert manno.manno_step(str(tmp_path)) is None
