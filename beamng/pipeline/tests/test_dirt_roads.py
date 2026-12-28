@@ -65,6 +65,15 @@ def test_an_even_straight_road_needs_half_the_rows():
     assert keep[[0, 1, -2, -1]].all() and keep.sum() < 0.65 * len(x) and not (~keep[1:] & ~keep[:-1]).any()
 
 
+def test_varieties_take_turns_and_earth_roads_stay():
+    s = np.arange(0, 600, 2.0)
+    rng = np.random.default_rng(3)
+    for k in range(5):
+        got = dr.mixed(np.full(len(s), k), s, rng)
+        assert set(got) <= set(dr.MIX.get(k, (k,)))
+        assert len(set(got)) == (len(set(dr.MIX[k])) if k in dr.MIX else 1)
+
+
 def test_corners_are_shared():
     T = strip()
     V, U, N, F = dr.welded(T, T[..., :2] / 4)

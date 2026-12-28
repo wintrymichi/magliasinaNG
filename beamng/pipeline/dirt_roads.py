@@ -8,7 +8,8 @@ on, their shapes, heights and ground types (GRAVEL, DIRT) stay as they are, to t
 2. one band along the middle line of each road and path, as wide as it and FRINGE m more on either side, on its own thin mesh
    without collision, LIFT m over it: wheel tracks, loose stones, the strip of grass between the wheels, the grass or the leaves
    that come in from the sides and hide the edge. Which band (KINDS) follows from the surface and from the ground beside the
-   road: gravel, earth in the meadow, either in the wood, a path in the meadow or in the wood. The strip in the middle and the
+   road: gravel, earth in the meadow, either in the wood, a path in the meadow or in the wood. Along a gravel road and a path
+   some varieties take turns (MIX: grown over, stones washed out, slabs, roots); a path as wide as a road (TRACK) looks like one. The strip in the middle and the
    sides grow wider, thinner and vanish along the way (the texture coordinates move, WANDER), so that a texture BAND_LEN m
    long does not repeat to the eye; before a junction both thin out (TAPER);
 3. some real grass standing in the middle strip: the clumps of the road verges (verge_grass.py), smaller.
@@ -58,8 +59,12 @@ WANDER_L = 9.0               # ... over about this many metres of it
 WOOD = re.compile(r"^(Forest|BankWood)")
 SEEN = 450.0                 # m from the middle of a shape up to which it is drawn
 MACRO_M = 17.0
-KINDS = ("ghiaia", "prato", "bosco", "sentiero_prato", "sentiero_bosco")
-TUFT_EVERY = {"prato": 3.2, "ghiaia": 4.5}
+KINDS = ("ghiaia", "prato", "bosco", "sentiero_prato", "sentiero_bosco", "ghiaia_erba", "ghiaia_sassi", "sentiero_sassi",
+         "sentiero_bosco_sassi")
+TRACK = 1.15                 # m of half width from which a path looks like a road: two tracks, not one
+MIX = {0: (0, 5, 5, 6, 6), 3: (3, 7), 4: (4, 8)}    # what takes turns along a gravel road and along the paths (numbers of KINDS)
+MIX_M = (24.0, 55.0)         # m of each
+TUFT_EVERY = {"prato": 3.2, "ghiaia": 4.5, "ghiaia_erba": 3.0}
 TUFT = "edge_clump_r0_"      # (verge_grass.py: four tufts in a row of 2.6 m)
 TUFT_SCALE = (0.5, 0.8)
 SHAPE = "sterrata"
@@ -242,9 +247,8 @@ def across(half, path, taper, w):
     lo, le, li = side(left)
     ro, re_, ri = side(right)
     if path:
-        inner = np.maximum(half - IN, 0.0)                       # the middle stays bare (lay leaves it out)
-        off = [-half - out, -half, -inner, inner, half, half + out]
-        u = [lo, le, li, wide - ri, wide - re_, wide - ro]
+        off = [-half - out, -half, 0 * half, half, half + out]
+        u = [lo, le, 0 * lo + wide / 2, wide - re_, wide - ro]
     else:
         inner = np.maximum(half - IN, 0.35 * half)
         gap = np.clip(0.5 * WANDER * w[1], -0.05, 0.16) + 0.42 * taper                  # beside the middle of the picture
@@ -291,7 +295,7 @@ def lay(P, half, kind, S, ter, phase, rng, whole=False):
     r = np.flatnonzero(ok[1:] & ok[:-1] & (np.abs(np.diff(z[:, k // 2])) < 1.0))
     T, W = [], []
     for j in range(k - 1):
-        if j == k // 2 - 1:                                    # the middle: two columns in one place, or the bare part of a path
+        if not path and j == k // 2 - 1:                       # two columns in one place
             continue
         a, b, c, d = (r, j), (r + 1, j), (r + 1, j + 1), (r, j + 1)
         for q in ((a, c, b), (a, d, c)):
@@ -348,6 +352,20 @@ def thin(P, half, code, S):
     return keep
 
 
+def mixed(kind, s, rng):
+    """The kinds along a line at s (n,) m with their varieties (MIX) taking turns, each for MIX_M m, never the same twice."""
+    out, at, last = kind.copy(), 0.0, {}
+    while at <= s[-1]:
+        to = at + rng.uniform(*MIX_M)
+        here = (s >= at) & (s < to)
+        for k, ways in MIX.items():
+            pick = int(rng.choice([w for w in ways if w != last.get(k)] or ways))
+            last[k] = pick
+            out[here & (kind == k)] = pick
+        at = to
+    return out
+
+
 def bands(lines, S, ter):
     """({kind: (triangles, uv)}, [(kind, points, half, first m of the picture)], metres of each kind)."""
     rng = np.random.default_rng(1228)
@@ -366,10 +384,11 @@ def bands(lines, S, ter):
                 c, r = (np.clip(np.round((q[:, i] - o) / ter.sq).astype(int), 0, ter.n - 1) for i, o in ((0, ter.x0), (1, ter.y0)))
                 w += wood[ter.lay[r, c]]
         w = gaussian_filter1d(w / 4, 4, mode="nearest") > 0.5
-        path = code >= 3
-        kind = np.where(path, np.where(w, 4, 3), np.where(w, 2, np.where(code == 1, 0, 1)))
+        path = (code >= 3) & (gaussian_filter1d(half, 4, mode="nearest") < TRACK)
+        kind = np.where(path, np.where(w, 4, 3), np.where(w, 2, np.where(code % 2 == 1, 0, 1)))
         phase = float(rng.uniform(0, dt.BAND_LEN))
         s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        kind = mixed(kind, s, rng)
         for a, b in _runs(kind, 10):
             b = min(b + 1, n)
             if b - a < 4:

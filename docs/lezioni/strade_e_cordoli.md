@@ -273,13 +273,15 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 ## Dirt roads (dirt_roads, dirt_textures, 2026-12-28)
 
 michi: all the same, not natural, bare terrain earth would look better. Now: new ground pictures and one translucent band along each
-road. Runs on a finished level (swap_buildings, last), about 3 minutes a zone; zipped 82 MB for the whole Malcantone (54 of it pictures, the same in all zones), 16 and 31 MB of shapes for ti_0_4 and ti_0_6.
+road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2 workers); zipped about 120 MB for the whole Malcantone and for ti_0_6, 93 of it pictures, the same in all zones.
 - **Photographic textures could not be fetched**: Poly Haven and ambientCG answer 403 from the cloud container, and fetching them by
   a workflow was refused by the permission check. The textures are drawn by dirt_textures.py. Photographs need michi's yes.
 - On the released Malcantone the scene only holds the `_far` copies of the road shapes; the near ones are in stream/t_*.json.
   perf_view does not draw those: my first renders showed one flat colour before and after. Add the near shapes to the viewer first.
-- A picture 2 m wide stretched over a path 4 m wide turns stones and blades into stripes. Keep the sides at their own scale and
-  leave the middle bare (the ground picture shows).
+- michi 2026-12-28, first version: earth roads good, gravel roads and paths "troppo tutto uguali". One band for a kind of road is not
+  enough: gravel and paths now have varieties that take turns every 24 to 55 m, and a path over 2.3 m wide gets two wheel tracks.
+- A picture 2 m wide stretched over a path 4 m wide turns stones and blades into stripes. The path pictures are 3 m wide and only for
+  paths up to 2.3 m; wider ones take the pictures of the roads, whose sides keep their scale.
 - road_wear.clear_of drops faces more than 0.10 m over the road; on uneven earth that made holes of 2 to 3 m in the band. Rows are
   added where the road is uneven (refine) and the limit is 0.15 m.
 - The half width read from the raster is about 0.15 m too large (cv2 fills the border pixels): the grass floated beside the road.
