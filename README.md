@@ -1,55 +1,74 @@
 <div align="center"> 
 
-# Malcantone · BeamNG.drive
+# Ticino · BeamNG.drive
 
-**The Malcantone (Canton Ticino, Switzerland) rebuilt at 1:1 scale for BeamNG.drive: 58.6 km² of villages, roads, trails, woods and lake between Ponte Tresa, Caslano, Agno, Bioggio, Gravesano, Arosio and Novaggio.**
+**The whole of Canton Ticino (Switzerland) rebuilt at 1:1 scale for BeamNG.drive: 2,812 km² in a single map, from Chiasso to the Gotthard, with Lugano, Bellinzona, Locarno, Mendrisio and the valleys.**
 
 ![BeamNG.drive 0.41](https://img.shields.io/badge/BeamNG.drive-0.41-orange)
-![Version](https://img.shields.io/badge/release-3.6-blue)
+![Ticino](https://img.shields.io/badge/Ticino-experimental-blue)
+![Malcantone](https://img.shields.io/badge/Malcantone-3.6.3%20stable-blue)
 ![Scale](https://img.shields.io/badge/scale-1%3A1-brightgreen)
-![Area](https://img.shields.io/badge/area-58.6%20km%C2%B2-informational)
+![Area](https://img.shields.io/badge/area-2%2C812%20km%C2%B2-informational)
 ![Data](https://img.shields.io/badge/data-swisstopo%20%C2%B7%20MU%20TI%20%C2%B7%20OSM-lightgrey)
 [![License](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey)](LICENSE)
 [![Website](https://img.shields.io/badge/website-wintrymichi.ch-00549b)](https://wintrymichi.ch)
 
-**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Manual download v3.6.3](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Community Discord](https://discord.gg/hsNutadgVh) · [Multiplayer: `server.wintrymichi.ch:30814`](#multiplayer-beammp)
+**[wintrymichi.ch](https://wintrymichi.ch)** · [Download the launcher (Windows)](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe) · [Ticino: notes and files](https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly) · [Malcantone v3.6.3](https://github.com/wintrymichi/magliasinaNG/releases/latest) · [Community Discord](https://discord.gg/hsNutadgVh)
 
 [![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://paypal.me/wintrymichii)
 
-![Novaggio, Miglieglia and the Alto Malcantone in v3.0, in the game](beamng/verifica/screenshots/v3.0/overview-novaggio-miglieglia.jpg)
+![Lugano and its lake, in the game](beamng/verifica/screenshots/ticino/ticino-lugano-lake.jpg)
 
 </div>
 
-The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano and the Italian border. This mod turns about 58.6 km² of it into a drivable BeamNG.drive map: every real road and trail, every building, the woods and the lake, all at their real position and height.
+This mod turns the canton in the south of Switzerland into a drivable BeamNG.drive map: its roads, motorways and tunnels, its buildings, woods and lakes, at their real position and height. The ground, the towns and the woods load around the car while you drive.
 
-Almost nothing is modelled by hand. A Python pipeline builds the whole map from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey of Canton Ticino, the Federal Register of Buildings and OpenStreetMap. Street-level photos (Mapillary, Panoramax, KartaView and my own photos) are used only as a **visual reference** (poses, measurements, comparisons): they also tell hedges from walls and show the village fountains. No photo is in the repository or in the map: everything you see in them (façades, shutters, signs, guardrails, walls) is redrawn with original textures, and only positions, measurements and votes taken from them are kept. The exceptions, since v3.2: about 30 landmarks (stations, town halls, shops, hotels, petrol stations, the Magliasina bridges) are modelled by hand from open street photos and the aerial photo, each by a finishing step of its own; every shop and company name on them is a parody.
+A Python pipeline builds it from open data: swisstopo (terrain, roads, buildings, aerial photos), the official cadastral survey, the Federal Register of Buildings and OpenStreetMap. About fifty of the best-known places were then modelled one by one, from castles to stations; the shop and company names on them are parodies. Street-level photos are used only as a **visual reference**: none is in the repository or in the map ([how the map is made](docs/how_the_map_is_made.md)).
 
-**Contents:** [Screenshots](#screenshots) · [Install](#install) · [New in v3.6](#new-in-v36) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [At a glance](#at-a-glance) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
+**There are two maps**, and on Windows you can keep both installed:
+
+| | **Ticino** | **Malcantone** |
+|---|---|---|
+| **What it is** | the whole canton in one map | the hills west of Lugano, where the project began |
+| **Area** | 2,812 km² | 58.6 km² |
+| **State** | **experimental**: expect missing pieces and bugs | **finished and stable**, v3.6.3 |
+| **Download** | about 27 GB, or only the towns you choose | 1.9 GB |
+| **Runs on** | Windows | Windows, and a Mac through BeamMac (not tested yet) |
+| **AI traffic** | not yet | yes, still being improved |
+| **Multiplayer** | not yet | [official BeamMP server](#multiplayer-beammp) |
+| **Read more** | [The Ticino map](#the-ticino-map) | [The Malcantone map](#the-malcantone-map) |
+
+On a Mac or a less powerful PC, take the Malcantone.
+
+**Contents:** [Screenshots](#screenshots) · [Install](#install) · [The Ticino map](#the-ticino-map) · [The Malcantone map](#the-malcantone-map) · [New in v3.6](#new-in-v36) · [Multiplayer (BeamMP)](#multiplayer-beammp) · [Requirements](#requirements) · [Where to drive](#where-to-drive) · [Troubleshooting](#troubleshooting) · [Known limitations](#known-limitations) · [Community showcase](#community-showcase) · [Credits](#credits) · [Licence](#licence) · [More documentation](#more-documentation)
 
 ## Screenshots
 
-In the game (BeamNG.drive 0.41 and 0.40, RTX 4070), v3.6 where no version is named. The pictures of every version are in the [gallery](docs/gallery.md).
+Ticino, taken in the game. More of both maps are in the [gallery](docs/gallery.md).
 
 | | |
 |---|---|
-| ![A bend above the Magliaso hairpins](beamng/verifica/screenshots/v3.6/v36-driver-bend-pura-road.jpg)<br>*A bend above the Magliaso hairpins, from the driver's seat* | ![The yellow bus PastaAuto](beamng/verifica/screenshots/v3.6/v36-bus-pastaauto.jpg)<br>*The yellow bus PastaAuto at Caslano* |
-| ![The Cantonale after Pura](beamng/verifica/screenshots/v3.6/v36-driver-after-pura.jpg)<br>*The Cantonale after Pura, smooth again* | ![The wayside cross of Bedigliora](beamng/verifica/screenshots/v3.6/v36-cross-bedigliora.jpg)<br>*The wayside cross of Bedigliora* |
-| ![The start of the rally stage](beamng/verifica/screenshots/v3.6/v36-driver-rally-start.jpg)<br>*The start of the rally stage to Aranno* | ![Above Magliaso](beamng/verifica/screenshots/v3.6/v36-driver-above-magliaso.jpg)<br>*Above Magliaso, on the way to Pura* |
-| ![Woods near Purasca](beamng/verifica/screenshots/v3.6/v36-driver-woods-purasca.jpg)<br>*A road through the woods near Purasca* | ![The Cantonale to Pura from above](beamng/verifica/screenshots/v3.6/v36-cantonale-slopes-aerial.jpg)<br>*The Cantonale to Pura and its slopes from above* |
-| ![The Cantonale at Magliaso](beamng/verifica/screenshots/v3.5/v35-magliaso-cantonale.jpg)<br>*The Cantonale at Magliaso (v3.5)* | ![Ponte Tresa by the lake](beamng/verifica/screenshots/v3.5/v35-ponte-tresa-lago.jpg)<br>*Ponte Tresa by the lake (v3.5)* |
-| ![The lattice truss](beamng/verifica/screenshots/v3.2/v32-magliaso-bridge-truss.jpg)<br>*The lattice truss of the old Magliasina bridge (v3.2)* | ![Caslano from the air](beamng/verifica/screenshots/v3.1.1/v311-caslano-aerial.jpg)<br>*Caslano and the lake (v3.1.1)* |
+| ![Madonna del Sasso](beamng/verifica/screenshots/ticino/ticino-madonna-del-sasso.jpg)<br>*Madonna del Sasso, above Locarno* | ![Castelgrande](beamng/verifica/screenshots/ticino/ticino-bellinzona-castelgrande.jpg)<br>*Castelgrande, Bellinzona* |
+| ![Ponte dei Salti](beamng/verifica/screenshots/ticino/ticino-ponte-dei-salti.jpg)<br>*Ponte dei Salti, Lavertezzo* | ![The Gotthard pass](beamng/verifica/screenshots/ticino/ticino-gottardo.jpg)<br>*The Gotthard pass* |
+| ![Gandria](beamng/verifica/screenshots/ticino/ticino-gandria.jpg)<br>*The lake road at Gandria* | ![Mendrisio](beamng/verifica/screenshots/ticino/ticino-mendrisio-alto.jpg)<br>*Mendrisio from above* |
+| ![Locarno](beamng/verifica/screenshots/ticino/ticino-locarno-lago.jpg)<br>*Locarno and Lake Maggiore* | ![The LAC](beamng/verifica/screenshots/ticino/ticino-lugano-lac.jpg)<br>*The lake front and the LAC, Lugano* |
 
 ## Install
 
 ### With the launcher (Windows, recommended)
 
-1. **Download [MagliasinaNG.exe](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe)** (0.4 MB) and open it. Nothing to install; if Windows warns about an unknown app, choose *More info*, then *Run anyway*.
-2. **Choose *Stable* or the more experimental *Nightly*** and press *Install*. The launcher finds BeamNG.drive by itself, downloads the map from GitHub into the game's `mods` folder (a stopped download goes on where it stopped), removes older versions of the map and switches the new one on.
-3. **Press *Play*:** the game starts straight on the map. Open the launcher again later to update the map; it shows what is new in each version and updates itself.
+1. **Download [MagliasinaNG.exe](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe)** and open it. Nothing to install; if Windows warns about an unknown app, choose *More info*, then *Run anyway*.
+2. **For Ticino**, open the *Ticino* tab, choose the whole canton or only some towns, and start the download. When it is done, press *Play* in the same tab: Ticino has to be started from there, not from the game alone.
+3. **For the Malcantone**, choose *Stable* or the more experimental *Nightly* and press *Install*, then *Play*. The launcher puts the map in the game's `mods` folder, removes its older versions and switches the new one on.
+4. **To update**, open the launcher again: it shows what is new, downloads only what changed when it can, and updates itself.
 
 The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are in the [launcher release](https://github.com/wintrymichi/magliasinaNG/releases/tag/launcher).
 
-### Manual install
+### Ticino without the launcher (Windows)
+
+Download `installer_ticino.zip` from the [Ticino release](https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly), unpack it, close the game and open `Install Ticino.bat`. It downloads and checks all the files. Then start the game with the *Start Ticino* shortcut on the desktop.
+
+### Malcantone: manual install
 
 1. **Download** `magliaso_pura_v3.6.3.zip` from the [latest release](https://github.com/wintrymichi/magliasinaNG/releases/latest). Since v3.6 the map is one zip again: there is no `_skin.zip` any more.
 2. **Install it:** copy the zip, without unpacking it, to `Documents/BeamNG.drive/current/mods/` (or add it from the game's mod manager).
@@ -57,9 +76,9 @@ The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are 
 4. **Enable it** in the game's mod manager if it shows as disabled: after an update of the game BeamNG.drive switches every mod off.
 5. **Play:** in the game choose *Freeroam* → *Malcantone - Magliaso, Pura and around*. You start at the Magliaso junction, at the foot of the cantonal road to Pura.
 
-### On a Mac (Apple Silicon, not tested yet)
+### Malcantone: on a Mac (Apple Silicon, not tested yet)
 
-BeamNG.drive has no Mac version. The free app [BeamMac](https://github.com/jx-grxf/BeamMac) (made by another author) runs the Windows game on a Mac, and the map works in it like any other mod. The Windows launcher does not run on a Mac: a small script does its job.
+BeamNG.drive has no Mac version. The free app [BeamMac](https://github.com/jx-grxf/BeamMac) (made by another author) runs the Windows game on a Mac, and the Malcantone works in it like any other mod (Ticino does not run on a Mac). The Windows launcher does not run on a Mac: a small script does its job.
 
 **What you need:** a Mac with an Apple chip (M1, M2, M3, M4 or newer: click the Apple logo at the top left, then *About This Mac*, and look next to *Chip*), macOS 14 or newer, about 75 GB of free disk, and BeamNG.drive bought on Steam.
 
@@ -80,6 +99,43 @@ BeamNG.drive has no Mac version. The free app [BeamMac](https://github.com/jx-gr
 To update the map later, do steps 7 to 9 again. To remove it, type `4` at step 9.
 
 Something went wrong? If the script says it did not find the mods folder, do step 6 again. By hand, without the script, the zip goes to `~/Library/Application Support/BeamMac/data/prefix/drive_c/users/<your name>/AppData/Local/BeamNG/BeamNG.drive/current/mods/` (BeamMac's *Mods* page also takes it by drag and drop).
+
+## The Ticino map
+
+**It is an experimental version.** Many places have not been checked in the game yet. What changed last and the full list of known faults are in the [release notes](https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly); the code is on the branch [`ticino`](https://github.com/wintrymichi/magliasinaNG/tree/ticino/beamng/ticino).
+
+| | |
+|---|---|
+| **Area** | all 2,812 km² of the canton and a little beyond its border, in 87 zones |
+| **Where to start** | 452 spawn points with the names of the real towns and villages |
+| **Map (key M)** | the whole canton: search a place or click on it and the car goes there |
+| **Races** | 12 hill climbs (Monte Brè, the Tremola, the Alpe di Neggia...) and 10 stages of the Rally del Ticino, started from the map or the launcher |
+| **Motorways and tunnels** | the A2 with its service areas, the Gotthard and the San Bernardino tunnels |
+| **Modelled one by one** | about fifty places: the castles of Bellinzona, Madonna del Sasso, the lake front of Lugano, Ponte dei Salti, the Verzasca dam, the airport of Agno, Bosco Gurin, the Gotthard pass... |
+
+**What your PC needs:** Windows, BeamNG.drive 0.41, 16 GB of RAM (32 GB recommended), a graphics card with 8 GB of video memory and about 55 GB free on the disk for the whole canton. With less video memory the map picks a lighter setting by itself. The version of 27 December, tested on an RTX 4070 on Ultra settings, loaded in about 20 s and ran at 57 (Locarno) to 86 fps (Chiasso) standing in the town centres. Later versions have not been measured yet.
+
+**What is missing or wrong today:**
+
+- No AI traffic, no online play, no Mac version.
+- Short stutters while driving, when new objects load. In the towns the last buildings appear a little after you arrive.
+- Steps of 0.3 to 1 m on a few side roads, and walls or pillars that stand a little into the lane in some smaller tunnels and underpasses.
+- Patches of earth where some dirt roads meet the asphalt, and some trees inside houses.
+
+## The Malcantone map
+
+The Malcantone is the hilly corner of Ticino west of Lugano, between Lake Lugano and the Italian border: Ponte Tresa, Caslano, Agno, Bioggio, Gravesano, Arosio, Novaggio and the villages between them. It was the first map of this project and is still the finished, tested one. **Everything from here to the known limitations is about the Malcantone.**
+
+| | |
+|---|---|
+| ![A bend above the Magliaso hairpins](beamng/verifica/screenshots/v3.6/v36-driver-bend-pura-road.jpg)<br>*A bend above the Magliaso hairpins, from the driver's seat* | ![The yellow bus PastaAuto](beamng/verifica/screenshots/v3.6/v36-bus-pastaauto.jpg)<br>*The yellow bus PastaAuto at Caslano* |
+| ![The Cantonale after Pura](beamng/verifica/screenshots/v3.6/v36-driver-after-pura.jpg)<br>*The Cantonale after Pura, smooth again* | ![The wayside cross of Bedigliora](beamng/verifica/screenshots/v3.6/v36-cross-bedigliora.jpg)<br>*The wayside cross of Bedigliora* |
+| ![The start of the rally stage](beamng/verifica/screenshots/v3.6/v36-driver-rally-start.jpg)<br>*The start of the rally stage to Aranno* | ![Above Magliaso](beamng/verifica/screenshots/v3.6/v36-driver-above-magliaso.jpg)<br>*Above Magliaso, on the way to Pura* |
+| ![Woods near Purasca](beamng/verifica/screenshots/v3.6/v36-driver-woods-purasca.jpg)<br>*A road through the woods near Purasca* | ![The Cantonale to Pura from above](beamng/verifica/screenshots/v3.6/v36-cantonale-slopes-aerial.jpg)<br>*The Cantonale to Pura and its slopes from above* |
+| ![The Cantonale at Magliaso](beamng/verifica/screenshots/v3.5/v35-magliaso-cantonale.jpg)<br>*The Cantonale at Magliaso (v3.5)* | ![Ponte Tresa by the lake](beamng/verifica/screenshots/v3.5/v35-ponte-tresa-lago.jpg)<br>*Ponte Tresa by the lake (v3.5)* |
+| ![The lattice truss](beamng/verifica/screenshots/v3.2/v32-magliaso-bridge-truss.jpg)<br>*The lattice truss of the old Magliasina bridge (v3.2)* | ![Caslano from the air](beamng/verifica/screenshots/v3.1.1/v311-caslano-aerial.jpg)<br>*Caslano and the lake (v3.1.1)* |
+
+*In the game (BeamNG.drive 0.41 and 0.40, RTX 4070), v3.6 where no version is named.*
 
 ## New in v3.6
 
@@ -110,7 +166,7 @@ The [nightly](https://github.com/wintrymichi/magliasinaNG/releases/tag/nightly) 
 
 ## Multiplayer (BeamMP)
 
-There is an official [BeamMP](https://beammp.com) server for the map: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.6.3) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
+There is an official [BeamMP](https://beammp.com) server for the Malcantone: **`server.wintrymichi.ch`**, port **`30814`**. It runs the stable version (now v3.6.3) and updates itself when a new one comes out, only when nobody is on it. Your own car mods are not affected.
 
 **With the launcher (Windows, 1.6 or newer):** open the *Online* tab. It shows whether the server is up, who is on it and which map version it runs against yours (install the stable version if they differ). Press ***Play online***: the launcher downloads [BeamMP](https://beammp.com)'s own launcher when it is missing, gives it the map you already have (no second 1.9 GB download), starts the game and joins the server, in about 2 minutes. The first time, accept BeamMP's terms when it asks.
 
@@ -135,7 +191,7 @@ The requirements and measures of the older versions are in the [CHANGELOG](CHANG
 
 ![Map of the playable area: roads, trails and villages](web/map.svg)
 
-The map has 30 spawn points. Pick one in the game's spawn menu once the level is loaded.
+The Malcantone has 30 spawn points. Pick one in the game's spawn menu once the level is loaded.
 
 | Spawn point | Where it puts you |
 |---|---|
@@ -196,7 +252,7 @@ Found something wrong on the map? Open an [issue](https://github.com/wintrymichi
 
 ## Known limitations
 
-Most limitations have an issue where the details, the places and the possible fix are tracked.
+These are the limitations of the Malcantone; those of Ticino are [above](#the-ticino-map) and in its [release notes](https://github.com/wintrymichi/magliasinaNG/releases/tag/ticino-nightly). Most have an issue where the details, the places and the possible fix are tracked.
 
 | Limitation | Issue |
 |---|---|
@@ -275,6 +331,7 @@ Third-party materials remain subject to their respective licences. OpenStreetMap
 
 | If you want to… | Read |
 |---|---|
+| know how Ticino is built, installed and set up | [`beamng/ticino/README.md`](https://github.com/wintrymichi/magliasinaNG/blob/ticino/beamng/ticino/README.md) on the branch `ticino` |
 | see the pictures of every version | [`docs/gallery.md`](docs/gallery.md) |
 | see what changed in each version, with its requirements and measures | [`CHANGELOG.md`](CHANGELOG.md) |
 | read the notes of a single release | [`docs/release/RELEASE_v2.7.md`](docs/release/RELEASE_v2.7.md) and the other `RELEASE_v*.md` in [`docs/release/`](docs/release) |

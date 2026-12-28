@@ -1,6 +1,18 @@
 # Gallery
 
-Pictures of every version of the map, newest first, with what each version brought and how it was tested. What changed in each version, in full, is in the [CHANGELOG](../CHANGELOG.md); how to install the map is in the [README](../README.md).
+Pictures of the two maps: first Ticino, then every version of the Malcantone, newest first, with what each version brought and how it was tested. What changed in each version, in full, is in the [CHANGELOG](../CHANGELOG.md); how to install the map is in the [README](../README.md).
+
+## Ticino: the whole canton (experimental)
+
+Pictures taken in the game in December 2026, from different builds of the [Ticino map](../README.md#the-ticino-map). The versions below are those of the Malcantone.
+
+| | |
+|---|---|
+| ![Lugano and its lake](../beamng/verifica/screenshots/ticino/ticino-lugano-lake.jpg)<br>*Lugano and its lake* | ![Madonna del Sasso, above Locarno](../beamng/verifica/screenshots/ticino/ticino-madonna-del-sasso.jpg)<br>*Madonna del Sasso, above Locarno* |
+| ![Castelgrande, Bellinzona](../beamng/verifica/screenshots/ticino/ticino-bellinzona-castelgrande.jpg)<br>*Castelgrande, Bellinzona* | ![Ponte dei Salti, Lavertezzo](../beamng/verifica/screenshots/ticino/ticino-ponte-dei-salti.jpg)<br>*Ponte dei Salti, Lavertezzo* |
+| ![The Gotthard pass](../beamng/verifica/screenshots/ticino/ticino-gottardo.jpg)<br>*The Gotthard pass* | ![The lake road at Gandria](../beamng/verifica/screenshots/ticino/ticino-gandria.jpg)<br>*The lake road at Gandria* |
+| ![Mendrisio from above](../beamng/verifica/screenshots/ticino/ticino-mendrisio-alto.jpg)<br>*Mendrisio from above* | ![Locarno and Lake Maggiore](../beamng/verifica/screenshots/ticino/ticino-locarno-lago.jpg)<br>*Locarno and Lake Maggiore* |
+| ![The lake front and the LAC, Lugano](../beamng/verifica/screenshots/ticino/ticino-lugano-lac.jpg)<br>*The lake front and the LAC, Lugano* |  |
 
 ## v3.6: one ground, smoother asphalt, new road lines, a rally stage and a yellow bus
 

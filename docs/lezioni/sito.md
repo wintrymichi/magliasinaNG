@@ -184,3 +184,9 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Chiasso falls out of the picture at 1440x850.
 - Tests: `localStorage['mng-consent-v2'] = 'none'` hides the cookie banner; any other word than `none`/`stats` shows it.
 - The border comes from the npm package swiss-maps (BFS GEOSTAT); the package swiss-atlas does not exist under that name.
+## README of the repository
+
+- Since 2026-12-29 the README opens on Ticino (michi's ask, like the site); the Malcantone has its own half below, and the headings
+  `#new-in-v36`, `#multiplayer-beammp` and `#known-limitations` stay where links reach them. Size, fps and faults of Ticino stand in the
+  section "The Ticino map": check them against the notes of the release `ticino-nightly` at each Ticino update.
+- Pictures of Ticino for the README: `beamng/verifica/screenshots/ticino/`, only from the game. Those of `docs/discord/img/ticino-5-*` are renders.
