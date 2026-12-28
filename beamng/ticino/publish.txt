@@ -10,6 +10,4 @@ tools=ticino-all-cdae
 level=copy
 # another text for the release than publish_notes.md
 notes=publish_notes_test.md
-# no: only the zones, while the base is built (see the workflow)
-finish=no
-stamp=2026-12-28 15:58 the untested nightly on its own tag: the zones first
+stamp=2026-12-28 16:46 the base, the tools, the check, then public as a pre-release
