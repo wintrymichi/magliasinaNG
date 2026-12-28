@@ -35,3 +35,4 @@
 2026-12-26T23:02:55Z ti_m5_8, finishing steps only: the headwall of the railway in the hairpin of the Furka pass
 2026-12-27T02:23:07Z ti_2_9, finishing steps only: its upload timed out
 2026-12-28T19:18:32Z ti_1_m2 (A2 Capolago-Maroggia on its structure) and ti_2_m3 (A2 deck at Chiasso Centro at its width), from the start
+2026-12-28T23:54:13Z ti_1_m2 goes on from citta (a shop front without triangles)
