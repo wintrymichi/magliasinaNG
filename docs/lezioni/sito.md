@@ -143,3 +143,28 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   The site itself keeps the `.bin` files.
 - Merging main into a `claude/**` branch brings new files of `beamng/release/*.json` and the push starts release.yml: end the merge
   commit's title with `[skip ci]`.
+
+## The browser demo (demo.html, demo.js, 2026-12-28)
+
+- michi asked for a WebGL demo on the stretch of Magliaso with the Denner and the McDonald's. Scene and textures come from the
+  released zip (`web/tools/make_demo.py`, about 40 s, needs `MAGLIASO_ROOT` set to any folder); asphalt, grass, trees, lamps and cars
+  are our own drawing, nothing of BeamNG is in it. After a new release rerun the tool, raise `V` in demo.js and the `?v=` of demo.html.
+- A new file of the site must be named in the `cp` line of pages.yml, or it is not published.
+- GLSL names that begin with `gl_` are reserved (`gl_oss` did not compile).
+- The header key `z0` of the scene was overwritten by the array `z0` of batch 0 and every height became NaN; the crash showed up far
+  away, in the search of the road. Arrays and header keys share one name space: keep the names apart.
+- Black and white speckles on every kerb: neither culling nor a depth offset helped, the cause was the shading. The flat normal was
+  turned "up" (`if (f.z < 0.) f = -f`), and on an upright face z is rounding noise, so it flipped from pixel to pixel. Turn a flat normal
+  towards the eye instead.
+- One picture used both cut out and solid ("McDonnell's" on its black board): the cut version has the letters' colour spread under the
+  holes against pale edges, so the board came out white. The two versions are written as two files (`_cut`).
+- Vertical ribs on the rear bumper: the car's own shadow map on faces the sun only grazes. A bigger depth bias did not cure it; the car
+  now ignores its own map (`own` in `shade()`), the angle to the sun shades it anyway.
+- Atlas uv below 0 must be shifted by a whole number per triangle, not per vertex.
+- `.stage` is a class of the home page: the demo window is `.demo`.
+- "Reject" in the cookie banner reloads the page when gtag.js is already loaded: a test that clicks it after "Start driving" loses the
+  demo. Answer the banner first. It also lies over the touch pedals: a touch test without an answer drives nowhere.
+- iPhones have no full screen for a page element: the button then lets the window fill the page (`.demo.filled`).
+- Artifact preview: `publish_files` takes no files under /tmp; scene and textures travel as base64 in two `.json` files.
+- `demo.html?fixed` stops the clock and gives `window.demo` (place, step, render) for tests; `?alone` has no traffic. Frame rates
+  measured headless (software rendering) say nothing about a real graphics card.

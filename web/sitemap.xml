@@ -121,6 +121,21 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://wintrymichi.ch/how-its-made.html"/>
   </url>
   <url>
+    <loc>https://wintrymichi.ch/demo.html</loc>
+    <lastmod>2026-12-28</lastmod>
+    <priority>0.7</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://wintrymichi.ch/demo.html"/>
+    <xhtml:link rel="alternate" hreflang="it" href="https://wintrymichi.ch/demo.html?lang=it"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://wintrymichi.ch/demo.html?lang=de"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://wintrymichi.ch/demo.html?lang=fr"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://wintrymichi.ch/demo.html?lang=es"/>
+    <xhtml:link rel="alternate" hreflang="pt" href="https://wintrymichi.ch/demo.html?lang=pt"/>
+    <xhtml:link rel="alternate" hreflang="pl" href="https://wintrymichi.ch/demo.html?lang=pl"/>
+    <xhtml:link rel="alternate" hreflang="ru" href="https://wintrymichi.ch/demo.html?lang=ru"/>
+    <xhtml:link rel="alternate" hreflang="uk" href="https://wintrymichi.ch/demo.html?lang=uk"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://wintrymichi.ch/demo.html"/>
+  </url>
+  <url>
     <loc>https://wintrymichi.ch/privacy.html</loc>
     <lastmod>2026-12-25</lastmod>
     <priority>0.2</priority>

@@ -500,3 +500,72 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
   .labels span { font-size: 12px; }
   .hud { left: 16px; right: 16px; }
 }
+
+/* the browser demo (demo.html, demo.js): a window to drive in. Its states: loading, playing, cannot, failed */
+.page > .drive:first-child { padding-top: 40px; }
+.drive .lede { margin-bottom: 24px; }
+.demo {
+  position: relative; overflow: hidden; height: min(78vh, 800px); min-height: 420px; scroll-margin-bottom: 14px; border-radius: 4px; outline: 0;
+  background: #26303a url(img/demo-magliaso.jpg) 50% 60% / cover; color: #fff; user-select: none; -webkit-user-select: none;
+}
+.demo:fullscreen { height: 100vh; border-radius: 0; }
+.demo.filled { position: fixed; inset: 0; z-index: 60; width: auto; height: 100dvh; border-radius: 0; }
+.demo canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; touch-action: none; }
+.demo.playing canvas { opacity: 1; transition: opacity .6s; }
+.demo .cover { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 20px; text-align: center; }
+.demo .cover .btn { font-size: 1.15rem; padding: 16px 26px; cursor: pointer; font-family: inherit; }
+.demo .cover p { display: none; max-width: 44ch; margin: 0; padding: 12px 16px; background: rgba(28, 29, 26, .86); border-radius: 3px; }
+.demo .load { width: min(320px, 70vw); height: 6px; background: rgba(28, 29, 26, .6); border-radius: 3px; overflow: hidden; visibility: hidden; }
+.demo .load i { display: block; height: 100%; width: 0; background: #fff; transition: width .2s; }
+.demo.loading .load { visibility: visible; }
+.demo.loading .cover .btn { opacity: .75; cursor: default; }
+.demo.playing .cover, .demo.cannot .btn, .demo.failed .btn { display: none; }
+.demo.cannot .cannot, .demo.failed .failed { display: block !important; }
+.demo:not(.playing) :is(.dash, .keys, .switches, .pad, .pedals, .say) { display: none; }
+.demo .dash {
+  position: absolute; right: 16px; bottom: 16px; padding: 8px 14px; background: rgba(28, 29, 26, .72); border-radius: 3px;
+  font: 500 0.95rem var(--mono); font-variant-numeric: tabular-nums;
+}
+.demo .dash b { font-size: 2rem; line-height: 1; display: inline-block; min-width: 3ch; text-align: right; }
+.demo .say {
+  position: absolute; left: 50%; top: 62px; transform: translate(-50%, -12px); width: max-content; max-width: min(560px, calc(100% - 32px)); padding: 12px 18px;
+  background: var(--paper); color: var(--ink); border-left: 6px solid var(--blue); border-radius: 3px; opacity: 0; visibility: hidden; transition: .25s; z-index: 2;
+}
+.demo .say.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.demo .keys { position: absolute; left: 16px; bottom: 16px; margin: 0; padding: 8px 12px; max-width: calc(100% - 200px); background: rgba(28, 29, 26, .72); border-radius: 3px; font-size: 0.92rem; transition: opacity .8s; pointer-events: none; }
+.demo .keys.gone { opacity: 0; }
+.demo kbd { display: inline-block; min-width: 1.6em; margin: 0 2px; padding: 0 .4em; border: 1px solid rgba(255, 255, 255, .5); border-radius: 3px; font: 500 0.8em/1.6 var(--mono); text-align: center; }
+.demo .finger { display: none; }
+.demo .switches { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.demo .switches button { padding: 7px 11px; border: 0; border-radius: 3px; background: rgba(28, 29, 26, .72); color: #fff; font: 500 0.9rem var(--sans); cursor: pointer; pointer-events: auto; }
+.demo .switches button:hover, .demo .switches button[aria-pressed="true"] { background: var(--blue); }
+.demo .pad, .demo .pedals { display: none; }
+.demo .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.demo .flash.on { animation: flash .7s; }
+@keyframes flash { 0% { opacity: .95; } 12% { opacity: .15; } 20% { opacity: .9; } 100% { opacity: 0; } }
+.drive .about { display: flex; align-items: center; justify-content: space-between; gap: 24px 48px; margin-top: 24px; }
+.drive .about p { margin: 0; max-width: 72ch; }
+.drive .about .btn { white-space: nowrap; }
+@media (max-width: 800px) { .drive .about { flex-direction: column; align-items: flex-start; } }
+@media (pointer: coarse) {
+  .demo:not(:fullscreen, .filled) { height: min(74svh, 640px); }
+  .demo .mouse, .demo .switches kbd { display: none; }
+  .demo .finger { display: inline; }
+  .demo .keys { bottom: 142px; max-width: calc(100% - 32px); }
+  .demo .dash { top: 58px; bottom: auto; right: 12px; padding: 5px 10px; }
+  .demo .dash b { font-size: 1.4rem; }
+  .demo .say { top: 104px; }
+  .demo .pad { display: block; position: absolute; left: 14px; bottom: 18px; width: min(46%, 210px); height: 84px; border-radius: 42px; background: rgba(28, 29, 26, .45); border: 2px solid rgba(255, 255, 255, .5); touch-action: none; }
+  .demo .pad i { position: absolute; left: calc(50% - 32px); top: 8px; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .85); pointer-events: none; }
+  .demo .pedals { display: flex; align-items: flex-end; gap: 12px; position: absolute; right: 14px; bottom: 18px; }
+  .demo .pedals button { width: 62px; height: 84px; border: 2px solid rgba(255, 255, 255, .6); border-radius: 10px; background: rgba(28, 29, 26, .5); touch-action: none; }
+  .demo .pedals #gas { height: 112px; }
+  .demo .pedals button::before { content: ""; display: block; margin: auto; width: 0; border: 12px solid transparent; border-bottom: 18px solid #fff; border-top: 0; }
+  .demo .pedals #brake::before { width: 26px; height: 5px; border: 0; background: #fff; }
+  .demo .pedals button:active { background: var(--blue); }
+}
+@media (pointer: coarse) and (max-height: 500px) {
+  .demo { min-height: 0; }
+  .demo .keys { bottom: 22px; left: 50%; transform: translateX(-50%); max-width: 34%; font-size: .8rem; }
+  .demo .say { top: 58px; }
+}
