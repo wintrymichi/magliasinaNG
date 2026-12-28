@@ -447,3 +447,10 @@ runner (backend) and in the game.
   files both had changed. Take single files or hunks from main (`git diff A B -- <files> | git apply -3`), and stop a chain of commands
   when the merge fails (`&&`, not `;`).
 - A `Path` with `Stretch="Fill"` in a row without a height asks for its natural size: it made the race card 50 px too tall. Give the box a fixed height.
+
+## Icons from SVG (1.23, 2026-12-28)
+
+- An SVG path cannot be pasted into a WPF `Path` as it is when its arc flags are written without spaces (`a19.8 19.8 0 00-4.9-1.5`, as
+  simple-icons does): write each flag as a number of its own first (`0 0 0 -4.9 -1.5`).
+- A fourth link in the footer's link row cut the game and mods paths on the left down to dots in French, Russian and Ukrainian (a DockPanel
+  gives the right side its full width first). The Discord link stands on the version's row, which has room.

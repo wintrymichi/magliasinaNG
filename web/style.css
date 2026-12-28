@@ -314,23 +314,25 @@ dialog .close {
 }
 
 /* brand icons (simple-icons, CC0) drawn as masks in the text colour, outside the translated text */
-.ico-paypal::before, .ico-instagram::before, .bar .tools a.ig::before {
+.ico-paypal::before, .ico-instagram::before, .ico-discord::before, .bar .tools a.ig::before, .bar .tools a.dc::before {
   content: ""; flex: none; align-self: center; width: 1.05em; height: 1.05em; background: currentColor;
   -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
 }
 .ico-paypal { --ico: url(img/icons/paypal.svg); }
 .ico-instagram, .bar .tools a.ig { --ico: url(img/icons/instagram.svg); }
-.bar .tools a.ig { display: inline-flex; padding: 2px; }
-.bar .tools a.ig::before { width: 20px; height: 20px; }
-.bar .tools a.ig:hover { color: var(--blue); }
+.ico-discord, .bar .tools a.dc { --ico: url(img/icons/discord.svg); }
+.bar .tools a.ig, .bar .tools a.dc { display: inline-flex; padding: 2px; }
+.bar .tools a.ig::before, .bar .tools a.dc::before { width: 20px; height: 20px; }
+.bar .tools a.ig:hover, .bar .tools a.dc:hover { color: var(--blue); }
 .support .btn + p { margin-top: 28px; }
 @media (max-width: 900px) { .bar .tools { gap: 14px; } }
 @media (max-width: 480px) {
-  .bar { padding: 10px 14px; gap: 10px; }
-  .bar .tools { gap: 10px; margin-left: auto; }
+  .bar { padding: 10px 14px; gap: 10px 6px; }
+  .bar .tools { gap: 8px; margin-left: auto; }
   .bar .tools a.get { padding: 5px 8px; font-size: 0.85rem; }
+  .bar .tools a.ig, .bar .tools a.dc { padding: 0; }
   .bar nav.pages { margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
-  .bar select.lang { max-width: 64px; }
+  .bar select.lang { max-width: 52px; }
 }
 
 /* multi-page site: the first section of a page sits closer to the bar; links to the other pages at the end */
@@ -480,7 +482,7 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
 .hud .ends { display: flex; justify-content: space-between; font-size: .82rem; opacity: .8; }
 
 .at-night .bar { background: rgba(13, 19, 30, .97); color: #f0ece0; }
-.at-night .bar nav a, .at-night .bar .tools a.ig, .at-night .bar .mark span { color: #f0ece0; }
+.at-night .bar nav a, .at-night .bar .tools a.ig, .at-night .bar .tools a.dc, .at-night .bar .mark span { color: #f0ece0; }
 .at-night .bar select.lang { background: #0d131e; color: #f0ece0; border-color: #4a5160; }
 
 @media (max-width: 900px) {
