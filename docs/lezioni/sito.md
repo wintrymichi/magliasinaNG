@@ -168,3 +168,19 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Artifact preview: `publish_files` takes no files under /tmp; scene and textures travel as base64 in two `.json` files.
 - `demo.html?fixed` stops the clock and gives `window.demo` (place, step, render) for tests; `?alone` has no traffic. Frame rates
   measured headless (software rendering) say nothing about a real graphics card.
+
+## Ticino as the main map (2026-12-29)
+
+- michi asked for Ticino in place of the Malcantone as the site's main map. The home opens on the canton (stages `top`, `canton`,
+  `races`), then pictures (`.places`), then the stage `start` that fades from the canton into the Malcantone. The Malcantone stays the
+  finished map and the only one for a Mac: keep its download reachable from the hero, the Ticino text and download.html.
+- Two models in one scene: both are placed in metres from the Malcantone's corner. In the base zips the origin of tile (0,0) is in
+  `stream.json` (`origin`), not zero: without it the grid lies outside the canton.
+- The far picture paints lakes with blue equal to red, so "blue is the strongest" finds none: a lake is flat ground (range under 2 cm)
+  whose colour has b >= r and g > r.
+- When one model fades over another, draw the first, clear the depth, then draw the second with a depth pass first; without the
+  depth pass the far slopes shine through the near ones.
+- The camera distance of a pose is for the shorter side of the window: a canton 95 km long needs `far` near 105000 seen from above, or
+  Chiasso falls out of the picture at 1440x850.
+- Tests: `localStorage['mng-consent-v2'] = 'none'` hides the cookie banner; any other word than `none`/`stats` shows it.
+- The border comes from the npm package swiss-maps (BFS GEOSTAT); the package swiss-atlas does not exist under that name.

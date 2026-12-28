@@ -454,15 +454,8 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
 .labels .big { font-weight: 700; font-size: 15px; }
 
 /* under the model: Ticino across the whole window, the other pages with a picture each */
-.home-ticino { padding-top: 72px; scroll-margin-top: -12px; }
-.home-ticino figure { margin: 0 0 40px; }
-.home-ticino figure img { width: 100%; height: auto; min-height: 46vh; object-fit: cover; }
-.home-ticino figcaption { padding: 0 24px; text-align: right; }
-.home-ticino h2, .home-big h2 { font-size: clamp(2.5rem, 5vw, 4.4rem); font-variation-settings: "wdth" 68; line-height: .95; letter-spacing: -.015em; }
-.home-ticino .cols p { margin: 0 0 18px; }
-.is-3d .home-ticino { padding-top: 110px; }
 .next.pics ul { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 32px 24px; border: 0; }
-.next.pics li { grid-column: span 2; border: 0; padding: 0; }
+.next.pics li { grid-column: span 2; border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
 .next.pics li a { display: block; }
 .next.pics img { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 12px; }
 .next.pics li:nth-child(-n+2) { grid-column: span 3; }
@@ -568,4 +561,24 @@ html:not(.is-3d) .stage[data-stage="drive"], html:not(.is-3d) .note-3d { display
   .demo { min-height: 0; }
   .demo .keys { bottom: 22px; left: 50%; transform: translateX(-50%); max-width: 34%; font-size: .8rem; }
   .demo .say { top: 58px; }
+}
+
+/* the pictures of Ticino between two stages of the home page (.985: see the note on boxes over the canvas) */
+.places { position: relative; padding: 104px 0 96px; background: rgba(243, 240, 232, .985); scroll-margin-top: -40px; }
+.places h2 { font-size: clamp(2.5rem, 5vw, 4.4rem); font-variation-settings: "wdth" 68; line-height: .95; letter-spacing: -.015em; }
+.places .cols { margin-top: 48px; }
+.places .cols p { margin: 0 0 18px; }
+.places .cols h3 { font-size: 1.5rem; margin-bottom: 12px; }
+.mosaic { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
+.mosaic figure { margin: 0; display: flex; flex-direction: column; min-width: 0; }
+.mosaic .w { grid-column: 1 / span 4; }
+.mosaic .t { grid-column: 5 / span 2; grid-row: 1 / span 2; }
+.mosaic .h { grid-column: span 3; }
+.mosaic img { width: 100%; height: auto; flex: 1; min-height: 0; object-fit: cover; }
+.mosaic figcaption { margin-top: 8px; font-size: .92rem; color: var(--muted); }
+@media (max-width: 900px) {
+  .places { padding: 64px 0 56px; }
+  .mosaic { gap: 18px 12px; }
+  .mosaic .w, .mosaic .t { grid-column: 1 / -1; grid-row: auto; }
+  .mosaic .t img { aspect-ratio: 4 / 3; }
 }
