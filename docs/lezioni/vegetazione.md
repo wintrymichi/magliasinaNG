@@ -85,3 +85,6 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Malcantone 158 and 479. The first version kept every tree lower than the roof: crowns still came out through the walls, so now only trees up to
   3.5 m may stand under a roof. Grass under the houses stays (nobody sees it).
 - canopy.blocked: a point on a corner of the 0.5 m raster has no cell centre within 0.3 m, the raster test alone lets it through (found by the test).
+- Malcantone, yellow shop building at Magliaso (1688, -732): a row of 14 fan palms on its low roof looked planted in pots, so the step seemed wrong to
+  take them. It is not: the "pots" are the skylights of edifici_mcd, the palms had their feet on the ground 3.7 m under the solid roof. Compare the
+  foot of a tree with the ground and the roof before judging a render.
