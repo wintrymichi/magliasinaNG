@@ -3748,3 +3748,22 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   visible in the files, and the log line "in it: 734" counted the rivers only.
 - **`acqua` is out of both maps since 2026-12-28 evening** (michi: "lascia perdere l'acqua intanto"). It had carved the beds, cut the river sheets and taken plants out, so
   removing its objects is not enough: all 87 zones and the Malcantone were mounted again from the last full build. It is commented out in `build_level.FINISH`. When it comes back: try ONE zone and a base in the game first.
+
+## A pit beside the AI line, and the A2 on its structure (2026-12-28, renders and measures only, not seen in the game)
+
+- **A pit in the lane at Mendrisio (a player's report): the western exit of the roundabout north of the FoxTown (8907, -12517), 3 x 7 m and 4.6 m deep.** The deck of the
+  bridge over the stream ends square at the last station of its line, the road begins at the survey's edge; where the road widens into the roundabout the two edges part. In
+  version 2 and in the nightly alike (the road meshes there are byte-identical). Closed by the step `deck_notches` (a table of corners per place, swap only).
+- **`drive_check` did not see it: it samples the AI line and one lane to each side, and that line runs beside the hole.** With extra lines through the place: 30 faults before, none
+  after. For such pits look for closed gaps between the outlines of the road meshes at the ends of decks. All of ti_1_m2 was searched so (398 gaps, 40 at decks): this is the
+  only one in a lane. The other zones were NOT searched.
+- `breno.Frame(o, a)`: `a` is a POINT on the u axis, not a direction. `Frame(origin, (1, 0))` gave a turned mesh. `run_step` fails with "need at least one array to
+  concatenate" when a building puts nothing in the decor mesh.
+- **The A2 between Capolago and Maroggia (y -10625 to -8740) really is staggered**: in swissTLM3D the northbound carriageway lies 3.5 to 4.7 m higher than the southbound one. The
+  map had it up to 7.7 m, as the southbound one was up to 3.7 m too low and wavy for 760 m (y -9296 to -10006): it stands on a structure along the slope that swissTLM3D does not mark
+  as a bridge, and the solver took the height of the slope.
+- `network.hanging` was written for this place and never marked it: it measured the air under the TLM line, which is the LEFT EDGE of a one-way carriageway, here the foot of
+  the wall (0.28 m of air), before `carriageways.fit` moves the line. It measures `HALF_A` (5 m) to the right now. Heights solved again for ti_1_m2: motorway stations more than 1 m
+  off swissTLM3D 406 before, 0 after. **Say that a rule handles a place only after looking at the place in the built level.**
+- It needs a full build of zone ti_1_m2 (AI heights, ground, deck), then the zone's swap line on top. Look then at the new deck: its parapets, and the wall towards the other carriageway.
+- The same comparison (built against swissTLM3D) for the other motorway zones whose nets are kept in the draft: no stretch like it.
