@@ -25,3 +25,4 @@
 2026-12-28T00:14:02Z houses by rule: Locarno, Bellinzona, Chiasso, Lugano again
 2026-12-28T00:18:40Z houses by rule: Mendrisio, Giubiasco, Arbedo
 2026-12-28T09:08:19Z Manno in the Malcantone
+2026-12-28T13:17:18Z dirt roads: a first try on four levels
