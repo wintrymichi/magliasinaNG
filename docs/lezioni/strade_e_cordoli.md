@@ -273,7 +273,7 @@ nothing changed for good) and the loading by the mod's modScript are still to be
 ## Dirt roads (dirt_roads, dirt_textures, 2026-12-28)
 
 michi: all the same, not natural, bare terrain earth would look better. Now: new ground pictures and one translucent band along each
-road. Runs on a finished level (swap_buildings, last), about 3 minutes a zone; zipped 82 MB for the whole Malcantone (54 of it pictures, the same in all zones), 16 and 31 MB of shapes for ti_0_4 and ti_0_6.
+road. Runs on a finished level (swap_buildings, last), about 4 minutes a zone (2 workers); zipped about 120 MB for the whole Malcantone and for ti_0_6, 93 of it pictures, the same in all zones.
 - **Photographic textures could not be fetched**: Poly Haven and ambientCG answer 403 from the cloud container, and fetching them by
   a workflow was refused by the permission check. The textures are drawn by dirt_textures.py. Photographs need michi's yes.
 - On the released Malcantone the scene only holds the `_far` copies of the road shapes; the near ones are in stream/t_*.json.
