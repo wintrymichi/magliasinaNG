@@ -148,7 +148,13 @@ jobs:
               [ "$(stat -c %s "z/$name")" = "$size" ] || { echo "size of $name: $(stat -c %s "z/$name") not $size"; exit 1; }
               if [ "$digest" != "-" ]; then echo "${digest#sha256:}  z/$name" | sha256sum -c --quiet -; fi
             done 4< <(awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip$/, "", n) && n == z) print}' src.tsv)
-            if [ -z "$(of dst.tsv)" ]; then
+            # patches=no: the old zips of the zone go first and no update files are made (the untested nightly: whole zips, a tenth of the requests)
+            if grep -q '^patches=no' beamng/ticino/publish.txt && [ "$TAG" != ticino-nightly ]; then
+              for old in $(awk -F'\t' -v z="$zone" '{n = $2; if (sub(/_[0-9]+\.zip(\..*)?$/, "", n) && n == z) print $1}' dst.tsv); do
+                gh api -X DELETE "repos/$GH_REPO/releases/assets/$old" < /dev/null
+              done
+              for f in z/*.zip; do new "$f"; done
+            elif [ -z "$(of dst.tsv)" ]; then
               for f in z/*.zip; do new "$f"; done
             else
               python3 beamng/release/publish_zips.py --tag "$TAG" --match "${zone}_[0-9]*.zip" --as-is --prune $RESUME z/*.zip < /dev/null
