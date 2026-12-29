@@ -4,7 +4,9 @@ lines_photo.py makes the canvas (brightness and quality of the photo) and the tr
 shapes with the measures of the real ones are looked for in the photo, laid where they fit best (to a few cm), and kept only where
 the fit leaves no doubt: a missing arrow is better than a wrong one. The shapes were measured in the photo at Paradiso and Lugano Sud
 (2024, 0.1 m), frame: u ahead in the driving direction from the tail, v to the left."""
+import itertools
 import math
+from multiprocessing import get_context
 import numpy as np
 import cv2
 from scipy.spatial import cKDTree
@@ -37,6 +39,7 @@ TOOTH = (.5, .65)                    # base, height of a give-way tooth
 BAR = .5                             # m, stop line and bars of a hatched area
 SCALES = (.82, .92, 1.0, 1.08)       # 5 m arrows in towns, 6 and 7 m ones on faster roads
 FIT, HEAD = {"straight": .84, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
+DARK = 3.9                           # log brightness of asphalt in the shade: its noise looks like paint
 LEAST = .10                          # log contrast of paint to the asphalt beside it
 
 
@@ -98,7 +101,7 @@ class Field:
         c0, r0 = int((x - half - self.cv.x0) / PX), int((self.cv.y1 - y - half) / PX)
         n = int(2 * half / PX) + 1
         a, q, k = self.window(c0, r0, c0 + n, r0 + n)
-        return contrast(a, q), q, k, c0, r0
+        return contrast(a, q), q, k, c0, r0, a
 
 
 def contrast(a, q):
@@ -112,7 +115,7 @@ def contrast(a, q):
 class Patch:
     """A piece of the contrast raster with bilinear access in level metres."""
     def __init__(self, field, x, y, half):
-        self.d, self.q, self.k, c0, r0 = field.contrast(x, y, half)
+        self.d, self.q, self.k, c0, r0, self.raw = field.contrast(x, y, half)
         self.x0, self.y1 = field.cv.x0 + c0 * PX, field.cv.y1 - r0 * PX
 
     def at(self, X, Y, a=None):
@@ -199,49 +202,40 @@ def arrows(field, axes, half=2.0):
     plain = [cv2.resize(Shape([[(3 - n / 2, -.08), (3 + n / 2, -.08), (3 + n / 2, .08), (3 - n / 2, .08)], [(0, 0)] * 3, [(6.2, 0)] * 3], margin=.6, blur=.1).im,
                         None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) for n in (3, 6, 12)]
     shapes = {(k, s): Shape([P], scale=s) for k, P in ARROWS.items() for s in SCALES}
-    cuts = np.flatnonzero(np.r_[True, axes.road[1:] != axes.road[:-1], True])
-    cv = field.cv
-    for a, b in zip(cuts[:-1], cuts[1:]):
-        X = axes.X[a:b]
-        inside = (X[:, 0] > cv.x0 - 5) & (X[:, 0] < cv.x1 + 5) & (X[:, 1] > cv.y0 - 5) & (X[:, 1] < cv.y1 + 5)
-        ed = np.flatnonzero(np.diff(np.r_[0, inside.astype(int), 0]))
-        for i, j in zip(ed[::2], ed[1::2]):
-            if j - i < 32:
+    for X, T, hw in _pieces(axes, field.cv):
+        r = _strips(field, X, T, float(hw.max()) + half)
+        if r is None or r[0].shape[1] < 40 or (r[0] > .1).sum() < 20:
+            continue
+        d, P, D, t = r
+        top = np.full(d.shape, -1, np.float32)
+        who = np.zeros(d.shape, np.int16)
+        for n, (kind, sc, turn, w, tail) in enumerate(bank):
+            if w.shape[0] >= d.shape[0] or w.shape[1] >= d.shape[1]:
                 continue
-            for m in range(i, j, 1600):                                   # pieces of 400 m
-                r = _strips(field, X[m:min(m + 1640, j)], axes.T[a:b][m:min(m + 1640, j)], float(axes.half[a:b][m:m + 1640].max()) + half)
-                if r is None or r[0].shape[1] < 40 or (r[0] > .1).sum() < 20:
-                    continue
-                d, P, D, t = r
-                top = np.full(d.shape, -1, np.float32)
-                who = np.zeros(d.shape, np.int16)
-                for n, (kind, sc, turn, w, tail) in enumerate(bank):
-                    if w.shape[0] >= d.shape[0] or w.shape[1] >= d.shape[1]:
-                        continue
-                    c = cv2.matchTemplate(d, w, cv2.TM_CCOEFF_NORMED)
-                    c[~np.isfinite(c)] = -1
-                    ty, tx = w.shape[0] // 2, w.shape[1] // 2             # score at the middle of the shape
-                    z = top[ty:ty + c.shape[0], tx:tx + c.shape[1]]
-                    u = c > z
-                    z[u] = c[u]
-                    who[ty:ty + c.shape[0], tx:tx + c.shape[1]][u] = n
-                lin = np.full(d.shape, -1, np.float32)                       # what fits a plain line as well is one
-                for w in plain:
-                    if w.shape[0] < d.shape[0] and w.shape[1] < d.shape[1]:
-                        c = cv2.matchTemplate(d, w, cv2.TM_CCOEFF_NORMED)
-                        ty, tx = w.shape[0] // 2, w.shape[1] // 2
-                        z = lin[ty:ty + c.shape[0], tx:tx + c.shape[1]]
-                        np.maximum(z, np.where(np.isfinite(c), c, -1), out=z)
-                top[cv2.dilate(lin, np.ones((3, 3))) > top - .04] = -1
-                peak = (top > .55) & (top >= cv2.dilate(top, np.ones((9, 15))))
-                for y, x in zip(*np.nonzero(peak)):
-                    kind, sc, turn, w, tail = bank[who[y, x]]
-                    c, rw = x - w.shape[1] // 2 + tail[0], y - w.shape[0] // 2 + tail[1]
-                    k = int(np.clip(x, 0, len(P) - 1))
-                    h = math.atan2(D[k, 1], D[k, 0])
-                    off, al = t[0] - rw * .2, (c - x) * .2
-                    q = P[k] + D[k] * al + np.array([-D[k, 1], D[k, 0]]) * off
-                    cand.append((float(top[y, x]), q[0], q[1], h + turn, sc, kind))
+            c = cv2.matchTemplate(d, w, cv2.TM_CCOEFF_NORMED)
+            c[~np.isfinite(c)] = -1
+            ty, tx = w.shape[0] // 2, w.shape[1] // 2             # score at the middle of the shape
+            z = top[ty:ty + c.shape[0], tx:tx + c.shape[1]]
+            u = c > z
+            z[u] = c[u]
+            who[ty:ty + c.shape[0], tx:tx + c.shape[1]][u] = n
+        lin = np.full(d.shape, -1, np.float32)                       # what fits a plain line as well is one
+        for w in plain:
+            if w.shape[0] < d.shape[0] and w.shape[1] < d.shape[1]:
+                c = cv2.matchTemplate(d, w, cv2.TM_CCOEFF_NORMED)
+                ty, tx = w.shape[0] // 2, w.shape[1] // 2
+                z = lin[ty:ty + c.shape[0], tx:tx + c.shape[1]]
+                np.maximum(z, np.where(np.isfinite(c), c, -1), out=z)
+        top[cv2.dilate(lin, np.ones((3, 3))) > top - .04] = -1
+        peak = (top > .66) & (top >= cv2.dilate(top, np.ones((9, 15))))
+        for y, x in zip(*np.nonzero(peak)):
+            kind, sc, turn, w, tail = bank[who[y, x]]
+            c, rw = x - w.shape[1] // 2 + tail[0], y - w.shape[0] // 2 + tail[1]
+            k = int(np.clip(x, 0, len(P) - 1))
+            h = math.atan2(D[k, 1], D[k, 0])
+            off, al = t[0] - rw * .2, (c - x) * .2
+            q = P[k] + D[k] * al + np.array([-D[k, 1], D[k, 0]]) * off
+            cand.append((float(top[y, x]), q[0], q[1], h + turn, sc, kind))
     cand.sort(reverse=True)
     out, done = [], np.zeros((0, 4))
     for c0, x, y, h, sc, kind in cand:
@@ -265,6 +259,8 @@ def _arrow(field, shapes, x, y, h, sc, kind):
     v, x, y, h = p.fit(sh, x, y, h, (.2, .1))
     head = sh.u > 3.7 * sc
     if v < .63 or ncc(p.shape(sh, x, y, h)[head], sh.t[head]) < HEAD - .2:       # a dash, mostly
+        return None
+    if v < ncc(p.shape(sh, x, y, h), np.clip((.13 - np.abs(sh.v)) / .1 + .5, 0, 1)) + .02:
         return None
     best = {}
     for o in ARROWS:
@@ -550,6 +546,236 @@ def triangles(field, axes, rows):
     return out
 
 
+# ---------------------------------------------------------------------- wide strokes
+STROKES = 16           # directions of the search for wide strokes
+
+
+def _stroke_bank():
+    """[(direction, picture at 0.2 m)] of a metre of a stroke BAR wide with the asphalt on both sides; its ends are left open."""
+    out, k = [], 4
+    g = (np.arange(-4 * k, 4 * k + k) - k / 2 + .5) * .2 / k
+    X, Y = np.meshgrid(g, -g)
+    for i in range(STROKES):
+        a = math.pi * i / STROKES
+        u, v = X * math.cos(a) + Y * math.sin(a), -X * math.sin(a) + Y * math.cos(a)
+        on = np.clip((BAR / 2 + .05 - np.abs(v)) / .1, 0, 1)
+        w = np.where((np.abs(u) < .55) & (np.abs(v) < .7), 1.0, 0.0)
+        out.append((a, *(cv2.resize(q.astype(np.float32), None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) for q in (on, w))))
+    return out
+
+
+def segments(field):
+    """[(middle, direction, length, score, share painted)] of the strokes about BAR wide, broken ones too."""
+    bank, out = _stroke_bank(), []
+    for c, r, m, p in windows(field.cv, 30.0, 6.0):
+        a, q, col = field.window(c - p, r - p, c + m + p, r + m + p)
+        d = contrast(a, q)
+        d[(q < 128) | (col > 0)] = 0
+        d = cv2.resize(d, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA)
+        if (d > .1).sum() < 8:
+            continue
+        S = np.zeros((STROKES, *d.shape), np.float32)
+        for k, (_, on, w) in enumerate(bank):
+            n = float(w.sum())
+            z = on * w - float((on * w).sum()) / n * w
+            m1, m2 = cv2.filter2D(d, -1, w) / n, cv2.filter2D(d * d, -1, w) / n
+            S[k] = cv2.filter2D(d, -1, z) / np.sqrt(np.maximum(m2 - m1 * m1, 3e-4) * n * float((z * z).sum()))
+        top, who = S.max(0), S.argmax(0)
+        top[d < .08] = 0
+        live = top > .72
+        Y, X = np.nonzero(live)
+        for i in np.argsort(-top[Y, X]):
+            y, x = Y[i], X[i]
+            if not live[y, x]:
+                continue
+            k, P = int(who[y, x]), np.array([x, y], float)
+            for _ in range(2):                                            # the line through what continues the stroke
+                b = math.pi * k / STROKES if isinstance(k, int) else k
+                v = np.array([math.cos(b), -math.sin(b)])
+                s = np.arange(-40, 41) * .75                              # 0.15 m
+                w = np.array([v[1], -v[0]])
+                o = np.arange(-1.5, 1.6, .5)
+                n = int(round(b / math.pi * STROKES)) % STROKES
+                F = np.maximum(S[n], .9 * np.maximum(S[n - 1], S[(n + 1) % STROKES]))
+                G = P[None, None] + s[:, None, None] * v + o[None, :, None] * w
+                e = cv2.remap(F, G[..., 0].astype(np.float32), G[..., 1].astype(np.float32), cv2.INTER_LINEAR)
+                e *= cv2.remap(d, G[..., 0].astype(np.float32), G[..., 1].astype(np.float32), cv2.INTER_LINEAR) > .05
+                on = e.max(1) > .5
+                i0 = i1 = 40
+                while i0 > 0 and on[max(i0 - 6, 0):i0].any():
+                    i0 -= 1
+                while i1 < 80 and on[i1 + 1:i1 + 7].any():
+                    i1 += 1
+                if i1 - i0 < 4:
+                    break
+                h = np.arange(i0, i1 + 1)
+                h = h[on[h]]
+                off = o[e[h].argmax(1)]
+                if len(h) < 4:
+                    break
+                g = np.polyfit(s[h], off, 1, w=e[h].max(1)) if np.ptp(s[h]) > 8 else np.array([0, np.average(off)])
+                mid = (s[i0] + s[i1]) / 2
+                P = P + v * mid + w * (g[0] * mid + g[1])
+                v = v + w * g[0]
+                k = float(math.atan2(-v[1], v[0]) % math.pi)
+            L = (s[i1] - s[i0]) * .2
+            v = np.array([math.cos(k * math.pi / STROKES if isinstance(k, int) else k), math.sin(k * math.pi / STROKES if isinstance(k, int) else k)])
+            e = P - np.column_stack([X, Y])
+            near = np.abs(e @ np.array([v[1], v[0]])) < 1.6
+            near &= np.abs(e @ np.array([v[0], -v[1]])) < L / .4 + 2
+            live[Y[near], X[near]] = False
+            live[y, x] = False
+            px, py = c - p + (P[0] + .5) * 2, r - p + (P[1] + .5) * 2
+            if L > .6 and c <= px < c + m and r <= py < r + m:
+                h = np.arange(i0, i1 + 1)
+                out.append((np.array([field.cv.x0 + px * PX, field.cv.y1 - py * PX]), v, float(L), float(top[y, x]), float(on[h].mean())))
+    return out
+
+
+def worn(field, axes, half=1.0):
+    """[(middle, direction, length, share painted, contrast)] of the stop lines across the roads that tyres have broken up: a row of
+    chunks, square to the road or a little askew, with the asphalt before and behind it."""
+    out, cv = [], field.cv
+    for X, T, hw in _pieces(axes, cv):
+        r = _strips(field, X, T, float(hw.max()) + half)
+        if r is None or r[0].shape[1] < 25 or r[0].shape[0] < 14:
+            continue
+        d, P, D, t = r
+        i = ((P[:, 0] - D[:, 1] * t[:, None] - cv.x0) / PX).astype(int).clip(0, cv.w - 1)
+        j = ((cv.y1 - P[:, 1] - D[:, 0] * t[:, None]) / PX).astype(int).clip(0, cv.h - 1)
+        q = cv.q[j, i]
+        bad = ((q & 127) < 50) & (d < .08) | (q < 128)
+        if field.color is not None:
+            c = field.color[j, i] > 0
+            bad |= cv2.dilate(c.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        k = np.arange(d.shape[0]) - d.shape[0] // 2
+        for skew in (0, -12, 12, -24, 24):
+            sh = np.round(k * math.tan(math.radians(skew))).astype(int)
+            col = (np.arange(d.shape[1]) + sh[:, None]).clip(0, d.shape[1] - 1)
+            e = np.take_along_axis(d, col, 1)
+            b = np.take_along_axis(bad, col, 1).astype(np.float32)
+            m = cv2.blur(e, (3, 1))
+            s = [np.roll(cv2.blur(e, (3, 1)), g, 1) for g in (5, -5)]
+            R = m - np.maximum(*s)
+            on = (cv2.dilate(R, np.ones((1, 3), np.uint8)) > .055).astype(np.float32) * (1 - b)
+            n = 15                                                       # 3 m
+            share = cv2.boxFilter(on, -1, (1, n), borderType=cv2.BORDER_CONSTANT)
+            blind = cv2.boxFilter(cv2.blur(b, (9, 1)), -1, (1, n), borderType=cv2.BORDER_CONSTANT)
+            val = np.where(blind < .12, share, 0) + .5 * cv2.boxFilter(R.clip(0, .2), -1, (1, n), borderType=cv2.BORDER_CONSTANT)
+            pk = (share > .72) & (blind < .12) & (val >= cv2.dilate(val, np.ones((d.shape[0], 11), np.uint8)))
+            for y, x in zip(*np.nonzero(pk)):
+                a = z = y
+                line = on[:, x]
+                while a > 0 and line[max(a - 5, 0):a].any() and line[max(a - 8, 0):a].mean() > .4:
+                    a -= 1
+                while z < len(line) - 1 and line[z + 1:z + 6].any() and line[z + 1:z + 9].mean() > .4:
+                    z += 1
+                g = np.arange(a, z + 1)
+                w = R[g, x].clip(0)
+                if len(g) < 13 or line[g].mean() < .7:
+                    continue
+                E = [P[col[y2, x]] + np.array([-D[col[y2, x], 1], D[col[y2, x], 0]]) * t[y2] for y2 in (a, z)]
+                v = E[1] - E[0]
+                L = float(np.hypot(*v))
+                out.append(((E[0] + E[1]) / 2, v / L, L, float(line[g].mean()), float(w.mean())))
+    out.sort(key=lambda r: -r[3] * min(r[2], 6) * r[4])
+    keep = []
+    for r in out:
+        if not any(np.hypot(*(r[0] - o[0])) < 2.5 for o in keep):
+            r = _chunks(field, *r[:3])
+            while r:                                                     # across the next lane as well
+                more = [w for w in (_chunks(field, r[0], r[1], r[2] + g) for g in (2, 4, 7)) if w and w[2] > r[2] + .5]
+                if not more or r[2] > 16:
+                    break
+                r = max(more, key=lambda w: w[2])
+            if r and _across(axes, r[0], r[1], r[2]) and _junction(axes, r[0]) and _open_sides(field, *r[:3]):
+                keep.append(r)
+    return keep
+
+
+def _across(axes, m, d, L):
+    """The bar at m along d lies across the roads there, not along one of them as the outline of an island does."""
+    near = axes.kd.query_ball_point(m, max(L / 2, 3.5)) or axes.kd.query_ball_point(m, 7.0)
+    c = np.abs(axes.T[near] @ d) if near else np.ones(1)
+    return c.min() < .45 and np.median(c) < .6 and abs(axes.T[axes.kd.query(m)[1]] @ d) < .8
+
+
+def _clean(axes, m, d, L):
+    """A good bar at a junction, where the nearest axis can be that of a turn along the bar: some road crosses it squarely."""
+    near = axes.kd.query_ball_point(m, L / 2 + 4)
+    return bool(near) and np.abs(axes.T[near] @ d).min() < .2
+
+
+def _junction(axes, m, reach=25.0):
+    """Another road meets this one near m."""
+    near = np.array(axes.kd.query_ball_point(m, reach), int)
+    if not len(near):
+        return False
+    k = near[np.argmin(((axes.X[near] - m) ** 2).sum(1))]
+    return bool(((axes.road[near] != axes.road[k]) & (np.abs(axes.T[near] @ axes.T[k]) < .85)).any())
+
+
+def _open_sides(field, m, d, L):
+    """Asphalt before and behind the bar, all along."""
+    n = np.array([-d[1], d[0]])
+    s = np.linspace(-.45, .45, 15) * L
+    ok = [field.cv.quality(*(m + d * s[:, None] + n * t).T) for t in (-1.0, 1.0)]
+    return min((o & r).mean() for o, r in ok) >= .75
+
+
+def _chunks(field, m, d, L):
+    """The broken stop line at m along d, set right in the photo: (middle, direction, length, share, contrast), or None."""
+    p = Patch(field, *m, L / 2 + 3)
+    raw = p.raw.astype(np.float32) / 45
+    s, t = np.arange(-L / 2 - .6, L / 2 + .61, .1), np.arange(-1.6, 1.61, .1)
+    best = None
+    for da in np.radians(np.arange(-14, 15, 2)):
+        v = np.array([d[0] * math.cos(da) - d[1] * math.sin(da), d[0] * math.sin(da) + d[1] * math.cos(da)])
+        n = np.array([-v[1], v[0]])
+        X, Y = (m[k] + v[k] * s[:, None] + n[k] * t for k in (0, 1))
+        e = cv2.remap(raw, ((X - p.x0) / PX - .5).astype(np.float32), ((p.y1 - Y) / PX - .5).astype(np.float32), cv2.INTER_LINEAR)
+        core = np.abs(s) <= L / 2 - .1
+        f = np.array([e[:, k:k + 5].mean(1) - np.maximum(e[:, k - 5:k - 2].mean(1), e[:, k + 7:k + 10].mean(1)) for k in range(6, 22)]).T
+        z = np.clip(f[core], -.05, .2).mean(0)
+        k = int(z.argmax())
+        if best is None or z[k] > best[0]:
+            best = (float(z[k]), v, n, t[k + 6 + 2], e, f[:, max(k - 3, 0):k + 4].max(1), k + 6)      # the chunks have slid a little
+    z, v, n, off, e, f, k = best
+    on = f > .055
+    ok = np.flatnonzero(on & (np.abs(s) < L / 2 + .7))
+    if z < .05 or len(ok) < 20:
+        return None
+    a, b = ok[0], ok[-1]
+    while b - a > 24 and on[a:a + 18].mean() < .6:                       # specks beyond its ends
+        a += 1 + int(on[a + 1:].argmax())
+    while b - a > 24 and on[b - 17:b + 1].mean() < .6:
+        b -= 1 + int(on[:b][::-1].argmax())
+    side = [np.median(e[a:b + 1, max(k - 6, 0):k - 2], 1), np.median(e[a:b + 1, k + 7:k + 11], 1)]
+    pr = np.median(e[a:b + 1][on[a:b + 1]], 0)
+    pr = pr - (np.median(pr[max(k - 6, 0):k - 2]) + np.median(pr[k + 7:k + 11])) / 2
+    level = float(pr[k:k + 5].max())
+    wide = float((pr[k - 3:k + 8] / max(level, 1e-3)).clip(0, 1).sum() * .1)
+    skew = abs(float(np.median(side[0]) - np.median(side[1])))            # the same asphalt before and behind: no shade, no patch
+    rough = max(float(np.percentile(q, 85) - np.percentile(q, 15)) for q in side)
+    if level < .09 or level > .6 or min(np.median(q) for q in side) < DARK or not .33 < wide < (.78 if on[a:b + 1].mean() > .95 else .92) or skew > .45 * level or rough > max(1.1 * level, .12) or on[a:b + 1].mean() < .62 or (b - a) * .1 < 2.4:
+        return None
+    return m + n * off + v * (s[a] + s[b]) / 2, v, float(s[b] - s[a] + .1), float(on[a:b + 1].mean()), level
+
+
+def _pieces(axes, cv, length=1600):
+    """(X, T, half) of the AI roads inside the canvas, 400 m at a time."""
+    cuts = np.flatnonzero(np.r_[True, axes.road[1:] != axes.road[:-1], True])
+    for a, b in itertools.pairwise(cuts):
+        X = axes.X[a:b]
+        inside = (X[:, 0] > cv.x0 - 5) & (X[:, 0] < cv.x1 + 5) & (X[:, 1] > cv.y0 - 5) & (X[:, 1] < cv.y1 + 5)
+        ed = np.flatnonzero(np.diff(np.r_[0, inside.astype(int), 0]))
+        for i, j in zip(ed[::2], ed[1::2]):
+            if j - i >= 32:
+                for m in range(i, j, length):
+                    e = min(m + length + 40, j)
+                    yield X[m:e], axes.T[a:b][m:e], axes.half[a:b][m:e]
+
+
 # ---------------------------------------------------------------------- bars
 def _rect(m, d, L, w=BAR):
     n = np.array([-d[1], d[0]])
@@ -608,35 +834,48 @@ def _straight(Q):
     return _straight(Q[:k]) + _straight(Q[k:])
 
 
+def _side_by_side(a, b):
+    """Bars (middle, direction, length, ...) that can be neighbours in one hatched area: parallel, a gap apart, facing each other."""
+    v = b[0] - a[0]
+    gap = abs(v[1] * a[1][0] - v[0] * a[1][1])
+    return abs(a[1] @ b[1]) > .975 and .8 < gap < 3.6 and abs(v @ a[1]) < .5 * (a[2] + b[2]) + 1.2 * gap
+
+
+def _arms(a, b):
+    """The two bars are the arms of a chevron: they meet at one end."""
+    if abs(a[1] @ b[1]) > .85 or abs(a[1] @ b[1]) < .1 or np.hypot(*(a[0] - b[0])) > (a[2] + b[2]) / 2 + 1:
+        return False
+    e = [[r[0] + g * r[1] * r[2] / 2 for g in (1, -1)] for r in (a, b)]
+    return min(np.hypot(*(p - q)) for p in e[0] for q in e[1]) < .9
+
+
 def bars(field, traces, axes, taken):
     """(stop lines, hatching bars): [corners (4, 2)] each. taken: places of other signs."""
-    B = []
-    for g, (w, warm, red, top, thing) in traces:
-        if not .33 < w < .8 or thing > .5 or warm > .1 or top < .1:
-            continue
-        for a, b in _straight(g[:, :2]):
-            r = _bar(field, a, b)
-            if r and .34 < r[3] < .78 and r[4] > .6 and r[2] > .9:
-                B.append(r)
+    B, T = [], np.array(taken).reshape(-1, 2)
+    ends = [q for g, (w, warm, red, top, thing) in traces if .33 < w < .8 and thing <= .5 and warm <= .1 and top >= .1 for q in _straight(g[:, :2])]
+    ends += [(m - v * L / 2, m + v * L / 2) for m, v, L, *_ in segments(field) if .6 < L < 9]
+    for a, b in ends:
+        r = _bar(field, a, b)
+        if r and .34 < r[3] < .78 and r[4] > .6 and r[2] > .75:
+            B.append(r)
     B.sort(key=lambda r: -r[2])
     keep = []
     for r in B:
         if not any(abs((r[0] - q[0]) @ np.array([-q[1][1], q[1][0]])) < .4 and abs((r[0] - q[0]) @ q[1]) < (r[2] + q[2]) / 2 and abs(r[1] @ q[1]) > .9 for q in keep):
             keep.append(r)
-    if not keep:
-        return [], []
-    M, D, L = np.array([r[0] for r in keep]), np.array([r[1] for r in keep]), np.array([r[2] for r in keep])
-    # bars side by side, evenly spaced and parallel: a hatched area
-    group = [[] for _ in keep]
-    for i, j in cKDTree(M).query_pairs(6.0):
-        v = M[j] - M[i]
-        c = abs(D[i] @ D[j])
-        n = np.array([-D[i][1], D[i][0]])
-        gap = abs(v @ n)
-        if c > .985 and .8 < gap < 3.6 and abs(v @ D[i]) < .5 * (L[i] + L[j]) + 1.2 * gap:
-            group[i].append(j)
-            group[j].append(i)
-    hatch, stops, seen = [], [], set()
+    free = lambda m, d: not len(T) or np.hypot(*(T - m).T).min() > d
+    keep = [r for r in keep if free(r[0], .8)]
+    bars.debug = keep
+    group, arm = [[] for _ in keep], [[] for _ in keep]
+    if len(keep) > 1:
+        for i, j in cKDTree(np.array([r[0] for r in keep])).query_pairs(6.0):
+            if _side_by_side(keep[i], keep[j]):
+                group[i].append(j)
+                group[j].append(i)
+            elif _arms(keep[i], keep[j]):
+                arm[i].append(j)
+                arm[j].append(i)
+    hatch, stops, seen, used = [], [], set(), []
     for i in range(len(keep)):
         if i in seen:
             continue
@@ -648,55 +887,172 @@ def bars(field, traces, axes, taken):
             seen.add(k)
             G.append(k)
             todo += group[k]
-        if len(G) >= 3:
-            d = (D[G] * np.sign(D[G] @ D[G[0]])[:, None]).sum(0)
-            d /= np.hypot(*d)
-            n = np.array([-d[1], d[0]])
-            off = np.sort((M[G] - M[G[0]]) @ n)
-            gap = np.diff(off)
-            gap = gap[gap > .4]
-            if len(gap) >= 2 and np.std(gap / np.round(gap / np.median(gap)).clip(1)) < .18 * np.median(gap):
-                hatch += [_rect(M[k], d, L[k]) for k in G]
-            continue
+        if len(G) >= 3 or len(G) == 2 and max(keep[k][2] for k in G) < 5 and any(b in group[a] for a in arm[G[0]] for b in arm[G[1]]):
+            H = _hatched(field, [keep[k] for k in G], axes, min(len(G), 3))
+            hatch += H
+            used += [keep[k] for k in G] if H else []
+            if H:
+                continue
         if len(G) > 1:
+            i = max(G, key=lambda k: keep[k][2])                         # a good bar with something beside it
+            if keep[i][2] < 4:
+                continue
+        m, d, L, w, sc = keep[i][:5]
+        if 2.4 < L < 13 and sc > .7 and .4 < w < .72 and (_across(axes, m, d, L) or L > 4 and sc > .8 and not arm[i] and _clean(axes, m, d, L)) and free(m, 1.5) and _open_sides(field, m, d, L) and _chunks(field, m, d, L):
+            stops.append((m, d, L))
+    old = list(stops)
+    for m, d, L, share, _ in worn(field, axes):
+        on = m + d * np.linspace(-.5, .5, 9)[:, None] * L
+        if any(_side_by_side((m, d, L), u) or np.hypot(*(on - u[0]).T).min() < .8 for u in used) or \
+                len(T) and sum(np.hypot(*(T - q).T).min() < .9 for q in on) > 2:
             continue
-        near = axes.kd.query_ball_point(M[i], max(L[i] / 2, 2.5)) or axes.kd.query_ball_point(M[i], 7.0)
-        if not near or np.abs(axes.T[near] @ D[i]).min() > .9 or not 2.4 < L[i] < 13 or keep[i][4] < .7 or not .4 < keep[i][3] < .72:
+        same = [u for u in old if abs(u[1] @ d) > .95 and np.hypot(*(on - u[0]).T).min() < 1.2]
+        if same:
+            if L < max(u[2] for u in same) + 2:
+                continue
+            stops = [u for u in stops if not any(u is v for v in same)]
+        elif share > .97:                                                # whole, and yet no good bar: something else
             continue
-        if any(np.hypot(*(M[i] - t)) < 1.5 for t in taken):
-            continue
-        # asphalt on both sides, all along
-        n = np.array([-D[i][1], D[i][0]])
-        s = np.linspace(-.45, .45, 15) * L[i]
-        ok = [field.cv.quality(*(M[i] + D[i] * s[:, None] + n * t).T) for t in (-1.0, 1.0)]
-        if min((o & r).mean() for o, r in ok) < .75:
-            continue
-        stops.append(_rect(M[i], D[i], L[i]))
-    return stops, hatch
+        stops.append((m, d, L))
+    return [_rect(*r) for r in stops], hatch
+
+
+def _hatched(field, G, axes, least):
+    """The bars G of a hatched area set in order: one direction, even gaps, their ends on a smooth outline; [] if they are none."""
+    d = sum(r[1] * np.sign(r[1] @ G[0][1]) * r[2] for r in G)
+    d /= np.hypot(*d)
+    n = np.array([-d[1], d[0]])
+    o = G[0][0]
+    G = sorted(G, key=lambda r: (r[0] - o) @ n)
+    off = np.array([(r[0] - o) @ n for r in G])
+    gap = np.diff(off)
+    if (gap < .4).any():                                                 # two on the same row: the longer one
+        G = [r for k, r in enumerate(G) if not any(abs(off[k] - off[q]) < .4 and (G[q][2], q) > (r[2], k) for q in range(len(G)))]
+        off = np.array([(r[0] - o) @ n for r in G])
+        gap = np.diff(off)
+    if len(G) < least:
+        return []
+    mid = np.concatenate([(a[0] + b[0]) / 2 + d * np.linspace(-.2, .2, 5)[:, None] * min(a[2], b[2]) for a, b in itertools.pairwise(G)])
+    open_, road = field.cv.quality(*mid.T)
+    if (open_ & road).mean() < .7:                                       # asphalt between them
+        return []
+    i = axes.kd.query(np.array([r[0] for r in G]))[1]
+    if np.median(np.abs(axes.T[i] @ d)) > .965:                          # lane lines beside each other
+        return []
+    if np.median(field.cv.sample(field.cv.lg, *mid.T)) / 45 < DARK and np.median([r[4] for r in G]) < .85:
+        return []
+    if np.median([r[2] for r in G]) < 1.7:                               # short ones only between two outlines (else a bus or bicycle sign)
+        hit = []
+        for r in G:
+            p = Patch(field, *r[0], 3.0)
+            for g in (1, -1):
+                e = [r[0] + g * d * (r[2] / 2 - .1 + t) + n * u for t in (-.15, 0, .15) for u in (.55, -.55)]
+                hit.append(p.at(*np.array(e).T).max() > .5 * r[5])
+        if np.mean(hit) < .5:
+            return []
+    if len(gap) >= 2:
+        pitch = np.median(gap)
+        for _ in range(3):
+            i = np.r_[0, np.cumsum(np.round(gap / pitch).clip(1))]
+            c = np.polyfit(i, off, 1)
+            pitch = c[0]
+        miss = off - np.polyval(c, i)
+        if np.abs(miss).max() > .3 * pitch or np.sqrt((miss ** 2).mean()) > .16 * pitch:
+            return []
+        off = np.where(np.abs(miss) < .2, np.polyval(c, i), off)
+    ends = np.array([[(r[0] - o) @ d - r[2] / 2, (r[0] - o) @ d + r[2] / 2] for r in G])
+    if len(G) >= 4:
+        for k in (0, 1):
+            f = np.polyval(np.polyfit(off, ends[:, k], 1 if len(G) < 6 else 2), off)
+            ends[:, k] = np.where(np.abs(f - ends[:, k]) < .25, f, ends[:, k])
+    return [_rect(o + n * a + d * e.mean(), d, float(np.ptp(e))) for a, e in zip(off, ends)]
 
 
 # ----------------------------------------------------------------------
-def symbols(canvas, traces, lines, axes):
-    """The "polys" of the data file: [{"c", "t", "p"}]."""
+KINDS = ["arrow", "row", "triangle", "stop", "hatch"]
+AREA, ROUND = 500.0, 25.0            # m: the canvas is read in squares of AREA, with ROUND of what lies about them
+
+
+class _View:
+    """A square of the canvas and the axes in it, with the same names as the whole ones."""
+    def __init__(self, cv, axes, c0, r0, c1, r1):
+        self.x0, self.y1 = cv.x0 + c0 * PX, cv.y1 - r0 * PX
+        self.w, self.h = c1 - c0, r1 - r0
+        self.x1, self.y0 = self.x0 + self.w * PX, self.y1 - self.h * PX
+        t = np.s_[r0:r1, c0:c1]
+        self.lg, self.q = np.array(cv.lg[t]), np.array(cv.q[t])
+        color = getattr(cv, "color", None)
+        self.color = None if color is None else np.array(color[t])
+        on = ((axes.X > [self.x0 - 10, self.y0 - 10]) & (axes.X < [self.x1 + 10, self.y1 + 10])).all(1)
+        # a road that leaves the square and comes back counts as two
+        run = np.flatnonzero(on)
+        self.X, self.T, self.half = axes.X[on], axes.T[on], axes.half[on]
+        self.road = np.r_[0, np.cumsum((np.diff(run) > 1) | (np.diff(axes.road[on]) != 0))] if len(run) else run
+        self.name = axes.road[on]
+        self.kd = cKDTree(self.X) if len(run) else None
+
+    quality, sample = lp.Canvas.quality, lp.Canvas.sample
+
+
+_G = {}
+
+
+def _area(a):
+    """What lies in the square a: [(kind of sign, data, middle)]."""
+    c, r = a
+    cv, axes, traces, at = _G["now"]
+    n, p = int(AREA / PX), int(ROUND / PX)
+    if not (cv.q[r:r + n:8, c:c + n:8] > 127).any():
+        return []
+    v = _View(cv, axes, max(c - p, 0), max(r - p, 0), min(c + n + p, cv.w), min(r + n + p, cv.h))
+    if v.kd is None:
+        return []
+    near = ((at > [v.x0, v.y0]) & (at < [v.x1, v.y1])).all(1)
+    out = _read(v, [traces[k] for k in np.flatnonzero(near)], v)
+    x0, y1 = cv.x0 + c * PX, cv.y1 - r * PX
+    return [o for o in out if x0 <= o[2][0] < x0 + AREA and y1 - AREA < o[2][1] <= y1]
+
+
+def _read(canvas, traces, axes):
     f = Field(canvas)
     A = arrows(f, axes)
     rows = teeth(f, axes)
     tri = triangles(f, axes, rows)
-    taken = [np.array([a[2] + u * math.cos(a[4]), a[3] + u * math.sin(a[4])]) for a in A for u in (1, 3, 5)] + [np.array([t[0], t[1]]) for t in tri] + \
-        [c for r in rows for c in r[0]]
+    taken = [np.array([a[2] + u * math.cos(a[4]), a[3] + u * math.sin(a[4])]) for a in A for u in (1, 3, 5)] + \
+        [np.array([t[0] + u * math.cos(t[2]), t[1] + u * math.sin(t[2])]) for t in tri for u in (1, 2, 3.4)] + [c for r in rows for c in r[0]]
     stops, hatch = bars(f, traces, axes, taken)
-    out = []
+    stops = [p for p in stops if all(np.hypot(*(p.mean(0) - t[:2])) > 5.5 for t in tri)]      # who gives way has no stop line
+    return [("arrow", a, a[2:4]) for a in A] + [("row", r, r[0].mean(0)) for r in rows] + [("triangle", t, t[:2]) for t in tri] + \
+        [("stop", p, p.mean(0)) for p in stops] + [("hatch", p, p.mean(0)) for p in hatch]
+
+
+def symbols(canvas, traces, lines, axes, procs=1):
+    """The "polys" of the data file: [{"c", "t", "p"}]. procs: how many squares are read at the same time."""
+    n = int(AREA / PX)
+    todo = [(c, r) for r in range(0, canvas.h, n) for c in range(0, canvas.w, n)]
+    _G["now"] = canvas, axes, traces, np.array([t[0][len(t[0]) // 2][:2] for t in traces]).reshape(-1, 2)
+    if procs > 1 and len(todo) > 1:
+        with get_context("fork").Pool(procs) as pool:
+            found = pool.map(_area, todo, chunksize=1)
+    else:
+        found = [_area(a) for a in todo]
+    _G.clear()
+    out, was = [], []
     add = lambda t, P, c="w": out.append({"c": c, "t": t, "p": [[round(float(x), 2), round(float(y), 2)] for x, y in P]})
-    for kind, sc, x, y, a, v, yellow in A:
-        add("arrow", place(np.asarray(ARROWS[kind]) * sc, x, y, a), "y" if yellow else "w")
-    for r in rows:
-        for t in tooth_polys(r):
-            add("tooth", t)
-    for x, y, a, sc, v in tri:
-        for h in GIVE:
-            add("triangle", place(np.asarray(h) * sc, x, y, a))
-    for t, S_ in (("stop", stops), ("hatch", hatch)):
-        for p in S_:
-            add(t, p)
-    symbols.debug = {"arrows": A, "rows": rows, "triangles": tri, "stops": stops, "hatch": hatch}
+    for t, s, m in sorted(itertools.chain(*found), key=lambda o: KINDS.index(o[0])):
+        if any(t == o and math.hypot(m[0] - p[0], m[1] - p[1]) < .4 for o, p in was[-400:]):      # seen from two squares
+            continue
+        was.append((t, m))
+        if t == "arrow":
+            kind, sc, x, y, a, _, yellow = s
+            add(t, place(np.asarray(ARROWS[kind]) * sc, x, y, a), "y" if yellow else "w")
+        elif t == "row":
+            for q in tooth_polys(s):
+                add("tooth", q)
+        elif t == "triangle":
+            for h in GIVE:
+                add(t, place(np.asarray(h) * s[3], *s[:3]))
+        else:
+            add(t, s)
+    symbols.debug = {k: [o[1] for o in itertools.chain(*found) if o[0] == k] for k in KINDS}
     return out
