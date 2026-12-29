@@ -260,6 +260,7 @@ class Canvas:
         self.w, self.h = int(round((self.x1 - self.x0) / PX)), int(round((self.y1 - self.y0) / PX))
         self.lg = np.memmap(os.path.join(folder, "lg.bin"), np.uint8, "w+", shape=(self.h, self.w))
         self.q = np.memmap(os.path.join(folder, "q.bin"), np.uint8, "w+", shape=(self.h, self.w))
+        self.color = np.memmap(os.path.join(folder, "color.bin"), np.uint8, "w+", shape=(self.h, self.w))     # 1 yellow, 2 orange
 
     def put(self, P, col, row, road):
         """The inner part of window P whose first pixel lies at (col, row)."""
@@ -270,6 +271,7 @@ class Canvas:
         self.lg[s] = (P.lg * 45)[i].clip(0, 255).astype(np.uint8)
         smooth = np.abs(P.lg - P.bg) < .7
         self.q[s] = (np.where(P.thing, 0, P.grey) * smooth * 120)[i].astype(np.uint8) + 128 * road[i].astype(np.uint8)
+        self.color[s] = np.where(P.warm > .13, np.where(P.red < .16, 1, 2), 0)[i].astype(np.uint8)
 
     def quality(self, X, Y):
         """(asphalt lies open, it is road) at the level points X, Y."""

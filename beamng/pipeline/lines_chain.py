@@ -657,11 +657,14 @@ def without(lines, polys, reach=.3):
         for a, b in r["on"]:
             s = np.linspace(a, b, max(int((b - a) / .1), 2))
             X = np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)])
-            hit = np.zeros(len(s), bool)
+            hit, inside = np.zeros(len(s), bool), np.zeros(len(s), bool)
             for k in set(sum(kd.query_ball_point(X[::5], size.max() + reach), [])):
                 near = np.hypot(*(X - shapes[k].mean(0)).T) < size[k] + reach
                 if near.any():
-                    hit[near] |= path[k].contains_points(X[near], radius=reach) | path[k].contains_points(X[near], radius=-reach)
+                    v = path[k].contains_points(X[near], radius=reach) | path[k].contains_points(X[near], radius=-reach)
+                    (hit if polys[k]["t"] == "arrow" else inside)[near] |= v
+            if inside.mean() > .6:                         # a bar or the side of a tooth; an outline only touches its bars
+                continue
             e = np.flatnonzero(np.diff(np.r_[0, (~hit).astype(int), 0]))
             on += [[round(float(s[i]), 2), round(float(s[j - 1]), 2)] for i, j in zip(e[::2], e[1::2]) if s[j - 1] - s[i] > .4]
         if on:

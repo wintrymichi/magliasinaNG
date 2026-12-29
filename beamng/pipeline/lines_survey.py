@@ -122,7 +122,7 @@ def one(a):
     m = cv2.dilate(m, np.ones((7, 7), np.uint8))
     o = np.zeros_like(m)
     G["isl"].fill(o, x0, y1)
-    m[o > 0] = 0
+    m[cv2.erode(o, np.ones((7, 7), np.uint8)) > 0] = 0             # the painted outline of an island lies at its kerb
     # only the rectangle with roads, whole metres
     ys, xs = np.flatnonzero(m[p:-p, p:-p].any(1)), np.flatnonzero(m[p:-p, p:-p].any(0))
     if not len(ys):
@@ -156,22 +156,13 @@ def flights(tiles):
     return "+".join(y[0][0] for y in years if y)
 
 
-def export_plain(R):
-    """lines_chain.export, where there is none yet."""
-    out = []
-    for r in R:
-        if not r["orange"]:
-            out.append({"c": "wy"[r["yellow"]], "w": round(r["w"], 2), "k": "dash" if any(k for *_, k in r["pieces"]) else "solid",
-                        "p": np.round(r["C"], 2).tolist(), "on": [[round(float(a), 2), round(float(b), 2)] for a, b, _ in r["pieces"]]})
-    return out
-
-
 def survey(root, zone, box=None, procs=4, keep=None, log=print):
     """The data of a level; keep: a folder for the pieces and the canvas (trials)."""
     import pickle
     import area
     import lines_chain as lc
     import lines_photo as lp
+    import lines_symbols
     import ortho10
     import config
     t = time.time()
@@ -214,18 +205,13 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         say(f"{len(R):,} lines")
         if keep:
             pickle.dump(R, open(os.path.join(keep, "l.pkl"), "wb"))
-        try:
-            from lines_symbols import symbols
-        except ImportError:
-            symbols = None
-            print("::warning::no lines_symbols: arrows, bars and teeth are left out", flush=True)
-        S = symbols(cv, T, R, A) if symbols else []
+        S = lines_symbols.symbols(cv, T, R, A)
         say(f"{len(S):,} symbols")
     seen = seen[::-1]                                      # row 0 = south
     ys, xs = np.flatnonzero(seen.any(1)), np.flatnonzero(seen.any(0))
     a, b = (int(ys[0]), int(xs[0])) if len(ys) else (0, 0)
     seen = seen[a:ys[-1] + 1, b:xs[-1] + 1] if len(ys) else seen[:1, :1]
-    out = {"zone": zone, "photo": flights(tiles), "lines": getattr(lc, "export", export_plain)(R), "polys": S,
+    out = {"zone": zone, "photo": flights(tiles), "lines": lc.without(lc.export(R), S), "polys": S,
            "seen": pack_mask(seen, x0 - P + b, y0 - P + a)}
     mem = [resource.getrusage(w).ru_maxrss / 2 ** 20 for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN)]
     say(f"{len(out['lines']):,} lines, {int(seen.sum()):,} m2 of open road; peak {mem[0]:.1f} GB, a process {mem[1]:.1f} GB")
