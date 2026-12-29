@@ -10,22 +10,21 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 ## New in this build
 
-- **The places made by hand are easy to find now**: the level starts on the lake front of Lugano, 38 sights are starts of their own (first in the spawn list, with a picture), and the
-  map on M marks them with a picture and a line of text; one click takes the car there. (If you once chose a start yourself, the game keeps yours.)
-- **Go anywhere**: click any place on the map (M) and a button takes the car to the nearest road.
-- **A drive for the first evening**: Lugano to Morcote past seven sights, 13 km, about 18 minutes, no clock. Start it from the map; follow the green line on the minimap.
-- **Trees**: one kind of tree everywhere. The simple far trees are now the game's own models, which thin out by themselves with the distance.
-- **The hill climbs of the Malcantone** are the same ones as in the Malcantone map.
-- **Locarno**: the houses round the station (Muralto) made by hand.
-- **Junctions of dirt roads**: where they meet a paved road the asphalt goes through.
-- **No tree stands in a house** any more, and no roof comes up through the deck of a bridge.
-- **The A2 at Chiasso** is as wide as the real one, with its exit lane.
+Everything of the public version 4, and:
+
+- **Lugano, Paradiso**: the bridge of the ramp towards the motorway no longer hangs over the lane beside it, and has its parapet.
+- **Lugano, Piazza Indipendenza**: the low wall that ran into the crossing is gone. Two thinner ends of walls in other lanes too.
+- **Lugano, lights of Paradiso**: the pit between the road and the paving over the closed ramp is closed.
+- **Five side roads** had a ledge where they meet a bridge: it is now a ramp.
+
+Thanks to supervince07 for the pictures of the three places in Lugano.
 
 ## Not known yet
 
-- The frame rate, first at the new start on the lake front of Lugano: there is about twice as much to draw as at the old start in Magliaso.
-- How the new trees, the map with the sights, the drive and the junctions look and work in the game.
-- The known limitations of the stable version hold here too, but for the junctions of dirt roads and the trees in houses.
+- How these places look and drive in the game: they were checked with measures and renders only.
+- The frame rate at the start on the lake front of Lugano.
+- Four thin posts stand across the driveway of the Ospedale Civico in Lugano (in version 4 too).
+- The known limitations of the stable version hold here too.
 
 Map data © swisstopo, © OpenStreetMap contributors, official cadastral survey (geodienste.ch), buildings register BFS.
 Licence CC BY-NC 4.0.
