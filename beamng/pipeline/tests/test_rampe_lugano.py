@@ -79,3 +79,13 @@ def test_only_in_the_zone_of_lugano(monkeypatch):
         monkeypatch.setattr(config, "ZONE", z)
         monkeypatch.setattr(area, "ZONE", z)
         assert (zone_steps.skip("rampe_lugano") is None) == n
+
+
+def test_the_paving_at_the_lights_of_paradiso_reaches_the_carriageway():
+    p = ra.Rampe()
+    q, z, _ = p.closed[-1]
+    assert q.is_valid
+    for x, y, h in ra.LIGHTS:
+        assert abs(float(z(x, y)) - h - ra.KERB) < 1e-6 and q.distance(shapely.Point(x, y)) < 1e-6
+    for x, y in ((5752.0, 108.0), (5757.0, 113.0), (5761.0, 121.0)):                 # in the pit of the picture, and on the old slabs
+        assert q.contains(shapely.Point(x, y)) and 282.0 < float(z(x, y)) < 283.3

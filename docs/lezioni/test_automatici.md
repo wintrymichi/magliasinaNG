@@ -15,3 +15,5 @@
   add the thread branch to its push branches, push, read the run, then take the branch out again.
 - **`ruff_check.py` passed without ruff (2026-12-25)**: `python -m ruff` with no such module ends with code 1 and prints nothing on stdout, which was
   read as "no findings" ("0 in the baseline", the whole baseline listed as fixed). It stops with an error now: `pip install ruff` first.
+
+- Run the suite in a shell without `MAGLIASO_*` variables and without `PYTHONPATH` (2026-12-29): with a zone set, 12 tests or more fail that have nothing wrong.
