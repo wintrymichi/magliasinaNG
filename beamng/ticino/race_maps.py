@@ -2,9 +2,9 @@
 for the Malcantone's time trials and the Ticino's races alike (michi, 2026-12-26: "entrambi li fai uguali con le mappe
 satellitari").
 
-    python race_maps.py lines <roads.json> <folder holding gameplay/missions/magliaso_pura>
+    python race_maps.py lines <roads.json>
         the roads -> dati/race_lines.json (every race's line, 1 m exact) and the launcher's Assets/malcantone_races.json (the
-        numbers and heights of the Malcantone's five, the format of dati/races.json). The missions are those of a released map
+        numbers and heights of the Malcantone's five, the format of dati/races.json). The missions are the ones of ../dati/missions
     python race_maps.py pictures [id ...]
         dati/race_lines.json + the aerial photo -> the launcher's Assets/races/<id>.jpg. Needs wms.geo.admin.ch, which the
         cloud container does not reach: .github/workflows/race_maps.yml runs it (race_maps_stamp.txt)
@@ -26,7 +26,6 @@ LINES = os.path.join(HERE, "dati", "race_lines.json")
 ASSETS = os.path.join(HERE, "..", "launcher", "Assets")
 MALCANTONE = os.path.join(ASSETS, "malcantone_races.json")
 PICTURES = os.path.join(ASSETS, "races")
-KINDS = {"001": "climb", "002": "climb", "003": "climb", "004": "rally", "005": "rally"}
 
 E0, N0, K = 2710830.0, 1094360.0, 1.0001374973449562       # LV95 of the level's frame (worldmap.py, pipeline/config.py)
 WMS = "https://wms.geo.admin.ch/"
@@ -42,7 +41,7 @@ QUALITY = 78
 
 
 # ------------------------------------------------------------------ the lines
-def make_lines(roads_path, root):
+def make_lines(roads_path):
     P, graph = races._pipeline(), races.Graph(races.read_roads(roads_path))
     out, malcantone = {}, []
 
@@ -52,15 +51,14 @@ def make_lines(roads_path, root):
     for race in races.RACES:
         L, _ = races.trace(P, graph, race)
         keep(race[0], race[1], L, race[6].get("laps", 1))
-    folder = os.path.join(root, "gameplay", "missions", "magliaso_pura", "timeTrial")
-    for rid in sorted(os.listdir(folder)):
-        race, info = races.read_mission(os.path.join(folder, rid))
+    for rid, (kind, _) in races.SHARED.items():
+        race, info = races.read_mission(races.folder(rid))
         nodes = sorted(race["pathnodes"], key=lambda n: n["oldId"])
         L, s = P.resample(graph.line([n["pos"][:2] for n in nodes]))
-        e = races.entry(rid, KINDS[rid[:3]], race["name"], L, s)
+        e = races.entry(rid, kind, race["name"], L, s)
         e["gold_s"] = info["missionTypeData"]["goldTime"]
         malcantone.append(e)
-        keep(rid, KINDS[rid[:3]], L)
+        keep(rid, kind, L)
         print("%-26s %6.2f km  %4d -> %4d m  climb %4d  over itself %d m" % (
             rid, s[-1] / 1000, L[0, 2], L[-1, 2], e["climb_m"], races.overlaps(L, s)))
     races._write(LINES, {"version": 1, "races": dict(sorted(out.items()))}, indent=None)
@@ -132,6 +130,6 @@ def make_pictures(only=()):
 
 if __name__ == "__main__":
     if sys.argv[1] == "lines":
-        make_lines(*sys.argv[2:4])
+        make_lines(sys.argv[2])
     else:
         make_pictures(sys.argv[2:])

@@ -354,8 +354,9 @@ const raceGroups = computed(() => {
   const q = norm(query.value.trim())
   const list = races.value.filter(r => !q || norm(r.label).includes(q))
   return [
-    { kind: "climb", title: "Hill climbs", list: list.filter(r => r.kind === "climb") },
-    { kind: "rally", title: "Rally stages", list: list.filter(r => r.kind === "rally") },
+    { kind: "malcantone", title: "Malcantone", list: list.filter(r => r.malcantone) },
+    { kind: "climb", title: "Hill climbs", list: list.filter(r => !r.malcantone && r.kind === "climb") },
+    { kind: "rally", title: "Rally stages", list: list.filter(r => !r.malcantone && r.kind === "rally") },
   ].filter(g => g.list.length)
 })
 const raceLines = computed(() => races.value.map(r => ({
@@ -624,6 +625,7 @@ onUnmounted(() => {
 .group { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; font-size: 13px; font-weight: 700; color: #aeb7be; }
 .chip { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .chip.climb { background: var(--climb); }
+.chip.malcantone { background: var(--accent); }
 .chip.rally { background: var(--rally); }
 .chip.sight { background: var(--sight); }
 .drive { display: flex; align-items: center; gap: 8px; margin: 4px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer;

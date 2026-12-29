@@ -29,8 +29,17 @@ DATA = os.path.join(HERE, "dati")
 MISSIONS = os.path.join(DATA, "missions", "timeTrial")
 CATALOGUE = os.path.join(DATA, "races.json")
 EXACT_LINES = os.path.join(HERE, "dati", "race_lines.json")
-MALCANTONE = os.path.join(HERE, "..", "dati", "missions")          # 005, shared with the Malcantone map
-SHARED = "005-Prova_speciale_Aranno"
+# The Malcantone's own time trials, all of them, the very same in both maps (michi, 2026-12-29: "quelle del Malcantone le voglio
+# tutte e poi aggiungi quelle altre che sono del Ticino"): one set of files for the Malcantone (race_ground.py) and the Ticino, so
+# the same start, finish and checkpoints, and one leaderboard. The names are the launcher's (Core/Text.cs race.00x)
+MALCANTONE = os.path.join(HERE, "..", "dati", "missions")
+SHARED = {
+    "001-Magliaso_Pura": ("climb", "Cronoscalata Magliaso – Pura"),
+    "002-Penudria": ("climb", "Cronoscalata della Penudria"),
+    "003-Astano_Banco": ("climb", "Tornanti Astano – Banco"),
+    "004-Giro_villaggi": ("rally", "Giro dei villaggi Novaggio – Breno"),
+    "005-Prova_speciale_Aranno": ("rally", "Prova speciale rally Novaggio – Aranno"),
+}
 
 POWER = 4.0                  # a road costs length / drivability ** POWER
 JOIN, JOIN_DZ = 2.5, 4.0     # m: the nodes of two AI roads this close are one junction
@@ -279,18 +288,19 @@ def make(roads_path, only=()):
         print("%-26s %6.2f km  %4d -> %4d m  climb %4d  %2d checkpoints  gold %4d s  over itself %d m  %s" % (
             rid, s[-1] / 1000, L[0, 2], L[-1, 2], known[rid]["climb_m"], len(rj["pathnodes"]) - 2,
             info["missionTypeData"]["goldTime"], overlaps(L, s), " ".join(known[rid]["zones"])), flush=True)
-    known[SHARED] = shared_entry(P, graph)
-    order = [r[0] for r in RACES if r[1] == "climb"] + [r[0] for r in RACES if r[1] == "rally"]
-    order.insert(order.index("203-Isone"), SHARED)
+    for rid in SHARED:
+        known[rid] = shared_entry(P, graph, rid)
+    order = list(SHARED) + [r[0] for r in RACES if r[1] == "climb"] + [r[0] for r in RACES if r[1] == "rally"]
     _write(CATALOGUE, {"version": 1, "level": LEVEL, "races": [known[i] for i in order if i in known]}, indent=None)
 
 
-def shared_entry(P, graph):
-    """The catalogue's entry of the Malcantone's 005, its line over the AI roads between its own checkpoints."""
-    race, info = read_mission(os.path.join(MALCANTONE, SHARED))
+def shared_entry(P, graph, rid):
+    """The catalogue's entry of a time trial of the Malcantone, its line over the AI roads between its own checkpoints."""
+    race, info = read_mission(os.path.join(MALCANTONE, rid))
     L, s = P.resample(graph.line([n["pos"][:2] for n in race["pathnodes"]]))
-    e = entry(SHARED, "rally", "Malcantone", L, s)
+    e = entry(rid, *SHARED[rid], L, s)
     e["gold_s"] = info["missionTypeData"]["goldTime"]
+    e["malcantone"] = True
     return e
 
 
@@ -317,7 +327,7 @@ def read_mission(d):
 
 
 def folder(rid):
-    return os.path.join(MALCANTONE if rid == SHARED else MISSIONS, rid)
+    return os.path.join(MALCANTONE if rid in SHARED else MISSIONS, rid)
 
 
 # ------------------------------------------------------------------ into the base
@@ -372,7 +382,7 @@ def seat(race, info, heights):
 
 
 def localise(info, rid):
-    """info.json of a mission of another level, for this one (005 of the Malcantone)."""
+    """info.json of a mission of another level, for this one (the Malcantone's)."""
     for lay in info["layers"]:
         if lay.get("isMissionFolderDir"):
             lay["dir"] = f"/gameplay/missions/{LEVEL}/timeTrial/{rid}/"
@@ -470,7 +480,7 @@ def map_entries(entries):
             exact = {k: v["line"] for k, v in json.load(f)["races"].items()}
     return [{"name": e["spawn"], "label": e["name"], "kind": e["kind"], "length_m": e["length_m"], "climb_m": e["climb_m"],
              "from_m": e["from_m"], "to_m": e["to_m"], "laps": e["laps"], "gold_s": e.get("gold_s"), "profile": e["profile"],
-             "x": e["line"][0][0], "y": e["line"][0][1], "line": exact.get(e["id"]) or e["line"]} for e in entries]
+             "malcantone": bool(e.get("malcantone")), "x": e["line"][0][0], "y": e["line"][0][1], "line": exact.get(e["id"]) or e["line"]} for e in entries]
 
 
 def check(roads_path):
