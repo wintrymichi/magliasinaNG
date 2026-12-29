@@ -6,16 +6,21 @@ under the bridge (a player, 2026-12-28: the exit of the roundabout north of the 
 deep, in the lane). drive_check.py did not see it, because its AI line runs beside the hole.
 
 Each place is a table: the corners of the hole at the height of the surfaces round it, so the floor is flush with them; its open
-side gets the parapet of the bridge up to the wall of the road, and a wall under it. Nothing of the level is cut.
+side gets the parapet of the bridge up to the wall of the road, and a wall under it. A parapet the level has across the hole
+goes (clear): bridges.py sets one where nothing but a drop is seen beyond a deck, and over the new floor it stands in the lane.
 To find more: tests/ and docs/lezioni/ticino.md ("A pit beside the AI line").
 
-A finishing step (FINISH "deck_notches", after rampe_lugano), zones of PLACES only; nothing on a level that has it."""
+A finishing step (FINISH "deck_notches", after rampe_lugano), zones of PLACES only; the floor is not laid twice, a parapet is
+looked for again on a level that has it."""
 import os
 import sys
 import numpy as np
 import shapely
 from scipy.interpolate import LinearNDInterpolator
+import bng
 import case_kit as ck
+import da_renato as dr
+import level_shapes as ls
 import passaggi as pa
 import stazioni_kit as sk
 from breno import Frame
@@ -25,6 +30,7 @@ GROUP = "deck_notches"
 ROAD, PARAPET, WALL = "mp_road_asphalt", "mp_bridge_parapet", "mp_road_wall"      # the level's own, as the deck beside it
 WHITE = (255, 255, 255)
 HIGH, THICK = 1.0, 0.3   # m: the parapet of bridges.py
+ACROSS, KEEP = 0.45, 1.0 # m round the hole a parapet across the lane reaches; m from its open side, where the parapets stay
 
 
 class Mendrisio:
@@ -81,12 +87,41 @@ def textures():
     return sk.files_of(A, np.random.default_rng(1228)), A
 
 
+def across(p):
+    """The rule of rewrite_dae for the shapes of the road: what stands on the edge of the hole goes, but at its open side."""
+    R = np.array(p.RING)
+    zone = shapely.Polygon(R[:, :2]).buffer(ACROSS).difference(shapely.LineString(R[list(p.OPEN), :2]).buffer(KEEP))
+    lo, hi = R[:, 2].max() + 0.03, R[:, 2].max() + HIGH + 0.2
+    return lambda c: shapely.contains_xy(zone, c[..., 0], c[..., 1]) & (c[..., 2] > lo) & (c[..., 2] < hi)
+
+
+def clear(root, p):
+    """Takes the parapet across the hole out of the road's shapes (Collada: a build, or the stand-ins of swap_buildings)."""
+    zi = bng.LevelFiles(root)
+    rule, out = across(p), {}
+    for f in zi.namelist():
+        if not (f.startswith(f"levels/{LEVEL_NAME}/main/MissionGroup/roads/") and f.endswith("items.level.json")):
+            continue
+        for o in ls.read_rows(zi, f):
+            sn = o.get("shapeName", "").lstrip("/")
+            if "/roads/road_m3_" not in sn or not sn.endswith(".dae") or sn in out or sn not in zi.NameToInfo or \
+                    np.abs(np.array(o["position"][:2]) - p.ORIGIN).max() > 800:
+                continue
+            text, n, _ = dr.rewrite_dae(zi.read(sn).decode("utf-8"), np.array(o["position"], float), rule)
+            if n:
+                out[sn] = text.encode("utf-8")
+                print(f"deck_notches: {n} faces of a parapet across the lane taken out of {sn.rsplit('/', 1)[1]}", flush=True)
+    ls.write_files(zi, out)
+    return len(out)
+
+
 def deck_notches_step(root, report=None):
     import area
     p = PLACES.get(LEVEL_NAME) if area.ZONE else None
     if p is None:
         print("deck_notches: no such place in this level, nothing done", flush=True)
         return 0
+    clear(root, p)
     if os.path.isdir(os.path.join(root, "levels", LEVEL_NAME, "art", "shapes", GROUP)):
         print("deck_notches: the level has it already, nothing done", flush=True)
         return 0

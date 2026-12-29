@@ -3783,6 +3783,14 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   the wall (0.28 m of air), before `carriageways.fit` moves the line. It measures `HALF_A` (5 m) to the right now. Heights solved again for ti_1_m2: motorway stations more than 1 m
   off swissTLM3D 406 before, 0 after. **Say that a rule handles a place only after looking at the place in the built level.**
 - It needs a full build of zone ti_1_m2 (AI heights, ground, deck), then the zone's swap line on top. Look then at the new deck: its parapets, and the wall towards the other carriageway.
+- **Built whole again on 2026-12-29 and checked**: motorway heights 0 stations over 1 m off swissTLM3D (163 AI nodes before), no event of `drive_check` on the A2, renders of the
+  deck, both ends and the lake side good. The old build had three "narrow" events there (tlm_26, 9 m free of 12): gone. The numbers of the AI roads move by a few in a new build
+  (tlm_5440 is tlm_5444): compare events by place, and look at the zip's date first.
+- **The new build put a concrete block in the lane at the FoxTown.** `bridges.no_parapet_at_joins` now gives an edge its parapet where no road is found 2.2 m beyond it (Chiasso
+  Centro); beyond this edge is the hole that `deck_notches` fills later. The step takes it out itself now (`clear`), also on a level that has the floor. All parapets that are new in the
+  zone were compared with the last build: it was the only one in a lane. **A place filled by a table must be looked at again after every full build.** `drive_check` alone did not show the
+  block, for the same reason as the hole: use lines of your own through the place.
+- A step that `swap_buildings` runs sees Collada stand-ins: faces go out with `da_renato.rewrite_dae`. `level_shapes.mended` writes the shape anew ("the step wrote this shape anew").
 - The same comparison (built against swissTLM3D) for the other motorway zones whose nets are kept in the draft: no stretch like it.
 
 ## A shape without triangles stops `citta` in a full build (2026-12-28, ti_1_m2)
