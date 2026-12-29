@@ -3790,3 +3790,22 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 - After 4 h of build `citta` ended with "unsupported shape version word 0x6d783f3c" (that is `<?xm`): one shop front had no triangles left, compile_shapes leaves such a shape as
   .dae ("left as .dae: triangles") and citta read every shop front as .cdae. A step that runs after compile_shapes must accept a .dae too, or skip it.
 - Goes on from the failed step: `[zone finish <run id>] [zone retry]` with zone_retry.txt holding only that zone (artifacts are kept 2 days).
+
+## The sights: starts, marks on the M map, the drive (`spots.py`, base only, 2026-12-29; renders and tests, not seen in the game)
+A player drove the whole map without meeting one place made by hand: the spawn list held some 450 village names and nothing said where to look.
+- `spots.py` holds the table (38 places with a start, 4 summits and islands without a road, the drive Lugano-Morcote). `python spots.py make BASE TAG [id ...]`
+  looks for a free lane near each point that faces the sight and freezes `dati/spots.json`; `region_base.py` checks every frozen start again on the new
+  zones (`install`): it moves one that is no longer free and leaves out one with no lane, with a line in the log. A new place = a line in the table, `make`,
+  `spots_pictures.py`, a new BASE; no zone.
+- The start of the level is `spots.DEFAULT` (lake front of Lugano). The game remembers the start a player chose last (its game state), and that wins over the
+  level's: only who never chose one gets the new start by itself.
+- The drive has no clock: `worldmap.lua` names the stops, `minimap.lua` draws the green line.
+- **"Free lane" is not "good start".** The search passed all 38, and the pictures showed seven that saw nothing: the Collegiata start stood in a side lane before
+  a sandwich board, Montebello looked for the castle 250 m from where it stands (a wrong point in the table), Locarno stood in the lane behind the arcades, Chiasso behind a
+  block of flats, Mogno before the church's neighbour. Take the point of a sight from the step that made it or `dati/luoghi_ticino.json`, and look at a render of every one.
+- A lake front has a footpath beside the road, and the junction test counted it: the first start landed in a side street. Roads under `CROSS_DRIVE` do not count.
+- The way of the drive follows the AI roads, whose one-way pieces the shortest path does not respect: check the line against them (`Riva Paradiso` is one-way
+  northbound; one more waypoint keeps the drive off it), and put a car's box along it.
+- `perf_view.py` draws a tree as one green lump: near the start it hid the lake. `spots_pictures.py` swaps the near crowns for clouds of leaves.
+- `import races` takes the pipeline's `races.py` when `region_plan` was imported first (it puts the pipeline in front): import `spots` / `races` before it.
+- Lugano's lake front has about twice the objects of the old start at Magliaso (3,250-3,590 against 1,840 within two tiles): measure load time and fps there.

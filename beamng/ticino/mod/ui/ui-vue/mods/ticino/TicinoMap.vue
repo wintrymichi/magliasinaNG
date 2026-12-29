@@ -15,6 +15,17 @@
                     @mouseleave="hover = null" />
         </g>
       </svg>
+      <!-- the drive past the sights (spots.py): no clock -->
+      <svg v-if="showSights && tour" class="lines" :width="w" :height="h">
+        <g :transform="lineTransform" :class="{ dim: active }">
+          <polyline class="case" :points="tourPts" />
+          <polyline :class="['line', 'tour', { hot: tourOpen }]" :points="tourPts" />
+          <polyline class="grab" :points="tourPts" @mousedown.stop @click.stop="selectTour" />
+        </g>
+      </svg>
+      <template v-if="tourOpen && showSights">
+        <div v-for="(p, i) in tourStops" :key="'t' + i" class="stop" :style="{ left: p.sx + 'px', top: p.sy + 'px' }">{{ i + 1 }}</div>
+      </template>
       <div v-for="l in marks.waters" :key="'w' + l.label" class="water" :style="{ left: l.sx + 'px', top: l.sy + 'px' }">{{ l.label }}</div>
       <!-- the places (spawn points by name): a click takes the car there -->
       <div v-for="p in marks.places" :key="p.name" class="place" :class="['rank' + p.rank, { hot: hover === p.name, left: p.left }]"
@@ -22,6 +33,16 @@
            @mousedown.stop @click.stop="go(p)" @mouseenter="hover = p.name" @mouseleave="hover = null">
         <div class="dot"></div>
         <div class="label" :style="p.dy ? { marginTop: p.dy + 'px' } : null">{{ p.label }}</div>
+      </div>
+      <!-- the sights made by hand: a click shows the place, its button takes the car there -->
+      <div v-for="p in marks.sights" :key="'s' + p.key" class="flag sight" :class="{ hot: hotSight === p.key, small: view.mpp > 60 }"
+           :style="{ left: p.sx + 'px', top: p.sy + 'px' }"
+           @mousedown.stop @click.stop="pickSight(p)" @mouseenter="hoverSight = p.key" @mouseleave="hoverSight = null">
+        <svg class="pin" viewBox="0 0 28 36" :style="{ '--k': pin }">
+          <path class="drop" d="M14 1C6.800 1 1 6.800 1 14c0 9 13 21 13 21s13-12 13-21C27 6.800 21.200 1 14 1z" />
+          <path class="sign" d="M14 5.500l2.500 5.300 5.800.700-4.300 4 1.100 5.700L14 18.400l-5.100 2.800 1.100-5.700-4.300-4 5.800-.700z" />
+        </svg>
+        <div class="label" v-if="p.named">{{ p.label }}</div>
       </div>
       <!-- the starts of the races: a click takes the car there -->
       <div v-for="r in marks.races" :key="'r' + r.name" class="flag" :class="[r.kind, { hot: active && active.name === r.name }]"
@@ -53,10 +74,27 @@
       <input class="search" v-model="query" placeholder="Search a place or a race..."
              @focus="typing(true)" @blur="typing(false)" @keydown.enter.stop.prevent="goFirst" />
       <div v-if="!query" class="tabs">
+        <button :class="{ on: tab === 'sights' }" @click="tab = 'sights'">Sights <b>{{ sights.length }}</b></button>
         <button :class="{ on: tab === 'races' }" @click="tab = 'races'">Races <b>{{ races.length }}</b></button>
         <button :class="{ on: tab === 'places' }" @click="tab = 'places'">Places <b>{{ places.length }}</b></button>
       </div>
       <div class="list">
+        <template v-if="(query && foundSights.length) || (!query && tab === 'sights')">
+          <div v-if="tour && !query" class="drive" :class="{ hot: tourOpen }" title="Show the drive" @click="selectTour">
+            <div class="rtext">
+              <div class="rname">Drive: {{ tour.label }}</div>
+              <div class="rinfo">{{ (tour.length_m / 1000).toFixed(0) }} km &middot; about {{ tourMinutes }} min &middot; no clock</div>
+            </div>
+            <button class="gobtn" @click.stop="toggleTour">{{ tourOn ? "Stop" : "Start" }}</button>
+          </div>
+          <div class="group"><span class="chip sight"></span>Places made by hand</div>
+          <div v-for="p in foundSights" :key="'ls' + p.key" class="race" :class="{ hot: hotSight === p.key }"
+               title="Show the place" @click="selectSight(p)" @mouseenter="hoverSight = p.key" @mouseleave="hoverSight = null">
+            <div class="rtext"><div class="rname">{{ p.label }}</div></div>
+            <button v-if="p.name" class="gobtn" title="Take the car there" @click.stop="go(p)">Go</button>
+            <span v-else class="rinfo">no road</span>
+          </div>
+        </template>
         <template v-if="query || tab === 'races'">
           <template v-for="g in raceGroups" :key="g.kind">
             <div class="group"><span class="chip" :class="g.kind"></span>{{ g.title }}</div>
@@ -77,9 +115,12 @@
             <div class="rtext"><div class="rname">{{ p.label }}</div></div>
           </div>
         </template>
-        <div v-if="query && !found.length && !raceGroups.length" class="none">Nothing found</div>
+        <div v-if="query && !found.length && !raceGroups.length && !foundSights.length" class="none">Nothing found</div>
       </div>
-      <label class="toggle"><input type="checkbox" v-model="showRaces" /> Show the races on the map</label>
+      <div class="toggles">
+        <label class="toggle"><input type="checkbox" v-model="showSights" /> Sights on the map</label>
+        <label class="toggle"><input type="checkbox" v-model="showRaces" /> Races</label>
+      </div>
     </div>
 
     <!-- the race under the mouse, or the one picked -->
@@ -100,6 +141,25 @@
       <button class="start" @click="go(active)">Go to the start</button>
     </div>
 
+    <!-- the sight under the mouse, or the one picked -->
+    <div v-else-if="activeSight" class="card sight">
+      <img v-if="activeSight.picture" class="picture" :src="'/levels/ticino/' + activeSight.picture" draggable="false" />
+      <div class="cname">{{ activeSight.label }}</div>
+      <div class="ctext">{{ activeSight.text }}</div>
+      <button v-if="activeSight.name" class="start" @click="go(activeSight)">Take the car there</button>
+    </div>
+    <!-- the drive -->
+    <div v-else-if="tourOpen && tour" class="card sight">
+      <div class="cname">Drive: {{ tour.label }}</div>
+      <div class="facts">
+        <div><b>{{ (tour.length_m / 1000).toFixed(0) }}</b> km</div>
+        <div>about <b>{{ tourMinutes }}</b> min</div>
+      </div>
+      <div class="ctext">{{ tour.text }}</div>
+      <ol class="stops"><li v-for="p in tour.stops" :key="p.label">{{ p.label }}</li></ol>
+      <button class="start" @click="toggleTour">{{ tourOn ? "Stop the drive" : "Start the drive" }}</button>
+    </div>
+
     <div class="tools">
       <button class="btn" @click="zoomBy(2)" title="Zoom in">+</button>
       <button class="btn" @click="zoomBy(0.5)" title="Zoom out">&minus;</button>
@@ -109,7 +169,7 @@
     <div v-if="msg" class="msg">{{ msg }}</div>
     <div class="bottom">
       <span class="scale"><i :style="{ width: scale.px + 'px' }"></i>{{ scale.text }}</span>
-      <span>Click a place or a race flag to take the car there. Drag to move, wheel to zoom, M or Esc to close.</span>
+      <span>Click a star for a place made by hand, a race flag or a town to take the car there. Drag to move, wheel to zoom, M or Esc to close.</span>
       <span class="credits">{{ info && info.credits }}</span>
     </div>
   </div>
@@ -195,7 +255,7 @@ const RANK_MPP = [22, 60, 130, 1e9]            // metres a pixel up to which a p
 const RANK_PX = [6.5, 7, 7.8, 9.5]             // about the width of a letter
 const pin = computed(() => (view.value.mpp > 60 ? 0.7 : 1))        // the flags are smaller seen from afar
 const marks = computed(() => {
-  const outP = [], outR = [], taken = []
+  const outP = [], outR = [], outS = [], taken = []
   const free = b => !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1])
   const onScreen = s => s.x > -60 && s.y > -20 && s.x < w.value + 20 && s.y < h.value + 40
   const starts = (showRaces.value ? races.value : []).map(r => ({ r, s: toScreen(r.x, r.y) })).filter(q => onScreen(q.s))
@@ -217,7 +277,16 @@ const marks = computed(() => {
       outP.push({ ...p, sx: s.x, sy: s.y, left: at.left, dy: at.dy })
     }
   }
+  // the sights next: every star, its name where there is room
+  const stars = (showSights.value ? sights.value : []).map(p => ({ p, s: toScreen(p.x, p.y) })).filter(q => onScreen(q.s))
+  for (const { s } of stars) taken.push([s.x - 11 * pin.value, s.y - 33 * pin.value, s.x + 11 * pin.value, s.y])
   putPlaces(byRank.value.filter(p => p.rank === 3))
+  for (const { p, s } of stars) {
+    const box = [s.x + 14, s.y - 32, s.x + 24 + p.label.length * 7.4, s.y - 10]
+    const named = hotSight.value === p.key || (view.value.mpp < 90 && free(box))
+    if (named) taken.push(box)
+    outS.push({ ...p, sx: s.x, sy: s.y, named })
+  }
   for (const { r, s } of starts) {
     const box = [s.x + 14, s.y - 32, s.x + 24 + r.label.length * 7.4, s.y - 10]
     const named = (active.value && active.value.name === r.name) || (view.value.mpp < 90 && free(box))
@@ -230,12 +299,54 @@ const marks = computed(() => {
     const s = toScreen(l.x, l.y), half = l.label.length * 4.8
     if (view.value.mpp <= l.mpp && free([s.x - half, s.y - 9, s.x + half, s.y + 9])) outW.push({ ...l, sx: s.x, sy: s.y })
   }
-  return { places: outP, races: outR, waters: outW }
+  return { places: outP, races: outR, sights: outS, waters: outW }
 })
+// ---- the sights made by hand and the drive past some of them (spots.py)
+const showSights = ref(true)
+const hoverSight = ref(null), pickedSight = ref(null)
+const tourOpen = ref(false), tourOn = ref(false)
+const sights = computed(() => ((info.value && info.value.sights) || []).map(p => ({ ...p, key: p.name || p.id })))
+const hotSight = computed(() => hoverSight.value || pickedSight.value)
+const activeSight = computed(() => sights.value.find(p => p.key === hotSight.value) || null)
+const foundSights = computed(() => {
+  const q = norm(query.value.trim())
+  return sights.value.filter(p => !q || norm(p.label).includes(q))
+})
+const tour = computed(() => (info.value && info.value.tour) || null)
+const tourMinutes = computed(() => (tour.value ? Math.round(tour.value.minutes) : 0))
+const tourPts = computed(() => (tour.value ? tour.value.line.map(p => p[0] + "," + p[1]).join(" ") : ""))
+const tourStops = computed(() => (tour.value ? tour.value.stops : []).map(p => {
+  const s = toScreen(p.x, p.y)
+  return { sx: s.x, sy: s.y }
+}))
+function pickSight(p) {
+  picked.value = null
+  pickedSight.value = p.key
+}
+function selectSight(p) {
+  pickSight(p)
+  tourOpen.value = false
+  showSights.value = true
+  const mpp = Math.min(view.value.mpp, 12)
+  view.value = clampView({ x: p.x - (SIDE / 2 - 130) * mpp, y: p.y, mpp })
+}
+function selectTour() {
+  picked.value = pickedSight.value = null
+  showSights.value = tourOpen.value = true
+  viewLine(tour.value.line)
+}
+function toggleTour() {
+  const on = !tourOn.value
+  if (on) msg.value = "Travelling to the start of the drive..."
+  engineLua(`ticino_worldmap and ticino_worldmap.uiTour(${on}) or nil`, r => {
+    if (!r || !r.ok) msg.value = (r && r.error) || "Failed"
+    else tourOn.value = on
+  })
+}
 // ---- the hill climbs and rally stages
 const races = computed(() => (info.value ? info.value.races || [] : []))
 const showRaces = ref(true)
-const tab = ref("races")
+const tab = ref("sights")
 const picked = ref(null)
 const active = computed(() => races.value.find(r => r.name === hover.value) ||
   races.value.find(r => r.name === picked.value) || null)
@@ -272,12 +383,17 @@ function clock(s) { return Math.floor(s / 60) + ":" + String(Math.round(s % 60))
 // the whole route in view, beside the panel
 function select(r) {
   const race = races.value.find(q => q.name === r.name)
-  const xs = race.line.map(p => p[0]), ys = race.line.map(p => p[1])
+  viewLine(race.line)
+  pickedSight.value = null
+  tourOpen.value = false
+  picked.value = race.name
+  showRaces.value = true
+}
+function viewLine(line) {
+  const xs = line.map(p => p[0]), ys = line.map(p => p[1])
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
   const mpp = Math.max((x1 - x0) / Math.max(w.value - SIDE - 380, 200), (y1 - y0) / Math.max(h.value - 200, 200), 3)
   view.value = clampView({ x: (x0 + x1) / 2 - (SIDE / 2 - 130) * mpp, y: (y0 + y1) / 2, mpp })
-  picked.value = race.name
-  showRaces.value = true
 }
 
 function norm(s) { return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase() }
@@ -322,7 +438,8 @@ function zoomBy(f) { zoomAround((w.value + SIDE) / 2, h.value / 2, f) }
 function onWheel(e) { zoomAt(e, e.deltaY < 0 ? 1.25 : 0.8) }
 function onDown(e) {
   if (e.button !== 0) return
-  picked.value = null
+  picked.value = pickedSight.value = null
+  tourOpen.value = false
   drag = { x: e.clientX, y: e.clientY, v: { ...view.value } }
   window.addEventListener("mousemove", onMove)
   window.addEventListener("mouseup", onUp)
@@ -359,7 +476,9 @@ function go(p) {
 }
 function goFirst() {
   if (!query.value.trim()) return
-  if (found.value.length) go(found.value[0])
+  const first = foundSights.value.find(p => p.name)
+  if (first) go(first)
+  else if (found.value.length) go(found.value[0])
   else if (raceGroups.value.length) go(raceGroups.value[0].list[0])
 }
 function close() { engineLua("if ticino_worldmap then ticino_worldmap.close() end") }
@@ -368,7 +487,10 @@ function onKey(e) {
     if (e.key === "Escape") query.value = ""
     return
   }
-  if (e.key === "Escape" && picked.value) picked.value = null
+  if (e.key === "Escape" && (picked.value || pickedSight.value || tourOpen.value)) {
+    picked.value = pickedSight.value = null
+    tourOpen.value = false
+  }
   else if (e.key === "Escape" || e.key === "m" || e.key === "M") close()
   else if (e.key === "+") zoomBy(2)
   else if (e.key === "-") zoomBy(0.5)
@@ -378,6 +500,7 @@ function poll() {
   engineLua("ticino_worldmap and ticino_worldmap.uiState() or nil", s => {
     if (!s) return
     car.value = s.car || null
+    tourOn.value = !!s.tour
     if (!centred && info.value && car.value) {
       centred = true
       // the whole of Ticino first, as the stock map shows the whole level; the car in the middle
@@ -421,7 +544,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.tmap { --panel: rgba(18, 24, 30, 0.93); --edge: rgba(255, 255, 255, 0.1); --climb: #e5352b; --rally: #1f7fe0;
+.tmap { --panel: rgba(18, 24, 30, 0.93); --edge: rgba(255, 255, 255, 0.1); --climb: #e5352b; --sight: #d99a00; --tour: #1fa36b; --rally: #1f7fe0;
   --accent: #ff7a1a; position: absolute; inset: 0; background: rgb(24, 31, 38); color: #f4f5f6; font-family: inherit;
   overflow: hidden; outline: none; user-select: none; }
 .tmap button { font-family: inherit; }
@@ -451,6 +574,7 @@ onUnmounted(() => {
 .lines .line { stroke-width: 4.5; }
 .lines .line.climb { stroke: var(--climb); }
 .lines .line.rally { stroke: var(--rally); }
+.lines .line.tour { stroke: var(--tour); }
 .lines .line.hot { stroke-width: 6; }
 .lines .grab { stroke: transparent; stroke-width: 18; pointer-events: stroke; cursor: pointer; }
 .lines .dim .case, .lines .dim .line { opacity: 0.45; }
@@ -468,6 +592,12 @@ onUnmounted(() => {
 .flag.rally .label { background: var(--rally); }
 .flag.hot { z-index: 6; }
 .flag.hot .pin { transform: scale(1.2); }
+.flag.sight { z-index: 3; }
+.flag.sight .drop { fill: var(--sight); }
+.flag.sight .label { background: #7a5600; }
+.flag.sight.hot { z-index: 7; }
+.stop { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: var(--tour); color: #fff;
+  border: 2px solid #fff; box-sizing: border-box; font-size: 12px; line-height: 18px; font-weight: 700; text-align: center; z-index: 5; pointer-events: none; }
 .finish { position: absolute; width: 16px; height: 16px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2px solid #fff; z-index: 3;
   pointer-events: none; box-shadow: 0 0 0 2px #111; background: conic-gradient(#111 25%, #fff 0 50%, #111 0 75%, #fff 0); }
 
@@ -495,6 +625,10 @@ onUnmounted(() => {
 .chip { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .chip.climb { background: var(--climb); }
 .chip.rally { background: var(--rally); }
+.chip.sight { background: var(--sight); }
+.drive { display: flex; align-items: center; gap: 8px; margin: 4px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
+  background: rgba(31, 163, 107, 0.28); }
+.drive.hot, .drive:hover { background: rgba(31, 163, 107, 0.5); }
 .race { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 16px; cursor: pointer; }
 .race.hot { background: rgba(255, 255, 255, 0.1); }
 .rtext { flex: 1; min-width: 0; }
@@ -505,7 +639,8 @@ onUnmounted(() => {
 .race.hot .gobtn { border-color: var(--accent); }
 .gobtn:hover { background: var(--accent); color: #1a1206; }
 .none { padding: 14px 16px; font-size: 14px; color: #aeb7be; }
-.toggle { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 13px; border-top: 1px solid var(--edge); cursor: pointer; }
+.toggles { display: flex; gap: 18px; padding: 0 16px; border-top: 1px solid var(--edge); }
+.toggle { display: flex; align-items: center; gap: 8px; padding: 10px 0; font-size: 13px; cursor: pointer; }
 .toggle input { accent-color: var(--accent); margin: 0; }
 
 .card { position: absolute; right: 14px; top: 14px; width: 276px; padding: 14px 16px 16px; box-sizing: border-box; z-index: 6; background: var(--panel);
@@ -513,6 +648,10 @@ onUnmounted(() => {
 .card .kind { font-size: 13px; font-weight: 700; }
 .card.climb .kind { color: #ff7d74; }
 .card.rally .kind { color: #74b6ff; }
+.picture { display: block; width: calc(100% + 32px); margin: -14px -16px 12px; border-radius: 9px 9px 0 0; }
+.ctext { font-size: 13px; line-height: 18px; color: #c3cad0; }
+.facts + .ctext { margin-top: 8px; }
+.stops { margin: 10px 0 0; padding-left: 20px; font-size: 13px; line-height: 20px; }
 .cname { font-size: 19px; line-height: 24px; font-weight: 700; margin: 2px 0 10px; }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #c3cad0; }
 .facts b { font-size: 16px; color: #fff; }

@@ -19,10 +19,10 @@ A point that passes stays where it is (turned onto its lane if needed); else the
 SEARCH_M takes its place: on the main AI roads (>= MAIN_DRIVE) if any passes, else on the 0.8 roads, 0.5, 0.1.
 A point with nothing passing within SEARCH_M (alpine zones with no road) stays as it is.
 
-    relocate(spawns, roads, cells) -> report
-spawns: the SpawnSphere objects (changed in place); roads: the AI DecalRoads; cells(i, j) -> [(ground type name, P, T)]
-of the collision cell (i, j) (collision.read_cell with the type names), or []; trees(cx, cy) -> (k, 3) forest items
-of a streamed tile (no car among trees, bushes or Italy's guard rails, which are forest items, not in the cells).
+    relocate(spawns, roads, ground) -> report
+spawns: the SpawnSphere objects (changed in place); roads: the AI DecalRoads; ground: a Ground of cells(i, j) -> [(ground
+type name, P, T)] of the collision cell (i, j) (collision.read_cell with the type names), or [], and trees(cx, cy) -> (k, 3)
+forest items of a streamed tile (no car among trees, bushes or Italy's guard rails, which are forest items, not in the cells).
 """
 import math
 
@@ -266,13 +266,13 @@ def check(ground, x, y, z_road, theta, surfaces=SURFACES):
     return True, "", z_surf
 
 
-def _junction(R, x, y, ri):
-    """True when another AI road than ri (or a road's end) is within JUNCTION_M."""
+def _junction(R, x, y, ri, drive=0.0):
+    """True when another AI road than ri (or a road's end), of drivability >= drive, is within JUNCTION_M."""
     idx = R.near(x, y, JUNCTION_M)
     if not len(idx):
         return False
     d, _ = R.closest(x, y, idx)
-    other = R.S[idx, 8] != ri
+    other = (R.S[idx, 8] != ri) & (R.drive[idx] >= drive)
     return bool((other & (d < JUNCTION_M)).any())
 
 
@@ -342,10 +342,9 @@ def place(R, ground, sp):
     return "not placed", 0.0, first
 
 
-def relocate(spawns, roads, cells, origin, cell_m=64.0, log=print, trees=None, tile_m=384.0):
+def relocate(spawns, roads, ground, log=print):
     """Every spawn point onto a free lane (place). Returns the report {status: n, 'changed': [...]}."""
     R = Roads(roads)
-    ground = Ground(cells, origin, cell_m, trees, tile_m)
     rep = {"spawns": len(spawns), "status": {}, "changed": []}
     for sp in spawns:
         old = list(sp["position"])

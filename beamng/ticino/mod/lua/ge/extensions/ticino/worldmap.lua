@@ -14,6 +14,10 @@
 -- It also gives the HUD minimap its roads (minimap.lua): the stock one draws the game's AI map, which the streamer keeps
 -- empty in Ticino.
 --
+-- The sights (spots.py: a spawn point at every place made by hand) stand on the same map, and the drive that joins some
+-- of them: "Start the drive" takes the car to its start, the HUD minimap shows the way and a message names each stop. No
+-- clock, no checkpoints: it is no race, and leaving the road ends nothing.
+--
 -- Console:  ticino_worldmap.toggle()   ticino_worldmap.redirect(false)  (the stock big map again)
 --           ticino_worldmap.minimapStatus()
 
@@ -26,6 +30,9 @@ M.INFO_FILE = '/levels/ticino/map/map.json'
 M.PAUSE = true              -- the game stands still while the map is open (as the stock big map)
 M.TOGGLE_GAP_S = 0.3        -- a key press seen by both the page and the action map counts once
 M.REPLACE = true            -- false: leave the stock big map alone
+M.TOUR_STOP_M = 70          -- the car is at a stop of the drive
+M.TOUR_END_M = 40           -- ... and at its end
+M.HINT_S = 12               -- after the start of the level: one message on the map and the drive (0: none)
 M.MINIMAP = true            -- false: the stock minimap's roads (the game's AI map: empty in Ticino)
 
 local open = false
@@ -34,6 +41,8 @@ local lastToggle = -1
 local info = nil
 local paused = false
 local inLevel = false
+local tour = nil            -- the drive that is on: { stops = {...}, seen = {}, line = {...} }
+local hintAt = nil
 
 local function now() return os.clock() end
 
@@ -111,7 +120,7 @@ function M.uiInfo()
 end
 
 function M.uiState()
-  local out = { open = open }
+  local out = { open = open, tour = tour ~= nil }
   local veh = rawget(_G, 'getPlayerVehicle') and getPlayerVehicle(0)
   if veh then
     local p = veh:getPosition()
@@ -136,6 +145,49 @@ function M.uiOpened()
   end
 end
 
+-- ---------------------------------------------------------------- the drive
+local function say(text, s)
+  local f = rawget(_G, 'ui_message')
+  if f then pcall(f, text, s or 8, 'ticinoTour', 'map') end
+end
+
+function M.uiTour(on)
+  if not on then
+    tour = nil
+    minimap.setRoute(nil)
+    return { ok = true, on = false }
+  end
+  local t = M.uiInfo().tour
+  if not t then return { ok = false, error = 'no drive in this level' } end
+  local res = M.uiGo(t.start)
+  if not res.ok then return res end
+  local flat = {}
+  for _, p in ipairs(t.line) do flat[#flat + 1], flat[#flat + 2] = p[1], p[2] end
+  minimap.setRoute(flat)
+  tour = { stops = t.stops, seen = {}, line = t.line, label = t.label }
+  say(string.format('%s: %.0f km, about %.0f minutes. Follow the green line on the minimap.', t.label, t.length_m / 1000,
+                    t.minutes))
+  return { ok = true, on = true }
+end
+
+-- Every check: the stop the car has come to is named once; the last one ends the drive
+function M.tourStep(x, y)
+  if not tour then return end
+  for i, s in ipairs(tour.stops) do
+    local last = i == #tour.stops
+    if not tour.seen[i] and (s.x - x) ^ 2 + (s.y - y) ^ 2 < (last and M.TOUR_END_M or M.TOUR_STOP_M) ^ 2 then
+      tour.seen[i] = true
+      if last then
+        say(s.label .. ': the end of the drive. More sights on the map (M).', 12)
+        M.uiTour(false)
+      else
+        say(s.label)
+      end
+      return i
+    end
+  end
+end
+
 -- the car to a spawn point (its name in the scene), as the stock map's spawn points
 function M.uiGo(objectName)
   local sp = scenetree.findObject(objectName)
@@ -156,8 +208,17 @@ function M.onUpdate()
   if not inLevel then return end
   local t = now()
   if t < checkAt then return end
-  checkAt = t + 2
+  checkAt = t + (tour and 0.5 or 2)
   if not orig then M.redirect(true) end     -- freeroam_bigMapMode may load after the level
+  if tour or hintAt then
+    local veh = rawget(_G, 'getPlayerVehicle') and getPlayerVehicle(0)
+    local p = veh and veh:getPosition()
+    if p and tour then M.tourStep(p.x, p.y) end
+    if p and hintAt and not open and t > hintAt then
+      hintAt = nil
+      if not tour and M.uiInfo().tour then say('Press M for the map: the sights made by hand, and a drive past some of them.', 12) end
+    end
+  end
   if M.MINIMAP then minimap.hook() end      -- the minimap's module may load (or reload) after the level
 end
 
@@ -166,14 +227,15 @@ function M.minimapStatus() return minimap.status() end
 function M.onClientPostStartMission(levelPath)
   inLevel = (type(levelPath) == 'string' and levelPath:find('/levels/' .. M.LEVEL .. '/', 1, true) ~= nil) or levelIs()
   info = nil
-  open, lastToggle = false, -1
+  open, lastToggle, tour = false, -1, nil
+  hintAt = inLevel and M.HINT_S > 0 and now() + M.HINT_S or nil
   M.redirect(inLevel)
   minimap.unhook()
   if inLevel and M.MINIMAP then minimap.hook() end
 end
 
 function M.onClientEndMission()
-  inLevel = false
+  inLevel, tour, hintAt = false, nil, nil
   if open then M.close() end
   M.redirect(false)
   minimap.unhook()
