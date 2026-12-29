@@ -14,6 +14,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import struct
 import sys
 import time
@@ -144,8 +145,24 @@ def roll_materials(level_dir, level_name, min_bytes=1 << 18):
     return dict(sorted(out.items()))
 
 
-def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print, emissive=True):
-    """Converts the textures of a level folder; returns the counts. emissive False: as before 2026-12-23, a texture that
+def named_elsewhere(level_dir, level_name):
+    """The level paths of the level's own PNGs that a text file other than the material files of art/ names: they stay."""
+    ref = re.compile(rf"/?levels/{re.escape(level_name)}/[^\"'\s]+?\.png", re.I)
+    mats, out = set(material_files(level_dir)), set()
+    for dp, _, fs in os.walk(level_dir):
+        for f in fs:
+            p = os.path.join(dp, f)
+            if f.lower().endswith((".json", ".cs", ".mis", ".lua", ".html")) and p not in mats:
+                with open(p, encoding="utf-8", errors="replace") as h:
+                    for line in h:
+                        if ".png" in line:
+                            out.update("/" + v.lstrip("/") for v in ref.findall(line))
+    return out
+
+
+def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print, emissive=True, keep=()):
+    """Converts the textures of a level folder; returns the counts. keep: level paths of PNGs that something beside the
+    materials names, so that the file stays next to its DDS. emissive False: as before 2026-12-23, a texture that
     some material names as emissiveMap stays PNG (to compare in the game)."""
     from PIL import Image
     t0 = time.time()
@@ -191,10 +208,43 @@ def convert_level(level_dir, level_name, min_px=MIN_PX, workers=None, log=print,
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(d, f, indent=1)
             n["material_files"] += 1
-    for src, _, _ in jobs:
-        os.remove(src)
+    for (src, _, _), v in zip(jobs, new):
+        if v in keep:
+            n["png_kept"] += 1
+        else:
+            os.remove(src)
     log("textures as dds:", dict(n), "%.0f s" % (time.time() - t0))
     return dict(n)
+
+
+def missing_files(level_dir, level_name):
+    """The textures of the level that a material of art/ names and that are not there."""
+    pre, out = f"/levels/{level_name}/", set()
+    for p in material_files(level_dir):
+        with open(p, encoding="utf-8") as h:
+            for m in json.load(h).values():
+                for st in (m.get("Stages") or []) if isinstance(m, dict) else []:
+                    out |= {v for v in st.values() if isinstance(v, str) and v.startswith(pre)
+                            and v.lower().endswith((".png", ".jpg", ".dds"))
+                            and not os.path.isfile(os.path.join(level_dir, *v[len(pre):].split("/")))}
+    return sorted(out)
+
+
+def textures_dds_step(root, report=None):
+    """FINISH step, Malcantone only and the LAST one: every PNG of the level's own materials, whatever its size, as DDS.
+    The game cooks a *.color/.data/.normal.png the first time it is drawn (one file a time, then a reload), and again after
+    every new zip, because the launcher empties that cache. A second run finds no PNG and changes nothing."""
+    from config import LEVEL_NAME
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    before = missing_files(lv, LEVEL_NAME)
+    n = convert_level(lv, LEVEL_NAME, min_px=4, keep=named_elsewhere(lv, LEVEL_NAME))
+    lost = sorted(set(missing_files(lv, LEVEL_NAME)) - set(before))
+    if lost:
+        raise RuntimeError(f"textures_dds: {len(lost)} textures are named and not there: {lost[:5]}")
+    if report:
+        with open(report, "w", encoding="utf-8") as f:
+            json.dump(n, f, indent=1)
+    return n
 
 
 def main():

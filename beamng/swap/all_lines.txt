@@ -88,4 +88,4 @@ ti_m5_6 steps=trees_off_houses,dirt_roads
 ti_m5_7 steps=trees_off_houses,dirt_roads
 ti_m5_8 steps=trees_off_houses,dirt_roads
 ti_m5_9 steps=trees_off_houses,dirt_roads
-malcantone steps=aeroporto,manno,shore,zebra_photo,trees_off_houses,dirt_roads
+malcantone steps=aeroporto,manno,shore,zebra_photo,trees_off_houses,dirt_roads,textures_dds
