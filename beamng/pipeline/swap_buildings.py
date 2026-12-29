@@ -864,6 +864,18 @@ def mouth_ramps(root, report=None):
     fg.save(lv, reg)
 
 
+def lugano_corsie(root, report=None):
+    """The step lugano_corsie on the finished level, which it reads and writes as it is."""
+    import finish_guard as fg
+    import lugano_corsie as lc
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if not all(lc.lugano_corsie_step(root, report)["cut"].values()):
+        print("::warning::lugano_corsie: nothing to cut at one of its places (any more)", flush=True)
+    fg.mark(reg, "lugano_corsie", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def water(root, report=None):
     """The step acqua (rivers, lakes) on the finished level. After every step that changes the ground."""
     import acqua
@@ -968,8 +980,8 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "mouth_ramps", "acqua", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads",
-                                                "textures_dds")]      # these after the others, in this order
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "mouth_ramps", "lugano_corsie", "acqua", "one_tree", "trees_off_houses",
+                                                "entrance_signs", "dirt_roads", "textures_dds")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
         if "zebra_photo" in a.steps:                         # works on the compiled paint itself
@@ -981,6 +993,8 @@ def main(argv=None):
             under_decks(a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
         if "mouth_ramps" in a.steps:                         # moves roads, ground and plants: before what looks at them
             mouth_ramps(a.root, a.report.replace(".json", "_mouth_ramps.json") if a.report else None)
+        if "lugano_corsie" in a.steps:
+            lugano_corsie(a.root, a.report.replace(".json", "_corsie.json") if a.report else None)
         if "acqua" in a.steps:
             water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "one_tree" in a.steps:                            # before trees_off_houses, which looks at the crowns

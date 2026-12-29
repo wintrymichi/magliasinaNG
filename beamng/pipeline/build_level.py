@@ -1263,6 +1263,7 @@ FINISH = [
     ("citta", "citta", "citta_step", {"report": True}),   # cities of the Ticino zones only: blocks, palazzi and offices with facades by rule (dati/citta.json)
     ("under_decks", "under_decks", "under_decks_step", {"report": True}),   # Ticino zones only: no roof out of the deck of a bridge above it (after citta, on the finished level)
     ("mouth_ramps", "mouth_ramps", "mouth_ramps_step", {"report": True}),   # Ticino zones only: a side road that begins on the deck of a bridge comes up to its edge (on the finished level, before the plants)
+    ("lugano_corsie", "lugano_corsie", "lugano_corsie_step", {"report": True}),   # Lugano only: a wall in the crossing of Piazza Indipendenza, the deck of the ramp of Paradiso over the lane beside it
     # off (michi, 2026-12-28: "lascia perdere l'acqua intanto"); with it finish_guard.STEPS, water.THICK 16 and beamng/swap/all_lines.txt:
     # ("acqua", "acqua", "acqua_step", {"report": True}),    # water to drive into: Rivers in the beds, lakes with a deep volume, water in the small lakes
     ("one_tree", "one_tree", "one_tree_step", {"report": True}),   # 2026-12-29: the far trees in the game's own models (before trees_off_houses, which looks at their crowns)

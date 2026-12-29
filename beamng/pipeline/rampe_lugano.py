@@ -5,7 +5,8 @@
   between bits of wall beside the lane, and the wall round the square ended in steps over its edge. The ramps lead nowhere in
   the level: closed, a pavement at the height of the kerb on both sides of the road.
 - The crossing of Paradiso (Via Geretta): the ramp of the footway under the road, a pit with two walls that came out of the
-  pavement beside the lane. Closed in the same way, with a railing towards the lower yard.
+  pavement beside the lane. Closed in the same way, with a railing towards the lower yard. Up to the edge of the carriageway (until
+  2026-12-29 a pit up to 2.5 m wide and 1.4 m deep stayed open between the two: a player's picture, supervince07).
 - The car park under Piazza Castello, at the Palazzo dei Congressi: one drives in on the straight ramp beside the foyer, through a
   storey with its bays, and out on the spiral round the last canopy, or the other way round. Where the two ramps are comes
   from the survey; the storey itself (its floor, bays and pillars) is made up, no free plan or picture shows it.
@@ -18,6 +19,7 @@ import os
 import sys
 import numpy as np
 import shapely
+from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 import case_kit as ck
 import passaggi as pa
 import stazioni_kit as sk
@@ -28,6 +30,7 @@ from passaggi import Cell, slope
 from stazioni_kit import ASPHALT, STONE_M, WHITE
 
 GROUP = "rampe_lugano"
+WALK = "mp_sidewalk"                                     # the level's own pavement
 KERB = 0.12                                              # m of a pavement over the edge of the road
 CONCRETE = (STONE_M, (138, 137, 134), 2.0)
 PAINT = (226, 224, 214)
@@ -35,6 +38,14 @@ PAINT = (226, 224, 214)
 # the middle of the road at the LAC, x, y, z (its AI line, zone build of 2026-12-26)
 RIVA = np.array([(6178.06, 914.46, 273.62), (6182.69, 917.65, 273.52), (6185.98, 919.96, 273.45), (6189.21, 922.36, 273.39), (6192.4, 924.8, 273.33), (6195.56, 927.28, 273.28),
                  (6198.73, 929.76, 273.24)])
+# the edge of the carriageway at the lights of Paradiso, x, y, z of the asphalt (the zone of 2026-12-29), and the other side of the
+# paving there: the pavement of the crossing, the railing, the lower yard
+LIGHTS = np.array([(5746.93, 102.95, 283.10), (5747.74, 104.97, 283.19), (5748.75, 106.89, 283.14), (5749.74, 108.44, 283.08), (5750.82, 110.18, 282.99),
+                  (5751.98, 111.79, 282.90), (5753.24, 113.30, 282.81), (5754.59, 114.90, 282.71), (5755.84, 116.40, 282.63), (5756.96, 118.09, 282.54),
+                  (5758.13, 119.56, 282.46), (5759.23, 121.26, 282.36), (5760.19, 123.11, 282.25), (5761.30, 124.75, 282.16), (5762.50, 126.10, 282.07),
+                  (5763.90, 127.00, 282.02), (5765.20, 127.70, 281.95), (5766.42, 128.27, 281.89)])
+YARD = np.array([(5767.6, 129.0, 282.0), (5770.4, 124.0, 282.03), (5767.6, 120.2, 282.3), (5762.9, 113.0, 282.55), (5763.2, 110.4, 282.6),
+                 (5761.2, 107.0, 282.72), (5758.0, 103.0, 282.84), (5756.2, 100.0, 282.92), (5751.6, 100.0, 283.02)])
 HALF = 3.85                                              # half its carriageway
 
 
@@ -56,6 +67,18 @@ def beside(line, side, a, b):
     return shapely.Polygon(np.concatenate([p, q[::-1]]))
 
 
+def between(*lines):
+    """(outline, z(u, v)) of a paving whose edge runs along the lines (x, y, z), one after the other."""
+    P = np.concatenate(lines)
+    inside, edge = LinearNDInterpolator(P[:, :2], P[:, 2]), NearestNDInterpolator(P[:, :2], P[:, 2])
+
+    def z(u, v):
+        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float))
+        h = inside(u, v)
+        return np.where(np.isnan(h), edge(u, v), h)
+    return shapely.Polygon(P[:, :2]), z
+
+
 class Rampe:
     NAME = "lugano"
     F = Frame((0.0, 0.0), (1.0, 0.0))
@@ -75,9 +98,7 @@ class Rampe:
             (lac.difference(beside(RIVA, 1, 0.0, 3.2)), slope((6153.0, 919.0), (6186.0, 924.0), 274.28, 273.62), 2.6),
             (shapely.Polygon([(6178.6, 926.6), (6189.7, 928.5), (6193.6, 931.6), (6193.2, 938.3), (6182.0, 936.0), (6178.2, 934.8)]),    # the pit behind it
              lambda u, v: 273.5 - 0.0477 * (np.asarray(u, float) - 6193.0) + 0.054 * (np.asarray(v, float) - 932.0), 2.0),
-            (shapely.Polygon([(5751.6, 100.0), (5756.2, 100.0), (5758.0, 103.0), (5761.2, 107.0), (5763.2, 110.4), (5762.9, 113.0), (5767.6, 120.2),
-                              (5770.4, 124.0), (5767.6, 129.0), (5762.9, 125.0), (5759.8, 121.4), (5755.4, 112.6), (5751.6, 104.4)]),
-             slope((5753.4, 100.0), (5764.5, 126.0), 282.85, 282.22), 2.6)]
+            (*between(LIGHTS + (0, 0, KERB), YARD), 2.6)]
         self.rails = [((5758.0, 103.0), (5761.2, 107.0)), ((5761.2, 107.0), (5763.2, 110.4))]
         # ---- the car park
         F, top = self.FLOOR, self.FLOOR + self.CLEAR
@@ -141,7 +162,7 @@ class Drawing(pa.Drawing):
         m, d, p = self.m, self.d, self.place
         pa.draw(m, d, A, p, self.ground)
         for i, (poly, z, deep) in enumerate(p.closed + p.paved):
-            mat = (pa.SLABS, pa.FLOOR, 1.2) if i < len(p.closed) else (ASPHALT, WHITE, 4.0)
+            mat = (WALK, WHITE, 6.0) if i < len(p.closed) else (ASPHALT, WHITE, 4.0)
             for q in sk._polys(poly):
                 q = shapely.segmentize(shapely.geometry.polygon.orient(q), 3.0)
                 pa.surface(m, mat[0], q, z, mat[1], tile=mat[2])

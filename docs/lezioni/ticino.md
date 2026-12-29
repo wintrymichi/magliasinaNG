@@ -3924,3 +3924,22 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - The Malcantone's swap reads the latest stable release, a zone's swap the last full build. So the zone lines stay whole, and the `malcantone` line of `all_lines.txt` holds
   only the steps newer than the stable zip: since v3.7 it is empty. Its old line on v3.7 would lay trees, dirt roads and houses a second time.
 - `ticino-completo` was already ahead of the approved nightly (`mouth_ramps`): version 4 went out from `ticino-next` (`zips=ticino-next`).
+
+## Three places of Lugano from a player's pictures (`lugano_corsie.py`, `rampe_lugano.py`, 2026-12-29; measures and renders, not seen in the game)
+
+- Find the place first: the minimap in the picture against the AI roads gave all three to a metre or two; a render from the same spot confirms it.
+- Causes: (1) bridges.py lays a deck as wide as the class of its road, the survey's wall before it may say less: at Paradiso 2.5 m, over the lane beside it, and the
+  parapet was left out there because a lane was "beside" the deck. (2) A survey wall (`mp_wall_stone`) in a crossing: the earlier looks for walls in lanes knew only
+  `mp_road_wall` and `mp_bridge_parapet`, and drive_check looks KNEE (0.45 m) over the floor, so a wall of 0.2 m is no fault for it. (3) `rampe_lugano` closed the ramp
+  but took the outline of the ramp, not the edge of the road: the strip between the two stayed a pit. A paving that closes something goes up to the carriageway.
+- The search for more walls (upright `mp_wall*` faces 0.12-3 m over the AI line, 0.8 m inside its width) gave 218 places in ti_1_0. The twelve worst on wider roads were
+  looked at in renders: two real ones, mended; in the others the asphalt lies over the AI line or the wall stands at the edge. The rest was not looked at one by one.
+- What went wrong on the way:
+  1. The edge of the asphalt is not the edge of its top: the broken edge falls 0.1-1 m aside. A paving laid along the first asphalt found leaves slits; measure where the
+     height is that of the lane (here 0.1-0.8 m further in), then look from the driver's side and from behind.
+  2. A ring for cutting that ends exactly on the wall's side leaves a sliver as thin as paper: make it wider than the wall.
+  3. New faces for level_shapes.New: triangles with `corners=3`. Quads with corners=1 break the tangents.
+  4. A height map with a palette that repeats showed the wall in the colour of the pavement. Ask a ray for the material instead.
+  5. LevelFiles on a folder that is not there gives an empty level without a word (HOME was not where the level was).
+  6. A loop over triangles in Python for the wall search ran out of 5 minutes; with numpy 30 s.
+- `rampe_lugano` on a level that has it: `swap_buildings.py --steps rampe_lugano --redo rampe_lugano` (1 min 40 s). Good for trying, the swap from the full build needs no redo.
