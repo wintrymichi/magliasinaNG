@@ -44,7 +44,18 @@ class Mendrisio:
     FOOT = 300.6         # the foot of the walls under it: under the bank of the stream
 
 
-PLACES = {"ti_1_m2": Mendrisio}
+class Chiasso:
+    """The A2 at Chiasso, where an exit leaves the bridge (13209, -16684): the parapet of the wider deck ran 3 m on into the exit
+    lane, and past its corner 3 m of the edge stood open (in the level since v39, seen 2026-12-29)."""
+    ORIGIN = (13207.0, -16682.0)
+    RING = [(13206.71, -16679.59, 237.53), (13207.06, -16680.6, 237.51), (13207.85, -16683.0, 237.51), (13208.51, -16682.44, 237.6)]
+    OPEN = (3, 0)
+    FOOT = 234.5
+    SPUR = [(13208.35, -16682.95), (13208.78, -16685.75), (13209.45, -16685.65), (13208.98, -16682.95)]      # the parapet that goes
+    CAP = (13208.72, -16682.65)     # the inner corner of the deck's own parapet, open there without the spur
+
+
+PLACES = {"ti_1_m2": Mendrisio, "ti_2_m3": Chiasso}
 
 
 class Place:
@@ -56,6 +67,8 @@ class Place:
         R = np.array(p.RING) - (*p.ORIGIN, 0.0)
         self.ring, self.poly = R, shapely.Polygon(R[:, :2])
         self.open, self.foot = [R[k] for k in p.OPEN], p.FOOT
+        cap = getattr(p, "CAP", None)
+        self.cap = None if cap is None else np.subtract(cap, p.ORIGIN)
         self._z = LinearNDInterpolator(R[:, :2], R[:, 2])
 
     def z(self, u, v):
@@ -78,7 +91,14 @@ class Place:
         for q, way in ((a, -t), (b, t)):
             face(PARAPET, P(q, 0, q[2]), P(q, THICK, q[2]), P(q, THICK, q[2] + HIGH), P(q, 0, q[2] + HIGH), (*way, 0), WHITE, 2.0)
         face(WALL, P(a, 0, self.foot), P(b, 0, self.foot), P(b, 0, b[2]), P(a, 0, a[2]), (*n, 0), WHITE, 2.0)
+        if self.cap is not None:                         # the end of the parapet beside it, from its inner corner to the new one
+            for q, w in ((self.cap, P(a, THICK, 0)[:2]), (self.cap, a[:2])):
+                e = np.subtract(w, q) / np.hypot(*np.subtract(w, q))
+                out = np.array([e[1], -e[0]]) * (1 if np.dot([e[1], -e[0]], -t) > 0 else -1)
+                face(PARAPET, (*q, a[2]), (*w, a[2]), (*w, a[2] + HIGH), (*q, a[2] + HIGH), (*out, 0), WHITE, 2.0)
         c = self.ring[0]                                 # the abutment under the edge of the deck, or one looks in from the stream
+        if np.allclose(b, c):                            # the open side ends at the first corner: the road's own wall stands there
+            return
         face(WALL, P(b, 0, self.foot), P(c, 0, self.foot), P(c, 0, c[2] - 0.05), P(b, 0, b[2] - 0.05), (*t, 0), WHITE, 2.0)
 
 
@@ -90,7 +110,10 @@ def textures():
 def across(p):
     """The rule of rewrite_dae for the shapes of the road: what stands on the edge of the hole goes, but at its open side."""
     R = np.array(p.RING)
-    zone = shapely.Polygon(R[:, :2]).buffer(ACROSS).difference(shapely.LineString(R[list(p.OPEN), :2]).buffer(KEEP))
+    if hasattr(p, "SPUR"):                               # a parapet that runs on from the corner of the hole into the lane
+        zone = shapely.Polygon(p.SPUR)
+    else:
+        zone = shapely.Polygon(R[:, :2]).buffer(ACROSS).difference(shapely.LineString(R[list(p.OPEN), :2]).buffer(KEEP))
     lo, hi = R[:, 2].max() + 0.03, R[:, 2].max() + HIGH + 0.2
     return lambda c: shapely.contains_xy(zone, c[..., 0], c[..., 1]) & (c[..., 2] > lo) & (c[..., 2] < hi)
 
