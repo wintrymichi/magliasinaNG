@@ -36,6 +36,7 @@ import dae2cdae  # noqa: E402
 import farbld  # noqa: E402
 import farlod  # noqa: E402
 import fartrees  # noqa: E402
+import landings  # noqa: E402
 import races  # noqa: E402
 import worldmap  # noqa: E402
 import region  # noqa: E402
@@ -613,6 +614,8 @@ def main():
     races.previews(a.out, race_list, os.path.join(dst, worldmap.DIR))
     # the HUD minimap's roads (ticino/minimap.lua): the stock minimap draws the game's AI map, kept empty by the streamer
     worldmap.minimap_roads([o for objs in kept.values() for o in objs], os.path.join(dst, worldmap.DIR, worldmap.MINI_FILE))
+    # where the car lands when the player touches any point of that map
+    landings.install([o for objs in kept.values() for o in objs if region_net.is_ai(o)], os.path.join(dst, worldmap.DIR), log=log)
     # the far ground of the villages: under the buildings the colour round them (the far houses stand there), the light
     # greys toned down (the footprints spread by the 12 m vertices and the orthophoto's roofs and paving were pale
     # patches like rock or snow on every village from the air)

@@ -12,6 +12,7 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 - **The places made by hand are easy to find now**: the level starts on the lake front of Lugano, 38 sights are starts of their own (first in the spawn list, with a picture), and the
   map on M marks them with a picture and a line of text; one click takes the car there. (If you once chose a start yourself, the game keeps yours.)
+- **Go anywhere**: click any place on the map (M) and a button takes the car to the nearest road.
 - **A drive for the first evening**: Lugano to Morcote past seven sights, 13 km, about 18 minutes, no clock. Start it from the map; follow the green line on the minimap.
 - **Trees**: one kind of tree everywhere. The simple far trees are now the game's own models, which thin out by themselves with the distance.
 - **The hill climbs of the Malcantone** are the same ones as in the Malcantone map.
