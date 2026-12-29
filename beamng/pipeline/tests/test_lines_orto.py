@@ -61,7 +61,7 @@ def test_the_old_line_is_led_to_the_new_one():
     W, _, rep = lo.paint(strip(-40, 60, 2.0), NONE, data([([[0, 2.5], [90, 2.5]], [[0, 90]])]), ROAD)
     P = W.reshape(-1, 3)
     at = lambda x: P[np.abs(P[:, 0] - x) < 0.3, 1].mean()
-    assert at(-30) == pytest.approx(2.0, abs=0.02) and at(-0.5) == pytest.approx(2.5, abs=0.06) and at(40) == pytest.approx(2.5, abs=0.01)
+    assert at(-30) == pytest.approx(2.0, abs=0.02) and at(-1.0) == pytest.approx(2.5, abs=0.06) and at(40) == pytest.approx(2.5, abs=0.01)
     assert rep["white"]["led"] == 1
     assert length(W) == pytest.approx(130, abs=1.5)
 
@@ -108,3 +108,66 @@ def test_words_stay():
 def test_no_survey_no_change(tmp_path, monkeypatch):
     monkeypatch.setattr(lo, "FOLDER", str(tmp_path))
     assert lo.load("ti_9_9", str(tmp_path)) is None
+
+
+def hide(d, x0, x1):
+    s = lo.Seen(d["seen"])
+    s.m[:, x0 + 50:x1 + 50] = False
+    d["seen"] = lo.Seen.pack(s.m, -50.0, -20.0)
+    return d
+
+
+def test_a_short_hidden_patch_keeps_old_lines_only_between_new_ones():
+    d = hide(data([([[0, 0], [90, 0]], [[0, 30], [48, 90]])]), 30, 48)
+    W, _, _ = lo.paint(np.concatenate([strip(5, 95, 0.1), strip(5, 95, 4.0)]), NONE, d, ROAD)
+    assert length(W[W[:, :, 1].max(1) < 2]) == pytest.approx(90, abs=1.5)
+    assert not (W[:, :, 1].max(1) > 2).any()                  # the other one hangs in the air
+
+
+def test_a_long_hidden_patch_keeps_lines_but_no_bar_near_its_rim():
+    bar = lambda x: plate(x, -3, x + 0.5, 0, lo.LIFT)
+    W, _, _ = lo.paint(np.concatenate([strip(5, 95, 4.0), bar(33), bar(50)]), NONE, hide(data(), 30, 70), ROAD)
+    assert length(W[W[:, :, 1].min(1) > 2]) == pytest.approx(40, abs=2.5)
+    b = W[W[:, :, 1].max(1) < 2]
+    assert len(b) and b[:, :, 0].min() == pytest.approx(50)
+
+
+def test_under_a_deck_the_old_edge_line_is_lengthened_to_the_new_one():
+    G = lo.Ground(np.concatenate([plate(-50, -8, 150, 8, 0.0, 20), plate(40, -15, 52, 15, 6.0, 2)]), NONE)
+    d = data([([[0, 0], [90, 0]], [[0, 32], [58, 90]])])
+    W, _, _ = lo.paint(strip(0, 90, 0.2), NONE, d, G)
+    assert length(W) == pytest.approx(90, abs=1.0) and W[:, :, 2].max() < 1
+
+
+def test_the_whole_step_on_a_build(tmp_path, monkeypatch):
+    """A level of .dae shapes, as build_level has them before they are compiled."""
+    import bng
+    seen_files = {}
+
+    class Shape:
+        def __init__(self, file, group):
+            self.file, self.group = file, group
+    lv = f"levels/{lo.LEVEL_NAME}"
+    net, road = Shape(f"{lv}/art/shapes/roads/markings_net_+0_+0.dae", sl.GROUP), Shape(f"{lv}/art/shapes/roads/a.dae", "roads/surfaces")
+    paved = min(lo.CARRIAGE_MATS)
+
+    class Levels:
+        def __init__(self, zi, _):
+            self.lv, self.shapes = lv, [net, road]
+
+        def tris(self, s, keep=None):
+            return [(lo.WHITE, strip(-40, 60, 2.0))] if s is net else [(paved, plate(-50, -8, 150, 8, 0.0, 20))]
+
+    class Files:
+        def read(self, n):
+            return b'{"shapeName":"/%s","__parent":"markings"}\n' % net.file.encode() if n.endswith("items.level.json") else b""
+    monkeypatch.setattr(bng, "LevelFiles", lambda root: Files())
+    monkeypatch.setattr(lo, "LevelShapes", Levels)
+    monkeypatch.setattr(lo, "parts_of", lambda b, n: [(lo.WHITE, None, None)])
+    monkeypatch.setattr(lo, "Terrain", lambda *a: None)
+    monkeypatch.setattr(lo, "write_files", lambda zi, out: seen_files.update(out))
+    got = {}
+    monkeypatch.setattr(sl, "shapes_of", lambda L, zi, tris, compiled, old: (got.update(tris=tris, compiled=compiled, old=old) or {net.file: b"x"}, [{"shapeName": "/" + net.file}]))
+    lo.lines_orto_step(str(tmp_path), None, data([([[0, 2.0], [90, 2.0]], [[0, 90]])]))
+    assert got["compiled"] is False and (0, 0) in got["old"] and length(got["tris"][lo.WHITE]) == pytest.approx(130, abs=1.5)
+    assert b'"__parent":"markings"' in seen_files[f"{lv}/main/MissionGroup/{sl.GROUP}/items.level.json"]

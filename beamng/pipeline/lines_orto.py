@@ -7,14 +7,15 @@ curves, and where along them there is paint), the other shapes (arrows, stop lin
 photo shows. Here
 1. the old paint goes wherever the photo sees the road, whether something new takes its place or not. It stays where the photo is
    blind: under trees, bridges and roofs, in tunnels, outside of the survey. Crossings (zebra_photo), words, bus stops and car parks stay;
-2. an old line that is hidden in part is cut square, stretches too short to mean anything go with the rest, and where a new line
-   ends the old one that goes on is led to it over BLEND m;
+2. an old line that is hidden in part is cut square; in a short hidden patch (PATCH) it stays only between two new ones, elsewhere the
+   old layout would stand there alone; old arrows and bars stay only well inside a hidden area (BLIND). Where a new line ends the old
+   one that goes on is led to it over BLEND m;
 3. the new paint is laid on the topmost road faces. A line keeps to its level: one that runs along a bridge does not drop off it, one that
    goes on under a bridge goes under it. Where the kerb or the end of the asphalt of the level lies over a line it moves in by up to SHIFT m."""
 import base64, gzip, json, math, os, re, sys, time, zlib
 import numpy as np
 import shapely
-from scipy.ndimage import gaussian_filter1d, grey_dilation
+from scipy.ndimage import binary_erosion, gaussian_filter1d, grey_dilation
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 import bng
@@ -32,25 +33,27 @@ STEP = 0.5             # m between the points of a laid line
 SIDE = 0.6             # m beside a line the photo may show the road (a line lies at its edge)
 OVER = 1.5             # m: something this far above the paint hides it from the photo
 SEEN = 0.5             # of a shape that must be in sight for it to go
-CAR = 7.0              # m: a hidden stretch in the middle of a line no longer than this goes with the rest (a car stood there)
-STUB = 1.5             # m: so does one at its end
+PATCH = 25.0           # m: in a hidden stretch shorter than this (cars, a tree, the shade of a house) an old line stays only where it joins
+                       # new ones at both ends
+STUB = 1.5             # m: under a bridge too a shorter piece goes
+BLIND = 8.0            # m to the next place in sight: nearer to it an old arrow or bar goes
+ASIDE = 2.0            # m beside a new line: an old one there belongs to another layout
 BESIDE = 0.5           # m from a new line an old one is the same
 BLEND = 12.0           # m over which an old line is led to the end of a new one
 JUMP = 1.2             # m it may lie beside it there
-REACH = 2.5            # m a continuous line is lengthened to meet it
+REACH = 15.0           # m a continuous line is lengthened to meet it
 ALONG = 0.94           # cosine between two lines that run the same way (the longest side of a triangle of a strip lies askew in it)
 SHIFT = 0.6            # m a line may move sideways to lie on the asphalt of the level
 LEAST = 0.4            # m, a shorter piece of a line is not laid
 DECK = 0.4             # m between two points of a line: another level
-SIGNAL = 8.0           # m from the stop line at a traffic light to the one in the photo
 CELL = 8.0             # m: road faces count only near paint
 
 
 # ---------------------------------------------------------------------- the data
-def load(level, folder=FOLDER):
+def load(level, folder=None):
     """The survey of the level (ti_1_0; the Malcantone: malcantone), or None."""
     for name in (level, "malcantone") if not level.startswith("ti_") else (level,):
-        f = os.path.join(folder, f"{name}.json.gz")
+        f = os.path.join(folder or FOLDER, f"{name}.json.gz")
         if os.path.exists(f):
             with gzip.open(f, "rt") as h:
                 return json.load(h)
@@ -63,6 +66,8 @@ class Seen:
         self.x0, self.y0, self.cell, self.w, self.h = float(d["x0"]), float(d["y0"]), float(d["cell"]), int(d["w"]), int(d["h"])
         b = np.frombuffer(zlib.decompress(base64.b64decode(d["bits"])), np.uint8)
         self.m = np.unpackbits(b)[:self.w * self.h].reshape(self.h, self.w).astype(bool)
+        j, i = np.nonzero(self.m & ~binary_erosion(self.m))
+        self.rim = cKDTree(np.column_stack([self.x0 + (i + .5) * self.cell, self.y0 + (j + .5) * self.cell])) if len(i) else None
 
     @staticmethod
     def pack(m, x0, y0, cell=1.0):
@@ -74,6 +79,12 @@ class Seen:
         i, j = (np.floor((np.asarray(v) - o) / self.cell).astype(np.int64) for v, o in ((x, self.x0), (y, self.y0)))
         ok = (i >= 0) & (i < self.w) & (j >= 0) & (j < self.h)
         return ok & self.m[np.where(ok, j, 0), np.where(ok, i, 0)]
+
+    def far(self, P):
+        """How far the points P (n, 2) lie from the next place in sight; 0 in sight."""
+        if self.rim is None:
+            return np.full(len(P), np.inf)
+        return np.where(self.at(P[:, 0], P[:, 1]), 0.0, self.rim.query(P)[0])
 
 
 def stretches(line, step=STEP):
@@ -294,13 +305,35 @@ class NewLines:
         i = np.where(ok, i, 0)
         return ok & (np.abs((self.D[i] * D).sum(1)) > ALONG)
 
+    def aside(self, X, D):
+        """Which points X of old lines, running along D, have a new line up to ASIDE m beside them."""
+        if not self.n:
+            return np.zeros(len(X), bool)
+        out = np.zeros(len(X), bool)
+        for k, near in enumerate(self.kd.query_ball_point(X, ASIDE)):
+            if near:
+                v = self.P[near] - X[k]
+                out[k] = ((np.abs(self.D[near] @ D[k]) > ALONG) & (np.abs(v @ D[k]) < 0.6)).any()
+        return out
+
+    def joins(self, at, t, reach=5.0):
+        """Does a new line end near the end `at` of an old one that points along t, in its course?"""
+        if not self.n:
+            return False
+        for e in self.end_kd.query_ball_point(at, reach):
+            p, d, _ = self.ends[e]
+            v = p - at
+            if d @ t < -ALONG and abs(v[0] * t[1] - v[1] * t[0]) < JUMP:
+                return True
+        return False
+
     def lead(self, C, old):
         """The middle C (n, 3) of an old line, led to the ends of the new ones. old: (KDTree, points, directions) of all old lines."""
         if not self.n:
             return C
         kd, X, D = old
         best = np.zeros((len(C), 2))
-        near = set(i for q in self.end_kd.query_ball_point(C[:, :2], BLEND + 1) for i in q)
+        near = set(i for q in self.end_kd.query_ball_point(C[:, :2], REACH + 1) for i in q)
         for e in near:
             at, t, solid = self.ends[e]
             n = np.array([-t[1], t[0]])
@@ -322,7 +355,7 @@ class NewLines:
             best[more] = go[more]
             if solid:                                       # and it begins where the new one ends
                 for k in (0, -1):
-                    if on[k] and 0.05 < s[k] < REACH and abs(q[k] - lat) < 0.2 and s[k] == s.min():
+                    if 0.05 < s[k] < REACH and abs(q[k] - lat) < 0.2 + s[k] ** 2 / 400 and s[k] == s.min() and np.hypot(*(C[-1] - C[0])[:2]) > sl.SOLID:
                         E = np.array([[*at, C[k, 2]]])
                         C, best = (np.concatenate([E, C]), np.concatenate([[[0, 0]], best])) if k == 0 else \
                             (np.concatenate([C, E]), np.concatenate([best, [[0, 0]]]))
@@ -360,53 +393,70 @@ def keep_old(T, seen, G, new, S, keep=None):
     again, rep = [], {"old_shapes": n, "gone": 0, "kept": 0, "cut": 0, "led": 0}
     same = np.bincount(piece[ol], w[ol] * new.same(P[ol, :2], D[ol]), n) / np.maximum(np.bincount(piece, w, n), 1e-9) if ol.any() else np.zeros(n)
     ends = new.end_kd if new.n else None
+    cover = np.bincount(piece, w * G.hidden(*P.T), n) / np.maximum(np.bincount(piece, w, n), 1e-9)
+    far = seen.far(C)
+    n_again = 0
+    ahead = np.arange(1.0, PATCH + 1)[:, None]
+
+    def gap(at, t):
+        """m from the end `at` of an old line along t to the next place in sight, at most PATCH."""
+        q = np.flatnonzero(seen.at(*(at + ahead * t).T))
+        return float(ahead[q[0], 0]) if len(q) else PATCH
     for k in range(n):
         if word[k]:
             stay[k] = True
             continue
         if not line[k]:
-            stay[k] = share[k] < SEEN
+            stay[k] = share[k] < 0.05 and (far[k] > BLIND or cover[k] > 0.5)
             continue
         if share[k] > 0.97 or same[k] > 0.9:
             continue
-        by_end = ends is not None and bool(ends.query_ball_point(C[k], reach[k] / 2 + BLEND + 1, return_length=True))
-        if share[k] < 0.01 and same[k] < 0.05 and not by_end:
+        by_end = ends is not None and bool(ends.query_ball_point(C[k], reach[k] / 2 + REACH + 1, return_length=True))
+        if share[k] < 0.01 and same[k] < 0.05 and not by_end and far[k] > PATCH + reach[k]:
             stay[k] = True
             continue
         if length[k] <= sl.SOLID and (share[k] > 0.4 or same[k] > 0.4):
             continue
         M = middle(T[order[start[k]:start[k + 1]]], width[k])
         if M is None:
-            stay[k] = share[k] < SEEN
+            stay[k] = share[k] < 0.05 and far[k] > BLIND
             continue
         N = normals(M[:, :2])
+        D2 = np.column_stack([N[:, 1], -N[:, 0]])
         vis = np.zeros(len(M), bool)
         for t in (0, SIDE, -SIDE):
             vis |= seen.at(M[:, 0] + N[:, 0] * t, M[:, 1] + N[:, 1] * t)
-        vis &= ~G.hidden(*M.T)
-        vis |= new.same(M[:, :2], np.column_stack([N[:, 1], -N[:, 0]]))
-        if length[k] <= sl.SOLID:                          # a dash: whole or not at all; one between two seen places goes
-            d = np.column_stack([N[:, 1], -N[:, 0]])
-            out = [seen.at(*(M[j, :2] + s * d[j] * np.array([[2.0], [4.0]])).T).any() for j, s in ((0, -1), (-1, 1))]
-            if vis.mean() > 0.4 or all(out):
+        under = G.hidden(*M.T)
+        vis &= ~under
+        vis |= new.same(M[:, :2], D2)
+        if not under.any():
+            vis |= new.aside(M[:, :2], D2)
+        step = length[k] / (len(M) - 1)
+        if length[k] <= sl.SOLID:                          # a dash: whole or not at all
+            if vis.mean() > 0.4:
                 continue
             hid = [(0, len(M))]
         else:
-            step = length[k] / (len(M) - 1)
-            hid = [(p, q) for p, q in runs(~vis) if (q - p) * step > (STUB if p == 0 or q == len(M) else CAR) or (p == 0 and q == len(M))]
+            hid = [(p, q) for p, q in runs(~vis) if (q - p) * step > STUB]
         got = 0
         for p, q in hid:
             if q - p < 2:
                 continue
+            if under[p:q].mean() < 0.3:                    # how long is the hidden stretch the piece lies in?
+                a, b = (gap(M[e, :2], sg * D2[e]) if e in (0, len(M) - 1) else 0.0 for e, sg in ((p, -1), (q - 1, 1)))
+                if a + b + (q - p) * step < PATCH and not (new.joins(M[p, :2], -D2[p], 5 + a) and new.joins(M[q - 1, :2], D2[q - 1], 5 + b)):
+                    continue
             Q = new.lead(M[p:q], old)
             got += Q.shape != M[p:q].shape or bool(np.abs(Q - M[p:q]).max() > 0.02)
             again.append((Q, width[k]))
-        if hid == [(0, len(M))] and not got:
+        n_kept = len(again)
+        if hid == [(0, len(M))] and not got and n_kept > n_again:
             stay[k] = True
             again.pop()
-        elif hid:
+        elif n_kept > n_again:
             rep["cut"] += 1
             rep["led"] += got > 0
+        n_again = len(again)
     rep["kept"], rep["gone"] = int(stay.sum()), int(n - stay.sum() - rep["cut"])
     tris = [sl.strip_tris(Q[:, :2], Q[:, 2] - LIFT, wd, S) for Q, wd in again]
     return np.concatenate([T[stay[lab]]] + tris), rep
@@ -544,14 +594,13 @@ def lines_orto_step(root, report=None, data=None):
     if not len(W):
         print("lines_orto: no road paint here", flush=True)
         return _done({"survey": True, "paint": False}, report, t0)
-    # the stop lines traffic_lights drew at its lights: they go where the photo shows one near by
-    stops = [np.mean(o["p"], 0) for o in data["polys"] if o["t"] == "stop"]
-    gone, light = [], [none]
+    # the stop lines traffic_lights drew at its lights: like the other bars they stay only where the photo is blind
+    see, gone, light = Seen(data["seen"]), [], [none]
     for f, T in signal.items():
         T = np.concatenate(T)
         lab = sl.strips(T)[0]
         C = np.column_stack([np.bincount(lab, T[:, :, i].mean(1)) / np.bincount(lab) for i in (0, 1)])
-        go = np.isfinite(cKDTree(np.array(stops)).query(C, distance_upper_bound=SIGNAL)[0]) if stops else np.zeros(len(C), bool)
+        go = see.far(C) < BLIND
         if go.any():
             light.append(T[~go[lab]])
             gone.append(f)
