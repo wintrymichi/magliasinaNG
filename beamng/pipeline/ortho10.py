@@ -15,6 +15,7 @@ from config import DATA, local_to_lv95
 
 INDEX = os.path.join(DATA, "swissimage_010_cog.json")
 BEFORE = os.path.join(DATA, "swissimage_010_cog_before.json")      # the flight before the latest one (lines_photo.py)
+TILES = os.environ.get("MAGLIASO_ORTHO_TILES", "")       # "latest,before": two folders of tiles read instead of swisstopo (trials)
 RES = 0.1
 PAD = 8                       # pixels read around a window (bilinear sampling at its edge)
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
@@ -30,8 +31,16 @@ for _ca in (os.environ.get("SSL_CERT_FILE"), os.environ.get("REQUESTS_CA_BUNDLE"
 _local = threading.local()
 
 
+def _folder(k):
+    """{'EEEE-NNNN': path} of the tiles in the folder k (0 latest, 1 before) of MAGLIASO_ORTHO_TILES."""
+    d = (TILES.split(",") + [""])[k]
+    return {os.path.basename(p).split("_")[2]: p for p in sorted(glob.glob(os.path.join(d, "*_0.1_2056.tif")))} if d else {}
+
+
 def tile_index():
     """{'EEEE-NNNN': url or local path} of every 1 km tile of the area (+200 m)."""
+    if TILES:
+        return _folder(0)
     if os.path.exists(INDEX):
         return json.load(open(INDEX))
     import area
@@ -54,6 +63,8 @@ def tile_index():
 
 def before_index():
     """tile_index of the flight before the latest one: {} for a tile flown once."""
+    if TILES:
+        return _folder(1)
     if os.path.exists(BEFORE):
         return json.load(open(BEFORE))
     import area
@@ -88,7 +99,7 @@ def _source(tile, before=False):
     if tile not in cache:
         loc = glob.glob(os.path.join(DATA, "swissimage_010", f"*_{tile}_0.1_2056.tif"))
         url = tile_index().get(tile)
-        path = loc[0] if loc else ("/vsicurl/" + url if url else None)
+        path = loc[0] if loc and not TILES else (url if url and os.path.exists(url) else "/vsicurl/" + url if url else None)
         cache[tile] = rasterio.open(path) if path else None
     return cache[tile]
 
