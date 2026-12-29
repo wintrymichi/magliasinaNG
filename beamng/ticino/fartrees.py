@@ -92,7 +92,7 @@ class Types:
         self.kind = np.zeros(n, np.int64)
         self.use = np.zeros(n, bool)
         for i, t in enumerate(names):
-            b = by_name.get(t)
+            b = by_name.get(t) or by_name.get(re.sub(r"^far_", "", t))     # far_<model>: the shape of <model> (one_tree.py)
             if b is None or SKIP.search(t):
                 continue
             (x0, y0, _), (x1, y1, z1) = b
