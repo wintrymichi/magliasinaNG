@@ -31,7 +31,7 @@ ROWS = {
     11: dict(wall=(204, 92, 66), n=2, h0=3.5, win=holes(1.05, 1.7, 0.65, 2.7, FIN), front=NE, streets=(SE,), ground=(2.7, 2.7, ("keb", "vetrina", "porta_v", "vetrina")), shut=(214, 212, 206),
              trim=(234, 230, 220), quoins=(234, 230, 220), hood=(234, 230, 220), roof=(TILES, (182, 104, 74)), over=0.7, balc=[(NE, 0.05, 0.95, "rail", 1.0, (0,)), (NE, 0.3, 0.75, "rail", 1.0, (2,)), (SE, 0.1, 0.9, "rail", 1.0, (0,))],
              awn=[(NE, (40, 74, 150), 0.5, 0.95, 2.9)], sign=[(NE, "serai", 5.0, 0.6, 0.25, 2.8), (SE, "serai", 5.0, 0.6, 0.5, 2.8)]),
-    37: dict(wall=(240, 224, 150), n=7, h0=4.0, win=holes(1.7, 1.45, 0.9, 3.1, ROLL), front=(-0.45, -0.9), ground=(2.8, 3.0, VET), slab=(0.25, 0.7, WHITE),
+    37: dict(wall=(240, 224, 150), n=7, flat=222.4, h0=4.0, win=holes(1.7, 1.45, 0.9, 3.1, ROLL), front=(-0.45, -0.9), ground=(2.8, 3.0, VET), slab=(0.25, 0.7, WHITE),
              balc=[((-0.45, -0.9), 0.0, 1.0, (238, 236, 228), 1.3, None)], awn=[((-0.45, -0.9), (206, 40, 44), 0.03, 0.5, 3.2), ((-0.45, -0.9), (238, 196, 60), 0.52, 0.97, 3.2)],
              sign=[((-0.89, 0.45), "rondinotta", 6.4, 2.2, 0.5, 13.2)]),
     38: dict(wall=(222, 228, 234), n=2, h0=3.6, win=holes(1.05, 1.6, 0.8, 2.6, FIN), front=(-0.45, -0.9), streets=((0.89, -0.45),), ground=(2.6, 2.6, VET), shut=(172, 184, 198), trim=WHITE,
@@ -100,6 +100,9 @@ class Casa(Blocco):
         q = self.q
         self.FRAME = (q["trim"], 0.13, PLASTER) if "trim" in q else None
         self.SHUTTERED = ("fin", "fin_b", "fin_t")
+        if "flat" in q:                                           # one plain roof where the survey's flat one lies in slivers and steps
+            T = [[(*p, q["flat"]) for p in t.exterior.coords[:3]] for t in shapely.constrained_delaunay_triangles(Polygon(self.P)).geoms]
+            self.roof = Survey(np.array(T, float), self.OVER, self.near)
         self.drawn = {}
 
     def storeys(self):

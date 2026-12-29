@@ -3797,9 +3797,12 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   1.1 m. `muralto.old_shops` takes them out over 2.3 m, but not before a neighbour that stays. A wider `prop_outline` would have cut road signs too.
 - **Names cut off at the edge of their picture** ("OLD MILD WES"): `cut()` does not shrink a text that is too wide. `test_no_name_is_cut_off` measures the ink.
 - The survey's roof of house 138 lies in slivers over the shops and `closed` carried one up into a spike: a plain hipped roof of its own from the four measured corners.
+- The flat roof of house 37 lay in steps and slivers too (plates in the air at a corner): `flat` in its row gives one plain roof. Look at every roof once from the air.
 - **The bearing of a Mapillary picture taken sideways from a car can be 90 degrees off**: the orange house (11) was first taken for the one across the street. Compare two pictures of the
   same drive before a house gets its look.
 - Plants inside the outlines go out (`green`), street objects only when they stand in the wall itself: the outline reaches 1.1 m out and first took a lamp and bins with it.
+- Checked: the whole swap line of the zone from v39 (exit 0, about 20 min), `level_check` (no fault), `drive_check` round the station (the same events as before, all on the tracks), 2,184 rays at
+  1.2 m (nothing invisible at these houses; 8 at houses of `citta` round about, not looked into), pytest, ruff. 132,000 triangles in 8 shapes with 7 materials. See in the game: fps on the square.
 
 
 ## A shape without triangles stops `citta` in a full build (2026-12-28, ti_1_m2)
