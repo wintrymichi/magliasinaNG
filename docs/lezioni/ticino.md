@@ -3824,3 +3824,12 @@ A player drove the whole map without meeting one place made by hand: the spawn l
   only the steps written or changed after the build (ti_1_m2: `deck_notches`).
 - The older swapped zip stays in the draft `ticino-zones-swap`. The slices take the newer of the two (region_plan.zone_assets); a check by hand must do so too: a drive_check of
   ti_1_m2 read the old one and gave three false alarms on the A2. Compare events by place, the road numbers (tlm_...) change with every build.
+
+## A parapet across the exit lane of the A2 at Chiasso (2026-12-29, step `deck_notches`, zone ti_2_m3; renders only, not seen in the game)
+
+- Compared all parapets of the whole new build of ti_2_m3 with v39: none of the new ones stands in a lane. The deepest is the end of the ramp's parapet at Chiasso Centro
+  (13107.5, -16765), 0.4 m inside the nominal width, where the paving ends beside it. It stays: the edge drops there.
+- The same look found an OLD one, in v39 too: 2.8 m of parapet 2.2 m deep in the exit lane at 13209, -16684, and 3 m of open edge past it. `deck_notches.Chiasso` takes it out and
+  closes the edge. drive_check gave no event for it: its AI line passes 1.3 m beside the end. "No event" is no proof that a lane is free.
+- How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
+  lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
