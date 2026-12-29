@@ -3784,3 +3784,9 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   off swissTLM3D 406 before, 0 after. **Say that a rule handles a place only after looking at the place in the built level.**
 - It needs a full build of zone ti_1_m2 (AI heights, ground, deck), then the zone's swap line on top. Look then at the new deck: its parapets, and the wall towards the other carriageway.
 - The same comparison (built against swissTLM3D) for the other motorway zones whose nets are kept in the draft: no stretch like it.
+
+## A shape without triangles stops `citta` in a full build (2026-12-28, ti_1_m2)
+
+- After 4 h of build `citta` ended with "unsupported shape version word 0x6d783f3c" (that is `<?xm`): one shop front had no triangles left, compile_shapes leaves such a shape as
+  .dae ("left as .dae: triangles") and citta read every shop front as .cdae. A step that runs after compile_shapes must accept a .dae too, or skip it.
+- Goes on from the failed step: `[zone finish <run id>] [zone retry]` with zone_retry.txt holding only that zone (artifacts are kept 2 days).
