@@ -49,6 +49,8 @@ L2_TILES = 4                # tiles along a coarse tile's edge (1,536 m)
 COARSE = 2                  # fine squares along a coarse square's edge (24 m)
 MIN_H = 5.0                 # m: shorter items are no far tree
 CROWN = 0.6                 # crown radius / bounding-box half width (the boxes are wider than the leaves)
+CROWN_FAR = 0.78            # the same of the far_<model> trees (one_tree.py): their boxes are as wide as the measured crown, not wider
+                            # (with 0.6 the woods of ti_0_0 lost 41 % of their crown area and the canopy got holes; 0.78 gives it back)
 COVER_MIN = 0.22            # crown cover of the box round a vertex: under it, no canopy
 COVER_FULL = 0.55           # over it the canopy has the trees' full height (in between it is lower, LOW at COVER_MIN)
 LOW = 0.45
@@ -97,7 +99,7 @@ class Types:
                 continue
             (x0, y0, _), (x1, y1, z1) = b
             self.h[i] = z1
-            self.r[i] = CROWN * max(abs(x0), abs(x1), abs(y0), abs(y1))
+            self.r[i] = (CROWN_FAR if re.match(r"far_(tree|holm)_", t) else CROWN) * max(abs(x0), abs(x1), abs(y0), abs(y1))
             self.kind[i] = kind_of(t)
             self.use[i] = True
 
