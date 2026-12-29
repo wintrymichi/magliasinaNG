@@ -13,10 +13,13 @@ namespace MagliasinaLauncher.Core
     public sealed class TicinoRace
     {
         public string Id, Name, Spawn;
-        public bool Rally;
+        public bool Rally, Shared;      // Shared: one of the Malcantone's own, the very same in both maps
         public int Length, Climb, From, To, Low, High, Laps, Gold;
         public string[] Zones;
         public double[] Profile;        // heights along the whole race
+
+        /// <summary>The Malcantone's have the names of its list, in the launcher's language; the others are place names.</summary>
+        public string Title => Shared ? T.Get("race." + Id.Substring(0, 3)) : Name;
     }
 
     /// <summary>The races of the Ticino level (michi, 2026-12-25: "aggiungi le cronoscalate a tua scelta nel ticino E nel
@@ -46,7 +49,7 @@ namespace MagliasinaLauncher.Core
             var root = (Dictionary<string, object>)Settings.Json.DeserializeObject(text);
             return Arr(root["races"]).Cast<Dictionary<string, object>>().Select(d => new TicinoRace
             {
-                Id = (string)d["id"], Name = (string)d["name"], Spawn = (string)d["spawn"], Rally = (string)d["kind"] == "rally",
+                Id = (string)d["id"], Name = (string)d["name"], Spawn = (string)d["spawn"], Rally = (string)d["kind"] == "rally", Shared = d.ContainsKey("malcantone"),
                 Length = (int)Num(d["length_m"]), Climb = (int)Num(d["climb_m"]), From = (int)Num(d["from_m"]), To = (int)Num(d["to_m"]),
                 Low = (int)Num(d["low_m"]), High = (int)Num(d["high_m"]), Laps = (int)Num(d["laps"]), Gold = (int)Num(d["gold_s"]),
                 Zones = Arr(d["zones"]).Cast<string>().ToArray(),

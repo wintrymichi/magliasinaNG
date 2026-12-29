@@ -118,7 +118,8 @@ installs, updates and starts the maps of Ticino (the whole canton, experimental)
   the window (Malcantone, hill climbs, Ticino, «Play online»): no start without «I understand». The button opens
   `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
 - **Races of the Ticino** (1.21, `Core/TicinoRaces.cs`, `MainWindow.CronoTicino.cs`): the tab «Cronoscalate» has two maps,
-  Malcantone and Ticino. The Ticino's hill climbs and rally stages are missions inside the Ticino, nothing to download: the tab shows
+  Malcantone and Ticino. The Ticino's list opens with the Malcantone's own five (1.25.1: the very same races and leaderboards), under its name.
+  The races of the Ticino are missions inside the Ticino, nothing to download: the tab shows
   the road, the heights and the numbers of the race, says whether the installed base has it and which town's zones are missing,
   and «Play» starts the Ticino on the race's start (`Core/Spawns.cs`). The list is `Assets/ticino_races.json`, a copy of
   `beamng/ticino/dati/races.json` (branch `ticino`): copy it again when `races.py` changes.
