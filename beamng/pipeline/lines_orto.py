@@ -351,7 +351,6 @@ def keep_old(T, seen, G, new, S, keep=None):
         word |= keep(lab, width, length)
     order = np.argsort(lab, kind="stable")
     start = np.r_[0, np.cumsum(np.bincount(lab, minlength=n))]
-    a, b = T[i, 0, :2], T[i, 1, :2]
     e = np.stack([T[i, (k + 1) % 3, :2] - T[i, k, :2] for k in range(3)], 1)
     D = e[np.arange(len(i)), np.hypot(e[:, :, 0], e[:, :, 1]).argmax(1)]
     D /= np.maximum(np.hypot(*D.T), 1e-9)[:, None]
