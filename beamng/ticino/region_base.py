@@ -517,8 +517,9 @@ def main():
     sights, sight_spawns = spots.install([o for objs in kept.values() for o in objs if region_net.is_ai(o)], ground_at,
                                          lambda x, y: ground_at.zone_at(x, y) is not None, log=log)
     want_sp = f"{s0.name}_{info.get('defaultSpawnPointName')}"
-    sp = next((o for o in sight_spawns if o["name"] == spots.PREFIX + spots.DEFAULT), None) or next((o for o in spawns if o.get("name") == want_sp), next((o for o in spawns if o["name"].startswith(s0.name)),
-                                                                      spawns[0] if spawns else None))
+    first = [o for o in sight_spawns if o["name"] == spots.PREFIX + spots.DEFAULT]
+    first += [o for o in spawns if o.get("name") == want_sp]
+    sp = next(iter(first + [o for o in spawns if o["name"].startswith(s0.name)] + spawns), None)
     sx, sy = (sp["position"][0], sp["position"][1]) if sp else ((s0.core[0] + s0.core[2]) / 2,
                                                                  (s0.core[1] + s0.core[3]) / 2)
     wx, wy = grid.window_for(sx, sy)
