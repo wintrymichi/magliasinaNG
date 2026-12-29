@@ -4,5 +4,4 @@
 # entrance_signs (the motorway entrances) needs no box; it runs last and may stand alone.
 # redo:  groups (art/shapes/<group>) the level already has from an earlier build and the steps make again.
 # The level is always the one of the last FULL build (never an earlier swap): name every step that build does not have yet.
-ti_2_m3 steps=deck_notches
-ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,muralto,brissago,shore,zebra_photo,citta,trees_off_houses,entrance_signs,dirt_roads
+malcantone steps=aeroporto,manno,shore,zebra_photo,trees_off_houses,dirt_roads,textures_dds
