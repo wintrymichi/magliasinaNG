@@ -1,7 +1,11 @@
 # MagliasinaNG Launcher
 
 A small Windows program (`MagliasinaNG.exe`, WPF on .NET Framework 4.8, which every Windows 10/11 PC has) that
-installs, updates and starts the Malcantone map.
+installs, updates and starts the maps of Ticino (the whole canton, experimental) and of the Malcantone.
+
+- **Ticino first** (1.25, michi 2026-12-28): the tabs are Ticino, Malcantone, hill climbs. The window opens on the Ticino, then on the map tab
+  clicked last (`MapTab` in launcher.json). Who has only the Malcantone finds «Play the Malcantone» beside the Ticino's «Install».
+  The photo and the names on the left are those of the map shown.
 
 - **Stable / Nightly**: the newest published release that carries a `magliaso_pura*.zip`, or the pre-release `nightly`.
   A version can be one zip or several (nightly v3.2: map + `_skin`); every `magliaso_pura*.zip` of the release is
@@ -47,6 +51,9 @@ installs, updates and starts the Malcantone map.
 - **News on the website** (1.3.1, beside «What's new»): opens wintrymichi.ch/news.html in the browser, in the launcher's language. No ads
   inside the launcher: the AdSense rules forbid ads in desktop apps (also through an embedded web view), and the
   website has none either since 2026-12-25.
+- **Two versions of the Ticino** (1.24): Settings has a box of its own for the Ticino's nightly. Off: the pre-release `ticino-nightly`,
+  the version of all players in spite of its name. On: the untested build on the pre-release `ticino-next`, when there is one. Both have the
+  same file names, so one takes the other's place (whole download, asked first) and only the sizes and sha256 tell them apart.
 - **Ticino (experimental)** (1.5; hidden from 1.5.1 to 1.18): the pre-release `ticino-nightly` (all of Ticino, ~89 zips, ~52 GB). The
   launcher fetches that release's `installer_ticino.zip` and runs `install_ticino.ps1 -Tag ticino-nightly -Mode packs`
   without a window since 1.10 (resumable, sha256 checked): the tab shows a bar, the speed and the time left
@@ -93,7 +100,7 @@ installs, updates and starts the Malcantone map.
   `magliasina_perf.zip`, which measures sessions on the project's maps; with the game closed the launcher sends one
   record per session. After a no the mod is taken out and unsent records are deleted. Server
   and overview page: `beamng/prestazioni`. Rules: docs/lezioni/dati_prestazioni.md.
-- Links in the footer: website, PayPal donation, Instagram.
+- Links in the footer: website, community Discord, PayPal donation, Instagram.
 - **Self-update**: at start it reads `launcher_version.txt` on the release `launcher`; a newer `MagliasinaNG.exe` is
   downloaded, checked, put in place of the running one (renamed to `.old`) and started.
 - **Automatic map updates** (on by default since 1.3, also for players whose launcher.json saved the old «off» once):
@@ -111,7 +118,8 @@ installs, updates and starts the Malcantone map.
   the window (Malcantone, hill climbs, Ticino, «Play online»): no start without «I understand». The button opens
   `web/online.html`, which calls `magliasinang://online` (`Core/Link.cs`): that only opens the Online panel.
 - **Races of the Ticino** (1.21, `Core/TicinoRaces.cs`, `MainWindow.CronoTicino.cs`): the tab «Cronoscalate» has two maps,
-  Malcantone and Ticino. The Ticino's hill climbs and rally stages are missions inside the Ticino, nothing to download: the tab shows
+  Malcantone and Ticino. The Ticino's list opens with the Malcantone's own five (1.25.1: the very same races and leaderboards), under its name.
+  The races of the Ticino are missions inside the Ticino, nothing to download: the tab shows
   the road, the heights and the numbers of the race, says whether the installed base has it and which town's zones are missing,
   and «Play» starts the Ticino on the race's start (`Core/Spawns.cs`). The list is `Assets/ticino_races.json`, a copy of
   `beamng/ticino/dati/races.json` (branch `ticino`): copy it again when `races.py` changes.
@@ -138,7 +146,7 @@ Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,pr
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
 `--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
 `--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
-`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`,
+`MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`, `MAGLIASINA_TICINO_NIGHTLY_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.
 
 The heading font is Archivo Bold (SIL Open Font License), as on the website.

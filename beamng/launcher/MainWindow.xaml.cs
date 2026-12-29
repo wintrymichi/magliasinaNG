@@ -46,7 +46,8 @@ namespace MagliasinaLauncher
             s = settings;
             InitializeComponent();
             settingUp = true;
-            StableTab.IsChecked = true;
+            // the main map is the Ticino (michi, 1.25); after that the map the player opened last
+            (s.TicinoHidden || s.MapTab == "malcantone" ? StableTab : TicinoTab).IsChecked = true;
             settingUp = false;
             ApplyTexts();
             Locate();
@@ -94,8 +95,9 @@ namespace MagliasinaLauncher
             T.Use(s.Language);
             Application.Current.Resources["Heading"] = T.OwnHeadingFont ? headingFont : new FontFamily("Segoe UI");
             Subtitle.Text = T.Get("subtitle");
-            StableTab.Content = T.Get(s.Channel == "nightly" ? "nightly" : "stable");
+            StableTab.Content = "Malcantone";      // stable or nightly: its card says which
             NightlyBox.Content = T.Get("settings.nightly");
+            TicinoNightlyBox.Content = T.Get("settings.nightly.ticino");
             NightlyTab.Content = T.Get("nightly");
             TicinoTab.Content = "Ticino";      // the long name of the card pushed the settings button out of the bar
             CronoTab.Content = T.Get("crono");
@@ -107,6 +109,8 @@ namespace MagliasinaLauncher
             LauncherVersion.Text = T.F("launcher", SelfUpdate.Current.ToString(3));
             AuthorText.Text = T.Get("author");
             AuthorLink.ToolTip = T.Get("author.tip");
+            DiscordLinkText.Text = T.Get("community");
+            DiscordLink.ToolTip = T.Get("community.tip");
             ModsLabel.Text = T.Get("mods.folder");
 
             SettingsTitle.Text = T.Get("settings");
@@ -185,6 +189,7 @@ namespace MagliasinaLauncher
             OpenMapBox.IsChecked = s.OpenMap;
             AutoUpdateBox.IsChecked = s.AutoUpdate;
             NightlyBox.IsChecked = s.Channel == "nightly";
+            TicinoNightlyBox.IsChecked = TicinoNightly;
             StatsBox.IsChecked = s.Stats;
             PerfBox.IsChecked = s.PerfSend;
             KeepPrevBox.IsChecked = s.KeepPrevious;
@@ -263,6 +268,7 @@ namespace MagliasinaLauncher
             }
             finally { loading = false; }
             Render();
+            if (TicinoShown) _ = LoadTicino();
             await TryAdopt();
             if (afterStart && s.AutoUpdate && download == null && !App.ShotMode)
             {
@@ -323,8 +329,13 @@ namespace MagliasinaLauncher
             UserBox.Text = s.UserFolder ?? user + "   (" + T.Get("settings.auto") + ")";
             GameReset.Visibility = s.GameFolder != null ? Visibility.Visible : Visibility.Collapsed;
             UserReset.Visibility = s.UserFolder != null ? Visibility.Visible : Visibility.Collapsed;
+            TicinoNightlyBox.Visibility = s.TicinoHidden ? Visibility.Collapsed : Visibility.Visible;
+            TicinoNightlyBox.IsEnabled = !ticinoBusy;
             RemoveButton.IsEnabled = inst.LocalZips().Count > 0;
 
+            // an update of the Malcantone goes on behind the other tabs
+            StableTab.Content = download != null && StableTab.IsChecked != true ? "Malcantone ↓" : "Malcantone";
+            ShowHero(TicinoShown);
             NewsArea.Visibility = Visibility.Visible;
             if (TicinoShown) { RenderTicino(); return; }
             if (CronoShown) { RenderCrono(); return; }
@@ -436,6 +447,15 @@ namespace MagliasinaLauncher
             }
         }
 
+        /// <summary>The photo and the names on the left are those of the map shown.</summary>
+        void ShowHero(bool ticino)
+        {
+            HeroTicino.Visibility = ticino ? Visibility.Visible : Visibility.Collapsed;
+            HeroMalcantone.Visibility = ticino ? Visibility.Collapsed : Visibility.Visible;
+            HeroTitle.Text = ticino ? "Ticino" : "Malcantone";
+            HeroPlaces.Text = ticino ? "Lugano · Bellinzona · Locarno · Mendrisio" : "Magliaso · Pura · Caslano · Agno · Ponte Tresa";
+        }
+
         readonly Dictionary<string, long> updateCosts = new Dictionary<string, long>();
 
         /// <summary>Bytes the update to r downloads when only what changed is taken, -1 while it is not known (looked up
@@ -535,7 +555,7 @@ namespace MagliasinaLauncher
             Locate();
             ShowNoGame(false);
             Render();
-            Message(T.Get("nogame.found"));
+            Say(T.Get("nogame.found"));
         }
 
         async void Play()
@@ -621,6 +641,32 @@ namespace MagliasinaLauncher
             if (download == null) return;
             Log.Write("download cancelled by the player");
             download.Cancel();
+        }
+
+        /// <summary>A map tab clicked by the player: the launcher opens on it the next time.</summary>
+        void MapTab_Click(object sender, RoutedEventArgs e) => RememberTab(sender == TicinoTab ? "ticino" : "malcantone");
+
+        void RememberTab(string map)
+        {
+            if (s.MapTab == map) return;
+            s.MapTab = map;
+            s.Save();
+        }
+
+        /// <summary>The button beside the Ticino's «Install»: the installed Malcantone starts with one click.</summary>
+        async void PlayMalcantone_Click(object sender, RoutedEventArgs e)
+        {
+            if (!GameThere()) return;
+            await LoadSpawns();                 // «Play» puts the car at the chosen place only when it knows the places
+            RememberTab("malcantone");
+            StableTab.IsChecked = true;
+            if (ReadyToPlay()) Play();
+        }
+
+        /// <summary>A message on the card of the map shown.</summary>
+        void Say(string text, bool error = false)
+        {
+            if (TicinoShown) TicinoMsg(text, error); else Message(text, error);
         }
 
         async void Channel_Checked(object sender, RoutedEventArgs e)
@@ -840,6 +886,7 @@ namespace MagliasinaLauncher
             bool hold = GitHub.Pick(releases, r.Tag == GitHub.NightlyTag ? "nightly" : "stable") != r;
             Log.Write($"version picked by hand: {r.Tag}{(hold ? " (held)" : "")}");
             ShowSettings(false);
+            StableTab.IsChecked = true;      // its card has the progress
             await Install(r, hold);
         }
 
@@ -1075,7 +1122,6 @@ namespace MagliasinaLauncher
             s.Channel = ch;
             settingUp = true;
             StableTab.IsChecked = true;
-            StableTab.Content = T.Get(ch == "nightly" ? "nightly" : "stable");
             NightlyBox.IsChecked = ch == "nightly";
             settingUp = false;
             Render();
@@ -1114,6 +1160,15 @@ namespace MagliasinaLauncher
         {
             try { Process.Start(new ProcessStartInfo(Instagram) { UseShellExecute = true }); }
             catch (Exception x) { Log.Write("instagram link: " + x.Message); }
+        }
+
+        /// <summary>The community's Discord server (michi, 2026-12-28).</summary>
+        public const string Community = "https://discord.gg/hsNutadgVh";
+
+        void Discord_Click(object sender, RoutedEventArgs e)
+        {
+            try { Process.Start(new ProcessStartInfo(Community) { UseShellExecute = true }); }
+            catch (Exception x) { Log.Write("discord link: " + x.Message); }
         }
 
         // ------------------------------------------------------------------------------------------------ crashes
@@ -1172,7 +1227,7 @@ namespace MagliasinaLauncher
 
         void CrashLowest_Click(object sender, RoutedEventArgs e)
         {
-            if (SetLowest(m => Message(m, true))) { ShowCrashNotice(false); Message(T.Get("gfx.done")); }
+            if (SetLowest(m => Say(m, true))) { ShowCrashNotice(false); Say(T.Get("gfx.done")); }
         }
 
         void GfxLowest_Click(object sender, RoutedEventArgs e)

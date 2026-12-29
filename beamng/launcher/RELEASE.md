@@ -1,12 +1,15 @@
-**MagliasinaNG Launcher** for Windows 10 and 11: installs, updates and starts the Malcantone map for BeamNG.drive.
+**MagliasinaNG Launcher** for Windows 10 and 11: installs, updates and starts the maps of Ticino (Switzerland) for BeamNG.drive: the whole canton, and the Malcantone.
 
 You need **BeamNG.drive** itself (bought on [Steam](https://store.steampowered.com/app/284160/BeamNGdrive/)): the map is a mod for it, not a game of its own. When the game is not on the PC, the launcher says so and links the Steam page.
 
 1. Download **MagliasinaNG.exe** below and open it (nothing to install; put it wherever you like, e.g. on the Desktop).
-2. The **Stable** version (tested, recommended) is the first tab; the **Nightly** (newest test build) is turned on in Settings.
-3. Press **Install**. The launcher downloads the map from GitHub into BeamNG's `mods` folder, removes older Magliaso
-   zips and turns the map on in the game's mod list.
+2. Choose the map. **Ticino**, the first tab, is the whole canton: **experimental**, about 27 GB, or only the towns you tick. The
+   **Malcantone** is smaller, finished and tested (1.9 GB): take it on a less powerful PC. You can keep both.
+3. Press **Install**. The launcher downloads the map from GitHub and sets it up in the game; it asks before the big download of Ticino.
 4. Press **Play**: BeamNG.drive starts straight into the map.
+
+**Ticino first** (1.25): the launcher opens on Ticino, then on the map you opened last. If you only have the Malcantone, nothing is
+downloaded by itself and «Play the Malcantone» is on the first screen; its updates, online play and leaderboards work as before.
 
 It also keeps the previous version to go back with one click, turns off old test overlays when it installs, lets you
 choose where the car starts (Magliaso, Pura, Caslano…), sets the game's graphics presets (also one for PCs with 16 GB
@@ -25,6 +28,9 @@ Pura and the Magliasina valley (a few hundred MB, beside the map) and starts the
 the time trial. Same road and checkpoints as the full map: the times go to the same leaderboards. Since 1.9 every time
 trial is there as a level of its own (Penudria, Astano – Banco, the village loop and the rally stage Novaggio –
 Aranno too), chosen in the tab; the leaderboards have a «Refresh» button. The nightly is no longer a tab: turn it on in Settings.
+
+**Two nightlies** (1.24): Settings has one box for the nightly of the Malcantone and one for the nightly of the Ticino. Each map
+keeps its own choice, and you can go back to the normal version whenever you like (the Ticino is then downloaded again).
 
 Every download shows its speed and the time left (1.10).
 
@@ -65,6 +71,9 @@ in the diary and decide whether to report it on GitHub. All of it stays on your 
 the towns you want with the area around them. It loads and runs in the game, but has not been driven from end to end: expect
 stutters and bugs. Known: the Gotthard motorway tunnel may have holes in the road and entrances covered by the ground. The Malcantone map stays as it is.
 
+**The Malcantone's time trials in the Ticino too** (1.25.1): all five, the very same roads, checkpoints and leaderboards, first in the
+Ticino's list. They need the next update of the Ticino map; until then the launcher says so.
+
 **Hill climbs and rally stages of the Ticino** (1.21): the tab «Cronoscalate» now has a second map, Ticino: twelve hill climbs (Monte
 Brè, Tremola, Alpe di Neggia, Bosco Gurin…) and the stages of the Rally del Ticino. You see the road and its heights, and the
 game starts on the start line. They are inside the Ticino map and come with its next update.
@@ -75,3 +84,5 @@ the Ticino, on an aerial photo (© swisstopo) with its start, finish, length, cl
 **Start on the map** (1.17): «On the map» beside the start point shows the whole area; click a village, see its picture and start there.
 
 **Discord** (1.17): with the launcher and Discord open, your friends see which village you are driving near and a button to join the server; since 1.20 also that you are in the launcher, when no map is running, and on our maps BeamNG's own status steps aside. The switch is in Settings.
+
+**Community Discord** (1.23): a link at the bottom of the window opens the [community's Discord server](https://discord.gg/hsNutadgVh): help, screenshots, news.

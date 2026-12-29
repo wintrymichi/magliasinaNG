@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6, claude/project-thread-b8s4sh]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -271,12 +271,15 @@ jobs:
           function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
           function Last { (Get-Content $frames -Encoding UTF8 | Select-Object -Last 1) }
           try {
-            Wait 'the window with Play' 60 { Find 'PlayOldButton' }
+            # 1.25: it opens on the Ticino; who has only the Malcantone finds its start there, and next time its tab
+            Wait 'the Ticino first, with the start of the Malcantone' 60 { (Find 'TicinoPrimary') -and (Find 'TicinoToMalcantone') }
+            if (Find 'PrimaryButton') { $bad += 'the Malcantone card is shown first' }
             Wait 'Discord: in the launcher' 20 { (Last) -match 'In the launcher' }
             if (Find 'SafetyOk') { $bad += 'the notice is there before Play' }
             foreach ($round in 1, 2) {
-              Press 'PlayOldButton'
+              Press $(if ($round -eq 1) { 'TicinoToMalcantone' } else { 'PlayOldButton' })
               Wait "round ${round}: the notice" 10 { Find 'SafetyOk' }
+              if ($round -eq 1) { Wait 'the Malcantone tab' 60 { Find 'PlayOldButton' } }
               Press 'PlayOldButton'
               Start-Sleep 3
               if (Game) { $bad += "round ${round}: the game started without the notice read" }
@@ -293,6 +296,10 @@ jobs:
               Game | Stop-Process -Force
               Wait "round ${round}: Discord: in the launcher again" 25 { (Last) -match 'Ready to drive' }
             }
+            $w.Kill(); $w.WaitForExit()
+            $w = Start-Process out/MagliasinaNG.exe -PassThru
+            Wait 'the next start on the Malcantone' 60 { Find 'PlayOldButton' }
+            if (Find 'TicinoPrimary') { $bad += 'the next start is on the Ticino again' }
           } finally {
             Game | Stop-Process -Force
             if (-not $w.HasExited) { $w.Kill() }
@@ -696,7 +703,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_big,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_big,crono_ticino,crono_progress,ticino,ticino_en,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)
@@ -724,7 +731,7 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en' $installed
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en,ticino,ticino_en,ticino_de,ticino_fr,ticino_es,ticino_pt,ticino_pl,ticino_ru,ticino_uk' $installed
           Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru,map_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)
@@ -970,6 +977,57 @@ jobs:
           Remove-Item $usr, $keep -Recurse -Force
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'update test: ok'
+
+      # The two versions of the Ticino (1.24) have the same file names: the draft update-test plays the nightly, the public
+      # release the stable one. Over an installed stable Ticino, with a half download and a level cache of it.
+      - name: Ticino nightly test (the two versions)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_tnightly'; $usr = Join-Path $env:RUNNER_TEMP 'user_tnightly'
+          $mods = Join-Path $usr 'mods'; $tools = Join-Path $usr 'ticino_tools'; $work = Join-Path $usr 'ticino_download'; $cache = Join-Path $usr 'temp/levels/ticino'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $tools, $work, $cache | Out-Null
+          gh release download update-test-old --pattern 'ticino_*.zip' --dir $mods
+          $zone = (Get-ChildItem $mods -Filter 'ticino_ti_*.zip').FullName
+          Set-Content (Join-Path $tools 'start_ticino.ps1') 'exit 0'
+          Set-Content (Join-Path $work 'ticino_base_1.zip.part') ('x' * 1000)
+          Set-Content (Join-Path $cache 'x.txt') 'x'
+          [ordered]@{ tag = 'ticino-nightly'; base = 'ticino_base_1.zip|x'; mode = 'packs' } | ConvertTo-Json | Set-Content (Join-Path $tools 'install.json')
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir; $env:MAGLIASINA_TICINO_NIGHTLY_TAG = 'update-test'
+          $logf = Join-Path $dir 'launcher.log'
+          $bad = @()
+          function Channel([string]$c) { [ordered]@{ UserFolder = $usr; TicinoChannel = $c } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8 }
+          function Run([string[]]$a) { $p = Start-Process out/MagliasinaNG.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "$a does not end" }; $p.ExitCode }
+          function Expect([string]$line) {
+            if ((Run @('--ticino-zones', 'nowhere')) -ne 0) { $script:bad += "no answer for: $line" }
+            $got = (Select-String -Path $logf -Pattern 'ticino release: .*' | Select-Object -Last 1).Matches.Value
+            Write-Host $got
+            if ($got -ne "ticino release: $line") { $script:bad += "wanted: $line, got: $got" }
+          }
+          Channel 'nightly'
+          Expect 'update-test, installed ticino-nightly, current False'
+          $c = Run @('--ticino-install', '0'); if ($c -ne 0) { $bad += "nightly over stable: exit $c" }
+          $log = Get-Content $logf -Raw; $log
+          foreach ($want in 'ticino_base_1.zip.part was of ticino-nightly, deleted', "the game's cache of ticino-nightly deleted") { if (-not $log.Contains($want)) { $bad += "not in the log: $want" } }
+          $rels = gh api --paginate "repos/$env:GH_REPO/releases?per_page=100" --jq '.[] | select(.tag_name == "update-test") | tojson' | ForEach-Object { $_ | ConvertFrom-Json }
+          foreach ($a in $rels.assets | Where-Object name -like 'ticino_*.zip') {
+            if ((Get-FileHash (Join-Path $mods $a.name)).Hash.ToLower() -ne $a.digest.Substring(7)) { $bad += "$($a.name) is not the nightly's" }
+          }
+          if (@(Get-ChildItem $usr -Recurse -Filter 'ticino_*.zip').Count -ne @($rels.assets | Where-Object name -like 'ticino_*.zip').Count) { $bad += 'zips of both versions on the disk' }
+          Expect 'update-test, installed update-test, current True'
+          $null = Run @('--screenshots', "$PWD\shots\ticino_two", '--shots', 'ticino,ticino_nightly,ticino_nightly_de,ticino_nightly_ru,settings2')
+          Channel 'stable'
+          Expect 'ticino-nightly, installed update-test, current False'
+          # one zip of the other build under the right install.json, as after a change stopped halfway
+          Channel 'nightly'
+          Add-Content $zone 'x'
+          Expect 'update-test, installed update-test, current False'
+          # no nightly on GitHub: what is installed can be played
+          $env:MAGLIASINA_TICINO_NIGHTLY_TAG = 'ticino-not-there'
+          $null = Run @('--screenshots', "$PWD\shots\ticino_none", '--shots', 'ticino_nightly')
+          Remove-Item $usr -Recurse -Force
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino nightly test: ok'
 
       # The real nightly (two zips, about 2.5 GB) into a user folder with an older Magliaso zip, the game's level cache
       # and a db.json where the old zip is on and the nightly's entry off (as after a game update). The first run is

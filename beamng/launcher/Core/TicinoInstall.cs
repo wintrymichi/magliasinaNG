@@ -54,6 +54,7 @@ namespace MagliasinaLauncher.Core
             this.zones = zones;
             release = r;
             work = Path.Combine(user, "ticino_download");
+            ForgetParts();
             foreach (var a in Ticino.Zips(r, zones)) size[a.Name] = a.Size;
             st.Files = size.Count;
             st.Total = size.Values.Sum();
@@ -62,6 +63,36 @@ namespace MagliasinaLauncher.Core
             Count();
             now.Rebase(st.Done);
             mean.Rebase(st.Done);
+        }
+
+        /// <summary>The half download of the other channel's zip has the same name: going on from it would give a zip that
+        /// fails its check after the whole download. tag.txt says which release the parts are of.</summary>
+        void ForgetParts()
+        {
+            string mark = Path.Combine(work, "tag.txt");
+            try
+            {
+                string was = File.Exists(mark) ? File.ReadAllText(mark).Trim() : Ticino.Read(user)?.Tag ?? Ticino.StableTag;
+                Directory.CreateDirectory(work);
+                if (was != release.Tag)
+                    foreach (var f in Directory.GetFiles(work, "ticino_*.zip.part"))
+                    {
+                        File.Delete(f);
+                        Log.Write($"ticino: {Path.GetFileName(f)} was of {was}, deleted");
+                    }
+                File.WriteAllText(mark, release.Tag);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("ticino parts: " + e.Message); }
+        }
+
+        /// <summary>The game's cache of the level is of the other build. The installer clears it only when the first base
+        /// zip is another one.</summary>
+        void ForgetCache()
+        {
+            string was = Ticino.Read(user)?.Tag, cache = Path.Combine(user, "temp", "levels", "ticino");
+            if (was == null || was == release.Tag || !Directory.Exists(cache)) return;
+            try { Directory.Delete(cache, true); Log.Write($"ticino: the game's cache of {was} deleted"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Log.Write("ticino cache: " + e.Message); }
         }
 
         /// <summary>The .part's size through an open handle (a folder's own list lags behind while curl writes), -1 when
@@ -164,12 +195,13 @@ namespace MagliasinaLauncher.Core
         /// stays and the next run goes on from it. The last step (a few seconds) and a removal are never cut.</summary>
         public async Task Run(string ps1, string game, string folder, bool uninstall, Action<State> report, CancellationToken ct, GitHub gh = null)
         {
+            if (!uninstall) await Task.Run(ForgetCache);
             if (!uninstall && gh != null)
             {
                 try { await Task.Run(() => FromInstalled(gh, release, report, ct), ct); }
                 catch (Exception e) when (!(e is OperationCanceledException)) { Log.Write("ticino update: " + e.Message + ": the installer goes on"); }
             }
-            var args = new List<string> { "-Tag", Q(Ticino.Tag), "-UserFolder", Q(user) };
+            var args = new List<string> { "-Tag", Q(release.Tag), "-UserFolder", Q(user) };
             if (!string.IsNullOrEmpty(game)) { args.Add("-GameFolder"); args.Add(Q(game)); }
             if (uninstall) args.Add("-Uninstall");
             else
