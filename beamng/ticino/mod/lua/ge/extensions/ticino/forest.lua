@@ -19,11 +19,13 @@ local files = require('ticino/files')
 
 local M = {}
 
-M.RADIUS = 2                          -- tiles (Chebyshev) round the car's tile that get trees: 0.8-1.1 km, whole; beyond them the
-                                      -- woods are the joined canopy (fartrees.py). 4 up to 2026-12-28: since then the
-                                      -- trees away from the roads are the game's models too (pipeline one_tree.py), and
-                                      -- rings 3 and 4 (a quarter of their trees) were 36-49 % of all the live ones
-M.SHARE = { [0] = 1.0, 1.0, 1.0 }     -- share of a tile's rows shown at that distance. Was 1/1/0.6/0.35/0.2:
+M.RADIUS = 4                          -- tiles (Chebyshev) round the car's tile that get trees
+M.SINGLE = 1e-6                       -- the share of the outer rings: only the trees that stand alone (gardens, avenues, the
+                                      -- edge of the woods; their yaw is 1080 and more, fartrees.mark_single), the woods
+                                      -- there are the joined canopy (fartrees.py). 2026-12-29: the trees away from the
+                                      -- roads are the game's models since then (pipeline one_tree.py), and rings 3 and 4
+                                      -- with a quarter of all their trees were 36-49 % of the live ones
+M.SHARE = { [0] = 1.0, 1.0, 1.0, M.SINGLE, 0.3 * M.SINGLE }  -- share of a tile's rows shown at that distance. Was 1/1/0.6/0.35/0.2:
                                       -- ring 2 whole means no pass when a tile comes into ring 1 (the "near" frames of
                                       -- the PC flight, ~200 ms each), rings 3 and 4 alike one pass fewer on the way in;
                                       -- with HYST about 30 % fewer passes a tile crossed, ~35 % more trees live
@@ -421,8 +423,14 @@ local function forestOf(t, key)
 end
 
 -- a row is shown at share s when its fixed fraction (golden ratio of its index) is under s
-local function shown(i, s)
+-- (share SINGLE: the trees that stand alone, by their yaw; under it a part of them)
+local function shown(i, s, yaw)
   if s >= 1 then return true end
+  if s <= M.SINGLE then
+    if s <= 0 or (yaw or 0) < 1000 then return false end
+    s = s / M.SINGLE                    -- (of the lone ones, the same way)
+    if s >= 1 then return true end
+  end
   local v = i * 0.6180339887
   return v - math.floor(v) < s
 end
@@ -655,7 +663,7 @@ local function planOp(op, clock, untilMs)
   local vals, near, e, n, share = p.vals, S.nearType, p.e, p.n, op.share
   for i = p.row, p.rows.n do
     local ti = vals[(i - 1) * 6 + 1]
-    local want = shown(i, share) and (op.nearTypes or not near[ti])
+    local want = shown(i, share, vals[(i - 1) * 6 + 5]) and (op.nearTypes or not near[ti])
     local it = items[i]
     local c = 0
     if it and (not want or itemSolid[i] ~= (op.solid and not soft(ti))) then c, it = 1, nil end
@@ -884,7 +892,7 @@ function M.step(clock, budgetMs, perFrame, burstMs)
     end
     local i = op.pos
     while i <= nrows and left > 0 do
-      local want = shown(i, op.share)
+      local want = shown(i, op.share, vals[(i - 1) * 6 + 5])
       if want and not op.nearTypes and S.nearType[vals[(i - 1) * 6 + 1]] then want = false end
       local it = t.items[i]
       if it and (not want or t.itemSolid[i] ~= (op.solid and not soft(vals[(i - 1) * 6 + 1]))) then
@@ -1197,10 +1205,17 @@ function M.stepGrass(clock, budgetMs)
   return not grassQueued()
 end
 
+-- The tiles round the car's whose woods are real trees: beyond them the joined canopy
+function M.woods()
+  local r = 0
+  while r < M.RADIUS and (M.SHARE[r + 1] or 0) > M.SINGLE do r = r + 1 end
+  return r
+end
+
 -- Does the Forest show tile key (made, no pass of it left in the queue)? (objects.lua: far trees drop then)
 function M.made(key)
   local t = S and S.tiles[key]
-  if not t or (t.share or 0) <= 0 then return false end
+  if not t or (t.share or 0) <= M.SINGLE then return false end      -- (its lone trees alone: the canopy is still its woods)
   for i = S.qpos, #S.queue do
     if S.queue[i].key == key then return false end
   end
