@@ -14,6 +14,7 @@ from scipy.ndimage import map_coordinates
 from config import DATA, local_to_lv95
 
 INDEX = os.path.join(DATA, "swissimage_010_cog.json")
+BEFORE = os.path.join(DATA, "swissimage_010_cog_before.json")      # the flight before the latest one (lines_photo.py)
 RES = 0.1
 PAD = 8                       # pixels read around a window (bilinear sampling at its edge)
 os.environ.setdefault("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
@@ -51,11 +52,39 @@ def tile_index():
     return out
 
 
-def _source(tile):
+def before_index():
+    """tile_index of the flight before the latest one: {} for a tile flown once."""
+    if os.path.exists(BEFORE):
+        return json.load(open(BEFORE))
+    import area
+    from download_swisstopo import stac_items
+    x0, y0, x1, y1 = area.bounds(200.0)
+    ce = [local_to_lv95(x, y) for x in (x0, x1) for y in (y0, y1)]
+    F = {}
+    for f in stac_items("ch.swisstopo.swissimage-dop10", min(p[0] for p in ce), min(p[1] for p in ce),
+                        max(p[0] for p in ce), max(p[1] for p in ce)):
+        _, year, tile = f["id"].rsplit("_", 2)
+        F.setdefault(tile, {})[year] = f
+    out = {}
+    for tile in sorted(set(F) & set(area.tiles_1km(200.0))):
+        if len(F[tile]) > 1:
+            for name, a in F[tile][sorted(F[tile])[-2]]["assets"].items():
+                if name.endswith("_0.1_2056.tif"):
+                    out[tile] = a["href"]
+    json.dump(out, open(BEFORE, "w"), indent=0, sort_keys=True)
+    return out
+
+
+def _source(tile, before=False):
     """Opened dataset of a tile (one per thread): a local file of the route extras, or the COG."""
     cache = getattr(_local, "ds", None)
     if cache is None:
         cache = _local.ds = {}
+    if before:
+        if (tile, 1) not in cache:
+            url = before_index().get(tile)
+            cache[tile, 1] = rasterio.open(url if os.path.exists(url) else "/vsicurl/" + url) if url else None
+        return cache[tile, 1]
     if tile not in cache:
         loc = glob.glob(os.path.join(DATA, "swissimage_010", f"*_{tile}_0.1_2056.tif"))
         url = tile_index().get(tile)
@@ -64,8 +93,8 @@ def _source(tile):
     return cache[tile]
 
 
-def sample(X, Y):
-    """RGB (n, 3) float32 of the orthophoto at local points X, Y (n,) (NaN outside the tiles)."""
+def sample(X, Y, before=False):
+    """RGB (n, 3) float32 of the orthophoto at local points X, Y (n,) (NaN outside the tiles); before: of the flight before the latest."""
     X = np.asarray(X, np.float64).ravel()
     Y = np.asarray(Y, np.float64).ravel()
     E, N = local_to_lv95(X, Y)
@@ -73,7 +102,7 @@ def sample(X, Y):
     te, tn = np.floor(E / 1000).astype(int), np.floor(N / 1000).astype(int)
     for ke, kn in set(zip(te.tolist(), tn.tolist())):
         m = np.flatnonzero((te == ke) & (tn == kn))
-        ds = _source(f"{ke}-{kn}")
+        ds = _source(f"{ke}-{kn}", before)
         if ds is None:
             continue
         col = (E[m] - ds.transform.c) / RES - 0.5
