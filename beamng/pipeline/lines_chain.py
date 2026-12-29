@@ -130,7 +130,8 @@ def join(T, F, open_road):
             continue
         lat = abs(v[0] * m[1] - v[1] * m[0])
         short = min(L[i], L[j])
-        if v @ m < -.6 or abs(F[i]["w"] - F[j]["w"]) > .16:
+        near = g < 4 and lat < .25 and max(F[i]["w"], F[j]["w"]) < .5       # one of the two lines of a double one can be worn
+        if v @ m < -.6 or abs(F[i]["w"] - F[j]["w"]) > (.32 if near else .16):
             continue
         if F[i]["road"] == F[j]["road"] >= 0 and min(F[i]["along"], F[j]["along"]) > .985:      # beside the same road: along it
             lat = min(lat, abs(F[i]["st"][2 * (a % 2) + 1] - F[j]["st"][2 * (b % 2) + 1]))
@@ -161,23 +162,77 @@ def join(T, F, open_road):
     return out
 
 
-def along(C, canvas):
-    """(s, paint (n,), open (n,), within (n,)) every DS m along the curve C: how much brighter than the asphalt beside it, whether the
-    asphalt beside it lies open, and whether the road goes on 1 m to both sides."""
+TWIN = 0.175           # m from the middle of a double line to each of its two
+
+
+def _across(C):
+    """(s, points, normals) every DS m along the curve C."""
     L = np.r_[0, np.cumsum(np.hypot(*np.diff(C, axis=0).T))]
     s = np.arange(0, L[-1], DS)
     P = np.column_stack([np.interp(s, L, C[:, i]) for i in (0, 1)])
     d = np.gradient(P, axis=0)
     d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
-    n = np.column_stack([-d[:, 1], d[:, 0]])
-    at = lambda a, t: canvas.sample(a, P[:, 0] + n[:, 0] * t, P[:, 1] + n[:, 1] * t)
-    mid = np.mean([at(canvas.lg, t) for t in (-.05, .05)], 0) / 45
-    side = [np.mean([at(canvas.lg, k * t) for t in (.35, .45, .55)], 0) / 45 for k in (1, -1)]
+    return s, P, np.column_stack([-d[:, 1], d[:, 0]])
+
+
+def section(C, seen, canvas):
+    """(offsets, brightness (log, over the asphalt beside it)) across the curve, the mean of all its seen points."""
+    s, P, n = _across(C)
+    m = seen[np.clip((s / STEP).astype(int), 0, len(seen) - 1)]
+    if m.sum() < 5:
+        m[:] = True
+    P, n = P[m][::2], n[m][::2]
+    t = np.arange(-.7, .701, .05)
+    v = canvas.sample(canvas.lg, P[:, :1] + n[:, :1] * t, P[:, 1:] + n[:, 1:] * t) / 45
+    return t, np.median(v, 0)
+
+
+def lean(t, v):
+    """How different the ground is on the two sides, as a share of the height of the line: a kerb lies between a road and a pavement."""
+    l, r = (float(v[(k * t > .33) & (k * t < .62)].min()) for k in (-1, 1))
+    return abs(l - r) / max(float(v[np.abs(t) < .13].max()) - min(l, r), .02)
+
+
+def twin(t, v):
+    """Half the distance of the two lines of a double line, or 0."""
+    i = np.flatnonzero((v[1:-1] >= v[:-2]) & (v[1:-1] > v[2:])) + 1
+    base = max(v[np.abs(t + .55) < .08].min(), v[np.abs(t - .55) < .08].min())
+    l, r = i[(t[i] < -.08) & (t[i] > -.3)], i[(t[i] > .08) & (t[i] < .3)]
+    if not len(l) or not len(r):
+        return 0.0
+    l, r = l[np.argmax(v[l])], r[np.argmax(v[r])]
+    top, low = min(v[l], v[r]), v[l:r + 1].min()
+    return float((t[r] - t[l]) / 2) if top - low > .12 * (top - base) and top - base > .06 and abs(v[l] - v[r]) < .5 * (top - base) else 0.0
+
+
+def broad(t, v):
+    """Width at half the height of what lies in the middle of the section."""
+    m = np.abs(t) < .25
+    k = np.flatnonzero(m)[np.argmax(v[m])]
+    out = 0.0
+    for q in (v[k::-1], v[k:]):
+        low = np.flatnonzero(q < (q[0] + q[:13].min()) / 2)
+        # between the two lines of a double one it can go below: only what lies beyond counts
+        out += (low[0] if len(low) else len(q)) * .05
+    return out
+
+
+def along(C, canvas, off=0.0):
+    """(s, paint (n,), open (n,), within (n,), paint over the darker side (n,), open for that (n,), share of asphalt within 1 m on the worse side) every DS m along the curve C: how much brighter than the asphalt beside it, whether the
+    asphalt beside it lies open, and whether the road goes on 1 m to both sides. off: half the distance of the lines of a double one."""
     from scipy.ndimage import uniform_filter1d
+    s, P, n = _across(C)
+    at = lambda t: canvas.sample(canvas.lg, P[:, 0] + n[:, 0] * t, P[:, 1] + n[:, 1] * t) / 45
+    mid = np.minimum(at(-off), at(off)) if off else np.mean([at(-.05), at(.05)], 0)
+    side = [np.minimum(at(k * (off + .32)), np.mean([at(k * (off + t)) for t in (.42, .52)], 0)) for k in (1, -1)]
     q = [canvas.quality(P[:, 0] + n[:, 0] * t, P[:, 1] + n[:, 1] * t) for t in (.45, -.45, 1.0, -1.0)]
     base = uniform_filter1d(np.maximum(*side), 9)
     ok = uniform_filter1d((q[0][0] & q[1][0]).astype(np.float32), 9) > .6
-    return s, uniform_filter1d(mid, 3) - base, ok, (q[2][1] & q[3][1])
+    e = uniform_filter1d(mid, 3)
+    room = min(np.mean([canvas.quality(P[:, 0] + n[:, 0] * k * t, P[:, 1] + n[:, 1] * k * t)[0].mean() for t in (.3, .5, .7, .9)]) for k in (1, -1))
+    # a bar of a hatched area or a kerb touches the line: it cannot be told whether there is paint
+    touch = (np.maximum(*side) - np.minimum(*side) > .12) & (e - np.minimum(*side) > .1)
+    return s, e - base, ok & ~uniform_filter1d(touch.astype(np.float32), 5).round().astype(bool), (q[2][1] & q[3][1]), e - np.minimum(*side), ok, room
 
 
 def pattern(s, e, ok, level):
@@ -208,72 +263,121 @@ def pattern(s, e, ok, level):
 
 
 SOLID = 7.0            # m: a longer piece is a continuous line (the dashes of a motorway are 6 m)
-FIT = 0.74             # share of a stretch that must agree with a pattern
+FIT = 0.80             # share of a stretch that must agree with a pattern
 
 
-def bits(on, ok):
-    """[(i, j)] of the painted runs of a line, holes and specks shorter than 0.25 m away, over hidden ground kept as it is round it."""
+def clean(x, ok, seen):
+    """[(i, j)] of the painted runs: over hidden ground the paint goes on if it is there on both sides; a hole in a piece that was
+    traced as one is wear, not a gap."""
     from markings_rules import runs
-    x = on.copy()
-    for want in (False, True):                             # close holes, drop specks
+    x = x.copy()
+    for want, most in ((False, .25), (True, .25)):
         for i, j in runs(x == want):
-            if (j - i) * DS < .25 and 0 < i and j < len(x):
+            if (j - i) * DS < most and 0 < i and j < len(x):
                 x[i:j] = not want
-    for i, j in runs(~ok):                                 # hidden: paint goes on if it is there on both sides
+    for i, j in runs(~x):
+        if (j - i) * DS < 1.6 and 0 < i and j < len(x) and seen[i:j].mean() > .8:
+            x[i:j] = True
+    for i, j in runs(~ok):
         x[i:j] = 0 < i and j < len(x) and x[i - 1] and x[j]
     return [(i, j) for i, j in runs(x) if (j - i) * DS >= .3]
 
 
-def painted(s, e, ok, level):
-    """[(from, to, kind)] of what is painted along a line: kind None for a continuous piece, else (dash, gap). Dashes are laid
-    evenly, as the pattern has them, also where a car hides one; not where the asphalt lies open without paint."""
-    on = e > .5 * level
-    B = [(i, j) for i, j in bits(on, ok)]
-    solid = [(i, j) for i, j in B if (j - i) * DS > SOLID]
-    out = [(s[i], s[min(j, len(s) - 1)], None) for i, j in solid]
-    free, at = [], 0
-    for i, j in solid + [(len(s), len(s))]:
-        if (i - at) * DS > .4:
-            free.append((at, i))
-        at = j
+def guide(e, ok, level):
+    """(n,) where the line is a row of short dashes, 0.5 or 1 m with gaps as long, which are traced in one: their period stands out
+    in the contrast."""
+    out = np.zeros(len(e), bool)
+    m = int(9 / DS)
+    if len(e) < int(4 / DS):
+        return out
+    m = min(m, len(e))
+    for i in sorted({*range(0, len(e) - m + 1, max(m // 2, 1)), len(e) - m}):
+        w = ok[i:i + m]
+        if w.mean() < .6:
+            continue
+        x = np.where(w, np.clip(e[i:i + m], -.5 * level, 1.5 * level), 0)
+        x = np.where(w, x - x[w].mean(), 0)
+        t = np.arange(m) * DS
+        p = np.linspace(.85, 2.3, 60)
+        z = np.abs(np.exp(-2j * np.pi * t[None] / p[:, None]) @ x) / m
+        # a square wave as high as the paint has a first harmonic of 0.32 of its height; the photo blurs the short ones
+        k = int(z.argmax())
+        if z[k] > (.10 if p[k] < 1.3 else .2) * level and z[k] * m > .8 * math.sqrt(m / 2 * (x ** 2).sum()) * .8:
+            out[i:i + m] = True
+    return out
 
-    def lay(i, j, depth=0):
-        """(share that agrees, pieces) of the stretch i..j between continuous lines."""
-        b = [(max(p, i), min(q, j)) for p, q in B if q > i and p < j]
-        if not b:
-            return 0.5, []
-        i, j = max(b[0][0] - 2, 0), min(b[-1][1] + 2, len(s))
-        raw = [(s[p], s[min(q, len(s) - 1)], None) for p, q in b if (q - p) * DS > .8]
-        if len(b) < 2 or (j - i) * DS < 2.5:
+
+def painted(s, e, ok, seen, level):
+    """[(from, to, kind)] of what is painted along a line: kind None for a continuous piece, else (dash, gap). Dashes are laid
+    evenly, as the pattern has them, also where a car hides one; not where the asphalt lies open without paint. seen: where the
+    line was traced."""
+    from scipy.ndimage import percentile_filter
+    # the paint wears off differently along a line
+    n = len(s)
+    near = np.minimum(level, np.maximum(percentile_filter(np.where(ok, e, level * .8)[::8], 85, size=61, mode="nearest"), .06))
+    near = np.interp(np.arange(n), np.arange(0, n, 8), near)
+    short = guide(e, ok, level)
+    if short.any():
+        from scipy.ndimage import uniform_filter1d
+        mid = uniform_filter1d(e, int(2 / DS), mode="nearest")
+        seen = seen & ~short
+    on = np.where(short, e > mid, (e > .5 * near) | (seen & (e > .3 * near))) if short.any() else (e > .5 * near) | (seen & (e > .3 * near))
+    B = clean(on, ok, seen)
+    at = lambda i: s[min(i, n - 1)]
+    long = [(i, j) for i, j in B if (j - i) * DS > SOLID]
+    out = [(at(i), at(j), None) for i, j in long]
+    x = np.zeros(n, bool)
+    for i, j in B:
+        x[i:j] = True
+    v = np.where(x, 1.0, 0.0)
+
+    def lay(b, depth=0):
+        """Pieces for the runs b, neighbours of each other."""
+        raw = [(at(i), at(j), None) for i, j in b if (j - i) * DS > .8]
+        if len(b) < 2:
             return FIT, raw
-        (score, kind, ph, per), full = pattern(s[i:j] - s[i], e[i:j], ok[i:j], level)
-        got = raw
-        if kind is None and score > .8:
-            got = [(s[i], s[j - 1], None)]
-        elif kind is not None and score >= FIT:
+        i, j = max(b[0][0] - 2, 0), min(b[-1][1] + 2, n)
+        (score, kind, ph, per), full = pattern(s[i:j] - s[i], v[i:j], ok[i:j], 1.0)
+        if kind is not None and score >= FIT:
             d, got = kind[0] * per / sum(kind), []
             for k in range(-1, int((j - i) * DS / per) + 2):
-                p, q = s[i] + ph + k * per, s[i] + ph + k * per + d
-                u, v = (int(np.clip(round(z / DS), 0, len(s))) for z in (p, q))
-                if v - u < .5 * d / DS:
+                p = s[i] + ph + k * per
+                a, z = (int(np.clip(round(q / DS), 0, n)) for q in (p, p + d))
+                if z - a < .5 * d / DS or (ok[a:z].mean() > .6 and x[a:z][ok[a:z]].mean() < .35):
                     continue
-                seen = ok[u:v]
-                if seen.mean() > .6 and on[u:v][seen].mean() < .35:
-                    continue
-                got.append((p, q, kind))
-        if (j - i) * DS > 24 and score < .9 and depth < 3:
-            best = (score + .04, None)
-            for m in np.linspace(i, j, 9)[2:-2].astype(int):
-                l, r = lay(i, m, depth + 1), lay(m, j, depth + 1)
-                sc = (l[0] * (m - i) + r[0] * (j - m)) / (j - i)
-                if sc > best[0]:
-                    best = (sc, l[1] + r[1])
-            if best[1] is not None:
-                return best
-        return max(score, .5), got
-    for i, j in free:
-        out += lay(i, j)[1]
-    return sorted(out)
+                got.append((p, p + d, kind))
+            # what was seen stays, whether the pattern has it or not
+            for p, q, _ in raw:
+                if sum(max(min(q, z) - max(p, a), 0) for a, z, _ in got) < .4 * (q - p):
+                    got.append((p, q, None))
+            whole = (score, got)
+        else:
+            whole = (.6, raw)
+        if len(b) > 3 and whole[0] < .92 and depth < 4:
+            gaps = sorted(range(2, len(b) - 1), key=lambda m: -(b[m][0] - b[m - 1][1]))[:6]
+            for m in gaps:
+                l, r = lay(b[:m], depth + 1), lay(b[m:], depth + 1)
+                sc = (l[0] * m + r[0] * (len(b) - m)) / len(b)
+                if sc > whole[0] + .04:
+                    whole = (sc, l[1] + r[1])
+        return whole
+    group = []
+    for r in B + [None]:
+        if r is None or r in long or (group and (r[0] - group[-1][1]) * DS > HIDDEN):
+            if group:
+                out += lay(group)[1]
+            group = [r] if r is not None and r not in long else []
+        else:
+            group.append(r)
+    out.sort()
+    # pieces that touch are one
+    res = []
+    for a, b, k in out:
+        if res and a - res[-1][1] < .25:
+            res[-1] = (res[-1][0], max(b, res[-1][1]), None)
+        else:
+            res.append((a, b, k))
+    return res
 
 
 def pieces_of(traces, axes):
@@ -295,8 +399,56 @@ def pieces_of(traces, axes):
         if al < .97 and (c < .12 or L < .8):
             continue
         T.append(f)
-        F.append({"road": road, "along": al, "st": st, "w": w, "yellow": warm > .13 and red < .16, "orange": warm > .13 and red >= .16, "c": float(np.median(g[:, 2])), "L": L})
+        F.append({"road": road, "along": al, "st": st, "w": w, "yellow": warm > .13 and not lp.is_orange(warm, red),
+                  "orange": bool(lp.is_orange(warm, red)),
+                  "c": c, "L": L})
     return T, F
+
+
+def _single_double(C, seen, canvas, step=3.0):
+    """[(i, j)] stretches of the curve C (point indices) that are one line, or a double one, all along."""
+    w = int(step / STEP)
+    n = max(len(C) // w, 1)
+    if n < 3:
+        return [(0, len(C), None)]
+    edge = np.linspace(0, len(C), n + 1).astype(int)
+    two = []
+    for i, j in zip(edge[:-1], edge[1:]):
+        i, j = max(i - 3, 0), min(j + 3, len(C))
+        if not seen[i:j].any():
+            two.append(-1)
+            continue
+        cut = section(C[i:j], seen[i:j], canvas)
+        two.append(2 if twin(*cut) else 1 if broad(*cut) > .33 else 0)
+    two = np.array(two)
+    if (two >= 0).any():                                   # hidden: as the nearest one that was seen
+        k = np.flatnonzero(two >= 0)
+        two = two[k[np.abs(np.arange(n)[:, None] - k).argmin(1)]]
+    # only broad (blurred, in the shade): double if the two lines show elsewhere along it
+    two = (two > (0 if (two == 2).sum() >= max(2, .5 * (two == 1).sum()) else 1)).astype(int)
+    from scipy.ndimage import median_filter
+    two = median_filter(two, 3, mode="nearest")
+    cut = np.r_[0, np.flatnonzero(np.diff(two)) + 1, n]
+    return [(edge[a], min(edge[b] + 1, len(C)), bool(two[a])) for a, b in zip(cut[:-1], cut[1:])]
+
+
+def _line(C, seen, canvas, F, Ls, two=None):
+    """The record of one line along C, from its traces F as long as Ls; None if there is no paint."""
+    cut = section(C, seen, canvas)
+    off = 0.0 if two is False else twin(*cut) or (TWIN if two else 0.0)
+    s, e, ok, within, high, bare, room = along(C, canvas, off)
+    if len(s) < 10:
+        return None
+    see = e[ok] if ok.sum() > 10 else high
+    level = max(float(np.percentile(see, 80)), .10)
+    P = painted(s, e, ok, seen[np.clip((s / STEP).astype(int), 0, len(seen) - 1)], level)
+    if not P:
+        return None
+    mean = lambda name: float(np.average([f[name] for f in F], weights=Ls))
+    long = F[int(np.argmax(Ls))]
+    return {"C": C, "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w"), "c": mean("c"), "along": mean("along"),
+            "yellow": long["yellow"], "orange": mean("orange") > .5, "road": long["road"], "level": level, "twin": off, "lean": lean(*cut),
+            "pieces": P, "open": float(ok.mean()), "within": float(within.mean()), "clear": clearness(s, high, P, bare), "room": float(room)}
 
 
 def lines(traces, canvas, axes):
@@ -307,23 +459,33 @@ def lines(traces, canvas, axes):
         n = max(int(np.hypot(*(q - p)) / .3), 2)
         X = p + np.linspace(0, 1, n)[:, None] * (q - p)
         return float(canvas.quality(X[:, 0], X[:, 1])[0].mean())
+    def bent(C):
+        """Does it turn by more than 70 degrees within 1 m: the pieces do not belong to each other."""
+        d = C[4:] - C[:-4]
+        a = np.unwrap(np.arctan2(d[:, 1], d[:, 0]))
+        return len(a) > 4 and np.abs(a[4:] - a[:-4]).max() > 1.2
     out = []
-    for row in join(T, F, open_road):
+    todo = join(T, F, open_road)
+    while todo:
+        row = todo.pop()
         C, seen, rms = curve([T[i][::-1] if r else T[i] for i, r in row])
         k = [i for i, _ in row]
         Ls = np.array([F[i]["L"] for i in k])
-        s, e, ok, within = along(C, canvas)
-        if len(s) < 10:
+        if len(C) < 3 or not np.isfinite(C).all():
             continue
-        see = e[ok] if ok.sum() > 10 else e
-        level = max(float(np.percentile(see, 80)), .10)
-        P = painted(s, e, ok, level)
-        if not P:
+        if len(row) > 1 and bent(C):
+            todo += [[p] for p in row]
             continue
-        mean = lambda name: float(np.average([F[i][name] for i in k], weights=Ls))
-        out.append({"C": C, "rms": rms, "n": len(k), "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w"), "c": mean("c"), "along": mean("along"),
-                    "yellow": F[k[0]]["yellow"], "orange": mean("orange") > .5, "road": F[k[int(np.argmax(Ls))]]["road"], "level": level,
-                    "pieces": P, "open": float(ok.mean()), "within": float(within.mean()), "clear": clearness(s, e, P, ok)})
+        k = [i for i, _ in row]
+        Ls = np.array([F[i]["L"] for i in k])
+        at = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(C, axis=0).T))])
+        mid = np.array([at[np.argmin(((C - T[i][len(T[i]) // 2]) ** 2).sum(1))] for i in k])
+        for i0, i1, two in _single_double(C, seen, canvas):
+            q = np.flatnonzero((mid >= at[i0]) & (mid <= at[i1 - 1]))
+            q = q if len(q) else np.array([np.abs(mid - (at[i0] + at[i1 - 1]) / 2).argmin()])
+            r = _line(C[i0:i1], seen[i0:i1], canvas, [F[k[j]] for j in q], Ls[q], two)
+            if r:
+                out.append({**r, "rms": rms, "n": len(q)})
     return out
 
 
@@ -334,3 +496,146 @@ def clearness(s, e, P, ok):
         m[int(max(a, 0) / DS):int(b / DS) + 1] = True
     m &= ok
     return float(np.median(e[m]) / max(np.std(e[m]), .03)) if m.sum() > 5 else 0.0
+
+
+# ---------------------------------------------------------------------- what goes to the level
+def _simple(P, tol=.01):
+    """The polyline P with fewer points, nowhere more than tol away (Douglas-Peucker)."""
+    keep = np.zeros(len(P), bool)
+    keep[[0, -1]] = True
+    todo = [(0, len(P) - 1)]
+    while todo:
+        i, j = todo.pop()
+        if j - i < 2:
+            continue
+        d = P[j] - P[i]
+        n = max(np.hypot(*d), 1e-9)
+        q = P[i + 1:j] - P[i]
+        e = np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) / n
+        k = int(e.argmax())
+        if e[k] > tol:
+            keep[i + 1 + k] = True
+            todo += [(i, i + 1 + k), (i + 1 + k, j)]
+    return P[keep]
+
+
+def _len(r):
+    return sum(b - a for a, b, _ in r["pieces"])
+
+
+def _points(r, step=.5):
+    L = np.r_[0, np.cumsum(np.hypot(*np.diff(r["C"], axis=0).T))]
+    s = np.concatenate([np.arange(a, b, step) for a, b, _ in r["pieces"]] + [[r["pieces"][-1][1]]])
+    return np.column_stack([np.interp(s, L, r["C"][:, i]) for i in (0, 1)])
+
+
+def is_line(r):
+    """Is it a painted line of the road: thin or double, clear, and not the edge of a kerb, a car or a shadow, nor a bar."""
+    n, w, al, c = _len(r), r["w"], r["along"], r["c"]
+    if r["orange"] or n < 1 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
+        return False
+    if r["lean"] > (.45 if n < 40 or r["within"] < .8 else .3) or n < 40 and (r["lean"] > .22 and c < .2 or r["lean"] > .14 and c < .16 and r["clear"] < 2.2 and len(r["pieces"]) < 5):
+        return False                                       # a kerb: road on one side, pavement or earth on the other
+    if r["twin"]:
+        return n > 5 and al > .95 and r["within"] > .5
+    if w > (.30 if c > .13 else .28) or w > .26 and n < 3 and c < .15:
+        return False
+    if al < .9:
+        return n > 1.4 and c > .12 and (r["yellow"] or n > 2.5)
+    return c > .055 and (c > .08 or n > 4) and (c > .13 or r["within"] > .3)
+
+
+def _bars(R):
+    """Which of R are the bars of a yellow crossing: short, with others like it at both sides or two at one."""
+    Y = [k for k, r in enumerate(R) if r["yellow"] and r["L"] < 9]
+    if len(Y) < 3:
+        return set()
+    m = np.array([R[k]["C"][len(R[k]["C"]) // 2] for k in Y])
+    d = np.array([R[k]["C"][-1] - R[k]["C"][0] for k in Y])
+    d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+    out = set()
+    for i, k in enumerate(Y):
+        v = m - m[i]
+        f, l = np.abs(v @ d[i]), np.abs(v[:, 0] * d[i][1] - v[:, 1] * d[i][0])
+        if ((f < 1.6) & (l > .4) & (l < 3.4) & (np.abs(d @ d[i]) > .985)).sum() >= 2:
+            out.add(k)
+    return out
+
+
+def tidy(R):
+    """The lines of R that go to the level: no second one on another, no short one alone (the shaft of an arrow, a scratch)."""
+    bars = _bars(R)
+    R = sorted((r for k, r in enumerate(R) if k not in bars and is_line(r)), key=lambda r: -min(_len(r), 30) * r["c"] * (.2 + r["room"]))
+    out, X = [], []
+    for r in R:
+        p = _points(r)
+        if X:
+            d = cKDTree(np.concatenate(X)).query(p, distance_upper_bound=.7 if _len(r) < 4 or r["room"] < .5 else .5)[0]
+            if np.isfinite(d).mean() > .5:
+                continue
+        out.append(r)
+        X.append(p)
+    if not out:
+        return []
+    P, who = np.concatenate(X), np.repeat(np.arange(len(X)), [len(x) for x in X])
+    kd = cKDTree(P)
+    keep = []
+    for k, r in enumerate(out):
+        if _len(r) < 7.5 and len(r["pieces"]) < 3 and r["L"] < 9:
+            end = np.stack([X[k][0], X[k][-1]])
+            if not any((who[np.array(i, int)] != k).any() for i in kd.query_ball_point(end, .9 if not r["yellow"] else 1.2) if i):
+                continue
+        keep.append(r)
+    return keep
+
+
+def export(R):
+    """The "lines" of the data file: [{c, w, k, p, on}]."""
+    out = []
+    for r in tidy(R):
+        C = r["C"]
+        a0, b0 = max(r["pieces"][0][0], 0), r["pieces"][-1][1]
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(C, axis=0).T))]
+        b0 = min(b0, L[-1])
+        s = np.r_[a0, L[(L > a0 + .02) & (L < b0 - .02)], b0]
+        C = np.column_stack([np.interp(s, L, C[:, i]) for i in (0, 1)])
+        d = np.gradient(C, axis=0)
+        d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+        n = np.column_stack([-d[:, 1], d[:, 0]])
+        long = sum(b - a for a, b, k in r["pieces"] if k is None)
+        for off in ((-r["twin"], r["twin"]) if r["twin"] else (0.0,)):
+            Q = C + n * off
+            q = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]
+            on = [[round(float(np.interp(max(v, a0), s, q)), 2) for v in (a, b)] for a, b, _ in r["pieces"]]
+            out.append({"c": "y" if r["yellow"] else "w", "w": .15, "k": "solid" if long > .5 * _len(r) else "dash",
+                        "p": _simple(Q).round(2).tolist(), "on": [v for v in on if v[1] - v[0] > .2]})
+    return out
+
+
+def without(lines, polys, reach=.3):
+    """The exported lines without the stretches that run through the polygons polys (arrows, bars, teeth)."""
+    from matplotlib.path import Path
+    if not polys:
+        return lines
+    shapes = [np.asarray(p["p"], float) for p in polys]
+    kd = cKDTree([s.mean(0) for s in shapes])
+    size = np.array([np.hypot(*(s - s.mean(0)).T).max() for s in shapes])
+    path = [Path(s) for s in shapes]
+    out = []
+    for r in lines:
+        P = np.asarray(r["p"], float)
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        on = []
+        for a, b in r["on"]:
+            s = np.linspace(a, b, max(int((b - a) / .1), 2))
+            X = np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)])
+            hit = np.zeros(len(s), bool)
+            for k in set(sum(kd.query_ball_point(X[::5], size.max() + reach), [])):
+                near = np.hypot(*(X - shapes[k].mean(0)).T) < size[k] + reach
+                if near.any():
+                    hit[near] |= path[k].contains_points(X[near], radius=reach) | path[k].contains_points(X[near], radius=-reach)
+            e = np.flatnonzero(np.diff(np.r_[0, (~hit).astype(int), 0]))
+            on += [[round(float(s[i]), 2), round(float(s[j - 1]), 2)] for i, j in zip(e[::2], e[1::2]) if s[j - 1] - s[i] > .4]
+        if on:
+            out.append({**r, "on": on})
+    return out
