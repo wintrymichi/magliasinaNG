@@ -3943,3 +3943,27 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
   5. LevelFiles on a folder that is not there gives an empty level without a word (HOME was not where the level was).
   6. A loop over triangles in Python for the wall search ran out of 5 minutes; with numpy 30 s.
 - `rampe_lugano` on a level that has it: `swap_buildings.py --steps rampe_lugano --redo rampe_lugano` (1 min 40 s). Good for trying, the swap from the full build needs no redo.
+
+## A deck over the lower road beside it (`carriageways.py`, `bridges.py`, `network_mesh.py`, 2026-12-29; measures and renders, not seen in the game)
+
+A picture of the same player (supervince07): start of the bridge at Lugano Sud (ti_1_0, 5372, -344), a single block of parapet to crash into
+and a ledge of 1 m across what looks like the left lane. michi: mend it in the pipeline, not by hand. No finish step: it needs the zone built
+whole. The same fault made the ramp of Paradiso (`lugano_corsie`, mended by hand that morning) and a ramp at Chiasso (ti_2_m3 13258, -16807).
+
+- Cause: the survey draws the road beside a bridge as a polygon of its own, its border on the wall between the two. The width was measured
+  in the UNION of the polygons, the lower road counted as carriageway: 15.2 m for 12.4, 17.2 for 12.4. `carriageways.Beside` left out bridges
+  and steps under 1.5 m; the deck then lay over most of the lower road (`network_mesh` cuts the survey's polygons out under a deck, 1 m wider).
+- Rule: `network.step_beside`: metres to the border of the polygon of a road that runs alongside 0.5-3.5 m higher or lower. The one-way lines
+  (`carriageways.fit`) and the edges of the decks (`bridges.deck_edges`) stop there, and the lower road is not cut back there.
+- Parapet: (a) two decks out of one node have the same outer edge for some stations, each found the other just INSIDE its edge and neither had
+  a parapet: only what lies outside counts now; (b) the ray to a twin began on the edge, where the next deck ends; (c) `between_decks` gave
+  a height to a road whose own height is known; (d) the drop was that to the terrain model, which has the foot of the wall 0.4 m under
+  the deck where the road beside is 2 m lower: `_low` takes the lower one. (e) `no_stubs`: a piece under 5 m on its own over a drop under
+  2.5 m is left out: 65 in ti_1_0, 5 in ti_2_m3.
+- Measured before and after with the work data of the draft `zone-probe` (network, surface and all the decks in 3 minutes, no build): ti_1_0 16 of
+  10,630 lines change (most by centimetres), ti_2_m3 1 of 1,335; no new parapet inside a carriageway.
+- Wrong turns: "the lane takes the heights of the footpath": no, the aerial photo shows the road really lower. The first try put the rule
+  in `network.measure_width`: 197 stations changed and not the bridge, whose line is a one-way one (`carriageways.fit`). As a limit INSIDE
+  `measure` it made a width believable that had been refused as too wide (customs at Chiasso, 21 m of A2 for 13): it only narrows now.
+- `lugano_corsie` on a zone built with this finds only slivers of the lower road at Paradiso and cut them, with a second parapet: `Ramp.LEAST` (5 m2).
+- Left: north of the deck at Lugano Sud (5376, -334 to -343) the step of 0.3-0.9 m to the lower road has no wall for 9 m.

@@ -181,7 +181,9 @@ class Network:
                 a = slice(s["first"], s["first"] + s["n"])
                 P, N = np.column_stack([self.x[a], self.y[a]]), np.column_stack([self.nx[a], self.ny[a]])
                 decks.append(bridges.deck_foot(P, N, *edges[s["id"]]))
-                decks_av.append(bridges.deck_foot(P, N, *edges[s["id"]], more=1.0))
+                # not over the road beside it on another level: that one goes up to the deck
+                decks_av.append(bridges.deck_foot(P, N, *edges[s["id"]], more=tuple(np.where(m, 0.0, 1.0) for m in bridges._beside[s["id"]])
+                                                  if s["id"] in bridges._beside else 1.0))
                 deck_hw[-1] = max(hw, float(max(e.max() for e in edges[s["id"]])))
                 continue
             decks.append(L.buffer(hw, cap_style="flat"))

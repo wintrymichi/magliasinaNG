@@ -11,7 +11,7 @@
   of the zone were looked through for more of them.
 
 Finish step "lugano_corsie", on the finished level (.cdae), zone ti_1_0 only: drawn and collision shapes, wear, the AI line on the ramp. A
-second run finds nothing to cut and does nothing. rampe_lugano.py has the third picture (the paving at the lights of Paradiso).
+second run finds nothing to cut and does nothing, nor does the ramp in a zone built with the decks of 2026-12-29. rampe_lugano.py has the third picture (the paving at the lights of Paradiso).
 
     python lugano_corsie.py LEVELROOT [--report x.json]"""
 import argparse
@@ -67,6 +67,8 @@ class Cut:
     """What goes in one place, and the faces that close the cut. rings: convex, counterclockwise; takes(P): do faces with the middle P
     (3,) go; faces(): [(material, 4 corners (4, 3), normal)]; groups: of the level's shapes looked at."""
 
+    LEAST = 1e-4         # m2: less than this in a shape is not the thing to be cut
+
     def __init__(self):
         self.gone = 0.0
 
@@ -108,7 +110,7 @@ class Cut:
                 NN.append(n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None])
                 UU.append(w @ U[T[f]])
                 tri.append([f])
-        if keep.all():
+        if keep.all() or sum(v[0] for v in lost.values()) < self.LEAST:
             return None
         if finest:
             self.gone += sum(v[0] for v in lost.values())
@@ -160,6 +162,7 @@ class Square(Cut):
 class Ramp(Cut):
     """The side of the deck of Paradiso over the lane beside it."""
     NAME, GROUPS = "paradiso", ("roads",)
+    LEAST = 5.0          # a zone built since bridges.py stops at the road beside (2026-12-29) has only slivers of that road here
     # the edge of the deck as built, from its front: x, y, z of the carriageway
     EDGE = np.array([(5489.25, -86.76, 301.17), (5490.41, -85.14, 301.26), (5491.55, -83.52, 301.35), (5492.63, -81.87, 301.44), (5493.70, -80.19, 301.54),
                      (5494.77, -78.51, 301.64), (5495.69, -77.08, 301.75), (5496.48, -75.58, 301.86), (5497.40, -73.82, 301.97), (5498.35, -72.02, 302.08),

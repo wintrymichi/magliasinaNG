@@ -65,6 +65,8 @@ HALF_A = 5.0                        # m from the line of a carriageway of its ow
 UNDER_CLEAR = 1.5           # m beyond the half width of a kept underpass: a line over it is a bridge there
 UNDER_Z = 2.5               # m over the underpass: a line this high crosses over it (lower: it joins it)
 RAIL_KINDS = ("Schmalspur", "Normalspur")
+BESIDE = 25.0               # m from a line to the next one that may run beside it (step_beside)
+BESIDE_DZ = (0.5, 3.5)      # m between their heights: less is one surface, more passes under a deck
 
 
 def load_lines():
@@ -509,6 +511,44 @@ def widen_bridges(segs, sx, sy, sw, sgood, keep=()):
     return out
 
 
+def step_beside(P, N, z, own, X, tree, poly_of, polys, half=None):
+    """(n, 2) m from the stations P (heights z, on the survey polygons `own`, -1 none) along +N and -N to the carriageway of
+    a line that runs beside them BESIDE_DZ m higher or lower, inf where there is none. X: columns x, y, z, tangent x, y of
+    the stations of the other lines, tree: their cKDTree in plan, poly_of: the survey polygon each lies on. The survey draws
+    the lower road beside a ramp or a bridge as a polygon of its own, its border on the wall between the two: measured in the
+    union of the polygons the upper one was 3 m too wide and its deck hung over the lower one (Lugano Sud, 2026-12-29).
+    half: half the width of every other station, for those with no polygon of their own."""
+    out = np.full((len(P), 2), np.inf)
+    for i, near in enumerate(tree.query_ball_point(P, BESIDE)):
+        if not near:
+            continue
+        j = np.asarray(near)
+        d = X[j, :2] - P[i]
+        off, along = d @ N[i], d @ np.array([N[i, 1], -N[i, 0]])
+        dz = np.abs(X[j, 2] - z[i])
+        ok = (np.abs(along) < 1.5) & (np.abs(X[j, 3] * N[i, 0] + X[j, 4] * N[i, 1]) < 0.4) & (dz > BESIDE_DZ[0]) & \
+             (dz < BESIDE_DZ[1]) & (np.abs(off) > 1.0)
+        for side, sg in ((0, 1.0), (1, -1.0)):
+            for k in j[ok & (off * sg > 0)]:
+                o = abs(float((X[k, :2] - P[i]) @ N[i]))
+                if poly_of[k] >= 0 and poly_of[k] != own[i]:
+                    cut = shapely.intersection(polys[poly_of[k]], shapely.LineString([P[i], P[i] + N[i] * sg * (o + 0.5)]))
+                    if not cut.is_empty:
+                        out[i, side] = min(out[i, side], float(cut.distance(shapely.Point(P[i]))))
+                elif half is not None:
+                    out[i, side] = min(out[i, side], o - float(half[k]))
+    return out
+
+
+def polygon_at(xy, polys):
+    """The first of the polygons that holds each point, -1 for none."""
+    out = np.full(len(xy), -1)
+    if polys and len(xy):
+        p, k = shapely.STRtree(polys).query(shapely.points(xy), predicate="within")
+        out[p[::-1]] = k[::-1]
+    return out
+
+
 def measure_width(P, N, polys, nominal):
     """Carriageway edges along the stations P (n, 2) with normals N from rays in the surveyed
     polygons: (width, offset of the middle along N) per station, NaN where the station is not
@@ -661,6 +701,20 @@ def dry_ends(lines, ends, node_pos):
         out_e.append((na, nb))
     print("dead ends into the lake (level %.2f m): %d cut at the shore, %d dropped" % (level, cut, dropped), flush=True)
     return out_l, np.array(out_e).reshape(-1, 2)
+
+
+def beside_stations(lines, polys):
+    """The stations of all the roads for step_beside: (x, y, z, tangent), their tree, the survey polygon of each."""
+    out = []
+    for p, L in lines:
+        if CLASSES[p["OBJEKTART"]][1] != "road" or len(L) < 2:
+            continue
+        Q, _ = resample(L[:, :3], STEP)
+        if len(Q) >= 2:
+            T = np.gradient(Q[:, :2], axis=0)
+            out.append(np.column_stack([Q, T / np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)]))
+    X = np.concatenate(out) if out else np.zeros((0, 5))
+    return X, cKDTree(X[:, :2]), polygon_at(X[:, :2], polys)
 
 
 def build():
