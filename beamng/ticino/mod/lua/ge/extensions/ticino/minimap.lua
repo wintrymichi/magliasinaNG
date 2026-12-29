@@ -23,6 +23,7 @@ local data, hdr = nil, nil  -- the file and its header ({x0, y0, cell, nx, ny, t
 local cache, cacheN = {}, 0 -- cell index -> flat list {class, n, x1, y1, ..., class, n, ...}
 local orig, wrap, holder = nil, nil, nil
 local broken = false
+local route = nil           -- the drive to show (worldmap.lua): flat list x1, y1, x2, y2, ... in metres
 
 local function u16(s, i) local a, b = byte(s, i, i + 1) return a + 256 * b end
 local function u32(s, i) local a, b, c, d = byte(s, i, i + 3) return a + 256 * (b + 256 * (c + 256 * d)) end
@@ -147,6 +148,26 @@ function M.pieces(x, y, r, fn)
   end
 end
 
+-- The drive that is on (a flat list of points), or nil
+function M.setRoute(pts) route = pts and #pts >= 4 and pts or nil end
+function M.route() return route end
+
+-- Pure: calls line(x1, y1, x2, y2) for the route's segments whose box comes within r of (x, y); returns how many
+function M.eachRoute(x, y, r, line)
+  local n = 0
+  if not route then return n end
+  local x1, y1 = route[1], route[2]
+  for k = 3, #route - 1, 2 do
+    local x2, y2 = route[k], route[k + 1]
+    if math.min(x1, x2) <= x + r and math.max(x1, x2) >= x - r and math.min(y1, y2) <= y + r and math.max(y1, y2) >= y - r then
+      line(x1, y1, x2, y2)
+      n = n + 1
+    end
+    x1, y1 = x2, y2
+  end
+  return n
+end
+
 -- ui_apps_minimap_roads.drawRoads's replacement (its arguments)
 local function draw(p, radius, td, debugSettings, camPos, scale, dpi)
   local utils = rawget(_G, 'ui_apps_minimap_utils')
@@ -168,6 +189,19 @@ local function draw(p, radius, td, debugSettings, camPos, scale, dpi)
   M.each(camPos.x, camPos.y, radius or 300, function(x1, y1, x2, y2, cls)
     lineFn(td, x1, y1, x2, y2, w, wb, colours[cls] or colours[1], bg, xx, xy, yx, yy, ox, oy, fg, lbg)
   end)
+  -- the drive over them, wider; a fault here ends the drive's line, never the roads
+  if route then
+    local ok, err = pcall(function()
+      local col = color(31, 163, 107, 255)
+      M.eachRoute(camPos.x, camPos.y, radius or 300, function(x1, y1, x2, y2)
+        lineFn(td, x1, y1, x2, y2, 2.2 * w, 2.2 * w + 2 * dpi, col, bg, xx, xy, yx, yy, ox, oy, fg, lbg)
+      end)
+    end)
+    if not ok then
+      route = nil
+      log('W', 'ticino', 'minimap: the drive is not drawn: ' .. tostring(err))
+    end
+  end
   if p and type(p) == 'table' and p.add then p:add('Roads') end
 end
 
@@ -204,7 +238,7 @@ end
 function M.unhook()
   if holder and wrap and holder.drawRoads == wrap then holder.drawRoads = orig end
   orig, wrap, holder = nil, nil, nil
-  data, hdr, cache, cacheN, broken = nil, nil, {}, 0, false
+  data, hdr, cache, cacheN, broken, route = nil, nil, {}, 0, false, nil
 end
 
 function M.status()
