@@ -3817,3 +3817,10 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - `perf_view.py` draws a tree as one green lump: near the start it hid the lake. `spots_pictures.py` swaps the near crowns for clouds of leaves.
 - `import races` takes the pipeline's `races.py` when `region_plan` was imported first (it puts the pipeline in front): import `spots` / `races` before it.
 - Lugano's lake front has about twice the objects of the old start at Magliaso (3,250-3,590 against 1,840 within two tiles): measure load time and fps there.
+
+## After a zone was built whole again (2026-12-29)
+
+- Its line in beamng/swap/all_lines.txt no longer holds: the new build has every step in it, and `citta`, `dirt_roads` or a hand-made step a second time is an error. The line keeps
+  only the steps written or changed after the build (ti_1_m2: `deck_notches`).
+- The older swapped zip stays in the draft `ticino-zones-swap`. The slices take the newer of the two (region_plan.zone_assets); a check by hand must do so too: a drive_check of
+  ti_1_m2 read the old one and gave three false alarms on the A2. Compare events by place, the road numbers (tlm_...) change with every build.

@@ -24,7 +24,8 @@ ti_1_7 steps=trees_off_houses,dirt_roads
 ti_1_8 steps=trees_off_houses,dirt_roads
 ti_1_9 steps=trees_off_houses,dirt_roads
 ti_1_m1 steps=lugano_sud,melide,generoso,san_salvatore,shore,zebra_photo,trees_off_houses,entrance_signs,dirt_roads
-ti_1_m2 steps=deck_notches,mendrisio,liceo_mendrisio,mendrisio_centro,aree_a2,serfontana,riva,zebra_photo,citta,under_decks,trees_off_houses,entrance_signs,dirt_roads
+# ti_1_m2 and ti_2_m3 were built whole on 2026-12-28 with every step in them: only what came after goes in their lines (a second citta is an error)
+ti_1_m2 steps=deck_notches
 ti_1_m3 steps=zebra_photo,under_decks,trees_off_houses,entrance_signs,dirt_roads
 ti_2_0 steps=trees_off_houses,dirt_roads
 ti_2_1 steps=trees_off_houses,dirt_roads
@@ -38,7 +39,6 @@ ti_2_8 steps=trees_off_houses,dirt_roads
 ti_2_9 steps=trees_off_houses,dirt_roads
 ti_2_m1 steps=trees_off_houses,dirt_roads
 ti_2_m2 steps=trees_off_houses,dirt_roads
-ti_2_m3 steps=chiasso,zebra_photo,citta,under_decks,trees_off_houses,dirt_roads
 ti_3_2 steps=trees_off_houses,dirt_roads
 ti_3_3 steps=zebra_photo,trees_off_houses,entrance_signs,dirt_roads
 ti_3_4 steps=trees_off_houses,dirt_roads
