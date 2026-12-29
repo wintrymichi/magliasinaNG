@@ -25,12 +25,28 @@ def _load(*p):
 
 
 def test_catalogue_is_the_table():
-    assert sorted(IDS) == sorted([r[0] for r in races.RACES] + [races.SHARED])
+    assert sorted(IDS) == sorted([r[0] for r in races.RACES] + list(races.SHARED))
     kinds = {r[0]: r[1] for r in races.RACES}
-    assert all(e["kind"] == kinds.get(e["id"], "rally") for e in CAT)
+    assert all(e["kind"] == (kinds.get(e["id"]) or races.SHARED[e["id"]][0]) for e in CAT)
     assert sorted(os.listdir(races.MISSIONS)) == sorted(kinds)
     plan = _load(TICINO, "zones", "ticino_plan.json")["zones"]
     assert all(set(e["zones"]) <= set(plan) for e in CAT)
+
+
+def test_all_of_the_malcantones_races_and_only_one_copy():
+    """michi, 2026-12-29: the Malcantone's time trials are in the Ticino too, all of them and the very same."""
+    assert IDS[:len(races.SHARED)] == list(races.SHARED) == sorted(os.listdir(races.MALCANTONE))
+    assert [e["id"] for e in CAT if e.get("malcantone")] == list(races.SHARED)
+    routes = _load(BEAMNG, "classifiche", "worker", "src", "routes.json")
+    assert [r for r in routes if r.startswith("0")] == list(races.SHARED)         # one leaderboard a route, for both maps
+    with open(os.path.join(BEAMNG, "launcher", "Core", "Crono.cs"), encoding="utf-8") as f:
+        assert re.findall(r'Id = "(\d{3}-\w+)"', f.read()) == list(races.SHARED)
+    with open(os.path.join(BEAMNG, "launcher", "Core", "Text.cs"), encoding="utf-8") as f:
+        text = dict(re.findall(r'\["race\.(\d{3})"\] = new\[\] \{ "([^"]+)"', f.read()))
+    assert {k[:3]: v[1] for k, v in races.SHARED.items()} == text
+    own = _load(BEAMNG, "launcher", "Assets", "malcantone_races.json")["races"]
+    for a, b in zip(own, CAT):
+        assert (a["id"], a["kind"], a["gold_s"], a["length_m"]) == (b["id"], b["kind"], b["gold_s"], b["length_m"])
 
 
 def test_zone_of_the_cores():
@@ -123,7 +139,7 @@ def test_previews(tmp_path):
     H = np.full((n, n), 300.0)
     worldmap.build(H, np.full((n, n, 3), 90, np.float32), 4500.0, -1000.0, 12.0, [], str(tmp_path / "map"),
                    races=races.map_entries(CAT[:1]))
-    assert _load(tmp_path / "map", "map.json")["races"][0]["name"] == "race_101-Monte_Bre"
+    assert _load(tmp_path / "map", "map.json")["races"][0]["name"] == "race_" + CAT[0]["id"]
     d = tmp_path / "gameplay" / "missions" / "ticino" / "timeTrial" / CAT[0]["id"]
     d.mkdir(parents=True)
     races.previews(str(tmp_path), CAT[:1], str(tmp_path / "map"))

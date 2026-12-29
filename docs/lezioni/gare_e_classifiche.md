@@ -85,10 +85,21 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the report counted plants and not their shapes (found on 2026-12-24 by reading the report beside the folder). Now
   `plant_shapes` adds them; the report says `own_shapes`.
 
+## The Malcantone's time trials in both maps (2026-12-29)
+
+- Mistake: only 005 had been taken into the Ticino, under another name ("Malcantone"), and 001-004 were missing there, so michi found
+  the climbs of the two maps different ("quelle del Malcantone le voglio tutte"). The Ticino holds everything the Malcantone has.
+- One source: `beamng/dati/missions` (001-005, the files of v3.6.3). The Ticino's base takes them (`races.py` SHARED, only the heights are
+  put on its own roads) and `race_ground.py` puts them into a Malcantone level that lacks one or runs it another way. Change a
+  route there and nowhere else. A changed route needs a NEW id: under the old one the server mixes or refuses the times.
+- Same id and same checkpoints = one leaderboard for both maps, no time is lost. `test_races.py` compares the missions, the server's
+  routes, the names of the launcher and its two lists.
+- False alarm: 003 seemed up to 400 m off the Ticino's roads because the check had read only a window of the map. `races.py check
+  <roads.json>` reads them all: 0 positions without a road.
+
 ## Hill climbs and rally stages of the Ticino (beamng/ticino/races.py, 2026-12-26)
 
-- 12 hill climbs (ids 1xx) and the stages of the Rally del Ticino since 2002 (2xx), plus the Malcantone's own 005 with its
-  checkpoints, so its times go to one leaderboard from both maps. Not driven in the game yet.
+- 12 hill climbs (ids 1xx) and the stages of the Rally del Ticino since 2002 (2xx), plus all of the Malcantone's own (above).
 - The missions are FROZEN in `beamng/ticino/dati/missions/timeTrial`: `races.py make <roads.json> [ids]` writes them once from the
   base's `ai/roads.json`, the base only copies them and puts the heights on its own AI roads (`install`). Working a route out again
   on newer roads moves the checkpoints and the server refuses the runs. `races.py check <roads.json>` tells whether the frozen
