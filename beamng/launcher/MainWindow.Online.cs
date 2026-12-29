@@ -183,7 +183,7 @@ namespace MagliasinaLauncher
             bool on = i != null && i.Online;
             OnlineStripDot.Fill = i == null ? Hex("#CFD8E3") : on ? Hex("#4ADE80") : Hex("#FF9B8F");
             OnlineStripKicker.Foreground = OnlineStripDot.Fill;
-            OnlineStripKicker.Text = (i == null ? T.Get("online.strip.asking") : on ? T.Get("online.strip.live") : T.Get("online.strip.off")).ToUpper(T.Culture);
+            OnlineStripKicker.Text = (i == null ? T.Get("online.strip.asking") : on ? T.Get("online.strip.live") : T.Get("online.strip.off")).ToUpper(T.Culture) + " · MALCANTONE";      // the server has no Ticino
             if (on && i.Players > 0)
             {
                 OnlineStripTitle.Text = T.F(i.Players == 1 ? "online.strip.players1" : "online.strip.players", i.Players);
@@ -370,6 +370,7 @@ namespace MagliasinaLauncher
                 Log.Write("online: installing the server's version " + r.Tag);
                 ShowOnline(false);
                 if (s.Channel != "stable") SetChannel("stable");
+                StableTab.IsChecked = true;      // its card has the progress
                 await Install(r);
             }
             catch (Exception x)

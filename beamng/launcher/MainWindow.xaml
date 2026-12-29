@@ -14,7 +14,9 @@
 
     <!-- the map, as a photo from the game -->
     <Grid Grid.Column="0" ClipToBounds="True">
-      <Image Source="pack://application:,,,/Assets/hero.jpg" Stretch="UniformToFill" HorizontalAlignment="Center"/>
+      <!-- the photo and the names follow the map of the open tab (ShowHero) -->
+      <Image x:Name="HeroTicino" Source="pack://application:,,,/Assets/hero_ticino.jpg" Stretch="UniformToFill" HorizontalAlignment="Center"/>
+      <Image x:Name="HeroMalcantone" Source="pack://application:,,,/Assets/hero.jpg" Stretch="UniformToFill" HorizontalAlignment="Center" Visibility="Collapsed"/>
       <Border>
         <Border.Background>
           <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -58,9 +60,9 @@
             </Border>
           </StackPanel>
         </Button>
-        <TextBlock Text="Malcantone" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="40"/>
+        <TextBlock x:Name="HeroTitle" Text="Ticino" Foreground="White" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="40"/>
         <TextBlock x:Name="Subtitle" Foreground="#E6FFFFFF" FontSize="15" Margin="1,2,0,0"/>
-        <TextBlock Text="Magliaso · Pura · Caslano · Agno · Ponte Tresa" Foreground="#B3FFFFFF" FontSize="12.5" Margin="1,14,0,0"/>
+        <TextBlock x:Name="HeroPlaces" Foreground="#B3FFFFFF" FontSize="12.5" Margin="1,14,0,0"/>
         <!-- always there; a click opens the whole notice again (MainWindow.Safety.cs) -->
         <Button x:Name="SafetyLink" Style="{StaticResource Link}" HorizontalAlignment="Left" Margin="1,10,0,0" Click="SafetyLink_Click">
           <TextBlock x:Name="SafetyShort" Foreground="#E6FFFFFF" FontSize="12.5" TextWrapping="Wrap" TextDecorations="Underline"/>
@@ -78,16 +80,16 @@
         <RowDefinition Height="Auto"/>
       </Grid.RowDefinitions>
 
-      <!-- Stable | Nightly, and the settings; the word beside the leaderboards goes when it does not fit (FitTopBar) -->
+      <!-- Ticino | Malcantone | hill climbs, and the settings; the word beside the leaderboards goes when it does not fit (FitTopBar) -->
       <DockPanel x:Name="TopBar" Grid.Row="0" LastChildFill="False">
         <Border DockPanel.Dock="Left" Background="#E7E2D5" CornerRadius="8">
           <StackPanel Orientation="Horizontal">
-            <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
-            <!-- 1.9 (michi): the nightly is no tab of its own any more, it is chosen in Settings (NightlyBox); the first tab
-                 is the map, called after its channel -->
+            <!-- the main map first (michi, 2026-12-28), then the Malcantone, stable or nightly -->
+            <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked" Click="MapTab_Click"/>
+            <RadioButton x:Name="StableTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked" Click="MapTab_Click"/>
+            <!-- 1.9 (michi): the nightly is no tab of its own any more, it is chosen in Settings (NightlyBox) -->
             <RadioButton x:Name="NightlyTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
             <RadioButton x:Name="CronoTab" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
-            <RadioButton x:Name="TicinoTab" Visibility="Collapsed" Style="{StaticResource Segment}" GroupName="ch" Checked="Channel_Checked"/>
           </StackPanel>
         </Border>
         <!-- multiplayer on the official BeamMP server (MainWindow.Online.cs): a green pill, the players on it -->
@@ -206,6 +208,8 @@
             <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Margin="18,0,0,0" Click="TicinoInstall_Click" Visibility="Collapsed" VerticalAlignment="Center">
               <TextBlock x:Name="TicinoUpdateText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
             </Button>
+            <!-- who has only the Malcantone keeps a start button on the first screen -->
+            <Button x:Name="TicinoToMalcantone" Style="{StaticResource Secondary}" Margin="14,0,0,0" Click="PlayMalcantone_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
           </StackPanel>
           <StackPanel x:Name="TicinoProgressPanel" Visibility="Collapsed">
             <ProgressBar x:Name="TicinoBar" Style="{StaticResource Bar}" Maximum="1000" Margin="0,2,0,10"/>

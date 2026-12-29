@@ -32,6 +32,8 @@ namespace MagliasinaLauncher.Core
         public bool TicinoHidden { get; set; }                // the Ticino tab off on this PC: `--ticino-tab off` (1.17.1 to 1.18 kept "ShowTicino": false, not read any more)
         /// <summary>The Ticino's own channel: stable is the public version of the players, nightly the test build (Ticino.TagFor).</summary>
         public string TicinoChannel { get; set; } = "stable";
+        /// <summary>The map tab the player opened last, "ticino" or "malcantone"; null: never chosen, the Ticino (1.25).</summary>
+        public string MapTab { get; set; }
         public string TicinoTowns { get; set; }               // the Ticino's towns to download, "lugano,locarno" (null: everything)
         public string TicinoFolder { get; set; }              // where the Ticino zones go (null: mods), Ticino.cs
         public bool AutoUpdate { get; set; } = true;          // new map versions download at start (michi, 1.3.0)

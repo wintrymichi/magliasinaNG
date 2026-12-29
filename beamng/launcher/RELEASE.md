@@ -1,12 +1,15 @@
-**MagliasinaNG Launcher** for Windows 10 and 11: installs, updates and starts the Malcantone map for BeamNG.drive.
+**MagliasinaNG Launcher** for Windows 10 and 11: installs, updates and starts the maps of Ticino (Switzerland) for BeamNG.drive: the whole canton, and the Malcantone.
 
 You need **BeamNG.drive** itself (bought on [Steam](https://store.steampowered.com/app/284160/BeamNGdrive/)): the map is a mod for it, not a game of its own. When the game is not on the PC, the launcher says so and links the Steam page.
 
 1. Download **MagliasinaNG.exe** below and open it (nothing to install; put it wherever you like, e.g. on the Desktop).
-2. The **Stable** version (tested, recommended) is the first tab; the **Nightly** (newest test build) is turned on in Settings.
-3. Press **Install**. The launcher downloads the map from GitHub into BeamNG's `mods` folder, removes older Magliaso
-   zips and turns the map on in the game's mod list.
+2. Choose the map. **Ticino**, the first tab, is the whole canton: **experimental**, about 27 GB, or only the towns you tick. The
+   **Malcantone** is smaller, finished and tested (1.9 GB): take it on a less powerful PC. You can keep both.
+3. Press **Install**. The launcher downloads the map from GitHub and sets it up in the game; it asks before the big download of Ticino.
 4. Press **Play**: BeamNG.drive starts straight into the map.
+
+**Ticino first** (1.25): the launcher opens on Ticino, then on the map you opened last. If you only have the Malcantone, nothing is
+downloaded by itself and «Play the Malcantone» is on the first screen; its updates, online play and leaderboards work as before.
 
 It also keeps the previous version to go back with one click, turns off old test overlays when it installs, lets you
 choose where the car starts (Magliaso, Pura, Caslano…), sets the game's graphics presets (also one for PCs with 16 GB
