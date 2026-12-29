@@ -39,7 +39,10 @@ jobs:
               lat = (16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3) * 100 / 36
               u = f"https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissimage-dop10/items?bbox={lon-.001},{lat-.001},{lon+.001},{lat+.001}&limit=100"
               F = [f for f in json.load(urllib.request.urlopen(u))["features"] if f["id"].endswith(f"{e}-{n}")]
-              f = max(F, key=lambda f: f["id"])
+              import sys
+              print(e, n, sorted(f["id"] for f in F), file=sys.stderr)
+              y = ln.split()[2:]                 # a year, or the latest
+              f = max((f for f in F if not y or y[0] in f["id"]), key=lambda f: f["id"])
               print(next(a["href"] for k, a in f["assets"].items() if k.endswith("_0.1_2056.tif")))
           P
           cat urls.txt
