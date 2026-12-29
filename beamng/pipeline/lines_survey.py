@@ -205,7 +205,7 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
         say(f"{len(R):,} lines")
         if keep:
             pickle.dump(R, open(os.path.join(keep, "l.pkl"), "wb"))
-        S = lines_symbols.symbols(cv, T, R, A)
+        S = lines_symbols.symbols(cv, T, R, A, procs=procs)
         say(f"{len(S):,} symbols")
     seen = seen[::-1]                                      # row 0 = south
     ys, xs = np.flatnonzero(seen.any(1)), np.flatnonzero(seen.any(0))
