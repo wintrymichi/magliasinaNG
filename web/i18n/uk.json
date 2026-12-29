@@ -197,7 +197,7 @@
  "hero.manual": "Завантажити Malcantone <small>1 zip, 1,9 ГБ</small>",
  "install.l1": "З лаунчером (Windows)",
  "install.l2": "Завантажте <a href=\"https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe\">MagliasinaNG.exe</a> і відкрийте його. Встановлювати нічого не треба; якщо Windows попередить про невідомий застосунок, виберіть <em>Докладніше</em>, а потім <em>Усе одно запустити</em>.",
- "install.l3": "<strong>Для Malcantone:</strong> виберіть <em>Stable</em> або більш експериментальну <em>Nightly</em> і натисніть <em>Встановити</em>. Лаунчер знайде BeamNG.drive, покладе мапу в теку mods і видалить старі версії.",
+ "install.l3": "<strong>Для Malcantone:</strong> відкрийте вкладку <em>Malcantone</em> і натисніть <em>Встановити</em>. Лаунчер знайде BeamNG.drive, покладе мапу в теку mods і видалить старі версії.",
  "install.l4": "Натисніть <em>Грати</em>: гра запуститься одразу на мапі. Пізніше відкрийте лаунчер знову, щоб оновити мапу; лаунчер оновлюється сам.",
  "install.m1": "Malcantone: ручне встановлення",
  "install.m2": "Лише Malcantone <small>1 zip, 1,9 ГБ</small>",

@@ -91,6 +91,7 @@ namespace MagliasinaLauncher
             CronoCard.Visibility = Visibility.Visible;
             CronoRaceLabel.Text = T.Get("crono.race");
             RenderCronoMaps();
+            ShowHero(CronoOnTicino);
             if (CronoOnTicino) { RenderCronoTicino(); return; }
             ChannelHint.Text = T.Get("crono.hint");
             var c = Race;

@@ -1,7 +1,11 @@
 # MagliasinaNG Launcher
 
 A small Windows program (`MagliasinaNG.exe`, WPF on .NET Framework 4.8, which every Windows 10/11 PC has) that
-installs, updates and starts the Malcantone map.
+installs, updates and starts the maps of Ticino (the whole canton, experimental) and of the Malcantone.
+
+- **Ticino first** (1.25, michi 2026-12-28): the tabs are Ticino, Malcantone, hill climbs. The window opens on the Ticino, then on the map tab
+  clicked last (`MapTab` in launcher.json). Who has only the Malcantone finds «Play the Malcantone» beside the Ticino's «Install».
+  The photo and the names on the left are those of the map shown.
 
 - **Stable / Nightly**: the newest published release that carries a `magliaso_pura*.zip`, or the pre-release `nightly`.
   A version can be one zip or several (nightly v3.2: map + `_skin`); every `magliaso_pura*.zip` of the release is

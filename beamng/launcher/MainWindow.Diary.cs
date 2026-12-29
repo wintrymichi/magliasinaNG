@@ -91,7 +91,7 @@ namespace MagliasinaLauncher
                     diaryGame = false;
                     CountMarks();
                     int n = Diary.Marks(user).Count(m => m.At > (s.MarksSeen ?? DateTime.MinValue).ToLocalTime());
-                    if (n > 0) Message(T.F("mark.waiting", n));
+                    if (n > 0) Say(T.F("mark.waiting", n));
                 }
             }
             catch (Exception x) { Log.Write("diary: " + x.Message); }

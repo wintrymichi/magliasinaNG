@@ -58,8 +58,8 @@ Ticino, taken in the game. More of both maps are in the [gallery](docs/gallery.m
 ### With the launcher (Windows, recommended)
 
 1. **Download [MagliasinaNG.exe](https://github.com/wintrymichi/magliasinaNG/releases/download/launcher/MagliasinaNG.exe)** and open it. Nothing to install; if Windows warns about an unknown app, choose *More info*, then *Run anyway*.
-2. **For Ticino**, open the *Ticino* tab, choose the whole canton or only some towns, and start the download. When it is done, press *Play* in the same tab: Ticino has to be started from there, not from the game alone.
-3. **For the Malcantone**, choose *Stable* or the more experimental *Nightly* and press *Install*, then *Play*. The launcher puts the map in the game's `mods` folder, removes its older versions and switches the new one on.
+2. **For Ticino**, open the *Ticino* tab (the first one), choose the whole canton or only some towns, and start the download. When it is done, press *Play* in the same tab: Ticino has to be started from there, not from the game alone.
+3. **For the Malcantone**, open the *Malcantone* tab and press *Install*, then *Play* (the more experimental *Nightly* is turned on in Settings). The launcher puts the map in the game's `mods` folder, removes its older versions and switches the new one on.
 4. **To update**, open the launcher again: it shows what is new, downloads only what changed when it can, and updates itself.
 
 The launcher's code is in [beamng/launcher](beamng/launcher) and its builds are in the [launcher release](https://github.com/wintrymichi/magliasinaNG/releases/tag/launcher).

@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6, claude/project-thread-b8s4sh]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -271,12 +271,15 @@ jobs:
           function Game { @(Get-Process -Name 'BeamNG.drive.x64' -ErrorAction SilentlyContinue) }
           function Last { (Get-Content $frames -Encoding UTF8 | Select-Object -Last 1) }
           try {
-            Wait 'the window with Play' 60 { Find 'PlayOldButton' }
+            # 1.25: it opens on the Ticino; who has only the Malcantone finds its start there, and next time its tab
+            Wait 'the Ticino first, with the start of the Malcantone' 60 { (Find 'TicinoPrimary') -and (Find 'TicinoToMalcantone') }
+            if (Find 'PrimaryButton') { $bad += 'the Malcantone card is shown first' }
             Wait 'Discord: in the launcher' 20 { (Last) -match 'In the launcher' }
             if (Find 'SafetyOk') { $bad += 'the notice is there before Play' }
             foreach ($round in 1, 2) {
-              Press 'PlayOldButton'
+              Press $(if ($round -eq 1) { 'TicinoToMalcantone' } else { 'PlayOldButton' })
               Wait "round ${round}: the notice" 10 { Find 'SafetyOk' }
+              if ($round -eq 1) { Wait 'the Malcantone tab' 60 { Find 'PlayOldButton' } }
               Press 'PlayOldButton'
               Start-Sleep 3
               if (Game) { $bad += "round ${round}: the game started without the notice read" }
@@ -293,6 +296,10 @@ jobs:
               Game | Stop-Process -Force
               Wait "round ${round}: Discord: in the launcher again" 25 { (Last) -match 'Ready to drive' }
             }
+            $w.Kill(); $w.WaitForExit()
+            $w = Start-Process out/MagliasinaNG.exe -PassThru
+            Wait 'the next start on the Malcantone' 60 { Find 'PlayOldButton' }
+            if (Find 'TicinoPrimary') { $bad += 'the next start is on the Ticino again' }
           } finally {
             Game | Stop-Process -Force
             if (-not $w.HasExited) { $w.Kill() }
@@ -696,7 +703,7 @@ jobs:
             if (Test-Path "$out/error.txt") { Get-Content "$out/error.txt"; throw "screenshots of $Case failed" }
             Get-ChildItem $out | Format-Table Name, Length
           }
-          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_big,crono_ticino,crono_progress,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
+          Shoot 'new' 'safety,safety_en,safety_de,safety_fr,safety_ru,perf,perf_en,perf_data,stable,nightly,progress,settings,settings2,stats,crash,nogame,nogame_en,report,boards,boards_en,online,online_en,online_install,en,crono,crono_en,crono_big,crono_ticino,crono_progress,ticino,ticino_en,ticino_progress,ticino_progress_en,ticino_towns,ticino_towns_de' $null
           $env:MAGLIASINA_PRETEND_PC = 'NVIDIA GeForce RTX 4050 Laptop GPU|6|32'
           $installed = {
             param($cfg, $usr)
@@ -724,7 +731,7 @@ jobs:
             $cfg.InstalledTag = $stable.tag_name; $cfg.InstalledName = $stable.tag_name; $cfg.InstalledChannel = 'stable'
             $cfg.InstalledFiles = @($zips | ForEach-Object { [ordered]@{ Name = $_.name; Size = $_.size; Sha256 = ("$($_.digest)" -replace '^sha256:', '') } })
           }
-          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en' $installed
+          Shoot 'installed' 'settings,stable,playing,nightly,viewer,settings2,online_same,advice,advice_en,advice_settings,advice_settings_en,photos,photos_viewer,beaten,beaten_en,checks,cleanup,diary,diary_en,map,map_en,ticino,ticino_en,ticino_de,ticino_fr,ticino_es,ticino_pt,ticino_pl,ticino_ru,ticino_uk' $installed
           Shoot 'languages' 'stable_de,settings_de,stable_fr,settings_fr,stable_es,settings_es,stable_pt,settings_pt,stable_pl,settings_pl,stable_ru,settings_ru,stable_uk,settings_uk,boards_de,boards_ru,online_fr,online_uk,perf_de,perf_ru,crono_ru,crono_de,photos_viewer_de,beaten_ru,checks_ru,checks_de,cleanup_de,cleanup_uk,diary_de,diary_ru,map_ru' $installed
           Shoot 'old' 'stable' {
             param($cfg, $usr)

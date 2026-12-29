@@ -467,3 +467,15 @@ runner (backend) and in the game.
 - 1.24.0 went out looking for `ticino-test`, a tag that an old draft of October and its workflow (ticino_test.yml, which deletes and makes that
   release again) already had: 1.24.1 only changed the name to `ticino-next`. Before agreeing on a new tag list ALL releases, drafts too (every
   page, `releases/tags/<tag>` answers 404 for a draft), and look for the name in the workflows.
+
+## The Ticino first (1.25, 2026-12-29)
+
+- michi, 2026-12-28: the main map of the launcher is the Ticino. The launcher opens on it, then on the map tab the player clicked last (`MapTab`).
+  Most players have only the Malcantone: beside the Ticino's «Install» stands «Play the Malcantone», and nothing of the Ticino is downloaded
+  without its question. New code must not take for granted that the Malcantone card is on the screen: a message goes through `Say`, an
+  install started from another panel checks `StableTab` first (its card has the progress).
+- What was harmless while the Ticino was the third tab: its «Install» did not look for the game (27 GB without BeamNG.drive on the PC),
+  «not found on GitHub» was shown before GitHub had been asked, and without a connection there was no «Try again».
+- The Ticino's release is taken from the list read at the start (`LoadTicino`): one more request at every start would have brought the
+  players nearer to GitHub's 60 an hour.
+- Before writing `{0}` out of a text, `Lang/check.py` compares the places in all languages: change the nine texts together.
