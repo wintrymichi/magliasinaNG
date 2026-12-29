@@ -3897,3 +3897,24 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
   tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
 - tests/forest_behind.lua sets the old shares itself: it needs full outer rings to fill the pool.
+
+## The ledge at the mouth of a side road on a bridge (`mouth_ramps.py`, 2026-12-29; measures and renders, not seen in the game)
+
+- Cause: bridges.py lays the deck of the main road flat across. A side road that begins at a node on the deck falls along its own line from the node, hidden
+  under the deck; where it comes out it is 0.7-1.2 m lower over a part of the mouth. Five places in 87 zones, so a finish step by hand, no full build.
+- The road is lifted, not covered: a wedge laid over it would hide paint and wear and flicker where it runs out. One lift for everything (road, paint, wear,
+  kerbs, walls, collision, far copies, ground, plants, AI line) keeps all of it together.
+- What did not work, in this order:
+  1. Laplace's equation for the spread: beside the free end of the mouth it falls within 2 m, a ramp of 25 %. The thin plate (the operator twice) gives 10-20 %.
+  2. Outlines of the deck read off a picture, 10-20 cm wrong: corners of the deck went up with the road, corners of the road stayed down. Read the open edges of
+     the top faces from the mesh (level_shapes.open_edges).
+  3. "Inside the outline = deck": the corners lie on the outline, half of them outside by a rounding. What is as high as the deck within 0.3 m of it is the deck's.
+  4. The side road's faces are up to 10 m long and go on under the deck: lifted at the mouth they came 15 cm through it. Holding the hidden corners down pulled the
+     visible part down too (0.5 m). Now they are cut at the deck's edge first (`clip_under`). A deck of two overlapping pieces hides a part of itself: only faces
+     that reach out of the outline are cut.
+  5. The place's border held the side road, but the lift spreads 3 m aside: a higher road beside it went up 0.9 m. Road surfaces outside the AREA stay.
+     Found by comparing the heights of all surfaces before and after, not in the renders.
+  6. Ground lifted as much as the road beside a steep change stood through the asphalt: road_humps.cap_terrain with the new faces.
+- Check of such a step: height just inside and outside the edge, surfaces on the deck (0), roads outside the area (0), square metres of ground over the road (not
+  more than before), a second run that changes nothing.
+- A check by code found what five pairs of renders did not show (4 and 5): measure first, look afterwards.
