@@ -41,3 +41,17 @@ def test_the_place_lies_in_the_box_of_the_step():
     for p in dn.PLACES.values():
         x, y = np.array(p.RING)[:, :2].T
         assert any(a <= x.min() and b <= y.min() and x.max() <= c and y.max() <= d for a, b, c, d in zone_steps.PLACES["deck_notches"])
+
+
+def test_a_parapet_across_the_hole_goes_and_nothing_else():
+    p = dn.PLACES["ti_1_m2"]
+    rule = dn.across(p)
+    mid = lambda *q: np.mean(np.array(q), 0)
+    a, b = (8905.95, -12520.57), (8907.66, -12520.78)                        # the block bridges.py set there (2026-12-29)
+    assert rule(np.array([mid((*a, 306.81), (*b, 306.78), (*b, 307.78)), mid((*a, 307.81), (*b, 307.78), (*a, 307.81))])).all()
+    R = np.array(p.RING)
+    stay = [mid(R[0], R[1], R[2]), mid(R[4], R[5], R[6]),                    # the road and the deck round it
+            mid(R[10] + [0, 0, 1], R[11] + [0, 0, 1], R[10]),                # the new parapet of the open side
+            R[10] + [0.3, 0.3, 0.5],                                         # the end of the deck's own parapet
+            R[4] + [1.0, 0, 0.5], R[1] + [0, 0, 3.0]]
+    assert not rule(np.array(stay)).any()
