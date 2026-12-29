@@ -3801,3 +3801,9 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   same drive before a house gets its look.
 - Plants inside the outlines go out (`green`), street objects only when they stand in the wall itself: the outline reaches 1.1 m out and first took a lamp and bins with it.
 
+
+## A shape without triangles stops `citta` in a full build (2026-12-28, ti_1_m2)
+
+- After 4 h of build `citta` ended with "unsupported shape version word 0x6d783f3c" (that is `<?xm`): one shop front had no triangles left, compile_shapes leaves such a shape as
+  .dae ("left as .dae: triangles") and citta read every shop front as .cdae. A step that runs after compile_shapes must accept a .dae too, or skip it.
+- Goes on from the failed step: `[zone finish <run id>] [zone retry]` with zone_retry.txt holding only that zone (artifacts are kept 2 days).

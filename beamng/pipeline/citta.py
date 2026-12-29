@@ -194,6 +194,14 @@ def houses_of_walls(P):
 def triangles(root, row, level=0):
     """(world triangles, material name of each) of one detail level of a placed shape."""
     import swap_buildings as sb
+    if not row["shapeName"].endswith(".cdae"):                 # compile_shapes leaves a shape without triangles as it is
+        from doubles import read_dae
+        with open(root + row["shapeName"], "rb") as f:
+            parts = [(m, t) for m, t in read_dae(f.read()) if len(t)]
+        if not parts:
+            return np.zeros((0, 3, 3)), np.zeros(0, "<U1")
+        return (np.concatenate([t for _, t in parts]) + np.asarray(row["position"], float),
+                np.concatenate([np.full(len(t), m) for m, t in parts]))
     d = cdae.read(root + row["shapeName"])
     V, _, T, M, _ = sb.corners(d, sb.level_meshes(d)[level])
     names = np.array([m["name"] for m in d["materials"]] + [""])

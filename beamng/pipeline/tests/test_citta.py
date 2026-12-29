@@ -166,3 +166,14 @@ def test_data_files():
         assert shapely.Polygon(p["outline"]).is_valid if "outline" in p else shapely.box(*p["box"]).is_valid
     g = json.load(gzip.open(citta.GWR))
     assert g["columns"][:2] == ["x", "y"] and len(g["rows"]) > 10000
+
+
+def test_a_shape_left_as_collada_is_read_too(tmp_path):
+    """compile_shapes leaves a shape without triangles as .dae: citta read it as a compiled one and the zone failed."""
+    dae = ('<float_array id="g-pa" count="9">0 0 0 1 0 0 0 1 0</float_array>%s')
+    tri = '<triangles material="bld_a-mat" count="1"><input semantic="VERTEX" source="#g-v" offset="0"/><p>0 1 2</p></triangles>'
+    for name, body, n in (("empty.dae", "", 0), ("one.dae", tri, 1)):
+        (tmp_path / name).write_text(dae % body)
+        W, m = citta.triangles(str(tmp_path), {"shapeName": "/" + name, "position": [10, 20, 30]})
+        assert W.shape == (n, 3, 3) and len(m) == n
+    assert W.min() == 0 + 10 and list(m) == ["bld_a"]
