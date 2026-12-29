@@ -184,6 +184,13 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   Chiasso falls out of the picture at 1440x850.
 - Tests: `localStorage['mng-consent-v2'] = 'none'` hides the cookie banner; any other word than `none`/`stats` shows it.
 - The border comes from the npm package swiss-maps (BFS GEOSTAT); the package swiss-atlas does not exist under that name.
+## The name of the project (stage `name`, 2026-12-29)
+
+- michi: the name comes from the road. The stage before the drive says it: the Cantonale from Magliaso through Pura in orange, the river
+  Magliasina in blue. What "NG" stands for is not written there: michi has not said it, do not make it up.
+- `climb` in terrain.bin does not end in the village of Pura but about 2.4 km after it, towards Novaggio: a text about the line must say
+  "through Pura", not "up to Pura".
+
 ## README of the repository
 
 - Since 2026-12-29 the README opens on Ticino (michi's ask, like the site); the Malcantone has its own half below, and the headings

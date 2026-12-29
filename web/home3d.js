@@ -22,7 +22,8 @@
 
   /* az: from where the camera looks, degrees (0 = from the south); tilt: 90 = straight down; far: metres across the shorter side of the
      window; at: the point looked at, metres from the middle of the Malcantone; up: 0 = flat, 1 = real heights; the layers 0..1. canton,
-     towns and races belong to the model of all of Ticino, the other layers to the Malcantone (a pose without them has them at 0) */
+     towns and races belong to the model of all of Ticino, the other layers to the Malcantone (a pose without them has them at 0);
+     name: the road the project is named after, in orange */
   var POSES = {
     top:     { az: -24, tilt: 40, far: 84000, at: 'canton', up: 1.5,  colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 0, names: 0, photo: 0, canton: 1, towns: 1, races: 0 },
     canton:  { az: 14,  tilt: 58, far: 106000, at: 'canton', up: 1.5,  colour: 1, roads: 0, houses: 0, trees: 0, night: 0, line: 0, names: 0, photo: 0, canton: 1, towns: 1, races: 0 },
@@ -33,10 +34,11 @@
     roads:   { az: 8,   tilt: 42, far: 10600, at: [0, 0],     up: 1,    colour: 0, roads: 1, houses: 0, trees: 0, night: 0, line: 1, names: 1, photo: 0 },
     houses:  { az: -30, tilt: 32, far: 2300,  at: 'magliaso',    up: 1,    colour: 0.35, roads: 1, houses: 1, trees: 0, night: 0, line: 0, names: 1, photo: 0 },
     trees:   { az: -52, tilt: 26, far: 2900,  at: 'half',        up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 0, line: 0, names: 1, photo: 0 },
+    name:    { az: -50, tilt: 48, far: 3300,  at: 'half',        up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 0, line: 0, names: 1, photo: 0, name: 1 },
     drive:   { az: 0,   tilt: 24, far: 400,   at: 'car',         up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 1, line: 0, names: 0, photo: 0 },
     game:    { az: 0,   tilt: 16, far: 300,   at: 'car',         up: 1,    colour: 1, roads: 1, houses: 1, trees: 1, night: 1, line: 0, names: 0, photo: 1 }
   };
-  for (var key in POSES) ['canton', 'towns', 'races'].forEach(function (k) { if (!(k in POSES[key])) POSES[key][k] = 0; });
+  for (var key in POSES) ['canton', 'towns', 'races', 'name'].forEach(function (k) { if (!(k in POSES[key])) POSES[key][k] = 0; });
   var PAPER = [243, 240, 232], NIGHT = [13, 19, 30];
 
   /* ---- small maths ---- */
@@ -159,7 +161,7 @@
   }
 
   /* ---- the ground, the outline, the roads ---- */
-  var P = {}, M = {}, G = null, Q = null, climb = [], profile = null;   // G: the ground of the Malcantone, Q: of all of Ticino
+  var P = {}, M = {}, G = null, Q = null, climb = [], profile = null, way = null;   // G: the ground of the Malcantone, Q: of all of Ticino
   function heightAt(G, x, y) {
     var u = clamp(x / G.step, 0, G.nx - 1.001), v = clamp(y / G.step, 0, G.ny - 1.001), i = u | 0, j = v | 0, z = G.z, k = j * G.nx + i;
     u -= i; v -= j;
@@ -276,6 +278,9 @@
     });
     M.climb = ribbons(d, climb.slice(1).map(function (p, i) { return [climb[i][0], climb[i][1], p[0], p[1], 2, i / climb.length]; }));
     drawProfile();
+    way = Object.create(d);                                         // the names of the road and of its river, a layer of their own
+    way.names = placeLabels(way, [['Magliasina', climb[225][0], climb[225][1], 1], ['Magliasina', 6572, 4384, 0]]);
+    way.names[0].el.className = 'way'; way.names[1].el.className = 'river';
     d.names = placeLabels(d, d.villages.filter(function (v) { return !small || MAIN.test(v[0]); }).map(function (v) { return [v[0], v[1], v[2], MAIN.test(v[0])]; }));
   }
   function ribbons(d, seg) {
@@ -507,6 +512,10 @@
       lineSet(m, o, c, M.roads, [0.45, 0.6, 1.35], ink, ink, o.roads > 0.002 ? Math.pow(o.roads, 1.5) * reach : -1, mix(2.5, 0.6, close), true);
     }
     if (o.line > 0.01) lineSet(m, o, c, M.ring, [1.3, 1.3, 1.3], [0.76, 0.255, 0.047, o.line], [0.76, 0.255, 0.047, o.line], 2, 6, false);
+    if (o.name > 0.01) {                                            // it draws itself from Magliaso up to Pura
+      var mark = [0.86, 0.3, 0.05, 1];
+      lineSet(m, o, c, M.climb, [2.6, 2.6, 2.6], mark, mark, o.name * 1.02, 9, true, 1);
+    }
     if (M.lamp && o.night > 0.01) {
       // the road the drive has done glows a little; then the lamps
       var done = [1 * o.night, 0.74, 0.4, 0.55 * o.night];
@@ -517,6 +526,7 @@
     }
     gl.bindVertexArray(null);
     names(m, o, G, o.names);
+    names(m, o, way, smooth(o.name * 2 - 1));
     dress(o, c);
   }
   function towns(m, o) { names(m, o, Q, o.towns * smooth(o.canton * 2 - 1)); if (G && o.names <= 0.01) names(m, o, G, 0); }
