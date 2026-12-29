@@ -5,12 +5,21 @@ Malcantone map. This version is the nightly of 29 December, file for file. It co
 whole**: expect missing pieces and bugs. The Malcantone map (MagliasinaNG releases) stays the finished map.
 
 - {ZONES} zones, {SIZE} to download, about the same again free on the disk. In the launcher you can also take single towns.
-- Built from branch `ticino` (e234ae5), 2026-12-29. BeamNG.drive 0.41.
+- Built from branch `ticino` (e794b46), 2026-12-29. BeamNG.drive 0.41.
 - Install: the **MagliasinaNG launcher** (Ticino tab), or `installer_ticino.zip` -> `Install Ticino.bat`.
   Start the game with the "Start Ticino" shortcut (it starts the streaming helper too).
 - Never install it beside the old `ticino_region_*.zip` packs.
 
-## New in this build
+## New in this version (5)
+
+- **Lugano, Paradiso**: the bridge of the ramp towards the motorway no longer hangs over the lane beside it, and has its parapet.
+- **Lugano, Piazza Indipendenza**: the low wall that ran into the crossing is gone, and so are two thinner ends of walls in other lanes.
+- **Lugano, lights of Paradiso**: the pit between the road and the paving over the closed ramp is closed.
+- **Five side roads** that began with a ledge where they leave a bridge now begin with a ramp.
+
+Thanks to supervince07 for the pictures of the three places in Lugano.
+
+## New in version 4, earlier the same day
 
 - **The start is on the lake front of Lugano**, and the places made by hand are easy to find: 38 sights are starts of their own (first in the spawn list, with a
   picture), and the map on M marks them; one click takes the car there. (If you once chose a start yourself, the game keeps yours.)
@@ -32,7 +41,7 @@ whole**: expect missing pieces and bugs. The Malcantone map (MagliasinaNG releas
 - A little grass grows through the road at the north end of the San Bernardino tunnel, and a green band shows over some tunnel mouths.
 - No AI traffic and no AI driver (the AI map of all Ticino is switched off for now).
 - Short stutters are left while driving (30-60 ms) when new objects and their collision load.
-- Five side roads that leave a bridge begin with a ledge (being mended).
+- Four thin posts stand across the driveway of the Ospedale Civico in Lugano.
 - The frame rate of this version has not been measured. There is a lot to draw at the new start in Lugano and in Locarno: on a weaker PC take a village as the start.
 - One internal lane of the shopping centre in Grancia is closed by the building.
 - In the other towns too the last buildings appear a little after you arrive. After a jump to a far place parts of the hills behind it
