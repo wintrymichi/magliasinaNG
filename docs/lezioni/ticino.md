@@ -3853,3 +3853,15 @@ A player drove the whole map without meeting one place made by hand: the spawn l
   closes the edge. drive_check gave no event for it: its AI line passes 1.3 m beside the end. "No event" is no proof that a lane is free.
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
+
+## The car to any point of the M map (`landings.py`, `ticino/landings.lua`, base only, 2026-12-29; tests and a browser, not seen in the game)
+michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bare map did nothing before; now it marks the nearest road and one button takes the car there.
+- The AI roads are kept out of the game's map (stream.AI_MAP false) and `roads.bin` has no heights, so the game cannot find a safe place by itself. `landings.py make BASE TAG`
+  does it beforehand: about every 40 m of every road a lane that passes `spawns.check` with nothing over it (no tunnel, house or deck), frozen in
+  `dati/landings.bin`. `region_base.py` drops the points that are no longer on an AI road ("landings of the M map: n of m still on a road" in the log).
+- Run `make` again after new roads or new houses beside a road: the base does not look at the collision cells again.
+- Why every point is checked: of 700 random lane points along the AI roads 21% had a wall, post or tree in the car's box (0.5 m margin). The nearest point of
+  the road's line is not good enough.
+- The heights of the AI roads are within 0.33 m of the surface (700 points); the file keeps the surface's own.
+- Thousands of small range reads would take hours: read a zone's cells in the order of the zip (`header_offset`), then the 4 MB buffer serves most of them.
+- A car looks along its -y: `quatFromDir(-direction, up)` for `spawn.safeTeleport`; a SpawnSphere's rotation needs `quat(0, 0, 1, 0) *` first.

@@ -60,7 +60,7 @@ the places made by hand come first in the spawn list, then every village and tow
 **Map (M).** In the level ticino the M key (and the pause menu's Map) opens a map of the whole of Ticino instead of
 the stock big map, which only showed the 3 km of terrain loaded round the car. Drag to move, wheel or +/- to zoom,
 "Car" centres the car, "All" shows everything; type a place in the search box or click a place on the map and
-the car goes there. The hill climbs and rally stages stand on it with their routes (the game pauses while the map is open; M or Esc closes it). The spawn points carry the names of
+the car goes there. A click anywhere else marks the nearest road, and the button there takes the car to it. The hill climbs and rally stages stand on it with their routes (the game pauses while the map is open; M or Esc closes it). The spawn points carry the names of
 the real villages and places near them (swissNAMES3D), sorted by name, in the map and in the game's spawn list.
 
 In packs mode the **first start** after an install mounts about 600,000 new files: the game can show "not responding" for one or
