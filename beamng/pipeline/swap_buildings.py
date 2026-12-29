@@ -852,6 +852,18 @@ def under_decks(root, report=None):
     fg.save(lv, reg)
 
 
+def mouth_ramps(root, report=None):
+    """The step mouth_ramps on the finished level, which it reads and writes as it is."""
+    import finish_guard as fg
+    import mouth_ramps as mr
+    lv = os.path.join(root, "levels", LEVEL_NAME)
+    reg = fg.load(lv) or fg.new(LEVEL_NAME, "swap_buildings on a level without a record", before_unknown=True)
+    if not mr.mouth_ramps_step(root, report)["ledge"]:
+        print("::warning::mouth_ramps: no ledge at the mouth of a side road in this level (any more)", flush=True)
+    fg.mark(reg, "mouth_ramps", "done", note="swapped in on the finished level (swap_buildings.py)")
+    fg.save(lv, reg)
+
+
 def water(root, report=None):
     """The step acqua (rivers, lakes) on the finished level. After every step that changes the ground."""
     import acqua
@@ -956,7 +968,7 @@ def main(argv=None):
     ap.add_argument("--report")
     a = ap.parse_args(argv)
     try:
-        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "acqua", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads",
+        hand = [n for n in a.steps if n not in ("zebra_photo", "citta", "under_decks", "mouth_ramps", "acqua", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads",
                                                 "textures_dds")]      # these after the others, in this order
         if hand:
             swap(a.root, hand, a.redo, a.report)
@@ -967,6 +979,8 @@ def main(argv=None):
             city(a.root, a.report.replace(".json", "_citta.json") if a.report else None)
         if "under_decks" in a.steps:
             under_decks(a.root, a.report.replace(".json", "_under_decks.json") if a.report else None)
+        if "mouth_ramps" in a.steps:                         # moves roads, ground and plants: before what looks at them
+            mouth_ramps(a.root, a.report.replace(".json", "_mouth_ramps.json") if a.report else None)
         if "acqua" in a.steps:
             water(a.root, a.report.replace(".json", "_acqua.json") if a.report else None)
         if "one_tree" in a.steps:                            # before trees_off_houses, which looks at the crowns

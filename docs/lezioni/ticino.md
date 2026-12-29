@@ -3854,6 +3854,20 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
 
+## Walls in the lanes of all 87 zones: a search, nothing to cut (2026-12-29; renders only, not seen in the game)
+
+- Searched: every upright face of `mp_road_wall` and `mp_bridge_parapet` against the AI lanes, 0.8 m and more inside. 172 places in 38 zones, each looked at on a map from above, the
+  worst in renders. Apart from the exit at Chiasso (`deck_notches`) no wall stands free in a lane. The rest: edges where the road is drawn narrower than its AI line says, dividers
+  between two roads (Locarno -6900, 18900), kerbs already level, the stone side of a road higher up. **`mp_road_wall` is the side of a surface, never a wall of its own.**
+- What the search did find is a **ledge**: a bridge's deck, with its parapet, ends across the mouth of a side road and stands 0.4-0.9 m above it, over half of the lane. docs/problemi_noti.md,
+  29. To take the parapet away would leave the step: it belongs in bridges.py (deck and side road at one height) and needs a full build of those zones.
+- A finish step that cuts such walls by rule was written and dropped the same night. Version 1 cut the stone sides too: a road higher up with nothing under it. Version 2 cut the corner
+  of the higher road with them: most corners carry a road of their own. Version 3, parapets only: of its six places one was right (Chiasso, mended by hand already), one made a hole in
+  the parapet of a bridge, the others stood at the edge of the road. A rule for one place is a hand-made place.
+- The road's surface is not only in /shapes/roads: a tunnel brings its own (ti_1_6 9033, 46721).
+- Asset ids of the draft change while zones are swapped: a download by an id from an hour ago gave 404, the script went on with an empty folder and wrote "0 changed" for the zone.
+  Ask for the id just before each download, and count a zone without `main/` as failed.
+
 ## The car to any point of the M map (`landings.py`, `ticino/landings.lua`, base only, 2026-12-29; tests and a browser, not seen in the game)
 michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bare map did nothing before; now it marks the nearest road and one button takes the car there.
 - The AI roads are kept out of the game's map (stream.AI_MAP false) and `roads.bin` has no heights, so the game cannot find a safe place by itself. `landings.py make BASE TAG`
@@ -3883,3 +3897,24 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
   tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
 - tests/forest_behind.lua sets the old shares itself: it needs full outer rings to fill the pool.
+
+## The ledge at the mouth of a side road on a bridge (`mouth_ramps.py`, 2026-12-29; measures and renders, not seen in the game)
+
+- Cause: bridges.py lays the deck of the main road flat across. A side road that begins at a node on the deck falls along its own line from the node, hidden
+  under the deck; where it comes out it is 0.7-1.2 m lower over a part of the mouth. Five places in 87 zones, so a finish step by hand, no full build.
+- The road is lifted, not covered: a wedge laid over it would hide paint and wear and flicker where it runs out. One lift for everything (road, paint, wear,
+  kerbs, walls, collision, far copies, ground, plants, AI line) keeps all of it together.
+- What did not work, in this order:
+  1. Laplace's equation for the spread: beside the free end of the mouth it falls within 2 m, a ramp of 25 %. The thin plate (the operator twice) gives 10-20 %.
+  2. Outlines of the deck read off a picture, 10-20 cm wrong: corners of the deck went up with the road, corners of the road stayed down. Read the open edges of
+     the top faces from the mesh (level_shapes.open_edges).
+  3. "Inside the outline = deck": the corners lie on the outline, half of them outside by a rounding. What is as high as the deck within 0.3 m of it is the deck's.
+  4. The side road's faces are up to 10 m long and go on under the deck: lifted at the mouth they came 15 cm through it. Holding the hidden corners down pulled the
+     visible part down too (0.5 m). Now they are cut at the deck's edge first (`clip_under`). A deck of two overlapping pieces hides a part of itself: only faces
+     that reach out of the outline are cut.
+  5. The place's border held the side road, but the lift spreads 3 m aside: a higher road beside it went up 0.9 m. Road surfaces outside the AREA stay.
+     Found by comparing the heights of all surfaces before and after, not in the renders.
+  6. Ground lifted as much as the road beside a steep change stood through the asphalt: road_humps.cap_terrain with the new faces.
+- Check of such a step: height just inside and outside the edge, surfaces on the deck (0), roads outside the area (0), square metres of ground over the road (not
+  more than before), a second run that changes nothing.
+- A check by code found what five pairs of renders did not show (4 and 5): measure first, look afterwards.
