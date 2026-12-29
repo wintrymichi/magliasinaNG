@@ -179,7 +179,7 @@
 
       <!-- Ticino (experimental): the whole canton, its own installer (MainWindow.Ticino.cs) -->
       <Border x:Name="TicinoCard" Grid.Row="2" Background="{StaticResource Card}" BorderBrush="{StaticResource Rule}" BorderThickness="1"
-              CornerRadius="12" Padding="24,20,24,20" Visibility="Collapsed">
+              CornerRadius="12" Padding="24,16,24,16" Visibility="Collapsed">
         <StackPanel>
           <DockPanel>
             <Border x:Name="TicinoBadge" DockPanel.Dock="Right" CornerRadius="12" Padding="10,4" VerticalAlignment="Center" Background="#F0EEE8">
@@ -191,16 +191,16 @@
             <TextBlock x:Name="TicinoTitle" FontFamily="{DynamicResource Heading}" FontWeight="Bold" FontSize="28" TextWrapping="NoWrap"
                        TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
           </DockPanel>
-          <TextBlock x:Name="TicinoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,4,0,12" TextWrapping="Wrap"/>
-          <Border Background="#FFF4E5" BorderBrush="#F0C987" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,16">
+          <TextBlock x:Name="TicinoDetail" Foreground="{StaticResource Muted}" FontSize="13.5" Margin="0,3,0,8" TextWrapping="Wrap"/>
+          <Border Background="#FFF4E5" BorderBrush="#F0C987" BorderThickness="1" CornerRadius="8" Padding="12,7" Margin="0,0,0,12">
             <DockPanel>
               <TextBlock DockPanel.Dock="Left" Text="&#xE7BA;" FontFamily="Segoe MDL2 Assets" FontSize="15" Foreground="{StaticResource Orange}" Margin="0,1,10,0"/>
               <TextBlock x:Name="TicinoWarn" FontSize="12.5" Foreground="{StaticResource Ink}" TextWrapping="Wrap"/>
             </DockPanel>
           </Border>
-          <StackPanel x:Name="TicinoTownsPanel" Margin="0,0,0,16" Visibility="Collapsed">
+          <StackPanel x:Name="TicinoTownsPanel" Margin="0,0,0,12" Visibility="Collapsed">
             <TextBlock x:Name="TicinoTownsTitle" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <WrapPanel x:Name="TicinoTownsList" Margin="0,8,0,0"/>
+            <WrapPanel x:Name="TicinoTownsList" Margin="0,5,0,0"/>
             <TextBlock x:Name="TicinoTownsNote" Foreground="{StaticResource Muted}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal">
@@ -223,7 +223,7 @@
                          TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
             </DockPanel>
           </StackPanel>
-          <WrapPanel Margin="0,12,0,0">
+          <WrapPanel Margin="0,8,0,0">
             <Button x:Name="TicinoFolderLink" Style="{StaticResource Link}" Click="TicinoFolder_Click" Margin="0,0,18,0">
               <TextBlock x:Name="TicinoFolderText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
             </Button>
