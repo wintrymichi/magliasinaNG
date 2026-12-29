@@ -3845,15 +3845,6 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - The older swapped zip stays in the draft `ticino-zones-swap`. The slices take the newer of the two (region_plan.zone_assets); a check by hand must do so too: a drive_check of
   ti_1_m2 read the old one and gave three false alarms on the A2. Compare events by place, the road numbers (tlm_...) change with every build.
 
-<<<<<<< HEAD
-## Trees to 2 tiles, joined woods beyond (2026-12-29, with pipeline step `one_tree`)
-
-- forest.RADIUS 4 -> 2 with whole shares (light: 3 -> 2): counted on the released tiles, live trees round the car 18,042 -> 10,788 (Lugano), 24,942 ->
-  12,814 (Bellinzona), 43,295 -> 26,622 (Faido), 51,237 -> 32,625 (Bosco Gurin). The canopy (fartrees.py) starts at 0.8-1.1 km instead of ~1.5 km. Not yet seen in the game.
-- The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
-  tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
-- tests/forest_behind.lua sets the old RADIUS 4 itself: with 2 its "before" case no longer fills the pool.
-=======
 ## A parapet across the exit lane of the A2 at Chiasso (2026-12-29, step `deck_notches`, zone ti_2_m3; renders only, not seen in the game)
 
 - Compared all parapets of the whole new build of ti_2_m3 with v39: none of the new ones stands in a lane. The deepest is the end of the ramp's parapet at Chiasso Centro
@@ -3862,4 +3853,11 @@ A player drove the whole map without meeting one place made by hand: the spawn l
   closes the edge. drive_check gave no event for it: its AI line passes 1.3 m beside the end. "No event" is no proof that a lane is free.
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
->>>>>>> origin/ticino
+
+## Trees to 2 tiles, joined woods beyond (2026-12-29, with pipeline step `one_tree`)
+
+- forest.RADIUS 4 -> 2 with whole shares (light: 3 -> 2): counted on the released tiles, live trees round the car 18,042 -> 10,788 (Lugano), 24,942 ->
+  12,814 (Bellinzona), 43,295 -> 26,622 (Faido), 51,237 -> 32,625 (Bosco Gurin). The canopy (fartrees.py) starts at 0.8-1.1 km instead of ~1.5 km. Not yet seen in the game.
+- The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
+  tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
+- tests/forest_behind.lua sets the old RADIUS 4 itself: with 2 its "before" case no longer fills the pool.
