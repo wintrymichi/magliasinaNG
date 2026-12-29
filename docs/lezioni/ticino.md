@@ -3853,3 +3853,17 @@ A player drove the whole map without meeting one place made by hand: the spawn l
   closes the edge. drive_check gave no event for it: its AI line passes 1.3 m beside the end. "No event" is no proof that a lane is free.
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
+
+## Walls in the lanes of all 87 zones: a search, nothing to cut (2026-12-29; renders only, not seen in the game)
+
+- Searched: every upright face of `mp_road_wall` and `mp_bridge_parapet` against the AI lanes, 0.8 m and more inside. 172 places in 38 zones, each looked at on a map from above, the
+  worst in renders. Apart from the exit at Chiasso (`deck_notches`) no wall stands free in a lane. The rest: edges where the road is drawn narrower than its AI line says, dividers
+  between two roads (Locarno -6900, 18900), kerbs already level, the stone side of a road higher up. **`mp_road_wall` is the side of a surface, never a wall of its own.**
+- What the search did find is a **ledge**: a bridge's deck, with its parapet, ends across the mouth of a side road and stands 0.4-0.9 m above it, over half of the lane. docs/problemi_noti.md,
+  29. To take the parapet away would leave the step: it belongs in bridges.py (deck and side road at one height) and needs a full build of those zones.
+- A finish step that cuts such walls by rule was written and dropped the same night. Version 1 cut the stone sides too: a road higher up with nothing under it. Version 2 cut the corner
+  of the higher road with them: most corners carry a road of their own. Version 3, parapets only: of its six places one was right (Chiasso, mended by hand already), one made a hole in
+  the parapet of a bridge, the others stood at the edge of the road. A rule for one place is a hand-made place.
+- The road's surface is not only in /shapes/roads: a tunnel brings its own (ti_1_6 9033, 46721).
+- Asset ids of the draft change while zones are swapped: a download by an id from an hour ago gave 404, the script went on with an empty folder and wrote "0 changed" for the zone.
+  Ask for the id just before each download, and count a zone without `main/` as failed.
