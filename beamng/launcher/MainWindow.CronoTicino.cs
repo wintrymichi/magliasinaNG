@@ -44,12 +44,12 @@ namespace MagliasinaLauncher
         {
             cronoFilling = true;
             CronoRaceBox.Items.Clear();
-            foreach (bool rally in new[] { false, true })
+            foreach (var g in TicinoRaces.All.GroupBy(x => x.Shared ? "Malcantone" : T.Get(x.Rally ? "crono.rally" : "crono")))
             {
-                CronoRaceBox.Items.Add(new ComboBoxItem { Content = T.Get(rally ? "crono.rally" : "crono"), IsEnabled = false, FontWeight = FontWeights.Bold });
-                foreach (var r in TicinoRaces.All.Where(x => x.Rally == rally))
+                CronoRaceBox.Items.Add(new ComboBoxItem { Content = g.Key, IsEnabled = false, FontWeight = FontWeights.Bold });
+                foreach (var r in g)
                 {
-                    var it = new ComboBoxItem { Content = r.Name + "  ·  " + Km(r.Length), Tag = r };
+                    var it = new ComboBoxItem { Content = r.Title + "  ·  " + Km(r.Length), Tag = r };
                     CronoRaceBox.Items.Add(it);
                     if (r == TRace) CronoRaceBox.SelectedItem = it;
                 }
@@ -62,8 +62,8 @@ namespace MagliasinaLauncher
             var r = TRace;
             FillTicinoRaces();
             ChannelHint.Text = T.Get("crono.t.hint");
-            CronoTitle.Text = r.Name;
-            CronoDetail.Text = (r.Rally ? "Rally del Ticino" : T.Get("crono.t.climb")) + "  ·  Ticino";
+            CronoTitle.Text = r.Title;
+            CronoDetail.Text = (r.Shared ? "Malcantone" : r.Rally ? "Rally del Ticino" : T.Get("crono.t.climb")) + "  ·  Ticino";
             CronoRemoveLink.Visibility = CronoCancel.Visibility = CronoBar.Visibility = Visibility.Collapsed;
             DrawTrack(r);
             ShowGallery(null);
@@ -156,7 +156,7 @@ namespace MagliasinaLauncher
             if (shownRace == null) return;
             var all = CronoOnTicino ? TicinoRaces.All : TicinoRaces.Malcantone;
             viewerPhotos = null;
-            pictures = all.Select(r => new KeyValuePair<string, string>((CronoOnTicino ? r.Name : Crono.Find(r.Id).Name) + "  ·  " + Km(r.Length), PictureOf(r))).ToList();
+            pictures = all.Select(r => new KeyValuePair<string, string>((CronoOnTicino ? r.Title : Crono.Find(r.Id).Name) + "  ·  " + Km(r.Length), PictureOf(r))).ToList();
             galleryFor = null;
             OpenViewer(all.IndexOf(shownRace));
         }

@@ -759,12 +759,12 @@ jobs:
             $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Create')
             foreach ($r in $races) { $null = $z.CreateEntry("gameplay/missions/ticino/timeTrial/$($r.id)/info.json") }
             $z.Dispose()
-            $have = ($races | Where-Object { $_.id -like '101-*' -or $_.id -like '111-*' }).zones
+            $have = ($races | Where-Object { $_.id -like '001-*' -or $_.id -like '111-*' }).zones
             foreach ($n in $have | Select-Object -Unique) { Set-Content (Join-Path $usr "mods/ticino_$($n)_1.zip") 'x' }
           }
           function Log-Has([string]$Case, [string]$Text) { if (-not (Select-String -Path (Join-Path $env:RUNNER_TEMP "app_$Case/launcher.log") -SimpleMatch $Text -Quiet)) { throw "$Case`: no '$Text' in the log" } }
-          Log-Has 'ticino_races' 'ticino races: 22 in'
-          foreach ($want in '101-Monte_Bre Ready', '111-Tremola Ready', '201-Valcolla Zones') { Log-Has 'ticino_races' "ticino race $want" }
+          Log-Has 'ticino_races' 'ticino races: 26 in'
+          foreach ($want in '001-Magliaso_Pura Ready', '111-Tremola Ready', '201-Valcolla Zones') { Log-Has 'ticino_races' "ticino race $want" }
 
       # The Ticino's mods are off unless the launcher started the Ticino: off at the launcher's start, on with Play, off
       # again when the game ends (killed here, as in a crash) though the launcher is closed, and when it does not start.
