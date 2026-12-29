@@ -429,7 +429,7 @@ FILL = True        # v3.0: far trees on the forest outside the cadastral survey 
 MATCH = 1.0        # m: a measured tree with a forest item this close is in the level already
 RES = 0.5          # m, raster of the drivable faces for the distances of the far trees to them
 REACH = 16.0       # m around a tile rasterised with it (the widest crown at the profile height)
-FAR_FILE = re.compile(r"/(forest/far_[a-z]+_[a-z]\.forest4\.json|art/shapes/trees/far_[^/]+)$")
+FAR_FILE = re.compile(r"/(forest/far_\w+\.forest4\.json|art/shapes/trees/far_[^/]+)$")
 
 
 def surface_tops(zi, lv):

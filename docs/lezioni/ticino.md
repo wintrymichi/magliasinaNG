@@ -3854,6 +3854,7 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
 
+<<<<<<< HEAD
 ## The car to any point of the M map (`landings.py`, `ticino/landings.lua`, base only, 2026-12-29; tests and a browser, not seen in the game)
 michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bare map did nothing before; now it marks the nearest road and one button takes the car there.
 - The AI roads are kept out of the game's map (stream.AI_MAP false) and `roads.bin` has no heights, so the game cannot find a safe place by itself. `landings.py make BASE TAG`
@@ -3865,3 +3866,12 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - The heights of the AI roads are within 0.33 m of the surface (700 points); the file keeps the surface's own.
 - Thousands of small range reads would take hours: read a zone's cells in the order of the zip (`header_offset`), then the 4 MB buffer serves most of them.
 - A car looks along its -y: `quatFromDir(-direction, up)` for `spawn.safeTeleport`; a SpawnSphere's rotation needs `quat(0, 0, 1, 0) *` first.
+=======
+## Trees to 2 tiles, joined woods beyond (2026-12-29, with pipeline step `one_tree`)
+
+- forest.RADIUS 4 -> 2 with whole shares (light: 3 -> 2): counted on the released tiles, live trees round the car 18,042 -> 10,788 (Lugano), 24,942 ->
+  12,814 (Bellinzona), 43,295 -> 26,622 (Faido), 51,237 -> 32,625 (Bosco Gurin). The canopy (fartrees.py) starts at 0.8-1.1 km instead of ~1.5 km. Not yet seen in the game.
+- The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
+  tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
+- tests/forest_behind.lua sets the old RADIUS 4 itself: with 2 its "before" case no longer fills the pool.
+>>>>>>> origin/ticino

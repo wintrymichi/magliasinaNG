@@ -87,6 +87,18 @@ def test_race_ground(level):
     assert again["added"] == [] and all(r["moved"] == 0 for r in again["races"].values())
 
 
+def test_another_route_gives_way(level):
+    """A level built again on new AI roads may have worked out another route: the one of dati/missions takes its place."""
+    f = f"{level}/gameplay/missions/{rg.LEVEL_NAME}/timeTrial/001-A/race.race.json"
+    with open(f) as fh:
+        r = json.load(fh)
+    r["pathnodes"][1]["pos"][0] += 3
+    _json(f, r)
+    assert rg.race_ground_step(level)["added"] == ["001-A", "005-B"]
+    with open(f) as fh:
+        assert json.load(fh)["pathnodes"][1]["pos"][0] == 0
+
+
 def test_missions_in_dati_are_the_servers():
     """The leaderboard server knows every mission of dati/missions with the same checkpoints."""
     src = os.path.join(HERE, "..", "..", "dati", "missions")

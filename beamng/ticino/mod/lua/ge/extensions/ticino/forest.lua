@@ -19,8 +19,11 @@ local files = require('ticino/files')
 
 local M = {}
 
-M.RADIUS = 4                          -- tiles (Chebyshev) round the car's tile that get trees
-M.SHARE = { [0] = 1.0, 1.0, 1.0, 0.25, 0.25 }  -- share of a tile's rows shown at that distance. Was 1/1/0.6/0.35/0.2:
+M.RADIUS = 2                          -- tiles (Chebyshev) round the car's tile that get trees: 0.8-1.1 km, whole; beyond them the
+                                      -- woods are the joined canopy (fartrees.py). 4 up to 2026-12-28: since then the
+                                      -- trees away from the roads are the game's models too (pipeline one_tree.py), and
+                                      -- rings 3 and 4 (a quarter of their trees) were 36-49 % of all the live ones
+M.SHARE = { [0] = 1.0, 1.0, 1.0 }     -- share of a tile's rows shown at that distance. Was 1/1/0.6/0.35/0.2:
                                       -- ring 2 whole means no pass when a tile comes into ring 1 (the "near" frames of
                                       -- the PC flight, ~200 ms each), rings 3 and 4 alike one pass fewer on the way in;
                                       -- with HYST about 30 % fewer passes a tile crossed, ~35 % more trees live

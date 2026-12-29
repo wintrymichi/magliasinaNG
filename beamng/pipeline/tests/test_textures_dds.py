@@ -79,3 +79,25 @@ def test_sign_atlas_as_colour_and_emissive(tmp_path):
     size = (d / "t_sign.color.dds").stat().st_size
     assert td.roll_materials(str(tmp_path), "x") == {"mp_shop_sign0__1": size}
     assert td.keep_materials(str(tmp_path), "x", min_bytes=1000) == (["house"], size)
+
+
+def test_step_of_the_malcantone(tmp_path, monkeypatch):
+    """Small pictures too, a PNG that another file names stays, a second run changes nothing."""
+    import config
+    from PIL import Image
+    monkeypatch.setattr(config, "LEVEL_NAME", "x")
+    lv = tmp_path / "levels" / "x"
+    d = lv / "art" / "shapes" / "h"
+    d.mkdir(parents=True)
+    for name, size in (("t_small.color", (16, 64)), ("t_odd", (48, 64)), ("t_shared.color", (64, 64))):
+        Image.fromarray(smooth(64)).resize(size).save(d / f"{name}.png")
+    L = "/levels/x/art/shapes/h/"
+    f = d / "h.materials.json"
+    f.write_text(json.dumps({k: {"Stages": [{"baseColorMap": f"{L}{k}.png"}]} for k in ("t_small.color", "t_odd", "t_shared.color")}))
+    (lv / "info.json").write_text(json.dumps({"previews": ["levels/x/art/shapes/h/t_shared.color.png"]}))
+    n = td.textures_dds_step(str(tmp_path), str(tmp_path / "r.json"))
+    assert (n["textures"], n["small_or_odd"], n["png_kept"]) == (2, 1, 1)
+    assert sorted(p.name for p in d.iterdir()) == ["h.materials.json", "t_odd.png", "t_shared.color.dds", "t_shared.color.png", "t_small.color.dds"]
+    assert td.missing_files(str(lv), "x") == []
+    text = f.read_text()
+    assert td.textures_dds_step(str(tmp_path))["textures"] == 0 and f.read_text() == text
