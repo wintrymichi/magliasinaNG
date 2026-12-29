@@ -2,6 +2,18 @@
 
 What changed in each version of the map, newest first, with the requirements and the measures of each version's in-game test. The pictures of each version are in [`docs/gallery.md`](docs/gallery.md). The release notes that go with each zip are in [`docs/release/`](docs/release) (`RELEASE_vX.Y.md`); the technical notes for each version (which script does what) are in [`beamng/README.md`](beamng/README.md).
 
+## v3.7 (29 December 2026)
+
+For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.7.zip` (sha256 e4874518...c5c3beb2, 1,986,341,484 bytes): v3.6.3 with the steps `aeroporto, manno, shore, zebra_photo, one_tree, trees_off_houses, dirt_roads, textures_dds` (`swap_buildings.yml` run 52422199764, `nightly_swap.yml` run 52425970328, release tag at `6bc2061` of `ticino`), the nightly of the same day byte for byte. No level built. michi has driven it and found the frame rate in the woods fine; loading time, memory and frame rate were not measured, so the figures of v3.6 are the last ones. Clear the cache once (the launcher does it).
+
+- **Airport of Agno** (`aeroporto`): runway with its markings, apron, terminal, tower, hangars, fence and parked aircraft by hand.
+- **Manno** (`manno`): 161 buildings along the Via Cantonale and in the old centre by hand; the motorway east of it is still not in the map.
+- **Trees** (`one_tree`, `trees_off_houses`): 584,350 far trees are now 13 models of the game with their own levels of detail (43 files less); about twice as many full trees within 300 m of the roads (median 867 → 1,808). 143 trees out of houses, 333 with a narrower model, 134 smaller.
+- **Dirt roads** (`dirt_roads`): surfaces for earth, gravel and paths in meadow and wood, which change along the way (297 km); at the junctions the asphalt goes through again at 317 places, 532 ridges and 120 holes closed (863 low ridges left).
+- **Lake shore** (`shore`): 52 jetties, 120 mooring posts, 139 boats from the laser survey and the aerial photo.
+- **Zebra crossings** (`zebra_photo`): 43 rows laid again where the aerial photo shows them, 3 added.
+- **Textures** (`textures_dds`): 700 PNG pictures shipped as DDS with their mipmaps, 4 left as PNG.
+
 ## v3.6.3 (25 December 2026)
 
 For BeamNG.drive 0.41. One zip, `magliaso_pura_v3.6.3.zip` (sha256 aa1a01fb...1d760656, 1,897,293,913 bytes): the zip of v3.6.2 with the files of the vehicles (`nightly_police.yml`), no level built. The requirements are those of v3.6 and the cache need not be cleared. michi has looked at the cars in the game; the patrols in the traffic have not been tried.
