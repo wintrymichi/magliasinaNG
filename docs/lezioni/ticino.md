@@ -3859,10 +3859,14 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - Rings 0-2 whole; the woods of rings 3 and 4 are the canopy (fartrees.py), which now starts at 0.8-1.1 km instead of ~1.5 km. Counted on the released
   tiles, live trees round the car: Lugano 18,042 -> 17,187, Bellinzona 24,942 -> 16,701, Magliaso-Pura 27,704 -> 21,847, Faido 43,295 -> 31,831, Bosco Gurin
   51,237 -> 37,905. Not yet seen in the game.
-- First version: forest.RADIUS 2 and nothing beyond. A render showed the plain of Caslano bald from 1 km on: the canopy stands only for woods, not for
-  gardens and avenues. Now the slice marks the trees that stand alone (fartrees.mark_single: yaw + 1080, the same turn, so older readers do not notice) and
+- First version: forest.RADIUS 2 and nothing beyond. The canopy stands only for woods, so the gardens and avenues of
+  the plains would have lost their trees from 1 km on. (The render that showed it, Caslano, was made with the rows of ti_0_0 alone, without the zone beside it: bald
+  for that reason too. Take every zone in view.) Now the slice marks the trees that stand alone (fartrees.mark_single: yaw + 1080, the same turn, so older readers do not notice) and
   forest.lua keeps them (share SINGLE) in ring 3, 30 % of them in ring 4. All of them in ring 4 too gave more trees than before in the plain of Agno.
 - A slice made before has no marks: rings 3 and 4 then show no tree at all outside the canopy. Slices, base and Lua go out together.
+- Checked on ti_0_m2 (532,063 far trees): the whole region_slice.py and region_base.py before and after: 42 scene objects both, 222,117 forest rows both, 99 -> 103 item
+  types, no row without its type, canopy 673,314 -> 675,804 triangles. `region_base.py --slices` still takes the zone's small files from the release: for a zone changed by hand put its
+  managedItemData.json into <cache>/src/<zone>/ first, else the new types look missing.
 - forest.made says yes only when the woods of a tile are there, else the canopy would go while only its lone trees stand.
 - The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
   tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.

@@ -98,5 +98,7 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   the roads made the hairpins slow (CHANGELOG v2.3). If the nightly is slow in the woods, take `one_tree` out of the Malcantone's swap line first.
 - First choice of models was wrong for 8,202 low firs and small trees: "wider than the tree" weighed less than "outside the scale range", so firs of
   8-10 m got the broad `tree_douglasfir_small_b`, up to 2.7 m wider under 4 m of height. Now a narrower model a little out of range wins.
+- To check in the game: that `"collidable": false` in managedItemData.json is read (the streamer sets the same field by Lua, which works). If it is not, the Malcantone
+  loads half a million trunks more into its collision: a longer load and trees one can hit far from the roads.
 - `canopy.check` cannot read a finished level (.cdae: UnicodeDecodeError); it is for the build. For a finished level compare the crowns' reach instead.
 - A new item type needs: `canopy.model_sizes` (else trees_off_houses skips it silently), `fartrees.Types` and `zones/ticino_plan.json`.
