@@ -55,7 +55,7 @@ class Photo:
 
 HARD = 0.55            # log: asphalt so much darker than the road round it lies in deep shade
 WORKS = 60             # pixels of thin orange line within 12 m: road works, their lines are not the road's
-SAME = 0.45            # share of the paint both flights see that must lie in the same place
+SAME = 0.25            # share of the paint both flights see that must lie in the same place
 
 
 def is_orange(warm, red):
@@ -105,7 +105,8 @@ def fuse(P, O, road):
     there = box(a & both) + box(b & both)
     same = (agree > SAME * there) | (there < 60)
     disc = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
-    orange = lambda Q: cv2.boxFilter((is_orange(Q.warm, Q.red) & road & (cv2.morphologyEx(Q.red.astype(np.float32), cv2.MORPH_TOPHAT, disc) > .06)
+    inner = cv2.erode(road.astype(np.uint8), np.ones((15, 15), np.uint8)) > 0             # not the dry grass at the edge of the road
+    orange = lambda Q: cv2.boxFilter((is_orange(Q.warm, Q.red) & inner & (cv2.blur(Q.grey, (17, 17)) > .55) & (cv2.morphologyEx(Q.red.astype(np.float32), cv2.MORPH_TOPHAT, disc) > .06)
                                       ).astype(np.float32), -1, (241, 241), normalize=False)
     c, d = orange(P), orange(O)
     works = (c > WORKS) & (d < c / 3)

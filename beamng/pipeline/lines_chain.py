@@ -89,7 +89,15 @@ class Axes:
         self.s = np.concatenate([r["s"] for r in roads])
         self.half = np.concatenate([np.asarray(r["w"]) / 2 for r in roads])
         self.road = np.repeat(np.arange(len(roads)), [len(r["X"]) for r in roads])
+        # a carriageway of a motorway: one way and wide; it has a line at both edges
+        self.big = np.array([bool(r.get("one")) and float(np.median(r["w"])) > 7.4 for r in roads])
         self.kd = cKDTree(self.X)
+
+    def edge(self, C, road):
+        """How far (m, median) the curve C lies beyond the edge of the road; negative inside."""
+        i = np.flatnonzero(self.road == road)
+        d, k = cKDTree(self.X[i]).query(C[::20])
+        return float(np.median(d - self.half[i[k]]))
 
     def place(self, t):
         """(road or -1, cosine to it, s and offset of the first and the last point) of the polyline t."""
@@ -196,16 +204,28 @@ def lean(t, v):
     return abs(l - r) / max(float(v[np.abs(t) < .13].max()) - min(l, r), .02)
 
 
-def twin(t, v):
-    """Half the distance of the two lines of a double line, or 0."""
+def _two(t, v):
+    """The offsets of the two lines of a double line in the section, or None."""
     i = np.flatnonzero((v[1:-1] >= v[:-2]) & (v[1:-1] > v[2:])) + 1
     base = max(v[np.abs(t + .55) < .08].min(), v[np.abs(t - .55) < .08].min())
-    l, r = i[(t[i] < -.08) & (t[i] > -.3)], i[(t[i] > .08) & (t[i] < .3)]
-    if not len(l) or not len(r):
-        return 0.0
-    l, r = l[np.argmax(v[l])], r[np.argmax(v[r])]
-    top, low = min(v[l], v[r]), v[l:r + 1].min()
-    return float((t[r] - t[l]) / 2) if top - low > .12 * (top - base) and top - base > .06 and abs(v[l] - v[r]) < .5 * (top - base) else 0.0
+    best = None
+    for l in i[np.abs(t[i]) < .45]:
+        for r in i[(t[i] - t[l] > .22) & (t[i] - t[l] < .52) & (np.abs(t[i] + t[l]) < .45)]:
+            top, low = min(v[l], v[r]), v[l:r + 1].min()
+            if top - low > .12 * (top - base) and top - base > .06 and abs(v[l] - v[r]) < .5 * (top - base) and (best is None or top > best[0]):
+                best = (top, float(t[l]), float(t[r]))
+    return best and best[1:]
+
+
+def twin(t, v):
+    """Half the distance of the two lines of a double line, or 0."""
+    q = _two(t, v)
+    return (q[1] - q[0]) / 2 if q else 0.0
+
+
+def _middle(t, v):
+    q = _two(t, v)
+    return (q[1] + q[0]) / 2 if q else None
 
 
 def broad(t, v):
@@ -272,7 +292,7 @@ SOLID = 7.0            # m: a longer piece is a continuous line (the dashes of a
 FIT = 0.80             # share of a stretch that must agree with a pattern
 
 
-def clean(x, ok, seen):
+def clean(x, ok, seen, hole=1.6):
     """[(i, j)] of the painted runs: over hidden ground the paint goes on if it is there on both sides; a hole in a piece that was
     traced as one is wear, not a gap."""
     from markings_rules import runs
@@ -282,7 +302,7 @@ def clean(x, ok, seen):
             if (j - i) * DS < most and 0 < i and j < len(x):
                 x[i:j] = not want
     for i, j in runs(~x):
-        if (j - i) * DS < 1.6 and 0 < i and j < len(x) and seen[i:j].mean() > .8:
+        if (j - i) * DS < hole and 0 < i and j < len(x) and seen[i:j].mean() > .8:
             x[i:j] = True
     for i, j in runs(~ok):
         x[i:j] = 0 < i and j < len(x) and x[i - 1] and x[j]
@@ -313,7 +333,7 @@ def guide(e, ok, level):
     return out
 
 
-def painted(s, e, ok, seen, level):
+def painted(s, e, ok, seen, level, hole=1.6):
     """[(from, to, kind)] of what is painted along a line: kind None for a continuous piece, else (dash, gap). Dashes are laid
     evenly, as the pattern has them, also where a car hides one; not where the asphalt lies open without paint. seen: where the
     line was traced."""
@@ -328,7 +348,7 @@ def painted(s, e, ok, seen, level):
         mid = uniform_filter1d(e, int(2 / DS), mode="nearest")
         seen = seen & ~short
     on = np.where(short, e > mid, (e > .5 * near) | (seen & (e > .3 * near))) if short.any() else (e > .5 * near) | (seen & (e > .3 * near))
-    B = clean(on, ok, seen)
+    B = clean(on, ok, seen, hole)
     at = lambda i: s[min(i, n - 1)]
     long = [(i, j) for i, j in B if (j - i) * DS > SOLID]
     out = [(at(i), at(j), None) for i, j in long]
@@ -351,7 +371,11 @@ def painted(s, e, ok, seen, level):
                 a, z = (int(np.clip(round(q / DS), 0, n)) for q in (p, p + d))
                 if z - a < .5 * d / DS or (ok[a:z].mean() > .6 and x[a:z][ok[a:z]].mean() < .35):
                     continue
-                got.append((p, p + d, kind))
+                o = [(at(u), at(w)) for u, w in b if min(at(w), p + d) - max(at(u), p) > .5 * d and at(w) - at(u) < 1.6 * d]
+                if o and ok[max(a - 8, 0):z + 8].all() and max(abs(o[0][0] - p), abs(o[0][1] - p - d)) > .4:
+                    got.append((*o[0], kind))              # seen whole, and not quite where the pattern has it
+                else:
+                    got.append((p, p + d, kind))
             # what was seen stays, whether the pattern has it or not
             for p, q, _ in raw:
                 if sum(max(min(q, z) - max(p, a), 0) for a, z, _ in got) < .4 * (q - p):
@@ -452,8 +476,46 @@ def _single_double(C, seen, canvas, step=3.0):
     return [(edge[a], min(edge[b] + 1, len(C)), bool(two[a])) for a, b in zip(cut[:-1], cut[1:])]
 
 
-def _line(C, seen, canvas, F, Ls, two=None):
-    """The record of one line along C, from its traces F as long as Ls; None if there is no paint."""
+def longer(C, seen, reach=3.0):
+    """The curve C carried on by reach m at both ends, and seen for it: a trace stops early at a shadow or the edge of a window."""
+    k = int(reach / STEP)
+    m = min(int(3 / STEP), len(C) - 1)
+    a, b = C[0] - C[m], C[-1] - C[-1 - m]
+    a, b = (v / max(np.hypot(*v), 1e-9) for v in (a, b))
+    t = np.arange(1, k + 1)[:, None] * STEP
+    return np.concatenate([(C[0] + a * t)[::-1], C, C[-1] + b * t]), np.r_[np.zeros(k, bool), seen, np.zeros(k, bool)]
+
+
+def centred(C, seen, canvas):
+    """The curve C moved to the middle of the double line it follows: a trace can keep to one of the two."""
+    w = int(4 / STEP)
+    at, off = [], []
+    for i in range(0, max(len(C) - w // 2, 1), w):
+        j = min(i + w, len(C))
+        if j - i < 5 or not seen[i:j].any():
+            continue
+        mid = _middle(*section(C[i:j], seen[i:j], canvas))
+        if mid is not None:
+            at.append((i + j) / 2)
+            off.append(mid)
+    if not at:
+        return C
+    from scipy.ndimage import gaussian_filter1d, median_filter
+    v = np.interp(np.arange(len(C)), at, median_filter(np.array(off), 3, mode="nearest"))
+    v = gaussian_filter1d(v, 4 / STEP, mode="nearest")
+    d = np.gradient(C, axis=0)
+    d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+    return C + np.column_stack([-d[:, 1], d[:, 0]]) * v[:, None]
+
+
+def _line(C, seen, canvas, F, Ls, two=None, ends=(True, True)):
+    """The record of one line along C, from its traces F as long as Ls; None if there is no paint. ends: may it go on there."""
+    if two:
+        C = centred(C, seen, canvas)
+    n0 = len(C)
+    C, seen = longer(C, seen)
+    k = (len(C) - n0) // 2
+    C, seen = C[0 if ends[0] else k:len(C) if ends[1] else k + n0], seen[0 if ends[0] else k:len(C) if ends[1] else k + n0]
     cut = section(C, seen, canvas)
     off = 0.0 if two is False else twin(*cut) or (TWIN if two else 0.0)
     s, e, ok, within, high, bare, room, drop = along(C, canvas, off)
@@ -461,7 +523,7 @@ def _line(C, seen, canvas, F, Ls, two=None):
         return None
     see = e[ok] if ok.sum() > 10 else high
     level = max(float(np.percentile(see, 80)), .10)
-    P = painted(s, e, ok, seen[np.clip((s / STEP).astype(int), 0, len(seen) - 1)], level)
+    P = painted(s, e, ok, seen[np.clip((s / STEP).astype(int), 0, len(seen) - 1)], level, 5.0 if off else 1.6)
     if not P:
         return None
     mean = lambda name: float(np.average([f[name] for f in F], weights=Ls))
@@ -504,9 +566,10 @@ def lines(traces, canvas, axes):
         for i0, i1, two in _single_double(C, seen, canvas):
             q = np.flatnonzero((mid >= at[i0]) & (mid <= at[i1 - 1]))
             q = q if len(q) else np.array([np.abs(mid - (at[i0] + at[i1 - 1]) / 2).argmin()])
-            r = _line(C[i0:i1], seen[i0:i1], canvas, [F[k[j]] for j in q], Ls[q], two)
+            r = _line(C[i0:i1], seen[i0:i1], canvas, [F[k[j]] for j in q], Ls[q], two, (i0 == 0, i1 == len(C)))
             if r:
-                out.append({**r, "rms": rms, "n": len(q)})
+                big = r["road"] >= 0 and bool(axes.big[r["road"]]) and r["L"] > 25
+                out.append({**r, "rms": rms, "n": len(q), "edge": axes.edge(C[i0:i1], r["road"]) if big else None})
     return out
 
 
@@ -553,12 +616,22 @@ def _points(r, step=.5):
 def is_line(r):
     """Is it a painted line of the road: thin or double, clear, and not the edge of a kerb, a car or a shadow, nor a bar."""
     n, w, al, c = _len(r), r["w"], r["along"], r["c"]
+    # the edge line of a motorway: long, white and thin, with the grass or the guard rail at once behind it
+    if not r["orange"] and n > 40 and c > .155 and .14 < w < .275 and r["clear"] > 2.8 and r["within"] > .6 and r["room"] > .35 and al > .99 and r["lean"] < .7:
+        return True
+    if not r["orange"] and n > 25 and r["edge"] is not None and -2.8 < r["edge"] < .95 and c > .09 and w < (.33 if c > .14 else .285) and r["room"] > .47 and r["clear"] > 1.4 and al > .99 \
+            and r["open"] > .3:
+        return True
     if r["orange"] or n < 1 or r["room"] < .5 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
+        return False
+    if n < 15 and r["open"] < .4 and r["within"] < .5 or n < 40 and r["open"] < .2:
         return False
     if r["yellow"] and al > .9 and n < 7 and c < .13:      # the bar of a worn crossing
         return False
     # a kerb: road on one side, pavement or earth on the other
     if r["lean"] > (.45 if n < 40 or r["within"] < .8 else .3) or n < 40 and r["lean"] > .22 and c < .2:
+        return False
+    if r["lean"] > .25 and c < .14 and r["room"] < .65:
         return False
     if r["lean"] > .14 and c < .16 and n < 40 and len(r["pieces"]) < 5 and (r["clear"] < 2.2 or r["within"] < .6):
         return False
@@ -566,10 +639,10 @@ def is_line(r):
         return False
     if r["twin"]:
         return n > 5 and al > .95 and r["within"] > .5
-    if w > (.30 if c > .13 else .28) or w > .26 and n < 3 and c < .15:
+    if w > (.36 if c > .2 and r["lean"] < .12 and r["clear"] > 3 and n > 4 else .30 if c > .13 else .28) or w > .26 and n < 3 and c < .15:
         return False
     if al < .9:
-        return n > 1.4 and c > .12 and (r["yellow"] or n > 2.5)
+        return n > 1.4 and c > .12 and (r["yellow"] or n > 5)
     return c > .055 and (c > .08 or n > 4) and (c > .13 or r["within"] > .3)
 
 
@@ -609,7 +682,9 @@ def tidy(R):
     kd = cKDTree(P)
     keep = []
     for k, r in enumerate(out):
-        if _len(r) < 7.5 and len(r["pieces"]) < 3 and r["L"] < 9:
+        dash = (r["along"] > .985 and 1.2 < _len(r) and r["clear"] > 2.5 and r["c"] > .13 and .14 < r["w"] < .27 and r["within"] > .95
+                and r["lean"] < .15 and r["room"] > .85 and not r["yellow"])           # one dash of a lane, its neighbours under cars
+        if _len(r) < 7.5 and len(r["pieces"]) < 3 and not dash:
             end = np.stack([X[k][0], X[k][-1]])
             if not any((who[np.array(i, int)] != k).any() for i in kd.query_ball_point(end, .9 if not r["yellow"] else 1.2) if i):
                 continue
