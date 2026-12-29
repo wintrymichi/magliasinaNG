@@ -156,7 +156,7 @@ M.LIGHT_BELOW_GB = 9.5
 M.COMPACT_BELOW_GB = 6.5
 M.PRESETS = {
   standard = {},
-  light = { forest = { RADIUS = 2, SHARE = { [0] = 1.0, 1.0, 0.5 }, CACHE_TILES = 80 },
+  light = { forest = { RADIUS = 3, SHARE = { [0] = 1.0, 1.0, 0.5, forest.SINGLE }, CACHE_TILES = 80 },
             objects = { CACHE_TILES = 250, FAR_TREES_RADIUS = 24, FAR_TREES_BLOCKS0 = 1, FAR_BLD_RADIUS = 24, VIEW_K = 2,
                         GROUP_R = { ['props/street_life'] = 1, ['props/delineators'] = 1, ['props/shopfronts'] = 1,
                                     ['props/osm/furniture'] = 1, ['roads/markings'] = 2, ['buildings'] = 4,
@@ -1411,7 +1411,7 @@ local function start()
     end
   end
   forest.init(cfg, M.LEVEL, objects.markColDirty)
-  objects.FAR_TREES_INNER, objects.forestMade = forest.RADIUS, forest.made   -- far trees from the Forest's edge
+  objects.FAR_TREES_INNER, objects.forestMade = forest.woods(), forest.made   -- far trees from the Forest's edge
   -- far houses from the streamed houses' radius (a preset may cap it with objects.GROUP_R)
   local capB = objects.GROUP_R and objects.GROUP_R[objects.FAR_BLD_GROUP]
   if capB and capB < objects.FAR_BLD_INNER then objects.FAR_BLD_INNER = capB end

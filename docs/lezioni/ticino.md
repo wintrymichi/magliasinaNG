@@ -3854,10 +3854,16 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
   lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
 
-## Trees to 2 tiles, joined woods beyond (2026-12-29, with pipeline step `one_tree`)
+## Real woods to 2 tiles, joined woods and lone trees beyond (2026-12-29, with pipeline step `one_tree`)
 
-- forest.RADIUS 4 -> 2 with whole shares (light: 3 -> 2): counted on the released tiles, live trees round the car 18,042 -> 10,788 (Lugano), 24,942 ->
-  12,814 (Bellinzona), 43,295 -> 26,622 (Faido), 51,237 -> 32,625 (Bosco Gurin). The canopy (fartrees.py) starts at 0.8-1.1 km instead of ~1.5 km. Not yet seen in the game.
+- Rings 0-2 whole; the woods of rings 3 and 4 are the canopy (fartrees.py), which now starts at 0.8-1.1 km instead of ~1.5 km. Counted on the released
+  tiles, live trees round the car: Lugano 18,042 -> 17,187, Bellinzona 24,942 -> 16,701, Magliaso-Pura 27,704 -> 21,847, Faido 43,295 -> 31,831, Bosco Gurin
+  51,237 -> 37,905. Not yet seen in the game.
+- First version: forest.RADIUS 2 and nothing beyond. A render showed the plain of Caslano bald from 1 km on: the canopy stands only for woods, not for
+  gardens and avenues. Now the slice marks the trees that stand alone (fartrees.mark_single: yaw + 1080, the same turn, so older readers do not notice) and
+  forest.lua keeps them (share SINGLE) in ring 3, 30 % of them in ring 4. All of them in ring 4 too gave more trees than before in the plain of Agno.
+- A slice made before has no marks: rings 3 and 4 then show no tree at all outside the canopy. Slices, base and Lua go out together.
+- forest.made says yes only when the woods of a tile are there, else the canopy would go while only its lone trees stand.
 - The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
   tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
-- tests/forest_behind.lua sets the old RADIUS 4 itself: with 2 its "before" case no longer fills the pool.
+- tests/forest_behind.lua sets the old shares itself: it needs full outer rings to fill the pool.

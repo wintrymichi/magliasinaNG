@@ -123,6 +123,45 @@ def trees(rows, types, x0, y0):
     return np.stack([R[:, 1] - x0, R[:, 2] - y0, R[:, 3], H, types.r[t] * R[:, 5], types.kind[t]], 1).astype(np.float32)
 
 
+SINGLE_YAW = 1080            # degrees added to the yaw of a tree that stands alone: the same turn, a mark for forest.lua
+
+
+def mark_single(tiles, names, origin, tile_m):
+    """Mark in the rows of tiles {(cx, cy): rows} the trees the canopy does not stand for: MIN_H and more, with fewer than three of
+    the corners of their 12 m cell in the wood (canopy(): gardens, avenues, the edge of a wood). forest.lua keeps them in the rings
+    whose woods are the canopy. A tile's neighbours of another zone are not seen: along a zone's border a few more are marked.
+    Returns (marked, trees of MIN_H)."""
+    types, step, M = Types(names), tile_m / K, 2
+    pos = {}
+    for (cx, cy), rows in tiles.items():
+        t = trees(rows, types, origin[0] + cx * tile_m, origin[1] + cy * tile_m)
+        if t is not None:
+            pos[(cx, cy)] = t
+    marked = total = 0
+    for (cx, cy), rows in tiles.items():
+        if (cx, cy) not in pos:
+            continue
+        near = [pos[(cx + i, cy + j)] + np.array([i * tile_m + M * step, j * tile_m + M * step, 0, 0, 0, 0], np.float32)
+                for j in (-1, 0, 1) for i in (-1, 0, 1) if (cx + i, cy + j) in pos]
+        st = cell_stats(np.concatenate(near), K + 2 * M, step)
+        n, area = box(st["n"], 2), box(st["area"], 2)                    # [i, j]: the corner between cells i, i + 1
+        wood = (np.minimum(1.0, area / (2 * step) ** 2) >= COVER_MIN) & (n >= MIN_TREES)
+        w = wood.astype(np.int8)
+        corners = np.pad(w[1:, 1:] + w[:-1, 1:] + w[1:, :-1] + w[:-1, :-1], 1)          # of cell i, j
+        for r in rows:
+            t = int(r[0])
+            if not types.use[t] or types.h[t] * r[5] < MIN_H:
+                continue
+            total += 1
+            c = int((r[1] - origin[0] - cx * tile_m) // step) + M
+            q = int((r[2] - origin[1] - cy * tile_m) // step) + M
+            if corners[min(max(q, 0), K + 2 * M - 1), min(max(c, 0), K + 2 * M - 1)] < 3:
+                if r[4] < 1000:
+                    r[4] = round(r[4] + SINGLE_YAW, 1)
+                marked += 1
+    return marked, total
+
+
 def noise(gx, gy):
     """-1..1 of a grid vertex (its global indices): the same for that vertex in every tile and level."""
     h = ((np.asarray(gx, np.int64) * 73856093) ^ (np.asarray(gy, np.int64) * 19349663)) & 0xFFFFFFFF
