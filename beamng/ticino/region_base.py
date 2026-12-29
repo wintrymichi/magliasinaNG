@@ -42,12 +42,13 @@ import region  # noqa: E402
 import region_net  # noqa: E402
 import region_plan  # noqa: E402
 import spawns as spawn_fix  # noqa: E402
+import spots  # noqa: E402
 import zipremote  # noqa: E402
 from blocks import LEVEL, log, wopen  # noqa: E402
 
 PLAN = os.path.join(HERE, "zones", "ticino_plan.json")
 SLICES_TAG = os.environ.get("TICINO_ALL_TAG") or "ticino-all"
-START_ZONE = "ti_0_m1"                  # Magliaso: the level starts at its default spawn point
+START_ZONE = "ti_0_m1"                  # the zone whose info.json and sky the level takes; the start is spots.DEFAULT
 # The streamer's default terrain window (stream.lua M.WINDOW, samples; tests/test_region_base.py keeps them equal): its
 # base colour map is STREAM_WINDOW / basePx pixels a side, and the texture set's base slot must be that size, or the
 # engine logs "dont have required size of 512-512" for every streamed map it is given (594 lines a flight, 2026-12-21:
@@ -354,45 +355,47 @@ def tone_window_greys(wm, wdir):
     return toned
 
 
-def free_spawns(kept, srcs, sl, grid, ground_types, log=log):
+def slices_ground(sl, origin, tile_m, ground_types, cores):
+    """spawns.Ground over the slices: their collision cells and tree tiles, read as they are asked for. cores: {zone: its core
+    (x0, y0, x1, y1)}."""
+    cm, (x0, y0) = collision.CELL_M, origin
+
+    def zone_at(x, y):
+        return next((z for z, c in cores.items() if c[0] <= x < c[2] and c[1] <= y < c[3]), None)
+
+    def cell(i, j):
+        z = zone_at(x0 + (i + 0.5) * cm, y0 + (j + 0.5) * cm)
+        b = sl.read(z, f"col/c_{i}_{j}.bin") if z else None
+        return [] if not b else [(ground_types[g], P, T) for g, P, T in collision.read_cell(b, x0 + i * cm, y0 + j * cm)]
+
+    def tree(cx, cy):
+        z = zone_at(x0 + (cx + 0.5) * tile_m, y0 + (cy + 0.5) * tile_m)
+        b = sl.read(z, f"tiles/t_{cx}_{cy}.trees.json") if z else None
+        return [r[1:4] for r in json.loads(b)] if b else []
+
+    g = spawn_fix.Ground(cell, (x0, y0), cm, tree, tile_m)
+    g.zone_at = zone_at
+    return g
+
+
+def free_spawns(kept, ground, log=log):
     """Every spawn point of the scene onto a free lane (spawns.py), with the slices' collision cells and tree tiles
     read round them (the cells of the spawns' own 3 x 3 first, a thread per zone). Returns spawns.relocate's report."""
     objs = [o for lst in kept.values() for o in lst]
     sps = [o for o in objs if o.get("class") == "SpawnSphere"]
     roads = [o for o in objs if o.get("class") == "DecalRoad" and o.get("nodes")]
-    cm, tm = collision.CELL_M, grid.cell_m
-
-    def zone_at(x, y):
-        return next((s.name for s in srcs if s.in_core(x, y)), None)
-
-    cells, trees = {}, {}
-
-    def cell(i, j):
-        if (i, j) not in cells:
-            z = zone_at(grid.x0 + (i + 0.5) * cm, grid.y0 + (j + 0.5) * cm)
-            b = sl.read(z, f"col/c_{i}_{j}.bin") if z else None
-            cells[(i, j)] = [] if not b else [(ground_types[g], P, T) for g, P, T in
-                                              collision.read_cell(b, grid.x0 + i * cm, grid.y0 + j * cm)]
-        return cells[(i, j)]
-
-    def tree(cx, cy):
-        if (cx, cy) not in trees:
-            z = zone_at(grid.x0 + (cx + 0.5) * tm, grid.y0 + (cy + 0.5) * tm)
-            b = sl.read(z, f"tiles/t_{cx}_{cy}.trees.json") if z else None
-            trees[(cx, cy)] = [r[1:4] for r in json.loads(b)] if b else []
-        return trees[(cx, cy)]
-
+    cm = ground.cm
     by_zone = collections.defaultdict(set)
     for o in sps:
         x, y = o["position"][0], o["position"][1]
-        i, j = int(math.floor((x - grid.x0) / cm)), int(math.floor((y - grid.y0) / cm))
+        i, j = int(math.floor((x - ground.ox) / cm)), int(math.floor((y - ground.oy) / cm))
         for di in (-1, 0, 1):
             for dj in (-1, 0, 1):
-                by_zone[zone_at(grid.x0 + (i + di + 0.5) * cm, grid.y0 + (j + dj + 0.5) * cm)].add((i + di, j + dj))
+                by_zone[ground.zone_at(ground.ox + (i + di + 0.5) * cm, ground.oy + (j + dj + 0.5) * cm)].add((i + di, j + dj))
     with ThreadPoolExecutor(8) as ex:
-        list(ex.map(lambda ks: [cell(i, j) for i, j in sorted(ks)], by_zone.values()))
-    rep = spawn_fix.relocate(sps, roads, cell, (grid.x0, grid.y0), cm, log=log, trees=tree, tile_m=tm)
-    rep["cells_read"], rep["tree_tiles_read"] = len(cells), len(trees)
+        list(ex.map(lambda ks: [ground._cell(i, j) for i, j in sorted(ks)], by_zone.values()))
+    rep = spawn_fix.relocate(sps, roads, ground, log=log)
+    rep["cells_read"], rep["tree_tiles_read"] = len(ground.cache), len(ground.tcache)
     return rep
 
 
@@ -502,15 +505,21 @@ def main():
 
     kept = region.merge_kept(kept_by_zone)
     # the spawn points on a free lane, facing along it (Lugano's stood in a pedestrian square by a house wall)
-    spawn_rep = free_spawns(kept, srcs, sl, grid, plan["groundTypes"])
+    ground_at = slices_ground(sl, (grid.x0, grid.y0), grid.cell_m, plan["groundTypes"], {s.name: s.core for s in srcs})
+    spawn_rep = free_spawns(kept, ground_at)
     with wopen(os.path.join(a.out, "spawn_report.json"), "w") as f:
         json.dump(spawn_rep, f, indent=1)
     s0 = next((s for s in srcs if s.name == START_ZONE), srcs[0])
     info = json.load(open(os.path.join(s0.dir, "info.json")))
     spawns = [o for objs in kept.values() for o in objs if o.get("class") == "SpawnSphere"]
+    # the places made by hand: a spawn point each, the first of them the level's start (spots.py). Not among `spawns`: they
+    # have names of their own
+    sights, sight_spawns = spots.install([o for objs in kept.values() for o in objs if region_net.is_ai(o)], ground_at,
+                                         lambda x, y: ground_at.zone_at(x, y) is not None, log=log)
     want_sp = f"{s0.name}_{info.get('defaultSpawnPointName')}"
-    sp = next((o for o in spawns if o.get("name") == want_sp), next((o for o in spawns if o["name"].startswith(s0.name)),
-                                                                      spawns[0] if spawns else None))
+    first = [o for o in sight_spawns if o["name"] == spots.PREFIX + spots.DEFAULT]
+    first += [o for o in spawns if o.get("name") == want_sp]
+    sp = next(iter(first + [o for o in spawns if o["name"].startswith(s0.name)] + spawns), None)
     sx, sy = (sp["position"][0], sp["position"][1]) if sp else ((s0.core[0] + s0.core[2]) / 2,
                                                                  (s0.core[1] + s0.core[3]) / 2)
     wx, wy = grid.window_for(sx, sy)
@@ -543,7 +552,7 @@ def main():
     # game starts the race on this very spot)
     race_list, race_spawns = races.install(a.out, [o for objs in kept.values() for o in objs if region_net.is_ai(o)], zones,
                                            log=log)
-    kept.setdefault("MissionGroup/PlayerDropPoints", []).extend(race_spawns)
+    kept.setdefault("MissionGroup/PlayerDropPoints", []).extend(race_spawns + sight_spawns)
     scene, ai, sounds = split_scene(kept)
     log("AI roads out of the scene:", write_ai_roads(ai, os.path.join(dst, *AI_FILE.split("/"))))
     log("sound emitters out of the scene:", write_sounds(sounds, os.path.join(dst, SOUNDS_FILE)))
@@ -565,7 +574,8 @@ def main():
     settlements = worldmap.fetch_settlements(os.path.join(a.cache, "names"))
     spawn_labels = worldmap.spawn_names(spawns, settlements)
     places = worldmap.places_of(spawns, spawn_labels, settlements)
-    info["spawnPoints"] = [{"objectname": p["name"], "translationId": p["label"]} for p in places]
+    info["spawnPoints"] = spots.info_entries(sights, dst)
+    info["spawnPoints"] += [{"objectname": p["name"], "translationId": p["label"]} for p in places]
     info["spawnPoints"] += [{"objectname": e["spawn"], "translationId": e["name"]} for e in race_list]
     with wopen(os.path.join(a.out, "spawn_names.json"), "w", encoding="utf-8") as f:
         json.dump({p["name"]: p["label"] for p in places}, f, indent=1, ensure_ascii=False)
@@ -598,7 +608,7 @@ def main():
     # the Ticino map of the M key (worldmap.py, ui/ui-vue/mods/ticino): the far ground's colours and the AI roads
     worldmap.build(ground.H, ground.C, grid.x0 + ground.cx0 * tile_m, grid.y0 + ground.cy0 * tile_m, tile_m / farlod.K,
                    worldmap.roads_of([o for objs in kept.values() for o in objs]), os.path.join(dst, worldmap.DIR),
-                   places, races.map_entries(race_list),
+                   places, races.map_entries(race_list), *spots.map_entries(sights),
                    water=[o for objs in kept.values() for o in objs if o.get("class") == "WaterBlock"])
     races.previews(a.out, race_list, os.path.join(dst, worldmap.DIR))
     # the HUD minimap's roads (ticino/minimap.lua): the stock minimap draws the game's AI map, kept empty by the streamer

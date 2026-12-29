@@ -10,7 +10,7 @@ that draws image tiles from the level's files. Those tiles are made here, from w
 No imagery service is needed (the build and the game stay offline).
 
     map/map.json           { tile, x0, y1, mpp0, bg, levels: [{z, mpp, nx, ny, tiles: ["i_j", ...]}], places: [...],
-                             races: [...] (races.py map_entries) }
+                             races: [...] (races.py map_entries), sights: [...], tour: {...} (spots.py map_entries) }
     map/<z>/<i>_<j>.jpg    tile (i, j) of level z (mpp0 * 2^z metres a pixel), (0, 0) the north-west corner
 
 Spawn names (michi 2026-10-31: "voglio i nomi degli spawn accurati"): every zone's build put three spawn points on its
@@ -460,7 +460,7 @@ def _run(fn, jobs, workers):
         yield from pool.imap(fn, jobs, chunksize=4)
 
 
-def build(H, C, gx0, gy0, sq, roads, out_dir, places=(), races=(), water=(), workers=4):
+def build(H, C, gx0, gy0, sq, roads, out_dir, places=(), races=(), sights=(), tour=None, water=(), workers=4):
     """Every tile of every level into out_dir/<z>/<i>_<j>.jpg and out_dir/map.json; returns the json dict.
     Level 0 (3 m a pixel) has only the tiles with roads: elsewhere it would show nothing more than level 1."""
     t0 = time.time()
@@ -505,7 +505,7 @@ def build(H, C, gx0, gy0, sq, roads, out_dir, places=(), races=(), water=(), wor
     _JOB.clear()
     info = {"version": 2, "tile": TILE, "x0": cv.x0, "y1": cv.y1, "mpp0": cv.mpp0, "bg": list(BG),
             "width_m": cv.nc * sq, "height_m": cv.nr * sq, "levels": levels, "places": list(places),
-            "races": list(races), "waters": lake_names(cv),
+            "races": list(races), "sights": list(sights), "tour": tour, "waters": lake_names(cv),
             "credits": "Map from the level's own ground and AI roads (swisstopo, OpenStreetMap contributors)"}
     with open(os.path.join(out_dir, "map.json"), "w", encoding="utf-8") as f:       # the game's reader drops the backslash of \u00fc
         json.dump(info, f, separators=(",", ":"), ensure_ascii=False)

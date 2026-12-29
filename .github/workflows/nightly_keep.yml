@@ -1,0 +1,45 @@
+# The zip of the pre-release "nightly" kept on a draft before a new nightly takes its place, to compare the two (michi, 2026-12-29: the
+# nightly of 28.12 was not tried yet when the one with the new trees was asked for). Runs when beamng/nightly/keep_stamp.txt changes on
+# branch ticino; its last line is the tag of the draft. The draft is seen only by who can write to the repository.
+name: nightly kept
+
+on:
+  push:
+    branches: [ticino]
+    paths: [beamng/nightly/keep_stamp.txt]
+
+concurrency:
+  group: nightly-swap
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  keep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - run: |
+          set -euo pipefail
+          TAG=$(tail -n 1 beamng/nightly/keep_stamp.txt | tr -d '\r')
+          case "$TAG" in malcantone-nightly-*) ;; *) echo "tag $TAG"; exit 1 ;; esac
+          gh api "repos/$GH_REPO/releases/tags/nightly" --jq '.assets[] | select(.name | test("^magliaso_pura_v.*[.]zip$")) | [.id, .name, .digest] | @tsv' > a.tsv
+          cat a.tsv; [ -s a.tsv ]
+          rid=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | sed -n 1p)
+          [ -n "$rid" ] || rid=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$TAG" -f target_commitish=ticino -f name="Malcantone, $TAG (kept to compare)" \
+            -f body="The nightly as it was before the new trees, byte for byte. To try it: put this zip into mods in place of the nightly's." -F draft=true -F prerelease=true --jq .id)
+          while IFS=$'\t' read -r -u 3 id name digest; do
+            curl -sSfL --retry 3 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" "https://api.github.com/repos/$GH_REPO/releases/assets/$id" -o "$RUNNER_TEMP/$name"
+            echo "${digest#sha256:}  $RUNNER_TEMP/$name" | sha256sum -c -
+            timeout 900 curl -sS --fail-with-body -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" \
+              -T "$RUNNER_TEMP/$name" "https://uploads.github.com/repos/$GH_REPO/releases/$rid/assets?name=$name" | python3 -c "import json, sys; a = json.load(sys.stdin); print(a['name'], a['size'], a['digest'], a['state'])"
+          done 3< a.tsv

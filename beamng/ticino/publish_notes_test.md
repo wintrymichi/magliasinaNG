@@ -10,24 +10,18 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 
 ## New in this build
 
-- **Dirt roads**: new surfaces for earth roads, gravel roads and paths, which change along the way. Where they meet a paved road
-  the asphalt goes through.
+- **The places made by hand are easy to find now**: the level starts on the lake front of Lugano, 38 sights are starts of their own (first in the spawn list, with a picture), and the
+  map on M marks them with a picture and a line of text; one click takes the car there. (If you once chose a start yourself, the game keeps yours.)
+- **A drive for the first evening**: Lugano to Morcote past seven sights, 13 km, about 18 minutes, no clock. Start it from the map; follow the green line on the minimap.
+- **Junctions of dirt roads**: where they meet a paved road the asphalt goes through.
 - **No tree stands in a house** any more, and no roof comes up through the deck of a bridge.
 - **The A2 at Chiasso** is as wide as the real one, with its exit lane.
-- **Some twenty more places made by hand**: the Verzasca dam, the airport of Agno, the arena of Ambrì with the old runway, the castles Montebello and Sasso
-  Corbaro in Bellinzona, Paradiso with the funicular up Monte San Salvatore, the church at Mogno and the one on Monte Tamaro, Faido, Giornico with its stone
-  bridges, the Serfontana shopping centre, Corippo and Sonogno, Bosco Gurin, the Brissago islands, Foroglio with its waterfall, Riva San Vitale with the
-  baptistery, Manno along the main road.
-- **About 4,600 houses drawn again by rule** in Locarno, Ascona, Bellinzona, Giubiasco, Mendrisio, Balerna and Chiasso, by the age, use and height of each house, as in Lugano.
-- **The service areas on the A2** made by hand, and **signs before the motorway entrances**.
-- **Lake fronts**: jetties, mooring posts and boats where the laser survey and the aerial photo have them. Zebra crossings where the photo shows them.
-- The round building at Chiasso has its walls.
 
 ## Not known yet
 
-- The frame rate: there is more to draw in Locarno and in the centre of Lugano than in the stable version (57 and 66 fps there).
-- How the dirt roads and the new places look and drive in the game.
-- The known limitations of the stable version hold here too, but for the round building at Chiasso.
+- The frame rate, first at the new start on the lake front of Lugano: there is about twice as much to draw as at the old start in Magliaso.
+- How the map with the sights, the drive and the junctions look and work in the game.
+- The known limitations of the stable version hold here too, but for the junctions of dirt roads and the trees in houses.
 
 Map data © swisstopo, © OpenStreetMap contributors, official cadastral survey (geodienste.ch), buildings register BFS.
 Licence CC BY-NC 4.0.

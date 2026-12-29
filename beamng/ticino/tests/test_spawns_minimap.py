@@ -76,7 +76,7 @@ def _sp(x, y, z, theta):
 def test_spawn_by_a_wall_moves_to_the_main_road():
     roads, cells = _scene()
     sp = _sp(105.0, 40.0, 100.8, math.pi)          # on the 4 m Strasse, the house wall 1 m beside it
-    rep = spawns.relocate([sp], roads, cells, (0.0, 0.0))
+    rep = spawns.relocate([sp], roads, spawns.Ground(cells, (0.0, 0.0), 64.0))
     assert rep["status"] == {"moved": 1}
     x, y, z = sp["position"]
     assert abs(y - (-2.0)) < 0.01                    # the right-hand lane of the 8 m road going east (+x): y = -w/4
@@ -89,7 +89,7 @@ def test_spawn_by_a_wall_moves_to_the_main_road():
 def test_spawn_on_a_clear_road_stays_on_its_lane():
     roads, cells = _scene()
     sp = _sp(100.0, 0.0, 100.8, 0.0)
-    spawns.relocate([sp], roads, cells, (0.0, 0.0))
+    spawns.relocate([sp], roads, spawns.Ground(cells, (0.0, 0.0), 64.0))
     x, y, _ = sp["position"]
     assert (abs(x - 100) < 1e-6, abs(y + 2.0) < 1e-6) == (True, True)
 
