@@ -3784,3 +3784,20 @@ The church with its tower, 191 houses and barns, the row of stables at the river
   off swissTLM3D 406 before, 0 after. **Say that a rule handles a place only after looking at the place in the built level.**
 - It needs a full build of zone ti_1_m2 (AI heights, ground, deck), then the zone's swap line on top. Look then at the new deck: its parapets, and the wall towards the other carriageway.
 - The same comparison (built against swissTLM3D) for the other motorway zones whose nets are kept in the draft: no stretch like it.
+
+## Round the station of Locarno by hand (step `muralto`, zone ti_m1_2, 2026-12-28; renders and tests only, not seen in the game)
+
+- Files: `muralto_case.py` (30 houses, one row of `ROWS` each on `manno_cantonale.Blocco`, classes of their own for what the table cannot say), `muralto_kit.py` (arcades, posts,
+  pediments), `muralto.py` (pictures, names, the step). Survey: `dati/muralto_case.json`. Photos: `docs/muralto_foto.md`. No terrain, AI road or marking is changed. The
+  station, the restaurant with the portal, the lower station of the funicular are other steps and stay.
+- **`ROWS` came from the class, so a second place could not use `Blocco`**: the table is a class attribute now.
+- **A tower over a low front had no windows, or rows of them 0.1 m apart.** `storeys()` divides up to the eaves, and the eaves of such a house are those of the low front (houses 13, 15, 23,
+  131, 133, 138). Such a row says `pitch`, the height of a storey. A printed list of ground, eaves and highest roof of every house showed all six at once: do that before the first render.
+- **Old shop boards stayed under the new canopies** (a real shop name was still there beside its parody): the automatic shop fronts and awnings hang up to 2 m before the wall, `run_step` cuts
+  1.1 m. `muralto.old_shops` takes them out over 2.3 m, but not before a neighbour that stays. A wider `prop_outline` would have cut road signs too.
+- **Names cut off at the edge of their picture** ("OLD MILD WES"): `cut()` does not shrink a text that is too wide. `test_no_name_is_cut_off` measures the ink.
+- The survey's roof of house 138 lies in slivers over the shops and `closed` carried one up into a spike: a plain hipped roof of its own from the four measured corners.
+- **The bearing of a Mapillary picture taken sideways from a car can be 90 degrees off**: the orange house (11) was first taken for the one across the street. Compare two pictures of the
+  same drive before a house gets its look.
+- Plants inside the outlines go out (`green`), street objects only when they stand in the wall itself: the outline reaches 1.1 m out and first took a lamp and bins with it.
+

@@ -8,7 +8,7 @@ import cadenazzo_kit as cz
 import gottardo_kit as gk
 import numpy as np
 import shapely
-from airolo_kit import METAL, TILES, box
+from airolo_kit import METAL, TILES, Survey, box
 from gottardo_kit import SMOOTH, hue
 from manno_cantonale import BLIND, Blocco, holes, strip
 from muralto_kit import GRANITE, IRON, MURALTO, arcade, bays, column, floor, pediment, stripes, uv
@@ -28,46 +28,46 @@ GLAZED = strip(2.7, 0.15, 1.5, 0.06, ("spec", "spec_b", "spec"), 0.1)
 # quoins, hood: the colour of pediments over the first storey's windows, lesene: (pitch, width, colour), canopy: (direction, height, out, thickness, colour)
 ROWS = {
     # Largo Zorzi, the south end of the street
-    11: dict(wall=(204, 92, 66), n=3, h0=3.5, win=holes(1.05, 1.7, 0.65, 2.7, FIN), front=NE, streets=(SE,), ground=(2.7, 2.7, ("keb", "vetrina", "porta_v", "vetrina")), shut=(214, 212, 206),
+    11: dict(wall=(204, 92, 66), n=2, h0=3.5, win=holes(1.05, 1.7, 0.65, 2.7, FIN), front=NE, streets=(SE,), ground=(2.7, 2.7, ("keb", "vetrina", "porta_v", "vetrina")), shut=(214, 212, 206),
              trim=(234, 230, 220), quoins=(234, 230, 220), hood=(234, 230, 220), roof=(TILES, (182, 104, 74)), over=0.7, balc=[(NE, 0.05, 0.95, "rail", 1.0, (0,)), (NE, 0.3, 0.75, "rail", 1.0, (2,)), (SE, 0.1, 0.9, "rail", 1.0, (0,))],
              awn=[(NE, (40, 74, 150), 0.5, 0.95, 2.9)], sign=[(NE, "serai", 5.0, 0.6, 0.25, 2.8), (SE, "serai", 5.0, 0.6, 0.5, 2.8)]),
     37: dict(wall=(240, 224, 150), n=7, h0=4.0, win=holes(1.7, 1.45, 0.9, 3.1, ROLL), front=(-0.45, -0.9), ground=(2.8, 3.0, VET), slab=(0.25, 0.7, WHITE),
              balc=[((-0.45, -0.9), 0.0, 1.0, (238, 236, 228), 1.3, None)], awn=[((-0.45, -0.9), (206, 40, 44), 0.03, 0.5, 3.2), ((-0.45, -0.9), (238, 196, 60), 0.52, 0.97, 3.2)],
              sign=[((-0.89, 0.45), "rondinotta", 6.4, 2.2, 0.5, 13.2)]),
-    38: dict(wall=(222, 228, 234), n=3, h0=3.6, win=holes(1.05, 1.6, 0.8, 2.6, FIN), front=(-0.45, -0.9), streets=((0.89, -0.45),), ground=(2.6, 2.6, VET), shut=(172, 184, 198), trim=WHITE,
+    38: dict(wall=(222, 228, 234), n=2, h0=3.6, win=holes(1.05, 1.6, 0.8, 2.6, FIN), front=(-0.45, -0.9), streets=((0.89, -0.45),), ground=(2.6, 2.6, VET), shut=(172, 184, 198), trim=WHITE,
              roof=(TILES, (206, 104, 66)), over=0.7, cornice=WHITE),
     39: dict(wall=(222, 228, 234), n=3, h0=3.6, win=holes(1.05, 1.6, 0.8, 2.6, FIN), front=(0.89, -0.45), streets=((-0.45, -0.9), (0.45, 0.9)), ground=(2.6, 2.6, VET), shut=(172, 184, 198), trim=WHITE,
              slab=(0.3, 0.3, WHITE), awn=[((0.89, -0.45), (232, 226, 206), 0.05, 0.95, 3.0)]),                       # guessed after its neighbour
-    120: dict(wall=(206, 214, 220), n=8, h0=3.6, win=holes(1.6, 1.45, 0.9, 3.2, ROLL), front=(0.5, 0.86), ground=(2.6, 3.0, VET), slab=(0.25, 0.3, WHITE), balc=[((0.5, 0.86), 0.04, 0.96, WHITE, 1.3, None)]),
+    120: dict(wall=(206, 214, 220), n=7, h0=3.6, win=holes(1.6, 1.45, 0.9, 3.2, ROLL), front=(0.5, 0.86), ground=(2.6, 3.0, VET), slab=(0.25, 0.3, WHITE), balc=[((0.5, 0.86), 0.04, 0.96, WHITE, 1.3, None)]),
     60: dict(wall=(226, 230, 230), n=8, h0=3.6, win=holes(1.6, 1.45, 0.9, 3.0, ROLL), front=SW, streets=(NE,), ground=(2.6, 3.0, VET), slab=(0.25, 0.3, WHITE), balc=[(SW, 0.04, 0.96, WHITE, 1.3, None)],
              awn=[(SW, (206, 40, 44), 0.05, 0.95, 3.0)], sign=[(SW, "gelateria", 5.0, 0.6, 0.5, 3.05)]),
     65: dict(wall=(188, 200, 212), n=6, h0=4.0, win=holes(1.6, 1.45, 0.9, 3.0, ROLL), front=SW, streets=(NE,), ground=(2.8, 3.0, VET), slab=(0.25, 0.3, WHITE), balc=[(SW, 0.05, 0.95, (204, 212, 220), 1.2, None)]),
     # behind the row of low shops
-    138: dict(wall=(222, 106, 52), n=2, h0=4.6, win=holes(1.05, 1.75, 0.6, 3.4, FIN), front=NW, streets=(NE,), ground=(2.8, 2.9, VET), trim=(150, 184, 216), lesene=(4.2, 0.42, (150, 184, 216)),
+    138: dict(wall=(222, 106, 52), n=3, pitch=3.4, h0=4.6, win=holes(1.05, 1.75, 0.6, 3.4, FIN), front=NW, streets=(NE,), ground=(2.8, 2.9, VET), trim=(150, 184, 216), lesene=(4.2, 0.42, (150, 184, 216)),
               roof=(TILES, (178, 104, 78)), over=0.6, balc=[(NW, 0.1, 0.3, "rail", 0.9, (1,)), (NW, 0.7, 0.9, "rail", 0.9, (1,))]),
     # the station square
     95: dict(wall=(206, 194, 170), n=0, h0=9, win=BLIND, front=NW, ground=(2.7, 2.9, ("vet_g", "vetrina_l", "vet_g")), slab=(0.45, 1.5, (152, 140, 122)), awn=[(NW, (112, 54, 46), 0.04, 0.96, 3.2)],
              sign=[(NW, "ottica", 5.0, 0.5, 0.5, 3.25)]),
-    133: dict(wall=(224, 168, 116), n=2, h0=3.7, win=holes(1.0, 1.65, 0.75, 2.5, FIN), front=UP, ground=(2.7, 2.6, VET), shut=(206, 196, 172), trim=(232, 214, 180), quoins=(232, 206, 164),
+    133: dict(wall=(224, 168, 116), n=3, pitch=2.9, h0=3.7, win=holes(1.0, 1.65, 0.75, 2.5, FIN), front=UP, ground=(2.7, 2.6, VET), shut=(206, 196, 172), trim=(232, 214, 180), quoins=(232, 206, 164),
               roof=(TILES, (170, 104, 80)), over=0.7, balc=[(UP, 0.35, 0.65, "rail", 1.0, (0,))], awn=[(UP, (96, 48, 42), 0.05, 0.95, 3.1)]),
     132: dict(wall=(226, 230, 234), n=3, h0=4.4, win=holes(1.5, 1.6, 0.8, 2.9, ROLL), front=UP, ground=(3.1, 3.2, VET), roof=(TILES, (150, 136, 126)), over=0.6, balc=[(UP, 0.03, 0.97, "rail", 1.2, None)],
               canopy=(UP, 3.6, 1.8, 0.75, (196, 200, 202)), sign=[(UP, "banca", 5.2, 0.55, 0.28, 3.7), (UP, "farmacia", 5.6, 0.55, 0.72, 3.7)]),
-    131: dict(wall=(208, 204, 194), n=3, h0=4.4, win=holes(1.5, 1.6, 0.8, 2.6, ROLL), front=E, streets=(N, UP, (0.7, 0.7), (-0.2, 0.98)), ground=(3.1, 2.8, VET), slab=(0.3, 0.45, (150, 152, 152)),
+    131: dict(wall=(208, 204, 194), n=4, pitch=3.1, h0=4.4, win=holes(1.5, 1.6, 0.8, 2.6, ROLL), front=E, streets=(N, UP, (0.7, 0.7), (-0.2, 0.98)), ground=(3.1, 2.8, VET), slab=(0.3, 0.45, (150, 152, 152)),
               roof=(TILES, (112, 100, 94)), band=((186, 180, 168), -0.3, 0.3, 0.06), awn=[(E, (196, 60, 48), 0.1, 0.45, 3.2)]),
-    13: dict(wall=(238, 238, 234), n=8, h0=4.4, win=strip(1.9, 0.35, 1.9, 0.12, ("nas_g", "nas_g2", "nas_g")), front=(0.12, -0.99), streets=(E, (-0.12, 0.99), W), ground=(3.0, 2.9, VET), slab=(0.3, 0.25, WHITE),
+    13: dict(wall=(238, 238, 234), n=8, h0=4.4, pitch=2.9, win=strip(1.9, 0.35, 1.9, 0.12, ("nas_g", "nas_g2", "nas_g")), front=(0.12, -0.99), streets=(E, (-0.12, 0.99), W), ground=(3.0, 2.9, VET), slab=(0.3, 0.25, WHITE),
              balc=[((0.12, -0.99), 0.0, 1.0, WHITE, 1.4, None), ((-0.12, 0.99), 0.0, 1.0, WHITE, 1.2, None)], awn=[((0.12, -0.99), (240, 200, 60), 0.05, 0.95, 3.2)]),
-    15: dict(wall=(222, 212, 196), n=2, h0=4.0, win=strip(1.8, 0.7, 2.2, 0.1, ("nas_g", "nas_g2")), front=(0.12, -0.99), streets=(E, W, (-0.12, 0.99)), ground=(3.0, 2.8, VET), slab=(0.35, 0.5, WHITE),
+    15: dict(wall=(222, 212, 196), n=3, pitch=2.9, h0=4.0, win=strip(1.8, 0.7, 2.2, 0.1, ("nas_g", "nas_g2")), front=(0.12, -0.99), streets=(E, W, (-0.12, 0.99)), ground=(3.0, 2.8, VET), slab=(0.35, 0.5, WHITE),
              awn=[((0.12, -0.99), (240, 200, 60), 0.05, 0.95, 3.2)], sign=[((0.12, -0.99), "sensini", 4.0, 0.7, 0.5, 3.3)]),
     # Via Stazione from the bus stops to the crossing
     33: dict(wall=(196, 92, 62), n=3, h0=3.2, win=holes(1.05, 1.6, 0.8, 2.6, FIN), front=E, ground=(1.5, 2.6, FIN), sill0=0.9, trim=(224, 196, 160), roof=(TILES, (140, 96, 80)), over=0.7,
              balc=[(E, 0.1, 0.9, "rail", 1.1, None), (SE, 0.2, 0.8, "rail", 1.1, None)]),
     79: dict(wall=(222, 214, 194), n=6, h0=4.2, win=holes(1.8, 1.9, 0.45, 2.9, ROLL), front=(-0.86, 0.51), streets=((-0.5, -0.86), (0.1, -0.99)), ground=(2.9, 3.0, VET), slab=(0.3, 0.35, STONE), wide=0.7,
              balc=[((-0.86, 0.51), 0.0, 1.0, (232, 228, 214), 1.3, None), ((0.1, -0.99), 0.05, 0.95, (232, 228, 214), 1.3, None)], awn=[((-0.86, 0.51), (44, 84, 160), 0.03, 0.97, 3.2)]),
-    86: dict(wall=(222, 214, 194), n=5, h0=3.6, win=holes(1.8, 1.9, 0.45, 2.9, ROLL), front=(-0.72, 0.69), ground=(2.7, 3.0, VET), slab=(0.3, 0.35, STONE), wide=0.7,
+    86: dict(wall=(222, 214, 194), n=4, h0=3.6, win=holes(1.8, 1.9, 0.45, 2.9, ROLL), front=(-0.72, 0.69), ground=(2.7, 3.0, VET), slab=(0.3, 0.35, STONE), wide=0.7,
              balc=[((-0.72, 0.69), 0.0, 1.0, (232, 228, 214), 1.3, None)]),
     80: dict(wall=(176, 48, 46), n=3, h0=3.9, win=holes(1.15, 1.6, 0.75, 2.8, ("fin_v", "fin_v2")), front=(0.08, -0.99), streets=(W,), ground=(2.8, 2.9, ("vet_v", "vet_v", "porta_v")), plinth=(3.5, (92, 92, 94)),
              trim=(150, 38, 38), roof=(TILES, (134, 104, 92)), over=0.8, awn=[((0.08, -0.99), (36, 92, 66), 0.06, 0.46, 3.3)], balc=[((0.08, -0.99), 0.55, 0.9, "rail", 1.0, (0,))]),
-    55: dict(wall=(236, 236, 232), n=4, h0=3.0, win=holes(2.0, 1.9, 0.5, 3.1, ("nas_g", "nas_g2")), front=(0.05, -1.0), ground=(1.8, 3.0, ("nas_g", "nas_g2")), sill0=0.7, slab=(0.25, 0.3, WHITE),
+    55: dict(wall=(236, 236, 232), n=3, h0=3.0, win=holes(2.0, 1.9, 0.5, 3.1, ("nas_g", "nas_g2")), front=(0.05, -1.0), ground=(1.8, 3.0, ("nas_g", "nas_g2")), sill0=0.7, slab=(0.25, 0.3, WHITE),
              balc=[((0.05, -1.0), 0.03, 0.97, WHITE, 1.3, None)]),
     77: dict(wall=(230, 212, 176), n=2, h0=3.2, win=holes(1.0, 1.5, 0.8, 2.7, FIN), front=(0.05, -1.0), ground=(1.5, 2.7, FIN), sill0=0.9, shut=(92, 116, 92), trim=(236, 226, 204), roof=(TILES, (188, 104, 74)), over=0.7,
              balc=[((0.05, -1.0), 0.3, 0.7, "rail", 1.0, (0,))]),
@@ -80,7 +80,7 @@ ROWS = {
     34: dict(wall=(206, 208, 208), n=4, h0=4.4, win=GLAZED, front=DOWN, ground=(3.1, 3.0, ("vet_g", "vetrina_l", "vet_g")), by=[(W, strip(1.5, 1.0, 2.2, 0.6, ROLL)), (E, strip(1.5, 1.0, 2.2, 0.6, ROLL))],
              slab=(0.3, 0.15, (120, 132, 140)), canopy=(DOWN, 3.5, 1.3, 0.6, (34, 82, 176)), roof=("bld_roof_metal", (112, 88, 78)),
              sign=[(DOWN, "jusk", 3.4, 1.7, 0.78, 10.5), (DOWN, "ticinno", 3.6, 0.7, 0.62, 7.4), (DOWN, "fiduciaria", 4.0, 0.9, 0.78, 13.4)]),
-    23: dict(wall=(232, 146, 96), n=7, h0=5.0, win=holes(1.2, 1.4, 0.85, 2.9, ROLL), front=DOWN, ground=(2.6, 2.8, ("vetrina_l", "vet_n")), slab=(0.3, 0.3, WHITE)),
+    23: dict(wall=(232, 146, 96), n=7, h0=5.6, pitch=2.85, trim=(240, 236, 228), win=holes(1.2, 1.4, 0.85, 2.9, ROLL), front=DOWN, ground=(2.6, 2.8, ("vetrina_l", "vet_n")), slab=(0.3, 0.3, WHITE)),
     32: dict(wall=(238, 238, 236), n=5, h0=4.4, win=holes(1.7, 1.8, 0.7, 2.75, ("nas_g", "nas_g2")), front=DOWN, streets=(E, S), ground=(3.2, 2.9, ("vet_g", "vetrina_l", "vet_g")), slab=(0.25, 0.12, WHITE)),
     24: dict(wall=(236, 198, 92), n=2, h0=4.1, win=holes(1.0, 1.75, 0.75, 2.5, FIN), front=(0.1, -0.99), streets=(), ground=(1.7, 2.5, FIN), sill0=1.0, trim=(238, 234, 222), roof=(TILES, (112, 92, 82)), over=0.75,
              lesene=(99.0, 0.5, (238, 234, 222))),
@@ -101,6 +101,13 @@ class Casa(Blocco):
         self.FRAME = (q["trim"], 0.13, PLASTER) if "trim" in q else None
         self.SHUTTERED = ("fin", "fin_b", "fin_t")
         self.drawn = {}
+
+    def storeys(self):
+        """pitch: the height of a storey where the eaves of the house say nothing of it (a tower over a low front)."""
+        if "pitch" not in self.q:
+            return super().storeys()
+        z = self.gmax + self.q["h0"]
+        return [z + i * self.q["pitch"] for i in range(-3, self.q["n"] + 1)]
 
     def street(self, s):
         return any(self.look(s, v) > q for v, q in [(self.q["front"], self.q.get("wide", 0.8)), *((v, 0.85) for v in self.q.get("streets", ()))])
@@ -268,6 +275,12 @@ class Arancio(Casa):
         super().__init__()
         self.OLD = [*self.OLD, tuple(map(tuple, self.P))]
         self.P = back_by(self.P, *Negozi.CUTS, DEEP)
+        q, top = Polygon(uv((-5667.4, 19905.8), (-5661.4, 19898.2), (-5652.9, 19906.2), (-5659.3, 19914.8))), (*uv((-5660.2, 19906.3))[0], 216.6)
+        low = Polygon(self.P).difference(q.buffer(0.02))         # its own plain roof: the survey's lies in slivers over the shops
+        T = [[(*p, 206.4) for p in t.exterior.coords[:3]] for t in shapely.constrained_delaunay_triangles(low).geoms]
+        c = gk.ccw(q.exterior.coords[:-1])
+        T += [[(*c[i], 214.4), (*c[(i + 1) % 4], 214.4), top] for i in range(4)]
+        self.roof = Survey(np.array(T, float), self.OVER, self.near)
 
     def draw(self, m, d, A):
         super().draw(m, d, A)
@@ -504,7 +517,7 @@ class Hotel(Casa):
 
     def upper(self, m, d, A, s, shape, mat):
         super().upper(m, d, A, s, shape, mat)
-        if self.look(s, DOWN) < 0.7 or s.L < 9:
+        if self.look(s, DOWN) < 0.7 or s.L < 9 or np.ptp(shape.bounds[1::2]) < 6:
             return
         for z in self.storeys():
             if shape.bounds[1] + 1.6 < z < shape.bounds[3] - 2.0:
@@ -612,8 +625,15 @@ class Garni(Casa):
 
 
 class Geranio(Casa):
-    """13: the long white hotel; its name on the roof towards the lake."""
+    """13: the long white hotel, white balconies all along its storeys; its name on the roof towards the lake."""
     N = 13
+
+    def upper(self, m, d, A, s, shape, mat):
+        super().upper(m, d, A, s, shape, mat)
+        if s.L > 20 and np.ptp(shape.bounds[1::2]) > 6:
+            for z in self.storeys()[3:]:
+                if shape.bounds[1] + 0.3 < z < shape.bounds[3] - 2.0:
+                    cz.balcony(m, d, A, s, 0.1, s.L - 0.1, z + 0.05, 1.4, 0.95, slab=(226, 226, 222), panel=WHITE)
 
     def top(self, m, d, main, z0):
         super().top(m, d, main, z0)

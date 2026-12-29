@@ -5,11 +5,14 @@ zone ti_m1_2; nothing elsewhere, nothing on a level that has them. The station i
 import glob
 import json
 import os
+import re
 import sys
 
 import airolo
 import airolo_portale as ap
+import bng
 import case_kit as ck
+import da_renato as dr
 import gottardo_kit as gk
 import muralto_case as mc
 import numpy as np
@@ -100,8 +103,8 @@ def signs(A, rng):
     im = Image.new("RGBA", (340, 170), (24, 62, 140, 255))
     k = ImageDraw.Draw(im)
     k.rectangle([10, 10, 329, 159], outline=(240, 240, 240), width=4)
-    k.text((190, 78), "JUSK", font=cz.font(INTER_BL, 92), fill=WHITE, anchor="mm")
-    k.polygon([(28, 130), (60, 44), (92, 130)], fill=WHITE)
+    k.text((206, 86), "JUSK", font=cz.font(INTER_BL, 80), fill=WHITE, anchor="mm")
+    k.polygon([(22, 122), (50, 52), (78, 122)], fill=WHITE)
     A.put("jusk", im)
     A.put("ticinno", cut("ticinno.com", 360, 70, 58, WHITE))
     A.put("fiduciaria", cz.testo("FIDUCIARIA\nGROSSINI SA", 400, 90, (0, 0, 0, 0), (40, 60, 84, 255), 38, INTER_B))
@@ -159,16 +162,16 @@ def signs(A, rng):
     k.text((110, 200), "fitnesse", font=cz.font(INTER_BL, 50), fill=WHITE, anchor="mm")
     k.text((270, 200), "Qualità e sudore\nper tutto l'anno", font=cz.font(INTER_B, 14), fill=WHITE, anchor="mm")
     A.put("fitnesse", im)
-    A.put("mildwest", cut("OLD MILD WEST", 680, 94, 88, (240, 226, 196), SERIF))
+    A.put("mildwest", cut("OLD MILD WEST", 680, 94, 76, (240, 226, 196), SERIF))
     A.put("burger", cut("BURGER", 210, 40, 36, (240, 226, 196), SERIF))
-    A.put("steak", cut("STEAK HOUSE", 260, 42, 34, (240, 226, 196), SERIF))
+    A.put("steak", cut("STEAK HOUSE", 260, 42, 30, (240, 226, 196), SERIF))
     board("montaldini", "HOTEL GARNI\nMONTALDINI", 190, 120, (200, 34, 42), WHITE, 26)
-    A.put("montaldini_t", cut("HOTEL MONTALDINI", 720, 88, 72, (196, 40, 44), INTER_BL))
+    A.put("montaldini_t", cut("HOTEL MONTALDINI", 720, 88, 64, (196, 40, 44), INTER_BL))
     A.put("garbini", cut("FOTO GARBINI", 360, 42, 38, WHITE))
     A.put("kuono", cut("KUONO", 240, 42, 40, WHITE, INTER_BL))
     A.put("stivale", cut("OTTICA STIVALE", 360, 42, 36, WHITE))
     A.put("pausa", cut("PIZZERIA  SNACK  BAR PAUSA", 520, 24, 21, (60, 62, 66)))
-    A.put("rivo", cut("RIVO GARNI", 340, 60, 50, (120, 118, 112), SERIF))
+    A.put("rivo", cut("RIVO GARNI", 340, 60, 44, (120, 118, 112), SERIF))
     A.put("garanio", cut("HOTEL GARANIO", 780, 102, 92, RED, INTER_BL))
     im = Image.new("RGBA", (300, 104), (232, 216, 176, 255))      # the frieze under the eaves of the tower, with the cross
     k = ImageDraw.Draw(im)
@@ -203,15 +206,43 @@ def _replace(path, text):
     os.replace(path + ".tmp", path)
 
 
+def old_shops(root, B):
+    """The automatic shop fronts and awnings of the old houses hang up to 2 m before their walls: they go with them (JUSK had the old board under its canopy)."""
+    lv = f"levels/{LEVEL_NAME}"
+    row = f"{lv}/main/MissionGroup/props/shopfronts/items.level.json"
+    zi = bng.LevelFiles(root)
+    if row not in zi.NameToInfo:
+        return
+    keep = [Polygon(MURALTO.uv(*q["poly"])).buffer(1.3) for k, q in MURALTO.data()["case"].items() if int(k) not in MURALTO.made]
+    area = translate(unary_union([b.outline().buffer(1.2) for b in B]).difference(unary_union(keep)), *MURALTO.origin)
+    new, lines, n = {}, [], 0
+    for ln in zi.read(row).decode("utf-8").splitlines():
+        o = json.loads(ln) if ln.strip() else {}
+        sn = o.get("shapeName", "").lstrip("/")
+        if sn.endswith(".dae") and re.search(r"/shop_(front|awning)_", sn) and sn in zi.NameToInfo:
+            s, k, _ = dr.rewrite_dae(zi.read(sn).decode("utf-8"), np.asarray(o.get("position", [0, 0, 0]), float), lambda c: contains_xy(area, c[..., 0], c[..., 1]))
+            n += k
+            if k and "<triangles" not in s:
+                continue
+            if k:
+                new[sn] = s
+        lines.append(ln)
+    for sn, s in new.items():
+        _replace(os.path.join(root, sn), s)
+    _replace(os.path.join(root, row), "\n".join(lines) + "\n")
+    print(f"{GROUP}: {n} triangles of the old shop fronts gone", flush=True)
+
+
 def green(root, B):
-    """No plant of the level stays inside a wall or under an arcade."""
-    walls = unary_union([translate(b.outline().buffer(-0.5), *MURALTO.origin) for b in B])
+    """No plant of the level stays inside a wall or under an arcade, no street object inside a wall."""
+    walls, inside = (unary_union([translate(b.outline().buffer(-x), *MURALTO.origin) for b in B]) for x in (0.5, 1.2))
     gone = 0
     for f in glob.glob(os.path.join(root, "levels", LEVEL_NAME, "forest", "*.forest4.json")):
         with open(f, encoding="utf-8") as h:
             L = [x for x in h.read().splitlines() if x.strip()]
         P = np.array([json.loads(x)["pos"] for x in L], float).reshape(-1, 3)
-        bad = contains_xy(walls, P[:, 0], P[:, 1])
+        prop = np.array(['"prop_' in x for x in L], bool)
+        bad = np.where(prop, contains_xy(inside, P[:, 0], P[:, 1]), contains_xy(walls, P[:, 0], P[:, 1]))
         if bad.any():
             gone += int(bad.sum())
             _replace(f, "".join(x + "\n" for x, b in zip(L, bad) if not b))
@@ -225,7 +256,9 @@ def muralto_step(root, report=None):
         return None
     MURALTO.made.update(b.N for b in mc.CASE)
     r = ck.run_step(GROUP, mc.CASE, textures, root, report, origin_z=200.0, near=60.0, mats=manno_materials)
-    green(root, [b() for b in mc.CASE])
+    B = [b() for b in mc.CASE]
+    old_shops(root, B)
+    green(root, B)
     return r
 
 
