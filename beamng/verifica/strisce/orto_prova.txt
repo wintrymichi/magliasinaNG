@@ -1,0 +1,11 @@
+# 1 km tiles of the 10 cm SWISSIMAGE for trying the line survey off line (strisce_orto_prova.yml): LV95 km, one "E N" a line
+2715 1093
+2716 1093
+2715 1094
+2716 1094
+2717 1094
+2715 1095
+2716 1095
+2717 1095
+2716 1096
+2717 1096

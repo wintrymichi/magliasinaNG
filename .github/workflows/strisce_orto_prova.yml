@@ -1,0 +1,48 @@
+# Whole 1 km tiles of the 10 cm aerial photo (SWISSIMAGE), to tune the survey of the painted lines (beamng/pipeline/lines_photo.py): the cloud
+# session cannot reach swisstopo. To the DRAFT release "strisce-orto", nothing into git. Started by beamng/verifica/strisce/orto_prova.txt.
+name: strisce orto prova
+
+on:
+  push:
+    paths:
+      - beamng/verifica/strisce/orto_prova.txt
+
+permissions:
+  contents: write
+
+jobs:
+  tiles:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: beamng/verifica/strisce
+      - run: |
+          gh release view strisce-orto >/dev/null 2>&1 || \
+            gh release create strisce-orto --draft --title "strisce orto" --notes "Work files, not for players. SWISSIMAGE (c) swisstopo"
+          mkdir -p t
+          python3 - <<'P' > urls.txt
+          import json, urllib.request
+          for ln in open("beamng/verifica/strisce/orto_prova.txt"):
+              if ln[0] == "#" or not ln.strip():
+                  continue
+              e, n = map(int, ln.split()[:2])
+              q = dict(service="WFS")
+              # rough LV95 -> WGS84 of the tile's middle
+              y, x = (e * 1000 + 500 - 2600000) / 1e6, (n * 1000 + 500 - 1200000) / 1e6
+              lon = (2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3) * 100 / 36
+              lat = (16.9023892 + 3.238272 * x - 0.270978 * y * y - 0.002528 * x * x - 0.0447 * y * y * x - 0.0140 * x ** 3) * 100 / 36
+              u = f"https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swissimage-dop10/items?bbox={lon-.001},{lat-.001},{lon+.001},{lat+.001}&limit=100"
+              F = [f for f in json.load(urllib.request.urlopen(u))["features"] if f["id"].endswith(f"{e}-{n}")]
+              f = max(F, key=lambda f: f["id"])
+              print(next(a["href"] for k, a in f["assets"].items() if k.endswith("_0.1_2056.tif")))
+          P
+          cat urls.txt
+          xargs -P 6 -I{} sh -c 'curl -sSfL --retry 4 -o t/$(basename {}) {}' < urls.txt
+          ls -l t
+          ls t/* | xargs -P 4 -I{} gh release upload strisce-orto {} --clobber
