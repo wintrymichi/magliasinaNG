@@ -1,10 +1,9 @@
 """The white and yellow lines, arrows and bars on the roads as the 10 cm aerial photo shows them (2026-12-30): the measuring half;
-lines_orto.py lays them. (work in progress)"""
+lines_orto.py lays them."""
 import math
-import numpy as np
+
 import cv2
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import cKDTree
+import numpy as np
 
 PX = 0.1               # m a pixel of the photo
 TURNS = 32             # directions of the line filter
@@ -33,9 +32,13 @@ class Photo:
     """What the measuring needs of a window of the photo (BGR, row 0 = north)."""
     def __init__(self, im):
         f = im.astype(np.float32)
-        b, g, r = f[..., 0], f[..., 1], f[..., 2]
         self.L = L = f.mean(-1) + 6
         self.lg = np.log(L)
+        # the colours of dark pixels are mostly noise: those of the place round them
+        dim = np.clip((60 - cv2.blur(L, (5, 5))) / 25, 0, 1)[..., None]
+        f = f + dim * (cv2.blur(f, (7, 7)) - f)
+        b, g, r = f[..., 0], f[..., 1], f[..., 2]
+        L = f.mean(-1) + 6
         self.sat = (f.max(-1) - f.min(-1)) / L
         self.grey = (np.clip(1 - (self.sat - .16) / .10, 0, 1) * np.clip(1 - (g - np.maximum(r, b) - 2) / 6, 0, 1)).astype(np.float32)
         self.warm = (np.minimum(r, g) - b) / L                 # yellow and orange paint
@@ -106,7 +109,10 @@ def fuse(P, O, road):
                                       ).astype(np.float32), -1, (241, 241), normalize=False)
     c, d = orange(P), orange(O)
     works = (c > WORKS) & (d < c / 3)
-    use = seen & np.where(works, True, hidden & same)
+    # where the paint round it agrees, or round most of the hidden spot
+    k, spot = cv2.connectedComponents((hidden & seen).astype(np.uint8))
+    share = np.bincount(spot.ravel(), same.ravel(), k) / np.maximum(np.bincount(spot.ravel(), minlength=k), 1)
+    use = seen & (works | hidden & (same | (share[spot] > .5)))
     for name in ("sat", "grey", "warm", "red", "thing"):
         setattr(P, name, np.where(use, getattr(O, name), getattr(P, name)))
     P.lg = np.where(use, O.lg + ref - was, P.lg).astype(np.float32)

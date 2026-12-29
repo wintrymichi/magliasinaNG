@@ -1,10 +1,12 @@
 """From the pieces of paint seen in the photo (lines_photo.py) to the lines a painter laid: chains of pieces, one smooth curve
-through each, and where along it there is paint: continuous, or dashes of one of the Swiss patterns. (work in progress)"""
+through each, and where along it there is paint: continuous, or dashes of one of the Swiss patterns."""
 import math
+
 import numpy as np
 from scipy import sparse
 from scipy.sparse.linalg import splu
 from scipy.spatial import cKDTree
+
 import lines_photo as lp
 
 STEP = 0.25            # m between the points of a curve
@@ -36,7 +38,7 @@ def curve(T):
     for t in T:
         seen |= (g >= s[o] - STEP) & (g <= s[o + len(t) - 1] + STEP)
         o += len(t)
-    best = None
+    best, least = None, 1e9
     for lam in (12.0, 7.0, 4.0, 2.5, 1.5, 1.0):
         w = seen.astype(float)
         for _ in range(3):
@@ -44,7 +46,8 @@ def curve(T):
             d = np.hypot(*(C - X).T)
             w = seen / (1 + (d / .08) ** 2)
         r = math.sqrt(float((d[seen] ** 2).mean()))
-        best = (C, seen, r)
+        if r < .75 * least:                                # a tighter bend only if the pieces need it
+            best, least = (C, seen, r), r
         if r < .035 and np.percentile(d[seen], 97) < .09:
             break
     return best
@@ -56,7 +59,7 @@ def smooth(t):
     g = np.linspace(0, s[-1], max(int(round(s[-1] / STEP)) + 1, 3))
     if s[-1] < 40:
         L = s[-1]
-        deg = 1 if L < 1.6 else 2 if L < 6 else 3 if L < 12 else 5 if L < 25 else 7
+        deg = 1 if L < 3.2 else 2 if L < 9 else 3 if L < 14 else 5 if L < 25 else 7
         c = np.polynomial.chebyshev.chebfit(2 * s / L - 1, t, deg)
         f, h = (np.polynomial.chebyshev.chebval(2 * q / L - 1, c).T for q in (g, s))
     else:
@@ -218,8 +221,9 @@ def broad(t, v):
 
 
 def along(C, canvas, off=0.0):
-    """(s, paint (n,), open (n,), within (n,), paint over the darker side (n,), open for that (n,), share of asphalt within 1 m on the worse side) every DS m along the curve C: how much brighter than the asphalt beside it, whether the
-    asphalt beside it lies open, and whether the road goes on 1 m to both sides. off: half the distance of the lines of a double one."""
+    """(s, paint (n,), open (n,), within (n,), paint over the darker side (n,), open for that (n,), share of asphalt within 1 m on
+    the worse side, how much darker it is 1 m to one side than to the other) every DS m along the curve C. Paint: how much brighter
+    than the asphalt beside it; open: whether the asphalt beside it lies open; within: whether the road goes on 1 m to both sides. off: half the distance of the lines of a double one."""
     from scipy.ndimage import uniform_filter1d
     s, P, n = _across(C)
     at = lambda t: canvas.sample(canvas.lg, P[:, 0] + n[:, 0] * t, P[:, 1] + n[:, 1] * t) / 45
@@ -230,9 +234,11 @@ def along(C, canvas, off=0.0):
     ok = uniform_filter1d((q[0][0] & q[1][0]).astype(np.float32), 9) > .6
     e = uniform_filter1d(mid, 3)
     room = min(np.mean([canvas.quality(P[:, 0] + n[:, 0] * k * t, P[:, 1] + n[:, 1] * k * t)[0].mean() for t in (.3, .5, .7, .9)]) for k in (1, -1))
+    drop = abs(np.subtract(*[np.median([at(k * t) for t in (.75, .95, 1.15)]) for k in (1, -1)]))
     # a bar of a hatched area or a kerb touches the line: it cannot be told whether there is paint
     touch = (np.maximum(*side) - np.minimum(*side) > .12) & (e - np.minimum(*side) > .1)
-    return s, e - base, ok & ~uniform_filter1d(touch.astype(np.float32), 5).round().astype(bool), (q[2][1] & q[3][1]), e - np.minimum(*side), ok, room
+    free = ok & ~uniform_filter1d(touch.astype(np.float32), 5).round().astype(bool)
+    return s, e - base, free, q[2][1] & q[3][1], e - np.minimum(*side), ok, room, drop
 
 
 def pattern(s, e, ok, level):
@@ -337,7 +343,7 @@ def painted(s, e, ok, seen, level):
         if len(b) < 2:
             return FIT, raw
         i, j = max(b[0][0] - 2, 0), min(b[-1][1] + 2, n)
-        (score, kind, ph, per), full = pattern(s[i:j] - s[i], v[i:j], ok[i:j], 1.0)
+        (score, kind, ph, per), _ = pattern(s[i:j] - s[i], v[i:j], ok[i:j], 1.0)
         if kind is not None and score >= FIT:
             d, got = kind[0] * per / sum(kind), []
             for k in range(-1, int((j - i) * DS / per) + 2):
@@ -380,10 +386,24 @@ def painted(s, e, ok, seen, level):
     return res
 
 
+def trim(g):
+    """The trace g without the faint ends, where it goes on beside the paint along a seam of the asphalt."""
+    c = np.convolve(np.pad(g[:, 2], 1, mode="edge"), np.ones(3) / 3, "valid")
+    ends = []
+    for q in (c, c[::-1]):                                 # against the paint next to it: a line can go on into the shade
+        k = 0
+        for i in range(1, min(12, len(q) // 3)):
+            if q[:i].mean() < .5 * np.median(q[i:i + 15]):
+                k = i
+        ends.append(k)
+    return g[ends[0]:len(g) - ends[1]]
+
+
 def pieces_of(traces, axes):
     """The traces [(pts (n, 3), profile)] that can be paint, cleaned: [polyline], [{w, yellow, orange, c}]."""
     T, F = [], []
     for g, (w, warm, red, top, thing) in traces:
+        g = trim(g)
         L = float(np.hypot(*np.diff(g[:, :2], axis=0).T).sum())
         if thing > .35 or L < .5 or w > .75 or top < .07:
             continue
@@ -436,7 +456,7 @@ def _line(C, seen, canvas, F, Ls, two=None):
     """The record of one line along C, from its traces F as long as Ls; None if there is no paint."""
     cut = section(C, seen, canvas)
     off = 0.0 if two is False else twin(*cut) or (TWIN if two else 0.0)
-    s, e, ok, within, high, bare, room = along(C, canvas, off)
+    s, e, ok, within, high, bare, room, drop = along(C, canvas, off)
     if len(s) < 10:
         return None
     see = e[ok] if ok.sum() > 10 else high
@@ -446,9 +466,10 @@ def _line(C, seen, canvas, F, Ls, two=None):
         return None
     mean = lambda name: float(np.average([f[name] for f in F], weights=Ls))
     long = F[int(np.argmax(Ls))]
-    return {"C": C, "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w"), "c": mean("c"), "along": mean("along"),
+    return {"C": C, "L": float(s[-1]), "seen": float(Ls.sum()), "w": mean("w") if off else min(mean("w"), broad(*cut)), "c": mean("c"), "along": mean("along"),
             "yellow": long["yellow"], "orange": mean("orange") > .5, "road": long["road"], "level": level, "twin": off, "lean": lean(*cut),
-            "pieces": P, "open": float(ok.mean()), "within": float(within.mean()), "clear": clearness(s, high, P, bare), "room": float(room)}
+            "pieces": P, "open": float(ok.mean()), "within": float(within.mean()), "clear": clearness(s, high, P, bare),
+            "room": float(room), "drop": float(drop)}
 
 
 def lines(traces, canvas, axes):
@@ -532,10 +553,17 @@ def _points(r, step=.5):
 def is_line(r):
     """Is it a painted line of the road: thin or double, clear, and not the edge of a kerb, a car or a shadow, nor a bar."""
     n, w, al, c = _len(r), r["w"], r["along"], r["c"]
-    if r["orange"] or n < 1 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
+    if r["orange"] or n < 1 or r["room"] < .5 or r["clear"] < 1 and n < 12 or r["clear"] < .7:
         return False
-    if r["lean"] > (.45 if n < 40 or r["within"] < .8 else .3) or n < 40 and (r["lean"] > .22 and c < .2 or r["lean"] > .14 and c < .16 and r["clear"] < 2.2 and len(r["pieces"]) < 5):
-        return False                                       # a kerb: road on one side, pavement or earth on the other
+    if r["yellow"] and al > .9 and n < 7 and c < .13:      # the bar of a worn crossing
+        return False
+    # a kerb: road on one side, pavement or earth on the other
+    if r["lean"] > (.45 if n < 40 or r["within"] < .8 else .3) or n < 40 and r["lean"] > .22 and c < .2:
+        return False
+    if r["lean"] > .14 and c < .16 and n < 40 and len(r["pieces"]) < 5 and (r["clear"] < 2.2 or r["within"] < .6):
+        return False
+    if r["drop"] > .35 and n < 45:                         # a guard rail with the dark behind it
+        return False
     if r["twin"]:
         return n > 5 and al > .95 and r["within"] > .5
     if w > (.30 if c > .13 else .28) or w > .26 and n < 3 and c < .15:
