@@ -88,4 +88,5 @@ ti_m5_6 steps=one_tree,trees_off_houses,dirt_roads
 ti_m5_7 steps=one_tree,trees_off_houses,dirt_roads
 ti_m5_8 steps=one_tree,trees_off_houses,dirt_roads
 ti_m5_9 steps=one_tree,trees_off_houses,dirt_roads
-malcantone steps=aeroporto,manno,shore,zebra_photo,one_tree,trees_off_houses,dirt_roads,textures_dds
+# malcantone: the swap starts from the latest STABLE release. v3.7 (29.12.2026) has aeroporto,manno,shore,zebra_photo,one_tree,trees_off_houses,dirt_roads,textures_dds:
+# write here only the steps that are newer, with textures_dds last (malcantone steps=<new steps>,textures_dds)

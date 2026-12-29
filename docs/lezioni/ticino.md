@@ -3918,3 +3918,9 @@ michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bar
 - Check of such a step: height just inside and outside the edge, surfaces on the deck (0), roads outside the area (0), square metres of ground over the road (not
   more than before), a second run that changes nothing.
 - A check by code found what five pairs of renders did not show (4 and 5): measure first, look afterwards.
+
+### After a Malcantone release the swap line starts empty (v3.7, 2026-12-29)
+
+- The Malcantone's swap reads the latest stable release, a zone's swap the last full build. So the zone lines stay whole, and the `malcantone` line of `all_lines.txt` holds
+  only the steps newer than the stable zip: since v3.7 it is empty. Its old line on v3.7 would lay trees, dirt roads and houses a second time.
+- `ticino-completo` was already ahead of the approved nightly (`mouth_ramps`): version 4 went out from `ticino-next` (`zips=ticino-next`).
