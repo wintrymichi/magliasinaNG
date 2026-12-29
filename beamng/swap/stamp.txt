@@ -35,3 +35,4 @@
 2026-12-28T21:15:25Z the next round: junctions with dirt roads, trees off the houses, roofs under decks (85 zones; ti_1_m2 and ti_2_m3 are built whole)
 2026-12-29T00:36:48Z ti_1_m2, the parapet out of the lane at the FoxTown roundabout
 2026-12-29T00:41:16Z ti_m1_2 with the station of Locarno (muralto)
+2026-12-29T00:42:24Z ti_m1_2 (station of Locarno) and ti_2_m3 (parapet out of the exit lane)
