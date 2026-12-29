@@ -24,8 +24,9 @@ ti_1_7 steps=one_tree,trees_off_houses,dirt_roads
 ti_1_8 steps=one_tree,trees_off_houses,dirt_roads
 ti_1_9 steps=one_tree,trees_off_houses,dirt_roads
 ti_1_m1 steps=lugano_sud,melide,generoso,san_salvatore,shore,zebra_photo,one_tree,trees_off_houses,entrance_signs,dirt_roads
-# ti_1_m2 and ti_2_m3 were built whole on 2026-12-28 with every step in them: only what came after goes in their lines (a second citta is an error)
-ti_1_m2 steps=deck_notches
+# ti_1_m2 and ti_2_m3 were built whole on 2026-12-28 with every step in them: only what came after goes in their lines (a second citta is an error); one_tree and trees_off_houses may run again
+ti_1_m2 steps=deck_notches,one_tree,trees_off_houses
+ti_2_m3 steps=deck_notches,one_tree,trees_off_houses
 ti_1_m3 steps=zebra_photo,under_decks,one_tree,trees_off_houses,entrance_signs,dirt_roads
 ti_2_0 steps=one_tree,trees_off_houses,dirt_roads
 ti_2_1 steps=one_tree,trees_off_houses,dirt_roads
@@ -49,7 +50,7 @@ ti_3_8 steps=one_tree,trees_off_houses,dirt_roads
 ti_3_9 steps=one_tree,trees_off_houses,dirt_roads
 ti_m1_0 steps=one_tree,trees_off_houses,dirt_roads
 ti_m1_1 steps=one_tree,trees_off_houses,dirt_roads
-ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,brissago,shore,zebra_photo,citta,one_tree,trees_off_houses,entrance_signs,dirt_roads
+ti_m1_2 steps=locarno_centro,madonna_sasso,ascona,cpt_locarno,mcd_locarno,muralto,brissago,shore,zebra_photo,citta,one_tree,trees_off_houses,entrance_signs,dirt_roads
 ti_m1_3 steps=one_tree,trees_off_houses,dirt_roads
 ti_m1_4 steps=one_tree,trees_off_houses,dirt_roads
 ti_m1_5 steps=sonogno,one_tree,trees_off_houses,dirt_roads

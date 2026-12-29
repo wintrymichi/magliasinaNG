@@ -13,6 +13,7 @@ one ([`ticino-nightly`](https://github.com/wintrymichi/magliasinaNG/releases/tag
 - **The places made by hand are easy to find now**: the level starts on the lake front of Lugano, 38 sights are starts of their own (first in the spawn list, with a picture), and the
   map on M marks them with a picture and a line of text; one click takes the car there. (If you once chose a start yourself, the game keeps yours.)
 - **A drive for the first evening**: Lugano to Morcote past seven sights, 13 km, about 18 minutes, no clock. Start it from the map; follow the green line on the minimap.
+- **Locarno**: the houses round the station (Muralto) made by hand.
 - **Junctions of dirt roads**: where they meet a paved road the asphalt goes through.
 - **No tree stands in a house** any more, and no roof comes up through the deck of a bridge.
 - **The A2 at Chiasso** is as wide as the real one, with its exit lane.

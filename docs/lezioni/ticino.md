@@ -3793,6 +3793,26 @@ The church with its tower, 191 houses and barns, the row of stables at the river
 - A step that `swap_buildings` runs sees Collada stand-ins: faces go out with `da_renato.rewrite_dae`. `level_shapes.mended` writes the shape anew ("the step wrote this shape anew").
 - The same comparison (built against swissTLM3D) for the other motorway zones whose nets are kept in the draft: no stretch like it.
 
+## Round the station of Locarno by hand (step `muralto`, zone ti_m1_2, 2026-12-28; renders and tests only, not seen in the game)
+
+- Files: `muralto_case.py` (30 houses, one row of `ROWS` each on `manno_cantonale.Blocco`, classes of their own for what the table cannot say), `muralto_kit.py` (arcades, posts,
+  pediments), `muralto.py` (pictures, names, the step). Survey: `dati/muralto_case.json`. Photos: `docs/muralto_foto.md`. No terrain, AI road or marking is changed. The
+  station, the restaurant with the portal, the lower station of the funicular are other steps and stay.
+- **`ROWS` came from the class, so a second place could not use `Blocco`**: the table is a class attribute now.
+- **A tower over a low front had no windows, or rows of them 0.1 m apart.** `storeys()` divides up to the eaves, and the eaves of such a house are those of the low front (houses 13, 15, 23,
+  131, 133, 138). Such a row says `pitch`, the height of a storey. A printed list of ground, eaves and highest roof of every house showed all six at once: do that before the first render.
+- **Old shop boards stayed under the new canopies** (a real shop name was still there beside its parody): the automatic shop fronts and awnings hang up to 2 m before the wall, `run_step` cuts
+  1.1 m. `muralto.old_shops` takes them out over 2.3 m, but not before a neighbour that stays. A wider `prop_outline` would have cut road signs too.
+- **Names cut off at the edge of their picture** ("OLD MILD WES"): `cut()` does not shrink a text that is too wide. `test_no_name_is_cut_off` measures the ink.
+- The survey's roof of house 138 lies in slivers over the shops and `closed` carried one up into a spike: a plain hipped roof of its own from the four measured corners.
+- The flat roof of house 37 lay in steps and slivers too (plates in the air at a corner): `flat` in its row gives one plain roof. Look at every roof once from the air.
+- **The bearing of a Mapillary picture taken sideways from a car can be 90 degrees off**: the orange house (11) was first taken for the one across the street. Compare two pictures of the
+  same drive before a house gets its look.
+- Plants inside the outlines go out (`green`), street objects only when they stand in the wall itself: the outline reaches 1.1 m out and first took a lamp and bins with it.
+- Checked: the whole swap line of the zone from v39 (exit 0, about 20 min), `level_check` (no fault), `drive_check` round the station (the same events as before, all on the tracks), 2,184 rays at
+  1.2 m (nothing invisible at these houses; 8 at houses of `citta` round about, not looked into), pytest, ruff. 132,000 triangles in 8 shapes with 7 materials. See in the game: fps on the square.
+
+
 ## A shape without triangles stops `citta` in a full build (2026-12-28, ti_1_m2)
 
 - After 4 h of build `citta` ended with "unsupported shape version word 0x6d783f3c" (that is `<?xm`): one shop front had no triangles left, compile_shapes leaves such a shape as
@@ -3825,6 +3845,7 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - The older swapped zip stays in the draft `ticino-zones-swap`. The slices take the newer of the two (region_plan.zone_assets); a check by hand must do so too: a drive_check of
   ti_1_m2 read the old one and gave three false alarms on the A2. Compare events by place, the road numbers (tlm_...) change with every build.
 
+<<<<<<< HEAD
 ## Trees to 2 tiles, joined woods beyond (2026-12-29, with pipeline step `one_tree`)
 
 - forest.RADIUS 4 -> 2 with whole shares (light: 3 -> 2): counted on the released tiles, live trees round the car 18,042 -> 10,788 (Lugano), 24,942 ->
@@ -3832,3 +3853,13 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
   tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
 - tests/forest_behind.lua sets the old RADIUS 4 itself: with 2 its "before" case no longer fills the pool.
+=======
+## A parapet across the exit lane of the A2 at Chiasso (2026-12-29, step `deck_notches`, zone ti_2_m3; renders only, not seen in the game)
+
+- Compared all parapets of the whole new build of ti_2_m3 with v39: none of the new ones stands in a lane. The deepest is the end of the ramp's parapet at Chiasso Centro
+  (13107.5, -16765), 0.4 m inside the nominal width, where the paving ends beside it. It stays: the edge drops there.
+- The same look found an OLD one, in v39 too: 2.8 m of parapet 2.2 m deep in the exit lane at 13209, -16684, and 3 m of open edge past it. `deck_notches.Chiasso` takes it out and
+  closes the edge. drive_check gave no event for it: its AI line passes 1.3 m beside the end. "No event" is no proof that a lane is free.
+- How to look: every point of the faces of `mp_bridge_parapet` against the AI stations whose height lies between its foot and its top; inside half the road's width = in the
+  lane. With a loose height (1 m) the lanes under a bridge count too: 35 places instead of 5.
+>>>>>>> origin/ticino

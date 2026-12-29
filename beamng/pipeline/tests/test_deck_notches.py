@@ -55,3 +55,16 @@ def test_a_parapet_across_the_hole_goes_and_nothing_else():
             R[10] + [0.3, 0.3, 0.5],                                         # the end of the deck's own parapet
             R[4] + [1.0, 0, 0.5], R[1] + [0, 0, 3.0]]
     assert not rule(np.array(stay)).any()
+
+
+def test_the_spur_in_the_exit_lane_at_chiasso_goes_and_the_parapets_of_the_edge_stay():
+    p = dn.PLACES["ti_2_m3"]
+    rule = dn.across(p)
+    o0, o1, i0, i1 = (13208.51, -16682.44), (13209.01, -16685.23), (13208.72, -16682.65), (13209.21, -16685.45)
+    tris = [q for a, b in ((o0, o1), (i0, i1), (o0, i1)) for z in (237.58, 238.6) for q in
+            (((*a, 238.6), (*b, 238.56), (*a, z)), ((*a, 238.6), (*b, 238.56), (*b, z)))]
+    assert rule(np.mean(np.array(tris), 1)).all()
+    edge = [((13208.72, -16682.65, 237.6), (13208.72, -16682.65, 238.6), (13209.72, -16681.6, 238.63)),
+            ((13208.51, -16682.44, 238.6), (13208.51, -16682.44, 237.6), (13206.71, -16679.59, 238.53)),
+            ((13208.33, -16684.48, 237.52), (13209.01, -16685.23, 237.56), (13208.51, -16682.44, 237.6))]      # and the asphalt
+    assert not rule(np.mean(np.array(edge), 1)).any()

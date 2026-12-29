@@ -1190,6 +1190,7 @@ FINISH = [
     ("cinestar", "cinestar", "cinestar_step", {"report": True}),   # the Cinestar cinema of Lugano by hand, its car park, the ticket gates of the ice rink
     ("cpt_locarno", "cpt_locarno", "cpt_locarno_step", {"report": True}),   # Locarno by hand: the technical school, the emergency centre, the exhibition hall, the houses round them
     ("mcd_locarno", "mcd_locarno", "mcd_locarno_step", {"report": True}),   # Locarno by hand: the restaurant beside the station, the portal, the shops
+    ("muralto", "muralto", "muralto_step", {"report": True}),   # Locarno by hand: the houses round the station, Via Stazione, the station square
     ("lugano_sud", "lugano_sud", "lugano_sud_step", {"report": True}),   # Grancia by hand: Centro Lugano Sud, the round centre, the halls and shops round them
     ("aree_a2", "aree_a2", "aree_a2_step", {"report": True}),   # the service areas of the A2 by hand: Bellinzona Sud and Nord, Coldrerio on both sides
     ("serfontana", "serfontana", "serfontana_step", {"report": True}),   # Morbio Inferiore by hand: the shopping centre, its roof and multi-storey car parks
