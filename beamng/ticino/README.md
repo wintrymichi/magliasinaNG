@@ -54,7 +54,8 @@ Run the installer again to update. Linux or by hand: put every `ticino_*.zip` of
 
 Start with the desktop shortcut (BeamNG goes straight into the map, the server or the helper starts beside it and
 stops with the game), or in the game: Freeroam > Ticino. In server mode the map needs the server: start it with the
-shortcut (or the Ticino app), not the game alone. There are spawn points in every zone (villages and towns).
+shortcut (or the Ticino app), not the game alone. The level starts on the lake front of Lugano;
+the places made by hand come first in the spawn list, then every village and town. The map on M marks the same sights and has a drive past some of them (Lugano to Morcote, 13 km, no clock).
 
 **Map (M).** In the level ticino the M key (and the pause menu's Map) opens a map of the whole of Ticino instead of
 the stock big map, which only showed the 3 km of terrain loaded round the car. Drag to move, wheel or +/- to zoom,
