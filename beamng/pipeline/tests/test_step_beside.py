@@ -71,3 +71,48 @@ def test_two_decks_with_one_outer_edge_keep_the_parapet(monkeypatch):
     monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
     bridges.no_parapet_at_joins([a, b], Net)
     assert not a["joins"][0].any() and not b["joins"][0].any()
+
+
+def test_the_parapet_goes_on_along_the_road_before_the_deck():
+    """The road goes on 30 m before the deck, the lower one beside it comes up to its height."""
+    n = 16
+    y = np.linspace(-30, 0, n)
+    b = deck()
+    b["s"]["nodes"] = [1, 2]
+    b.update(beside=(np.full(21, np.inf), np.full(21, np.inf)), top=np.zeros((1, 3, 3)))
+    roads = [shapely.box(-8, -30, 4, 40), shapely.box(4, -30, 8, 40)]
+    ly = np.arange(-30, 40.1, 2.0)
+
+    def low(y):
+        return np.interp(y, [-25, -5], [10.0, 9.0])
+    lx = np.column_stack([np.full(len(ly), 6.0), ly, low(ly), np.zeros(len(ly)), np.ones(len(ly))])
+
+    class Net:
+        segs = [dict(kind="road", bridge=False, n=n, first=0, nodes=[0, 1])]
+        x, y, z = np.zeros(n), np.linspace(-30, 0, n), np.full(n, 10.0)
+        polys = [{"geom": g, "cls": "road"} for g in roads]
+        ptree = shapely.STRtree(roads)
+
+        def heights(self, X, Y, P):
+            return np.where(np.asarray(P) == 0, 10.0, low(Y))
+    args = (Net(), lambda x, y: np.full(len(x), 5.0), lx, cKDTree(lx[:, :2]), network.polygon_at(lx[:, :2], roads), roads)
+    assert not bridges.parapets_on([b], *args)                            # no road beside this deck
+    b["beside"][0][0] = 9.0
+    (w,) = bridges.parapets_on([b], *args)
+    v = w.reshape(-1, 3)
+    assert abs(v[:, 0].max() - 4.0) < 0.05 and v[:, 0].min() > 3.6 and v[:, 1].max() == y[-1]
+    assert -21 < v[:, 1].min() < -10 and v[v[:, 1] < v[:, 1].min() + 0.1, 2].max() < 10.3 and v[:, 2].max() == 11.0
+
+
+def test_no_gap_where_the_drop_is_a_little_less(monkeypatch):
+    monkeypatch.setattr(bridges, "ZONE", {"name": "x"})
+    s, z = np.arange(0, 20.1, 2.02), np.full(10, 10.0)
+    g = z - np.array([0.9, 0.9, 0.5, 0.5, 0.9, 0.9, 0.9, 0.1, 0.1, 0.1])
+    assert bridges.parapet_runs(z, g, s) == [(0, 7)]
+    g[3] = 9.9
+    assert bridges.parapet_runs(z, g, s) == [(0, 2), (4, 7)]
+
+
+def test_the_asphalt_of_a_deck_has_the_grain_of_the_road():
+    import network_mesh
+    assert bridges.ASPHALT_TILE == network_mesh.CLASS_MESH["road"][2] == network_mesh.CLASS_MESH["strip_path"][2] == network_mesh.FIXED["sidewalk"][2]

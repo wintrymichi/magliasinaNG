@@ -40,6 +40,7 @@ import shapely
 from scipy.spatial import cKDTree
 from config import WORK, ZONE
 import network
+from italy_mats import ASPHALT_TILE
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PONTI = os.path.join(os.path.dirname(HERE), "dati", "ponti.json")
@@ -57,6 +58,8 @@ JOIN_NEAR = 0.6        # m beyond the edge of a deck: another deck or a road the
 LINK_HW = 1.5          # m from a link across a surveyed carriageway to the edge of its deck, at most
 JOIN_DZ = 0.6
 STUB, STUB_DROP = 5.0, 2.5         # m: a piece of parapet on its own this short, over a drop this small, is a block in the way (no_stubs)
+ON_ROAD, ON_DROP, ON_LOW = 40.0, 0.3, 0.25    # m the parapet goes on before a deck, while the road beside is this much lower; its height at the end
+GAP = 8.0              # m: no gap this short in a parapet where the drop is still ON_DROP m
 PARAPET_RUN = 2.0      # m the parapet goes on beyond it
 CORNER, CORNER_BACK = 6.0, 3.0     # m between the ends of two parapets at the corner of two decks; m the floor reaches back (corners)
 CORNER_ROAD = 2.2      # m outside it: a road there at this height is no corner to close
@@ -150,6 +153,7 @@ def deck_edges(segs, x, y, nx, ny, w, z):
     roads = [g for g, _ in av["LCSF"].get("strada_sentiero", [])]
     lx = np.column_stack([x[land], y[land], z[land], -ny[land], nx[land]])
     lt, lp = cKDTree(lx[:, :2]), network.polygon_at(lx[:, :2], roads)
+    _edges["roads"] = (lx, lt, lp, roads)
     seg_o = np.concatenate([np.full(s["n"], s["id"]) for s in todo])
     for s in todo:
         a, n = s["first"], s["n"]
@@ -457,6 +461,11 @@ def parapet_runs(z, ground, s, without=None):
     need = (z - ground) > PARAPET_DROP
     if need.any():
         need = np.abs(s[:, None] - s[np.flatnonzero(need)][None, :]).min(1) <= PARAPET_RUN
+    if ZONE and need.any():                            # a drop of 0.55 m between two of 0.8 left 4 m open (Paradiso)
+        i = np.flatnonzero(need)
+        for p, q in zip(i[:-1], i[1:]):
+            if q - p > 1 and s[q] - s[p] <= GAP and ((z - ground)[p + 1:q] > ON_DROP).all():
+                need[p:q] = True
     if without is not None:                            # v3.0: the side joined to a twin deck
         need = need & ~without
     e = np.flatnonzero(np.diff(np.r_[0, need.astype(int), 0]))
@@ -809,7 +818,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
                                                 _either(b.get("no_parapet"), b.get("joins")), b.get("beside"))
         b["top"] = top
         if top is not None:
-            on_mesh(cxy[0], cxy[1], mat_top, 6.0 if mat_top in ("mp_road_asphalt", "mp_path_paved", "mp_sidewalk", "mp_hard_asphalt") else 1.25, top, "top")   # v3.0: the asphalt over 6 m
+            on_mesh(cxy[0], cxy[1], mat_top, ASPHALT_TILE if mat_top in ("mp_road_asphalt", "mp_path_paved", "mp_sidewalk", "mp_hard_asphalt") else 1.25, top, "top")
             on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
             if len(par):
                 on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
@@ -850,10 +859,15 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         cxy = par[0, 0]
         print("bridges: a corner between two decks closed at %d, %d" % tuple(cxy[:2]), flush=True)
         if len(top):
-            on_mesh(cxy[0], cxy[1], "mp_road_asphalt", 6.0, top, "top")
+            on_mesh(cxy[0], cxy[1], "mp_road_asphalt", ASPHALT_TILE, top, "top")
             net.deck_tops.append(top)
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
+    if ZONE and "roads" in _edges:
+        on = parapets_on([todo[i] for i in plain], net, ground, *_edges["roads"])
+        for par in on:
+            on_mesh(par[0, 0, 0], par[0, 0, 1], "mp_bridge_parapet", 1.6, par, "side")
+        print("bridges: parapets that go on along the road before the deck:", [tuple(int(v) for v in p[0, 0, :2]) for p in on], flush=True)
     for i, j in twins:                                 # v3.0: the deck between two twin decks
         med = median_geometry(todo[i], todo[j], [b["foot"] for k, b in enumerate(todo) if k not in (i, j)
                                                  and b["s"]["kind"] == "road" and b["foot"].distance(todo[i]["foot"]) < 50] if ZONE else ())
@@ -861,7 +875,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
             continue
         top, sides, foot, zf = med
         cxy = np.array(foot.centroid.coords[0])
-        on_mesh(cxy[0], cxy[1], "mp_road_asphalt" if slip_road(todo[i], todo[j]) else "mp_sidewalk", 6.0, top, "top")
+        on_mesh(cxy[0], cxy[1], "mp_road_asphalt" if slip_road(todo[i], todo[j]) else "mp_sidewalk", ASPHALT_TILE, top, "top")
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         net.deck_tops.append(top)
         if hasattr(net, "deck_feet"):
@@ -878,7 +892,7 @@ def build(net, ground, on_mesh, on_carve_min, xs, ys, exclude=None, surface=None
         top, sides, par = survey_geometry(foot, zf, ground, kind)
         mat_top = next((b["mat_top"] for b in mine if b["s"]["kind"] == kind), mine[0]["mat_top"])
         cxy = np.array(foot.centroid.coords[0])
-        on_mesh(cxy[0], cxy[1], mat_top, 6.0 if mat_top in ("mp_road_asphalt", "mp_path_paved") else 1.25, top, "top")
+        on_mesh(cxy[0], cxy[1], mat_top, ASPHALT_TILE if mat_top in ("mp_road_asphalt", "mp_path_paved") else 1.25, top, "top")
         on_mesh(cxy[0], cxy[1], "mp_road_wall", 1.6, sides, "side")
         if len(par):
             on_mesh(cxy[0], cxy[1], "mp_bridge_parapet", 1.6, par, "side")
@@ -1002,6 +1016,81 @@ def no_stubs(todo, ground):
         q["b"]["joins"][q["side"]][q["a"]:q["c"]] = True
         out += 1
     return out
+
+
+def parapets_on(todo, net, ground, lx, lt, lp, roads):
+    """The parapet of a deck along a lower road goes on with the road before the deck, on the border of the two, until the lower one is
+    less than ON_DROP m below (Lugano Sud: 9 m of a ledge up to 0.9 m stood open between the deck and the survey's wall).
+    It comes down to ON_LOW m at its end. [triangles] of each."""
+    at = {}
+    for s in net.segs:
+        if s["kind"] == "road" and not s["bridge"] and s["n"] >= 3:
+            for e in (0, 1):
+                at.setdefault(s["nodes"][-e], []).append((s, e))
+    out = []
+    for b in todo:
+        if b["s"]["kind"] != "road" or b.get("beside") is None or b.get("top") is None:
+            continue
+        sd = np.r_[0, np.cumsum(np.linalg.norm(np.diff(b["P"], axis=0), axis=1))]
+        no = _either(b.get("no_parapet"), b.get("joins"))
+        for side, sign in ((0, 1.0), (1, -1.0)):
+            D = b["P"] + b["N"] * _side(b, sign) * sign
+            runs = parapet_runs(b["z"], _low(b["beside"], side, ground(D[:, 0], D[:, 1])), sd, None if no is None else no[side])
+            for end in (0, 1):
+                i, j = (-1, -2) if end else (0, 1)
+                if not any((c == len(D)) if end else (a == 0) for a, c in runs) or not np.isfinite(b["beside"][side][i]):
+                    continue
+                way = (b["P"][i] - b["P"][j]) / max(np.linalg.norm(b["P"][i] - b["P"][j]), 1e-9)
+                for s, e in at.get(b["s"]["nodes"][-end], []):
+                    k = np.arange(s["first"], s["first"] + s["n"])[::-1 if e else 1]
+                    P = np.column_stack([net.x[k], net.y[k]])
+                    arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+                    P, k = P[arc < ON_ROAD], k[arc < ON_ROAD]
+                    if len(P) < 3 or np.linalg.norm(P[0] - b["P"][i]) > 0.5 or (P[1] - P[0]) @ way < 0.9 * np.linalg.norm(P[1] - P[0]):
+                        continue
+                    T = np.gradient(P, axis=0)
+                    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-9)
+                    n0 = np.column_stack([-T[:, 1], T[:, 0]])
+                    n0 = n0 if n0[0] @ b["N"][i] * sign > 0 else -n0          # to the lower road
+                    w = network.step_beside(P, n0, net.z[k], network.polygon_at(P, roads), lx, lt, lp, roads)[:, 0]
+                    E = P + n0 * np.where(np.isfinite(w), w, 0.0)[:, None]
+                    z = [_road_at(net, E - n0 * 0.5), _road_at(net, E + n0 * 0.5)]      # the two carriageways at their border
+                    ok = np.isfinite(w) & (z[0] - z[1] > ON_DROP)
+                    ok[0] = True                                                          # the deck's own end
+                    m = int(np.argmin(ok)) if not ok.all() else len(ok)
+                    if m < 2:
+                        continue
+                    E, n0, h, zt = E[:m], n0[:m], np.full(m, PARAPET), z[0][:m]
+                    E[0], zt[0], h[-1] = D[i], b["z"][i], ON_LOW
+                    if np.linalg.norm(E[1] - E[0]) > 2 * network.STEP + 1.0:
+                        continue
+                    out.append(_wall(E, E - n0 * PARAPET_W, zt, h, n0))
+                    break
+    return out
+
+
+def _road_at(net, Q):
+    """The height of the road's surface at the points Q, NaN where there is none."""
+    z = np.full(len(Q), np.nan)
+    p, d = net.ptree.query(shapely.points(Q), predicate="intersects")
+    k = np.array([net.polys[int(i)]["cls"] in ("road", "strip_road") for i in d], bool)
+    if len(k) and k.any():
+        np.fmin.at(z, p[k], net.heights(Q[p[k], 0], Q[p[k], 1], d[k]))
+    return z
+
+
+def _wall(E, I, z, h, n, foot=0.3):
+    """Triangles of a low wall between its outer line E and its inner one I, h m high over z, n: out of it, its foot in the ground."""
+    up, par = np.array([0, 0, 1.0]), []
+    o, i = np.column_stack([E, z]), np.column_stack([I, z])
+    lo, hi = np.array([0, 0, foot]), np.column_stack([0 * h, 0 * h, h])
+    for a in range(len(E) - 1):
+        c = a + 1
+        par += [_quad(o[a] - lo, o[c] - lo, o[c] + hi[c], o[a] + hi[a], np.r_[n[a], 0.0]),
+                _quad(i[a] - lo, i[c] - lo, i[c] + hi[c], i[a] + hi[a], np.r_[-n[a], 0.0]),
+                _quad(o[a] + hi[a], o[c] + hi[c], i[c] + hi[c], i[a] + hi[a], up)]
+    par.append(_quad(o[-1] - lo, i[-1] - lo, i[-1] + hi[-1], o[-1] + hi[-1], np.r_[E[-1] - E[-2], 0.0]))
+    return np.concatenate(par)
 
 
 def twin_pairs(todo):

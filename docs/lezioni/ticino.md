@@ -3966,4 +3966,10 @@ whole. The same fault made the ramp of Paradiso (`lugano_corsie`, mended by hand
   in `network.measure_width`: 197 stations changed and not the bridge, whose line is a one-way one (`carriageways.fit`). As a limit INSIDE
   `measure` it made a width believable that had been refused as too wide (customs at Chiasso, 21 m of A2 for 13): it only narrows now.
 - `lugano_corsie` on a zone built with this finds only slivers of the lower road at Paradiso and cut them, with a second parapet: `Ramp.LEAST` (5 m2).
-- Left: north of the deck at Lugano Sud (5376, -334 to -343) the step of 0.3-0.9 m to the lower road has no wall for 9 m.
+- `parapets_on`: the parapet goes on with the road before the deck, on the border of the two roads, while the lower one is 0.3 m below or more, and
+  comes down to 0.25 m at its end (9 m at Lugano Sud, a ledge of up to 0.9 m stood open there; 2 m at Paradiso; none in ti_2_m3).
+- `parapet_runs`: no gap of up to 8 m where the drop is still over 0.3 m (0.55 m between two of 0.8 had left 4 m open on the other side of Paradiso).
+- The asphalt changed its grain in a straight line where the deck begins (same picture, overlooked in the first report): the decks repeated the
+  texture every 6 m, the roads every 4 (`italy_mats.ASPHALT_TILE` since v3.0; bridges.py kept a 6.0 of its own). Now one constant, so the
+  texture also runs on without a joint. Shared code: every bridge of the Malcantone and the Ticino has it until its next build. render3d does
+  not show it: measure metres per repeat from the texture coordinates of the shapes. Wear and tangents were the same on both sides.
