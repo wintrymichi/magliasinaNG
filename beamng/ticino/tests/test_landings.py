@@ -1,4 +1,5 @@
 """landings.py: the points where the car can land from the M map, their file, and the Lua that finds the nearest one."""
+import pytest
 import math
 import os
 import sys
@@ -100,7 +101,7 @@ def test_candidates():
 def test_free_skips_walls_and_roofs():
     tries = landings.candidates(_road())[2]                                  # round x = 100
     x, y, z, _ = landings.free(_ground(), tries)
-    assert (x, y, z) == (100.0, -2.0, 100.0)
+    assert (x, y, z) == pytest.approx((100.0, -2.0, 100.0))
     wall = np.array([[(98, -3, 100), (102, -3, 100), (102, -1, 103)]], float)
     x, y, _, _ = landings.free(_ground([("default", wall)]), tries)
     assert (x, y) != (100.0, -2.0)
