@@ -93,3 +93,4 @@
 2026-12-28T22:33:02Z Lugano, and two whose checkout hung (ti_2_0, ti_m1_m1)
 2026-12-29T00:20:42Z ti_1_m2 built whole again (A2 Capolago-Maroggia)
 2026-12-29T01:56:43Z the game's own trees, station of Locarno, sights, races of the Malcantone: all 87 zones and the base
+2026-12-29T07:42:47Z five zones without the ledge at a side road of a bridge (mouth_ramps), no base
