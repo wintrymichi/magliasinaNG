@@ -3867,3 +3867,33 @@ A player drove the whole map without meeting one place made by hand: the spawn l
 - The road's surface is not only in /shapes/roads: a tunnel brings its own (ti_1_6 9033, 46721).
 - Asset ids of the draft change while zones are swapped: a download by an id from an hour ago gave 404, the script went on with an empty folder and wrote "0 changed" for the zone.
   Ask for the id just before each download, and count a zone without `main/` as failed.
+
+## The car to any point of the M map (`landings.py`, `ticino/landings.lua`, base only, 2026-12-29; tests and a browser, not seen in the game)
+michi: "poter trasportarti dove vuoi, non solo nei landmark". A click on the bare map did nothing before; now it marks the nearest road and one button takes the car there.
+- The AI roads are kept out of the game's map (stream.AI_MAP false) and `roads.bin` has no heights, so the game cannot find a safe place by itself. `landings.py make BASE TAG`
+  does it beforehand: about every 40 m of every road a lane that passes `spawns.check` with nothing over it (no tunnel, house or deck), frozen in
+  `dati/landings.bin`. `region_base.py` drops the points that are no longer on an AI road ("landings of the M map: n of m still on a road" in the log).
+- Run `make` again after new roads or new houses beside a road: the base does not look at the collision cells again.
+- Why every point is checked: of 700 random lane points along the AI roads 21% had a wall, post or tree in the car's box (0.5 m margin). The nearest point of
+  the road's line is not good enough.
+- The heights of the AI roads are within 0.33 m of the surface (700 points); the file keeps the surface's own.
+- Thousands of small range reads would take hours: read a zone's cells in the order of the zip (`header_offset`), then the 4 MB buffer serves most of them.
+- A car looks along its -y: `quatFromDir(-direction, up)` for `spawn.safeTeleport`; a SpawnSphere's rotation needs `quat(0, 0, 1, 0) *` first.
+
+## Real woods to 2 tiles, joined woods and lone trees beyond (2026-12-29, with pipeline step `one_tree`)
+
+- Rings 0-2 whole; the woods of rings 3 and 4 are the canopy (fartrees.py), which now starts at 0.8-1.1 km instead of ~1.5 km. Counted on the released
+  tiles, live trees round the car: Lugano 18,042 -> 17,187, Bellinzona 24,942 -> 16,701, Magliaso-Pura 27,704 -> 21,847, Faido 43,295 -> 31,831, Bosco Gurin
+  51,237 -> 37,905. Not yet seen in the game.
+- First version: forest.RADIUS 2 and nothing beyond. The canopy stands only for woods, so the gardens and avenues of
+  the plains would have lost their trees from 1 km on. (The render that showed it, Caslano, was made with the rows of ti_0_0 alone, without the zone beside it: bald
+  for that reason too. Take every zone in view.) Now the slice marks the trees that stand alone (fartrees.mark_single: yaw + 1080, the same turn, so older readers do not notice) and
+  forest.lua keeps them (share SINGLE) in ring 3, 30 % of them in ring 4. All of them in ring 4 too gave more trees than before in the plain of Agno.
+- A slice made before has no marks: rings 3 and 4 then show no tree at all outside the canopy. Slices, base and Lua go out together.
+- Checked on ti_0_m2 (532,063 far trees): the whole region_slice.py and region_base.py before and after: 42 scene objects both, 222,117 forest rows both, 99 -> 103 item
+  types, no row without its type, canopy 673,314 -> 675,804 triangles. `region_base.py --slices` still takes the zone's small files from the release: for a zone changed by hand put its
+  managedItemData.json into <cache>/src/<zone>/ first, else the new types look missing.
+- forest.made says yes only when the woods of a tile are there, else the canopy would go while only its lone trees stand.
+- The canopy measures the crowns by the models' boxes x CROWN. Our far models' boxes were wider than their crowns' nominal size, the game's chosen for a
+  tree are exactly as wide: with 0.6 the woods of ti_0_0 lost 41 % of the far trees' crown area. CROWN_FAR 0.78 for `far_<model>`: wood vertices 264,200 -> 264,629.
+- tests/forest_behind.lua sets the old shares itself: it needs full outer rings to fill the pool.

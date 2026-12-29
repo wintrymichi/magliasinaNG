@@ -88,3 +88,17 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
 - Malcantone, yellow shop building at Magliaso (1688, -732): a row of 14 fan palms on its low roof looked planted in pots, so the step seemed wrong to
   take them. It is not: the "pots" are the skylights of edifici_mcd, the palms had their feet on the ground 3.7 m under the solid roof. Compare the
   foot of a tree with the ground and the roof before judging a render.
+
+## One kind of tree (2026-12-29, step `one_tree`; michi: "un solo tipo di albero con lod")
+
+- The far trees (`far_broad_*`, `far_narrow_*`, `far_fir_*`: our own drawn models) become items of the game's tree models, one for one, same place and
+  height, as types `far_<model>` with `collidable` false. Malcantone nightly v3.7: 584,331 trees, 7 s; ti_0_0: 579,144, 7 s. Total items unchanged.
+- **Not measured in the game.** The triangles and the detail sizes of the game's trees are only in the game's files. What is known: within 300 m of a
+  tree by a road the Malcantone now has twice the game's trees (median 867 -> 1,808), and up to v2.2 woods that dense within 150 m of
+  the roads made the hairpins slow (CHANGELOG v2.3). If the nightly is slow in the woods, take `one_tree` out of the Malcantone's swap line first.
+- First choice of models was wrong for 8,202 low firs and small trees: "wider than the tree" weighed less than "outside the scale range", so firs of
+  8-10 m got the broad `tree_douglasfir_small_b`, up to 2.7 m wider under 4 m of height. Now a narrower model a little out of range wins.
+- To check in the game: that `"collidable": false` in managedItemData.json is read (the streamer sets the same field by Lua, which works). If it is not, the Malcantone
+  loads half a million trunks more into its collision: a longer load and trees one can hit far from the roads.
+- `canopy.check` cannot read a finished level (.cdae: UnicodeDecodeError); it is for the build. For a finished level compare the crowns' reach instead.
+- A new item type needs: `canopy.model_sizes` (else trees_off_houses skips it silently), `fartrees.Types` and `zones/ticino_plan.json`.

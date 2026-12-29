@@ -267,10 +267,11 @@ STEPS = {
     "citta": step(False, after=["*", "perf_race"]),
     "under_decks": step(True, after=["*", "lane_clear", "citta"]),
     # "acqua": step(True, after=["*", "perf_race", "citta"]),
-    "trees_off_houses": step(True, after=["*", "perf_race", "citta", "under_decks"]),
+    "one_tree": step(True, after=["*", "far_trees", "perf_race"]),
+    "trees_off_houses": step(True, after=["*", "perf_race", "citta", "under_decks", "one_tree"]),
     "entrance_signs": step(True, after=["*", "perf_race", "citta"]),
     "zone_names": step(True, after=["*", "perf_race", "citta", "entrance_signs"]),
-    "textures_dds": step(True, after=["*", "perf_race", "perf_atlas", "trees_off_houses", "entrance_signs", "dirt_roads", "zone_names"]),
+    "textures_dds": step(True, after=["*", "perf_race", "perf_atlas", "one_tree", "trees_off_houses", "entrance_signs", "dirt_roads", "zone_names"]),
 }
 
 

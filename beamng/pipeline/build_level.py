@@ -1264,6 +1264,7 @@ FINISH = [
     ("under_decks", "under_decks", "under_decks_step", {"report": True}),   # Ticino zones only: no roof out of the deck of a bridge above it (after citta, on the finished level)
     # off (michi, 2026-12-28: "lascia perdere l'acqua intanto"); with it finish_guard.STEPS, water.THICK 16 and beamng/swap/all_lines.txt:
     # ("acqua", "acqua", "acqua_step", {"report": True}),    # water to drive into: Rivers in the beds, lakes with a deep volume, water in the small lakes
+    ("one_tree", "one_tree", "one_tree_step", {"report": True}),   # 2026-12-29: the far trees in the game's own models (before trees_off_houses, which looks at their crowns)
     ("trees_off_houses", "trees_off_houses", "trees_off_houses_step", {"report": True}),   # 2026-12-28: no tree in a house, no crown deep in one (after every step that builds houses)
     ("entrance_signs", "entrance_signs", "entrance_signs_step", {"report": True}),   # Ticino zones only: where each motorway entrance leads, on the roads before it and at the fork
     ("dirt_roads", "dirt_roads", "dirt_roads_step", {"report": True}),   # 2026-12-28: gravel and earth roads with wheel tracks, grass, leaves (on the finished level)

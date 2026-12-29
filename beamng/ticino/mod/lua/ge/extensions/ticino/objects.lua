@@ -1544,7 +1544,7 @@ end
 -- Each set has two levels, in blocks of B x B tiles (1,536 m; stream.json farTrees2Tiles / farBld2Tiles):
 --   fine   (<dir>/t_<x>_<y>.cdae, b_<x>_<y>.cdae: one per 384 m tile): every tile of the blocks within <P>_BLOCKS0 of
 --          the car's block, except the tiles inside the set's inner radius <P>_INNER (the Forest's rings, stream.lua
---          sets forest.RADIUS; the streamed houses' radius);
+--          sets forest.woods(); the streamed houses' radius);
 --   coarse (<dir>/l2_<bx>_<by>.cdae, one per block): the blocks beyond, out to <P>_RADIUS tiles (settings "treeKm",
 --          "bldKm").
 --   coarser (<dir>/l<k>_<i>_<j>.cdae, k = 3..5, blocks of 2^k tiles: 3, 6 and 12 km; stream.json farBldL, the far
@@ -1565,7 +1565,7 @@ M.FAR_TREESL_FILE = '/levels/%s/fartrees/l%d_%d_%d.cdae'   -- coarser levels (k 
 M.FAR_TREES_RADIUS = 40     -- tiles (Chebyshev) of far trees round the car's tile (settings "treeKm"); 0: none
 M.FAR_TREES_BLOCKS0 = 2     -- blocks (Chebyshev) round the car's block with fine far trees
 M.FAR_TREES_FINE_MAX = 12   -- tiles of fine far trees at most when the base has no coarse ones
-M.FAR_TREES_INNER = 4       -- tiles that have the real Forest (stream.lua: forest.RADIUS)
+M.FAR_TREES_INNER = 2       -- tiles that have the real Forest (stream.lua: forest.woods)
 M.FAR_TREES_HOLD_MS = 20000
 M.FAR_TREES_MIN_MS = 1     -- of every stepFar call, whatever the far ground took
 M.forestMade = nil          -- function(key): true once the Forest shows tile key (stream.lua: forest.made)

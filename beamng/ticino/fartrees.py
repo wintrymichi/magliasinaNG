@@ -49,6 +49,8 @@ L2_TILES = 4                # tiles along a coarse tile's edge (1,536 m)
 COARSE = 2                  # fine squares along a coarse square's edge (24 m)
 MIN_H = 5.0                 # m: shorter items are no far tree
 CROWN = 0.6                 # crown radius / bounding-box half width (the boxes are wider than the leaves)
+CROWN_FAR = 0.78            # the same of the far_<model> trees (one_tree.py): their boxes are as wide as the measured crown, not wider
+                            # (with 0.6 the woods of ti_0_0 lost 41 % of their crown area and the canopy got holes; 0.78 gives it back)
 COVER_MIN = 0.22            # crown cover of the box round a vertex: under it, no canopy
 COVER_FULL = 0.55           # over it the canopy has the trees' full height (in between it is lower, LOW at COVER_MIN)
 LOW = 0.45
@@ -92,12 +94,12 @@ class Types:
         self.kind = np.zeros(n, np.int64)
         self.use = np.zeros(n, bool)
         for i, t in enumerate(names):
-            b = by_name.get(t)
+            b = by_name.get(t) or by_name.get(re.sub(r"^far_", "", t))     # far_<model>: the shape of <model> (one_tree.py)
             if b is None or SKIP.search(t):
                 continue
             (x0, y0, _), (x1, y1, z1) = b
             self.h[i] = z1
-            self.r[i] = CROWN * max(abs(x0), abs(x1), abs(y0), abs(y1))
+            self.r[i] = (CROWN_FAR if re.match(r"far_(tree|holm)_", t) else CROWN) * max(abs(x0), abs(x1), abs(y0), abs(y1))
             self.kind[i] = kind_of(t)
             self.use[i] = True
 
@@ -119,6 +121,45 @@ def trees(rows, types, x0, y0):
     if not len(R):
         return None
     return np.stack([R[:, 1] - x0, R[:, 2] - y0, R[:, 3], H, types.r[t] * R[:, 5], types.kind[t]], 1).astype(np.float32)
+
+
+SINGLE_YAW = 1080            # degrees added to the yaw of a tree that stands alone: the same turn, a mark for forest.lua
+
+
+def mark_single(tiles, names, origin, tile_m):
+    """Mark in the rows of tiles {(cx, cy): rows} the trees the canopy does not stand for: MIN_H and more, with fewer than three of
+    the corners of their 12 m cell in the wood (canopy(): gardens, avenues, the edge of a wood). forest.lua keeps them in the rings
+    whose woods are the canopy. A tile's neighbours of another zone are not seen: along a zone's border a few more are marked.
+    Returns (marked, trees of MIN_H)."""
+    types, step, M = Types(names), tile_m / K, 2
+    pos = {}
+    for (cx, cy), rows in tiles.items():
+        t = trees(rows, types, origin[0] + cx * tile_m, origin[1] + cy * tile_m)
+        if t is not None:
+            pos[(cx, cy)] = t
+    marked = total = 0
+    for (cx, cy), rows in tiles.items():
+        if (cx, cy) not in pos:
+            continue
+        near = [pos[(cx + i, cy + j)] + np.array([i * tile_m + M * step, j * tile_m + M * step, 0, 0, 0, 0], np.float32)
+                for j in (-1, 0, 1) for i in (-1, 0, 1) if (cx + i, cy + j) in pos]
+        st = cell_stats(np.concatenate(near), K + 2 * M, step)
+        n, area = box(st["n"], 2), box(st["area"], 2)                    # [i, j]: the corner between cells i, i + 1
+        wood = (np.minimum(1.0, area / (2 * step) ** 2) >= COVER_MIN) & (n >= MIN_TREES)
+        w = wood.astype(np.int8)
+        corners = np.pad(w[1:, 1:] + w[:-1, 1:] + w[1:, :-1] + w[:-1, :-1], 1)          # of cell i, j
+        for r in rows:
+            t = int(r[0])
+            if not types.use[t] or types.h[t] * r[5] < MIN_H:
+                continue
+            total += 1
+            c = int((r[1] - origin[0] - cx * tile_m) // step) + M
+            q = int((r[2] - origin[1] - cy * tile_m) // step) + M
+            if corners[min(max(q, 0), K + 2 * M - 1), min(max(c, 0), K + 2 * M - 1)] < 3:
+                if r[4] < 1000:
+                    r[4] = round(r[4] + SINGLE_YAW, 1)
+                marked += 1
+    return marked, total
 
 
 def noise(gx, gy):

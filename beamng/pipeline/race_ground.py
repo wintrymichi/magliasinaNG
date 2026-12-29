@@ -8,7 +8,9 @@ asphalt. This step, on the finished level:
 
 1. adds every mission of dati/missions the level does not have. They are the very files of the route in the leaderboards
    and in the level of its own (cronoscalata.py), not a route worked out again on today's AI roads: other checkpoints would
-   make the server (classifiche/worker/src/routes.json) refuse the runs. A mission the level has stays as it is;
+   make the server (classifiche/worker/src/routes.json) refuse the runs. A mission the level has stays as it is, unless its
+   route is another one (races.py worked it out again on new AI roads): then the files of dati/missions take its place. The
+   Ticino takes the same files (ticino/races.py SHARED), so a time trial is the same in both maps;
 2. puts the checkpoints AI_LIFT m over the drawn surface under them, and the start and recovery positions LIFT m over
    that, as races.py does. x and y never change, nor a height that is right within SAME m. The surface is the road face nearest in height (a bridge, or the road under it), at most
    REACH m away; where there is no road face, the terrain; where there is neither, the position keeps its height.
@@ -31,12 +33,22 @@ UP = 0.5                     # z of the normal of a face one drives on, at least
 NOT_ROAD = ("mp_wear", "mp_road_wall", "mp_bridge_parapet", "mp_hard_bank", "mp_road_paint")
 
 
+def route(path):
+    """x and y of every checkpoint and start position: what makes a route (the heights follow the level's roads)."""
+    with open(path, encoding="utf-8") as f:
+        r = json.load(f)
+    return [[round(v, 2) for v in o["pos"][:2]] for k in ("pathnodes", "startPositions") for o in r[k]]
+
+
 def add_missing(base, src):
-    """The ids of the missions of src copied into base (<root>/gameplay/missions/<level>/timeTrial)."""
+    """The ids of the missions of src copied into base (<root>/gameplay/missions/<level>/timeTrial): the ones it lacks and
+    the ones that run another way there."""
     new = []
     for d in sorted(glob.glob(os.path.join(src, "*", ""))):
         rid = os.path.basename(os.path.dirname(d))
-        if not os.path.exists(os.path.join(base, rid, "race.race.json")):
+        have = os.path.join(base, rid, "race.race.json")
+        if not os.path.exists(have) or route(have) != route(os.path.join(d, "race.race.json")):
+            shutil.rmtree(os.path.join(base, rid), ignore_errors=True)       # never write into a hard-linked file
             shutil.copytree(d, os.path.join(base, rid), dirs_exist_ok=True, copy_function=shutil.copyfile)
             new.append(rid)
     return new

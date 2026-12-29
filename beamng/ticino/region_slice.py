@@ -181,6 +181,10 @@ def main():
         lowered = teeth.lower_forest(H0, s, ftiles)
         teeth_stats["forest_items_lowered"] = lowered
         log("forest items lowered with the terrain:", lowered)
+    import fartrees
+    single, high = fartrees.mark_single(ftiles, plan["forestTypes"], [grid.x0, grid.y0], grid.C * grid.sq)
+    stats["trees_alone"] = single
+    log("trees that stand alone, kept beyond the real woods:", single, "of", high)
     for (cx, cy), rows in ftiles.items():
         with wopen(os.path.join(dst, "tiles", f"t_{cx}_{cy}.trees.json"), "w") as f:
             json.dump(rows, f, separators=(",", ":"))

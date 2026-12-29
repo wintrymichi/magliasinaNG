@@ -124,6 +124,7 @@ def model_sizes():
         lo, hi = np.array(v[0], float), np.array(v[1], float)
         out[os.path.splitext(os.path.basename(k))[0]] = (hi[2] - max(lo[2], -0.5), 0.25 * ((hi[0] - lo[0]) + (hi[1] - lo[1])),
                                                          0.5 * (hi[0] - lo[0]), 0.5 * (hi[1] - lo[1]))
+    out.update({"far_" + n: v for n, v in out.items() if n.startswith("tree_") or n == "holm_oak"})   # one_tree.py: the same shapes
     return out
 
 

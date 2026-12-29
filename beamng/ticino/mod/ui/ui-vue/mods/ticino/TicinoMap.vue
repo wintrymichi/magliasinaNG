@@ -55,6 +55,18 @@
         </svg>
         <div class="label" v-if="r.named">{{ r.label }}</div>
       </div>
+      <!-- a point touched anywhere on the map: the nearest road, where the car can go -->
+      <template v-if="spotScreen">
+        <svg v-if="spotScreen.far" class="lines" :width="w" :height="h">
+          <line class="reach" :x1="spotScreen.tx" :y1="spotScreen.ty" :x2="spotScreen.x" :y2="spotScreen.y" />
+        </svg>
+        <div class="here" :style="{ left: spotScreen.x + 'px', top: spotScreen.y + 'px' }">
+          <div class="ring"></div>
+          <button class="start" :class="{ below: spotScreen.y < 90 }" @mousedown.stop @dblclick.stop @click.stop="goHere">
+            Take the car here<small v-if="spotScreen.far">the nearest road, {{ spotScreen.far }} away</small>
+          </button>
+        </div>
+      </template>
       <div v-if="finish" class="finish" :style="{ left: finish.x + 'px', top: finish.y + 'px' }"></div>
       <!-- the car -->
       <div v-if="carScreen" class="car" :style="{ left: carScreen.x + 'px', top: carScreen.y + 'px' }">
@@ -169,7 +181,7 @@
     <div v-if="msg" class="msg">{{ msg }}</div>
     <div class="bottom">
       <span class="scale"><i :style="{ width: scale.px + 'px' }"></i>{{ scale.text }}</span>
-      <span>Click a star for a place made by hand, a race flag or a town to take the car there. Drag to move, wheel to zoom, M or Esc to close.</span>
+      <span>Click anywhere to take the car there; a star is a place made by hand, a flag a race. Drag to move, wheel to zoom, M or Esc to close.</span>
       <span class="credits">{{ info && info.credits }}</span>
     </div>
   </div>
@@ -354,8 +366,9 @@ const raceGroups = computed(() => {
   const q = norm(query.value.trim())
   const list = races.value.filter(r => !q || norm(r.label).includes(q))
   return [
-    { kind: "climb", title: "Hill climbs", list: list.filter(r => r.kind === "climb") },
-    { kind: "rally", title: "Rally stages", list: list.filter(r => r.kind === "rally") },
+    { kind: "malcantone", title: "Malcantone", list: list.filter(r => r.malcantone) },
+    { kind: "climb", title: "Hill climbs", list: list.filter(r => !r.malcantone && r.kind === "climb") },
+    { kind: "rally", title: "Rally stages", list: list.filter(r => !r.malcantone && r.kind === "rally") },
   ].filter(g => g.list.length)
 })
 const raceLines = computed(() => races.value.map(r => ({
@@ -438,6 +451,7 @@ function zoomBy(f) { zoomAround((w.value + SIDE) / 2, h.value / 2, f) }
 function onWheel(e) { zoomAt(e, e.deltaY < 0 ? 1.25 : 0.8) }
 function onDown(e) {
   if (e.button !== 0) return
+  spot.value = null
   picked.value = pickedSight.value = null
   tourOpen.value = false
   drag = { x: e.clientX, y: e.clientY, v: { ...view.value } }
@@ -449,7 +463,11 @@ function onMove(e) {
   const v = drag.v
   view.value = clampView({ x: v.x - (e.clientX - drag.x) * v.mpp, y: v.y + (e.clientY - drag.y) * v.mpp, mpp: v.mpp })
 }
-function onUp() {
+function onUp(e) {
+  if (drag && e && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 6) {
+    const r = viewEl.value.getBoundingClientRect()
+    touch(toWorld(e.clientX - r.left, e.clientY - r.top))
+  }
   drag = null
   window.removeEventListener("mousemove", onMove)
   window.removeEventListener("mouseup", onUp)
@@ -474,6 +492,33 @@ function go(p) {
     if (!r || !r.ok) msg.value = (r && r.error) || "Failed"
   })
 }
+// a touch on the bare map: the game finds the nearest free lane (landings.lua), the button takes the car there
+const spot = ref(null)
+let touches = 0
+function touch(t) {
+  const n = ++touches
+  msg.value = ""
+  engineLua(`ticino_worldmap and ticino_worldmap.uiNear(${t.x.toFixed(1)}, ${t.y.toFixed(1)}) or nil`, r => {
+    if (n !== touches || !r) return
+    if (r.ok) spot.value = { x: r.x, y: r.y, d: r.d, tx: t.x, ty: t.y }
+    else msg.value = r.error || ""
+  })
+}
+const spotScreen = computed(() => {
+  const p = spot.value
+  if (!p) return null
+  const s = toScreen(p.x, p.y), t = toScreen(p.tx, p.ty)
+  const far = p.d < 100 ? "" : p.d < 950 ? Math.round(p.d / 50) * 50 + " m" : (p.d / 1000).toFixed(1) + " km"
+  return { x: s.x, y: s.y, tx: t.x, ty: t.y, far }
+})
+function goHere() {
+  const p = spot.value
+  if (!p) return
+  msg.value = "Travelling there..."
+  engineLua(`ticino_worldmap and ticino_worldmap.uiGoTo(${p.x.toFixed(1)}, ${p.y.toFixed(1)}) or nil`, r => {
+    if (!r || !r.ok) msg.value = (r && r.error) || "Failed"
+  })
+}
 function goFirst() {
   if (!query.value.trim()) return
   const first = foundSights.value.find(p => p.name)
@@ -487,7 +532,8 @@ function onKey(e) {
     if (e.key === "Escape") query.value = ""
     return
   }
-  if (e.key === "Escape" && (picked.value || pickedSight.value || tourOpen.value)) {
+  if (e.key === "Escape" && spot.value) spot.value = null
+  else if (e.key === "Escape" && (picked.value || pickedSight.value || tourOpen.value)) {
     picked.value = pickedSight.value = null
     tourOpen.value = false
   }
@@ -624,6 +670,7 @@ onUnmounted(() => {
 .group { display: flex; align-items: center; gap: 8px; padding: 10px 16px 4px; font-size: 13px; font-weight: 700; color: #aeb7be; }
 .chip { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .chip.climb { background: var(--climb); }
+.chip.malcantone { background: var(--accent); }
 .chip.rally { background: var(--rally); }
 .chip.sight { background: var(--sight); }
 .drive { display: flex; align-items: center; gap: 8px; margin: 4px 12px; padding: 8px 10px; border-radius: 6px; cursor: pointer;
@@ -648,6 +695,14 @@ onUnmounted(() => {
 .card .kind { font-size: 13px; font-weight: 700; }
 .card.climb .kind { color: #ff7d74; }
 .card.rally .kind { color: #74b6ff; }
+.reach { stroke: #fff; stroke-width: 2; stroke-dasharray: 5 5; opacity: 0.85; }
+.here { position: absolute; width: 0; height: 0; z-index: 6; }
+.here .ring { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; box-sizing: border-box; border: 4px solid #ff7a1a; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45); }
+.here .start { position: absolute; height: auto; bottom: 18px; left: 0; width: auto; margin: 0; transform: translateX(-50%); padding: 8px 14px; white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+.here .start.below { bottom: auto; top: 18px; }
+.here small { display: block; font-weight: 400; font-size: 11px; }
 .picture { display: block; width: calc(100% + 32px); margin: -14px -16px 12px; border-radius: 9px 9px 0 0; }
 .ctext { font-size: 13px; line-height: 18px; color: #c3cad0; }
 .facts + .ctext { margin-top: 8px; }

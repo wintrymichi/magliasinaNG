@@ -60,7 +60,7 @@ the places made by hand come first in the spawn list, then every village and tow
 **Map (M).** In the level ticino the M key (and the pause menu's Map) opens a map of the whole of Ticino instead of
 the stock big map, which only showed the 3 km of terrain loaded round the car. Drag to move, wheel or +/- to zoom,
 "Car" centres the car, "All" shows everything; type a place in the search box or click a place on the map and
-the car goes there. The hill climbs and rally stages stand on it with their routes (the game pauses while the map is open; M or Esc closes it). The spawn points carry the names of
+the car goes there. A click anywhere else marks the nearest road, and the button there takes the car to it. The hill climbs and rally stages stand on it with their routes (the game pauses while the map is open; M or Esc closes it). The spawn points carry the names of
 the real villages and places near them (swissNAMES3D), sorted by name, in the map and in the game's spawn list.
 
 In packs mode the **first start** after an install mounts about 600,000 new files: the game can show "not responding" for one or
@@ -70,7 +70,8 @@ driving, run the warm-up (below, "How it works").
 
 ### Hill climbs and rally stages
 
-Twelve hill climbs (Monte Brè, Monte Ceneri, Tremola, Alpe di Neggia, Bosco Gurin...) and the stages of the Rally del Ticino since
+All five time trials of the Malcantone map (Magliaso - Pura, Penudria, Astano - Banco, the village loop, Novaggio - Aranno), the very same
+and with the same leaderboards, twelve hill climbs more (Monte Brè, Monte Ceneri, Tremola, Alpe di Neggia, Bosco Gurin...) and the stages of the Rally del Ticino since
 2002 (Valcolla, Isone, Penz, Nara...). Open the map with M: every race is on it, its route and a flag at the start. Click the flag, or **Go** in the list on the
 left, and the car goes to the start; a click on a race's name shows its route, length and climb. Drive onto the circle and the game offers the race. The launcher starts the game right there (tab Hill climbs, Ticino). Finished runs are kept in
 `settings/magliasina/tempi.json` for the online leaderboards. How they are made: `races.py`.
@@ -111,7 +112,7 @@ when the level starts:
 | `terMode` | `window` (default), `pieces` | not tried in the game yet. `window`: the one terrain block that follows the car is also what is drawn. `pieces`: that block is only the ground the car drives on, and the drawn terrain is a grid of small blocks round the car, at most one made or moved a frame |
 | `terPiece` | `256` (default), `128`, `512` | with `terMode` `pieces`: samples a side of a drawn block (5 x 5 of 384 m, 9 x 9 of 192 m, 3 x 3 of 768 m). The other fields of `terpieces.lua` go in `"pieces": {...}` |
 | `viewKm` | `60` (default; `light` preset 25), `0` = the level's 12 km | how far the camera sees. The base carries the far ground in coarser levels to the whole of Ticino (`farlod/`, 1.5 / 3 / 6 / 12 km tiles beyond the 6 km of far tiles, ~500 more drawn tiles): without them in the base nothing changes |
-| `treeKm` | `15` (default, 40 tiles; `light` preset 9), `0` = none | how far the woods reach. Up to ~1.5 km the trees are the game's Forest; beyond it, from the base's `fartrees/`: static shapes of tree clumps drawn from the Malcantone's far trees, one per 384 m tile out to ~3-4 km and one per 1.5 km block (coarser clumps) beyond, no collision, made like the far ground, so driving adds no Forest frames for them |
+| `treeKm` | `15` (default, 40 tiles; `light` preset 9), `0` = none | how far the woods reach. Up to ~0.8-1.1 km the trees are the game's Forest (the ones that stand alone to ~1.5 km); beyond it, from the base's `fartrees/`: static shapes of tree clumps drawn from the Malcantone's far trees, one per 384 m tile out to ~3-4 km and one per 1.5 km block (coarser clumps) beyond, no collision, made like the far ground, so driving adds no Forest frames for them |
 | `fog` | `6e-5` (default), `0` = the level's 1.3e-4 | haze density with the far levels: 45 % at 10 km, 70 % at 20 km, 90 % at 40 km |
 | `bldKm` | the view distance (default: `viewKm`, 60 km; with an older base without the coarser levels 15), `0` = none | how far the houses reach. Up to ~2.3 km (6 tiles) they are the streamed buildings; beyond, from the base's `farbld/`: the same houses as plain shapes made from the level's own buildings (their roofs with plain walls, one shape per 384 m tile out to ~3-4 km; one box per house in the roof's colour, one shape per 1.5 km block, beyond), then, as far as the far ground gets coarser, blocks of 3, 6 and 12 km where the houses of each 16, 32 or 64 m cell are one box of their plan area, height and colours, each box standing on the far ground the game draws under it (never buried in a valley the coarse ground fills). No collision. A streamed house leaving the radius goes only once its far shape is there, a block that splits or merges goes only once the shapes that replace it are there, and after a jump the far shapes stand in for the streamed houses until they are made |
 | `followFreeCamera` | `true` (default), `false` | the streaming (terrain, objects, trees, far ground, far houses) follows the free camera (Shift+C) once it is more than `freeCameraAwayM` from the car. Meanwhile the game is paused, since the car's surroundings are left behind; it goes on when the camera is back near the car and the car's ground and collision are made again. Within that distance the streaming stays with the car and nothing pauses |

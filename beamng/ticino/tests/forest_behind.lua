@@ -56,6 +56,7 @@ local function start(set)
   for _, n in ipairs({ 'oak', 'tuft' }) do object(n):registerObject(n) end
   forest.SPLIT_ITEMS = 0
   forest.SHAPE_VARIANTS = 1
+  forest.RADIUS, forest.SHARE = 4, { [0] = 1.0, 1.0, 1.0, 0.25, 0.25 }   -- (the rings up to 2026-12-28: more tiles to leave behind)
   for k, v in pairs(set) do forest[k] = v end
   forest.init({ forestTiles = has, forestTypes = { 'oak', 'tuft' }, forestNear = { 1 }, cell = 256, square = 1.5,
                 origin = { 0, 0 } }, 'a', function() end)
