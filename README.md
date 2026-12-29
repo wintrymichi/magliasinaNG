@@ -107,9 +107,9 @@ Something went wrong? If the script says it did not find the mods folder, do ste
 | | |
 |---|---|
 | **Area** | all 2,812 km² of the canton and a little beyond its border, in 87 zones |
-| **Where to start** | 452 spawn points with the names of the real towns and villages |
-| **Map (key M)** | the whole canton: search a place or click on it and the car goes there |
-| **Races** | 12 hill climbs (Monte Brè, the Tremola, the Alpe di Neggia...) and 10 stages of the Rally del Ticino, started from the map or the launcher |
+| **Where to start** | on the lake front of Lugano; 38 sights and the real towns and villages are starts too |
+| **Map (key M)** | the whole canton: the sights are marked; search a place or click anywhere and the car goes there |
+| **Races** | 12 hill climbs (Monte Brè, the Tremola, the Alpe di Neggia...) and 10 stages of the Rally del Ticino, plus the five time trials of the Malcantone, started from the map or the launcher |
 | **Motorways and tunnels** | the A2 with its service areas, the Gotthard and the San Bernardino tunnels |
 | **Modelled one by one** | about fifty places: the castles of Bellinzona, Madonna del Sasso, the lake front of Lugano, Ponte dei Salti, the Verzasca dam, the airport of Agno, Bosco Gurin, the Gotthard pass... |
 
@@ -120,7 +120,7 @@ Something went wrong? If the script says it did not find the mods folder, do ste
 - No AI traffic, no online play, no Mac version.
 - Short stutters while driving, when new objects load. In the towns the last buildings appear a little after you arrive.
 - Steps of 0.3 to 1 m on a few side roads, and walls or pillars that stand a little into the lane in some smaller tunnels and underpasses.
-- Patches of earth where some dirt roads meet the asphalt, and some trees inside houses.
+- The frame rate of the version of 29 December, with new trees and the start in Lugano, has not been measured.
 
 ## The Malcantone map
 
