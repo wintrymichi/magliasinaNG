@@ -1,0 +1,9 @@
+riva|riva_ovest|-5580|19880|70|60|
+riva|riva_est|-5470|19930|80|60|
+sangottardo|collegiata|-5540|20075|70|60|
+sangottardo|sangottardo|-5520|20130|70|60|
+sempione|sempione_n|-5680|20080|70|60|
+sempione|sempione_o|-5760|20030|80|60|
+ramogna|ramogna|-5735|19835|60|50|
+ramogna|cattori|-5650|19850|70|50|
+commons|commons|-5620|19960|40|30|"Muralto" "Buildings in Muralto" "Hotels in Muralto" "Grand Hotel Locarno" "Streets in Muralto" "Viale Verbano" "search:Muralto Piazza Stazione" "search:Muralto Viale Verbano" "search:Muralto Via Stazione" "search:Muralto Via San Gottardo"

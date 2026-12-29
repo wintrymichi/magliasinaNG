@@ -152,9 +152,10 @@ class Blocco(_Palazzo):
     V, F = MANNO, MANNO.frame
     ZLO, ZHI = 284.0, 345.0
     ROOFS = {}
+    ROWS = BLOCKS                       # the table; another place is a subclass with its own (muralto_case.py)
 
     def __init__(self):
-        q = self.q = BLOCKS[self.N]
+        q = self.q = self.ROWS[self.N]
         self.WALL, self.FRONT, self.MAT = q["wall"], q["front"], q.get("mat", PLASTER)
         self.SHUT, self.SHUTTERED = q.get("shut"), ("fin", "fin_b")
         self.OPT = dict(over=q.get("over", 0.0), roof=q.get("roof", (PLASTER, GRAVEL)), cornice=q["slab"][2] if "slab" in q else (150, 146, 138))

@@ -1,0 +1,61 @@
+# Freely licensed photos (foto_libere.py) of the quarter round Locarno's station (Muralto),
+# to model it by hand (2026-12-28): zips on the DRAFT release "foto-stazione-locarno" (not public, never in git).
+# Started by beamng/verifica/stazione_locarno/foto_stamp.txt.
+name: foto stazione locarno (free photos)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-nyba7h]
+    paths:
+      - beamng/verifica/stazione_locarno/foto_stamp.txt
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: foto-stazione-locarno
+
+jobs:
+  # the release first: jobs of one matrix that each create it made two drafts with the same tag
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "$TAG (modelling only, not public)" --notes "Free photos: licence and author in the index files."
+  foto:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        n: [riva, sangottardo, sempione, ramogna, commons]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            beamng/pipeline
+            beamng/verifica/stazione_locarno
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install --progress-bar off numpy==2.4.6 requests==2.33.1 pillow==12.3.0 pyproj==3.7.2 rasterio==1.4.4
+      - name: Photos
+        working-directory: beamng/pipeline
+        env:
+          MAPILLARY_TOKEN: ${{ secrets.MAPILLARY_TOKEN }}
+          SITE_PANO_ALL: "1"
+          SITE_ALL: "1"
+          N: ${{ matrix.n }}
+        run: |
+          grep "^$N|" ../verifica/stazione_locarno/foto_posti.txt | while IFS='|' read -r _ n x y r h cats; do
+            eval "c=($cats)"
+            timeout 600 python foto_libere.py "$RUNNER_TEMP/$n" "$x" "$y" "$r" "$h" "${c[@]}" </dev/null || echo "::warning::$n failed"
+            [ -d "$RUNNER_TEMP/$n" ] || continue
+            (cd "$RUNNER_TEMP" && zip -qr0 "foto_$n.zip" "$n" && ls -la "foto_$n.zip" && gh release upload "$TAG" "foto_$n.zip" --clobber && rm -rf "$n" "foto_$n.zip")
+          done
