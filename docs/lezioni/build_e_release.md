@@ -246,3 +246,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   is on `ticino-next`.
 - **The workflow token has 1000 API requests an hour for the whole repository** (2026-12-28): the swap of 87 zones and 87 slices in the same hour used them up;
   eight slices failed with "HTTP 403: API rate limit exceeded for installation". `beamng/ticino/gh_wait.sh N` waits until N requests are left; the slices, the base and the publisher call it.
+
+### The Malcantone's textures as DDS (step `textures_dds`, 2026-12-29)
+
+- Tried on the nightly v3.7: 700 of 704 PNGs converted in 67 s with 4 processes, zip 2,023,120,096 -> 1,987,856,691 B with
+  `rezip.py`, `level_check.py` without a fault. The DDS are 884 MB unpacked instead of 263 MB of PNG, but they deflate well: no split needed.
+- Four pictures stay PNG, a side is no power of two: `t_sole_pv`, `t_manno_doghe`, `t_ponte_slabs`, `t_stz_glass`. Make new
+  pictures with sides that are powers of two.
+- It is ALWAYS the last step of the `malcantone` line. The workflow starts from the latest stable release: once a stable has DDS, a step
+  that opens a PNG of the level (dirt_roads reads its own `t_sterrata_*_o.data.png`) or names an old one no longer finds it. Read the
+  .dds then (PIL opens BC4, BC5 and BC7).
+- Not seen in the game yet: the gain at the first drive must be measured with `temp/levels/magliaso_pura` moved aside.
+- Running the whole pytest in one process beside other heavy jobs ran into my 500 s limit; `-n 4` (pytest-xdist) takes 160 s.

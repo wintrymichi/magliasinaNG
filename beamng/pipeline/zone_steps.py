@@ -40,6 +40,8 @@ ZONE_SKIP = {
     "perf_forest": "makes pair shapes out of one level's own plants; the region's forest types are one fixed list "
                    "(ticino_plan.json) shared by all zones",
     "perf_stream": "the Malcantone's own streamer; the region's is region_slice.py + ticino/stream.lua",
+    "textures_dds": "region_base.py converts the textures of the whole region (textures_dds.convert_level): the zones are "
+                    "merged by the names of their pictures",
     "perf_race": "loads the shapes along the time trials (no races, no perf_stream)",
 }
 

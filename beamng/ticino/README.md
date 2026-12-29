@@ -70,7 +70,8 @@ driving, run the warm-up (below, "How it works").
 
 ### Hill climbs and rally stages
 
-Twelve hill climbs (Monte Brè, Monte Ceneri, Tremola, Alpe di Neggia, Bosco Gurin...) and the stages of the Rally del Ticino since
+All five time trials of the Malcantone map (Magliaso - Pura, Penudria, Astano - Banco, the village loop, Novaggio - Aranno), the very same
+and with the same leaderboards, twelve hill climbs more (Monte Brè, Monte Ceneri, Tremola, Alpe di Neggia, Bosco Gurin...) and the stages of the Rally del Ticino since
 2002 (Valcolla, Isone, Penz, Nara...). Open the map with M: every race is on it, its route and a flag at the start. Click the flag, or **Go** in the list on the
 left, and the car goes to the start; a click on a race's name shows its route, length and climb. Drive onto the circle and the game offers the race. The launcher starts the game right there (tab Hill climbs, Ticino). Finished runs are kept in
 `settings/magliasina/tempi.json` for the online leaderboards. How they are made: `races.py`.
