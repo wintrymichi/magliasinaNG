@@ -212,3 +212,15 @@ Moved from the old CLAUDE.md (2026-12-21). Add new lessons on this topic here, u
   every other entry stays the same. Run on the cloud container (2 minutes with the download) it gives the same sha256 as on the
   GitHub runner, so the result can be checked before the runner is free.
 - The hill climb levels were not cut again: nothing of the map changed, only vehicles.
+
+## v3.7, the nightly of the morning as the stable version (2026-12-29)
+
+- Seven minutes from the push of `beamng/release/v3.7.json` to the public release, 5 of them for the update files (9.7 MB instead of 2 GB).
+- Pictures in the notes: link them at the commit, not at `main` (on main they are missing until the docs PR is merged). The Discord bot takes the pictures whose
+  text says "before and after" and leaves the others out as soon as there is one: write "v3.6.3 on the left, v3.7 on the right" when all of them should be shown.
+- The site is written in the page (English) and in `web/i18n/*.json`: change both with one script. A text with several links in it was missed by the first regular
+  expression; `python3 web/tools/check_i18n.py` showed it ("links differ").
+- Before the levels of the hill climbs are cut: one cut in the container (30 s) with `cronoscalata.py` on the unpacked nightly shows whether the tool reads the new files
+  (here the DDS and the game's own trees).
+- **After a release the `malcantone` line of `beamng/swap/all_lines.txt` (branch `ticino`) must lose the steps that are now in the stable zip**: the swap starts from the latest
+  stable release, and most steps may not run twice.
