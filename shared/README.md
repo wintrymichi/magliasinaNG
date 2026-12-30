@@ -8,7 +8,7 @@ published zone (levels/ticino)  +  shared/edits  ->  sync.py to-beamng  ->  chan
                                                  ->  sync.py to-godot   ->  godot/export  ->  Godot package
 ```
 
-Needs Python 3.11 or later and numpy. Tests: `python -m pytest shared/tests` (a made-up zone of 16 tiles, about 3 s, no download).
+Needs Python 3.11 or later and numpy. Tests: `python -m pytest shared/tests` (a made-up zone of 16 tiles, about 4 s, no download).
 
 ## The command
 
@@ -17,6 +17,8 @@ python shared/sync.py status        --level <map> [--package <pkg>]
 python shared/sync.py to-godot      --level <map> --level <base> --package <pkg>
 python shared/sync.py to-beamng     --level <map>
 python shared/sync.py import-beamng <changed folder> --level <map>
+python shared/sync.py from-godot    <draft> --level <map> --package <pkg>
+python shared/sync.py resolve       <edit> --keep mine|map --level <map>
 python shared/sync.py check         --level <map> --package <pkg>
 python shared/sync.py archive       --level <map>
 ```
@@ -34,7 +36,35 @@ difference); 2: it could not run and wrote nothing. `--dry-run` shows what would
 - **import-beamng** compares a changed level with the published one. The folder is either the streaming level or a zone as the
   pipeline builds it (`levels/<zone>` with `main/`, `forest/`, `theTerrain.ter`), the kind the World Editor opens; then `--base` names the
   same zone before the change.
+- **from-godot** turns the draft the editor panel writes (`draft.py` describes it) into edits: names, groups and exact numbers come from
+  the map, so that what was not touched keeps its digits. It refuses a draft made on an older map.
+- **resolve** decides a conflict: `mine` makes a new edit on the map as it is now, `map` leaves the map. The old edit goes to
+  `shared/edits/archive/` either way.
+- `--report x.json` writes the result for a program. `--assets` (or `MNG_ASSETS`) is the folder of `shared/assets/make.py`, for the exporter.
 - **archive** moves the edits the pipeline has taken over to `shared/edits/archive/`.
+
+## The panel in Godot's editor (`godot/game/addons/magliasinang/`)
+
+Open `godot/game` in Godot 4.8: the panel **MagliasinaNG** is on the right. Fill in its settings once (the map folders, the package, where the
+files for BeamNG go, the free assets, a Python with numpy). They stay in `user://magliasinang.cfg`, not in git.
+
+1. Choose a tile and press **Apri**. Every tree, lamp and bench is a node: move, turn, scale, delete (Canc), copy (Ctrl+D) with Godot's own tools,
+   undo included. The panel adds what Godot lacks: new things, replacement, a house from a `.glb`, the ground brush, notes.
+2. A piece the pipeline made (houses merged by the block, roads, walls) goes back to its place when it is dragged, and the panel says why.
+3. **Invia modifiche** lists what changed; *Procedi* saves it in `shared/edits`, writes the files for BeamNG and brings the package up to date.
+   **Aggiorna** lists the tiles the map changed; *Procedi* makes them again. **Controlla** compares the two maps and writes nothing.
+4. A conflict shows *Mostra le due versioni* (orange: the edit, blue: the map now), *Tieni la mia*, *Tieni la mappa*.
+
+The materials of a new house are given by name: `bld_*` names of the map stay, others are matched (`tetto` and `roof` become `bld_roof_coppi`, `piode`
+`bld_roof_piode`, `pietra` `bld_stone`...; the rest `bld_plaster`), and the panel says which.
+
+The opened tile is a scene in `res://zones/<zone>/edit/` (not in git); unsent changes stay in it. `godot/game/tests/panel/` drives the real editor.
+
+## In the pipeline (`beamng/pipeline/shared_edits.py`)
+
+The finish step `shared_edits` puts the edits on a zone at the end of its build, so a new build of the map keeps them. On a zone that is
+finished already: `steps=shared_edits` in `beamng/swap/list.txt` (`swap_buildings.yml`), minutes instead of hours, then the slice. The step is
+idempotent; an edit that does not fit what the build made is left out with a `::warning`.
 
 ## Identifiers (`ids.py`)
 
@@ -113,7 +143,6 @@ Roads are changed in the pipeline, because the ground, walls, paint and traffic 
 
 ## Not done yet
 
-- The pipeline step `shared_edits` with its entry in `finish_guard.STEPS` and its row in `docs/finish_steps.md`. `write_in_place` is ready for it.
 - The far view (`farlod`, `farbld`, `fartrees`, in the base) is not made again after an edit.
-- A picture of the two versions of a conflict, the index of the houses, the panel in Godot's editor.
+- The index of the houses. Neighbouring tiles are not shown beside an opened one.
 - Trying the overlay in BeamNG itself.

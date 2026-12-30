@@ -45,6 +45,12 @@
 - Rows of `t_*.trees.json` cannot carry an ID (they are plain lists) and `objects.lua` gives every unknown field of an entry to the engine. So the
   first ID of a moved thing is in a file beside them (`z/<zone>/shared_edits.json`).
 - 2.2 million forest items through numpy one by one: over 2 minutes; with plain `math` 21 s.
+- **The editor panel.** `override.cfg` does not switch on editor plugins: the panel's test runs in `godot/game_panel_test`, links to the game's
+  folders with a `project.godot` of its own. A `.glb` read with `GLTFDocument` in the editor gives `ImporterMeshInstance3D` nodes, which are
+  not drawn: they must become `MeshInstance3D`. A dock in the Inspector's slot is hidden behind its tabs: the panel has a column of its own.
+- Edits are not written in GDScript: `Vector3` has 32 bits and the package does not know the asset, group and fields of a thing. The panel writes
+  what moved, Python takes the rest from the map.
+- `shared/assets/fetch.py --help` takes `--help` for a folder and starts to download into it.
 
 ## The game (godot/game/)
 

@@ -50,6 +50,30 @@ func _look(at: Vector3, from: Vector3) -> void:
 	cam.global_transform = Transform3D(Basis(), at + from).looking_at(at)
 
 
+## The map changed on the other side: PANEL_AT and PANEL_FROM (x,y,z in the tile) are what to look at and from where.
+func _update() -> void:
+	var at := Vector3.ZERO
+	var from := Vector3.ZERO
+	var v := OS.get_environment("PANEL_AT").split_floats(",")
+	at = Vector3(v[0], v[1], v[2])
+	v = OS.get_environment("PANEL_FROM").split_floats(",")
+	from = Vector3(v[0], v[1], v[2])
+	_look(at, from)
+	await _shot("6_mappa_prima")
+	dock.update_map()
+	await _idle()
+	await _shot("7_aggiorna")
+	if dock.go.visible:
+		dock.go.pressed.emit()
+		await _idle()
+		_look(at, from)
+		await _shot("8_mappa_dopo")
+	if dock._versions.visible:
+		dock.show_versions()
+		print("PANEL: ", dock.said.text)
+		await _shot("9_due_versioni")
+
+
 func _run() -> void:
 	while EditorInterface.get_resource_filesystem().is_scanning():
 		await _wait(0.5)
@@ -65,9 +89,8 @@ func _run() -> void:
 	var root: Node3D = dock.tile_root()
 	print("PANEL: ", dock.said.text, " nodes ", root.get_node("Alberi_e_arredo").get_child_count(), " in ", Time.get_ticks_msec() - t0, " ms")
 	print("PANEL: untouched, changes: ", MngTile.count(MngTile.draft(root)))
-	if OS.get_environment("PANEL_DO") == "check":
-		dock.check()
-		await _idle()
+	if OS.get_environment("PANEL_DO") == "update":
+		await _update()
 		get_tree().quit()
 		return
 	var ground: MngGround = root.get_node("Terreno")
