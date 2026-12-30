@@ -341,6 +341,7 @@ func use_car(s: CarSpec, paint: Color) -> void:
 		car.fit(s)
 		if body.has_method("fit"):           # a body of its own for each car
 			body.call("fit", s)
+			camera.eyes = body.eyes()
 	body.repaint(paint)
 	menu.cars.show_car(s, paint)
 	if get_tree().current_scene == self:
