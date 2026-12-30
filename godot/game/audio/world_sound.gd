@@ -186,6 +186,8 @@ func _look_round(ear: Vector3) -> void:
 		if not is_instance_valid(t):
 			continue
 		for e: Dictionary in solids._tiles[t]:
+			if not is_instance_valid(e.chunk):
+				continue                    # a tile leaves in slices
 			var c: Vector3 = t.position + e.chunk.position - ear
 			var d := Vector2(c.x, c.z).length()
 			if d > 130.0:

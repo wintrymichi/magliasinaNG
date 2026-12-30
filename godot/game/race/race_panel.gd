@@ -114,8 +114,8 @@ func _ready() -> void:
 	var gap_card := HBoxContainer.new()
 	v.add_child(gap_card)
 	gap_card.add_child(_gap)
-	_middle(_flash, 150)
-	_middle(_bend, 186)
+	_middle(_flash, 214)
+	_middle(_bend, 84)
 	_middle(_lamps, 190)
 	_flash.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for l: Label in [_flash]:

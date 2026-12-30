@@ -124,7 +124,7 @@ func _ready() -> void:
 		intro.done.connect(func() -> void: world.gentle = false)
 		intro.play()
 	var first := trial.book.find(option("race")) if option("race") != "" else {}
-	if first:
+	if first and trial.book.playable(first, world.index):
 		trial.start.call_deferred(first)
 	else:
 		jump_to.call_deferred(_find_spawn(where), true)

@@ -7,5 +7,5 @@ uniform vec3 tint : source_color = vec3(0.45, 0.78, 1.0);
 void fragment() {
 	float edge = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.0);
 	ALBEDO = tint * (0.55 + 0.9 * edge);
-	ALPHA = (0.22 + 0.6 * edge) * smoothstep(2.5, 7.0, -VERTEX.z);
+	ALPHA = (0.34 + 0.6 * edge) * smoothstep(2.5, 7.0, -VERTEX.z);
 }

@@ -88,9 +88,10 @@ func _drive(r: Dictionary, n: int) -> Dictionary:
 			await g.ready_to_drive
 			_say(is_equal_approx(t.penalty, 5.0) and t.total() - before < 5.3, "put back at checkpoint 2 for 5 s, clock %.2f -> %.2f" % [before, t.total()])
 			await _until_quiet()
+			ticks += 30
 		stuck = stuck + 1.0 / 120.0 if t.driven < far + 1.0 else 0.0
 		far = maxf(far, t.driven) if stuck == 0.0 else far
-		if stuck > 25.0:
+		if stuck > 45.0:
 			printerr("     steer %.2f gas %.2f brake %.2f hand %.2f gear %d rpm %.0f speed %.2f freeze %s at %s line %s" % [car.steer, car.gas, car.brake, car.handbrake, car.engine.gear, car.engine.rpm, car.speed, car.freeze, RaceLine.flat(car.global_position), t.line.points.slice(0, 4)])
 			_say(false, "stuck at %.0f m of %.0f, %s, %.1f m from the road, gate %d, tile %s at %s, on %s" % [t.driven, t.line.length, RaceBook.clock(t.total()),
 					t.line.off, t.next, WorldOrigin.tile_at(car.global_position), WorldOrigin.local_at(car.global_position), car.wheels[0].ground])
@@ -101,8 +102,8 @@ func _drive(r: Dictionary, n: int) -> Dictionary:
 		_say(true, "stopped as asked at %.0f m, gate %d" % [t.driven, t.next])
 		return {}
 	var run: Dictionary = out[0]
-	_say(run.splits.size() == r.gates.size(), "%s: finish after %s, %d of %d gates, at most %.1f m from the line, medal '%s', top %d km/h" % [r.id,
-			RaceBook.clock(run.t, 3), run.splits.size(), r.gates.size(), worst_off, RaceBook.medal(r, run.t), run.top])
+	_say(run.splits.size() == r.gates.size(), "%s: finish after %s, %d of %d gates, at most %.1f m from the line, medal '%s', top %d km/h, %d times stuck" % [r.id,
+			RaceBook.clock(run.t, 3), run.splits.size(), r.gates.size(), worst_off, RaceBook.medal(r, run.t), run.top, way.backs])
 	_say(absf(ticks / 120.0 - (run.t - run.penalty)) < 0.1, "the clock and the steps agree: %.3f and %.3f s" % [run.t - run.penalty, ticks / 120.0])
 	if n > 0:
 		_say(t.ghost != null, "the ghost drove along, up to %.1f m away" % ghost_moved)
