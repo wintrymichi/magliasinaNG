@@ -41,11 +41,11 @@ def is_soft(L):
 
 class Photo:
     """What the measuring needs of a window of the photo (BGR, row 0 = north)."""
-    def __init__(self, im):
+    def __init__(self, im, soft=None):
         f = im.astype(np.float32)
         self.L = L = f.mean(-1) + 6
         self.lg = np.log(L)
-        self.soft = is_soft(L)
+        self.soft = is_soft(L) if soft is None else soft
         # the colours of dark pixels are mostly noise: those of the place round them
         dim = np.clip((60 - cv2.blur(L, (5, 5))) / 25, 0, 1)[..., None]
         f = f + dim * (cv2.blur(f, (7, 7)) - f)
@@ -319,10 +319,11 @@ class Canvas:
         return (f(0, 0) * (1 - u) + f(0, 1) * u) * (1 - v) + (f(1, 0) * (1 - u) + f(1, 1) * u) * v
 
 
-def look(im, road, before=None):
-    """(Photo, [(trace, profile)]) of one window; road: where paint may be; before: the window in the flight before."""
-    P = Photo(im)
+def look(im, road, before=None, soft=None):
+    """(Photo, [(trace, profile)]) of one window; road: where paint may be; before: the window in the flight before;
+    soft: is_soft of the place, where it is known."""
+    P = Photo(im, soft)
     if before is not None:
-        P = fuse(P, Photo(before), road)
+        P = fuse(P, Photo(before, soft), road)
     b, a = ridges(P, road)
     return P, [(t, profile(P, t)) for t in traces(b, a)]

@@ -238,6 +238,12 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   motorway arrows, 8 m long with a broad head: shape `long`. After a change that lets more through, count every kind per zone against the
   reading before and look at a sample of the kind that grew (arrows 34 -> 410 in ti_1_4), not only at the lines one wanted.
 - A helper was called `_bar`, a name the file had 500 lines below: the later one wins without a word. `grep "def name"` first.
+- Hatched areas: a long one (29 bars at Agno, 4207, 5012) was thrown away whole, because the bars had to stand at one distance on one straight
+  line; on a bend they close up and turn. Areas of 9 bars and more are read in pieces of about 6 (`_hatched`). What was left of them came
+  from `filled` as "noses", a bar here and there: odd single bars in the result mean that a reader of whole areas gave up. Bars 0.85 m
+  wide have a pass of their own (`broad`). `lines_orto.even_hatch` lays the bars missing between two of an even row (cars, wear).
+- `is_soft` was asked for every window of 100 m: 13 % of the windows of Lugano, sharp ones, looked coarse and lost true arrows under the
+  stricter rule. The kind of photo is a matter of square kilometres: `lines_survey.kinds` lets the windows round a place vote.
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.
 

@@ -151,7 +151,7 @@ def one(a):
     im = photo(x0, y1, w, h)
     if im is None:
         return None
-    P, T = lp.look(im, m, photo(x0, y1, w, h, True))
+    P, T = lp.look(im, m, photo(x0, y1, w, h, True), G["soft"].get((i // VOTE, j // VOTE)))
     cv.put(P, col, row, m)
     out = []
     for t, f in T:
@@ -163,6 +163,32 @@ def one(a):
     sq = lambda b: b.reshape(b.shape[0] // 10, 10, b.shape[1] // 10, 10).sum((1, 3))
     road, open_ = sq(q > 127), sq((q > 127) & ((q & 127) > 70) & (np.asarray(cv.lg[row + p:row + h - p, col + p:col + w - p]) > DARK))
     return out, (row + p) // 10, (col + p) // 10, (road > 20) & (open_ > OPEN * road)
+
+
+VOTE = 5                 # windows: the kind of photo is found for squares of 500 m
+
+
+def soft(b):
+    """lines_photo.is_soft of the window b, None without a photo."""
+    import lines_photo as lp
+    n = int(lp.WIN / .1)
+    im = photo(G["cv"].x0 + lp.PAD + b[0] * lp.WIN, G["cv"].y1 - lp.PAD - b[1] * lp.WIN, n, n)
+    return None if im is None else lp.is_soft(im.astype(np.float32).mean(-1) + 6)
+
+
+def kinds(todo, pool):
+    """{square of VOTE windows: whether its photo is a coarse one}, by the vote of four windows of it and of each square round it: a single
+    window with little in it but shade or bright concrete can look coarse in a sharp photo."""
+    Q = {}
+    for b in todo:
+        Q.setdefault((b[0] // VOTE, b[1] // VOTE), []).append(b)
+    ask = [(q, b) for q, B in Q.items() for b in B[::max(len(B) // 4, 1)][:4]]
+    got = {}
+    for (q, _), v in zip(ask, pool.map(soft, [b for _, b in ask], chunksize=4)):
+        if v is not None:
+            got.setdefault(q, []).append(v)
+    V = {q: [v for i in (-1, 0, 1) for j in (-1, 0, 1) for v in got.get((q[0] + i, q[1] + j), [])] for q in Q}
+    return {q: bool(np.mean(got.get(q, v) + v) > .5) for q, v in V.items() if v}
 
 
 def flights(tiles):
@@ -233,6 +259,9 @@ def survey(root, zone, box=None, procs=4, keep=None, log=print):
     with tempfile.TemporaryDirectory(prefix="lines_") as tmp:
         P = lp.PAD                                         # whole metres: the squares of the mask lie on it
         cv = G["cv"] = lp.Canvas((x0 - P, y0 - P, x1 + P, y1 + P), keep or tmp)         # sparse files: only the windows take room
+        with get_context("fork").Pool(procs) as pool:
+            G["soft"] = kinds(todo, pool)
+        say(f"the photo is a coarse one in {sum(G['soft'].values())} of {len(G['soft'])} squares")
         seen, T, n = np.zeros((cv.h // 10, cv.w // 10), bool), [], 0
         # each process reads its row of windows from left to right: the photo's blocks are in its cache
         with get_context("fork").Pool(procs, maxtasksperchild=200) as pool:

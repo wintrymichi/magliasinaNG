@@ -40,6 +40,7 @@ _HALF = [(0, 0), (GIVE_L, GIVE_W / 2), (GIVE_L, 0), (3.02, 0), (3.02, .32), (1.0
 GIVE = [_HALF, _mirror(_HALF)]
 TOOTH = (.5, .65)                    # base, height of a give-way tooth
 BAR = .5                             # m, stop line and bars of a hatched area
+BROAD = .85                          # m, bars of the hatched areas between the lanes of main roads
 SCALES = (.82, .92, 1.0, 1.08)       # 5 m arrows in towns, 6 and 7 m ones on faster roads
 FIT, HEAD = {"straight": .86, "long": .86, "left": .82, "right": .82, "straight_left": .79, "straight_right": .79}, .70                 # correlation with the photo: of the whole arrow, and of its head alone
 SURE = .90, .06                      # in the photo of 25 cm: of the whole arrow, and how much better than the best dash
@@ -588,23 +589,24 @@ def triangles(field, axes, rows):
 STROKES = 16           # directions of the search for wide strokes
 
 
-def _stroke_bank():
-    """[(direction, picture at 0.2 m)] of a metre of a stroke BAR wide with the asphalt on both sides; its ends are left open."""
+def _stroke_bank(wide=BAR):
+    """[(direction, picture at 0.2 m)] of a metre of a stroke `wide` with the asphalt on both sides; its ends are left open."""
     out, k = [], 4
-    g = (np.arange(-4 * k, 4 * k + k) - k / 2 + .5) * .2 / k
+    c = 4 if wide == BAR else 5
+    g = (np.arange(-c * k, c * k + k) - k / 2 + .5) * .2 / k
     X, Y = np.meshgrid(g, -g)
     for i in range(STROKES):
         a = math.pi * i / STROKES
         u, v = X * math.cos(a) + Y * math.sin(a), -X * math.sin(a) + Y * math.cos(a)
-        on = np.clip((BAR / 2 + .05 - np.abs(v)) / .1, 0, 1)
-        w = np.where((np.abs(u) < .55) & (np.abs(v) < .7), 1.0, 0.0)
+        on = np.clip((wide / 2 + .05 - np.abs(v)) / .1, 0, 1)
+        w = np.where((np.abs(u) < .55) & (np.abs(v) < wide / 2 + .45), 1.0, 0.0)
         out.append((a, *(cv2.resize(q.astype(np.float32), None, fx=1 / k, fy=1 / k, interpolation=cv2.INTER_AREA) for q in (on, w))))
     return out
 
 
-def segments(field):
-    """[(middle, direction, length, score, share painted)] of the strokes about BAR wide, broken ones too."""
-    bank, out = _stroke_bank(), []
+def segments(field, wide=BAR):
+    """[(middle, direction, length, score, share painted)] of the strokes about `wide` wide, broken ones too."""
+    bank, out = _stroke_bank(wide), []
     for c, r, m, p in windows(field.cv, 30.0, 6.0):
         a, q, col = field.window(c - p, r - p, c + m + p, r + m + p)
         d = contrast(a, q)
@@ -659,7 +661,7 @@ def segments(field):
             L = (s[i1] - s[i0]) * .2
             v = np.array([math.cos(k * math.pi / STROKES if isinstance(k, int) else k), math.sin(k * math.pi / STROKES if isinstance(k, int) else k)])
             e = P - np.column_stack([X, Y])
-            near = np.abs(e @ np.array([v[1], v[0]])) < 1.6
+            near = np.abs(e @ np.array([v[1], v[0]])) < (1.6 if wide == BAR else 2.6)
             near &= np.abs(e @ np.array([v[0], -v[1]])) < L / .4 + 2
             live[Y[near], X[near]] = False
             live[y, x] = False
@@ -835,7 +837,7 @@ def _bar(field, a, b, w=BAR):
     m = np.array(r[1:3])
     s = np.arange(-L / 2 - 4, L / 2 + 4, .05)
     mid = np.mean([p.at(m[0] + d[0] * s + n[0] * t, m[1] + d[1] * s + n[1] * t) for t in (-.12, 0, .12)], 0)
-    side = np.maximum(*[p.at(m[0] + d[0] * s + n[0] * t, m[1] + d[1] * s + n[1] * t) for t in (-.55, .55)])
+    side = np.maximum(*[p.at(m[0] + d[0] * s + n[0] * t, m[1] + d[1] * s + n[1] * t) for t in (-w / 2 - .3, w / 2 + .3)])
     col = p.at(m[0] + d[0] * s, m[1] + d[1] * s, p.k)
     core = np.abs(s) < max(L / 2 - .2, .3)
     level = float(np.median(mid[core])) if core.any() else 0
@@ -849,9 +851,9 @@ def _bar(field, a, b, w=BAR):
         j += 1
     m = m + d * (s[i] + s[j]) / 2
     o = np.linspace(-.5, .5, 40) * (s[j] - s[i])
-    if (np.concatenate([p.at(m[0] + d[0] * o + n[0] * q, m[1] + d[1] * o + n[1] * q, p.k) for q in (-.4, 0, .4)]) > .5).mean() > .15:
+    if (np.concatenate([p.at(m[0] + d[0] * o + n[0] * q, m[1] + d[1] * o + n[1] * q, p.k) for q in (.15 - w / 2 - .3, 0, w / 2 + .15)]) > .5).mean() > .15:
         return None                                                       # yellow, or beside the orange line of road works
-    t = np.arange(-.6, .61, .05)
+    t = np.arange(-w / 2 - .35, w / 2 + .36, .05)
     pr = np.median([p.at(m[0] + d[0] * u + n[0] * t, m[1] + d[1] * u + n[1] * t) for u in np.linspace(-.35, .35, 9) * (s[j] - s[i])], 0)
     pr = pr - min(np.median(pr[:4]), np.median(pr[-4:]))
     return m, d, float(s[j] - s[i]), float((pr.clip(0) / max(level, 1e-3)).clip(0, 1).sum() * .05) - field.cv.blur(m[:1], m[1:]), r[0], level
@@ -873,11 +875,11 @@ def _straight(Q):
     return _straight(Q[:k]) + _straight(Q[k:])
 
 
-def _side_by_side(a, b):
+def _side_by_side(a, b, far=3.6):
     """Bars (middle, direction, length, ...) that can be neighbours in one hatched area: parallel, a gap apart, facing each other."""
     v = b[0] - a[0]
     gap = abs(v[1] * a[1][0] - v[0] * a[1][1])
-    return abs(a[1] @ b[1]) > .975 and .8 < gap < 3.6 and abs(v @ a[1]) < .5 * (a[2] + b[2]) + 1.2 * gap
+    return abs(a[1] @ b[1]) > .975 and .8 < gap < far and abs(v @ a[1]) < .5 * (a[2] + b[2]) + 1.2 * gap
 
 
 def _arms(a, b):
@@ -969,7 +971,57 @@ def bars(field, traces, axes, taken):
     return [_rect(*r) for r in stops], hatch
 
 
-def _hatched(field, G, axes, least):
+def broad(field, axes, known):
+    """The bars of hatched areas about BROAD wide: [corners (4, 2)]. known: shapes that have been read already."""
+    B = []
+    for m, v, L, *_ in segments(field, BROAD):
+        r = _bar(field, m - v * L / 2, m + v * L / 2, BROAD) if .8 < L < 12 else None
+        if r and .7 < r[3] < 1.25 and r[4] > .68 and r[2] > max(1.0, 1.15 * r[3]):
+            B.append(r)
+    keep = []
+    for r in sorted(B, key=lambda r: -r[2]):
+        if not any(abs((r[0] - q[0]) @ np.array([-q[1][1], q[1][0]])) < .8 and abs((r[0] - q[0]) @ q[1]) < (r[2] + q[2]) / 2 for q in keep):
+            keep.append(r)
+    if len(keep) < 3:
+        return []
+    group = [[] for _ in keep]
+    for i, j in cKDTree(np.array([r[0] for r in keep])).query_pairs(8.0):
+        if _side_by_side(keep[i], keep[j], 4.8) and max(keep[i][2], keep[j][2]) < 2.2 * min(keep[i][2], keep[j][2]):
+            group[i].append(j)
+            group[j].append(i)
+    out, seen = [], set()
+    for i in range(len(keep)):
+        todo, G = [i], []
+        while todo:
+            k = todo.pop()
+            if k not in seen:
+                seen.add(k)
+                G.append(keep[k])
+                todo += group[k]
+        if len(G) >= 3:
+            out += _hatched(field, G, axes, 3, float(np.clip(np.median([r[3] for r in G]), .7, 1.1)))
+    return [p for p in out if not any(_overlap(p, k) > .15 for k in known)]
+
+
+def _hatched(field, G, axes, least, w=BAR):
+    """The hatched area of the bars G, [corners (4, 2)]. A long one bends with its road and its bars turn and close up on the way: it is
+    read in pieces."""
+    if len(G) < 9:
+        return _hatched_piece(field, G, axes, least, w)
+    d = sum(r[1] * np.sign(r[1] @ G[0][1]) * r[2] for r in G)
+    G = sorted(G, key=lambda r: (r[0] - G[0][0]) @ np.array([-d[1], d[0]]))
+    n = max(len(G) // 6, 1)
+    got = [p for q in np.array_split(np.arange(len(G)), n) for p in _hatched_piece(field, [G[k] for k in q], axes, least, w)]
+    m = np.array([r[0] for r in G])
+    got.sort(key=lambda p: np.hypot(*(m - p.mean(0)).T).min() > .4)       # a bar that was seen before one a piece put on beyond its end
+    out = []
+    for p in got:
+        if not any(np.hypot(*(p.mean(0) - q.mean(0))) < .8 or _overlap(p, q) > .1 for q in out):
+            out.append(p)
+    return out
+
+
+def _hatched_piece(field, G, axes, least, w=BAR):
     """The bars G of a hatched area set in order: one direction, even gaps, their ends on a smooth outline; [] if they are none."""
     d = sum(r[1] * np.sign(r[1] @ G[0][1]) * r[2] for r in G)
     d /= np.hypot(*d)
@@ -998,7 +1050,7 @@ def _hatched(field, G, axes, least):
         for r in G:
             p = Patch(field, *r[0], 3.0)
             for g in (1, -1):
-                e = [r[0] + g * d * (r[2] / 2 - .1 + t) + n * u for t in (-.15, 0, .15) for u in (.55, -.55)]
+                e = [r[0] + g * d * (r[2] / 2 - .1 + t) + n * u for t in (-.15, 0, .15) for u in (w / 2 + .3, -w / 2 - .3)]
                 hit.append(p.at(*np.array(e).T).max() > .5 * r[5])
         if np.mean(hit) < .5:
             return []
@@ -1018,11 +1070,11 @@ def _hatched(field, G, axes, least):
             f = np.polyval(np.polyfit(off, ends[:, k], 1 if len(G) < 6 else 2), off)
             ends[:, k] = np.where(np.abs(f - ends[:, k]) < .25, f, ends[:, k])
     if len(G) >= 3:
-        off, ends = _go_on(field, o, d, n, off, ends, float(pitch), float(np.median([r[5] for r in G])))
-    return [_rect(o + n * a + d * e.mean(), d, float(np.ptp(e))) for a, e in zip(off, ends)]
+        off, ends = _go_on(field, o, d, n, off, ends, float(pitch), float(np.median([r[5] for r in G])), w)
+    return [_rect(o + n * a + d * e.mean(), d, float(np.ptp(e)), w) for a, e in zip(off, ends)]
 
 
-def _go_on(field, o, d, n, off, ends, pitch, level):
+def _go_on(field, o, d, n, off, ends, pitch, level, wide=BAR):
     """The hatched area (bars at off along n, their ends along d) with the bars missing in it and those that go on beyond it."""
     off, ends = list(off), [np.array(e) for e in ends]
 
@@ -1039,7 +1091,7 @@ def _go_on(field, o, d, n, off, ends, pitch, level):
             if best is None or mid[core].mean() > best[1][core].mean():
                 best = (t, mid)
         t, mid = best
-        side = np.mean([p.at(*(P[core] + n * (t + w)).T).mean() for w in (-.55, .55)])
+        side = np.mean([p.at(*(P[core] + n * (t + w)).T).mean() for w in (-wide / 2 - .3, wide / 2 + .3)])
         see, road = field.cv.quality(*P[core].T)
         on = mid > .5 * level
         i = j = int(np.abs(s - e.mean()).argmin())
@@ -1596,6 +1648,7 @@ def _read(canvas, traces, axes):
     taken += [q for P in vee for q in (P[0], (P[1] + P[2]) / 2, (P[4] + P[5]) / 2)]
     stops, hatch = bars(f, traces, axes, taken)
     hatch += vee + noses
+    hatch += broad(f, axes, hatch + [np.asarray(p) for p in stops] + [place(np.asarray(ARROWS[a[0]]) * a[1], *a[2:5]) for a in A])
     stops = [p for p in stops if all(np.hypot(*(p.mean(0) - t[:2])) > 5.5 for t in tri)]      # who gives way has no stop line
     stops = [p for p in stops if all(np.hypot(*(r[0] - (p[i] + p[j]) / 2).T).min() > 1.5 for r in rows for i, j in ((0, 3), (1, 2)))]      # nor goes a row of teeth on as one
     known = [place(np.asarray(ARROWS[a[0]]) * a[1], *a[2:5]) for a in A] + [np.asarray(t) for w in rows for t in tooth_polys(w)] + \
