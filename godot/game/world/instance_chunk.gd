@@ -14,6 +14,8 @@ extends MultiMeshInstance3D
 @export var half := 0.0
 
 ## The player's choices (Graphics "grass" and "detail"), the same numbers as in the shader's global parameters.
+## Kept for the collision only: something else is drawn in its place (TreeLibrary.plant).
+var silent := false
 static var grass := 1.0
 static var detail := 1.0
 
@@ -39,7 +41,7 @@ static func apply(n: GeometryInstance3D) -> void:
 
 ## May run on a worker thread, before the node is in the scene.
 func build() -> void:
-	if multimesh != null:
+	if multimesh != null or silent:
 		return
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D

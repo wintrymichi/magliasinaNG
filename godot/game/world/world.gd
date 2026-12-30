@@ -8,6 +8,7 @@ extends Node3D
 
 const ADD_BUDGET_MS := 3.0
 const MAX_JOBS := 4
+const TREES_R := 4                      # tiles: the object files with the trees
 const SLICE := 24                       # nodes added or freed at once: a tile can have 2,000 (verge grass)
 ## Distance (m, from the point to the tile) up to which the terrain is drawn with a vertex every 1, 2, 4... samples.
 const LOD_M: Array[float] = [90.0, 300.0, 800.0, 2000.0, 4500.0]
@@ -41,6 +42,7 @@ var _near_m := 0.0
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
 var _kept: Array[Shader] = []
 var _far_material := ShaderMaterial.new()
+var trees: TreeField
 var _last_focus := Vector3.INF
 var _last_cell := Vector2i(1 << 30, 0)
 var stats := {"added": 0, "worst_add_ms": 0.0, "worst_kind": ""}
@@ -59,6 +61,13 @@ func _ready() -> void:
 	for s: Shader in _kept:
 		s.get_rid()
 		s.get_shader_uniform_list()
+	TreeLibrary.setup()
+	for m: ShaderMaterial in TreeLibrary.shaders():
+		m.shader.get_rid()
+		m.shader.get_shader_uniform_list()
+		_kept.append(m.shader)
+	trees = TreeField.new(self)
+	add_child(trees)
 	index.far.real_of = _real
 	index.far.zone_of = func(t: Vector2i) -> String: return index.tiles.get(t, "")
 	_far_material.shader = preload("res://shaders/far.gdshader")
@@ -236,6 +245,8 @@ func _drop(key: String) -> void:
 	var n: Node3D = loaded[key]
 	var j: Dictionary = n.get_meta("job")
 	loaded.erase(key)
+	if n.has_meta("trees"):
+		trees.changed()
 	n.hide()
 	if n.get_child_count() > SLICE:
 		_leaving.append(n)
@@ -380,6 +391,8 @@ func _add_ready(limit_ms: float) -> void:
 			if not n.is_inside_tree():
 				add_child(n)
 			loaded[j.key] = n
+			if n.has_meta("trees"):
+				trees.changed()
 			if j.kind == "cell" or j.kind == "ground":
 				_near_loaded[j.key] = true
 			if j.kind == "terrain" or j.kind == "objects":
@@ -483,6 +496,8 @@ func _work(j: Dictionary) -> void:
 			var ps: PackedScene = j.res[0]
 			if ps:
 				node = ps.instantiate()
+				if j.r == TREES_R:
+					TreeLibrary.plant(node, j.at)
 				for c in node.get_children():
 					if c is InstanceChunk:
 						c.build()

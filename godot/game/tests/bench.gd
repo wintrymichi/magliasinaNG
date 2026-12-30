@@ -1,0 +1,146 @@
+extends Node
+## Frame times on a real graphics card, along a road that is always the same.
+##   first the road, once:  godot --headless --fixed-fps 120 --path godot/game res://tests/bench.tscn -- --packages=<f> \
+##       --spawn=magliaso --record=<path.json> [--seconds=70] [--speed=16]
+##   then the measure:      godot --path godot/game --disable-vsync res://tests/bench.tscn -- --packages=<f> --spawn=magliaso \
+##       --road=<path.json> [--size=2560x1440] [--speed=16] [--mute=1]
+##   or pictures every some metres:  ... --road=<path.json> --every=0.5 --count=80 --from=100 --out=<folder> --tag=x
+## The camera drives along the recorded road at a fixed speed whatever the frame rate, the car stands still at the start.
+
+var road: Array = []           # [tile x, tile y, x, y, z] every half metre
+
+
+func _ready() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var wh := Game.option("size", "2560x1440").split("x")
+	if DisplayServer.get_name() != "headless":
+		get_window().mode = Window.MODE_WINDOWED
+		get_window().borderless = true
+		get_window().size = Vector2i(int(wh[0]), int(wh[1]))
+		get_window().position = DisplayServer.screen_get_position(get_window().current_screen)
+	var g: Game = load("res://scenes/main.tscn").instantiate()
+	g.testing = true
+	add_child(g)
+	await g.ready_to_drive
+	if Game.option("record") != "":
+		await _record(g)
+		return
+	road = JSON.parse_string(FileAccess.get_file_as_string(Game.option("road")))
+	g.hud.visible = false
+	g.set_process(false)
+	g.set_physics_process(false)
+	g.car.freeze = true
+	var cam := Camera3D.new()
+	cam.far = g.camera.far
+	cam.near = g.camera.near
+	cam.fov = 65
+	add_child(cam)
+	cam.make_current()
+	_put(g, cam, float(Game.option("from", "0")))
+	await g.world.load_now(1e9)
+	for i in 90:
+		await get_tree().process_frame
+	if Game.option("every") != "":
+		await _pictures(g, cam)
+		return
+	var speed := float(Game.option("speed", "16"))
+	var long := (road.size() - 60) * 0.5
+	var times := PackedFloat32Array()
+	var gpu := PackedFloat32Array()
+	var vp := get_viewport().get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(vp, true)
+	var t0 := Time.get_ticks_usec()
+	var last := t0
+	var draws := 0.0
+	var tris := 0.0
+	var most := 0.0
+	while true:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		times.append((now - last) / 1000.0)
+		last = now
+		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(vp))
+		draws += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		tris += Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)
+		most = maxf(most, Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED))
+		var at := (now - t0) / 1e6 * speed
+		if at > long:
+			break
+		_put(g, cam, at)
+	var n := times.size()
+	var sum := 0.0
+	for t in times:
+		sum += t
+	var worst := times.duplicate()
+	worst.sort()
+	var slow := worst.slice(n - maxi(1, n / 100))
+	var s := 0.0
+	for t in slow:
+		s += t
+	gpu.sort()
+	var gs := 0.0
+	for t in gpu:
+		gs += t
+	print("BENCH %s %s %s: %d frames in %.1f s, mean %.1f fps, 1%% worst %.1f fps, longest %.1f ms, GPU mean %.2f ms, GPU 99%% %.2f ms, draws %d, triangles %.2f M, video memory %.0f MB" % [
+			Game.option("tag", "-"), Game.option("spawn"), Game.option("size", "2560x1440"), n, sum / 1000.0, 1000.0 * n / sum, 1000.0 * slow.size() / s, worst[-1], gs / n, gpu[int(n * 0.99)],
+			draws / n, tris / n / 1e6, most / 1e6])
+	get_tree().quit()
+
+
+## The camera `at` metres along the road, 1.5 m up, looking along it.
+func _put(g: Game, cam: Camera3D, at: float) -> void:
+	var p := _point(at)
+	var q := _point(at + 14.0)
+	WorldOrigin.follow(p)
+	p = _point(at)
+	q = _point(at + 14.0)
+	cam.look_at_from_position(p + Vector3(0, 1.5, 0), q + Vector3(0, 1.4, 0))
+	g.world.focus = p
+
+
+func _point(at: float) -> Vector3:
+	var i := clampi(int(at * 2.0), 0, road.size() - 2)
+	var a := _scene(road[i])
+	return a.lerp(_scene(road[i + 1]), clampf(at * 2.0 - i, 0.0, 1.0))
+
+
+func _scene(r: Array) -> Vector3:
+	return WorldOrigin.to_scene(Vector2i(int(r[0]), int(r[1])), Vector3(r[2], r[3], r[4]))
+
+
+func _pictures(g: Game, cam: Camera3D) -> void:
+	var from := float(Game.option("from", "0"))
+	for i in int(Game.option("count", "10")):
+		_put(g, cam, from + i * float(Game.option("every")))
+		if float(Game.option("every")) > 5.0:
+			await g.world.load_now(1e9)
+		for f in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/%s_%03d.png" % [Game.option("out"), Game.option("tag", "road"), i])
+	print("pictures done")
+	get_tree().quit()
+
+
+func _record(g: Game) -> void:
+	var drv := SelfDriver.new()
+	drv.top_speed = float(Game.option("speed", "16"))
+	var last := Vector3.INF
+	for i in int(float(Game.option("seconds", "70")) * 120):
+		drv.drive(g.car, g.world)
+		await get_tree().physics_frame
+		var p := g.car.global_position
+		if not road.is_empty():
+			last = _scene(road[-1])
+		while road.is_empty() or p.distance_to(last) >= 0.5:
+			var at: Vector3 = p if road.is_empty() else last + (p - last).normalized() * 0.5
+			var l := WorldOrigin.local_at(at)
+			var t := WorldOrigin.tile_at(at)
+			road.append([t.x, t.y, l.x, l.y, l.z])
+			last = _scene(road[-1])
+	FileAccess.open(Game.option("record"), FileAccess.WRITE).store_string(JSON.stringify(road))
+	print("road of %.0f m, at the end %d km/h" % [road.size() * 0.5, g.car.speed * 3.6])
+	get_tree().quit()
