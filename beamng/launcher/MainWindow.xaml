@@ -205,9 +205,11 @@
           </StackPanel>
           <StackPanel Orientation="Horizontal">
             <Button x:Name="TicinoPrimary" Style="{StaticResource Primary}" Click="TicinoPrimary_Click"/>
-            <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Margin="18,0,0,0" Click="TicinoInstall_Click" Visibility="Collapsed" VerticalAlignment="Center">
-              <TextBlock x:Name="TicinoUpdateText" Foreground="{StaticResource Blue}" FontSize="13.5" TextDecorations="Underline"/>
-            </Button>
+            <!-- where the car starts (Core/TicinoSpawns.cs) -->
+            <StackPanel x:Name="TicinoSpawnPanel" Margin="20,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+              <TextBlock x:Name="TicinoSpawnLabel" Foreground="{StaticResource Muted}" FontSize="12" Margin="1,0,0,3"/>
+              <ComboBox x:Name="TicinoSpawnBox" Width="290" MaxDropDownHeight="420" SelectionChanged="TicinoSpawn_Changed"/>
+            </StackPanel>
             <!-- who has only the Malcantone keeps a start button on the first screen -->
             <Button x:Name="TicinoToMalcantone" Style="{StaticResource Secondary}" Margin="14,0,0,0" Click="PlayMalcantone_Click" Visibility="Collapsed" VerticalAlignment="Center"/>
           </StackPanel>
@@ -224,6 +226,9 @@
             </DockPanel>
           </StackPanel>
           <WrapPanel Margin="0,8,0,0">
+            <Button x:Name="TicinoUpdateLink" Style="{StaticResource Link}" Click="TicinoInstall_Click" Margin="0,0,18,0" Visibility="Collapsed">
+              <TextBlock x:Name="TicinoUpdateText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
+            </Button>
             <Button x:Name="TicinoFolderLink" Style="{StaticResource Link}" Click="TicinoFolder_Click" Margin="0,0,18,0">
               <TextBlock x:Name="TicinoFolderText" Foreground="{StaticResource Blue}" FontSize="13" TextDecorations="Underline"/>
             </Button>

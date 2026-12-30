@@ -8,7 +8,7 @@ name: launcher
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6, claude/project-thread-b8s4sh]
+    branches: [main, claude/project-thread-q96ov2, claude/project-thread-launcher-funzioni, claude/launcher-novita, claude/project-thread-6spru8, claude/project-thread-6ur6vk, claude/project-thread-0h2ujv, claude/project-thread-yucopu, claude/project-thread-6ffity, claude/project-thread-lohfft-launcher, claude/project-thread-2vriob, claude/project-thread-nl6v9j, claude/project-thread-1aakog, claude/project-thread-ulij00, claude/project-thread-uxluyt, claude/project-thread-yyzxg0, claude/project-thread-6g28tq, claude/project-thread-y1b0it, claude/project-thread-qkz1y1, claude/project-thread-qjrljq, claude/project-thread-zh5jc6, claude/project-thread-b8s4sh, claude/project-thread-5fl24i]
     paths:
       - beamng/launcher/**
       - .github/workflows/launcher.yml
@@ -747,16 +747,20 @@ jobs:
             Set-Content (Join-Path $usr 'ticino_tools/start_ticino.ps1') 'exit 0'
             [ordered]@{ tag = 'ticino-nightly'; base = "ticino_base_1.zip|$($b.digest.Substring(7))"; mode = 'packs' } | ConvertTo-Json |
               Set-Content (Join-Path $usr 'ticino_tools/install.json')
+            # its spawn points (1.26), in a base as big as the release's: another size would be "update"
+            python beamng/launcher/tests/pad_zip.py beamng/launcher/tests/ticino_spawns.zip (Join-Path $usr 'mods/ticino_base_1.zip') $b.size
+            if ($LASTEXITCODE) { throw 'pad_zip.py' }
           }
           Shoot 'ticino_hidden' 'stable,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.TicinoHidden = $true }
-          Shoot 'ticino' 'stable,ticino,ticino_en,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
+          Shoot 'ticino_installed' 'stable,ticino,ticino_en,ticino_de,ticino_ru,cleanup' { param($cfg, $usr) & $ticino $cfg $usr; $cfg.ShowTicino = $false }
           # the races of the Ticino (1.21): the base with the missions, every zone of the Monte Bre and the Tremola on the disk, none of the Valcolla's
           Shoot 'ticino_races' 'crono_ticino,crono_ticino_en,crono_ticino_pass,crono_ticino_rally,crono_ticino_rally_de,crono_ticino_rally_ru' {
             param($cfg, $usr)
             & $ticino $cfg $usr
             $races = (Get-Content beamng/launcher/Assets/ticino_races.json -Raw -Encoding UTF8 | ConvertFrom-Json).races
+            Copy-Item beamng/launcher/tests/ticino_spawns.zip (Join-Path $usr 'mods/ticino_base_1.zip') -Force
             Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Create')
+            $z = [IO.Compression.ZipFile]::Open((Join-Path $usr 'mods/ticino_base_1.zip'), 'Update')
             foreach ($r in $races) { $null = $z.CreateEntry("gameplay/missions/ticino/timeTrial/$($r.id)/info.json") }
             $z.Dispose()
             $have = ($races | Where-Object { $_.id -like '001-*' -or $_.id -like '111-*' }).zones
@@ -841,6 +845,42 @@ jobs:
           Get-Content $db -Raw
           if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
           Write-Host 'ticino mods test: ok'
+
+      # Where the Ticino starts (1.26): the spawn points of the real base of 2026-12-29 (tests/ticino_spawns.zip), written into the
+      # game's state beside what the game keeps there. Only the places of the zones on the disk.
+      - name: Ticino start place test
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'app_tspawn'; $usr = Join-Path $env:RUNNER_TEMP 'user_tspawn'
+          $mods = Join-Path $usr 'mods'; $cloud = Join-Path $usr 'settings/cloud'
+          New-Item -ItemType Directory -Force -Path $dir, $mods, $cloud | Out-Null
+          Copy-Item beamng/launcher/tests/ticino_spawns.zip "$mods/ticino_base_1.zip"
+          foreach ($z in 'ti_1_0', 'ti_m1_2') { Set-Content "$mods/ticino_$($z)_1.zip" 'x' }
+          $state = Join-Path $cloud 'game-state.json'
+          Set-Content $state '{"other":1,"levels":{"italy":{"defaultSpawnPointName":"x"},"ticino":{"defaultSpawnPointName":"race_111-Tremola","kept":2}}}'
+          [ordered]@{ UserFolder = $usr } | ConvertTo-Json | Set-Content (Join-Path $dir 'launcher.json') -Encoding UTF8
+          $env:MAGLIASINA_LAUNCHER_DIR = $dir
+          $bad = @()
+          function Try-Start([string]$Id, $Want) {
+            $p = Start-Process out/MagliasinaNG.exe -ArgumentList '--ticino-spawn', $Id -PassThru
+            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'does not end' }
+            $j = Get-Content $state -Raw | ConvertFrom-Json
+            $got = $j.levels.ticino.defaultSpawnPointName
+            Write-Host "$Id -> $(if ($got) { $got } else { '(the level default)' })"
+            if ($p.ExitCode -ne 0 -or $got -ne $Want -or $j.other -ne 1 -or $j.levels.italy.defaultSpawnPointName -ne 'x' -or $j.levels.ticino.kept -ne 2) { $script:bad += $Id }
+          }
+          Try-Start 'default' $null                        # the race's start of the last time is gone
+          Try-Start 'spot_locarno' 'spot_locarno'
+          Try-Start 'default' $null
+          Try-Start 'spot_locarno' 'spot_locarno'
+          Try-Start 'spot_airolo' $null                    # its zone is not there: Lugano
+          Remove-Item "$mods/ticino_ti_1_0_1.zip"          # without Lugano: the first sight there is
+          Try-Start 'default' 'spot_locarno'
+          $log = Get-Content (Join-Path $dir 'launcher.log') -Encoding UTF8; $log
+          foreach ($want in '10 sights, 41 villages of 490', '4 sights, 15 villages of 490', 'ticino start: spot_lugano_lungolago = Lugano') { if (-not ($log -match [regex]::Escape($want))) { $bad += "not in the log: $want" } }
+          if ($bad) { $bad | ForEach-Object { Write-Host "FAIL: $_" }; exit 1 }
+          Write-Host 'ticino start place test: ok'
 
       # The Ticino's own installer without a window, the real release: every zip but two is a sparse file of the right size
       # the installer takes as checked (checked.json), so only those two (the smallest and the largest, ~2 GB) are downloaded. Stopped after a few

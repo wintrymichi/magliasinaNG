@@ -8,6 +8,9 @@ You need **BeamNG.drive** itself (bought on [Steam](https://store.steampowered.c
 3. Press **Install**. The launcher downloads the map from GitHub and sets it up in the game; it asks before the big download of Ticino.
 4. Press **Play**: BeamNG.drive starts straight into the map.
 
+**Choose where to start in Ticino** (1.26): beside «Play», 38 sights and all the villages. It starts on the lake front of Lugano unless you choose
+another place, and only the places in the zones you have downloaded are listed.
+
 **Ticino first** (1.25): the launcher opens on Ticino, then on the map you opened last. If you only have the Malcantone, nothing is
 downloaded by itself and «Play the Malcantone» is on the first screen; its updates, online play and leaderboards work as before.
 

@@ -126,6 +126,8 @@ installs, updates and starts the maps of Ticino (the whole canton, experimental)
 - **Races on the aerial photo** (1.22): every race of both maps is drawn on swisstopo's SWISSIMAGE (`Assets/races/<id>.jpg`, a click makes it
   bigger), with its numbers and heights (`Assets/malcantone_races.json`, `Assets/ticino_races.json`). Made by
   `beamng/ticino/race_maps.py` (branch `ticino`) and its workflow: run both again when a route changes.
+- **Start of the Ticino** (1.26, `Core/TicinoSpawns.cs`): the box beside «Play» lists the spawn points of the installed
+  `ticino_base_1.zip` (sights, then villages) whose zone is on the disk; Lugano unless the player chose another. Written at every «Play».
 - **Ticino by towns** (1.16, `Core/Ticino.cs`): the chosen towns with the zones round them; shown when the release's installer
   has `-Zones`. `--ticino-zones lugano` writes the zones and bytes of a choice to the log.
 - 9 languages, those of the website (1.14; Windows language, or Settings): Italian and English in `Core/Text.cs`, the others in
@@ -144,7 +146,7 @@ launcher that should reach the players.
 Command line (for the tests): `--screenshots <folder> [--shots stable,nightly,progress,settings,settings2,report,viewer,en,playing]`,
 `--install stable|nightly`, `--update-only`, `--graphics lowest|low|normal|ultra|ram16|recommended|restore`, `--rollback`,
 `--spawn <id>|last`, `--report <folder>`, `--others-off`,
-`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-tab on|off`,
+`--ticino-install 0|<seconds until it is stopped>`, `--ticino-play`, `--ticino-watch <pid>`, `--ticino-off`, `--ticino-spawn <id>|default`, `--ticino-tab on|off`,
 `--perf-sync`, `--perf-off`, `--fast-play`, `--mods-watch <pid>`, `--mods-restore`, `--beaten-check`, `--photo-card <picture>`, `--cleanup list|<keys>`. `MAGLIASINA_PRETEND_PC` ("card|GB|GB of RAM") makes up a PC, `MAGLIASINA_PRETEND_FREE` ("GB of disk|GB of RAM|GB with the page file|days of the driver") its free memory. `MAGLIASINA_LAUNCHER_DIR`, `MAGLIASINA_LAUNCHER_TAG`,
 `MAGLIASINA_NIGHTLY_TAG`, `MAGLIASINA_TICINO_TAG`, `MAGLIASINA_TICINO_NIGHTLY_TAG`,
 `MAGLIASINA_PRETEND_VERSION`, `MAGLIASINA_EXIT_AFTER_UPDATE` change where it keeps its files and what it updates from.

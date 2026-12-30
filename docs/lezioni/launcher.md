@@ -479,3 +479,14 @@ runner (backend) and in the game.
 - The Ticino's release is taken from the list read at the start (`LoadTicino`): one more request at every start would have brought the
   players nearer to GitHub's 60 an hour.
 - Before writing `{0}` out of a text, `Lang/check.py` compares the places in all languages: change the nine texts together.
+
+## Where the Ticino starts (1.26, 2026-12-30)
+
+- michi: choose the start of the Ticino in the launcher, Lugano by default. The game keeps the last start it was given (a race's, one picked in its own menu) and
+  that wins over the level's: an empty choice must therefore be WRITTEN (the key taken out), or the box says Lugano and the car stands somewhere else.
+- The places come from the installed base, not from a list in the launcher, and only those whose zone is on the disk: who downloaded only Locarno has no ground at
+  Lugano. Without the default's zone the first sight there is becomes the start.
+- `tests/ticino_spawns.zip` holds the real spawn points of the base of 2026-12-29 for the build's test; `tests/pad_zip.py` makes it as big as the release's base, or the
+  tab shows «Update» instead of «Play» (`Ticino.Current` compares sizes).
+- The cases of launcher.yml share the runner's folders: `Shoot 'ticino'` used `user_ticino`, the folder of the install test after it, and it held only by luck while the case
+  left no zip there. Two runs were lost to «already exists»: a new file in a case's folder means a look at every step that uses the same name.

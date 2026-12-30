@@ -340,6 +340,9 @@ namespace MagliasinaLauncher.Core
 
 
             ["spawn.label"] = new[] { "Parti da", "Start at" },
+            ["spawn.default"] = new[] { "{0} (predefinita)", "{0} (default)" },
+            ["spawn.sights"] = new[] { "Luoghi da vedere", "Sights" },
+            ["spawn.villages"] = new[] { "Paesi", "Villages" },
             ["spawn.last"] = new[] { "Come l'ultima volta", "Same as last time" },
             ["spawn.mid"] = new[] { "A metà salita verso Pura", "Halfway up to Pura" },
             ["spawn.pura"] = new[] { "Pura (in cima alla Cantonale)", "Pura (top of the Cantonale)" },

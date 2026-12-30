@@ -47,7 +47,7 @@ namespace MagliasinaLauncher.Core
                             foreach (var o in arr)
                                 if (o is Dictionary<string, object> p && p.TryGetValue("objectname", out var on) && on is string id && id.Length > 0)
                                     list.Add(new SpawnPoint { Id = id, Label = Pretty(id), Zip = path, Preview = p.TryGetValue("preview", out var pv) ? pv as string : null });
-                        Places(z, list);
+                        Places(z, list, BeamNG.Level);
                         // the level's default first, then the three of the Cantonale, then the villages by name
                         list = list.OrderBy(x => x.Id == def ? 0 : x.Id == "spawn_mid" || x.Id == "spawn_pura" ? 1 : 2)
                                    .ThenBy(x => x.Id == "spawn_mid" ? 0 : 1).ThenBy(x => x.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -61,11 +61,11 @@ namespace MagliasinaLauncher.Core
         }
 
         /// <summary>Where the points are: the level's scene, one JSON object a line.</summary>
-        static void Places(ZipArchive z, List<SpawnPoint> list)
+        internal static void Places(ZipArchive z, List<SpawnPoint> list, string level)
         {
             try
             {
-                var e = z.GetEntry("levels/" + BeamNG.Level + "/main/MissionGroup/PlayerDropPoints/items.level.json");
+                var e = z.GetEntry("levels/" + level + "/main/MissionGroup/PlayerDropPoints/items.level.json");
                 if (e == null) return;
                 using (var r = new StreamReader(e.Open(), Encoding.UTF8))
                     while (r.ReadLine() is string line)
