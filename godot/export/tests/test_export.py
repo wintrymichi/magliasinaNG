@@ -14,6 +14,7 @@ import export_zone  # noqa: E402
 import materials  # noqa: E402
 import tdm  # noqa: E402
 import testcube  # noqa: E402
+import zone_list  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -138,3 +139,18 @@ def test_pictures_for_godot():
     assert a[0, 0, 2] >= 254                    # a flat normal map without its blue channel
     b = np.asarray(materials.orm(Image.new("L", (2, 2), 90), None))
     assert b[0, 0].tolist() == [255, 90, 255]
+
+
+def test_the_list_of_zones_and_a_joint_that_does_not_fit():
+    def zone(t, border):
+        return {"tiles": {t: {"terrain": "ground" + t}}, "col": {"c_" + t: "x"}, "meshes": {"house": "same"}, "border": border}
+
+    mans = {"ti_0_0": zone("0_0", {"1_0": "ground1_0", "0_1": "nobody"}), "ti_1_0": zone("1_0", {"0_0": "ground0_0"})}
+    assert zone_list.check(mans) == ([], 2)
+    made = zone_list.listing(mans, {"ti_0_0.pck": 5, "ti_0_0.part1.pck": 2, "ti_0_0_textures.zip": 9, "ti_1_0.pck": 1, "textures_0.pck": 4})
+    assert made["zones"]["ti_0_0"] == {"tiles": [0, 0, 0, 0], "bytes": 7, "files": {"ti_0_0.part1.pck": 2, "ti_0_0.pck": 5}}
+    assert made["bytes"] == 12
+    mans["ti_1_0"]["border"]["0_0"] = "other"
+    mans["ti_1_0"]["col"]["c_0_0"] = "x"
+    mans["ti_1_0"]["meshes"]["house"] = "changed"
+    assert len(zone_list.check(mans)[0]) == 3

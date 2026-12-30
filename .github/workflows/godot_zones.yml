@@ -130,3 +130,13 @@ jobs:
           "$RUNNER_TEMP/godot" --headless --path godot/game --script res://tools/pack_textures.gd -- "$PWD/w/out" "$PWD/w/all/textures"
           ls -l w/out
           for k in 1 2 3 4; do gh release upload "$TAG" w/out/*.pck --clobber && exit 0; sleep $((k * 20)); done; exit 1
+      - name: The list of the zones, and the joints between them
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p w/man
+          gh release download "$TAG" -p '*.manifest.json' -D w/man
+          gh release view "$TAG" --json assets --jq '.assets[] | "\(.name) \(.size)"' > w/sizes.txt
+          bad=0; python3 godot/export/zone_list.py w/man w/sizes.txt w/zones.json || bad=1
+          gh release upload "$TAG" w/zones.json --clobber
+          exit $bad
