@@ -168,3 +168,14 @@
   volumetric clouds is drawn also with `disable_3d`, and lavapipe needs seconds for each frame; finished jobs wait for a frame.
 - The tests (`look`, `shots`, `jump_test`) load with `BG_COLOR` as background and switch the sky on only for the picture:
   Lugano (880 pieces) is then complete after 31 s. This says nothing about the game on a real card.
+
+## The video at the start (ui/intro.gd)
+
+- A Control inside a `CanvasGroup` (needed to fade several layers as one picture) gets no size from its anchors: it stayed
+  0 x 0 and the video played without being seen, with every check of the test green. The size is set by hand, and the test
+  now compares it with the window.
+- Without the group the fade lets the picture under the video (the still sign) shine through.
+- `RenderingServer.frame_post_draw` never comes in `--headless`: `ShaderWarmup` waited for it and every headless test of
+  the whole game stopped before the map. It returns at once there now.
+- Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
+  Airolo (one tile) was loaded before the 5 s were over.

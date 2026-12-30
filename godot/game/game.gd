@@ -19,6 +19,7 @@ var hud: Hud
 var testing := false                    # the inputs come from a test
 var menu: GameMenu
 var loading: LoadingScreen
+var intro: Intro                         # only while the video at the start is there
 var _turn := 0.7                         # of the camera round the car, in the menu at the start
 var _before := Transform3D.IDENTITY      # of the car, one physics step ago
 var _now := Transform3D.IDENTITY
@@ -64,6 +65,11 @@ func _ready() -> void:
 	loading = LoadingScreen.new()
 	add_child(loading)
 	loading.begin("", null)
+	var alone := option("spawn") == "" and option("shot") == ""      # no place was asked for on the command line
+	var video := Intro.find() if alone else null
+	if video:
+		intro = Intro.new(video)
+		add_child(intro)
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
 	car.ground_of = world.ground_name
 	WorldOrigin.shifted.connect(_on_shifted)
@@ -74,7 +80,12 @@ func _ready() -> void:
 		dirs = [option("packages")]
 	for i in 2:
 		await get_tree().process_frame       # the loading screen is there before the packages are opened
+	var start := get_tree().current_scene == self and alone
+	if intro and not start:
+		intro.end()
 	if world.index.load_from(dirs) == 0:
+		if intro:
+			intro.end()
 		loading.fail("Nessuna zona trovata", "Metti i file .pck delle zone nella cartella \"zones\" accanto al gioco, poi riavvialo.")
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		car.freeze = true
@@ -83,12 +94,15 @@ func _ready() -> void:
 	await ShaderWarmup.run(self)
 	Graphics.changed.connect(_on_graphics)
 	_on_graphics("ray_tracing")
-	var start := get_tree().current_scene == self and option("spawn") == "" and option("shot") == ""
 	var where := option("spawn", "magliaso_paese")
 	if start and Settings.last_place != "":
 		where = Settings.last_place
 	if start:
 		ready_to_drive.connect(menu.open.bind(true), CONNECT_ONE_SHOT)
+	if is_instance_valid(intro) and not intro.over:
+		world.gentle = true                  # the map loads under the video, in small steps
+		intro.done.connect(func() -> void: world.gentle = false)
+		intro.play()
 	jump_to.call_deferred(_find_spawn(where), true)
 	if option("shot") != "":
 		await ready_to_drive
@@ -153,6 +167,9 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_moving = true
 	car.freeze = true
 	await world.load_now()
+	var under := is_instance_valid(intro) and not intro.over
+	if under:
+		await intro.done
 	# the physics server has the new ground from the next step on
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -170,7 +187,7 @@ func jump_to(place: Dictionary, screen := false) -> void:
 	_moving = false
 	car_sound.start()
 	if loading.visible:
-		loading.finish()
+		loading.finish(under)
 	ready_to_drive.emit()
 
 

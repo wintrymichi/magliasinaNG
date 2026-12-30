@@ -35,6 +35,7 @@ var _lock := Mutex.new()
 var _running := 0
 var _run := 0                            # counts the jumps
 var budget_ms := ADD_BUDGET_MS
+var gentle := false                      ## load_now takes no more of a frame than driving: a video plays
 var _near_all := 0                       # pieces load_now waits for
 var _near_m := 0.0
 var _shaders := {}                      # zone -> {parameter: value} of its terrain
@@ -243,7 +244,7 @@ func _process(_dt: float) -> void:
 	if index.far.update(WorldOrigin.tile_at(focus), loaded):
 		_refresh_tiles()
 	_start_jobs()
-	_add_ready(budget_ms)
+	_add_ready(minf(budget_ms, ADD_BUDGET_MS) if gentle else budget_ms)
 
 
 func _files(j: Dictionary) -> PackedStringArray:
