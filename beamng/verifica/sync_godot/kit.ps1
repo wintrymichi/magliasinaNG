@@ -1,6 +1,7 @@
 # The edits made in Godot, tried in BeamNG on the main Windows PC (README.md beside this file). One step at a time, with
 # the game closed:
 #   .\kit.ps1 prep          looks at what is installed, saves mods\db.json and the settings, installs the test script
+#   .\kit.ps1 mods          the Ticino mods on, the launcher's two small mods off (only with michi's yes; clean puts it back)
 #   .\kit.ps1 use before    the map as installed
 #   .\kit.ps1 use after     puts the 5 changed files into <user>\levels\ticino, made from the installed zip and patch.json
 #   .\kit.ps1 run <label>   one start of the game; it quits by itself (about 4 minutes)
@@ -29,7 +30,9 @@ function Get-Sha([byte[]]$bytes) {
 }
 
 function Get-ZonePath {
-    $z = @(Get-ChildItem $mods -Recurse -File -Filter "ticino_ti_0_0_1.zip" -ErrorAction SilentlyContinue)
+    # (-Recurse does not go into a junction, and mods\ticino_zones is one when the zones lie on another disk)
+    $dirs = @($mods) + @(Get-ChildItem $mods -Directory | ForEach-Object { $_.FullName })
+    $z = @($dirs | ForEach-Object { Get-ChildItem (Join-Path $_ "ticino_ti_0_0_1.zip") -File -ErrorAction SilentlyContinue })
     if ($z.Count -ne 1) { throw "ticino_ti_0_0_1.zip found $($z.Count) times under mods: the test needs it there exactly once (is Ticino installed, in packs mode?)" }
     return $z[0].FullName
 }
@@ -39,6 +42,19 @@ function Show-Mods {
     $t = @($db.mods.PSObject.Properties | Where-Object { $_.Name -like "*ticino*" })
     "{0} Ticino mods in db.json, {1} on" -f $t.Count, @($t | Where-Object { $_.Value.active }).Count
     $t | Where-Object { -not $_.Value.active } | ForEach-Object { "  off: " + $_.Name }
+}
+
+# only the word after "active" changes, the rest of the file stays as the game wrote it
+function Set-Active([string]$like, [bool]$on) {
+    $f = Join-Path $mods "db.json"
+    $s = [System.IO.File]::ReadAllText($f)
+    foreach ($n in @(($s | ConvertFrom-Json).mods.PSObject.Properties.Name | Where-Object { $_ -like $like })) {
+        $rx = '("' + [regex]::Escape($n) + '"\s*:\s*\{[^{}]*?"active"\s*:\s*)(true|false)'
+        if ($s -notmatch $rx) { throw "no 'active' found for $n in db.json: nothing written" }
+        $s = [regex]::Replace($s, $rx, ('${1}' + $(if ($on) { "true" } else { "false" })))
+    }
+    $null = $s | ConvertFrom-Json
+    [System.IO.File]::WriteAllText($f, $s, $utf8)
 }
 
 # the changed files, made in memory from the installed ones; every one is checked before the first is written
@@ -106,6 +122,13 @@ switch ($Step) {
         Copy-Item (Join-Path $here "mngsync.lua") $ext -Force
         Copy-Item (Join-Path $here "plan.json") (Join-Path $data "plan.json") -Force
         "backup in $bak"
+    }
+    "mods" {
+        if (-not (Test-Path $bak)) { throw "prep first" }
+        Set-Active "ticino_*" $true
+        Set-Active "magliasina_perf*" $false
+        Set-Active "magliasina_diario*" $false
+        Show-Mods
     }
     "use" {
         if (-not (Test-Path $bak)) { throw "prep first" }
