@@ -46,7 +46,8 @@ def get(url):
         raise ValueError(f"host not in HOSTS: {url}")
     for k in range(4):
         try:
-            time.sleep(1)                           # one at a time and slowly: these are free services
+            # one at a time and slowly: these are free services, and Wikimedia answers 429 to a download a second
+            time.sleep(25 if "upload.wikimedia.org" in url else 1.5)
             with OPEN.open(urllib.request.Request(url, headers=AGENT), timeout=60) as r:
                 b = r.read(LIMIT + 1)
             if len(b) > LIMIT:
@@ -55,7 +56,7 @@ def get(url):
         except urllib.error.HTTPError as e:
             if e.code not in (429, 500, 502, 503) or k == 3:
                 raise
-            time.sleep(10 * 2 ** k)
+            time.sleep(min(int(e.headers.get("Retry-After") or 0) or 60 * 2 ** k, 300))
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             if k == 3:
                 raise
@@ -99,8 +100,16 @@ def main():
             bad.append(f"{t}: {rows[0]['licence'] if rows else 'not there'}")
             continue
         r = rows[0]
+        if r["bytes"] > LIMIT:
+            bad.append(f"{t}: {r['bytes']} bytes")
+            continue
         name = re.sub(r"[^A-Za-z0-9.]+", "_", t.split(":", 1)[1])
-        keep(name, get(r["url"]), licence=r["licence"], author=r["author"], page=r["page"], title=r["title"])
+        try:
+            data = get(r["url"])
+        except urllib.error.HTTPError as e:         # refused still after the waits: leave the site alone
+            bad.append(f"{t} and the rest of Commons: {e.code}")
+            break
+        keep(name, data, licence=r["licence"], author=r["author"], page=r["page"], title=r["title"])
     for n in want.get("bigsoundbank", []):
         try:
             url = f"https://bigsoundbank.com/{n}.html"
