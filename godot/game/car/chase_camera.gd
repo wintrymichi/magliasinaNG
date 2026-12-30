@@ -5,6 +5,7 @@ extends Camera3D
 const NAMES := ["Inseguimento", "Cofano", "Interno"]
 
 var mode := 0
+var eyes: Array = CarBody.EYES.compatta    ## of the bonnet and the driver, in the car's axes
 var _yaw := 0.0
 var _pitch := 0.0
 var _back := false
@@ -26,7 +27,7 @@ func follow(car: Transform3D, velocity: Vector3, dt: float, look_back: bool, spa
 	v_offset = 0.0
 	var speed := velocity.length()
 	if mode > 0:
-		var eye := Vector3(0, 1.03, -0.75) if mode == 1 else Vector3(-0.36, 1.13, 0.16)
+		var eye: Vector3 = eyes[mode - 1]
 		global_transform = car * Transform3D(Basis(Vector3.UP, PI if look_back else 0.0), eye)
 		fov = 68.0
 		return

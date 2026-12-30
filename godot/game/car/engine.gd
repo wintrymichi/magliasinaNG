@@ -25,6 +25,7 @@ var stalled := false
 var starting := 0.0            ## seconds left of the starter
 var refused := ""              ## why the last asked shift did not happen, for the player
 var throttle := 0.0
+var health := 1.0              ## part of the torque that is left after blows
 var boost := 0.0               ## 0...1
 var load := 0.0                ## torque now over the most it can give; negative: the car pushes the engine
 var cut := false               ## the rev limiter holds the fuel
@@ -156,7 +157,7 @@ func step(dt: float, shaft: float, give: float) -> float:
 	var full := torque_at(rpm)
 	var t := 0.0
 	if not cut:
-		t = full * throttle * (1.0 - spec.turbo * (1.0 - boost))
+		t = full * health * throttle * (1.0 - spec.turbo * (1.0 - boost))
 	t -= (spec.friction.x + rpm * spec.friction.y) * (1.0 - throttle * (0.0 if cut else 1.0))
 	if rpm < spec.idle:
 		# with a clutch pedal the idle control is only as strong as a real one, so the engine can be stalled
