@@ -164,6 +164,7 @@ func _settle(old: String, loaded: Dictionary) -> void:
 	for key: String in by:
 		_behind[key] -= 1
 		_show(key, loaded)
+		_cut(key, loaded)                   # now that it is seen, the cell of level 2 leaves it its place
 	_cut(old, loaded)
 
 

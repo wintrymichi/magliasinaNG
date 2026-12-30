@@ -1,10 +1,10 @@
 class_name Intro
 extends CanvasLayer
 ## The video at the start of the game, when there is one: res://ui/brand/intro.ogv (Ogg Theora, the only format Godot
-## plays by itself). Any key, button or click skips it. Without the file nothing of this exists and the start is the
-## boot picture and the loading screen.
+## plays by itself). Any key, button or click skips it. Without the file, or with the video off in
+## the settings, the start is the loading screen.
 ##
-## Until `play` it shows the boot picture, while the game does what would make a video stutter. The map loads under the
+## Until `play` it shows the plain ground on which the video begins, the same as Godot's boot picture, while the game does what would make a video stutter. The map loads under the
 ## video, and what comes next (loading screen or menu) appears when the last picture fades.
 ##
 ## Command line (after --): --intro=0 no video, --intro=<file.ogv> another one, to try it.
@@ -16,7 +16,6 @@ signal done
 
 var over := false
 var _player := VideoStreamPlayer.new()
-var _still := TextureRect.new()
 var _group := CanvasGroup.new()          # fades as one picture
 var _root := Control.new()
 var _hint := UiTheme.label("Premi un tasto per saltare", 15, 500, Color(1, 1, 1, 0.55))
@@ -33,6 +32,8 @@ static func find() -> VideoStream:
 		var v := VideoStreamTheora.new()
 		v.file = o
 		return v
+	if Settings.get_option("intro") == 0:
+		return null
 	return load(FILE) as VideoStream if ResourceLoader.exists(FILE) else null
 
 
@@ -48,11 +49,6 @@ func _ready() -> void:
 	ground.color = UiTheme.INK
 	ground.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(ground)
-	_still.texture = preload("res://ui/brand/boot.png")
-	_still.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_still.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_still.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(_still)
 	_player.expand = true
 	_player.bus = "Master"
 	_player.visible = false
@@ -94,7 +90,6 @@ func play() -> void:
 		return
 	_layout()
 	_player.visible = true
-	_still.visible = false
 	create_tween().tween_property(_hint, "modulate:a", 1.0, 0.5).set_delay(1.0)
 	get_tree().create_timer(LONGEST_S).timeout.connect(end)
 

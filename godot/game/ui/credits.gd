@@ -37,6 +37,8 @@ static func full() -> String:
 	t += _plain(FileAccess.get_file_as_string("res://ui/fonts/OFL.txt"))
 	t += "\n\n[font_size=20][b]Suoni: tutte le fonti[/b][/font_size]\n"
 	t += _plain(FileAccess.get_file_as_string("res://audio/CREDITS.md"))
+	t += "\n"
+	t += _plain(FileAccess.get_file_as_string("res://ui/brand/INTRO_SOURCES.md"))
 	t += "\n\n[font_size=20][b]Componenti usati da Godot Engine[/b][/font_size]\n"
 	for c: Dictionary in Engine.get_copyright_info():
 		for p: Dictionary in c.parts:
