@@ -179,3 +179,11 @@ def test_dashes_stay_on_a_steep_road():
     d = data([([[10, 0], [90, 0]], [[9.0 * k, 9.0 * k + 3] for k in range(8)])])
     W, _, rep = lo.paint(strip(5, 6, 5), NONE, d, lo.Ground(T, np.zeros((0, 3, 3))))
     assert rep["laid_w_m"] == 24
+
+
+def test_even_hatch_draws_only_the_bars_between():
+    bar = lambda x: {"c": "w", "t": "hatch", "p": [[x, 0], [x + .5, 0], [x + 3.5, 3], [x + 3, 3]]}
+    at = lambda P: sorted(round(float(np.mean([q[0] for q in o["p"]])) - 1.75, 1) for o in P)
+    assert at(lo.even_hatch([bar(x) for x in (0, 2, 4, 8, 10)])) == [6.0]
+    assert lo.even_hatch([bar(x) for x in (0, 2, 4, 6)]) == []
+    assert lo.even_hatch([bar(x) for x in (0, 2, 4, 7)]) == []            # another area, not a row with a hole

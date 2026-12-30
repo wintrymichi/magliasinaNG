@@ -63,3 +63,18 @@ def test_a_sign_gantry_and_an_edge_line_are_no_symbols():
     assert ls.sane([box(0, 1, 6, 1.5, "stop")], [], axes) == []                          # along the road
     arrow = {"t": "arrow", "p": [[0, -.1], [5, -.1], [5, .1], [0, .1]]}
     assert ls.sane([arrow], [line(-.9), line(.9)], axes) == [] and ls.sane([arrow], [line(-1.6), line(1.6)], axes) == [arrow]
+
+
+def test_a_long_hatched_area_on_a_bend_is_read_whole():
+    R, bars = 45.0, []                                                    # the bars lean over the lane and turn with the road
+    for k in range(20):
+        a = .25 + k * (1.7 - .015 * k) / R
+        m, u = np.array([5 + R * np.sin(a), 52 - R * np.cos(a)]), np.array([np.cos(a), np.sin(a)])
+        d = u * np.cos(.7) + np.array([-u[1], u[0]]) * np.sin(.7)
+        bars.append(ls._rect(m, d, 3.0))
+    s = np.arange(0, 1.2, .005)
+    X = np.column_stack([5 + R * np.sin(s), 52 - R * np.cos(s)])
+    axes = types.SimpleNamespace(X=X, T=np.column_stack([np.cos(s), np.sin(s)]), road=np.zeros(len(s), int), half=np.full(len(s), 6.), kd=cKDTree(X))
+    H = np.array([np.mean(p["p"], 0) for p in ls.symbols(_canvas(bars), [], None, axes) if p["t"] == "hatch"])
+    far = cKDTree(H).query([b.mean(0) for b in bars])[0]
+    assert len(H) == 20 and far.max() < .25
