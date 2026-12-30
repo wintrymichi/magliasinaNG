@@ -236,6 +236,10 @@ def main():
         json.dump(slice_, f, indent=1)
     log("slice of %s: %d blocks, %d tiles, %d forest tiles, %d collision cells, %d far cells in %.0f s" % (
         s.name, len(owner), len(tiles), len(ftiles), len(keys), len(far), time.time() - t0))
+    rec = os.path.join(s.dir, "shared_edits.json")          # the edits the zone holds (pipeline/shared_edits.py), for shared/sync.py
+    if os.path.exists(rec):
+        with open(rec, encoding="utf-8") as f, wopen(os.path.join(dst, "z", s.name, "shared_edits.json"), "w") as g:
+            g.write(f.read())
     if a.dist:
         import pack_region
         files = list(level_files(a.out))

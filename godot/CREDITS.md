@@ -1,0 +1,45 @@
+# Credits of the Godot port
+
+Every file that is not ours needs a line here: file, author, licence, address. `python shared/assets/check.py --repo` fails when a
+binary file in git under `godot/` or `shared/` is missing from this page, and `python shared/assets/check.py PACKAGE_DIR` when an exported package
+holds a file of BeamNG or one of unknown origin. **Nothing of BeamNG is in the port.**
+
+## Files
+
+| File | Author | Licence | Source |
+|---|---|---|---|
+| `textures/{asphalt}_*.png`: Asphalt031 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Asphalt031 |
+| `textures/{sett}_*.png`: PavingStones070 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=PavingStones070 |
+| `textures/{concrete,kerb}_*.png`: Concrete034 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Concrete034 |
+| `textures/{ter_grass}_*.png`: Grass004 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Grass004 |
+| `textures/{ter_gardengrass}_*.png`: Grass005 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Grass005 |
+| `textures/{ter_forestfloor}_*.png`: Ground023 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Ground023 |
+| `textures/{ter_gravel}_*.png`: Gravel022 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Gravel022 |
+| `textures/{ter_mud}_*.png`: Ground109 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Ground109 |
+| `textures/{ter_moss}_*.png`: Moss002 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Moss002 |
+| `textures/{cobble}_*.png`: cobblestone_floor_08 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/cobblestone_floor_08 |
+| `textures/{ter_forestfloor2}_*.png`: forrest_ground_01 | Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/forrest_ground_01 |
+| `textures/{ter_bank}_*.png`: forest_ground_04 | Rico Cilliers, Rob Tuytel (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/forest_ground_04 |
+| `textures/{bark_oak}_*.png`: bark_willow_02 | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/bark_willow_02 |
+| `textures/{bark_beech}_*.png`: japanese_sycamore | Charlotte Baglioni (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/japanese_sycamore |
+| `textures/{bark_fir}_*.png`: pine_bark | Dimitrios Savva (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/pine_bark |
+| `textures/{ter_rock,rock}_*.png`: rock_boulder_dry | Dimitrios Savva, Rico Cilliers (Poly Haven) | CC0 1.0 | https://polyhaven.com/a/rock_boulder_dry |
+| the other `textures/*.png` drawn by `shared/assets/make.py` (leaves, grass blades, fern, birch bark, wire mesh, road wear) | MagliasinaNG | CC BY-NC 4.0 | our code, no picture read |
+| `meshes/*.tdm` drawn by `shared/assets/make.py` (trees, bushes, rocks, guard rails, street furniture) | MagliasinaNG | CC BY-NC 4.0 | our code; only the outer sizes of the replaced models were measured |
+| Textures of buildings, signs, walls, tracks and shops of the level (list in `shared/asset_map.json`, "textures") | MagliasinaNG | CC BY-NC 4.0 | drawn by `beamng/pipeline`, checked writer by writer |
+| Flag and arms of Neggio (in the town hall's texture) | Wikimedia Commons | public domain | `beamng/dati/neggio_bandiera.png`, `neggio_stemma.png` |
+
+The CC0 textures are cut to our sizes and brought to our colours by `shared/assets/make.py`; the asphalt and the kerb carry a drawing of ours on top.
+CC0 asks for no credit: we give it anyway. Allowed licences: CC0, CC BY, OFL (fonts), MIT, public domain.
+Shop signs and posters carry the map's parody names, not real brands.
+
+## Data of the map
+
+The map is free for non-commercial use under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). The full list is in
+[docs/sources_and_licences.md](../docs/sources_and_licences.md); the game shows these lines:
+
+- © swisstopo: swissALTI3D, swissSURFACE3D, SWISSIMAGE, swissBUILDINGS3D 3.0, swissTLM3D, swissNAMES3D.
+- Official survey: Ufficio del catasto e dei riordini fondiari, Canton Ticino (geodienste.ch).
+- Federal Register of Buildings and Dwellings (Federal Statistical Office).
+- © OpenStreetMap contributors, ODbL 1.0.
+- Copernicus DEM GLO-30 (© DLR e.V. / Airbus, provided under COPERNICUS by the EU and ESA).
