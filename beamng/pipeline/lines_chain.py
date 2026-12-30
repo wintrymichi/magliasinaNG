@@ -428,7 +428,7 @@ def painted(s, e, ok, seen, level, hole=1.6):
             group = [r] if r is not None and r not in long else []
         else:
             group.append(r)
-    out.sort()
+    out.sort(key=lambda p: p[:2])                          # two that begin and end alike: None and a pattern cannot be compared
     # pieces that touch are one
     res = []
     for a, b, k in out:

@@ -231,6 +231,7 @@ Third reading (2026-12-30), after a look at 139 places of the second one with th
   of the block. numpy with four threads in each of four processes is slower than with one.
 - `sane`: a sign gantry over a motorway is no stop line (the lines run on under it), a stop line does not lie along the road, an arrow does not
   stand between two lines 2 m apart.
+- `painted` sorted (from, to, None or pattern): two equal pieces stop it (ti_1_4, one zone of 88). Sort by the numbers only.
 - Words: the five worst were false (CHUR in a shadow, PURA on a zebra, NORD on a verge, MANNO on chevrons, BODIO for D'ORO). Not in deep shade,
   not on the coarse photo, not beside yellow bars.
 
