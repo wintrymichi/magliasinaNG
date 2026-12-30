@@ -56,6 +56,7 @@ ALONG = 0.94           # cosine between two lines that run the same way (the lon
 SHIFT = 0.6            # m a line may move sideways to lie on the asphalt of the level
 LEAST = 0.4            # m, a shorter piece of a line is not laid
 DECK = 0.4             # m between two points of a line: another level
+CLIMB = 0.2            # m a road climbs over one metre, at most
 CELL = 8.0             # m: road faces count only near paint
 
 
@@ -149,11 +150,13 @@ def normals(P):
     return np.column_stack([-t[:, 1], t[:, 0]])
 
 
-def level_path(hi, lo, near_deck):
+def level_path(hi, lo, near_deck, step=None):
     """The height of a line at each of its points from the highest and the lowest road there: the way that jumps least and lies on
-    top where it can; nan where it lies on none. near_deck: another road lies above, less than 1 m beside the point."""
+    top where it can; nan where it lies on none. near_deck: another road lies above, less than 1 m beside the point. step (n - 1): m between the points: over
+    the gap between two dashes a steep road climbs more than DECK."""
     n = len(hi)
-    if np.isfinite(hi).all() and not near_deck.any() and (np.abs(np.diff(hi)) < DECK).all():
+    deck = np.full(n, DECK) if step is None else np.r_[DECK, DECK + CLIMB * np.maximum(np.asarray(step) - STEP, 0)]
+    if np.isfinite(hi).all() and not near_deck.any() and (np.abs(np.diff(hi)) < deck[1:]).all():
         return hi
     Z = [[(0.0, hi[i]), (0.3, lo[i]), (1.0, math.nan)] for i in range(n)]
     cost, back = [0.0] * 3, []
@@ -168,7 +171,7 @@ def level_path(hi, lo, near_deck):
                     break
                 q = Z[i - 1][k][1]
                 a, b = math.isfinite(q), math.isfinite(z)
-                go = cost[k] + (5.0 if a != b else 0.0 if not a or abs(q - z) < DECK else 10.0)
+                go = cost[k] + (5.0 if a != b else 0.0 if not a or abs(q - z) < deck[i] else 10.0)
                 if go < best[0]:
                     best = (go, k)
             new.append(best[0] + here)
@@ -201,7 +204,7 @@ def on_roads(lines, G):
     # the pieces of one line are judged together: a dash alone cannot know its level
     for a, b in (lambda c: zip(c[:-1], c[1:]))(np.r_[0, np.flatnonzero(np.diff(row)) + 1, len(row)]):
         s = slice(at[a], at[b])
-        z[s] = level_path(hi[s], lo[s], deck[s])
+        z[s] = level_path(hi[s], lo[s], deck[s], np.hypot(*np.diff(P[s], axis=0).T))
     good = np.isfinite(z)
     move, ok = np.zeros(len(P)), np.zeros(len(P), bool)
     todo = np.flatnonzero(good)

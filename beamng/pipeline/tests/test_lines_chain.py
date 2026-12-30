@@ -58,3 +58,44 @@ def test_lines_come_back(tmp_path):
     assert sum(len(r["on"]) for r in arc) == 5 and abs(paint(arc) - 15) < 2
     q = np.concatenate([r["p"] for r in arc])
     assert np.abs(np.hypot(q[:, 0] - 35, q[:, 1] - 12) - 12).max() < .15
+
+
+def _photo(tmp_path, im):
+    im = cv2.GaussianBlur(cv2.resize(im, (N, N), interpolation=cv2.INTER_AREA), (0, 0), .6) + np.random.default_rng(1).normal(0, 2, (N, N, 3))
+    P, _ = lp.look(im.clip(0, 255).astype(np.uint8), np.ones((N, N), bool))
+    cv = lp.Canvas((0, 0, N / 10, N / 10), str(tmp_path))
+    cv.lg[:] = (P.lg * 45).clip(0, 255).astype(np.uint8)
+    cv.q[:] = (np.where(P.thing, 0, P.grey) * 120).astype(np.uint8) + 128
+    return cv
+
+
+def test_edge_line_beside_the_grass_is_read_and_a_bare_edge_is_not(tmp_path):
+    x = np.arange(0, 70, .25)
+    mid = np.column_stack([x, 0 * x + 35])
+    im = np.empty((N * 4, N * 4, 3), np.float32)
+    im[:] = (45, 95, 70)                                                    # a meadow
+    im[int((70 - 39) * 40):int((70 - 31) * 40)] = 118                       # 8 m of asphalt
+    white = np.zeros(im.shape[:2], np.float32)
+    _strip(white, mid + [0, 3.85], 0, 69)
+    im[white > 100] = 205
+    out = lc.export([], _photo(tmp_path, im), lc.Axes([_road(mid)]))
+    assert len(out) == 1 and out[0]["k"] == "solid" and out[0]["c"] == "w"
+    P = np.array(out[0]["p"])
+    assert np.abs(P[:, 1] - 38.85).max() < .12 and lc._painted(out[0]) > 55
+
+
+def test_two_roads_share_an_edge_and_only_the_rest_is_added():
+    from scipy.spatial import cKDTree
+    a = {"p": [[0, 0], [20, 0]], "on": [[0, 20]]}
+    b = {"p": [[10, .2], [40, .2]], "on": [[0, 30]]}
+    (r,) = lc._off(b, cKDTree(lc._dots(a)), .6)
+    assert 9.9 < r["on"][0][0] < 11 and r["on"][0][1] == 30
+
+
+def test_no_short_bits_on_a_track_far_from_the_road():
+    x = np.arange(0, 70, .5)
+    track, road = _road(np.column_stack([x, 0 * x + 10])), _road(np.column_stack([x, 0 * x + 50]))
+    track["w"] = np.full(len(x), 3.5)
+    bit = lambda y: {"p": [[30, y], [34, y]], "on": [[0, 4]]}
+    out = lc._no_tracks([bit(10), bit(50)], lc.Axes([track, road]))
+    assert [r["p"][0][1] for r in out] == [50]

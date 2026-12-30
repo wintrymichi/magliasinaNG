@@ -634,6 +634,136 @@ def clearness(s, e, P, ok):
 
 
 # ---------------------------------------------------------------------- what goes to the level
+RIM_STEP = 0.5         # m between the places along a road where its edge line is looked for
+RIM_IN, RIM_OUT = 2.0, 1.2        # m inside and beyond the edge of the AI road
+RIM = 0.07             # log: an edge line is so much brighter than what lies on both sides
+RIM_WORN = 0.035       # log: between two clear stretches a worn one may be fainter
+RIM_LANE = 0.12        # log: and than the lane beside it
+
+
+def _rim_paint(C, side, canvas):
+    """[(from, to, yellow)] point ranges of the curve C at an edge of a road that are paint. Paint is brighter than the lane beside it
+    nearly everywhere the lane is in sight; a guard rail in its shadow and the sunny rim of a dark verge are not. No orange: road works."""
+    from scipy.ndimage import uniform_filter1d
+    from markings_rules import runs
+    d = np.gradient(C, axis=0)
+    d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
+    n = np.column_stack([d[:, 1], -d[:, 0]]) * side                    # into the road
+    P = lambda o: (C[:, None] + n[:, None] * np.asarray(o)[None, :, None]).transpose(2, 0, 1)
+    v = canvas.sample(canvas.lg, *P([-.05, 0, .05])).mean(1) - np.median(canvas.sample(canvas.lg, *P([.5, .6, .7, .8, .9, 1.0])), 1)
+    v = v / 45
+    ok = canvas.quality(*P([.5, .7, .9]))[0].mean(1) > .6
+    near = lambda a: uniform_filter1d(a.astype(np.float64), int(8 / STEP), mode="constant")
+    seen = np.maximum(near(ok), 1e-3)
+    bad = (near(ok & (v > .5 * RIM_LANE)) / seen < .55) & (seen > .25)
+    out = []
+    for a, b in runs(~bad):
+        o = ok[a:b]
+        q = v[a:b][o]
+        if (b - a) * STEP < 12 or len(q) * STEP < 8 or np.median(q) < .9 * RIM_LANE:
+            continue
+        c = canvas.sample(canvas.color, *P([0]))[a:b, 0][o]
+        if (c > 1.5).mean() < .3:
+            out.append((a, b, bool(((c > .5) & (c <= 1.5)).mean() > .4)))
+    return out
+
+
+def rims(canvas, axes, known=(), other=()):
+    """The continuous lines at the edges of the roads: [{C, seen}]. Beside them lies grass or a wall, not asphalt, so the filter for
+    thin lines on asphalt loses many. Along each side of a road the brightest narrow ridge is followed as one path; only where the
+    ground beyond it is no asphalt (a kerb has a pavement behind it). known: points of continuous lines read already: the path takes
+    them in, so that they and the stretches between them become one line. other: points of the dashed lines, never the edge."""
+    from scipy.ndimage import uniform_filter1d
+    from markings_rules import runs
+    off = np.arange(0, RIM_IN + RIM_OUT + .001, .05)
+    kd = cKDTree(np.concatenate(known)) if len(known) else None
+    no = cKDTree(np.concatenate(other)) if len(other) else None
+    out = []
+    for r in range(int(axes.road.max()) + 1 if len(axes.road) else 0):
+        i = np.flatnonzero(axes.road == r)
+        s = axes.s[i]
+        if len(i) < 5 or s[-1] - s[0] < 15:
+            continue
+        X0, T0, h0 = axes.X[i], axes.T[i], axes.half[i]
+        inside = (X0[:, 0] > canvas.x0) & (X0[:, 0] < canvas.x1) & (X0[:, 1] > canvas.y0) & (X0[:, 1] < canvas.y1)
+        if not inside.any() or np.median(h0) < 2.4:
+            continue
+        s0, s1 = s[inside][0], s[inside][-1]
+        g = np.arange(s0, s1, RIM_STEP)
+        if len(g) < 30:
+            continue
+        X = np.column_stack([np.interp(g, s, X0[:, k]) for k in (0, 1)])
+        T = np.column_stack([np.interp(g, s, T0[:, k]) for k in (0, 1)])
+        T /= np.maximum(np.hypot(*T.T), 1e-9)[:, None]
+        half = np.interp(g, s, h0)
+        for side in (1, -1):
+            N = np.column_stack([-T[:, 1], T[:, 0]]) * side
+            t = half[:, None] - RIM_IN + off[None]
+            px, py = X[:, :1] + N[:, :1] * t, X[:, 1:] + N[:, 1:] * t
+            v = canvas.sample(canvas.lg, px, py) / 45
+            open_, _ = canvas.quality(px, py)
+            v = uniform_filter1d(uniform_filter1d(v, 3, axis=0), 3, axis=1)
+            at = lambda a, m, fill: np.pad(a, ((0, 0), (20, 20)), constant_values=fill)[:, 20 + m:20 + m + a.shape[1]]
+            ins = np.mean([at(v, -k, 9) for k in (6, 8, 10)], 0)
+            outs = np.mean([at(v, k, 9) for k in (6, 8)], 0)
+            grey_in = np.mean([at(open_.astype(np.float32), -k, 0) for k in (7, 10, 13, 16)], 0) > .7
+            grey_out = np.mean([at(open_.astype(np.float32), k, 0) for k in (8, 12, 16, 20)], 0)
+            e = np.where(grey_in, np.minimum(v - ins, v - outs), 0).clip(-.05, .35)
+            e = np.where(grey_out > .6, np.minimum(e, 0), e)
+            if kd is not None:
+                near = kd.query(np.stack([px, py], -1).reshape(-1, 2), distance_upper_bound=.15)[0].reshape(px.shape)
+                e = np.where(np.isfinite(near), np.maximum(e, .2 - .5 * np.where(np.isfinite(near), near, 0)), e)
+            if no is not None:
+                e = np.where(np.isfinite(no.query(np.stack([px, py], -1).reshape(-1, 2), distance_upper_bound=.5)[0].reshape(px.shape)), -.05, e)
+            # one path along the road
+            cost = -e + .02 * np.maximum(t - half[:, None], 0)
+            n, m = e.shape
+            D, back = np.zeros((n, m)), np.zeros((n, m), np.int8)
+            D[0] = cost[0]
+            step = np.array([-2, -1, 0, 1, 2])
+            for k in range(1, n):
+                c = np.stack([np.pad(D[k - 1], 2, constant_values=1e9)[2 + d:2 + d + m] + .02 * abs(d) for d in step])
+                j = c.argmin(0)
+                D[k], back[k] = c[j, np.arange(m)] + cost[k], step[j]
+            p = np.zeros(n, int)
+            p[-1] = D[-1].argmin()
+            for k in range(n - 1, 0, -1):
+                p[k - 1] = p[k] + back[k][p[k]]
+            row = np.arange(n)
+            got = e[row, p]
+            blind = ~grey_in[row, p]
+            sure = uniform_filter1d((got > RIM).astype(np.float32), 7) > .55
+            hit = uniform_filter1d((got > RIM / 2).astype(np.float32), 7) > .55
+            # over hidden or worn ground up to HIDDEN, over bare ground up to 2.5 m
+            for a, b in runs(~hit):
+                if 0 < a and b < n and ((b - a) * RIM_STEP <= 2.5 or (b - a) * RIM_STEP <= HIDDEN and (
+                        blind[a:b].mean() > .5 or got[a:b][~blind[a:b]].mean() > RIM_WORN)):
+                    hit[a:b] = True
+            for a, b in runs(hit | sure):
+                q = got[a:b] > RIM
+                if (b - a) * RIM_STEP < 14 or q.sum() * RIM_STEP < 10 or q.mean() < .4:
+                    continue
+                w = q.astype(float)
+                w[~q] = 1e-3
+                P = np.column_stack([px[row, p], py[row, p]])[a:b]
+                u = np.r_[0, np.cumsum(np.maximum(np.hypot(*np.diff(P, axis=0).T), 1e-6))]
+                g2 = np.linspace(0, u[-1], max(int(u[-1] / STEP), 5) + 1)
+                Z = np.column_stack([np.interp(g2, u, P[:, k]) for k in (0, 1)])
+                ww = np.interp(g2, u, w)
+                turn = np.convolve(np.hypot(*np.diff(np.vstack([T[a:b], T[b - 1:b]]), axis=0).T), np.ones(12) / 12 / RIM_STEP, "same").max()
+                for lam in (3.0, 2.0, 1.3, .8, .5)[:5 if turn > .04 else 2]:     # a hairpin bends more than the stiff curve can
+                    C = fair(Z, ww, lam)
+                    for _ in range(2):
+                        C = fair(Z, ww / (1 + (np.hypot(*(C - Z).T) / .08) ** 2), lam)
+                    stray = np.percentile(np.hypot(*(C - Z).T)[ww > .5], 95)
+                    if stray < .12:
+                        break
+                if stray > .25:
+                    continue
+                out += [{"C": C[i:j], "road": r, "yellow": y} for i, j, y in _rim_paint(C, side, canvas)]
+    return out
+
+
 def _simple(P, tol=.01):
     """The polyline P with fewer points, nowhere more than tol away (Douglas-Peucker)."""
     keep = np.zeros(len(P), bool)
@@ -792,8 +922,80 @@ def tidy(R):
     return keep
 
 
-def export(R):
-    """The "lines" of the data file: [{c, w, k, p, on}]."""
+def export(R, canvas=None, axes=None):
+    """The "lines" of the data file: [{c, w, k, p, on}]. With the canvas and the axes also the lines at the edges of the roads."""
+    out = _export(R)
+    if canvas is None:
+        return out
+    out = _no_noise(_no_tracks(out, axes), canvas)
+    edge = []
+    solid = [_dots(r) for r in out if r["c"] == "w" and r["k"] == "solid"]
+    dash = [_dots(r) for r in out if r["c"] == "w" and r["k"] != "solid"]
+    for r in rims(canvas, axes, [p for p in solid if len(p)], [p for p in dash if len(p)]):
+        L = float(np.hypot(*np.diff(r["C"], axis=0).T).sum())
+        P = _simple(r["C"]).round(2)
+        edge.append({"c": "y" if r["yellow"] else "w", "w": .15, "k": "solid", "p": P.tolist(), "on": [[0.0, round(min(L, float(np.hypot(*np.diff(P, axis=0).T).sum())), 2)]]})
+    kept, kd = [], None
+    for e in sorted(edge, key=lambda e: -e["on"][0][1]):                   # two roads that share an edge
+        new = [e] if kd is None else [k for k in _off(e, kd, .6) if _painted(k) > 3]
+        if new:
+            kept += new
+            kd = cKDTree(np.concatenate([_dots(k) for k in kept]))
+    if kd is None:
+        return out
+    return [c for r in out for c in _off(r, kd)] + kept
+
+
+def _dots(r, step=.1):
+    """Points along the painted stretches of an exported line."""
+    P = np.asarray(r["p"], float)
+    L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    s = np.concatenate([np.linspace(a, b, max(int((b - a) / step), 1) + 1) for a, b in r["on"]]) if r["on"] else np.zeros(0)
+    return np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)])
+
+
+def _no_tracks(out, axes, narrow=2.5, short=7.0):
+    """Without the short bits on lanes of one track, far from any wider road: light between leaves and patches, nobody paints there."""
+    if not len(axes.X):
+        return out
+    wide = axes.half >= narrow
+    kd, big = cKDTree(axes.X), cKDTree(axes.X[wide]) if wide.any() else None
+    half = axes.half[wide]
+    keep = []
+    for r in out:
+        m = np.asarray(r["p"], float).mean(0)
+        if _painted(r) < short and not wide[kd.query(m)[1]]:
+            d, i = big.query(m) if big is not None else (np.inf, 0)
+            if d > (half[i] if np.isfinite(d) else 0) + 3:
+                continue
+        keep.append(r)
+    return keep
+
+
+def _no_noise(out, canvas, dark=40, short=15.0):
+    """Without the short bits in the deepest shade, where the photo is nearly black: noise makes them."""
+    return [r for r in out if _painted(r) > short or not r["on"] or np.median(canvas.sample(canvas.lg, *_dots(r).T)) > 45 * np.log(dark)]
+
+
+def _painted(r):
+    return sum(b - a for a, b in r["on"])
+
+
+def _off(r, kd, reach=.4):
+    """[r] without what lies on the lines of kd."""
+    P = np.asarray(r["p"], float)
+    L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    on = []
+    for a, b in r["on"]:
+        s = np.linspace(a, b, max(int((b - a) / .1), 1) + 1)
+        far = ~np.isfinite(kd.query(np.column_stack([np.interp(s, L, P[:, i]) for i in (0, 1)]), distance_upper_bound=reach)[0])
+        e = np.flatnonzero(np.diff(np.r_[0, far.astype(int), 0]))
+        whole = far.all()
+        on += [[round(float(s[i]), 2), round(float(s[j - 1]), 2)] for i, j in zip(e[::2], e[1::2]) if whole or s[j - 1] - s[i] > 1.5]
+    return [{**r, "on": on}] if on else []
+
+
+def _export(R):
     out = []
     for r in tidy(R):
         C = r["C"]

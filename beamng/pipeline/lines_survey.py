@@ -28,6 +28,7 @@ UNDER = 2.5            # m: asphalt so far under the terrain is a tunnel: the ph
 CELL = 20.0            # m, the buckets of the triangles
 EDGE = 40.0            # m read beyond the core of a zone (the slices cut at the core)
 OPEN = 0.6             # share of the asphalt of a square metre that must lie open
+DARK = 45 * np.log(40)   # of the canvas: under trees in deep shade the photo is noise, it does not say that no paint lies there
 ISLANDS = {"roads/islands": ("mp_island_top", "mp_island_kerb"), "roads/sidewalks": ("mp_sidewalk", "mp_sidewalk_kerb")}
 
 
@@ -156,7 +157,7 @@ def one(a):
         out += [(g[u:v], f) for u, v in zip(e[::2], e[1::2]) if v - u >= 3]
     q = np.asarray(cv.q[row + p:row + h - p, col + p:col + w - p])
     sq = lambda b: b.reshape(b.shape[0] // 10, 10, b.shape[1] // 10, 10).sum((1, 3))
-    road, open_ = sq(q > 127), sq((q > 127) & ((q & 127) > 70))
+    road, open_ = sq(q > 127), sq((q > 127) & ((q & 127) > 70) & (np.asarray(cv.lg[row + p:row + h - p, col + p:col + w - p]) > DARK))
     return out, (row + p) // 10, (col + p) // 10, (road > 20) & (open_ > OPEN * road)
 
 
@@ -178,7 +179,7 @@ def chain(b):
     k = np.flatnonzero((M[:, 0] > x - ROUND) & (M[:, 0] < x + BLOCK + ROUND) & (M[:, 1] > y - ROUND) & (M[:, 1] < y + BLOCK + ROUND))
     R = lc.lines([G["T"][i] for i in k], G["cv"], G["axes"])
     out = []
-    for r in lc.export(R):
+    for r in lc.export(R, G["cv"], G["axes"]):
         P = np.asarray(r["p"], float)
         L = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
         on = []

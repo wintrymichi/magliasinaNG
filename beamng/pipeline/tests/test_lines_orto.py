@@ -171,3 +171,11 @@ def test_the_whole_step_on_a_build(tmp_path, monkeypatch):
     lo.lines_orto_step(str(tmp_path), None, data([([[0, 2.0], [90, 2.0]], [[0, 90]])]))
     assert got["compiled"] is False and (0, 0) in got["old"] and length(got["tris"][lo.WHITE]) == pytest.approx(130, abs=1.5)
     assert b'"__parent":"markings"' in seen_files[f"{lv}/main/MissionGroup/{sl.GROUP}/items.level.json"]
+
+
+def test_dashes_stay_on_a_steep_road():
+    T = plate(-50, -8, 150, 8, 0.0, 40)
+    T[:, :, 2] = 0.12 * T[:, :, 0]                                          # 12 %: 0.7 m from dash to dash
+    d = data([([[10, 0], [90, 0]], [[9.0 * k, 9.0 * k + 3] for k in range(8)])])
+    W, _, rep = lo.paint(strip(5, 6, 5), NONE, d, lo.Ground(T, np.zeros((0, 3, 3))))
+    assert rep["laid_w_m"] == 24
