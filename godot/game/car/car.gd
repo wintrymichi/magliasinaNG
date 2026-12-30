@@ -7,7 +7,8 @@ const SUBSTEPS := 4
 ## Collision layers: wheels and camera see only the ground (the map's cells and terrain).
 const GROUND := 1
 const LOOSE := 2               ## things the car can throw about (world/near_solids.gd)
-const FIXED := 4               ## trees, lamps, rails
+const FIXED := 4               ## trees, lamps
+const RAILS := 8               ## guard rails: the car does not see them, world/rails.gd pushes it back
 const TRAVEL := 0.20
 const WHEELBASE := 2.60
 const TRACK := 1.54

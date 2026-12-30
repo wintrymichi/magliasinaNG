@@ -13,6 +13,7 @@ var daylight := Daylight.new()
 var night_lights := NightLights.new()
 var _lamp := OmniLight3D.new()       # lights the car at night while it is being chosen in the menu
 var solids: NearSolids
+var destruction: Destruction
 var car_sound: CarSound
 var world_sound: WorldSound
 var ray_tracing: RayTracing              # only while it is switched on and the card can do it
@@ -47,6 +48,8 @@ func _ready() -> void:
 	add_child(car)
 	solids = NearSolids.new(world, car)
 	add_child(solids)
+	destruction = Destruction.new(world, car, solids)
+	add_child(destruction)
 	car_sound = CarSound.new(car)
 	car_sound.ground_of = world.ground_name
 	body.add_child(car_sound)
