@@ -154,3 +154,20 @@ def test_the_list_of_zones_and_a_joint_that_does_not_fit():
     mans["ti_1_0"]["col"]["c_0_0"] = "x"
     mans["ti_1_0"]["meshes"]["house"] = "changed"
     assert len(zone_list.check(mans)[0]) == 3
+
+
+@pytest.mark.parametrize("missing", [{(1, 1)}, {(1, 0)}, {(0, 1)}, {(0, 1), (1, 1)}, {(1, 0), (1, 1)}, set()])
+def test_tiles_share_their_corners_at_the_end_of_the_map(missing):
+    src = export_zone.Source.__new__(export_zone.Source)
+    src.stream = {"cell": 4, "block": 4}
+    rng = np.random.default_rng(1)
+    blocks = {(x, y): (rng.integers(0, 60000, (4, 4)), np.zeros((4, 4), "u1")) for x in (0, 1) for y in (0, 1) if (x, y) not in missing}
+    src.block = lambda x, y: blocks.get((x, y))
+    H = {k: src.terrain(*k)[0] for k in blocks}
+    for (x, y), h in H.items():
+        if (x + 1, y) in H:
+            assert (h[:, 4] == H[(x + 1, y)][:, 0]).all()
+        if (x, y + 1) in H:
+            assert (h[4] == H[(x, y + 1)][0]).all()
+    if (0, 0) in H and (1, 1) in H:
+        assert H[(0, 0)][4, 4] == H[(1, 1)][0, 0]

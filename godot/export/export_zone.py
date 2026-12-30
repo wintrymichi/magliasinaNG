@@ -102,7 +102,8 @@ class Source:
 
     def terrain(self, cx, cy):
         """(heights (C + 1, C + 1), layers (C, C)) of a tile, rows from the south; the last row and column are the
-        neighbours' first ones, or repeat where there is no neighbour."""
+        neighbours' first ones, or repeat where there is no neighbour (at the end of the map). A corner without its tile takes the sample
+        south of it, then the one west: a rule all the tiles that share the corner come to."""
         C, B = self.stream["cell"], self.stream["block"]
         H = np.zeros((C + 1, C + 1), "<u2")
 
@@ -115,10 +116,12 @@ class Source:
         if own is None:
             raise SystemExit(f"no terrain for tile {cx}_{cy}")
         H[:C, :C] = own[0]
-        e, n, ne = part(C, 0, 1, C), part(0, C, C, 1), part(C, C, 1, 1)
+        e, n, ne, se = part(C, 0, 1, C), part(0, C, C, 1), part(C, C, 1, 1), part(C, -1, 1, 1)
         H[:C, C] = H[:C, C - 1] if e is None else e[0][:, 0]
         H[C, :C] = H[C - 1, :C] if n is None else n[0][0]
-        H[C, C] = H[C, C - 1] if ne is None else ne[0][0, 0]
+        if e is None and se is not None:
+            H[0, C] = se[0][0, 0]
+        H[C, C] = ne[0][0, 0] if ne is not None else H[C - 1, C] if e is not None else H[C, C - 1]
         return H, own[1]
 
 

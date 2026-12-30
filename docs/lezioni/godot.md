@@ -28,6 +28,9 @@
 - The `.pck` of ti_1_0 (Lugano) is 2.12 GB, just under the 2 GiB GitHub takes for one release file.
 - Rounding the floats of the meshes (`tdm.STEPS`) made the `.pck` of ti_0_0 only 2 % smaller (1.34 to 1.31 GB).
 - `shared/assets/make.py` draws with the pipeline's modules and so needs `pyproj` too: the first run of the GitHub job stopped there.
+- The first run over the whole canton found two errors in zones at the end of the map: the corner a tile shares with three others got another
+  height in each when the zone beyond was missing (`Source.terrain`), and `check_package.py` could not take a zone without collision.
+- `ti_0_0`, `ti_0_m1`, `ti_m1_0` and `ti_1_0` are to be exported again when their rebuilt sources are ready.
 
 ## Licences and free assets (`shared/asset_map.json`, `shared/assets/`)
 
