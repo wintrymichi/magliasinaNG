@@ -21,6 +21,7 @@ python godot/export/export_zone.py --src base --src zone --assets free --zone ti
 
 On GitHub `.github/workflows/godot_zones.yml` does this, and the `.pck`, for the zones in `zones.txt`; the files go to the draft release `godot-ticino`. At the end `zone_list.py`
 writes `zones.json` (tiles and size of every zone) and checks the joints between all the zones on the release.
+The job `game` puts the Windows game there as `TicinoDrive.zip` with `LEGGIMI.txt`; the line `game` alone in `zones.txt` makes only that.
 
 - `--src` may be given several times: the base (`ticino_base_1.zip`) and one or more zones. A file is taken from the first that has it, so a
   package may cross the border of two zones (Magliaso needs `ti_0_0` and `ti_0_m1`).

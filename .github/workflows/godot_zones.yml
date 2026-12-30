@@ -35,8 +35,9 @@ jobs:
           import sys
           sys.path.insert(0, "beamng/ticino")
           import zipremote
+          names = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
           have = {m[1] for n in zipremote.assets("ticino-nightly") if (m := re.fullmatch(r"ticino_(ti_m?\d+_m?\d+)_\d+\.zip", n))}
-          want = [x for x in (r.split("#")[0].strip() for r in open("godot/export/zones.txt")) if x]
+          want = [x for x in names if x != "game"]
           out = sorted(have) + ["far"] if "all" in want else want
           bad = [z for z in out if z != "far" and z not in have]
           if bad:
@@ -54,6 +55,7 @@ jobs:
           fi
   zone:
     needs: plan
+    if: needs.plan.outputs.zones != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
@@ -105,9 +107,41 @@ jobs:
       - name: To the draft release
         run: |
           for k in 1 2 3 4; do gh release upload "$TAG" w/out/* --clobber && exit 0; sleep $((k * 20)); done; exit 1
+  game:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: The game for Windows
+        run: |
+          set -euo pipefail
+          U=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -sSfL --retry 5 -o godot.zip $U/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip -d "$RUNNER_TEMP" && rm godot.zip
+          G="$RUNNER_TEMP/Godot_v4.8-stable_linux.x86_64"
+          echo "$GODOT_SHA256  $G" | sha256sum -c
+          curl -sSfL --retry 5 -o t.tpz $U/Godot_v4.8-stable_export_templates.tpz
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  t.tpz" | sha256sum -c
+          T="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$T" w/TicinoDrive/zones
+          unzip -q -j t.tpz templates/windows_release_x86_64.exe templates/version.txt -d "$T" && rm t.tpz
+          "$G" --headless --path godot/game --import > import.log 2>&1 || { tail -50 import.log; exit 1; }
+          "$G" --headless --path godot/game --export-release Windows "$PWD/w/TicinoDrive/TicinoDrive.exe" > export.log 2>&1 || { tail -50 export.log; exit 1; }
+          "$G" --headless --path godot/game --export-pack Windows "$PWD/w/content.zip" > pack.log 2>&1 || { tail -50 pack.log; exit 1; }
+          test -s w/TicinoDrive/TicinoDrive.exe
+          unzip -Z1 w/content.zip > w/content.txt
+          grep -q '^project.binary$' w/content.txt
+          if grep -E '^(addons|tests|tools|zones|common)/' w/content.txt; then echo "::error::the game holds files it must not"; exit 1; fi
+          sed 's/$/\r/' godot/export/LEGGIMI.txt > w/TicinoDrive/LEGGIMI.txt
+          (cd w && zip -q -r TicinoDrive.zip TicinoDrive)
+          ls -l w
+          for k in 1 2 3 4; do gh release upload "$TAG" w/TicinoDrive.zip --clobber && exit 0; sleep $((k * 20)); done; exit 1
   textures:
     needs: [plan, zone]
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.zones != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
