@@ -1,11 +1,90 @@
 {
- "catalogue": [
-  {"key": "wall", "polyhaven": {"type": "textures", "categories": "wall"}, "top": 48},
-  {"key": "plaster", "polyhaven": {"type": "textures", "categories": "plaster-concrete"}, "ambientcg": "plaster", "top": 24},
-  {"key": "roof", "polyhaven": {"type": "textures", "categories": "roofing"}, "ambientcg": "roofing", "top": 24},
-  {"key": "tiles", "ambientcg": "rooftiles", "top": 18},
-  {"key": "bricks", "ambientcg": "bricks stone", "top": 24},
-  {"key": "wood", "polyhaven": {"type": "textures", "categories": "wood"}, "ambientcg": "planks", "top": 24}
- ],
- "download": []
+ "catalogue": [],
+ "download": [
+  {
+   "site": "ambientcg",
+   "id": "Plaster003",
+   "res": "2K-JPG"
+  },
+  {
+   "site": "ambientcg",
+   "id": "Plaster006",
+   "res": "2K-JPG"
+  },
+  {
+   "site": "ambientcg",
+   "id": "PaintedPlaster017",
+   "res": "2K-JPG"
+  },
+  {
+   "site": "polyhaven",
+   "id": "concrete_wall_003",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "broken_wall",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "castle_wall_slates",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "roof_slates_02",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "grey_roof_tiles_02",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "clay_roof_tiles_02",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "clay_roof_tiles",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "roof_09",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "ceramic_roof_01",
+   "res": "2k"
+  },
+  {
+   "site": "ambientcg",
+   "id": "RoofingTiles014B",
+   "res": "2K-JPG"
+  },
+  {
+   "site": "ambientcg",
+   "id": "RoofingTiles013B",
+   "res": "2K-JPG"
+  },
+  {
+   "site": "polyhaven",
+   "id": "brown_planks_03",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "weathered_brown_planks",
+   "res": "2k"
+  },
+  {
+   "site": "polyhaven",
+   "id": "granular_concrete",
+   "res": "2k"
+  }
+ ]
 }
