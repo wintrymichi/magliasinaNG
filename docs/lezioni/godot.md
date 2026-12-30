@@ -205,6 +205,15 @@
 - Under the video the map loads in steps of 3 ms a frame (`world.gentle`): longest frame 91 ms without a graphics card, and
   Airolo (one tile) was loaded before the 5 s were over.
 
+## The car page of the menu (ui/cars_page.gd)
+
+- The preview is the car in the scene, not a SubViewport: no second copy of the body to keep equal, and the light is the
+  real one. The camera is shifted with `h_offset` and `v_offset`; `ChaseCamera.follow` must put both back to 0.
+- `albedo_color` is sRGB, so the car paints look dark as flat swatches: the swatches are lightened to match the car in the sun.
+- A test must not take or change the car the player chose: `Game` reads and saves it only when it is the current scene.
+- `/root/Driving` (gearbox, assists) belongs to the physics part; without it the menu has no such page, and
+  `cars_test` puts a stand-in there.
+
 ### Trying the exported game in the cloud as a player gets it
 - `godot --main-pack TicinoDrive.exe --script <absolute path>.gd -- --packages=<folder with the packs>` runs the Windows export on Linux:
   it shows what the export left out. The engine library is only for Windows there, so "bin/engine_sim is not there" is right.

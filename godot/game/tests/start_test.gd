@@ -46,7 +46,7 @@ func _run() -> void:
 				shot = true
 				await _shot("1_loading")
 	_ok("the progress goes up (%.2f to %.2f)" % [low, high], low < 0.3 and high > 0.7)
-	_ok("the menu at the start, HUD hidden", g.menu.at_start and g.menu._go.text == "Guida")
+	_ok("the menu at the start, HUD hidden", g.menu.at_start and g.menu._go.text == "Parti")
 	if Game.option("quick") != "":
 		get_tree().quit()
 		return
